@@ -128,7 +128,10 @@ class _FakeState:
         outer = self
 
         class _CfgMgr:
-            config = SimpleNamespace(api_config=api_config)
+            config = SimpleNamespace(
+                api_config=api_config,
+                characters=[character],
+            )
 
             @staticmethod
             def get_gpt_sovits_config():
@@ -142,47 +145,15 @@ class _FakeState:
             def reload():
                 return None
 
-            @staticmethod
-            def get_character_by_name(name: str):
-                return outer._characters.get(name)
+            @classmethod
+            def save_characters_config(cls):
+                outer._characters = {c.name: c for c in cls.config.characters}
 
-        class _CharMgr:
-            @staticmethod
-            def add_character(
-                saved_name,
-                color,
-                sprite_prefix,
-                gpt_model_path,
-                sovits_model_path,
-                refer_audio_path,
-                prompt_text,
-                prompt_lang,
-                character_setting,
-                **kwargs,
-            ):
-                existing = outer._characters.get(kwargs.get("edit_as_name") or saved_name)
-                sprites = list(existing.sprites) if existing else []
-                updated = Character(
-                    name=saved_name,
-                    color=color,
-                    sprite_prefix=sprite_prefix,
-                    gpt_model_path=gpt_model_path,
-                    sovits_model_path=sovits_model_path,
-                    refer_audio_path=refer_audio_path,
-                    prompt_text=prompt_text,
-                    prompt_lang=prompt_lang,
-                    character_setting=character_setting,
-                    speech_speed=kwargs.get("speech_speed", 1.0),
-                    speech_volume=kwargs.get("speech_volume", 1.0),
-                    character_brief=kwargs.get("character_brief", ""),
-                    emotion_tags=kwargs.get("emotion_tags", ""),
-                    sprites=sprites,
-                )
-                outer._characters[saved_name] = updated
-                return ("保存成功", list(outer._characters))
+            @classmethod
+            def get_character_by_name(cls, name: str):
+                return next((c for c in cls.config.characters if c.name == name), None)
 
         self.config_manager = _CfgMgr()
-        self.character_manager = _CharMgr()
 
 
 def test_prepare_character_voice_default_zero_shot_pretrained_flow(monkeypatch, tmp_path):
