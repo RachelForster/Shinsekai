@@ -230,6 +230,8 @@ export const pluginsZhCNMessages = {
   "plugin.trust.pendingBody": "该插件曾通过人工复核，但当前版本或提交仍在等待复核。建议确认更新内容与来源后再安装。",
   "plugin.trust.pendingTitle": "待复核版本",
   "plugin.trust.verifiedHint": "维护者已人工复核",
+  "plugin.slot.extensions": "插件扩展",
+  "plugin.slot.inputActions": "插件快捷操作",
   "plugin.slot.moreActions": "更多插件操作",
   "plugin.section.loading": "正在加载插件区块...",
   "plugin.section.unavailable": "插件区块暂不可用",

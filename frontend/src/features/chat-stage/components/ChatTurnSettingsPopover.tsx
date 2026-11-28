@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import type { ChatTurnOptions, ChatTurnState, MemoryMode } from "../../../shared/platform/types";
+import type {
+  ChatTurnOptions,
+  ChatTurnState,
+  MemoryMode,
+  PluginActionRunContext,
+} from "../../../shared/platform/types";
+import { PluginInlineSections } from "../../../shared/plugin/PluginPageSections";
 import { Button, IconButton, SegmentedRadio, Switch } from "../../../shared/ui";
 
 const MEMORY_MODE_ITEMS: ReadonlyArray<{
@@ -15,6 +21,7 @@ const MEMORY_MODE_ITEMS: ReadonlyArray<{
 ];
 
 export function ChatTurnSettingsPopover({
+  behaviorId,
   bgmVolume,
   effectVolume,
   longPressTalk,
@@ -29,9 +36,12 @@ export function ChatTurnSettingsPopover({
   onFlushBatch,
   onTurnOptionsChange,
   open,
+  pluginContext,
+  sessionId,
   turnOptions,
   turnState,
 }: {
+  behaviorId?: string;
   bgmVolume: number;
   effectVolume: number;
   longPressTalk: boolean;
@@ -46,6 +56,8 @@ export function ChatTurnSettingsPopover({
   onFlushBatch: () => void;
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
   open: boolean;
+  pluginContext?: PluginActionRunContext;
+  sessionId?: string;
   turnOptions: ChatTurnOptions;
   turnState: ChatTurnState;
 }) {
@@ -178,6 +190,29 @@ export function ChatTurnSettingsPopover({
           </div>
         </div>
       ) : null}
+      <PluginInlineSections
+        compact
+        context={{
+          ...pluginContext,
+          entityId: pluginContext?.entityId ?? (sessionId || undefined),
+          entityType: pluginContext?.entityType ?? "chat-session",
+          extra: {
+            behaviorId: behaviorId ?? "",
+            sessionId: sessionId ?? "",
+            ...pluginContext?.extra,
+          },
+          page: "chat-turn-settings",
+        }}
+        enabled={open}
+        entityId={sessionId || undefined}
+        entityType="chat-session"
+        extra={{
+          behaviorId: behaviorId ?? "",
+          sessionId: sessionId ?? "",
+          ...pluginContext?.extra,
+        }}
+        page="chat-turn-settings"
+      />
     </section>
   );
 }

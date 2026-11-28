@@ -28,7 +28,12 @@ import {
 import { startDesktopWindowResize, type DesktopResizeDirection } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
-import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared/platform/types";
+import type {
+  ChatOption,
+  ChatStat,
+  ChatToolConfirmation,
+  PluginActionRunContext,
+} from "../../../shared/platform/types";
 import { CharacterVisual, type VisualFraming } from "../../../modules/character-visual";
 import { Button, ThemeFrame, VisualMedia } from "../../../shared/ui";
 import type { ChatStageSprite } from "../chatState";
@@ -273,6 +278,7 @@ export function DialogLayer({
   onAdvance,
   onOpenPluginPage,
   onSkip,
+  pluginContext,
   text,
   textDirection = "ltr",
   toolbar,
@@ -287,6 +293,7 @@ export function DialogLayer({
   onAdvance?: () => void;
   onOpenPluginPage?: (target: PluginPageTarget) => void;
   onSkip?: () => void;
+  pluginContext?: PluginActionRunContext;
   text: string;
   textDirection?: "ltr" | "rtl";
   toolbar?: ReactNode;
@@ -359,7 +366,7 @@ export function DialogLayer({
             </div>
           </div>
         )}
-        {!readOnly && <PluginSlot onOpenPluginPage={onOpenPluginPage} slot="chat-output" />}
+        {!readOnly && <PluginSlot context={pluginContext} onOpenPluginPage={onOpenPluginPage} slot="chat-output" />}
         {toolbar ? <div className="dialog-layer__toolbar">{toolbar}</div> : null}
       </section>
     </div>

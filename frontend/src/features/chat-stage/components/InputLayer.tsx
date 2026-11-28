@@ -2,11 +2,30 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEve
 import { FileText, ImagePlus, LoaderCircle, Mic, MicOff, Plus, Send, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import type { ChatAttachmentInput, ChatCommand, ChatReplayProgress } from "../../../shared/platform/types";
+import type {
+  ChatAttachmentInput,
+  ChatCommand,
+  ChatReplayProgress,
+  PluginActionRunContext,
+} from "../../../shared/platform/types";
+import type { PluginInsertMode, PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { Button, IconButton, TextArea, TextInput, ThemeFrame } from "../../../shared/ui";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
 import { useReplayDraft } from "../replay/useReplayDraft";
+import { InputLayerDesktopPluginActions, InputLayerPluginPanelItems } from "./InputLayerPluginActions";
+
+function mergePluginDraftText(current: string, insertText: string, mode: PluginInsertMode): string {
+  if (mode === "replace") {
+    return insertText;
+  }
+  const join = (left: string, right: string) => {
+    if (!left) return right;
+    if (!right) return left;
+    return /\s$/.test(left) || /^\s/.test(right) ? `${left}${right}` : `${left} ${right}`;
+  };
+  return mode === "prepend" ? join(insertText, current) : join(current, insertText);
+}
 
 export function InputLayer({
   attachments: liveAttachments,
@@ -24,9 +43,11 @@ export function InputLayer({
   onDropFiles,
   onFlushBatch,
   onInputActivity,
+  onOpenPluginPage,
   onPickAttachments,
   onRemoveAttachment,
   onSubmit,
+  pluginContext,
   previousMessages,
   replayProgress,
   submitDisabled = false,
@@ -47,9 +68,11 @@ export function InputLayer({
   onDropFiles?: (files: File[]) => void | Promise<void>;
   onFlushBatch: () => void | Promise<void>;
   onInputActivity: (state: { composing: boolean; hasText: boolean }) => void;
+  onOpenPluginPage?: (target: PluginPageTarget) => void;
   onSubmit: (textOverride?: string) => void | Promise<void>;
   onPickAttachments: (kind: ChatAttachmentInput["kind"]) => void;
   onRemoveAttachment: (attachment: ChatAttachmentInput) => void;
+  pluginContext?: PluginActionRunContext;
   submitDisabled?: boolean;
   previousMessages: string[];
   replayProgress?: ChatReplayProgress | null;
@@ -57,6 +80,7 @@ export function InputLayer({
 }) {
   const { t } = useI18n();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [desktopPluginMenuOpen, setDesktopPluginMenuOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const historyIndexRef = useRef(-1);
@@ -68,7 +92,7 @@ export function InputLayer({
   const value = locked ? replayDraft : liveValue;
   const canSubmit = Boolean(value.trim() || attachments.length) && !disabled && !submitDisabled;
   const closePanel = useCallback(() => setPanelOpen(false), []);
-  const forceVisible = Boolean(value.trim() || attachments.length) || asrEnabled || panelOpen;
+  const forceVisible = Boolean(value.trim() || attachments.length) || asrEnabled || panelOpen || desktopPluginMenuOpen;
   const autoHideRegion = useAutoHideRegion({ active: !hidden, enabled: autoHide, forceVisible });
 
   useEffect(() => {
@@ -172,7 +196,26 @@ export function InputLayer({
     if (hidden || locked || !pillLayout) {
       setPanelOpen(false);
     }
+    if (hidden || locked || pillLayout) {
+      setDesktopPluginMenuOpen(false);
+    }
   }, [hidden, locked, pillLayout]);
+
+  const inputPluginContext: PluginActionRunContext = {
+    ...pluginContext,
+    extra: {
+      ...pluginContext?.extra,
+      inputDraft: value,
+    },
+    page: pluginContext?.page ?? "chat-stage",
+  };
+
+  const handleInsertPluginText = (insertText: string, mode: PluginInsertMode) => {
+    handleInputChange(mergePluginDraftText(value, insertText, mode));
+    window.requestAnimationFrame(() => {
+      rootRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".input-layer__input")?.focus();
+    });
+  };
 
   useLayoutEffect(() => {
     if (replayPhase !== "typing") return;
@@ -379,6 +422,14 @@ export function InputLayer({
               <FileText aria-hidden className="input-layer__panel-icon" />
               <span>{t("chat.input.attachFile")}</span>
             </button>
+            <InputLayerPluginPanelItems
+              context={inputPluginContext}
+              disabled={disabled}
+              onAfterRun={() => setPanelOpen(false)}
+              onInsertText={handleInsertPluginText}
+              onOpenPluginPage={onOpenPluginPage}
+              panelOpen={panelOpen}
+            />
           </div>
         </>
       ) : null}
@@ -394,6 +445,15 @@ export function InputLayer({
           >
             {asrIcon}
           </IconButton>
+          <InputLayerDesktopPluginActions
+            context={inputPluginContext}
+            disabled={disabled}
+            locked={locked}
+            menuOpen={desktopPluginMenuOpen}
+            onInsertText={handleInsertPluginText}
+            onMenuOpenChange={setDesktopPluginMenuOpen}
+            onOpenPluginPage={onOpenPluginPage}
+          />
         </div>
       ) : null}
     </div>
