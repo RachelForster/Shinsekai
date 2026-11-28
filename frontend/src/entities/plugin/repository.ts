@@ -24,8 +24,50 @@ export const pluginSidebarPagesQueryKey = ["plugins", "sidebar-pages"] as const;
 export const pluginSlotContributionsQueryKey = ["plugins", "slot-contributions"] as const;
 export const mcpConfigQueryKey = ["plugins", "mcp", "config"] as const;
 
-export function pluginPageSectionsQueryKey(page: string, entityType?: string, entityId?: string) {
-  return ["plugins", "sections", page, entityType ?? "", entityId ?? ""] as const;
+function canonicalizeSectionExtra(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeSectionExtra(item));
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const next = (value as Record<string, unknown>)[key];
+      if (next !== undefined) {
+        out[key] = canonicalizeSectionExtra(next);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+export function serializeSectionExtra(extra?: Record<string, unknown>): string {
+  if (!extra) {
+    return "";
+  }
+  const normalized = canonicalizeSectionExtra(extra) as Record<string, unknown>;
+  if (!Object.keys(normalized).length) {
+    return "";
+  }
+  return JSON.stringify(normalized);
+}
+
+export function pluginPageSectionsQueryKey(
+  page: string,
+  entityType?: string,
+  entityId?: string,
+  locale?: string,
+  extra?: Record<string, unknown>,
+) {
+  return [
+    "plugins",
+    "sections",
+    page,
+    entityType ?? "",
+    entityId ?? "",
+    locale ?? "",
+    serializeSectionExtra(extra),
+  ] as const;
 }
 
 export function pluginUiQueryKey(id: string) {

@@ -274,4 +274,139 @@ def test_sidebar_pages_sections_and_contextual_actions(monkeypatch: pytest.Monke
     # Scoped token guards allow self section saves & SDK assets, block cross-plugin writes
     assert is_plugin_route_allowed("GET", SDK_THEME_CSS_PATH, "werewolf.plugin")
     assert is_plugin_route_allowed("POST", "/api/plugins/werewolf.plugin/sections/rules/values", "werewolf.plugin")
+    assert is_plugin_route_allowed("POST", "/api/plugins/werewolf.plugin/sections/template/rules/values", "werewolf.plugin")
+    assert is_plugin_route_allowed(
+        "POST",
+        "/api/plugins/werewolf.plugin/sections/template/rules/actions/reset",
+        "werewolf.plugin",
+    )
     assert not is_plugin_route_allowed("POST", "/api/plugins/other.plugin/sections/rules/values", "werewolf.plugin")
+    assert not is_plugin_route_allowed(
+        "POST",
+        "/api/plugins/other.plugin/sections/template/rules/values",
+        "werewolf.plugin",
+    )
+
+
+def test_section_page_resolution_and_warning_kind_preservation(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, str, str]] = []
+
+    char_section = FrontendSectionContribution(
+        plugin_id="werewolf.plugin",
+        plugin_version="1.0.0",
+        section_id="shared",
+        page="character",
+        slot="top-grid",
+        title="Character Shared",
+        renderer="schema",
+        schema=[{"id": "g", "title": "G", "fields": [{"key": "note", "label": "Note", "type": "text"}]}],
+        load_values=lambda ctx: {"note": f"char:{ctx.entity_id}"},
+        save_values=lambda vals, ctx: (
+            calls.append(("char_save", ctx.page, str(vals.get("note") or ""))),
+            {"kind": "warning", "message": "Character warning"},
+        )[-1],
+        actions=[
+            FrontendConfigAction(
+                id="ping",
+                label="Ping",
+                run=lambda vals, ctx: (
+                    calls.append(("char_action", ctx.page, str(vals.get("note") or ""))),
+                    {"kind": "warning", "message": "Character action warning"},
+                )[-1],
+            )
+        ],
+    )
+    tpl_section = FrontendSectionContribution(
+        plugin_id="werewolf.plugin",
+        plugin_version="1.0.0",
+        section_id="shared",
+        page="template",
+        slot="sidebar",
+        title="Template Shared",
+        renderer="schema",
+        schema=[{"id": "g", "title": "G", "fields": [{"key": "note", "label": "Note", "type": "text"}]}],
+        load_values=lambda ctx: {"note": f"tpl:{ctx.entity_id}"},
+        save_values=lambda vals, ctx: (
+            calls.append(("tpl_save", ctx.page, str(vals.get("note") or ""))),
+            {"kind": "warning", "message": "Template warning"},
+        )[-1],
+        actions=[
+            FrontendConfigAction(
+                id="ping",
+                label="Ping",
+                run=lambda vals, ctx: (
+                    calls.append(("tpl_action", ctx.page, str(vals.get("note") or ""))),
+                    {"kind": "info", "message": "Template action info"},
+                )[-1],
+            )
+        ],
+    )
+    warn_action = FrontendChatUIContribution(
+        plugin_id="werewolf.plugin",
+        plugin_version="1.0.0",
+        contribution_id="warn-btn",
+        slot="template-header-actions",
+        title="Warn Btn",
+        action=lambda ctx: {"kind": "warning", "message": "Workspace warning"},
+    )
+
+    monkeypatch.setattr(plugin_ui_extensions, "frontend_section_contributions", lambda: [char_section, tpl_section])
+    monkeypatch.setattr(plugin_ui_extensions, "frontend_chat_ui_contributions", lambda: [warn_action])
+
+    state = _state("secret")
+    router = Router(PLUGIN_ROUTES)
+
+    char_save = _dispatch(
+        router,
+        state,
+        "POST",
+        "/api/plugins/werewolf.plugin/sections/character/shared/values",
+        body={"values": {"note": "alpha"}, "context": {"entityId": "c1", "locale": "en"}},
+    )
+    assert char_save.status == HTTPStatus.OK
+    assert char_save.data["kind"] == "warning"
+
+    tpl_save = _dispatch(
+        router,
+        state,
+        "POST",
+        "/api/plugins/werewolf.plugin/sections/template/shared/values",
+        body={"values": {"note": "beta"}, "context": {"entityId": "t1", "locale": "en"}},
+    )
+    assert tpl_save.status == HTTPStatus.OK
+    assert tpl_save.data["kind"] == "warning"
+
+    char_act = _dispatch(
+        router,
+        state,
+        "POST",
+        "/api/plugins/werewolf.plugin/sections/character/shared/actions/ping",
+        body={"values": {"note": "gamma"}},
+    )
+    assert char_act.status == HTTPStatus.OK
+    assert char_act.data["kind"] == "warning"
+
+    assert calls == [
+        ("char_save", "character", "alpha"),
+        ("tpl_save", "template", "beta"),
+        ("char_action", "character", "gamma"),
+    ]
+
+    with pytest.raises(ValueError, match="page is required"):
+        _dispatch(
+            router,
+            state,
+            "POST",
+            "/api/plugins/werewolf.plugin/sections/shared/values",
+            body={"values": {"note": "ambiguous"}},
+        )
+
+    ws_warn = _dispatch(
+        router,
+        state,
+        "POST",
+        "/api/plugins/werewolf.plugin/chat-ui/warn-btn/run",
+        body={"context": {"page": "template"}},
+    )
+    assert ws_warn.status == HTTPStatus.OK
+    assert ws_warn.data["kind"] == "warning"

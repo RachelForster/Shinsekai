@@ -107,11 +107,13 @@ export function createPluginsHttpPlatform(transport: HttpTransport): PluginsPlat
       }
       return result;
     },
-    runPageSectionAction: (pluginId, sectionId, actionId, values, context) =>
-      requestJson<PluginSectionActionResult>(
-        `/api/plugins/${encodePath(pluginId)}/sections/${encodePath(sectionId)}/actions/${encodePath(actionId)}`,
+    runPageSectionAction: (pluginId, sectionId, actionId, values, context) => {
+      const pageSegment = context?.page ? `${encodePath(context.page)}/` : "";
+      return requestJson<PluginSectionActionResult>(
+        `/api/plugins/${encodePath(pluginId)}/sections/${pageSegment}${encodePath(sectionId)}/actions/${encodePath(actionId)}`,
         { body: JSON.stringify(context ? { context, values } : { values }), method: "POST" },
-      ),
+      );
+    },
     runUiAction: (id, pageId, actionId, values) =>
       requestJson<PluginConfigActionResult>(
         `/api/plugins/${encodePath(id)}/ui/${encodePath(pageId)}/actions/${encodePath(actionId)}`,
@@ -122,11 +124,13 @@ export function createPluginsHttpPlatform(transport: HttpTransport): PluginsPlat
         `/api/plugins/${encodePath(pluginId)}/chat-ui/${encodePath(contributionId)}/run`,
         { body: JSON.stringify(context ? { context } : {}), method: "POST" },
       ),
-    savePageSectionValues: (pluginId, sectionId, values, context) =>
-      requestJson<PluginSectionSaveResult>(
-        `/api/plugins/${encodePath(pluginId)}/sections/${encodePath(sectionId)}/values`,
+    savePageSectionValues: (pluginId, sectionId, values, context) => {
+      const pageSegment = context?.page ? `${encodePath(context.page)}/` : "";
+      return requestJson<PluginSectionSaveResult>(
+        `/api/plugins/${encodePath(pluginId)}/sections/${pageSegment}${encodePath(sectionId)}/values`,
         { body: JSON.stringify(context ? { context, values } : { values }), method: "POST" },
-      ),
+      );
+    },
     saveUiConfig: (id, pageId, values) =>
       requestJson<PluginConfigSaveResult>(`/api/plugins/${encodePath(id)}/ui/${encodePath(pageId)}/config`, {
         body: JSON.stringify({ values }),

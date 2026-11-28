@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarNav } from "../../../app/shell/SidebarNav";
+import { pluginPageSectionsQueryKey } from "../../../entities/plugin/repository";
+import { CharacterEditorPage } from "../../../features/character-editor/CharacterEditorPage";
 import { PluginStandalonePage } from "../../../features/plugin-manager/PluginStandalonePage";
-import { I18nProvider } from "../../../shared/i18n";
-import { toPageSectionDescriptors } from "../../../shared/plugin/PluginPageSections";
+import { I18nProvider, type FrontendLanguage } from "../../../shared/i18n";
+import { toPageSectionDescriptors, usePluginPageSectionDescriptors } from "../../../shared/plugin/PluginPageSections";
 import { PluginSlot } from "../../../shared/plugin/PluginSlot";
 import { PageSectionHost, ToastProvider } from "../../../shared/ui";
 import type {
@@ -313,5 +316,130 @@ describe("workspace plugin SDK UI extensions", () => {
     expect(await screen.findByText("Rules reset")).toBeInTheDocument();
 
     vi.unstubAllGlobals();
+  });
+
+  it("preserves character top-grid section slot, keys queries by locale and extra, and keeps unsaved drafts across locale switches", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    expect(pluginPageSectionsQueryKey("character", "character", "Alice", "zh_CN", { b: 2, a: 1 })).toEqual(
+      pluginPageSectionsQueryKey("character", "character", "Alice", "zh_CN", { a: 1, b: 2 }),
+    );
+    expect(pluginPageSectionsQueryKey("character", "character", "Alice", "zh_CN", { a: 1 })).not.toEqual(
+      pluginPageSectionsQueryKey("character", "character", "Alice", "en", { a: 1 }),
+    );
+
+    const charDescriptors = toPageSectionDescriptors(
+      [
+        {
+          description: "",
+          id: "top-meta",
+          navLabel: "Top Meta",
+          order: 1,
+          page: "character",
+          pluginId: "demo",
+          pluginVersion: "1.0.0",
+          renderer: "schema",
+          schema: [{ fields: [{ key: "tag", label: "Tag", type: "text" }], id: "g", title: "G" }],
+          slot: "top-grid",
+          title: "Top Grid Section",
+          values: { tag: "hero" },
+        },
+        {
+          description: "",
+          id: "body-meta",
+          navLabel: "Body Meta",
+          order: 2,
+          page: "character",
+          pluginId: "demo",
+          pluginVersion: "1.0.0",
+          renderer: "schema",
+          schema: [{ fields: [{ key: "note", label: "Note", type: "text" }], id: "g", title: "G" }],
+          slot: "body",
+          title: "Body Section",
+          values: { note: "bio" },
+        },
+      ],
+      {
+        context: { entityId: "Alice", entityType: "character", page: "character" },
+        defaultSlot: "body",
+        preserveDeclaredSlot: true,
+      },
+    );
+
+    expect(CharacterEditorPage).toBeDefined();
+    expect(charDescriptors.map((item) => [item.id, item.slot])).toEqual([
+      ["plugin-section-demo-top-meta", "top-grid"],
+      ["plugin-section-demo-body-meta", "body"],
+    ]);
+
+    repoMocks.listPluginPageSections.mockImplementation(
+      async ({ entityId, locale }: { entityId?: string; locale?: string }) => [
+        {
+          canSave: true,
+          description: "",
+          i18n: { en: { title: "Draft Title EN" }, zh_CN: { title: "草稿标题" } },
+          id: "draft-sec",
+          navLabel: "Draft",
+          order: 1,
+          page: "character",
+          pluginId: "demo",
+          pluginVersion: "1.0.0",
+          renderer: "schema",
+          schema: [{ fields: [{ key: "greeting", label: "Greeting", type: "text" }], id: "g", title: "G" }],
+          slot: "body",
+          title: locale === "en" ? "Draft Title EN" : "草稿标题",
+          values: { greeting: `${entityId}:${locale}` },
+        },
+      ],
+    );
+
+    function SectionBodyWithEntity({ entityId }: { entityId: string }) {
+      const descriptors = usePluginPageSectionDescriptors(
+        { entityId, entityType: "character", extra: { tab: "main" }, page: "character" },
+        { context: { entityId, entityType: "character", page: "character" }, defaultSlot: "body" },
+      );
+      return <PageSectionHost ctx={{}} sections={descriptors} slot="body" />;
+    }
+
+    function Harness() {
+      const [language, setLanguage] = useState<FrontendLanguage>("zh_CN");
+      const [entityId, setEntityId] = useState("Alice");
+      return (
+        <I18nProvider language={language}>
+          <button onClick={() => setLanguage((prev) => (prev === "zh_CN" ? "en" : "zh_CN"))} type="button">
+            Toggle Lang
+          </button>
+          <button onClick={() => setEntityId("Bob")} type="button">
+            Switch Character
+          </button>
+          <SectionBodyWithEntity entityId={entityId} />
+        </I18nProvider>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <Harness />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    const input = (await screen.findByLabelText("Greeting")) as HTMLInputElement;
+    expect(input.value).toBe("Alice:zh_CN");
+
+    fireEvent.change(input, { target: { value: "unsaved user draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Toggle Lang" }));
+
+    await waitFor(() =>
+      expect(repoMocks.listPluginPageSections).toHaveBeenCalledWith(
+        expect.objectContaining({ entityId: "Alice", extra: { tab: "main" }, locale: "en" }),
+      ),
+    );
+    expect(await screen.findByText("Draft Title EN")).toBeInTheDocument();
+    expect((screen.getByLabelText("Greeting") as HTMLInputElement).value).toBe("unsaved user draft");
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch Character" }));
+    await waitFor(() => expect((screen.getByLabelText("Greeting") as HTMLInputElement).value).toBe("Bob:en"));
   });
 });

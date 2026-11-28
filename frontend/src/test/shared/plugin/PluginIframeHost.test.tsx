@@ -15,6 +15,7 @@ describe("PluginIframeHost", () => {
 
   afterEach(() => {
     document.documentElement.removeAttribute("data-density");
+    document.documentElement.removeAttribute("data-color-scheme");
   });
 
   it("embeds initial SDK params without losing tokens and syncs live updates via postMessage", async () => {
@@ -70,6 +71,34 @@ describe("PluginIframeHost", () => {
     });
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ __shinsekai: "plugin-host", type: "theme.change" }),
+      window.location.origin,
+    );
+
+    postMessage.mockClear();
+    await act(async () => {
+      document.documentElement.setAttribute("data-color-scheme", "dark");
+    });
+
+    expect(iframe.getAttribute("src")).toBe(initialSrc);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        __shinsekai: "plugin-host",
+        theme: expect.objectContaining({ colorScheme: "dark" }),
+        type: "theme.change",
+      }),
+      window.location.origin,
+    );
+
+    postMessage.mockClear();
+    await act(async () => {
+      document.documentElement.setAttribute("data-color-scheme", "light");
+    });
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        __shinsekai: "plugin-host",
+        theme: expect.objectContaining({ colorScheme: "light" }),
+        type: "theme.change",
+      }),
       window.location.origin,
     );
 

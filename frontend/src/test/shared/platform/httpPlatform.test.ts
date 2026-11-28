@@ -2230,7 +2230,10 @@ describe("http platform", () => {
           section: { id: "extra", pluginId: "demo" },
         }),
       )
-      .mockResolvedValueOnce(await mockJsonResponse({ id: "act", kind: "success", message: "ok", pluginId: "demo" }));
+      .mockResolvedValueOnce(await mockJsonResponse({ id: "act", kind: "success", message: "ok", pluginId: "demo" }))
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ kind: "success", message: "saved", section: { id: "legacy", pluginId: "demo" } }),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     const platform = createHttpPlatform("http://127.0.0.1:8787");
@@ -2251,6 +2254,9 @@ describe("http platform", () => {
         page: "characters",
       }),
     ).resolves.toMatchObject({ kind: "success" });
+    await expect(platform.plugins.savePageSectionValues("demo", "legacy", { enabled: false })).resolves.toMatchObject({
+      kind: "success",
+    });
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, "http://127.0.0.1:8787/api/plugins/sidebar-pages", expect.any(Object));
     expect(String(fetchMock.mock.calls[1][0])).toContain("/api/plugins/sections?");
@@ -2258,7 +2264,7 @@ describe("http platform", () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain("entityId=tpl-1");
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      "http://127.0.0.1:8787/api/plugins/demo/sections/extra/values",
+      "http://127.0.0.1:8787/api/plugins/demo/sections/templates/extra/values",
       expect.objectContaining({
         body: JSON.stringify({ context: { page: "templates" }, values: { enabled: true } }),
         method: "POST",
@@ -2266,7 +2272,7 @@ describe("http platform", () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
-      "http://127.0.0.1:8787/api/plugins/demo/sections/extra/actions/sync",
+      "http://127.0.0.1:8787/api/plugins/demo/sections/templates/extra/actions/sync",
       expect.objectContaining({
         body: JSON.stringify({ context: { page: "templates" }, values: { enabled: true } }),
         method: "POST",
@@ -2277,6 +2283,14 @@ describe("http platform", () => {
       "http://127.0.0.1:8787/api/plugins/demo/chat-ui/act/run",
       expect.objectContaining({
         body: JSON.stringify({ context: { entityId: "Alice", entityType: "character", page: "characters" } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/legacy/values",
+      expect.objectContaining({
+        body: JSON.stringify({ values: { enabled: false } }),
         method: "POST",
       }),
     );

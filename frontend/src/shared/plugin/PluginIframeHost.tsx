@@ -36,10 +36,12 @@ function readHostTheme(element: HTMLElement | null): HostThemeSnapshot {
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
       : false;
+  const attrScheme = root?.getAttribute("data-color-scheme")?.trim().toLowerCase() ?? "";
   const rawScheme =
     root && typeof getComputedStyle === "function" ? getComputedStyle(root).colorScheme.trim().toLowerCase() : "";
+  const resolvedScheme = attrScheme === "dark" || attrScheme === "light" ? attrScheme : rawScheme;
   const colorScheme: "dark" | "light" =
-    rawScheme === "dark" || rawScheme === "light" ? rawScheme : darkPreferred ? "dark" : "light";
+    resolvedScheme === "dark" || resolvedScheme === "light" ? resolvedScheme : darkPreferred ? "dark" : "light";
 
   const densitySource =
     element?.closest?.("[data-density]") ??
@@ -154,7 +156,10 @@ export function PluginIframeHost({
 
     const observer = typeof MutationObserver === "function" ? new MutationObserver(() => syncTheme()) : null;
     if (observer && typeof document !== "undefined") {
-      observer.observe(document.documentElement, { attributeFilter: ["style", "data-density"], attributes: true });
+      observer.observe(document.documentElement, {
+        attributeFilter: ["style", "data-color-scheme", "data-density"],
+        attributes: true,
+      });
       const densityNode = iframeRef.current?.closest?.("[data-density]") ?? document.querySelector("[data-density]");
       if (densityNode && densityNode !== document.documentElement) {
         observer.observe(densityNode, { attributeFilter: ["data-density"], attributes: true });

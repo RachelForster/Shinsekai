@@ -19,7 +19,12 @@ export function CharacterEditorPage() {
   const entityId = ctx.isCreating ? undefined : ctx.currentCharacterName || undefined;
   const pluginSections = usePluginPageSectionDescriptors<CharacterPageContext, CharacterSectionSlot>(
     { entityId, entityType: "character", page: "character" },
-    { context: { entityId, entityType: "character", page: "character" }, defaultSlot: "body", orderBase: 1000 },
+    {
+      context: { entityId, entityType: "character", page: "character" },
+      defaultSlot: "body",
+      orderBase: 1000,
+      preserveDeclaredSlot: true,
+    },
   );
   const allSections = useMemo(() => [...CHARACTER_EDITOR_SECTIONS, ...pluginSections], [pluginSections]);
   const navItems = useVisibleSectionNavItems(allSections, ctx);

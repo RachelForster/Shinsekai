@@ -122,7 +122,7 @@ def _normalize_callback_response(
 ) -> tuple[str, str, dict[str, str], list[str], dict[str, Any]]:
     if isinstance(result, Mapping):
         kind = str(result.get("kind") or default_kind).strip()
-        if kind not in {"error", "info", "success"}:
+        if kind not in {"error", "info", "success", "warning"}:
             kind = default_kind
         message = str(result.get("message") or "").strip()[:1000]
         i18n_message = _sanitized_i18n_message(result.get("i18nMessage"))
@@ -295,15 +295,36 @@ def _frontend_section_payloads(
     return rows
 
 
-def _find_section_contribution(plugin_id: str, section_id: str) -> Any | None:
+def _normalize_section_page(page: str | None) -> str:
+    raw = str(page or "").strip().lower()
+    return _SECTION_PAGE_ALIASES.get(raw, raw)
+
+
+def _find_section_contribution(
+    plugin_id: str,
+    section_id: str,
+    page: str | None = None,
+) -> Any | None:
     target_plugin = plugin_id.strip()
     target_section = section_id.strip()
-    for contribution in frontend_section_contributions():
-        if (
-            str(getattr(contribution, "plugin_id", "") or "").strip() == target_plugin
-            and str(getattr(contribution, "section_id", "") or "").strip() == target_section
-        ):
-            return contribution
+    target_page = _normalize_section_page(page)
+    matches = [
+        contribution
+        for contribution in frontend_section_contributions()
+        if str(getattr(contribution, "plugin_id", "") or "").strip() == target_plugin
+        and str(getattr(contribution, "section_id", "") or "").strip() == target_section
+    ]
+    if target_page:
+        for contribution in matches:
+            if _normalize_section_page(getattr(contribution, "page", "")) == target_page:
+                return contribution
+        return None
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        raise ValueError(
+            f"ambiguous plugin section {target_plugin}/{target_section}: page is required"
+        )
     return None
 
 
@@ -312,15 +333,18 @@ def _save_frontend_section_values(
     section_id: str,
     payload: Mapping[str, Any],
     state: Any = None,
+    *,
+    page: str | None = None,
 ) -> dict[str, Any]:
     with bind_bridge_state(state):
-        contribution = _find_section_contribution(plugin_id, section_id)
+        raw_ctx = payload.get("context") if isinstance(payload.get("context"), Mapping) else {}
+        requested_page = page or str(payload.get("page") or raw_ctx.get("page") or "")
+        contribution = _find_section_contribution(plugin_id, section_id, page=requested_page)
         if contribution is None:
             raise KeyError(f"plugin section not found: {plugin_id}/{section_id}")
         raw_values = payload.get("values", payload)
         if not isinstance(raw_values, Mapping):
             raise ValueError("values must be an object")
-        raw_ctx = payload.get("context") if isinstance(payload.get("context"), Mapping) else {}
         ctx = _build_section_context(
             str(getattr(contribution, "page", "") or ""),
             str(getattr(contribution, "slot", "body") or "body"),
@@ -352,15 +376,18 @@ def _run_frontend_section_action(
     action_id: str,
     payload: Mapping[str, Any],
     state: Any = None,
+    *,
+    page: str | None = None,
 ) -> dict[str, Any]:
     with bind_bridge_state(state):
-        contribution = _find_section_contribution(plugin_id, section_id)
+        raw_ctx = payload.get("context") if isinstance(payload.get("context"), Mapping) else {}
+        requested_page = page or str(payload.get("page") or raw_ctx.get("page") or "")
+        contribution = _find_section_contribution(plugin_id, section_id, page=requested_page)
         if contribution is None:
             raise KeyError(f"plugin section not found: {plugin_id}/{section_id}")
         raw_values = payload.get("values", {})
         if not isinstance(raw_values, Mapping):
             raise ValueError("values must be an object")
-        raw_ctx = payload.get("context") if isinstance(payload.get("context"), Mapping) else {}
         ctx = _build_section_context(
             str(getattr(contribution, "page", "") or ""),
             str(getattr(contribution, "slot", "body") or "body"),

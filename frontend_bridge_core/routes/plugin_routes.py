@@ -252,17 +252,20 @@ def _run_chat_ui_contribution(request: ApiRequest) -> JsonResponse:
 
 
 def _save_section_values(request: ApiRequest) -> JsonResponse:
+    page = request.params.get("page")
     return JsonResponse(
         _save_frontend_section_values(
             request.params["plugin_id"],
             request.params["section_id"],
             request.body,
             state=request.state,
+            **({"page": page} if page is not None else {}),
         )
     )
 
 
 def _run_section_action(request: ApiRequest) -> JsonResponse:
+    page = request.params.get("page")
     return JsonResponse(
         _run_frontend_section_action(
             request.params["plugin_id"],
@@ -270,6 +273,7 @@ def _run_section_action(request: ApiRequest) -> JsonResponse:
             request.params["action_id"],
             request.body,
             state=request.state,
+            **({"page": page} if page is not None else {}),
         )
     )
 
@@ -435,6 +439,18 @@ PLUGIN_ROUTES = (
         pattern="/api/plugins/{plugin_id}/chat-ui/{contribution_id}/run",
         handler=_run_chat_ui_contribution,
         name="plugins.chat_ui.run",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/plugins/{plugin_id}/sections/{page}/{section_id}/values",
+        handler=_save_section_values,
+        name="plugins.sections.page_values.save",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/plugins/{plugin_id}/sections/{page}/{section_id}/actions/{action_id}",
+        handler=_run_section_action,
+        name="plugins.sections.page_actions.run",
     ),
     Route(
         methods=frozenset({"POST"}),

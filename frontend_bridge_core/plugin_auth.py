@@ -60,6 +60,8 @@ _SELF_PLUGIN_POST_SUFFIXES = (
     re.compile(r"^/chat-ui/[^/]+/run$"),
     re.compile(r"^/sections/[^/]+/values$"),
     re.compile(r"^/sections/[^/]+/actions/[^/]+$"),
+    re.compile(r"^/sections/[^/]+/[^/]+/values$"),
+    re.compile(r"^/sections/[^/]+/[^/]+/actions/[^/]+$"),
 )
 
 

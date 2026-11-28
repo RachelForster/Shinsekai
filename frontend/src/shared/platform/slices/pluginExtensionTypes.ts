@@ -34,7 +34,7 @@ export interface PluginSidebarPageContribution {
 }
 
 export type PluginSectionPageId = "api" | "background" | "character" | "effect" | "system" | "template";
-export type PluginSectionSlotId = "main" | "sidebar";
+export type PluginSectionSlotId = "body" | "main" | "sidebar" | "top-grid";
 
 export interface PluginSectionQuery {
   entityId?: string;

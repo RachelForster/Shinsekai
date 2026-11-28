@@ -54,6 +54,8 @@ def test_plugin_route_contracts_remain_stable() -> None:
         ("POST", "/api/plugins/repo-tags"),
         ("POST", "/api/plugins/{plugin_id}/chat-ui/{contribution_id}/run"),
         ("POST", "/api/plugins/{plugin_id}/enabled"),
+        ("POST", "/api/plugins/{plugin_id}/sections/{page}/{section_id}/actions/{action_id}"),
+        ("POST", "/api/plugins/{plugin_id}/sections/{page}/{section_id}/values"),
         ("POST", "/api/plugins/{plugin_id}/sections/{section_id}/actions/{action_id}"),
         ("POST", "/api/plugins/{plugin_id}/sections/{section_id}/values"),
         ("POST", "/api/plugins/{plugin_id}/tools/{tool_name}/invoke"),

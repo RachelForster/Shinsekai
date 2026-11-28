@@ -1,12 +1,13 @@
 import { QueryClientContext, useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   listPluginPageSections,
   pluginPageSectionsQueryKey,
   runPluginSectionAction,
   savePluginSectionValues,
+  serializeSectionExtra,
 } from "../../entities/plugin/repository";
 import { useOptionalI18n } from "../i18n";
 import type { PluginActionRunContext, PluginConfigAction, PluginSectionContribution } from "../platform/types";
@@ -45,13 +46,33 @@ export function usePluginPageSections({
 }: UsePluginPageSectionsOptions): PluginSectionContribution[] {
   const { language } = useOptionalI18n();
   const hasApi = typeof listPluginPageSections === "function";
+  const extraKey =
+    typeof serializeSectionExtra === "function"
+      ? serializeSectionExtra(extra)
+      : extra && Object.keys(extra).length
+        ? JSON.stringify(extra)
+        : "";
   const queryKey =
     typeof pluginPageSectionsQueryKey === "function"
-      ? pluginPageSectionsQueryKey(page, entityType, entityId)
-      : ["plugins", "sections", page, entityType ?? "", entityId ?? ""];
+      ? pluginPageSectionsQueryKey(page, entityType, entityId, language, extra)
+      : (["plugins", "sections", page, entityType ?? "", entityId ?? "", language, extraKey] as const);
 
   const query = useQuery({
     enabled: enabled && hasApi && Boolean(page),
+    placeholderData: (previousData, previousQuery) => {
+      const prevKey = previousQuery?.queryKey;
+      if (!Array.isArray(prevKey) || prevKey.length < 7) {
+        return undefined;
+      }
+      return prevKey[0] === "plugins" &&
+        prevKey[1] === "sections" &&
+        prevKey[2] === page &&
+        prevKey[3] === (entityType ?? "") &&
+        prevKey[4] === (entityId ?? "") &&
+        prevKey[6] === extraKey
+        ? previousData
+        : undefined;
+    },
     queryFn: () => listPluginPageSections({ entityId, entityType, extra, locale: language, page }),
     queryKey,
     retry: false,
@@ -74,26 +95,41 @@ function SchemaPluginSection({
   const { language, t } = useOptionalI18n();
   const { showToast } = useOptionalToast();
   const formGroups = useMemo(() => pluginConfigGroupsToFormGroups(section.schema ?? []), [section.schema]);
-  const [draft, setDraft] = useState<PluginConfigDraft>(() => pluginConfigInitialValues(section));
+  const sectionIdentity = `${section.pluginId}\0${section.page}\0${section.id}\0${context?.entityType ?? ""}\0${context?.entityId ?? ""}`;
+  const serverValues = useMemo(() => pluginConfigInitialValues(section), [section]);
+  const serverSignature = useMemo(() => JSON.stringify(serverValues), [serverValues]);
+  const [draft, setDraft] = useState<PluginConfigDraft>(() => serverValues);
+  const [dirty, setDirty] = useState(false);
   const [pendingAction, setPendingAction] = useState<PluginConfigAction | null>(null);
+  const identityRef = useRef(sectionIdentity);
+  const serverSignatureRef = useRef(serverSignature);
 
   useEffect(() => {
-    setDraft(pluginConfigInitialValues(section));
-  }, [section]);
+    if (identityRef.current !== sectionIdentity) {
+      identityRef.current = sectionIdentity;
+      serverSignatureRef.current = serverSignature;
+      setDraft(serverValues);
+      setDirty(false);
+      return;
+    }
+    if (!dirty && serverSignatureRef.current !== serverSignature) {
+      serverSignatureRef.current = serverSignature;
+      setDraft(serverValues);
+    }
+  }, [dirty, sectionIdentity, serverSignature, serverValues]);
 
   const resolvedContext: PluginActionRunContext = {
     ...context,
     locale: context?.locale ?? language,
-    page: context?.page ?? section.page,
+    page: section.page || context?.page,
   };
-  const sectionQueryKey =
-    typeof pluginPageSectionsQueryKey === "function"
-      ? pluginPageSectionsQueryKey(
-          section.page,
-          resolvedContext.entityType ?? undefined,
-          resolvedContext.entityId ?? undefined,
-        )
-      : ["plugins", "sections", section.page];
+  const sectionQueryPrefix = [
+    "plugins",
+    "sections",
+    section.page,
+    resolvedContext.entityType ?? "",
+    resolvedContext.entityId ?? "",
+  ] as const;
 
   const saveMutation = useMutation({
     mutationFn: () => savePluginSectionValues(section.pluginId, section.id, draft, resolvedContext),
@@ -106,10 +142,13 @@ function SchemaPluginSection({
     },
     onSuccess(result) {
       if (result.section) {
-        setDraft(pluginConfigInitialValues(result.section));
+        const nextValues = pluginConfigInitialValues(result.section);
+        serverSignatureRef.current = JSON.stringify(nextValues);
+        setDraft(nextValues);
       }
+      setDirty(false);
       if (queryClient) {
-        void queryClient.invalidateQueries({ queryKey: sectionQueryKey });
+        void queryClient.invalidateQueries({ queryKey: sectionQueryPrefix });
         invalidatePluginRefreshTargets(queryClient, result.refresh);
       }
       const message = resolveLocalizedText(result.i18nMessage, language, result.message) || t("plugin.section.saved");
@@ -133,10 +172,13 @@ function SchemaPluginSection({
     },
     onSuccess(result) {
       if (result.section) {
-        setDraft(pluginConfigInitialValues(result.section));
+        const nextValues = pluginConfigInitialValues(result.section);
+        serverSignatureRef.current = JSON.stringify(nextValues);
+        setDraft(nextValues);
+        setDirty(false);
       }
       if (queryClient) {
-        void queryClient.invalidateQueries({ queryKey: sectionQueryKey });
+        void queryClient.invalidateQueries({ queryKey: sectionQueryPrefix });
         invalidatePluginRefreshTargets(queryClient, result.refresh);
       }
       const message = resolveLocalizedText(result.i18nMessage, language, result.message);
@@ -164,7 +206,16 @@ function SchemaPluginSection({
           {section.description ? <p className="section__description">{section.description}</p> : null}
         </div>
       </div>
-      {formGroups.length ? <SchemaDrivenForm groups={formGroups} onChange={setDraft} value={draft} /> : null}
+      {formGroups.length ? (
+        <SchemaDrivenForm
+          groups={formGroups}
+          onChange={(nextDraft) => {
+            setDraft(nextDraft);
+            setDirty(true);
+          }}
+          value={draft}
+        />
+      ) : null}
       {actions.length || canSave ? (
         <div className="plugin-section-card__footer">
           {actions.map((action) => (
@@ -273,16 +324,18 @@ export function toPageSectionDescriptors<TCtx, TSlot extends string = "body">(
   return sections.map((section, index) => {
     const id = pluginSectionDomId(section);
     const slot = options.preserveDeclaredSlot ? ((section.slot as TSlot) ?? options.defaultSlot) : options.defaultSlot;
+    const renderSection = ({ id: sectionId }: { id: string }) =>
+      section.renderer === "iframe" ? (
+        <IframePluginSection context={options.context} id={sectionId} section={section} />
+      ) : (
+        <SchemaPluginSection context={options.context} id={sectionId} section={section} />
+      );
     return {
-      Component: ({ id: sectionId }) =>
-        section.renderer === "iframe" ? (
-          <IframePluginSection context={options.context} id={sectionId} section={section} />
-        ) : (
-          <SchemaPluginSection context={options.context} id={sectionId} section={section} />
-        ),
+      Component: renderSection,
       id,
       navLabel: section.navLabel || section.title,
       order: orderBase + section.order * 10 + index,
+      render: renderSection,
       slot,
     };
   });
