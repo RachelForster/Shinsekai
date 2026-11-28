@@ -85,10 +85,16 @@ vi.mock("../../../entities/effect/repository", () => ({
   listEffects: () => mocks.listEffects(),
 }));
 
-vi.mock("../../../entities/plugin/repository", () => ({
-  listPluginSessionBehaviors: () => mocks.listPluginSessionBehaviors(),
-  pluginSessionBehaviorsQueryKey: ["plugins", "session-behaviors"],
-}));
+vi.mock("../../../entities/plugin/repository", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../entities/plugin/repository")>();
+  return {
+    ...actual,
+    listPluginPageSections: () => Promise.resolve([]),
+    listPluginSessionBehaviors: () => mocks.listPluginSessionBehaviors(),
+    listPluginSlotContributions: () => Promise.resolve([]),
+    pluginSessionBehaviorsQueryKey: ["plugins", "session-behaviors"],
+  };
+});
 
 vi.mock("../../../shared/desktop/chatWindow", () => ({
   showChatSurface: (...args: unknown[]) => mocks.showChatSurface(...args),
