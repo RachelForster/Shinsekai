@@ -170,6 +170,7 @@ export function createPluginsPreviewPlatform(): PluginsPlatform {
     },
     list: () => delay(plugins),
     listPageSections: () => Promise.resolve([]),
+    listSessionBehaviors: () => Promise.resolve([]),
     listSidebarPages: () => Promise.resolve([]),
     listSlotContributions: () =>
       delay(

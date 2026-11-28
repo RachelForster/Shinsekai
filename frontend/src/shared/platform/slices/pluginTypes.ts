@@ -387,6 +387,14 @@ export interface PluginUIDetail {
   plugin: PluginManifest;
 }
 
+export interface PluginSessionBehaviorContribution {
+  behaviorId: string;
+  defaultConfig: Record<string, unknown>;
+  description: string;
+  name: string;
+  pluginId: string;
+}
+
 export interface PluginConfigSaveResult {
   message: string;
   page: PluginUIPage;
@@ -415,6 +423,7 @@ export interface PluginsPlatform {
   getUi: (id: string) => Promise<PluginUIDetail>;
   list: () => Promise<PluginManifest[]>;
   listPageSections: (query: PluginSectionQuery) => Promise<PluginSectionContribution[]>;
+  listSessionBehaviors: () => Promise<PluginSessionBehaviorContribution[]>;
   listSidebarPages: () => Promise<PluginSidebarPageContribution[]>;
   listSlotContributions: () => Promise<PluginSlotContribution[]>;
   status: () => Promise<PluginLoadStatus>;

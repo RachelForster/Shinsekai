@@ -273,15 +273,41 @@ def test_dynamic_delete_routes_decode_names_and_do_not_require_bodies(
         "application.chat.conversation_library.update_conversation_character",
         lambda _state, name: invalidated.append(name),
     )
+    class _CharactersCatalog:
+        def __init__(self) -> None:
+            self.items = {
+                "alice": SimpleNamespace(id="alice", name="Alice A", sprite_prefix=""),
+            }
+
+        def get(self, char_id: str):
+            return self.items.get(char_id)
+
+        def get_by_name(self, name: str):
+            return next((c for c in self.items.values() if c.name == name), None)
+
+        def list_all(self):
+            return list(self.items.values())
+
+        def ensure_self_persona(self):
+            return None
+
+        def put(self, char_id: str, char):
+            self.items[char_id] = char
+
+        def delete(self, char_id: str) -> bool:
+            removed = self.items.pop(char_id, None)
+            if removed is None:
+                return False
+            deleted.append(("character", removed.name))
+            return True
+
+    catalog = _CharactersCatalog()
     state = SimpleNamespace(
         config_manager=SimpleNamespace(
-            get_character_by_name=lambda name: None if ("character", name) in deleted else SimpleNamespace(name=name)
+            get_character_by_name=catalog.get_by_name,
+            reload=lambda: None,
         ),
-        character_manager=SimpleNamespace(
-            delete_character=lambda name: (
-                deleted.append(("character", name)) or ("deleted", ["Remaining"])
-            )
-        ),
+        stores=SimpleNamespace(characters=catalog),
         background_manager=SimpleNamespace(
             delete_background=lambda name: (
                 deleted.append(("background", name)) or ("deleted", ["Remaining"])

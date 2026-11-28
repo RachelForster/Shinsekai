@@ -14,6 +14,7 @@ import type {
   PluginSectionActionResult,
   PluginSectionContribution,
   PluginSectionSaveResult,
+  PluginSessionBehaviorContribution,
   PluginSidebarPageContribution,
   PluginSlotActionResult,
   PluginSlotContribution,
@@ -68,6 +69,12 @@ export function createPluginsHttpPlatform(transport: HttpTransport): PluginsPlat
         `/api/plugins/sections?${search.toString()}`,
       );
       return Array.isArray(data.sections) ? data.sections : [];
+    },
+    async listSessionBehaviors() {
+      const result = await requestJson<{ behaviors?: PluginSessionBehaviorContribution[] }>(
+        "/api/plugins/session-behaviors",
+      );
+      return Array.isArray(result?.behaviors) ? result.behaviors : [];
     },
     listSidebarPages: async () => {
       const data = await requestJson<{ pages?: PluginSidebarPageContribution[] }>("/api/plugins/sidebar-pages");
