@@ -225,9 +225,12 @@ def test_frontend_bridge_wires_registry_adapter_bindings() -> None:
     import ast
     from pathlib import Path
 
-    source = (Path(__file__).resolve().parents[3] / "frontend_bridge.py").read_text(
-        encoding="utf-8"
-    )
+    source = (
+        Path(__file__).resolve().parents[3]
+        / "application"
+        / "runtime"
+        / "bridge_bootstrap.py"
+    ).read_text(encoding="utf-8")
     tree = ast.parse(source)
     called_names = {
         node.func.id
@@ -270,9 +273,12 @@ def test_frontend_bridge_wires_dialog_format_bindings() -> None:
     import ast
     from pathlib import Path
 
-    source = (Path(__file__).resolve().parents[3] / "frontend_bridge.py").read_text(
-        encoding="utf-8"
-    )
+    source = (
+        Path(__file__).resolve().parents[3]
+        / "application"
+        / "runtime"
+        / "bridge_bootstrap.py"
+    ).read_text(encoding="utf-8")
     tree = ast.parse(source)
     called_names = {
         node.func.id
