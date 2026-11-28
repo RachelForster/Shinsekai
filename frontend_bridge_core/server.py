@@ -5,17 +5,15 @@ from __future__ import annotations
 import contextlib
 import os
 import secrets
+from collections.abc import Callable
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
-from application.characters.import_recovery import recover_model_imports
-from application.runtime.bridge_bootstrap import (
-    activate_bridge_process_registry,
-    create_bridge_state,
+from application.runtime.bridge_lifecycle import (
+    prepare_bridge_application,
+    start_bridge_runtime_services,
 )
-from application.story.generation_recovery import recover_story_generations
-from config.mirror_env import apply_mirror_environment_from_system_config
-from config.network_proxy import apply_network_proxy_environment_from_system_config
 from frontend_bridge_core.chat_stream import ChatStreamService
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.static import _schedule_browser_open
@@ -42,44 +40,42 @@ def run(
     parent_pid: int | None = None,
     app_root: str | None = None,
     auth_token: str | None = None,
+    *,
+    prepare_app: Callable[..., Any] = prepare_bridge_application,
+    start_plugins: Callable[[Any, Any], Any] = start_plugin_loader,
+    start_app_services: Callable[..., None] = start_bridge_runtime_services,
+    shutdown_app: Callable[[str], None] = shutdown_bridge_runtime,
 ) -> None:
     restart_debug_log(
         f"run start host={host} port={port} project_root={project_root or ''} "
         f"app_root={app_root or ''} frontend_dist={frontend_dist or ''} parent_pid={parent_pid or 0}"
     )
-    install_bridge_signal_handlers(shutdown=shutdown_bridge_runtime)
+    install_bridge_signal_handlers(shutdown=shutdown_app)
     start_parent_watchdog(
         parent_pid,
         on_parent_loss=lambda detail: exit_bridge_after_parent_loss(
-            detail, shutdown=shutdown_bridge_runtime
+            detail, shutdown=shutdown_app
         ),
     )
     _repo_root_value, resolved_frontend_dist, resolved_app_root = (
         configure_runtime_context(project_root, frontend_dist, app_root)
     )
     resolved_project_root = os.environ["EASYAI_PROJECT_ROOT"]
-    activate_bridge_process_registry(resolved_project_root)
     configure_logging("frontend-bridge", project_root=Path(resolved_project_root))
     logger = get_logger(__name__)
-
-    apply_network_proxy_environment_from_system_config()
-    apply_mirror_environment_from_system_config()
-    os.environ["SHINSEKAI_MEMORY_SERVICE_OWNER"] = "1"
-    os.environ["SHINSEKAI_KNOWLEDGE_SERVICE_OWNER"] = "1"
 
     bridge_auth_token = (
         str(auth_token or "").strip()
         or os.environ.get("SHINSEKAI_BRIDGE_AUTH_TOKEN", "").strip()
         or secrets.token_urlsafe(32)
     )
-    state = create_bridge_state(
+    state = prepare_app(
         resolved_project_root,
         frontend_dist=resolved_frontend_dist,
         app_root=resolved_app_root,
         auth_token=bridge_auth_token,
     )
     set_bridge_state(state)
-    recover_model_imports(state)
 
     state.chat_stream = ChatStreamService(
         host=host, bridge_port=port, auth_token=bridge_auth_token
@@ -109,8 +105,7 @@ def run(
     restart_debug_log(
         f"server listening host={host} port={port} frontend_dist={resolved_frontend_dist}"
     )
-    start_plugin_loader(state, logger)
-    recover_story_generations(state)
+    start_plugins(state, logger)
     logger.info(
         "Frontend bridge listening",
         extra={"event": "http.server.started", "host": host, "port": port},
@@ -140,9 +135,9 @@ def run(
         )
     restart_debug_log("serve_forever enter")
     try:
-        state.services.start_agent(
-            state.config_manager,
-            tools=build_bridge_http_tools(
+        start_app_services(
+            state,
+            agent_tools=build_bridge_http_tools(
                 str(server.server_address[0]),
                 int(server.server_address[1]),
                 bridge_auth_token,
@@ -153,9 +148,5 @@ def run(
         restart_debug_log("serve_forever exit")
         with contextlib.suppress(Exception):
             server.server_close()
-        generation_service = getattr(state, "story_generation_service", None)
-        recovery = getattr(generation_service, "_recovery", None)
-        if recovery is not None:
-            recovery.stop()
-        shutdown_bridge_runtime("server exit")
+        shutdown_app("server exit")
         set_bridge_state(None)

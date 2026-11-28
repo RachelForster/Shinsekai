@@ -16,6 +16,7 @@ def test_frontend_bridge_entrypoint_and_extracted_modules_stay_compact() -> None
     assert entrypoint_lines <= 150, f"frontend_bridge.py grew to {entrypoint_lines} lines"
 
     extracted = (
+        "application/runtime/bridge_lifecycle.py",
         "application/runtime/requirements_check.py",
         "application/runtime/bridge_bootstrap.py",
         "frontend_bridge_core/runtime_context.py",
@@ -58,7 +59,7 @@ def test_agent_dir_uses_storage_layout_and_has_no_hardcode_in_bridge(tmp_path, m
 def test_start_plugin_loader_binds_load_bridge_plugins_signature(monkeypatch) -> None:
     import inspect
     import threading
-    from application.runtime import bridge_bootstrap, state as runtime_state
+    from application.runtime import bridge_bootstrap, bridge_lifecycle, state as runtime_state
     from frontend_bridge_core import lifecycle
 
     done = threading.Event()
@@ -75,7 +76,7 @@ def test_start_plugin_loader_binds_load_bridge_plugins_signature(monkeypatch) ->
         if status in {"ready", "error"}:
             done.set()
 
-    monkeypatch.setattr(lifecycle.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(bridge_lifecycle.time, "sleep", lambda _seconds: None)
     monkeypatch.setattr(runtime_state, "set_plugin_load_status", track_status)
     monkeypatch.setattr(bridge_bootstrap, "load_bridge_plugins", fake_load_bridge_plugins)
 
@@ -92,3 +93,34 @@ def test_start_plugin_loader_binds_load_bridge_plugins_signature(monkeypatch) ->
         "on_perception",
         "on_ui_event",
     }
+
+
+def test_bridge_transport_lifecycle_delegates_application_orchestration() -> None:
+    import ast
+
+    forbidden_prefixes = (
+        "application.characters",
+        "application.chat",
+        "application.knowledge",
+        "application.memory",
+        "application.perception",
+        "application.runtime.bridge_bootstrap",
+        "application.runtime.state",
+        "application.runtime.tasks",
+        "application.story",
+        "sdk.process_guard",
+    )
+    for relative in ("frontend_bridge_core/lifecycle.py", "frontend_bridge_core/server.py"):
+        source = (REPO_ROOT / relative).read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=relative)
+        imported: list[str] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.append(node.module)
+        assert "application.runtime.bridge_lifecycle" in imported, relative
+        for target in imported:
+            assert not any(
+                target == prefix or target.startswith(f"{prefix}.") for prefix in forbidden_prefixes
+            ), f"{relative} should delegate {target} via application.runtime.bridge_lifecycle"
