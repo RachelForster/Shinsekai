@@ -337,6 +337,8 @@ describe("entity repositories", () => {
         delete: vi.fn().mockResolvedValue(undefined),
         deleteAllSprites: vi.fn().mockResolvedValue(character),
         deleteMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
+        deleteMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
+        exportMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, text: "" }),
         pinMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         awakenMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         deleteSprite: vi.fn().mockResolvedValue(character),
@@ -430,6 +432,9 @@ describe("entity repositories", () => {
     await characters.searchCharacterMemories({ name: "Nanami", query: "tea" });
     await characters.rememberCharacterMemory("Nanami", "likes tea");
     await characters.deleteCharacterMemory("Nanami", "memory-1");
+    await characters.deleteCharacterMemories("Nanami", ["memory-1", "memory-2"]);
+    await characters.exportCharacterMemories({ name: "Nanami", memoryIds: ["memory-1"] });
+    await characters.listCharacterMemories("Nanami", { offset: 200, limit: 200 });
     const historyFile = new File(["User: hello"], "history.json");
     await characters.previewCharacterMemoryImport("Nanami", [historyFile]);
     await characters.importCharacterMemories("Nanami", [historyFile]);
@@ -444,6 +449,9 @@ describe("entity repositories", () => {
     await characters.autoLabelCharacterSprites("Nanami");
 
     expect(platform.backgrounds.save).toHaveBeenCalledWith(background, "Old Room");
+    expect(platform.characters.deleteMemories).toHaveBeenCalledWith("Nanami", ["memory-1", "memory-2"]);
+    expect(platform.characters.exportMemories).toHaveBeenCalledWith({ name: "Nanami", memoryIds: ["memory-1"] });
+    expect(platform.characters.listMemories).toHaveBeenCalledWith("Nanami", { offset: 200, limit: 200 });
     expect(platform.backgrounds.autoLabelImages).toHaveBeenCalledWith("Room", undefined);
     expect(platform.backgrounds.deleteImage).toHaveBeenCalledWith("Room", 1);
     expect(platform.backgrounds.uploadImages).toHaveBeenCalledWith({
@@ -555,6 +563,7 @@ describe("entity repositories", () => {
         getUi: vi.fn().mockResolvedValue({ pages: [], pluginId: "core-tools" }),
         install: vi.fn().mockResolvedValue({ id: "core-tools" }),
         list: vi.fn().mockResolvedValue([]),
+        listSessionBehaviors: vi.fn().mockResolvedValue([]),
         listSlotContributions: vi.fn().mockResolvedValue([]),
         status: vi.fn().mockResolvedValue({ status: "ready" }),
         repoTags: vi.fn().mockResolvedValue(["v0.1.0"]),
@@ -718,6 +727,7 @@ describe("entity repositories", () => {
     await plugin.runAppUpdate({ refKind: "tag", tagName: "v0.1.0" }, taskOptions);
     await plugin.installPlugin({ source: "repo", tagName: "v0.1.0" }, taskOptions);
     await plugin.listPluginSlotContributions();
+    await plugin.listPluginSessionBehaviors();
     await plugin.runPluginSlotContribution("core-tools", "demo");
     await plugin.setPluginEnabled("core-tools", false);
     await plugin.uninstallPlugin("core-tools");
@@ -751,6 +761,7 @@ describe("entity repositories", () => {
     expect(platform.logs.import).toHaveBeenCalledWith(["/tmp/shinsekai.log"]);
     expect(platform.logs.import).toHaveBeenCalledTimes(2);
     expect(platform.plugins.status).toHaveBeenCalledTimes(1);
+    expect(platform.plugins.listSessionBehaviors).toHaveBeenCalledTimes(1);
     expect(platform.plugins.appUpdateRun).toHaveBeenCalledWith({ refKind: "tag", tagName: "v0.1.0" }, taskOptions);
     expect(platform.plugins.install).toHaveBeenCalledWith({ source: "repo", tagName: "v0.1.0" }, taskOptions);
     expect(platform.mcp.previewTools).toHaveBeenCalledWith(sampleMcpConfig, taskOptions);
