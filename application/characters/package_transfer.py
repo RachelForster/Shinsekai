@@ -1,0 +1,101 @@
+"""Character archive import and export operations."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from application.runtime.state import _jsonify
+
+
+@dataclass(frozen=True, slots=True)
+class CharacterExportResult:
+    """Transport-neutral reference to an exported character package."""
+
+    path: str
+
+
+def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    files = use_case._files(payload.get("paths") or [])
+    from core.packaging.character_package import stage_character_package_import
+    from core.packaging.zip_io import rollback_staged_assets
+    from tools import file_util
+
+    stores = getattr(use_case._state, "stores", None)
+    project_root = use_case._resource_paths.project_root
+    default_data = Path("./data")
+    sprite_dir = (
+        Path(file_util.SPRITE_DIR)
+        if file_util.SPRITE_DIR != default_data / "sprite"
+        else (stores.layout.media_dir("sprite") if stores is not None else project_root / "data" / "sprite")
+    )
+    speech_dir = (
+        Path(file_util.SPEECH_DIR)
+        if file_util.SPEECH_DIR != default_data / "speech"
+        else (stores.layout.media_dir("speech") if stores is not None else project_root / "data" / "speech")
+    )
+    model_dir = (
+        Path(file_util.MODEL_DIR)
+        if file_util.MODEL_DIR != default_data / "models"
+        else (stores.layout.media_dir("models") if stores is not None else project_root / "data" / "models")
+    )
+
+    existing_source = (
+        stores.characters.list_all()
+        if stores is not None
+        else (getattr(getattr(use_case._state.config_manager, "config", None), "characters", None) or ())
+    )
+    existing_names = {c.name for c in existing_source if getattr(c, "name", "")}
+    existing_prefixes = {c.sprite_prefix for c in existing_source if getattr(c, "sprite_prefix", "")}
+
+    imported = []
+    created_dirs: list[Path] = []
+    committed = False
+    try:
+        for item in files:
+            staged = stage_character_package_import(
+                item.name,
+                existing_names=existing_names,
+                existing_prefixes=existing_prefixes,
+                sprite_dir=sprite_dir,
+                speech_dir=speech_dir,
+                model_dir=model_dir,
+                cwd_base=Path.cwd(),
+            )
+            created_dirs.extend(staged.created_dirs)
+            imported.extend(staged.characters)
+            for char in staged.characters:
+                existing_names.add(char.name)
+                existing_prefixes.add(char.sprite_prefix)
+
+        if stores is not None:
+            with stores.main_db.atomic():
+                for char in imported:
+                    stores.characters.put(char.id, char)
+            committed = True
+            use_case._refresh_characters_catalog()
+        else:
+            chars = getattr(use_case._state.config_manager.config, "characters", None)
+            if isinstance(chars, list):
+                chars.extend(imported)
+            use_case._state.config_manager.save_characters_config()
+            committed = True
+            use_case._refresh_characters_catalog()
+        return [_jsonify(char) for char in imported]
+    except BaseException:
+        if not committed:
+            rollback_staged_assets(created_dirs)
+        raise
+
+
+def export_character_package_asset(
+    use_case: Any, payload: dict[str, Any]
+) -> CharacterExportResult:
+    name = str(payload.get("name") or "")
+    character = use_case._character(name)
+    from tools.file_util import export_character
+
+    output, relative = use_case._resource_paths.export_target(name, ".char")
+    export_character([character], output.as_posix(), open_folder=False)
+    return CharacterExportResult(path=relative)

@@ -31,6 +31,7 @@ export type {
   PluginSectionQuery,
   PluginSectionSaveResult,
   PluginSectionSlotId,
+  PluginSessionBehaviorContribution,
   PluginSidebarPageContribution,
   PluginSidebarPageI18n,
   PluginSubmissionClipboardResult,

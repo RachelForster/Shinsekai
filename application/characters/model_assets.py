@@ -17,11 +17,7 @@ from sdk.path_utils import safe_child_path
 
 
 def _save_avatar_bank(use_case, name: str, kind: str, bank: ModelSprites, *, activate: bool = False) -> None:
-    target = use_case._catalog_target() if hasattr(use_case, "_catalog_target") else None
-    if target is not None:
-        save_character_avatar_bank(target, name, kind, bank, activate=activate)
-    else:
-        use_case._state.character_manager.save_avatar_bank(name, kind, bank, activate=activate)
+    save_character_avatar_bank(use_case._persistence_target(), name, kind, bank, activate=activate)
 
 
 def import_model_states(use_case, body: dict) -> dict:
