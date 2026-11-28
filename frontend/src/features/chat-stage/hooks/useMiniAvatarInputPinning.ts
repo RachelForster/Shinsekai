@@ -4,9 +4,11 @@ interface UseMiniAvatarInputPinningOptions {
   attachmentCount: number;
   hasActiveShortcut: boolean;
   inputDisabled: boolean;
+  inputValue: string;
   locked: boolean;
   onClosePlusMenu: () => void;
   onInputPinnedChange?: (pinned: boolean) => void;
+  previousMessages: string[];
   shortcutDisabled: boolean;
 }
 
@@ -14,13 +16,17 @@ export function useMiniAvatarInputPinning({
   attachmentCount,
   hasActiveShortcut,
   inputDisabled,
+  inputValue,
   locked,
   onClosePlusMenu,
   onInputPinnedChange,
+  previousMessages,
   shortcutDisabled,
 }: UseMiniAvatarInputPinningOptions) {
   const [inputPinned, setInputPinned] = useState(false);
 
+  const historyIndexRef = useRef(-1);
+  const inputActivityRef = useRef("");
   const pickingAttachmentTimerRef = useRef<number | null>(null);
   const windowFocusCleanupRef = useRef<(() => void) | null>(null);
   const pickingAttachmentRef = useRef(false);
@@ -56,6 +62,16 @@ export function useMiniAvatarInputPinning({
   useEffect(() => {
     onInputPinnedChange?.(inputPinned);
   }, [inputPinned, onInputPinnedChange]);
+
+  useEffect(() => {
+    if (!inputValue.trim()) {
+      inputActivityRef.current = "false:false";
+    }
+  }, [inputValue]);
+
+  useEffect(() => {
+    historyIndexRef.current = -1;
+  }, [previousMessages]);
 
   useEffect(
     () => () => {
@@ -213,6 +229,8 @@ export function useMiniAvatarInputPinning({
     chatButtonRef,
     focusInputSoon,
     handleInputBarBlur,
+    historyIndexRef,
+    inputActivityRef,
     inputBarRef,
     inputPinned,
     inputRef,

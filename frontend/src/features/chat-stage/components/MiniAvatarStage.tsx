@@ -174,6 +174,8 @@ export function MiniAvatarStage({
     chatButtonRef,
     focusInputSoon,
     handleInputBarBlur,
+    historyIndexRef,
+    inputActivityRef,
     inputBarRef,
     inputPinned,
     inputRef,
@@ -186,9 +188,11 @@ export function MiniAvatarStage({
     attachmentCount: attachments.length,
     hasActiveShortcut: Boolean(normalizeMiniInputShortcut(miniInputShortcut, "")),
     inputDisabled,
+    inputValue,
     locked,
     onClosePlusMenu: closePlusMenu,
     onInputPinnedChange,
+    previousMessages,
     shortcutDisabled,
   });
 
@@ -404,6 +408,8 @@ export function MiniAvatarStage({
             attachments={attachments}
             batchEnabled={batchEnabled}
             focusInputSoon={focusInputSoon}
+            historyIndexRef={historyIndexRef}
+            inputActivityRef={inputActivityRef}
             inputBarRef={inputBarRef}
             inputDisabled={inputDisabled}
             inputPinned={inputPinned}

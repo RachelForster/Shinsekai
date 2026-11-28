@@ -1,4 +1,4 @@
-import { useEffect, useRef, type DragEvent, type FocusEvent, type RefObject } from "react";
+import type { DragEvent, FocusEvent, MutableRefObject, RefObject } from "react";
 import { Send, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
@@ -10,6 +10,8 @@ interface MiniAvatarInputBarProps {
   attachments: ChatAttachmentInput[];
   batchEnabled: boolean;
   focusInputSoon: () => void;
+  historyIndexRef: MutableRefObject<number>;
+  inputActivityRef: MutableRefObject<string>;
   inputBarRef: RefObject<HTMLDivElement>;
   inputDisabled: boolean;
   inputPinned: boolean;
@@ -36,6 +38,8 @@ export function MiniAvatarInputBar({
   attachments,
   batchEnabled,
   focusInputSoon,
+  historyIndexRef,
+  inputActivityRef,
   inputBarRef,
   inputDisabled,
   inputPinned,
@@ -57,18 +61,6 @@ export function MiniAvatarInputBar({
   submitDisabled,
 }: MiniAvatarInputBarProps) {
   const { t } = useI18n();
-  const historyIndexRef = useRef(-1);
-  const inputActivityRef = useRef("");
-
-  useEffect(() => {
-    if (!inputValue.trim()) {
-      inputActivityRef.current = "false:false";
-    }
-  }, [inputValue]);
-
-  useEffect(() => {
-    historyIndexRef.current = -1;
-  }, [previousMessages]);
 
   const reportInputActivity = (nextValue: string, composing: boolean) => {
     if (!batchEnabled) {
