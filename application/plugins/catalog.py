@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from sdk.path_utils import safe_project_path
+from sdk.host.path_utils import safe_project_path
 from sdk.ui_extensions import PLUGIN_ACTION_SLOTS
 
 

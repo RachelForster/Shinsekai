@@ -4,7 +4,7 @@ from pathlib import Path
 
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import indexed_state_files
-from sdk.path_utils import is_portable_relative_path, safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import is_portable_relative_path, safe_child_path, safe_existing_file_path
 
 
 def model_file(state, model_path: str, relative_path: str) -> Path:

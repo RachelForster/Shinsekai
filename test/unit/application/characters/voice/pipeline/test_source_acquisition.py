@@ -35,7 +35,7 @@ def test_acquire_voice_sources_blocks_loopback_private_and_non_http_urls(monkeyp
 
     # Also reject hostnames resolving to private IPs and redirects to loopback before connecting
     monkeypatch.setattr(
-        "sdk.url_safety.socket.getaddrinfo",
+        "sdk.host.url_safety.socket.getaddrinfo",
         lambda host, port, *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.12", port or 80))]
         if host == "rebind.example.com"
         else _public_addrinfo(host, port),
@@ -75,7 +75,7 @@ def test_extract_audio_with_yt_dlp_enforces_redirect_policy_and_strict_bilibili_
     dest = tmp_path / "dest"
     dest.mkdir()
 
-    monkeypatch.setattr("sdk.url_safety.socket.getaddrinfo", _public_addrinfo)
+    monkeypatch.setattr("sdk.host.url_safety.socket.getaddrinfo", _public_addrinfo)
     monkeypatch.setattr(
         "requests.Session.get",
         lambda self, url, *a, **kw: SimpleNamespace(

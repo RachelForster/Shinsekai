@@ -6,7 +6,7 @@ from application.characters.management import CharacterUseCase
 from core.media.asset_import import PENDING_MARKER, recover_asset_batches
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import indexed_state_files
-from sdk.path_utils import safe_child_path, safe_existing_path
+from sdk.host.path_utils import safe_child_path, safe_existing_path
 
 
 def recover_model_imports(state) -> None:

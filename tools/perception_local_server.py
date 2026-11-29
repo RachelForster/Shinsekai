@@ -361,7 +361,7 @@ class _GgufRuntime:
         self.base_url = f"http://127.0.0.1:{port}"
         executable, model, mmproj = files
         try:
-            from sdk.process_guard import (
+            from sdk.host.process_guard import (
                 get_process_registry as _get_process_registry,
                 subprocess_isolation_kwargs as _isolation_kwargs,
             )
@@ -433,7 +433,7 @@ class _GgufRuntime:
 
     def close(self) -> None:
         try:
-            from sdk.process_guard import get_process_registry as _get_process_registry
+            from sdk.host.process_guard import get_process_registry as _get_process_registry
         except ImportError:
             _get_process_registry = None
         if _get_process_registry is not None:

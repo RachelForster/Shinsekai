@@ -40,7 +40,7 @@ from core.storage.migrations.self_persona_migration import (
 from core.storage.sqlite_engine import SqliteEngine, SqliteMigration
 from core.storage.stores.conversation_store import ConversationRecord
 from sdk.adapters.storage import BackendStatus
-from sdk.file_io import durable_mkdir
+from sdk.host.file_io import durable_mkdir
 
 logger = logging.getLogger(__name__)
 
@@ -875,7 +875,7 @@ class LegacyDataMigrator:
 
     @staticmethod
     def _atomic_write_yaml(target: Path, payload: dict[str, Any]) -> None:
-        from sdk.file_io import durable_rename
+        from sdk.host.file_io import durable_rename
         import tempfile
 
         durable_mkdir(target.parent)

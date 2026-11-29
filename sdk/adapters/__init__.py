@@ -51,7 +51,7 @@ from sdk.adapters.storage import (
     ReadableDocument,
     UnitOfWork,
 )
-from sdk.llm_response import ChatResponse, ResponseCodec, ResponseDelta
+from sdk.adapters.llm_response import ChatResponse, ResponseCodec, ResponseDelta
 from sdk.adapters.t2i import T2IAdapter
 from sdk.adapters.tts import TTSAdapter
 from sdk.adapters.vision import (

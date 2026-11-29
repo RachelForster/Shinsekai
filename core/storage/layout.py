@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-from sdk.path_utils import (
+from sdk.host.path_utils import (
     is_portable_relative_path,
     reject_control_chars,
     resolve_regular_path,

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from i18n import tr
-from sdk.path_utils import reject_control_chars, safe_existing_path
+from sdk.host.path_utils import reject_control_chars, safe_existing_path
 
 
 def _local_input_roots() -> tuple[Path, ...]:

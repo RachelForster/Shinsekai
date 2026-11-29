@@ -10,7 +10,7 @@ import shutil
 import tempfile
 import zipfile
 
-from sdk.path_utils import safe_child_path
+from sdk.host.path_utils import safe_child_path
 
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 

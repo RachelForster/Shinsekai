@@ -24,8 +24,8 @@ from application.characters.voice.pipeline.yt_dlp_extractor import (
     extract_audio_with_yt_dlp,
 )
 from application.media.resource_paths import MediaResourcePaths
-from sdk.path_utils import safe_existing_path
-from sdk.url_safety import open_public_http_stream, validate_public_http_url
+from sdk.host.path_utils import safe_existing_path
+from sdk.host.url_safety import open_public_http_stream, validate_public_http_url
 
 
 _URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")

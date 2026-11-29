@@ -23,8 +23,8 @@ from application.story.generation import (
 from application.story.library import _read_project, supports_graph_editing
 from application.story.project_loader import StoryProjectLoader
 from application.story.selection import generation_selection
-from sdk.path_utils import safe_child_path, safe_existing_file_path
-from sdk.file_io import durable_rename as _durable_rename
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.file_io import durable_rename as _durable_rename
 
 
 def _hash(source: dict) -> str:

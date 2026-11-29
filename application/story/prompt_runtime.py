@@ -32,7 +32,7 @@ from core.chat_history.storage import chat_history_session_dir
 from core.chat_history.text import parse_assistant_dialog_content
 from core.story import AdvanceStoryTurn, StoryCompiler, StoryRuntime
 from sdk.hooks import BeforeChatContext, MessageAddedContext, PluginHookDispatcher
-from sdk.path_utils import safe_existing_path
+from sdk.host.path_utils import safe_existing_path
 from .generation import _adapter_text_content, _parse_json_mapping
 from .persistence import (
     JsonGlobalStoryProgressStore,

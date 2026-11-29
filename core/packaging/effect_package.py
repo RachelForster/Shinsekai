@@ -29,7 +29,7 @@ from core.packaging.zip_io import (
     safe_extract_zip,
     write_directory_zip,
 )
-from sdk.path_utils import safe_child_path, safe_existing_file_path, safe_filename
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path, safe_filename
 from i18n import tr
 
 RESERVED_EFFECT_PACKAGE_FIELDS = frozenset({"id"})

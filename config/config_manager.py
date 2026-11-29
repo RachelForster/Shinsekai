@@ -41,7 +41,7 @@ from config.tts_provider_config import (
     normalize_tts_provider,
     tts_server_url_or_default,
 )
-from sdk.file_io import durable_mkdir, durable_rename
+from sdk.host.file_io import durable_mkdir, durable_rename
 
 
 def character_name_key(name: str) -> str:

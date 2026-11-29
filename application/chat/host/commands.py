@@ -16,7 +16,7 @@ from core.media.chat_attachments import (
     chat_attachment_display_text,
 )
 from core.story import SelectChoice
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 from application.chat.host.ports import HistoryPort, StorySelectionPort
 
 

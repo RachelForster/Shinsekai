@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from sdk.path_utils import resolve_regular_path
+from sdk.host.path_utils import resolve_regular_path
 
 __all__ = [
     "SDK_ASSET_PATHS",

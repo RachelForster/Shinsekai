@@ -10,7 +10,7 @@ from typing import Any
 import yaml
 
 from config.models.mcp_settings import McpConfig
-from sdk.file_io import durable_mkdir, durable_rename
+from sdk.host.file_io import durable_mkdir, durable_rename
 
 DEFAULT_MCP_CONFIG_PATH = Path("data/config/mcp.yaml")
 

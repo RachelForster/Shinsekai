@@ -27,7 +27,7 @@ from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.adapters.llm import LLMAdapter
 from ai.llm.formats import resolve_dialog_format
 from sdk.hooks import PluginHookDispatcher
-from sdk.llm_runtime import get_llm_host_runtime
+from sdk.host.llm_runtime import get_llm_host_runtime
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)

@@ -13,7 +13,7 @@ from core.chat_history.storage import (
     chat_history_session_dir,
 )
 from core.story import StoryCompiler, StoryRuntime
-from sdk.path_utils import safe_existing_path
+from sdk.host.path_utils import safe_existing_path
 
 from .persistence import JsonGlobalStoryProgressStore, JsonStorySessionRepository
 from .project_loader import load_story_project

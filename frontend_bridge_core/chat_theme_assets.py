@@ -21,8 +21,8 @@ from frontend_bridge_core.chat_themes import (
 )
 from frontend_bridge_core.i18n_helpers import bridge_error
 from sdk.chat_ui_theme import ASSETS_DIR, MANIFEST_NAME, classify_asset_kind, pack_theme
-from sdk.file_io import durable_mkdir, durable_rename
-from sdk.path_utils import (
+from sdk.host.file_io import durable_mkdir, durable_rename
+from sdk.host.path_utils import (
     is_portable_relative_path,
     safe_child_path,
     safe_existing_file_path,

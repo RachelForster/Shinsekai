@@ -6,7 +6,7 @@ import logging
 import threading
 from typing import Any
 
-from sdk.process_guard import get_process_registry
+from sdk.host.process_guard import get_process_registry
 
 logger = logging.getLogger(__name__)
 _SHUTDOWN_LOCK = threading.Lock()

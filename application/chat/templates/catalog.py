@@ -11,7 +11,7 @@ from ai.llm.template_generator import (
 from application.chat.dialog_formats import normalize_output_format
 from application.runtime.state import BridgeState
 from config.config_manager import character_name_key
-from sdk.path_utils import safe_child_path, safe_filename
+from sdk.host.path_utils import safe_child_path, safe_filename
 
 from .runtime import _compose_for_llm
 from .serialization import (
