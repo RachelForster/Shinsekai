@@ -9,6 +9,11 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.chat_start_timeout": "チャットセッションの起動がタイムアウトしました。",
   "error.chat_template_missing":
     "利用可能なテンプレート（.txt）が見つかりません。テンプレートページで生成・保存してください。",
+  "error.chat_theme_ai_failed": "AI テーマ生成に失敗しました：{reason}",
+  "error.chat_theme_ai_invalid_output": "AI の出力したテーマ構造が不正です。条件を調整して再試行してください。",
+  "error.chat_theme_ai_prompt_required": "生成したいテーマスタイルの説明を入力してください。",
+  "error.llm_config_incomplete":
+    "LLM 設定が不完全です。先に API 設定でプロバイダー・モデル・API キーを設定してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",
   "error.no_valid_characters": "有効なキャラクターを少なくとも 1 人選択してください。",
   "error.plugin_slot_display_only": "このプラグインスロットは状態表示専用で、実行可能なアクションはありません。",
@@ -79,11 +84,30 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.preview.chat.receivedReplyHistory": "Nanami: 受信：{text}",
   "plat.preview.chat.resumedStatus": "前回の起動を復元しました：{path}",
   "plat.preview.chat.sessionEnded": "チャットセッションが終了しました。",
+  "plat.preview.chat.themeAssetNotFound": "テーマ素材が見つかりません：{path}",
+  "plat.preview.chat.themeAssetTypeUnsupported": "未対応のテーマ素材形式です：{name}",
   "plat.preview.chat.themeBaseNotFound": "ベーステーマが存在しません：{id}",
   "plat.preview.chat.themeBuiltinDelete": "組み込みテーマは削除できません。",
   "plat.preview.chat.themeBuiltinEdit": "組み込みテーマは編集できません。",
   "plat.preview.chat.themeExists": "テーマは既に存在します：{id}",
   "plat.preview.chat.themeNotFound": "テーマが存在しません：{id}",
+  "plat.preview.themeAi.cinemaName": "シネマ字幕ミニマル",
+  "plat.preview.themeAi.cinemaSummary":
+    "枠なしの暗幕オーバーレイとアイスブルーの差し色、中央揃え字幕レイアウトとピル型入力欄。",
+  "plat.preview.themeAi.cyberName": "サイバーターミナル",
+  "plat.preview.themeAi.cyberSummary":
+    "濃紺フロストガラスにシアン・マゼンタのネオン枠、斜めカット名札、ピル型入力バーを組み合わせた構成。",
+  "plat.preview.themeAi.fantasyName": "羊皮紙クロニクル",
+  "plat.preview.themeAi.fantasySummary":
+    "落ち着いた胡桃茶パネルに暖かなアンバーゴールドを添えたファンタジーRPG調レイアウト。",
+  "plat.preview.themeAi.forestName": "深森エメラルド",
+  "plat.preview.themeAi.forestSummary": "深いモスグリーンの透かし面とエメラルドのアクセントでまとめた穏やかな配色。",
+  "plat.preview.themeAi.hoshinaName": "星海観測台・星奈",
+  "plat.preview.themeAi.hoshinaSummary":
+    "深い夜空の藍紫フロストガラスに星奈ピンクの名札とラインドット装飾、高い視認性の星明かり文字。",
+  "plat.preview.themeAi.sakuraName": "夜桜ポエム",
+  "plat.preview.themeAi.sakuraSummary":
+    "深紅ワインの透かし背景に桜色の境界線、広めの行間で物語文が映えるノベル調スタイル。",
   "plat.preview.config.comfyBridgeRequired":
     "Shinsekai Python bridge に未接続のため、ComfyUI 接続テストを実行できません。",
   "plat.preview.config.llmModelsBridgeRequired":

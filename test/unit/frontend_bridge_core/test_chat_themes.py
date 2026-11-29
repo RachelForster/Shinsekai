@@ -16,6 +16,12 @@ from frontend_bridge_core.chat_themes import (
     save_chat_theme,
     set_active_chat_theme,
 )
+from frontend_bridge_core.chat_theme_assets import (
+    delete_chat_theme_asset,
+    export_chat_theme_zip,
+    list_chat_theme_assets,
+    upload_chat_theme_asset,
+)
 
 
 class ChatThemeBridgeTests(unittest.TestCase):
@@ -571,14 +577,61 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 self.assertEqual(manifest["tokens"]["input"]["sendPlacement"], "inside")
                 self.assertEqual(manifest["tokens"]["toolbar"]["placement"], "dialog-top")
                 self.assertEqual(manifest["tokens"]["toolbar"]["reveal"], "hover")
-                self.assertEqual(manifest["tokens"]["logs"]["code"]["background"], "rgba(8,9,14,0.9)")
-                self.assertEqual(manifest["tokens"]["logs"]["code"]["fontFamily"], "JetBrains Mono, monospace")
-                self.assertEqual(
-                    manifest["tokens"]["logs"]["line"]["hover"]["background"],
-                    "rgba(80,80,100,0.2)",
-                )
-                self.assertEqual(manifest["tokens"]["logs"]["levels"]["error"]["color"], "#ff8890")
+                self.assertNotIn("logs", manifest["tokens"])
                 self.assertEqual(manifest["tokens"]["typewriter"]["cps"], 200)
+            finally:
+                os.chdir(previous_cwd)
+
+    def test_theme_asset_management_and_zip_export(self):
+        state = self._make_state()
+        previous_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as tempdir:
+            os.chdir(tempdir)
+            try:
+                list_chat_themes(state)
+                user_dir = Path(tempdir) / "data" / "chat_ui_themes" / "custom-studio"
+                user_dir.mkdir(parents=True, exist_ok=True)
+                (user_dir / "theme.json").write_text(
+                    '{"schema":1,"id":"custom-studio","name":{"en":"Studio"},"tokens":{"global":{"themeColor":"#3399ff"}}}',
+                    encoding="utf-8",
+                )
+
+                src_root = Path(tempdir) / "uploads"
+                src_root.mkdir()
+                png_src = src_root / "panel.png"
+                png_src.write_bytes(b"\x89PNG\r\n\x1a\n")
+                bad_src = src_root / "notes.txt"
+                bad_src.write_text("bad", encoding="utf-8")
+
+                uploaded = upload_chat_theme_asset(
+                    state,
+                    "custom-studio",
+                    png_src,
+                    target_path="assets/panel-bg.png",
+                    source_root=src_root,
+                )
+                self.assertEqual(uploaded["path"], "assets/panel-bg.png")
+                self.assertEqual(uploaded["kind"], "image")
+
+                assets = list_chat_theme_assets(state, "custom-studio")
+                self.assertEqual([item["path"] for item in assets], ["assets/panel-bg.png"])
+
+                with self.assertRaises(PermissionError):
+                    upload_chat_theme_asset(state, "windborne-adventure", png_src, source_root=src_root)
+
+                with self.assertRaises(ValueError):
+                    upload_chat_theme_asset(state, "custom-studio", bad_src, source_root=src_root)
+
+                with self.assertRaises(PermissionError):
+                    delete_chat_theme_asset(state, "custom-studio", "theme.json")
+
+                exported = export_chat_theme_zip(state, "custom-studio")
+                self.assertTrue(exported["path"].endswith("custom-studio.zip"))
+                self.assertTrue((Path(tempdir) / exported["path"]).is_file())
+
+                deleted = delete_chat_theme_asset(state, "custom-studio", "assets/panel-bg.png")
+                self.assertEqual(deleted, {"path": "assets/panel-bg.png", "deleted": True})
+                self.assertEqual(list_chat_theme_assets(state, "custom-studio"), [])
             finally:
                 os.chdir(previous_cwd)
 

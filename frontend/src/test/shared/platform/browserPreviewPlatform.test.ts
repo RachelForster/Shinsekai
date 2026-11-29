@@ -257,7 +257,7 @@ describe("browser preview platform chat themes", () => {
     expect(windborneManifest.tokens.global?.themeColor).toBe("#f3cf57");
     expect(windborneManifest.tokens.dialog?.chrome).toBe("none");
     expect(windborneManifest.tokens.input?.borderRadius).toBe("calc(var(--stage-input-height) / 2)");
-    expect(windborneManifest.tokens.logs?.code?.background).toBe("rgba(10,19,25,0.88)");
+    expect((windborneManifest.tokens as Record<string, unknown>).logs).toBeUndefined();
 
     const windborneTheme = await platform.chat.getTheme();
     expect(windborneTheme.themeColor).toBe("#f3cf57");
@@ -364,6 +364,19 @@ describe("browser preview platform chat themes", () => {
     });
 
     await expect(platform.chat.saveTheme({ baseId: "windborne-adventure", manifest: base })).rejects.toThrow();
+
+    const uploadedAsset = await platform.chat.uploadThemeAsset(
+      "windborne-custom",
+      new File(["png"], "panel.png", { type: "image/png" }),
+      "assets/panel.png",
+    );
+    expect(uploadedAsset).toMatchObject({ kind: "image", path: "assets/panel.png" });
+    const listedAssets = await platform.chat.listThemeAssets("windborne-custom");
+    expect(listedAssets.map((item) => item.path)).toContain("assets/panel.png");
+    const exportedTheme = await platform.chat.exportTheme("windborne-custom");
+    expect(exportedTheme.path).toContain("windborne-custom");
+    await platform.chat.deleteThemeAsset("windborne-custom", "assets/panel.png");
+    await expect(platform.chat.deleteThemeAsset("windborne-custom", "assets/missing.png")).rejects.toThrow();
   });
 
   it("advances option and message commands through preview runtime states", async () => {
@@ -1120,4 +1133,14 @@ it("rejects a rename that collides with a relation node without changing the cha
   );
   expect(await platform.characterRelation.getRelationGraph(original.name)).toEqual(graph);
   expect((await platform.characters.list()).some((item) => item.name === "local")).toBe(false);
+});
+
+it("synthesizes AI chat theme schemes in browser preview mode", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const generated = await platform.chat.generateTheme({
+    mode: "fresh",
+    prompt: "星奈 星海观测台 粉紫星空",
+  });
+  expect(generated.manifest.tokens.global?.themeColor).toBe("#f472b6");
+  expect("logs" in generated.manifest.tokens).toBe(false);
 });

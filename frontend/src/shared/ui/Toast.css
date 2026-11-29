@@ -1,12 +1,12 @@
 .toast-region {
   position: fixed;
-  top: calc(var(--desktop-titlebar-height, 0px) + var(--space-4));
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(var(--desktop-titlebar-height, 0px) + 112px);
+  right: var(--space-4);
   z-index: 60;
   display: grid;
   width: min(420px, calc(100vw - 32px));
   gap: var(--space-2);
+  pointer-events: none;
 }
 
 .toast {
@@ -15,6 +15,7 @@
   padding: var(--space-3);
   background: var(--color-bg-panel);
   box-shadow: 0 14px 36px var(--color-scrim);
+  pointer-events: auto;
 }
 
 .toast--success {

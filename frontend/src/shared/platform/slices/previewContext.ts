@@ -1,6 +1,11 @@
 import { translateRuntimeMessage } from "../../i18n/runtimeLanguage";
 import type { ChatThemePayload } from "../../theme/chatChromeTheme";
-import { DEFAULT_CHAT_THEME_ID, type ChatThemeManifest, type ChatThemeSummary } from "../../theme/chatTheme";
+import {
+  DEFAULT_CHAT_THEME_ID,
+  type ChatThemeAssetEntry,
+  type ChatThemeManifest,
+  type ChatThemeSummary,
+} from "../../theme/chatTheme";
 import {
   sampleChatSnapshot,
   sampleChatTheme,
@@ -22,7 +27,7 @@ const bundledChatThemeAssets = import.meta.glob<string>(
 const bundledChatThemeRoot = "../../../../../assets/chat_ui_themes/";
 export const previewSpriteUrl = new URL("../../../../../assets/present_example.png", import.meta.url).href;
 
-const builtinChatThemeAssetUrls: Readonly<Record<string, string>> = Object.fromEntries(
+export const builtinChatThemeAssetUrls: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(bundledChatThemeAssets).map(([path, url]) => [
     `data/chat_ui_themes/${path.slice(bundledChatThemeRoot.length)}`,
     url,
@@ -180,6 +185,7 @@ export interface BrowserPreviewContext {
   previewThemeManifests: Map<string, ChatThemeManifest>;
   previewThemeSources: Map<string, ChatThemeSummary["source"]>;
   previewThemeAssetBases: Map<string, string>;
+  previewUploadedThemeAssets: Map<string, { entry: ChatThemeAssetEntry; blobUrl: string }>;
   resolvePreviewManifest: (id: string) => ChatThemeManifest | undefined;
   resolvePreviewThemeAssetUrl: (path: string) => string;
   listPreviewThemes: () => ChatThemeSummary[];
@@ -220,6 +226,7 @@ export function createBrowserPreviewContext(): BrowserPreviewContext {
   const previewThemeAssetBases = new Map<string, string>(
     sampleChatThemeSummaries.filter((theme) => theme.source === "builtin").map((theme) => [theme.id, theme.id]),
   );
+  const previewUploadedThemeAssets = new Map<string, { entry: ChatThemeAssetEntry; blobUrl: string }>();
 
   const nextChatEventSeq = () => (previewChatEventSeq += 1);
 
@@ -254,11 +261,17 @@ export function createBrowserPreviewContext(): BrowserPreviewContext {
     previewThemeManifests.get(id) ?? previewThemeManifests.get(DEFAULT_CHAT_THEME_ID);
 
   const resolvePreviewThemeAssetUrl = (path: string) => {
+    const prefix = "data/chat_ui_themes/";
+    if (path.startsWith(prefix)) {
+      const uploaded = previewUploadedThemeAssets.get(path.slice(prefix.length));
+      if (uploaded) {
+        return uploaded.blobUrl;
+      }
+    }
     const direct = builtinChatThemeAssetUrls[path];
     if (direct) {
       return direct;
     }
-    const prefix = "data/chat_ui_themes/";
     if (!path.startsWith(prefix)) {
       return path;
     }
@@ -273,19 +286,25 @@ export function createBrowserPreviewContext(): BrowserPreviewContext {
     if (!assetBaseId || assetBaseId === themeId) {
       return path;
     }
-    return builtinChatThemeAssetUrls[`${prefix}${assetBaseId}/${relativeAsset}`] ?? path;
+    const inheritedKey = `${assetBaseId}/${relativeAsset}`;
+    return (
+      previewUploadedThemeAssets.get(inheritedKey)?.blobUrl ??
+      builtinChatThemeAssetUrls[`${prefix}${inheritedKey}`] ??
+      path
+    );
   };
 
   const listPreviewThemes = (): ChatThemeSummary[] =>
     Array.from(previewThemeManifests.values()).map((manifest) => {
       const source = previewThemeSources.get(manifest.id) ?? "user";
       const previewPath = manifest.preview ? `data/chat_ui_themes/${manifest.id}/${manifest.preview}` : "";
+      const resolvedPreview = previewPath ? resolvePreviewThemeAssetUrl(previewPath) : "";
       return {
         id: manifest.id,
         name: clone(manifest.name),
         author: manifest.author,
         version: manifest.version,
-        previewUrl: source === "builtin" ? builtinChatThemeAssetUrls[previewPath] : undefined,
+        previewUrl: resolvedPreview && resolvedPreview !== previewPath ? resolvedPreview : undefined,
         source,
       };
     });
@@ -323,6 +342,7 @@ export function createBrowserPreviewContext(): BrowserPreviewContext {
     previewThemeManifests,
     previewThemeSources,
     previewThemeAssetBases,
+    previewUploadedThemeAssets,
     resolvePreviewManifest,
     resolvePreviewThemeAssetUrl,
     listPreviewThemes,
