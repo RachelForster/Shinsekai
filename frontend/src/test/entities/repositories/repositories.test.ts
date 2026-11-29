@@ -508,6 +508,18 @@ describe("entity repositories", () => {
         uploadAttachments: vi.fn().mockResolvedValue({ attachments: [] }),
         saveTheme: vi.fn().mockResolvedValue({ id: "custom", name: {}, source: "user" }),
         deleteTheme: vi.fn().mockResolvedValue(undefined),
+        listThemeAssets: vi.fn().mockResolvedValue([]),
+        uploadThemeAsset: vi
+          .fn()
+          .mockResolvedValue({ path: "assets/bg.png", url: "/api/media", kind: "image", size: 4 }),
+        deleteThemeAsset: vi.fn().mockResolvedValue(undefined),
+        exportTheme: vi
+          .fn()
+          .mockResolvedValue({ path: "data/export/chat_themes/custom.zip", downloadUrl: "/api/download" }),
+        generateTheme: vi.fn().mockResolvedValue({
+          manifest: { schema: 1, id: "ai-star", name: {}, tokens: {} },
+          summary: "Starlight",
+        }),
         subscribeEvents: vi.fn().mockReturnValue(unsubscribe),
       },
       effects: {
@@ -663,6 +675,11 @@ describe("entity repositories", () => {
       manifest: { id: "custom", name: { en: "Custom" }, schema: 1, tokens: {} },
     });
     await chat.deleteChatTheme("uploaded");
+    await chat.listChatThemeAssets("custom");
+    await chat.uploadChatThemeAsset("custom", new File(["x"], "bg.png", { type: "image/png" }), "assets/bg.png");
+    await chat.deleteChatThemeAsset("custom", "assets/bg.png");
+    await chat.exportChatTheme("custom");
+    await chat.generateChatTheme({ mode: "fresh", prompt: "Hoshina starlight" });
     expect(chat.subscribeChatEvents(listener)).toBe(unsubscribe);
     expect(platform.chat.getRuntimeStatus).toHaveBeenCalledTimes(1);
     await effects.listEffects();
@@ -743,6 +760,7 @@ describe("entity repositories", () => {
     expect(platform.chat.resumeLast).toHaveBeenNthCalledWith(3, taskOptions, { enableMobileAccess: false });
     expect(platform.runtime.installMissingDependency).toHaveBeenCalledWith({ moduleName: "mem0" }, taskOptions);
     expect(platform.chat.uploadTheme).toHaveBeenCalledWith(themeArchive);
+    expect(platform.chat.generateTheme).toHaveBeenCalledWith({ mode: "fresh", prompt: "Hoshina starlight" });
     expect(platform.effects.uploadAudio).toHaveBeenCalledWith({
       audioTags: "spark",
       name: "Spark",

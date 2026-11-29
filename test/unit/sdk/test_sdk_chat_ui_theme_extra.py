@@ -9,6 +9,7 @@ import pytest
 from sdk.chat_ui_theme import (
     MANIFEST_NAME,
     _main,
+    classify_asset_kind,
     locate_manifest_root,
     pack_theme,
     safe_extract,
@@ -28,22 +29,27 @@ def _valid_manifest() -> dict:
         "description": "Demo theme",
         "preview": "assets/preview.png",
         "tokens": {
-            "global": {"themeColor": "#123456", "fontFamily": "Arial"},
+            "global": {"themeColor": "#123456", "fontFamily": "Arial", "scrimOpacity": 0.65},
             "fonts": [{"family": "Demo", "src": "assets/demo.woff2", "weight": 400}],
             "dialog": {
+                "backdropBlurPx": 20,
                 "background": "rgba(1,2,3,0.8)",
                 "backgroundImage": "assets/dialog.png",
                 "chrome": "panel",
+                "ctcColor": "#00f5ff",
                 "frameImage": "assets/dialog-frame.svg",
                 "frameOutsetPx": 5,
                 "frameSlice": 36,
                 "frameWidthPx": 14,
                 "heightPx": 120,
+                "letterSpacingEm": 0.04,
+                "lineHeight": 1.65,
                 "nameInputGapVh": 20,
                 "offsetY": -10,
                 "padding": 16,
                 "paddingInlinePx": 64,
-                "textAlign": "left",
+                "sheen": "none",
+                "textAlign": "justify",
                 "textShadow": "0 1px 2px rgba(0,0,0,0.3)",
                 "widthPct": 80,
             },
@@ -66,30 +72,12 @@ def _valid_manifest() -> dict:
             "toolbar": {"placement": "input-top", "reveal": "always"},
             "name": {
                 "align": "left",
-                "decoration": "arrow-fade",
+                "decoration": "none",
                 "fontFamily": "Demo",
                 "hideWhenStartOption": False,
                 "overlapPx": 14,
+                "sheen": "none",
                 "textShadow": "0 1px 2px rgba(0,0,0,0.2)",
-            },
-            "logs": {
-                "badge": {"background": "#333333"},
-                "code": {"fontFamily": "monospace"},
-                "panel": {
-                    "frameImage": "assets/logs-frame.svg",
-                    "frameOutsetPx": 4,
-                    "frameSlice": 24,
-                    "frameWidthPx": 8,
-                },
-                "fileItem": {
-                    "active": {"background": "#222222"},
-                    "hover": {"background": "#111111"},
-                },
-                "levels": {"warn": {"color": "#ffee88"}},
-                "line": {
-                    "expanded": {"background": "#202020"},
-                    "hover": {"background": "#303030"},
-                },
             },
             "typewriter": {"cps": 25, "sound": "assets/type.wav"},
         },
@@ -107,7 +95,6 @@ def _write_theme(root: Path, manifest: dict | None = None) -> Path:
         "demo.woff2",
         "dialog-frame.svg",
         "dialog.png",
-        "logs-frame.svg",
         "microphone.png",
         "type.wav",
     ):
@@ -118,13 +105,24 @@ def _write_theme(root: Path, manifest: dict | None = None) -> Path:
 def test_slugify_and_validate_manifest_normalizes_rich_theme() -> None:
     assert slugify_theme_id(" Demo Theme! ") == "demo-theme"
     assert slugify_theme_id("!!!") == "theme"
+    assert classify_asset_kind("assets/panel.png") == "image"
+    assert classify_asset_kind("fonts/font.woff2") == "font"
+    assert classify_asset_kind("sfx/type.wav") == "audio"
+    assert classify_asset_kind("notes/readme.txt") is None
 
     result = validate_manifest(_valid_manifest())
 
     assert result.ok is True
     assert result.normalized["author"] == "Tester"
     assert result.normalized["preview"] == "assets/preview.png"
+    assert result.normalized["tokens"]["global"]["scrimOpacity"] == 0.65
     assert result.normalized["tokens"]["dialog"]["chrome"] == "panel"
+    assert result.normalized["tokens"]["dialog"]["backdropBlurPx"] == 20
+    assert result.normalized["tokens"]["dialog"]["ctcColor"] == "#00f5ff"
+    assert result.normalized["tokens"]["dialog"]["lineHeight"] == 1.65
+    assert result.normalized["tokens"]["dialog"]["letterSpacingEm"] == 0.04
+    assert result.normalized["tokens"]["dialog"]["sheen"] == "none"
+    assert result.normalized["tokens"]["dialog"]["textAlign"] == "justify"
     assert result.normalized["tokens"]["dialog"]["frameOutsetPx"] == 5
     assert result.normalized["tokens"]["dialog"]["frameWidthPx"] == 14
     assert result.normalized["tokens"]["dialog"]["paddingInlinePx"] == 64
@@ -133,9 +131,8 @@ def test_slugify_and_validate_manifest_normalizes_rich_theme() -> None:
     assert result.normalized["tokens"]["input"]["bottomInsetPx"] == 8
     assert result.normalized["tokens"]["input"]["microphoneImage"] == "assets/microphone.png"
     assert result.normalized["tokens"]["name"]["overlapPx"] == 14
-    assert result.normalized["tokens"]["name"]["decoration"] == "arrow-fade"
-    assert result.normalized["tokens"]["logs"]["levels"]["warn"]["color"] == "#ffee88"
-    assert result.normalized["tokens"]["logs"]["panel"]["frameSlice"] == 24
+    assert result.normalized["tokens"]["name"]["decoration"] == "none"
+    assert result.normalized["tokens"]["name"]["sheen"] == "none"
     assert result.normalized["tokens"]["typewriter"]["sound"] == "assets/type.wav"
 
 
@@ -175,8 +172,6 @@ def test_validate_manifest_rejects_invalid_shapes(manifest) -> None:
         {"send": {"backgroundSlice": [12, 24, 36, 48]}},
         {"send": {"frameOutsetPx": 2}},
         {"options": {"hover": {"frameWidthPx": 8}}},
-        {"logs": {"line": {"frameWidthPx": 8}}},
-        {"logs": {"fileItem": {"active": {"frameOutsetPx": 2}}}},
     ],
 )
 def test_validate_manifest_rejects_frames_on_components_without_frame_layers(tokens: dict) -> None:
@@ -189,18 +184,38 @@ def test_validate_manifest_rejects_frames_on_components_without_frame_layers(tok
     assert any("不是规范允许的字段" in error for error in result.errors)
 
 
-def test_validate_manifest_keeps_schema_one_legacy_frames_on_unsupported_blocks_compatible() -> None:
+def test_validate_manifest_ignores_removed_logs_block_and_clamps_group_b_bounds() -> None:
     manifest = _valid_manifest()
     manifest["tokens"] = {
+        "global": {"scrimOpacity": 2.5},
+        "dialog": {
+            "backdropBlurPx": 99,
+            "ctcColor": "red; position:absolute",
+            "letterSpacingEm": -0.2,
+            "lineHeight": 9.0,
+            "textAlign": "right",
+        },
         "send": {"frameImage": "assets/legacy.svg", "frameSlice": 24},
         "logs": {"line": {"frameImage": "assets/legacy.svg", "frameSlice": 16}},
     }
 
     result = validate_manifest(manifest)
 
-    assert result.ok is True
-    assert result.normalized["tokens"]["send"]["frameImage"] == "assets/legacy.svg"
-    assert result.normalized["tokens"]["logs"]["line"]["frameSlice"] == 16
+    assert result.ok is False
+    assert any("ctcColor" in err for err in result.errors)
+    assert any("tokens.logs 已移除" in warn for warn in result.warnings)
+    assert "logs" not in result.normalized["tokens"]
+
+    manifest["tokens"]["dialog"]["ctcColor"] = "#7edcf5"
+    clean_result = validate_manifest(manifest)
+    assert clean_result.ok is True
+    assert clean_result.normalized["tokens"]["global"]["scrimOpacity"] == 1.0
+    assert clean_result.normalized["tokens"]["dialog"]["backdropBlurPx"] == 32
+    assert clean_result.normalized["tokens"]["dialog"]["letterSpacingEm"] == -0.02
+    assert clean_result.normalized["tokens"]["dialog"]["lineHeight"] == 2.4
+    assert clean_result.normalized["tokens"]["dialog"]["textAlign"] == "right"
+    assert clean_result.normalized["tokens"]["send"]["frameImage"] == "assets/legacy.svg"
+    assert "logs" not in clean_result.normalized["tokens"]
 
 
 def test_validate_manifest_normalizes_independent_background_slices() -> None:

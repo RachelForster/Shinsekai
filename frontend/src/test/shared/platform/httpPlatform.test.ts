@@ -1191,6 +1191,30 @@ describe("http platform", () => {
         method: "POST",
       }),
     );
+
+    fetchMock.mockClear();
+    fetchMock
+      .mockImplementationOnce(() =>
+        mockJsonResponse([{ path: "assets/bg.png", url: "/api/media?path=a", kind: "image", size: 12 }]),
+      )
+      .mockImplementationOnce(() =>
+        mockJsonResponse({ path: "assets/bg.png", url: "/api/media?path=a", kind: "image", size: 12 }),
+      )
+      .mockImplementationOnce(() => mockJsonResponse({ path: "assets/bg.png", deleted: true }))
+      .mockImplementationOnce(() =>
+        mockJsonResponse({ path: "data/export/chat_themes/windborne-custom.zip", downloadUrl: "/api/download?path=x" }),
+      );
+
+    const listed = await platform.chat.listThemeAssets("windborne-custom");
+    expect(listed[0].url).toBe("http://127.0.0.1:8787/api/media?path=a");
+    await platform.chat.uploadThemeAsset(
+      "windborne-custom",
+      new File(["png"], "bg.png", { type: "image/png" }),
+      "assets/bg.png",
+    );
+    await platform.chat.deleteThemeAsset("windborne-custom", "assets/bg.png");
+    const exported = await platform.chat.exportTheme("windborne-custom");
+    expect(exported.downloadUrl).toBe("http://127.0.0.1:8787/api/download?path=x");
   });
 
   it("reads lightweight chat runtime status through the bridge", async () => {
@@ -2959,5 +2983,25 @@ describe("http platform", () => {
       ]),
     ).rejects.toThrow("Node does not exist");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("posts AI chat theme generation requests to the backend endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        manifest: { schema: 1, id: "ai-star", name: { en: "AI Star" }, tokens: { global: { themeColor: "#f472b6" } } },
+        summary: "Hoshina theme",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await createHttpPlatform("http://127.0.0.1:8787").chat.generateTheme({
+      mode: "fresh",
+      prompt: "Hoshina",
+    });
+    expect(res.summary).toBe("Hoshina theme");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/chat/themes/generate",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });

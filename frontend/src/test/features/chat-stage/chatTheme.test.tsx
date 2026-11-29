@@ -37,7 +37,7 @@ import {
   chatStageRuntimeConfigVersion,
   defaultChatStageRuntimeConfig,
 } from "../../../features/chat-stage/runtimeConfig";
-import { resolveChatTheme, type ChatThemeManifest, type FrameVisualBlock } from "../../../shared/theme/chatTheme";
+import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/chatTheme";
 
 function Probe() {
   const theme = useChatTheme();
@@ -46,7 +46,6 @@ function Probe() {
       data-active={theme.activeId ?? ""}
       data-cps={String(theme.resolved?.typewriter.cps ?? "")}
       data-gap={theme.style["--chat-options-gap"] ?? ""}
-      data-logs-code={theme.style["--logs-code-background"] ?? ""}
       data-theme-count={String(theme.themes.length)}
       data-testid="theme-probe"
       data-theme-color={theme.style["--chat-theme-color"] ?? ""}
@@ -90,9 +89,10 @@ describe("chat theme runtime", () => {
         id: "token-rich-theme",
         name: { en: "Token Rich Theme" },
         tokens: {
-          global: { fontFamily: "Mio Sans", themeColor: "#644ae3" },
+          global: { fontFamily: "Mio Sans", scrimOpacity: 0.72, themeColor: "#644ae3" },
           fonts: [{ family: "Mio Sans", src: "assets/fonts/mio.woff2", style: "normal", weight: "400" }],
           dialog: {
+            backdropBlurPx: 20,
             background: "rgba(20,20,28,0.86)",
             backgroundImage: "assets/dialog-frame.png",
             borderColor: "rgba(255,255,255,0.32)",
@@ -100,14 +100,18 @@ describe("chat theme runtime", () => {
             boxShadow: "0 16px 44px rgba(0,0,0,0.5)",
             chrome: "none",
             color: "#ffffff",
+            ctcColor: "#00f5ff",
             backgroundSlice: 28,
             frameImage: "assets/dialog-border.svg",
             frameSlice: 28,
             heightPx: 166,
+            letterSpacingEm: 0.04,
+            lineHeight: 1.7,
             nameInputGapVh: 20,
             offsetY: -8,
             padding: 40,
-            textAlign: "center",
+            sheen: "none",
+            textAlign: "justify",
             textShadow: "0 2px 4px rgba(0,0,0,0.7)",
             textSizePx: 34,
             textWeight: 800,
@@ -168,31 +172,6 @@ describe("chat theme runtime", () => {
             placement: "dialog-top",
             reveal: "hover",
           },
-          logs: {
-            badge: { background: "rgba(255,255,255,0.06)", color: "#c8c2df" },
-            code: {
-              background: "rgba(8,9,14,0.9)",
-              backgroundImage: "assets/log-code.png",
-              color: "#f3f0ff",
-              fontFamily: "JetBrains Mono, ui-monospace, monospace",
-            },
-            event: { background: "rgba(100,74,227,0.16)", color: "#cfc7ff" },
-            fileItem: {
-              background: "rgba(255,255,255,0.03)",
-              active: { background: "rgba(100,74,227,0.18)" },
-              hover: { background: "rgba(255,255,255,0.07)" },
-            },
-            levels: {
-              error: { background: "rgba(255,95,109,0.14)", color: "#ff9ca7" },
-              debug: { borderColor: "rgba(91,173,255,0.34)" },
-            },
-            line: {
-              borderColor: "rgba(255,255,255,0.08)",
-              expanded: { background: "rgba(100,74,227,0.15)" },
-              hover: { background: "rgba(100,74,227,0.1)" },
-            },
-            panel: { background: "rgba(20,20,28,0.78)", backgroundImage: "assets/log-panel.png", borderRadius: "8px" },
-          },
           typewriter: { cps: 240, sound: "assets/sfx/type.wav" },
         },
       },
@@ -200,13 +179,18 @@ describe("chat theme runtime", () => {
     );
 
     expect(resolved.style["--chat-theme-color"]).toBe("#644ae3");
+    expect(resolved.style["--chat-stage-scrim-opacity"]).toBe("0.72");
     expect(resolved.style["--font-chat"]).toBe('"Mio Sans"');
     expect(resolved.style["--chat-dialog-background"]).toBe("rgba(20,20,28,0.86)");
     expect(resolved.style["--chat-dialog-background-image"]).toBe('url("asset://assets/dialog-frame.png")');
     expect(resolved.style["--chat-dialog-background-slice"]).toBe("28");
     expect(resolved.style["--chat-dialog-background-width"]).toBe("28px");
     expect(resolved.style["--chat-dialog-background-outset"]).toBe("0px");
-    expect(resolved.style["--chat-dialog-backdrop-filter"]).toBe("none");
+    expect(resolved.style["--chat-dialog-backdrop-filter"]).toBe("blur(20px) saturate(1.05)");
+    expect(resolved.style["--chat-dialog-line-height"]).toBe("1.7");
+    expect(resolved.style["--chat-dialog-letter-spacing"]).toBe("0.04em");
+    expect(resolved.style["--chat-ctc-color"]).toBe("#00f5ff");
+    expect(resolved.style["--chat-dialog-text-theme-align"]).toBe("justify");
     expect(resolved.style["--chat-dialog-actions-border"]).toBe("0 solid transparent");
     expect(resolved.style["--chat-dialog-border"]).toBe("0 solid transparent");
     expect(resolved.style["--chat-dialog-body-height"]).toBe("100%");
@@ -233,7 +217,6 @@ describe("chat theme runtime", () => {
     expect(resolved.style["--chat-options-name-clearance"]).toBe("5.6svh");
     expect(resolved.style["--chat-dialog-width"]).toBe("min(86vw, 980px)");
     expect(resolved.style["--chat-dialog-offset-y"]).toBe("-8px");
-    expect(resolved.style["--chat-dialog-text-theme-align"]).toBe("center");
     expect(resolved.style["--chat-dialog-text-shadow"]).toBe("0 2px 4px rgba(0,0,0,0.7)");
     expect(resolved.style["--chat-dialog-text-theme-font-size"]).toBe("34px");
     expect(resolved.style["--chat-dialog-text-theme-font-weight"]).toBe("800");
@@ -306,17 +289,7 @@ describe("chat theme runtime", () => {
     expect(resolved.style["--chat-name-theme-font-weight"]).toBe("800");
     expect(resolved.style["--chat-name-left"]).toBe("50%");
     expect(resolved.style["--chat-name-transform"]).toBe("translateX(-50%)");
-    expect(resolved.style["--logs-panel-background"]).toBe("rgba(20,20,28,0.78)");
-    expect(resolved.style["--logs-panel-background-image"]).toBe('url("asset://assets/log-panel.png")');
-    expect(resolved.style["--logs-panel-border-radius"]).toBe("8px");
-    expect(resolved.style["--logs-code-background"]).toBe("rgba(8,9,14,0.9)");
-    expect(resolved.style["--logs-code-background-image"]).toBe('url("asset://assets/log-code.png")');
-    expect(resolved.style["--logs-code-font-family"]).toBe("JetBrains Mono, ui-monospace, monospace");
-    expect(resolved.style["--logs-line-hover-background"]).toBe("rgba(100,74,227,0.1)");
-    expect(resolved.style["--logs-line-expanded-background"]).toBe("rgba(100,74,227,0.15)");
-    expect(resolved.style["--logs-file-active-background"]).toBe("rgba(100,74,227,0.18)");
-    expect(resolved.style["--logs-level-error-color"]).toBe("#ff9ca7");
-    expect(resolved.style["--logs-level-debug-border-color"]).toBe("rgba(91,173,255,0.34)");
+    expect(Object.keys(resolved.style).some((key) => key.startsWith("--logs-"))).toBe(false);
     expect(resolved.typewriter.cps).toBe(200);
     expect(resolved.typewriter.soundUrl).toBe("asset://assets/sfx/type.wav");
     expect(resolved.fontFaces).toContain("@font-face");
@@ -459,13 +432,7 @@ describe("chat theme runtime", () => {
     expect(resolved.style["--chat-name-frame-image"]).toBeUndefined();
   });
 
-  it("maps chat frame geometry without applying theme frames to the logs settings page", () => {
-    const legacyLogsPanel: FrameVisualBlock = {
-      frameImage: "assets/logs.svg",
-      frameOutsetPx: 4,
-      frameSlice: 24,
-      frameWidthPx: 8,
-    };
+  it("maps chat frame geometry and name decoration none without emitting logs CSS variables", () => {
     const resolved = resolveChatTheme(
       {
         schema: 1,
@@ -478,10 +445,14 @@ describe("chat theme runtime", () => {
             frameSlice: 40,
             frameWidthPx: 12,
           },
-          logs: {
-            panel: legacyLogsPanel,
+          name: {
+            decoration: "none",
+            sheen: "none",
           },
-        },
+          logs: {
+            panel: { frameImage: "assets/logs.svg", frameSlice: 24 },
+          },
+        } as ChatThemeManifest["tokens"] & Record<string, unknown>,
       },
       (rel) => `asset://${rel}`,
     );
@@ -490,13 +461,9 @@ describe("chat theme runtime", () => {
     expect(resolved.style["--chat-dialog-frame-slice"]).toBe("40");
     expect(resolved.style["--chat-dialog-frame-width"]).toBe("12px");
     expect(resolved.style["--chat-dialog-frame-outset"]).toBe("6px");
-    expect(resolved.style["--logs-panel-frame-image"]).toBeUndefined();
-    expect(resolved.style["--logs-panel-frame-slice"]).toBeUndefined();
-    expect(resolved.style["--logs-panel-frame-width"]).toBeUndefined();
-    expect(resolved.style["--logs-panel-frame-outset"]).toBeUndefined();
-    expect(resolved.style["--logs-toolbar-frame-image"]).toBeUndefined();
-    expect(resolved.style["--logs-toolbar-frame-width"]).toBeUndefined();
-    expect(resolved.style["--logs-viewer-frame-image"]).toBeUndefined();
+    expect(resolved.style["--chat-name-before-display"]).toBe("none");
+    expect(resolved.style["--chat-name-sheen"]).toBe("none");
+    expect(Object.keys(resolved.style).some((key) => key.startsWith("--logs-"))).toBe(false);
   });
 
   it("does not apply optional theme layout fields when a theme omits them", () => {
@@ -713,19 +680,6 @@ describe("chat theme runtime", () => {
             backgroundImage: "../name.png",
             color: "#ffffff",
           },
-          logs: {
-            code: {
-              background: "rgba(8,9,14,0.9)",
-              backgroundImage: "/tmp/log-code.png",
-              fontFamily: 'Bad"; color:red',
-            },
-            panel: {
-              backgroundImage: "https://example.com/log-panel.png",
-            },
-            line: {
-              hover: { background: "rgba(50,50,50,0.9); position:absolute" },
-            },
-          },
           typewriter: {
             cps: 0,
             sound: "/tmp/type.wav",
@@ -748,11 +702,6 @@ describe("chat theme runtime", () => {
     expect(resolved.style["--chat-option-hover-background"]).toBeUndefined();
     expect(resolved.style["--chat-name-background"]).toBe("rgba(25,25,30,0.9)");
     expect(resolved.style["--chat-name-background-image"]).toBeUndefined();
-    expect(resolved.style["--logs-code-background"]).toBe("rgba(8,9,14,0.9)");
-    expect(resolved.style["--logs-code-background-image"]).toBeUndefined();
-    expect(resolved.style["--logs-panel-background-image"]).toBeUndefined();
-    expect(resolved.style["--logs-code-font-family"]).toBeUndefined();
-    expect(resolved.style["--logs-line-hover-background"]).toBeUndefined();
     expect(resolved.typewriter.cps).toBe(1);
     expect(resolved.typewriter.soundUrl).toBeUndefined();
     expect(resolved.fontFaces).toContain('url("asset://assets/fonts/theme.woff2")');
@@ -767,7 +716,6 @@ describe("chat theme runtime", () => {
       tokens: {
         global: { themeColor: "#f3cf57" },
         fonts: [{ family: "Theme Font", src: "assets/fonts/theme.woff2" }],
-        logs: { code: { background: "rgba(10,19,25,0.88)" } },
         typewriter: { cps: 48 },
       },
     };
@@ -788,9 +736,7 @@ describe("chat theme runtime", () => {
     );
     expect(screen.getByTestId("theme-probe")).toHaveAttribute("data-cps", "48");
     expect(screen.getByTestId("theme-probe")).toHaveAttribute("data-gap", "22px");
-    expect(screen.getByTestId("theme-probe")).toHaveAttribute("data-logs-code", "rgba(10,19,25,0.88)");
     await waitFor(() => expect(document.documentElement.style.getPropertyValue("--chat-theme-color")).toBe("#f3cf57"));
-    expect(document.documentElement.style.getPropertyValue("--logs-code-background")).toBe("rgba(10,19,25,0.88)");
     expect(document.documentElement.style.getPropertyValue("--chat-options-gap")).toBe("22px");
     expect(document.getElementById("shinsekai-chat-theme-fonts")?.textContent).toContain(
       'url("asset://data/chat_ui_themes/windborne-adventure/assets/fonts/theme.woff2")',
@@ -812,7 +758,6 @@ describe("chat theme runtime", () => {
       name: { en: "My Theme" },
       tokens: {
         global: { themeColor: "#22aa88" },
-        logs: { code: { background: "rgba(5,30,25,0.9)" } },
       },
     };
 
@@ -886,9 +831,7 @@ describe("chat theme runtime", () => {
     });
     expect(onThemesChange).toHaveBeenCalledTimes(1);
     expect(onActiveThemeChange).toHaveBeenCalledWith("my-theme");
-    await waitFor(() =>
-      expect(document.documentElement.style.getPropertyValue("--logs-code-background")).toBe("rgba(5,30,25,0.9)"),
-    );
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--chat-theme-color")).toBe("#22aa88"));
     expect(await screen.findByText("Theme uploaded")).toBeInTheDocument();
     expect(await screen.findByText("Theme applied")).toBeInTheDocument();
 

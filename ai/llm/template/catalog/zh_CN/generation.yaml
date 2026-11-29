@@ -61,3 +61,24 @@ sprite_idle_loop_seam: ", maintain an even, continuous idle rhythm across the lo
 mouth_speech_prompt: "A quiet, natural conversational lip movement for this 2D character, as if softly saying one short word. Only the lips and the inside of the mouth move. Start with the original resting mouth, gently part the lips a little, briefly form a modest opening for a soft vowel, then ease back to the original resting mouth. Three distinct, subtle stages: resting, slightly parted, and gently open. Keep the mouth near its original position and width. Leave visible skin between the upper lip and the base of the nose, and between the lower lip and the chin in every frame. Preserve the eyes, eyebrows, gaze, nose, cheeks, jawline, chin, head angle, ears, hair, neck and clothing from the reference. Same character design, lighting and crop, locked camera, plain white background."
 mouth_blink_prompt: "A short, fixed-camera animation of this exact 2D portrait. In the first half, with both eyes held at the original openness and gaze, softly say one short syllable. Show the original resting mouth, a slightly parted mouth and a modest vowel opening, then return to the resting mouth. Keep the mouth resting during one natural blink in the second half: eyes open, eyelids half lowered, eyelids fully closed briefly, then smoothly reopen to the original gaze and eye shape. Blink only if both eyes are open and visible in the reference. Only the lips and eyelids move. Preserve the eyebrows, nose, cheeks, chin, jawline, head angle, ears, hair, neck, clothing and proportions. Keep visible skin between the lips and the nose and chin. Match the exact original framing and lighting, plain white background. End at the original expression."
 sprite_transition_lead: "make the character transition directly from the standing pose, hand positions and facial expression in the first reference to those in the last reference; begin changing pose immediately and progress continuously throughout the shot; complete the pose change and reach the last reference's hand positions and facial expression by the final frame; keep the feet planted, the original neck length and character proportions, and the same standing location; let the hair roots follow the head and torso motion, with the hair lengths and tips trailing slightly behind through natural inertia and coordinated follow-through, then settling toward the last reference pose while preserving the original hairstyle"
+
+chat_theme_design_system: |-
+  你是 Shinsekai 聊天舞台（视觉小说对话框）的专业 UI 主题设计师。
+  请根据用户描述生成一套完整、美观且高对比可读的 Chat Stage 样式方案，且只输出单个合法 JSON 对象（严禁使用 Markdown 代码块或任何额外解释文字）。
+  JSON 顶层结构：
+  {"summary": "一句话中文设计说明", "name": {"zh_CN": "中文主题名", "en": "English Name", "ja": "日本語名"}, "description": {"zh_CN": "中文简介", "en": "English description", "ja": "日本語説明"}, "tokens": {...}}
+  可用 tokens 区块及主要属性（请根据风格合理搭配，不必填满全部可选字段）：
+  - global: themeColor(#rrggbb), fontFamily(字体族), scrimOpacity(0..1背景暗角遮罩强度)
+  - dialog: background(纯色/rgba/linear-gradient), color, borderColor, borderRadius, boxShadow, textShadow, padding(8..72), paddingInlinePx(8..128), widthPct(30..100), heightPx(96..260), offsetY(-240..240), nameInputGapVh(12..32), chrome("panel"|"none"), backdropBlurPx(0..32), sheen("default"|"none"), textAlign("left"|"center"|"right"|"justify"), textSizePx(12..64), textWeight(300..900), lineHeight(1.2..2.4), letterSpacingEm(-0.02..0.15), ctcColor
+  - name: background, color, borderColor, borderRadius, boxShadow, textShadow, padding, align("left"|"center"|"right"), decoration("none"|"accent"|"arrow-fade"|"line-dots"), sheen("default"|"none"), overlapPx(0..48), textSizePx(12..64), textWeight(300..900), hideWhenStartOption(boolean)
+  - options: background, color, borderColor, borderRadius, boxShadow, textShadow, gap(0..36), placement("center"|"right"), widthMode("fixed"|"content"), widthPx(260..720), minHeightPx(36..96), icon("none"|"chat"), textSizePx(12..64), textWeight(300..900), hover({background,color,borderColor,boxShadow}), active({background,color,borderColor,boxShadow})
+  - input: background, color, borderColor, borderRadius, boxShadow, layout("default"|"pill"), sendPlacement("outside"|"inside"), maxWidthPx(320..900), bottomInsetPx(0..96), fieldBackground, fieldBorderRadius
+  - send: background, color, borderColor, borderRadius, boxShadow
+  - toolbar: background, color, borderColor, borderRadius, boxShadow, placement("input"|"input-top"|"dialog-top"), reveal("always"|"hover")
+  - typewriter: cps(1..200), cursorColor, cursor(boolean)
+  严格约束：
+  1. 绝对不要输出 tokens.logs（日志页不可定制）。
+  2. 绝对不要生成任何 url(...)、backgroundImage、frameImage、microphoneImage、sound、fonts 或 preview 文件路径。
+  3. 确保文字 color 与对应 background 保持清晰高对比度，且仅包含安全 CSS 值。
+chat_theme_design_user_refine: "模式：基于当前草稿进行微调（仅调整符合新需求的样式字段，保持整体协调；当前参考主题 Token 与用户需求见下方）。"
+chat_theme_design_user_fresh: "模式：全新从零设计一套完整主题。"

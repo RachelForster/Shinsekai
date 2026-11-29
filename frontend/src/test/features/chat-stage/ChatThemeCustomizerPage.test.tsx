@@ -36,6 +36,9 @@ const baseManifest: ChatThemeManifest = {
 
 const themeContext = vi.hoisted(() => ({
   activeId: "windborne-adventure" as string | null,
+  deleteThemeAsset: vi.fn(),
+  exportTheme: vi.fn(),
+  listThemeAssets: vi.fn(),
   loading: false,
   refresh: vi.fn(),
   removeTheme: vi.fn(),
@@ -45,9 +48,11 @@ const themeContext = vi.hoisted(() => ({
   switchTheme: vi.fn(),
   themes: [] as ChatThemeSummary[],
   uploadTheme: vi.fn(),
+  uploadThemeAsset: vi.fn(),
 }));
 
 const repository = vi.hoisted(() => ({
+  generateChatTheme: vi.fn(),
   getChatThemeManifest: vi.fn(),
 }));
 
@@ -66,17 +71,18 @@ vi.mock("../../../features/chat-stage/theme/ChatThemeProvider", () => ({
 
 vi.mock("../../../entities/chat/repository", () => ({
   chatThemeQueryKey: ["chat", "themes"],
+  generateChatTheme: repository.generateChatTheme,
   getChatThemeManifest: repository.getChatThemeManifest,
 }));
 
-function renderPage() {
+function renderPage(initialEntry = "/settings/system/chat-themes/customize") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(configQueryKey, { system_config: { chat_ui_theme_id: "windborne-adventure" } });
   const result = render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <I18nProvider language="zh_CN">
-          <MemoryRouter initialEntries={["/settings/system/chat-themes/customize"]}>
+          <MemoryRouter initialEntries={[initialEntry]}>
             <Routes>
               <Route element={<ChatThemeCustomizerPage />} path="/settings/system/chat-themes/customize" />
               <Route element={<h1>Theme management destination</h1>} path="/settings/system/chat-themes" />
@@ -94,6 +100,13 @@ describe("ChatThemeCustomizerPage", () => {
     vi.clearAllMocks();
     themeContext.activeId = "windborne-adventure";
     themeContext.loading = false;
+    themeContext.listThemeAssets.mockResolvedValue([]);
+    themeContext.uploadThemeAsset.mockImplementation(async (_id: string, file: File, targetPath?: string) => ({
+      kind: "image",
+      path: targetPath || `assets/${file.name}`,
+      size: file.size,
+      url: `/theme-assets/custom/${targetPath || file.name}`,
+    }));
     themeContext.themes = [
       {
         author: "Shinsekai",
@@ -107,6 +120,22 @@ describe("ChatThemeCustomizerPage", () => {
       ...structuredClone(baseManifest),
       id,
     }));
+    repository.generateChatTheme.mockImplementation(
+      async ({ mode, currentManifest }: { mode: string; currentManifest?: ChatThemeManifest }) => ({
+        manifest: {
+          schema: 1,
+          id: currentManifest?.id ?? "ai-hoshina",
+          name: { zh_CN: "星海观测台 · 星奈", en: "Observatory · Hoshina" },
+          tokens: {
+            ...(mode === "refine" && currentManifest?.tokens ? currentManifest.tokens : {}),
+            global: { themeColor: "#f472b6", scrimOpacity: 0.72 },
+            dialog: { background: "rgba(16, 17, 38, 0.9)", color: "#fdf4fb", lineHeight: 1.9 },
+            name: { background: "#f472b6", color: "#ffffff", decoration: "line-dots" },
+          },
+        },
+        summary: "星海观测台夜靛磨砂面板与星奈粉紫高亮配色。",
+      }),
+    );
     themeContext.saveTheme.mockImplementation(async ({ manifest }: { manifest: ChatThemeManifest }) => ({
       id: manifest.id,
       name: manifest.name,
@@ -115,15 +144,28 @@ describe("ChatThemeCustomizerPage", () => {
     themeContext.switchTheme.mockResolvedValue(undefined);
   });
 
-  it("creates an editable copy of a built-in theme and updates the real preview style", async () => {
+  it("uses Hoshina as default preview character, icon-only back button, and live color updates", async () => {
     const { container } = renderPage();
 
     expect(await screen.findByRole("heading", { name: "Chat UI 自定义" })).toBeInTheDocument();
     expect(await screen.findByDisplayValue("windborne-adventure-custom")).toBeInTheDocument();
+    const backBtn = screen.getByRole("button", { name: "返回主题管理" });
+    expect(backBtn.textContent?.trim()).toBe("");
     expect(screen.getByText("实时预览")).toBeInTheDocument();
+    expect(screen.getByText("星奈")).toBeInTheDocument();
     expect(
-      screen.getByText("晚风穿过站台，远处城市的灯光正一盏盏亮起。今晚似乎会发生一些特别的事。"),
+      screen.getByText("星海观测台的晚风好温柔呢。一起调整好对话框和配色，今晚就可以开始新的故事啦！"),
     ).toBeInTheDocument();
+    expect(container.querySelector('img[data-preview-character="hoshina"]')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "打开 主题色 取色盘" }));
+    const popover = await screen.findByRole("dialog", { name: "取色盘 · 主题色" });
+    fireEvent.click(popover.querySelector('button[aria-label="#00f5ff"]')!);
+
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-theme-color")).toBe("#00f5ff");
+    });
 
     fireEvent.change(screen.getByLabelText("主题色", { selector: "input.input" }), {
       target: { value: "#ff66aa" },
@@ -211,5 +253,132 @@ describe("ChatThemeCustomizerPage", () => {
         }),
       ),
     );
+  });
+
+  it("supports section switching, Group B controls, undo/redo, JSON stripping logs, and staged thumbnail save", async () => {
+    themeContext.themes = [
+      { id: "windborne-adventure", name: { en: "Windborne Adventure" }, source: "builtin" },
+      { id: "neon-night-city", name: { en: "Neon Night City" }, source: "builtin" },
+    ];
+    const { container } = renderPage("/settings/system/chat-themes/customize?theme=neon-night-city");
+
+    await waitFor(() => expect(repository.getChatThemeManifest).toHaveBeenCalledWith("neon-night-city"));
+    expect(await screen.findByDisplayValue("neon-night-city-custom")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "对话框" }));
+    fireEvent.change(screen.getByLabelText("继续箭头 (CTC) 颜色", { selector: "input.input" }), {
+      target: { value: "#33ddff" },
+    });
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-ctc-color")).toBe("#33ddff");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }));
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-ctc-color")).toBe("");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "重做" }));
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-ctc-color")).toBe("#33ddff");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "JSON" }));
+    const jsonBox = await screen.findByRole("textbox", { name: "主题清单 JSON（theme.json）" });
+    const parsed = JSON.parse((jsonBox as HTMLTextAreaElement).value);
+    parsed.tokens.logs = { panel: { background: "#000000" } };
+    parsed.tokens.global = { ...(parsed.tokens.global ?? {}), scrimOpacity: 0.45 };
+    fireEvent.change(jsonBox, { target: { value: JSON.stringify(parsed, null, 2) } });
+    fireEvent.click(screen.getByRole("button", { name: "解析并应用到草稿" }));
+
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-stage-scrim-opacity")).toBe("0.45");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "主题信息" }));
+    fireEvent.click(screen.getByRole("button", { name: "一键生成封面图" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存并应用" }));
+
+    await waitFor(() =>
+      expect(themeContext.uploadThemeAsset).toHaveBeenCalledWith(
+        "neon-night-city-custom",
+        expect.objectContaining({ name: "preview.svg" }),
+        "preview.svg",
+      ),
+    );
+  });
+
+  it("opens AI Theme Designer, generates a scheme, applies it onto the Undo stack, and supports Undo", async () => {
+    const { container } = renderPage();
+    await screen.findByDisplayValue("windborne-adventure-custom");
+
+    fireEvent.click(screen.getByRole("button", { name: "AI 生成" }));
+    expect(await screen.findByRole("dialog", { name: "AI 主题设计师" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "星海观测台 · 星奈" }));
+    fireEvent.click(screen.getByRole("button", { name: "生成方案" }));
+
+    await waitFor(() =>
+      expect(repository.generateChatTheme).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: "refine",
+          prompt: expect.stringContaining("星奈"),
+        }),
+      ),
+    );
+    expect(await screen.findByText("星海观测台夜靛磨砂面板与星奈粉紫高亮配色。")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "应用到画布" }));
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-theme-color")).toBe("#f472b6");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }));
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-theme-color")).toBe("#f3cf57");
+    });
+  });
+
+  it("updates normal, hover, and active option colors and preview state in Options tab", async () => {
+    const { container } = renderPage();
+    await screen.findByDisplayValue("windborne-adventure-custom");
+
+    fireEvent.click(screen.getByRole("tab", { name: "选项按钮" }));
+    fireEvent.change(screen.getByLabelText("文字颜色", { selector: "input.input" }), {
+      target: { value: "#ffe4f2" },
+    });
+    fireEvent.change(screen.getByLabelText("边框颜色", { selector: "input.input" }), {
+      target: { value: "#f472b6" },
+    });
+
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.style.getPropertyValue("--chat-option-color")).toBe("#ffe4f2");
+      expect(preview?.style.getPropertyValue("--chat-option-border-color")).toBe("#f472b6");
+      expect(container.querySelector(".options-layer__button")).toBeInTheDocument();
+    });
+
+    const hoverButtons = screen.getAllByRole("button", { name: "悬停 (Hover)" });
+    fireEvent.click(hoverButtons[0]);
+    fireEvent.change(screen.getByLabelText("文字颜色", { selector: "input.input" }), {
+      target: { value: "#181024" },
+    });
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.getAttribute("data-option-preview-state")).toBe("hover");
+      expect(preview?.style.getPropertyValue("--chat-option-hover-color")).toBe("#181024");
+    });
+
+    const activeButtons = screen.getAllByRole("button", { name: "激活 / 聚焦 (Active)" });
+    fireEvent.click(activeButtons[0]);
+    await waitFor(() => {
+      const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+      expect(preview?.getAttribute("data-option-preview-state")).toBe("active");
+    });
   });
 });

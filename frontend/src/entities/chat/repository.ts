@@ -17,7 +17,15 @@ import type {
   TemplateLaunchSession,
 } from "../../shared/platform/types";
 import type { ChatThemePayload } from "../../shared/theme/chatChromeTheme";
-import type { ChatThemeManifest, ChatThemeSummary, SaveChatThemeInput } from "../../shared/theme/chatTheme";
+import type {
+  ChatThemeAssetEntry,
+  ChatThemeExportResult,
+  ChatThemeManifest,
+  ChatThemeSummary,
+  GenerateChatThemeInput,
+  GenerateChatThemeResult,
+  SaveChatThemeInput,
+} from "../../shared/theme/chatTheme";
 import type { ChatStageEvent } from "../../shared/platform/types";
 
 export const chatQueryKey = ["chat"] as const;
@@ -183,6 +191,26 @@ export function saveChatTheme(input: SaveChatThemeInput): Promise<ChatThemeSumma
 
 export function deleteChatTheme(id: string): Promise<void> {
   return getPlatform().chat.deleteTheme(id);
+}
+
+export function listChatThemeAssets(id: string): Promise<ChatThemeAssetEntry[]> {
+  return getPlatform().chat.listThemeAssets(id);
+}
+
+export function uploadChatThemeAsset(id: string, file: File, targetPath?: string): Promise<ChatThemeAssetEntry> {
+  return getPlatform().chat.uploadThemeAsset(id, file, targetPath);
+}
+
+export function deleteChatThemeAsset(id: string, path: string): Promise<void> {
+  return getPlatform().chat.deleteThemeAsset(id, path);
+}
+
+export function exportChatTheme(id: string): Promise<ChatThemeExportResult> {
+  return getPlatform().chat.exportTheme(id);
+}
+
+export function generateChatTheme(input: GenerateChatThemeInput): Promise<GenerateChatThemeResult> {
+  return getPlatform().chat.generateTheme(input);
 }
 
 // --- 实时事件流（WebSocket）---

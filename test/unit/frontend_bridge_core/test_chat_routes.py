@@ -55,6 +55,7 @@ def test_chat_route_contracts_remain_stable() -> None:
         ("POST", "/api/chat/conversations/{conversation_id}/rename"),
         ("POST", "/api/chat/conversations/{conversation_id}/settings"),
         ("DELETE", "/api/chat/themes/{theme_id}"),
+        ("DELETE", "/api/chat/themes/{theme_id}/assets"),
         ("GET", "/api/chat/history"),
         ("GET", "/api/chat/history-voice/{voice_id}"),
         ("GET", "/api/chat/runtime-status"),
@@ -63,6 +64,7 @@ def test_chat_route_contracts_remain_stable() -> None:
         ("GET", "/api/chat/themes"),
         ("GET", "/api/chat/themes/active"),
         ("GET", "/api/chat/themes/{theme_id}"),
+        ("GET", "/api/chat/themes/{theme_id}/assets"),
         ("POST", "/api/chat/close"),
         ("POST", "/api/chat/command"),
         ("POST", "/api/chat/behavior-command"),
@@ -71,7 +73,9 @@ def test_chat_route_contracts_remain_stable() -> None:
         ("POST", "/api/chat/launch"),
         ("POST", "/api/chat/resume-last"),
         ("POST", "/api/chat/themes/active"),
+        ("POST", "/api/chat/themes/generate"),
         ("POST", "/api/chat/themes/save"),
+        ("POST", "/api/chat/themes/{theme_id}/export"),
     }
 
 
