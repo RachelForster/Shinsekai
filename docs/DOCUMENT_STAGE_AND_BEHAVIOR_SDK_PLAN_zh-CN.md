@@ -390,7 +390,7 @@ class SessionBehavior(Protocol):
 ### Phase 4：第二样板验证与公开插件 `sdk/` 升格（后续规划）
 
 1. **「🎓 Galgame 讲堂」内置验证**：复用 Phase 1～3 全部共有底座，仅实现讲堂行为策略（`pick_actors` 选 1～2 名老师/学伴；`hideInputLayer = False`、`useChoice = True`、`useStat = True`；`NARR` 充当黑板展示公式/代码避免 TTS 误读；出题后 `phase="awaiting_input"` 并附稳定 `optionId`，`on_command` 校验 `expectedBehaviorRevision` 与选项身份，答对 `advance`，答错 `stay` 换例重讲；压缩摘要保留已学概念与错题薄弱项）。
-2. **正式升格进 `sdk/`**：待上述双模式跑通并收敛接口变更后，将稳定的行为契约抽象进 `sdk/` 并在 `sdk/register.py`（`PluginCapabilityRegistry`）增加行为模式注册入口，同步更新 [`PLUGIN_DEVELOPER_GUIDE.md`](PLUGIN_DEVELOPER_GUIDE.md) 供社区插件作者使用。
+2. **正式升格进 `sdk/`**：待上述双模式跑通并收敛接口变更后，将稳定的行为契约抽象进 `sdk/` 并在 `sdk/register/`（`PluginCapabilityRegistry`）增加行为模式注册入口，同步更新 [`PLUGIN_DEVELOPER_GUIDE.md`](PLUGIN_DEVELOPER_GUIDE.md) 供社区插件作者使用。
 
 ---
 

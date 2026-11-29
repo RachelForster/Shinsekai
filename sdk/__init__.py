@@ -5,20 +5,29 @@ Developer CLI (run from this repository root)::
 
     python -m sdk.cli --help
 
-Heavy imports (Qt, managers, …) load lazily so ``python -m sdk.cli`` works in
+Heavy imports (managers, …) load lazily so ``python -m sdk.cli`` works in
 minimal environments. Use explicit submodule imports when possible, e.g.
 ``from sdk.plugin import PluginBase``.
 
 Quick reference
 ---------------
+- :mod:`sdk.plugin` — 插件入口 (PluginBase)
+- :mod:`sdk.register` — 能力注册表 (PluginCapabilityRegistry, PluginDiscoveryRegistry)
+- :mod:`sdk.types` — 贡献与契约声明 (FrontendConfigContribution, FrontendPageContribution, FrontendChatUIContribution, OutputContractPatch, WorkflowContribution)
+- :mod:`sdk.ui_extensions` — 工作区/舞台 UI 扩展槽位与国际化加载 (FrontendSectionContribution, load_plugin_locales)
+- :mod:`sdk.frontend_ui` — 运行期浮层页面展示控制器 (FrontendUIController)
+- :mod:`sdk.frontend_user_input` — 前端动作用户文本提交控制器 (FrontendUserInputController)
+- :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter, ModelAssetAdapter, DialogOutputFormat)
+- :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器, ToolNotReady, notify_tool_ready)
+- :mod:`sdk.hooks` — 生命周期钩子与上下文 (BeforeChatContext, BeforeCompactContext, MessageAddedContext)
+- :mod:`sdk.chat_init` — 聊天启动初始化钩子与进度/取消原语 (InitChatContext, ChatInitService)
+- :mod:`sdk.chat_lifecycle` — 聊天子进程与会话里程碑事件 (ChatProcessEvent, ChatSessionEvent)
+- :mod:`sdk.session_behavior` — 会话行为控制器契约 (BaseSessionBehavior, SessionBehaviorContribution)
+- :mod:`sdk.model_assets` — 插件模型资产声明与 Hugging Face 下载控制器 (ModelAssetContribution, ModelAssetsController)
+- :mod:`sdk.perception` — 实时游戏状态、事件与帧感知推送 (PerceptionController)
 - :mod:`sdk.messages` — 队列消息模型 (UserInputMessage, LLMDialogMessage, PresentationMessage)
 - :mod:`sdk.handlers` — 抽象处理器基类 (MessageHandler, UIOutputMessageHandler)
-- :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter)
-- :mod:`sdk.plugin` — 插件入口 (PluginBase)
-- :mod:`sdk.types` — 贡献声明 (SettingsUIContribution, ToolsTabContribution, ChatUIContribution)
-- :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器)
 - :mod:`sdk.agent` — 通用 Agent 任务、后端与角色委托契约
-- :mod:`sdk.register` — 能力注册表 (PluginCapabilityRegistry)
 - :mod:`sdk.manager` — 插件管理器 (PluginManager)
 - :mod:`sdk.chat_ui_theme` — chat_ui 主题 mod 校验/打包 (validate_manifest, pack_theme; CLI: ``python -m sdk.chat_ui_theme``)
 """
@@ -29,6 +38,7 @@ import importlib
 from typing import Any
 
 __all__ = [
+    "AgentActivityUpdated",
     "AgentArtifact",
     "AgentBackend",
     "AgentBackendCapabilities",
@@ -191,6 +201,7 @@ __all__ = [
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── agent contracts ──
+    "AgentActivityUpdated": ("sdk.agent", "AgentActivityUpdated"),
     "AgentArtifact": ("sdk.agent", "AgentArtifact"),
     "AgentBackend": ("sdk.agent", "AgentBackend"),
     "AgentBackendCapabilities": ("sdk.agent", "AgentBackendCapabilities"),
