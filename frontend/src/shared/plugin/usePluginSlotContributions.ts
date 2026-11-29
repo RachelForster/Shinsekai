@@ -89,7 +89,7 @@ export function normalizeSerializablePluginContributions(
         description: item.description.trim(),
         id: item.id.trim(),
         pageId: item.pageId?.trim() ?? "",
-        pageMode: item.pageMode === "overlay" ? "overlay" : "navigate",
+        pageMode: item.pageMode === "overlay" || item.pageMode === "stage" ? item.pageMode : "navigate",
         pluginId: item.pluginId.trim(),
         presentation: item.presentation === "icon-only" ? "icon-only" : "button",
         title: item.title.trim(),

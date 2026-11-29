@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   listBackgrounds: vi.fn(),
   listCharacters: vi.fn(),
   listEffects: vi.fn(),
+  listPluginPageSections: vi.fn(),
   listPluginSessionBehaviors: vi.fn(),
   listTemplates: vi.fn(),
   saveSystemConfig: vi.fn(),
@@ -89,7 +90,7 @@ vi.mock("../../../entities/plugin/repository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../entities/plugin/repository")>();
   return {
     ...actual,
-    listPluginPageSections: () => Promise.resolve([]),
+    listPluginPageSections: (query: unknown) => mocks.listPluginPageSections(query),
     listPluginSessionBehaviors: () => mocks.listPluginSessionBehaviors(),
     listPluginSlotContributions: () => Promise.resolve([]),
     pluginSessionBehaviorsQueryKey: ["plugins", "session-behaviors"],
@@ -145,6 +146,7 @@ describe("TemplateEditorPage SessionBehavior selection", () => {
     mocks.listCharacters.mockResolvedValue([{ color: "#66ccff", name: "Nanami" }]);
     mocks.listBackgrounds.mockResolvedValue([{ name: "透明场景" }]);
     mocks.listEffects.mockResolvedValue([]);
+    mocks.listPluginPageSections.mockResolvedValue([]);
     mocks.listPluginSessionBehaviors.mockResolvedValue([]);
     mocks.generateTemplate.mockResolvedValue({ ...template, system: "Generated system" });
     mocks.saveTemplateSession.mockImplementation(async (session) => session);
@@ -264,6 +266,42 @@ describe("TemplateEditorPage SessionBehavior selection", () => {
         behaviorConfig: { playerCount: 8 },
         behaviorId: "werewolf",
       }),
+    );
+  });
+
+  it("preselects initialBehaviorId on createOnly drafts and passes behaviorId to page sections", async () => {
+    mocks.listPluginSessionBehaviors.mockResolvedValue([
+      {
+        behaviorId: "werewolf",
+        defaultConfig: { preset: "6p" },
+        description: "Social deduction host",
+        name: "Werewolf Game",
+        pluginId: "demo.werewolf",
+      },
+    ]);
+
+    renderEditor({ conversationTitle: "Trial Night", createOnly: true, initialBehaviorId: "werewolf" });
+    const combobox = await screen.findByRole("combobox", { name: "Plugin gameplay mode" });
+    await waitFor(() => expect(combobox).toHaveTextContent("Werewolf Game"));
+    await waitFor(() =>
+      expect(mocks.listPluginPageSections).toHaveBeenCalledWith(
+        expect.objectContaining({
+          extra: { behaviorId: "werewolf" },
+          page: "template",
+        }),
+      ),
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Create and start" }));
+    });
+    await waitFor(() =>
+      expect(mocks.launchChat).toHaveBeenCalledWith(
+        expect.objectContaining({
+          behaviorConfig: { preset: "6p" },
+          behaviorId: "werewolf",
+        }),
+      ),
     );
   });
 });

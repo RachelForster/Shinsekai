@@ -256,4 +256,29 @@ describe("PluginPageOverlay", () => {
     );
     expect(postMessage).toHaveBeenCalledTimes(3);
   });
+
+  it("renders stage mode fullscreen and toggles between floating window and expanded stage", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200, writable: true });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800, writable: true });
+    const onClose = renderOverlay(vi.fn(), {
+      mode: "stage",
+      pageId: "dashboard",
+      pluginId: "demo.plugin",
+      presentationId: "trial-1",
+    });
+
+    await screen.findByTitle("Dashboard");
+    const stageDialog = screen.getByRole("dialog", { name: "Dashboard" });
+    expect(stageDialog).toHaveClass("plugin-overlay--stage");
+
+    fireEvent.click(screen.getByRole("button", { name: "Float window" }));
+    expect(stageDialog).not.toHaveClass("plugin-overlay--stage");
+    expect(stageDialog).toHaveStyle({ height: "540px", width: "720px" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    expect(stageDialog).toHaveClass("plugin-overlay--stage");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show stage" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

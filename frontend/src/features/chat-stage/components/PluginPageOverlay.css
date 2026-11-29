@@ -14,6 +14,88 @@
   animation: plugin-overlay-in 0.16s ease;
 }
 
+.plugin-overlay--stage {
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  background: rgba(12, 12, 18, 0.96);
+}
+
+.plugin-overlay__stage-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px;
+  background: rgba(18, 18, 26, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.plugin-overlay__stage-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-overlay__stage-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.plugin-overlay__stage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.plugin-overlay__stage-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.plugin-overlay__footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  background: rgba(28, 28, 32, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.plugin-overlay__footer .plugin-overlay__bar {
+  flex: 1 1 auto;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.plugin-overlay__expand-btn {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-right: 10px;
+}
+
 .plugin-overlay__frame {
   flex: 1;
   min-height: 0;

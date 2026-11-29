@@ -36,8 +36,7 @@ def _frontend_chat_ui_contributions() -> list[Any]:
 
 def _frontend_chat_ui_action(contribution: Any) -> tuple[str, str, str]:
     """Return (actionType, pageId, pageMode). pageMode is how an open-plugin-page
-    contribution presents its page: "navigate" (default) or "overlay" (a floating
-    window hosted over the chat stage)."""
+    contribution presents its page: "navigate" (default), "overlay", or "stage"."""
     action = getattr(contribution, "action", None)
     if callable(action):
         return "callback", "", "navigate"
@@ -46,7 +45,7 @@ def _frontend_chat_ui_action(contribution: Any) -> tuple[str, str, str]:
         page_id = str(action.get("page_id") or action.get("pageId") or "").strip()
         if action_type == "open-plugin-page" and page_id:
             mode = str(action.get("mode") or "navigate").strip().lower()
-            if mode not in ("navigate", "overlay"):
+            if mode not in ("navigate", "overlay", "stage"):
                 mode = "navigate"
             return action_type, page_id, mode
     return "none", "", "navigate"

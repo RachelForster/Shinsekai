@@ -240,6 +240,9 @@ export const pluginsZhCNMessages = {
   "plugin.section.saveFailed": "保存插件区块设置失败",
   "plugin.page.notFound": "未找到对应的插件页面",
   "plugin.page.backToPlugins": "返回插件管理",
+  "plugin.stage.returnToStage": "切回立绘舞台",
+  "plugin.stage.expand": "全屏展开",
+  "plugin.stage.float": "浮窗模式",
 } satisfies Record<string, string>;
 
 export type PluginsMessageKey = keyof typeof pluginsZhCNMessages;

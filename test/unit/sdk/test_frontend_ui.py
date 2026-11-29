@@ -72,6 +72,22 @@ def test_frontend_ui_controller_presents_and_dismisses_json_payload() -> None:
     ]
 
 
+    stage_id = controller.present_page(
+        "dashboard",
+        mode="stage",
+        presentation_id="stage-1",
+    )
+    assert stage_id == "stage-1"
+    assert events[-1] == {
+        "type": "plugin.page.present",
+        "mode": "stage",
+        "pageId": "dashboard",
+        "payload": {},
+        "pluginId": "demo.plugin",
+        "presentationId": "stage-1",
+    }
+
+
 def test_frontend_ui_controller_rejects_unavailable_runtime_and_unsafe_payloads() -> None:
     controller = plugin_controller()
 
@@ -81,7 +97,7 @@ def test_frontend_ui_controller_rejects_unavailable_runtime_and_unsafe_payloads(
     _bind_frontend_ui_dispatcher(lambda event: None)
     with pytest.raises(ValueError, match="JSON-safe"):
         controller.present_page("dashboard", payload={"bad": object()})
-    with pytest.raises(ValueError, match="only overlay"):
+    with pytest.raises(ValueError, match="overlay or stage"):
         controller.present_page("dashboard", mode="navigate")
     with pytest.raises(ValueError, match="cannot exceed"):
         controller.present_page("dashboard", payload={"large": "x" * (16 * 1024)})

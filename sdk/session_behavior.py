@@ -184,6 +184,7 @@ class SessionRuntimePort(Protocol):
         page_id: str,
         *,
         title: str = "",
+        mode: Literal["overlay", "stage"] = "overlay",
         params: Mapping[str, Any] | None = None,
     ) -> str: ...
 

@@ -143,6 +143,11 @@ def test_runtime_port_present_and_dismiss_plugin_page() -> None:
         second_board = port.present_plugin_page("board")
         port.dismiss_plugin_page(second_board)
         assert dispatched[-1]["presentationId"] == second_board
+
+        stage_uuid = port.present_plugin_page("board", title="Stage Board", mode="stage")
+        assert stage_uuid
+        assert dispatched[-1]["mode"] == "stage"
+        assert dispatched[-1]["pageId"] == "board"
     finally:
         _bind_frontend_ui_dispatcher(None)
 

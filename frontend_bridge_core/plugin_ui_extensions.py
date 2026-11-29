@@ -216,6 +216,15 @@ def _frontend_section_payloads(
         current_page = str(getattr(contribution, "page", "") or "").strip()
         if page_filter and current_page != page_filter:
             continue
+        allowed_behaviors = tuple(
+            str(bid).strip()
+            for bid in (getattr(contribution, "behavior_ids", ()) or ())
+            if str(bid).strip()
+        )
+        if allowed_behaviors:
+            active_behavior = str((extra or {}).get("behaviorId") or "").strip()
+            if active_behavior not in allowed_behaviors:
+                continue
         plugin_id = str(getattr(contribution, "plugin_id", "") or "").strip()
         section_id = str(getattr(contribution, "section_id", "") or "").strip()
         key = (plugin_id, current_page, section_id)

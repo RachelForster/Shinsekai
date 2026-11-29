@@ -129,7 +129,7 @@ export function useChatStagePluginOverlayController({
 
   const openPluginPage = useCallback(
     ({ mode, pageId, pluginId }: PluginPageTarget) => {
-      if (mode === "overlay") {
+      if (mode === "overlay" || mode === "stage") {
         setOverlayTarget({ mode, pageId, pluginId });
         return;
       }

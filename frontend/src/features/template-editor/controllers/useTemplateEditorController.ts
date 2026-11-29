@@ -9,9 +9,9 @@ import { useTemplateSessionState } from "./useTemplateSessionState";
 export type { TemplateEditorContext, TemplateEditorPageProps } from "../templateContext";
 
 export function useTemplateEditorController(props: TemplateEditorPageProps): TemplateEditorContext {
-  const { conversationId, createOnly = false, initializationService } = props;
+  const { conversationId, createOnly = false, initialBehaviorId, initializationService } = props;
   const { t } = useI18n();
-  const state = useTemplateSessionState({ conversationId, createOnly });
+  const state = useTemplateSessionState({ conversationId, createOnly, initialBehaviorId });
   const generation = useTemplateGenerationController(state);
   const launch = useTemplateLaunchController({
     generation,

@@ -17,10 +17,11 @@ export function TemplateEditorPage(props: TemplateEditorPageProps) {
   const { t } = useI18n();
   const ctx = useTemplateEditorController(props);
   const entityId = ctx.templateSelectValue || ctx.draft.id || undefined;
+  const sectionExtra = useMemo(() => (ctx.behaviorId ? { behaviorId: ctx.behaviorId } : undefined), [ctx.behaviorId]);
   const pluginSections = usePluginPageSectionDescriptors<TemplateEditorContext, TemplateSectionSlot>(
-    { entityId, entityType: "template", page: "template" },
+    { entityId, entityType: "template", extra: sectionExtra, page: "template" },
     {
-      context: { entityId, entityType: "template", page: "template" },
+      context: { entityId, entityType: "template", extra: sectionExtra, page: "template" },
       defaultSlot: "main",
       orderBase: 1000,
       preserveDeclaredSlot: true,

@@ -1,23 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 
-import { backgroundsQueryKey, listBackgrounds } from "../../../entities/background/repository";
-import { charactersQueryKey, listCharacters } from "../../../entities/character/repository";
-import { conversationsQueryKey, getConversationSession } from "../../../entities/chat/repository";
-import { configQueryKey, getAppConfig } from "../../../entities/config/repository";
-import { effectsQueryKey, listEffects } from "../../../entities/effect/repository";
-import {
-  dialogFormatsQueryKey,
-  getTemplateSession,
-  getUserPromptPresets,
-  listDialogFormats,
-  listTemplates,
-  templatesQueryKey,
-  userPromptPresetsQueryKey,
-  type DialogFormatOption,
-  type DialogOutputFormatId,
-  type TemplateSummary,
-} from "../../../entities/template/repository";
+import type { DialogFormatOption, DialogOutputFormatId, TemplateSummary } from "../../../entities/template/repository";
 import { TRANSPARENT_BACKGROUND_NAME } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import { DEFAULT_PLAYER_OPTIONS } from "../../../shared/playerCharacterOptions";
@@ -30,54 +13,46 @@ import {
   composeTemplateContent,
   createTemplateDraft,
   DEFAULT_NEW_OUTPUT_FORMAT,
-  FALLBACK_DIALOG_FORMATS,
   templateGenerationKey,
 } from "../templateFlow";
-import {
-  composeScenarioWithPresets,
-  normalizeUserPromptPresetLibrary,
-  resolveSelectedPresets,
-  toAppliedPresets,
-} from "../userPromptPresets";
+import { composeScenarioWithPresets, resolveSelectedPresets, toAppliedPresets } from "../userPromptPresets";
 import { useTemplateRestoreEffects } from "./useTemplateRestoreEffects";
 import { useTemplateSessionBehavior } from "./useTemplateSessionBehavior";
+import { useTemplateSessionQueries } from "./useTemplateSessionQueries";
 
 interface UseTemplateSessionStateOptions {
   conversationId?: string;
   createOnly: boolean;
+  initialBehaviorId?: string;
 }
 
-export function useTemplateSessionState({ conversationId, createOnly }: UseTemplateSessionStateOptions) {
+export function useTemplateSessionState({
+  conversationId,
+  createOnly,
+  initialBehaviorId,
+}: UseTemplateSessionStateOptions) {
   const { language, t } = useI18n();
-  const dialogFormatsQuery = useQuery({
-    queryFn: listDialogFormats,
-    queryKey: [...dialogFormatsQueryKey, language],
-  });
-  const templatesQuery = useQuery({ queryFn: listTemplates, queryKey: templatesQueryKey });
-  const presetsQuery = useQuery({ queryFn: getUserPromptPresets, queryKey: userPromptPresetsQueryKey });
-  const sessionQuery = useQuery({
-    queryFn: () => (conversationId ? getConversationSession(conversationId) : getTemplateSession()),
-    queryKey: conversationId
-      ? [...conversationsQueryKey, conversationId, "settings"]
-      : [...templatesQueryKey, "session"],
-  });
-  const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
-  const charactersQuery = useQuery({ queryFn: listCharacters, queryKey: charactersQueryKey });
-  const backgroundsQuery = useQuery({ queryFn: listBackgrounds, queryKey: backgroundsQueryKey });
-  const effectsQuery = useQuery({ queryFn: listEffects, queryKey: effectsQueryKey });
-
-  const templates = templatesQuery.data ?? [];
-  const dialogFormatsLoaded = Boolean(dialogFormatsQuery.data?.length);
-  const dialogFormats = dialogFormatsLoaded ? dialogFormatsQuery.data! : FALLBACK_DIALOG_FORMATS;
-  const isLoading = templatesQuery.isLoading;
-  const launchSession = sessionQuery.data;
-  const sessionFetched = sessionQuery.isFetched;
-  const appConfig = configQuery.data;
-  const characters = charactersQuery.data ?? [];
-  const backgrounds = backgroundsQuery.data ?? [];
-  const effects = Array.isArray(effectsQuery.data) ? effectsQuery.data : [];
-  const presetsLibrary = useMemo(() => normalizeUserPromptPresetLibrary(presetsQuery.data), [presetsQuery.data]);
-  const presetsLibraryReady = presetsQuery.isSuccess;
+  const {
+    appConfig,
+    backgrounds,
+    characters,
+    dialogFormats,
+    dialogFormatsLoaded,
+    effects,
+    failedQuery,
+    isLoading,
+    launchSession,
+    presetsError,
+    presetsIsError,
+    presetsLibrary,
+    presetsLibraryReady,
+    presetsPending,
+    presetsSuccess,
+    refetchPresets,
+    sessionFetched,
+    templates,
+    templatesPending,
+  } = useTemplateSessionQueries({ conversationId, language });
 
   const [selectedId, setSelectedId] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -127,7 +102,7 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
   const [initialOutfits, setInitialOutfits] = useState<Record<string, string>>({});
   const [historyPath, setHistoryPath] = useState("");
   const [roomId, setRoomId] = useState("");
-  const sessionBehavior = useTemplateSessionBehavior();
+  const sessionBehavior = useTemplateSessionBehavior(initialBehaviorId);
   const [systemManuallyEdited, setSystemManuallyEdited] = useState(false);
   const [manualBaseKey, setManualBaseKey] = useState("");
 
@@ -166,18 +141,6 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
     [characters],
   );
   const selectedEffectNames = useMemo(() => new Set(selectedEffects), [selectedEffects]);
-  const failedQueryRaw = [
-    templatesQuery,
-    presetsQuery,
-    sessionQuery,
-    configQuery,
-    charactersQuery,
-    backgroundsQuery,
-    effectsQuery,
-  ].find((query) => query.isError);
-  const failedQuery = failedQueryRaw
-    ? { error: failedQueryRaw.error as unknown, refetch: () => failedQueryRaw.refetch() as Promise<unknown> }
-    : undefined;
   const templateSelectValue = !isCreating && !sessionDraftActive ? selectedId || selected?.id || "" : "";
 
   const baseScenario = draft.baseScenario ?? draft.scenario ?? "";
@@ -233,6 +196,7 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
     dialogFormatsLoaded,
     fullSystemSyncKey,
     generationCharactersKey,
+    initialBehaviorId,
     lastAutoGeneratedKeyRef,
     launchSession,
     maxDialogItems,
@@ -284,7 +248,7 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
     setVoiceLanguage,
     suppressNextAutoGenerateRef,
     templates,
-    templatesPending: templatesQuery.isPending,
+    templatesPending,
     useCg,
     useChoice,
     useCot,
@@ -405,13 +369,13 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
     outputFormat,
     playerCharacter,
     playerOptions,
-    presetsError: presetsQuery.error as unknown,
-    presetsIsError: presetsQuery.isError,
+    presetsError,
+    presetsIsError,
     presetsLibrary,
     presetsLibraryReady,
-    presetsPending: presetsQuery.isPending,
-    presetsSuccess: presetsQuery.isSuccess,
-    refetchPresets: () => presetsQuery.refetch() as Promise<unknown>,
+    presetsPending,
+    presetsSuccess,
+    refetchPresets,
     primaryCharacterDialogOpen,
     primaryCharacters,
     readPlayerSpeech,

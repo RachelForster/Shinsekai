@@ -30,6 +30,7 @@ export interface TemplateEditorPageProps {
   conversationId?: string;
   conversationTitle?: string;
   createOnly?: boolean;
+  initialBehaviorId?: string;
   initializationService?: ChatInitializationService;
   onApplied?: (snapshot: ChatSnapshot) => void;
   onLaunchStarted?: () => void;
