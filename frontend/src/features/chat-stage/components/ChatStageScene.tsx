@@ -73,7 +73,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         transportState={viewModel.transportState}
       />
       <BackgroundLayer
-        hidden={!viewModel.layers.background || stage.miniAvatarActive}
+        hidden={!viewModel.layers.background || stage.miniAvatarActive || stage.pluginStageEmbedded}
         onDragStart={
           desktop.standaloneDesktopWindow && !stage.transparentBackground ? desktop.handleWindowDrag : undefined
         }
@@ -105,7 +105,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
       ) : null}
       {!stage.miniAvatarActive ? <EffectImageLayer effect={state.effectImage} /> : null}
       <SpriteLayer
-        hidden={!viewModel.layers.sprites || stage.miniAvatarActive}
+        hidden={!viewModel.layers.sprites || stage.miniAvatarActive || stage.pluginStageEmbedded}
         onDragStart={desktop.standaloneDesktopWindow ? desktop.handleWindowDrag : undefined}
         runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtime.runtimeConfig, sprite, index)}
         runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
@@ -121,6 +121,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
       <ReactionBubble
         hidden={
           stage.miniAvatarActive ||
+          stage.pluginStageEmbedded ||
           historyReplay.replaying ||
           viewModel.status === "streaming" ||
           viewModel.status === "speaking" ||

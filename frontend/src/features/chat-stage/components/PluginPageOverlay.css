@@ -24,6 +24,21 @@
   background: rgba(12, 12, 18, 0.96);
 }
 
+.plugin-overlay--stage-embedded {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: transparent;
+}
+
+.plugin-overlay--stage-embedded .plugin-overlay__stage-bar {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  height: auto;
+  padding: 6px clamp(160px, 28vw, 340px) 6px 14px;
+}
+
 .plugin-overlay__stage-bar {
   display: flex;
   flex: 0 0 auto;

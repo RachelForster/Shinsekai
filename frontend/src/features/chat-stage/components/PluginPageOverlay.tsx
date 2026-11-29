@@ -26,6 +26,16 @@ type PointerDrag = {
 };
 type OverlayPage = { src: string; title: string };
 
+export interface PluginStageMediaSnapshot {
+  dialogVisible: boolean;
+  embedded: boolean;
+  inputVisible: boolean;
+  motions: Record<string, { motion: string; seq: number }>;
+  speaker: string;
+  sprites: Array<{ characterName: string; path: string }>;
+  status: string;
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(min, value), Math.max(min, max));
 
 function viewportSize(mode?: PluginPageTarget["mode"]): Size {
@@ -64,12 +74,18 @@ function initialPosition(size: Size): Pos {
  */
 export function PluginPageOverlay({
   behavior,
+  inlineStage = false,
   onClose,
+  onStageSurfaceChange,
+  stageMedia,
   subscribeBehaviorEvents,
   target,
 }: {
   behavior?: ChatBehaviorState | null;
+  inlineStage?: boolean;
   onClose: () => void;
+  onStageSurfaceChange?: (embedded: boolean) => void;
+  stageMedia?: PluginStageMediaSnapshot | null;
   subscribeBehaviorEvents?: (listener: (event: PluginBehaviorEvent) => void, pluginId?: string) => () => void;
   target: PluginPageTarget;
 }) {
@@ -187,6 +203,16 @@ export function PluginPageOverlay({
     }
   }, [behavior, postToPluginFrame, target.pluginId]);
 
+  const postStageMedia = useCallback(() => {
+    if (!frameLoadedRef.current || !stageMedia) {
+      return;
+    }
+    postToPluginFrame({
+      stage: stageMedia,
+      type: "stage.media",
+    });
+  }, [postToPluginFrame, stageMedia]);
+
   const postBehaviorEvent = useCallback(
     (event: PluginBehaviorEvent) => {
       if (event.pluginId !== target.pluginId) {
@@ -233,6 +259,16 @@ export function PluginPageOverlay({
       postBehaviorState();
     }
   }, [postBehaviorState]);
+
+  useEffect(() => {
+    if (frameLoadedRef.current) {
+      postStageMedia();
+    }
+  }, [postStageMedia]);
+
+  useEffect(() => {
+    onStageSurfaceChange?.(isStageSurface);
+  }, [isStageSurface, onStageSurfaceChange]);
 
   useEffect(() => {
     if (!subscribeBehaviorEvents) {
@@ -341,10 +377,16 @@ export function PluginPageOverlay({
     return () => window.removeEventListener("message", onMessage);
   }, [isStageSurface, onClose, size]);
 
-  return createPortal(
+  const stageClass = isStageSurface
+    ? inlineStage
+      ? " plugin-overlay--stage plugin-overlay--stage-embedded"
+      : " plugin-overlay--stage"
+    : "";
+
+  const overlayNode = (
     <section
       aria-label={page?.title || target.pageId}
-      className={`plugin-overlay${isStageSurface ? " plugin-overlay--stage" : ""}`}
+      className={`plugin-overlay${stageClass}`}
       data-chat-stage-hitbox="true"
       data-plugin-page-overlay="true"
       role="dialog"
@@ -387,6 +429,7 @@ export function PluginPageOverlay({
             frameLoadedRef.current = true;
             postPresentation();
             postBehaviorState();
+            postStageMedia();
             flushPendingBehaviorEvents();
           }}
         />
@@ -433,7 +476,8 @@ export function PluginPageOverlay({
           </button>
         )
       ) : null}
-    </section>,
-    document.body,
+    </section>
   );
+
+  return inlineStage ? overlayNode : createPortal(overlayNode, document.body);
 }
