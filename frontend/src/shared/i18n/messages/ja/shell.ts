@@ -163,6 +163,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "nav.api": "API",
   "nav.background": "背景管理",
   "nav.character": "キャラクター",
+  "nav.chatThemes": "チャットテーマ",
   "nav.githubRepo": "GitHub リポジトリ",
   "nav.githubStars": "{count} stars",
   "nav.githubStarsLoading": "Stars ...",
