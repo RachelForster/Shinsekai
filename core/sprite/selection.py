@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from config.character_assets import get_character_assets, iter_character_asset_banks
 
-from sdk.path_utils import normalize_path_identity
+from sdk.host.path_utils import normalize_path_identity
 
 
 def sprite_entry_path(sprite: object) -> str:

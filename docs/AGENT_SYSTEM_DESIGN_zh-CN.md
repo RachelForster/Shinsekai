@@ -26,7 +26,7 @@ Shinsekai 提供一个独立的 Agent 助手，负责功能介绍、问题诊断
 | --- | --- |
 | [聊天进程管理](../application/chat/composition.py) | 聊天已有独立进程；Agent 使用自己的 supervisor，不复用聊天进程句柄或启动参数 |
 | [聊天运行时](../application/chat/runtime/session.py) | 负责角色聊天生命周期；这里只装配 Agent 请求端口 |
-| [LLM 宿主接口](../sdk/llm_runtime.py) 与 [宿主实现](../application/runtime/context.py) | AI 工具通过窄接口访问 application；Agent 委托沿用该依赖方向 |
+| [LLM 宿主接口](../sdk/host/llm_runtime.py) 与 [宿主实现](../application/runtime/context.py) | AI 工具通过窄接口访问 application；Agent 委托沿用该依赖方向 |
 | [工具执行器](../ai/tools/tool_executor.py) | 当前角色工具同步等待并有超时；委托工具仅等待短暂的提交回执，不等待整个 Agent 任务 |
 | [角色用例](../application/characters/management.py) | Agent 创建和修改人物的统一业务入口 |
 | [日志诊断](../application/diagnostics/logs.py) 与 [日志脱敏](../sdk/logging/redaction.py) | 复用日志定位及脱敏能力；工具返回前仍需对实际输出脱敏，不能假设历史日志都已经处理 |
@@ -309,7 +309,7 @@ def get_agent_task(task_id: str) -> TaskSnapshot: ...
 def cancel_agent_task(task_id: str) -> TaskSnapshot: ...
 ```
 
-工具实现将放在 `ai/tools/agent_tools.py`，通过已实现的 `sdk/agent/ports.py`（由 `sdk.agent` 重导出）中 `AgentRequester` 契约调用宿主。`sdk/llm_runtime.py` 已暴露该窄端口，由 application 装配实现；不可从 `ai/tools` 导入 application 或 bridge。未启用 Agent 时返回 `BACKEND_UNAVAILABLE`，角色正常继续聊天。
+工具实现将放在 `ai/tools/agent_tools.py`，通过已实现的 `sdk/agent/ports.py`（由 `sdk.agent` 重导出）中 `AgentRequester` 契约调用宿主。`sdk/host/llm_runtime.py` 已暴露该窄端口，由 application 装配实现；不可从 `ai/tools` 导入 application 或 bridge。未启用 Agent 时返回 `BACKEND_UNAVAILABLE`，角色正常继续聊天。
 
 模型不能指定 `backendId`、模型 Key、工具权限、任意文件路径或其他聊天的 `sessionId`。请求端根据真实聊天上下文附加 origin、profile、预算和可用资源。`context_refs` 必须来自宿主提供的资源清单。
 
@@ -472,7 +472,7 @@ assets/agent/
 
 ```python
 from sdk.agent import AgentDelegationRequest, AgentRequestError
-from sdk.llm_runtime import get_llm_host_runtime
+from sdk.host.llm_runtime import get_llm_host_runtime
 
 requester = get_llm_host_runtime().get_agent_requester()
 try:

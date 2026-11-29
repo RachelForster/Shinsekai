@@ -7,7 +7,7 @@ from typing import Any, TypeAlias
 
 from i18n import current_language
 from sdk.lang import LocaleCode, normalize_lang
-from sdk.voice_lang import VOICE_LANG_AUTO, normalize_voice_language, resolve_character_voice_language
+from sdk.host.voice_lang import VOICE_LANG_AUTO, normalize_voice_language, resolve_character_voice_language
 
 from ..core.catalog import PROMPT_CATALOG
 

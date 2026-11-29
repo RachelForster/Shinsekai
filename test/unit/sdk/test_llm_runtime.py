@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from sdk.agent import AgentDelegationRequest, AgentRequester, AgentRequestError
-from sdk.llm_runtime import (
+from sdk.host.llm_runtime import (
     NullLLMHostRuntime,
     get_llm_host_runtime,
     set_llm_host_runtime,

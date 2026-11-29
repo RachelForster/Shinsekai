@@ -11,7 +11,7 @@ from typing import Any
 def activate_bridge_process_registry(project_root: str | Path) -> None:
     """Register the bridge host process ledger under ``StorageLayout.runtime_dir``."""
     from core.storage.layout import StorageLayout
-    from sdk.process_guard import get_process_registry
+    from sdk.host.process_guard import get_process_registry
 
     get_process_registry().activate_host(
         StorageLayout.from_env(project_root).runtime_dir

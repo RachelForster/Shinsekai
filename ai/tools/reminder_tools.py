@@ -1,6 +1,6 @@
 """Character-accessible scheduling, independent of chat window timers."""
 
-from sdk.llm_runtime import get_llm_host_runtime
+from sdk.host.llm_runtime import get_llm_host_runtime
 from sdk.tool_registry import tool
 
 

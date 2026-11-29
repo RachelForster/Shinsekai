@@ -10,7 +10,7 @@ from application.chat.start_chat import _chat_init_lock
 from application.story.deletion_transaction import recoverable_deletion
 from application.story.library import _matches, _read_project, list_story_library
 from core.chat_history.storage import STORY_SESSION_FILENAME, chat_history_session_dir
-from sdk.path_utils import safe_existing_file_path
+from sdk.host.path_utils import safe_existing_file_path
 
 
 def _story_file(root: Path, value: str) -> Path:

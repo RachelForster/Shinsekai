@@ -12,8 +12,8 @@ import threading
 from typing import Generic, TypeVar
 
 from sdk.adapters.storage import BackendKind, BackendStatus, Codec
-from sdk.file_io import durable_mkdir, durable_rename
-from sdk.path_utils import resolve_regular_path
+from sdk.host.file_io import durable_mkdir, durable_rename
+from sdk.host.path_utils import resolve_regular_path
 
 T = TypeVar("T")
 

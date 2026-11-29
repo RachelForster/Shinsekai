@@ -1,4 +1,4 @@
-"""Unit and Windows integration tests for sdk.process_guard and sdk.process_platform."""
+"""Unit and Windows integration tests for sdk.host.process_guard and sdk.host.process_platform."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from sdk import process_guard, process_platform
-from sdk.process_guard import (
+from sdk.host import process_guard, process_platform
+from sdk.host.process_guard import (
     HOST_PID_ENV,
     HOST_PROCESS_MANIFEST_ENV,
     ManagedProcessRegistry,

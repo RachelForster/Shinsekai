@@ -9,7 +9,7 @@ import subprocess
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
-from sdk.process_guard import get_process_registry
+from sdk.host.process_guard import get_process_registry
 
 
 def start_comfyui_server(

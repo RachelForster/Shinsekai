@@ -18,7 +18,7 @@ from core.chat_history.storage import (
     VOICE_INDEX_TEMP_PREFIX,
     chat_history_session_dir,
 )
-from sdk.file_io import durable_mkdir, durable_rename
+from sdk.host.file_io import durable_mkdir, durable_rename
 
 
 _VOICE_ID = re.compile(r"[0-9a-f]{32}\Z")

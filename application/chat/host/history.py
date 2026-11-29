@@ -30,7 +30,7 @@ from core.chat_history.text import (
     parse_assistant_dialog_content,
 )
 from application.chat.history.paths import is_unc_history_path
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 
 def _history_entry_role_from_text(text: str) -> str:

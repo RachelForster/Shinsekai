@@ -13,7 +13,7 @@ from config.schema import ModelSprites, Sprite
 from core.media.asset_import import PendingAssetBatch
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import index_path, write_state_index
-from sdk.path_utils import safe_child_path
+from sdk.host.path_utils import safe_child_path
 
 
 def _save_avatar_bank(use_case, name: str, kind: str, bank: ModelSprites, *, activate: bool = False) -> None:

@@ -174,7 +174,7 @@ def shutdown_bridge_application(
         _log(f"bridge perception local server shutdown failed reason={reason} error={exc}")
 
     try:
-        from sdk.process_guard import get_process_registry
+        from sdk.host.process_guard import get_process_registry
 
         get_process_registry().shutdown_host_all(timeout=3.0)
     except Exception as exc:

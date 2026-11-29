@@ -592,7 +592,7 @@ class _BaseChatSession:
             return None
 
         def _shutdown_media_managers() -> None:
-            from sdk import process_guard
+            from sdk.host import process_guard
 
             stop_server = not process_guard.is_host_managed()
             if callable(tts_fn):

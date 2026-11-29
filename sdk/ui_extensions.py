@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from sdk.lang import SUPPORTED_LANGS, LocaleCode
-from sdk.path_utils import resolve_regular_path, safe_child_path
+from sdk.host.path_utils import resolve_regular_path, safe_child_path
 
 if TYPE_CHECKING:
     from sdk.types import FrontendChatUIContribution, FrontendConfigAction, FrontendPageContribution

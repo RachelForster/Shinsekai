@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib
 from pathlib import Path
 
@@ -90,9 +91,9 @@ def test_agent_package_all_exports_resolve_cleanly() -> None:
         ("sdk.adapters.vision", ("VisionAdapter", "VisionFallbackContribution")),
         ("sdk.adapters.avatar", ("AvatarFormatContribution", "ModelAssetAdapter", "ModelCapabilities", "ModelFiles")),
         ("sdk.adapters.dialog_format", ("DialogOutputFormat", "DialogStreamParser")),
-        ("sdk.tool_registry", ("ToolNotReady", "apply_registered_tools", "notify_tool_ready", "tool")),
+        ("sdk.tool_registry", ("ToolNotReady", "apply_registered_tools", "notify_tool_ready", "registered_tool_entries", "tool")),
         ("sdk.tool_protocol", ("ToolManager",)),
-        ("sdk.hooks", ("BeforeChatContext", "BeforeCompactContext", "MessageAddedContext", "PluginHookDispatcher")),
+        ("sdk.hooks", ("BeforeChatContext", "BeforeCompactContext", "MessageAddedContext", "PluginHookDispatcher", "PluginHookEvent")),
         ("sdk.chat_init", ("ChatInitService", "InitChatCancellationToken", "InitChatCancelled", "InitChatContext")),
         ("sdk.chat_lifecycle", ("ChatProcessContext", "ChatProcessEvent", "ChatSessionContext", "ChatSessionEvent")),
         ("sdk.messages", ("LLMDialogMessage", "PresentationMessage", "TTSOutputMessage", "UserInputMessage")),
@@ -143,6 +144,7 @@ def test_agent_package_all_exports_resolve_cleanly() -> None:
             ),
         ),
         ("sdk.perception", ("PerceptionController",)),
+        ("sdk.asset_tags", ("tag_contents",)),
         ("sdk.chat_ui_context", ("ChatUIContext", "get_chat_ui_context", "set_chat_ui_context", "try_get_chat_ui_context")),
         ("sdk.lang", ("SUPPORTED_LANGS", "normalize_lang")),
         ("sdk.logging", ("get_logger", "log_context", "new_log_id", "stopwatch")),
@@ -212,7 +214,7 @@ def test_plugin_capability_registry_surface_methods_exist() -> None:
 
 
 def test_split_sdk_packages_respect_500_line_limit() -> None:
-    for pkg in ("register", "agent"):
+    for pkg in ("register", "agent", "host"):
         pkg_dir = REPO_ROOT / "sdk" / pkg
         assert pkg_dir.is_dir()
         assert not (REPO_ROOT / "sdk" / f"{pkg}.py").exists()
@@ -221,3 +223,72 @@ def test_split_sdk_packages_respect_500_line_limit() -> None:
         for path in py_files:
             line_count = len(path.read_text(encoding="utf-8").splitlines())
             assert line_count <= 500, f"{path} exceeded 500 lines ({line_count})"
+
+
+def test_retired_internal_top_level_sdk_paths_are_removed_and_unused() -> None:
+    retired_paths = (
+        "sdk/runtime_errors.py",
+        "sdk/llm_response.py",
+        "sdk/ui",
+        "sdk/file_io.py",
+        "sdk/path_utils.py",
+        "sdk/url_safety.py",
+        "sdk/process_guard.py",
+        "sdk/process_platform.py",
+        "sdk/llm_runtime.py",
+        "sdk/voice_lang.py",
+    )
+    for rel_path in retired_paths:
+        assert not (REPO_ROOT / rel_path).exists(), f"Retired SDK path still present: {rel_path}"
+
+    canonical_paths = (
+        "sdk/adapters/llm_response.py",
+        "sdk/host/__init__.py",
+        "sdk/host/file_io.py",
+        "sdk/host/path_utils.py",
+        "sdk/host/url_safety.py",
+        "sdk/host/process_guard.py",
+        "sdk/host/process_platform.py",
+        "sdk/host/llm_runtime.py",
+        "sdk/host/voice_lang.py",
+        "sdk/host/validators.py",
+    )
+    for rel_path in canonical_paths:
+        assert (REPO_ROOT / rel_path).is_file(), f"Canonical SDK path missing: {rel_path}"
+
+    retired_members = {
+        "file_io",
+        "path_utils",
+        "url_safety",
+        "process_guard",
+        "process_platform",
+        "llm_runtime",
+        "voice_lang",
+        "llm_response",
+        "runtime_errors",
+        "ui",
+    }
+    scan_roots = ("ai", "application", "config", "core", "frontend_bridge_core", "live", "plugin_system", "sdk", "tools", "test")
+    violations: list[str] = []
+    for root_name in scan_roots:
+        root_dir = REPO_ROOT / root_name
+        if not root_dir.is_dir():
+            continue
+        for py_path in sorted(root_dir.rglob("*.py")):
+            tree = ast.parse(py_path.read_text(encoding="utf-8-sig"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        parts = alias.name.split(".")
+                        if parts[0] == "sdk" and len(parts) >= 2 and parts[1] in retired_members:
+                            violations.append(f"{py_path.relative_to(REPO_ROOT)}:{node.lineno} import {alias.name}")
+                elif isinstance(node, ast.ImportFrom):
+                    mod = node.module or ""
+                    parts = mod.split(".")
+                    if mod == "sdk":
+                        for alias in node.names:
+                            if alias.name in retired_members:
+                                violations.append(f"{py_path.relative_to(REPO_ROOT)}:{node.lineno} from sdk import {alias.name}")
+                    elif parts[0] == "sdk" and len(parts) >= 2 and parts[1] in retired_members:
+                        violations.append(f"{py_path.relative_to(REPO_ROOT)}:{node.lineno} from {mod} import ...")
+    assert violations == [], f"Found imports of retired top-level sdk modules: {violations}"

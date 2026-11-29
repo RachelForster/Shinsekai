@@ -14,8 +14,8 @@ from filelock import FileLock
 from application.media.resource_paths import MediaResourcePaths
 from core.media.asset_import import PendingAssetBatch, recover_asset_batches
 from core.media.avatar.registry import adapter_for
-from sdk.path_utils import safe_child_path
-from sdk.file_io import durable_mkdir, durable_rename, sync_directory
+from sdk.host.path_utils import safe_child_path
+from sdk.host.file_io import durable_mkdir, durable_rename, sync_directory
 
 
 class AvatarRuntimeService:

@@ -17,7 +17,7 @@ from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
 from application.runtime.services import ApplicationServices
 from sdk.agent import AgentRequester, NullAgentRequester
-from sdk.llm_runtime import set_llm_host_runtime
+from sdk.host.llm_runtime import set_llm_host_runtime
 
 
 @dataclass

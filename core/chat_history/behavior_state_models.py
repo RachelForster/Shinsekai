@@ -11,7 +11,7 @@ import sqlite3
 import tempfile
 from typing import Any, Literal
 
-from sdk.file_io import durable_rename
+from sdk.host.file_io import durable_rename
 
 BEHAVIOR_TURN_JOURNAL_FILENAME = "behavior-turn-journal.json"
 

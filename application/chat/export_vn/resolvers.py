@@ -23,7 +23,7 @@ from core.packaging.vn_export_media import is_static_sprite
 from core.paths import app_root, resource_path, source_root
 from core.sprite.selection import sprite_entry_path
 from sdk.messages import LLMDialogMessage
-from sdk.path_utils import reject_control_chars, safe_project_path
+from sdk.host.path_utils import reject_control_chars, safe_project_path
 
 _LOCAL_BRIDGE_HOSTS = frozenset({"", "127.0.0.1", "localhost", "::1"})
 _SPRITE_ID_RE = re.compile(r"^[0-9]{1,9}$")
