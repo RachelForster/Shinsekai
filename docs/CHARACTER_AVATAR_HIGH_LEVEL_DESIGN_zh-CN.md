@@ -144,7 +144,7 @@ class ModelAssetAdapter(ABC):
         ...
 ```
 
-注册实现见 [后端注册表](../core/media/avatar/registry.py) 与 [SDK 注册入口](../sdk/register.py)。注册名是唯一依据；adapter 的 format_id 必须与其规范化后相同，不一致时记录错误并跳过该贡献，不能改名注册。SDK 拒绝重复注册；宿主合并时保留首个有效贡献、报告冲突，内置格式优先。一个插件失败不能阻断其他格式。priority 只用于贡献排序，不授权覆盖同名格式。
+注册实现见 [后端注册表](../core/media/avatar/registry.py) 与 [SDK 注册入口](../sdk/register/providers.py)（由 [sdk/register/](../sdk/register/__init__.py) 重导出）。注册名是唯一依据；adapter 的 format_id 必须与其规范化后相同，不一致时记录错误并跳过该贡献，不能改名注册。SDK 拒绝重复注册；宿主合并时保留首个有效贡献、报告冲突，内置格式优先。一个插件失败不能阻断其他格式。priority 只用于贡献排序，不授权覆盖同名格式。
 
 内置 adapter 必须在运行时组合入口显式 import / 注册，不依赖从未加载的模块副作用。Python 插件由已有 PluginManager 初始化，宿主调用 configure_registered_formats；工厂在这一步创建轻量 adapter，耗时模型加载留给操作。后端注册只提供文件能力，不会把 React 渲染代码装进浏览器。
 

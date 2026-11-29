@@ -3,7 +3,7 @@
 > 状态：任务核心、Pi Adapter、运行包管理、配置复用、应用生命周期、HTTP、助手聊天 UI、首批 skills、HTTP 业务工具与浏览器插件工具入口已实现；媒体专用能力和角色委托待后续接入。技能加载与范围见 [Agent Skills](AGENT_SKILLS_zh-CN.md)。
 > 更新日期：2026-10-06。
 > 范围：通用接口、独立进程、后端适配、宿主工具，以及角色扮演委托 Agent 的完整调用流程。
-> 依赖边界遵循 [项目结构](PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent.py](../sdk/agent.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
+> 依赖边界遵循 [项目结构](PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent/](../sdk/agent/__init__.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
 
 ## 1. 目标与设计决定
 
@@ -309,7 +309,7 @@ def get_agent_task(task_id: str) -> TaskSnapshot: ...
 def cancel_agent_task(task_id: str) -> TaskSnapshot: ...
 ```
 
-工具实现将放在 `ai/tools/agent_tools.py`，通过已实现的 `sdk/agent.py` 中 `AgentRequester` 契约调用宿主。`sdk/llm_runtime.py` 已暴露该窄端口，由 application 装配实现；不可从 `ai/tools` 导入 application 或 bridge。未启用 Agent 时返回 `BACKEND_UNAVAILABLE`，角色正常继续聊天。
+工具实现将放在 `ai/tools/agent_tools.py`，通过已实现的 `sdk/agent/ports.py`（由 `sdk.agent` 重导出）中 `AgentRequester` 契约调用宿主。`sdk/llm_runtime.py` 已暴露该窄端口，由 application 装配实现；不可从 `ai/tools` 导入 application 或 bridge。未启用 Agent 时返回 `BACKEND_UNAVAILABLE`，角色正常继续聊天。
 
 模型不能指定 `backendId`、模型 Key、工具权限、任意文件路径或其他聊天的 `sessionId`。请求端根据真实聊天上下文附加 origin、profile、预算和可用资源。`context_refs` 必须来自宿主提供的资源清单。
 
