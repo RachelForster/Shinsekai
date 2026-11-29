@@ -51,16 +51,22 @@ export function ChatThemeManagementPage() {
             <p className="chat-theme-management-page__description">{t("chat.theme.pageDescription")}</p>
           </div>
         </div>
-        <Button
-          icon={<Paintbrush aria-hidden className="button__icon" />}
-          onClick={() => navigate("/settings/system/chat-themes/customize")}
-          variant="primary"
-        >
-          {t("chat.theme.customize")}
-        </Button>
+        <div className="page__actions chat-theme-management-page__actions">
+          <Button
+            icon={<Paintbrush aria-hidden className="button__icon" />}
+            onClick={() => navigate("/settings/system/chat-themes/customize")}
+            variant="primary"
+          >
+            {t("chat.theme.customize")}
+          </Button>
+        </div>
       </header>
       <section className="section chat-theme-management-page__content">
-        <ChatThemeManager onActiveThemeChange={handleActiveThemeChange} onThemesChange={handleThemesChange} />
+        <ChatThemeManager
+          onActiveThemeChange={handleActiveThemeChange}
+          onCustomizeTheme={(id) => navigate(`/settings/system/chat-themes/customize?theme=${encodeURIComponent(id)}`)}
+          onThemesChange={handleThemesChange}
+        />
       </section>
     </div>
   );

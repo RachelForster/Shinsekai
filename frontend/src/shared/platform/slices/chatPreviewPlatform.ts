@@ -1,9 +1,10 @@
 import { DEFAULT_SPRITE_GROUP, HIDDEN_HISTORY_LINE_PATTERN, LEGACY_DEFAULT_USER_SPEAKER } from "../../constants";
 import { translateRuntimeMessage } from "../../i18n/runtimeLanguage";
-import { DEFAULT_CHAT_THEME_ID, type ChatThemeManifest, type ChatThemeSummary } from "../../theme/chatTheme";
+import { DEFAULT_CHAT_THEME_ID } from "../../theme/chatTheme";
 import { runtimeStatusFromSnapshot } from "../chatRuntimeStatus";
 import { PlatformRequestError } from "../errors";
 import { sampleChatSnapshot, sampleChatThemeManifests } from "../sampleData";
+import { createChatPreviewThemeActions } from "./chatPreviewThemes";
 import type { ChatHistoryEntry, ChatPlatform, ChatReplaySnapshot, ChatSendPayload, ChatSnapshot } from "./chatTypes";
 import {
   type BrowserPreviewContext,
@@ -52,13 +53,8 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
     getActiveThemeId,
     getChat,
     getTemplateSession,
-    listPreviewThemes,
     nextChatEventSeq,
-    previewThemeAssetBases,
-    previewThemeManifests,
-    previewThemeSources,
     resolvePreviewManifest,
-    setActiveThemeId,
     setChat,
     setTemplateSession,
   } = ctx;
@@ -869,99 +865,9 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
       listener(clone(getChat()));
       return () => chatListeners.delete(listener);
     },
-    listThemes: () => delay<ChatThemeSummary[]>(listPreviewThemes()),
-    async getThemeManifest(id) {
-      const manifest = resolvePreviewManifest(id);
-      if (!manifest) {
-        throw new Error(tr("plat.preview.chat.themeNotFound", { id }));
-      }
-      return delay<ChatThemeManifest>(manifest);
-    },
-    getActiveThemeId: () => delay(getActiveThemeId()),
-    async setActiveThemeId(id) {
-      if (!previewThemeManifests.has(id)) {
-        throw new Error(tr("plat.preview.chat.themeNotFound", { id }));
-      }
-      setActiveThemeId(id);
-    },
-    async uploadTheme(file) {
-      const id =
-        file.name
-          .replace(/\.zip$/i, "")
-          .trim()
-          .replace(/[^\w-]+/g, "-") || "uploaded-theme";
-      const base = resolvePreviewManifest(getActiveThemeId()) ?? sampleChatThemeManifests[DEFAULT_CHAT_THEME_ID];
-      const manifest: ChatThemeManifest = {
-        ...clone(base),
-        id,
-        name: { zh_CN: file.name, en: file.name, ja: file.name },
-        tokens: {
-          ...clone(base.tokens),
-          global: {
-            ...clone(base.tokens.global ?? {}),
-            themeColor: "#2fbf9f",
-          },
-          send: {
-            ...clone(base.tokens.send ?? {}),
-            background: "#2fbf9f",
-          },
-        },
-      };
-      previewThemeManifests.set(id, manifest);
-      previewThemeSources.set(id, "user");
-      previewThemeAssetBases.delete(id);
-      return delay<ChatThemeSummary>({
-        id,
-        name: clone(manifest.name),
-        author: manifest.author,
-        version: manifest.version,
-        source: "user",
-      });
-    },
+    ...createChatPreviewThemeActions(ctx, tr),
     async uploadAttachments() {
       return { attachments: [] };
-    },
-    async saveTheme(input) {
-      const manifest = clone(input.manifest);
-      const existingSource = previewThemeSources.get(manifest.id);
-      const creating = manifest.id !== input.baseId;
-      if (existingSource === "builtin") {
-        throw new Error(tr("plat.preview.chat.themeBuiltinEdit"));
-      }
-      if (creating && previewThemeManifests.has(manifest.id)) {
-        throw new Error(tr("plat.preview.chat.themeExists", { id: manifest.id }));
-      }
-      if (!previewThemeManifests.has(manifest.id) && !previewThemeManifests.has(input.baseId)) {
-        throw new Error(tr("plat.preview.chat.themeBaseNotFound", { id: input.baseId }));
-      }
-      previewThemeManifests.set(manifest.id, manifest);
-      previewThemeSources.set(manifest.id, "user");
-      if (creating) {
-        const assetBaseId = previewThemeAssetBases.get(input.baseId);
-        if (assetBaseId) {
-          previewThemeAssetBases.set(manifest.id, assetBaseId);
-        } else {
-          previewThemeAssetBases.delete(manifest.id);
-        }
-      }
-      return delay<ChatThemeSummary>({
-        id: manifest.id,
-        name: clone(manifest.name),
-        author: manifest.author,
-        version: manifest.version,
-        source: "user",
-      });
-    },
-    async deleteTheme(id) {
-      if ((previewThemeSources.get(id) ?? "user") !== "user") {
-        throw new Error(tr("plat.preview.chat.themeBuiltinDelete"));
-      }
-      previewThemeManifests.delete(id);
-      previewThemeSources.delete(id);
-      previewThemeAssetBases.delete(id);
-      if (getActiveThemeId() === id) {
-        setActiveThemeId(DEFAULT_CHAT_THEME_ID);
-      }
     },
     subscribeEvents(listener) {
       chatEventListeners.add(listener);

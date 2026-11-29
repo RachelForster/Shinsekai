@@ -58,6 +58,7 @@ import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
 import { createStandaloneTemplateTranslator } from "./ai/standaloneTemplateLocales";
+import { generateStandaloneChatTheme } from "./ai/chatThemeGenerator";
 import { characterNameKey, generateStandaloneTemplateSummary } from "./ai/templateGenerator";
 import {
   listStandaloneDialogFormats,
@@ -1082,6 +1083,14 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     },
     saveTheme: baseChat.saveTheme,
     deleteTheme: baseChat.deleteTheme,
+    listThemeAssets: baseChat.listThemeAssets,
+    uploadThemeAsset: baseChat.uploadThemeAsset,
+    deleteThemeAsset: baseChat.deleteThemeAsset,
+    exportTheme: baseChat.exportTheme,
+    async generateTheme(input) {
+      await ensureInitialized();
+      return generateStandaloneChatTheme(input, ctx.config);
+    },
     async command(command: ChatCommand): Promise<ChatCommandResult> {
       await ensureInitialized();
       if (!activeSessionId) {
