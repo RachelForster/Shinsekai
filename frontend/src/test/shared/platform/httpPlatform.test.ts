@@ -872,6 +872,41 @@ describe("http platform", () => {
     });
   });
 
+  it("preserves deleted and failed fields when normalizing batch memory delete results", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      await mockJsonResponse({
+        agentId: "Nanami",
+        count: 1,
+        deleted: ["mem-1"],
+        failed: [{ error: "memory not found", memoryId: "mem-2" }],
+        memories: [{ id: "mem-2", memory: "likes coffee" }],
+        offset: 0,
+        total: 1,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    const result = await platform.characters.deleteMemories("Nanami", ["mem-1", "mem-2"], { sessionId: "s1" });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/characters/memories/delete-batch",
+      expect.objectContaining({
+        body: JSON.stringify({ memoryIds: ["mem-1", "mem-2"], name: "Nanami", sessionId: "s1" }),
+        method: "POST",
+      }),
+    );
+    expect(result).toEqual({
+      agentId: "Nanami",
+      count: 1,
+      deleted: ["mem-1"],
+      failed: [{ error: "memory not found", memoryId: "mem-2" }],
+      memories: [{ id: "mem-2", memory: "likes coffee" }],
+      offset: 0,
+      total: 1,
+    });
+  });
+
   it("previews and imports uploaded character memory files with task polling", async () => {
     vi.useFakeTimers();
     const preview = {
@@ -2234,6 +2269,108 @@ describe("http platform", () => {
       "http://127.0.0.1:8787/api/plugins/demo.plugin/chat-ui/demo-action/run",
       expect.objectContaining({ body: JSON.stringify({}), method: "POST" }),
     );
+  });
+
+  it("queries and updates workspace sidebar pages, sections, and contextual slot runs", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(await mockJsonResponse({ pages: [{ pageId: "board", pluginId: "demo", title: "Board" }] }))
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ sections: [{ id: "extra", page: "templates", pluginId: "demo" }] }),
+      )
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ kind: "success", message: "saved", section: { id: "extra", pluginId: "demo" } }),
+      )
+      .mockResolvedValueOnce(
+        await mockJsonResponse({
+          kind: "success",
+          message: "ran",
+          result: { ok: true },
+          section: { id: "extra", pluginId: "demo" },
+        }),
+      )
+      .mockResolvedValueOnce(await mockJsonResponse({ id: "act", kind: "success", message: "ok", pluginId: "demo" }))
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ kind: "success", message: "saved", section: { id: "legacy", pluginId: "demo" } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    await expect(platform.plugins.listSidebarPages()).resolves.toHaveLength(1);
+    await expect(
+      platform.plugins.listPageSections({ entityId: "tpl-1", entityType: "template", locale: "en", page: "templates" }),
+    ).resolves.toHaveLength(1);
+    await expect(
+      platform.plugins.savePageSectionValues("demo", "extra", { enabled: true }, { page: "templates" }),
+    ).resolves.toMatchObject({ kind: "success" });
+    await expect(
+      platform.plugins.runPageSectionAction("demo", "extra", "sync", { enabled: true }, { page: "templates" }),
+    ).resolves.toMatchObject({ result: { ok: true } });
+    await expect(
+      platform.plugins.runSlotContribution("demo", "act", {
+        entityId: "Alice",
+        entityType: "character",
+        page: "characters",
+      }),
+    ).resolves.toMatchObject({ kind: "success" });
+    await expect(platform.plugins.savePageSectionValues("demo", "legacy", { enabled: false })).resolves.toMatchObject({
+      kind: "success",
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "http://127.0.0.1:8787/api/plugins/sidebar-pages", expect.any(Object));
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/plugins/sections?");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("page=templates");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("entityId=tpl-1");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/templates/extra/values",
+      expect.objectContaining({
+        body: JSON.stringify({ context: { page: "templates" }, values: { enabled: true } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/templates/extra/actions/sync",
+      expect.objectContaining({
+        body: JSON.stringify({ context: { page: "templates" }, values: { enabled: true } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      "http://127.0.0.1:8787/api/plugins/demo/chat-ui/act/run",
+      expect.objectContaining({
+        body: JSON.stringify({ context: { entityId: "Alice", entityType: "character", page: "characters" } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/legacy/values",
+      expect.objectContaining({
+        body: JSON.stringify({ values: { enabled: false } }),
+        method: "POST",
+      }),
+    );
+  });
+
+  it("lists plugin session behavior contributions", async () => {
+    const behaviors = [
+      {
+        behaviorId: "werewolf",
+        defaultConfig: { playerCount: 6 },
+        description: "Social deduction",
+        name: "Werewolf",
+        pluginId: "demo.werewolf",
+      },
+    ];
+    const fetchMock = vi.fn().mockResolvedValueOnce(await mockJsonResponse({ behaviors }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    await expect(platform.plugins.listSessionBehaviors()).resolves.toEqual(behaviors);
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8787/api/plugins/session-behaviors", expect.any(Object));
   });
 
   it("reads and saves plugin UI config through the bridge", async () => {

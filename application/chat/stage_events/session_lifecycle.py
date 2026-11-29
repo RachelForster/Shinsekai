@@ -97,6 +97,12 @@ def _fold_snapshot(
         merged["spriteMotions"] = dict(merged["spriteMotions"])
     else:
         merged["spriteMotions"] = {}
+    if isinstance(merged.get("pluginBehaviorEvents"), list):
+        merged["pluginBehaviorEvents"] = [
+            dict(item) for item in merged["pluginBehaviorEvents"] if isinstance(item, dict)
+        ][-32:]
+    else:
+        merged["pluginBehaviorEvents"] = []
     if "eventSeq" not in merged:
         try:
             merged["eventSeq"] = int(event.get("seq") or 0)
@@ -123,11 +129,15 @@ def _fold_notification_change(
     next_snapshot["notificationText"] = str(event.get("text") or "")
 
 
+_REPLY_ACTIVE_STATUSES = frozenset({"generating", "streaming", "speaking"})
+
+
 def _fold_reply_finished(
     next_snapshot: SnapshotDict, _event: EventDict
 ) -> None:
     next_snapshot["activePlayback"] = None
-    next_snapshot["status"] = "idle"
+    if str(next_snapshot.get("status") or "") in _REPLY_ACTIVE_STATUSES:
+        next_snapshot["status"] = "idle"
 
 
 def _fold_session_closed(
@@ -144,6 +154,7 @@ def _fold_session_closed(
     next_snapshot["notificationText"] = reason
     next_snapshot["options"] = []
     next_snapshot["perception"] = None
+    next_snapshot["pluginBehaviorEvents"] = []
     next_snapshot["pluginPagePresentations"] = []
     next_snapshot["sessionClosedReason"] = reason
     next_snapshot["spriteMotions"] = {}

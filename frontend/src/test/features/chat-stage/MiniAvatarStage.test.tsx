@@ -441,6 +441,31 @@ describe("MiniAvatarStage component", () => {
     expect(screen.queryByPlaceholderText("Enter dialogue")).not.toBeInTheDocument();
   });
 
+  it("preserves input history cursor across hiding and reopening the input bar", () => {
+    renderMiniStage({ previousMessages: ["First message", "Second message"] });
+
+    const hub = document.querySelector(".mini-avatar__hub")!;
+    fireEvent.pointerEnter(hub);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show input bar" }));
+    const initialInput = screen.getByPlaceholderText("Enter dialogue");
+    fireEvent.keyDown(initialInput, { key: "ArrowUp" });
+    expect(initialInput).toHaveValue("First message");
+
+    fireEvent.keyDown(initialInput, { key: "Escape" });
+    expect(screen.queryByPlaceholderText("Enter dialogue")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show input bar" }));
+    const reopenedInput = screen.getByPlaceholderText("Enter dialogue");
+    expect(reopenedInput).toHaveValue("First message");
+    fireEvent.keyDown(reopenedInput, { key: "ArrowUp" });
+    expect(reopenedInput).toHaveValue("Second message");
+
+    fireEvent.change(reopenedInput, { target: { value: "Custom draft" } });
+    fireEvent.keyDown(reopenedInput, { key: "ArrowUp" });
+    expect(reopenedInput).toHaveValue("Custom draft");
+  });
+
   it("handles single-bubble advance, idle auto-dismiss, and hover recall", () => {
     vi.useFakeTimers();
     const onAdvance = vi.fn();

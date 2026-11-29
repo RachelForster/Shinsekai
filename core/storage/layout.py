@@ -92,6 +92,10 @@ class StorageLayout:
         return self.data_dir / "documents"
 
     @property
+    def agent_dir(self) -> Path:
+        return self.data_dir / "agent"
+
+    @property
     def legacy_backup_dir(self) -> Path:
         return self.config_dir / "legacy_backup"
 

@@ -13,7 +13,6 @@ from application.characters import (
     validate_character_payload,
 )
 from config.schema import Character
-from config.character_manager import CharacterManager
 from core.knowledge import bindings
 
 
@@ -52,54 +51,40 @@ def test_remote_voice_paths_still_validate_model_suffixes():
         )
 
 
-class FakeCharacterManager:
-    def __init__(self, character):
-        self.character = character
-
-    def add_character(self, *_args, **_kwargs):
-        return "updated", [self.character.name]
-
-    def save_sprite_voice_type(self, _character_name, sprite_index, voice_type):
-        self.character.sprites[sprite_index]["voice_type"] = voice_type
-        return "voice type saved"
-
-    def upload_voice(self, _character_name, sprite_index, voice_file, voice_text, voice_type=""):
-        sprite = self.character.sprites[sprite_index]
-        sprite["voice_path"] = voice_file
-        sprite["voice_text"] = voice_text
-        sprite["voice_type"] = voice_type or None
-        return "voice uploaded", voice_file
-
-
 class FakeConfigManager:
     def __init__(self, character):
         self.character = character
-        self.config = SimpleNamespace(api_config=SimpleNamespace(tts_provider="none"))
+        self.config = SimpleNamespace(
+            characters=[character],
+            api_config=SimpleNamespace(tts_provider="none"),
+        )
 
     def get_character_by_name(self, name):
-        return self.character if name == self.character.name else None
+        return next((item for item in self.config.characters if item.name == name), None)
 
     def reload(self):
         pass
 
     def save_characters_config(self):
-        pass
+        if self.config.characters:
+            self.character = self.config.characters[0]
 
 
 def make_character(**sprite_fields):
+    name = sprite_fields.pop("name", "Mika")
+    sprite_prefix = sprite_fields.pop("sprite_prefix", "mika")
     return Character(
-        name="Mika",
+        name=name,
         color="#66ccff",
-        sprite_prefix="mika",
+        sprite_prefix=sprite_prefix,
         gpt_model_path=sprite_fields.pop("gpt_model_path", ""),
         sovits_model_path=sprite_fields.pop("sovits_model_path", ""),
-        sprites=[{"path": "data/sprite/mika/0.png", **sprite_fields}],
+        sprites=[{"path": f"data/sprite/{sprite_prefix}/0.png", **sprite_fields}],
     )
 
 
 def make_use_case(character, project_root: Path):
     state = SimpleNamespace(
-        character_manager=FakeCharacterManager(character),
         config_manager=FakeConfigManager(character),
         project_root_dir=str(project_root),
         template_dir_path=str(project_root / "templates"),
@@ -165,10 +150,8 @@ def test_save_avatar_banks_survive_config_reload(tmp_path, existing, avatar_fiel
             ]
 
     config = PersistentConfig()
-    manager = CharacterManager.__new__(CharacterManager)
-    manager._config_manager = config
     state = SimpleNamespace(
-        character_manager=manager, config_manager=config,
+        config_manager=config,
         project_root_dir=str(tmp_path), template_dir_path=str(tmp_path / "templates"),
     )
     use_case = CharacterUseCase(state, file_access_roots=(tmp_path,))
@@ -190,7 +173,7 @@ def test_save_avatar_banks_survive_config_reload(tmp_path, existing, avatar_fiel
 def test_character_save_propagates_rename_to_template_session(tmp_path, monkeypatch):
     bindings.bind_character_knowledge("A", "one")
     bindings.bind_character_knowledge("A", "two")
-    character = make_character()
+    character = make_character(name="A", sprite_prefix="a")
     use_case = make_use_case(character, tmp_path)
     renamed = []
     migrated = []
@@ -227,10 +210,6 @@ def test_character_delete_invalidates_conversation_settings(tmp_path, monkeypatc
     migrated = []
     monkeypatch.setattr("application.chat.conversation_library.update_conversation_character",
                         lambda _state, name: migrated.append(name))
-    def delete(name):
-        use_case._state.config_manager.character = SimpleNamespace(name="")
-        return "deleted", []
-    monkeypatch.setattr(use_case._state.character_manager, "delete_character", delete, raising=False)
     execute(use_case, CharacterOperation.DELETE, {"name": "Mika"})
     assert migrated == ["Mika"]
     assert bindings.list_knowledge_ids_for_characters(["Mika"]) == []
@@ -239,20 +218,20 @@ def test_character_delete_invalidates_conversation_settings(tmp_path, monkeypatc
 
 def test_binding_rename_failure_does_not_interrupt_saved_character_or_sessions(tmp_path, monkeypatch):
     bindings.bind_character_knowledge("A", "one")
-    use_case = make_use_case(make_character(), tmp_path)
+    use_case = make_use_case(make_character(name="A", sprite_prefix="a"), tmp_path)
     events = []
+    orig_save = use_case._state.config_manager.save_characters_config
 
-    def save(name, *args, **kwargs):
-        use_case._state.config_manager.character.name = name
+    def record_save():
+        orig_save()
         events.append("saved")
-        return "updated", [name]
 
     def fail_binding_sync(old, new):
         assert use_case._state.config_manager.get_character_by_name(new) is not None
         events.append("binding sync failed")
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(use_case._state.character_manager, "add_character", save)
+    monkeypatch.setattr(use_case._state.config_manager, "save_characters_config", record_save)
     monkeypatch.setattr("application.characters.management.validate_character_payload", lambda *a, **kw: None)
     monkeypatch.setattr("application.knowledge.manage_knowledge.rename_character_bindings", fail_binding_sync)
     monkeypatch.setattr("application.chat.templates._rename_template_session_character",
@@ -276,19 +255,16 @@ def test_binding_rename_failure_does_not_interrupt_saved_character_or_sessions(t
 
 
 def test_binding_cleanup_failure_does_not_interrupt_deleted_character_or_sessions(tmp_path, monkeypatch):
+    from i18n import tr
+
     bindings.bind_character_knowledge("Mika", "one")
     use_case = make_use_case(make_character(), tmp_path)
     migrated = []
-
-    def delete(name):
-        use_case._state.config_manager.character = SimpleNamespace(name="")
-        return "deleted", []
 
     def fail_binding_sync(name):
         assert use_case._state.config_manager.get_character_by_name(name) is None
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(use_case._state.character_manager, "delete_character", delete, raising=False)
     monkeypatch.setattr("application.knowledge.manage_knowledge.clear_character_bindings", fail_binding_sync)
     monkeypatch.setattr("application.chat.conversation_library.update_conversation_character",
                         lambda state, name: migrated.append(name))
@@ -300,14 +276,18 @@ def test_binding_cleanup_failure_does_not_interrupt_deleted_character_or_session
         assert bindings.list_knowledge_ids_for_characters(["Mika"]) == ["one"]
         assert migrated == ["Mika"]
 
-    assert result == {"message": "deleted", "names": []}
+    assert result == {"message": tr("crud.char.deleted", name="Mika"), "names": []}
 
 
 def test_failed_character_save_leaves_bindings_unchanged(tmp_path, monkeypatch):
     bindings.bind_character_knowledge("A", "one")
-    use_case = make_use_case(make_character(), tmp_path)
+    use_case = make_use_case(make_character(name="A", sprite_prefix="a"), tmp_path)
     monkeypatch.setattr("application.characters.management.validate_character_payload", lambda *a, **kw: None)
-    monkeypatch.setattr(use_case._state.character_manager, "add_character", lambda *a, **kw: ("保存失败", []))
+    monkeypatch.setattr(
+        use_case._state.config_manager,
+        "save_characters_config",
+        lambda: (_ for _ in ()).throw(RuntimeError("保存失败")),
+    )
     with pytest.raises(RuntimeError, match="保存失败"):
         execute(use_case, CharacterOperation.SAVE, {
             "character": {"color": "#ffffff", "name": "Mika", "sprite_prefix": "a"},
@@ -320,7 +300,10 @@ def test_failed_character_save_leaves_bindings_unchanged(tmp_path, monkeypatch):
 def test_failed_character_delete_leaves_bindings_unchanged(tmp_path, monkeypatch):
     bindings.bind_character_knowledge("Mika", "one")
     use_case = make_use_case(make_character(), tmp_path)
-    monkeypatch.setattr(use_case._state.character_manager, "delete_character", lambda name: ("删除失败", [name]), raising=False)
+    monkeypatch.setattr(
+        "application.characters.profile_mutations.delete_character_and_assets",
+        lambda _target, name, **_kw: ("删除失败", [name]),
+    )
     execute(use_case, CharacterOperation.DELETE, {"name": "Mika"})
     assert bindings.list_knowledge_ids_for_characters(["Mika"]) == ["one"]
 
