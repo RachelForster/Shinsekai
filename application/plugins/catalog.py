@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from sdk.path_utils import safe_project_path
+from sdk.ui_extensions import PLUGIN_ACTION_SLOTS
 
 
 def _resolve_loaded_plugin_for_manifest_entry(entry: str, manager: Any | None) -> Any | None:
@@ -118,7 +119,7 @@ def _plugin_rows(plugin_load: dict[str, Any] | None = None) -> list[dict[str, An
     for contribution in collect_frontend_chat_ui_contributions():
         plugin_id = str(getattr(contribution, "plugin_id", "") or "").strip()
         slot = str(getattr(contribution, "slot", "") or "").strip()
-        if plugin_id and slot in {"chat-dialog-actions", "chat-output", "chat-toolbar", "chat-top-toolbar"}:
+        if plugin_id and slot in PLUGIN_ACTION_SLOTS:
             frontend_chat_by_plugin.setdefault(plugin_id, []).append(slot)
 
     def _row(

@@ -8,6 +8,7 @@ import { ChatTurnSettingsPopover } from "../../../features/chat-stage/components
 import { DialogStageControls } from "../../../features/chat-stage/components/DialogStageControls";
 import { InputLayer } from "../../../features/chat-stage/components/InputLayer";
 import { I18nProvider } from "../../../shared/i18n";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import type { PluginSectionContribution, PluginSlotContribution, PluginSlotId } from "../../../shared/platform/types";
 import { ToastProvider } from "../../../shared/ui";
 
@@ -361,5 +362,134 @@ describe("chat-stage plugin UI extensions", () => {
         expect.objectContaining({ entityId: "sess-1", entityType: "chat-session", page: "chat-turn-settings" }),
       ),
     );
+  });
+
+  it("merges async append against latest draft and drops stale replace or cross-session inserts", async () => {
+    const createDeferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    };
+    const d1 = createDeferred<Record<string, unknown>>();
+    const d2 = createDeferred<Record<string, unknown>>();
+    const d3 = createDeferred<Record<string, unknown>>();
+
+    repoMocks.listPluginSlotContributions.mockResolvedValue([makeAction("roll", "chat-input-actions", "Dice Roll")]);
+    repoMocks.runPluginSlotContribution
+      .mockReturnValueOnce(d1.promise as never)
+      .mockReturnValueOnce(d2.promise as never)
+      .mockReturnValueOnce(d3.promise as never);
+
+    function AsyncHarness() {
+      const [draft, setDraft] = useState("Attack");
+      const [sessionId, setSessionId] = useState("sess-1");
+      return (
+        <>
+          <button onClick={() => setSessionId("sess-2")} type="button">
+            Switch session
+          </button>
+          <InputLayer
+            asrEnabled={false}
+            asrLoading={false}
+            asrRunning={false}
+            attachments={[]}
+            batchEnabled={false}
+            disabled={false}
+            hidden={false}
+            inputLayout="default"
+            onChange={setDraft}
+            onCommand={vi.fn()}
+            onFlushBatch={vi.fn()}
+            onInputActivity={vi.fn()}
+            onPickAttachments={vi.fn()}
+            onRemoveAttachment={vi.fn()}
+            onSubmit={vi.fn()}
+            pluginContext={{ entityId: sessionId, entityType: "chat-session", extra: { behaviorId: "trpg" } }}
+            previousMessages={[]}
+            value={draft}
+          />
+        </>
+      );
+    }
+
+    renderWithProviders(<AsyncHarness />, "en");
+    const btn = await screen.findByRole("button", { name: "Dice Roll" });
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+
+    fireEvent.click(btn);
+    fireEvent.change(box, { target: { value: "Attack now" } });
+    d1.resolve({
+      id: "roll",
+      insertMode: "append",
+      insertText: "/roll 1d100",
+      kind: "success",
+      message: "",
+      pluginId: "demo.plugin",
+    });
+    await waitFor(() => expect(box.value).toBe("Attack now /roll 1d100"));
+
+    fireEvent.click(btn);
+    fireEvent.change(box, { target: { value: "Manual draft" } });
+    d2.resolve({
+      id: "roll",
+      insertMode: "replace",
+      insertText: "/override",
+      kind: "success",
+      message: "",
+      pluginId: "demo.plugin",
+    });
+    await waitFor(() => expect(repoMocks.runPluginSlotContribution).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(box.value).toBe("Manual draft");
+
+    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole("button", { name: "Switch session" }));
+    fireEvent.change(box, { target: { value: "Session 2 draft" } });
+    d3.resolve({
+      id: "roll",
+      insertMode: "append",
+      insertText: "/late",
+      kind: "success",
+      message: "",
+      pluginId: "demo.plugin",
+    });
+    await waitFor(() => expect(repoMocks.runPluginSlotContribution).toHaveBeenCalledTimes(3));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(box.value).toBe("Session 2 draft");
+  });
+
+  it("shows localized toast message for PlatformRequestError with plugin errorCode", async () => {
+    repoMocks.listPluginSlotContributions.mockResolvedValue([makeAction("roll", "chat-input-actions", "Dice Roll")]);
+    repoMocks.runPluginSlotContribution.mockRejectedValue(
+      new PlatformRequestError("Invalid plugin input insertText", 400, "plugin_slot_invalid_insert_text"),
+    );
+
+    renderWithProviders(
+      <InputLayer
+        asrEnabled={false}
+        asrLoading={false}
+        asrRunning={false}
+        attachments={[]}
+        batchEnabled={false}
+        disabled={false}
+        hidden={false}
+        inputLayout="default"
+        onChange={vi.fn()}
+        onCommand={vi.fn()}
+        onFlushBatch={vi.fn()}
+        onInputActivity={vi.fn()}
+        onPickAttachments={vi.fn()}
+        onRemoveAttachment={vi.fn()}
+        onSubmit={vi.fn()}
+        previousMessages={[]}
+        value=""
+      />,
+      "zh_CN",
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Dice Roll" }));
+    expect(await screen.findByText("插件返回的输入框插词参数无效。")).toBeInTheDocument();
   });
 });

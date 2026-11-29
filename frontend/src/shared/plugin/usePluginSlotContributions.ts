@@ -8,6 +8,7 @@ import {
   runPluginSlotContribution,
 } from "../../entities/plugin/repository";
 import { useOptionalI18n } from "../i18n";
+import { formatPlatformError } from "../platform/errors";
 import type {
   PluginActionRunContext,
   PluginConfigGroupSchema,
@@ -143,7 +144,7 @@ export function usePluginContributionRunner({
 }) {
   const [running, setRunning] = useState(false);
   const queryClient = useOptionalQueryClient();
-  const { language } = useOptionalI18n();
+  const { language, t } = useOptionalI18n();
   const { showToast } = useOptionalToast();
 
   const canRun =
@@ -202,7 +203,7 @@ export function usePluginContributionRunner({
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : undefined,
+        message: formatPlatformError(error, t) || undefined,
         title: contribution.title,
       });
     } finally {

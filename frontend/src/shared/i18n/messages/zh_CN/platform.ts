@@ -7,6 +7,8 @@ export const platformZhCNMessages = {
   "error.chat_template_missing": "未找到可用模板（.txt）。请先在聊天模板页生成、保存或启动过一次。",
   "error.local_app_required": "该功能需要连接本机新世界应用。",
   "error.no_valid_characters": "请至少选择一个有效角色。",
+  "error.plugin_slot_display_only": "该插件插槽只提供状态展示，没有可执行动作。",
+  "error.plugin_slot_invalid_insert_text": "插件返回的输入框插词参数无效。",
   "error.vn_export_conversation_not_found": "未找到要导出的对话存档。",
   "error.vn_export_empty_history": "当前没有可导出的对话内容。",
   "error.vn_export_history_changed": "所选历史记录已发生变化，请刷新历史列表后重试。",

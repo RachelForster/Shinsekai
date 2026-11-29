@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from sdk.exception import AppError
 from sdk.lang import SUPPORTED_LANGS
 
 __all__ = [
@@ -118,6 +119,14 @@ def _normalize_callback_response(
     return default_kind, message, {}, [], {}
 
 
+def _invalid_insert_error() -> AppError:
+    return AppError(
+        "plugin_slot_invalid_insert_text",
+        fallback_message="Invalid plugin input insertText",
+        http_status=400,
+    )
+
+
 def _sanitized_input_insert_fields(
     slot: str,
     extra_dict: Mapping[str, Any],
@@ -128,12 +137,12 @@ def _sanitized_input_insert_fields(
     if raw_insert_text is None and raw_i18n_insert is None and raw_insert_mode is None:
         return None, {}, None
     if slot != "chat-input-actions":
-        raise ValueError("Invalid plugin input insertText")
+        raise _invalid_insert_error()
 
     insert_text: str | None = None
     if raw_insert_text is not None:
         if not isinstance(raw_insert_text, str) or len(raw_insert_text) > _MAX_INSERT_TEXT_LEN:
-            raise ValueError("Invalid plugin input insertText")
+            raise _invalid_insert_error()
         cleaned = _strip_disallowed_ctrl(raw_insert_text)[:_MAX_INSERT_TEXT_LEN]
         if cleaned:
             insert_text = cleaned
@@ -141,13 +150,13 @@ def _sanitized_input_insert_fields(
     i18n_insert: dict[str, str] = {}
     if raw_i18n_insert is not None:
         if not isinstance(raw_i18n_insert, Mapping):
-            raise ValueError("Invalid plugin input insertText")
+            raise _invalid_insert_error()
         for key, val in raw_i18n_insert.items():
             lang = str(key or "").strip()
             if lang not in _SUPPORTED_LOCALE_SET:
                 continue
             if not isinstance(val, str) or len(val) > _MAX_INSERT_TEXT_LEN:
-                raise ValueError("Invalid plugin input insertText")
+                raise _invalid_insert_error()
             cleaned = _strip_disallowed_ctrl(val)[:_MAX_INSERT_TEXT_LEN]
             if cleaned:
                 i18n_insert[lang] = cleaned
@@ -155,10 +164,10 @@ def _sanitized_input_insert_fields(
     insert_mode: str | None = None
     if raw_insert_mode is not None:
         if not isinstance(raw_insert_mode, str):
-            raise ValueError("Invalid plugin input insertText")
+            raise _invalid_insert_error()
         mode = raw_insert_mode.strip()
         if mode not in _ALLOWED_INSERT_MODES:
-            raise ValueError("Invalid plugin input insertText")
+            raise _invalid_insert_error()
         if insert_text is not None or i18n_insert:
             insert_mode = mode
     elif insert_text is not None or i18n_insert:

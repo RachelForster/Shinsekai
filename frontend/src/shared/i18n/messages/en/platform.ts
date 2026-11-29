@@ -9,6 +9,8 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.chat_template_missing": "No template (.txt) found. Generate, save, or launch a template first.",
   "error.local_app_required": "This feature requires connecting to the local Shinsekai desktop app.",
   "error.no_valid_characters": "Please select at least one valid character.",
+  "error.plugin_slot_display_only": "This plugin slot is display-only and has no executable action.",
+  "error.plugin_slot_invalid_insert_text": "The plugin returned invalid input insertion data.",
   "error.vn_export_conversation_not_found": "The selected conversation archive was not found.",
   "error.vn_export_empty_history": "There is no chat history available to export.",
   "error.vn_export_history_changed": "The selected chat history has changed. Refresh history and try again.",

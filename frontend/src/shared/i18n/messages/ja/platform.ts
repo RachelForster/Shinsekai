@@ -11,6 +11,8 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
     "利用可能なテンプレート（.txt）が見つかりません。テンプレートページで生成・保存してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",
   "error.no_valid_characters": "有効なキャラクターを少なくとも 1 人選択してください。",
+  "error.plugin_slot_display_only": "このプラグインスロットは状態表示専用で、実行可能なアクションはありません。",
+  "error.plugin_slot_invalid_insert_text": "プラグインから無効な入力欄テキスト挿入データが返されました。",
   "error.vn_export_conversation_not_found": "書き出し対象の会話アーカイブが見つかりません。",
   "error.vn_export_empty_history": "書き出せるチャット履歴がありません。",
   "error.vn_export_history_changed": "選択した履歴内容が変更されました。履歴を更新して再試行してください。",

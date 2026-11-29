@@ -201,6 +201,31 @@ export function InputLayer({
     }
   }, [hidden, locked, pillLayout]);
 
+  const sessionKey = `${pluginContext?.entityId ?? ""}::${String(pluginContext?.extra?.behaviorId ?? "")}`;
+  const mountedRef = useRef(true);
+  const latestValueRef = useRef(value);
+  const latestSessionKeyRef = useRef(sessionKey);
+  const latestHandleInputChangeRef = useRef(handleInputChange);
+  const latestLockedRef = useRef(locked);
+  const draftGenerationRef = useRef(0);
+  const prevDraftSnapshotRef = useRef({ sessionKey, value });
+
+  if (prevDraftSnapshotRef.current.sessionKey !== sessionKey || prevDraftSnapshotRef.current.value !== value) {
+    draftGenerationRef.current += 1;
+    prevDraftSnapshotRef.current = { sessionKey, value };
+  }
+  latestValueRef.current = value;
+  latestSessionKeyRef.current = sessionKey;
+  latestHandleInputChangeRef.current = handleInputChange;
+  latestLockedRef.current = locked;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const inputPluginContext: PluginActionRunContext = {
     ...pluginContext,
     extra: {
@@ -210,9 +235,20 @@ export function InputLayer({
     page: pluginContext?.page ?? "chat-stage",
   };
 
+  const capturedGeneration = draftGenerationRef.current;
+  const capturedSessionKey = sessionKey;
   const handleInsertPluginText = (insertText: string, mode: PluginInsertMode) => {
-    handleInputChange(mergePluginDraftText(value, insertText, mode));
+    if (!mountedRef.current || latestLockedRef.current || latestSessionKeyRef.current !== capturedSessionKey) {
+      return;
+    }
+    if (mode === "replace" && draftGenerationRef.current !== capturedGeneration) {
+      return;
+    }
+    latestHandleInputChangeRef.current(mergePluginDraftText(latestValueRef.current, insertText, mode));
     window.requestAnimationFrame(() => {
+      if (!mountedRef.current) {
+        return;
+      }
       rootRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".input-layer__input")?.focus();
     });
   };

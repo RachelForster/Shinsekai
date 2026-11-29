@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import json
+import threading
 from http import HTTPStatus
+from http.server import ThreadingHTTPServer
+from types import SimpleNamespace
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 import pytest
 
+import application.plugins.catalog as plugin_catalog
 from application.runtime.state import BridgeState
 from frontend_bridge_core import plugin_ui_extensions
+from frontend_bridge_core.routes.api import BRIDGE_AUTH_HEADER, FrontendBridgeHandler
 from frontend_bridge_core.routes.plugin_routes import PLUGIN_ROUTES
 from frontend_bridge_core.routes.router import ApiRequest, Router
+from sdk.exception import AppError
 from sdk.types import FrontendChatUIContribution, FrontendSectionContribution
 
 
@@ -129,7 +138,7 @@ def test_chat_stage_input_insert_text_and_inline_sections(monkeypatch: pytest.Mo
     assert run_res.data["insertMode"] == "replace"
     assert captured_contexts == [("chat-input-actions", "zh_CN", {"behaviorId": "trpg", "inputDraft": "hello"})]
 
-    with pytest.raises(ValueError, match="Invalid plugin input insertText"):
+    with pytest.raises(AppError) as bad_insert_err:
         _dispatch(
             router,
             state,
@@ -137,8 +146,10 @@ def test_chat_stage_input_insert_text_and_inline_sections(monkeypatch: pytest.Mo
             "/api/plugins/trpg.plugin/chat-ui/bad-insert/run",
             body={"context": {"page": "chat-stage"}},
         )
+    assert bad_insert_err.value.error_code == "plugin_slot_invalid_insert_text"
+    assert bad_insert_err.value.http_status == 400
 
-    with pytest.raises(ValueError, match="Invalid plugin input insertText"):
+    with pytest.raises(AppError) as bad_mode_err:
         _dispatch(
             router,
             state,
@@ -146,6 +157,28 @@ def test_chat_stage_input_insert_text_and_inline_sections(monkeypatch: pytest.Mo
             "/api/plugins/trpg.plugin/chat-ui/bad-mode/run",
             body={"context": {"page": "chat-stage"}},
         )
+    assert bad_mode_err.value.error_code == "plugin_slot_invalid_insert_text"
+    assert bad_mode_err.value.http_status == 400
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), FrontendBridgeHandler)
+    server.state = state  # type: ignore[attr-defined]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        req = Request(
+            f"http://127.0.0.1:{server.server_address[1]}/api/plugins/trpg.plugin/chat-ui/bad-mode/run",
+            data=json.dumps({"context": {"page": "chat-stage"}}).encode("utf-8"),
+            headers={BRIDGE_AUTH_HEADER: "secret", "Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as http_err:
+            urlopen(req, timeout=5)
+        assert http_err.value.code == HTTPStatus.BAD_REQUEST
+        payload = json.loads(http_err.value.read().decode("utf-8"))
+        assert payload["errorCode"] == "plugin_slot_invalid_insert_text"
+    finally:
+        server.shutdown()
+        server.server_close()
 
     listed = _dispatch(
         router,
@@ -171,3 +204,60 @@ def test_chat_stage_input_insert_text_and_inline_sections(monkeypatch: pytest.Mo
     assert saved.status == HTTPStatus.OK
     assert saved_flags == [("sess-9", True)]
     assert saved.data["refresh"] == ["sections", "chat"]
+
+
+def test_plugin_catalog_and_manifest_api_project_all_chat_action_slots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import plugin_system.host as plugin_host
+
+    contributions = [
+        FrontendChatUIContribution(
+            plugin_id="input.only",
+            plugin_version="1.0.0",
+            contribution_id="quick-input",
+            slot="chat-input-actions",
+            title="Quick Input",
+        ),
+        FrontendChatUIContribution(
+            plugin_id="history.only",
+            plugin_version="1.0.0",
+            contribution_id="quick-history",
+            slot="chat-history-actions",
+            title="Quick History",
+        ),
+    ]
+    plugins = [
+        SimpleNamespace(
+            plugin_author="A",
+            plugin_description="Input slot plugin",
+            plugin_id="input.only",
+            plugin_name="Input Only",
+            plugin_version="1.0.0",
+        ),
+        SimpleNamespace(
+            plugin_author="B",
+            plugin_description="History slot plugin",
+            plugin_id="history.only",
+            plugin_name="History Only",
+            plugin_version="1.0.0",
+        ),
+    ]
+    monkeypatch.setattr(plugin_host, "get_plugin_manager", lambda: SimpleNamespace(plugins=plugins))
+    monkeypatch.setattr(plugin_host, "read_plugin_manifest_items", lambda: [])
+    monkeypatch.setattr(plugin_host, "infer_plugin_package_directory", lambda _entry: None)
+    monkeypatch.setattr(plugin_host, "collect_frontend_config_contributions", lambda: [])
+    monkeypatch.setattr(plugin_host, "collect_frontend_page_contributions", lambda: [])
+    monkeypatch.setattr(plugin_host, "collect_frontend_chat_ui_contributions", lambda: contributions)
+    monkeypatch.setattr(plugin_catalog, "_apply_registry_author_fallback", lambda rows: rows)
+
+    rows = plugin_catalog._plugin_rows()
+    slots_by_id = {row["id"]: row["slots"] for row in rows}
+    assert slots_by_id["input.only"] == ["chat-input-actions"]
+    assert slots_by_id["history.only"] == ["chat-history-actions"]
+
+    res = _dispatch(Router(PLUGIN_ROUTES), _state("secret"), "GET", "/api/plugins")
+    assert res.status == HTTPStatus.OK
+    api_slots = {row["id"]: row["slots"] for row in res.data}
+    assert api_slots["input.only"] == ["chat-input-actions"]
+    assert api_slots["history.only"] == ["chat-history-actions"]
