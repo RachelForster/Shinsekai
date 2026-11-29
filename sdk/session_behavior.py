@@ -12,6 +12,7 @@ from sdk.casting import CastingMap
 from sdk.exception.types import AppError
 from sdk.hooks import BeforeCompactContext
 from sdk.messages import LLMDialogMessage
+from sdk.session_presentation import SessionPresentationProfile
 
 if TYPE_CHECKING:
     pass
@@ -51,6 +52,7 @@ class CharacterSummaryView:
     tags: tuple[str, ...] = ()
     sprite_groups: tuple[str, ...] = ()
     has_voice: bool = False
+    sprite_tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -195,6 +197,20 @@ class SessionRuntimePort(Protocol):
         event_type: str,
         payload: Mapping[str, Any],
     ) -> None: ...
+
+    def get_presentation_profile(
+        self,
+        *,
+        speaker_names: Sequence[str] = (),
+        locale: str | None = None,
+    ) -> SessionPresentationProfile: ...
+
+    def parse_dialog_output(
+        self,
+        raw_text: str,
+        *,
+        format_id: str | None = None,
+    ) -> tuple[LLMDialogMessage, ...]: ...
 
 
 @dataclass(frozen=True)
@@ -453,6 +469,7 @@ __all__ = [
     "SessionBehaviorContribution",
     "SessionBehaviorFactory",
     "SessionBehaviorInitContext",
+    "SessionPresentationProfile",
     "SessionRuntimePort",
     "UserInputInterceptResult",
     "parse_behavior_command",

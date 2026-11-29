@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
+import inspect
 import threading
 from typing import Any
 import uuid
 
 from ai.llm.adapter_factory import LLMAdapterFactory
 from ai.llm.adapters.common import filter_adapter_chat_params
+from application.session_behavior.presentation_profile import (
+    build_session_presentation_profile,
+    extract_character_tags,
+    parse_runtime_dialog_output,
+)
 from core.chat_history.identity import DialogIdentities
 from sdk.frontend_ui import _controller_for_plugin
 from sdk.messages import LLMDialogMessage
@@ -16,7 +22,22 @@ from sdk.session_behavior import (
     BehaviorStateEnvelope,
     BehaviorTransition,
     CharacterSummaryView,
+    SessionPresentationProfile,
 )
+
+
+def _adapter_accepts_response_format(adapter: Any) -> bool:
+    chat_fn = getattr(adapter, "chat", None)
+    if not callable(chat_fn):
+        return False
+    try:
+        sig = inspect.signature(chat_fn)
+    except (TypeError, ValueError):
+        return False
+    return any(
+        name == "response_format" or param.kind == inspect.Parameter.VAR_KEYWORD
+        for name, param in sig.parameters.items()
+    )
 
 
 def _extract_chat_completion_text(adapter: Any, response: Any) -> str:
@@ -123,6 +144,7 @@ class HostSessionRuntimePort:
         raw_params: dict[str, Any] = {}
         if extra_params:
             raw_params.update(dict(extra_params))
+        raw_response_format = raw_params.pop("response_format", None)
         if temperature is not None:
             raw_params["temperature"] = float(temperature)
         elif api_config is not None and hasattr(api_config, "temperature"):
@@ -131,6 +153,11 @@ class HostSessionRuntimePort:
             raw_params["max_tokens"] = int(max_tokens)
 
         filtered = filter_adapter_chat_params(adapter, raw_params)
+        if (
+            isinstance(raw_response_format, Mapping)
+            and _adapter_accepts_response_format(adapter)
+        ):
+            filtered["response_format"] = dict(raw_response_format)
         payload_messages = [dict(message) for message in messages]
         response = adapter.chat(payload_messages, stream=False, **filtered)
         return _extract_chat_completion_text(adapter, response)
@@ -151,8 +178,7 @@ class HostSessionRuntimePort:
                 or getattr(character, "character_setting", "")
                 or ""
             ).strip()
-            raw_tags = str(getattr(character, "emotion_tags", "") or "").strip()
-            tags = tuple(part.strip() for part in raw_tags.split(",") if part.strip())
+            tags, sprite_tags = extract_character_tags(character)
             sprite_groups = tuple(
                 str(group).strip()
                 for group in (getattr(character, "sprite_groups", None) or ())
@@ -171,9 +197,41 @@ class HostSessionRuntimePort:
                     tags=tags,
                     sprite_groups=sprite_groups,
                     has_voice=has_voice,
+                    sprite_tags=sprite_tags,
                 )
             )
         return tuple(views)
+
+    def get_presentation_profile(
+        self,
+        *,
+        speaker_names: Sequence[str] = (),
+        locale: str | None = None,
+    ) -> SessionPresentationProfile:
+        """Return session dialog format, media mode, TTS translation flags, and schema."""
+        return build_session_presentation_profile(
+            config=self._config,
+            runtime_components=self._runtime_components,
+            app_runtime=self._app_runtime,
+            capability=self._capability,
+            speaker_names=speaker_names,
+            locale=locale,
+        )
+
+    def parse_dialog_output(
+        self,
+        raw_text: str,
+        *,
+        format_id: str | None = None,
+    ) -> tuple[LLMDialogMessage, ...]:
+        """Parse raw LLM output using host dialog format parsers."""
+        return parse_runtime_dialog_output(
+            raw_text,
+            format_id=format_id,
+            runtime_components=self._runtime_components,
+            app_runtime=self._app_runtime,
+            capability=self._capability,
+        )
 
     def _resolve_dialog_queue(self) -> Any | None:
         direct = getattr(self._runtime_components, "dialog_queue", None)
@@ -201,23 +259,40 @@ class HostSessionRuntimePort:
         queue = self._resolve_dialog_queue()
         if queue is None:
             raise RuntimeError("Dialog delivery queue is unavailable.")
+        items = list(dialogs)
+        chat_turn_service = getattr(self._app_runtime, "chat_turn_service", None)
+        turn = None
+        if (
+            items
+            and chat_turn_service is not None
+            and hasattr(chat_turn_service, "is_active")
+            and not chat_turn_service.is_active()
+        ):
+            turn = chat_turn_service.begin_turn()
+        turn_id = getattr(turn, "id", None) if turn is not None else None
         identities = DialogIdentities(f"plugin:{self._plugin_id}:{uuid.uuid4().hex}")
         delivered = 0
-        for item in dialogs:
-            if isinstance(item, LLMDialogMessage):
-                parsed = item
-            elif isinstance(item, Mapping):
-                parsed = LLMDialogMessage.model_validate(dict(item))
-            else:
-                raise TypeError(
-                    "deliver_dialogs entries must be LLMDialogMessage or mapping objects"
+        try:
+            for item in items:
+                if isinstance(item, LLMDialogMessage):
+                    parsed = item
+                elif isinstance(item, Mapping):
+                    parsed = LLMDialogMessage.model_validate(dict(item))
+                else:
+                    raise TypeError(
+                        "deliver_dialogs entries must be LLMDialogMessage or mapping objects"
+                    )
+                dialog_id = identities.next(parsed.model_dump(by_alias=True))
+                msg = parsed.model_copy(
+                    update={"turn_id": turn_id, "dialog_id": dialog_id}
                 )
-            dialog_id = identities.next(parsed.model_dump(by_alias=True))
-            msg = parsed.model_copy(
-                update={"turn_id": None, "dialog_id": dialog_id}
-            )
-            queue.put(msg)
-            delivered += 1
+                queue.put(msg)
+                delivered += 1
+        finally:
+            if turn is not None and chat_turn_service is not None:
+                chat_turn_service.mark_generation_complete(turn)
+                if delivered == 0:
+                    chat_turn_service.mark_idle(turn)
         return delivered
 
     def commit_async_transition(

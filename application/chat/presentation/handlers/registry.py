@@ -7,11 +7,14 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, List
 
 from sdk.handlers import MessageHandler, UIOutputMessageHandler
 from sdk.messages import LLMDialogMessage, PresentationMessage
 from application.chat.presentation.replay import ReplayPresentationMessage
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from application.chat.dialog_media import (
@@ -56,13 +59,30 @@ class UiOutputMessageDispatcher:
         for h in self._handlers:
             h.init()
 
+    @staticmethod
+    def _try_dispatch_handler(handler: UIOutputMessageHandler, out: PresentationMessage) -> bool:
+        if not handler.can_handle(out):
+            return False
+        handler.pre_process(out)
+        handler.handle(out)
+        handler.post_process(out)
+        return True
+
     def dispatch(self, out: PresentationMessage) -> None:
-        handlers = self._handlers[self._live_only:] if isinstance(out, ReplayPresentationMessage) else self._handlers
-        for h in handlers:
-            if h.can_handle(out):
-                h.pre_process(out)
-                h.handle(out)
-                h.post_process(out)
+        is_replay = isinstance(out, ReplayPresentationMessage)
+        handlers = self._handlers[self._live_only :] if is_replay else self._handlers
+        for index, h in enumerate(handlers):
+            if not is_replay and index < self._live_only:
+                try:
+                    if self._try_dispatch_handler(h, out):
+                        return
+                except Exception:
+                    logger.exception(
+                        "Plugin UI output handler %s failed; falling through to remaining handlers",
+                        type(h).__name__,
+                    )
+                    continue
+            elif self._try_dispatch_handler(h, out):
                 return
         raise RuntimeError(
             f"无 UI handler 匹配: is_system={out.is_system_message!r} name={out.name!r}"

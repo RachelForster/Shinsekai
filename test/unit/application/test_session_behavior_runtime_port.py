@@ -23,11 +23,13 @@ from core.chat_history.storage import chat_history_session_dir, open_session_sto
 from sdk.exception.types import AppError
 from sdk.frontend_ui import _bind_frontend_ui_dispatcher
 from sdk.manager import PluginManager
+from sdk.messages import LLMDialogMessage
 from sdk.register import PluginCapabilityRegistry
 from sdk.session_behavior import (
     BaseSessionBehavior,
     SessionBehaviorContribution,
     SessionBehaviorInitContext,
+    SessionPresentationProfile,
 )
 
 
@@ -227,5 +229,169 @@ def test_capability_includes_plugin_id_when_runtime_port_provides_it(tmp_path) -
         assert payload["pluginId"] == "com.example.werewolf"
         assert events[-1]["type"] == "behavior.state.replace"
         assert events[-1]["behavior"]["pluginId"] == "com.example.werewolf"
+    finally:
+        session_store.close()
+
+
+def test_runtime_port_presentation_profile_and_parse_xml_and_turn_lifecycle() -> None:
+    cfg = SimpleNamespace(
+        config=SimpleNamespace(
+            api_config=SimpleNamespace(tts_provider="gpt-sovits"),
+            system_config=SimpleNamespace(ui_language="zh_CN", voice_language="en"),
+            characters=[
+                SimpleNamespace(
+                    name="Alice",
+                    display_name="Alice",
+                    character_brief="Detective",
+                    emotion_tags="立绘 1：平静\n立绘 2：指认\n",
+                    sprites=[{"path": "a1.png"}, {"path": "a2.png"}],
+                    sprite_groups=[],
+                    refer_audio_path="ref.wav",
+                )
+            ],
+        )
+    )
+    queue: Queue[Any] = Queue()
+    completed_turns: list[Any] = []
+    fake_turn = SimpleNamespace(id=77)
+    turn_service = SimpleNamespace(
+        _active=False,
+        is_active=lambda: turn_service._active,
+        begin_turn=lambda: (setattr(turn_service, "_active", True) or fake_turn),
+        mark_generation_complete=lambda turn: completed_turns.append(turn.id),
+        mark_idle=lambda _turn: None,
+    )
+    app_rt = SimpleNamespace(
+        llm_manager=SimpleNamespace(output_format="xml_v1", media_selection_mode="indexed"),
+        tts_manager=object(),
+        chat_turn_service=turn_service,
+    )
+    port = HostSessionRuntimePort(
+        plugin_id="com.example.game",
+        config=cfg,
+        runtime_components=SimpleNamespace(dialog_queue=queue),
+        app_runtime=app_rt,
+    )
+
+    chars = port.list_characters()
+    assert len(chars) == 1
+    assert chars[0].sprite_tags == ("平静", "指认")
+    assert chars[0].tags == ("平静", "指认")
+
+    profile = port.get_presentation_profile(speaker_names=("Alice",), locale="zh_CN")
+    assert isinstance(profile, SessionPresentationProfile)
+    assert profile.output_format == "xml_v1"
+    assert profile.response_format_type == "text"
+    assert profile.media_selection_mode == "indexed"
+    assert profile.use_llm_translation is True
+    assert "<say" in profile.schema_hint
+    assert "<tr>" in profile.schema_hint
+
+    app_rt.llm_manager.output_format = "json_v1"
+    json_profile = port.get_presentation_profile(speaker_names=("Alice",), locale="zh_CN")
+    assert json_profile.response_format_type == "json_object"
+    app_rt.llm_manager.output_format = "xml_v1"
+
+    parsed = port.parse_dialog_output(
+        '<say char="Alice" sprite="02" motion="nod">指认凶手<tr>Accuse the culprit</tr></say>'
+    )
+    assert len(parsed) == 1
+    msg = parsed[0]
+    assert isinstance(msg, LLMDialogMessage)
+    assert msg.name == "Alice"
+    assert msg.asset_id == "02"
+    assert msg.motion == "nod"
+    assert msg.translate == "Accuse the culprit"
+
+    delivered = port.deliver_dialogs(parsed)
+    assert delivered == 1
+    queued_msg = queue.get_nowait()
+    assert queued_msg.turn_id == 77
+    assert completed_turns == [77]
+
+
+def test_runtime_port_preserves_response_format_and_clears_options_on_ready(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from application.session_behavior.runtime_binding import notify_behavior_session_ready
+
+    seen_rf: list[Any] = []
+
+    class _DeepSeekLikeAdapter:
+        def get_supported_chat_params(self) -> set[str]:
+            return {"temperature", "max_tokens"}
+
+        def chat(self, messages, stream: bool = False, response_format=None, **_kw):
+            del messages, stream
+            seen_rf.append(response_format if response_format is not None else {"type": "json_object"})
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="<say>ok</say>"))])
+
+    class _StrictAdapter:
+        def get_supported_chat_params(self) -> set[str]:
+            return {"temperature"}
+
+        def chat(self, messages, stream: bool = False, temperature: float = 0.5):
+            del messages, stream, temperature
+            seen_rf.append("strict_no_rf")
+            return SimpleNamespace(text="strict ok")
+
+    cfg = SimpleNamespace(
+        config=SimpleNamespace(api_config=SimpleNamespace(temperature=0.5), characters=[]),
+        get_llm_api_config=lambda: ("Deepseek", "deepseek-chat", "https://api.example/v1", "sk-key"),
+        merged_llm_factory_kwargs=lambda _provider, base: dict(base),
+    )
+    port = HostSessionRuntimePort(plugin_id="com.example.game", config=cfg)
+
+    monkeypatch.setattr(
+        "application.session_behavior.runtime_port.LLMAdapterFactory.create_adapter",
+        lambda **_kw: _DeepSeekLikeAdapter(),
+    )
+    assert (
+        port.complete_llm(
+            [{"role": "user", "content": "hi"}],
+            extra_params={"response_format": {"type": "text"}},
+        )
+        == "<say>ok</say>"
+    )
+    assert seen_rf[-1] == {"type": "text"}
+
+    monkeypatch.setattr(
+        "application.session_behavior.runtime_port.LLMAdapterFactory.create_adapter",
+        lambda **_kw: _StrictAdapter(),
+    )
+    assert (
+        port.complete_llm(
+            [{"role": "user", "content": "hi"}],
+            extra_params={"response_format": {"type": "text"}},
+        )
+        == "strict ok"
+    )
+    assert seen_rf[-1] == "strict_no_rf"
+
+    events: list[dict[str, Any]] = []
+    ready_calls: list[int] = []
+
+    class _ReadyBehavior(BaseSessionBehavior):
+        behavior_id = "demo"
+
+        def on_session_ready(self, *, state, state_version: int, branch_id: str, runtime):
+            del state, branch_id, runtime
+            ready_calls.append(state_version)
+            return None
+
+    session_store = open_session_store(str(tmp_path / "ready_hist.json"))
+    try:
+        cap = SessionBehaviorCapability(emit_event=events.append)
+        cap.set_runtime_port(SimpleNamespace(plugin_id="com.example.game"))
+        cap.attach_behavior(
+            _ReadyBehavior(),
+            state_store=BehaviorStateStore(session_store, tmp_path),  # type: ignore[arg-type]
+            initial_state={"phase": "lobby"},
+        )
+        events.clear()
+        notify_behavior_session_ready(cap)
+        assert ready_calls == [1]
+        assert events[0] == {"type": "options.clear"}
     finally:
         session_store.close()

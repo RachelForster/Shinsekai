@@ -434,3 +434,23 @@ def test_returns_failed_result_and_notifies_for_invalid_commands(
     assert result.ok is False
     assert error in result.error
     assert command_runtime.notifications == [result.error]
+
+
+def test_submit_option_runs_user_input_interceptors_and_skips_submit_text(
+    command_runtime,
+) -> None:
+    runtime = command_runtime
+    intercepted: list[tuple[str, list[dict[str, object]]]] = []
+
+    def _interceptor(text: str, attachments: list[dict[str, object]]) -> tuple[bool, str | None]:
+        intercepted.append((text, attachments))
+        return True, None
+
+    runtime.dispatcher.add_user_input_interceptor(_interceptor)
+
+    result = _execute(runtime, "submit-option", "开始")
+
+    assert result.ok is True
+    assert intercepted == [("开始", [])]
+    runtime.runtime_asr.pause_for_turn.assert_called_once_with()
+    assert runtime.submitted == []
