@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 
 from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
-from sdk.path_utils import is_portable_relative_path, safe_child_path
+from sdk.host.path_utils import is_portable_relative_path, safe_child_path
 from core.media.avatar.l2d_sdk import Live2DRuntimeInstaller
 
 

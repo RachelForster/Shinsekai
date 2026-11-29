@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from sdk.process_platform import (
+from sdk.host.process_platform import (
     WindowsJobObject,
     extract_process_handle,
     is_pid_alive,

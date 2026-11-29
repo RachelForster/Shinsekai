@@ -16,7 +16,7 @@ from ai.llm.formats import resolve_dialog_format
 from core.messaging.stream_events import STREAM_DIALOG_REPAIR_KEY, STREAM_REASONING_DELTA_KEY
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.adapters.llm import LLMAdapter
-from sdk.llm_response import ChatResponse
+from sdk.adapters.llm_response import ChatResponse
 
 
 class ChatLoop:

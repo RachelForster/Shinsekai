@@ -13,8 +13,8 @@ import threading
 from typing import Literal
 
 from sdk.adapters.storage import BackendStatus
-from sdk.file_io import durable_mkdir
-from sdk.path_utils import resolve_regular_path
+from sdk.host.file_io import durable_mkdir
+from sdk.host.path_utils import resolve_regular_path
 
 SynchronousMode = Literal["OFF", "NORMAL", "FULL", "EXTRA"]
 _VALID_SYNCHRONOUS_MODES = frozenset({"OFF", "NORMAL", "FULL", "EXTRA"})

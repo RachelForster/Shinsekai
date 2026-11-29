@@ -16,7 +16,7 @@ def validate_character_payload(
         is_self_persona_id,
         is_self_persona_name,
     )
-    from sdk.ui.validators import (
+    from sdk.host.validators import (
         ascii_only,
         audio_duration_between,
         check_all,
@@ -111,7 +111,7 @@ def sprite_voice_path(sprite: Any) -> str:
 def validate_reference_audio(voice_path: str) -> None:
     if not voice_path.lower().endswith(".wav"):
         raise ValueError(tr("crud.char.refer_voice_wav_only"))
-    from sdk.ui.validators import audio_duration_between
+    from sdk.host.validators import audio_duration_between
 
     ok, error = audio_duration_between(
         voice_path, 3.0, 10.0, tr("validator.field.refer_voice")
@@ -123,7 +123,7 @@ def validate_reference_audio(voice_path: str) -> None:
 def validate_sprite_voice_duration(voice_path: str, voice_text: str) -> None:
     if not voice_text.strip():
         return
-    from sdk.ui.validators import audio_duration_between
+    from sdk.host.validators import audio_duration_between
 
     ok, error = audio_duration_between(
         voice_path, 3.0, 10.0, tr("validator.field.voice")

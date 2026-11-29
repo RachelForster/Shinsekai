@@ -23,7 +23,7 @@ from ai.tts.tts_adapter import (  # noqa: F401
     TTSAdapter,
 )
 from ai.tts.voice_tags import strip_inline_voice_tags
-from sdk.voice_lang import resolve_character_voice_language
+from sdk.host.voice_lang import resolve_character_voice_language
 
 
 class TTSAdapterFactory:

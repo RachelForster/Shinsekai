@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from sdk.path_utils import safe_existing_dir_path, safe_existing_file_path
+from sdk.host.path_utils import safe_existing_dir_path, safe_existing_file_path
 
 
 METADATA_NAMES = ("plugin.json", "shinsekai.plugin.json")

@@ -29,7 +29,7 @@ from core.sprite.transitions import (
     sprite_fingerprint,
     valid_transitions,
 )
-from sdk.path_utils import safe_existing_file_path
+from sdk.host.path_utils import safe_existing_file_path
 
 TRANSITION_PROMPT = render_sprite_transition_prompt()
 

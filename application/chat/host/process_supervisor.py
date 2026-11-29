@@ -25,7 +25,7 @@ from application.chat.host.ports import (
     TerminationSystem,
 )
 from sdk.chat_lifecycle import ChatProcessContext, ChatProcessEvent
-from sdk.process_guard import get_process_registry
+from sdk.host.process_guard import get_process_registry
 
 logger = logging.getLogger(__name__)
 

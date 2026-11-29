@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 
 REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})

@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from sdk.path_utils import (
+from sdk.host.path_utils import (
     reject_control_chars,
     safe_existing_dir_path,
     safe_existing_file_path,
