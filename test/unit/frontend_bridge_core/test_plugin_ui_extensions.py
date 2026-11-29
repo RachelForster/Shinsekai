@@ -444,6 +444,7 @@ def test_section_behavior_ids_filtering_and_stage_page_mode(monkeypatch: pytest.
         "templates", locale="en", extra={"behaviorId": "werewolf"}
     )
     assert [row["id"] for row in matched] == ["werewolf-setup"]
+    assert matched[0]["behaviorIds"] == ["werewolf"]
 
     from frontend_bridge_core.plugin_ui import _frontend_chat_ui_contribution_payloads
 

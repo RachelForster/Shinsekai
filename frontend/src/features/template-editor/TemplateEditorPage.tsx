@@ -23,7 +23,7 @@ export function TemplateEditorPage(props: TemplateEditorPageProps) {
     {
       context: { entityId, entityType: "template", extra: sectionExtra, page: "template" },
       defaultSlot: "main",
-      orderBase: 1000,
+      orderBase: 0,
       preserveDeclaredSlot: true,
     },
   );

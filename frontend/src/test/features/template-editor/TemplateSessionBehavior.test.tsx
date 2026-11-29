@@ -304,4 +304,64 @@ describe("TemplateEditorPage SessionBehavior selection", () => {
       ),
     );
   });
+
+  it("renders behavior-scoped main sections only when matching behaviorId is active", async () => {
+    mocks.listPluginSessionBehaviors.mockResolvedValue([
+      {
+        behaviorId: "werewolf",
+        defaultConfig: { preset: "6p" },
+        description: "Social deduction host",
+        name: "Werewolf Game",
+        pluginId: "demo.werewolf",
+      },
+    ]);
+    mocks.listPluginPageSections.mockImplementation(async (query: { extra?: { behaviorId?: string } }) => {
+      const base = [
+        {
+          behaviorIds: ["werewolf"],
+          canSave: true,
+          description: "Werewolf setup rules",
+          id: "werewolf-setup",
+          navLabel: "Werewolf",
+          order: 1.5,
+          page: "template",
+          pluginId: "demo.werewolf",
+          pluginVersion: "0.1.0",
+          renderer: "schema" as const,
+          schema: [
+            {
+              fields: [{ key: "preset", label: "Board Preset", type: "text" as const }],
+              id: "g",
+              title: "Werewolf Setup",
+            },
+          ],
+          slot: "main" as const,
+          title: "Werewolf Match Preset",
+          values: { preset: "6p" },
+        },
+      ];
+      return query.extra?.behaviorId === "werewolf" ? base : base;
+    });
+
+    const { container } = (() => {
+      renderEditor({ conversationTitle: "Check Scoping", createOnly: true });
+      return { container: document.body };
+    })();
+
+    const combobox = await screen.findByRole("combobox", { name: "Plugin gameplay mode" });
+    await waitFor(() => expect(mocks.listPluginPageSections).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Werewolf Match Preset" })).not.toBeInTheDocument();
+
+    fireEvent.click(combobox);
+    fireEvent.click(await screen.findByRole("option", { name: "Werewolf Game" }));
+
+    const heading = await screen.findByRole("heading", { name: "Werewolf Match Preset" });
+    expect(container.querySelector(".template-workbench__main")?.contains(heading)).toBe(true);
+
+    fireEvent.click(combobox);
+    fireEvent.click(await screen.findByRole("option", { name: "Default chat mode" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Werewolf Match Preset" })).not.toBeInTheDocument(),
+    );
+  });
 });

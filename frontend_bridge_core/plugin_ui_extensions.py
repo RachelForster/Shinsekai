@@ -171,6 +171,13 @@ def _serialize_section_contribution(
         "slot": slot,
         "title": title,
     }
+    allowed_behaviors = tuple(
+        str(bid).strip()
+        for bid in (getattr(contribution, "behavior_ids", ()) or ())
+        if str(bid).strip()
+    )
+    if allowed_behaviors:
+        payload["behaviorIds"] = list(allowed_behaviors)
     if renderer == "iframe":
         page_id = str(getattr(contribution, "page_id", "") or "").strip()
         target_page = _frontend_page_contribution(plugin_id, page_id)
