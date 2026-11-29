@@ -75,7 +75,7 @@ frontend_bridge_core
    - `UnitOfWork`：跨仓储单事务边界（`with uow.atomic():`）。
 2. **统一存储基础设施（`core/storage/`）**：
    - **唯一路径解析源**：所有 `data/` 路径必须通过 `StorageLayout(project_root)`（`core/storage/layout.py`）解析，**严禁**在业务代码中硬编码 `Path("data/...")` 或 `Path.cwd()`。
-   - **声明式配置与 UI 状态**：`api.yaml`、`system_config.yaml`、`mcp.yaml`、`plugins.yaml`、`user_prompt_presets.json` 与 `data/state/ui_state.json` 使用 `FileDocumentStore[T]`（`core/storage/file_store.py`）配合 `PydanticYamlCodec` / `PydanticJsonCodec`（`core/storage/codecs.py`），内置 `RLock`、`(mtime_ns, size)` 增量重载与 `sdk/file_io.py:durable_rename` 原子发布。
+   - **声明式配置与 UI 状态**：`api.yaml`、`system_config.yaml`、`mcp.yaml`、`plugins.yaml`、`user_prompt_presets.json` 与 `data/state/ui_state.json` 使用 `FileDocumentStore[T]`（`core/storage/file_store.py`）配合 `PydanticYamlCodec` / `PydanticJsonCodec`（`core/storage/codecs.py`），内置 `RLock`、`(mtime_ns, size)` 增量重载与 `sdk/host/file_io.py:durable_rename` 原子发布。
    - **高频实体与跨表关联（`data/shinsekai.db`）**：通过 `SqliteEngine`（`core/storage/sqlite_engine.py`，统一 WAL、`busy_timeout`、`foreign_keys=ON`、`ContextVar` 嵌套事务、`PRAGMA user_version` 迁移）与 `core/storage/stores/` 下的领域仓储操作：
      - `SqliteCharacterCatalog`（`CharacterCatalogPort`）
      - `SqliteBackgroundCatalog`（`BackgroundCatalogPort`）
@@ -93,7 +93,7 @@ frontend_bridge_core
 - **禁止绕过存储层做直接文件 I/O**：在 `application/`、`ai/`、`config/`、`frontend_bridge_core/`、`plugin_system/` 中，不得使用裸 `open()`、`Path.read_text/write_text`、`yaml.safe_dump`、`json.dump` 或手写 `sqlite3.connect` 来读写业务配置、角色/背景/特效目录、会话索引、提醒或绑定数据；若需扩展存储，应新增或扩展 `DocumentStore` / `CatalogStore` / `core/storage/stores/`，并通过窄 `Protocol` 注入。
 - **禁止把 `StorageHub` / `ConfigManager` 当全局单例扩散**：`StorageHub` 与 `AppStores` 只驻留在装配根（`application/runtime/` / `application/bootstrap/`）；下游消费方应接收窄端口（如 `ReadableDocument[ApiConfig]`、`CharacterCatalogPort`、`EffectCatalogPort`），而非直接全局导入 `ConfigManager` 或 `StorageHub`。
 - **保持 Model 纯净**：`config/models/` 下所有模型不得导入 `sqlite3`/`yaml`/`core.storage`、不得使用会触发磁盘 `os.stat` 的 `pydantic.FilePath`、不得修改 `os.environ`；只读摘要投影（如 `CharacterSummary`）使用 `ConfigDict(frozen=True)`。旧字段兼容清洗放进 `Codec.decode()`；主库索引列或表结构变更按序追加到 `core/storage/migrations/main_db.py` 的 `MAIN_DB_MIGRATIONS`。
-- **底层文件原语**：`core/` 内部确实需要写入本地媒体/缓存/模型文件时，必须使用 `sdk/path_utils.py` 校验路径边界，并通过临时文件 `fsync` + `sdk/file_io.py:durable_rename(..., replace=True)` 原子发布。
+- **底层文件原语**：`core/` 内部确实需要写入本地媒体/缓存/模型文件时，必须使用 `sdk/host/path_utils.py` 校验路径边界，并通过临时文件 `fsync` + `sdk/host/file_io.py:durable_rename(..., replace=True)` 原子发布。
 
 ---
 

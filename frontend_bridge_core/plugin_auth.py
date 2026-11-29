@@ -16,7 +16,7 @@ from urllib.parse import quote, unquote, urlparse
 
 from frontend_bridge_core.plugin_sdk_assets import SDK_ASSET_PATHS
 from frontend_bridge_core.security import safe_header_value
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 PLUGIN_AUTH_COOKIE = "shinsekai_plugin_token"
 PLUGIN_TOKEN_PREFIX = "shp1."

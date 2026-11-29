@@ -28,7 +28,7 @@ from frontend_bridge_core.security import (
 )
 from frontend_bridge_core.static import _frontend_dist_root
 from sdk.logging import get_logger
-from sdk.path_utils import safe_child_path, safe_project_path
+from sdk.host.path_utils import safe_child_path, safe_project_path
 
 logger = get_logger(__name__)
 

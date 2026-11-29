@@ -22,8 +22,8 @@ This guide covers the public Shinsekai plugin SDK and stays aligned with `Plugin
 
 | Category | Modules | Stability & Intended Audience |
 | --- | --- | --- |
-| **Public Plugin SDK** | `sdk.plugin`, `sdk.register`, `sdk.plugin_host_context` (`PluginHostContext`), `sdk.types`, `sdk.ui_extensions`, `sdk.frontend_ui`, `sdk.frontend_user_input`, `sdk.adapters` (`llm`, `tts`, `asr`, `t2i`, `vision`, `avatar`, `dialog_format`), `sdk.tool_registry`, `sdk.tool_protocol`, `sdk.hooks`, `sdk.chat_init`, `sdk.chat_lifecycle`, `sdk.messages`, `sdk.handlers`, `sdk.graph`, `sdk.session_behavior`, `sdk.casting`, `sdk.model_assets`, `sdk.perception`, `sdk.logging`, `sdk.lang`, `sdk.chat_ui_theme`, `sdk.cli` | **Stable plugin contract.** Documented below and guarded by compatibility tests. |
-| **Host-Internal Cross-Layer Contracts** | `sdk.agent`, `sdk.file_io`, `sdk.path_utils`, `sdk.url_safety`, `sdk.process_guard`, `sdk.process_platform`, `sdk.asset_tags`, `sdk.voice_lang`, `sdk.runtime_errors`, `sdk.llm_runtime`, `sdk.llm_response`, `sdk.adapters.{storage,memory,session}`, `sdk.exception`, `sdk.ui.validators` | **Internal host DAG contracts.** Shared between `config/`, `core/`, `ai/`, `application/`, and `frontend_bridge_core/`. Do not couple third-party plugins to these unless explicitly extending a host port. |
+| **Public Plugin SDK** | `sdk.plugin`, `sdk.register`, `sdk.plugin_host_context` (`PluginHostContext`), `sdk.types`, `sdk.ui_extensions`, `sdk.frontend_ui`, `sdk.frontend_user_input`, `sdk.adapters` (`llm`, `tts`, `asr`, `t2i`, `vision`, `avatar`, `dialog_format`), `sdk.tool_registry`, `sdk.tool_protocol`, `sdk.hooks`, `sdk.chat_init`, `sdk.chat_lifecycle`, `sdk.messages`, `sdk.handlers`, `sdk.graph`, `sdk.session_behavior`, `sdk.casting`, `sdk.model_assets`, `sdk.perception`, `sdk.asset_tags`, `sdk.logging`, `sdk.lang`, `sdk.chat_ui_theme`, `sdk.cli` | **Stable plugin contract.** Documented below and guarded by compatibility tests. |
+| **Host-Internal Cross-Layer Contracts** | `sdk.agent`, `sdk.host.{file_io,path_utils,url_safety,process_guard,process_platform,validators,llm_runtime,voice_lang}`, `sdk.adapters.{storage,memory,session,llm_response}`, `sdk.exception` | **Internal host DAG contracts.** Shared between `config/`, `core/`, `ai/`, `application/`, and `frontend_bridge_core/`. Do not couple third-party plugins to these unless explicitly extending a host port. |
 | **Deprecated Qt Compatibility Shims** | `SettingsUIContribution`, `ToolsTabContribution`, `ChatUIContribution`, `PluginSettingsUIContext`, `ChatUIContext` (in `sdk.types`, `sdk.plugin_host_context`, `sdk.chat_ui_context`), `TTSOutputMessage` (alias for `PresentationMessage`), `tts_handler` kwarg | **Load-compatibility only.** Kept importable so legacy plugins initialize without crashing. The React/Tauri host never invokes Qt `build` callbacks or renders Qt contributions. |
 
 > **Root lazy exports:** `import sdk` exposes common public symbols lazily via `__getattr__` so CLI tools (`python -m sdk.cli`) stay lightweight. Prefer explicit submodule imports (for example `from sdk.plugin import PluginBase`) in plugin code.
@@ -964,7 +964,7 @@ python -m pytest
 | Tool registry | `sdk/tool_registry.py`, `sdk/tool_protocol.py` |
 | Lifecycle hooks & chat lifecycle | `sdk/hooks.py`, `sdk/chat_init.py`, `sdk/chat_lifecycle.py` |
 | Session behavior & casting | `sdk/session_behavior.py`, `sdk/casting.py` |
-| Model assets & perception | `sdk/model_assets.py`, `sdk/perception.py` |
+| Model assets, tags & perception | `sdk/model_assets.py`, `sdk/asset_tags.py`, `sdk/perception.py` |
 | DAG workflows | `sdk/graph.py` |
 | Chat UI theme mod SDK | `sdk/chat_ui_theme/` |
 | Logging facade | `sdk/logging/` |

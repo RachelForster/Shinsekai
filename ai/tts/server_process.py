@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
-from sdk.process_guard import get_process_registry, subprocess_isolation_kwargs
+from sdk.host.process_guard import get_process_registry, subprocess_isolation_kwargs
 
 
 def server_python(executable):

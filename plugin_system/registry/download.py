@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from config.mirror_env import mirror_github_url
-from sdk.file_io import durable_mkdir, durable_rename
+from sdk.host.file_io import durable_mkdir, durable_rename
 
 logger = logging.getLogger(__name__)
 _PLUGINS_DIR = Path("plugins")

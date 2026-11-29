@@ -26,7 +26,7 @@ from core.story import (
     CharacterSourceType,
     canonical_json,
 )
-from sdk.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 
 MAX_CHARACTER_PROFILE_BYTES = 2 * 1024 * 1024

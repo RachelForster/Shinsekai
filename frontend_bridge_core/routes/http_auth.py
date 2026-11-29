@@ -18,7 +18,7 @@ from frontend_bridge_core.plugin_auth import (
 from frontend_bridge_core.plugin_sdk_assets import SDK_ASSET_PATHS
 from frontend_bridge_core.routes.plugin_routes import inject_bridge_token
 from frontend_bridge_core.security import safe_header_value
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 BRIDGE_AUTH_HEADER = "X-Shinsekai-Bridge-Token"
 BRIDGE_AUTH_QUERY = "shinsekai_bridge_token"

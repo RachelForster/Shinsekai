@@ -182,7 +182,7 @@ def test_prepare_character_voice_default_zero_shot_pretrained_flow(monkeypatch, 
         lambda query, **kwargs: ["https://www.bilibili.com/video/BV1xx411c7mD"],
     )
     monkeypatch.setattr(
-        "sdk.url_safety.socket.getaddrinfo",
+        "sdk.host.url_safety.socket.getaddrinfo",
         lambda host, port, *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("1.1.1.1", port or 443))],
     )
 

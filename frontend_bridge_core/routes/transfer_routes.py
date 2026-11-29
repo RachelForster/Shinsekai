@@ -41,7 +41,7 @@ from frontend_bridge_core.knowledge import (
     _preview_knowledge_import,
     _run_knowledge_import,
 )
-from sdk.path_utils import safe_project_path
+from sdk.host.path_utils import safe_project_path
 
 
 def _uploads(request: ApiRequest) -> UploadedFiles:

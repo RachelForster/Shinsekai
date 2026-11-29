@@ -19,7 +19,7 @@ from sdk.agent import (
     AgentBackendConfig,
     AgentBackendDescriptor,
 )
-from sdk.process_guard import WindowsJobObject
+from sdk.host.process_guard import WindowsJobObject
 
 
 class AgentWorkerSupervisor:

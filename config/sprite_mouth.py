@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from config.sprite_files import sprite_field, sprite_fingerprint
-from sdk.path_utils import safe_child_path
+from sdk.host.path_utils import safe_child_path
 
 POSES = ("closed", "half", "open")
 MAX_FRAMES = 720

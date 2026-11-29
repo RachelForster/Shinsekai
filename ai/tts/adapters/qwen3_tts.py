@@ -29,7 +29,7 @@ from ai.tts.adapters.qwen3_tts_discovery import (
 from core.adapters import builtin_adapter
 from core.storage.layout import StorageLayout
 from sdk.adapters import TTSAdapter
-from sdk.process_guard import get_process_registry, subprocess_isolation_kwargs
+from sdk.host.process_guard import get_process_registry, subprocess_isolation_kwargs
 
 DEFAULT_QWEN3_TTS_URL = "http://127.0.0.1:9882/"
 

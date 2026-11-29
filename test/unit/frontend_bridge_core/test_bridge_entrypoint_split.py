@@ -108,7 +108,7 @@ def test_bridge_transport_lifecycle_delegates_application_orchestration() -> Non
         "application.runtime.state",
         "application.runtime.tasks",
         "application.story",
-        "sdk.process_guard",
+        "sdk.host.process_guard",
     )
     for relative in ("frontend_bridge_core/lifecycle.py", "frontend_bridge_core/server.py"):
         source = (REPO_ROOT / relative).read_text(encoding="utf-8")

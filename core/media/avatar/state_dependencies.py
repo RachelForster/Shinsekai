@@ -12,7 +12,7 @@ import stat
 from pathlib import Path
 
 from sdk.adapters import ModelAssetAdapter
-from sdk.path_utils import is_portable_relative_path, safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import is_portable_relative_path, safe_child_path, safe_existing_file_path
 
 
 MAX_INDEX_BYTES = 128 * 1024

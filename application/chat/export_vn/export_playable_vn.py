@@ -46,7 +46,7 @@ from core.paths import app_root, project_root as runtime_project_root, source_ro
 from core.sprite.selection import sprite_entry_path
 from sdk.exception.types import AppError
 from sdk.lang import normalize_lang
-from sdk.path_utils import reject_control_chars, safe_project_path
+from sdk.host.path_utils import reject_control_chars, safe_project_path
 
 _HIDDEN_SYSTEM_SPEAKERS = frozenset({"scene", "场景", "bgm"})
 _TRANSPARENT_BACKGROUNDS = frozenset({"", "透明场景", "透明背景"})

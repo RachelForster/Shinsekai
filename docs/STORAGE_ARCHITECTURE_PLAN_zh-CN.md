@@ -23,7 +23,7 @@
 
 4. **路径解析与持久化原语各自为政**
    - **路径不统一**：`ConfigManager` 使用硬编码相对路径 `Path("data/config/...")`，`core/knowledge/bindings.py` 使用 `Path.cwd()`，`application/reminders/management.py` 则读取环境变量 `SHINSEKAI_PROJECT_ROOT` / `EASYAI_PROJECT_ROOT`。
-   - **写入不统一**：虽然 `sdk/file_io.py` 提供了跨平台原子发布函数 `durable_rename`，但 `config/config_manager.py` 与 `application/chat/conversation_library.py` 各自手写临时文件替换；`config/mcp_config.py` 与 `application/chat/history/session_store.py` 直接覆写目标文件（异常中断有损坏风险）；各 SQLite 模块也重复编写建连、`PRAGMA` 与锁逻辑。
+   - **写入不统一**：虽然 `sdk/host/file_io.py` 提供了跨平台原子发布函数 `durable_rename`，但 `config/config_manager.py` 与 `application/chat/conversation_library.py` 各自手写临时文件替换；`config/mcp_config.py` 与 `application/chat/history/session_store.py` 直接覆写目标文件（异常中断有损坏风险）；各 SQLite 模块也重复编写建连、`PRAGMA` 与锁逻辑。
 
 5. **资产包导入/导出与模型双轨重复，加字段易静默丢数据**
    - `config/character_config.py` 维护了一个独立的非 Pydantic 中间类 `CharacterConfig`（24 个构造参数 + `parse_dic`），`tools/file_util.py` 的 `export_character` 又手写了硬编码字典。每新增一个角色字段，必须同步改 `Character`、`CharacterConfig.__init__`、`CharacterConfig.parse_dic` 和 `export_character` 字典至少 3~4 处——**当前已出现静默丢字段 bug**：`Character.portrait_sprite_index`（以及 `display_name`）未同步写入 `CharacterConfig` 与 `export_character`，导致角色包导出再导入后被重置为默认值。
@@ -192,7 +192,7 @@ class UnitOfWork(Protocol):
 
 2. **`FileDocumentStore[T]`**（`core/storage/file_store.py`）
    - 组合 `Codec[T]`、线程 `RLock` 与文件状态 `(mtime_ns, size)` 缓存：文件未变时直接返回不可变快照，外部进程或人工修改后按需懒重读；
-   - 写入时序列化 -> 临时文件 `fsync` -> 复用 `sdk/file_io.py` 的 `durable_rename(..., replace=True)` 原子发布。
+   - 写入时序列化 -> 临时文件 `fsync` -> 复用 `sdk/host/file_io.py` 的 `durable_rename(..., replace=True)` 原子发布。
 
 3. **`SqliteEngine`**（`core/storage/sqlite_engine.py`）
    - 同时实现 `ManagedBackend`、`Migratable`、`UnitOfWork`；
