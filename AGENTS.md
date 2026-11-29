@@ -6,7 +6,7 @@
 
 ## 0. 核心铁律（TL;DR）
 
-1. **禁止乱改架构**：严禁打破分层依赖方向，严禁向架构测试 allowlist 新增例外，严禁重建已退役顶层目录（`llm/`、`asr/`、`tts/`、`t2i/`、`ui/`）。
+1. **禁止乱改架构**：严禁打破分层依赖方向，严禁向架构测试 allowlist 新增例外，严禁重建已退役顶层目录（`llm/`、`asr/`、`tts/`、`t2i/`、`ui/`、`live/`）。
 2. **禁止直接文件 I/O**：配置、目录实体、会话与持久化状态必须走 `sdk/adapters/storage.py` + `core/storage/`（`StorageLayout` / `FileDocumentStore` / `SqliteEngine` / `core/storage/stores/`）或 `core/packaging/`，禁止业务代码直接读写 `data/` 文件或硬编码 `Path.cwd()`。
 3. **禁止在 `.py` 中写大段 Prompts**：所有内置提示词必须放到 `ai/llm/template/catalog/{zh_CN,en,ja}/*.yaml`，并用 `Section` / `I18nSection` / `PromptSpec` 组装；禁止在模块导入期调用 `.render()`。
 4. **禁止未经 i18n 的 Message**：前端 UI、表单 Schema、任务状态、Bridge 异常与任务消息必须走三语字典或结构化 `errorCode`/`AppError`；禁止新增硬编码中文/日文字符串。
@@ -55,7 +55,7 @@ frontend_bridge_core
 ### 1.3 架构禁令
 
 - **禁止扩大例外基线**：`test/unit/architecture/test_import_boundaries.py` 中 `ALLOWED_VIOLATIONS` 已清零并永久锁定，任何提交不得新增或重新引入跨层依赖。
-- **禁止重建已退役路径**：不得在仓库根目录重新引入 `llm/`、`asr/`、`tts/`、`t2i/`、`ui/`，或 `core/plugins/`、`core/runtime/`；`main.py` 必须保持 `<= 150` 行纯装配入口。
+- **禁止重建已退役路径**：不得在仓库根目录重新引入 `llm/`、`asr/`、`tts/`、`t2i/`、`ui/`、`live/`，或 `core/plugins/`、`core/runtime/`；`main.py` 必须保持 `<= 150` 行纯装配入口。
 - **禁止手改构建/生成产物**：`frontend/src-tauri/resources/*`（由 `pnpm prepare:tauri-resources` 生成）、`frontend/dist/`、`frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`（由同步脚本生成）一律禁止手工编辑。
 - **禁止随意新建顶层目录**：新能力必须按 `docs/PROJECT_STRUCTURE.md` 归位，未在设计文档确认前不得新增顶层业务目录。
 

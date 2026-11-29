@@ -134,7 +134,6 @@ describe("entity repositories", () => {
       initSpritePath: "",
       maxDialogItems: 0,
       maxSpeechChars: 0,
-      roomId: "",
       scenario: "scene",
       selectedCharacters: ["Nanami"],
       system: "sys",

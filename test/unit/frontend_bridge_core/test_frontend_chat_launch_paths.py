@@ -16,13 +16,11 @@ from frontend_bridge_core.chat_session import _usable_media_selection_mode
 
 class _SystemConfig:
     chat_ui_runtime_mode = "react"
-    live_room_id = ""
     voice_language = "ja"
 
     def model_copy(self, *, deep: bool):
         clone = _SystemConfig()
         clone.chat_ui_runtime_mode = self.chat_ui_runtime_mode
-        clone.live_room_id = self.live_room_id
         clone.voice_language = self.voice_language
         return clone
 
@@ -192,7 +190,6 @@ def test_launch_chat_uses_source_main_py_with_project_root_cwd(tmp_path, monkeyp
         history_file="",
         init_sprite_path="",
         show_initial_sprite=False,
-        room_id="",
         selected_bg="",
         system_template="system",
         use_cg=False,
@@ -259,7 +256,6 @@ def test_launch_chat_passes_stream_endpoint(tmp_path, monkeypatch):
         state,
         history_file="",
         init_sprite_path="",
-        room_id="",
         selected_bg="",
         system_template="system",
         use_cg=False,
@@ -310,7 +306,6 @@ def test_launch_chat_passes_memory_service_env(tmp_path, monkeypatch):
         state,
         history_file="",
         init_sprite_path="",
-        room_id="",
         selected_bg="",
         system_template="system",
         use_cg=False,
@@ -364,7 +359,6 @@ def test_launch_chat_passes_workflow_path(tmp_path, monkeypatch):
         state,
         history_file="",
         init_sprite_path="",
-        room_id="",
         selected_bg="",
         system_template="system",
         use_cg=False,
@@ -465,7 +459,6 @@ def test_launch_chat_passes_knowledge_settings(tmp_path, monkeypatch):
         state,
         history_file="",
         init_sprite_path="",
-        room_id="",
         selected_bg="",
         system_template="system",
         use_cg=False,

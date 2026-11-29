@@ -5,7 +5,7 @@ import os
 import pytest
 
 from config.schema import SystemConfig
-from live.music_cover_pipeline import (
+from core.media.music_cover.sources import (
     _run_yt_dlp_download,
     _yt_dlp_environment,
     resolve_media_url,
@@ -109,7 +109,7 @@ def test_youtube_search_videos_clamps_limit_and_uses_sanitized_executable(monkey
         calls.append((cmd, kwargs))
         return Result()
 
-    monkeypatch.setattr("live.music_cover_pipeline.subprocess.run", fake_run)
+    monkeypatch.setattr("core.media.music_cover.sources.subprocess.run", fake_run)
 
     youtube_search_videos("test query", limit=0, yt_dlp="yt-dlp")
     youtube_search_videos("test query", limit=999, yt_dlp="yt-dlp")
@@ -159,7 +159,7 @@ def test_yt_dlp_download_passes_media_url_as_literal_argument(tmp_path, monkeypa
         (tmp_path / "song.wav").write_text("wav", encoding="utf-8")
         return Result()
 
-    monkeypatch.setattr("live.music_cover_pipeline.subprocess.run", fake_run)
+    monkeypatch.setattr("core.media.music_cover.sources.subprocess.run", fake_run)
 
     media_url = "https://youtu.be/abc123"
     result = _run_yt_dlp_download(media_url, tmp_path, "yt-dlp", lambda _message: None)

@@ -65,7 +65,6 @@ class SystemConfig(BaseModel):
     theme_color: DefaultIfNone[str] = Field(default="#d4788e", description="主题色")
     bgm_path: DefaultIfNone[str] = Field(default="", description="BGM 的路径")
     background_path: DefaultIfNone[str] = Field(default="", description="背景图片的路径")
-    live_room_id: DefaultIfNone[str] = Field(default="", description="直播间ID，用于直播相关功能")
     chat_window_geometry_b64: DefaultIfNone[str] = Field(
         default="",
         description="聊天主窗口上次关闭时的 saveGeometry Base64（运行态持久化至 data/state/ui_state.json）",

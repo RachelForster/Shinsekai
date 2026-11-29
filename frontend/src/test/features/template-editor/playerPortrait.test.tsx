@@ -109,7 +109,6 @@ describe("player portrait", () => {
         initSpritePath: "",
         maxDialogItems: 0,
         maxSpeechChars: 0,
-        roomId: "",
         voiceLanguage: "zh",
       },
       options: {

@@ -69,7 +69,6 @@ interface UseTemplateRestoreEffectsOptions {
   setPlayerCharacter: Dispatch<SetStateAction<string>>;
   setPrimaryCharacters: Dispatch<SetStateAction<string[]>>;
   setReadPlayerSpeech: Dispatch<SetStateAction<boolean>>;
-  setRoomId: Dispatch<SetStateAction<string>>;
   setSelectedBackground: Dispatch<SetStateAction<string>>;
   setSelectedCharacters: Dispatch<SetStateAction<string[]>>;
   setSelectedEffects: Dispatch<SetStateAction<string[]>>;
@@ -142,7 +141,6 @@ export function useTemplateRestoreEffects({
   setPlayerCharacter,
   setPrimaryCharacters,
   setReadPlayerSpeech,
-  setRoomId,
   setSelectedBackground,
   setSelectedCharacters,
   setSelectedEffects,
@@ -273,7 +271,6 @@ export function useTemplateRestoreEffects({
       setInitialOutfits(restored.initialOutfits);
     }
     setHistoryPath(restored.historyPath);
-    setRoomId(restored.roomId);
     setSelectedId(restored.matchingTemplateId);
     setDraft(restored.draft);
     setSessionRestored(true);

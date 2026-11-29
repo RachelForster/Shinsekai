@@ -38,7 +38,6 @@ export interface RestoredSessionSnapshot {
   primaryCharacters: string[];
   readPlayerSpeech: boolean;
   restoredSessionBackground: string | null;
-  roomId: string;
   selectedBackground: string;
   selectedCharacters: string[];
   selectedEffects: string[];
@@ -183,7 +182,6 @@ export function buildRestoredSessionSnapshot({
     primaryCharacters: restoredPrimaryCharacters,
     readPlayerSpeech: restoredPlayer.readPlayerSpeech,
     restoredSessionBackground,
-    roomId: launchSession.roomId || "",
     selectedBackground: restoredBackground,
     selectedCharacters: restoredCharacters,
     selectedEffects: restoredEffects,

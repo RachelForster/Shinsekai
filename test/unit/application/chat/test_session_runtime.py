@@ -99,7 +99,6 @@ def _options(**overrides):
         "history": "history.json",
         "init_sprite_path": "sprite.png",
         "media_selection_mode": "indexed",
-        "room_id": "",
         "stream_endpoint": "ws://chat",
         "template": "default",
         "tts": "none",

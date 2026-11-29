@@ -53,7 +53,6 @@ APP_CODE_DIRS = (
     "core",
     "frontend_bridge_core",
     "i18n",
-    "live",
     "plugin_system",
     "sdk",
     "tools",

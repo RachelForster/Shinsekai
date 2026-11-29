@@ -23,8 +23,7 @@
     #system-network-proxy,
     #system-mirrors,
     [data-standalone-gpu="true"]
-  ),
-.app-shell[data-standalone="true"] .field-row:has(#live_room_id) {
+  ) {
   display: none !important;
 }
 

@@ -45,7 +45,6 @@ function templateSession(overrides: Partial<TemplateLaunchSession> = {}): Templa
     initSpritePath: "",
     maxDialogItems: 0,
     maxSpeechChars: 0,
-    roomId: "",
     scenario: "",
     selectedCharacters: ["Nanami"],
     system: "",

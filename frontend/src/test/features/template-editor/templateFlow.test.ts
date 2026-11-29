@@ -14,7 +14,6 @@ const session: TemplateLaunchSession = {
   initSpritePath: "",
   maxDialogItems: 0,
   maxSpeechChars: 0,
-  roomId: "",
   scenario: "scene",
   selectedCharacters: ["Nanami"],
   system: "system",

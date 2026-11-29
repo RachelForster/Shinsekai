@@ -126,7 +126,6 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
   const [autoOutfitSwitch, setAutoOutfitSwitch] = useState(true);
   const [initialOutfits, setInitialOutfits] = useState<Record<string, string>>({});
   const [historyPath, setHistoryPath] = useState("");
-  const [roomId, setRoomId] = useState("");
   const sessionBehavior = useTemplateSessionBehavior();
   const [systemManuallyEdited, setSystemManuallyEdited] = useState(false);
   const [manualBaseKey, setManualBaseKey] = useState("");
@@ -265,7 +264,6 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
     setPlayerCharacter,
     setPrimaryCharacters,
     setReadPlayerSpeech,
-    setRoomId,
     setSelectedBackground,
     setSelectedCharacters,
     setSelectedEffects,
@@ -359,7 +357,6 @@ export function useTemplateSessionState({ conversationId, createOnly }: UseTempl
     showInitialSprite,
     maxDialogItems,
     maxSpeechChars,
-    roomId,
     voiceLanguage,
   };
 

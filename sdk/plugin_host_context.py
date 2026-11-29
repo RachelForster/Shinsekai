@@ -29,7 +29,7 @@ class PluginHostContext:
     theme_color: str
     selected_llm_provider: str
     tts_provider: str
-    live_room_id: str
+    live_room_id: str  # Deprecated compatibility field; always "" in current host.
     project_data_dir: Path
     huggingface_cache_dir: Path
 
@@ -61,7 +61,7 @@ class PluginHostContext:
             theme_color=str(sys.theme_color),
             selected_llm_provider=str(api.llm_provider),
             tts_provider=str(api.tts_provider),
-            live_room_id=str(sys.live_room_id),
+            live_room_id=str(getattr(sys, "live_room_id", "") or ""),
             project_data_dir=Path("data"),
             huggingface_cache_dir=hf_cache.resolve(strict=False),
         )

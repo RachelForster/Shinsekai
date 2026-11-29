@@ -266,7 +266,7 @@ def test_source_launch_preserves_environment_configuration_and_template(
     assert env["SHINSEKAI_MEMORY_SERVICE_URL"] == "http://127.0.0.1:8787/api/memory"
     assert env["SHINSEKAI_MEMORY_SERVICE_TOKEN"] == "fixture-memory-token"
     assert Path(payload["history"]).is_dir()
-    state.config_manager.save_system_config.assert_called_once_with()
+    state.config_manager.save_system_config.assert_not_called()
     meta = json.loads(
         (Path(state.template_dir_path) / TEMP_SPLIT_META).read_text(encoding="utf-8")
     )

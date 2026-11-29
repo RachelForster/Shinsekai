@@ -42,6 +42,7 @@ await assertExists(path.join(resourcesDir, "application", "chat", "runtime", "tu
 await assertExists(path.join(resourcesDir, "application", "characters", "generate_character.py"));
 await assertExists(path.join(resourcesDir, "application", "memory", "manage_memories.py"));
 await assertExists(path.join(resourcesDir, "application", "model_assets", "download_model.py"));
+await assertExists(path.join(resourcesDir, "application", "media", "run_music_cover.py"));
 await assertExists(path.join(resourcesDir, "application", "plugins", "install_plugin.py"));
 await assertExists(path.join(resourcesDir, "application", "plugins", "update_application.py"));
 await assertExists(path.join(resourcesDir, "frontend_bridge_core", "model_assets.py"));
@@ -90,6 +91,7 @@ for (const retiredPath of [
   "asr",
   "tts",
   "t2i",
+  "live",
   path.join("core", "runtime"),
   path.join("core", "plugins"),
   path.join("core", "mobile_access"),

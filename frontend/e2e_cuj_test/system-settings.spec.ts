@@ -17,7 +17,7 @@ test.describe("CUJ: system settings", () => {
   test("persists runtime preferences across reload", async ({ page }) => {
     await gotoAndExpectPage(page, "/#/settings/system", ".system-page");
 
-    await fillInput(page.locator("#live_room_id"), "cuj-room-100");
+    await fillInput(page.locator("#voice_language"), "en");
     await page.locator(".page__actions").getByRole("button").click();
     await expectToast(page);
 
@@ -25,6 +25,6 @@ test.describe("CUJ: system settings", () => {
     await expect(page.locator(".tools-page")).toBeVisible();
     await page.goto("/#/settings/system");
     await expect(page.locator(".system-page")).toBeVisible();
-    await expect(page.locator("#live_room_id")).toHaveValue("cuj-room-100");
+    await expect(page.locator("#voice_language")).toHaveValue("en");
   });
 });

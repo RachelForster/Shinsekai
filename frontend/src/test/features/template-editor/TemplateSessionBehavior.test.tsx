@@ -231,7 +231,6 @@ describe("TemplateEditorPage SessionBehavior selection", () => {
       historyPath: "D:/history/werewolf",
       initSpritePath: "",
       mediaSelectionMode: "indexed",
-      roomId: "",
       scenario: "Morning scene",
       selectedCharacters: ["Nanami"],
       system: "System rules",

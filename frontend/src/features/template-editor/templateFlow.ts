@@ -75,7 +75,6 @@ export interface TemplateRuntimeOptions {
   showInitialSprite?: boolean;
   maxDialogItems: number;
   maxSpeechChars: number;
-  roomId: string;
   voiceLanguage: string;
 }
 
@@ -266,7 +265,6 @@ export function buildTemplateLaunchSession(input: TemplateSessionOptions): Templ
     mediaSelectionMode: input.mediaSelectionMode,
     ...(input.memoryMode ? { memoryMode: input.memoryMode } : {}),
     ...(outputFormat ? { outputFormat } : {}),
-    roomId: input.runtime.roomId.trim(),
     scenario: String(input.draft.scenario ?? ""),
     primaryCharacters: input.primaryCharacters,
     ...normalizePlayerOptions(input),
@@ -296,7 +294,7 @@ export function buildChatLaunchPayload(input: {
   mobileAccessEnabled: boolean;
   outputFormat?: DialogOutputFormatId;
   resetHistory: boolean;
-  runtime: Pick<TemplateRuntimeOptions, "historyPath" | "initSpritePath" | "showInitialSprite" | "roomId">;
+  runtime: Pick<TemplateRuntimeOptions, "historyPath" | "initSpritePath" | "showInitialSprite">;
   selectedCharacters: string[];
   template: TemplateSummary;
   useCg: boolean;
@@ -326,7 +324,6 @@ export function buildChatLaunchPayload(input: {
     ...(input.memoryMode ? { memoryMode: input.memoryMode } : {}),
     ...(outputFormat ? { outputFormat } : {}),
     resetHistory: input.resetHistory,
-    roomId: input.runtime.roomId.trim(),
     scenario: String(input.template.scenario ?? ""),
     system: String(input.template.system ?? ""),
     templateId: input.template.id,
@@ -368,7 +365,6 @@ export function synchronizeChatLaunchPayloadWithSession(
     mediaSelectionMode: session.mediaSelectionMode ?? "indexed",
     ...(session.memoryMode ? { memoryMode: session.memoryMode } : {}),
     ...(session.outputFormat ? { outputFormat: session.outputFormat } : {}),
-    roomId: session.roomId.trim(),
     scenario: session.scenario,
     system: session.system,
     templateId: session.templateFileDropdown,

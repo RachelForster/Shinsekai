@@ -352,7 +352,6 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "system.schema.media.bgmVolume": "BGM volume",
   "system.schema.media.bgmPath": "BGM path",
   "system.schema.media.backgroundPath": "Background image",
-  "system.schema.media.liveRoomId": "Livestream room ID",
   "system.schema.musicCover.title": "Music cover pipeline",
   "system.schema.musicCover.workDir": "Working directory",
   "system.schema.musicCover.ytDlp": "yt-dlp",

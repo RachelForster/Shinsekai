@@ -9,25 +9,29 @@ from frontend_bridge_core.i18n_helpers import bridge_tr
 
 
 def _music_cover_source(payload: dict[str, Any]) -> str:
-    from live.music_cover_pipeline import MUSIC_COVER_SOURCE_ALIASES
+    from application.media.run_music_cover import resolve_music_cover_source
 
-    source = str(payload.get("source") or "youtube").strip().lower()
-    if source not in MUSIC_COVER_SOURCE_ALIASES:
-        raise ValueError(f"Unsupported music cover source: {source}")
-    return MUSIC_COVER_SOURCE_ALIASES[source]
+    return resolve_music_cover_source(payload.get("source"))
 
 
 def _music_cover_search(state: BridgeState, payload: dict[str, Any]) -> dict[str, str]:
-    from live.music_cover_pipeline import search_preview
+    from application.media.run_music_cover import search_music_cover
 
     source = _music_cover_source(payload)
     query = str(payload.get("query") or "").strip()
-    log = search_preview(state.config_manager.config.system_config, source, query)
+    log = search_music_cover(
+        state.config_manager.config.system_config,
+        source=source,
+        query=query,
+    )
     return {"log": str(log or "")}
 
 
 def _run_music_cover(state: BridgeState, task_id: str, payload: dict[str, Any]) -> dict[str, str]:
-    from live.music_cover_pipeline import format_pipeline_log, run_pipeline
+    from application.media.run_music_cover import (
+        format_music_cover_log,
+        run_music_cover,
+    )
 
     source = _music_cover_source(payload)
     query = str(payload.get("query") or "").strip()
@@ -41,14 +45,14 @@ def _run_music_cover(state: BridgeState, task_id: str, payload: dict[str, Any]) 
         phase="pipeline",
         progress=0.2,
     )
-    result = run_pipeline(
+    result = run_music_cover(
         state.config_manager.config.system_config,
         source=source,
         query=query,
         pick_index=pick_index,
         skip_rvc=skip_rvc,
     )
-    log = str(format_pipeline_log(result) or "")
+    log = str(format_music_cover_log(result) or "")
     final_mix = getattr(result, "final_mix", None)
     audio_path = str(final_mix) if final_mix is not None and Path(final_mix).exists() else ""
     if log:
