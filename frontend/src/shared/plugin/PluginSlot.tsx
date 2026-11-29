@@ -1,215 +1,64 @@
-import { useQuery } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInRouterContext, useNavigate, type NavigateFunction } from "react-router-dom";
 
-import {
-  listPluginSlotContributions,
-  pluginSlotContributionsQueryKey,
-  runPluginSlotContribution,
-} from "../../entities/plugin/repository";
 import { useOptionalI18n } from "../i18n";
-import type {
-  PluginActionRunContext,
-  PluginConfigGroupSchema,
-  PluginSlotContribution,
-  PluginSlotContributionPageMode,
-  PluginSlotId,
-} from "../platform/types";
-import { Button, useOptionalToast } from "../ui";
+import type { PluginActionRunContext, PluginSlotContribution, PluginSlotId } from "../platform/types";
+import { Button, ToolbarButton } from "../ui";
 import { hasUseQueryExport, useOptionalQueryClient } from "./optionalQueryClient";
-import { localizePluginSlotContribution, resolveLocalizedText } from "./pluginI18n";
 import { renderPluginIcon } from "./pluginIcons";
-import { invalidatePluginRefreshTargets } from "./pluginRefresh";
-import { isPluginSlotId } from "./slotIds";
+import {
+  normalizePluginContributions,
+  normalizeSerializablePluginContributions,
+  usePluginContributionRunner,
+  usePluginSlotItems,
+  type PluginInsertMode,
+  type PluginPageTarget,
+  type PluginRenderContext,
+  type PluginUIContribution,
+} from "./usePluginSlotContributions";
 import "./PluginSlot.css";
 
-export interface PluginRenderContext {
-  contributionId: string;
-  slot: PluginSlotId;
-  title: string;
-}
-
-export interface PluginPageTarget {
-  mode?: PluginSlotContributionPageMode;
-  pageId: string;
-  payload?: Record<string, unknown>;
-  pluginId: string;
-  presentationId?: string;
-}
-
-/** Trusted in-process contribution kept for host-owned extensions and compatibility. */
-export interface PluginUIContribution {
-  configSchema?: PluginConfigGroupSchema[];
-  icon?: ReactNode;
-  id: string;
-  permissions: string[];
-  render: (context: PluginRenderContext) => ReactNode;
-  slot: PluginSlotId;
-  title: string;
-}
+export {
+  normalizePluginContributions,
+  normalizeSerializablePluginContributions,
+  type PluginInsertMode,
+  type PluginPageTarget,
+  type PluginRenderContext,
+  type PluginUIContribution,
+};
 
 interface PluginSlotProps {
   context?: PluginActionRunContext;
   contributions?: PluginUIContribution[];
   maxInline?: number;
-  onOpenPluginPage?: (target: PluginPageTarget) => void;
+  menuPlacement?: "bottom" | "top";
+  onInsertText?: (text: string, mode: PluginInsertMode) => void;
   onLaunchConversation?: (id: string) => Promise<void>;
+  onOpenPluginPage?: (target: PluginPageTarget) => void;
   slot: PluginSlotId;
-}
-
-export function normalizePluginContributions(contributions: PluginUIContribution[]): PluginUIContribution[] {
-  const seen = new Set<string>();
-  const normalized: PluginUIContribution[] = [];
-
-  for (const contribution of contributions) {
-    const id = contribution.id.trim();
-    const title = contribution.title.trim();
-    if (!id || !title || !isPluginSlotId(contribution.slot) || seen.has(id)) {
-      continue;
-    }
-    seen.add(id);
-    normalized.push({
-      ...contribution,
-      id,
-      permissions: [...contribution.permissions],
-      title,
-    });
-  }
-
-  return normalized;
-}
-
-export function normalizeSerializablePluginContributions(
-  contributions: PluginSlotContribution[],
-): PluginSlotContribution[] {
-  const seen = new Set<string>();
-  return contributions
-    .map(
-      (item): PluginSlotContribution => ({
-        ...item,
-        actionLabel: item.actionLabel.trim() || item.title.trim(),
-        actionType:
-          item.actionType === "open-plugin-page" || item.actionType === "callback"
-            ? item.actionType
-            : item.actionable
-              ? "callback"
-              : "none",
-        description: item.description.trim(),
-        id: item.id.trim(),
-        pageId: item.pageId?.trim() ?? "",
-        pageMode: item.pageMode === "overlay" ? "overlay" : "navigate",
-        pluginId: item.pluginId.trim(),
-        presentation: item.presentation === "icon-only" ? "icon-only" : "button",
-        title: item.title.trim(),
-      }),
-    )
-    .filter((item) => {
-      const key = `${item.pluginId}:${item.id}`;
-      if (!item.id || !item.pluginId || !item.title || !isPluginSlotId(item.slot) || seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    })
-    .sort((left, right) => left.order - right.order || left.title.localeCompare(right.title));
-}
-
-function usePluginContributionRunner({
-  context,
-  contribution,
-  navigate,
-  onLaunchConversation,
-  onOpenPluginPage,
-}: {
-  context?: PluginActionRunContext;
-  contribution: PluginSlotContribution;
-  navigate?: NavigateFunction;
-  onLaunchConversation?: (id: string) => Promise<void>;
-  onOpenPluginPage?: (target: PluginPageTarget) => void;
-}) {
-  const [running, setRunning] = useState(false);
-  const queryClient = useOptionalQueryClient();
-  const { language } = useOptionalI18n();
-  const { showToast } = useOptionalToast();
-
-  const canRun =
-    contribution.actionable &&
-    (contribution.actionType === "callback" ||
-      (contribution.actionType === "open-plugin-page" &&
-        Boolean(contribution.pageId) &&
-        Boolean(onOpenPluginPage || navigate)));
-
-  const run = async () => {
-    if (!contribution.actionable || running) {
-      return;
-    }
-    if (contribution.actionType === "open-plugin-page") {
-      if (!contribution.pageId) {
-        return;
-      }
-      if (onOpenPluginPage) {
-        onOpenPluginPage({ mode: contribution.pageMode, pageId: contribution.pageId, pluginId: contribution.pluginId });
-      } else if (navigate) {
-        navigate(
-          `/settings/plugins/${encodeURIComponent(contribution.pluginId)}/${encodeURIComponent(contribution.pageId)}`,
-        );
-      }
-      return;
-    }
-    if (contribution.actionType !== "callback") {
-      return;
-    }
-    setRunning(true);
-    try {
-      const runContext = context ? { ...context, locale: context.locale ?? language } : undefined;
-      const result = runContext
-        ? await runPluginSlotContribution(contribution.pluginId, contribution.id, runContext)
-        : await runPluginSlotContribution(contribution.pluginId, contribution.id);
-      if (queryClient) {
-        invalidatePluginRefreshTargets(queryClient, result.refresh);
-      }
-      if (result.conversationId && onLaunchConversation) {
-        await onLaunchConversation(result.conversationId);
-        return;
-      }
-      const message = resolveLocalizedText(result.i18nMessage, language, result.message);
-      showToast({
-        kind: result.kind === "warning" ? "info" : result.kind,
-        message: message || undefined,
-        title: contribution.title,
-      });
-    } catch (error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : undefined,
-        title: contribution.title,
-      });
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  return { canRun, run, running };
 }
 
 function SerializableContribution({
   context,
   contribution,
   navigate,
-  onOpenPluginPage,
+  onInsertText,
   onLaunchConversation,
+  onOpenPluginPage,
 }: {
   context?: PluginActionRunContext;
   contribution: PluginSlotContribution;
   navigate?: NavigateFunction;
-  onOpenPluginPage?: (target: PluginPageTarget) => void;
+  onInsertText?: (text: string, mode: PluginInsertMode) => void;
   onLaunchConversation?: (id: string) => Promise<void>;
+  onOpenPluginPage?: (target: PluginPageTarget) => void;
 }) {
   const { canRun, run, running } = usePluginContributionRunner({
     context,
     contribution,
     navigate,
+    onInsertText,
     onLaunchConversation,
     onOpenPluginPage,
   });
@@ -232,15 +81,18 @@ function SerializableContribution({
   }
 
   const iconOnly = contribution.presentation === "icon-only" || contribution.slot === "chat-top-toolbar";
+  const ActionButton = contribution.slot === "chat-dialog-actions" ? ToolbarButton : Button;
   const className =
     contribution.slot === "chat-dialog-actions"
       ? "dialog-stage-controls__button"
       : contribution.slot === "chat-top-toolbar"
         ? "top-stage-tools__button plugin-slot__icon-button"
-        : "";
+        : contribution.slot === "chat-history-actions"
+          ? "chat-history__header-action"
+          : "";
 
   return (
-    <Button
+    <ActionButton
       aria-label={iconOnly ? contribution.title : undefined}
       className={className}
       disabled={!canRun}
@@ -251,7 +103,7 @@ function SerializableContribution({
       variant={contribution.variant}
     >
       {iconOnly ? null : contribution.actionLabel}
-    </Button>
+    </ActionButton>
   );
 }
 
@@ -260,6 +112,7 @@ function OverflowMenuItem({
   contribution,
   navigate,
   onDone,
+  onInsertText,
   onLaunchConversation,
   onOpenPluginPage,
 }: {
@@ -267,6 +120,7 @@ function OverflowMenuItem({
   contribution: PluginSlotContribution;
   navigate?: NavigateFunction;
   onDone: () => void;
+  onInsertText?: (text: string, mode: PluginInsertMode) => void;
   onLaunchConversation?: (id: string) => Promise<void>;
   onOpenPluginPage?: (target: PluginPageTarget) => void;
 }) {
@@ -274,6 +128,7 @@ function OverflowMenuItem({
     context,
     contribution,
     navigate,
+    onInsertText,
     onLaunchConversation,
     onOpenPluginPage,
   });
@@ -299,32 +154,28 @@ function OverflowMenuItem({
 interface ConnectedPluginSlotProps {
   context?: PluginActionRunContext;
   maxInline?: number;
+  menuPlacement?: "bottom" | "top";
   navigate?: NavigateFunction;
-  onOpenPluginPage?: (target: PluginPageTarget) => void;
+  onInsertText?: (text: string, mode: PluginInsertMode) => void;
   onLaunchConversation?: (id: string) => Promise<void>;
+  onOpenPluginPage?: (target: PluginPageTarget) => void;
   slot: PluginSlotId;
 }
 
 function ConnectedPluginSlotInner({
   context,
   maxInline,
+  menuPlacement,
   navigate,
-  onOpenPluginPage,
+  onInsertText,
   onLaunchConversation,
+  onOpenPluginPage,
   slot,
 }: ConnectedPluginSlotProps) {
-  const { language, t } = useOptionalI18n();
+  const { t } = useOptionalI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
-  const hasContributionApi = typeof listPluginSlotContributions === "function";
-
-  const query = useQuery({
-    enabled: hasContributionApi,
-    queryFn: () => listPluginSlotContributions(),
-    queryKey: pluginSlotContributionsQueryKey,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const items = usePluginSlotItems(slot);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -348,17 +199,28 @@ function ConnectedPluginSlotInner({
     };
   }, [menuOpen]);
 
-  const items = normalizeSerializablePluginContributions(query.data ?? [])
-    .filter((item) => item.slot === slot)
-    .map((item) => localizePluginSlotContribution(item, language));
-
   if (!items.length) {
     return null;
   }
 
-  const shouldCollapse = maxInline !== undefined && maxInline > 0 && slot !== "chat-output" && items.length > maxInline;
+  const shouldCollapse =
+    maxInline !== undefined &&
+    slot !== "chat-output" &&
+    ((maxInline === 0 && items.length > 1) || (maxInline > 0 && items.length > maxInline));
   const inlineItems = shouldCollapse ? items.slice(0, maxInline) : items;
   const overflowItems = shouldCollapse ? items.slice(maxInline) : [];
+  const isDialogActions = slot === "chat-dialog-actions";
+  const isChatToolbar = isDialogActions || slot === "chat-top-toolbar";
+  const resolvedPlacement = menuPlacement ?? (isDialogActions ? "top" : "bottom");
+  const MoreTriggerButton = isDialogActions ? ToolbarButton : Button;
+  const moreTriggerLabel = isDialogActions ? t("plugin.slot.extensions") : t("plugin.slot.moreActions");
+  const moreTriggerClassName = isDialogActions
+    ? "dialog-stage-controls__button"
+    : slot === "chat-top-toolbar"
+      ? "top-stage-tools__button plugin-slot__icon-button"
+      : slot === "chat-history-actions"
+        ? "chat-history__header-action"
+        : "";
 
   return (
     <div className="plugin-slot" data-plugin-slot={slot}>
@@ -373,24 +235,34 @@ function ConnectedPluginSlotInner({
             context={context}
             contribution={item}
             navigate={navigate}
-            onOpenPluginPage={onOpenPluginPage}
+            onInsertText={onInsertText}
             onLaunchConversation={onLaunchConversation}
+            onOpenPluginPage={onOpenPluginPage}
           />
         </div>
       ))}
       {overflowItems.length ? (
         <div className="plugin-slot__more" ref={moreRef}>
-          <Button
+          <MoreTriggerButton
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            aria-label={t("plugin.slot.moreActions")}
+            aria-label={moreTriggerLabel}
+            className={moreTriggerClassName}
+            data-active={isDialogActions && menuOpen ? "true" : undefined}
             icon={<MoreHorizontal aria-hidden className="button__icon" />}
             onClick={() => setMenuOpen((open) => !open)}
-            tooltip={t("plugin.slot.moreActions")}
+            tooltip={moreTriggerLabel}
             variant="ghost"
-          />
+          >
+            {isDialogActions ? moreTriggerLabel : null}
+          </MoreTriggerButton>
           {menuOpen ? (
-            <div className="plugin-slot__more-menu" role="menu">
+            <div
+              className="plugin-slot__more-menu"
+              data-placement={resolvedPlacement}
+              data-surface={isChatToolbar ? "chat-toolbar" : undefined}
+              role="menu"
+            >
               {overflowItems.map((item) => (
                 <OverflowMenuItem
                   context={context}
@@ -398,6 +270,7 @@ function ConnectedPluginSlotInner({
                   key={`${item.pluginId}:${item.id}`}
                   navigate={navigate}
                   onDone={() => setMenuOpen(false)}
+                  onInsertText={onInsertText}
                   onLaunchConversation={onLaunchConversation}
                   onOpenPluginPage={onOpenPluginPage}
                 />
@@ -428,8 +301,10 @@ export function PluginSlot({
   context,
   contributions,
   maxInline,
-  onOpenPluginPage,
+  menuPlacement,
+  onInsertText,
   onLaunchConversation,
+  onOpenPluginPage,
   slot,
 }: PluginSlotProps) {
   if (contributions === undefined) {
@@ -437,8 +312,10 @@ export function PluginSlot({
       <QueryGuardedPluginSlot
         context={context}
         maxInline={maxInline}
-        onOpenPluginPage={onOpenPluginPage}
+        menuPlacement={menuPlacement}
+        onInsertText={onInsertText}
         onLaunchConversation={onLaunchConversation}
+        onOpenPluginPage={onOpenPluginPage}
         slot={slot}
       />
     );

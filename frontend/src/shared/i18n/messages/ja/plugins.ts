@@ -236,6 +236,8 @@ export const pluginsJaMessages: Record<PluginsMessageKey, string> = {
     "このプラグインは以前レビュー済みですが、現在のバージョンまたはコミットはまだレビュー待ちです。更新内容と出所を確認してからインストールしてください。",
   "plugin.trust.pendingTitle": "レビュー待ち",
   "plugin.trust.verifiedHint": "メンテナーが手動レビュー済み",
+  "plugin.slot.extensions": "プラグイン拡張",
+  "plugin.slot.inputActions": "プラグインクイック操作",
   "plugin.slot.moreActions": "その他のプラグイン操作",
   "plugin.section.loading": "プラグインセクションを読み込み中...",
   "plugin.section.unavailable": "プラグインセクションは利用できません",

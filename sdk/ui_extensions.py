@@ -57,6 +57,8 @@ PLUGIN_UI_ICONS: frozenset[str] = frozenset(
 PLUGIN_CHAT_ACTION_SLOTS: frozenset[str] = frozenset(
     {
         "chat-dialog-actions",
+        "chat-history-actions",
+        "chat-input-actions",
         "chat-output",
         "chat-toolbar",
         "chat-top-toolbar",
@@ -87,6 +89,8 @@ PLUGIN_SECTION_PAGE_SLOTS: dict[str, frozenset[str]] = {
     "effect": frozenset({"body"}),
     "system": frozenset({"body"}),
     "template": frozenset({"main", "sidebar"}),
+    "chat-turn-settings": frozenset({"body"}),
+    "chat-config": frozenset({"body"}),
 }
 
 PLUGIN_SECTION_PAGE_IDS: frozenset[str] = frozenset(PLUGIN_SECTION_PAGE_SLOTS)
@@ -121,7 +125,16 @@ class FrontendSectionContribution:
     """Declarative section injected into an existing host management or template page."""
 
     section_id: str
-    page: Literal["character", "api", "background", "effect", "system", "template"]
+    page: Literal[
+        "character",
+        "api",
+        "background",
+        "effect",
+        "system",
+        "template",
+        "chat-turn-settings",
+        "chat-config",
+    ]
     title: str
     renderer: Literal["schema", "iframe"] = "schema"
     slot: str = "body"

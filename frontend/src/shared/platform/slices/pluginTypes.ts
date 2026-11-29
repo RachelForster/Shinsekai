@@ -33,6 +33,8 @@ export type PluginSlotId =
   | "background-header-actions"
   | "character-header-actions"
   | "chat-dialog-actions"
+  | "chat-history-actions"
+  | "chat-input-actions"
   | "chat-output"
   | "chat-toolbar"
   | "chat-top-toolbar"
@@ -97,8 +99,11 @@ export interface PluginSlotContribution {
 
 export interface PluginSlotActionResult {
   conversationId?: string;
+  i18nInsertText?: Record<string, string>;
   i18nMessage?: Record<string, string>;
   id: string;
+  insertMode?: "append" | "prepend" | "replace";
+  insertText?: string;
   kind: "error" | "info" | "success" | "warning";
   message: string;
   pluginId: string;

@@ -17,6 +17,8 @@ from sdk.types import (
     FrontendSectionContribution,
 )
 from sdk.ui_extensions import (
+    PLUGIN_CHAT_ACTION_SLOTS,
+    PLUGIN_SECTION_PAGE_SLOTS,
     PLUGIN_UI_ICONS,
     PLUGIN_WORKSPACE_ACTION_SLOTS,
     load_plugin_locales,
@@ -159,3 +161,57 @@ def test_frontend_section_validation_and_collection() -> None:
     assert len(collected) == 2
     assert collected[0].plugin_id == "demo.plugin"
     assert collected[0].plugin_version == "1.2.0"
+
+
+def test_chat_stage_action_slots_and_section_pages_validate() -> None:
+    assert {"chat-input-actions", "chat-history-actions"} <= PLUGIN_CHAT_ACTION_SLOTS
+    assert "chat-turn-settings" in PLUGIN_SECTION_PAGE_SLOTS
+    assert "chat-config" in PLUGIN_SECTION_PAGE_SLOTS
+
+    reg = _registry("trpg.plugin")
+    for slot in ("chat-input-actions", "chat-history-actions"):
+        reg.register_frontend_action(
+            FrontendChatUIContribution(
+                contribution_id=f"act-{slot}",
+                slot=slot,
+                title=f"Title {slot}",
+                icon="wand",
+                action=lambda ctx: {"insertText": "/roll 1d100"},
+            )
+        )
+    assert len(reg.frontend_chat_ui_contributions) == 2
+
+    reg.register_frontend_section(
+        FrontendSectionContribution(
+            section_id="trpg-turn-opts",
+            page="chat-turn-settings",
+            slot="body",
+            title="TRPG Runtime",
+            renderer="schema",
+            schema=[{"id": "g", "title": "G", "fields": [{"key": "autoRoll", "label": "Auto Roll", "type": "boolean"}]}],
+            load_values=lambda ctx: {"autoRoll": True},
+        )
+    )
+    reg.register_frontend_section(
+        FrontendSectionContribution(
+            section_id="trpg-stage-style",
+            page="chat-config",
+            slot="body",
+            title="TRPG Stage",
+            renderer="iframe",
+            page_id="stage-overlay",
+        )
+    )
+    assert [sec.page for sec in reg.frontend_section_contributions] == ["chat-turn-settings", "chat-config"]
+
+    with pytest.raises(ValueError, match="Unsupported slot"):
+        validate_frontend_section_contribution(
+            FrontendSectionContribution(
+                section_id="bad-turn",
+                page="chat-turn-settings",
+                slot="sidebar",
+                title="Bad Slot",
+                load_values=lambda: {},
+            ),
+            max_id_len=80,
+        )

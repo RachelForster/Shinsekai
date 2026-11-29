@@ -33,7 +33,15 @@ export interface PluginSidebarPageContribution {
   title: string;
 }
 
-export type PluginSectionPageId = "api" | "background" | "character" | "effect" | "system" | "template";
+export type PluginSectionPageId =
+  | "api"
+  | "background"
+  | "character"
+  | "chat-config"
+  | "chat-turn-settings"
+  | "effect"
+  | "system"
+  | "template";
 export type PluginSectionSlotId = "body" | "main" | "sidebar" | "top-grid";
 
 export interface PluginSectionQuery {

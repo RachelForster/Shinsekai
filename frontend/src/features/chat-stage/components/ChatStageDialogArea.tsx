@@ -1,4 +1,5 @@
 import { useI18n } from "../../../shared/i18n";
+import type { PluginActionRunContext } from "../../../shared/platform/types";
 import { layerClassName } from "../chatStageUtils";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { ReplayControls } from "../replay/ReplayControls";
@@ -31,6 +32,16 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
     viewModel,
   } = controller;
 
+  const pluginContext: PluginActionRunContext = {
+    entityId: state.sessionId || undefined,
+    entityType: "chat-session",
+    extra: {
+      behaviorId: viewModel.behavior?.behaviorId ?? "",
+      sessionId: state.sessionId ?? "",
+    },
+    page: "chat-stage",
+  };
+
   const dialogToolbar = historyReplay.activeReplay ? (
     <ReplayControls replay={historyReplay.activeReplay} progress={state.replay} onExit={historyReplay.exitReplay} />
   ) : (
@@ -39,6 +50,7 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
       asrEnabled={viewModel.asrEnabled}
       auto={runtime.runtimeConfig.auto}
       autoOutfitSwitch={state.autoOutfitSwitch ?? true}
+      behaviorId={viewModel.behavior?.behaviorId}
       bgmVolume={runtime.runtimeConfig.bgmVolume}
       effectVolume={runtime.runtimeConfig.effectVolume}
       closeLabel={t(desktop.standaloneDesktopWindow ? "desktop.titlebar.close" : "chat.toolbar.close")}
@@ -67,8 +79,10 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
       onTurnOptionsChange={composer.updateTurnOptions}
       outfitCatalog={state.outfitCatalog}
       outfits={state.outfits}
+      pluginContext={pluginContext}
       screenShareStarting={screenShare.screenShareStarting || screenShare.screenSharePreflightOpen}
       screenSharing={screenShare.screenSharing}
+      sessionId={state.sessionId}
       showAsrControl={!viewModel.layers.input && !stage.standalone}
       turnOptions={state.turnOptions}
       turnState={state.turnState}
@@ -119,6 +133,7 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
             onAdvance={dialogPlayback.advanceDialog}
             onOpenPluginPage={pluginOverlay.openPluginPage}
             onSkip={dialogPlayback.typingDialog ? dialogPlayback.advanceDialog : undefined}
+            pluginContext={pluginContext}
             text={dialogPlayback.typingDialog ? dialogPlayback.displayedDialog.text : viewModel.dialogText}
             textDirection={runtime.dialogTextDirection}
             toolbar={runtime.dialogToolbarDetached || historyReplay.activeReplay ? undefined : dialogToolbar}
@@ -158,9 +173,11 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
         onDropFiles={attachments.handleDropFiles}
         onFlushBatch={() => commands.sendCommand({ type: "flush-input-batch" })}
         onInputActivity={composer.updateInputActivity}
+        onOpenPluginPage={pluginOverlay.openPluginPage}
         onPickAttachments={attachments.pickAttachments}
         onRemoveAttachment={attachments.removeAttachment}
         onSubmit={composer.submit}
+        pluginContext={pluginContext}
         previousMessages={composer.recentInputs}
         replayProgress={state.replay}
         submitDisabled={attachments.attachmentUploadPending}

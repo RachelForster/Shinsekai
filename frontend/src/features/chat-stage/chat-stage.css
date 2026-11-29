@@ -14,6 +14,7 @@
 @import "./styles/animations.css";
 @import "./styles/mini-avatar.css";
 @import "./styles/stage-effects.css";
+@import "./styles/plugin-extensions.css";
 
 .chat-stage__audio-unlock {
   position: absolute;

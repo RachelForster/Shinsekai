@@ -20,6 +20,7 @@ import {
   type PluginConfigDraft,
 } from "./pluginConfigSchema";
 import { localizePluginSection, resolveLocalizedText } from "./pluginI18n";
+import { hasUseQueryExport, useOptionalQueryClient } from "./optionalQueryClient";
 import { PluginIframeHost } from "./PluginIframeHost";
 import { invalidatePluginRefreshTargets } from "./pluginRefresh";
 
@@ -83,10 +84,12 @@ export function usePluginPageSections({
 }
 
 function SchemaPluginSection({
+  compact = false,
   context,
   id,
   section,
 }: {
+  compact?: boolean;
   context?: PluginActionRunContext;
   id: string;
   section: PluginSectionContribution;
@@ -195,7 +198,11 @@ function SchemaPluginSection({
 
   return (
     <section
-      className="section page-section-anchor plugin-section-card"
+      className={
+        compact
+          ? "section page-section-anchor plugin-section-card plugin-section-card--compact"
+          : "section page-section-anchor plugin-section-card"
+      }
       data-plugin-id={section.pluginId}
       data-plugin-section={section.id}
       id={id}
@@ -355,4 +362,68 @@ export function usePluginPageSectionDescriptors<TCtx, TSlot extends string = "bo
       }),
     [contextJson, options.defaultSlot, options.orderBase, options.preserveDeclaredSlot, sections],
   );
+}
+
+export interface PluginInlineSectionsProps {
+  className?: string;
+  compact?: boolean;
+  context?: PluginActionRunContext;
+  enabled?: boolean;
+  entityId?: string;
+  entityType?: string;
+  extra?: Record<string, unknown>;
+  page: string;
+  slot?: string;
+}
+
+function PluginInlineSectionsInner({
+  className = "",
+  compact = false,
+  context,
+  enabled = true,
+  entityId,
+  entityType,
+  extra,
+  page,
+  slot,
+}: PluginInlineSectionsProps) {
+  const sections = usePluginPageSections({ enabled, entityId, entityType, extra, page });
+  const filtered = useMemo(
+    () =>
+      sections
+        .filter((section) => (slot ? section.slot === slot : true))
+        .slice()
+        .sort((left, right) => left.order - right.order || left.title.localeCompare(right.title)),
+    [sections, slot],
+  );
+  if (!filtered.length) {
+    return null;
+  }
+  const sectionContext: PluginActionRunContext = {
+    ...context,
+    entityId: context?.entityId ?? entityId,
+    entityType: context?.entityType ?? entityType,
+    extra: context?.extra ?? extra,
+    page,
+  };
+  return (
+    <div className={`plugin-inline-sections ${compact ? "plugin-inline-sections--compact" : ""} ${className}`.trim()}>
+      {filtered.map((section) => {
+        const domId = pluginSectionDomId(section);
+        return section.renderer === "iframe" ? (
+          <IframePluginSection context={sectionContext} id={domId} key={domId} section={section} />
+        ) : (
+          <SchemaPluginSection compact={compact} context={sectionContext} id={domId} key={domId} section={section} />
+        );
+      })}
+    </div>
+  );
+}
+
+export function PluginInlineSections(props: PluginInlineSectionsProps) {
+  const queryClient = useOptionalQueryClient();
+  if (!queryClient || !hasUseQueryExport()) {
+    return null;
+  }
+  return <PluginInlineSectionsInner {...props} />;
 }

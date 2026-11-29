@@ -237,6 +237,8 @@ export const pluginsEnMessages: Record<PluginsMessageKey, string> = {
     "This plugin was reviewed before, but the current version or commit is still waiting for review. Check the update and source before installing.",
   "plugin.trust.pendingTitle": "Pending review",
   "plugin.trust.verifiedHint": "Manually reviewed by maintainers",
+  "plugin.slot.extensions": "Plugin extensions",
+  "plugin.slot.inputActions": "Plugin quick actions",
   "plugin.slot.moreActions": "More plugin actions",
   "plugin.section.loading": "Loading plugin section...",
   "plugin.section.unavailable": "Plugin section unavailable",

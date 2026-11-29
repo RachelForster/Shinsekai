@@ -55,6 +55,15 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
         onThemePickerOpenChange={modals.setThemePickerOpen}
         onTokenUsageOpenChange={modals.setTokenUsageOpen}
+        pluginContext={{
+          entityId: state.sessionId || undefined,
+          entityType: "chat-session",
+          extra: {
+            behaviorId: viewModel.behavior?.behaviorId ?? "",
+            sessionId: state.sessionId ?? "",
+          },
+          page: "chat-stage",
+        }}
         standaloneDesktopWindow={desktop.standaloneDesktopWindow}
         status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
         themePickerOpen={modals.themePickerOpen}

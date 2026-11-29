@@ -6,6 +6,8 @@ export const pluginSlotIds: PluginSlotId[] = [
   "background-header-actions",
   "character-header-actions",
   "chat-dialog-actions",
+  "chat-history-actions",
+  "chat-input-actions",
   "chat-output",
   "chat-toolbar",
   "chat-top-toolbar",
