@@ -723,8 +723,10 @@ describe("ApiSettingsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
 
     const dialog = await screen.findByRole("dialog", { name: "下载 TTS 整合包" });
-    expect(dialog).toHaveTextContent("NVIDIA RTX 5090 / 32 GB");
-    expect(dialog).toHaveTextContent("50 系显卡 GPT-SoVITS v2pro");
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent("NVIDIA RTX 5090 / 32 GB");
+      expect(dialog).toHaveTextContent("50 系显卡 GPT-SoVITS v2pro");
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "开始下载" }));
 
