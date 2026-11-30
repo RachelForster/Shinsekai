@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+__desktop_only__ = True
+
 import importlib.util
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Iterable, Mapping, Protocol

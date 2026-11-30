@@ -1,5 +1,7 @@
 """Worker that presents dialog output and controls voice playback."""
 
+__desktop_only__ = True
+
 import threading
 from collections.abc import Callable
 from queue import Empty, Queue

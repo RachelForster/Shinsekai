@@ -27,7 +27,6 @@ from core.chat_history.models import (
     normalize_memory_mode,
     rollback_memory_for_timeline,
 )
-from core.chat_history.sqlite_session_store import set_default_shared_memory_rollback
 from core.chat_history.storage import (
     legacy_active_history_branch,
     open_session_store,
@@ -138,6 +137,9 @@ class MemorySessionCapability(BaseSessionCapability):
         from ai.memory.operations import (
             bind_memory_tool_context,
             memory_rollback_count,
+        )
+        from core.chat_history.sqlite_session_store import (
+            set_default_shared_memory_rollback,
         )
 
         history_arg = str(getattr(context.args, "history", "") or "")

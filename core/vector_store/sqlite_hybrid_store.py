@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__desktop_only__ = True
+
 import contextlib
 import json
 import sqlite3
