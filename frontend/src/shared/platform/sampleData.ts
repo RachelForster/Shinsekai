@@ -212,7 +212,6 @@ export const sampleConfig: AppConfig = {
     theme_color: "#d4788e",
     bgm_path: "",
     background_path: "",
-    live_room_id: "",
     chat_window_geometry_b64: "",
     chat_ui_theme_path: "",
     chat_ui_theme_id: DEFAULT_CHAT_THEME_ID,

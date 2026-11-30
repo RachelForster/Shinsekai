@@ -299,7 +299,6 @@ export const systemConfigFormSchema: Array<FormGroupSchema<SystemConfig>> = [
       { labelKey: "system.schema.media.bgmVolume", max: 100, min: 0, name: "music_volumn", step: 1, type: "integer" },
       { labelKey: "system.schema.media.bgmPath", name: "bgm_path", type: "file" },
       { labelKey: "system.schema.media.backgroundPath", name: "background_path", type: "file" },
-      { labelKey: "system.schema.media.liveRoomId", name: "live_room_id", type: "text" },
     ],
   },
   {

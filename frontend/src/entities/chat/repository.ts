@@ -74,7 +74,6 @@ export async function getConversationSession(id: string): Promise<TemplateLaunch
     memoryMode: payload.memoryMode ?? options.memoryMode,
     autoOutfitSwitch: payload.autoOutfitSwitch ?? options.autoOutfitSwitch,
     initialOutfits: payload.initialOutfits ?? options.initialOutfits,
-    roomId: payload.roomId ?? "",
     scenario: payload.scenario ?? "",
     ...(options.baseScenario !== undefined ? { baseScenario: options.baseScenario } : {}),
     ...(options.selectedPresetIds !== undefined ? { selectedPresetIds: options.selectedPresetIds } : {}),

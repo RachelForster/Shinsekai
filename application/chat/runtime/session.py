@@ -653,7 +653,6 @@ class StreamingChatSession(_BaseChatSession):
         self._present_initial_ui()
         self.capabilities.on_session_ready()
         self.initialization.complete()
-        self._start_live_comments()
         self._log_ready()
         try:
             self._wait_for_shutdown()
@@ -752,20 +751,6 @@ class StreamingChatSession(_BaseChatSession):
                     ),
                 ),
             )
-
-    def _start_live_comments(self) -> None:
-        if not self.args.room_id or self._require_runtime().input_queue is None:
-            return
-        print(self.options.translate("main.print_bili_start", id=self.args.room_id))
-        try:
-            from live.danmuku_handler import start_bilibili_service
-
-            start_bilibili_service(
-                self.args.room_id,
-                user_input_queue=self._require_runtime().input_queue,
-            )
-        except ImportError:
-            pass
 
     def _log_ready(self) -> None:
         logger.info(

@@ -27,7 +27,7 @@ def test_resume_mobile_preference_overrides_both_persisted_sources(
         history_dir="unused",
         config_manager=SimpleNamespace(
             config=SimpleNamespace(
-                system_config=SimpleNamespace(live_room_id="", voice_language="ja")
+                system_config=SimpleNamespace(voice_language="ja")
             )
         ),
     )

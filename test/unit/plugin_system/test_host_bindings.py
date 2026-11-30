@@ -203,7 +203,6 @@ def test_plugin_host_supports_registry_configure_callbacks(monkeypatch, tmp_path
                 voice_language="ja",
                 base_font_size_px=56,
                 theme_color="rgba(50,50,50,200)",
-                live_room_id="",
                 huggingface_cache_dir=str(tmp_path / "hf"),
             ),
             api_config=SimpleNamespace(
@@ -438,7 +437,6 @@ def test_ensure_plugins_loaded_overrides_builtin_adapters_across_domains(
                 voice_language="ja",
                 base_font_size_px=56,
                 theme_color="rgba(50,50,50,200)",
-                live_room_id="",
                 huggingface_cache_dir=str(tmp_path / "hf"),
             ),
             api_config=SimpleNamespace(

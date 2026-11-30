@@ -355,7 +355,6 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "system.schema.media.bgmVolume": "BGM 音量",
   "system.schema.media.bgmPath": "BGM パス",
   "system.schema.media.backgroundPath": "背景画像",
-  "system.schema.media.liveRoomId": "配信ルーム ID",
   "system.schema.musicCover.title": "カバー生成パイプライン",
   "system.schema.musicCover.workDir": "作業ディレクトリ",
   "system.schema.musicCover.ytDlp": "yt-dlp",

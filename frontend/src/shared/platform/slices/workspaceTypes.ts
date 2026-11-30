@@ -143,7 +143,6 @@ export interface TemplateLaunchSession extends PlayerCharacterOptions {
   outputFormat?: DialogOutputFormatId;
   autoOutfitSwitch?: boolean;
   initialOutfits?: Record<string, InitialOutfitValue>;
-  roomId: string;
   scenario: string;
   selectedPresetIds?: string[];
   primaryCharacters?: string[];

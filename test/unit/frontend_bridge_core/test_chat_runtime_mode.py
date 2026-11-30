@@ -20,7 +20,6 @@ from application.chat.templates import _history_id_from_scenario
 
 
 class _SystemConfig:
-    live_room_id = ""
     voice_language = "ja"
     chat_ui_runtime_mode = "react"
     react_chat_fork_experimental_enabled = False
@@ -28,7 +27,6 @@ class _SystemConfig:
 
     def model_copy(self, *, deep: bool):
         clone = _SystemConfig()
-        clone.live_room_id = self.live_room_id
         clone.voice_language = self.voice_language
         clone.chat_ui_runtime_mode = self.chat_ui_runtime_mode
         clone.react_chat_fork_experimental_enabled = (
@@ -830,7 +828,6 @@ class ChatRuntimeModeTests(unittest.TestCase):
                         "historyPath": history_path.relative_to(Path.cwd()).as_posix(),
                         "initSpritePath": "",
                         "showInitialSprite": False,
-                        "roomId": "",
                         "scenario": "scene",
                         "selectedCharacters": ["Deleted", "Alice"],
                         "system": "system",
@@ -891,7 +888,6 @@ class ChatRuntimeModeTests(unittest.TestCase):
                 return_value={
                     "background": "",
                     "historyPath": r"D:\external-history\resume.json",
-                    "roomId": "",
                     "scenario": "scene",
                     "selectedCharacters": [],
                     "system": "system",

@@ -56,7 +56,6 @@ class ChatLaunchPreparation:
         history_file: str,
         init_sprite_path: str,
         show_initial_sprite: bool = True,
-        room_id: str,
         selected_bg: str,
         system_template: str,
         use_cg: bool,
@@ -173,10 +172,6 @@ class ChatLaunchPreparation:
             ),
             encoding="utf-8",
         )
-        sc = state.config_manager.config.system_config.model_copy(deep=True)
-        sc.live_room_id = room_id
-        state.config_manager.config.system_config = sc
-        state.config_manager.save_system_config()
         template_hash = _history_id_from_scenario(user_scenario, character_names)
         history_path = (
             Path(history_file)
@@ -212,7 +207,6 @@ class ChatLaunchPreparation:
             "bg": selected_bg,
             "effect_names": effect_names,
             "t2i": "ComfyUI" if use_cg else "",
-            "room_id": room_id,
             "tts": tts_slug,
             "media_selection_mode": (
                 "semantic" if media_selection_mode == "semantic" else "indexed"

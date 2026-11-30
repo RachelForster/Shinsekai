@@ -187,6 +187,10 @@ class TestSystemConfig:
     def test_chat_ui_runtime_mode_is_forced_to_react(self, configured_mode):
         assert SystemConfig(chat_ui_runtime_mode=configured_mode).chat_ui_runtime_mode == "react"
 
+    def test_retired_live_room_id_is_ignored_on_load(self):
+        config = SystemConfig.model_validate({"live_room_id": "12345"})
+        assert not hasattr(config, "live_room_id")
+
 
 class TestAppConfig:
     def test_valid_app_config(self, sample_app_config):

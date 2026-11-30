@@ -66,7 +66,6 @@ describe("standalone dialog output format capability", () => {
       maxDialogItems: 4,
       maxSpeechChars: 120,
       outputFormat: "xml_v1",
-      roomId: "",
       scenario: "Scenario",
       selectedCharacters: [sampleConfig.characters[0].name],
       system: "System",

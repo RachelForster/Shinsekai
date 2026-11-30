@@ -329,7 +329,6 @@ export const settingsZhCNMessages = {
   "system.schema.media.bgmVolume": "BGM 音量",
   "system.schema.media.bgmPath": "BGM 路径",
   "system.schema.media.backgroundPath": "背景图片",
-  "system.schema.media.liveRoomId": "直播间 ID",
   "system.schema.musicCover.title": "翻唱流水线",
   "system.schema.musicCover.workDir": "工作目录",
   "system.schema.musicCover.ytDlp": "yt-dlp",

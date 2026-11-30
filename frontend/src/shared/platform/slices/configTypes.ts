@@ -82,7 +82,6 @@ export interface SystemConfig {
   theme_color: string;
   bgm_path: string;
   background_path: string;
-  live_room_id: string;
   chat_window_geometry_b64: string;
   chat_ui_theme_path: string;
   chat_ui_theme_id: string;

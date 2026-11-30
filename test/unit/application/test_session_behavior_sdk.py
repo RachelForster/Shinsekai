@@ -482,7 +482,6 @@ def test_launch_args_and_preparation_preserve_behavior_config(tmp_path) -> None:
         character_names=["Alice"],
         history_file=str(tmp_path / "h.json"),
         init_sprite_path="",
-        room_id="r1",
         selected_bg="bg",
         system_template="sys",
         user_scenario="scen",

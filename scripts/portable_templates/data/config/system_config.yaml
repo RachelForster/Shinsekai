@@ -10,7 +10,6 @@ music_volumn: 30
 theme_color: "#d4788e"
 bgm_path: ""
 background_path: ""
-live_room_id: ""
 chat_ui_theme_path: ""
 chat_ui_theme_id: windborne-adventure
 chat_ui_runtime_mode: react

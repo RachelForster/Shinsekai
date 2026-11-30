@@ -652,7 +652,6 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
             playerCharacter: tr("plat.standalone.defaultPlayerTraveler"),
             primaryCharacters: [starterChar],
             readPlayerSpeech: false,
-            roomId: "",
             scenario: "",
             selectedCharacters: [starterChar],
             showInitialSprite: true,

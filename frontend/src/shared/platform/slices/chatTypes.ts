@@ -95,7 +95,6 @@ export interface ChatLaunchPayload extends PlayerCharacterOptions {
   autoOutfitSwitch?: boolean;
   initialOutfits?: Record<string, InitialOutfitValue>;
   resetHistory?: boolean;
-  roomId?: string;
   scenario?: string;
   system?: string;
   templateName?: string;

@@ -15,7 +15,6 @@ SOURCE_DIRECTORIES = (
     "core",
     "frontend_bridge_core",
     "i18n",
-    "live",
     "plugin_system",
     "sdk",
     "tools",
@@ -988,3 +987,44 @@ def test_active_host_code_does_not_import_legacy_ai_namespaces() -> None:
                 offenders.append((relative, module))
 
     assert not offenders, f"Active host code must use ai.*: {offenders}"
+
+
+def test_retired_live_directory_is_removed_and_music_cover_respects_boundaries() -> None:
+    """Keep top-level live/ retired and music cover split across application -> core."""
+
+    assert not (REPO_ROOT / "live").exists()
+    music_cover_pkg = REPO_ROOT / "core" / "media" / "music_cover"
+    music_cover_init = music_cover_pkg / "__init__.py"
+    music_cover_use_case = REPO_ROOT / "application" / "media" / "run_music_cover.py"
+    bridge_music = REPO_ROOT / "frontend_bridge_core" / "music.py"
+
+    assert music_cover_init.is_file()
+    assert music_cover_use_case.is_file()
+    for py_path in sorted(music_cover_pkg.glob("*.py")):
+        line_count = len(py_path.read_text(encoding="utf-8").splitlines())
+        assert line_count <= 500, f"{py_path} exceeded 500 lines ({line_count})"
+
+    assert "live" not in _imported_roots(bridge_music)
+    assert "core" not in _imported_roots(bridge_music)
+    assert "application.media.run_music_cover" in _imported_modules(bridge_music)
+
+    source_roots = (
+        "ai",
+        "application",
+        "config",
+        "core",
+        "frontend_bridge_core",
+        "main.py",
+        "plugin_system",
+        "sdk",
+        "tools",
+    )
+    live_importers: list[str] = []
+    for relative_root in source_roots:
+        root = REPO_ROOT / relative_root
+        sources = [root] if root.is_file() else sorted(root.rglob("*.py"))
+        for source in sources:
+            if "live" in _imported_roots(source):
+                live_importers.append(source.relative_to(REPO_ROOT).as_posix())
+
+    assert not live_importers, f"Active host code must not import retired live/: {live_importers}"

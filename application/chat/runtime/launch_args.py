@@ -98,12 +98,6 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         ),
     )
     parser.add_argument(
-        "--room_id",
-        type=str,
-        default="",
-        help=tr_i18n("main.arg_room_help"),
-    )
-    parser.add_argument(
         "--stream-endpoint",
         type=str,
         default="",

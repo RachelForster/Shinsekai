@@ -93,7 +93,6 @@ function mockSystemConfig(systemOverrides: Record<string, unknown> = {}) {
       chat_ui_theme_path: "",
       font_pixel_size: 0,
       height: 0,
-      live_room_id: "",
       mirror_auto_detect_china: true,
       mirror_region: "auto",
       huggingface_mirror_url: "",

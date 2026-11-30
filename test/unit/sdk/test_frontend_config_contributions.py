@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from config.schema import ApiConfig, SystemConfig
 from sdk.manager import PluginManager
 from sdk.plugin import PluginBase
 from sdk.plugin_host_context import PluginHostContext
@@ -22,11 +23,10 @@ def test_plugin_host_context_exposes_huggingface_cache_dir(tmp_path: Path) -> No
     cache_dir = tmp_path / "hf-cache"
     cm = SimpleNamespace(
         config=SimpleNamespace(
-            api_config=SimpleNamespace(llm_provider="Deepseek", tts_provider="gpt-sovits"),
-            system_config=SimpleNamespace(
+            api_config=ApiConfig(llm_provider="Deepseek", tts_provider="gpt-sovits"),
+            system_config=SystemConfig(
                 base_font_size_px=56,
                 huggingface_cache_dir=str(cache_dir),
-                live_room_id="",
                 theme_color="#d4788e",
                 ui_language="zh_CN",
                 voice_language="ja",
@@ -37,6 +37,7 @@ def test_plugin_host_context_exposes_huggingface_cache_dir(tmp_path: Path) -> No
     host = PluginHostContext.from_config_manager(cm)
 
     assert host.huggingface_cache_dir == cache_dir.resolve(strict=False)
+    assert host.live_room_id == ""
 
 
 def test_frontend_config_contribution_gets_plugin_context() -> None:

@@ -268,7 +268,7 @@ def test_retired_internal_top_level_sdk_paths_are_removed_and_unused() -> None:
         "runtime_errors",
         "ui",
     }
-    scan_roots = ("ai", "application", "config", "core", "frontend_bridge_core", "live", "plugin_system", "sdk", "tools", "test")
+    scan_roots = ("ai", "application", "config", "core", "frontend_bridge_core", "plugin_system", "sdk", "tools", "test")
     violations: list[str] = []
     for root_name in scan_roots:
         root_dir = REPO_ROOT / root_name

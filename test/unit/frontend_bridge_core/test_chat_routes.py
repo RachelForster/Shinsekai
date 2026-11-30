@@ -196,7 +196,6 @@ def test_launch_chat_isolates_mismatched_behavior_histories(
         config_manager=SimpleNamespace(
             config=SimpleNamespace(
                 system_config=SimpleNamespace(
-                    live_room_id="",
                     voice_language="ja",
                     chat_ui_runtime_mode="react",
                     use_agent_chat_pipeline=False,

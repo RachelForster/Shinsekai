@@ -75,7 +75,7 @@ You need a **full restart** after changing `plugins.yaml` (unlike MCP save-and-a
 
 - `ui_language: str`, `voice_language: str`
 - `base_font_size_px: int`, `theme_color: str`
-- `selected_llm_provider: str`, `tts_provider: str`, `live_room_id: str`
+- `selected_llm_provider: str`, `tts_provider: str`, `live_room_id: str` *(deprecated compatibility field; always `""` in the current host)*
 - `project_data_dir: Path`, `huggingface_cache_dir: Path`
 
 It exposes **no** `ConfigManager`, API keys, tokens, base URLs, or global save APIs.

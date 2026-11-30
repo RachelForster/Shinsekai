@@ -124,7 +124,6 @@ def launch_arguments(**overrides):
     values = dict(
         history_file="",
         init_sprite_path="",
-        room_id="42",
         selected_bg="",
         system_template="system",
         use_cg=False,

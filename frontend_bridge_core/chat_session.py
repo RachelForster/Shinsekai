@@ -321,11 +321,6 @@ def _launch_chat_locked(
         str(body.get("initSpritePath") or ""),
         characters,
     )
-    room_id = str(
-        body.get("roomId")
-        or state.config_manager.config.system_config.live_room_id
-        or ""
-    )
     if _chat_process_running():
         configure_mobile_access(
             state,
@@ -475,7 +470,6 @@ def _launch_chat_locked(
                     if (is_novel_launch and "showInitialSprite" not in body)
                     else body.get("showInitialSprite", True) is not False
                 ),
-                room_id=room_id,
                 selected_bg=str(body.get("backgroundName") or ""),
                 system_template=system_template,
                 use_cg=bool(body.get("useCg")),
@@ -628,11 +622,6 @@ def _resume_last_chat_locked(
         str(session.get("initSpritePath") or ""),
         selected_characters,
     )
-    room_id = str(
-        session.get("roomId")
-        or state.config_manager.config.system_config.live_room_id
-        or ""
-    )
     selected_bg = str(session.get("background") or TRANSPARENT_BACKGROUND_NAME)
     user_display_name = resolve_player_display_name(
         state.config_manager, player_character, session.get("userDisplayName"),
@@ -695,7 +684,6 @@ def _resume_last_chat_locked(
             history_file=history_path.as_posix(),
             init_sprite_path=init_sprite_path,
             show_initial_sprite=session.get("showInitialSprite", True) is not False,
-            room_id=room_id,
             selected_bg=selected_bg,
             system_template=system_template,
             use_cg=bool(session.get("useCg", False)),

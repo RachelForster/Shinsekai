@@ -40,7 +40,6 @@ def _template_session_to_frontend(
         "showInitialSprite": raw.get("show_initial_sprite", True) is not False,
         "maxDialogItems": _safe_session_int(raw.get("max_dialog_items")),
         "maxSpeechChars": _safe_session_int(raw.get("max_speech_chars")),
-        "roomId": str(raw.get("room_id") or ""),
         "scenario": str(raw.get("scenario_text") or ""),
         "selectedCharacters": _session_string_list(raw.get("selected_characters")),
         "system": str(raw.get("system_template_text") or ""),
@@ -259,7 +258,6 @@ def _save_template_session_payload(
         "init_sprite_path": init_sprite_path,
         "show_initial_sprite": payload.get("showInitialSprite", True) is not False,
         "history_file": str(payload.get("historyPath") or ""),
-        "room_id": str(payload.get("roomId") or ""),
         "workflow_path": str(payload.get("workflowPath") or ""),
         "media_selection_mode": _normalize_media_selection_mode(
             payload.get("mediaSelectionMode")
