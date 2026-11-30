@@ -230,8 +230,8 @@
   font-family: var(--chat-dialog-text-runtime-font-family, var(--font-chat));
   font-size: var(--chat-dialog-text-runtime-font-size, 17px);
   font-weight: var(--chat-dialog-text-runtime-font-weight, 400);
-  line-height: 1.9;
-  letter-spacing: 0.01em;
+  line-height: var(--chat-dialog-line-height, 1.9);
+  letter-spacing: var(--chat-dialog-letter-spacing, 0.01em);
   white-space: pre-wrap;
   direction: var(--chat-dialog-render-direction, var(--chat-dialog-text-direction));
   text-align: var(--chat-dialog-text-align);

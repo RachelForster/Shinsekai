@@ -87,7 +87,7 @@ def test_crashed_preset_batch_is_recovered_without_losing_committed_data(harness
 
     state, use_case, body = _mmd_batch(harness)
     model = Path(body["model_path"])
-    original_save = state.character_manager.save_avatar_bank
+    original_save = model_assets.save_character_avatar_bank
     original_copy = model_assets.shutil.copy2
     def interrupted_copy(source, target):
         Path(target).write_bytes(b"partial copy")
@@ -98,7 +98,7 @@ def test_crashed_preset_batch_is_recovered_without_losing_committed_data(harness
         raise SystemExit("process exited near commit")
     with monkeypatch.context() as patch:
         patch.setattr(model_assets.shutil, "copy2", interrupted_copy if phase == "copy" else original_copy)
-        patch.setattr(state.character_manager, "save_avatar_bank", interrupted_save)
+        patch.setattr(model_assets, "save_character_avatar_bank", interrupted_save)
         with pytest.raises(SystemExit):
             execute(use_case, CharacterOperation.IMPORT_MODEL_STATES, **body)
     candidates = list(model.parent.glob(f"states/.batch-*/{PENDING_MARKER}"))
@@ -728,7 +728,7 @@ def test_failed_import_rolls_back_active_type_and_bank(harness, monkeypatch):
     state, use_case, entry = harness
     def fail_save():
         raise OSError("Cannot save configuration")
-    monkeypatch.setattr(state.character_manager, "_save_characters_config", fail_save)
+    monkeypatch.setattr(state.config_manager, "save_characters_config", fail_save)
     with pytest.raises(OSError, match="Cannot save"):
         execute(use_case, CharacterOperation.IMPORT_MODEL, name="Haru", avatar_type="l2d", source_path=str(entry))
     character = state.config_manager.get_character_by_name("Haru")

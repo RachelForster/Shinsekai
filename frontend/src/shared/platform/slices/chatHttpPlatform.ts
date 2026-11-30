@@ -1,5 +1,5 @@
 import type { ChatThemePayload } from "../../theme/chatChromeTheme";
-import type { ChatThemeManifest, ChatThemeSummary } from "../../theme/chatTheme";
+import { createChatHttpThemeActions } from "./chatHttpThemes";
 import { currentChatRendererId } from "../chatRenderer";
 import type { HttpTransport } from "../httpTransport";
 import type { StorySuggestion } from "../storyEditorTypes";
@@ -208,35 +208,9 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         window.clearTimeout(timeoutId);
       };
     },
-    listThemes: async () => {
-      const themes = await requestJson<ChatThemeSummary[]>("/api/chat/themes");
-      return themes.map((theme) => ({
-        ...theme,
-        previewUrl: theme.previewUrl ? bridgeUrl(theme.previewUrl) : undefined,
-      }));
-    },
-    getThemeManifest: (id) => requestJson<ChatThemeManifest>(`/api/chat/themes/${encodePath(id)}`),
-    getActiveThemeId: async () => {
-      const result = await requestJson<{ id: string }>("/api/chat/themes/active");
-      return result.id ?? "";
-    },
-    setActiveThemeId: async (id) => {
-      await requestJson("/api/chat/themes/active", {
-        body: JSON.stringify({ id }),
-        method: "POST",
-      });
-    },
-    uploadTheme: (file) => uploadFiles<ChatThemeSummary>("/api/chat/themes/upload", [file]),
+    ...createChatHttpThemeActions(transport),
     uploadAttachments: (files) =>
       uploadFiles<{ attachments: ChatAttachmentInput[] }>("/api/chat/attachments/upload", files),
-    saveTheme: (input) =>
-      requestJson<ChatThemeSummary>("/api/chat/themes/save", {
-        body: JSON.stringify(input),
-        method: "POST",
-      }),
-    deleteTheme: async (id) => {
-      await requestJson(`/api/chat/themes/${encodePath(id)}`, { method: "DELETE" });
-    },
     subscribeEvents(listener) {
       let stopped = false;
       let timeoutId = 0;

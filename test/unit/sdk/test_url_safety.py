@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from sdk.url_safety import (
+from sdk.host.url_safety import (
     _pin_validated_dns,
     is_bilibili_target,
     is_public_ip,

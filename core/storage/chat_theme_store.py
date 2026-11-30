@@ -8,7 +8,7 @@ from typing import Any
 
 from core.paths import source_root
 from core.storage.layout import StorageLayout
-from sdk.path_utils import reject_control_chars, safe_existing_file_path
+from sdk.host.path_utils import reject_control_chars, safe_existing_file_path
 
 
 def read_chat_theme_manifest(project_root: Path, theme_id: str) -> dict[str, Any]:

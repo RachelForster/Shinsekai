@@ -2,19 +2,20 @@
 
 本文定义 Shinsekai 聊天皮肤的目录结构、`theme.json` 字段、资源规则、SVG 九宫格边框以及校验和安装流程。
 
-代码中使用的正式名称是“聊天主题”（chat UI theme）；本文中的“皮肤”和“主题”含义相同。当前清单版本为 `schema: 1`，权威校验实现位于 [`sdk/chat_ui_theme.py`](../sdk/chat_ui_theme.py)。若文档与校验器出现差异，以当前版本的校验器为准。
+代码中使用的正式名称是“聊天主题”（chat UI theme）；本文中的“皮肤”和“主题”含义相同。当前清单版本为 `schema: 1`，权威校验实现位于 [`sdk/chat_ui_theme/`](../sdk/chat_ui_theme/)。若文档与校验器出现差异，以当前版本的校验器为准。
 
 ## 1. 设计边界
 
 一个主题只能包含 JSON 和静态资源，不能包含 JavaScript、CSS 文件或其它可执行代码。主题可以改变：
 
 - 对话框、姓名框、选项、输入框、工具条和发送按钮的视觉；
-- 日志页的面板、列表、代码区和日志级别配色；
 - 字体、背景图、打字速度和打字音效；
-- 受控的尺寸、位置和布局枚举；
+- 受控的尺寸、位置、毛玻璃模糊度、行高字距、舞台底部遮罩与布局枚举；
 - 支持边框层的组件所使用的独立 SVG 或位图九宫格边框。
 
 主题不能替换 React 组件结构，也不能注入任意 CSS 声明。没有填写的字段继续使用宿主基础样式，因此主题可以只覆盖自己需要的部分。
+
+> **说明**：日志设置页不再接受聊天皮肤样式或配色覆盖。为保持向后兼容，旧主题 `theme.json` 中若仍保留 `tokens.logs`，校验器会发出忽略警告并自动跳过，不会阻断加载。
 
 ## 2. 最快上手
 
@@ -230,7 +231,7 @@ data:image/svg+xml,...
 | `color` | string | 文本或图标颜色。 |
 | `padding` | number | 内边距，范围 `8–72` px。 |
 
-`dialog`、`options`、`input`、`toolbar`、`send`、`name` 以及多数 `logs` 子块都继承这些字段。状态块如 `options.hover`、`options.active` 也是普通 `VisualBlock`。
+`dialog`、`options`、`input`、`toolbar`、`send` 与 `name` 都继承这些字段。状态块如 `options.hover`、`options.active` 也是普通 `VisualBlock`。
 
 ## 7. 九宫格背景与独立边框
 
@@ -246,9 +247,9 @@ SVG 边框不是全局皮肤层，每个组件单独配置：
 | `tokens.input` | 输入区外壳。 |
 | `tokens.toolbar` | 当前显示的工具条外壳。 |
 
-`send`、`options.active`、`options.hover` 和整个日志设置页都没有独立边框层。日志工具条、侧栏和查看器统一使用宿主设置页的普通 CSS 边框，不跟随 Chat UI 的 SVG frame。不要在这些块上配置 SVG frame。
+`send`、`options.active` 和 `options.hover` 都没有独立边框层。不要在这些块上配置 SVG frame。
 
-为兼容早期 `schema: 1` 主题，校验器可能仍接受不支持位置上的 `frameImage` 和 `frameSlice`，但前端不会渲染它们；旧日志容器中的 `frameWidthPx` 和 `frameOutsetPx` 也只做兼容读取，不再渲染。应始终以本节表格列出的支持位置为准。
+为兼容早期 `schema: 1` 主题，校验器仍接受不支持位置上的 `frameImage` 和 `frameSlice`，但前端不会渲染它们。应始终以本节表格列出的支持位置为准。
 
 如果某个组件没有填写 `frameImage`，它的 SVG 边框层不可见，普通 `borderColor` 和 `borderRadius` 仍然生效。因此只给 `dialog` 填写 `frameImage`，不会影响 `input`、`options` 或 `toolbar`。
 
@@ -329,7 +330,7 @@ SVG 边框不是全局皮肤层，每个组件单独配置：
 - 线条、辉光和外伸装饰应留出安全边距，避免裁切；
 - 不同形态的组件应使用不同素材。对话框素材通常不适合直接复用于输入框或胶囊选项。
 
-当前内置主题已按这一规则区分九宫格背景与独立边框。霓虹夜城和樱色梦境的聊天面板通过 `backgroundImage` 引用下列素材，让装饰位于文字下方；日志设置页则使用宿主统一的 CSS 边框：
+当前内置主题已按这一规则区分九宫格背景与独立边框。霓虹夜城和樱色梦境的聊天面板通过 `backgroundImage` 引用下列素材，让装饰位于文字下方：
 
 - [`frame-dialog.svg`](../assets/chat_ui_themes/neon-night-city/frame-dialog.svg)：`128 × 128`，`slice 28 / width 28 / outset 2`；
 - [`frame-name.svg`](../assets/chat_ui_themes/neon-night-city/frame-name.svg)：`96 × 64`，`slice 16 / width 16 / outset 2`。
@@ -339,15 +340,16 @@ SVG 边框不是全局皮肤层，每个组件单独配置：
 `tokens` 顶层只允许：
 
 ```text
-global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
+global, fonts, dialog, options, input, toolbar, send, name, typewriter
 ```
 
 ### 8.1 `global`
 
-| 字段 | 类型 | 说明 |
+| 字段 | 类型或范围 | 说明 |
 | --- | --- | --- |
 | `themeColor` | string | 主题强调色。 |
 | `fontFamily` | string | 聊天区默认字体族；可引用 `fonts` 中声明的字体。 |
+| `scrimOpacity` | `0–1` | 舞台底部与顶部可读性渐隐暗角的透明度乘数；`0` 为完全关闭。 |
 
 ### 8.2 `fonts`
 
@@ -387,10 +389,15 @@ global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
 | `heightPx` | `96–260` | 对话区固定高度。`chrome: none` 且省略时，当前运行时使用 156 px。 |
 | `nameInputGapVh` | `12–32` | 姓名装饰中心线到输入区顶部的目标距离，单位 `svh`。 |
 | `offsetY` | `-240–240` | 对话框垂直偏移，单位 px。 |
-| `textAlign` | `left \| center` | 正文对齐方式。 |
+| `textAlign` | `left \| center \| right \| justify` | 正文对齐方式。 |
 | `textShadow` | string | 正文文字阴影。 |
 | `textSizePx` | `12–64` | 正文字号。 |
 | `textWeight` | `300–900` | 正文字重。 |
+| `lineHeight` | `1.2–2.4` | 正文行高倍数。 |
+| `letterSpacingEm` | `-0.02–0.15` | 正文字距（单位 `em`）。 |
+| `backdropBlurPx` | `0–32` | 对话框毛玻璃背景模糊半径（px）；`0` 为关闭。 |
+| `sheen` | `default \| none` | 面板顶部光泽开关；`none` 可关闭全局高光以实现纯平或纸张质感。 |
+| `ctcColor` | string | 点击继续箭头（CTC）的颜色。 |
 
 ### 8.4 `options`
 
@@ -453,7 +460,8 @@ global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
 | 字段 | 类型或范围 | 说明 |
 | --- | --- | --- |
 | `align` | `left \| center` | 姓名框对齐方式。 |
-| `decoration` | `accent \| arrow-fade \| line-dots` | 强调装饰、左箭头右渐隐装饰或两侧线点装饰。 |
+| `decoration` | `none \| accent \| arrow-fade \| line-dots` | 无装饰、强调竖条、左箭头右渐隐或两侧线点装饰。 |
+| `sheen` | `default \| none` | 姓名框顶部高光开关；`none` 可关闭表面顶光。 |
 | `fontFamily` | string | 姓名单独使用的字体族，优先于 `global.fontFamily`。 |
 | `hideWhenStartOption` | boolean | 起始选项出现时隐藏姓名。 |
 | `overlapPx` | `0–48` | 姓名框向下覆盖对话框上沿的深度，单位 px；用于让姓名框及其 frame 挡住一部分对话框边框。省略时为 1 px。 |
@@ -461,46 +469,7 @@ global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
 | `textSizePx` | `12–56` | 当前前端有效字号范围。SDK 校验兼容到 64，但运行时上限为 56。 |
 | `textWeight` | `300–900` | 姓名字重。 |
 
-### 8.9 `logs`
-
-日志子块同样使用通用视觉字段：
-
-| 子块 | 类型 | 作用 |
-| --- | --- | --- |
-| `page` | `VisualBlock` | 日志页整体。 |
-| `panel` | `VisualBlock` | 日志主面板的普通视觉回退。 |
-| `toolbar` | `VisualBlock` | 日志工具条。 |
-| `sidebar` | `VisualBlock` | 日志文件侧栏。 |
-| `viewer` | `VisualBlock` | 日志查看器。 |
-| `source` | `VisualBlock` | 日志来源标签。 |
-| `code` | `VisualBlock + fontFamily` | 代码或原始内容区。 |
-| `line` | `VisualBlock + hover + expanded` | 日志行及其状态。 |
-| `number` | `VisualBlock` | 行号。 |
-| `detail` | `VisualBlock` | 日志详情。 |
-| `badge` | `VisualBlock` | 普通徽章。 |
-| `event` | `VisualBlock` | 事件徽章。 |
-| `fileItem` | `VisualBlock + hover + active` | 文件列表项及其状态。 |
-| `levels` | object | `debug`、`default`、`error`、`info`、`warn`，每项为 `VisualBlock`。 |
-
-日志工具条、侧栏和查看器的边框颜色与圆角固定使用宿主设置页的 `--color-border` 和 `--radius-panel`；展开条目的详情框使用 `--color-border` 和 `--radius-control`，并禁用主题阴影；刷新按钮使用宿主设置页的主按钮配色。它们不会读取 `logs.*.frame*` 或 `chat-send-*`。旧主题中的日志 frame 字段仍可通过 `schema: 1` 校验，但会被前端忽略。
-
-没有显式填写日志样式时，宿主会从聊天主题中派生一部分普通视觉值，但不会把聊天组件的 SVG frame 带进日志页：
-
-| 日志块 | 普通视觉回退来源 |
-| --- | --- |
-| `page` | `dialog.color` |
-| `panel` | `toolbar`，没有时使用 `dialog` |
-| `toolbar` | `toolbar` |
-| `sidebar` | `toolbar`，没有时使用 `input` |
-| `source`、`event` | `options` 的背景和边框，加 `name.color` 或 `global.themeColor` |
-| `viewer` | `dialog` |
-| `code` | `input.fieldBackground`、`input.background` 或 `dialog.background`；颜色来自 `input` 或 `dialog` |
-| `detail` | `input` |
-| `badge` | `options.color` 或 `dialog.color` |
-
-`line`、`number`、`fileItem` 和 `levels` 没有聊天 token 回退，省略时使用日志页基础 CSS。
-
-### 8.10 `typewriter`
+### 8.9 `typewriter`
 
 | 字段 | 类型或范围 | 说明 |
 | --- | --- | --- |
@@ -514,10 +483,14 @@ global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
 | 字段 | 范围 |
 | --- | --- |
 | `padding` | `8–72` |
+| `global.scrimOpacity` | `0–1` |
 | `dialog.widthPct` | `30–100` |
 | `dialog.heightPx` | `96–260` |
 | `dialog.nameInputGapVh` | `12–32` |
 | `dialog.offsetY` | `-240–240` |
+| `dialog.backdropBlurPx` | `0–32` |
+| `dialog.lineHeight` | `1.2–2.4` |
+| `dialog.letterSpacingEm` | `-0.02–0.15` |
 | `options.gap` | `0–36` |
 | `typewriter.cps` | `1–200` |
 | `backgroundSlice` | 单值 `1–200`，或包含四个该范围数字的 `[上, 右, 下, 左]` 数组 |
@@ -540,10 +513,13 @@ global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
 - 布局预设先应用，显式视觉字段后应用，显式字段优先。
 - 没有 `backgroundImage` 或 `frameImage` 时，`backgroundSlice`、`frameSlice`、`frameWidthPx` 或 `frameOutsetPx` 单独存在不会产生可见内容。
 - 聊天组件的 frame 相互独立，不会跨组件继承。
-- 日志的普通视觉值有上一节所述回退，但工具条、侧栏和查看器始终使用宿主设置页的 CSS 边框，不渲染 Chat UI frame。
 - 当前活动主题无法读取时，应用会尝试内置默认主题 `windborne-adventure`；仍不可用时回退到宿主基础样式。
 
-## 11. 常见问题
+## 11. 在线样式工作室与素材上传
+
+用户也可在设置页的「Chat UI 自定义」工作室中直接基于内置或用户主题可视化调整样式、实时预览并上传九宫格素材、按钮贴图、字体或音效；工作室支持将完整主题打包导出为 `.zip` 分享。
+
+## 12. 常见问题
 
 | 现象 | 原因与处理 |
 | --- | --- |
@@ -560,11 +536,11 @@ global, fonts, dialog, options, input, toolbar, send, name, logs, typewriter
 | ZIP 提示找不到 `theme.json` | 把清单放到 ZIP 根目录，或唯一的一层顶级目录内。 |
 | 上传提示主题已存在 | 用户主题默认不覆盖同 ID 目录；先删除旧主题，或在本地开发目录中替换后刷新。 |
 
-## 12. 完整参考主题
+## 13. 完整参考主题
 
 - 赛博朋克与独立 SVG frame：[`assets/chat_ui_themes/neon-night-city/theme.json`](../assets/chat_ui_themes/neon-night-city/theme.json)
 - 无 SVG frame 的 ADV 主题：[`assets/chat_ui_themes/windborne-adventure/theme.json`](../assets/chat_ui_themes/windborne-adventure/theme.json)
 - 前端类型与运行时解析：[`frontend/src/shared/theme/chatTheme.ts`](../frontend/src/shared/theme/chatTheme.ts)
-- 权威校验与打包工具：[`sdk/chat_ui_theme.py`](../sdk/chat_ui_theme.py)
+- 权威校验与打包工具：[`sdk/chat_ui_theme/`](../sdk/chat_ui_theme/)
 
 发布主题前，至少执行一次 `validate`，在宽屏和窄屏中分别查看对话框、长姓名、多行输入和多选项场景，并确认所有资源警告已经处理。

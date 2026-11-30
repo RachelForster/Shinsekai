@@ -268,6 +268,7 @@ body[data-chat-stage-transparent="true"] #root {
 
 /* Bottom readability scrim — guarantees dialog/options/input contrast over any CG. */
 .chat-stage::before {
+  opacity: var(--chat-stage-scrim-opacity, 1);
   background: linear-gradient(
     to top,
     color-mix(in oklch, var(--stage-accent) 6%, rgba(8, 6, 4, 0.64)) 0%,
@@ -278,6 +279,7 @@ body[data-chat-stage-transparent="true"] #root {
 
 /* Subtle top fade — keeps the status / window tools legible without muddying the art. */
 .chat-stage::after {
+  opacity: var(--chat-stage-scrim-opacity, 1);
   background:
     radial-gradient(125% 105% at 50% 48%, transparent 58%, rgba(0, 0, 0, 0.24) 100%),
     linear-gradient(180deg, rgba(8, 6, 4, 0.36), transparent 15%);

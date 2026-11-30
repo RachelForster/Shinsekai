@@ -24,11 +24,17 @@ from application.chat.composition import (
     _handle_chat_command,
 )
 from application.chat.host.projection import _chat_theme_payload
+from application.chat.generate_chat_theme import generate_chat_theme
 from application.chat.stop_chat import ChatSessionChanged, stop_chat
 from frontend_bridge_core.chat_session import (
     launch_chat,
     resume_last_chat,
     start_chat_initialization,
+)
+from frontend_bridge_core.chat_theme_assets import (
+    delete_chat_theme_asset,
+    export_chat_theme_zip,
+    list_chat_theme_assets,
 )
 from frontend_bridge_core.chat_themes import (
     delete_chat_theme,
@@ -115,6 +121,30 @@ def _command(request: ApiRequest) -> JsonResponse:
     return JsonResponse(_handle_chat_command(request.state, request.body))
 
 
+def _behavior_command(request: ApiRequest) -> JsonResponse:
+    if request.auth_plugin_id is not None:
+        chat_session = getattr(request.state, "chat_session", None)
+        active_owner = (
+            str(chat_session.get("behaviorPluginId") or "").strip()
+            if isinstance(chat_session, dict)
+            else ""
+        )
+        if not active_owner or active_owner != request.auth_plugin_id:
+            raise PermissionError("plugin is not the owner of the active session behavior")
+    body = request.body if isinstance(request.body, dict) else {}
+    if isinstance(body.get("payload"), dict) and (
+        body.get("type") == "behavior-command" or "action" not in body
+    ):
+        command_body = {
+            **body,
+            "type": "behavior-command",
+            "payload": dict(body["payload"]),
+        }
+    else:
+        command_body = {"type": "behavior-command", "payload": dict(body)}
+    return JsonResponse(_handle_chat_command(request.state, command_body))
+
+
 def _set_active_theme(request: ApiRequest) -> JsonResponse:
     return JsonResponse(set_active_chat_theme(request.state, request.body))
 
@@ -125,6 +155,39 @@ def _save_theme(request: ApiRequest) -> JsonResponse:
 
 def _delete_theme(request: ApiRequest) -> JsonResponse:
     return JsonResponse(delete_chat_theme(request.state, request.params["theme_id"]))
+
+
+def _list_theme_assets(request: ApiRequest) -> JsonResponse:
+    return JsonResponse(list_chat_theme_assets(request.state, request.params["theme_id"]))
+
+
+def _delete_theme_asset(request: ApiRequest) -> JsonResponse:
+    query_path = str((request.query.get("path") or [""])[0]).strip()
+    body_path = str((request.body or {}).get("path") or "").strip() if isinstance(request.body, dict) else ""
+    rel_path = query_path or body_path
+    return JsonResponse(delete_chat_theme_asset(request.state, request.params["theme_id"], rel_path))
+
+
+def _export_theme(request: ApiRequest) -> JsonResponse:
+    return JsonResponse(export_chat_theme_zip(request.state, request.params["theme_id"]))
+
+
+def _generate_theme(request: ApiRequest) -> JsonResponse:
+    body = request.body if isinstance(request.body, dict) else {}
+    current_manifest = body.get("currentManifest")
+    result = generate_chat_theme(
+        request.state.config_manager,
+        prompt=str(body.get("prompt") or ""),
+        mode=str(body.get("mode") or "refine"),
+        current_manifest=current_manifest if isinstance(current_manifest, dict) else None,
+    )
+    return JsonResponse(
+        {
+            "manifest": result.manifest,
+            "summary": result.summary,
+            "warnings": list(result.warnings),
+        }
+    )
 
 
 def _conversations(request: ApiRequest) -> JsonResponse:
@@ -338,6 +401,12 @@ CHAT_ROUTES = (
     ),
     Route(
         methods=frozenset({"POST"}),
+        pattern="/api/chat/behavior-command",
+        handler=_behavior_command,
+        name="chat.behavior_command",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
         pattern="/api/chat/themes/active",
         handler=_set_active_theme,
         name="chat.themes.set_active",
@@ -354,5 +423,31 @@ CHAT_ROUTES = (
         handler=_delete_theme,
         body_kind=BodyKind.NONE,
         name="chat.themes.delete",
+    ),
+    Route(
+        methods=frozenset({"GET"}),
+        pattern="/api/chat/themes/{theme_id}/assets",
+        handler=_list_theme_assets,
+        body_kind=BodyKind.NONE,
+        name="chat.themes.assets.list",
+    ),
+    Route(
+        methods=frozenset({"DELETE"}),
+        pattern="/api/chat/themes/{theme_id}/assets",
+        handler=_delete_theme_asset,
+        body_kind=BodyKind.NONE,
+        name="chat.themes.assets.delete",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/chat/themes/{theme_id}/export",
+        handler=_export_theme,
+        name="chat.themes.export",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/chat/themes/generate",
+        handler=_generate_theme,
+        name="chat.themes.generate",
     ),
 )

@@ -47,6 +47,9 @@ STANDALONE_GENERATION_KEYS: tuple[str, ...] = (
     "character_setting_system",
     "character_setting_empty_hint",
     "character_setting_user",
+    "chat_theme_design_system",
+    "chat_theme_design_user_refine",
+    "chat_theme_design_user_fresh",
 )
 
 

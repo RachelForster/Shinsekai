@@ -21,7 +21,7 @@ from config.sprite_files import sprite_field, sprite_fingerprint
 from config.sprite_groups import normalize_sprite_group_list
 from config.sprite_mouth import read_manifest
 from sdk.asset_tags import numbered_tags, tag_contents
-from sdk.path_utils import safe_child_path
+from sdk.host.path_utils import safe_child_path
 from i18n import err_tr, tr
 
 

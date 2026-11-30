@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from sdk.path_utils import (
+from sdk.host.path_utils import (
     is_portable_relative_path,
     safe_child_path,
     safe_existing_dir_path,

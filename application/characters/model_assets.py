@@ -16,7 +16,7 @@ from config.sprite_files import sprite_field
 from core.media.asset_import import PendingAssetBatch
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import index_path, indexed_state_files, write_state_index
-from sdk.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 
 def _retired_state_paths(
@@ -43,13 +43,10 @@ def _save_avatar_bank(
     use_case, name: str, kind: str, bank: ModelSprites, *,
     activate: bool = False, retired_states: tuple[str, ...] = (),
 ) -> None:
-    target = use_case._catalog_target() if hasattr(use_case, "_catalog_target") else None
-    if target is not None:
-        save_character_avatar_bank(target, name, kind, bank, activate=activate, retired_states=retired_states)
-    else:
-        use_case._state.character_manager.save_avatar_bank(
-            name, kind, bank, activate=activate, retired_states=retired_states,
-        )
+    save_character_avatar_bank(
+        use_case._persistence_target(), name, kind, bank,
+        activate=activate, retired_states=retired_states,
+    )
 
 
 def import_model_states(use_case, body: dict) -> dict:

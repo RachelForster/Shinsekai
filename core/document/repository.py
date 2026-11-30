@@ -20,7 +20,7 @@ from core.document.models import (
     SessionDocumentBinding,
 )
 from core.storage.layout import StorageLayout
-from sdk.file_io import durable_mkdir, durable_rename, sync_directory
+from sdk.host.file_io import durable_mkdir, durable_rename, sync_directory
 
 logger = logging.getLogger(__name__)
 
