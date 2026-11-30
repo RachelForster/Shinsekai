@@ -590,6 +590,7 @@ export function applyStageEvent(state: ChatStageState, event: ChatStageEvent, re
         perception: null,
         pluginPagePresentations: [],
         sessionClosedReason: event.reason,
+        sprites: state.sprites.map((sprite) => ({ ...sprite, applyMode: "restore" as const })),
         backgroundTransition: null,
         spriteMotions: {},
         spriteReaction: null,

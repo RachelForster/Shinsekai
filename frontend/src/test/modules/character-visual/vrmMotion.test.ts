@@ -1,5 +1,5 @@
 import { AnimationClip, Group, NumberKeyframeTrack, Object3D } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMotionPlayer } from "../../../modules/character-visual/adapters/vrm/motion";
 
 function rig() {
@@ -25,6 +25,22 @@ function deferred<T>() {
 }
 
 describe("VRM queued dialogue motions", () => {
+  it("stops pending motions immediately and ignores late downloads", async () => {
+    const { player, head, base, clip } = rig();
+    const started = vi.fn();
+    const loading = deferred<AnimationClip>();
+    await player.apply(clip(0, 10), "play", base);
+    const pending = player.apply(loading.promise, "play", base, started);
+    player.update(0.3);
+    player.stop();
+    loading.resolve(clip(20, 30));
+    await pending;
+    player.update(2);
+    expect(started).not.toHaveBeenCalled();
+    expect(player.playing).toBe(false);
+    expect(head.position.x).toBeCloseTo(3);
+    player.dispose();
+  });
   it("finishes each motion and starts subsequent requests from their first frame", async () => {
     const { player, head, base, clip } = rig();
     const started: number[] = [];

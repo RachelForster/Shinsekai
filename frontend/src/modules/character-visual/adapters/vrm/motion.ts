@@ -113,6 +113,11 @@ export function createMotionPlayer(root: Object3D, bones: Object3D[], expression
       sample(delta);
       drain();
     },
+    stop() {
+      generation++;
+      queue = [];
+      if (action) action.paused = true;
+    },
     dispose() {
       disposed = true;
       generation++;

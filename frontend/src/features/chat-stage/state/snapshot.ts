@@ -212,6 +212,8 @@ export function hydrateFromSnapshot(state: ChatStageState, snapshot: ChatSnapsho
           (state.transportState === "connected" || state.transportState === "polling") &&
           !state.replay &&
           !snapshot.replay &&
+          state.sessionClosedReason === undefined &&
+          snapshot.sessionClosedReason === undefined &&
           previous.avatarType !== "static" &&
           previous.avatarType === sprite.avatarType &&
           previous.modelUrl === sprite.modelUrl &&

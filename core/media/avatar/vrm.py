@@ -14,7 +14,7 @@ _MAX_JSON_BYTES = 32 * 1024 * 1024
 
 
 def read_glb(path: Path) -> dict:
-    """Read only the bounded JSON chunk and reject external package references."""
+    """Validate chunk boundaries and embedded buffers without loading binary data."""
     size = path.stat().st_size
     with path.open("rb") as stream:
         header = stream.read(12)
@@ -27,11 +27,26 @@ def read_glb(path: Path) -> dict:
         if len(chunk) != 8:
             raise ValueError("Missing GLB JSON")
         length, kind = struct.unpack("<II", chunk)
-        if kind != 0x4E4F534A or length > min(size - 20, _MAX_JSON_BYTES):
+        if kind != 0x4E4F534A or length % 4 or length > min(size - 20, _MAX_JSON_BYTES):
             raise ValueError("Invalid GLB JSON chunk")
         payload = stream.read(length)
         if len(payload) != length:
             raise ValueError("Truncated GLB JSON")
+        binary_length = None
+        while stream.tell() < size:
+            chunk = stream.read(8)
+            if len(chunk) != 8:
+                raise ValueError("Truncated GLB chunk header")
+            length, kind = struct.unpack("<II", chunk)
+            if length % 4 or length > size - stream.tell():
+                raise ValueError("Invalid GLB chunk length")
+            if kind == 0x4E4F534A:
+                raise ValueError("Duplicate GLB JSON chunk")
+            if kind == 0x004E4942:
+                if binary_length is not None:
+                    raise ValueError("Duplicate GLB BIN chunk")
+                binary_length = length
+            stream.seek(length, 1)
     try:
         value = json.loads(payload)
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -48,6 +63,13 @@ def read_glb(path: Path) -> dict:
             uri = item.get("uri", "")
             if not isinstance(uri, str) or (uri and not uri.startswith("data:")):
                 raise ValueError("Export a self-contained VRM/VRMA")
+    for index, buffer in enumerate(value.get("buffers", [])):
+        length = buffer.get("byteLength")
+        if type(length) is not int or length <= 0:
+            raise ValueError("Invalid GLB buffer byteLength")
+        if not buffer.get("uri"):
+            if index != 0 or binary_length is None or not length <= binary_length <= length + 3:
+                raise ValueError("GLB embedded buffer requires matching BIN data")
     return value
 
 

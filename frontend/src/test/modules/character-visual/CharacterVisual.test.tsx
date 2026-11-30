@@ -63,6 +63,39 @@ afterEach(() => {
 });
 
 describe("CharacterVisual", () => {
+  it.each(["event", "snapshot"] as const)("stops motions on a closing %s before restoration loads", async (source) => {
+    const instance = { ...session(), motionPlayback: "queued" as const, stopMotion: vi.fn() };
+    register(vi.fn().mockResolvedValue(instance));
+    const loading = deferred<Response>();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({}) })
+        .mockReturnValue(loading.promise),
+    );
+    const sprite = { id: "Alice", label: "Alice", path: "/1.json", avatarType: "demo", modelUrl: "/alice.model" };
+    const state = {
+      ...emptyChatState,
+      sessionId: "chat-one",
+      transportState: "connected" as const,
+      eventSeq: 3,
+      sprites: [{ ...sprite, applyMode: "play" as const, stateSequence: 3 }],
+    };
+    const view = render(<SpriteLayer hidden={false} runtimeScaleForSprite={() => 1} sprites={state.sprites} />);
+    await waitFor(() => expect(instance.apply).toHaveBeenCalledOnce());
+    const closed =
+      source === "event"
+        ? chatStageReducer(state, { type: "event", event: { type: "session.closed", reason: "", seq: 4, ts: 1, v: 1 } })
+        : chatStageReducer(state, {
+            type: "hydrate",
+            snapshot: { ...state, effectImage: null, eventSeq: 4, sessionClosedReason: "", sprites: [sprite] },
+          });
+    expect(closed.sprites[0].applyMode).toBe("restore");
+    view.rerender(<SpriteLayer hidden={false} runtimeScaleForSprite={() => 1} sprites={closed.sprites} />);
+    expect(instance.stopMotion).toHaveBeenCalledOnce();
+    expect(instance.apply).toHaveBeenCalledOnce();
+  });
   it("preserves queued state requests when the next sentence arrives before a fetch completes", async () => {
     const instance = { ...session(), motionPlayback: "queued" as const };
     register(vi.fn().mockResolvedValue(instance));

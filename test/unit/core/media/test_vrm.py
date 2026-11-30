@@ -45,6 +45,46 @@ def test_rejects_invalid_resource_shape(tmp_path):
         VrmAssetAdapter().inspect(model)
 
 
+def with_chunks(path, *chunks):
+    body = path.read_bytes()[12:] + b"".join(chunks)
+    path.write_bytes(struct.pack("<4sII", b"glTF", 2, len(body) + 12) + body)
+    return path
+
+
+def test_embedded_buffer_requires_bin(tmp_path):
+    model = glb(tmp_path / "model.vrm", buffers=[{"byteLength": 4}])
+    with pytest.raises(ValueError, match="BIN"):
+        VrmAssetAdapter().inspect(model)
+    with_chunks(model, struct.pack("<II", 4, 0x004E4942) + b"1234")
+    assert VrmAssetAdapter().inspect(model).entry == model
+
+
+@pytest.mark.parametrize("length,body", [(8, b"1234"), (3, b"123"), (4, b""), (0, b"")])
+def test_rejects_truncated_misaligned_or_short_bin(tmp_path, length, body):
+    model = glb(tmp_path / "model.vrm", buffers=[{"byteLength": 4}])
+    with_chunks(model, struct.pack("<II", length, 0x004E4942) + body)
+    with pytest.raises(ValueError):
+        read_glb(model)
+
+
+def test_bin_padding_and_unknown_chunks(tmp_path):
+    model = glb(tmp_path / "model.vrm", buffers=[{"byteLength": 1}])
+    with_chunks(model, struct.pack("<II", 4, 0x004E4942) + b"x\0\0\0",
+                struct.pack("<II", 4, 123) + b"abcd")
+    assert read_glb(model)["buffers"][0]["byteLength"] == 1
+    with_chunks(model, b"tail")
+    with pytest.raises(ValueError, match="header"):
+        read_glb(model)
+
+
+def test_rejects_duplicate_bin(tmp_path):
+    model = glb(tmp_path / "model.vrm", buffers=[{"byteLength": 4}])
+    chunk = struct.pack("<II", 4, 0x004E4942) + b"abcd"
+    with_chunks(model, chunk, chunk)
+    with pytest.raises(ValueError, match="Duplicate"):
+        read_glb(model)
+
+
 def test_shared_vrm_state_fixtures_match_python_boundary(tmp_path):
     fixtures = Path(__file__).resolve().parents[4] / "frontend/src/test/fixtures/vrm-states.json"
     for case in json.loads(fixtures.read_text(encoding="utf-8")):

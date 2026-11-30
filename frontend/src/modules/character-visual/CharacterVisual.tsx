@@ -202,6 +202,7 @@ function ModelVisual({
 
   useEffect(() => {
     if (!session) return;
+    if (mode === "restore") session.stopMotion?.();
     if (!asset.url) {
       onReady?.(session);
       return () => onReady?.(null);

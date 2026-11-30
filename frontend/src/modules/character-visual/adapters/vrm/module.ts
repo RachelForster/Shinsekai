@@ -228,6 +228,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         );
       },
       readState: () => structuredClone(state),
+      stopMotion: () => motions!.stop(),
       setMouthOpen: (value) => {
         mouth = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;
       },
