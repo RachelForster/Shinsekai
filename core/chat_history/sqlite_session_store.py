@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from core.chat_history.behavior_state_store import ensure_behavior_state_schema
 from core.chat_history.models import (
@@ -34,7 +34,6 @@ from core.chat_history.models import (
     turn_node_from_message,
 )
 from core.chat_history.ports import resolve_registered_session_store
-from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
 from sdk.adapters.memory import (
     CandidateHit,
     MemoryCandidateQuery,
@@ -44,6 +43,9 @@ from sdk.adapters.memory import (
 )
 from sdk.adapters.session import ConversationSessionPort
 from sdk.adapters.storage import BackendKind, BackendStatus
+
+if TYPE_CHECKING:
+    from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
 
 logger = logging.getLogger(__name__)
 
@@ -292,6 +294,8 @@ class SqliteSessionStore:
         self._name = custom_name or f"db.session.{self._session_id[:12]}"
         self._shared_memory_rollback = shared_memory_rollback
         self._write_lock = threading.RLock()
+        from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
+
         self._store = SqliteHybridStore(
             ":memory:" if self._db_path is None else self._db_path,
             max_idle_connections=max_pool_size,

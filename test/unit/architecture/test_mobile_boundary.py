@@ -25,6 +25,11 @@ MOBILE_CORE_FILES = frozenset(
         "application/runtime/workers/headless_sink.py",
         "application/chat/capabilities/memory.py",
         "application/chat/capabilities/outfit.py",
+        "core/chat_history/storage.py",
+        "core/chat_history/sqlite_session_store.py",
+        "core/chat_history/in_memory.py",
+        "core/chat_history/models.py",
+        "core/chat_history/ports.py",
     }
 )
 
@@ -37,7 +42,6 @@ DESKTOP_ONLY_MODULES = frozenset(
         "core.vector_store.in_memory",
         "ai.tts.server_process",
         "ai.asr.adapters.sherpa_onnx",
-        "core.chat_history.sqlite_session_store",
     }
 )
 
