@@ -33,6 +33,8 @@ from sdk.adapters.memory import (
 )
 from sdk.adapters.storage import BackendKind, BackendStatus
 
+from core.chat_history.sqlite_pool import SqliteConnectionPool
+
 
 def normalize_vector(vector: Any) -> np.ndarray | None:
     """Convert a 1D array-like or float32 buffer into an L2-normalized float32 ndarray."""
@@ -173,56 +175,52 @@ class SqliteHybridStore:
         *,
         max_idle_connections: int = 4,
         name: str | None = None,
+        pool: SqliteConnectionPool | None = None,
     ) -> None:
-        self._is_memory = str(db_path) == ":memory:"
-        if self._is_memory:
-            self._db_target = f"file:shinsekai_mem_{uuid.uuid4().hex}?mode=memory&cache=shared"
-            self._use_uri = True
-            self._path: Path | None = None
+        if pool is not None:
+            is_memory = pool.db_path is None
+            path = pool.db_path
+            self._pool = SqliteConnectionPool.share(
+                pool, name=self._hybrid_name(name, is_memory, path)
+            )
         else:
-            resolved = Path(db_path)
-            resolved.parent.mkdir(parents=True, exist_ok=True)
-            self._db_target = str(resolved)
-            self._use_uri = False
-            self._path = resolved
-        custom_name = str(name).strip() if name is not None else ""
-        self._name = custom_name or (
-            "db.hybrid.memory" if self._is_memory else f"db.hybrid.{self._path.stem}"
-        )
-
-        self._lock = threading.RLock()
-        self._local = threading.local()
-        self._max_idle_connections = max(1, int(max_idle_connections))
-        self._idle_connections: list[sqlite3.Connection] = []
-        self._active_connections: set[sqlite3.Connection] = set()
-        self._anchor_conn: sqlite3.Connection | None = None
+            is_memory = str(db_path) == ":memory:"
+            path = None if is_memory else Path(db_path)
+            self._pool = SqliteConnectionPool(
+                db_path,
+                max_idle_connections=max_idle_connections,
+                name=self._hybrid_name(name, is_memory, path),
+            )
         self._epoch = 0
         self._slice_cache: dict[tuple[str, str], _SliceMatrixCacheEntry] = {}
-        self._closed = False
-
-        if self._is_memory:
-            # Keep shared in-memory DB alive across pooled connections until close().
-            self._anchor_conn = self._open_connection()
-        with self._lock, self._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             conn.executescript(_SCHEMA_SQL)
             conn.commit()
+
+    @staticmethod
+    def _hybrid_name(name: str | None, is_memory: bool, path: Path | None) -> str:
+        custom_name = str(name).strip() if name is not None else ""
+        return custom_name or (
+            "db.hybrid.memory" if is_memory else f"db.hybrid.{path.stem}"
+        )
 
     @property
     def name(self) -> str:
         """Logical backend identifier for ``StorageHub`` registration."""
-        return self._name
+        return self._pool.name
 
     @property
     def db_path(self) -> Path | None:
-        return self._path
+        return self._pool.db_path
 
     def status(self) -> BackendStatus:
         """Return health, location, and connection-pool telemetry."""
-        kind: BackendKind = "memory" if self._is_memory else "sqlite"
-        location = ":memory:" if self._path is None else str(self._path)
-        if self.is_closed:
+        pool = self._pool
+        kind: BackendKind = "memory" if pool.db_path is None else "sqlite"
+        location = ":memory:" if pool.db_path is None else str(pool.db_path)
+        if pool.is_closed:
             return BackendStatus(
-                name=self._name,
+                name=pool.name,
                 kind=kind,
                 location=location,
                 healthy=False,
@@ -230,19 +228,19 @@ class SqliteHybridStore:
                 detail="closed",
             )
         try:
-            with self._borrow_conn() as conn:
+            with pool._borrow_conn() as conn:
                 conn.execute("SELECT 1").fetchone()
             return BackendStatus(
-                name=self._name,
+                name=pool.name,
                 kind=kind,
                 location=location,
                 healthy=True,
                 schema_version=1,
-                detail=f"idle={self.idle_connection_count},active={self.active_connection_count}",
+                detail=f"idle={pool.idle_connection_count},active={pool.active_connection_count}",
             )
         except Exception as exc:
             return BackendStatus(
-                name=self._name,
+                name=pool.name,
                 kind=kind,
                 location=location,
                 healthy=False,
@@ -252,124 +250,38 @@ class SqliteHybridStore:
 
     @property
     def idle_connection_count(self) -> int:
-        with self._lock:
-            return len(self._idle_connections)
+        return self._pool.idle_connection_count
 
     @property
     def active_connection_count(self) -> int:
-        with self._lock:
-            return len(self._active_connections)
+        return self._pool.active_connection_count
 
     @property
     def is_closed(self) -> bool:
-        with self._lock:
-            return self._closed
+        return self._pool.is_closed
+
+    @property
+    def _lock(self) -> threading.RLock:
+        return self._pool._lock
 
     def _open_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(
-            self._db_target,
-            uri=self._use_uri,
-            timeout=5.0,
-            check_same_thread=False,
-        )
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 5000")
-        if not self._is_memory:
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA synchronous = NORMAL")
-        conn.execute("PRAGMA foreign_keys = ON")
-        return conn
+        return self._pool._open_connection()
 
     @contextlib.contextmanager
     def _borrow_conn(self) -> Iterator[sqlite3.Connection]:
-        """Check out a pooled SQLite connection for the duration of an operation.
-
-        Short-lived threads (such as ``ThreadingHTTPServer`` request handlers)
-        immediately return the connection to ``_idle_connections`` on exit (or
-        close excess connections beyond ``_max_idle_connections``), preventing
-        per-thread SQLite handle, memory, and WAL reader leaks.
-        """
-        reentrant = getattr(self._local, "borrowed_conn", None)
-        if reentrant is not None:
-            if self._closed:
-                raise RuntimeError("SqliteHybridStore is closed")
-            yield reentrant
-            return
-
-        conn: sqlite3.Connection | None = None
-        with self._lock:
-            if self._closed:
-                raise RuntimeError("SqliteHybridStore is closed")
-            if self._idle_connections:
-                conn = self._idle_connections.pop()
-                self._active_connections.add(conn)
-
-        if conn is None:
-            opened = self._open_connection()
-            with self._lock:
-                if self._closed:
-                    with contextlib.suppress(Exception):
-                        opened.close()
-                    raise RuntimeError("SqliteHybridStore is closed")
-                self._active_connections.add(opened)
-                conn = opened
-
-        self._local.borrowed_conn = conn
-        try:
+        with self._pool._borrow_conn() as conn:
             yield conn
-        finally:
-            with contextlib.suppress(AttributeError):
-                delattr(self._local, "borrowed_conn")
-            if conn.in_transaction:
-                with contextlib.suppress(Exception):
-                    conn.rollback()
-            close_conn = False
-            close_anchor: sqlite3.Connection | None = None
-            with self._lock:
-                self._active_connections.discard(conn)
-                if self._closed or len(self._idle_connections) >= self._max_idle_connections:
-                    close_conn = True
-                else:
-                    self._idle_connections.append(conn)
-                if self._closed and not self._active_connections and self._anchor_conn is not None:
-                    close_anchor = self._anchor_conn
-                    self._anchor_conn = None
-            if close_conn:
-                with contextlib.suppress(Exception):
-                    conn.close()
-            if close_anchor is not None:
-                with contextlib.suppress(Exception):
-                    close_anchor.close()
 
     def _data_version(self, conn: sqlite3.Connection) -> int:
-        row = conn.execute("PRAGMA data_version").fetchone()
-        return int(row[0]) if row is not None else 0
+        return self._pool._data_version(conn)
 
     def _bump_epoch(self) -> None:
         self._epoch += 1
         self._slice_cache.clear()
 
     def close(self) -> None:
-        conns_to_close: list[sqlite3.Connection] = []
-        with self._lock:
-            if self._closed:
-                return
-            self._closed = True
-            self._slice_cache.clear()
-            conns_to_close.extend(self._idle_connections)
-            self._idle_connections.clear()
-            if not self._active_connections and self._anchor_conn is not None:
-                conns_to_close.append(self._anchor_conn)
-                self._anchor_conn = None
-        seen: set[int] = set()
-        for conn in conns_to_close:
-            if id(conn) in seen:
-                continue
-            seen.add(id(conn))
-            with contextlib.suppress(Exception):
-                conn.close()
-        with contextlib.suppress(AttributeError):
-            delattr(self._local, "borrowed_conn")
+        self._slice_cache.clear()
+        self._pool.close()
 
     # ------------------------------------------------------------------
     # Metadata helpers (migration flags, schema info)

@@ -273,6 +273,7 @@ class SqliteSessionStore:
         shared_memory_rollback: Callable[..., int] | None = None,
         max_pool_size: int = 4,
         name: str | None = None,
+        memory_repo: MemoryRepository | None = None,
     ) -> None:
         raw_str = str(db_path)
         if raw_str == ":memory:":
@@ -294,18 +295,28 @@ class SqliteSessionStore:
         self._name = custom_name or f"db.session.{self._session_id[:12]}"
         self._shared_memory_rollback = shared_memory_rollback
         self._write_lock = threading.RLock()
-        from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
+        from core.chat_history.sqlite_pool import SqliteConnectionPool
 
-        self._store = SqliteHybridStore(
+        self._pool = SqliteConnectionPool(
             ":memory:" if self._db_path is None else self._db_path,
             max_idle_connections=max_pool_size,
-            name=f"{self._name}.hybrid",
+            name=f"{self._name}.pool",
         )
-        self._save_repo = _SessionSaveMemoryRepo(self._store)
+        self._memory_store: Any | None = None
+        self._save_repo = memory_repo or self._default_save_memory_repo()
         self._closed = False
         self._init_session_schema()
         if self._db_path is not None and self._session_id:
             _register_session_db_path(self._session_id, self._db_path)
+
+    def _default_save_memory_repo(self) -> MemoryRepository:
+        from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
+
+        self._memory_store = SqliteHybridStore(
+            pool=self._pool,
+            name=f"{self._name}.hybrid",
+        )
+        return _SessionSaveMemoryRepo(self._memory_store)
 
     @property
     def name(self) -> str:
@@ -327,14 +338,24 @@ class SqliteSessionStore:
                 schema_version=int(SESSION_SCHEMA_VERSION),
                 detail="closed",
             )
-        inner = self._store.status()
+        try:
+            with self._pool._borrow_conn() as conn:
+                conn.execute("SELECT 1").fetchone()
+            healthy = True
+            detail = (
+                f"idle={self._pool.idle_connection_count},"
+                f"active={self._pool.active_connection_count}"
+            )
+        except Exception as exc:
+            healthy = False
+            detail = f"{type(exc).__name__}: {exc}"
         return BackendStatus(
             name=self._name,
             kind=kind,
             location=location,
-            healthy=inner.healthy,
+            healthy=healthy,
             schema_version=int(SESSION_SCHEMA_VERSION),
-            detail=inner.detail,
+            detail=detail,
         )
 
     @property
@@ -359,7 +380,7 @@ class SqliteSessionStore:
 
     def _init_session_schema(self) -> None:
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 conn.executescript(_SESSION_DDL)
                 ensure_behavior_state_schema(conn)
                 conn.execute(
@@ -373,7 +394,7 @@ class SqliteSessionStore:
                 conn.commit()
 
     def _get_meta(self, key: str) -> str | None:
-        with self._store._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             row = conn.execute(
                 "SELECT value FROM session_meta WHERE key = ?",
                 (str(key),),
@@ -382,7 +403,7 @@ class SqliteSessionStore:
 
     def _set_meta(self, key: str, value: str) -> None:
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 conn.execute(
                     "INSERT INTO session_meta(key, value) VALUES (?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -476,7 +497,7 @@ class SqliteSessionStore:
         attachments = tuple(copy.deepcopy(dict(a)) for a in turn.attachments)
 
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 current_outfits = self._read_outfits_conn(conn)
                 if turn.outfit_snapshot:
                     for char_name, state in turn.outfit_snapshot.items():
@@ -623,7 +644,7 @@ class SqliteSessionStore:
                     self.append_raw_message(extra, branch_id=b)
                 return self.list_turns(branch_id=b)
 
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 conn.execute("DELETE FROM turns WHERE branch_id = ?", (b,))
                 conn.execute("DELETE FROM compact_checkpoints WHERE branch_id = ?", (b,))
                 conn.commit()
@@ -640,7 +661,7 @@ class SqliteSessionStore:
     ) -> Sequence[TurnNode]:
         b = str(branch_id or "main").strip() or "main"
         low = int(after_seq)
-        with self._store._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             if up_to_seq is None:
                 rows = conn.execute(
                     "SELECT * FROM turns WHERE branch_id = ? AND seq > ? ORDER BY seq ASC",
@@ -662,7 +683,7 @@ class SqliteSessionStore:
         cutoff = max(0, int(seq))
         b = str(branch_id or "main").strip() or "main"
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 protected = tuple(
                     int(row["seq"])
                     for row in conn.execute(
@@ -734,7 +755,7 @@ class SqliteSessionStore:
 
     def clear(self, *, branch_id: str | None = None) -> None:
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 if branch_id is None:
                     conn.execute("DELETE FROM turns")
                     conn.execute("DELETE FROM compact_checkpoints")
@@ -742,7 +763,8 @@ class SqliteSessionStore:
                     conn.execute(
                         "DELETE FROM session_meta WHERE key LIKE 'system_prompt:%'"
                     )
-                    conn.execute("DELETE FROM memories")
+                    if self._memory_store is not None:
+                        conn.execute("DELETE FROM memories")
                     conn.execute(
                         "DELETE FROM session_state_snapshots WHERE turn_seq > 0 OR state_version > 1"
                     )
@@ -780,7 +802,7 @@ class SqliteSessionStore:
             raise ValueError("CompactCheckpoint.rolling_summary cannot be empty")
         ts_ms = int(time.time() * 1000) if created_at_ms is None else int(created_at_ms)
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 cur = conn.execute(
                     "INSERT INTO compact_checkpoints(branch_id, up_to_seq, rolling_summary, created_at_ms) "
                     "VALUES (?, ?, ?, ?)",
@@ -803,7 +825,7 @@ class SqliteSessionStore:
         max_seq: int | None = None,
     ) -> CompactCheckpoint | None:
         b = str(branch_id or "main").strip() or "main"
-        with self._store._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             if max_seq is None:
                 row = conn.execute(
                     "SELECT checkpoint_id, branch_id, up_to_seq, rolling_summary, created_at_ms "
@@ -834,7 +856,7 @@ class SqliteSessionStore:
         branch_id: str = "main",
     ) -> Sequence[CompactCheckpoint]:
         b = str(branch_id or "main").strip() or "main"
-        with self._store._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             rows = conn.execute(
                 "SELECT checkpoint_id, branch_id, up_to_seq, rolling_summary, created_at_ms "
                 "FROM compact_checkpoints WHERE branch_id = ? "
@@ -917,7 +939,7 @@ class SqliteSessionStore:
         normalized = normalize_memory_mode(mode)
         with self._write_lock:
             changed = self.get_memory_mode() != normalized
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 prefs = [(_META_MEMORY_MODE, normalized), (_META_MEMORY_MODE_EXPLICIT, "1")]
                 if changed:
                     # Do not extract old dialogue again under a different scope.
@@ -952,7 +974,7 @@ class SqliteSessionStore:
         cname = str(character_name or "").strip()
         if not cname:
             return None
-        with self._store._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             row = conn.execute(
                 "SELECT character_name, active_group, locked, updated_at_ms "
                 "FROM outfit_states WHERE character_name = ?",
@@ -968,7 +990,7 @@ class SqliteSessionStore:
         )
 
     def list_outfit_states(self) -> Mapping[str, OutfitState]:
-        with self._store._borrow_conn() as conn:
+        with self._pool._borrow_conn() as conn:
             return self._read_outfits_conn(conn)
 
     def set_outfit_state(self, state: OutfitState) -> None:
@@ -983,7 +1005,7 @@ class SqliteSessionStore:
             updated_at_ms=now_ms,
         )
         with self._write_lock:
-            with self._store._borrow_conn() as conn:
+            with self._pool._borrow_conn() as conn:
                 conn.execute(
                     "INSERT INTO outfit_states(character_name, active_group, locked, updated_at_ms) "
                     "VALUES (?, ?, ?, ?) "
@@ -1110,7 +1132,9 @@ class SqliteSessionStore:
             if self._closed:
                 return
             self._closed = True
-            self._store.close()
+            if self._memory_store is not None:
+                self._memory_store.close()
+            self._pool.close()
         _evict_open_store_instance(self)
 
 

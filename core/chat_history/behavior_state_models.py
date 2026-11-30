@@ -210,7 +210,7 @@ def read_latest_behavior_id_readonly(
     cached = peek_open_session_store_for_dir(directory)
     if cached is not None:
         try:
-            with cached._store._borrow_conn() as conn:
+            with cached._pool._borrow_conn() as conn:
                 has_tbl = conn.execute(
                     "SELECT 1 FROM sqlite_master "
                     "WHERE type='table' AND name='session_state_snapshots' LIMIT 1"
