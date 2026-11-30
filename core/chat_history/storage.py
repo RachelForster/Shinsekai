@@ -25,7 +25,7 @@ from core.chat_history.sqlite_session_store import (
     register_session_db_directory,
 )
 from sdk.adapters.session import ConversationSessionPort
-from sdk.file_io import durable_rename
+from sdk.host.file_io import durable_rename
 
 ACTIVE_HISTORY_FILENAME = "active.json"
 HISTORY_EXPORT_FILENAME = "shinsekai-chat-export.json"

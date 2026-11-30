@@ -8,6 +8,7 @@ import {
   KeyRound,
   LayoutTemplate,
   MessageCircle,
+  Palette,
   Plug,
   ScrollText,
   Settings,
@@ -15,19 +16,26 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { openExternal } from "../../entities/files/repository";
+import { listPluginSidebarPages, pluginSidebarPagesQueryKey } from "../../entities/plugin/repository";
 import { RuntimeModeDialog } from "../../features/runtime-mode/RuntimeModeDialog";
 import type { MessageKey } from "../../shared/i18n";
-import { useI18n } from "../../shared/i18n";
+import { useI18n, type FrontendLanguage } from "../../shared/i18n";
 import { canConnectRemotePc, isRemotePcActive, isStandaloneRuntimeActive } from "../../shared/platform/runtimeTarget";
+import { hasUseQueryExport, useOptionalQueryClient } from "../../shared/plugin/optionalQueryClient";
+import { localizePluginSidebarPage } from "../../shared/plugin/pluginI18n";
+import { renderPluginIcon } from "../../shared/plugin/pluginIcons";
 import { useAppUpdateInfo } from "./useAppUpdateInfo";
 
 const GITHUB_REPO_URL = "https://github.com/RachelForster/Shinsekai";
 const GITHUB_REPO_API_URL = "https://api.github.com/repos/RachelForster/Shinsekai";
 
 type SidebarLink = {
+  end?: boolean;
   icon: typeof Settings;
+  isActive?: (pathname: string) => boolean;
   labelKey: MessageKey;
   to: string;
 };
@@ -41,11 +49,19 @@ const settingsLinks = [
   { icon: LayoutTemplate, labelKey: "nav.template", to: "/settings/templates" },
 ] satisfies SidebarLink[];
 
-const extensionLinks = [{ icon: Plug, labelKey: "nav.plugins", to: "/settings/plugins" }] satisfies SidebarLink[];
+const extensionLinks = [
+  { icon: Plug, labelKey: "nav.plugins", to: "/settings/plugins" },
+  {
+    icon: Palette,
+    isActive: (pathname) => pathname.startsWith("/settings/system/chat-themes"),
+    labelKey: "nav.chatThemes",
+    to: "/settings/system/chat-themes/customize",
+  },
+] satisfies SidebarLink[];
 
 const maintenanceLinks = [
   { icon: ScrollText, labelKey: "nav.logs", to: "/settings/logs" },
-  { icon: SlidersHorizontal, labelKey: "nav.system", to: "/settings/system" },
+  { end: true, icon: SlidersHorizontal, labelKey: "nav.system", to: "/settings/system" },
 ] satisfies SidebarLink[];
 
 type SidebarNavProps = {
@@ -127,8 +143,48 @@ function opensVirtualKeyboard(el: Element | null): boolean {
   return Boolean(el.isContentEditable || el.getAttribute("contenteditable") === "true");
 }
 
+function SidebarPluginPagesLoaded({ language }: { language: FrontendLanguage }) {
+  const sidebarPagesQuery = useQuery({
+    queryFn: () => listPluginSidebarPages(),
+    queryKey: pluginSidebarPagesQueryKey,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const pluginSidebarPages = (sidebarPagesQuery.data ?? []).map((item) => localizePluginSidebarPage(item, language));
+
+  return (
+    <>
+      {pluginSidebarPages.map((page) => {
+        const to = `/settings/plugins/${encodeURIComponent(page.pluginId)}/${encodeURIComponent(page.pageId)}`;
+        const label = page.navLabel || page.title;
+        return (
+          <NavLink
+            className="sidebar__link"
+            data-plugin-id={page.pluginId}
+            data-plugin-page={page.pageId}
+            key={`${page.pluginId}:${page.pageId}`}
+            title={label}
+            to={to}
+          >
+            {renderPluginIcon(page.navIcon, "sidebar__icon")}
+            <span className="sidebar__link-label">{label}</span>
+          </NavLink>
+        );
+      })}
+    </>
+  );
+}
+
+function SidebarPluginPages({ language, standaloneActive }: { language: FrontendLanguage; standaloneActive: boolean }) {
+  const queryClient = useOptionalQueryClient();
+  if (standaloneActive || !queryClient || !hasUseQueryExport() || typeof listPluginSidebarPages !== "function") {
+    return null;
+  }
+  return <SidebarPluginPagesLoaded language={language} />;
+}
+
 export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const location = useLocation();
   const standaloneActive = isStandaloneRuntimeActive();
   const showRuntimeModeControl = standaloneActive || isRemotePcActive() || canConnectRemotePc();
@@ -138,7 +194,9 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
   const visibleSettingsLinks = standaloneActive
     ? settingsLinks.filter((link) => link.to !== "/settings/onboarding")
     : settingsLinks;
-  const visibleExtensionLinks = standaloneActive ? [] : extensionLinks;
+  const visibleExtensionLinks = standaloneActive
+    ? extensionLinks.filter((link) => link.to !== "/settings/plugins")
+    : extensionLinks;
   const visibleMaintenanceLinks = standaloneActive
     ? maintenanceLinks.filter((link) => link.to !== "/settings/logs")
     : maintenanceLinks;
@@ -202,6 +260,26 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
 
   const runtimeModeLabel = t("nav.runtimeMode");
 
+  const renderSidebarLink = (link: SidebarLink) => {
+    const Icon = link.icon;
+    const label = t(link.labelKey);
+    const activeOverride = link.isActive ? link.isActive(location.pathname) : undefined;
+    return (
+      <NavLink
+        className={({ isActive }) =>
+          ["sidebar__link", (activeOverride ?? isActive) ? "active" : ""].filter(Boolean).join(" ")
+        }
+        end={link.end}
+        key={link.to}
+        title={label}
+        to={link.to}
+      >
+        <Icon aria-hidden className="sidebar__icon" />
+        <span className="sidebar__link-label">{label}</span>
+      </NavLink>
+    );
+  };
+
   return (
     <>
       <aside className="sidebar">
@@ -232,42 +310,16 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
         </button>
         <nav aria-label={t("nav.settingsCenter")} className="sidebar__nav">
           <div className="sidebar__section-label">{t("nav.groupSettings")}</div>
-          {visibleSettingsLinks.map((link) => {
-            const Icon = link.icon;
-            const label = t(link.labelKey);
-            return (
-              <NavLink className="sidebar__link" key={link.to} title={label} to={link.to}>
-                <Icon aria-hidden className="sidebar__icon" />
-                <span className="sidebar__link-label">{label}</span>
-              </NavLink>
-            );
-          })}
+          {visibleSettingsLinks.map(renderSidebarLink)}
           {visibleExtensionLinks.length > 0 ? (
             <>
               <div className="sidebar__section-label">{t("nav.groupExtensions")}</div>
-              {visibleExtensionLinks.map((link) => {
-                const Icon = link.icon;
-                const label = t(link.labelKey);
-                return (
-                  <NavLink className="sidebar__link" key={link.to} title={label} to={link.to}>
-                    <Icon aria-hidden className="sidebar__icon" />
-                    <span className="sidebar__link-label">{label}</span>
-                  </NavLink>
-                );
-              })}
+              {visibleExtensionLinks.map(renderSidebarLink)}
+              <SidebarPluginPages language={language} standaloneActive={standaloneActive} />
             </>
           ) : null}
           <div className="sidebar__section-label">{t("nav.groupMaintenance")}</div>
-          {visibleMaintenanceLinks.map((link) => {
-            const Icon = link.icon;
-            const label = t(link.labelKey);
-            return (
-              <NavLink className="sidebar__link" key={link.to} title={label} to={link.to}>
-                <Icon aria-hidden className="sidebar__icon" />
-                <span className="sidebar__link-label">{label}</span>
-              </NavLink>
-            );
-          })}
+          {visibleMaintenanceLinks.map(renderSidebarLink)}
         </nav>
         <div className="sidebar__spacer" />
         <nav aria-label={t("nav.secondary")} className="sidebar__nav sidebar__nav--secondary">

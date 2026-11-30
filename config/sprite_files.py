@@ -3,7 +3,7 @@
 from functools import lru_cache
 import hashlib
 
-from sdk.path_utils import normalize_path_identity
+from sdk.host.path_utils import normalize_path_identity
 
 
 def sprite_field(value, key, default=None):

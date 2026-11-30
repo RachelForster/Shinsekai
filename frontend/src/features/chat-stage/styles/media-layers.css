@@ -221,6 +221,12 @@
   aspect-ratio: 1;
 }
 
+/* Framing magnifies the inner surface beyond the unscaled host width and top edge;
+   let .sprite-layer clip at the stage viewport instead of slicing off the sprite. */
+.sprite-layer__image.character-visual--framed {
+  overflow: visible;
+}
+
 .sprite-layer__figure[data-dim="true"] .sprite-layer__image {
   filter: brightness(0.6) saturate(0.82);
 }

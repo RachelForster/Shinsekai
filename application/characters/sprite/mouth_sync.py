@@ -33,7 +33,7 @@ from core.sprite.mouth.manifest import (
     suggested_mouth_box,
     valid_mouth_sync,
 )
-from sdk.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 _RECOGNITION_LOCK = threading.Lock()
 _save_lock = Lock()

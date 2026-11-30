@@ -39,7 +39,7 @@ from core.model_assets.service import (
 from core.paths import project_root as resolve_project_root
 from core.perception.models import GGUF_MODEL_ID, PerceptionConfig
 from core.storage.layout import StorageLayout
-from sdk.process_guard import get_process_registry, subprocess_isolation_kwargs
+from sdk.host.process_guard import get_process_registry, subprocess_isolation_kwargs
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "0.0.0.0", "::1"}
 

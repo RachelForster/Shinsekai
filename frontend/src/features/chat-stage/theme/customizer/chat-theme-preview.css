@@ -1,0 +1,295 @@
+.chat-theme-customizer__preview-panel {
+  position: sticky;
+  top: var(--customizer-header-offset, 88px);
+  scroll-margin-top: var(--customizer-header-offset, 108px);
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 18px 40px var(--color-shadow);
+}
+
+.chat-theme-customizer__preview-header {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.chat-theme-customizer__preview-header > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.chat-theme-customizer__preview-header strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.chat-theme-customizer__preview-header span,
+.chat-theme-preview__footnote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.chat-theme-preview__controls-bar,
+.chat-theme-preview__option-state-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chat-theme-preview__option-state-bar {
+  justify-content: flex-start;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.chat-theme-preview__control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chat-theme-preview__frame {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--stage-accent, #d4788e) 26%, rgba(255, 255, 255, 0.16));
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 35%, rgba(25, 31, 52, 0.94), #090c16);
+}
+
+.chat-theme-preview__viewport-slot {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.chat-theme-preview__frame[data-preview-framed="true"] {
+  padding: 6px;
+}
+
+.chat-theme-preview__frame[data-preview-framed="true"] .chat-theme-preview__viewport-slot {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.chat-theme-preview__viewport-scaler {
+  position: relative;
+  transform-origin: top left;
+}
+
+.chat-theme-customizer__preview-stage.chat-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-theme-preview__backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.chat-theme-preview__backdrop--night {
+  background:
+    radial-gradient(circle at 72% 24%, color-mix(in oklch, var(--stage-accent) 24%, transparent), transparent 28%),
+    linear-gradient(180deg, #10162c 0%, #243152 48%, #bd6670 72%, #131622 100%);
+}
+
+.chat-theme-preview__backdrop--daylight {
+  background:
+    radial-gradient(circle at 26% 22%, rgba(255, 248, 224, 0.72), transparent 34%),
+    linear-gradient(180deg, #6ba6df 0%, #a8d4f0 46%, #7fb084 72%, #243c2e 100%);
+}
+
+.chat-theme-preview__backdrop--sunset {
+  background:
+    radial-gradient(circle at 62% 38%, rgba(255, 198, 120, 0.56), transparent 34%),
+    linear-gradient(180deg, #271a46 0%, #7d365c 45%, #ef8e5d 72%, #251520 100%);
+}
+
+.chat-theme-preview__backdrop--transparent {
+  background-color: #191d24;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+  background-size: 24px 24px;
+  background-position:
+    0 0,
+    0 12px,
+    12px -12px,
+    -12px 0;
+}
+
+.chat-theme-preview__stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.72;
+  background-image:
+    radial-gradient(circle at 8% 15%, white 0 1px, transparent 1.5px),
+    radial-gradient(circle at 18% 28%, white 0 1px, transparent 1.5px),
+    radial-gradient(circle at 36% 12%, white 0 1px, transparent 1.5px),
+    radial-gradient(circle at 54% 22%, white 0 1px, transparent 1.5px),
+    radial-gradient(circle at 88% 11%, white 0 1px, transparent 1.5px);
+}
+
+.chat-theme-preview__moon {
+  position: absolute;
+  top: 66px;
+  right: 16%;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #fff2d0;
+  box-shadow: 0 0 46px rgba(255, 230, 183, 0.52);
+}
+
+.chat-theme-preview__skyline {
+  position: absolute;
+  inset: 42% 0 0;
+  background:
+    linear-gradient(150deg, transparent 0 34%, rgba(8, 11, 20, 0.78) 35% 48%, transparent 49%),
+    linear-gradient(30deg, transparent 0 54%, rgba(7, 10, 17, 0.82) 55% 72%, transparent 73%);
+}
+
+.chat-theme-preview__horizon {
+  position: absolute;
+  right: -5%;
+  bottom: 0;
+  left: -5%;
+  height: 36%;
+  background: linear-gradient(180deg, rgba(9, 13, 21, 0), rgba(4, 6, 12, 0.88) 48%);
+}
+
+.chat-theme-preview__sprite-wrap {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  height: 86%;
+  justify-content: center;
+  align-items: flex-end;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.chat-theme-preview__sprite-img {
+  max-height: 100%;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.48));
+}
+
+.chat-theme-preview__sprite-fallback {
+  display: block;
+  width: 180px;
+  height: 380px;
+  margin-bottom: 80px;
+  border-radius: 48% 48% 22% 22% / 18% 18% 12% 12%;
+  opacity: 0.78;
+  background:
+    radial-gradient(circle at 50% 13%, #1d2031 0 12%, transparent 12.5%),
+    linear-gradient(90deg, transparent 22%, #171a29 23% 77%, transparent 78%);
+}
+
+/* Keep hover-reveal toolbar visible when actively inspected or hovered in preview. */
+.chat-theme-customizer__preview-stage[data-preview-inspect-section="toolbar"]
+  .dialog-toolbar-layer[data-reveal="hover"]
+  .dialog-stage-controls__surface {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.chat-theme-customizer__preview-stage[data-preview-inspect="true"] .dialog-layer,
+.chat-theme-customizer__preview-stage[data-preview-inspect="true"] .dialog-layer__name,
+.chat-theme-customizer__preview-stage[data-preview-inspect="true"] .options-layer,
+.chat-theme-customizer__preview-stage[data-preview-inspect="true"] .input-layer,
+.chat-theme-customizer__preview-stage[data-preview-inspect="true"] .top-stage-tools,
+.chat-theme-customizer__preview-stage[data-preview-inspect="true"] .dialog-stage-controls {
+  cursor: pointer;
+}
+
+.chat-theme-preview__inspect-ring,
+.chat-theme-customizer__preview-stage[data-preview-inspect-section="dialog"] .dialog-layer,
+.chat-theme-customizer__preview-stage[data-preview-inspect-section="name"] .dialog-layer__name,
+.chat-theme-customizer__preview-stage[data-preview-inspect-section="options"] .options-layer {
+  outline: 2px dashed color-mix(in oklch, var(--stage-accent) 85%, white);
+  outline-offset: 3px;
+}
+
+/* Mirror responsive.css mobile viewport rules inside the virtual 390x720 preview frame. */
+.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] {
+  --stage-input-height: 112px;
+  --stage-safe-x: 12px;
+  --stage-safe-top: 12px;
+  --chat-input-grid-template-columns: minmax(0, 1fr) 38px 38px 46px;
+  --chat-send-label-display: none;
+  --chat-send-min-width: 46px;
+  --chat-send-padding: 0;
+}
+
+.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .dialog-stack {
+  bottom: max(
+    12px,
+    var(--chat-dialog-stack-bottom),
+    var(--chat-dialog-toolbar-clearance, 0px),
+    calc(var(--stage-control-stack-height) + 10px)
+  );
+  width: calc(100% - 24px);
+  max-width: calc(100% - 24px);
+}
+
+.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .dialog-layer {
+  min-height: 104px;
+  padding: 15px 16px;
+}
+
+.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .input-layer {
+  grid-template-rows: minmax(var(--chat-input-textarea-min-height), 1fr);
+}
+
+.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"]
+  .input-layer[data-layout="pill"]
+  .input-layer__input {
+  grid-column: 2;
+}
+
+.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .stat-layer {
+  top: 64px;
+  right: 12px;
+  left: 12px;
+  width: auto;
+  max-width: none;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}
+
+@media (max-width: 1080px) {
+  .chat-theme-customizer__preview-panel {
+    position: static;
+  }
+}

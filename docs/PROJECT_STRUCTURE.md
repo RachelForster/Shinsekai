@@ -219,7 +219,7 @@ application/plugins/         插件安装、更新、发布等用例编排
 ```
 
 application 可以组合多个能力域，但不实现具体 HTTP 或 UI 控件。
-角色日程工具通过 `sdk/llm_runtime.py` 的窄宿主接口调用日程用例，
+角色日程工具通过 `sdk/host/llm_runtime.py` 的窄宿主接口调用日程用例，
 由 `application/runtime/context.py` 注入实现；`ai/tools` 不直接导入 application。
 提醒面板 UI 放在 `frontend/src/features/reminders/`，领域类型与数据访问入口放在
 `frontend/src/entities/reminder/`，桌面 IPC 与窗口操作放在 `frontend/src/shared/desktop/`，
@@ -428,7 +428,7 @@ allowlist。O1 的锁定基线是永久上限；迁移完成后任何提交都�
 | 确定性剧情模型、规则与编译 | `core/story/` |
 | 模型下载和缓存 | `core/model_assets/` |
 | Python、pip 和依赖环境 | `core/runtime_env/` |
-| 跨层通用路径校验 | `sdk/path_utils.py` |
+| 跨层通用路径校验 | `sdk/host/path_utils.py` |
 | 归档与下载来源安全 | `core/security/` |
 | 插件 host/install/update/registry | `plugin_system/` |
 | 本地配置 schema 和持久化 | `config/` |

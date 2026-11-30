@@ -7,8 +7,15 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.chat_not_ready": "Launch failed: real-time chat session is not ready yet. Please retry shortly.",
   "error.chat_start_timeout": "Chat session startup timed out.",
   "error.chat_template_missing": "No template (.txt) found. Generate, save, or launch a template first.",
+  "error.chat_theme_ai_failed": "Failed to generate chat theme via AI: {reason}",
+  "error.chat_theme_ai_invalid_output":
+    "The AI returned an invalid chat theme payload. Please refine your prompt and try again.",
+  "error.chat_theme_ai_prompt_required": "Please enter a style prompt for AI theme generation.",
+  "error.llm_config_incomplete": "LLM settings are incomplete. Configure your provider, model, and API key first.",
   "error.local_app_required": "This feature requires connecting to the local Shinsekai desktop app.",
   "error.no_valid_characters": "Please select at least one valid character.",
+  "error.plugin_slot_display_only": "This plugin slot is display-only and has no executable action.",
+  "error.plugin_slot_invalid_insert_text": "The plugin returned invalid input insertion data.",
   "error.vn_export_conversation_not_found": "The selected conversation archive was not found.",
   "error.vn_export_empty_history": "There is no chat history available to export.",
   "error.vn_export_history_changed": "The selected chat history has changed. Refresh history and try again.",
@@ -72,11 +79,31 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.preview.chat.receivedReplyHistory": "Nanami: Received: {text}",
   "plat.preview.chat.resumedStatus": "Resumed previous session: {path}",
   "plat.preview.chat.sessionEnded": "Chat session ended.",
+  "plat.preview.chat.themeAssetNotFound": "Theme asset not found: {path}",
+  "plat.preview.chat.themeAssetTypeUnsupported": "Unsupported theme asset format: {name}",
   "plat.preview.chat.themeBaseNotFound": "Base theme not found: {id}",
   "plat.preview.chat.themeBuiltinDelete": "Built-in themes cannot be deleted.",
   "plat.preview.chat.themeBuiltinEdit": "Built-in themes cannot be edited.",
   "plat.preview.chat.themeExists": "Theme already exists: {id}",
   "plat.preview.chat.themeNotFound": "Theme not found: {id}",
+  "plat.preview.themeAi.cinemaName": "Minimal Cinema Scrim",
+  "plat.preview.themeAi.cinemaSummary":
+    "Frameless dark cinema overlay with clean ice-blue accents, centered subtitle rhythm, and pill input.",
+  "plat.preview.themeAi.cyberName": "Cyber Terminal Pulse",
+  "plat.preview.themeAi.cyberSummary":
+    "Deep indigo glass dialog with crisp cyan/magenta neon rims, angled nameplate, and floating pill input.",
+  "plat.preview.themeAi.fantasyName": "Parchment Chronicle",
+  "plat.preview.themeAi.fantasySummary":
+    "Dark walnut parchment panels with warm amber-gold accents and balanced serif-inspired dialog hierarchy.",
+  "plat.preview.themeAi.forestName": "Emerald Canopy Mist",
+  "plat.preview.themeAi.forestSummary":
+    "Deep forest moss backdrop paired with emerald highlights and soft rounded option cards.",
+  "plat.preview.themeAi.hoshinaName": "Observatory Starlight · Hoshina",
+  "plat.preview.themeAi.hoshinaSummary":
+    "Deep observatory indigo glass, cosmic-pink nameplate accents with line-dot ornament, and crisp starlight legibility.",
+  "plat.preview.themeAi.sakuraName": "Evening Sakura Letter",
+  "plat.preview.themeAi.sakuraSummary":
+    "Warm wine-rose frosted glass paired with cherry-blush edges and airy line-height visual novel typography.",
   "plat.preview.config.comfyBridgeRequired":
     "Not connected to Shinsekai Python bridge; cannot test live ComfyUI connectivity.",
   "plat.preview.config.llmModelsBridgeRequired":

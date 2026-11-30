@@ -157,6 +157,7 @@ export const shellZhCNMessages = {
   "nav.api": "AI 服务",
   "nav.background": "背景素材",
   "nav.character": "角色管理",
+  "nav.chatThemes": "聊天主题",
   "nav.githubRepo": "GitHub 仓库",
   "nav.githubStars": "{count} stars",
   "nav.githubStarsLoading": "Stars ...",

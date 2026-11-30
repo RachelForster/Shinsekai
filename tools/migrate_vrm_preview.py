@@ -15,7 +15,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.media.avatar.state_dependencies import write_state_index
 from core.media.avatar.vrm import VrmAssetAdapter
-from sdk.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 
 def migrate(source: Path, destination: Path) -> None:

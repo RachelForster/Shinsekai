@@ -22,7 +22,7 @@ from core.media.asset_tags import numbered_tags, tag_content as _tag_text, tag_c
 from core.packaging.zip_io import available_destination, rollback_staged_assets
 from core.storage.layout import StorageLayout
 from core.storage.stores import EffectCatalogPort
-from sdk.path_utils import safe_existing_file_path
+from sdk.host.path_utils import safe_existing_file_path
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 

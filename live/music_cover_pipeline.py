@@ -23,7 +23,7 @@ from frontend_bridge_core.security import (
     safe_search_query,
     validated_http_url,
 )
-from sdk.path_utils import reject_control_chars, safe_existing_file_path
+from sdk.host.path_utils import reject_control_chars, safe_existing_file_path
 
 LogFn = Callable[[str], None]
 YOUTUBE_HOSTS = {"youtube.com", "youtu.be", "youtube-nocookie.com"}

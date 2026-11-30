@@ -7,7 +7,7 @@ import math
 import re
 from typing import Any, TypeVar
 
-from sdk.path_utils import is_portable_relative_path
+from sdk.host.path_utils import is_portable_relative_path
 
 from .diagnostics import StoryDiagnostic, StoryValidationError
 from .models import (

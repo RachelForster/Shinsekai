@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ComponentType } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { DefaultError, UseMutationOptions } from "@tanstack/react-query";
 
 import { useI18n, type MessageKey } from "../i18n";
@@ -13,9 +13,11 @@ export interface PageSectionDescriptor<TCtx, TSlot extends string = "body"> {
   id: string;
   order: number;
   slot?: TSlot;
+  navLabel?: string;
   navLabelKey?: MessageKey;
   isVisible?: (ctx: TCtx) => boolean;
   Component: ComponentType<PageSectionProps<TCtx>>;
+  render?: (props: PageSectionProps<TCtx>) => ReactNode;
   validate?: (ctx: TCtx) => Record<string, string>;
   normalizeForSave?: (ctx: TCtx) => void;
 }
@@ -44,9 +46,10 @@ export function useVisibleSectionNavItems<TCtx, TSlot extends string = "body">(
 
   return useMemo(
     () =>
-      resolveVisibleSections(sections, ctx).flatMap((section) =>
-        section.navLabelKey ? [{ id: section.id, label: t(section.navLabelKey) }] : [],
-      ),
+      resolveVisibleSections(sections, ctx).flatMap((section) => {
+        const label = section.navLabelKey ? t(section.navLabelKey) : section.navLabel;
+        return label ? [{ id: section.id, label }] : [];
+      }),
     [ctx, sections, t],
   );
 }
@@ -67,6 +70,9 @@ export function PageSectionHost<TCtx, TSlot extends string = "body">({
   return (
     <>
       {visibleSections.map((section) => {
+        if (section.render) {
+          return <Fragment key={section.id}>{section.render({ ctx, id: section.id })}</Fragment>;
+        }
         const SectionComponent = section.Component;
         return <SectionComponent ctx={ctx} id={section.id} key={section.id} />;
       })}

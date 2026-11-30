@@ -21,7 +21,7 @@ from application.media.resource_paths import MediaResourcePaths
 from application.runtime.state import _jsonify
 from application.runtime.tasks import _update_task
 from core.media.asset_tags import normalize_generated_tags
-from sdk.path_utils import safe_existing_file_path
+from sdk.host.path_utils import safe_existing_file_path
 
 
 (

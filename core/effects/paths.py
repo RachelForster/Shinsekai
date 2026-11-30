@@ -6,7 +6,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from core.storage.layout import StorageLayout
-from sdk.path_utils import safe_child_path
+from sdk.host.path_utils import safe_child_path
 
 EFFECT_ASSET_SUBDIRS: tuple[str, ...] = (
     "audio",

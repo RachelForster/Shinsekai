@@ -11,7 +11,7 @@ import pytest
 from ai.t2i.t2i_adapter import ComfyUIT2IAdapter
 from application.chat.runtime import session as session_runtime
 from application.runtime.stop_managed_services import stop_managed_services
-from sdk import process_guard
+from sdk.host import process_guard
 
 
 def test_stop_managed_services_stops_all_subsystems_and_reports_partial_errors(
@@ -127,12 +127,12 @@ def test_chat_session_tts_and_t2i_shutdown_keeps_servers_alive_under_host(monkey
     shutdown_cb = session._tts_shutdown()
     assert shutdown_cb is not None
 
-    monkeypatch.setattr("sdk.process_guard.is_host_managed", lambda: True)
+    monkeypatch.setattr("sdk.host.process_guard.is_host_managed", lambda: True)
     shutdown_cb()
     assert calls == [("tts", False), ("t2i", False)]
 
     calls.clear()
-    monkeypatch.setattr("sdk.process_guard.is_host_managed", lambda: False)
+    monkeypatch.setattr("sdk.host.process_guard.is_host_managed", lambda: False)
     shutdown_cb()
     assert calls == [("tts", True), ("t2i", True)]
 

@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 
 from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
-from sdk.path_utils import is_portable_relative_path, safe_child_path
+from sdk.host.path_utils import is_portable_relative_path, safe_child_path
 
 _MAX_JSON_BYTES = 32 * 1024 * 1024
 

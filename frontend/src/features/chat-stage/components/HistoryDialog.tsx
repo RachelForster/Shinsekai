@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ListChecks, Trash2 } from "lucide-react";
 
 import type { ChatHistoryEntry, ChatVnExportAnchor } from "../../../shared/platform/types";
+import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { prepareChatReplay, startChatReplay, cancelChatReplay } from "../../../entities/chat/repository";
 import type { ActiveReplay } from "../replay/ReplayControls";
 import type { RecordingAudio } from "../audio/stageAudioMixer";
@@ -38,11 +39,13 @@ interface VnExportSelectionSnapshot {
 }
 
 export function HistoryDialog({
+  behaviorId,
   entries,
   loading,
   onClear,
   onClose,
   onExportImage,
+  onOpenPluginPage,
   onRefresh,
   onReplayVoice,
   onRevert,
@@ -56,6 +59,7 @@ export function HistoryDialog({
   recordAudio,
   replayDisabled = false,
 }: {
+  behaviorId?: string;
   onStartReplay?: (replay: ActiveReplay) => void;
   recordAudio: () => RecordingAudio;
   replayDisabled?: boolean;
@@ -64,6 +68,7 @@ export function HistoryDialog({
   onClear: () => void;
   onClose: () => void;
   onExportImage: (blob: Blob) => Promise<void>;
+  onOpenPluginPage?: (target: PluginPageTarget) => void;
   onRefresh: () => void;
   onReplayVoice: (voiceId: string) => void;
   onRevert: (userIndex: number) => void;
@@ -316,6 +321,13 @@ export function HistoryDialog({
     return null;
   }
 
+  const historyPluginContext = {
+    entityId: sessionId || undefined,
+    entityType: "chat-session",
+    extra: { behaviorId: behaviorId ?? "", entryCount: entries.length, sessionId: sessionId ?? "" },
+    page: "chat-history",
+  };
+
   return (
     <>
       <ChatStageModal
@@ -344,6 +356,15 @@ export function HistoryDialog({
             >
               {t(multi ? "common.cancel" : "chat.history.selection.enter")}
             </Button>
+            {!multi && (
+              <PluginSlot
+                context={historyPluginContext}
+                maxInline={2}
+                menuPlacement="bottom"
+                onOpenPluginPage={onOpenPluginPage}
+                slot="chat-history-actions"
+              />
+            )}
             {!multi && (
               <Button
                 aria-label={t("chat.toolbar.clearHistory")}

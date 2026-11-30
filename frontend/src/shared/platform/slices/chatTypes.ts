@@ -1,8 +1,16 @@
 import type { ChatThemePayload } from "../../theme/chatChromeTheme";
-import type { ChatThemeManifest, ChatThemeSummary, SaveChatThemeInput } from "../../theme/chatTheme";
+import type {
+  ChatThemeAssetEntry,
+  ChatThemeExportResult,
+  ChatThemeManifest,
+  ChatThemeSummary,
+  GenerateChatThemeInput,
+  GenerateChatThemeResult,
+  SaveChatThemeInput,
+} from "../../theme/chatTheme";
 import type { StoryDocument, StoryEditInput, StorySuggestion, StorySuggestionInput } from "../storyEditorTypes";
 import type { StoryGenerationPreview } from "../storyPreviewTypes";
-import type { ChatBehaviorChoiceOption, ChatBehaviorState } from "./behaviorTypes";
+import type { ChatBehaviorChoiceOption, ChatBehaviorState, PluginBehaviorEvent } from "./behaviorTypes";
 import type { PlayerPortrait, PortraitCrop, SpriteTransitionMedia } from "./characterTypes";
 import type { PerceptionRuntimeState } from "./perceptionTypes";
 import type { PluginPagePresentation } from "./pluginTypes";
@@ -56,6 +64,7 @@ export interface ConversationSummary {
 export interface ChatLaunchPayload extends PlayerCharacterOptions {
   storyPath?: string;
   behaviorId?: string;
+  behaviorConfig?: Record<string, unknown>;
   novelDocId?: string;
   nameMode?: NovelNameMode;
   casting?: Record<string, unknown>;
@@ -410,6 +419,7 @@ export interface ChatSnapshot {
   numericInfo?: string;
   notificationText?: string;
   options: ChatOption[];
+  pluginBehaviorEvents?: PluginBehaviorEvent[];
   pluginPagePresentations?: PluginPagePresentation[];
   runtimeDependencyError?: RuntimeDependencyError;
   runtimeMode?: "native" | "react";
@@ -555,6 +565,12 @@ export type ChatStageEvent =
   | (ChatEventBase & PluginPagePresentation & { type: "plugin.page.present" })
   | (ChatEventBase & { type: "plugin.page.dismiss"; pluginId: string; presentationId: string })
   | (ChatEventBase & {
+      type: "plugin.behavior.event";
+      pluginId: string;
+      eventType: string;
+      payload: Record<string, unknown>;
+    })
+  | (ChatEventBase & {
       type: "sprite.show";
       mouthSync?: string;
       portraitCrop?: PortraitCrop;
@@ -678,6 +694,16 @@ export interface ChatPlatform {
   saveTheme: (input: SaveChatThemeInput) => Promise<ChatThemeSummary>;
   /** 删除一个用户主题。 */
   deleteTheme: (id: string) => Promise<void>;
+  /** 列出主题目录内可用静态素材。 */
+  listThemeAssets: (id: string) => Promise<ChatThemeAssetEntry[]>;
+  /** 上传静态素材到指定用户主题目录。 */
+  uploadThemeAsset: (id: string, file: File, targetPath?: string) => Promise<ChatThemeAssetEntry>;
+  /** 删除指定用户主题目录内的静态素材。 */
+  deleteThemeAsset: (id: string, path: string) => Promise<void>;
+  /** 打包并生成主题下载链接。 */
+  exportTheme: (id: string) => Promise<ChatThemeExportResult>;
+  /** 调用已配置的 LLM 生成或微调聊天主题样式方案。 */
+  generateTheme: (input: GenerateChatThemeInput) => Promise<GenerateChatThemeResult>;
   subscribeEvents: (listener: (event: ChatStageEvent) => void) => () => void;
 }
 

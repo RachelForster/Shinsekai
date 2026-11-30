@@ -36,7 +36,7 @@ from sdk.chat_ui_theme import (
 
 from application.runtime.state import BridgeState
 from frontend_bridge_core.i18n_helpers import bridge_error
-from sdk.path_utils import safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 #: 用户可写主题目录（相对项目根 / cwd）。
 USER_THEMES_DIR = Path("data") / "chat_ui_themes"

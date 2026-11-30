@@ -7,12 +7,14 @@
 @import "./styles/config-dialog.css";
 @import "./styles/status-overlays.css";
 @import "./styles/history-dialog.css";
+@import "./styles/history-dialog-selection.css";
 @import "./styles/story-debug.css";
 @import "./styles/modal-shell.css";
 @import "./styles/responsive.css";
 @import "./styles/animations.css";
 @import "./styles/mini-avatar.css";
 @import "./styles/stage-effects.css";
+@import "./styles/plugin-extensions.css";
 
 .chat-stage__audio-unlock {
   position: absolute;

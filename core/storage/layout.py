@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-from sdk.path_utils import (
+from sdk.host.path_utils import (
     is_portable_relative_path,
     reject_control_chars,
     resolve_regular_path,
@@ -90,6 +90,10 @@ class StorageLayout:
     @property
     def documents_dir(self) -> Path:
         return self.data_dir / "documents"
+
+    @property
+    def agent_dir(self) -> Path:
+        return self.data_dir / "agent"
 
     @property
     def legacy_backup_dir(self) -> Path:

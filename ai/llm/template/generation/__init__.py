@@ -19,6 +19,13 @@ from .character_brief import (
     render_character_brief_prompts,
     render_character_setting_prompts,
 )
+from .chat_theme_design import (
+    CHAT_THEME_DESIGN_SPEC,
+    ChatThemeDesignPromptContext,
+    build_chat_theme_design_system_section,
+    build_chat_theme_design_user_section,
+    render_chat_theme_design_prompts,
+)
 from .field_translation import (
     BACKGROUND_FIELD_TRANSLATION_SPEC,
     CHARACTER_FIELD_TRANSLATION_SPEC,
@@ -85,9 +92,11 @@ __all__ = [
     "CHARACTER_BRIEF_SPEC",
     "CHARACTER_FIELD_TRANSLATION_SPEC",
     "CHARACTER_SETTING_SPEC",
+    "CHAT_THEME_DESIGN_SPEC",
     "CharacterBriefBatchPromptContext",
     "CharacterBriefPromptContext",
     "CharacterSettingPromptContext",
+    "ChatThemeDesignPromptContext",
     "FieldTranslationPromptContext",
     "MOUTH_BLINK_PROMPT_SPEC",
     "MOUTH_SPEECH_PROMPT_SPEC",
@@ -113,6 +122,8 @@ __all__ = [
     "build_character_field_translation_system_section",
     "build_character_setting_system_section",
     "build_character_setting_user_section",
+    "build_chat_theme_design_system_section",
+    "build_chat_theme_design_user_section",
     "build_field_translation_user_section",
     "build_mouth_blink_prompt_section",
     "build_mouth_speech_prompt_section",
@@ -132,6 +143,7 @@ __all__ = [
     "render_character_brief_prompts",
     "render_character_field_translation_prompts",
     "render_character_setting_prompts",
+    "render_chat_theme_design_prompts",
     "render_mouth_speech_prompt",
     "render_sprite_idle_animation_prompt",
     "render_sprite_plan_prompts",

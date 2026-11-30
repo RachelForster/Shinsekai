@@ -6,7 +6,7 @@ import pytest
 
 from application.media.avatar_runtime import AvatarRuntimeService
 from core.media.asset_import import PendingAssetBatch, PENDING_MARKER
-from sdk.file_io import durable_rename
+from sdk.host.file_io import durable_rename
 
 
 @pytest.fixture

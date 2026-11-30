@@ -25,9 +25,20 @@ export function ChatStageDialogs({ controller }: ChatStageDialogsProps) {
     viewModel,
   } = controller;
 
+  const pluginContext = {
+    entityId: state.sessionId || undefined,
+    entityType: "chat-session",
+    extra: {
+      behaviorId: viewModel.behavior?.behaviorId ?? "",
+      sessionId: state.sessionId ?? "",
+    },
+    page: "chat-stage",
+  };
+
   return (
     <>
       <HistoryDialog
+        behaviorId={viewModel.behavior?.behaviorId}
         recordAudio={historyReplay.recordReplayAudio}
         replayDisabled={stage.replayDisabled}
         onStartReplay={historyReplay.startReplay}
@@ -36,6 +47,7 @@ export function ChatStageDialogs({ controller }: ChatStageDialogsProps) {
         onClear={() => void commands.sendCommand({ type: "clear-history" })}
         onClose={historyReplay.closeHistoryDialog}
         onExportImage={(blob) => historyReplay.exportHistory(blob, "png")}
+        onOpenPluginPage={pluginOverlay.openPluginPage}
         onRefresh={() => {
           void commands.refreshHistory();
         }}
@@ -111,6 +123,7 @@ export function ChatStageDialogs({ controller }: ChatStageDialogsProps) {
         alwaysOnTop={runtime.runtimeConfig.alwaysOnTop}
         autoHideInput={runtime.runtimeConfig.autoHideInput}
         autoHideTopTools={runtime.runtimeConfig.autoHideTopTools}
+        behaviorId={viewModel.behavior?.behaviorId}
         configThemeColor={runtime.runtimeConfig.configThemeColor}
         configUseMainThemeColor={runtime.runtimeConfig.configUseMainThemeColor}
         dialogFill={runtime.runtimeConfig.dialogFill}
@@ -148,6 +161,8 @@ export function ChatStageDialogs({ controller }: ChatStageDialogsProps) {
         onTurnOptionsChange={composer.updateTurnOptions}
         onWindowScaleChange={runtime.updateWindowScale}
         open={modals.toolbarConfigOpen}
+        pluginContext={pluginContext}
+        sessionId={state.sessionId}
         spriteOffsetX={runtime.runtimeConfig.spriteOffsetX}
         spriteOffsetY={runtime.runtimeConfig.spriteOffsetY}
         spriteScales={runtime.runtimeConfig.spriteScales}

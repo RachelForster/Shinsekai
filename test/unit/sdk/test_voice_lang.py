@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sdk.voice_lang import (
+from sdk.host.voice_lang import (
     VOICE_LANG_AUTO,
     infer_language_from_text,
     normalize_voice_language,

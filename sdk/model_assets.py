@@ -9,7 +9,7 @@ import threading
 from typing import Any
 
 from sdk.frontend_ui import _clean_identifier
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 __all__ = [
     "ModelAssetContribution",
