@@ -13,7 +13,7 @@ from core.model_assets.service import (
     download_model_asset,
     inspect_model_asset,
 )
-from sdk.path_utils import reject_control_chars
+from sdk.host.path_utils import reject_control_chars
 
 from .registry import (
     ASR_FASTER_WHISPER_ASSET_ID as _ASR_FASTER_WHISPER_ASSET_ID,

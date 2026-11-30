@@ -4,7 +4,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from sdk.path_utils import safe_project_path
+from sdk.host.path_utils import safe_project_path
+from sdk.ui_extensions import PLUGIN_ACTION_SLOTS
 
 
 def _resolve_loaded_plugin_for_manifest_entry(entry: str, manager: Any | None) -> Any | None:
@@ -118,7 +119,7 @@ def _plugin_rows(plugin_load: dict[str, Any] | None = None) -> list[dict[str, An
     for contribution in collect_frontend_chat_ui_contributions():
         plugin_id = str(getattr(contribution, "plugin_id", "") or "").strip()
         slot = str(getattr(contribution, "slot", "") or "").strip()
-        if plugin_id and slot in {"chat-dialog-actions", "chat-output", "chat-toolbar", "chat-top-toolbar"}:
+        if plugin_id and slot in PLUGIN_ACTION_SLOTS:
             frontend_chat_by_plugin.setdefault(plugin_id, []).append(slot)
 
     def _row(
@@ -371,6 +372,38 @@ def frontend_chat_ui_contributions() -> list[Any]:
     return sorted(
         collect_frontend_chat_ui_contributions(),
         key=lambda item: float(getattr(item, "order", 100.0) or 100.0),
+    )
+
+
+def frontend_page_contributions() -> list[Any]:
+    """Return all registered React frontend page contributions in order."""
+
+    try:
+        from plugin_system.host import collect_frontend_page_contributions
+    except Exception:
+        return []
+    return sorted(
+        collect_frontend_page_contributions(),
+        key=lambda item: (
+            float(getattr(item, "order", 100.0) or 100.0),
+            str(getattr(item, "title", "") or ""),
+        ),
+    )
+
+
+def frontend_section_contributions() -> list[Any]:
+    """Return all registered workspace section contributions in order."""
+
+    try:
+        from plugin_system.host import collect_frontend_section_contributions
+    except Exception:
+        return []
+    return sorted(
+        collect_frontend_section_contributions(),
+        key=lambda item: (
+            float(getattr(item, "order", 100.0) or 100.0),
+            str(getattr(item, "title", "") or ""),
+        ),
     )
 
 

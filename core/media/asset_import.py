@@ -13,7 +13,7 @@ from typing import Callable
 
 from filelock import FileLock, Timeout
 
-from sdk.path_utils import safe_child_path
+from sdk.host.path_utils import safe_child_path
 
 
 logger = logging.getLogger(__name__)

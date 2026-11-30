@@ -8,7 +8,7 @@ from email.policy import default as default_email_policy
 from pathlib import Path
 from typing import BinaryIO, Callable
 
-from sdk.path_utils import safe_child_path, safe_filename
+from sdk.host.path_utils import safe_child_path, safe_filename
 
 
 @dataclass(slots=True)

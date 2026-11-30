@@ -17,6 +17,7 @@ from frontend_bridge_core.characters import (
     _execute_character_request,
     character_response_payload,
 )
+from frontend_bridge_core.chat_theme_assets import upload_chat_theme_asset
 from frontend_bridge_core.chat_themes import install_theme_from_zip
 from frontend_bridge_core.effects import (
     effect_response_payload,
@@ -40,7 +41,7 @@ from frontend_bridge_core.knowledge import (
     _preview_knowledge_import,
     _run_knowledge_import,
 )
-from sdk.path_utils import safe_project_path
+from sdk.host.path_utils import safe_project_path
 
 
 def _uploads(request: ApiRequest) -> UploadedFiles:
@@ -280,6 +281,22 @@ def _upload_chat_theme(request: ApiRequest) -> JsonResponse:
     return JsonResponse(install_theme_from_zip(request.state, uploads.paths[0]))
 
 
+def _upload_chat_theme_asset(request: ApiRequest) -> JsonResponse:
+    uploads = _uploads(request)
+    if not uploads.paths:
+        raise bridge_error(ValueError, request.state, "theme_asset_missing")
+    target_path = str((request.query.get("targetPath") or [""])[0]).strip()
+    return JsonResponse(
+        upload_chat_theme_asset(
+            request.state,
+            request.params["theme_id"],
+            uploads.paths[0],
+            target_path=target_path,
+            source_root=uploads.root,
+        )
+    )
+
+
 def _upload_chat_attachments(request: ApiRequest) -> JsonResponse:
     uploads = _uploads(request)
     return JsonResponse({"attachments": stage_uploaded_chat_attachments(uploads.paths)})
@@ -384,6 +401,13 @@ TRANSFER_ROUTES = (
         handler=_upload_chat_theme,
         body_kind=BodyKind.MULTIPART,
         name="chat.themes.upload",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/chat/themes/{theme_id}/assets/upload",
+        handler=_upload_chat_theme_asset,
+        body_kind=BodyKind.MULTIPART,
+        name="chat.themes.assets.upload",
     ),
     Route(
         methods=frozenset({"POST"}),

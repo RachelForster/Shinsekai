@@ -24,7 +24,7 @@ from core.story import (
     StoryNode,
     StoryValidationError,
 )
-from sdk.path_utils import safe_existing_path
+from sdk.host.path_utils import safe_existing_path
 
 
 def _read_project(state: Any, story_path: str | Path):

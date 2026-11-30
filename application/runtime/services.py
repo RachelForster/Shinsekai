@@ -29,9 +29,21 @@ class ApplicationServices:
     )
 
     def start_agent(
-        self, config_manager, root: str | Path, *, tools: tuple[AgentHostTool, ...] = ()
+        self,
+        config_manager,
+        root: str | Path | None = None,
+        *,
+        tools: tuple[AgentHostTool, ...] = (),
     ) -> None:
         from application.agent.runtime import AgentRuntime
+
+        if root is None:
+            if self.stores is not None:
+                root = self.stores.layout.agent_dir
+            else:
+                from core.storage.layout import StorageLayout
+
+                root = StorageLayout.from_env().agent_dir
 
         with self._lock:
             if self._closed:

@@ -13,7 +13,7 @@ from typing import Any, Iterable
 
 from application.media.resource_paths import MediaResourcePaths
 from application.runtime.tasks import _update_task
-from sdk.path_utils import reject_control_chars, safe_child_path, safe_existing_file_path
+from sdk.host.path_utils import reject_control_chars, safe_child_path, safe_existing_file_path
 
 MODEL_FILES = {
     "yolov3": {

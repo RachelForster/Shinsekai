@@ -11,7 +11,7 @@ import sys
 from threading import Thread
 
 from core.media.toonout_assets import model_directory, verify_assets
-from sdk.process_guard import get_process_registry, subprocess_isolation_kwargs
+from sdk.host.process_guard import get_process_registry, subprocess_isolation_kwargs
 
 
 class ToonOutUnavailable(RuntimeError):

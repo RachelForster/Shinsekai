@@ -9,7 +9,7 @@ import tempfile
 from typing import Any
 
 from config.models.ui_state import UiRuntimeState
-from sdk.file_io import durable_mkdir, durable_rename
+from sdk.host.file_io import durable_mkdir, durable_rename
 
 _SESSION_VERSION = 1
 

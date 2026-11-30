@@ -1,14 +1,18 @@
-import type { VoiceProfile } from "./characterVoiceTypes";
-import type { RelationGraph, CharacterRelationGraph, RelationRequest } from "./characterRelationTypes";
 import type {
   CharacterMemory,
   CharacterMemoryRememberOptions,
   CharacterMemoryList,
+  CharacterMemoryBatchDeleteResult,
+  CharacterMemoryListOptions,
+  CharacterMemoryExportInput,
+  CharacterMemoryExportResult,
   CharacterMemoryImportPreview,
   CharacterMemoryImportResult,
   CharacterMemorySearchInput,
   Mem0Status,
 } from "./characterMemoryTypes";
+import type { VoiceProfile } from "./characterVoiceTypes";
+import type { RelationGraph, CharacterRelationGraph, RelationRequest } from "./characterRelationTypes";
 import type {
   MouthPose,
   SpriteMouthCorrection,
@@ -138,17 +142,7 @@ export interface CharacterTranslateResult {
   name: string;
 }
 
-export type {
-  CharacterMemoryClarity,
-  CharacterMemory,
-  CharacterMemoryRememberOptions,
-  CharacterMemoryList,
-  CharacterMemoryImportFilePreview,
-  CharacterMemoryImportPreview,
-  CharacterMemoryImportResult,
-  CharacterMemorySearchInput,
-  Mem0Status,
-} from "./characterMemoryTypes";
+export type * from "./characterMemoryTypes";
 
 export interface SaveSpriteGroupsInput {
   name: string;
@@ -440,6 +434,11 @@ export interface CharactersPlatform {
   ) => Promise<GeneratedCharacterSprite>;
   delete: (name: string) => Promise<void>;
   deleteMemory: (name: string, memoryId: string, options?: { sessionId?: string }) => Promise<CharacterMemoryList>;
+  deleteMemories: (
+    name: string,
+    memoryIds: string[],
+    options?: { sessionId?: string },
+  ) => Promise<CharacterMemoryBatchDeleteResult>;
   pinMemory: (input: {
     name: string;
     memoryId: string;
@@ -461,7 +460,8 @@ export interface CharactersPlatform {
     items: File[],
     options?: TaskProgressOptions<CharacterMemoryImportResult>,
   ) => Promise<CharacterMemoryImportResult>;
-  listMemories: (name: string, options?: { sessionId?: string }) => Promise<CharacterMemoryList>;
+  listMemories: (name: string, options?: CharacterMemoryListOptions) => Promise<CharacterMemoryList>;
+  exportMemories: (input: CharacterMemoryExportInput) => Promise<CharacterMemoryExportResult>;
   previewMemoryImport: (name: string, items: File[]) => Promise<CharacterMemoryImportPreview>;
   remember: (name: string, content: string, options?: CharacterMemoryRememberOptions) => Promise<CharacterMemoryList>;
   searchMemories: (input: CharacterMemorySearchInput) => Promise<CharacterMemoryList>;

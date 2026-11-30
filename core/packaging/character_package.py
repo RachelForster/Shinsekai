@@ -26,7 +26,7 @@ from config.sprite_voice import normalize_sprite_voice_types
 from i18n import tr
 from core.packaging.zip_io import format_restored_path, resolve_name_conflict, resolve_sprite_prefix_conflict, rollback_staged_assets, safe_extract_zip, safe_package_basename, safe_package_basename_or_legacy_absolute, safe_package_name, safe_package_relpath
 from core.sprite.transitions import field as transition_field, valid_transitions
-from sdk.path_utils import safe_existing_file_path
+from sdk.host.path_utils import safe_existing_file_path
 
 from core.packaging.character_export import RESERVED_CHARACTER_PACKAGE_FIELDS, export_character_package
 

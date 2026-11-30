@@ -64,11 +64,42 @@ describe("app shell chrome", () => {
     expect(await screen.findByText("12 stars")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "AI 服务" })).toHaveAttribute("href", "/settings/api");
     expect(screen.getByRole("link", { name: "插件管理" })).toHaveAttribute("href", "/settings/plugins");
+    expect(screen.getByRole("link", { name: "聊天主题" })).toHaveAttribute(
+      "href",
+      "/settings/system/chat-themes/customize",
+    );
+    const primaryNav = screen.getByRole("navigation", { name: "设置中心导航" });
+    const navChildren = Array.from(primaryNav.children).map((node) => node.textContent?.trim());
+    const extensionsIndex = navChildren.indexOf("扩展");
+    const maintenanceIndex = navChildren.indexOf("维护诊断");
+    expect(navChildren.slice(extensionsIndex + 1, maintenanceIndex)).toEqual(["插件管理", "聊天主题"]);
 
     const assistant = screen.getByRole("button", { name: "智能助手" });
     expect(assistant).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(assistant);
     expect(onAssistantToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["/settings/system/chat-themes/customize", true, false],
+    ["/settings/system/chat-themes", true, false],
+    ["/settings/system", false, true],
+  ])("highlights chat themes vs system settings cleanly on %s", async (route, chatThemesActive, systemActive) => {
+    renderWithI18n(<SidebarNav onAssistantToggle={vi.fn()} assistantOpen={false} />, [route]);
+    await screen.findByText("12 stars");
+
+    const chatThemesLink = screen.getByRole("link", { name: "聊天主题" });
+    const systemLink = screen.getByRole("link", { name: "程序设置" });
+    if (chatThemesActive) {
+      expect(chatThemesLink).toHaveClass("active");
+    } else {
+      expect(chatThemesLink).not.toHaveClass("active");
+    }
+    if (systemActive) {
+      expect(systemLink).toHaveClass("active");
+    } else {
+      expect(systemLink).not.toHaveClass("active");
+    }
   });
 
   it("links the top bar settings action to system settings", () => {

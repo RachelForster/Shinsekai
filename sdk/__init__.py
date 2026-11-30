@@ -5,20 +5,29 @@ Developer CLI (run from this repository root)::
 
     python -m sdk.cli --help
 
-Heavy imports (Qt, managers, …) load lazily so ``python -m sdk.cli`` works in
+Heavy imports (managers, …) load lazily so ``python -m sdk.cli`` works in
 minimal environments. Use explicit submodule imports when possible, e.g.
 ``from sdk.plugin import PluginBase``.
 
 Quick reference
 ---------------
+- :mod:`sdk.plugin` — 插件入口 (PluginBase)
+- :mod:`sdk.register` — 能力注册表 (PluginCapabilityRegistry, PluginDiscoveryRegistry)
+- :mod:`sdk.types` — 贡献与契约声明 (FrontendConfigContribution, FrontendPageContribution, FrontendChatUIContribution, OutputContractPatch, WorkflowContribution)
+- :mod:`sdk.ui_extensions` — 工作区/舞台 UI 扩展槽位与国际化加载 (FrontendSectionContribution, load_plugin_locales)
+- :mod:`sdk.frontend_ui` — 运行期浮层页面展示控制器 (FrontendUIController)
+- :mod:`sdk.frontend_user_input` — 前端动作用户文本提交控制器 (FrontendUserInputController)
+- :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter, ModelAssetAdapter, DialogOutputFormat)
+- :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器, ToolNotReady, notify_tool_ready)
+- :mod:`sdk.hooks` — 生命周期钩子与上下文 (BeforeChatContext, BeforeCompactContext, MessageAddedContext)
+- :mod:`sdk.chat_init` — 聊天启动初始化钩子与进度/取消原语 (InitChatContext, ChatInitService)
+- :mod:`sdk.chat_lifecycle` — 聊天子进程与会话里程碑事件 (ChatProcessEvent, ChatSessionEvent)
+- :mod:`sdk.session_behavior` — 会话行为控制器契约 (BaseSessionBehavior, SessionBehaviorContribution)
+- :mod:`sdk.model_assets` — 插件模型资产声明与 Hugging Face 下载控制器 (ModelAssetContribution, ModelAssetsController)
+- :mod:`sdk.perception` — 实时游戏状态、事件与帧感知推送 (PerceptionController)
 - :mod:`sdk.messages` — 队列消息模型 (UserInputMessage, LLMDialogMessage, PresentationMessage)
 - :mod:`sdk.handlers` — 抽象处理器基类 (MessageHandler, UIOutputMessageHandler)
-- :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter)
-- :mod:`sdk.plugin` — 插件入口 (PluginBase)
-- :mod:`sdk.types` — 贡献声明 (SettingsUIContribution, ToolsTabContribution, ChatUIContribution)
-- :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器)
 - :mod:`sdk.agent` — 通用 Agent 任务、后端与角色委托契约
-- :mod:`sdk.register` — 能力注册表 (PluginCapabilityRegistry)
 - :mod:`sdk.manager` — 插件管理器 (PluginManager)
 - :mod:`sdk.chat_ui_theme` — chat_ui 主题 mod 校验/打包 (validate_manifest, pack_theme; CLI: ``python -m sdk.chat_ui_theme``)
 """
@@ -29,6 +38,7 @@ import importlib
 from typing import Any
 
 __all__ = [
+    "AgentActivityUpdated",
     "AgentArtifact",
     "AgentBackend",
     "AgentBackendCapabilities",
@@ -52,8 +62,17 @@ __all__ = [
     "apply_registered_tools",
     "ASRAdapter",
     "AvatarFormatContribution",
+    "BaseSessionBehavior",
     "BeforeChatContext",
     "BeforeCompactContext",
+    "BehaviorCommand",
+    "BehaviorOption",
+    "BehaviorStateEnvelope",
+    "BehaviorStateSnapshotLike",
+    "BehaviorTransition",
+    "CastBinding",
+    "CastingMap",
+    "CharacterSummaryView",
     "ChatInitService",
     "ChatProcessContext",
     "ChatProcessEvent",
@@ -62,6 +81,8 @@ __all__ = [
     "ChatUIContribution",
     "ChatUIContext",
     "ChatOutputContract",
+    "CommandIdempotencyCache",
+    "CommandResolution",
     "DEFAULT_DIALOG_FORMAT_ID",
     "DialogFormatContribution",
     "DialogFormatPromptContext",
@@ -72,18 +93,24 @@ __all__ = [
     "DialogStreamParser",
     "clear_shutdown_hooks",
     "FieldPatch",
+    "FrontendActionContext",
+    "FrontendActionContribution",
     "FrontendConfigAction",
     "FrontendChatUIContribution",
     "FrontendConfigContribution",
     "FrontendPageContribution",
+    "FrontendSectionContext",
+    "FrontendSectionContribution",
     "FrontendUserInputController",
     "FrontendUIController",
+    "load_plugin_locales",
     "ExceptionInfo",
     "format_llm_exception_message",
     "get_chat_ui_context",
     "HTTP_REASON_UNPAIRED_TOOL_MESSAGES",
     "HttpClientError",
     "HookRegistration",
+    "InteractionPolicy",
     "InitChatCancellationToken",
     "InitChatCancelled",
     "InitChatContext",
@@ -105,6 +132,8 @@ __all__ = [
     "inspect_registered_model_asset",
     "OutputContractPatch",
     "OutputFieldSpec",
+    "parse_behavior_command",
+    "PlaybackEndAction",
     "PluginBase",
     "PluginCapabilityRegistry",
     "PluginDescriptor",
@@ -122,6 +151,11 @@ __all__ = [
     "RequirementPatch",
     "RequirementSpec",
     "RuntimeDependencyError",
+    "SessionBehavior",
+    "SessionBehaviorContribution",
+    "SessionBehaviorFactory",
+    "SessionBehaviorInitContext",
+    "SessionRuntimePort",
     "ShutdownHookRegistration",
     "ShutdownHookRegistry",
     "classify_exception",
@@ -152,6 +186,7 @@ __all__ = [
     "TranscriptionCallback",
     "UIOutputMessageHandler",
     "UserInputMessage",
+    "UserInputInterceptResult",
     "WorkflowContribution",
     "VisionAdapter",
     "VisionAdapterFactory",
@@ -166,6 +201,7 @@ __all__ = [
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── agent contracts ──
+    "AgentActivityUpdated": ("sdk.agent", "AgentActivityUpdated"),
     "AgentArtifact": ("sdk.agent", "AgentArtifact"),
     "AgentBackend": ("sdk.agent", "AgentBackend"),
     "AgentBackendCapabilities": ("sdk.agent", "AgentBackendCapabilities"),
@@ -264,10 +300,15 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "ChatUIContext": ("sdk.chat_ui_context", "ChatUIContext"),
     "ChatOutputContract": ("sdk.types", "ChatOutputContract"),
     "FieldPatch": ("sdk.types", "FieldPatch"),
+    "FrontendActionContext": ("sdk.ui_extensions", "FrontendActionContext"),
+    "FrontendActionContribution": ("sdk.types", "FrontendActionContribution"),
     "FrontendConfigAction": ("sdk.types", "FrontendConfigAction"),
     "FrontendChatUIContribution": ("sdk.types", "FrontendChatUIContribution"),
     "FrontendConfigContribution": ("sdk.types", "FrontendConfigContribution"),
     "FrontendPageContribution": ("sdk.types", "FrontendPageContribution"),
+    "FrontendSectionContext": ("sdk.ui_extensions", "FrontendSectionContext"),
+    "FrontendSectionContribution": ("sdk.ui_extensions", "FrontendSectionContribution"),
+    "load_plugin_locales": ("sdk.ui_extensions", "load_plugin_locales"),
     "FrontendUserInputController": (
         "sdk.frontend_user_input",
         "FrontendUserInputController",
@@ -343,6 +384,39 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── lang ──
     "normalize_lang": ("sdk.lang", "normalize_lang"),
     "SUPPORTED_LANGS": ("sdk.lang", "SUPPORTED_LANGS"),
+    # ── casting & session behavior ──
+    "CastBinding": ("sdk.casting", "CastBinding"),
+    "CastingMap": ("sdk.casting", "CastingMap"),
+    "BaseSessionBehavior": ("sdk.session_behavior", "BaseSessionBehavior"),
+    "BehaviorCommand": ("sdk.session_behavior", "BehaviorCommand"),
+    "BehaviorOption": ("sdk.session_behavior", "BehaviorOption"),
+    "BehaviorStateEnvelope": ("sdk.session_behavior", "BehaviorStateEnvelope"),
+    "BehaviorStateSnapshotLike": (
+        "sdk.session_behavior",
+        "BehaviorStateSnapshotLike",
+    ),
+    "BehaviorTransition": ("sdk.session_behavior", "BehaviorTransition"),
+    "CharacterSummaryView": ("sdk.session_behavior", "CharacterSummaryView"),
+    "CommandIdempotencyCache": ("sdk.session_behavior", "CommandIdempotencyCache"),
+    "CommandResolution": ("sdk.session_behavior", "CommandResolution"),
+    "InteractionPolicy": ("sdk.session_behavior", "InteractionPolicy"),
+    "PlaybackEndAction": ("sdk.session_behavior", "PlaybackEndAction"),
+    "SessionBehavior": ("sdk.session_behavior", "SessionBehavior"),
+    "SessionBehaviorContribution": (
+        "sdk.session_behavior",
+        "SessionBehaviorContribution",
+    ),
+    "SessionBehaviorFactory": ("sdk.session_behavior", "SessionBehaviorFactory"),
+    "SessionBehaviorInitContext": (
+        "sdk.session_behavior",
+        "SessionBehaviorInitContext",
+    ),
+    "SessionRuntimePort": ("sdk.session_behavior", "SessionRuntimePort"),
+    "UserInputInterceptResult": (
+        "sdk.session_behavior",
+        "UserInputInterceptResult",
+    ),
+    "parse_behavior_command": ("sdk.session_behavior", "parse_behavior_command"),
 }
 
 

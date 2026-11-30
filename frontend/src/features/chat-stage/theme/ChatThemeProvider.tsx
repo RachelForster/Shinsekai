@@ -1,21 +1,24 @@
-// UI 主题热切换 Provider（chat stage + logs）。
+// UI 主题热切换 Provider（chat stage）。
 //
-// 负责：拉取主题列表 + 当前 active → 解析为 CSS 变量/字体/打字机 → 提供给主题化页面；
-// 切换时**无重载**应用并持久化。M0 仅搭好 context/状态机与解析调用，真实热切换副作用（注入
-// @font-face、写 documentElement 变量、文件 watch）在 M5 补全。
+// 负责：拉取主题列表 + 当前 active → 解析为 CSS 变量/字体/打字机 → 提供给聊天舞台；
+// 切换时无重载应用并持久化。
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
   deleteChatTheme,
+  deleteChatThemeAsset,
+  exportChatTheme,
   getChatTheme,
   getActiveChatThemeId,
   getChatThemeManifest,
+  listChatThemeAssets,
   listChatThemes,
   saveChatTheme,
   setActiveChatTheme,
   uploadChatTheme,
+  uploadChatThemeAsset,
 } from "../../../entities/chat/repository";
 import { getPlatform } from "../../../shared/platform/platform";
 import { parseChatChromeTheme } from "../../../shared/theme/chatChromeTheme";
@@ -23,6 +26,8 @@ import type { ChatThemePayload } from "../../../shared/theme/chatChromeTheme";
 import { DEFAULT_CHAT_THEME_ID, DEFAULT_TYPEWRITER_CPS, resolveChatTheme } from "../../../shared/theme/chatTheme";
 import type {
   ChatStageStyle,
+  ChatThemeAssetEntry,
+  ChatThemeExportResult,
   ChatThemeManifest,
   ChatThemeSummary,
   ResolvedChatTheme,
@@ -51,6 +56,14 @@ export interface ChatThemeContextValue {
   saveTheme: (input: SaveChatThemeInput) => Promise<ChatThemeSummary>;
   /** 删除一个用户主题，删除后刷新列表。 */
   removeTheme: (id: string) => Promise<void>;
+  /** 列出主题目录内可用静态素材。 */
+  listThemeAssets: (id: string) => Promise<ChatThemeAssetEntry[]>;
+  /** 上传静态素材到用户主题目录。 */
+  uploadThemeAsset: (id: string, file: File, targetPath?: string) => Promise<ChatThemeAssetEntry>;
+  /** 删除用户主题目录内的静态素材。 */
+  deleteThemeAsset: (id: string, path: string) => Promise<void>;
+  /** 打包并导出主题归档。 */
+  exportTheme: (id: string) => Promise<ChatThemeExportResult>;
 }
 
 const ChatThemeContext = createContext<ChatThemeContextValue | null>(null);
@@ -121,6 +134,23 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
     },
     [activeId, applyManifest, refresh],
   );
+
+  const listThemeAssets = useCallback((id: string) => listChatThemeAssets(id), []);
+
+  const uploadThemeAsset = useCallback(
+    async (id: string, file: File, targetPath?: string) => {
+      const entry = await uploadChatThemeAsset(id, file, targetPath);
+      if (entry.path.startsWith("preview.")) {
+        await refresh();
+      }
+      return entry;
+    },
+    [refresh],
+  );
+
+  const removeThemeAsset = useCallback((id: string, path: string) => deleteChatThemeAsset(id, path), []);
+
+  const exportThemePackage = useCallback((id: string) => exportChatTheme(id), []);
 
   useEffect(() => {
     let mounted = true;
@@ -228,8 +258,26 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
       uploadTheme,
       saveTheme,
       removeTheme,
+      listThemeAssets,
+      uploadThemeAsset,
+      deleteThemeAsset: removeThemeAsset,
+      exportTheme: exportThemePackage,
     }),
-    [themes, activeId, resolved, loading, switchTheme, refresh, uploadTheme, saveTheme, removeTheme],
+    [
+      themes,
+      activeId,
+      resolved,
+      loading,
+      switchTheme,
+      refresh,
+      uploadTheme,
+      saveTheme,
+      removeTheme,
+      listThemeAssets,
+      uploadThemeAsset,
+      removeThemeAsset,
+      exportThemePackage,
+    ],
   );
 
   return <ChatThemeContext.Provider value={value}>{children}</ChatThemeContext.Provider>;

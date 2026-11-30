@@ -3,7 +3,7 @@ import { Activity, BookOpen, CircleUserRound, KeyRound, LayoutGrid, Maximize2, M
 import { minimizeDesktopWindow, toggleMaximizeDesktopWindow } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
-import type { ChatTransportMode, ChatTransportState } from "../../../shared/platform/types";
+import type { ChatTransportMode, ChatTransportState, PluginActionRunContext } from "../../../shared/platform/types";
 import { IconButton, ThemeFrame } from "../../../shared/ui";
 import { transportStatusText } from "../chatStageUtils";
 import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
@@ -23,6 +23,7 @@ export function TopStageTools({
   onOpenWorkspace,
   onThemePickerOpenChange,
   onTokenUsageOpenChange,
+  pluginContext,
   standaloneDesktopWindow,
   status,
   themePickerOpen,
@@ -44,6 +45,7 @@ export function TopStageTools({
   onOpenWorkspace?: () => void;
   onThemePickerOpenChange: (open: boolean) => void;
   onTokenUsageOpenChange: (open: boolean) => void;
+  pluginContext?: PluginActionRunContext;
   standaloneDesktopWindow: boolean;
   status: string;
   themePickerOpen: boolean;
@@ -93,7 +95,13 @@ export function TopStageTools({
         </span>
       </div>
       <div className="top-stage-tools__controls">
-        <PluginSlot onOpenPluginPage={onOpenPluginPage} slot="chat-top-toolbar" />
+        <PluginSlot
+          context={pluginContext}
+          maxInline={3}
+          menuPlacement="bottom"
+          onOpenPluginPage={onOpenPluginPage}
+          slot="chat-top-toolbar"
+        />
         {onOpenNovelChapters ? (
           <IconButton
             className="top-stage-tools__button"

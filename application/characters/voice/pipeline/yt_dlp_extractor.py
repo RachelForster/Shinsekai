@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import requests
 
 from application.characters.voice.pipeline.bilibili_search import DEFAULT_HTTP_UA
-from sdk.url_safety import is_bilibili_target, resolve_public_http_redirects
+from sdk.host.url_safety import is_bilibili_target, resolve_public_http_redirects
 
 
 DIRECT_AUDIO_SUFFIXES = {

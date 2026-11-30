@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -33,56 +32,19 @@ import type {
   ChatTurnOptions,
   ChatTurnState,
   MemoryMode,
+  PluginActionRunContext,
 } from "../../../shared/platform/types";
 import { ThemeFrame, ToolbarButton } from "../../../shared/ui";
+import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { ChatOutfitPopover } from "./ChatOutfitPopover";
 import { ChatTurnSettingsPopover } from "./ChatTurnSettingsPopover";
-
-type DialogControlsDensity = "full" | "tight" | "compact";
-
-function surfaceHorizontalChrome(surface: HTMLElement): number {
-  const style = window.getComputedStyle(surface);
-  return (
-    (Number.parseFloat(style.paddingLeft) || 0) +
-    (Number.parseFloat(style.paddingRight) || 0) +
-    (Number.parseFloat(style.borderLeftWidth) || 0) +
-    (Number.parseFloat(style.borderRightWidth) || 0)
-  );
-}
-
-function resolveToolbarAvailableWidth(root: HTMLElement): number {
-  const container = root.closest<HTMLElement>(".dialog-toolbar-layer, .dialog-layer__toolbar") ?? root.parentElement;
-  const paddingX = container
-    ? (() => {
-        const style = window.getComputedStyle(container);
-        return (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
-      })()
-    : 0;
-  if (container) {
-    const maxWidth = Number.parseFloat(window.getComputedStyle(container).maxWidth);
-    if (Number.isFinite(maxWidth) && maxWidth > 0) {
-      return Math.max(0, maxWidth - paddingX);
-    }
-  }
-  const stage = root.closest<HTMLElement>(".chat-stage");
-  if (stage && stage.clientWidth > 0) {
-    const stageStyle = window.getComputedStyle(stage);
-    const safeX =
-      Number.parseFloat(stageStyle.getPropertyValue("--stage-safe-x")) || (stage.clientWidth <= 860 ? 12 : 24);
-    const scale = Number.parseFloat(stageStyle.getPropertyValue("--chat-toolbar-runtime-scale")) || 1;
-    return Math.max(0, (stage.clientWidth - 2 * safeX) / Math.max(0.5, scale) - paddingX);
-  }
-  if (container && container.clientWidth > 0) {
-    return Math.max(0, container.clientWidth - paddingX);
-  }
-  return root.clientWidth;
-}
 
 export function DialogStageControls({
   asrEnabled,
   auto,
   autoOutfitSwitch = true,
+  behaviorId,
   bgmVolume,
   effectVolume,
   closeLabel,
@@ -110,8 +72,10 @@ export function DialogStageControls({
   onTurnOptionsChange,
   outfitCatalog,
   outfits,
+  pluginContext,
   screenShareStarting = false,
   screenSharing = false,
+  sessionId,
   showAsrControl,
   turnOptions,
   turnState,
@@ -119,6 +83,7 @@ export function DialogStageControls({
   asrEnabled: boolean;
   auto: boolean;
   autoOutfitSwitch?: boolean;
+  behaviorId?: string;
   bgmVolume: number;
   effectVolume: number;
   closeLabel: string;
@@ -146,8 +111,10 @@ export function DialogStageControls({
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
   outfitCatalog?: Record<string, CharacterOutfitCatalogEntry>;
   outfits?: Record<string, CharacterOutfitState>;
+  pluginContext?: PluginActionRunContext;
   screenShareStarting?: boolean;
   screenSharing?: boolean;
+  sessionId?: string;
   showAsrControl: boolean;
   turnOptions: ChatTurnOptions;
   turnState: ChatTurnState;
@@ -158,54 +125,12 @@ export function DialogStageControls({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
-  const metricsRef = useRef<{
-    density: DialogControlsDensity;
-    fullWidth: number;
-    signature: string;
-    tightWidth: number;
-  }>({
-    density: "full",
-    fullWidth: 0,
-    signature: "",
-    tightWidth: 0,
+  const { compactPluginCollapse, initialDensity } = useDialogControlsDensity({
+    hidden,
+    railRef,
+    rootRef,
+    surfaceRef,
   });
-  const syncDensity = useCallback((forceRemeasure = false) => {
-    const root = rootRef.current;
-    const surface = surfaceRef.current;
-    const rail = railRef.current;
-    if (!root || !surface || !rail) {
-      return;
-    }
-    const signature = `${rail.childElementCount}:${rail.textContent ?? ""}`;
-    if (forceRemeasure || metricsRef.current.signature !== signature || metricsRef.current.fullWidth === 0) {
-      root.dataset.density = "full";
-      const rawFull = rail.scrollWidth;
-      const fullWidth = rawFull > 0 ? Math.ceil(rawFull + surfaceHorizontalChrome(surface)) : 0;
-      let tightWidth = 0;
-      if (fullWidth > 0) {
-        root.dataset.density = "tight";
-        tightWidth = Math.ceil(rail.scrollWidth + surfaceHorizontalChrome(surface));
-      }
-      metricsRef.current.signature = signature;
-      metricsRef.current.fullWidth = fullWidth;
-      metricsRef.current.tightWidth = tightWidth;
-    }
-
-    const availableWidth = resolveToolbarAvailableWidth(root);
-    const { fullWidth, tightWidth } = metricsRef.current;
-    let nextDensity: DialogControlsDensity = "full";
-    if (availableWidth > 0 && fullWidth > 0) {
-      if (fullWidth <= availableWidth) {
-        nextDensity = "full";
-      } else if (tightWidth <= availableWidth) {
-        nextDensity = "tight";
-      } else {
-        nextDensity = "compact";
-      }
-    }
-    metricsRef.current.density = nextDensity;
-    root.dataset.density = nextDensity;
-  }, []);
   const closeChatSettings = useCallback(() => setChatSettingsOpen(false), []);
   const closeOutfitPopover = useCallback(() => setOutfitOpen(false), []);
   const closePopovers = useCallback(() => {
@@ -225,58 +150,6 @@ export function DialogStageControls({
     }
   }, [hidden]);
 
-  useLayoutEffect(() => {
-    if (!hidden) {
-      syncDensity();
-    }
-  });
-
-  useLayoutEffect(() => {
-    if (hidden) {
-      return;
-    }
-    const root = rootRef.current;
-    const rail = railRef.current;
-    if (!root || !rail) {
-      return;
-    }
-    let cancelled = false;
-    const handleResize = () => {
-      if (!cancelled) {
-        syncDensity(false);
-      }
-    };
-    const observeTarget =
-      root.closest<HTMLElement>(".chat-stage") ??
-      root.closest<HTMLElement>(".dialog-toolbar-layer, .dialog-layer__toolbar") ??
-      root.parentElement;
-    const resizeObserver = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(handleResize);
-    if (observeTarget) {
-      resizeObserver?.observe(observeTarget);
-    }
-    const mutationObserver =
-      typeof MutationObserver === "undefined"
-        ? undefined
-        : new MutationObserver(() => {
-            if (!cancelled) {
-              syncDensity(true);
-            }
-          });
-    mutationObserver?.observe(rail, { characterData: true, childList: true, subtree: true });
-    window.addEventListener("resize", handleResize);
-    void document.fonts?.ready?.then(() => {
-      if (!cancelled) {
-        syncDensity(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
-      window.removeEventListener("resize", handleResize);
-    };
-  }, [hidden, syncDensity]);
-
   const stopDialogActionPropagation = (event: MouseEvent<HTMLDivElement>) => {
     event.stopPropagation();
   };
@@ -290,12 +163,23 @@ export function DialogStageControls({
 
   const lockLabel = locked ? t("chat.toolbar.unlockActions") : t("chat.toolbar.lockActions");
   const lockText = locked ? t("chat.actionBar.unlock") : t("chat.actionBar.lock");
+  const resolvedPluginContext: PluginActionRunContext = {
+    ...pluginContext,
+    entityId: pluginContext?.entityId ?? (sessionId || undefined),
+    entityType: pluginContext?.entityType ?? "chat-session",
+    extra: {
+      behaviorId: behaviorId ?? "",
+      sessionId: sessionId ?? "",
+      ...pluginContext?.extra,
+    },
+    page: pluginContext?.page ?? "chat-stage",
+  };
 
   return (
     <div
       className="dialog-stage-controls"
       data-chat-stage-hitbox="true"
-      data-density={metricsRef.current.density}
+      data-density={initialDensity}
       data-locked={locked ? "true" : "false"}
       onClick={stopDialogActionPropagation}
       onPointerDown={stopDialogPointerPropagation}
@@ -468,7 +352,13 @@ export function DialogStageControls({
               {t("chat.actionBar.close")}
             </ToolbarButton>
           )}
-          <PluginSlot onOpenPluginPage={onOpenPluginPage} slot="chat-dialog-actions" />
+          <PluginSlot
+            context={resolvedPluginContext}
+            maxInline={compactPluginCollapse ? 0 : 2}
+            menuPlacement="top"
+            onOpenPluginPage={onOpenPluginPage}
+            slot="chat-dialog-actions"
+          />
         </div>
         {hasSwitchableOutfits && outfitCatalog ? (
           <ChatOutfitPopover
@@ -481,6 +371,7 @@ export function DialogStageControls({
           />
         ) : null}
         <ChatTurnSettingsPopover
+          behaviorId={behaviorId}
           onEditConversation={
             onEditConversation
               ? () => {
@@ -506,6 +397,8 @@ export function DialogStageControls({
           }
           onTurnOptionsChange={onTurnOptionsChange}
           open={chatSettingsOpen}
+          pluginContext={resolvedPluginContext}
+          sessionId={sessionId}
           turnOptions={turnOptions}
           turnState={turnState}
         />

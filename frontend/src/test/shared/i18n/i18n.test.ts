@@ -64,6 +64,9 @@ describe("translateMessage", () => {
     expect(translateMessage("zh_CN", "nav.plugins")).toBe("插件管理");
     expect(translateMessage("en", "nav.plugins")).toBe("Plugins");
     expect(translateMessage("ja", "nav.plugins")).toBe("プラグイン");
+    expect(translateMessage("zh_CN", "nav.chatThemes")).toBe("聊天主题");
+    expect(translateMessage("en", "nav.chatThemes")).toBe("Chat themes");
+    expect(translateMessage("ja", "nav.chatThemes")).toBe("チャットテーマ");
   });
 
   it("interpolates named values", () => {
