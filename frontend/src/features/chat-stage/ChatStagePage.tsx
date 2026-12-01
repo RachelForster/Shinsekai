@@ -10,25 +10,20 @@ export function ChatStagePage() {
   const controller = useChatStagePageController();
   const { composer, desktop, historyReplay, pluginOverlay, stage, state } = controller;
 
-  const stageOverlay = pluginOverlay.overlayTarget?.mode === "stage" ? pluginOverlay.overlayTarget : null;
-  const floatingOverlay =
-    pluginOverlay.overlayTarget && pluginOverlay.overlayTarget.mode !== "stage" ? pluginOverlay.overlayTarget : null;
-
   return (
     <>
-      {floatingOverlay ? (
+      {pluginOverlay.overlayTarget ? (
         <PluginPageOverlay
           behavior={state.behavior}
           onClose={pluginOverlay.closePluginPageOverlay}
           subscribeBehaviorEvents={pluginOverlay.subscribeBehaviorEvents}
-          target={floatingOverlay}
+          target={pluginOverlay.overlayTarget}
         />
       ) : null}
       <main
         ref={composer.stageRef}
         className="chat-stage"
         data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
-        data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
         data-viewport-vn={stage.vnDialogActive ? "true" : "false"}
         data-standalone={stage.standalone ? "true" : "false"}
         data-replaying={historyReplay.replaying ? "true" : undefined}
@@ -45,17 +40,6 @@ export function ChatStagePage() {
         style={stage.stageStyle}
       >
         <ChatStageScene controller={controller} />
-        {stageOverlay ? (
-          <PluginPageOverlay
-            behavior={state.behavior}
-            inlineStage
-            onClose={pluginOverlay.closePluginPageOverlay}
-            onStageSurfaceChange={stage.handleStageSurfaceChange}
-            stageMedia={stage.stageMedia}
-            subscribeBehaviorEvents={pluginOverlay.subscribeBehaviorEvents}
-            target={stageOverlay}
-          />
-        ) : null}
         <ChatStageDialogArea controller={controller} />
         <ChatStageDialogs controller={controller} />
       </main>

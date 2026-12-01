@@ -247,7 +247,4 @@ export const pluginsEnMessages: Record<PluginsMessageKey, string> = {
   "plugin.section.saveFailed": "Failed to save plugin section",
   "plugin.page.notFound": "Plugin page not found",
   "plugin.page.backToPlugins": "Back to Plugins",
-  "plugin.stage.returnToStage": "Show stage",
-  "plugin.stage.expand": "Expand",
-  "plugin.stage.float": "Float window",
 };

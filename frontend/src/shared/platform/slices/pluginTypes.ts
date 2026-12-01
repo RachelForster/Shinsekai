@@ -46,7 +46,7 @@ export type PluginSlotId =
   | "template-header-actions";
 
 export type PluginSlotContributionActionType = "callback" | "none" | "open-plugin-page";
-export type PluginSlotContributionPageMode = "navigate" | "overlay" | "stage";
+export type PluginSlotContributionPageMode = "navigate" | "overlay";
 export type PluginSlotContributionIcon =
   | "book"
   | "bot"
@@ -255,7 +255,7 @@ export interface PluginUninstallResult {
 }
 
 export interface PluginPagePresentation {
-  mode: "overlay" | "stage";
+  mode: "overlay";
   pageId: string;
   payload: Record<string, unknown>;
   pluginId: string;

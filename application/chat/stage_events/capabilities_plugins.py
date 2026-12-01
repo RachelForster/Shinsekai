@@ -91,11 +91,9 @@ def _fold_plugin_page_present(
             or str(item.get("presentationId") or "") != presentation_id
         )
     ]
-    raw_mode = str(event.get("mode") or "overlay").strip().lower()
-    mode = "stage" if raw_mode == "stage" else "overlay"
     current.append(
         {
-            "mode": mode,
+            "mode": "overlay",
             "pageId": page_id,
             "payload": (
                 dict(event.get("payload"))

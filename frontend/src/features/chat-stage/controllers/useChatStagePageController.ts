@@ -17,7 +17,6 @@ import { useStageViewport } from "../hooks/useStageViewport";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
 import { limitChatStageSpritesToSlots } from "../state/sprites";
 import { initialChatStageState } from "./chatStageRouteState";
-import type { PluginStageMediaSnapshot } from "../components/PluginPageOverlay";
 import { useChatStageAttachmentsController } from "./useChatStageAttachmentsController";
 import { useChatStageComposerController } from "./useChatStageComposerController";
 import { useChatStageDesktopWindowController } from "./useChatStageDesktopWindowController";
@@ -43,7 +42,6 @@ export function useChatStagePageController() {
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [tokenUsageOpen, setTokenUsageOpen] = useState(false);
   const [toolbarConfigOpen, setToolbarConfigOpen] = useState(false);
-  const [stageFloating, setStageFloating] = useState(false);
   const dialogToolbarLayerRef = useRef<HTMLDivElement>(null);
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
@@ -98,48 +96,6 @@ export function useChatStagePageController() {
     sendCommand: commands.sendCommand,
   });
 
-  const stageOverlayKey = pluginOverlay.overlayTarget
-    ? `${pluginOverlay.overlayTarget.pluginId}\0${pluginOverlay.overlayTarget.pageId}\0${pluginOverlay.overlayTarget.mode ?? ""}\0${pluginOverlay.overlayTarget.presentationId ?? ""}`
-    : "";
-  useEffect(() => {
-    setStageFloating(false);
-  }, [stageOverlayKey]);
-  const pluginStageEmbedded = pluginOverlay.overlayTarget?.mode === "stage" && !stageFloating;
-  const handleStageSurfaceChange = useCallback((embedded: boolean) => {
-    setStageFloating(!embedded);
-  }, []);
-
-  const stageMedia: PluginStageMediaSnapshot | null = useMemo(() => {
-    if (pluginOverlay.overlayTarget?.mode !== "stage") {
-      return null;
-    }
-    const motions: Record<string, { motion: string; seq: number }> = {};
-    for (const [charKey, entry] of Object.entries(viewModel.spriteMotions)) {
-      motions[charKey] = { motion: entry.motion, seq: entry.seq };
-    }
-    return {
-      dialogVisible: viewModel.layers.dialog,
-      embedded: pluginStageEmbedded,
-      inputVisible: viewModel.layers.input,
-      motions,
-      speaker: viewModel.dialogCharacterName ?? "",
-      sprites: stageSprites.map((sprite) => ({
-        characterName: sprite.characterName ?? "",
-        path: sprite.path ?? "",
-      })),
-      status: viewModel.status,
-    };
-  }, [
-    pluginOverlay.overlayTarget?.mode,
-    pluginStageEmbedded,
-    stageSprites,
-    viewModel.dialogCharacterName,
-    viewModel.layers.dialog,
-    viewModel.layers.input,
-    viewModel.spriteMotions,
-    viewModel.status,
-  ]);
-
   const screenShare = useChatStageScreenShareController({
     characterAudioPlaying: viewModel.status === "speaking" || viewModel.status === "replaying",
     perception: state.perception,
@@ -159,7 +115,7 @@ export function useChatStagePageController() {
     state.replay != null ||
     conversationEditorOpen ||
     novelDrawerOpen ||
-    (pluginOverlay.overlayTarget != null && !pluginStageEmbedded) ||
+    pluginOverlay.overlayTarget != null ||
     themePickerOpen ||
     toolbarConfigOpen ||
     screenShare.screenSettingsOpen ||
@@ -343,14 +299,11 @@ export function useChatStagePageController() {
     stage: {
       dialogSurfaceVisible,
       dialogToolbarLayerRef,
-      handleStageSurfaceChange,
       miniAvatarActive,
       modalOpen,
       openWorkspace,
-      pluginStageEmbedded,
       remoteMobileAccess,
       replayDisabled,
-      stageMedia,
       stageSprites,
       stageStyle,
       standalone,

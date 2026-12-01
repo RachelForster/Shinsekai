@@ -316,10 +316,9 @@ class HostSessionRuntimePort:
         page_id: str,
         *,
         title: str = "",
-        mode: str = "overlay",
         params: Mapping[str, Any] | None = None,
     ) -> str:
-        """Present a registered overlay or stage page scoped to this behavior's plugin_id."""
+        """Present a registered overlay page scoped to this behavior's plugin_id."""
         if not self._plugin_id:
             raise RuntimeError("Behavior plugin_id is unavailable.")
         clean_page_id = str(page_id or "").strip()
@@ -331,7 +330,7 @@ class HostSessionRuntimePort:
         controller = _controller_for_plugin(self._plugin_id)
         presentation_id = controller.present_page(
             clean_page_id,
-            mode=mode,
+            mode="overlay",
             payload=payload or None,
         )
         with self._presentation_lock:

@@ -73,9 +73,8 @@ export const capabilityPluginHandlers: Pick<StageEventHandlerMap, CapabilityPlug
       memoryMode: event.memoryMode,
     }),
   "plugin.page.present": (state, event, ctx) => {
-    const mode: "overlay" | "stage" = event.mode === "stage" ? "stage" : "overlay";
     const presentation = {
-      mode,
+      mode: "overlay" as const,
       pageId: event.pageId,
       payload: { ...event.payload },
       pluginId: event.pluginId,

@@ -81,8 +81,8 @@ class FrontendUIController:
 
     Instances are created by :meth:`sdk.register.PluginCapabilityRegistry.frontend_ui`
     while the plugin is being initialized. Runtime presentation is intentionally
-    limited to ``overlay`` and ``stage`` so a background plugin cannot navigate the
-    user's Chat window away from the active conversation.
+    limited to ``overlay`` so a background plugin cannot navigate the user's Chat
+    window away from the active conversation.
     """
 
     __slots__ = ("_plugin_id",)
@@ -109,8 +109,8 @@ class FrontendUIController:
         """Present one registered page and return its plugin-scoped presentation ID."""
         clean_page_id = _clean_identifier(page_id, label="page_id")
         clean_mode = str(mode or "overlay").strip().lower()
-        if clean_mode not in {"overlay", "stage"}:
-            raise ValueError("Runtime plugin pages currently support only overlay or stage mode")
+        if clean_mode != "overlay":
+            raise ValueError("Runtime plugin pages currently support only overlay mode")
         clean_presentation_id = _clean_identifier(
             presentation_id or uuid.uuid4().hex,
             label="presentation_id",
@@ -118,7 +118,7 @@ class FrontendUIController:
         _dispatch_runtime_event(
             {
                 "type": "plugin.page.present",
-                "mode": clean_mode,
+                "mode": "overlay",
                 "pageId": clean_page_id,
                 "payload": _normalized_payload(payload),
                 "pluginId": self._plugin_id,

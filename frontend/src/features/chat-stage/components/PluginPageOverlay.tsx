@@ -10,8 +10,6 @@ import "./PluginPageOverlay.css";
 
 const DEFAULT_WIDTH = 360;
 const DEFAULT_HEIGHT = 640;
-const STAGE_FLOAT_WIDTH = 720;
-const STAGE_FLOAT_HEIGHT = 540;
 const VIEWPORT_MARGIN = 8;
 const MAX_PENDING_BEHAVIOR_EVENTS = 32;
 
@@ -26,24 +24,12 @@ type PointerDrag = {
 };
 type OverlayPage = { src: string; title: string };
 
-export interface PluginStageMediaSnapshot {
-  dialogVisible: boolean;
-  embedded: boolean;
-  inputVisible: boolean;
-  motions: Record<string, { motion: string; seq: number }>;
-  speaker: string;
-  sprites: Array<{ characterName: string; path: string }>;
-  status: string;
-}
-
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(min, value), Math.max(min, max));
 
-function viewportSize(mode?: PluginPageTarget["mode"]): Size {
-  const maxWidth = mode === "stage" ? STAGE_FLOAT_WIDTH : DEFAULT_WIDTH;
-  const maxHeight = mode === "stage" ? STAGE_FLOAT_HEIGHT : DEFAULT_HEIGHT;
+function viewportSize(): Size {
   return {
-    height: Math.max(1, Math.min(maxHeight, window.innerHeight - VIEWPORT_MARGIN * 2)),
-    width: Math.max(1, Math.min(maxWidth, window.innerWidth - VIEWPORT_MARGIN * 2)),
+    height: Math.max(1, Math.min(DEFAULT_HEIGHT, window.innerHeight - VIEWPORT_MARGIN * 2)),
+    width: Math.max(1, Math.min(DEFAULT_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2)),
   };
 }
 
@@ -74,26 +60,18 @@ function initialPosition(size: Size): Pos {
  */
 export function PluginPageOverlay({
   behavior,
-  inlineStage = false,
   onClose,
-  onStageSurfaceChange,
-  stageMedia,
   subscribeBehaviorEvents,
   target,
 }: {
   behavior?: ChatBehaviorState | null;
-  inlineStage?: boolean;
   onClose: () => void;
-  onStageSurfaceChange?: (embedded: boolean) => void;
-  stageMedia?: PluginStageMediaSnapshot | null;
   subscribeBehaviorEvents?: (listener: (event: PluginBehaviorEvent) => void, pluginId?: string) => () => void;
   target: PluginPageTarget;
 }) {
   const { t } = useI18n();
-  const [floatingOverride, setFloatingOverride] = useState(false);
-  const [size, setSize] = useState<Size>(() => viewportSize(target.mode));
-  const [pos, setPos] = useState<Pos>(() => initialPosition(viewportSize(target.mode)));
-  const isStageSurface = target.mode === "stage" && !floatingOverride;
+  const [size, setSize] = useState<Size>(viewportSize);
+  const [pos, setPos] = useState<Pos>(() => initialPosition(viewportSize()));
   const [page, setPage] = useState<OverlayPage | null>(null);
   const [pageError, setPageError] = useState(false);
   const posRef = useRef(pos);
@@ -105,13 +83,6 @@ export function PluginPageOverlay({
   const frameLoadedRef = useRef(false);
   const hadPluginBehaviorRef = useRef(false);
   const pendingEventsRef = useRef<PluginBehaviorEvent[]>([]);
-
-  useEffect(() => {
-    setFloatingOverride(false);
-    const nextSize = viewportSize(target.mode);
-    setSize(nextSize);
-    setPos(initialPosition(nextSize));
-  }, [target.mode, target.pageId, target.pluginId, target.presentationId]);
 
   useEffect(() => {
     let active = true;
@@ -203,16 +174,6 @@ export function PluginPageOverlay({
     }
   }, [behavior, postToPluginFrame, target.pluginId]);
 
-  const postStageMedia = useCallback(() => {
-    if (!frameLoadedRef.current || !stageMedia) {
-      return;
-    }
-    postToPluginFrame({
-      stage: stageMedia,
-      type: "stage.media",
-    });
-  }, [postToPluginFrame, stageMedia]);
-
   const postBehaviorEvent = useCallback(
     (event: PluginBehaviorEvent) => {
       if (event.pluginId !== target.pluginId) {
@@ -261,16 +222,6 @@ export function PluginPageOverlay({
   }, [postBehaviorState]);
 
   useEffect(() => {
-    if (frameLoadedRef.current) {
-      postStageMedia();
-    }
-  }, [postStageMedia]);
-
-  useEffect(() => {
-    onStageSurfaceChange?.(isStageSurface);
-  }, [isStageSurface, onStageSurfaceChange]);
-
-  useEffect(() => {
     if (!subscribeBehaviorEvents) {
       return;
     }
@@ -281,13 +232,13 @@ export function PluginPageOverlay({
 
   useEffect(() => {
     const handleResize = () => {
-      const nextSize = viewportSize(target.mode);
+      const nextSize = viewportSize();
       setSize(nextSize);
       setPos((current) => clampPosition(current, nextSize));
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, [target.mode]);
+  }, []);
 
   const onBarPointerDown = (event: ReactPointerEvent) => {
     if (event.button !== 0) {
@@ -348,13 +299,6 @@ export function PluginPageOverlay({
       if (!d || d.__pluginOverlay !== "drag") {
         return;
       }
-      if (d.type === "close") {
-        onClose();
-        return;
-      }
-      if (isStageSurface) {
-        return;
-      }
       if (d.type === "start") {
         dragBase.current = posRef.current;
       } else if (d.type === "move" && dragBase.current) {
@@ -371,53 +315,23 @@ export function PluginPageOverlay({
         );
       } else if (d.type === "end") {
         dragBase.current = null;
+      } else if (d.type === "close") {
+        onClose();
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [isStageSurface, onClose, size]);
+  }, [onClose, size]);
 
-  const stageClass = isStageSurface
-    ? inlineStage
-      ? " plugin-overlay--stage plugin-overlay--stage-embedded"
-      : " plugin-overlay--stage"
-    : "";
-
-  const overlayNode = (
+  return createPortal(
     <section
       aria-label={page?.title || target.pageId}
-      className={`plugin-overlay${stageClass}`}
+      className="plugin-overlay"
       data-chat-stage-hitbox="true"
       data-plugin-page-overlay="true"
       role="dialog"
-      style={isStageSurface ? undefined : { height: size.height, left: pos.x, top: pos.y, width: size.width }}
+      style={{ height: size.height, left: pos.x, top: pos.y, width: size.width }}
     >
-      {isStageSurface ? (
-        <header className="plugin-overlay__stage-bar">
-          <span className="plugin-overlay__stage-title">{page?.title || target.pageId}</span>
-          <div className="plugin-overlay__stage-actions">
-            <button
-              className="plugin-overlay__stage-btn"
-              onClick={() => {
-                const nextSize = viewportSize(target.mode);
-                setSize(nextSize);
-                setPos(initialPosition(nextSize));
-                setFloatingOverride(true);
-              }}
-              type="button"
-            >
-              {t("plugin.stage.float")}
-            </button>
-            <button
-              className="plugin-overlay__stage-btn plugin-overlay__stage-btn--close"
-              onClick={onClose}
-              type="button"
-            >
-              {t("plugin.stage.returnToStage")}
-            </button>
-          </div>
-        </header>
-      ) : null}
       {page ? (
         <iframe
           className="plugin-overlay__frame"
@@ -429,7 +343,6 @@ export function PluginPageOverlay({
             frameLoadedRef.current = true;
             postPresentation();
             postBehaviorState();
-            postStageMedia();
             flushPendingBehaviorEvents();
           }}
         />
@@ -438,46 +351,19 @@ export function PluginPageOverlay({
           {t(pageError ? "plugin.loadError.unavailable" : "plugin.detail.loading")}
         </div>
       )}
-      {!isStageSurface ? (
-        target.mode === "stage" ? (
-          <div className="plugin-overlay__footer">
-            <button
-              aria-label={t("common.close")}
-              className="plugin-overlay__bar"
-              onClick={onBarClick}
-              onPointerCancel={finishBarPointerDrag}
-              onPointerDown={onBarPointerDown}
-              onPointerMove={onBarPointerMove}
-              onPointerUp={finishBarPointerDrag}
-              type="button"
-            >
-              <span aria-hidden className="plugin-overlay__grip" />
-            </button>
-            <button
-              className="plugin-overlay__stage-btn plugin-overlay__expand-btn"
-              onClick={() => setFloatingOverride(false)}
-              type="button"
-            >
-              {t("plugin.stage.expand")}
-            </button>
-          </div>
-        ) : (
-          <button
-            aria-label={t("common.close")}
-            className="plugin-overlay__bar"
-            onClick={onBarClick}
-            onPointerCancel={finishBarPointerDrag}
-            onPointerDown={onBarPointerDown}
-            onPointerMove={onBarPointerMove}
-            onPointerUp={finishBarPointerDrag}
-            type="button"
-          >
-            <span aria-hidden className="plugin-overlay__grip" />
-          </button>
-        )
-      ) : null}
-    </section>
+      <button
+        aria-label={t("common.close")}
+        className="plugin-overlay__bar"
+        onClick={onBarClick}
+        onPointerCancel={finishBarPointerDrag}
+        onPointerDown={onBarPointerDown}
+        onPointerMove={onBarPointerMove}
+        onPointerUp={finishBarPointerDrag}
+        type="button"
+      >
+        <span aria-hidden className="plugin-overlay__grip" />
+      </button>
+    </section>,
+    document.body,
   );
-
-  return inlineStage ? overlayNode : createPortal(overlayNode, document.body);
 }
