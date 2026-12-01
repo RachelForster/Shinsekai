@@ -130,3 +130,78 @@ def test_desktop_only_modules_declare_the_marker() -> None:
         "Desktop-only modules must self-declare `__desktop_only__ = True`: "
         f"{missing}"
     )
+
+
+PROJECT_ROOTS = frozenset(
+    {
+        "ai",
+        "application",
+        "config",
+        "core",
+        "frontend_bridge_core",
+        "i18n",
+        "live",
+        "plugin_system",
+        "sdk",
+        "tools",
+    }
+)
+
+
+def _module_level_module_paths(source: Path) -> set[str]:
+    """Return module paths (not imported symbols) from module-level statements."""
+    tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+    paths: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            paths.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            paths.add(node.module)
+    return paths
+
+
+def _resolve_module_file(module: str) -> Path | None:
+    relative = Path(*module.split("."))
+    for candidate in (relative.with_suffix(".py"), relative / "__init__.py"):
+        path = REPO_ROOT / candidate
+        if path.is_file():
+            return path
+    return None
+
+
+def test_mobile_core_import_closure_avoids_desktop_and_native() -> None:
+    """Walk the transitive module-level import closure of the mobile core.
+
+    Function-body (deferred) imports are excluded, matching module-load time.
+    """
+    native: set[str] = set()
+    desktop: set[str] = set()
+    seen: set[Path] = set()
+    stack = [REPO_ROOT / relative for relative in MOBILE_CORE_FILES]
+
+    while stack:
+        source = stack.pop()
+        if source in seen:
+            continue
+        seen.add(source)
+        text = source.read_text(encoding="utf-8")
+        if "__desktop_only__ = True" in text:
+            desktop.add(source.relative_to(REPO_ROOT).as_posix())
+        for imported in _module_level_module_paths(source):
+            root = imported.partition(".")[0]
+            if root not in PROJECT_ROOTS:
+                if root in DESKTOP_ONLY_NATIVE_PACKAGES:
+                    native.add(root)
+                continue
+            resolved = _resolve_module_file(imported)
+            if resolved is not None and resolved not in seen:
+                stack.append(resolved)
+
+    assert not desktop, (
+        "Mobile chat-runtime core import closure must not reach a "
+        f"`__desktop_only__` module: {sorted(desktop)}"
+    )
+    assert not native, (
+        "Mobile chat-runtime core import closure must not reach desktop-native "
+        f"packages: {sorted(native)}"
+    )
