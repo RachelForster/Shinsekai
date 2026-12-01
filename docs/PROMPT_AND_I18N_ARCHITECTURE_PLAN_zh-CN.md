@@ -54,7 +54,7 @@
 1. **三套孤立字典并存 + 大量历史死词条**
    - Python [`i18n/locales/*.json`](../i18n/locales/) 仍保留 462 个非 `template_gen` 键值（对应旧桌面端 PySide/Qt `ui/` 窗口），其中约 95% 随着 `ui/` 退出已不再被调用；全仓库仅剩聊天运行态通知、命令行参数、工具确认与局部媒体忙碌提示等十余处调用 `tr()`。
    - 前端主字典 [`frontend/src/shared/i18n/messages.ts`](../frontend/src/shared/i18n/messages.ts) 按 12 个域切片且受 [`i18n.test.ts`](../frontend/src/test/shared/i18n/i18n.test.ts) 强校验，但存在两处体系外字典：
-     - [`frontend/src/features/onboarding/onboardingCopy.ts`](../frontend/src/features/onboarding/onboardingCopy.ts) 独立维护 489 行三语字典；
+     - `frontend/src/features/onboarding/onboardingCopy.ts` 独立维护 489 行三语字典；
      - [`frontend/src/app/shell/SidebarNav.tsx`](../frontend/src/app/shell/SidebarNav.tsx) 混用 `labelKey`、内联 `{ en, ja, zh_CN }`（L37）以及裸写中文 `"AI / 跨端配置"`（L288/L292）与 `"移动端底部导航"`（L308）。
 
 2. **新功能页面与跨端组件直接裸写中文**
@@ -250,7 +250,7 @@ ai/llm/template/
 ### 4.1 前端字典收敛与 4 项基础抽象升级
 
 1. **消灭体系外孤立字典**
-   - 将 [`frontend/src/features/onboarding/onboardingCopy.ts`](../frontend/src/features/onboarding/onboardingCopy.ts) 迁移至 `frontend/src/shared/i18n/messages/{zh_CN,en,ja}/onboarding.ts` 并入 `MessageKey` 体系，删除独立字典文件；
+   - 将 `frontend/src/features/onboarding/onboardingCopy.ts` 迁移至 `frontend/src/shared/i18n/messages/{zh_CN,en,ja}/onboarding.ts` 并入 `MessageKey` 体系，删除独立字典文件；
    - 清理 [`SidebarNav.tsx`](../frontend/src/app/shell/SidebarNav.tsx) 中的内联 `Record<FrontendLanguage, string>` 与裸写中文，统一使用 `labelKey: MessageKey`。
 
 2. **表单 Schema 驱动层（`FormFieldSchema` / `SchemaDrivenForm`）**

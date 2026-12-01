@@ -31,7 +31,7 @@ Shinsekai 提供一个独立的 Agent 助手，负责功能介绍、问题诊断
 | [角色用例](../application/characters/management.py) | Agent 创建和修改人物的统一业务入口 |
 | [日志诊断](../application/diagnostics/logs.py) 与 [日志脱敏](../sdk/logging/redaction.py) | 复用日志定位及脱敏能力；工具返回前仍需对实际输出脱敏，不能假设历史日志都已经处理 |
 | [插件脚手架](../sdk/cli/scaffold.py) 与 [开发规范](PLUGIN_DEVELOPER_GUIDE.md) | 插件创作的模板与宿主契约 |
-| [聊天分支](../application/chat/history/branches.py) 与 [回合协调](../core/messaging/chat_turn_service.py) | 回传前校验分支和请求来源，在下一次模型调用前装配结果 |
+| [聊天历史状态](../application/chat/history/state.py) 与 [回合协调](../core/messaging/chat_turn_service.py) | 回传前校验分支和请求来源，在下一次模型调用前装配结果 |
 | [bridge 鉴权](../frontend_bridge_core/routes/http_handler.py) | 复用用户界面访问鉴权；角色进程另发限权凭据 |
 
 现有 [后台任务表](../application/runtime/tasks.py) 是进程内字典，适合当前短期后台操作。Agent 需要持久化会话、增量事件与结果回传，因此建立独立任务存储；通用任务面板可以展示其摘要，但不能形成两个状态所有者。
