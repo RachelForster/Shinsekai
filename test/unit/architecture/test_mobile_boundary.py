@@ -60,6 +60,7 @@ DESKTOP_ONLY_NATIVE_PACKAGES = frozenset(
         "pygame",
         "pyaudio",
         "sherpa_onnx",
+        "tiktoken",
         "torch",
         "transformers",
         "vosk",

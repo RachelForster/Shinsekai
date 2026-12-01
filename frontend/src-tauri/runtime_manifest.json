@@ -37,6 +37,12 @@
       "extends": "desktop-core",
       "requirements": "requirements-runtime-local-ai.txt"
     },
+    "mobile-ai": {
+      "extends": "desktop-core",
+      "imports": ["yaml", "pydantic", "requests", "openai", "opencc", "google.genai", "anthropic"],
+      "requirements": "requirements-runtime-mobile-ai.txt",
+      "bridge_check": true
+    },
     "full": {
       "extends": "desktop-core",
       "requirements": "requirements.txt"
