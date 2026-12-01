@@ -14,6 +14,7 @@ import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageViewport } from "../hooks/useStageViewport";
+import type { StageLayerDefinition } from "../layers/types";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
 import { limitChatStageSpritesToSlots } from "../state/sprites";
 import { initialChatStageState } from "./chatStageRouteState";
@@ -22,11 +23,17 @@ import { useChatStageComposerController } from "./useChatStageComposerController
 import { useChatStageDesktopWindowController } from "./useChatStageDesktopWindowController";
 import { useChatStageDialogPlaybackController } from "./useChatStageDialogPlaybackController";
 import { useChatStageHistoryReplayController } from "./useChatStageHistoryReplayController";
+import { useChatStageLayerComposition } from "./useChatStageLayerComposition";
 import { useChatStagePluginOverlayController } from "./useChatStagePluginOverlayController";
 import { useChatStageRuntimeConfigController } from "./useChatStageRuntimeConfigController";
 import { useChatStageScreenShareController } from "./useChatStageScreenShareController";
 
-export function useChatStagePageController() {
+export interface UseChatStagePageControllerOptions {
+  registeredExtraLayers?: readonly StageLayerDefinition[];
+}
+
+export function useChatStagePageController(options?: UseChatStagePageControllerOptions) {
+  const registeredExtraLayers = options?.registeredExtraLayers ?? [];
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -107,15 +114,39 @@ export function useChatStagePageController() {
 
   const miniAvatarActive =
     runtime.runtimeConfig.miniAvatarMode && !historyReplay.activeReplay && !state.replay && !remoteMobileAccess;
-  const transparentBackground = miniAvatarActive || !viewModel.backgroundPath;
-  const statsVisible = viewModel.stats.length > 0;
+
+  const {
+    handleLayerError,
+    layerManagerOpen,
+    managedPluginLayers,
+    modalBlocking,
+    nonBuiltinLayers,
+    opaqueFullSurface,
+    pluginStageEmbedded,
+    resolveCtx,
+    setLayerManagerOpen,
+    stageMedia,
+    statsVisible,
+  } = useChatStageLayerComposition({
+    activeReplay: historyReplay.activeReplay,
+    behavior: state.behavior,
+    miniAvatarActive,
+    pluginOverlay,
+    registeredExtraLayers,
+    replayState: state.replay,
+    sessionId: state.sessionId,
+    stageSprites,
+    viewModel,
+  });
+
+  const transparentBackground = miniAvatarActive || (!viewModel.backgroundPath && !opaqueFullSurface);
   const tokenUsageVisible = tokenUsageOpen && Boolean(viewModel.tokenUsageText);
   const modalOpen =
     historyReplay.activeReplay != null ||
     state.replay != null ||
     conversationEditorOpen ||
     novelDrawerOpen ||
-    pluginOverlay.overlayTarget != null ||
+    modalBlocking ||
     themePickerOpen ||
     toolbarConfigOpen ||
     screenShare.screenSettingsOpen ||
@@ -174,6 +205,7 @@ export function useChatStagePageController() {
     setThemePickerOpen(false);
     setTokenUsageOpen(false);
     setToolbarConfigOpen(false);
+    setLayerManagerOpen(false);
     setHistoryDialogOpen(false);
     setScreenSettingsOpen(false);
     setScreenSharePreflightOpen(false);
@@ -217,9 +249,15 @@ export function useChatStagePageController() {
     }
   }, [viewModel.tokenUsageText]);
 
+  useEffect(() => {
+    if (managedPluginLayers.length === 0) {
+      setLayerManagerOpen(false);
+    }
+  }, [managedPluginLayers.length]);
+
   useLayoutEffect(() => {
     const toolbar = dialogToolbarLayerRef.current;
-    const stage = toolbar?.parentElement;
+    const stage = composer.stageRef.current ?? toolbar?.closest<HTMLElement>(".chat-stage") ?? null;
     if (
       !toolbar ||
       !stage ||
@@ -247,6 +285,7 @@ export function useChatStagePageController() {
       stage.style.removeProperty("--chat-dialog-toolbar-clearance");
     };
   }, [
+    composer.stageRef,
     dialogSurfaceVisible,
     historyReplay.activeReplay,
     miniAvatarActive,
@@ -268,6 +307,8 @@ export function useChatStagePageController() {
     navigate(getRuntimeTarget() === "toy" ? "/settings/characters" : "/settings/templates");
   }, [navigate]);
 
+  const handleStageSurfaceChange = useCallback((_embedded: boolean) => undefined, []);
+
   return {
     attachments,
     commands,
@@ -275,6 +316,14 @@ export function useChatStagePageController() {
     desktop,
     dialogPlayback,
     historyReplay,
+    layers: {
+      handleLayerError,
+      layerManagerOpen,
+      managedPluginLayers,
+      nonBuiltinLayers,
+      resolveCtx,
+      setLayerManagerOpen,
+    },
     modals: {
       confirmClearHistory,
       conversationEditorOpen,
@@ -302,6 +351,7 @@ export function useChatStagePageController() {
       miniAvatarActive,
       modalOpen,
       openWorkspace,
+      pluginStageEmbedded,
       remoteMobileAccess,
       replayDisabled,
       stageSprites,

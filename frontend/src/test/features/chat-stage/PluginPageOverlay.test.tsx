@@ -256,4 +256,97 @@ describe("PluginPageOverlay", () => {
     );
     expect(postMessage).toHaveBeenCalledTimes(3);
   });
+
+  it("supports inline docked layer embedding and forwards stageMedia updates", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_API_BASE", "http://127.0.0.1:8787");
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200, writable: true });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800, writable: true });
+    const onFloatingChange = vi.fn();
+    const target: PluginPageTarget = {
+      mode: "layer",
+      pageId: "dashboard",
+      pluginId: "demo.plugin",
+      presentationId: "trial-2",
+    };
+
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <PluginPageOverlay
+          chrome="bar"
+          inlineStage
+          layerSlot="scene"
+          onClose={vi.fn()}
+          onLayerFloatingChange={onFloatingChange}
+          stageMedia={{
+            dialogVisible: true,
+            embedded: true,
+            inputVisible: true,
+            motions: { Nanami: { motion: "nod", seq: 3 } },
+            speaker: "Nanami",
+            sprites: [{ characterName: "Nanami", path: "/sprites/nanami_03.png" }],
+            status: "speaking",
+          }}
+          target={target}
+        />
+      </I18nProvider>,
+    );
+
+    const frame = (await screen.findByTitle("Dashboard")) as HTMLIFrameElement;
+    const stageDialog = screen.getByRole("dialog", { name: "Dashboard" });
+    expect(stageDialog).toHaveClass("plugin-overlay--docked");
+
+    const postMessage = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        __shinsekai: "plugin-page",
+        stage: expect.objectContaining({
+          embedded: true,
+          speaker: "Nanami",
+          sprites: [{ characterName: "Nanami", path: "/sprites/nanami_03.png" }],
+        }),
+        type: "stage.media",
+      }),
+      "http://127.0.0.1:8787",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Float window" }));
+    expect(onFloatingChange).toHaveBeenLastCalledWith(true);
+    expect(stageDialog).not.toHaveClass("plugin-overlay--docked");
+    expect(stageDialog).toHaveStyle({ height: "540px", width: "720px" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    expect(onFloatingChange).toHaveBeenLastCalledWith(false);
+    expect(stageDialog).toHaveClass("plugin-overlay--docked");
+
+    rerender(
+      <I18nProvider language="en">
+        <PluginPageOverlay
+          chrome="bar"
+          inlineStage
+          layerSlot="scene"
+          onClose={vi.fn()}
+          onLayerFloatingChange={onFloatingChange}
+          stageMedia={{
+            dialogVisible: true,
+            embedded: false,
+            inputVisible: true,
+            motions: {},
+            speaker: "Nagito",
+            sprites: [],
+            status: "speaking",
+          }}
+          target={target}
+        />
+      </I18nProvider>,
+    );
+    expect(postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        __shinsekai: "plugin-page",
+        stage: expect.objectContaining({ speaker: "Nagito" }),
+        type: "stage.media",
+      }),
+      "http://127.0.0.1:8787",
+    );
+  });
 });

@@ -73,9 +73,10 @@ export function ChatStageModal({
       return;
     }
     const backdrop = backdropRef.current;
-    const siblings = backdrop?.parentElement
-      ? Array.from(backdrop.parentElement.children).filter((element) => element !== backdrop)
-      : [];
+    const ownerLayer = backdrop?.closest<HTMLElement>(".chat-stage__slot-layer") ?? null;
+    const container = ownerLayer?.parentElement ?? backdrop?.parentElement;
+    const activeNode = ownerLayer ?? backdrop;
+    const siblings = container ? Array.from(container.children).filter((element) => element !== activeNode) : [];
     const previousState = siblings
       .filter((element): element is HTMLElement => element instanceof HTMLElement)
       .map((element) => ({

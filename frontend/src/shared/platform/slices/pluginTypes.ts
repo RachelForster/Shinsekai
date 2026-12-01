@@ -1,12 +1,4 @@
-import type {
-  PluginSessionSetupMode,
-  PluginSessionSetupSpec,
-  PluginSetupBlockI18nEntry,
-  PluginSetupBlockId,
-  PluginSetupBlockRef,
-  PluginSetupCharacterConstraints,
-  PluginSetupDefaults,
-} from "./pluginSessionSetupTypes";
+import type { PluginSessionSetupSpec } from "./pluginSessionSetupTypes";
 
 export type {
   PluginSessionSetupMode,
@@ -22,14 +14,22 @@ import type {
   PluginActionRunContext,
   PluginSectionActionResult,
   PluginSectionContribution,
-  PluginSectionI18n,
-  PluginSectionPageId,
   PluginSectionQuery,
   PluginSectionSaveResult,
-  PluginSectionSlotId,
   PluginSidebarPageContribution,
-  PluginSidebarPageI18n,
 } from "./pluginExtensionTypes";
+
+import type { PluginStageLayerOptions } from "./pluginStageLayerTypes";
+
+export type {
+  PluginPagePresentation,
+  PluginStageLayerChrome,
+  PluginStageLayerDockAnchor,
+  PluginStageLayerOptions,
+  PluginStageLayerPointerMode,
+  PluginStageLayerRegion,
+  PluginStageLayerSlot,
+} from "./pluginStageLayerTypes";
 
 export type {
   PluginActionRunContext,
@@ -66,7 +66,7 @@ export type PluginSlotId =
   | "template-header-actions";
 
 export type PluginSlotContributionActionType = "callback" | "none" | "open-plugin-page";
-export type PluginSlotContributionPageMode = "navigate" | "overlay";
+export type PluginSlotContributionPageMode = "navigate" | "overlay" | "layer";
 export type PluginSlotContributionIcon =
   | "book"
   | "bot"
@@ -113,6 +113,7 @@ export interface PluginSlotContribution {
   pluginVersion: string;
   presentation: PluginSlotContributionPresentation;
   slot: PluginSlotId;
+  stageLayer?: PluginStageLayerOptions;
   title: string;
   variant: PluginSlotContributionVariant;
 }
@@ -272,14 +273,6 @@ export interface PluginSubmissionClipboardResult extends PluginSubmissionPayload
 export interface PluginUninstallResult {
   folderNote?: string;
   message: string;
-}
-
-export interface PluginPagePresentation {
-  mode: "overlay";
-  pageId: string;
-  payload: Record<string, unknown>;
-  pluginId: string;
-  presentationId: string;
 }
 
 export type McpTransport = "sse" | "stdio" | "streamable_http";

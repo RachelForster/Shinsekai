@@ -10,6 +10,7 @@ const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/medi
 const miniAvatarCss: string = readFileSync("src/features/chat-stage/styles/mini-avatar.css", "utf8");
 const optionsLayerCss: string = readFileSync("src/features/chat-stage/styles/options-layer.css", "utf8");
 const responsiveCss: string = readFileSync("src/features/chat-stage/styles/responsive.css", "utf8");
+const stageLayerHostCss: string = readFileSync("src/features/chat-stage/layers/StageLayerHost.css", "utf8");
 const themePickerCss: string = readFileSync("src/features/chat-stage/theme/chat-theme-picker.css", "utf8");
 
 describe("chat stage immersive styles", () => {
@@ -173,5 +174,17 @@ describe("chat stage immersive styles", () => {
     expect(layerBlock).toContain("overflow: hidden;");
     expect(framedSpriteBlock).toContain("overflow: visible;");
     expect(miniVisualBlock).toContain("overflow: hidden;");
+  });
+
+  it("restores pointer events on hitbox descendants and preserves dialog-hover toolbar reveal inside slot wrappers", () => {
+    expect(stageLayerHostCss).toMatch(
+      /:where\(\.chat-stage__slot-layer\[data-pointer-mode="hitbox"\]\s+\[data-chat-stage-hitbox="true"\]\)\s*\{\s*pointer-events:\s*auto;\s*\}/,
+    );
+    expect(stageLayerHostCss).toContain(
+      '.chat-stage[data-stage-layered="true"]:has(\n    > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-stack"] > .dialog-stack:hover\n  )\n  > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-toolbar"]\n  > .dialog-toolbar-layer[data-reveal="hover"]\n  .dialog-stage-controls {',
+    );
+    expect(stageLayerHostCss).toContain(
+      '.chat-stage[data-stage-layered="true"]:has(\n    > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-stack"] > .dialog-stack:hover\n  )\n  > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-toolbar"]\n  > .dialog-toolbar-layer[data-reveal="hover"]\n  .dialog-stage-controls__surface {',
+    );
   });
 });

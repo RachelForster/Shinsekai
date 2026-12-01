@@ -253,12 +253,17 @@ _HOST_BRIDGE_JS = r"""(function () {
   applyTheme(state.theme);
   applyLocale(state.language);
 
+  var lastStageMedia = null;
+  var lastLayerMeta = null;
+
   var listeners = {
     theme: new Set(),
     locale: new Set(),
     context: new Set(),
     behaviorState: new Set(),
     behaviorEvent: new Set(),
+    stageMedia: new Set(),
+    layerChange: new Set(),
     present: new Set(),
   };
 
@@ -268,6 +273,8 @@ _HOST_BRIDGE_JS = r"""(function () {
     if (opts && opts.immediate && set === listeners.theme) fn({ ...state.theme });
     if (opts && opts.immediate && set === listeners.locale) fn(state.language);
     if (opts && opts.immediate && set === listeners.context) fn({ ...state.context });
+    if (opts && opts.immediate && set === listeners.stageMedia && lastStageMedia) fn(lastStageMedia);
+    if (opts && opts.immediate && set === listeners.layerChange && lastLayerMeta) fn(lastLayerMeta);
     return function () { set.delete(fn); };
   }
 
@@ -319,6 +326,12 @@ _HOST_BRIDGE_JS = r"""(function () {
         listeners.behaviorState.forEach(function (fn) { fn(data.behavior ?? null); });
       } else if (data.type === "behavior.event") {
         listeners.behaviorEvent.forEach(function (fn) { fn(data); });
+      } else if (data.type === "stage.media") {
+        lastStageMedia = data.stage || null;
+        listeners.stageMedia.forEach(function (fn) { fn(lastStageMedia); });
+      } else if (data.type === "layer.change") {
+        lastLayerMeta = data.layer || null;
+        listeners.layerChange.forEach(function (fn) { fn(lastLayerMeta); });
       } else if (data.type === "present") {
         listeners.present.forEach(function (fn) { fn(data); });
       }
@@ -358,7 +371,29 @@ _HOST_BRIDGE_JS = r"""(function () {
     onContextChange: function (fn, opts) { return subscribe(listeners.context, fn, opts); },
     onBehaviorState: function (fn) { return subscribe(listeners.behaviorState, fn); },
     onBehaviorEvent: function (fn) { return subscribe(listeners.behaviorEvent, fn); },
+    onStageMedia: function (fn, opts) { return subscribe(listeners.stageMedia, fn, opts); },
+    onLayerChange: function (fn, opts) { return subscribe(listeners.layerChange, fn, opts); },
     onPresent: function (fn) { return subscribe(listeners.present, fn); },
+    setLayerInteractive: function (interactive) {
+      postToParent({
+        __shinsekai: "plugin-layer",
+        type: "setInteractive",
+        interactive: Boolean(interactive),
+      });
+    },
+    setLayerFloating: function (floating) {
+      postToParent({
+        __shinsekai: "plugin-layer",
+        type: "setFloating",
+        floating: Boolean(floating),
+      });
+    },
+    closeLayer: function () {
+      postToParent({
+        __shinsekai: "plugin-layer",
+        type: "close",
+      });
+    },
     reportHeight: reportHeight,
     requestRefresh: function (targets) {
       postToParent({

@@ -52,6 +52,7 @@ export function CgLayer({
   onExit,
   onSave,
   path,
+  renderMode = "both",
   saving = false,
   standaloneDesktopWindow = false,
 }: {
@@ -59,6 +60,7 @@ export function CgLayer({
   onExit?: () => void;
   onSave?: () => void;
   path?: string;
+  renderMode?: "both" | "controls" | "media";
   saving?: boolean;
   standaloneDesktopWindow?: boolean;
 }) {
@@ -66,10 +68,12 @@ export function CgLayer({
   const src = stageAssetUrl(path);
   return (
     <>
-      <div aria-hidden={hidden} className={layerClassName("chat-stage__cg", hidden)} hidden={hidden}>
-        {src ? <VisualMedia active={!hidden} alt="" onError={hideBrokenStageAsset} src={src} /> : null}
-      </div>
-      {!hidden && (onSave || onExit) ? (
+      {renderMode !== "controls" ? (
+        <div aria-hidden={hidden} className={layerClassName("chat-stage__cg", hidden)} hidden={hidden}>
+          {src ? <VisualMedia active={!hidden} alt="" onError={hideBrokenStageAsset} src={src} /> : null}
+        </div>
+      ) : null}
+      {renderMode !== "media" && !hidden && (onSave || onExit) ? (
         <div
           aria-label={t("chat.cg.controlsLabel")}
           className="chat-stage__cg-controls"

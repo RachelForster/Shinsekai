@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sdk.lang import SUPPORTED_LANGS, LocaleCode
 from sdk.host.path_utils import resolve_regular_path, safe_child_path
+from sdk.stage_layers import extract_stage_layer_options
 
 if TYPE_CHECKING:
     from sdk.types import FrontendChatUIContribution, FrontendConfigAction, FrontendPageContribution
@@ -229,6 +230,7 @@ def validate_frontend_action_contribution(
             label="FrontendChatUIContribution.page_id",
             max_len=max_id_len,
         )
+        extract_stage_layer_options(contribution.action, strict=True)
     return replace(contribution, contribution_id=clean_id)
 
 
