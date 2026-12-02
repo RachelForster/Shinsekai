@@ -13,7 +13,11 @@ from ai.llm.template.integrations.localization import (
     resolve_template_locale,
 )
 from application.chat.build_effect_context import build_effect_context
-from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID, DialogFormatPromptContext
+from sdk.adapters.dialog_format import (
+    DEFAULT_DIALOG_FORMAT_ID,
+    DialogFormatPromptContext,
+    DialogStreamParser,
+)
 from sdk.asset_tags import tag_contents
 from sdk.host.voice_lang import VOICE_LANG_AUTO
 from sdk.lang import normalize_lang
@@ -413,6 +417,39 @@ def build_session_presentation_profile(
     )
 
 
+def _resolve_dialog_format_id(
+    *,
+    format_id: str | None = None,
+    runtime_components: Any = None,
+    app_runtime: Any = None,
+    capability: Any = None,
+) -> str:
+    if format_id:
+        return str(format_id).strip().lower()
+    return resolve_presentation_settings(
+        runtime_components=runtime_components,
+        app_runtime=app_runtime,
+        capability=capability,
+    )[0]
+
+
+def create_runtime_dialog_stream_parser(
+    *,
+    format_id: str | None = None,
+    runtime_components: Any = None,
+    app_runtime: Any = None,
+    capability: Any = None,
+) -> DialogStreamParser:
+    """Create a stateful incremental parser for the session's dialog output format."""
+    resolved_id = _resolve_dialog_format_id(
+        format_id=format_id,
+        runtime_components=runtime_components,
+        app_runtime=app_runtime,
+        capability=capability,
+    )
+    return resolve_dialog_format(resolved_id).create_stream_parser()
+
+
 def parse_runtime_dialog_output(
     raw_text: str,
     *,
@@ -422,20 +459,18 @@ def parse_runtime_dialog_output(
     capability: Any = None,
 ) -> tuple[LLMDialogMessage, ...]:
     """Parse raw LLM output using the host's configured dialog format parser."""
-    resolved_id = (
-        str(format_id).strip().lower()
-        if format_id
-        else resolve_presentation_settings(
-            runtime_components=runtime_components,
-            app_runtime=app_runtime,
-            capability=capability,
-        )[0]
+    resolved_id = _resolve_dialog_format_id(
+        format_id=format_id,
+        runtime_components=runtime_components,
+        app_runtime=app_runtime,
+        capability=capability,
     )
     return tuple(parse_dialog_content(str(raw_text or ""), format_id=resolved_id))
 
 
 __all__ = [
     "build_session_presentation_profile",
+    "create_runtime_dialog_stream_parser",
     "extract_background_media_view",
     "extract_character_tags",
     "list_background_media_views",

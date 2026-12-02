@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from sdk.messages import LLMDialogMessage
 
 
 @dataclass(frozen=True)
@@ -53,8 +58,30 @@ class SessionPresentationProfile:
     enabled_features: tuple[str, ...] = ()
 
 
+class DialogStreamSession(Protocol):
+    """Turn-scoped dialog streaming sink ensuring cancellation and completion cleanup."""
+
+    def is_cancelled(self) -> bool: ...
+
+    @property
+    def delivered_count(self) -> int: ...
+
+    def deliver(
+        self, dialog: LLMDialogMessage | Mapping[str, Any]
+    ) -> LLMDialogMessage | None: ...
+
+    def deliver_many(
+        self, dialogs: Sequence[LLMDialogMessage | Mapping[str, Any]]
+    ) -> int: ...
+
+    def __enter__(self) -> DialogStreamSession: ...
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None: ...
+
+
 __all__ = [
     "BackgroundMediaView",
+    "DialogStreamSession",
     "EffectGroupView",
     "EffectItemView",
     "SessionPresentationProfile",

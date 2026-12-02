@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
+from sdk.adapters.dialog_format import DialogStreamParser
 from sdk.casting import CastingMap
 from sdk.hooks import BeforeCompactContext
 from sdk.messages import LLMDialogMessage
@@ -16,6 +17,7 @@ from sdk.session_behavior_commands import (
 )
 from sdk.session_presentation import (
     BackgroundMediaView,
+    DialogStreamSession,
     EffectGroupView,
     EffectItemView,
     SessionPresentationProfile,
@@ -166,6 +168,17 @@ class SessionRuntimePort(Protocol):
         extra_params: Mapping[str, Any] | None = None,
     ) -> str: ...
 
+    def stream_llm(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        *,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        model: str | None = None,
+        extra_params: Mapping[str, Any] | None = None,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> Iterator[str]: ...
+
     def list_characters(self) -> tuple[CharacterSummaryView, ...]: ...
 
     def get_background_info(
@@ -227,6 +240,14 @@ class SessionRuntimePort(Protocol):
         *,
         format_id: str | None = None,
     ) -> tuple[LLMDialogMessage, ...]: ...
+
+    def create_dialog_stream_parser(
+        self,
+        *,
+        format_id: str | None = None,
+    ) -> DialogStreamParser: ...
+
+    def open_dialog_stream(self) -> DialogStreamSession: ...
 
 
 @dataclass(frozen=True)
@@ -408,6 +429,7 @@ __all__ = [
     "CharacterSummaryView",
     "CommandIdempotencyCache",
     "CommandResolution",
+    "DialogStreamSession",
     "EffectGroupView",
     "EffectItemView",
     "InteractionPolicy",

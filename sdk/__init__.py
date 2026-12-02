@@ -93,6 +93,7 @@ __all__ = [
     "DialogOutputFormat",
     "DialogPlayerHintContext",
     "DialogStreamParser",
+    "DialogStreamSession",
     "EffectGroupView",
     "EffectItemView",
     "clear_shutdown_hooks",
@@ -395,6 +396,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     # ── casting & session behavior ──
     "BackgroundMediaView": ("sdk.session_presentation", "BackgroundMediaView"),
     "CastBinding": ("sdk.casting", "CastBinding"),
+    "DialogStreamSession": ("sdk.session_presentation", "DialogStreamSession"),
     "EffectGroupView": ("sdk.session_presentation", "EffectGroupView"),
     "EffectItemView": ("sdk.session_presentation", "EffectItemView"),
     "CastingMap": ("sdk.casting", "CastingMap"),

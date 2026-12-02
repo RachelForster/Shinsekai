@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
-import inspect
+from collections.abc import Callable, Iterator, Mapping, Sequence
 import threading
 from typing import Any
 import uuid
 
 from ai.llm.adapter_factory import LLMAdapterFactory
-from ai.llm.adapters.common import filter_adapter_chat_params
+from application.session_behavior.llm_client import (
+    complete_runtime_llm,
+    stream_runtime_llm,
+)
 from application.session_behavior.presentation_profile import (
     build_session_presentation_profile,
+    create_runtime_dialog_stream_parser,
     extract_character_tags,
     list_background_media_views,
     list_effect_group_views,
@@ -19,6 +22,7 @@ from application.session_behavior.presentation_profile import (
     resolve_active_background_view,
 )
 from core.chat_history.identity import DialogIdentities
+from sdk.adapters.dialog_format import DialogStreamParser
 from sdk.frontend_ui import _controller_for_plugin
 from sdk.messages import LLMDialogMessage
 from sdk.session_behavior import (
@@ -26,74 +30,94 @@ from sdk.session_behavior import (
     BehaviorStateEnvelope,
     BehaviorTransition,
     CharacterSummaryView,
+    DialogStreamSession,
     EffectGroupView,
     SessionPresentationProfile,
 )
 
 
-def _adapter_accepts_response_format(adapter: Any) -> bool:
-    chat_fn = getattr(adapter, "chat", None)
-    if not callable(chat_fn):
-        return False
-    try:
-        sig = inspect.signature(chat_fn)
-    except (TypeError, ValueError):
-        return False
-    return any(
-        name == "response_format" or param.kind == inspect.Parameter.VAR_KEYWORD
-        for name, param in sig.parameters.items()
-    )
+class _HostDialogStreamSession:
+    """Turn-scoped dialog stream sink wrapping ChatTurnService lifecycle and queue delivery."""
 
+    def __init__(self, *, plugin_id: str, queue: Any, chat_turn_service: Any) -> None:
+        if queue is None:
+            raise RuntimeError("Dialog delivery queue is unavailable.")
+        self._plugin_id = plugin_id
+        self._queue = queue
+        self._chat_turn_service = chat_turn_service
+        self._lock = threading.Lock()
+        self._identities = DialogIdentities(f"plugin:{plugin_id}:{uuid.uuid4().hex}")
+        self._owned_turn: Any = None
+        self._turn_handle: Any = None
+        self._turn_id: int | None = None
+        self._delivered = 0
 
-def _extract_chat_completion_text(adapter: Any, response: Any) -> str:
-    if response is None:
-        return ""
-    if isinstance(response, str):
-        return response
-    if isinstance(response, Iterator):
-        parts: list[str] = []
-        iter_stream = getattr(adapter, "iter_response_stream", None)
-        if callable(iter_stream):
-            for delta in iter_stream(response, cancelled=lambda: False):
-                piece = getattr(delta, "content", None)
-                if piece:
-                    parts.append(str(piece))
-            return "".join(parts)
-        for chunk in response:
-            if isinstance(chunk, str):
-                parts.append(chunk)
-            else:
-                parts.append(str(getattr(chunk, "content", "") or ""))
-        return "".join(parts)
-    decode = getattr(adapter, "decode_response", None)
-    if callable(decode):
-        try:
-            decoded = decode(response)
-            content = getattr(decoded, "content", None)
-            if isinstance(content, str):
-                return content
-        except (AttributeError, IndexError, KeyError, TypeError):
-            pass
-    text = getattr(response, "text", None)
-    if isinstance(text, str):
-        return text
-    content = getattr(response, "content", None)
-    if isinstance(content, str):
-        return content
-    if isinstance(content, (list, tuple)):
-        return "".join(
-            block_text
-            for block in content
-            if isinstance((block_text := getattr(block, "text", None)), str)
-        )
-    choices = getattr(response, "choices", None)
-    if choices:
-        message = getattr(choices[0], "message", None)
-        if message is not None:
-            msg_content = getattr(message, "content", None)
-            if isinstance(msg_content, str):
-                return msg_content
-    return ""
+    def __enter__(self) -> _HostDialogStreamSession:
+        turn_service = self._chat_turn_service
+        if (
+            turn_service is not None
+            and hasattr(turn_service, "is_active")
+            and not turn_service.is_active()
+        ):
+            self._owned_turn = turn_service.begin_turn()
+            self._turn_handle = self._owned_turn
+            self._turn_id = getattr(self._owned_turn, "id", None)
+        elif turn_service is not None:
+            current_fn = getattr(turn_service, "current_turn", None)
+            self._turn_handle = current_fn() if callable(current_fn) else None
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        del exc_type, exc, tb
+        if self._owned_turn is not None and self._chat_turn_service is not None:
+            self._chat_turn_service.mark_generation_complete(self._owned_turn)
+            if self._delivered == 0:
+                self._chat_turn_service.mark_idle(self._owned_turn)
+
+    def is_cancelled(self) -> bool:
+        handle = self._turn_handle
+        if handle is None:
+            return False
+        check = getattr(handle, "is_cancelled", None)
+        return bool(check()) if callable(check) else False
+
+    @property
+    def delivered_count(self) -> int:
+        with self._lock:
+            return self._delivered
+
+    def deliver(
+        self, dialog: LLMDialogMessage | Mapping[str, Any]
+    ) -> LLMDialogMessage | None:
+        if isinstance(dialog, LLMDialogMessage):
+            parsed = dialog
+        elif isinstance(dialog, Mapping):
+            parsed = LLMDialogMessage.model_validate(dict(dialog))
+        else:
+            raise TypeError(
+                "deliver_dialogs entries must be LLMDialogMessage or mapping objects"
+            )
+        if self.is_cancelled():
+            return None
+        with self._lock:
+            if self.is_cancelled():
+                return None
+            dialog_id = self._identities.next(parsed.model_dump(by_alias=True))
+            msg = parsed.model_copy(
+                update={"turn_id": self._turn_id, "dialog_id": dialog_id}
+            )
+            self._queue.put(msg)
+            self._delivered += 1
+            return msg
+
+    def deliver_many(
+        self, dialogs: Sequence[LLMDialogMessage | Mapping[str, Any]]
+    ) -> int:
+        delivered = 0
+        for item in dialogs:
+            if self.deliver(item) is not None:
+                delivered += 1
+        return delivered
 
 
 class HostSessionRuntimePort:
@@ -127,45 +151,37 @@ class HostSessionRuntimePort:
         extra_params: Mapping[str, Any] | None = None,
     ) -> str:
         """Execute an isolated stateless LLM completion using host credentials."""
-        llm_provider, default_model, base_url, api_key = (
-            self._config.get_llm_api_config()
+        return complete_runtime_llm(
+            config=self._config,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            model=model,
+            extra_params=extra_params,
+            adapter_factory=LLMAdapterFactory,
         )
-        if not llm_provider:
-            raise RuntimeError("No language model provider is configured.")
 
-        resolved_model = str(model or default_model or "")
-        adapter = LLMAdapterFactory.create_adapter(
-            **self._config.merged_llm_factory_kwargs(
-                llm_provider,
-                {
-                    "llm_provider": llm_provider,
-                    "api_key": api_key,
-                    "base_url": base_url,
-                    "model": resolved_model,
-                },
-            )
+    def stream_llm(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        *,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        model: str | None = None,
+        extra_params: Mapping[str, Any] | None = None,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> Iterator[str]:
+        """Execute an isolated streaming LLM completion using host credentials."""
+        return stream_runtime_llm(
+            config=self._config,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            model=model,
+            extra_params=extra_params,
+            cancelled=cancelled,
+            adapter_factory=LLMAdapterFactory,
         )
-        api_config = getattr(getattr(self._config, "config", None), "api_config", None)
-        raw_params: dict[str, Any] = {}
-        if extra_params:
-            raw_params.update(dict(extra_params))
-        raw_response_format = raw_params.pop("response_format", None)
-        if temperature is not None:
-            raw_params["temperature"] = float(temperature)
-        elif api_config is not None and hasattr(api_config, "temperature"):
-            raw_params.setdefault("temperature", float(api_config.temperature))
-        if max_tokens is not None:
-            raw_params["max_tokens"] = int(max_tokens)
-
-        filtered = filter_adapter_chat_params(adapter, raw_params)
-        if (
-            isinstance(raw_response_format, Mapping)
-            and _adapter_accepts_response_format(adapter)
-        ):
-            filtered["response_format"] = dict(raw_response_format)
-        payload_messages = [dict(message) for message in messages]
-        response = adapter.chat(payload_messages, stream=False, **filtered)
-        return _extract_chat_completion_text(adapter, response)
 
     def list_characters(self) -> tuple[CharacterSummaryView, ...]:
         """Return read-only character metadata views without exposing secrets."""
@@ -278,6 +294,19 @@ class HostSessionRuntimePort:
             capability=self._capability,
         )
 
+    def create_dialog_stream_parser(
+        self,
+        *,
+        format_id: str | None = None,
+    ) -> DialogStreamParser:
+        """Create an incremental parser for the configured session dialog format."""
+        return create_runtime_dialog_stream_parser(
+            format_id=format_id,
+            runtime_components=self._runtime_components,
+            app_runtime=self._app_runtime,
+            capability=self._capability,
+        )
+
     def _resolve_dialog_queue(self) -> Any | None:
         direct = getattr(self._runtime_components, "dialog_queue", None)
         if direct is not None:
@@ -296,6 +325,14 @@ class HostSessionRuntimePort:
             return getattr(self._app_runtime, "dialog_queue", None)
         return None
 
+    def open_dialog_stream(self) -> DialogStreamSession:
+        """Open a turn-scoped sink for incrementally delivering parsed dialogs."""
+        return _HostDialogStreamSession(
+            plugin_id=self._plugin_id,
+            queue=self._resolve_dialog_queue(),
+            chat_turn_service=getattr(self._app_runtime, "chat_turn_service", None),
+        )
+
     def deliver_dialogs(
         self,
         dialogs: Sequence[LLMDialogMessage | Mapping[str, Any]],
@@ -305,40 +342,10 @@ class HostSessionRuntimePort:
         if queue is None:
             raise RuntimeError("Dialog delivery queue is unavailable.")
         items = list(dialogs)
-        chat_turn_service = getattr(self._app_runtime, "chat_turn_service", None)
-        turn = None
-        if (
-            items
-            and chat_turn_service is not None
-            and hasattr(chat_turn_service, "is_active")
-            and not chat_turn_service.is_active()
-        ):
-            turn = chat_turn_service.begin_turn()
-        turn_id = getattr(turn, "id", None) if turn is not None else None
-        identities = DialogIdentities(f"plugin:{self._plugin_id}:{uuid.uuid4().hex}")
-        delivered = 0
-        try:
-            for item in items:
-                if isinstance(item, LLMDialogMessage):
-                    parsed = item
-                elif isinstance(item, Mapping):
-                    parsed = LLMDialogMessage.model_validate(dict(item))
-                else:
-                    raise TypeError(
-                        "deliver_dialogs entries must be LLMDialogMessage or mapping objects"
-                    )
-                dialog_id = identities.next(parsed.model_dump(by_alias=True))
-                msg = parsed.model_copy(
-                    update={"turn_id": turn_id, "dialog_id": dialog_id}
-                )
-                queue.put(msg)
-                delivered += 1
-        finally:
-            if turn is not None and chat_turn_service is not None:
-                chat_turn_service.mark_generation_complete(turn)
-                if delivered == 0:
-                    chat_turn_service.mark_idle(turn)
-        return delivered
+        if not items:
+            return 0
+        with self.open_dialog_stream() as stream:
+            return stream.deliver_many(items)
 
     def commit_async_transition(
         self,
