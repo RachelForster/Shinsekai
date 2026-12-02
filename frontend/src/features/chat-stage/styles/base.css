@@ -284,3 +284,47 @@ body[data-chat-stage-transparent="true"] #root {
     radial-gradient(125% 105% at 50% 48%, transparent 58%, rgba(0, 0, 0, 0.24) 100%),
     linear-gradient(180deg, rgba(8, 6, 4, 0.36), transparent 15%);
 }
+
+.chat-stage-window {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100svh;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] {
+  --desktop-titlebar-height: 38px;
+
+  display: grid;
+  grid-template-rows: var(--desktop-titlebar-height) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] > .chat-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat-stage-window__topbar {
+  height: var(--desktop-titlebar-height, 38px);
+}
+
+.chat-stage-window > .desktop-resize-handles {
+  z-index: 120;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] .desktop-resize-handle--n {
+  right: 6px;
+  left: 6px;
+  height: 5px;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] .desktop-resize-handle--ne,
+.chat-stage-window[data-window-topbar-visible="true"] .desktop-resize-handle--nw {
+  width: 6px;
+  height: 6px;
+}
