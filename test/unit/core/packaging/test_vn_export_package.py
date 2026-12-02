@@ -300,3 +300,12 @@ def test_publish_directory_recovers_backups_with_glob_metacharacters(
     _publish_directory(stage_good, out_dir)
     assert (out_dir / "index.html").is_file()
     assert not any(p.name.startswith(".vn_out[ch1].bak.") for p in tmp_path.iterdir())
+
+
+def test_vn_export_media_annotations_resolve_at_runtime() -> None:
+    import typing
+
+    from core.packaging import vn_export_media
+
+    hints = typing.get_type_hints(vn_export_media.is_static_sprite)
+    assert "sprite" in hints

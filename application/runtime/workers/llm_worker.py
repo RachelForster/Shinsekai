@@ -5,7 +5,6 @@ from queue import Queue
 from uuid import uuid4
 
 from ai.llm.template.integrations.localization import resolve_template_locale
-from ai.vision.service import ChatVisionService
 from application.chat.capabilities import (
     TurnAdmissionRequest,
     get_turn_context_pipeline,
@@ -63,7 +62,7 @@ class LLMWorker(ThreadDagNode):
         super().__init__(name, parent=parent)
         self._app_inited = False
         self.config_manager = None
-        self.chat_vision_service = ChatVisionService()
+        self.chat_vision_service = None
         self.user_input_queue = input_queue
         self.dialog_queue = output_queue
         if input_queue is not None:
@@ -114,6 +113,10 @@ class LLMWorker(ThreadDagNode):
                     or getattr(rt, "config_manager", None)
                     or getattr(rt, "config", None)
                 )
+                if self.chat_vision_service is None:
+                    from ai.vision.service import ChatVisionService
+
+                    self.chat_vision_service = ChatVisionService()
                 prepared_input = self.chat_vision_service.prepare(
                     message.text,
                     attachments,

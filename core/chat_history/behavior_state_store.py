@@ -79,7 +79,7 @@ class BehaviorStateStore:
         else:
             self._session_dir = None
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 ensure_behavior_state_schema(conn)
                 conn.commit()
 
@@ -102,14 +102,14 @@ class BehaviorStateStore:
         return row_to_behavior_snapshot(row) if row is not None else None
 
     def get_latest_state(self, branch_id: str = "main") -> BehaviorStateSnapshot | None:
-        with self._session_store._store._borrow_conn() as conn:
+        with self._session_store._pool._borrow_conn() as conn:
             return self._get_latest_conn(conn, branch_id)
 
     def get_state_at_or_before(
         self, branch_id: str, turn_seq: int
     ) -> BehaviorStateSnapshot | None:
         b = normalize_branch_id(branch_id)
-        with self._session_store._store._borrow_conn() as conn:
+        with self._session_store._pool._borrow_conn() as conn:
             row = conn.execute(
                 "SELECT branch_id, turn_seq, behavior_id, state_version, state_json, created_at_ms "
                 "FROM session_state_snapshots "
@@ -135,7 +135,7 @@ class BehaviorStateStore:
         state_copy = copy.deepcopy(dict(state))
         state_json = json.dumps(state_copy, ensure_ascii=False, separators=(",", ":"))
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 existing = self._get_latest_conn(conn, b)
                 if existing is not None:
                     if existing.behavior_id != bid:
@@ -180,7 +180,7 @@ class BehaviorStateStore:
         jpath = self.journal_path
 
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 latest = self._get_latest_conn(conn, b)
                 actual_ver = latest.state_version if latest is not None else None
                 if latest is None or actual_ver != int(expected_state_version):
@@ -316,7 +316,7 @@ class BehaviorStateStore:
         if src == dst:
             return self.get_latest_state(dst)
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 with _immediate_tx(conn):
                     conn.execute("DELETE FROM session_state_snapshots WHERE branch_id = ?", (dst,))
                     sql = (
@@ -341,7 +341,7 @@ class BehaviorStateStore:
         if old_b == new_b:
             return 0
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 with _immediate_tx(conn):
                     cur = conn.execute(
                         "UPDATE session_state_snapshots SET branch_id = ? WHERE branch_id = ?",
@@ -353,7 +353,7 @@ class BehaviorStateStore:
         b = normalize_branch_id(branch_id)
         cutoff = max(0, int(turn_seq))
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 with _immediate_tx(conn):
                     if cutoff == 0:
                         conn.execute(
@@ -373,7 +373,7 @@ class BehaviorStateStore:
     ) -> BehaviorStateSnapshot | None:
         b = normalize_branch_id(branch_id)
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 with _immediate_tx(conn):
                     if preserve_initial:
                         conn.execute(
@@ -402,7 +402,7 @@ class BehaviorStateStore:
 
         b = normalize_branch_id(record.branch_id)
         with self._session_store._write_lock:
-            with self._session_store._store._borrow_conn() as conn:
+            with self._session_store._pool._borrow_conn() as conn:
                 latest = self._get_latest_conn(conn, b)
                 if latest is not None and latest.state_version >= record.next_state_version:
                     jpath.unlink(missing_ok=True)
