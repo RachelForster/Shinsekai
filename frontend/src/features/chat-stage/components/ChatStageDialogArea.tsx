@@ -59,7 +59,7 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
       hideCloseButton={desktop.standaloneDesktopWindow}
       longPressTalk={runtime.runtimeConfig.longPressTalk}
       locked={modals.dialogControlsLocked}
-      memoryMode={state.memoryMode}
+      memoryMode={stage.standalone ? undefined : state.memoryMode}
       onAutoChange={runtime.setAuto}
       onBgmVolumeChange={runtime.updateBgmVolume}
       onEffectVolumeChange={runtime.updateEffectVolume}

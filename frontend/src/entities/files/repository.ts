@@ -27,6 +27,14 @@ export function browseFiles(options?: { path?: string; showHidden?: boolean }): 
   return getPlatform().files.browse(options);
 }
 
+export function stageUploadedFiles(files: File[]): Promise<string[]> {
+  const stageUploads = getPlatform().files.stageUploads;
+  if (stageUploads) {
+    return stageUploads(files);
+  }
+  return Promise.reject(new Error("File upload staging is not available on this platform."));
+}
+
 export function openT2iWorkflowFolder(): Promise<{ path: string }> {
   return getPlatform().files.openT2iWorkflowFolder();
 }

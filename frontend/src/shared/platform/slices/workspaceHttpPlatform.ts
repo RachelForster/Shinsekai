@@ -207,7 +207,7 @@ export function createEffectsHttpPlatform(transport: HttpTransport): EffectsPlat
 }
 
 export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform {
-  const { bridgeUrl, requestJson } = transport;
+  const { bridgeUrl, requestJson, uploadFiles } = transport;
 
   return {
     openT2iWorkflowFolder() {
@@ -218,6 +218,10 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
         body: JSON.stringify(options ?? {}),
         method: "POST",
       });
+    },
+    async stageUploads(files) {
+      const response = await uploadFiles<{ paths: string[] }>("/api/files/stage-upload", files);
+      return response.paths;
     },
     fileUrl(path) {
       if (!path) {

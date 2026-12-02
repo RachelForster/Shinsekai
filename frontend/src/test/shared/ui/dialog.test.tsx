@@ -107,24 +107,95 @@ describe("FilePicker", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
+    window.history.replaceState({}, "", "/");
     vi.clearAllMocks();
   });
 
-  it("uses the self-drawn browser for multiple file selection", async () => {
+  it("uses the system file input for multiple file selection without browsing the custom manager", async () => {
     const onPathsChange = vi.fn();
 
     renderWithFileBrowser(<FilePicker multiple onPathsChange={onPathsChange} pickLabel="选择素材" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择素材"));
 
-    const first = await screen.findByText("a.png");
-    const second = await screen.findByText("b.png");
-    fireEvent.click(first.closest("tr")!);
-    fireEvent.click(second.closest("tr")!);
-    fireEvent.click(screen.getByRole("button", { name: "选择文件" }));
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+    expect(input).not.toBeNull();
+    expect(input?.multiple).toBe(true);
+    expect(browseFiles).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "选择素材" })).not.toBeInTheDocument();
 
-    expect(onPathsChange).toHaveBeenCalledWith(["/tmp/a.png", "/tmp/b.png"]);
-    expect(browseFiles).toHaveBeenCalledWith({ path: "", showHidden: false });
+    const files = [new File(["a"], "a.png", { type: "image/png" }), new File(["b"], "b.png", { type: "image/png" })];
+    fireEvent.change(input!, { target: { files } });
+
+    await waitFor(() => {
+      expect(onPathsChange).toHaveBeenCalledWith(["/preview-uploads/a.png", "/preview-uploads/b.png"]);
+    });
+    expect(browseFiles).not.toHaveBeenCalled();
+  });
+
+  it("configures Android-safe accept filters and omits custom package filters on mobile", () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261#/");
+
+    const onClose = vi.fn();
+    const { rerender } = renderWithFileBrowser(
+      <PathPickerDialog
+        acceptedExtensions={[".char", ".cha"]}
+        onClose={onClose}
+        onSelect={vi.fn()}
+        open
+        title="导入"
+      />,
+    );
+    let input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.hasAttribute("accept")).toBe(false);
+
+    rerender(
+      <PathPickerDialog
+        acceptedExtensions={[".png", ".mp4"]}
+        onClose={onClose}
+        onSelect={vi.fn()}
+        open
+        title="选择立绘"
+      />,
+    );
+    input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.getAttribute("accept")).toBe("image/*,video/*,.png,.mp4");
+
+    rerender(
+      <PathPickerDialog
+        acceptedExtensions={[".mp3", ".wav"]}
+        onClose={onClose}
+        onSelect={vi.fn()}
+        open
+        title="选择音效"
+      />,
+    );
+    input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.getAttribute("accept")).toBe("audio/*,.mp3,.wav");
+  });
+
+  it("closes on native cancel events and reopens cleanly on the next click", () => {
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => undefined);
+    const onSelect = vi.fn();
+    const onPathChange = vi.fn();
+
+    renderWithFileBrowser(<FilePicker onPathChange={onPathChange} pickLabel="导入人物" value="" />);
+
+    fireEvent.click(screen.getByLabelText("导入人物"));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    act(() => {
+      input.dispatchEvent(new Event("cancel"));
+    });
+    expect(onPathChange).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByLabelText("导入人物"));
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+    clickSpy.mockRestore();
   });
 
   it("uses an initial picker path without changing the empty input value", async () => {
@@ -157,7 +228,7 @@ describe("FilePicker", () => {
       roots: [{ label: "Shinsekai", path: "/home/shinsekai/project" }],
     });
 
-    renderWithFileBrowser(<FilePicker pickLabel="选择路径" value="" />);
+    renderWithFileBrowser(<FilePicker pickLabel="选择路径" pickerMode="directory" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择路径"));
 
@@ -181,7 +252,7 @@ describe("FilePicker", () => {
       roots: [{ label: "Shinsekai", path: "/home/shinsekai/project" }],
     });
 
-    renderWithFileBrowser(<FilePicker pickLabel="选择路径" value="" />);
+    renderWithFileBrowser(<FilePicker pickLabel="选择路径" pickerMode="directory" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择路径"));
     fireEvent.click(await screen.findByRole("group", { name: cwd }));

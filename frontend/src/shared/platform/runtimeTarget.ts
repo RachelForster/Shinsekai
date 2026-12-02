@@ -143,3 +143,15 @@ export function isStandaloneRuntimeActive(): boolean {
   }
   return false;
 }
+
+/**
+ * Return true when running locally without a desktop/PC backend
+ * (TS standalone OR mobile embedded local Python, excluding Remote PC).
+ * Keeps `isStandaloneRuntimeActive()` strictly for TS standalone transport routing.
+ */
+export function isDesktopOnlyFeaturesHidden(): boolean {
+  if (isStandaloneRuntimeActive()) {
+    return true;
+  }
+  return getRuntimeTarget() === "mobile" && !isRemotePcActive();
+}

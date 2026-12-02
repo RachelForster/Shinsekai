@@ -8,6 +8,7 @@ from application.characters import CharacterOperation
 from application.diagnostics.logs import _log_snapshot
 from application.effects import EffectOperation
 from application.media.attachments import stage_uploaded_chat_attachments
+from application.media.staged_uploads import stage_uploaded_files
 from application.runtime.state import BridgeState
 from frontend_bridge_core.backgrounds import (
     _execute_background_request,
@@ -302,7 +303,20 @@ def _upload_chat_attachments(request: ApiRequest) -> JsonResponse:
     return JsonResponse({"attachments": stage_uploaded_chat_attachments(uploads.paths)})
 
 
+def _stage_uploaded_files(request: ApiRequest) -> JsonResponse:
+    uploads = _uploads(request)
+    project_root = Path(getattr(request.state, "project_root_dir", "") or Path.cwd())
+    return JsonResponse({"paths": stage_uploaded_files(uploads.paths, project_root=project_root)})
+
+
 TRANSFER_ROUTES = (
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/files/stage-upload",
+        handler=_stage_uploaded_files,
+        body_kind=BodyKind.MULTIPART,
+        name="files.stage_upload",
+    ),
     Route(
         methods=frozenset({"POST"}),
         pattern="/api/knowledge/import-preview-upload",

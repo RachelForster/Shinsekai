@@ -1,3 +1,4 @@
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import type { PageSectionDescriptor } from "../../shared/ui";
 import type { BackgroundPageContext } from "./backgroundContext";
 import { BackgroundBgmSection } from "./sections/BackgroundBgmSection";
@@ -27,6 +28,7 @@ export const BACKGROUND_MANAGER_SECTIONS: readonly PageSectionDescriptor<Backgro
   {
     Component: BackgroundKnowledgeSection,
     id: "background-knowledge",
+    isVisible: () => !isDesktopOnlyFeaturesHidden(),
     navLabelKey: "knowledge.title",
     order: 40,
   },
