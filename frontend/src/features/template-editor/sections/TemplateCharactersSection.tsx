@@ -9,13 +9,24 @@ import type { TemplateEditorContext } from "../templateContext";
 
 export function TemplateCharactersSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
+  const { allowPlayerCharacter, maxCount, minCount } = ctx.setup.characterConstraints;
+  const override = ctx.setup.blockOverridesById.get("characters");
+  const countHint =
+    minCount > 0 && maxCount !== null
+      ? t("template.characters.countRange", { max: maxCount, min: minCount })
+      : minCount > 0
+        ? t("template.characters.minCount", { min: minCount })
+        : maxCount !== null
+          ? t("template.characters.maxCount", { max: maxCount })
+          : "";
 
   return (
     <>
       <section className="template-summary-bar" data-section="characters">
         <div className="template-summary-bar__header">
           <div className="template-summary-bar__title-group">
-            <span className="template-panel__label">{t("template.field.characters")}</span>
+            <span className="template-panel__label">{override?.title || t("template.field.characters")}</span>
+            {countHint ? <span className="template-summary-pill">{countHint}</span> : null}
             {ctx.showRoleSummary ? <span className="template-summary-pill">{ctx.roleSummaryText}</span> : null}
           </div>
           <Button
@@ -62,6 +73,7 @@ export function TemplateCharactersSection({ ctx }: PageSectionProps<TemplateEdit
       </section>
 
       <CharacterConfigDialog
+        allowPlayerCharacter={allowPlayerCharacter}
         allowPlayerDialogue={ctx.allowPlayerDialogue}
         characterPromptMode={ctx.characterPromptMode}
         characters={ctx.characters}

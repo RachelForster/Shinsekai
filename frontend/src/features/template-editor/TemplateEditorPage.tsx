@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
-import { PageSectionHost } from "../../shared/ui";
+import { PageSectionHost, resolveVisibleSections } from "../../shared/ui";
 import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDialog";
 import { MobileAccessDialog } from "../mobile-access/MobileAccessDialog";
 import { PrimaryCharacterDialog } from "./PrimaryCharacterDialog";
@@ -10,42 +10,68 @@ import { TemplatePageFooter } from "./TemplatePageFooter";
 import { TemplatePageHeader } from "./TemplatePageHeader";
 import { useTemplateEditorController, type TemplateEditorPageProps } from "./controllers/useTemplateEditorController";
 import type { TemplateEditorContext, TemplateSectionSlot } from "./templateContext";
-import { TEMPLATE_EDITOR_SECTIONS } from "./templateSections";
+import { TEMPLATE_EDITOR_SECTION_MAP } from "./templateSections";
 import "./TemplateEditorPage.css";
+import "./TemplateSetupLayout.css";
 
 export function TemplateEditorPage(props: TemplateEditorPageProps) {
   const { t } = useI18n();
   const ctx = useTemplateEditorController(props);
   const entityId = ctx.templateSelectValue || ctx.draft.id || undefined;
+  const sectionExtra = useMemo(() => (ctx.behaviorId ? { behaviorId: ctx.behaviorId } : undefined), [ctx.behaviorId]);
   const pluginSections = usePluginPageSectionDescriptors<TemplateEditorContext, TemplateSectionSlot>(
-    { entityId, entityType: "template", page: "template" },
+    { entityId, entityType: "template", extra: sectionExtra, page: "template" },
     {
-      context: { entityId, entityType: "template", page: "template" },
+      context: { entityId, entityType: "template", extra: sectionExtra, page: "template" },
       defaultSlot: "main",
-      orderBase: 1000,
+      orderBase: 0,
       preserveDeclaredSlot: true,
     },
   );
-  const allSections = useMemo(() => [...TEMPLATE_EDITOR_SECTIONS, ...pluginSections], [pluginSections]);
+  const builtinSections = useMemo(
+    () =>
+      ctx.setup.blocks.flatMap((block) => {
+        const descriptor = TEMPLATE_EDITOR_SECTION_MAP.get(block.blockId);
+        if (!descriptor) {
+          return [];
+        }
+        return [{ ...descriptor, order: block.order, slot: block.slot }];
+      }),
+    [ctx.setup.blocks],
+  );
+  const filteredPluginSections = useMemo(
+    () =>
+      ctx.setup.showSidebarSetting
+        ? pluginSections
+        : pluginSections.filter((section) => (section.slot ?? "main") !== "sidebar"),
+    [ctx.setup.showSidebarSetting, pluginSections],
+  );
+  const allSections = useMemo(
+    () => [...builtinSections, ...filteredPluginSections],
+    [builtinSections, filteredPluginSections],
+  );
+  const sidebarVisible = ctx.setup.showSidebarSetting && resolveVisibleSections(allSections, ctx, "sidebar").length > 0;
 
   return (
     <div className="page template-page">
-      <TemplatePageHeader ctx={ctx} />
+      {ctx.setup.showTemplateHeader ? <TemplatePageHeader ctx={ctx} /> : null}
 
-      <div className="template-workbench">
+      <div className={`template-workbench${sidebarVisible ? "" : " template-workbench--single"}`}>
         <section className="template-workbench__main">
           <PageSectionHost ctx={ctx} sections={allSections} slot="main" />
         </section>
 
-        <aside className="template-options-panel">
-          <div className="template-options-panel__header">
-            <h2 className="template-options-panel__title">{t("template.section.stageRuntime")}</h2>
-          </div>
-          <PageSectionHost ctx={ctx} sections={allSections} slot="sidebar" />
-        </aside>
+        {sidebarVisible ? (
+          <aside className="template-options-panel">
+            <div className="template-options-panel__header">
+              <h2 className="template-options-panel__title">{t("template.section.stageRuntime")}</h2>
+            </div>
+            <PageSectionHost ctx={ctx} sections={allSections} slot="sidebar" />
+          </aside>
+        ) : null}
       </div>
 
-      <TemplatePageFooter ctx={ctx} />
+      {ctx.setup.showLaunchFooter ? <TemplatePageFooter ctx={ctx} /> : null}
 
       <PrimaryCharacterDialog
         characters={ctx.selectedCharacterRecords.filter((character) => character.name !== ctx.effectivePlayerCharacter)}

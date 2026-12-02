@@ -410,3 +410,29 @@ def test_section_page_resolution_and_warning_kind_preservation(monkeypatch: pyte
     )
     assert ws_warn.status == HTTPStatus.OK
     assert ws_warn.data["kind"] == "warning"
+
+
+def test_section_behavior_ids_filtering(monkeypatch: pytest.MonkeyPatch) -> None:
+    scoped_section = FrontendSectionContribution(
+        plugin_id="werewolf.plugin",
+        plugin_version="1.0.0",
+        section_id="werewolf-setup",
+        page="template",
+        slot="sidebar",
+        title="Werewolf Setup",
+        behavior_ids=("werewolf",),
+        schema=[{"id": "g", "title": "G", "fields": []}],
+        load_values=lambda ctx: {"preset": "6p"},
+    )
+
+    monkeypatch.setattr(plugin_ui_extensions, "frontend_section_contributions", lambda: [scoped_section])
+
+    assert plugin_ui_extensions._frontend_section_payloads("templates", locale="en") == []
+    assert plugin_ui_extensions._frontend_section_payloads(
+        "templates", locale="en", extra={"behaviorId": "other"}
+    ) == []
+    matched = plugin_ui_extensions._frontend_section_payloads(
+        "templates", locale="en", extra={"behaviorId": "werewolf"}
+    )
+    assert [row["id"] for row in matched] == ["werewolf-setup"]
+    assert matched[0]["behaviorIds"] == ["werewolf"]

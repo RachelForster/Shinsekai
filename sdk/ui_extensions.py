@@ -149,6 +149,7 @@ class FrontendSectionContribution:
     min_height: int = 160
     max_height: int = 960
     i18n: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    behavior_ids: tuple[str, ...] = ()
     plugin_id: str | None = None
     plugin_version: str | None = None
 
@@ -271,6 +272,17 @@ def validate_frontend_section_contribution(
             raise ValueError("Schema FrontendSectionContribution requires a list schema")
     min_h = max(80, min(int(contribution.min_height or 160), 1200))
     max_h = max(min_h, min(int(contribution.max_height or 960), 1600))
+    clean_behaviors: list[str] = []
+    seen_behaviors: set[str] = set()
+    for raw_behavior in getattr(contribution, "behavior_ids", ()) or ():
+        bid = _require_identifier(
+            raw_behavior,
+            label="FrontendSectionContribution.behavior_ids",
+            max_len=max_id_len,
+        )
+        if bid not in seen_behaviors:
+            seen_behaviors.add(bid)
+            clean_behaviors.append(bid)
     return replace(
         contribution,
         section_id=clean_id,
@@ -278,4 +290,5 @@ def validate_frontend_section_contribution(
         page_id=clean_page_id,
         min_height=min_h,
         max_height=max_h,
+        behavior_ids=tuple(clean_behaviors),
     )

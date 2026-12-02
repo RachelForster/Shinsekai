@@ -185,6 +185,9 @@ def notify_behavior_session_ready(capability: Any) -> None:
     """Notify bound SessionBehavior when streaming/session startup completes."""
     if getattr(capability, "behavior", None) is None:
         return
+    emit = getattr(capability, "emit_runtime_event", None)
+    if callable(emit):
+        emit({"type": "options.clear"})
     try:
         from application.novel_theater.bootstrap import kickoff_novel_theater_if_fresh
 

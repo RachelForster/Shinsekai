@@ -13,6 +13,7 @@ from application.plugins.catalog import (
     frontend_section_contributions,
 )
 from frontend_bridge_core.i18n_helpers import bind_bridge_state, bridge_error, bridge_tr
+from frontend_bridge_core.plugin_auth import inject_scoped_plugin_token_urls
 from frontend_bridge_core.plugin_ui import (
     _frontend_page_contribution,
     _frontend_page_payload,
@@ -38,6 +39,7 @@ from sdk.ui_extensions import (
 )
 
 __all__ = [
+    "_enrich_session_behavior_setup_urls",
     "_frontend_section_payloads",
     "_run_frontend_action_with_context",
     "_run_frontend_section_action",
@@ -171,6 +173,13 @@ def _serialize_section_contribution(
         "slot": slot,
         "title": title,
     }
+    allowed_behaviors = tuple(
+        str(bid).strip()
+        for bid in (getattr(contribution, "behavior_ids", ()) or ())
+        if str(bid).strip()
+    )
+    if allowed_behaviors:
+        payload["behaviorIds"] = list(allowed_behaviors)
     if renderer == "iframe":
         page_id = str(getattr(contribution, "page_id", "") or "").strip()
         target_page = _frontend_page_contribution(plugin_id, page_id)
@@ -216,6 +225,15 @@ def _frontend_section_payloads(
         current_page = str(getattr(contribution, "page", "") or "").strip()
         if page_filter and current_page != page_filter:
             continue
+        allowed_behaviors = tuple(
+            str(bid).strip()
+            for bid in (getattr(contribution, "behavior_ids", ()) or ())
+            if str(bid).strip()
+        )
+        if allowed_behaviors:
+            active_behavior = str((extra or {}).get("behaviorId") or "").strip()
+            if active_behavior not in allowed_behaviors:
+                continue
         plugin_id = str(getattr(contribution, "plugin_id", "") or "").strip()
         section_id = str(getattr(contribution, "section_id", "") or "").strip()
         key = (plugin_id, current_page, section_id)
@@ -431,3 +449,28 @@ def _should_inject_host_theme(plugin_id_or_entry: str, page_id: str) -> bool:
     if contribution is None:
         return True
     return bool(getattr(contribution, "inject_host_theme", True))
+
+
+def _enrich_session_behavior_setup_urls(
+    state: Any,
+    behaviors: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Attach tokenized frontendUrl entries to custom_page session behavior setups."""
+    token_targets: list[dict[str, Any]] = []
+    for item in behaviors:
+        setup = item.get("setup")
+        if not isinstance(setup, dict):
+            continue
+        if setup.get("mode") != "custom_page" or not setup.get("pageRegistered"):
+            continue
+        plugin_id = str(item.get("pluginId") or "").strip()
+        page_id = str(setup.get("pageId") or "").strip()
+        if plugin_id and page_id:
+            setup["frontendUrl"] = (
+                f"/api/plugins/{quote(plugin_id, safe='')}/frontend/{quote(page_id, safe='')}/"
+                f"?pluginId={quote(plugin_id, safe='')}&pageId={quote(page_id, safe='')}"
+            )
+            token_targets.append(setup)
+    if token_targets:
+        inject_scoped_plugin_token_urls(state, token_targets)
+    return behaviors

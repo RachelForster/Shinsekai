@@ -1,17 +1,30 @@
+import { useCallback, useRef } from "react";
 import { showChatSurface } from "../../../shared/desktop/chatWindow";
 import { useI18n } from "../../../shared/i18n";
-import { MAX_VISIBLE_PRESET_CHIPS, type TemplateEditorContext, type TemplateEditorPageProps } from "../templateContext";
+import {
+  MAX_VISIBLE_PRESET_CHIPS,
+  type SetupDraftPatch,
+  type TemplateEditorContext,
+  type TemplateEditorPageProps,
+} from "../templateContext";
 import { buildDefaultTemplateScenario } from "../templateFlow";
 import { useTemplateGenerationController } from "./useTemplateGenerationController";
 import { useTemplateLaunchController } from "./useTemplateLaunchController";
 import { useTemplateSessionState } from "./useTemplateSessionState";
+import { applySetupPatchToState, useTemplateSetupDefaults } from "./useTemplateSetupDefaults";
 
 export type { TemplateEditorContext, TemplateEditorPageProps } from "../templateContext";
 
 export function useTemplateEditorController(props: TemplateEditorPageProps): TemplateEditorContext {
-  const { conversationId, createOnly = false, initializationService } = props;
+  const { conversationId, createOnly = false, initialBehaviorId, initializationService } = props;
   const { t } = useI18n();
-  const state = useTemplateSessionState({ conversationId, createOnly });
+  const state = useTemplateSessionState({ conversationId, createOnly, initialBehaviorId });
+  useTemplateSetupDefaults({ conversationId, createOnly, state });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const applySetupDraftPatch = useCallback((patch: SetupDraftPatch) => {
+    applySetupPatchToState(stateRef.current, patch, { markDraftActive: true });
+  }, []);
   const generation = useTemplateGenerationController(state);
   const launch = useTemplateLaunchController({
     generation,
@@ -67,6 +80,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
   return {
     allowPlayerDialogue: state.allowPlayerDialogue,
     appliedPresetsSnapshot: state.appliedPresetsSnapshot,
+    applySetupDraftPatch,
     autoOutfitSwitch: state.autoOutfitSwitch,
     backgroundOptions: state.backgroundOptions,
     baseScenario: state.baseScenario,
@@ -95,6 +109,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     handleConfirmUserPrompt: generation.handleConfirmUserPrompt,
     handleLaunch: launch.handleLaunch,
     handleRegenerateFromDialog: generation.handleRegenerateFromDialog,
+    launchSetup: launch.launchSetup,
     handleTemplateSelect: (nextId: string) => {
       if (!nextId) {
         return;
@@ -168,12 +183,15 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     sessionDraftActive: state.sessionDraftActive,
     sessionRestored: state.sessionRestored,
     setAutoOutfitSwitch: state.setAutoOutfitSwitch,
+    setBehaviorConfig: state.setBehaviorConfig,
     setCharacterDialogOpen: state.setCharacterDialogOpen,
     setHistoryPath: state.setHistoryPath,
     setInitialOutfits: state.setInitialOutfits,
     setInitSpritePath: state.setInitSpritePath,
+    setMediaSelectionMode: state.setMediaSelectionMode,
     setMemoryMode: state.setMemoryMode,
     setNameError: state.setNameError,
+    setOutputFormat: state.setOutputFormat,
     setQuickRestartOpen: launch.setQuickRestartOpen,
     setSelectedBackground: state.setSelectedBackground,
     setSessionDraftActive: state.setSessionDraftActive,
@@ -181,6 +199,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     setSystemPromptDialogOpen: state.setSystemPromptDialogOpen,
     setUseCg: state.setUseCg,
     setUserPromptDialogOpen: state.setUserPromptDialogOpen,
+    setup: state.setup,
     showInitialSprite: state.showInitialSprite,
     showRoleSummary,
     systemConfigStale,

@@ -101,6 +101,54 @@
   font-size: 12px;
   line-height: 1.45;
 }
+.conversation-create__plugin-modes {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--space-1);
+}
+.conversation-create__plugin-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.conversation-create__plugin-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.conversation-create__plugin-option {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+  user-select: none;
+}
+.conversation-create__plugin-surface {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--m3-card-border, var(--color-border));
+  border-radius: var(--m3-shape-full, 9999px);
+  background: var(--m3-inner-bg, var(--color-bg-input));
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 560;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.conversation-create__plugin-option:hover .conversation-create__plugin-surface {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+.conversation-create__plugin-option.is-selected .conversation-create__plugin-surface {
+  border-color: var(--m3-primary-container-border, var(--color-accent-border-strong));
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+  background: var(--m3-secondary-container, var(--color-accent-bg-intense));
+  font-weight: 650;
+}
 .chat-workspace [hidden] {
   display: none;
 }
