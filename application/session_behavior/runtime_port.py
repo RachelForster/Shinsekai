@@ -13,15 +13,20 @@ from ai.llm.adapters.common import filter_adapter_chat_params
 from application.session_behavior.presentation_profile import (
     build_session_presentation_profile,
     extract_character_tags,
+    list_background_media_views,
+    list_effect_group_views,
     parse_runtime_dialog_output,
+    resolve_active_background_view,
 )
 from core.chat_history.identity import DialogIdentities
 from sdk.frontend_ui import _controller_for_plugin
 from sdk.messages import LLMDialogMessage
 from sdk.session_behavior import (
+    BackgroundMediaView,
     BehaviorStateEnvelope,
     BehaviorTransition,
     CharacterSummaryView,
+    EffectGroupView,
     SessionPresentationProfile,
 )
 
@@ -202,13 +207,46 @@ class HostSessionRuntimePort:
             )
         return tuple(views)
 
+    def get_background_info(
+        self, name: str | None = None
+    ) -> BackgroundMediaView | None:
+        """Return a read-only summary for one named or active session background."""
+        return resolve_active_background_view(
+            config=self._config,
+            app_runtime=self._app_runtime,
+            capability=self._capability,
+            name=name,
+        )
+
+    def list_backgrounds(self) -> tuple[BackgroundMediaView, ...]:
+        """Return read-only summaries for all configured background groups."""
+        return list_background_media_views(self._config)
+
+    def list_effects(
+        self, *, selected_only: bool = False
+    ) -> tuple[EffectGroupView, ...]:
+        """Return read-only summaries for configured (or active) effect groups."""
+        return list_effect_group_views(
+            config=self._config,
+            app_runtime=self._app_runtime,
+            capability=self._capability,
+            selected_only=selected_only,
+        )
+
     def get_presentation_profile(
         self,
         *,
         speaker_names: Sequence[str] = (),
         locale: str | None = None,
+        use_background: bool | None = False,
+        use_narration: bool = False,
+        use_choice: bool = False,
+        use_stat: bool = False,
+        use_cg: bool | None = False,
+        use_effect: bool | None = False,
+        use_cot: bool = False,
     ) -> SessionPresentationProfile:
-        """Return session dialog format, media mode, TTS translation flags, and schema."""
+        """Return session dialog format, media mode, voice rules, and active requirements."""
         return build_session_presentation_profile(
             config=self._config,
             runtime_components=self._runtime_components,
@@ -216,6 +254,13 @@ class HostSessionRuntimePort:
             capability=self._capability,
             speaker_names=speaker_names,
             locale=locale,
+            use_background=use_background,
+            use_narration=use_narration,
+            use_choice=use_choice,
+            use_stat=use_stat,
+            use_cg=use_cg,
+            use_effect=use_effect,
+            use_cot=use_cot,
         )
 
     def parse_dialog_output(

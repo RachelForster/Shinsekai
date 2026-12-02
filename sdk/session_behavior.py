@@ -2,26 +2,30 @@
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-import threading
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from sdk.casting import CastingMap
-from sdk.exception.types import AppError
 from sdk.hooks import BeforeCompactContext
 from sdk.messages import LLMDialogMessage
-from sdk.session_presentation import SessionPresentationProfile
+from sdk.session_behavior_commands import (
+    BehaviorCommand,
+    CommandIdempotencyCache,
+    parse_behavior_command,
+)
+from sdk.session_presentation import (
+    BackgroundMediaView,
+    EffectGroupView,
+    EffectItemView,
+    SessionPresentationProfile,
+)
 from sdk.session_setup import (
     CharacterSelectionConstraints,
     SessionLaunchContext,
     SessionSetupSpec,
     SetupBlockRef,
 )
-
-if TYPE_CHECKING:
-    pass
 
 PlaybackEndAction = Literal["idle", "auto_advance", "show_options"]
 
@@ -120,16 +124,6 @@ class BehaviorStateEnvelope:
 
 
 @dataclass(frozen=True)
-class BehaviorCommand:
-    """Validated ``behavior-command`` payload with optimistic concurrency metadata."""
-
-    command_id: str
-    action: str
-    expected_state_version: int
-    payload: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class BehaviorTransition:
     """Authoritative state mutation and raw LLM turns to commit atomically."""
 
@@ -174,6 +168,16 @@ class SessionRuntimePort(Protocol):
 
     def list_characters(self) -> tuple[CharacterSummaryView, ...]: ...
 
+    def get_background_info(
+        self, name: str | None = None
+    ) -> BackgroundMediaView | None: ...
+
+    def list_backgrounds(self) -> tuple[BackgroundMediaView, ...]: ...
+
+    def list_effects(
+        self, *, selected_only: bool = False
+    ) -> tuple[EffectGroupView, ...]: ...
+
     def deliver_dialogs(
         self,
         dialogs: Sequence[LLMDialogMessage | Mapping[str, Any]],
@@ -208,6 +212,13 @@ class SessionRuntimePort(Protocol):
         *,
         speaker_names: Sequence[str] = (),
         locale: str | None = None,
+        use_background: bool | None = False,
+        use_narration: bool = False,
+        use_choice: bool = False,
+        use_stat: bool = False,
+        use_cg: bool | None = False,
+        use_effect: bool | None = False,
+        use_cot: bool = False,
     ) -> SessionPresentationProfile: ...
 
     def parse_dialog_output(
@@ -228,81 +239,6 @@ class SessionBehaviorInitContext:
     character_names: tuple[str, ...] = ()
     runtime: SessionRuntimePort | None = None
     launch: SessionLaunchContext = field(default_factory=SessionLaunchContext)
-
-
-def parse_behavior_command(raw_payload: object) -> BehaviorCommand:
-    """Parse and validate a raw ``behavior-command`` dictionary."""
-    if not isinstance(raw_payload, Mapping):
-        raise AppError(
-            "behavior.command.invalid_payload",
-            fallback_message="Behavior command payload must be an object.",
-            http_status=400,
-        )
-    command_id = str(raw_payload.get("commandId") or "").strip()
-    action = str(raw_payload.get("action") or "").strip()
-    expected = raw_payload.get("expectedStateVersion")
-    if not command_id:
-        raise AppError(
-            "behavior.command.missing_command_id",
-            fallback_message="Behavior command requires a non-empty commandId.",
-            http_status=400,
-        )
-    if not action:
-        raise AppError(
-            "behavior.command.missing_action",
-            fallback_message="Behavior command requires a non-empty action.",
-            http_status=400,
-        )
-    if isinstance(expected, bool) or not isinstance(expected, int) or expected < 0:
-        raise AppError(
-            "behavior.command.invalid_version",
-            fallback_message="expectedStateVersion must be a non-negative integer.",
-            http_status=400,
-        )
-    inner_payload = raw_payload.get("payload")
-    payload_dict = dict(inner_payload) if isinstance(inner_payload, Mapping) else {}
-    return BehaviorCommand(
-        command_id=command_id,
-        action=action,
-        expected_state_version=expected,
-        payload=payload_dict,
-    )
-
-
-class CommandIdempotencyCache:
-    """Bounded FIFO/LRU idempotency cache keyed by ``(branch_id, command_id)``."""
-
-    def __init__(self, *, max_entries: int = 128) -> None:
-        self._max_entries = max(1, int(max_entries))
-        self._entries: OrderedDict[tuple[str, str], CommandResolution] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def get(self, branch_id: str, command_id: str) -> CommandResolution | None:
-        key = (str(branch_id or "main"), str(command_id or ""))
-        with self._lock:
-            hit = self._entries.get(key)
-            if hit is not None:
-                self._entries.move_to_end(key)
-            return hit
-
-    def record(
-        self, branch_id: str, command_id: str, resolution: CommandResolution
-    ) -> None:
-        key = (str(branch_id or "main"), str(command_id or ""))
-        with self._lock:
-            self._entries[key] = resolution
-            self._entries.move_to_end(key)
-            while len(self._entries) > self._max_entries:
-                self._entries.popitem(last=False)
-
-    def clear_branch(self, branch_id: str | None = None) -> None:
-        with self._lock:
-            if branch_id is None:
-                self._entries.clear()
-                return
-            target = str(branch_id)
-            for key in [k for k in self._entries if k[0] == target]:
-                del self._entries[key]
 
 
 class SessionBehavior(Protocol):
@@ -461,6 +397,7 @@ class SessionBehaviorContribution:
 
 
 __all__ = [
+    "BackgroundMediaView",
     "BaseSessionBehavior",
     "BehaviorCommand",
     "BehaviorOption",
@@ -471,6 +408,8 @@ __all__ = [
     "CharacterSummaryView",
     "CommandIdempotencyCache",
     "CommandResolution",
+    "EffectGroupView",
+    "EffectItemView",
     "InteractionPolicy",
     "PlaybackEndAction",
     "SessionBehavior",
