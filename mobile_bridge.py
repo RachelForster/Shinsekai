@@ -90,7 +90,7 @@ def start_bridge_server(
     host: str = "127.0.0.1",
     port: int = 0,
     auth_token: str | None = None,
-    start_agent: bool = True,
+    start_agent: bool = False,
 ) -> dict[str, Any]:
     """Start (or reuse) the embedded loopback HTTP/WebSocket bridge server."""
     configured = configure_mobile_env(project_root=project_root, source_root=source_root)

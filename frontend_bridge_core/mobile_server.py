@@ -89,7 +89,7 @@ def start_embedded_bridge(
     host: str = "127.0.0.1",
     port: int = 0,
     auth_token: str | None = None,
-    start_agent: bool = True,
+    start_agent: bool = False,
 ) -> dict[str, Any]:
     """Start (or reuse) the in-process loopback bridge HTTP/WebSocket server."""
     global _active_bridge
@@ -220,18 +220,19 @@ def stop_embedded_bridge(reason: str = "mobile shutdown") -> None:
     with _bridge_lock:
         bridge = _active_bridge
         _active_bridge = None
+        if bridge is None:
+            return
 
-    if bridge is not None:
         with contextlib.suppress(Exception):
             bridge.server.shutdown()
         with contextlib.suppress(Exception):
             bridge.server.server_close()
         bridge.thread.join(timeout=2.0)
 
-    with contextlib.suppress(Exception):
-        shutdown_bridge_runtime(reason)
-    set_bridge_state(None)
-    reset_chat_launcher()
+        with contextlib.suppress(Exception):
+            shutdown_bridge_runtime(reason)
+        set_bridge_state(None)
+        reset_chat_launcher()
 
 
 __all__ = [

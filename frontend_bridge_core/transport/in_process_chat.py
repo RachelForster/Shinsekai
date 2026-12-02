@@ -31,6 +31,8 @@ from sdk.logging import get_logger
 logger = get_logger(__name__)
 
 _SYNTHETIC_PID_COUNTER = itertools.count(100_000)
+_active_session_lock = threading.Lock()
+_active_session_handle: Any = None
 
 # Safe per-session env keys copied into os.environ for in-process runs.
 # Notice *_SERVICE_OWNER is deliberately excluded so the host bridge keeps ownership.
@@ -158,21 +160,28 @@ def spawn_in_process_chat(
     env: dict[str, str],
 ) -> tuple[InProcessChatHandle, Path]:
     """Run ``StreamingChatSession`` in a daemon thread instead of spawning a subprocess."""
-    log_dir = Path(cwd) / "logs"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    log_path = log_dir / "main.log"
-    _append_log_line(
-        log_path,
-        "\n"
-        + "=" * 60
-        + f"\n{datetime.now().isoformat(sep=' ', timespec='seconds')}  in-process mobile launch\n"
-        + f"cwd: {cwd}\n"
-        + f"cmd: {' '.join(command)}",
-    )
+    global _active_session_handle
 
-    launch_config = _parse_launch_config(env)
-    _apply_safe_session_env(env)
-    handle = InProcessChatHandle(command)
+    with _active_session_lock:
+        if _active_session_handle is not None and _active_session_handle.poll() is None:
+            raise RuntimeError("An in-process mobile chat session is already running.")
+
+        log_dir = Path(cwd) / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_path = log_dir / "main.log"
+        _append_log_line(
+            log_path,
+            "\n"
+            + "=" * 60
+            + f"\n{datetime.now().isoformat(sep=' ', timespec='seconds')}  in-process mobile launch\n"
+            + f"cwd: {cwd}\n"
+            + f"cmd: {' '.join(command)}",
+        )
+
+        launch_config = _parse_launch_config(env)
+        _apply_safe_session_env(env)
+        handle = InProcessChatHandle(command)
+        _active_session_handle = handle
 
     def _run_session() -> None:
         exit_code = 0
@@ -227,6 +236,9 @@ def spawn_in_process_chat(
                 with contextlib.suppress(Exception):
                     transport.close()
             handle.finish(exit_code)
+            with _active_session_lock:
+                if _active_session_handle is handle:
+                    _active_session_handle = None
 
     thread = threading.Thread(
         target=_run_session,
@@ -234,7 +246,14 @@ def spawn_in_process_chat(
         daemon=True,
     )
     handle.attach_thread(thread)
-    thread.start()
+    try:
+        thread.start()
+    except BaseException:
+        handle.finish(1)
+        with _active_session_lock:
+            if _active_session_handle is handle:
+                _active_session_handle = None
+        raise
     return handle, log_path
 
 
@@ -247,5 +266,4 @@ def stop_in_process_chat(child: Any, *, wait_timeout: float = 1.5) -> None:
         terminate()
     wait_fn = getattr(child, "wait", None)
     if callable(wait_fn):
-        with contextlib.suppress(Exception):
-            wait_fn(timeout=max(0.05, float(wait_timeout)))
+        wait_fn(timeout=max(0.05, float(wait_timeout)))

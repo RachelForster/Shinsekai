@@ -349,3 +349,131 @@ def test_in_process_chat_runs_and_stops_cleanly(
 
         configure_builtin_tts_adapters()
 
+
+def test_in_process_chat_propagates_wait_timeout_and_blocks_overlap(
+    monkeypatch, tmp_path: Path
+) -> None:
+    import pytest
+    import frontend_bridge_core.transport.in_process_chat as ipc_mod
+
+    blocked_handle = ipc_mod.InProcessChatHandle(["in-process-mobile-chat"])
+    with pytest.raises(subprocess.TimeoutExpired):
+        ipc_mod.stop_in_process_chat(blocked_handle, wait_timeout=0.05)
+    assert blocked_handle.stop_requested is True
+    blocked_handle.finish(0)
+
+    live_handle = ipc_mod.InProcessChatHandle(["in-process-mobile-chat"])
+    monkeypatch.setattr(ipc_mod, "_active_session_handle", live_handle)
+    with pytest.raises(RuntimeError, match="already running"):
+        ipc_mod.spawn_in_process_chat(
+            ["in-process-mobile-chat"],
+            cwd=tmp_path,
+            env={},
+        )
+
+    monkeypatch.setattr(ipc_mod, "_active_session_handle", None)
+
+    def _boom_start(self) -> None:
+        raise RuntimeError("thread start failed")
+
+    monkeypatch.setattr(ipc_mod.threading.Thread, "start", _boom_start)
+    with pytest.raises(RuntimeError, match="thread start failed"):
+        ipc_mod.spawn_in_process_chat(
+            ["in-process-mobile-chat"],
+            cwd=tmp_path,
+            env={},
+        )
+    assert ipc_mod._active_session_handle is None
+
+
+def test_mobile_bridge_defaults_agent_off_and_serializes_stop_with_start(
+    monkeypatch, tmp_path: Path
+) -> None:
+    import threading
+    import time
+
+    saved_env = _snapshot_env()
+    previous_cwd = Path.cwd()
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+    monkeypatch.delenv("SHINSEKAI_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("EASYAI_PROJECT_ROOT", raising=False)
+    monkeypatch.setitem(sys.modules, "plugin_system", None)
+    monkeypatch.setitem(sys.modules, "plugin_system.host", None)
+
+    import frontend_bridge_core.mobile_server as mobile_server
+    import mobile_bridge
+    from application.chat.composition import has_custom_chat_launcher
+    from frontend_bridge_core.lifecycle import get_bridge_state
+
+    agent_calls: list[tuple[str, int]] = []
+    monkeypatch.setattr(
+        mobile_server,
+        "_start_agent_services_async",
+        lambda _state, *, host, port, **_kw: agent_calls.append((host, port)),
+    )
+
+    try:
+        info1 = mobile_bridge.start_bridge_server(str(tmp_path))
+        assert agent_calls == []
+        assert info1["port"] > 0
+
+        real_shutdown = mobile_server.shutdown_bridge_runtime
+        shutdown_entered = threading.Event()
+        shutdown_release = threading.Event()
+        shutdown_calls: list[str] = []
+
+        def _slow_shutdown(reason: str = "shutdown") -> None:
+            shutdown_calls.append(reason)
+            shutdown_entered.set()
+            assert shutdown_release.wait(timeout=5.0)
+            real_shutdown(reason)
+
+        monkeypatch.setattr(mobile_server, "shutdown_bridge_runtime", _slow_shutdown)
+
+        stop_thread = threading.Thread(
+            target=lambda: mobile_server.stop_embedded_bridge("serialized stop"),
+        )
+        stop_thread.start()
+        assert shutdown_entered.wait(timeout=5.0)
+
+        restarted: list[dict[str, Any]] = []
+        start_done = threading.Event()
+
+        def _restart() -> None:
+            restarted.append(
+                mobile_server.start_embedded_bridge(str(tmp_path), start_agent=False)
+            )
+            start_done.set()
+
+        start_thread = threading.Thread(target=_restart)
+        start_thread.start()
+        time.sleep(0.1)
+        assert start_done.is_set() is False
+
+        shutdown_release.set()
+        stop_thread.join(timeout=5.0)
+        start_thread.join(timeout=5.0)
+        assert start_done.is_set() is True
+        assert len(restarted) == 1
+        assert get_bridge_state() is not None
+        assert has_custom_chat_launcher() is True
+        assert mobile_server.get_embedded_bridge_info() == restarted[0]
+
+        shutdown_calls.clear()
+        mobile_server.stop_embedded_bridge("teardown")
+        mobile_server.stop_embedded_bridge("noop second stop")
+        assert len(shutdown_calls) == 1
+    finally:
+        mobile_bridge.stop_bridge_server("test cleanup")
+        monkeypatch.undo()
+        _restore_env(saved_env)
+        try:
+            os.chdir(previous_cwd)
+        except OSError:
+            pass
+        from ai.memory.runtime import reset_memory_runtime_for_tests
+        from ai.tts.registry import configure_builtin_tts_adapters
+
+        reset_memory_runtime_for_tests()
+        configure_builtin_tts_adapters()
+
