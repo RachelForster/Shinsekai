@@ -9,9 +9,10 @@ import mmap
 import os
 from pathlib import Path
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
 
 from config.config_manager import ConfigManager
 from config.llm_defaults import extract_llm_api_credentials
@@ -244,6 +245,8 @@ def _parse_tensor_proto_name_and_validate(
         if raw_len != numel * _TENSOR_ELEM_BYTE_SIZES[dtype]:
             raise ValueError("TensorProto.raw_data byte length mismatch")
         if raw_len > 0 and dtype in (1, 10, 11):
+            import numpy as np
+
             np_dtype = "<f4" if dtype == 1 else ("<f2" if dtype == 10 else "<f8")
             sub_mv = mv[raw_s:raw_e]
             arr = np.frombuffer(sub_mv, dtype=np_dtype)
@@ -462,9 +465,11 @@ def _validate_onnx_with_runtime(
             if len(id_shape) >= 2 and isinstance(id_shape[1], int) and id_shape[1] > 0
             else 2
         )
+        import numpy as np
+
         dummy_ids = np.zeros((batch_size, seq_len), dtype=np.int64)
         dummy_mask = np.ones((batch_size, seq_len), dtype=np.int64)
-        feeds: dict[str, np.ndarray] = {}
+        feeds: dict[str, Any] = {}
         for name in input_map:
             if name == "input_ids":
                 feeds[name] = dummy_ids

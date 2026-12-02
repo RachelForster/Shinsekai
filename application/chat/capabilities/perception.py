@@ -120,7 +120,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
             create_default_cursor_probe,
             install_perception_hooks,
         )
-        from plugin_system.host import bind_perception_runtime
+        from sdk.desktop_only import is_mobile
         from sdk.hooks import PluginHookDispatcher
 
         self._context = context
@@ -158,8 +158,14 @@ class PerceptionSessionCapability(BaseSessionCapability):
             hooks=hooks,
             coordinator=self.coordinator,
         )
-        bind_perception_runtime(self.coordinator.ingest)
-        self._plugin_runtime_bound = True
+        if not is_mobile():
+            try:
+                from plugin_system.host import bind_perception_runtime
+
+                bind_perception_runtime(self.coordinator.ingest)
+                self._plugin_runtime_bound = True
+            except ModuleNotFoundError:
+                self._plugin_runtime_bound = False
 
     def bind_streaming_session(
         self,
@@ -194,9 +200,12 @@ class PerceptionSessionCapability(BaseSessionCapability):
 
     def on_shutdown(self) -> None:
         if self._plugin_runtime_bound:
-            from plugin_system.host import bind_perception_runtime
+            try:
+                from plugin_system.host import bind_perception_runtime
 
-            bind_perception_runtime(None)
+                bind_perception_runtime(None)
+            except ModuleNotFoundError:
+                pass
             self._plugin_runtime_bound = False
 
     def _handle_ingest(self, payload: object) -> None:

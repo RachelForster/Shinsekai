@@ -40,9 +40,11 @@ from sdk.adapters.memory import (
     MemoryRecord,
     MemoryRepository,
     MemoryScopeFilter,
+    NoopMemoryRepository,
 )
 from sdk.adapters.session import ConversationSessionPort
 from sdk.adapters.storage import BackendKind, BackendStatus
+from sdk.desktop_only import is_mobile
 
 if TYPE_CHECKING:
     from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
@@ -310,6 +312,9 @@ class SqliteSessionStore:
             _register_session_db_path(self._session_id, self._db_path)
 
     def _default_save_memory_repo(self) -> MemoryRepository:
+        if is_mobile():
+            return NoopMemoryRepository()
+
         from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
 
         self._memory_store = SqliteHybridStore(

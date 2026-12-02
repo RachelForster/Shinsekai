@@ -7,6 +7,7 @@ from collections.abc import Callable
 import json
 import os
 import sys
+from sdk.desktop_only import is_mobile
 from application.chat.host.ports import LaunchPlan, LaunchRejected
 from application.chat.build_effect_context import SelectedEffectContext
 from ai.llm.template.integrations.localization import (
@@ -41,9 +42,11 @@ class ChatLaunchPreparation:
         app_root: Callable[[Any], Path],
         exe_candidates: Callable[[Any], list[Path]],
         main_py: Callable[[], Path],
+        mobile_launcher_ready: Callable[[], bool] | None = None,
     ) -> None:
         self.project_root, self.app_root = project_root, app_root
         self.exe_candidates, self.main_py = exe_candidates, main_py
+        self.mobile_launcher_ready = mobile_launcher_ready
 
     def prepare(
         self,
@@ -336,7 +339,13 @@ class ChatLaunchPreparation:
             env["SHINSEKAI_KNOWLEDGE_SERVICE_OWNER"] = "0"
         if str(getattr(state, "auth_token", "") or "").strip():
             env["SHINSEKAI_MEMORY_SERVICE_TOKEN"] = str(state.auth_token)
-        if getattr(sys, "frozen", False):
+        if is_mobile():
+            if self.mobile_launcher_ready is not None and not self.mobile_launcher_ready():
+                return LaunchRejected(
+                    "Embedded mobile chat launcher is not configured."
+                )
+            command = ["in-process-mobile-chat"]
+        elif getattr(sys, "frozen", False):
             candidates = self.exe_candidates(state)
             exe = next((item for item in candidates if item.is_file()), None)
             if exe is None:
