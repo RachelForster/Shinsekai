@@ -1,0 +1,14 @@
+.template-workbench--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.template-output-format-card__body,
+.template-behavior-config-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.template-behavior-config-card .form-grid {
+  gap: 12px;
+}

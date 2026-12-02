@@ -69,6 +69,7 @@ export interface PluginSectionI18n {
 
 export interface PluginSectionContribution {
   actions?: PluginConfigAction[];
+  behaviorIds?: string[];
   canSave?: boolean;
   description: string;
   frontendUrl?: string;
