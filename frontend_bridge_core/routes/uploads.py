@@ -63,8 +63,7 @@ def read_uploaded_files(
                 continue
             destination = safe_child_path(temp_dir, filename)
             if destination.exists():
-                part_dir = safe_child_path(temp_dir, f"part_{index}")
-                part_dir.mkdir(parents=True, exist_ok=True)
+                part_dir = Path(tempfile.mkdtemp(dir=temp_dir, prefix=f"part_{index}_"))
                 destination = safe_child_path(part_dir, filename)
             destination.write_bytes(part.get_payload(decode=True) or b"")
             paths.append(destination)

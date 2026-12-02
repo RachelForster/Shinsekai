@@ -51,6 +51,7 @@ interface FilePickerProps extends InputHTMLAttributes<HTMLInputElement> {
   pickerBrowse?: FileBrowseHandler;
   pickerInitialPath?: string;
   pickerMode?: PathPickerMode;
+  pickerPreferHostPath?: boolean;
   pickerTitle?: string;
 }
 
@@ -66,6 +67,7 @@ export function FilePicker({
   pickerBrowse,
   pickerInitialPath = "",
   pickerMode = "file",
+  pickerPreferHostPath = false,
   pickerTitle,
   readOnly,
   value,
@@ -108,6 +110,7 @@ export function FilePicker({
           }
         }}
         open={pickerOpen}
+        preferHostPath={pickerPreferHostPath}
         title={pickerTitle || pickLabel}
         value={!multiple && typeof value === "string" ? value || pickerInitialPath : pickerInitialPath}
       />

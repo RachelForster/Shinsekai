@@ -96,14 +96,38 @@ export function saveRemoteBridgeConfig(patch: Partial<RemoteBridgeConfig>): Remo
   return next;
 }
 
-export function hasExplicitBridgeOverride(): boolean {
+export function getExplicitBridgeUrl(): string {
   if (typeof window !== "undefined") {
     const bridgeParam = new URLSearchParams(window.location.search).get("shinsekai_bridge")?.trim();
     if (bridgeParam) {
-      return true;
+      return bridgeParam;
     }
   }
-  return Boolean(import.meta.env.VITE_SHINSEKAI_API_BASE?.trim());
+  return import.meta.env.VITE_SHINSEKAI_API_BASE?.trim() ?? "";
+}
+
+export function hasExplicitBridgeOverride(): boolean {
+  return Boolean(getExplicitBridgeUrl());
+}
+
+function isLoopbackBridgeUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const hostname = parsed.hostname.toLowerCase();
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname.startsWith("127.") ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function canConnectRemotePc(): boolean {
@@ -153,5 +177,15 @@ export function isDesktopOnlyFeaturesHidden(): boolean {
   if (isStandaloneRuntimeActive()) {
     return true;
   }
-  return getRuntimeTarget() === "mobile" && !isRemotePcActive();
+  if (getRuntimeTarget() !== "mobile") {
+    return false;
+  }
+  if (isRemotePcActive()) {
+    return false;
+  }
+  const explicitBridge = getExplicitBridgeUrl();
+  if (explicitBridge) {
+    return isLoopbackBridgeUrl(explicitBridge);
+  }
+  return true;
 }

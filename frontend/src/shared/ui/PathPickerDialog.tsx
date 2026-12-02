@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeE
 import { Check, Upload } from "lucide-react";
 
 import type { PathPickerMode } from "../platform/types";
+import { formatPlatformError } from "../platform/errors";
 import { getPlatform } from "../platform/platform";
 import { getRuntimeTarget, isDesktopOnlyFeaturesHidden } from "../platform/runtimeTarget";
 import { stageUploadedFiles } from "../platform/standalone/storage/vfsBlobRegistry";
@@ -52,6 +53,7 @@ interface PathPickerDialogProps {
   onSelectMany?: (paths: string[]) => void;
   onStageFiles?: (files: File[]) => Promise<string[]>;
   open: boolean;
+  preferHostPath?: boolean;
   title: string;
   value?: string;
 }
@@ -76,6 +78,7 @@ export function PathPickerDialog({
   onSelectMany,
   onStageFiles,
   open,
+  preferHostPath = false,
   title,
   value = "",
 }: PathPickerDialogProps) {
@@ -102,8 +105,8 @@ export function PathPickerDialog({
   stagingBusyRef.current = stagingBusy;
 
   const desktopNative = isTauriDesktop();
-  const useSystemFileInput = !desktopNative && mode !== "directory";
   const hideDesktopOnly = isDesktopOnlyFeaturesHidden();
+  const useSystemFileInput = !desktopNative && mode !== "directory" && !(preferHostPath && !hideDesktopOnly);
 
   const clearCancelTimer = useCallback(() => {
     if (cancelTimerRef.current !== null) {
@@ -296,7 +299,7 @@ export function PathPickerDialog({
       if (activeRunIdRef.current !== runId) {
         return;
       }
-      setStagingError(error instanceof Error ? error.message : String(error));
+      setStagingError(formatPlatformError(error, t));
     } finally {
       if (activeRunIdRef.current === runId) {
         setStagingBusy(false);

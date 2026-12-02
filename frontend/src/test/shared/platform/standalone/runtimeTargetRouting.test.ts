@@ -88,6 +88,15 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     const mod = await import("../../../../shared/platform/platform");
     expect(mod.resolvePlatformHttpUrl("/api/config")).toBe("http://127.0.0.1:41261/api/config");
 
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2Flocalhost%3A41261#/");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F%5B%3A%3A1%5D%3A41261#/");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F192.168.1.88%3A8787#/");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(false);
+
     window.history.replaceState({}, "", "/");
     saveRemoteBridgeConfig({
       mode: "remote-pc",

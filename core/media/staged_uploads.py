@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import shutil
+import tempfile
+import time
 from typing import Iterable
 import uuid
 
@@ -13,6 +15,56 @@ from sdk.host.file_io import durable_mkdir, durable_rename, sync_directory
 from sdk.host.path_utils import reject_control_chars, safe_child_path, safe_filename
 
 STAGED_UPLOAD_CACHE_SUBDIR = "staged_uploads"
+STAGED_UPLOAD_TTL_SECONDS = 24 * 60 * 60
+STAGED_UPLOAD_MAX_BATCHES = 32
+
+
+def _remove_batch_dir(path: Path) -> int:
+    shutil.rmtree(path, ignore_errors=True)
+    return 0 if path.exists() else 1
+
+
+def cleanup_stale_staged_uploads(
+    *,
+    project_root: Path | None = None,
+    max_age_seconds: float = STAGED_UPLOAD_TTL_SECONDS,
+    max_batches: int = STAGED_UPLOAD_MAX_BATCHES,
+    now: float | None = None,
+) -> int:
+    """Remove expired or excess staged upload batch directories from cache."""
+
+    layout = StorageLayout.from_env(project_root)
+    stage_root = safe_child_path(layout.cache_dir, STAGED_UPLOAD_CACHE_SUBDIR)
+    if not stage_root.is_dir():
+        return 0
+
+    current_time = time.time() if now is None else float(now)
+    cutoff = current_time - max(0.0, float(max_age_seconds))
+    keep_limit = max(0, int(max_batches))
+
+    try:
+        entries = list(stage_root.iterdir())
+    except OSError:
+        return 0
+
+    removed = 0
+    fresh_batches: list[tuple[float, Path]] = []
+    for entry in entries:
+        try:
+            if not entry.is_dir():
+                continue
+            mtime = float(entry.stat().st_mtime)
+        except OSError:
+            continue
+        if mtime <= cutoff:
+            removed += _remove_batch_dir(entry)
+        else:
+            fresh_batches.append((mtime, entry))
+
+    fresh_batches.sort(key=lambda item: item[0], reverse=True)
+    for _mtime, excess_dir in fresh_batches[keep_limit:]:
+        removed += _remove_batch_dir(excess_dir)
+    return removed
 
 
 def _validate_source_file(raw_source: str | os.PathLike[str]) -> Path:
@@ -54,6 +106,13 @@ def stage_uploaded_files(
     sources = [_validate_source_file(item) for item in raw_items]
     layout = StorageLayout.from_env(project_root)
     stage_root = safe_child_path(layout.cache_dir, STAGED_UPLOAD_CACHE_SUBDIR)
+    try:
+        cleanup_stale_staged_uploads(
+            project_root=project_root,
+            max_batches=max(0, STAGED_UPLOAD_MAX_BATCHES - 1),
+        )
+    except Exception:
+        pass
     batch_dir = safe_child_path(stage_root, uuid.uuid4().hex)
     durable_mkdir(batch_dir)
 
@@ -63,8 +122,9 @@ def stage_uploaded_files(
             name = safe_filename(source.name)
             destination = safe_child_path(batch_dir, name)
             if destination.exists():
-                unique_dir = safe_child_path(batch_dir, f"{index}_{uuid.uuid4().hex[:8]}")
-                durable_mkdir(unique_dir)
+                unique_dir = Path(
+                    tempfile.mkdtemp(dir=batch_dir, prefix=f"dup_{index}_")
+                )
                 destination = safe_child_path(unique_dir, name)
             _atomic_copy_file(source, destination)
             staged.append(destination)
@@ -75,4 +135,10 @@ def stage_uploaded_files(
     return [str(path) for path in staged]
 
 
-__all__ = ["STAGED_UPLOAD_CACHE_SUBDIR", "stage_uploaded_files"]
+__all__ = [
+    "STAGED_UPLOAD_CACHE_SUBDIR",
+    "STAGED_UPLOAD_MAX_BATCHES",
+    "STAGED_UPLOAD_TTL_SECONDS",
+    "cleanup_stale_staged_uploads",
+    "stage_uploaded_files",
+]

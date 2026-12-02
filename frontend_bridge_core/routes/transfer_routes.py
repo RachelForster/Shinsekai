@@ -42,6 +42,7 @@ from frontend_bridge_core.knowledge import (
     _preview_knowledge_import,
     _run_knowledge_import,
 )
+from sdk.exception import AppError
 from sdk.host.path_utils import safe_project_path
 
 
@@ -306,7 +307,21 @@ def _upload_chat_attachments(request: ApiRequest) -> JsonResponse:
 def _stage_uploaded_files(request: ApiRequest) -> JsonResponse:
     uploads = _uploads(request)
     project_root = Path(getattr(request.state, "project_root_dir", "") or Path.cwd())
-    return JsonResponse({"paths": stage_uploaded_files(uploads.paths, project_root=project_root)})
+    try:
+        paths = stage_uploaded_files(uploads.paths, project_root=project_root)
+    except (ValueError, FileNotFoundError) as exc:
+        raise AppError(
+            "files_stage_upload_invalid",
+            fallback_message="Uploaded files are invalid or missing.",
+            http_status=400,
+        ) from exc
+    except OSError as exc:
+        raise AppError(
+            "files_stage_upload_failed",
+            fallback_message="Failed to stage uploaded files.",
+            http_status=500,
+        ) from exc
+    return JsonResponse({"paths": paths})
 
 
 TRANSFER_ROUTES = (
