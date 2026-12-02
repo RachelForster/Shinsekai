@@ -163,6 +163,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "nav.api": "API",
   "nav.background": "Backgrounds",
   "nav.character": "Characters",
+  "nav.chatThemes": "Chat themes",
   "nav.githubRepo": "GitHub Repository",
   "nav.githubStars": "{count} stars",
   "nav.githubStarsLoading": "Stars ...",

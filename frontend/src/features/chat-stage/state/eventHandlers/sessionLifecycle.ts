@@ -89,6 +89,7 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
       pluginBehaviorEvents: [],
       pluginPagePresentations: [],
       sessionClosedReason: event.reason,
+      sprites: state.sprites.map((sprite) => ({ ...sprite, applyMode: "restore" as const })),
       backgroundTransition: null,
       spriteMotions: {},
       spriteReaction: null,

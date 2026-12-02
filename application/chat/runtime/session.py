@@ -264,6 +264,27 @@ def parse_launch_options(
     )
 
 
+def _resolve_effective_media_selection_mode(raw_mode: Any) -> str:
+    """Downgrade semantic media mode to indexed before startup when unavailable."""
+    mode = str(raw_mode or "indexed").strip().lower() or "indexed"
+    if mode != "semantic":
+        return mode
+    from sdk.desktop_only import is_mobile
+
+    if is_mobile():
+        return "indexed"
+    try:
+        from ai.memory import media_assets as _media_assets  # noqa: F401
+    except ModuleNotFoundError as exc:
+        logger.warning(
+            "Semantic media indexing skipped; optional dependency unavailable: %s",
+            exc,
+            extra={"event": "chat.media.semantic.unavailable"},
+        )
+        return "indexed"
+    return mode
+
+
 def create_chat_session(
     options: ChatLaunchOptions,
     transport: ChatSessionTransport,
@@ -272,6 +293,9 @@ def create_chat_session(
 ) -> StreamingChatSession | HeadlessChatSession:
     """Create the selected session after assembling provider dependencies."""
 
+    options.args.media_selection_mode = _resolve_effective_media_selection_mode(
+        getattr(options.args, "media_selection_mode", "indexed")
+    )
     initialization = _initialization_for(transport)
     active_capabilities = (
         capabilities
@@ -453,6 +477,8 @@ class _BaseChatSession:
                     extra={"event": "chat.media.semantic.unavailable"},
                 )
                 effective_media_mode = "indexed"
+                if hasattr(self.args, "media_selection_mode"):
+                    self.args.media_selection_mode = "indexed"
             else:
                 catalogs = build_session_asset_catalogs(
                     self.config,
@@ -463,6 +489,8 @@ class _BaseChatSession:
                     ensure_media_asset_indexes(catalogs)
         elif media_selection_mode == "semantic":
             effective_media_mode = "indexed"
+            if hasattr(self.args, "media_selection_mode"):
+                self.args.media_selection_mode = "indexed"
         effect_context = build_effect_context(
             self.config,
             str(self.args.effect_names or "").strip(),

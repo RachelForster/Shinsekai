@@ -457,6 +457,8 @@ def test_unix_launchers_are_executable_and_prioritize_venv() -> None:
             cwd=repo_root,
             capture_output=True,
             text=True,
+            # Windows may drop empty OS values when test fixtures restore os.environ.
+            env=os.environ.copy(),
             check=True,
         )
         modes = {}

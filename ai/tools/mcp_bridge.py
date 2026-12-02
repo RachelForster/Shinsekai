@@ -11,9 +11,72 @@ from typing import Any
 from mcp import ClientSession
 from mcp.client.sse import sse_client
 from mcp.client.stdio import StdioServerParameters, stdio_client
-from mcp.client.streamable_http import streamablehttp_client
 
 logger = logging.getLogger(__name__)
+
+
+def _create_streamable_http_client(headers: dict[str, str]) -> Any:
+    """Create the async HTTP client expected by ``streamable_http_client`` across mcp 1.x/2.x."""
+    try:
+        from mcp.shared._httpx_utils import create_mcp_http_client
+    except ImportError:
+        create_mcp_http_client = None
+    if create_mcp_http_client is not None:
+        return create_mcp_http_client(headers=headers)
+
+    try:
+        import httpx2 as _httpx
+    except ImportError:
+        try:
+            import httpx as _httpx
+        except ImportError as exc:
+            raise RuntimeError(
+                "Unable to construct an HTTP client with custom headers for streamable_http_client"
+            ) from exc
+    return _httpx.AsyncClient(headers=headers)
+
+
+async def _open_streamable_http(
+    stack: AsyncExitStack,
+    url: str,
+    headers: dict[str, str] | None = None,
+) -> tuple[Any, Any]:
+    """Open a Streamable HTTP transport compatible with both mcp 1.x and 2.x."""
+    try:
+        from mcp.client import streamable_http as streamable_http_mod
+    except ImportError as exc:
+        raise RuntimeError(
+            "MCP streamable_http transport requires a newer 'mcp' package "
+            "(missing mcp.client.streamable_http)"
+        ) from exc
+
+    modern_client = getattr(streamable_http_mod, "streamable_http_client", None)
+    legacy_client = getattr(streamable_http_mod, "streamablehttp_client", None)
+
+    if modern_client is not None:
+        if headers:
+            try:
+                http_client = _create_streamable_http_client(headers)
+            except RuntimeError:
+                if legacy_client is None:
+                    raise
+                transport = legacy_client(url=url, headers=headers)
+            else:
+                # Caller owns the provided client lifecycle; enter it before the transport so it outlives teardown.
+                await stack.enter_async_context(http_client)
+                transport = modern_client(url=url, http_client=http_client)
+        else:
+            transport = modern_client(url=url)
+    elif legacy_client is not None:
+        transport = legacy_client(url=url, headers=headers)
+    else:
+        raise RuntimeError(
+            "mcp.client.streamable_http exposes neither streamable_http_client nor streamablehttp_client"
+        )
+
+    streams = await stack.enter_async_context(transport)
+    read, write, *_ = streams
+    return read, write
 
 
 def _mcp_teardown_exc_is_benign(exc: BaseException) -> bool:
@@ -53,6 +116,16 @@ class MCPBridge:
         self._stack = stack
         return stack
 
+    async def _enter_session(
+        self,
+        stack: AsyncExitStack,
+        read: Any,
+        write: Any,
+    ) -> None:
+        session_cm = ClientSession(read, write)
+        self.session = await stack.enter_async_context(session_cm)
+        await self.session.initialize()
+
     async def connect_sse(
         self,
         url: str,
@@ -64,9 +137,7 @@ class MCPBridge:
         try:
             transport = sse_client(url=url, headers=headers, **kwargs)
             read, write = await stack.enter_async_context(transport)
-            session_cm = ClientSession(read, write)
-            self.session = await stack.enter_async_context(session_cm)
-            await self.session.initialize()
+            await self._enter_session(stack, read, write)
         except (Exception, CancelledError):
             await self.close()
             raise
@@ -85,9 +156,7 @@ class MCPBridge:
             )
             transport = stdio_client(params)
             read, write = await stack.enter_async_context(transport)
-            session_cm = ClientSession(read, write)
-            self.session = await stack.enter_async_context(session_cm)
-            await self.session.initialize()
+            await self._enter_session(stack, read, write)
         except (Exception, CancelledError):
             await self.close()
             raise
@@ -97,14 +166,11 @@ class MCPBridge:
         url: str,
         headers: dict[str, str] | None = None,
     ) -> None:
-        """连接基于 Streamable HTTP 的 MCP 服务（MCP 规范统一传输层）。"""
+        """连接基于 Streamable HTTP 的 MCP 服务（兼容 mcp 1.x 与 2.x）。"""
         stack = await self._ensure_fresh_stack()
         try:
-            transport = streamablehttp_client(url=url, headers=headers)
-            read, write, _ = await stack.enter_async_context(transport)
-            session_cm = ClientSession(read, write)
-            self.session = await stack.enter_async_context(session_cm)
-            await self.session.initialize()
+            read, write = await _open_streamable_http(stack, url=url, headers=headers)
+            await self._enter_session(stack, read, write)
         except (Exception, CancelledError):
             await self.close()
             raise
