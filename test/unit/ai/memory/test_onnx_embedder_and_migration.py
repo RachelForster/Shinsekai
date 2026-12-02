@@ -586,3 +586,12 @@ def test_knowledge_migration_retries_after_initial_read_or_partial_failure_witho
         assert sorted(s.id for s in slices) == ["slice-1", "slice-2"]
     finally:
         kb_store.close()
+
+
+def test_migration_annotations_resolve_at_runtime() -> None:
+    import typing
+
+    from ai.memory import migration
+
+    hints = typing.get_type_hints(migration._validate_point_fields)
+    assert "fields" in hints
