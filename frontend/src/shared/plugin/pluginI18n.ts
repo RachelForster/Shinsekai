@@ -4,6 +4,7 @@ import type {
   PluginConfigGroupI18n,
   PluginConfigGroupSchema,
   PluginSectionContribution,
+  PluginSessionBehaviorContribution,
   PluginSidebarPageContribution,
   PluginSlotContribution,
   PluginUIPage,
@@ -165,5 +166,39 @@ export function localizePluginSection(
     navLabel: entry.navLabel ?? entry.title ?? item.navLabel,
     schema: localizePluginSchemaGroups(item.schema, entry.groups, entry.fields),
     title: entry.title ?? entry.navLabel ?? item.title,
+  };
+}
+
+export function localizeSessionBehavior(
+  behavior: PluginSessionBehaviorContribution,
+  language: FrontendLanguage,
+): PluginSessionBehaviorContribution {
+  const entry = resolveLocalizedEntry(behavior.i18n, language);
+  const setup = behavior.setup;
+  const localizedSetup = setup
+    ? {
+        ...setup,
+        blocks: setup.blocks?.map((block) => {
+          const blockEntry = resolveLocalizedEntry(block.i18n, language);
+          if (!blockEntry) {
+            return block;
+          }
+          return {
+            ...block,
+            placeholder: blockEntry.placeholder ?? block.placeholder,
+            title: blockEntry.title ?? block.title,
+          };
+        }),
+        configSchema: (() => {
+          const cfgEntry = resolveLocalizedEntry(setup.configI18n, language);
+          return cfgEntry ? localizePluginSchemaGroups(setup.configSchema, cfgEntry.groups) : setup.configSchema;
+        })(),
+      }
+    : undefined;
+  return {
+    ...behavior,
+    description: entry?.description ?? behavior.description,
+    name: entry?.name ?? behavior.name,
+    ...(localizedSetup ? { setup: localizedSetup } : {}),
   };
 }

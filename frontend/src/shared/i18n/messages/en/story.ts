@@ -357,4 +357,12 @@ export const storyEnMessages: Record<StoryMessageKey, string> = {
   "template.field.outputFormatHint":
     "Controls the protocol format for AI stage directives (XML/HTML tags by default for new templates; built-in Ren'Py Script DSL and legacy JSON supported).",
   "template.bar.outputFormat": "Format: {format}",
+  "template.bar.outputFormatTitle": "Output format & sprite selection",
+  "template.bar.behaviorConfigTitle": "Mode settings",
+  "template.characters.countRange": "{min}–{max} characters",
+  "template.characters.minCount": "At least {min} characters",
+  "template.characters.maxCount": "Up to {max} characters",
+  "template.validation.minCharacters": "This mode requires at least {min} characters",
+  "template.validation.maxCharacters": "This mode allows at most {max} characters",
+  "template.setup.customPageUnavailable": "The custom setup page registered by this plugin is unavailable.",
 };

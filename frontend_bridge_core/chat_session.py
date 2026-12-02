@@ -399,6 +399,28 @@ def _launch_chat_locked(
             )
             history_path = history_target.history_path
             clear_story_session(state)
+    editor_session = (
+        body.get("editorSession") if isinstance(body.get("editorSession"), dict) else {}
+    )
+    raw_preset_ids = (
+        body.get("selectedPresetIds")
+        if isinstance(body.get("selectedPresetIds"), list)
+        else editor_session.get("selectedPresetIds")
+    )
+    selected_preset_ids = [
+        str(pid).strip()
+        for pid in (raw_preset_ids if isinstance(raw_preset_ids, list) else ())
+        if str(pid).strip()
+    ]
+    base_scenario = str(
+        body["baseScenario"]
+        if isinstance(body.get("baseScenario"), str)
+        else (
+            editor_session["baseScenario"]
+            if isinstance(editor_session.get("baseScenario"), str)
+            else user_scenario
+        )
+    )
     session_base = {
         "playerCharacter": player_character,
         "readPlayerSpeech": bool(body.get("readPlayerSpeech", False)),
@@ -408,6 +430,10 @@ def _launch_chat_locked(
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
+        "templateName": str(row.get("name") or body.get("templateName") or ""),
+        "baseScenario": base_scenario,
+        "selectedPresetIds": selected_preset_ids,
+        "useCg": bool(body.get("useCg", False)),
         "userDisplayName": user_display_name,
         "voiceLanguage": str(
             state.config_manager.config.system_config.voice_language or "ja"

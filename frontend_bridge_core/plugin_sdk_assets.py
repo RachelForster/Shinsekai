@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from frontend_bridge_core.plugin_setup_sdk_js import SETUP_BRIDGE_JS
 from sdk.host.path_utils import resolve_regular_path
 
 __all__ = [
@@ -393,7 +394,8 @@ def render_sdk_ui_css() -> bytes:
 
 def render_sdk_host_bridge_js() -> bytes:
     """Return the browser bridge script synced with host theme, locale, context, and height."""
-    return _HOST_BRIDGE_JS.encode("utf-8")
+    combined = _HOST_BRIDGE_JS.replace("})();", f"{SETUP_BRIDGE_JS}\n}})();", 1)
+    return combined.encode("utf-8")
 
 
 def resolve_sdk_asset(

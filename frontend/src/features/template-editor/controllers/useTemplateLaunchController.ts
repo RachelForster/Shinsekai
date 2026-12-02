@@ -18,21 +18,16 @@ import {
 } from "../../../entities/template/repository";
 import { showChatSurface } from "../../../shared/desktop/chatWindow";
 import { useI18n } from "../../../shared/i18n";
-import type {
-  ChatSnapshot,
-  InitialOutfitValue,
-  MobileAccessInfo,
-  TemplateLaunchSession,
-} from "../../../shared/platform/types";
+import type { ChatSnapshot, MobileAccessInfo, TemplateLaunchSession } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
 import { compatibleInitialSpritePath } from "../../chat-startup/initialSpriteSelection";
 import { useChatInitialization, type ChatInitializationService } from "../../chat-startup/useChatInitialization";
 import { useChatLaunchGuard } from "../../chat-startup/useChatLaunchGuard";
-import { characterOutfitGroups, type TemplateEditorPageProps } from "../templateContext";
+import { validateCharacterCount } from "../setupSpec";
+import type { SetupDraftPatch, TemplateEditorPageProps } from "../templateContext";
 import type { CharacterConfigCommit } from "../CharacterConfigDialog";
 import {
   buildChatLaunchPayload,
-  buildTemplateLaunchSession,
   buildTemplateSummary,
   normalizeTemplateSummary,
   synchronizeChatLaunchPayloadWithSession,
@@ -40,6 +35,7 @@ import {
 } from "../templateFlow";
 import type { useTemplateGenerationController } from "./useTemplateGenerationController";
 import type { TemplateSessionState } from "./useTemplateSessionState";
+import { applySetupPatchToState, resolveLaunchInputsWithOverrides } from "./useTemplateSetupDefaults";
 
 interface UseTemplateLaunchControllerOptions {
   generation: ReturnType<typeof useTemplateGenerationController>;
@@ -252,44 +248,15 @@ export function useTemplateLaunchController({
     },
   });
 
-  const launchCurrentDraft = (resetHistory: boolean) => {
-    const summaryDraft = state.effectiveSummaryDraft();
-    const template = {
-      ...buildTemplateSummary(summaryDraft),
-      ...state.templatePlayerOptions,
-    };
-    const filteredInitialOutfits: Record<string, InitialOutfitValue> = {};
-    for (const character of state.selectedCharacterRecords) {
-      const chosen = state.initialOutfits[character.name]?.trim();
-      if (chosen && characterOutfitGroups(character).includes(chosen)) {
-        filteredInitialOutfits[character.name] = chosen;
-      }
+  const prepareLaunchPayload = (overrides?: SetupDraftPatch) => {
+    if (overrides) {
+      applySetupPatchToState(state, overrides, { markDraftActive: true });
     }
-    const session: TemplateLaunchSession = buildTemplateLaunchSession({
-      appliedPresets: state.appliedPresetsSnapshot,
-      autoOutfitSwitch: state.autoOutfitSwitch,
-      backgroundName: state.selectedBackground,
-      baseScenario: state.baseScenario,
-      behaviorConfig: state.behaviorConfig,
-      behaviorId: state.behaviorId,
-      characterPromptMode: state.characterPromptMode ?? "full",
-      draft: summaryDraft,
-      effectNames: state.selectedEffects,
-      initialOutfits: filteredInitialOutfits,
-      memoryMode: state.memoryMode,
-      mobileAccessEnabled: state.mobileAccessEnabled,
-      mediaSelectionMode: state.mediaSelectionMode,
-      options: state.templateOptionsState,
-      outputFormat: state.outputFormat,
-      primaryCharacters: state.characterPromptMode === "compact" ? state.primaryCharacters : state.selectedCharacters,
-      ...state.playerOptions,
-      runtime: createOnly ? { ...state.runtimeOptionsState, historyPath: "" } : state.runtimeOptionsState,
-      selectedCharacters: state.selectedCharacters,
-      selectedPresetIds: state.effectiveSelectedPresetIds,
-      selectedTemplateId: state.selectedId,
-      systemManuallyEdited: state.systemManuallyEdited,
-    });
-    launchMutation.mutate({ resetHistory, template, session });
+    return resolveLaunchInputsWithOverrides(state, { createOnly, overrides });
+  };
+
+  const launchCurrentDraft = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
+    launchMutation.mutate({ resetHistory, ...prepareLaunchPayload(overrides) });
   };
 
   useEffect(() => {
@@ -301,8 +268,22 @@ export function useTemplateLaunchController({
     launchCurrentDraft(resetHistory);
   }, [state.launchReadyAfterRoleGeneration]);
 
-  const handleLaunch = (resetHistory: boolean) => {
-    if (state.selectedCharacters.length > 4 && !state.characterPromptMode) {
+  const handleLaunch = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
+    const selectedChars = overrides?.selectedCharacters ?? state.selectedCharacters;
+    const countError = validateCharacterCount(selectedChars.length, state.setup.characterConstraints);
+    if (countError) {
+      showToast({
+        kind: "error",
+        message: t(countError.key, countError.params),
+        title: t("template.field.characters"),
+      });
+      return;
+    }
+    if (
+      state.setup.hasSystemPromptBlock &&
+      selectedChars.length > 4 &&
+      !(overrides?.characterPromptMode ?? state.characterPromptMode)
+    ) {
       state.deferredLaunchRef.current = resetHistory;
       state.setPrimaryCharacterDialogOpen(true);
       return;
@@ -311,6 +292,8 @@ export function useTemplateLaunchController({
     // defaulting to indexed selection and a transparent background. Regenerate
     // its instructions before starting that chat.
     if (
+      !overrides &&
+      state.setup.hasSystemPromptBlock &&
       !state.systemManuallyEdited &&
       (state.draft.mediaSelectionMode !== state.mediaSelectionMode ||
         (state.restoredSessionBackgroundRef.current !== null &&
@@ -330,12 +313,27 @@ export function useTemplateLaunchController({
       });
       return;
     }
-    launchCurrentDraft(resetHistory);
+    launchCurrentDraft(resetHistory, overrides);
+  };
+
+  const launchSetup = async (resetHistory: boolean, overrides?: SetupDraftPatch): Promise<ChatSnapshot> => {
+    const selectedChars = overrides?.selectedCharacters ?? state.selectedCharacters;
+    const countError = validateCharacterCount(selectedChars.length, state.setup.characterConstraints);
+    if (countError) {
+      const message = t(countError.key, countError.params);
+      showToast({ kind: "error", message, title: t("template.field.characters") });
+      throw new Error(message);
+    }
+    const { snapshot } = await launchMutation.mutateAsync({ resetHistory, ...prepareLaunchPayload(overrides) });
+    return snapshot;
   };
 
   const confirmCharacterConfig = async (next: CharacterConfigCommit) => {
     state.setCharacterDialogError("");
-    const effectivePlayer = next.selectedCharacters.includes(next.playerCharacter) ? next.playerCharacter : "";
+    const effectivePlayer =
+      state.setup.characterConstraints.allowPlayerCharacter && next.selectedCharacters.includes(next.playerCharacter)
+        ? next.playerCharacter
+        : "";
     const resolvedMode = next.characterPromptMode;
     let resolvedPrimary = next.primaryCharacters;
 
@@ -429,6 +427,7 @@ export function useTemplateLaunchController({
     handleVoiceLanguageChange,
     initialization,
     launchMutation,
+    launchSetup,
     mobileAccessInfo,
     quickRestartOpen,
     runtimeClosing,
