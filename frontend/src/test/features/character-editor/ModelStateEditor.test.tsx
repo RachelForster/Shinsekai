@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Character } from "../../../entities/config/types";
 import type { AvatarSession } from "../../../modules/character-visual/contracts";
 import l2dFormat from "../../../modules/character-visual/adapters/l2d/format";
+import vrmFormat from "../../../modules/character-visual/adapters/vrm/format";
 import { clearRegisteredAvatarFormats, registerAvatarFormat } from "../../../modules/character-visual/registry";
 import { ModelStateEditor } from "../../../features/character-editor/ModelStateEditor";
 import { I18nProvider } from "../../../shared/i18n";
@@ -24,6 +25,7 @@ let character: Character;
 const importModel = vi.fn();
 const importModelStates = vi.fn();
 const saveModelState = vi.fn();
+const deleteModelStates = vi.fn();
 const modelUrl = vi.fn((_model: string, path: string) => `http://localhost/api/avatar/file?path=${path}`);
 const fetchState = vi.fn();
 
@@ -86,7 +88,7 @@ beforeEach(() => {
     }),
   });
   window.__SHINSEKAI_IPC__ = {
-    characters: { importModel, importModelStates, saveModelState },
+    characters: { importModel, importModelStates, saveModelState, deleteModelStates },
     files: { modelUrl },
   } as unknown as ShinsekaiPlatform;
   pickPath.mockResolvedValue(["C:/models/haru.model3.json"]);
@@ -111,6 +113,34 @@ afterEach(() => {
 });
 
 describe("ModelStateEditor shared controls and repositories", () => {
+  it("offers VRMA import with VRM-specific guidance and preserves the preview state", async () => {
+    clearRegisteredAvatarFormats();
+    registerAvatarFormat({
+      ...vrmFormat,
+      load: async () => ({ create: async () => session, Editor: () => null }),
+    });
+    character.avatar_type = "vrm";
+    character.avatars = { vrm: { model_path: "C:/models/haru.vrm", sprites: [], emotion_tags: "" } };
+    const base = { expressions: { happy: 0.5 }, bones: {}, motion: "" };
+    state = base;
+    importModelStates.mockResolvedValue(character);
+    pickPath.mockResolvedValue(["C:/motions/nod.vrma"]);
+    view();
+    await waitFor(() => expect(screen.getByText(/Each animation becomes a state/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Pose / motion files (multiple selection)" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import presets in batch" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Import presets in batch" }));
+    await waitFor(() => expect(importModelStates).toHaveBeenCalled());
+    expect(pickPath).toHaveBeenCalledWith(expect.objectContaining({ extensions: [".vrma"] }));
+    expect(importModelStates).toHaveBeenCalledWith(
+      expect.objectContaining({
+        avatar_type: "vrm",
+        source_paths: ["C:/motions/nod.vrma"],
+        state: base,
+      }),
+    );
+  });
+
   it("batch imports opaque presets through shared multiple selection and preserves preview state", async () => {
     clearRegisteredAvatarFormats();
     registerAvatarFormat({
@@ -157,7 +187,7 @@ describe("ModelStateEditor shared controls and repositories", () => {
     const before = vi.mocked(session.apply).mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Play preset" }));
     await waitFor(() => expect(vi.mocked(session.apply).mock.calls.length).toBeGreaterThan(before));
-    expect(session.apply).toHaveBeenLastCalledWith(neutral, "play", expect.any(AbortSignal));
+    expect(session.apply).toHaveBeenLastCalledWith(neutral, "play", expect.any(AbortSignal), { restartMotion: true });
     expect(session.dispose).not.toHaveBeenCalled();
   });
   it("selects, imports and edits an opaque format without any Live2D registration", async () => {
@@ -400,6 +430,60 @@ describe("ModelStateEditor shared controls and repositories", () => {
     await waitFor(() => expect(session.apply).toHaveBeenCalledWith(neutral, "restore", expect.any(AbortSignal)));
     expect(screen.queryByRole("button", { name: "Change angle" })).not.toBeInTheDocument();
     expect(saveModelState).not.toHaveBeenCalled();
+  });
+
+  it("deletes checked Live2D presets after confirmation and selects the remaining item", async () => {
+    character.avatars.l2d = {
+      model_path: "/models/haru.model3.json",
+      sprites: [{ path: "/models/first.json" }, { path: "/models/middle.json" }, { path: "/models/last.json" }],
+      emotion_tags: "Sprite 1: first\nSprite 2: middle\nSprite 3: last\n",
+    };
+    const result = structuredClone(character);
+    result.avatars.l2d.sprites = [result.avatars.l2d.sprites[1]];
+    result.avatars.l2d.emotion_tags = "Sprite 1: middle\n";
+    deleteModelStates.mockResolvedValueOnce(result);
+    const { onSaved } = view();
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected presets" }));
+    const group = screen.getByRole("group", { name: "Choose presets to delete" });
+    fireEvent.click(within(group).getByRole("checkbox", { name: /first/ }));
+    fireEvent.click(within(group).getByRole("checkbox", { name: /last/ }));
+    fireEvent.click(within(group).getByRole("button", { name: "Delete selected presets" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete presets" });
+    expect(confirm).toHaveTextContent("2 selected presets");
+    expect(deleteModelStates).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(result));
+    expect(deleteModelStates).toHaveBeenCalledWith({
+      name: character.name,
+      avatar_type: "l2d",
+      model_path: "/models/haru.model3.json",
+      states: [
+        { sprite_index: 0, path: "/models/first.json" },
+        { sprite_index: 2, path: "/models/last.json" },
+      ],
+    });
+    expect(screen.getByRole("button", { name: /middle Model state/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the same single-preset confirmation from the inspector and edit preview", async () => {
+    character.avatars.l2d = {
+      model_path: "/models/haru.model3.json",
+      sprites: [{ path: "/models/first.json" }],
+      emotion_tags: "Sprite 1: first\n",
+    };
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Delete this preset" }));
+    const confirm = () => screen.getByRole("dialog", { name: "Delete presets" });
+    expect(confirm()).toHaveTextContent("first");
+    fireEvent.click(within(confirm()).getByRole("button", { name: "Cancel" }));
+    expect(deleteModelStates).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Edit state" }));
+    const editor = screen.getByRole("dialog", { name: "Edit state" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Delete this preset" }));
+    expect(confirm()).toHaveTextContent("first");
+    fireEvent.click(within(confirm()).getByRole("button", { name: "Cancel" }));
+    expect(editor).toBeInTheDocument();
+    expect(deleteModelStates).not.toHaveBeenCalled();
   });
 
   it("creates a neutral state only after New, saves it and selects the appended gallery item", async () => {

@@ -164,13 +164,6 @@ class DagBuilder:
         self._pending_edges.extend(specs)
         return self
 
-    def build(self) -> list[DagNode]:
-        if self._queue_factory is None:
-            raise RuntimeError("queue_factory not set")
-
-        for node in self._nodes.values():
-            node.configure(self._nodes)
-
     def _validate_topology(self) -> None:
         """Reject cycles, fan-out, and fan-in before binding queues."""
 

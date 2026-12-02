@@ -163,4 +163,15 @@ describe("chat stage immersive styles", () => {
     expect(controlsCss).toContain('.dialog-stage-controls[data-density="tight"]');
     expect(controlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
   });
+
+  it("lets framed stage sprites expand beyond their unscaled box while keeping viewport and mini-avatar clipping", () => {
+    const layerBlock = mediaLayersCss.split(".sprite-layer {")[1]?.split("}")[0] ?? "";
+    const framedSpriteBlock =
+      mediaLayersCss.split(".sprite-layer__image.character-visual--framed {")[1]?.split("}")[0] ?? "";
+    const miniVisualBlock = miniAvatarCss.split(".mini-avatar__visual {")[1]?.split("}")[0] ?? "";
+
+    expect(layerBlock).toContain("overflow: hidden;");
+    expect(framedSpriteBlock).toContain("overflow: visible;");
+    expect(miniVisualBlock).toContain("overflow: hidden;");
+  });
 });

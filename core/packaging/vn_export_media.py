@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 import hashlib
 import os
 from pathlib import Path
+from typing import Any
 import shutil
 import subprocess
 from urllib.parse import urlsplit
