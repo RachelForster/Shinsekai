@@ -214,6 +214,11 @@ def reset_chat_launcher() -> None:
     configure_chat_launcher()
 
 
+def has_custom_chat_launcher() -> bool:
+    """Return True when an embedded/in-process chat launcher is installed."""
+    return _supervisor.spawn_child != _supervisor.spawn
+
+
 def raise_child_wait_timeout(command: Any, timeout: float) -> Any:
     """Raise subprocess.TimeoutExpired without exposing subprocess to bridge transport."""
     raise subprocess.TimeoutExpired(cmd=command, timeout=timeout)
@@ -266,6 +271,7 @@ _launch_preparation = ChatLaunchPreparation(
     app_root=_app_root,
     exe_candidates=_main_exe_candidates,
     main_py=_main_py_path,
+    mobile_launcher_ready=has_custom_chat_launcher,
 )
 _history_projection = history.HistoryProjection(
     resolve=resolve_history_path_for_project,
