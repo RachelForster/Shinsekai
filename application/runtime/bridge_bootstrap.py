@@ -78,6 +78,23 @@ def verify_bridge_application_state(project_root: str | Path) -> None:
         stores.close()
 
 
+def configure_bridge_builtin_adapters() -> None:
+    """Register all built-in AI providers and avatar/dialog formats cleanly."""
+    from ai.asr.registry import configure_builtin_asr_adapters
+    from ai.llm.formats import configure_builtin_dialog_formats
+    from ai.llm.registry import configure_builtin_llm_adapters
+    from ai.t2i.registry import configure_builtin_t2i_adapters
+    from ai.tts.registry import configure_builtin_tts_adapters
+    from core.media.avatar.registry import configure_builtin_formats
+
+    configure_builtin_llm_adapters()
+    configure_builtin_tts_adapters()
+    configure_builtin_asr_adapters()
+    configure_builtin_t2i_adapters()
+    configure_builtin_formats()
+    configure_builtin_dialog_formats()
+
+
 def load_bridge_plugins(
     config_manager: Any,
     *,
@@ -88,47 +105,35 @@ def load_bridge_plugins(
     on_ui_event: Callable[[dict[str, Any]], None],
 ) -> None:
     """Configure builtin adapters/formats, load plugins, and bind bridge host runtimes."""
-    from ai.asr.registry import (
-        configure_builtin_asr_adapters,
-        configure_registered_asr_adapters,
-    )
-    from ai.llm.formats import (
-        configure_builtin_dialog_formats,
-        configure_registered_dialog_formats,
-    )
-    from ai.llm.registry import (
-        configure_builtin_llm_adapters,
-        configure_registered_llm_adapters,
-    )
-    from ai.t2i.registry import (
-        configure_builtin_t2i_adapters,
-        configure_registered_t2i_adapters,
-    )
+    from ai.asr.registry import configure_registered_asr_adapters
+    from ai.llm.formats import configure_registered_dialog_formats
+    from ai.llm.registry import configure_registered_llm_adapters
+    from ai.t2i.registry import configure_registered_t2i_adapters
     from ai.tools.tool_manager import ToolManager
-    from ai.tts.registry import (
-        configure_builtin_tts_adapters,
-        configure_registered_tts_adapters,
-    )
+    from ai.tts.registry import configure_registered_tts_adapters
     from ai.vision.fallback_registry import configure_registered_fallbacks
     from application.model_assets.download_model import (
         configure_registered_model_assets,
         create_plugin_model_assets_dispatcher,
     )
     from core.media.avatar.registry import configure_registered_formats
-    from plugin_system.host import (
-        PluginRuntimeBindings,
-        bind_frontend_ui_runtime,
-        bind_frontend_user_input_runtime,
-        bind_model_assets_runtime,
-        bind_perception_runtime,
-        ensure_plugins_loaded,
-    )
+    from sdk.desktop_only import is_mobile
 
-    configure_builtin_llm_adapters()
-    configure_builtin_tts_adapters()
-    configure_builtin_asr_adapters()
-    configure_builtin_t2i_adapters()
-    configure_builtin_dialog_formats()
+    configure_bridge_builtin_adapters()
+
+    if is_mobile():
+        return
+    try:
+        from plugin_system.host import (
+            PluginRuntimeBindings,
+            bind_frontend_ui_runtime,
+            bind_frontend_user_input_runtime,
+            bind_model_assets_runtime,
+            bind_perception_runtime,
+            ensure_plugins_loaded,
+        )
+    except ModuleNotFoundError:
+        return
 
     def register_mcp_tools(tool_manager) -> None:
         from ai.tools.mcp_tool_setup import register_mcp_tools_from_config
@@ -164,12 +169,19 @@ def load_bridge_plugins(
 
 def unbind_bridge_plugins() -> None:
     """Clear plugin host runtime callbacks during bridge shutdown."""
-    from plugin_system.host import (
-        bind_frontend_ui_runtime,
-        bind_frontend_user_input_runtime,
-        bind_model_assets_runtime,
-        bind_perception_runtime,
-    )
+    from sdk.desktop_only import is_mobile
+
+    if is_mobile():
+        return
+    try:
+        from plugin_system.host import (
+            bind_frontend_ui_runtime,
+            bind_frontend_user_input_runtime,
+            bind_model_assets_runtime,
+            bind_perception_runtime,
+        )
+    except ModuleNotFoundError:
+        return
 
     bind_frontend_ui_runtime(None)
     bind_frontend_user_input_runtime(None)

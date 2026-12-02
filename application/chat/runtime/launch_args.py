@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 
@@ -213,8 +213,9 @@ def parse_chat_args(
     tr_i18n: Callable[..., str],
     *,
     defaults: dict[str, Any] | None = None,
+    argv: Sequence[str] | None = None,
 ) -> Any:
     parser = build_chat_arg_parser(tr_i18n)
     if defaults:
         parser.set_defaults(**defaults)
-    return parser.parse_args()
+    return parser.parse_args(list(argv) if argv is not None else None)

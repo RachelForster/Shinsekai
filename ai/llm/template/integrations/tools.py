@@ -3,8 +3,18 @@
 from typing import Any
 
 from ai.tools.tool_manager import ToolManager
+from sdk.desktop_only import is_mobile
 from sdk.tool_registry import iter_registered_tools
-from plugin_system.host import read_plugin_manifest_items
+
+
+def read_plugin_manifest_items() -> list[dict[str, Any]]:
+    if is_mobile():
+        return []
+    try:
+        from plugin_system.host import read_plugin_manifest_items as _read
+    except ModuleNotFoundError:
+        return []
+    return list(_read())
 
 # Keep builtin registration at module import for existing application callers.
 import ai.tools.character_tools  # noqa: F401

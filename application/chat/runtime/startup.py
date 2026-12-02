@@ -307,12 +307,18 @@ def _import_provider_runtime() -> SimpleNamespace:
     configure_builtin_t2i_adapters()
     configure_builtin_formats()
     configure_builtin_dialog_formats()
-    from plugin_system.host import (
-        bind_model_assets_runtime,
-        ensure_plugins_loaded,
-        PluginRuntimeBindings,
-    )
+    from application.chat.runtime.plugin_bridge import try_import_plugin_host
     from sdk.chat_init import InitChatContext
+
+    plugin_host = try_import_plugin_host()
+    if plugin_host is not None:
+        bind_model_assets_runtime, ensure_plugins_loaded, PluginRuntimeBindings = (
+            plugin_host
+        )
+    else:
+        bind_model_assets_runtime = None
+        ensure_plugins_loaded = None
+        PluginRuntimeBindings = None
 
     return SimpleNamespace(
         ASRAdapterFactory=ASRAdapterFactory,
@@ -342,6 +348,13 @@ def _import_provider_runtime() -> SimpleNamespace:
 def _load_plugin_manager(
     config: ConfigManager, runtime: SimpleNamespace
 ) -> PluginManager | None:
+    from sdk.desktop_only import is_mobile
+
+    ensure_plugins = getattr(runtime, "ensure_plugins_loaded", None)
+    bindings_cls = getattr(runtime, "PluginRuntimeBindings", None)
+    if is_mobile() or not callable(ensure_plugins) or bindings_cls is None:
+        return None
+
     def register_mcp_tools(tool_manager: Any) -> None:
         from ai.tools.mcp_tool_setup import register_mcp_tools_from_config
 
@@ -533,14 +546,19 @@ def _load_chat_inputs(
     translate: TranslateText,
     output: Callable[[str], None],
 ) -> tuple[list[Any], str]:
-    from application.chat.history.state import load_chat_history
+    from application.chat.history.state import chat_history, load_chat_history
+    from core.storage.layout import StorageLayout
 
     messages: list[Any] = []
     if args.history:
         output(translate("main.print_load_history", path=args.history))
         messages = load_chat_history(str(chat_history_active_path(args.history)))
+    else:
+        chat_history.clear()
 
-    template_path = Path("data/character_templates") / f"{args.template}.txt"
+    template_path = (
+        StorageLayout.from_env().data_dir / "character_templates" / f"{args.template}.txt"
+    )
     return messages, template_path.read_text(encoding="utf-8")
 
 

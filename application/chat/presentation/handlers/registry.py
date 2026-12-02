@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, List
 
+from sdk.desktop_only import is_mobile
 from sdk.handlers import MessageHandler, UIOutputMessageHandler
 from sdk.messages import LLMDialogMessage, PresentationMessage
 from application.chat.presentation.replay import ReplayPresentationMessage
@@ -76,12 +77,21 @@ def default_dialog_media_handler_chain(
     tts_generation_strategy: TtsGenerationStrategy | None = None,
 ) -> DialogMediaDispatcher:
     """插件 handler 在前，内置链在后（先匹配先处理）。"""
-    from plugin_system.host import get_plugin_dialog_media_handlers
     from application.chat.presentation.handlers.dialog_media import (
         get_dialog_media_handlers,
     )
 
-    chain = list(get_plugin_dialog_media_handlers()) + list(
+    if is_mobile():
+        plugin_handlers: list[MessageHandler] = []
+    else:
+        try:
+            from plugin_system.host import get_plugin_dialog_media_handlers
+
+            plugin_handlers = list(get_plugin_dialog_media_handlers())
+        except ModuleNotFoundError:
+            plugin_handlers = []
+
+    chain = plugin_handlers + list(
         get_dialog_media_handlers(
             asset_lookup_strategy=asset_lookup_strategy,
             sprite_resolver=sprite_resolver,
@@ -92,8 +102,15 @@ def default_dialog_media_handler_chain(
 
 
 def default_presentation_handler_chain() -> UiOutputMessageDispatcher:
-    from plugin_system.host import get_plugin_ui_handlers
     from application.chat.presentation.handlers.presentation import get_ui_output_handlers
 
-    plugins = list(get_plugin_ui_handlers())
+    if is_mobile():
+        plugins: list[UIOutputMessageHandler] = []
+    else:
+        try:
+            from plugin_system.host import get_plugin_ui_handlers
+
+            plugins = list(get_plugin_ui_handlers())
+        except ModuleNotFoundError:
+            plugins = []
     return UiOutputMessageDispatcher(plugins + list(get_ui_output_handlers()), live_only=len(plugins))

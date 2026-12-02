@@ -5,15 +5,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 import uuid
 
 from ai.knowledge.constants import KNOWLEDGE_STORE_FILENAME, VECTOR_COLLECTION
 from ai.memory.config import build_mem0_config
 from ai.memory.constants import EMBEDDING_DIMS
-from ai.memory.engine import get_shared_onnx_embedder
-from ai.memory.migration import migrate_legacy_knowledge_qdrant
-from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
 from sdk.adapters.memory import (
     NAMESPACE_KNOWLEDGE,
     EmbeddingProvider,
@@ -21,6 +18,9 @@ from sdk.adapters.memory import (
     VectorSliceEntry,
     VectorSliceHit,
 )
+
+if TYPE_CHECKING:
+    from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
 
 
 def configure_mem0_environment() -> None:
@@ -127,6 +127,10 @@ class HybridKnowledgeStore:
         )
         if db_path.suffix.lower() != ".db" and db_path.name != ":memory:":
             db_path = db_path / KNOWLEDGE_STORE_FILENAME
+
+        from ai.memory.engine import get_shared_onnx_embedder
+        from ai.memory.migration import migrate_legacy_knowledge_qdrant
+        from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
 
         embedder = get_shared_onnx_embedder(snapshot_path, dimensions=dims)
         store = SqliteHybridStore(db_path, name="db.knowledge")

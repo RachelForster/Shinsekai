@@ -6,6 +6,8 @@ from collections.abc import Callable
 import importlib.util
 import logging
 import os
+from pathlib import Path
+import sys
 import threading
 import time
 from typing import Any
@@ -25,7 +27,6 @@ from ai.memory.config import (
     is_embedding_model_cached,
 )
 from ai.memory.constants import EMBEDDING_MODEL
-from ai.memory.engine import HybridMemoryEngine, clear_shared_onnx_embedders
 from ai.memory.tasks import current_mem0_task, set_mem0_task
 
 logger = logging.getLogger(__name__)
@@ -190,6 +191,8 @@ def start_mem0_loading() -> None:
                 message="Initializing long-term memory.",
                 progress=0.96,
             )
+            from ai.memory.engine import HybridMemoryEngine
+
             mem = _create_mem0_instance(HybridMemoryEngine, snapshot_path)
             observer = None
             with _lock:
@@ -416,7 +419,11 @@ def shutdown_memory_runtime() -> None:
             instance.close()
         except Exception:
             logger.exception("混合记忆引擎关闭失败")
-    clear_shared_onnx_embedders()
+    engine_module = sys.modules.get("ai.memory.engine")
+    if engine_module is not None:
+        clear_fn = getattr(engine_module, "clear_shared_onnx_embedders", None)
+        if callable(clear_fn):
+            clear_fn()
 
 
 def reset_memory_runtime_for_tests() -> None:

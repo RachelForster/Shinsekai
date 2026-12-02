@@ -185,11 +185,38 @@ def _launch_chat(
 
 
 def _publish_lifecycle(context: ChatProcessContext | ChatSessionContext) -> None:
-    from plugin_system.host.service import get_plugin_hook_dispatcher
+    from sdk.desktop_only import is_mobile
+
+    if is_mobile():
+        return
+    try:
+        from plugin_system.host.service import get_plugin_hook_dispatcher
+    except ModuleNotFoundError:
+        return
 
     dispatcher = get_plugin_hook_dispatcher()
     if dispatcher is not None:
         dispatcher.dispatch(context.event, context)
+
+
+def configure_chat_launcher(
+    *,
+    spawn: Callable[..., tuple[Any, Path]] | None = None,
+    stop_child: Callable[..., None] | None = None,
+) -> None:
+    """Override chat child launch and stop hooks (used by embedded mobile runtime)."""
+    _supervisor.spawn_child = spawn if spawn is not None else _supervisor.spawn
+    _supervisor.stop_child = stop_child if stop_child is not None else _termination.stop
+
+
+def reset_chat_launcher() -> None:
+    """Restore default subprocess chat launch and stop hooks."""
+    configure_chat_launcher()
+
+
+def raise_child_wait_timeout(command: Any, timeout: float) -> Any:
+    """Raise subprocess.TimeoutExpired without exposing subprocess to bridge transport."""
+    raise subprocess.TimeoutExpired(cmd=command, timeout=timeout)
 
 
 def _session_lifecycle(state, **effects) -> ChatSessionLifecycle:

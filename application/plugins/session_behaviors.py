@@ -5,7 +5,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from plugin_system.host import get_plugin_manager
+from sdk.desktop_only import is_mobile
+
+
+def get_plugin_manager() -> Any:
+    if is_mobile():
+        return None
+    try:
+        from plugin_system.host import get_plugin_manager as _get_plugin_manager
+    except ModuleNotFoundError:
+        return None
+    return _get_plugin_manager()
 
 
 def _to_json_dict(value: Any) -> dict[str, Any]:
