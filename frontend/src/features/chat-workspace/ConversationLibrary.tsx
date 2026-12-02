@@ -36,7 +36,7 @@ export function ConversationLibrary({
   onEdit,
 }: {
   onCreate: () => void;
-  onEdit: (id: string, kind?: ConversationSummary["kind"]) => void;
+  onEdit: (id: string, kind?: ConversationSummary["kind"], behaviorId?: string) => void;
 }) {
   const { t, language } = useI18n();
   const client = useQueryClient();
@@ -142,6 +142,13 @@ export function ConversationLibrary({
       setSaving(false);
     }
   };
+  const triggerEdit = (item: ConversationSummary) => {
+    if (item.behaviorId) {
+      onEdit(item.id, item.kind, item.behaviorId);
+    } else {
+      onEdit(item.id, item.kind);
+    }
+  };
   return (
     <section className="conversation-library">
       <div className="conversation-library__header">
@@ -204,7 +211,7 @@ export function ConversationLibrary({
             if (item.hasSettings) {
               void launch(item.id);
             } else {
-              onEdit(item.id, item.kind);
+              triggerEdit(item);
             }
           };
           return (
@@ -247,7 +254,7 @@ export function ConversationLibrary({
                   <Button
                     variant="primary"
                     disabled={runtimeLaunchDisabled || init.initializationPending}
-                    onClick={() => (item.hasSettings ? void launch(item.id) : onEdit(item.id, item.kind))}
+                    onClick={() => (item.hasSettings ? void launch(item.id) : triggerEdit(item))}
                   >
                     {t(item.hasSettings ? "conversation.continue" : "conversation.configureAndContinue")}
                   </Button>
@@ -268,7 +275,7 @@ export function ConversationLibrary({
                 >
                   <Pencil aria-hidden className="icon-button__icon" />
                 </IconButton>
-                <IconButton label={t("conversation.settings")} onClick={() => onEdit(item.id, item.kind)}>
+                <IconButton label={t("conversation.settings")} onClick={() => triggerEdit(item)}>
                   <Settings aria-hidden className="icon-button__icon" />
                 </IconButton>
                 <IconButton

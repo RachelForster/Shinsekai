@@ -342,6 +342,14 @@ export const storyZhCNMessages = {
   "template.field.outputFormatHint":
     "控制 AI 演出指令的协议格式（新对话默认 XML/HTML 标签，支持内置 Ren'Py 剧本 DSL；历史模板默认兼容 JSON）。",
   "template.bar.outputFormat": "格式：{format}",
+  "template.bar.outputFormatTitle": "输出格式与选图策略",
+  "template.bar.behaviorConfigTitle": "玩法规则设置",
+  "template.characters.countRange": "{min}–{max} 位角色",
+  "template.characters.minCount": "至少 {min} 位角色",
+  "template.characters.maxCount": "最多 {max} 位角色",
+  "template.validation.minCharacters": "当前模式至少需要选择 {min} 位角色",
+  "template.validation.maxCharacters": "当前模式最多允许选择 {max} 位角色",
+  "template.setup.customPageUnavailable": "未找到此模式对应的插件设置页面，请检查插件注册与启用状态。",
 } satisfies Record<string, string>;
 
 export type StoryMessageKey = keyof typeof storyZhCNMessages;

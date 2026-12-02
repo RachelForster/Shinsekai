@@ -13,6 +13,12 @@ from sdk.exception.types import AppError
 from sdk.hooks import BeforeCompactContext
 from sdk.messages import LLMDialogMessage
 from sdk.session_presentation import SessionPresentationProfile
+from sdk.session_setup import (
+    CharacterSelectionConstraints,
+    SessionLaunchContext,
+    SessionSetupSpec,
+    SetupBlockRef,
+)
 
 if TYPE_CHECKING:
     pass
@@ -221,6 +227,7 @@ class SessionBehaviorInitContext:
     config: dict[str, Any] = field(default_factory=dict)
     character_names: tuple[str, ...] = ()
     runtime: SessionRuntimePort | None = None
+    launch: SessionLaunchContext = field(default_factory=SessionLaunchContext)
 
 
 def parse_behavior_command(raw_payload: object) -> BehaviorCommand:
@@ -450,6 +457,7 @@ class SessionBehaviorContribution:
     default_config: dict[str, Any] = field(default_factory=dict)
     order: int = 100
     i18n: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    setup: SessionSetupSpec | None = None
 
 
 __all__ = [
@@ -459,6 +467,7 @@ __all__ = [
     "BehaviorStateEnvelope",
     "BehaviorStateSnapshotLike",
     "BehaviorTransition",
+    "CharacterSelectionConstraints",
     "CharacterSummaryView",
     "CommandIdempotencyCache",
     "CommandResolution",
@@ -468,8 +477,11 @@ __all__ = [
     "SessionBehaviorContribution",
     "SessionBehaviorFactory",
     "SessionBehaviorInitContext",
+    "SessionLaunchContext",
     "SessionPresentationProfile",
     "SessionRuntimePort",
+    "SessionSetupSpec",
+    "SetupBlockRef",
     "UserInputInterceptResult",
     "parse_behavior_command",
 ]

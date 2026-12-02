@@ -133,6 +133,12 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         default="",
         help="JSON object of runtime config overrides passed to the active SessionBehavior.",
     )
+    parser.add_argument(
+        "--behavior-launch-context",
+        type=str,
+        default="",
+        help="JSON metadata snapshot forwarded to the active SessionBehavior at launch.",
+    )
     return parser
 
 

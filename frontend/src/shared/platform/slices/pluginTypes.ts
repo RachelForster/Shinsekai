@@ -1,4 +1,22 @@
-import type { TaskProgressOptions } from "./taskTypes";
+import type {
+  PluginSessionSetupMode,
+  PluginSessionSetupSpec,
+  PluginSetupBlockI18nEntry,
+  PluginSetupBlockId,
+  PluginSetupBlockRef,
+  PluginSetupCharacterConstraints,
+  PluginSetupDefaults,
+} from "./pluginSessionSetupTypes";
+
+export type {
+  PluginSessionSetupMode,
+  PluginSessionSetupSpec,
+  PluginSetupBlockI18nEntry,
+  PluginSetupBlockId,
+  PluginSetupBlockRef,
+  PluginSetupCharacterConstraints,
+  PluginSetupDefaults,
+} from "./pluginSessionSetupTypes";
 
 import type {
   PluginActionRunContext,
@@ -26,6 +44,8 @@ export type {
   PluginSidebarPageContribution,
   PluginSidebarPageI18n,
 } from "./pluginExtensionTypes";
+
+import type { TaskProgressOptions } from "./taskTypes";
 
 export type PluginSlotId =
   | "api-header-actions"
@@ -399,6 +419,7 @@ export interface PluginSessionBehaviorContribution {
   i18n?: Record<string, { description?: string; name?: string }>;
   name: string;
   pluginId: string;
+  setup?: PluginSessionSetupSpec;
 }
 
 export interface PluginConfigSaveResult {

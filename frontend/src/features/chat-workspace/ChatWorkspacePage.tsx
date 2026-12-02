@@ -18,6 +18,11 @@ import "./ChatWorkspacePage.css";
 const NormalMode = lazy(() =>
   import("../template-editor/TemplateEditorPage").then(({ TemplateEditorPage }) => ({ default: TemplateEditorPage })),
 );
+const PluginSetupMode = lazy(() =>
+  import("../template-editor/PluginSessionSetupHost").then(({ PluginSessionSetupHost }) => ({
+    default: PluginSessionSetupHost,
+  })),
+);
 const StoryMode = lazy(() =>
   import("../story-generator/StoryGeneratorPage").then(({ StoryGeneratorPage }) => ({ default: StoryGeneratorPage })),
 );
@@ -61,7 +66,7 @@ export function ChatWorkspacePage() {
         : mode
     : mode;
   const activeBehavior =
-    !conversationId && activeKind === "normal" && behaviorParam
+    activeKind === "normal" && behaviorParam
       ? sessionBehaviors.find((item) => item.behaviorId === behaviorParam)
       : undefined;
   const isNormalEditor = configuring && activeKind === "normal";
@@ -86,9 +91,9 @@ export function ChatWorkspacePage() {
               {t("conversation.workspace")}
             </Button>
             <ConversationTypeBadge
-              isPluginBehavior={Boolean(behaviorParam && !conversationId && activeKind === "normal")}
+              isPluginBehavior={Boolean(behaviorParam && activeKind === "normal")}
               kind={activeKind}
-              label={behaviorParam && !conversationId ? activeBehavior?.name || behaviorParam : undefined}
+              label={behaviorParam && activeKind === "normal" ? activeBehavior?.name || behaviorParam : undefined}
             />
             {conversationId ? (
               <h1 className="conversation-setup__title">{t("conversation.settings")}</h1>
@@ -109,6 +114,18 @@ export function ChatWorkspacePage() {
               <StorySettings key={conversationId} conversationId={conversationId} />
             ) : conversationId && activeKind === "novel" ? (
               <NovelSettings key={conversationId} conversationId={conversationId} />
+            ) : activeKind === "normal" && activeBehavior?.setup?.mode === "custom_page" ? (
+              <PluginSetupMode
+                behavior={activeBehavior}
+                key={conversationId || `${draftKey}:${behaviorParam}`}
+                createOnly={!conversationId}
+                conversationId={conversationId}
+                conversationTitle={title}
+                initialBehaviorId={behaviorParam}
+                initializationService={conversationId ? undefined : initialization}
+                onLaunchStarted={conversationId ? undefined : back}
+                onApplied={conversationId ? undefined : mobileAccess.openChat}
+              />
             ) : conversationId || activeKind === "normal" ? (
               <NormalMode
                 key={conversationId || `${draftKey}:${behaviorParam}`}
@@ -140,8 +157,14 @@ export function ChatWorkspacePage() {
             setCreateChoice("normal");
             setCreating(true);
           }}
-          onEdit={(id, selectedKind = "normal") =>
-            setParams({ tab: "new", mode: selectedKind, conversation: id, kind: selectedKind })
+          onEdit={(id, selectedKind = "normal", selectedBehaviorId = "") =>
+            setParams({
+              tab: "new",
+              mode: selectedKind,
+              conversation: id,
+              kind: selectedKind,
+              ...(selectedBehaviorId ? { behavior: selectedBehaviorId } : {}),
+            })
           }
         />
       )}

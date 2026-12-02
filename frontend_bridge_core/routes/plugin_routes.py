@@ -36,6 +36,7 @@ from frontend_bridge_core.plugin_ui import (
     _save_plugin_ui_config,
 )
 from frontend_bridge_core.plugin_ui_extensions import (
+    _enrich_session_behavior_setup_urls,
     _frontend_section_payloads,
     _run_frontend_action_with_context,
     _run_frontend_section_action,
@@ -83,8 +84,12 @@ def inject_bridge_token(state, detail: dict) -> dict:
     return inject_scoped_plugin_tokens(state, detail)
 
 
-def _list_session_behaviors(_request: ApiRequest) -> JsonResponse:
-    return JsonResponse({"behaviors": list_session_behavior_contributions()})
+def _list_session_behaviors(request: ApiRequest) -> JsonResponse:
+    behaviors = _enrich_session_behavior_setup_urls(
+        request.state,
+        list_session_behavior_contributions(),
+    )
+    return JsonResponse({"behaviors": behaviors})
 
 
 def _list_sidebar_pages(request: ApiRequest) -> JsonResponse:

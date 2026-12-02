@@ -34,11 +34,33 @@ vi.mock("../../../features/template-editor/TemplateEditorPage", () => ({
     </div>
   ),
 }));
+vi.mock("../../../features/template-editor/PluginSessionSetupHost", () => ({
+  PluginSessionSetupHost: ({
+    behavior,
+    conversationId,
+    conversationTitle,
+  }: {
+    behavior: { behaviorId: string };
+    conversationId?: string;
+    conversationTitle?: string;
+  }) => (
+    <div data-behavior-id={behavior.behaviorId} data-testid="plugin-setup-host">
+      {conversationTitle || conversationId}
+    </div>
+  ),
+}));
 vi.mock("../../../features/chat-workspace/ConversationLibrary", () => ({
-  ConversationLibrary: ({ onCreate, onEdit }: { onCreate: () => void; onEdit: (id: string, kind: string) => void }) => (
+  ConversationLibrary: ({
+    onCreate,
+    onEdit,
+  }: {
+    onCreate: () => void;
+    onEdit: (id: string, kind: string, behaviorId?: string) => void;
+  }) => (
     <>
       <button onClick={onCreate}>New chat</button>
       <button onClick={() => onEdit("old-story", "story")}>Edit story</button>
+      <button onClick={() => onEdit("conv-ww", "normal", "werewolf")}>Edit werewolf</button>
     </>
   ),
 }));
@@ -156,5 +178,29 @@ describe("chat workspace", () => {
     expect(editor).toHaveAttribute("data-behavior-id", "werewolf");
     expect(editor).toHaveTextContent("Trial 1");
     expect(screen.getByText("Werewolf · Class Trial")).toBeVisible();
+  });
+
+  it("routes custom_page SessionBehaviors to PluginSessionSetupHost on both create and settings edit", async () => {
+    pluginMocks.listPluginSessionBehaviors.mockResolvedValue([
+      {
+        behaviorId: "werewolf",
+        defaultConfig: {},
+        description: "Werewolf wizard",
+        name: "Werewolf Lobby",
+        pluginId: "demo.werewolf",
+        setup: {
+          frontendUrl: "/api/plugins/demo.werewolf/frontend/lobby/",
+          mode: "custom_page",
+          pageId: "lobby",
+          pageRegistered: true,
+        },
+      },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit werewolf" }));
+    const customHost = await screen.findByTestId("plugin-setup-host");
+    expect(customHost).toHaveAttribute("data-behavior-id", "werewolf");
+    expect(customHost).toHaveTextContent("conv-ww");
+    expect(screen.getByText("Werewolf Lobby")).toBeVisible();
   });
 });

@@ -161,16 +161,28 @@ class ChatLaunchPreparation:
             output_format=resolved_output_format,
         )
         template_dir = _template_dir(state)
+        split_meta_path = template_dir / TEMP_SPLIT_META
+        selected_presets = list(chat_session.get("selectedPresetIds") or ())
+        template_id_meta = str(chat_session.get("templateId") or "")
+        template_name_meta = str(chat_session.get("templateName") or "")
+        raw_base_scenario = chat_session.get("baseScenario")
+        split_meta_payload: dict[str, Any] = {
+            "scenario": raw_user_scenario,
+            "system": system_template,
+        }
+        if isinstance(raw_base_scenario, str) and (
+            raw_base_scenario != raw_user_scenario or bool(selected_presets)
+        ):
+            split_meta_payload["baseScenario"] = raw_base_scenario
+        if template_id_meta:
+            split_meta_payload["templateId"] = template_id_meta
+        if template_name_meta:
+            split_meta_payload["templateName"] = template_name_meta
+        if selected_presets:
+            split_meta_payload["selectedPresetIds"] = selected_presets
         (template_dir / "_temp.txt").write_text(template, encoding="utf-8")
-        (template_dir / TEMP_SPLIT_META).write_text(
-            json.dumps(
-                {
-                    "scenario": raw_user_scenario,
-                    "system": system_template,
-                },
-                ensure_ascii=False,
-                indent=2,
-            ),
+        split_meta_path.write_text(
+            json.dumps(split_meta_payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         sc = state.config_manager.config.system_config.model_copy(deep=True)
@@ -266,6 +278,20 @@ class ChatLaunchPreparation:
                 )
             elif isinstance(behavior_config, str) and behavior_config.strip():
                 launch_config["behavior_config"] = behavior_config.strip()
+            behavior_launch_meta: dict[str, Any] = {
+                "metaPath": str(split_meta_path.resolve()),
+                "templateId": template_id_meta,
+                "templateName": template_name_meta,
+                "selectedPresetIds": selected_presets,
+                "useCg": bool(use_cg),
+                "voiceLanguage": str(chat_session.get("voiceLanguage") or ""),
+            }
+            if isinstance(raw_base_scenario, str):
+                behavior_launch_meta["baseScenario"] = raw_base_scenario
+            launch_config["behavior_launch_context"] = json.dumps(
+                behavior_launch_meta,
+                ensure_ascii=False,
+            )
         env = os.environ.copy()
         if use_current_template_for_history or player_name:
             launch_config["use_current_template_for_history"] = True

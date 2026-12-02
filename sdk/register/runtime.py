@@ -111,11 +111,18 @@ class _RuntimeRegistrationMixin:
         contribution: SessionBehaviorContribution,
     ) -> None:
         """Register a SessionBehavior controller contributed by a plugin."""
+        from sdk.session_setup import validate_session_setup_spec
+
         behavior_id = str(contribution.behavior_id or "").strip()
         if not behavior_id:
             raise ValueError("SessionBehaviorContribution.behavior_id cannot be empty")
         if not callable(contribution.factory):
             raise TypeError("SessionBehaviorContribution.factory must be callable")
+        validated_setup = (
+            validate_session_setup_spec(contribution.setup)
+            if contribution.setup is not None
+            else None
+        )
         ctx = self._settings_ui_plugin_ctx
         if ctx is not None:
             pid, ver = ctx
@@ -124,12 +131,14 @@ class _RuntimeRegistrationMixin:
                 behavior_id=behavior_id,
                 plugin_id=str(contribution.plugin_id or pid).strip(),
                 plugin_version=str(contribution.plugin_version or ver).strip(),
+                setup=validated_setup,
             )
         else:
             contribution = replace(
                 contribution,
                 behavior_id=behavior_id,
                 plugin_id=str(contribution.plugin_id or "").strip(),
+                setup=validated_setup,
             )
         if behavior_id in self._session_behaviors:
             raise ValueError(f"duplicate session behavior: {behavior_id}")

@@ -51,6 +51,7 @@ export interface CharacterConfigCommit {
 
 interface CharacterConfigDialogProps {
   open: boolean;
+  allowPlayerCharacter?: boolean;
   characters: Character[];
   selectedCharacters: string[];
   characterPromptMode?: CharacterPromptMode;
@@ -66,6 +67,7 @@ interface CharacterConfigDialogProps {
 
 export function CharacterConfigDialog({
   open,
+  allowPlayerCharacter = true,
   characters,
   selectedCharacters,
   characterPromptMode,
@@ -229,8 +231,8 @@ export function CharacterConfigDialog({
       selectedCharacters: draftSelected,
       characterPromptMode: effectiveMode,
       primaryCharacters: resolvedPrimary,
-      playerCharacter: effectiveDraftPlayer,
-      readPlayerSpeech: Boolean(effectiveDraftPlayer && draftReadSpeech),
+      playerCharacter: allowPlayerCharacter ? effectiveDraftPlayer : "",
+      readPlayerSpeech: Boolean(allowPlayerCharacter && effectiveDraftPlayer && draftReadSpeech),
       allowPlayerDialogue: draftAllowDialogue,
     });
   };
@@ -393,7 +395,7 @@ export function CharacterConfigDialog({
         </section>
       ) : null}
 
-      {playerCandidates.length > 0 ? (
+      {allowPlayerCharacter && playerCandidates.length > 0 ? (
         <section className="template-dialog-subsection">
           <PlayerCharacterFields
             allowDialogue={draftAllowDialogue}

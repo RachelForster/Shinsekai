@@ -174,12 +174,31 @@ export function localizeSessionBehavior(
   language: FrontendLanguage,
 ): PluginSessionBehaviorContribution {
   const entry = resolveLocalizedEntry(behavior.i18n, language);
-  if (!entry) {
-    return behavior;
-  }
+  const setup = behavior.setup;
+  const localizedSetup = setup
+    ? {
+        ...setup,
+        blocks: setup.blocks?.map((block) => {
+          const blockEntry = resolveLocalizedEntry(block.i18n, language);
+          if (!blockEntry) {
+            return block;
+          }
+          return {
+            ...block,
+            placeholder: blockEntry.placeholder ?? block.placeholder,
+            title: blockEntry.title ?? block.title,
+          };
+        }),
+        configSchema: (() => {
+          const cfgEntry = resolveLocalizedEntry(setup.configI18n, language);
+          return cfgEntry ? localizePluginSchemaGroups(setup.configSchema, cfgEntry.groups) : setup.configSchema;
+        })(),
+      }
+    : undefined;
   return {
     ...behavior,
-    description: entry.description ?? behavior.description,
-    name: entry.name ?? behavior.name,
+    description: entry?.description ?? behavior.description,
+    name: entry?.name ?? behavior.name,
+    ...(localizedSetup ? { setup: localizedSetup } : {}),
   };
 }
