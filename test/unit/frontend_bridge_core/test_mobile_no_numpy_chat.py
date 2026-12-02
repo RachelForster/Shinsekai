@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
+import textwrap
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_mobile_memory_capability_and_tools_bypass_numpy(
@@ -67,3 +72,113 @@ def test_mobile_memory_capability_and_tools_bypass_numpy(
     assert _tool_memory_search("hello")["status"] == "unavailable"
     assert _tool_memory_remember("fact")["status"] == "unavailable"
     assert _tool_memory_forget("id-1")["status"] == "unavailable"
+
+
+def test_mobile_in_process_chat_startup_succeeds_without_numpy_in_isolated_subprocess(
+    tmp_path: Path,
+) -> None:
+    script = textwrap.dedent(
+        f"""
+        import json
+        import os
+        import sys
+        import time
+        from pathlib import Path
+
+        sys.path.insert(0, {str(_REPO_ROOT)!r})
+        for blocked in (
+            "cv2",
+            "fastembed",
+            "mem0",
+            "numpy",
+            "onnxruntime",
+            "plugin_system",
+            "plugin_system.host",
+            "pygame",
+            "sherpa_onnx",
+            "torch",
+        ):
+            sys.modules[blocked] = None
+
+        root = Path({str(tmp_path)!r})
+        os.environ["SHINSEKAI_RUNTIME_TARGET"] = "mobile"
+        os.environ["SHINSEKAI_PROJECT_ROOT"] = str(root)
+        os.environ["EASYAI_PROJECT_ROOT"] = str(root)
+        (root / "data" / "character_templates").mkdir(parents=True, exist_ok=True)
+        (root / "data" / "character_templates" / "_temp.txt").write_text("测试", encoding="utf-8")
+
+        from application.chat.runtime.launch_args import CHAT_LAUNCH_CONFIG_ENV
+        from application.runtime.stores import build_app_stores
+        from config.config_manager import ConfigManager
+        from frontend_bridge_core.chat_stream import ChatStreamService
+        from frontend_bridge_core.transport.in_process_chat import (
+            spawn_in_process_chat,
+            stop_in_process_chat,
+        )
+        import ai.llm.llm_manager as llm_manager_mod
+        from sdk.adapters.llm import LLMAdapter
+
+        class _StubAdapter(LLMAdapter):
+            def chat(self, messages, stream=False, **kwargs):
+                del messages, kwargs
+                payload = json.dumps({{"dialog": [{{"character_name": "NARR", "speech": "ok", "sprite": "-1", "is_system_message": True}}]}})
+                return iter([{{"choices": [{{"delta": {{"content": payload}}}}]}}]) if stream else {{"choices": [{{"message": {{"content": payload}}}}]}}
+
+            def supports_native_image_input(self) -> bool:
+                return False
+
+        llm_manager_mod.LLMAdapterFactory.create_adapter = staticmethod(lambda **_kw: _StubAdapter())
+        stores = build_app_stores(root)
+        stream = ChatStreamService(host="127.0.0.1", bridge_port=0, auth_token="tok-iso")
+        stream.start()
+        try:
+            cfg = ConfigManager()
+            cfg.config.api_config = cfg.config.api_config.model_copy(
+                update={{"llm_provider": "openai", "tts_provider": "none", "t2i_provider": ""}}
+            )
+            cfg.save_api_config()
+            session = stream.create_session()
+            handle, _ = spawn_in_process_chat(
+                ["in-process-mobile-chat"],
+                cwd=root,
+                env={{
+                    CHAT_LAUNCH_CONFIG_ENV: json.dumps(
+                        {{
+                            "template": "_temp",
+                            "t2i": "",
+                            "tts": "none",
+                            "media_selection_mode": "semantic",
+                            "stream_endpoint": session["producerEndpoint"],
+                        }}
+                    )
+                }},
+            )
+            assert stream.wait_for_producer(session["sessionId"], timeout=15.0)
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                snap = stream.get_snapshot(session["sessionId"]) or {{}}
+                if (snap.get("initTask") or {{}}).get("status") == "succeeded":
+                    break
+                time.sleep(0.05)
+            else:
+                raise AssertionError(f"Init did not succeed: {{stream.get_snapshot(session['sessionId'])}}")
+            stop_in_process_chat(handle, wait_timeout=5.0)
+            assert handle.poll() == 0
+        finally:
+            stream.stop()
+            stores.close()
+        print("ISOLATED_NO_NUMPY_CHAT_OK")
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-E", "-c", script],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, (
+        f"Isolated no-numpy chat subprocess failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    )
+    assert "ISOLATED_NO_NUMPY_CHAT_OK" in result.stdout
