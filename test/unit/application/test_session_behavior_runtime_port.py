@@ -453,6 +453,13 @@ def test_runtime_port_dialog_stream_status_and_set_busy(tmp_path) -> None:
             {"type": "busy.hide"},
         ]
 
+        no_cap_port = HostSessionRuntimePort(
+            plugin_id="com.example.werewolf",
+            config=SimpleNamespace(config=SimpleNamespace(characters=[])),
+        )
+        no_cap_port.set_busy("Ignored")
+        no_cap_port.set_busy(None)
+
         events.clear()
         with port.open_dialog_stream() as empty_stream:
             turn1 = turn_service.current_turn()

@@ -189,7 +189,7 @@ export type ChatStageAction =
   | { type: "submitUserMessage"; text: string; queued?: boolean; source?: "send-message" | "submit-option" }
   | { type: "rollbackUserSubmission"; source: "send-message" | "submit-option" }
   | { type: "submitBehaviorCommand"; cmdId: string; expectedStateVersion: number }
-  | { type: "clearPendingBehaviorCommand"; cmdId?: string }
+  | { type: "clearPendingBehaviorCommand"; cmdId: string }
   | { type: "setHistoryEntries"; historyEntries: ChatHistoryEntry[] }
   | { type: "setAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "setDraft"; text: string }
