@@ -26,7 +26,27 @@ import { ProjectRootGate } from "./ProjectRootGate";
 import { DesktopCloseDialog } from "./DesktopCloseDialog";
 import { appendRuntimeProgressLog } from "./runtimeProgressLog";
 
-function DesktopTitleBar() {
+export interface DesktopTitleBarProps {
+  className?: string;
+  hitTarget?: boolean;
+  onClose?: () => Promise<void>;
+  onMaximize?: () => Promise<void>;
+  onMinimize?: () => Promise<void>;
+  slotId?: string;
+  slotSource?: string;
+  title?: string;
+}
+
+export function DesktopTitleBar({
+  className,
+  hitTarget = false,
+  onClose = closeDesktopWindow,
+  onMaximize = toggleMaximizeDesktopWindow,
+  onMinimize = minimizeDesktopWindow,
+  slotId,
+  slotSource,
+  title = "Shinsekai",
+}: DesktopTitleBarProps) {
   const { t } = useI18n();
   const runWindowAction = useCallback((action: () => Promise<void>) => {
     void action().catch((error) => {
@@ -35,7 +55,7 @@ function DesktopTitleBar() {
   }, []);
 
   const handleTitleBarMouseDown = useCallback((event: MouseEvent<HTMLElement>) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || event.detail > 1) {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
@@ -47,18 +67,37 @@ function DesktopTitleBar() {
     });
   }, []);
 
+  const handleTitleBarDoubleClick = useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("[data-window-control]")) {
+        return;
+      }
+      runWindowAction(onMaximize);
+    },
+    [onMaximize, runWindowAction],
+  );
+
   return (
-    <header className="desktop-titlebar" data-tauri-drag-region onMouseDown={handleTitleBarMouseDown}>
+    <header
+      className={className ? `desktop-titlebar ${className}` : "desktop-titlebar"}
+      data-chat-stage-hitbox={hitTarget ? "true" : undefined}
+      data-tauri-drag-region
+      data-window-slot={slotId}
+      data-window-slot-source={slotSource}
+      onDoubleClick={handleTitleBarDoubleClick}
+      onMouseDown={handleTitleBarMouseDown}
+    >
       <div className="desktop-titlebar__brand" data-tauri-drag-region>
         <img alt="" aria-hidden className="desktop-titlebar__icon" src="./favicon.png" />
-        <span className="desktop-titlebar__title">Shinsekai</span>
+        <span className="desktop-titlebar__title">{title}</span>
       </div>
       <div className="desktop-titlebar__controls">
         <button
           aria-label={t("desktop.titlebar.minimize")}
           className="desktop-titlebar__button"
           data-window-control
-          onClick={() => runWindowAction(minimizeDesktopWindow)}
+          onClick={() => runWindowAction(onMinimize)}
           type="button"
         >
           <Minus aria-hidden />
@@ -67,7 +106,7 @@ function DesktopTitleBar() {
           aria-label={t("desktop.titlebar.maximize")}
           className="desktop-titlebar__button"
           data-window-control
-          onClick={() => runWindowAction(toggleMaximizeDesktopWindow)}
+          onClick={() => runWindowAction(onMaximize)}
           type="button"
         >
           <Maximize2 aria-hidden />
@@ -76,7 +115,7 @@ function DesktopTitleBar() {
           aria-label={t("desktop.titlebar.close")}
           className="desktop-titlebar__button desktop-titlebar__button--close"
           data-window-control
-          onClick={() => runWindowAction(closeDesktopWindow)}
+          onClick={() => runWindowAction(onClose)}
           type="button"
         >
           <X aria-hidden />

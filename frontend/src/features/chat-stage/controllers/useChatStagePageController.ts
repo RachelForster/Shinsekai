@@ -8,9 +8,11 @@ import {
   isDesktopOnlyFeaturesHidden,
   RUNTIME_MODE_CHANGE_EVENT,
 } from "../../../shared/platform/runtimeTarget";
+import type { ChatWindowTopBarPolicy } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
 import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
+import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
 import { shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageViewport } from "../hooks/useStageViewport";
@@ -30,6 +32,7 @@ import { useChatStageScreenShareController } from "./useChatStageScreenShareCont
 
 export interface UseChatStagePageControllerOptions {
   registeredExtraLayers?: readonly StageLayerDefinition[];
+  windowTopBar?: ChatWindowTopBarPolicy;
 }
 
 export function useChatStagePageController(options?: UseChatStagePageControllerOptions) {
@@ -114,7 +117,6 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
 
   const miniAvatarActive =
     runtime.runtimeConfig.miniAvatarMode && !historyReplay.activeReplay && !state.replay && !remoteMobileAccess;
-
   const {
     handleLayerError,
     layerManagerOpen,
@@ -139,7 +141,24 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     viewModel,
   });
 
-  const transparentBackground = miniAvatarActive || (!viewModel.backgroundPath && !opaqueFullSurface);
+  const transparentBackground = miniAvatarActive || (!viewModel.backgroundPath?.trim() && !opaqueFullSurface);
+  const windowTopBar = useMemo(
+    () =>
+      resolveChatWindowTopBarVisibility({
+        behaviorPolicy: viewModel.behavior?.stagePolicy?.windowTopbar,
+        hostOverride: options?.windowTopBar,
+        miniAvatarActive,
+        standaloneDesktopWindow,
+        transparentBackground,
+      }),
+    [
+      miniAvatarActive,
+      options?.windowTopBar,
+      standaloneDesktopWindow,
+      transparentBackground,
+      viewModel.behavior?.stagePolicy?.windowTopbar,
+    ],
+  );
   const tokenUsageVisible = tokenUsageOpen && Boolean(viewModel.tokenUsageText);
   const modalOpen =
     historyReplay.activeReplay != null ||
@@ -361,6 +380,8 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       tokenUsageVisible,
       transparentBackground,
       vnDialogActive,
+      windowTopBarSource: windowTopBar.source,
+      windowTopBarVisible: windowTopBar.visible,
     },
     state,
     viewModel,

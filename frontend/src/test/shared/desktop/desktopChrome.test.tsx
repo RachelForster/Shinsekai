@@ -368,9 +368,11 @@ describe("DesktopChrome", () => {
     fireEvent.click(screen.getByRole("button", { name: "Maximize" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.mouseDown(container.querySelector(".desktop-titlebar")!, { button: 0 });
+    fireEvent.doubleClick(container.querySelector(".desktop-titlebar")!);
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Minimize" }));
 
     expect(desktopApi.minimizeDesktopWindow).toHaveBeenCalledTimes(1);
-    expect(desktopApi.toggleMaximizeDesktopWindow).toHaveBeenCalledTimes(1);
+    expect(desktopApi.toggleMaximizeDesktopWindow).toHaveBeenCalledTimes(2);
     expect(desktopApi.closeDesktopWindow).toHaveBeenCalledTimes(1);
     expect(desktopApi.startDesktopWindowDrag).toHaveBeenCalledTimes(1);
   });

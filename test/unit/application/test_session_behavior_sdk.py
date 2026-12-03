@@ -77,6 +77,7 @@ class _WerewolfLikeBehavior(BaseSessionBehavior):
                 hide_input_layer=False,
                 allow_free_text_interject=False,
                 allow_unbound_speakers=True,
+                window_topbar="hide",
             ),
             hud={"phase": state.get("phase"), "notes": list(state.get("notes") or [])},
         )
@@ -240,6 +241,7 @@ def test_plugin_behavior_attach_ready_and_user_input_interception(tmp_path) -> N
     assert cap.behavior.init_ctx.config["difficulty"] == "hard"
     assert cap.behavior.bound_runtime is cap.runtime_port
     assert events[-1]["behavior"]["hud"]["phase"] == "day"
+    assert events[-1]["behavior"]["stagePolicy"]["windowTopbar"] == "hide"
 
     cap.on_session_ready()
     assert cap.behavior.ready_called == 1
