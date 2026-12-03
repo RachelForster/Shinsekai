@@ -491,6 +491,9 @@ export function createFilesPreviewPlatform(ctx: BrowserPreviewContext): FilesPla
     browse(options) {
       return delay(previewFileBrowser(options?.path));
     },
+    stageUploads(files) {
+      return delay(files.map((file) => `/preview-uploads/${file.name}`));
+    },
     fileUrl(path) {
       if (path === "/assets/present_example.png") return previewSpriteUrl;
       return ctx.resolvePreviewThemeAssetUrl(path);

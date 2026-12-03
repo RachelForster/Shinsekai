@@ -7,7 +7,7 @@ import { ApiSettingsPage } from "../../../features/api-settings/ApiSettingsPage"
 import { AppStateProvider } from "../../../shared/app-state/AppState";
 import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
-import { FileBrowserProvider, ToastProvider } from "../../../shared/ui";
+import { ToastProvider } from "../../../shared/ui";
 
 const mocks = vi.hoisted(() => ({
   getAppConfig: vi.fn(),
@@ -63,11 +63,9 @@ function renderPage(children: ReactNode = <ApiSettingsPage />) {
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <FileBrowserProvider browse={vi.fn()}>
-          <AppStateProvider>
-            <I18nProvider language="zh_CN">{children}</I18nProvider>
-          </AppStateProvider>
-        </FileBrowserProvider>
+        <AppStateProvider>
+          <I18nProvider language="zh_CN">{children}</I18nProvider>
+        </AppStateProvider>
       </ToastProvider>
     </QueryClientProvider>,
   );

@@ -1,3 +1,4 @@
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import type { PageSectionDescriptor } from "../../shared/ui";
 import type { CharacterPageContext, CharacterSectionSlot } from "./characterContext";
 import { CharacterBasicPanel } from "./sections/CharacterBasicPanel";
@@ -7,6 +8,8 @@ import { CharacterPersonalityPanel } from "./sections/CharacterPersonalityPanel"
 import { CharacterRelationPanel } from "./sections/CharacterRelationPanel";
 import { CharacterSpritesPanel } from "./sections/CharacterSpritesPanel";
 import { CharacterVoicePanel } from "./sections/CharacterVoicePanel";
+
+const desktopOnlyVisible = () => !isDesktopOnlyFeaturesHidden();
 
 export const CHARACTER_EDITOR_SECTIONS: readonly PageSectionDescriptor<CharacterPageContext, CharacterSectionSlot>[] = [
   {
@@ -26,6 +29,7 @@ export const CHARACTER_EDITOR_SECTIONS: readonly PageSectionDescriptor<Character
   {
     Component: CharacterVoicePanel,
     id: "character-voice",
+    isVisible: desktopOnlyVisible,
     navLabelKey: "character.section.voice",
     order: 30,
     slot: "body",
@@ -47,6 +51,7 @@ export const CHARACTER_EDITOR_SECTIONS: readonly PageSectionDescriptor<Character
   {
     Component: CharacterMemoryPanel,
     id: "character-memory",
+    isVisible: desktopOnlyVisible,
     navLabelKey: "character.memory.section",
     order: 50,
     slot: "body",

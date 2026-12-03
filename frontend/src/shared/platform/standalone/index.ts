@@ -1438,6 +1438,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     tools: createToolsPreviewPlatform(),
     files: {
       ...baseFiles,
+      stageUploads: (files) => stageUploadedFiles(files, "uploads"),
       fileUrl: (path) => resolveStandaloneFileUrl(path),
       thumbnailUrl: (path) => resolveStandaloneFileUrl(path),
       async thumbnailBatch(paths) {

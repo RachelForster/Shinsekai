@@ -12,6 +12,10 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.chat_theme_ai_failed": "AI テーマ生成に失敗しました：{reason}",
   "error.chat_theme_ai_invalid_output": "AI の出力したテーマ構造が不正です。条件を調整して再試行してください。",
   "error.chat_theme_ai_prompt_required": "生成したいテーマスタイルの説明を入力してください。",
+  "error.files_stage_upload_failed":
+    "アップロードファイルの一時保存に失敗しました。ディスク容量や権限を確認してください。",
+  "error.files_stage_upload_invalid":
+    "アップロードされたファイルが無効または見つかりません。もう一度選択してください。",
   "error.llm_config_incomplete":
     "LLM 設定が不完全です。先に API 設定でプロバイダー・モデル・API キーを設定してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",

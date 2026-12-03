@@ -43,6 +43,7 @@ def test_transfer_route_contracts_and_body_kinds_remain_explicit() -> None:
         ("POST", "/api/effects/export"),
         ("POST", "/api/effects/import"),
         ("POST", "/api/effects/import-upload"),
+        ("POST", "/api/files/stage-upload"),
         ("POST", "/api/logs/import-upload"),
     }
     assert {
@@ -60,6 +61,7 @@ def test_transfer_route_contracts_and_body_kinds_remain_explicit() -> None:
         "/api/chat/themes/upload",
         "/api/chat/themes/{theme_id}/assets/upload",
         "/api/effects/import-upload",
+        "/api/files/stage-upload",
         "/api/logs/import-upload",
     }
 

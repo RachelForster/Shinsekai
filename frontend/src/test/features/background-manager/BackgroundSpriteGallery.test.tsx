@@ -124,8 +124,16 @@ describe("BackgroundSpriteGallery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(props.onDeleteImage).toHaveBeenCalledWith(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Upload images / videos" }));
-    expect(screen.getByRole("dialog", { name: "Select images or MP4 / WebM videos" })).toBeInTheDocument();
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Upload images / videos" }));
+      const input = screen.getByLabelText("Select images or MP4 / WebM videos", { selector: "input" });
+      expect(input).toHaveAttribute("type", "file");
+      expect(input).toHaveAttribute("multiple");
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      clickSpy.mockRestore();
+    }
 
     fireEvent.click(screen.getByRole("button", { name: "Batch image tags" }));
     expect(props.onOpenBulkTags).toHaveBeenCalledTimes(1);

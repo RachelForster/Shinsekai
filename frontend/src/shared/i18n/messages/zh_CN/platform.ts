@@ -8,6 +8,8 @@ export const platformZhCNMessages = {
   "error.chat_theme_ai_failed": "AI 生成聊天主题方案失败：{reason}",
   "error.chat_theme_ai_invalid_output": "AI 返回的主题结构无效，请调整描述后重试。",
   "error.chat_theme_ai_prompt_required": "请输入希望生成的主题风格描述。",
+  "error.files_stage_upload_failed": "暂存上传文件失败，请检查磁盘空间或读写权限后重试。",
+  "error.files_stage_upload_invalid": "上传的文件无效或不存在，请重新选择后再试。",
   "error.llm_config_incomplete": "LLM 配置不完整，请先在 API 设置中配置供应商、模型与 API Key。",
   "error.local_app_required": "该功能需要连接本机新世界应用。",
   "error.no_valid_characters": "请至少选择一个有效角色。",
