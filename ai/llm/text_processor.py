@@ -5,6 +5,8 @@ from html.parser import HTMLParser
 name_map = {
 }
 
+DEFAULT_TRANSLATE_TIMEOUT = (5, 10)
+
 
 class _PlainTextParser(HTMLParser):
     def __init__(self) -> None:
@@ -73,15 +75,24 @@ class TextProcessor:
             text = text.replace(name, japanese_name)
         return text
 
-    def libre_translate(self, text, source='zh', target='ja'):
+    def libre_translate(self, text, source='zh', target='ja', *, timeout=DEFAULT_TRANSLATE_TIMEOUT):
         '''使用LibreTranslate API进行翻译'''
         url = "https://api.mymemory.translated.net/get"
         params = {
             "q": text,
             "langpair": f"{source}|{target}"
         }
-        response = requests.get(url, params=params)
-        return response.json()['responseData']['translatedText']
+        response = requests.get(url, params=params, timeout=timeout)
+        response.raise_for_status()
+        payload = response.json()
+        translated = (
+            payload.get("responseData", {}).get("translatedText")
+            if isinstance(payload, dict)
+            else None
+        )
+        if not isinstance(translated, str) or not translated.strip():
+            raise ValueError("Translation response missing translatedText")
+        return translated
 
     def preprocess_for_tts(self, text):
         """文本预处理流程：移除括号 -> 去除富文本 -> 翻译 -> 替换人称"""

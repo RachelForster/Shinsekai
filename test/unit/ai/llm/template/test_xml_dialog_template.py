@@ -286,3 +286,41 @@ def test_plugin_dialog_format_hooks_render_in_template(monkeypatch) -> None:
     assert "CUSTOM_SCHEMA(sprite,False,en)" in fallback_text
     assert "JSON" not in fallback_text
     assert "XML/HTML" not in fallback_text
+
+
+def test_xml_explicit_non_auto_voice_language_marks_translation_mandatory(monkeypatch) -> None:
+    _configure_fake_assets(monkeypatch, "zh_CN", voice_language="ja")
+    gen = legacy.TemplateGenerator(output_contract_patches=[])
+    explicit_text, _ = gen.generate_chat_template(
+        selected_characters=["Alice"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+        output_format=XML_DIALOG_FORMAT_ID,
+    )
+    assert PROMPT_CATALOG.translate("dialog.xml_line_trans_mandatory", locale="zh_CN", target_voice_name="日语") in explicit_text
+    assert PROMPT_CATALOG.translate("dialog.xml_r_translate_mandatory", locale="zh_CN", target_voice_name="日语") in explicit_text
+    assert PROMPT_CATALOG.translate("dialog.xml_closing_translate_mandatory", locale="zh_CN", target_voice_name="日语") in explicit_text
+
+    _configure_fake_assets(monkeypatch, "zh_CN", voice_language="auto")
+    auto_text, _ = gen.generate_chat_template(
+        selected_characters=["Alice"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+        output_format=XML_DIALOG_FORMAT_ID,
+    )
+    assert "绝对不可省略" not in auto_text
+
+    _configure_fake_assets(monkeypatch, "zh_CN", voice_language="zh")
+    same_lang_text, _ = gen.generate_chat_template(
+        selected_characters=["Alice"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+        output_format=XML_DIALOG_FORMAT_ID,
+    )
+    assert "<tr>" not in same_lang_text

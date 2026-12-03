@@ -40,7 +40,7 @@ export function TemplateOutputFormatSection({ ctx }: PageSectionProps<TemplateEd
               </option>
             ))}
           </Select>
-          <span className="template-options-panel__hint">{t("template.field.outputFormatHint")}</span>
+          <span className="ui-hint">{t("template.field.outputFormatHint")}</span>
         </label>
         <SemanticMediaSwitch
           checked={ctx.mediaSelectionMode === "semantic"}

@@ -46,6 +46,7 @@ class DialogTemplateContext(TemplateContext):
     use_effect: bool = False
     use_cg: bool = False
     use_llm_translation: bool = False
+    translation_mandatory: bool = False
     use_cot: bool = False
     use_choice: bool = True
     use_narration: bool = True

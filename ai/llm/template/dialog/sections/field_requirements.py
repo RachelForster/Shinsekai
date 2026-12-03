@@ -37,8 +37,8 @@ def _base_fields(context: DialogTemplateContext) -> dict[str, OutputFieldSpec]:
         ("effect", "r_effect", False, context.use_effect, {}),
         (
             "translate",
-            "r_translate",
-            False,
+            "r_translate_mandatory" if context.translation_mandatory else "r_translate",
+            bool(context.translation_mandatory),
             context.use_llm_translation,
             {"target_voice_name": context.target_voice_name},
         ),

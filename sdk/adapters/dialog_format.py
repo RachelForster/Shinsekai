@@ -32,6 +32,7 @@ class DialogFormatPromptContext:
     use_cg: bool = False
     use_effect: bool = False
     use_llm_translation: bool = False
+    translation_mandatory: bool = False
     target_voice_name: str = ""
     names: str = ""
     max_speech_chars: int = 0

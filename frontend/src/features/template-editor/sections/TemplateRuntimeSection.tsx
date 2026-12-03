@@ -26,9 +26,7 @@ export function TemplateRuntimeSection({ ctx }: PageSectionProps<TemplateEditorC
             ))}
             {ctx.behaviorId && !selectedBehavior ? <option value={ctx.behaviorId}>{ctx.behaviorId}</option> : null}
           </Select>
-          <span className="template-options-panel__hint">
-            {selectedBehavior?.description || t("launch.sessionBehaviorHint")}
-          </span>
+          <span className="ui-hint">{selectedBehavior?.description || t("launch.sessionBehaviorHint")}</span>
         </label>
       ) : null}
       <label className="template-side-field" data-standalone-gpu="true">
@@ -42,7 +40,7 @@ export function TemplateRuntimeSection({ ctx }: PageSectionProps<TemplateEditorC
           <option value="shared">{t("chat.memoryMode.shared")}</option>
           <option value="inherit_readonly">{t("chat.memoryMode.inheritReadonly")}</option>
         </Select>
-        <span className="template-options-panel__hint">
+        <span className="ui-hint">
           {t(
             ctx.memoryMode === "shared"
               ? "chat.memoryMode.sharedHint"
