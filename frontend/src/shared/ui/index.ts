@@ -22,6 +22,7 @@ export * from "./QueryErrorState";
 export * from "./SchemaDrivenForm";
 export * from "./SegmentedRadio";
 export * from "./SegmentedTabs";
+export * from "./SkeletonLoader";
 export * from "./Switch";
 export * from "./TaskProgress";
 export * from "./ModelDownloadDialog";
