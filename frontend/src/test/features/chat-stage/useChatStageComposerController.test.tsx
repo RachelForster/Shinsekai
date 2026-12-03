@@ -151,6 +151,7 @@ describe("useChatStageComposerController", () => {
     };
     act(() => result.current.submitOption(behaviorOption));
     expect(options.sendCommand).toHaveBeenCalledWith({
+      cmdId: expect.any(String),
       payload: expect.objectContaining({
         action: "choose",
         expectedStateVersion: 5,

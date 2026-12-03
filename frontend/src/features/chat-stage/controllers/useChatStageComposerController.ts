@@ -90,11 +90,14 @@ export function useChatStageComposerController({
       if (!option.enabled) {
         return;
       }
+      const payload = buildBehaviorOptionCommand(option);
+      const cmdId = payload.commandId;
       rememberSubmission({ kind: "options", index: Math.max(0, viewModel.options.indexOf(option)) });
       showDialogImmediately();
-      dispatch({ expectedStateVersion: option.expectedStateVersion, type: "submitBehaviorCommand" });
+      dispatch({ cmdId, expectedStateVersion: option.expectedStateVersion, type: "submitBehaviorCommand" });
       void sendCommand({
-        payload: buildBehaviorOptionCommand(option),
+        cmdId,
+        payload,
         type: "behavior-command",
       });
       return;

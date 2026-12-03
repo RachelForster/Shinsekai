@@ -64,7 +64,7 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
       ...clearTransientNotificationState(state),
       activePlayback: null,
       eventSeq: ctx.eventSeq,
-      pendingBehaviorCommandVersion: undefined,
+      pendingBehaviorCommand: undefined,
       status:
         state.status === "generating" || state.status === "streaming" || state.status === "speaking"
           ? "idle"
@@ -86,7 +86,7 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
       notificationText: event.reason,
       loopingEffects: [],
       options: [],
-      pendingBehaviorCommandVersion: undefined,
+      pendingBehaviorCommand: undefined,
       perception: null,
       pluginBehaviorEvents: [],
       pluginPagePresentations: [],

@@ -57,8 +57,10 @@ class _HostDialogStreamSession:
         if self._owned_turn is not None and self._chat_turn_service is not None:
             self._chat_turn_service.mark_generation_complete(self._owned_turn)
             if self._delivered == 0:
-                self._chat_turn_service.mark_idle(self._owned_turn)
-                if callable(self._emit_status):
+                if (
+                    bool(self._chat_turn_service.mark_idle(self._owned_turn))
+                    and callable(self._emit_status)
+                ):
                     self._emit_status("idle")
 
     def is_cancelled(self) -> bool:
