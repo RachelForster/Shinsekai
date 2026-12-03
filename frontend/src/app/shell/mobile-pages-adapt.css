@@ -1,0 +1,320 @@
+/* Android / Mobile Material 3 layout for Template Editor, Decorate, Character, and Logs pages. */
+
+@media (max-width: 760px) {
+  /* ── Template Editor: M3 Card Hierarchy & Touch-First Controls ── */
+
+  .app-shell .template-page {
+    width: 100%;
+    min-height: auto;
+    gap: var(--mobile-section-gap);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .app-shell .template-page__topbar {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--mobile-card-padding);
+    gap: var(--mobile-space-3);
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+  }
+
+  .app-shell .template-topbar-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mobile-field-gap);
+  }
+
+  .app-shell .template-topbar-field__label {
+    font-size: var(--text-sm);
+  }
+
+  .app-shell .template-topbar-field .input-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .template-topbar-field .input-group > .input {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .app-shell .template-save-button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+
+  .app-shell .template-page__status {
+    padding: 0;
+  }
+
+  .app-shell .template-workbench {
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+    gap: var(--mobile-section-gap);
+    border: 0;
+    background: transparent;
+  }
+
+  .app-shell .template-workbench__main {
+    padding: 0;
+    gap: var(--mobile-space-3);
+    overflow: visible;
+    scrollbar-gutter: auto;
+    background: transparent;
+  }
+
+  .app-shell .template-summary-bar {
+    padding: 14px 16px;
+    gap: 10px;
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+  }
+
+  .app-shell .template-summary-bar--interactive {
+    min-height: 68px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-shell .template-summary-bar--interactive:active {
+    background: var(--m3-surface-container-high);
+    border-color: var(--m3-field-border);
+    transform: scale(0.992);
+  }
+
+  .app-shell .template-summary-bar__header {
+    align-items: center;
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .template-summary-bar__title-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px 8px;
+  }
+
+  .app-shell .template-summary-bar .template-panel__label,
+  .app-shell .template-user-prompt-card .template-panel__label {
+    color: var(--color-text-primary);
+    font-size: var(--text-md);
+    font-weight: 650;
+  }
+
+  .app-shell .template-summary-bar__header .template-summary-bar__edit-btn.button {
+    min-height: 36px;
+    padding: 0 10px;
+    color: var(--m3-primary);
+    font-size: var(--text-sm);
+  }
+
+  .app-shell .template-summary-bar__chevron {
+    width: 18px;
+    height: 18px;
+    color: var(--color-text-muted);
+    opacity: 0.9;
+  }
+
+  .app-shell .template-summary-chips {
+    gap: 8px;
+  }
+
+  .app-shell .template-summary-chip {
+    max-width: 100%;
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: var(--text-base);
+  }
+
+  .app-shell .template-summary-pill,
+  .app-shell .template-status-pill {
+    min-height: 26px;
+    padding: 3px 10px;
+    font-size: var(--text-xs);
+  }
+
+  .app-shell .template-user-prompt-card {
+    flex: 0 0 auto;
+    min-height: auto;
+    padding: 14px 16px;
+    gap: 10px;
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+  }
+
+  .app-shell .template-user-prompt-card .template-summary-bar__header {
+    flex-wrap: wrap;
+  }
+
+  .app-shell .template-user-prompt-card .template-summary-bar__header .button {
+    min-height: 38px;
+    padding-inline: 12px;
+    font-size: var(--text-sm);
+  }
+
+  .app-shell .template-user-prompt-card .template-scenario-textarea {
+    min-height: 140px;
+  }
+
+  .app-shell .template-options-panel {
+    padding: var(--mobile-card-padding);
+    gap: 14px;
+    overflow: visible;
+    scrollbar-gutter: auto;
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+  }
+
+  .app-shell .template-options-panel__title {
+    color: var(--color-text-primary);
+    font-size: var(--text-lg);
+  }
+
+  .app-shell .template-side-field__label {
+    font-size: var(--text-base);
+  }
+
+  .app-shell .template-options-panel :is(.input, .select, .textarea, .custom-select__button) {
+    background: var(--m3-field-bg);
+  }
+
+  .app-shell .template-option-list {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--mobile-space-2);
+  }
+
+  .app-shell .template-sprite-heading,
+  .app-shell .template-toggle-row {
+    min-height: 48px;
+  }
+
+  .app-shell .template-toggle-row > span {
+    font-size: var(--text-md);
+    white-space: normal;
+  }
+
+  .app-shell .template-effect-grid {
+    max-height: 200px;
+    gap: 8px;
+  }
+
+  .app-shell .template-effect-grid .template-character-card,
+  .dialog .template-effect-grid .template-character-card {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: var(--text-base);
+  }
+
+  .app-shell .template-options-panel .segmented-radio__surface {
+    min-height: 44px;
+    font-size: var(--text-base);
+  }
+
+  .app-shell .template-page__footer {
+    position: static;
+    bottom: auto;
+    padding: 4px 0 8px;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .app-shell .template-page__footer .button--primary {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .app-shell .template-page__footer .button:not(.button--primary) {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* ── Decorate ("装扮"), Character & Logs Overflow/Stacking Fixes ── */
+
+  .app-shell .effect-page__content {
+    gap: var(--mobile-section-gap);
+    margin-top: 0;
+  }
+
+  .app-shell .effect-audio-list__header {
+    display: none;
+  }
+
+  .app-shell .effect-audio-row {
+    grid-template-columns: 28px 32px minmax(0, 1fr);
+    gap: var(--mobile-space-2);
+    padding: var(--mobile-inner-padding);
+  }
+
+  .app-shell .effect-audio-list__prompt,
+  .app-shell .effect-audio-list__preview {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .app-shell .effect-image-row {
+    grid-template-columns: 28px 96px minmax(0, 1fr);
+    gap: var(--mobile-space-2);
+    padding: var(--mobile-inner-padding);
+  }
+
+  .app-shell .effect-image-row__controls {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .background-bgm-list__header,
+  .app-shell .background-bgm-row {
+    min-width: 480px;
+  }
+
+  .app-shell .asset-gallery-layout--background > .background-image-list {
+    position: static;
+    max-height: none;
+  }
+
+  .app-shell .asset-gallery-layout > *,
+  .app-shell .asset-inspector,
+  .app-shell .asset-inspector__preview {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-shell .asset-inspector__preview--background {
+    width: 100%;
+    min-height: 0;
+  }
+
+  .app-shell .character-personality-section__brief-field .field-row__control {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell :is(.logs-toolbar, .logs-sidebar, .logs-viewer) {
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+  }
+}

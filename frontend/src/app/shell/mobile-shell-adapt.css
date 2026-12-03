@@ -1,0 +1,401 @@
+/* Centralized Android / Mobile Material 3 shell tokens, top app bar, bottom nav, and standalone GPU pruning. */
+
+.mobile-subnav,
+.m3-top-app-bar {
+  display: none;
+}
+
+/* ── Standalone Mode (Mobile / Toy / Web without PC backend): hide local GPU / Python-only panels ── */
+/* Dynamically re-enabled when connected to PC backend (`data-standalone="false"`) or on Desktop. */
+.app-shell[data-standalone="true"]
+  :is(
+    #api-tts,
+    #api-vision,
+    #api-perception,
+    #api-memory,
+    #api-knowledge,
+    #api-t2i,
+    #api-asr,
+    #character-voice,
+    #character-memory,
+    [data-sprite-generation-trigger],
+    #background-knowledge,
+    #system-network-proxy,
+    #system-mirrors,
+    [data-standalone-gpu="true"]
+  ),
+.app-shell[data-standalone="true"] .field-row:has(#live_room_id) {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  :root,
+  [data-density="compact"] {
+    /* Bind active spacing & typography scales to Android Material 3 mobile tokens */
+    --space-1: var(--mobile-space-1);
+    --space-2: var(--mobile-space-2);
+    --space-3: var(--mobile-space-3);
+    --space-4: var(--mobile-space-4);
+    --space-5: var(--mobile-space-5);
+    --space-6: var(--mobile-space-6);
+
+    --text-xs: var(--mobile-text-xs);
+    --text-sm: var(--mobile-text-sm);
+    --text-base: var(--mobile-text-base);
+    --text-md: var(--mobile-text-md);
+    --text-lg: var(--mobile-text-lg);
+    --text-xl: var(--mobile-text-xl);
+
+    --settings-page-gutter: var(--mobile-page-gutter);
+    --settings-header-padding-block: var(--mobile-space-2);
+
+    /* Material 3 Shape Scale */
+    --m3-shape-xs: 4px;
+    --m3-shape-sm: 8px;
+    --m3-shape-md: 12px;
+    --m3-shape-lg: 16px;
+    --m3-shape-xl: 28px;
+    --m3-shape-full: 9999px;
+
+    --radius-control: var(--m3-shape-md);
+    --radius-panel: var(--m3-shape-lg);
+    --radius-toast: var(--m3-shape-md);
+
+    /* Pure White / Velvet Graphite 3-Tier OKLAB Palette (Zero Gray/Brown Mud) */
+    --m3-bg-canvas: light-dark(
+      color-mix(in oklab, var(--theme-accent) 7.5%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 1%, #111112)
+    );
+    --m3-card-bg: light-dark(#ffffff, color-mix(in oklab, var(--theme-accent) 1.5%, #1b1b1d));
+    --m3-card-border: light-dark(color-mix(in oklab, var(--theme-accent) 18%, #ffffff), rgb(255 255 255 / 0.09));
+    --m3-card-shadow:
+      0 1px 2px light-dark(rgb(0 0 0 / 0.025), rgb(0 0 0 / 0.24)),
+      0 6px 18px light-dark(color-mix(in oklab, var(--theme-accent) 8%, transparent), rgb(0 0 0 / 0.28));
+
+    --m3-inner-bg: light-dark(
+      color-mix(in oklab, var(--theme-accent) 5%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 2%, #242427)
+    );
+    --m3-inner-border: light-dark(color-mix(in oklab, var(--theme-accent) 22%, #ffffff), rgb(255 255 255 / 0.11));
+
+    --m3-field-bg: light-dark(
+      color-mix(in oklab, var(--theme-accent) 2%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 1%, #141416)
+    );
+    --m3-field-border: light-dark(color-mix(in oklab, var(--theme-accent) 28%, #ffffff), rgb(255 255 255 / 0.15));
+    --m3-field-focus-bg: light-dark(#ffffff, color-mix(in oklab, var(--theme-accent) 2%, #19191c));
+    --m3-inner-button-bg: light-dark(#ffffff, color-mix(in oklab, var(--theme-accent) 3%, #2f2f34));
+
+    /* Material 3 Tonal Surfaces & Radiant Accent Roles */
+    --m3-surface-container-low: var(--m3-card-bg);
+    --m3-surface-container: light-dark(
+      color-mix(in oklab, var(--theme-accent) 3%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 1.5%, #1d1d20)
+    );
+    --m3-surface-container-high: light-dark(
+      color-mix(in oklab, var(--theme-accent) 4%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 2.5%, #28282c)
+    );
+    --m3-surface-container-highest: light-dark(
+      color-mix(in oklab, var(--theme-accent) 7.5%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 3%, #303036)
+    );
+
+    --m3-primary: light-dark(
+      color-mix(in oklab, var(--theme-accent) 84%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 72%, #ffffff)
+    );
+    --m3-on-primary: light-dark(#ffffff, color-mix(in oklab, var(--theme-accent) 18%, #171013));
+    --m3-primary-container: light-dark(
+      color-mix(in oklab, var(--theme-accent) 16%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 24%, #201d20)
+    );
+    --m3-primary-container-hover: light-dark(
+      color-mix(in oklab, var(--theme-accent) 23%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 32%, #242024)
+    );
+    --m3-primary-container-border: light-dark(
+      color-mix(in oklab, var(--theme-accent) 34%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 42%, rgb(255 255 255 / 0.14))
+    );
+    --m3-on-primary-container: var(--m3-on-secondary-container);
+    --m3-switch-checked-bg: light-dark(
+      color-mix(in oklab, var(--theme-accent) 46%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 46%, #221d20)
+    );
+    --m3-switch-checked-border: light-dark(
+      color-mix(in oklab, var(--theme-accent) 54%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 56%, rgb(255 255 255 / 0.16))
+    );
+    --m3-switch-checked-thumb: light-dark(#ffffff, color-mix(in oklab, var(--theme-accent) 18%, #ffffff));
+    --m3-secondary-container: light-dark(
+      color-mix(in oklab, var(--theme-accent) 14%, #ffffff),
+      color-mix(in oklab, var(--theme-accent) 22%, #201d20)
+    );
+    --m3-on-secondary-container: light-dark(
+      color-mix(in oklab, var(--theme-accent) 75%, #3b1724),
+      color-mix(in oklab, var(--theme-accent) 30%, #ffffff)
+    );
+
+    /* Unify Global Theme Tokens on Mobile so Feature CSS Never Clashes */
+    --color-text-primary: light-dark(color-mix(in oklab, var(--theme-accent) 8%, #1f1d1e), #f4f3f5);
+    --color-text-muted: light-dark(color-mix(in oklab, var(--theme-accent) 12%, #6e6a6c), #a3a0a6);
+    --color-bg-app: var(--m3-bg-canvas);
+    --color-bg-panel: var(--m3-card-bg);
+    --color-bg-sidebar: var(--m3-inner-bg);
+    --color-bg-input: var(--m3-field-bg);
+    --color-border: var(--m3-card-border);
+    --color-border-hover: var(--m3-field-border);
+    --color-control-active: var(--m3-secondary-container);
+    --color-control-hover: var(--m3-surface-container-high);
+    --color-accent-primary: var(--m3-primary);
+    --color-surface: var(--m3-inner-bg);
+    --color-surface-raised: var(--m3-card-bg);
+    --color-surface-hover: light-dark(color-mix(in oklab, var(--theme-accent) 6%, #ffffff), rgb(255 255 255 / 0.05));
+    --color-btn-surface: var(--m3-surface-container-high);
+    --color-btn-surface-hover: var(--m3-surface-container-highest);
+
+    --m3-outline: var(--m3-field-border);
+    --m3-outline-variant: var(--m3-card-border);
+
+    /* Material 3 Elevation & Standard Motion Curve */
+    --m3-elevation-1: var(--m3-card-shadow);
+    --m3-elevation-2:
+      0 2px 6px light-dark(rgb(0 0 0 / 0.035), rgb(0 0 0 / 0.3)),
+      0 8px 24px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.38));
+    --m3-elevation-3:
+      0 6px 16px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.38)),
+      0 16px 36px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.48));
+    --m3-primary-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.025), rgb(0 0 0 / 0.2));
+    --m3-easing: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* ── Base Typography & 2-Row Sticky Mobile Shell ── */
+
+  body {
+    font-size: var(--text-md);
+    background: var(--m3-bg-canvas);
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    background: var(--m3-bg-canvas);
+  }
+
+  .app-shell .content-outlet {
+    background: var(--m3-bg-canvas);
+    padding: var(--mobile-space-3) var(--mobile-page-gutter) calc(90px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* ── M3 Center-Aligned Sticky Top App Bar with Right Action ("保存" etc.) ── */
+
+  .m3-top-app-bar {
+    position: sticky;
+    top: 0;
+    z-index: 35;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--mobile-space-2);
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: calc(6px + env(safe-area-inset-top, 0px)) var(--mobile-page-gutter) 6px;
+    border-bottom: 1px solid var(--m3-card-border);
+    background: light-dark(
+      color-mix(in oklab, var(--theme-accent) 2.5%, rgb(255 255 255 / 0.94)),
+      rgb(23 23 26 / 0.92)
+    );
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .m3-top-app-bar__side {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+  }
+
+  .m3-top-app-bar__side--start {
+    justify-content: flex-start;
+  }
+
+  .m3-top-app-bar__side--end {
+    justify-content: flex-end;
+  }
+
+  .m3-top-app-bar__title {
+    margin: 0;
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--color-text-primary);
+    font-size: var(--text-xl);
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .m3-top-app-bar__back.icon-button {
+    width: 36px;
+    height: 36px;
+    border-color: var(--m3-card-border);
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-surface-container-high);
+    color: var(--color-text-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .m3-top-app-bar__back .icon-button__icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .m3-top-app-bar__action.button {
+    min-height: 36px;
+    height: 36px;
+    padding: 0 14px;
+    gap: 6px;
+    border: 1px solid var(--m3-primary-container-border);
+    border-radius: var(--m3-shape-full);
+    color: var(--m3-on-primary-container);
+    background: var(--m3-primary-container);
+    box-shadow: var(--m3-primary-shadow);
+    font-size: var(--text-base);
+    font-weight: 600;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 150ms var(--m3-easing),
+      border-color 150ms var(--m3-easing),
+      transform 120ms var(--m3-easing);
+  }
+
+  .m3-top-app-bar__action.button:active:not(:disabled) {
+    background: var(--m3-primary-container-hover);
+    transform: scale(0.97);
+  }
+
+  .m3-top-app-bar__action.button:disabled {
+    border-color: var(--m3-card-border);
+    color: light-dark(color-mix(in oklab, var(--theme-accent) 48%, #a8a2a5), rgb(255 255 255 / 0.36));
+    background: light-dark(color-mix(in oklab, var(--theme-accent) 6%, #ffffff), rgb(255 255 255 / 0.07));
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .m3-top-app-bar__action .button__icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* ── M3 Bottom Navigation Bar (with 56dp x 32dp Active Pill Indicator) ── */
+
+  .mobile-bottom-nav {
+    min-height: calc(74px + env(safe-area-inset-bottom, 0px));
+    height: auto;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--m3-card-border);
+    background: light-dark(
+      color-mix(in oklab, var(--theme-accent) 2.5%, rgb(255 255 255 / 0.94)),
+      rgb(23 23 26 / 0.92)
+    );
+    box-shadow: 0 -2px 14px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.24));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .mobile-bottom-nav__item {
+    gap: 4px;
+    padding: 2px 0;
+    border-radius: 0;
+    background: transparent !important;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-bottom-nav__indicator {
+    display: inline-flex;
+    width: 56px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--m3-shape-full);
+    background: transparent;
+    transition:
+      background-color 180ms var(--m3-easing),
+      color 180ms var(--m3-easing),
+      transform 180ms var(--m3-easing);
+  }
+
+  .mobile-bottom-nav__item:active .mobile-bottom-nav__indicator {
+    transform: scale(0.94);
+  }
+
+  .mobile-bottom-nav__item.active {
+    color: var(--color-text-primary);
+    font-weight: 650;
+  }
+
+  .mobile-bottom-nav__item.active .mobile-bottom-nav__indicator {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .mobile-bottom-nav__icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ── M3 Pill Sub-Navigation (Replaces Sidebar Groups on Mobile) ── */
+
+  .mobile-subnav {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: var(--mobile-space-1);
+    padding: var(--mobile-space-1);
+    margin-bottom: var(--mobile-space-3);
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mobile-subnav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-subnav__item {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 0 var(--mobile-space-3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--m3-shape-full);
+    color: var(--color-text-muted);
+    font-size: var(--text-base);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 160ms var(--m3-easing),
+      color 160ms var(--m3-easing);
+  }
+
+  .mobile-subnav__item.active {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+}

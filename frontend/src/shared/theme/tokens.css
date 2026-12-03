@@ -30,14 +30,14 @@
 
   /* Mobile Chat Stage 5-zone spacing & typography tokens */
   --mobile-stage-gutter: 12px;
-  --mobile-stage-top-bar-height: 40px;
+  --mobile-stage-top-bar-height: 56px;
   --mobile-stage-hud-gap: 8px;
   --mobile-stage-stack-gap: 8px;
-  --mobile-stage-toolbar-height: 34px;
-  --mobile-stage-input-height: 48px;
+  --mobile-stage-toolbar-height: 56px;
+  --mobile-stage-input-height: 60px;
   --mobile-stage-dialog-font: 15.5px;
   --mobile-stage-name-font: 14px;
-  --mobile-stage-option-font: 14.5px;
+  --mobile-stage-option-font: 15px;
 
   /* Desktop typography sizes (preserves exact desktop sizing) */
   --desktop-text-xs: 11px;

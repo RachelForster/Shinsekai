@@ -1,0 +1,234 @@
+/* Android / Mobile Chat Stage >= 48x48px touch action toolbar, popovers, and replay controls. */
+
+@media (max-width: 760px) {
+  /* Zone 5B: Always-visible >= 48x48px touch action toolbar & popovers */
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-toolbar-layer {
+    bottom: calc(
+      var(--stage-safe-bottom) + var(--mobile-stage-input-height) + var(--mobile-stage-stack-gap)
+    ) !important;
+    width: calc(100vw - 2 * var(--mobile-stage-gutter)) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 2 * var(--mobile-stage-gutter)) !important;
+    min-height: var(--mobile-stage-toolbar-height) !important;
+    padding: 0 !important;
+    justify-content: center;
+    transform: translateX(-50%) !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-layer__toolbar {
+    top: calc(100% + var(--mobile-stage-stack-gap));
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    transform: translateX(-50%);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-toolbar-layer[data-reveal="hover"] .dialog-stage-controls,
+  .chat-stage:not([data-mini-avatar="true"])
+    .dialog-toolbar-layer[data-reveal="hover"]
+    .dialog-stage-controls
+    .dialog-stage-controls__surface {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    transform: none !important;
+    transition-delay: 0ms !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls {
+    justify-content: center;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__surface {
+    max-width: 100%;
+    padding: 4px 6px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__rail {
+    justify-content: flex-start;
+    gap: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .dialog-stage-controls[data-density]
+    :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+    flex: 0 0 auto;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .dialog-stage-controls[data-density="compact"]
+    :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+    flex: 0 0 48px;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .dialog-stage-controls[data-density]
+    .dialog-stage-controls__button
+    :is(.button__icon, svg) {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .dialog-stage-controls[data-density]
+    .dialog-stage-controls__button
+    .button__label {
+    font-size: 13px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__button--lock {
+    display: none;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-settings,
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__outfit-popover {
+    left: auto;
+    right: 0;
+    transform: none;
+    max-height: min(56dvh, 420px);
+    width: min(336px, calc(100vw - 2 * var(--mobile-stage-gutter)));
+    overflow-y: auto;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    :is(.dialog-stage-controls__chat-settings-close.icon-button, .dialog-stage-controls__batch-actions .icon-button) {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    :is(.dialog-stage-controls__chat-settings-close.icon-button, .dialog-stage-controls__batch-actions .icon-button)
+    svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-settings > .button {
+    min-height: 48px;
+    width: 100%;
+    font-size: 14.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-setting.switch {
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-setting .switch__label {
+    font-size: 14px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .switch__track {
+    width: 52px;
+    height: 32px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .switch__thumb {
+    top: 5px;
+    left: 5px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .switch__input:checked + .switch__track > .switch__thumb {
+    top: 3px;
+    left: 3px;
+    width: 24px;
+    height: 24px;
+    transform: translateX(20px);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-slider {
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-slider-input {
+    height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__pill {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__chat-settings .segmented-radio__surface {
+    min-height: 48px;
+    font-size: 13.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .plugin-slot__more-item {
+    min-height: 48px;
+    padding: 10px 14px;
+    font-size: 14.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .plugin-slot__output .button {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) :is(.stage-layer-manager__reset, .stage-layer-manager__action) {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  /* Replay Controls: >= 48x48px touch transport buttons */
+  .chat-stage:not([data-mini-avatar="true"]) .chat-replay-player {
+    min-height: 56px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-replay-controls {
+    overflow-x: auto;
+    padding: 4px 6px;
+    padding-inline-end: 58px;
+    gap: 4px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .chat-replay-player
+    :is(.chat-replay-handle, .chat-replay-controls .chat-replay-icon, .chat-replay-controls .chat-replay-icon--play) {
+    flex: 0 0 48px;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .chat-replay-player
+    :is(.chat-replay-handle svg, .chat-replay-icon svg, .chat-replay-icon--play svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-replay-timeline {
+    height: 48px;
+  }
+}

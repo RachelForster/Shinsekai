@@ -1,0 +1,434 @@
+/* Android / Mobile Material 3 page headers, surface cards, form fields, switches, and tabs. */
+
+@media (max-width: 760px) {
+  /* ── Deduplicate Page Titles & Collapse Promoted Header Chrome ── */
+
+  .app-shell .page-section-nav {
+    display: none !important;
+  }
+
+  .app-shell .page {
+    gap: var(--mobile-section-gap);
+    scroll-padding-top: var(--mobile-space-4);
+  }
+
+  .app-shell .page__header > :first-child:has(.page__title),
+  .app-shell .page__title,
+  .app-shell .conversation-library__header,
+  .app-shell .conversation-setup__header,
+  .app-shell .conversation-setup__title,
+  .app-shell .logs-header__copy,
+  .app-shell .chat-theme-management-page__heading,
+  .app-shell .chat-theme-customizer-page__heading {
+    display: none;
+  }
+
+  .app-shell .page__header .button--primary,
+  .app-shell .logs-header__actions .button--primary {
+    display: none;
+  }
+
+  .app-shell .system-page > .page__header,
+  .app-shell .chat-theme-management-page__header {
+    display: none;
+  }
+
+  .app-shell .page__header,
+  .app-shell .logs-header {
+    position: static;
+    top: auto;
+    margin: 0;
+    padding: var(--mobile-inner-padding);
+    gap: var(--mobile-space-2);
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .app-shell .page__header::before {
+    display: none;
+  }
+
+  .app-shell :is(.page__header, .logs-header) + * {
+    margin-top: 0;
+  }
+
+  .app-shell .page__description,
+  .app-shell .page__subtitle {
+    margin-top: var(--mobile-space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
+
+  /* ── M3 Action Toolbars (Zero Ellipsis Truncation) ── */
+
+  .app-shell .page__actions,
+  .app-shell .logs-header__actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--mobile-space-2);
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .app-shell .page__actions .button__label,
+  .app-shell .section__actions .button__label,
+  .app-shell .button__label,
+  .dialog .button__label {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .app-shell .page__actions > .button,
+  .app-shell .logs-header__actions > .button {
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding-inline: 16px;
+  }
+
+  .app-shell .character-page__toolbar-group,
+  .app-shell .background-page__primary-actions,
+  .app-shell .background-page__package-actions,
+  .app-shell .background-page__resource-actions,
+  .app-shell .effect-page__primary-actions,
+  .app-shell .effect-page__package-actions,
+  .app-shell .effect-page__resource-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .character-page__toolbar-divider {
+    display: none;
+  }
+
+  .app-shell .character-page__select,
+  .app-shell .background-page__group-select,
+  .app-shell .effect-page__group-select,
+  .app-shell .effect-page__group-select select {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .app-shell .character-page__toolbar-group .button,
+  .app-shell .background-page__primary-actions .button,
+  .app-shell .effect-page__primary-actions .button {
+    flex: 1 1 calc(50% - 4px);
+    min-width: max-content;
+    min-height: 40px;
+    padding-inline: 16px;
+  }
+
+  /* ── Tier 1 Surface Cards (.section) & Tier 2 Inner Boxes ── */
+
+  .app-shell .section {
+    padding: var(--mobile-card-padding);
+    gap: var(--mobile-space-3);
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+  }
+
+  .app-shell
+    :is(
+      .sprite-group-panel,
+      .asset-inspector,
+      .entity-list,
+      .image-asset-card,
+      .perception-settings__service,
+      .perception-settings__toggle,
+      .desktop-runtime-settings__candidate,
+      .template-stack-field--system,
+      .template-options-panel,
+      .effect-audio-list,
+      .effect-image-list,
+      .background-bgm-panel,
+      .memory-row,
+      .asset-row,
+      .character-self-persona-banner,
+      .chat-theme-customizer__source-bar
+    ) {
+    border: 1px solid var(--m3-inner-border);
+    border-radius: var(--m3-shape-md);
+    background: var(--m3-inner-bg);
+  }
+
+  .app-shell .section__header,
+  .app-shell .desktop-runtime-settings > .section__header,
+  .app-shell .system-network-proxy .section__header {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mobile-space-2) var(--mobile-space-3);
+    margin-bottom: var(--mobile-space-2);
+  }
+
+  .app-shell .section__header > :first-child {
+    flex: 1 1 auto;
+    min-width: min(100%, 200px);
+  }
+
+  .app-shell :is(.section__title, .section-toggle, .schema-section__summary) {
+    color: var(--color-text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .app-shell .section__title {
+    font-size: var(--text-lg);
+    font-weight: 650;
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .app-shell .section__description,
+  .app-shell .field-row__help {
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
+
+  .app-shell .api-page__llm-header .section__title {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .app-shell .section__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--mobile-space-2);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-shell .section__actions .button,
+  .app-shell .api-page__llm-test-button {
+    min-height: 40px;
+    padding-inline: 16px;
+    flex: 0 1 auto;
+  }
+
+  .app-shell .settings-grid {
+    gap: var(--mobile-section-gap);
+  }
+
+  .app-shell .form-grid {
+    gap: var(--mobile-form-gap);
+  }
+
+  .app-shell .section > .field-row + .field-row,
+  .app-shell details > .field-row + .field-row {
+    margin-top: var(--mobile-form-gap);
+  }
+
+  .app-shell .field-row {
+    gap: var(--mobile-field-gap);
+  }
+
+  .app-shell .field-row__label {
+    font-size: var(--text-base);
+    line-height: 1.3;
+  }
+
+  .app-shell .api-page__model-control {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .api-page__model-control > .input,
+  .app-shell .api-page__model-control > .select,
+  .app-shell .api-page__model-control > .editable-combo {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .app-shell .api-page__model-control > .button {
+    flex: 1 1 auto;
+  }
+
+  /* ── M3 Outlined TextFields & Exposed Dropdown Menus (Tier 2B Contrast) ── */
+
+  .app-shell .input,
+  .app-shell .select,
+  .app-shell .custom-select__button,
+  .dialog .input,
+  .dialog .select,
+  .dialog .custom-select__button {
+    min-height: 44px;
+    padding: 9px 14px;
+    border: 1px solid var(--m3-field-border);
+    border-radius: var(--m3-shape-md);
+    background: var(--m3-field-bg);
+    font-size: var(--text-md);
+  }
+
+  .app-shell .select,
+  .dialog .select {
+    padding-right: 38px;
+    background-position:
+      calc(100% - 18px) calc(50% - 1px),
+      calc(100% - 13px) calc(50% - 1px);
+  }
+
+  .app-shell .textarea,
+  .dialog .textarea {
+    padding: 11px 14px;
+    border: 1px solid var(--m3-field-border);
+    border-radius: var(--m3-shape-md);
+    background: var(--m3-field-bg);
+    font-size: var(--text-md);
+  }
+
+  .app-shell
+    :is(
+      .asset-inspector,
+      .template-options-panel,
+      .template-stack-field--system,
+      .sprite-group-panel,
+      .effect-audio-row,
+      .effect-image-row,
+      .page__header,
+      .logs-header,
+      .chat-theme-customizer__source-bar
+    )
+    :is(.input, .select, .textarea, .custom-select__button) {
+    background: var(--m3-field-focus-bg);
+  }
+
+  .app-shell .input:focus,
+  .app-shell .select:focus,
+  .app-shell .textarea:focus,
+  .app-shell .custom-select__button:focus-visible,
+  .app-shell .custom-select__button[aria-expanded="true"],
+  .dialog .input:focus,
+  .dialog .select:focus,
+  .dialog .textarea:focus,
+  .dialog .custom-select__button:focus-visible,
+  .dialog .custom-select__button[aria-expanded="true"] {
+    background: var(--m3-field-focus-bg);
+    border-color: var(--m3-primary);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--m3-primary) 16%, transparent);
+  }
+
+  .custom-select__menu,
+  .editable-combo__menu {
+    padding: 6px;
+    border-color: var(--m3-card-border);
+    border-radius: var(--m3-shape-md);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-elevation-2);
+  }
+
+  .custom-select__option,
+  .editable-combo__option {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: var(--m3-shape-sm);
+    font-size: var(--text-md);
+  }
+
+  /* ── M3 Switch (52dp x 32dp with Expanding 24dp Checked Thumb) ── */
+
+  .app-shell .switch,
+  .dialog .switch {
+    min-height: 40px;
+    gap: var(--mobile-space-3);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-shell .switch__track,
+  .dialog .switch__track {
+    box-sizing: border-box;
+    width: 52px;
+    height: 32px;
+    border: 1px solid var(--m3-field-border);
+    border-radius: var(--m3-shape-full);
+    background: light-dark(color-mix(in oklab, var(--theme-accent) 10%, #ffffff), rgb(255 255 255 / 0.12));
+  }
+
+  .app-shell .switch__thumb,
+  .dialog .switch__thumb {
+    top: 5px;
+    left: 5px;
+    width: 20px;
+    height: 20px;
+    background: light-dark(#ffffff, rgb(255 255 255 / 0.78));
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+    transition:
+      transform 180ms var(--m3-easing),
+      width 180ms var(--m3-easing),
+      height 180ms var(--m3-easing),
+      top 180ms var(--m3-easing),
+      left 180ms var(--m3-easing),
+      background-color 150ms ease;
+  }
+
+  .app-shell .switch__input:checked + .switch__track,
+  .dialog .switch__input:checked + .switch__track {
+    border-color: var(--m3-switch-checked-border);
+    background: var(--m3-switch-checked-bg);
+  }
+
+  .app-shell .switch__input:checked + .switch__track > .switch__thumb,
+  .dialog .switch__input:checked + .switch__track > .switch__thumb {
+    top: 3px;
+    left: 3px;
+    width: 24px;
+    height: 24px;
+    transform: translateX(20px);
+    background: var(--m3-switch-checked-thumb);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  }
+
+  .app-shell .switch__label,
+  .dialog .switch__label {
+    opacity: 0.92;
+    font-size: var(--text-md);
+  }
+
+  /* ── M3 Segmented Tabs, Filter Chips & Entity List ── */
+
+  .app-shell .segmented-tabs--pills .segmented-tabs__tab {
+    min-height: 38px;
+    padding: 0 16px;
+    border-radius: var(--m3-shape-full);
+  }
+
+  .app-shell .segmented-tabs--underline .segmented-tabs__tab {
+    min-height: 44px;
+    padding: 0 16px;
+    font-weight: 600;
+  }
+
+  .app-shell .sprite-group-tab {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: var(--m3-shape-sm);
+  }
+
+  .app-shell .entity-list__item {
+    min-height: 48px;
+    padding: var(--mobile-space-2) var(--mobile-space-3);
+  }
+}
