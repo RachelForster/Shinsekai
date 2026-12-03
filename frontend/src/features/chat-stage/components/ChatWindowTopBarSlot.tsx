@@ -78,7 +78,16 @@ export function ChatWindowTopBarSlot({ onClose, renderSlot, source, visible }: C
     return null;
   }
   if (renderSlot) {
-    return <>{renderSlot({ onClose, slotId: CHAT_WINDOW_TOPBAR_SLOT, source, visible })}</>;
+    return (
+      <div
+        className="chat-stage-window__topbar"
+        data-chat-stage-hitbox="true"
+        data-window-slot={CHAT_WINDOW_TOPBAR_SLOT}
+        data-window-slot-source={source}
+      >
+        {renderSlot({ onClose, slotId: CHAT_WINDOW_TOPBAR_SLOT, source, visible })}
+      </div>
+    );
   }
   return (
     <DesktopTitleBar

@@ -311,6 +311,8 @@ body[data-chat-stage-transparent="true"] #root {
 
 .chat-stage-window__topbar {
   height: var(--desktop-titlebar-height, 38px);
+  min-width: 0;
+  min-height: 0;
 }
 
 .chat-stage-window > .desktop-resize-handles {

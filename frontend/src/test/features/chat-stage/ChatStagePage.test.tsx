@@ -182,13 +182,10 @@ vi.mock("../../../shared/desktop/desktopApi", async (importOriginal) => {
     isTauriDesktop: () => desktopApiMocks.isTauriDesktop(),
     minimizeDesktopWindow: () => desktopApiMocks.minimizeDesktopWindow(),
     saveDesktopHistoryExport: (blob: Blob) => desktopApiMocks.saveDesktopHistoryExport(blob),
-    setDesktopChatWindowMiniInputShortcut: vi.fn().mockResolvedValue({ error: null, registered: false }),
-    setDesktopChatWindowMiniMode: vi.fn().mockResolvedValue({ dockSide: "right" }),
     setDesktopWindowAlwaysOnTop: (alwaysOnTop: boolean) => desktopApiMocks.setDesktopWindowAlwaysOnTop(alwaysOnTop),
     setDesktopWindowClickThrough: (ignore: boolean) => desktopApiMocks.setDesktopWindowClickThrough(ignore),
     startDesktopWindowDrag: () => desktopApiMocks.startDesktopWindowDrag(),
     startDesktopWindowResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
-    syncDesktopChatWindowMiniLayout: vi.fn().mockResolvedValue({ dockSide: "right" }),
     toggleMaximizeDesktopWindow: () => desktopApiMocks.toggleMaximizeDesktopWindow(),
   };
 });
@@ -3258,17 +3255,6 @@ describe("ChatStagePage", () => {
     const { container } = renderPage(["/chat-stage"]);
     await screen.findByText("Ready");
 
-    const windowRoot = container.querySelector(".chat-stage-window") as HTMLElement;
-    expect(windowRoot).toHaveAttribute("data-standalone-desktop", "true");
-    expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "true");
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "background-default");
-
-    const topBarSlot = container.querySelector('[data-window-slot="chat-window-topbar"]') as HTMLElement;
-    expect(topBarSlot).toBeInTheDocument();
-    expect(within(topBarSlot).getByRole("button", { name: "Minimize" })).toBeInTheDocument();
-    expect(within(topBarSlot).getByRole("button", { name: "Maximize" })).toBeInTheDocument();
-    expect(within(topBarSlot).getByRole("button", { name: "Close" })).toBeInTheDocument();
-
     const topControls = container.querySelector(".top-stage-tools__controls") as HTMLElement;
     expect(topControls.closest(".top-stage-tools")).toHaveAttribute("data-standalone-desktop", "true");
     expect(within(topControls).getByRole("button", { name: "Minimize" })).toBeInTheDocument();
@@ -3277,48 +3263,6 @@ describe("ChatStagePage", () => {
     expect(screen.queryByRole("button", { name: "Drag window" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close chat" })).not.toBeInTheDocument();
 
-    fireEvent.click(within(topBarSlot).getByRole("button", { name: "Minimize" }));
-    fireEvent.click(within(topBarSlot).getByRole("button", { name: "Maximize" }));
-    fireEvent.click(within(topBarSlot).getByRole("button", { name: "Close" }));
-    fireEvent.mouseDown(topBarSlot, { button: 0 });
-    fireEvent.doubleClick(topBarSlot);
-
-    await waitFor(() => expect(desktopApiMocks.minimizeDesktopWindow).toHaveBeenCalledTimes(1));
-    expect(desktopApiMocks.toggleMaximizeDesktopWindow).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(chatWindowMocks.closeChatSurface).toHaveBeenCalledTimes(1));
-    expect(desktopApiMocks.closeDesktopWindow).not.toHaveBeenCalled();
-    expect(desktopApiMocks.startDesktopWindowDrag).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(within(topControls).getByRole("button", { name: "Minimize" }));
-    fireEvent.click(within(topControls).getByRole("button", { name: "Maximize" }));
-    fireEvent.click(within(topControls).getByRole("button", { name: "Close" }));
-
-    await waitFor(() => expect(desktopApiMocks.minimizeDesktopWindow).toHaveBeenCalledTimes(2));
-    expect(desktopApiMocks.toggleMaximizeDesktopWindow).toHaveBeenCalledTimes(3);
-    await waitFor(() => expect(chatWindowMocks.closeChatSurface).toHaveBeenCalledTimes(2));
-
-    fireEvent.mouseDown(container.querySelector(".sprite-layer__image")!, { button: 0 });
-    await waitFor(() => expect(desktopApiMocks.startDesktopWindowDrag).toHaveBeenCalledTimes(2));
-    expect(chatWindowMocks.closeChatSurface).toHaveBeenCalledTimes(2);
-  });
-
-  it("hides the window topbar slot on transparent backgrounds and keeps TopStageTools window buttons intact", async () => {
-    desktopApiMocks.isTauriDesktop.mockReturnValue(true);
-    mocks.getChatSnapshot.mockResolvedValue(snapshot({ backgroundPath: "" }));
-
-    const { container } = renderPage(["/chat-stage"]);
-    await screen.findByText("Ready");
-
-    const windowRoot = container.querySelector(".chat-stage-window") as HTMLElement;
-    expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "false");
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "background-default");
-    expect(container.querySelector('[data-window-slot="chat-window-topbar"]')).not.toBeInTheDocument();
-
-    const topControls = container.querySelector(".top-stage-tools__controls") as HTMLElement;
-    expect(within(topControls).getByRole("button", { name: "Minimize" })).toBeInTheDocument();
-    expect(within(topControls).getByRole("button", { name: "Maximize" })).toBeInTheDocument();
-    expect(within(topControls).getByRole("button", { name: "Close" })).toBeInTheDocument();
-
     fireEvent.click(within(topControls).getByRole("button", { name: "Minimize" }));
     fireEvent.click(within(topControls).getByRole("button", { name: "Maximize" }));
     fireEvent.click(within(topControls).getByRole("button", { name: "Close" }));
@@ -3326,154 +3270,12 @@ describe("ChatStagePage", () => {
     await waitFor(() => expect(desktopApiMocks.minimizeDesktopWindow).toHaveBeenCalledTimes(1));
     expect(desktopApiMocks.toggleMaximizeDesktopWindow).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(chatWindowMocks.closeChatSurface).toHaveBeenCalledTimes(1));
-  });
+    expect(desktopApiMocks.closeDesktopWindow).not.toHaveBeenCalled();
+    expect(desktopApiMocks.startDesktopWindowDrag).not.toHaveBeenCalled();
 
-  it("toggles the window topbar slot dynamically when background.change switches media and transparent modes", async () => {
-    desktopApiMocks.isTauriDesktop.mockReturnValue(true);
-    mocks.getChatSnapshot.mockResolvedValue(snapshot({ backgroundPath: "" }));
-    const emit = captureStageEvents();
-
-    const { container } = renderPage(["/chat-stage"]);
-    await screen.findByText("Ready");
-
-    expect(container.querySelector('[data-window-slot="chat-window-topbar"]')).not.toBeInTheDocument();
-
-    emit({ seq: 2, ts: 2, type: "background.change", url: "asset://classroom.png", v: 1 });
-    await waitFor(() => expect(container.querySelector('[data-window-slot="chat-window-topbar"]')).toBeInTheDocument());
-
-    emit({ seq: 3, ts: 3, type: "background.change", url: "", v: 1 });
-    await waitFor(() =>
-      expect(container.querySelector('[data-window-slot="chat-window-topbar"]')).not.toBeInTheDocument(),
-    );
-  });
-
-  it("allows SessionBehavior policies to control the window topbar slot", async () => {
-    desktopApiMocks.isTauriDesktop.mockReturnValue(true);
-    mocks.getChatSnapshot.mockResolvedValue(snapshot({ backgroundPath: "" }));
-    const emit = captureStageEvents();
-
-    const { container } = renderPage(["/chat-stage"]);
-    await screen.findByText("Ready");
-
-    const windowRoot = container.querySelector(".chat-stage-window") as HTMLElement;
-    expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "false");
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "background-default");
-
-    emit({
-      behavior: {
-        behaviorId: "demo.behavior",
-        pluginId: "demo.plugin",
-        stagePolicy: {
-          allowFreeTextInterject: true,
-          allowUnboundSpeakers: true,
-          hideInputLayer: false,
-          playbackEndAction: "idle",
-          windowTopbar: "show",
-        },
-        stateVersion: 1,
-      },
-      seq: 2,
-      ts: 2,
-      type: "behavior.state.replace",
-      v: 1,
-    });
-    await waitFor(() => expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "true"));
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "behavior");
-
-    // While transparent click-through is enabled, hovering the visible topbar disables click-through via hitbox.
-    const topBar = container.querySelector('[data-window-slot="chat-window-topbar"]') as HTMLElement;
-    expect(topBar).toHaveAttribute("data-chat-stage-hitbox", "true");
-    desktopApiMocks.setDesktopWindowClickThrough.mockClear();
-    fireEvent.pointerMove(topBar);
-    expect(desktopApiMocks.setDesktopWindowClickThrough).toHaveBeenCalledWith(false);
-
-    emit({ seq: 3, ts: 3, type: "background.change", url: "asset://school.png", v: 1 });
-    emit({
-      behavior: {
-        behaviorId: "demo.behavior",
-        pluginId: "demo.plugin",
-        stagePolicy: {
-          allowFreeTextInterject: true,
-          allowUnboundSpeakers: true,
-          hideInputLayer: false,
-          playbackEndAction: "idle",
-          windowTopbar: "hide",
-        },
-        stateVersion: 2,
-      },
-      seq: 4,
-      ts: 4,
-      type: "behavior.state.replace",
-      v: 1,
-    });
-    await waitFor(() => expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "false"));
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "behavior");
-
-    emit({
-      behavior: {
-        behaviorId: "demo.behavior",
-        pluginId: "demo.plugin",
-        stagePolicy: {
-          allowFreeTextInterject: true,
-          allowUnboundSpeakers: true,
-          hideInputLayer: false,
-          playbackEndAction: "idle",
-          windowTopbar: "auto",
-        },
-        stateVersion: 3,
-      },
-      seq: 5,
-      ts: 5,
-      type: "behavior.state.replace",
-      v: 1,
-    });
-    await waitFor(() => expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "true"));
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "background-default");
-
-    // Entering mini-avatar mode always hides the window topbar slot.
-    const miniButton = container.querySelector<HTMLButtonElement>(".top-stage-tools__button--mini-avatar");
-    expect(miniButton).not.toBeNull();
-    fireEvent.click(miniButton!);
-    await waitFor(() => expect(windowRoot).toHaveAttribute("data-window-topbar-visible", "false"));
-    expect(windowRoot).toHaveAttribute("data-window-topbar-source", "unavailable");
-  });
-
-  it("supports host windowTopBar overrides and custom renderWindowTopBarSlot content", async () => {
-    desktopApiMocks.isTauriDesktop.mockReturnValue(true);
-    mocks.getChatSnapshot.mockResolvedValue(snapshot({ backgroundPath: "" }));
-
-    const renderWithHostProps = (props: NonNullable<Parameters<typeof ChatStagePage>[0]>) =>
-      render(
-        <ToastProvider>
-          <MemoryRouter initialEntries={["/chat-stage"]}>
-            <I18nProvider language="en">
-              <ChatStagePage {...props} />
-            </I18nProvider>
-          </MemoryRouter>
-        </ToastProvider>,
-      );
-
-    const shown = renderWithHostProps({
-      renderWindowTopBarSlot: ({ slotId, source }) => (
-        <header data-testid="custom-window-topbar">{`${slotId}:${source}`}</header>
-      ),
-      windowTopBar: "show",
-    });
-
-    await screen.findByText("Ready");
-    expect(shown.getByTestId("custom-window-topbar")).toHaveTextContent("chat-window-topbar:host");
-    expect(shown.container.querySelector(".chat-stage-window")).toHaveAttribute("data-window-topbar-visible", "true");
-    shown.unmount();
-
-    mocks.getChatSnapshot.mockResolvedValue(snapshot({ backgroundPath: "asset://school.png" }));
-    const hidden = renderWithHostProps({
-      renderWindowTopBarSlot: () => <header data-testid="custom-window-topbar">Should not render</header>,
-      windowTopBar: "hide",
-    });
-    await screen.findByText("Ready");
-    expect(hidden.queryByTestId("custom-window-topbar")).not.toBeInTheDocument();
-    expect(hidden.container.querySelector(".chat-stage-window")).toHaveAttribute("data-window-topbar-visible", "false");
-    expect(hidden.container.querySelector(".chat-stage-window")).toHaveAttribute("data-window-topbar-source", "host");
+    fireEvent.mouseDown(container.querySelector(".sprite-layer__image")!, { button: 0 });
+    await waitFor(() => expect(desktopApiMocks.startDesktopWindowDrag).toHaveBeenCalledTimes(1));
+    expect(chatWindowMocks.closeChatSurface).toHaveBeenCalledTimes(1);
   });
 
   it("keeps an immersive standalone toolbar centered while hidden", async () => {
