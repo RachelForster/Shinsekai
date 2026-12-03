@@ -93,7 +93,10 @@ class EventSinkSnapshotTests(unittest.TestCase):
             {"key": "rain", "seq": 8, "type": "effect.loop.stop"},
         )
         self.assertIsNone(stopped["activePlayback"])
+        self.assertEqual(stopped["status"], "streaming")
         self.assertEqual(stopped["loopingEffects"], [])
+        finished = fold_event_into_snapshot(stopped, {"seq": 9, "type": "reply.finished"})
+        self.assertEqual(finished["status"], "idle")
 
     def test_stats_are_folded_for_reconnect_without_replacing_token_usage(self):
         snapshot = make_empty_chat_snapshot()

@@ -237,6 +237,22 @@ describe("stageEventHandlers", () => {
     expect(state.status).toBe(expectedStatus);
   });
 
+  it("keeps status streaming when tts.skip fires so queued/synthesizing dialogs finish before options return", () => {
+    const skipped = applyStageEvent(
+      {
+        ...emptyChatState,
+        status: "speaking",
+        activePlayback: { characterName: "Mio", playbackId: "voice-1", seq: 1, url: "v.wav", volume: 1 },
+      },
+      { v: 1, seq: 2, ts: 20, type: "tts.skip", playbackId: "voice-1" },
+    );
+    expect(skipped.activePlayback).toBeNull();
+    expect(skipped.status).toBe("streaming");
+
+    const finished = applyStageEvent(skipped, { v: 1, seq: 3, ts: 30, type: "reply.finished" });
+    expect(finished.status).toBe("idle");
+  });
+
   it("removes sprites and motions matching characterName even when id and label differ", () => {
     const initial = {
       ...emptyChatState,

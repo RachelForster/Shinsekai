@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -141,9 +141,66 @@ describe("ChatStagePage behavior command wiring", () => {
     const payload = cmd.payload as Record<string, unknown>;
     expect(typeof payload.commandId).toBe("string");
     expect(String(payload.commandId).length).toBeGreaterThan(0);
+    expect(cmd.cmdId).toBe(payload.commandId);
     expect(payload.action).toBe("answer");
     expect(payload.expectedStateVersion).toBe(5);
     expect(payload.payload).toEqual({ choice: "B", optionId: "choice-1" });
+  });
+
+  it("keeps clicked options hidden across equal-seq polling snapshots and restores on failed cmd.ack", async () => {
+    let listener: ((event: unknown) => void) | null = null;
+    mocks.subscribeChatEvents.mockImplementation((next) => {
+      listener = next;
+      return vi.fn();
+    });
+    const behaviorSnapshot = baseSnapshot({
+      eventSeq: 4,
+      behavior: {
+        behaviorId: "galgame_tutor",
+        stateVersion: 5,
+        stagePolicy: {
+          hideInputLayer: false,
+          playbackEndAction: "show_options",
+          allowFreeTextInterject: false,
+          allowUnboundSpeakers: true,
+        },
+        options: [{ id: "choice-1", label: "Answer B", action: "answer", payload: { choice: "B" } }],
+      },
+    });
+    mocks.getChatSnapshot.mockResolvedValue(behaviorSnapshot);
+    renderStage();
+
+    const button = await screen.findByRole("button", { name: "Answer B" });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(mocks.sendChatCommand).toHaveBeenCalledTimes(1));
+    const cmd = mocks.sendChatCommand.mock.calls[0][0] as ChatCommand;
+    expect(screen.queryByRole("button", { name: "Answer B" })).toBeNull();
+
+    act(() => {
+      listener?.({
+        type: "snapshot",
+        seq: 4,
+        ts: 10,
+        v: 1,
+        snapshot: behaviorSnapshot,
+      });
+    });
+    expect(screen.queryByRole("button", { name: "Answer B" })).toBeNull();
+
+    act(() => {
+      listener?.({
+        type: "cmd.ack",
+        seq: 5,
+        ts: 20,
+        v: 1,
+        cmdId: cmd.cmdId,
+        commandType: "behavior-command",
+        ok: false,
+        error: "Rejected",
+      });
+    });
+    expect(await screen.findByRole("button", { name: "Answer B" })).toBeTruthy();
   });
 
   it("dispatches versioned behavior-command on dialog advance for auto_advance", async () => {

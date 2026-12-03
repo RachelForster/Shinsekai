@@ -152,4 +152,202 @@ describe("behaviorState plumbing", () => {
     });
     expect(idleCmd).toBeNull();
   });
+
+  it("hides options during busy.show and suppresses clicked version optimistically until cleared", () => {
+    const baseState = chatStageReducer(emptyChatState, {
+      type: "hydrate",
+      snapshot: {
+        ...emptyChatState,
+        effectImage: null,
+        eventSeq: 1,
+        status: "idle",
+        behavior: {
+          behaviorId: "werewolf",
+          stateVersion: 12,
+          stagePolicy: {
+            hideInputLayer: false,
+            playbackEndAction: "show_options",
+            allowFreeTextInterject: true,
+            allowUnboundSpeakers: true,
+          },
+          options: [{ id: "opt-vote", label: "Vote #2", action: "vote", payload: { targetId: "s2" } }],
+        },
+      },
+    });
+    expect(baseState.layers.options).toBe(true);
+
+    const clickedState = chatStageReducer(baseState, {
+      cmdId: "cmd-opt-1",
+      expectedStateVersion: 12,
+      type: "submitBehaviorCommand",
+    });
+    expect(clickedState.layers.options).toBe(false);
+    expect(buildChatStageViewModel(clickedState).options).toEqual([]);
+
+    const busyState = chatStageReducer(clickedState, {
+      type: "event",
+      event: { type: "busy.show", seq: 2, ts: 10, v: 1, text: "Everyone is voting...", durationSeconds: 0 },
+    });
+    expect(busyState.layers.busy).toBe(true);
+    expect(busyState.layers.options).toBe(false);
+
+    const unbusiedOldVersion = chatStageReducer(busyState, {
+      type: "event",
+      event: { type: "busy.hide", seq: 3, ts: 20, v: 1 },
+    });
+    expect(unbusiedOldVersion.layers.busy).toBe(false);
+    expect(unbusiedOldVersion.layers.options).toBe(false);
+
+    const wrongClear = chatStageReducer(unbusiedOldVersion, {
+      cmdId: "cmd-other",
+      type: "clearPendingBehaviorCommand",
+    });
+    expect(wrongClear.layers.options).toBe(false);
+
+    const clearedPending = chatStageReducer(wrongClear, {
+      cmdId: "cmd-opt-1",
+      type: "clearPendingBehaviorCommand",
+    });
+    expect(clearedPending.layers.options).toBe(true);
+
+    const replacedState = chatStageReducer(busyState, {
+      type: "event",
+      event: {
+        type: "behavior.state.replace",
+        seq: 4,
+        ts: 30,
+        v: 1,
+        behavior: {
+          behaviorId: "werewolf",
+          stateVersion: 13,
+          stagePolicy: {
+            hideInputLayer: false,
+            playbackEndAction: "show_options",
+            allowFreeTextInterject: true,
+            allowUnboundSpeakers: true,
+          },
+          options: [{ id: "opt-ack", label: "Confirm", action: "ack_phase", payload: { gate: "vote_result" } }],
+        },
+      },
+    });
+    expect(replacedState.pendingBehaviorCommand).toBeUndefined();
+    expect(replacedState.layers.options).toBe(false);
+
+    const finalState = chatStageReducer(replacedState, {
+      type: "event",
+      event: { type: "busy.hide", seq: 5, ts: 40, v: 1 },
+    });
+    expect(finalState.layers.options).toBe(true);
+    expect(buildChatStageViewModel(finalState).options).toHaveLength(1);
+  });
+
+  it("settles pending behavior command on matching failed cmd.ack and preserves it across equal-seq polling snapshots", () => {
+    const initialSnapshot = {
+      ...emptyChatState,
+      effectImage: null,
+      eventSeq: 4,
+      status: "idle" as const,
+      behavior: {
+        behaviorId: "werewolf",
+        stateVersion: 9,
+        stagePolicy: {
+          hideInputLayer: false,
+          playbackEndAction: "show_options" as const,
+          allowFreeTextInterject: true,
+          allowUnboundSpeakers: true,
+        },
+        options: [{ id: "opt-1", label: "Vote #3", action: "vote", payload: { targetId: "s3" } }],
+      },
+    };
+    const baseState = chatStageReducer(emptyChatState, {
+      type: "hydrate",
+      snapshot: initialSnapshot,
+    });
+    const pendingState = chatStageReducer(baseState, {
+      cmdId: "cmd-slow-9",
+      expectedStateVersion: 9,
+      type: "submitBehaviorCommand",
+    });
+    expect(pendingState.layers.options).toBe(false);
+
+    // Equal-eventSeq polling snapshot must keep pending suppression active.
+    const sameSeqSnapshot = chatStageReducer(pendingState, {
+      type: "event",
+      event: {
+        type: "snapshot",
+        seq: 4,
+        ts: 100,
+        v: 1,
+        snapshot: initialSnapshot,
+      },
+    });
+    expect(sameSeqSnapshot.pendingBehaviorCommand).toEqual({
+      cmdId: "cmd-slow-9",
+      eventSeq: 4,
+      expectedStateVersion: 9,
+    });
+    expect(sameSeqSnapshot.layers.options).toBe(false);
+
+    // Non-matching or ok cmd.ack leaves pending intact.
+    const okAckState = chatStageReducer(sameSeqSnapshot, {
+      type: "event",
+      event: {
+        type: "cmd.ack",
+        seq: 5,
+        ts: 110,
+        v: 1,
+        cmdId: "cmd-slow-9",
+        commandType: "behavior-command",
+        ok: true,
+      },
+    });
+    expect(okAckState).toBe(sameSeqSnapshot);
+
+    const otherFailAck = chatStageReducer(sameSeqSnapshot, {
+      type: "event",
+      event: {
+        type: "cmd.ack",
+        seq: 5,
+        ts: 120,
+        v: 1,
+        cmdId: "cmd-unrelated",
+        commandType: "behavior-command",
+        ok: false,
+        error: "other",
+      },
+    });
+    expect(otherFailAck).toBe(sameSeqSnapshot);
+
+    // Matching failed cmd.ack clears pending and restores options.
+    const rejectedState = chatStageReducer(sameSeqSnapshot, {
+      type: "event",
+      event: {
+        type: "cmd.ack",
+        seq: 5,
+        ts: 130,
+        v: 1,
+        cmdId: "cmd-slow-9",
+        commandType: "behavior-command",
+        ok: false,
+        error: "Command rejected",
+      },
+    });
+    expect(rejectedState.pendingBehaviorCommand).toBeUndefined();
+    expect(rejectedState.layers.options).toBe(true);
+    expect(buildChatStageViewModel(rejectedState).options).toHaveLength(1);
+
+    // Higher-eventSeq snapshot (e.g. polling after a folded rejection ack) also clears pending.
+    const newerSeqSnapshot = chatStageReducer(sameSeqSnapshot, {
+      type: "event",
+      event: {
+        type: "snapshot",
+        seq: 5,
+        ts: 140,
+        v: 1,
+        snapshot: { ...initialSnapshot, eventSeq: 5 },
+      },
+    });
+    expect(newerSeqSnapshot.pendingBehaviorCommand).toBeUndefined();
+    expect(newerSeqSnapshot.layers.options).toBe(true);
+  });
 });

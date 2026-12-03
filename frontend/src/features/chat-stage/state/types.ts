@@ -87,6 +87,12 @@ export interface ChatStageSpriteMotion {
   seq: number;
 }
 
+export interface PendingBehaviorCommand {
+  cmdId: string;
+  eventSeq: number;
+  expectedStateVersion: number;
+}
+
 export interface ChatStageState extends Omit<
   ChatSnapshot,
   "sprites" | "effectImage" | "spriteReaction" | "ambientEffects" | "backgroundTransition" | "spriteMotions"
@@ -95,6 +101,7 @@ export interface ChatStageState extends Omit<
   backgroundTransition?: ChatStageBackgroundTransition | null;
   effectImage?: ChatStageEffectImage | null;
   perceptionCaptureRequestSeq?: number;
+  pendingBehaviorCommand?: PendingBehaviorCommand;
   spriteMotions: Record<string, ChatStageSpriteMotion>;
   spriteReaction?: ChatStageSpriteReaction | null;
   audioCommands: ChatAudioCommand[];
@@ -181,6 +188,8 @@ export type ChatStageAction =
   | { type: "addAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "submitUserMessage"; text: string; queued?: boolean; source?: "send-message" | "submit-option" }
   | { type: "rollbackUserSubmission"; source: "send-message" | "submit-option" }
+  | { type: "submitBehaviorCommand"; cmdId: string; expectedStateVersion: number }
+  | { type: "clearPendingBehaviorCommand"; cmdId?: string }
   | { type: "setHistoryEntries"; historyEntries: ChatHistoryEntry[] }
   | { type: "setAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "setDraft"; text: string }

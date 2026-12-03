@@ -20,6 +20,7 @@ from application.session_behavior.plugin_attachment import try_attach_plugin_beh
 from core.chat_history.behavior_state_store import BehaviorStateStore
 from core.chat_history.sqlite_session_store import SqliteSessionStore
 from core.chat_history.storage import chat_history_session_dir, open_session_store
+from core.messaging.chat_turn_service import ChatTurnService
 from sdk.exception.types import AppError
 from sdk.frontend_ui import _bind_frontend_ui_dispatcher
 from sdk.manager import PluginManager
@@ -415,5 +416,74 @@ def test_runtime_port_preserves_response_format_and_clears_options_on_ready(
         notify_behavior_session_ready(cap)
         assert ready_calls == [1]
         assert events[0] == {"type": "options.clear"}
+    finally:
+        session_store.close()
+
+
+def test_runtime_port_dialog_stream_status_and_set_busy(tmp_path) -> None:
+    events: list[dict[str, Any]] = []
+    queue: Queue[Any] = Queue()
+    turn_service = ChatTurnService()
+    session_store = open_session_store(str(tmp_path / "stream_busy.json"))
+    try:
+        cap = SessionBehaviorCapability(emit_event=events.append)
+        port = HostSessionRuntimePort(
+            plugin_id="com.example.werewolf",
+            config=SimpleNamespace(config=SimpleNamespace(characters=[])),
+            capability=cap,
+            runtime_components=SimpleNamespace(dialog_queue=queue),
+            app_runtime=SimpleNamespace(chat_turn_service=turn_service),
+        )
+
+        class _StubBehavior(BaseSessionBehavior):
+            behavior_id = "werewolf"
+
+        cap.set_runtime_port(port)
+        cap.attach_behavior(
+            _StubBehavior(),
+            state_store=BehaviorStateStore(session_store, tmp_path),  # type: ignore[arg-type]
+            initial_state={"phase": "free_discussion"},
+        )
+        events.clear()
+
+        port.set_busy("Seat 2 is thinking...")
+        port.set_busy(None)
+        assert events == [
+            {"type": "busy.show", "text": "Seat 2 is thinking...", "durationSeconds": 0.0},
+            {"type": "busy.hide"},
+        ]
+
+        events.clear()
+        with port.open_dialog_stream() as empty_stream:
+            turn1 = turn_service.current_turn()
+            assert empty_stream.delivered_count == 0
+            assert turn_service.is_active() is True
+        assert turn1.generation_complete.is_set() is True
+        assert turn_service.is_active() is False
+        assert events == [
+            {"type": "status.change", "status": "streaming"},
+            {"type": "status.change", "status": "idle"},
+        ]
+
+        events.clear()
+        with port.open_dialog_stream() as populated_stream:
+            turn2 = turn_service.current_turn()
+            populated_stream.deliver({"name": "NARR", "text": "Dawn breaks."})
+            assert populated_stream.delivered_count == 1
+        assert turn2.generation_complete.is_set() is True
+        assert turn_service.is_active() is True
+        assert events == [{"type": "status.change", "status": "streaming"}]
+        assert queue.get_nowait().turn_id == turn2.id
+        assert turn_service.mark_idle(turn2) is True
+
+        events.clear()
+        with port.open_dialog_stream() as stale_empty_stream:
+            old_turn = turn_service.current_turn()
+            newer_turn = turn_service.begin_turn()
+            assert stale_empty_stream.delivered_count == 0
+        assert old_turn.generation_complete.is_set() is True
+        assert turn_service.current_turn().id == newer_turn.id
+        assert turn_service.is_active() is True
+        assert events == [{"type": "status.change", "status": "streaming"}]
     finally:
         session_store.close()
