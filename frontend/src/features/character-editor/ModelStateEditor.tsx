@@ -224,7 +224,6 @@ export function ModelStateEditor({
                   acceptedExtensions={format.modelExtensions}
                   disabled={pending}
                   pickLabel={t("common.chooseFile")}
-                  pickerPreferHostPath={kind === "l2d" || kind === "mmd"}
                   pickerTitle={t("character.avatar.modelEntry")}
                 />
               </span>

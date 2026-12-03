@@ -1,7 +1,6 @@
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 
-import { browseFiles } from "../../entities/files/repository";
 import { useCharacterCatalogSync } from "../../entities/character/useCharacterCatalogSync";
 import { configQueryKey, getAppConfig } from "../../entities/config/repository";
 import { ChatThemeProvider } from "../../features/chat-stage/theme/ChatThemeProvider";
@@ -10,7 +9,7 @@ import { AppStateProvider, useAppState } from "../../shared/app-state/AppState";
 import { I18nProvider } from "../../shared/i18n";
 import { onPlatformModeChange } from "../../shared/platform/platform";
 import { applyThemeColor } from "../../shared/theme/appTheme";
-import { FileBrowserProvider, ToastProvider } from "../../shared/ui";
+import { ToastProvider } from "../../shared/ui";
 
 function AppI18nProvider({ children }: { children: ReactNode }) {
   const { state } = useAppState();
@@ -34,11 +33,9 @@ export function AppRuntimeProviders({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <FileBrowserProvider browse={browseFiles}>
-      <ToastProvider>
-        <ChatThemeProvider>{children}</ChatThemeProvider>
-      </ToastProvider>
-    </FileBrowserProvider>
+    <ToastProvider>
+      <ChatThemeProvider>{children}</ChatThemeProvider>
+    </ToastProvider>
   );
 }
 

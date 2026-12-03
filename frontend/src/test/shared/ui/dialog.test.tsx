@@ -4,9 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
-import { AlertDialog, FileBrowserProvider, FilePicker, PathPickerDialog } from "../../../shared/ui";
-
-const browseFiles = vi.fn();
+import { AlertDialog, FilePicker, PathPickerDialog } from "../../../shared/ui";
 
 const { isTauriMock, openMock } = vi.hoisted(() => ({
   isTauriMock: vi.fn(() => false),
@@ -25,13 +23,9 @@ vi.mock("../../../shared/desktop/desktopApi", async (importOriginal) => {
   };
 });
 
-function renderWithFileBrowser(children: ReactNode) {
+function renderWithI18n(children: ReactNode) {
   return render(children, {
-    wrapper: ({ children }) => (
-      <I18nProvider language="zh_CN">
-        <FileBrowserProvider browse={browseFiles}>{children}</FileBrowserProvider>
-      </I18nProvider>
-    ),
+    wrapper: ({ children }) => <I18nProvider language="zh_CN">{children}</I18nProvider>,
   });
 }
 
@@ -95,15 +89,6 @@ describe("AlertDialog", () => {
 describe("FilePicker", () => {
   beforeEach(() => {
     isTauriMock.mockReturnValue(false);
-    browseFiles.mockResolvedValue({
-      cwd: "/tmp",
-      entries: [
-        { kind: "file", modifiedAt: 1, name: "a.png", path: "/tmp/a.png", size: 1 },
-        { kind: "file", modifiedAt: 1, name: "b.png", path: "/tmp/b.png", size: 2 },
-      ],
-      parent: "/",
-      roots: [{ label: "Shinsekai", path: "/tmp" }],
-    });
   });
 
   afterEach(() => {
@@ -112,17 +97,16 @@ describe("FilePicker", () => {
     vi.clearAllMocks();
   });
 
-  it("uses the system file input for multiple file selection without browsing the custom manager", async () => {
+  it("uses the system file input for multiple file selection", async () => {
     const onPathsChange = vi.fn();
 
-    renderWithFileBrowser(<FilePicker multiple onPathsChange={onPathsChange} pickLabel="选择素材" value="" />);
+    renderWithI18n(<FilePicker multiple onPathsChange={onPathsChange} pickLabel="选择素材" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择素材"));
 
     const input = document.querySelector('input[type="file"]') as HTMLInputElement | null;
     expect(input).not.toBeNull();
     expect(input?.multiple).toBe(true);
-    expect(browseFiles).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: "选择素材" })).not.toBeInTheDocument();
 
     const files = [new File(["a"], "a.png", { type: "image/png" }), new File(["b"], "b.png", { type: "image/png" })];
@@ -131,7 +115,6 @@ describe("FilePicker", () => {
     await waitFor(() => {
       expect(onPathsChange).toHaveBeenCalledWith(["/preview-uploads/a.png", "/preview-uploads/b.png"]);
     });
-    expect(browseFiles).not.toHaveBeenCalled();
   });
 
   it("configures Android-safe accept filters and omits custom package filters on mobile", () => {
@@ -139,7 +122,7 @@ describe("FilePicker", () => {
     window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261#/");
 
     const onClose = vi.fn();
-    const { rerender } = renderWithFileBrowser(
+    const { rerender } = renderWithI18n(
       <PathPickerDialog
         acceptedExtensions={[".char", ".cha"]}
         onClose={onClose}
@@ -181,7 +164,7 @@ describe("FilePicker", () => {
     const onSelect = vi.fn();
     const onPathChange = vi.fn();
 
-    renderWithFileBrowser(<FilePicker onPathChange={onPathChange} pickLabel="导入人物" value="" />);
+    renderWithI18n(<FilePicker onPathChange={onPathChange} pickLabel="导入人物" value="" />);
 
     fireEvent.click(screen.getByLabelText("导入人物"));
     expect(clickSpy).toHaveBeenCalledTimes(1);
@@ -198,71 +181,18 @@ describe("FilePicker", () => {
     clickSpy.mockRestore();
   });
 
-  it("uses an initial picker path without changing the empty input value", async () => {
-    const onPathChange = vi.fn();
-
-    renderWithFileBrowser(
-      <FilePicker
-        onPathChange={onPathChange}
-        pickLabel="Select local plugin directory"
-        pickerInitialPath="plugins"
-        pickerMode="directory"
-        readOnly
-        value=""
-      />,
-    );
-
-    fireEvent.click(screen.getByLabelText("Select local plugin directory"));
-
-    await waitFor(() => {
-      expect(browseFiles).toHaveBeenCalledWith({ path: "plugins", showHidden: false });
-    });
-    expect(screen.getByRole("button", { name: "Select local plugin directory" })).toBeInTheDocument();
-  });
-
-  it("opens parent folders from the address breadcrumbs", async () => {
-    browseFiles.mockResolvedValueOnce({
-      cwd: "/home/shinsekai/project/data/config",
-      entries: [],
-      parent: "/home/shinsekai/project/data",
-      roots: [{ label: "Shinsekai", path: "/home/shinsekai/project" }],
-    });
-
-    renderWithFileBrowser(<FilePicker pickLabel="选择路径" pickerMode="directory" value="" />);
+  it("shows an unsupported notice instead of a custom file manager for directory mode on non-desktop", async () => {
+    renderWithI18n(<FilePicker onPathChange={vi.fn()} pickLabel="选择路径" pickerMode="directory" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择路径"));
 
-    const dataCrumb = await screen.findByRole("button", { name: "data" });
-    fireEvent.click(dataCrumb);
-
-    await waitFor(() => {
-      expect(browseFiles).toHaveBeenLastCalledWith({
-        path: "/home/shinsekai/project/data",
-        showHidden: false,
-      });
-    });
-  });
-
-  it("selects the full address when clicking the blank address area", async () => {
-    const cwd = "/home/shinsekai/project/data/config";
-    browseFiles.mockResolvedValueOnce({
-      cwd,
-      entries: [],
-      parent: "/home/shinsekai/project/data",
-      roots: [{ label: "Shinsekai", path: "/home/shinsekai/project" }],
-    });
-
-    renderWithFileBrowser(<FilePicker pickLabel="选择路径" pickerMode="directory" value="" />);
-
-    fireEvent.click(screen.getByLabelText("选择路径"));
-    fireEvent.click(await screen.findByRole("group", { name: cwd }));
-
-    const input = await screen.findByDisplayValue(cwd);
-    await waitFor(() => {
-      expect(input).toHaveFocus();
-      expect((input as HTMLInputElement).selectionStart).toBe(0);
-      expect((input as HTMLInputElement).selectionEnd).toBe(cwd.length);
-    });
+    const dialog = await screen.findByRole("dialog", { name: "选择路径" });
+    expect(
+      screen.getByText(
+        "当前环境暂不支持通过系统选择器直接获取本地文件夹路径；请使用桌面端应用选择文件夹，或在输入框中手动填写路径。",
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.querySelector("table")).toBeNull();
   });
 });
 
@@ -270,12 +200,6 @@ describe("FilePicker on the Tauri desktop", () => {
   beforeEach(() => {
     isTauriMock.mockReturnValue(true);
     openMock.mockReset();
-    browseFiles.mockResolvedValue({
-      cwd: "/tmp",
-      entries: [],
-      parent: "/",
-      roots: [],
-    });
   });
 
   afterEach(() => {
@@ -286,7 +210,7 @@ describe("FilePicker on the Tauri desktop", () => {
     const onPathChange = vi.fn();
     openMock.mockResolvedValueOnce("C:/assets/mio.png");
 
-    renderWithFileBrowser(<FilePicker onPathChange={onPathChange} pickLabel="选择素材" value="" />);
+    renderWithI18n(<FilePicker onPathChange={onPathChange} pickLabel="选择素材" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择素材"));
 
@@ -294,7 +218,6 @@ describe("FilePicker on the Tauri desktop", () => {
       expect(onPathChange).toHaveBeenCalledWith("C:/assets/mio.png");
     });
     expect(openMock).toHaveBeenCalledWith(expect.objectContaining({ directory: false, multiple: false }));
-    expect(browseFiles).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: "选择素材" })).not.toBeInTheDocument();
   });
 
@@ -302,9 +225,7 @@ describe("FilePicker on the Tauri desktop", () => {
     const onPathChange = vi.fn();
     openMock.mockResolvedValueOnce("D:/models/asr");
 
-    renderWithFileBrowser(
-      <FilePicker onPathChange={onPathChange} pickLabel="选择目录" pickerMode="directory" value="" />,
-    );
+    renderWithI18n(<FilePicker onPathChange={onPathChange} pickLabel="选择目录" pickerMode="directory" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择目录"));
 
@@ -333,7 +254,7 @@ describe("FilePicker on the Tauri desktop", () => {
         value=""
       />
     );
-    const { rerender } = renderWithFileBrowser(picker(onPathsChange));
+    const { rerender } = renderWithI18n(picker(onPathsChange));
 
     fireEvent.click(screen.getByLabelText("导入人物"));
     await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
@@ -368,7 +289,7 @@ describe("FilePicker on the Tauri desktop", () => {
         />
       </StrictMode>
     );
-    const { rerender } = renderWithFileBrowser(picker());
+    const { rerender } = renderWithI18n(picker());
 
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith("C:/characters/mio.char"));
     rerender(picker());
@@ -382,7 +303,7 @@ describe("FilePicker on the Tauri desktop", () => {
   it("opens a fresh native dialog after cancellation", async () => {
     const onPathChange = vi.fn();
     openMock.mockResolvedValueOnce(null).mockResolvedValueOnce("C:/characters/mio.char");
-    renderWithFileBrowser(<FilePicker onPathChange={onPathChange} pickLabel="导入人物" value="" />);
+    renderWithI18n(<FilePicker onPathChange={onPathChange} pickLabel="导入人物" value="" />);
 
     await act(async () => fireEvent.click(screen.getByLabelText("导入人物")));
     expect(openMock).toHaveBeenCalledTimes(1);
@@ -415,7 +336,7 @@ describe("FilePicker on the Tauri desktop", () => {
     const picker = (open: boolean) => (
       <PathPickerDialog onClose={onClose} onSelect={onSelect} open={open} title="导入人物" />
     );
-    const { rerender } = renderWithFileBrowser(picker(true));
+    const { rerender } = renderWithI18n(picker(true));
     await waitFor(() => expect(openMock).toHaveBeenCalledTimes(1));
     rerender(picker(false));
     rerender(picker(true));
@@ -434,7 +355,7 @@ describe("FilePicker on the Tauri desktop", () => {
     const onPathChange = vi.fn();
     openMock.mockResolvedValueOnce(null);
 
-    renderWithFileBrowser(<FilePicker onPathChange={onPathChange} pickLabel="选择素材" value="" />);
+    renderWithI18n(<FilePicker onPathChange={onPathChange} pickLabel="选择素材" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择素材"));
 
@@ -444,24 +365,34 @@ describe("FilePicker on the Tauri desktop", () => {
     expect(onPathChange).not.toHaveBeenCalled();
   });
 
-  it("falls back to the in-app browser when the native dialog fails", async () => {
+  it("shows an error dialog with retry instead of a custom file browser when the native dialog fails", async () => {
     const onPathChange = vi.fn();
-    openMock.mockRejectedValueOnce(new Error("plugin unavailable"));
+    openMock.mockRejectedValueOnce(new Error("plugin unavailable")).mockResolvedValueOnce("C:/assets/retried.png");
 
-    renderWithFileBrowser(<FilePicker onPathChange={onPathChange} pickLabel="选择素材" value="" />);
+    renderWithI18n(<FilePicker onPathChange={onPathChange} pickLabel="选择素材" value="" />);
 
     fireEvent.click(screen.getByLabelText("选择素材"));
 
-    expect(await screen.findByRole("dialog", { name: "选择素材" })).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "选择素材" });
+    expect(screen.getByText("plugin unavailable")).toBeInTheDocument();
+    expect(dialog.querySelector("table")).toBeNull();
     expect(onPathChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+
+    await waitFor(() => {
+      expect(onPathChange).toHaveBeenCalledWith("C:/assets/retried.png");
+    });
+    expect(openMock).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the fallback browser open across parent renders without retrying the native dialog", async () => {
+  it("keeps the native error dialog open across parent renders without auto-retrying the native dialog", async () => {
     openMock.mockRejectedValue(new Error("plugin unavailable"));
     const picker = () => <FilePicker acceptedExtensions={[".char", ".cha"]} pickLabel="导入人物" value="" />;
-    const { rerender } = renderWithFileBrowser(picker());
+    const { rerender } = renderWithI18n(picker());
     fireEvent.click(screen.getByLabelText("导入人物"));
     expect(await screen.findByRole("dialog", { name: "导入人物" })).toBeInTheDocument();
+    expect(screen.getByText("plugin unavailable")).toBeInTheDocument();
 
     rerender(picker());
     await act(async () => {});

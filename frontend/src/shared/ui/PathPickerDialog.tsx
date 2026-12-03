@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
-import { Check, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 
 import type { PathPickerMode } from "../platform/types";
 import { formatPlatformError } from "../platform/errors";
 import { getPlatform } from "../platform/platform";
-import { getRuntimeTarget, isDesktopOnlyFeaturesHidden } from "../platform/runtimeTarget";
+import { getRuntimeTarget } from "../platform/runtimeTarget";
 import { stageUploadedFiles } from "../platform/standalone/storage/vfsBlobRegistry";
 import { isTauriDesktop, pickDesktopNativePath } from "../desktop/desktopApi";
 import { useI18n } from "../i18n";
 import "./PathPickerDialog.css";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
-import { FileManager, type FileBrowseHandler } from "./FileManager";
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif"]);
 const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "mov", "mkv", "avi"]);
@@ -47,44 +46,33 @@ interface PathPickerDialogProps {
   acceptedExtensions?: string[];
   mode?: PathPickerMode;
   multiple?: boolean;
-  onBrowse?: FileBrowseHandler;
   onClose: () => void;
   onSelect: (path: string) => void;
   onSelectMany?: (paths: string[]) => void;
   onStageFiles?: (files: File[]) => Promise<string[]>;
   open: boolean;
-  preferHostPath?: boolean;
   title: string;
   value?: string;
-}
-
-function confirmLabelForMode(mode: PathPickerMode, t: ReturnType<typeof useI18n>["t"]) {
-  if (mode === "directory") {
-    return t("filePicker.selectCurrent");
-  }
-  if (mode === "path") {
-    return t("filePicker.selectPath");
-  }
-  return t("filePicker.selectFile");
 }
 
 export function PathPickerDialog({
   acceptedExtensions,
   mode = "file",
   multiple = false,
-  onBrowse,
   onClose,
   onSelect,
   onSelectMany,
   onStageFiles,
   open,
-  preferHostPath = false,
   title,
   value = "",
 }: PathPickerDialogProps) {
   const { t } = useI18n();
-  const [confirmPaths, setConfirmPaths] = useState<string[]>([]);
-  const [nativeDialogFailed, setNativeDialogFailed] = useState(false);
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const [nativeError, setNativeError] = useState("");
+  const [nativeRetryNonce, setNativeRetryNonce] = useState(0);
   const nativeRequestRef = useRef<{
     handled: boolean;
     promise: Promise<string[] | null>;
@@ -105,8 +93,7 @@ export function PathPickerDialog({
   stagingBusyRef.current = stagingBusy;
 
   const desktopNative = isTauriDesktop();
-  const hideDesktopOnly = isDesktopOnlyFeaturesHidden();
-  const useSystemFileInput = !desktopNative && mode !== "directory" && !(preferHostPath && !hideDesktopOnly);
+  const useSystemFileInput = !desktopNative && mode !== "directory";
 
   const clearCancelTimer = useCallback(() => {
     if (cancelTimerRef.current !== null) {
@@ -118,17 +105,17 @@ export function PathPickerDialog({
   useEffect(() => {
     if (!open) {
       nativeRequestRef.current = null;
-      setConfirmPaths([]);
-      setNativeDialogFailed(false);
+      setNativeError("");
+      setNativeRetryNonce(0);
       activeRunIdRef.current += 1;
       setStagingBusy(false);
       setStagingError("");
     }
   }, [open]);
 
-  // On the Tauri desktop the OS-native dialog replaces the in-app browser.
+  // On the Tauri desktop, always delegate to the OS-native dialog.
   useEffect(() => {
-    if (!open || !desktopNative) {
+    if (!open || !desktopNative || nativeRequestRef.current?.handled) {
       return;
     }
     // Keep one request for this opening. Parent renders and StrictMode effect
@@ -161,19 +148,30 @@ export function PathPickerDialog({
           onSelect(paths[0]);
         }
         onClose();
-      } catch {
-        // The dialog plugin may be unavailable (e.g. older desktop shell);
-        // fall back to the in-app browser instead of failing the pick.
+      } catch (error) {
         if (!cancelled && !request.handled) {
           request.handled = true;
-          setNativeDialogFailed(true);
+          const translate = tRef.current;
+          setNativeError(formatPlatformError(error, translate) || translate("filePicker.nativeDialogFailed"));
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [acceptedExtensions, desktopNative, mode, multiple, onClose, onSelect, onSelectMany, open, title, value]);
+  }, [
+    acceptedExtensions,
+    desktopNative,
+    mode,
+    multiple,
+    nativeRetryNonce,
+    onClose,
+    onSelect,
+    onSelectMany,
+    open,
+    title,
+    value,
+  ]);
 
   // Trigger the OS/browser file chooser synchronously in layout commit so the
   // user's click activation is preserved on Android WebView and Safari.
@@ -232,30 +230,6 @@ export function PathPickerDialog({
     };
   }, [clearCancelTimer, open, useSystemFileInput]);
 
-  const handleConfirm = () => {
-    if (!confirmPaths.length) {
-      return;
-    }
-    if (multiple && mode === "file") {
-      onSelectMany?.(confirmPaths);
-    } else {
-      onSelect(confirmPaths[0]);
-    }
-    onClose();
-  };
-
-  const handleOpenFile = useCallback(
-    (path: string) => {
-      onSelect(path);
-      onClose();
-    },
-    [onClose, onSelect],
-  );
-
-  const handleSelectionChange = useCallback((selection: { confirmPaths: string[] }) => {
-    setConfirmPaths(selection.confirmPaths);
-  }, []);
-
   const systemAccept = buildSystemFileAccept(acceptedExtensions);
 
   const stageFiles = useCallback(
@@ -310,9 +284,41 @@ export function PathPickerDialog({
   if (!open) {
     return null;
   }
-  if (desktopNative && !nativeDialogFailed) {
-    // The native dialog owns the whole flow; render nothing behind it.
-    return null;
+
+  if (desktopNative) {
+    if (!nativeError) {
+      // The native dialog owns the whole flow; render nothing behind it.
+      return null;
+    }
+    return (
+      <Dialog
+        bodyClassName="path-picker__body"
+        className="path-picker path-picker--standalone"
+        closeLabel={t("common.close")}
+        footer={
+          <>
+            <Button onClick={onClose}>{t("common.cancel")}</Button>
+            <Button
+              onClick={() => {
+                nativeRequestRef.current = null;
+                setNativeError("");
+                setNativeRetryNonce((nonce) => nonce + 1);
+              }}
+              variant="primary"
+            >
+              {t("common.retry")}
+            </Button>
+          </>
+        }
+        onClose={onClose}
+        open={open}
+        title={title}
+      >
+        <div className="path-picker__standalone-box">
+          <p className="path-picker__error">{nativeError}</p>
+        </div>
+      </Dialog>
+    );
   }
 
   if (useSystemFileInput) {
@@ -368,55 +374,19 @@ export function PathPickerDialog({
     );
   }
 
-  if (hideDesktopOnly && mode === "directory") {
-    return (
-      <Dialog
-        bodyClassName="path-picker__body"
-        className="path-picker path-picker--standalone"
-        closeLabel={t("common.close")}
-        footer={<Button onClick={onClose}>{t("common.cancel")}</Button>}
-        onClose={onClose}
-        open={open}
-        title={title}
-      >
-        <div className="path-picker__standalone-box">
-          <p className="path-picker__standalone-note">{t("filePicker.standalone.directoryUnsupported")}</p>
-        </div>
-      </Dialog>
-    );
-  }
-
   return (
     <Dialog
       bodyClassName="path-picker__body"
-      className="path-picker"
+      className="path-picker path-picker--standalone"
       closeLabel={t("common.close")}
-      footer={
-        <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button
-            disabled={!confirmPaths.length}
-            icon={<Check aria-hidden className="button__icon" />}
-            onClick={handleConfirm}
-            variant="primary"
-          >
-            {confirmLabelForMode(mode, t)}
-          </Button>
-        </>
-      }
+      footer={<Button onClick={onClose}>{t("common.cancel")}</Button>}
       onClose={onClose}
       open={open}
       title={title}
     >
-      <FileManager
-        acceptedExtensions={acceptedExtensions}
-        mode={mode}
-        multiple={multiple}
-        onBrowse={onBrowse}
-        onOpenFile={handleOpenFile}
-        onSelectionChange={handleSelectionChange}
-        value={value}
-      />
+      <div className="path-picker__standalone-box">
+        <p className="path-picker__standalone-note">{t("filePicker.standalone.directoryUnsupported")}</p>
+      </div>
     </Dialog>
   );
 }

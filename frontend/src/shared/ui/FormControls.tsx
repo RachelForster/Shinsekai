@@ -10,7 +10,6 @@ import { FolderOpen } from "lucide-react";
 import type { PathPickerMode } from "../platform/types";
 import { CustomSelect } from "./CustomSelect";
 import "./FormControls.css";
-import type { FileBrowseHandler } from "./FileManager";
 import { IconButton } from "./IconButton";
 import { PathDisplay } from "./PathDisplay";
 import { PathPickerDialog } from "./PathPickerDialog";
@@ -48,10 +47,8 @@ interface FilePickerProps extends InputHTMLAttributes<HTMLInputElement> {
   onPathChange?: (path: string) => void;
   onPathsChange?: (paths: string[]) => void;
   pickLabel?: string;
-  pickerBrowse?: FileBrowseHandler;
   pickerInitialPath?: string;
   pickerMode?: PathPickerMode;
-  pickerPreferHostPath?: boolean;
   pickerTitle?: string;
 }
 
@@ -64,10 +61,8 @@ export function FilePicker({
   onPathsChange,
   onPick,
   pickLabel = "Choose file",
-  pickerBrowse,
   pickerInitialPath = "",
   pickerMode = "file",
-  pickerPreferHostPath = false,
   pickerTitle,
   readOnly,
   value,
@@ -97,7 +92,6 @@ export function FilePicker({
         acceptedExtensions={acceptedExtensions}
         multiple={Boolean(multiple)}
         mode={pickerMode}
-        onBrowse={pickerBrowse}
         onClose={() => setPickerOpen(false)}
         onSelect={(path) => onPathChange?.(path)}
         onSelectMany={(paths) => {
@@ -110,7 +104,6 @@ export function FilePicker({
           }
         }}
         open={pickerOpen}
-        preferHostPath={pickerPreferHostPath}
         title={pickerTitle || pickLabel}
         value={!multiple && typeof value === "string" ? value || pickerInitialPath : pickerInitialPath}
       />
