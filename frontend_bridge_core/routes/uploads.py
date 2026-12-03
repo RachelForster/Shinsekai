@@ -52,7 +52,7 @@ def read_uploaded_files(
         )
         message = BytesParser(policy=default_email_policy).parsebytes(headers + body)
         paths: list[Path] = []
-        for part in message.iter_parts():
+        for index, part in enumerate(message.iter_parts()):
             if part.get_content_disposition() != "form-data":
                 continue
             if part.get_param("name", header="content-disposition") != "files":
@@ -62,6 +62,9 @@ def read_uploaded_files(
             except ValueError:
                 continue
             destination = safe_child_path(temp_dir, filename)
+            if destination.exists():
+                part_dir = Path(tempfile.mkdtemp(dir=temp_dir, prefix=f"part_{index}_"))
+                destination = safe_child_path(part_dir, filename)
             destination.write_bytes(part.get_payload(decode=True) or b"")
             paths.append(destination)
         if not paths:

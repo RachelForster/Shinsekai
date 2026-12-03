@@ -23,7 +23,7 @@ import { listPluginSidebarPages, pluginSidebarPagesQueryKey } from "../../entiti
 import { RuntimeModeDialog } from "../../features/runtime-mode/RuntimeModeDialog";
 import type { MessageKey } from "../../shared/i18n";
 import { useI18n, type FrontendLanguage } from "../../shared/i18n";
-import { canConnectRemotePc, isRemotePcActive, isStandaloneRuntimeActive } from "../../shared/platform/runtimeTarget";
+import { canConnectRemotePc, isDesktopOnlyFeaturesHidden, isRemotePcActive } from "../../shared/platform/runtimeTarget";
 import { hasUseQueryExport, useOptionalQueryClient } from "../../shared/plugin/optionalQueryClient";
 import { localizePluginSidebarPage } from "../../shared/plugin/pluginI18n";
 import { renderPluginIcon } from "../../shared/plugin/pluginIcons";
@@ -186,18 +186,18 @@ function SidebarPluginPages({ language, standaloneActive }: { language: Frontend
 export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps) {
   const { language, t } = useI18n();
   const location = useLocation();
-  const standaloneActive = isStandaloneRuntimeActive();
-  const showRuntimeModeControl = standaloneActive || isRemotePcActive() || canConnectRemotePc();
+  const hideDesktopOnly = isDesktopOnlyFeaturesHidden();
+  const showRuntimeModeControl = hideDesktopOnly || isRemotePcActive() || canConnectRemotePc();
   const [runtimeDialogOpen, setRuntimeDialogOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const visibleSettingsLinks = standaloneActive
+  const visibleSettingsLinks = hideDesktopOnly
     ? settingsLinks.filter((link) => link.to !== "/settings/onboarding")
     : settingsLinks;
-  const visibleExtensionLinks = standaloneActive
+  const visibleExtensionLinks = hideDesktopOnly
     ? extensionLinks.filter((link) => link.to !== "/settings/plugins")
     : extensionLinks;
-  const visibleMaintenanceLinks = standaloneActive
+  const visibleMaintenanceLinks = hideDesktopOnly
     ? maintenanceLinks.filter((link) => link.to !== "/settings/logs")
     : maintenanceLinks;
 
@@ -315,7 +315,7 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
             <>
               <div className="sidebar__section-label">{t("nav.groupExtensions")}</div>
               {visibleExtensionLinks.map(renderSidebarLink)}
-              <SidebarPluginPages language={language} standaloneActive={standaloneActive} />
+              <SidebarPluginPages language={language} standaloneActive={hideDesktopOnly} />
             </>
           ) : null}
           <div className="sidebar__section-label">{t("nav.groupMaintenance")}</div>

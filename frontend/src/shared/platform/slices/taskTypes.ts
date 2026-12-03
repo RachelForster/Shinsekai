@@ -144,6 +144,7 @@ export interface FilesPlatform {
   openT2iWorkflowFolder: () => Promise<{ path: string }>;
   modelUrl: (modelPath: string, path: string) => string;
   browse: (options?: { path?: string; showHidden?: boolean }) => Promise<FileBrowserSnapshot>;
+  stageUploads?: (files: File[]) => Promise<string[]>;
   fileUrl: (path: string) => string;
   thumbnailBatch?: (
     paths: string[],

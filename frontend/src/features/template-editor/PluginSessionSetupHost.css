@@ -1,0 +1,19 @@
+.plugin-setup-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.plugin-setup-page__frame-wrap {
+  border-radius: var(--radius-lg, 14px);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.2));
+  background: var(--surface-card, transparent);
+}
+
+.plugin-setup-page__frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}

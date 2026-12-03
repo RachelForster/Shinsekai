@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+__desktop_only__ = True
+
 import importlib.util
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from ai.llm.template.core.catalog import PROMPT_CATALOG
 from ai.llm.template.generation.vision import render_vision_describe_prompt
 from ai.llm.template.integrations.localization import LocaleInput, resolve_dynamic_locale
-from ai.llm.template.prompts import UserPromptContext, build_user_prompt_section
+from ai.llm.template.prompts import UserPromptContext
 from ai.vision.fallback_registry import active_vision_fallback
 from ai.vision.message_content import local_image_block
 from ai.vision.moondream_adapter import (
@@ -15,6 +17,7 @@ from ai.vision.moondream_adapter import (
     installed_moondream_directory,
     moondream_model_cached,
 )
+from ai.vision.prepared_input import PreparedChatInput, _prepared_input
 from ai.vision.vision_manager import VisionManager
 from config.vision_defaults import (
     resolve_vision_api_key,
@@ -35,63 +38,6 @@ DEFAULT_IMAGE_PROMPT = PROMPT_CATALOG.translate(
     "generation.vision_describe_prompt",
     locale="en",
 )
-
-
-@dataclass(frozen=True, slots=True)
-class PreparedChatInput:
-    content: str | list[dict[str, Any]]
-    display_text: str
-    mode: str
-    prompt_context: UserPromptContext | None = None
-
-    def render_content(
-        self,
-        *,
-        background: Mapping[str, str | int] | None = None,
-        prefix: str = "",
-        suffix: str = "",
-        locale: str | None = None,
-    ) -> str | list[dict[str, Any]]:
-        """Render turn sections while keeping native image blocks intact."""
-        context = self.prompt_context
-        if context is None:
-            text = self.content if isinstance(self.content, str) else next(
-                (block.get("text", "") for block in self.content if block.get("type") == "text"), ""
-            )
-            context = UserPromptContext(user_input=text)
-        merged_prefix = "\n\n".join(
-            part for part in (context.prefix, prefix) if part and part.strip()
-        )
-        merged_suffix = "\n\n".join(
-            part for part in (context.suffix, suffix) if part and part.strip()
-        )
-        replace_kwargs: dict[str, Any] = {
-            "background": background,
-            "prefix": merged_prefix,
-            "suffix": merged_suffix,
-        }
-        if locale is not None:
-            replace_kwargs["locale"] = locale
-        text = build_user_prompt_section().render(
-            replace(context, **replace_kwargs)
-        )
-        if isinstance(self.content, str):
-            return text
-        blocks = [dict(block) for block in self.content]
-        for block in blocks:
-            if block.get("type") == "text":
-                block["text"] = text
-                return blocks
-        return [{"type": "text", "text": text}, *blocks]
-
-
-def _prepared_input(
-    context: UserPromptContext, display_text: str, mode: str,
-    image_blocks: list[dict[str, Any]] | None = None,
-) -> PreparedChatInput:
-    text = build_user_prompt_section().render(context)
-    content = [{"type": "text", "text": text}, *image_blocks] if image_blocks else text
-    return PreparedChatInput(content=content, display_text=display_text, mode=mode, prompt_context=context)
 
 
 class VisionDescriber(Protocol):

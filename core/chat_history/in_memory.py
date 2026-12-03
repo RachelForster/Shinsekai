@@ -7,7 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from core.chat_history.models import (
     CompactCheckpoint,
@@ -25,8 +25,10 @@ from core.chat_history.models import (
     strip_internal_message_keys,
     turn_node_from_message,
 )
-from core.vector_store.in_memory import InMemoryMemoryRepository
 from sdk.adapters.memory import MemoryRepository
+
+if TYPE_CHECKING:
+    from core.vector_store.in_memory import InMemoryMemoryRepository
 
 
 class InMemorySessionStore:
@@ -41,6 +43,8 @@ class InMemorySessionStore:
         self._session_id = str(session_id or "in-memory-session").strip() or "in-memory-session"
         self._shared_memory_rollback = shared_memory_rollback
         self._lock = threading.RLock()
+        from core.vector_store.in_memory import InMemoryMemoryRepository
+
         self._save_repo = InMemoryMemoryRepository()
         self._turns: list[TurnNode] = []
         self._next_seq = 0

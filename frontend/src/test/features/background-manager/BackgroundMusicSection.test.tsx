@@ -100,8 +100,16 @@ describe("BackgroundMusicSection", () => {
       "Upload BGM",
     ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Upload BGM" }));
-    expect(screen.getByRole("dialog", { name: "Select BGM files" })).toBeInTheDocument();
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Upload BGM" }));
+      const input = screen.getByLabelText("Select BGM files", { selector: "input" });
+      expect(input).toHaveAttribute("type", "file");
+      expect(input).toHaveAttribute("multiple");
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      clickSpy.mockRestore();
+    }
 
     fireEvent.click(screen.getByRole("button", { name: "Batch BGM tags" }));
     expect(props.onOpenBulkTags).toHaveBeenCalledTimes(1);

@@ -10,14 +10,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SystemSettingsPage } from "../../../features/system-settings/SystemSettingsPage";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import { AppStateProvider } from "../../../shared/app-state/AppState";
-import { FileBrowserProvider, ToastProvider } from "../../../shared/ui";
+import { ToastProvider } from "../../../shared/ui";
 
 const mockGetAppConfig = vi.fn();
 const mockDetectNetworkProxy = vi.fn();
 const mockListChatThemes = vi.fn();
 const mockSetActiveChatTheme = vi.fn();
 const mockSaveSystemConfig = vi.fn();
-const browseFiles = vi.fn();
 const desktopApi = vi.hoisted(() => ({
   browseDesktopFiles: vi.fn(),
   getDesktopRuntimeState: vi.fn(),
@@ -63,18 +62,16 @@ function renderPage() {
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <FileBrowserProvider browse={browseFiles}>
-          <AppStateProvider>
-            <I18nProvider language="zh_CN">
-              <MemoryRouter initialEntries={["/settings/system"]}>
-                <Routes>
-                  <Route element={<SystemSettingsPage />} path="/settings/system" />
-                  <Route element={<h1>Theme management destination</h1>} path="/settings/system/chat-themes" />
-                </Routes>
-              </MemoryRouter>
-            </I18nProvider>
-          </AppStateProvider>
-        </FileBrowserProvider>
+        <AppStateProvider>
+          <I18nProvider language="zh_CN">
+            <MemoryRouter initialEntries={["/settings/system"]}>
+              <Routes>
+                <Route element={<SystemSettingsPage />} path="/settings/system" />
+                <Route element={<h1>Theme management destination</h1>} path="/settings/system/chat-themes" />
+              </Routes>
+            </MemoryRouter>
+          </I18nProvider>
+        </AppStateProvider>
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -126,20 +123,6 @@ describe("SystemSettingsPage", () => {
     desktopApi.onDesktopRuntimeProgress.mockResolvedValue(vi.fn());
     desktopApi.repairDesktopRuntime.mockResolvedValue({ bridgeUrl: "", candidates: [], status: "needsAction" });
     desktopApi.browseDesktopFiles.mockResolvedValue({
-      cwd: "/tmp",
-      entries: [
-        {
-          kind: "file",
-          modifiedAt: 1,
-          name: "shinsekai-runtime-linux-x64.tar.gz",
-          path: "/tmp/shinsekai-runtime-linux-x64.tar.gz",
-          size: 1024,
-        },
-      ],
-      parent: "/",
-      roots: [{ label: "Temp", path: "/tmp" }],
-    });
-    browseFiles.mockResolvedValue({
       cwd: "/tmp",
       entries: [
         {

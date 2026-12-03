@@ -330,3 +330,49 @@ class TestHandlerChainAssembly:
     def test_character_dialog_handler_is_last(self):
         handlers = list(get_ui_output_handlers())
         assert isinstance(handlers[-1], CharacterDialogUiHandler)
+
+    def test_plugin_ui_handler_failure_falls_through_and_replay_skips_plugin(self):
+        from application.chat.presentation.handlers.registry import UiOutputMessageDispatcher
+        from application.chat.presentation.replay import ReplayPresentationMessage
+        from sdk.handlers import UIOutputMessageHandler
+
+        seen: list[str] = []
+
+        class _BrokenPluginHandler(UIOutputMessageHandler):
+            def can_handle(self, out: PresentationMessage) -> bool:
+                seen.append("plugin_can_handle")
+                return True
+
+            def handle(self, out: PresentationMessage) -> None:
+                raise ModuleNotFoundError("No module named 'core.handlers.ui_message_handler'")
+
+        class _BuiltinFallbackHandler(UIOutputMessageHandler):
+            def can_handle(self, out: PresentationMessage) -> bool:
+                seen.append("builtin_can_handle")
+                return True
+
+            def handle(self, out: PresentationMessage) -> None:
+                seen.append(f"builtin_handle:{out.name}:{out.text}")
+
+        dispatcher = UiOutputMessageDispatcher(
+            [_BrokenPluginHandler(), _BuiltinFallbackHandler()],
+            live_only=1,
+        )
+        dispatcher.dispatch(
+            PresentationMessage(audio_path="", name="NARR", text="Hello", is_system_message=True)
+        )
+        assert seen == ["plugin_can_handle", "builtin_can_handle", "builtin_handle:NARR:Hello"]
+
+        seen.clear()
+        dispatcher.dispatch(
+            ReplayPresentationMessage(
+                replay_id="r1",
+                epoch=1,
+                index=0,
+                audio_path="",
+                name="Alice",
+                text="Hi",
+                is_system_message=False,
+            )
+        )
+        assert seen == ["builtin_can_handle", "builtin_handle:Alice:Hi"]

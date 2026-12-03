@@ -119,6 +119,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "conversation.emptyGreeting": "Start a new chat, meow!",
   "conversation.normal": "Normal chat",
   "conversation.story": "Story chat",
+  "conversation.pluginModes": "Plugin modes",
   "conversation.noMessages": "No messages yet",
   "conversation.missingStory": "Story link is missing. Restore this save from the story library.",
   "conversation.createAndStart": "Create and start",

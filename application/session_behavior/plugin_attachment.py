@@ -7,11 +7,12 @@ import json
 import logging
 from typing import Any
 
+from application.session_behavior.launch_context import build_session_launch_context
 from application.session_behavior.runtime_port import HostSessionRuntimePort
 from core.chat_history.behavior_state_store import BehaviorStateStore
 from core.chat_history.sqlite_session_store import SqliteSessionStore
 from core.chat_history.storage import chat_history_session_dir, open_session_store
-from plugin_system.host import get_plugin_manager
+from sdk.desktop_only import is_mobile
 from sdk.session_behavior import (
     BehaviorStateEnvelope,
     BehaviorTransition,
@@ -68,8 +69,13 @@ def try_attach_plugin_behavior(
         return False
 
     manager = getattr(startup, "plugin_manager", None) if startup is not None else None
-    if manager is None:
-        manager = get_plugin_manager()
+    if manager is None and not is_mobile():
+        try:
+            from plugin_system.host import get_plugin_manager
+
+            manager = get_plugin_manager()
+        except ModuleNotFoundError:
+            manager = None
     if manager is None:
         logger.warning("Cannot attach SessionBehavior %r: plugin manager unavailable", behavior_id)
         return False
@@ -91,12 +97,18 @@ def try_attach_plugin_behavior(
         capability=capability,
     )
     character_names = tuple(getattr(startup, "character_names", ()) or ())
+    launch_ctx = build_session_launch_context(
+        args=args,
+        config=config,
+        startup=startup,
+    )
     init_ctx = SessionBehaviorInitContext(
         behavior_id=behavior_id,
         plugin_id=plugin_id,
         config=merged_config,
         character_names=character_names,
         runtime=port,
+        launch=launch_ctx,
     )
     behavior = contribution.factory(init_ctx)
     bind_fn = getattr(behavior, "on_runtime_bound", None)

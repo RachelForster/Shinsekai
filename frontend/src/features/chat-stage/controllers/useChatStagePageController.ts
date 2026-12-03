@@ -5,7 +5,7 @@ import { isTauriDesktop } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import {
   getRuntimeTarget,
-  isStandaloneRuntimeActive,
+  isDesktopOnlyFeaturesHidden,
   RUNTIME_MODE_CHANGE_EVENT,
 } from "../../../shared/platform/runtimeTarget";
 import type { ChatWindowTopBarPolicy } from "../../../shared/platform/types";
@@ -51,9 +51,9 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const dialogToolbarLayerRef = useRef<HTMLDivElement>(null);
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
-  const [standalone, setStandalone] = useState(() => isStandaloneRuntimeActive());
+  const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
   useEffect(() => {
-    const updateStandalone = () => setStandalone(isStandaloneRuntimeActive());
+    const updateStandalone = () => setStandalone(isDesktopOnlyFeaturesHidden());
     window.addEventListener(RUNTIME_MODE_CHANGE_EVENT, updateStandalone);
     window.addEventListener("storage", updateStandalone);
     return () => {

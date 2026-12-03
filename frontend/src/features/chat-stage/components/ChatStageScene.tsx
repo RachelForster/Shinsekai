@@ -46,7 +46,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
             : undefined
         }
         onCloseDesktopWindow={desktop.closeSurface}
-        onEnterMiniAvatar={stage.remoteMobileAccess ? undefined : desktop.enterMiniAvatarMode}
+        onEnterMiniAvatar={stage.remoteMobileAccess || stage.standalone ? undefined : desktop.enterMiniAvatarMode}
         onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
         onOpenPluginPage={pluginOverlay.openPluginPage}
         onOpenRuntimeMode={!desktop.desktopApp ? () => modals.setRuntimeModeOpen(true) : undefined}

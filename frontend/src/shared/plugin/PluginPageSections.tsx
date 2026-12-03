@@ -80,7 +80,17 @@ export function usePluginPageSections({
     staleTime: 30_000,
   });
 
-  return useMemo(() => (query.data ?? []).map((item) => localizePluginSection(item, language)), [language, query.data]);
+  const activeBehaviorId = typeof extra?.behaviorId === "string" ? extra.behaviorId.trim() : "";
+  return useMemo(
+    () =>
+      (query.data ?? [])
+        .filter(
+          (item) =>
+            !item.behaviorIds?.length || (activeBehaviorId !== "" && item.behaviorIds.includes(activeBehaviorId)),
+        )
+        .map((item) => localizePluginSection(item, language)),
+    [activeBehaviorId, language, query.data],
+  );
 }
 
 function SchemaPluginSection({

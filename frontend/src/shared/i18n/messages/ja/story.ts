@@ -353,4 +353,12 @@ export const storyJaMessages: Record<StoryMessageKey, string> = {
   "template.field.outputFormatHint":
     "AI演出ディレクティブの出力形式を選択します（新規テンプレートはXML/HTMLタグ、内蔵Ren'Py風スクリプトDSL・既存JSON互換に対応）。",
   "template.bar.outputFormat": "形式：{format}",
+  "template.bar.outputFormatTitle": "出力形式と立ち絵選択",
+  "template.bar.behaviorConfigTitle": "モード設定",
+  "template.characters.countRange": "{min}〜{max} 人のキャラクター",
+  "template.characters.minCount": "{min} 人以上",
+  "template.characters.maxCount": "{max} 人まで",
+  "template.validation.minCharacters": "このモードでは {min} 人以上のキャラクター選択が必要です",
+  "template.validation.maxCharacters": "このモードで選択できるキャラクターは {max} 人までです",
+  "template.setup.customPageUnavailable": "このプラグインが登録した専用セットアップページが見つかりません。",
 };

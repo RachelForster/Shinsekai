@@ -172,6 +172,9 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
     if (!state.sessionRestored) {
       return;
     }
+    if (!state.setup.hasSystemPromptBlock) {
+      return;
+    }
     if (!state.autoGenerateReadyRef.current) {
       state.autoGenerateReadyRef.current = true;
       return;
@@ -218,6 +221,7 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
   }, [
     state.fullSystemSyncKey,
     state.sessionRestored,
+    state.setup.hasSystemPromptBlock,
     state.systemManuallyEdited,
     state.selectedCharacters.length,
     state.characterPromptMode,

@@ -7,6 +7,7 @@ from collections.abc import Callable
 import json
 import os
 import sys
+from sdk.desktop_only import is_mobile
 from application.chat.host.ports import LaunchPlan, LaunchRejected
 from application.chat.build_effect_context import SelectedEffectContext
 from ai.llm.template.integrations.localization import (
@@ -41,9 +42,11 @@ class ChatLaunchPreparation:
         app_root: Callable[[Any], Path],
         exe_candidates: Callable[[Any], list[Path]],
         main_py: Callable[[], Path],
+        mobile_launcher_ready: Callable[[], bool] | None = None,
     ) -> None:
         self.project_root, self.app_root = project_root, app_root
         self.exe_candidates, self.main_py = exe_candidates, main_py
+        self.mobile_launcher_ready = mobile_launcher_ready
 
     def prepare(
         self,
@@ -161,16 +164,28 @@ class ChatLaunchPreparation:
             output_format=resolved_output_format,
         )
         template_dir = _template_dir(state)
+        split_meta_path = template_dir / TEMP_SPLIT_META
+        selected_presets = list(chat_session.get("selectedPresetIds") or ())
+        template_id_meta = str(chat_session.get("templateId") or "")
+        template_name_meta = str(chat_session.get("templateName") or "")
+        raw_base_scenario = chat_session.get("baseScenario")
+        split_meta_payload: dict[str, Any] = {
+            "scenario": raw_user_scenario,
+            "system": system_template,
+        }
+        if isinstance(raw_base_scenario, str) and (
+            raw_base_scenario != raw_user_scenario or bool(selected_presets)
+        ):
+            split_meta_payload["baseScenario"] = raw_base_scenario
+        if template_id_meta:
+            split_meta_payload["templateId"] = template_id_meta
+        if template_name_meta:
+            split_meta_payload["templateName"] = template_name_meta
+        if selected_presets:
+            split_meta_payload["selectedPresetIds"] = selected_presets
         (template_dir / "_temp.txt").write_text(template, encoding="utf-8")
-        (template_dir / TEMP_SPLIT_META).write_text(
-            json.dumps(
-                {
-                    "scenario": raw_user_scenario,
-                    "system": system_template,
-                },
-                ensure_ascii=False,
-                indent=2,
-            ),
+        split_meta_path.write_text(
+            json.dumps(split_meta_payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         sc = state.config_manager.config.system_config.model_copy(deep=True)
@@ -266,6 +281,20 @@ class ChatLaunchPreparation:
                 )
             elif isinstance(behavior_config, str) and behavior_config.strip():
                 launch_config["behavior_config"] = behavior_config.strip()
+            behavior_launch_meta: dict[str, Any] = {
+                "metaPath": str(split_meta_path.resolve()),
+                "templateId": template_id_meta,
+                "templateName": template_name_meta,
+                "selectedPresetIds": selected_presets,
+                "useCg": bool(use_cg),
+                "voiceLanguage": str(chat_session.get("voiceLanguage") or ""),
+            }
+            if isinstance(raw_base_scenario, str):
+                behavior_launch_meta["baseScenario"] = raw_base_scenario
+            launch_config["behavior_launch_context"] = json.dumps(
+                behavior_launch_meta,
+                ensure_ascii=False,
+            )
         env = os.environ.copy()
         if use_current_template_for_history or player_name:
             launch_config["use_current_template_for_history"] = True
@@ -310,7 +339,13 @@ class ChatLaunchPreparation:
             env["SHINSEKAI_KNOWLEDGE_SERVICE_OWNER"] = "0"
         if str(getattr(state, "auth_token", "") or "").strip():
             env["SHINSEKAI_MEMORY_SERVICE_TOKEN"] = str(state.auth_token)
-        if getattr(sys, "frozen", False):
+        if is_mobile():
+            if self.mobile_launcher_ready is not None and not self.mobile_launcher_ready():
+                return LaunchRejected(
+                    "Embedded mobile chat launcher is not configured."
+                )
+            command = ["in-process-mobile-chat"]
+        elif getattr(sys, "frozen", False):
             candidates = self.exe_candidates(state)
             exe = next((item for item in candidates if item.is_file()), None)
             if exe is None:

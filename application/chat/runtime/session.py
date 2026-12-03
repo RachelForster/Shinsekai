@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import logging
@@ -209,7 +209,12 @@ def peek_launch_endpoints() -> ChatBootstrapEndpoints:
     )
 
 
-def parse_launch_options(transport: ChatSessionTransport) -> ChatLaunchOptions:
+def parse_launch_options(
+    transport: ChatSessionTransport,
+    *,
+    launch_config: dict[str, Any] | None = None,
+    argv: Sequence[str] | None = None,
+) -> ChatLaunchOptions:
     """Load process configuration, translations, and command-line launch options."""
 
     started_at = time.perf_counter()
@@ -237,7 +242,12 @@ def parse_launch_options(transport: ChatSessionTransport) -> ChatLaunchOptions:
     with initialization.phase("i18n.init"):
         init_i18n(config.config.system_config.ui_language)
     with initialization.phase("args.parse"):
-        args = parse_chat_args(tr, defaults=load_chat_launch_config())
+        defaults = (
+            dict(launch_config)
+            if launch_config is not None
+            else load_chat_launch_config()
+        )
+        args = parse_chat_args(tr, defaults=defaults, argv=argv)
     if not args.stream_endpoint and not args.headless:
         raise SystemExit(
             "The Qt chat window has been retired; launch chat through React/Tauri "
@@ -254,6 +264,27 @@ def parse_launch_options(transport: ChatSessionTransport) -> ChatLaunchOptions:
     )
 
 
+def _resolve_effective_media_selection_mode(raw_mode: Any) -> str:
+    """Downgrade semantic media mode to indexed before startup when unavailable."""
+    mode = str(raw_mode or "indexed").strip().lower() or "indexed"
+    if mode != "semantic":
+        return mode
+    from sdk.desktop_only import is_mobile
+
+    if is_mobile():
+        return "indexed"
+    try:
+        from ai.memory import media_assets as _media_assets  # noqa: F401
+    except ModuleNotFoundError as exc:
+        logger.warning(
+            "Semantic media indexing skipped; optional dependency unavailable: %s",
+            exc,
+            extra={"event": "chat.media.semantic.unavailable"},
+        )
+        return "indexed"
+    return mode
+
+
 def create_chat_session(
     options: ChatLaunchOptions,
     transport: ChatSessionTransport,
@@ -262,6 +293,9 @@ def create_chat_session(
 ) -> StreamingChatSession | HeadlessChatSession:
     """Create the selected session after assembling provider dependencies."""
 
+    options.args.media_selection_mode = _resolve_effective_media_selection_mode(
+        getattr(options.args, "media_selection_mode", "indexed")
+    )
     initialization = _initialization_for(transport)
     active_capabilities = (
         capabilities
@@ -270,9 +304,11 @@ def create_chat_session(
     )
 
     def configure_plugin_runtime(plugin_manager: Any | None) -> None:
-        from plugin_system.host import bind_frontend_ui_runtime
+        from application.chat.runtime.plugin_bridge import (
+            try_bind_frontend_ui_runtime,
+        )
 
-        bind_frontend_ui_runtime(
+        try_bind_frontend_ui_runtime(
             transport.emit
             if plugin_manager is not None and transport.streaming
             else None
@@ -424,20 +460,37 @@ class _BaseChatSession:
             if pronunciation_map:
                 name_map.update(pronunciation_map)
 
+        from sdk.desktop_only import is_mobile
+
         assets = load_presentation_assets(self.config, self.args.bg)
         media_selection_mode = str(
             getattr(self.args, "media_selection_mode", "indexed") or "indexed"
         ).strip().lower()
-        if media_selection_mode == "semantic":
-            from ai.memory.media_assets import ensure_media_asset_indexes
-
-            catalogs = build_session_asset_catalogs(
-                self.config,
-                getattr(self.startup, "character_names", ()),
-                getattr(assets, "background", None),
-            )
-            with self.initialization.phase("media.index"):
-                ensure_media_asset_indexes(catalogs)
+        effective_media_mode = media_selection_mode
+        if media_selection_mode == "semantic" and not is_mobile():
+            try:
+                from ai.memory.media_assets import ensure_media_asset_indexes
+            except ModuleNotFoundError as exc:
+                logger.warning(
+                    "Semantic media indexing skipped; optional dependency unavailable: %s",
+                    exc,
+                    extra={"event": "chat.media.semantic.unavailable"},
+                )
+                effective_media_mode = "indexed"
+                if hasattr(self.args, "media_selection_mode"):
+                    self.args.media_selection_mode = "indexed"
+            else:
+                catalogs = build_session_asset_catalogs(
+                    self.config,
+                    getattr(self.startup, "character_names", ()),
+                    getattr(assets, "background", None),
+                )
+                with self.initialization.phase("media.index"):
+                    ensure_media_asset_indexes(catalogs)
+        elif media_selection_mode == "semantic":
+            effective_media_mode = "indexed"
+            if hasattr(self.args, "media_selection_mode"):
+                self.args.media_selection_mode = "indexed"
         effect_context = build_effect_context(
             self.config,
             str(self.args.effect_names or "").strip(),
@@ -451,14 +504,14 @@ class _BaseChatSession:
                 queue_factory=ClearableQueue,
             )
             handles = get_chat_workflow_handles(workflow)
-            if media_selection_mode == "semantic":
+            if effective_media_mode == "semantic":
                 if handles.dialog_media_worker is None:
                     raise RuntimeError(
                         "Semantic media selection requires the workflow export "
                         "chat.dialog_media_worker."
                     )
                 handles.dialog_media_worker.asset_lookup_strategy = (
-                    create_asset_lookup_strategy(media_selection_mode)
+                    create_asset_lookup_strategy(effective_media_mode)
                 )
         self.runtime = _RuntimeComponents(
             workflow=workflow,
@@ -570,17 +623,15 @@ class _BaseChatSession:
             restore_interrupt_handlers()
 
     def _shutdown_plugins(self) -> None:
-        from plugin_system.host import (
-            bind_frontend_ui_runtime,
-            bind_model_assets_runtime,
+        from application.chat.runtime.plugin_bridge import (
+            try_unbind_plugin_runtimes,
         )
 
         try:
             if self.startup.plugin_manager is not None:
                 self.startup.plugin_manager.shutdown_all()
         finally:
-            bind_frontend_ui_runtime(None)
-            bind_model_assets_runtime(None)
+            try_unbind_plugin_runtimes()
             self.capabilities.on_shutdown()
 
     def _tts_shutdown(self) -> Callable[[], None] | None:
@@ -867,6 +918,8 @@ def save_runtime_chat_history(history_argument: str, messages: list[Any]) -> boo
 
 
 def _install_interrupt_handlers() -> Callable[[], None]:
+    if threading.current_thread() is not threading.main_thread():
+        return lambda: None
     registered: list[tuple[Any, Any]] = []
 
     def raise_interrupt(_signum: int, _frame: Any) -> None:
@@ -903,11 +956,13 @@ def _log_shutdown_error(step: str, exc: Exception) -> None:
 
 def _import_builtin_tools() -> None:
     """Import built-in tool modules so their registrations are available."""
+    from sdk.desktop_only import is_mobile
 
     import ai.tools.character_tools  # noqa: F401
     import ai.tools.chat_ui_tools  # noqa: F401
     import ai.tools.file_tools  # noqa: F401
-    import ai.tools.memory_tools  # noqa: F401
+    if not is_mobile():
+        import ai.tools.memory_tools  # noqa: F401
     import ai.tools.reminder_tools  # noqa: F401
     import ai.tools.story_tools  # noqa: F401
     import ai.tools.tool_search  # noqa: F401

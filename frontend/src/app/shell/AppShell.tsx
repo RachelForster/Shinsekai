@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
 import { useI18n, type MessageKey } from "../../shared/i18n";
-import { isStandaloneRuntimeActive, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
+import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
 import { MobileTopAppBar } from "./MobileTopAppBar";
 import { SidebarNav } from "./SidebarNav";
 import { StartupUpdatePrompt, type StartupUpdatePromptState } from "./StartupUpdatePrompt";
@@ -63,7 +63,7 @@ export function AppShell() {
   const location = useLocation();
   const outletRef = useRef<HTMLElement | null>(null);
   const mobileSubnav = resolveMobileSubnav(location.pathname);
-  const [standalone, setStandalone] = useState(() => isStandaloneRuntimeActive());
+  const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [startupUpdateState, setStartupUpdateState] = useState<StartupUpdatePromptState>({
@@ -72,7 +72,7 @@ export function AppShell() {
   });
 
   useEffect(() => {
-    const updateStandalone = () => setStandalone(isStandaloneRuntimeActive());
+    const updateStandalone = () => setStandalone(isDesktopOnlyFeaturesHidden());
     window.addEventListener(RUNTIME_MODE_CHANGE_EVENT, updateStandalone);
     window.addEventListener("storage", updateStandalone);
     return () => {

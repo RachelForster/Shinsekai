@@ -12,17 +12,13 @@ import uuid
 import requests
 
 from ai.tts.registry import create_tts_adapter, get_tts_adapter_registry
-from ai.tts.server_process import start_server_process
 from ai.tts.tts_adapter import (  # noqa: F401
     CosyVoiceAdapter,
-    GPTSoVitsAdapter,
-    GenieTTSAdapter,
-    IndexTTSAdapter,
     KaggleGPTSoVitsAdapter,
-    Qwen3TTSLlamaAdapter,
     TTSAdapter,
 )
 from ai.tts.voice_tags import strip_inline_voice_tags
+from sdk.desktop_only import desktop_only
 from sdk.host.voice_lang import resolve_character_voice_language
 
 
@@ -241,11 +237,14 @@ class TTSManager:
         except Exception as exc:
             print(f"Failed to send song to character UI: {exc}")
 
+    @desktop_only
     def load_tts_model(self, gpt_sovits_work_path: str = "") -> None:
         """Launch a GPT-SoVITS server process from the configured directory."""
         work_dir = str(gpt_sovits_work_path or "").strip()
         if not work_dir:
             raise ValueError("gpt_sovits_work_path is required to launch GPT-SoVITS")
+        from ai.tts.server_process import start_server_process
+
         base = Path(work_dir)
         embedded_python = base / "runtime" / "python.exe"
         script_path = base / "api_v2.py"
@@ -257,3 +256,23 @@ class TTSManager:
         self.worker_thread.join()
         if stop_server and hasattr(self.tts_adapter, "stop_server"):
             self.tts_adapter.stop_server()
+
+
+_LAZY_ADAPTER_EXPORTS = frozenset(
+    {
+        "GPTSoVitsAdapter",
+        "GenieTTSAdapter",
+        "IndexTTSAdapter",
+        "Qwen3TTSLlamaAdapter",
+    }
+)
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_ADAPTER_EXPORTS:
+        import ai.tts.tts_adapter as tts_adapter_mod
+
+        value = getattr(tts_adapter_mod, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

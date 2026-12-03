@@ -1,20 +1,34 @@
 """LLM tool wrappers for long-term memory.
 
 The memory implementation lives under :mod:`ai.memory`; this module stays a
-thin LLM-facing wrapper.
+thin LLM-facing wrapper and avoids eager native imports during tool registration.
 """
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
-from ai.memory.config import build_mem0_config as _build_mem0_config
-from ai.memory.config import is_embedding_model_cached as _is_embedding_model_cached
-from ai.memory.extraction import dialogue_memory_kind
-from ai.memory.operations import memory_forget, memory_remember, memory_search
-from ai.memory.runtime import check_mem0_status
-from ai.memory.runtime import get_mem0 as _get_mem0
+from sdk.desktop_only import is_mobile
 from sdk.tool_registry import tool
+
+
+def _memory_unavailable_payload() -> dict[str, Any]:
+    return {
+        "status": "unavailable",
+        "message": "Long-term memory is unavailable on this runtime.",
+    }
+
+_LAZY_EXPORTS = {
+    "_build_mem0_config": ("ai.memory.config", "build_mem0_config"),
+    "_get_mem0": ("ai.memory.runtime", "get_mem0"),
+    "_is_embedding_model_cached": ("ai.memory.config", "is_embedding_model_cached"),
+    "check_mem0_status": ("ai.memory.runtime", "check_mem0_status"),
+    "dialogue_memory_kind": ("ai.memory.extraction", "dialogue_memory_kind"),
+    "memory_forget": ("ai.memory.operations", "memory_forget"),
+    "memory_remember": ("ai.memory.operations", "memory_remember"),
+    "memory_search": ("ai.memory.operations", "memory_search"),
+}
 
 __all__ = [
     "_build_mem0_config",
@@ -25,6 +39,16 @@ __all__ = [
     "memory_remember",
     "memory_search",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _LAZY_EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(importlib.import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
 
 
 @tool(
@@ -45,7 +69,14 @@ def _tool_memory_search(
     character_name: str = "user",
     limit: int = 10,
 ) -> dict[str, Any]:
-    return memory_search(query, character_name=character_name, limit=limit)
+    if is_mobile():
+        return _memory_unavailable_payload()
+    try:
+        from ai.memory.operations import memory_search as _memory_search
+    except ModuleNotFoundError:
+        return _memory_unavailable_payload()
+
+    return _memory_search(query, character_name=character_name, limit=limit)
 
 
 @tool(
@@ -68,13 +99,21 @@ def _tool_memory_remember(
     slot_key: str = "",
     kind: str = "episodic",
 ) -> dict[str, Any]:
+    if is_mobile():
+        return _memory_unavailable_payload()
+    try:
+        from ai.memory.extraction import dialogue_memory_kind as _dialogue_memory_kind
+        from ai.memory.operations import memory_remember as _memory_remember
+    except ModuleNotFoundError:
+        return _memory_unavailable_payload()
+
     extra: dict[str, Any] = {}
     if slot_key:
         extra["slot_key"] = slot_key
-    kind = dialogue_memory_kind(kind)
+    kind = _dialogue_memory_kind(kind)
     if kind != "episodic":
         extra["kind"] = kind
-    return memory_remember(content, character_name=character_name, **extra)
+    return _memory_remember(content, character_name=character_name, **extra)
 
 
 @tool(
@@ -86,4 +125,11 @@ def _tool_memory_remember(
     ),
 )
 def _tool_memory_forget(memory_id: str) -> dict[str, Any]:
-    return memory_forget(memory_id)
+    if is_mobile():
+        return _memory_unavailable_payload()
+    try:
+        from ai.memory.operations import memory_forget as _memory_forget
+    except ModuleNotFoundError:
+        return _memory_unavailable_payload()
+
+    return _memory_forget(memory_id)

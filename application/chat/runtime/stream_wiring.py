@@ -103,16 +103,22 @@ class _StreamingSessionWiring:
         self.runtime_asr: Any | None = None
 
     def wire(self) -> StreamingSessionBindings:
-        from plugin_system.host import wire_user_input_plugins
+        from sdk.desktop_only import is_mobile
 
-        self.emit_user_text = (
-            wire_user_input_plugins(
-                self.runtime.input_queue,
-                sink=self.chat_turn_service.submit,
-            )
-            if self.runtime.input_queue is not None
-            else None
-        )
+        if self.runtime.input_queue is None:
+            self.emit_user_text = None
+        elif is_mobile():
+            self.emit_user_text = self.chat_turn_service.submit
+        else:
+            try:
+                from plugin_system.host import wire_user_input_plugins
+
+                self.emit_user_text = wire_user_input_plugins(
+                    self.runtime.input_queue,
+                    sink=self.chat_turn_service.submit,
+                )
+            except ModuleNotFoundError:
+                self.emit_user_text = self.chat_turn_service.submit
         story_hooks = getattr(self.startup.llm_manager, "story_prompt_hooks", None)
         if story_hooks is not None:
             story_hooks.publish = lambda story: self.transport.emit({"type": "story.state.replace", "story": story})

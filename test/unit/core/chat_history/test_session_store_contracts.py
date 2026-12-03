@@ -41,6 +41,7 @@ from sdk.adapters.memory import (
     MemoryRecord,
     MemoryRepository,
     MemoryScopeFilter,
+    NoopMemoryRepository,
 )
 from sdk.adapters.session import ConversationSessionPort, SessionStoreContribution
 
@@ -507,3 +508,37 @@ class TestSqliteSessionStorePersistenceAndMigration:
         )
         resolved = open_session_store_for_dir(tmp_path / "di-session")
         assert resolved is custom
+
+
+def test_sqlite_session_store_runs_without_numpy_memory_repo(tmp_path: Path) -> None:
+    store = SqliteSessionStore(
+        tmp_path / "numpy-free-session",
+        memory_repo=NoopMemoryRepository(),
+    )
+    try:
+        assert isinstance(store.save_memory_repo, NoopMemoryRepository)
+        store.append_turn(turn_node_from_message({"role": "user", "content": "早安"}))
+        store.append_turn(
+            turn_node_from_message(
+                {"role": "assistant", "content": _assistant_json("Mio", "你好呀")}
+            )
+        )
+        assert [t.role for t in store.list_turns()] == ["user", "assistant"]
+
+        assert (
+            store.save_memory_repo.upsert(
+                MemoryRecord(
+                    id="mem-1",
+                    scope=SCOPE_CHAR_CROSS_SAVE,
+                    owner_id="Mio",
+                    detail_text="test",
+                )
+            )
+            == "mem-1"
+        )
+
+        report = store.truncate_after(0)
+        assert report.deleted_turns == 2
+        assert report.rolled_back_memories == 0
+    finally:
+        store.close()

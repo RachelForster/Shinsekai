@@ -1,4 +1,4 @@
-import { getRuntimeTarget, isStandaloneRuntimeActive } from "../../shared/platform/runtimeTarget";
+import { getRuntimeTarget, isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 
 const ONBOARDING_SEEN_KEY = "shinsekai-onboarding-seen";
 const FIRST_INSTALL_BASELINE_PENDING_KEY = "shinsekai-first-install-baseline-pending";
@@ -31,7 +31,7 @@ export function getInitialSettingsPath() {
   if (getRuntimeTarget() === "toy") {
     return TOY_STAGE_PATH;
   }
-  if (isStandaloneRuntimeActive()) {
+  if (isDesktopOnlyFeaturesHidden()) {
     return TEMPLATE_PATH;
   }
   const localStorage = getLocalStorage();
