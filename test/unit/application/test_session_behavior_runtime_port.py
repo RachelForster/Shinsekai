@@ -390,3 +390,80 @@ def test_runtime_port_preserves_response_format_and_clears_options_on_ready(
         assert events[0] == {"type": "options.clear"}
     finally:
         session_store.close()
+
+
+def test_runtime_port_dialog_stream_status_and_set_busy(tmp_path) -> None:
+    events: list[dict[str, Any]] = []
+    completed_turns: list[Any] = []
+    idle_turns: list[Any] = []
+    turn_seq = [100]
+
+    class _TurnService:
+        def __init__(self) -> None:
+            self.active = False
+
+        def is_active(self) -> bool:
+            return self.active
+
+        def begin_turn(self):
+            turn_seq[0] += 1
+            self.active = True
+            return SimpleNamespace(id=turn_seq[0], is_cancelled=lambda: False)
+
+        def mark_generation_complete(self, turn) -> None:
+            completed_turns.append(turn.id)
+
+        def mark_idle(self, turn) -> None:
+            self.active = False
+            idle_turns.append(turn.id)
+
+    queue: Queue[Any] = Queue()
+    turn_service = _TurnService()
+    session_store = open_session_store(str(tmp_path / "stream_busy.json"))
+    try:
+        cap = SessionBehaviorCapability(emit_event=events.append)
+        port = HostSessionRuntimePort(
+            plugin_id="com.example.werewolf",
+            config=SimpleNamespace(config=SimpleNamespace(characters=[])),
+            capability=cap,
+            runtime_components=SimpleNamespace(dialog_queue=queue),
+            app_runtime=SimpleNamespace(chat_turn_service=turn_service),
+        )
+        class _StubBehavior(BaseSessionBehavior):
+            behavior_id = "werewolf"
+
+        cap.set_runtime_port(port)
+        cap.attach_behavior(
+            _StubBehavior(),
+            state_store=BehaviorStateStore(session_store, tmp_path),  # type: ignore[arg-type]
+            initial_state={"phase": "free_discussion"},
+        )
+        events.clear()
+
+        port.set_busy("Seat 2 is thinking...")
+        port.set_busy(None)
+        assert events == [
+            {"type": "busy.show", "text": "Seat 2 is thinking...", "durationSeconds": 0.0},
+            {"type": "busy.hide"},
+        ]
+
+        events.clear()
+        with port.open_dialog_stream() as empty_stream:
+            assert empty_stream.delivered_count == 0
+        assert completed_turns == [101]
+        assert idle_turns == [101]
+        assert events == [
+            {"type": "status.change", "status": "streaming"},
+            {"type": "status.change", "status": "idle"},
+        ]
+
+        events.clear()
+        with port.open_dialog_stream() as populated_stream:
+            populated_stream.deliver({"name": "NARR", "text": "Dawn breaks."})
+            assert populated_stream.delivered_count == 1
+        assert completed_turns == [101, 102]
+        assert idle_turns == [101]
+        assert events == [{"type": "status.change", "status": "streaming"}]
+        assert queue.get_nowait().turn_id == 102
+    finally:
+        session_store.close()

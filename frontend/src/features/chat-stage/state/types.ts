@@ -95,6 +95,7 @@ export interface ChatStageState extends Omit<
   backgroundTransition?: ChatStageBackgroundTransition | null;
   effectImage?: ChatStageEffectImage | null;
   perceptionCaptureRequestSeq?: number;
+  pendingBehaviorCommandVersion?: number;
   spriteMotions: Record<string, ChatStageSpriteMotion>;
   spriteReaction?: ChatStageSpriteReaction | null;
   audioCommands: ChatAudioCommand[];
@@ -181,6 +182,8 @@ export type ChatStageAction =
   | { type: "addAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "submitUserMessage"; text: string; queued?: boolean; source?: "send-message" | "submit-option" }
   | { type: "rollbackUserSubmission"; source: "send-message" | "submit-option" }
+  | { type: "submitBehaviorCommand"; expectedStateVersion: number }
+  | { type: "clearPendingBehaviorCommand" }
   | { type: "setHistoryEntries"; historyEntries: ChatHistoryEntry[] }
   | { type: "setAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "setDraft"; text: string }

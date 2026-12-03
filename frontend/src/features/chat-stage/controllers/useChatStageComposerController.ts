@@ -92,6 +92,7 @@ export function useChatStageComposerController({
       }
       rememberSubmission({ kind: "options", index: Math.max(0, viewModel.options.indexOf(option)) });
       showDialogImmediately();
+      dispatch({ expectedStateVersion: option.expectedStateVersion, type: "submitBehaviorCommand" });
       void sendCommand({
         payload: buildBehaviorOptionCommand(option),
         type: "behavior-command",

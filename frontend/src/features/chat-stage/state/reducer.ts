@@ -174,6 +174,16 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
     }
     case "submitUserMessage":
       return submitUserMessageState(state, action);
+    case "submitBehaviorCommand":
+      return withResolvedLayers({
+        ...state,
+        pendingBehaviorCommandVersion: action.expectedStateVersion,
+      });
+    case "clearPendingBehaviorCommand":
+      return withResolvedLayers({
+        ...state,
+        pendingBehaviorCommandVersion: undefined,
+      });
     case "rollbackUserSubmission": {
       const optimistic = state.optimisticSubmission;
       if (!optimistic || optimistic.source !== action.source) {
@@ -229,6 +239,7 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
     case "setStatus":
       return withResolvedLayers({
         ...state,
+        pendingBehaviorCommandVersion: action.status === "idle" ? undefined : state.pendingBehaviorCommandVersion,
         sessionClosedReason: undefined,
         status: action.status,
       });
@@ -244,6 +255,7 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
       return withResolvedLayers({
         ...state,
         error: action.message,
+        pendingBehaviorCommandVersion: undefined,
         status: "error",
       });
     default:

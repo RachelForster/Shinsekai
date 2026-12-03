@@ -55,6 +55,7 @@ export const capabilityPluginHandlers: Pick<StageEventHandlerMap, CapabilityPlug
       ...state,
       eventSeq: ctx.eventSeq,
       behavior: event.behavior ?? null,
+      pendingBehaviorCommandVersion: undefined,
     }),
   "outfit.state": (state, event, ctx) =>
     withResolvedLayers({

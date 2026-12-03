@@ -54,7 +54,7 @@ export const audioEffectHandlers: Pick<StageEventHandlerMap, AudioEffectEventTyp
         seq: event.seq,
       }),
       eventSeq: ctx.eventSeq,
-      status: shouldStop && state.status === "speaking" ? "idle" : state.status,
+      status: shouldStop && state.status === "speaking" ? "streaming" : state.status,
     });
   },
   "effect.play": (state, event, ctx) =>

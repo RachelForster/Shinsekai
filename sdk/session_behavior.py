@@ -249,6 +249,8 @@ class SessionRuntimePort(Protocol):
 
     def open_dialog_stream(self) -> DialogStreamSession: ...
 
+    def set_busy(self, text: str | None = None) -> None: ...
+
 
 @dataclass(frozen=True)
 class SessionBehaviorInitContext:

@@ -152,4 +152,84 @@ describe("behaviorState plumbing", () => {
     });
     expect(idleCmd).toBeNull();
   });
+
+  it("hides options during busy.show and suppresses clicked version optimistically until cleared", () => {
+    const baseState = chatStageReducer(emptyChatState, {
+      type: "hydrate",
+      snapshot: {
+        ...emptyChatState,
+        effectImage: null,
+        eventSeq: 1,
+        status: "idle",
+        behavior: {
+          behaviorId: "werewolf",
+          stateVersion: 12,
+          stagePolicy: {
+            hideInputLayer: false,
+            playbackEndAction: "show_options",
+            allowFreeTextInterject: true,
+            allowUnboundSpeakers: true,
+          },
+          options: [{ id: "opt-vote", label: "Vote #2", action: "vote", payload: { targetId: "s2" } }],
+        },
+      },
+    });
+    expect(baseState.layers.options).toBe(true);
+
+    const clickedState = chatStageReducer(baseState, {
+      expectedStateVersion: 12,
+      type: "submitBehaviorCommand",
+    });
+    expect(clickedState.layers.options).toBe(false);
+    expect(buildChatStageViewModel(clickedState).options).toEqual([]);
+
+    const busyState = chatStageReducer(clickedState, {
+      type: "event",
+      event: { type: "busy.show", seq: 2, ts: 10, v: 1, text: "Everyone is voting...", durationSeconds: 0 },
+    });
+    expect(busyState.layers.busy).toBe(true);
+    expect(busyState.layers.options).toBe(false);
+
+    const unbusiedOldVersion = chatStageReducer(busyState, {
+      type: "event",
+      event: { type: "busy.hide", seq: 3, ts: 20, v: 1 },
+    });
+    expect(unbusiedOldVersion.layers.busy).toBe(false);
+    expect(unbusiedOldVersion.layers.options).toBe(false);
+
+    const clearedPending = chatStageReducer(unbusiedOldVersion, {
+      type: "clearPendingBehaviorCommand",
+    });
+    expect(clearedPending.layers.options).toBe(true);
+
+    const replacedState = chatStageReducer(busyState, {
+      type: "event",
+      event: {
+        type: "behavior.state.replace",
+        seq: 4,
+        ts: 30,
+        v: 1,
+        behavior: {
+          behaviorId: "werewolf",
+          stateVersion: 13,
+          stagePolicy: {
+            hideInputLayer: false,
+            playbackEndAction: "show_options",
+            allowFreeTextInterject: true,
+            allowUnboundSpeakers: true,
+          },
+          options: [{ id: "opt-ack", label: "Confirm", action: "ack_phase", payload: { gate: "vote_result" } }],
+        },
+      },
+    });
+    expect(replacedState.pendingBehaviorCommandVersion).toBeUndefined();
+    expect(replacedState.layers.options).toBe(false);
+
+    const finalState = chatStageReducer(replacedState, {
+      type: "event",
+      event: { type: "busy.hide", seq: 5, ts: 40, v: 1 },
+    });
+    expect(finalState.layers.options).toBe(true);
+    expect(buildChatStageViewModel(finalState).options).toHaveLength(1);
+  });
 });

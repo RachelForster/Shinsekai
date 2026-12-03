@@ -46,20 +46,28 @@ export function isPlaybackSettledForBehavior(status: ChatRuntimeStatus): boolean
 
 export function resolveBehaviorOptions(state: {
   behavior?: ChatBehaviorState | null;
+  busyText?: string;
   characterName?: string;
   dialogHtml?: string;
   dialogText?: string;
   error?: string;
   options: ChatOption[];
+  pendingBehaviorCommandVersion?: number;
   status: ChatRuntimeStatus;
   toolConfirmation?: ChatToolConfirmation | null;
 }): ChatBehaviorChoiceOption[] {
-  if (state.options.length > 0 || state.toolConfirmation) {
+  if (state.options.length > 0 || state.toolConfirmation || state.busyText?.trim()) {
     return [];
   }
   const behavior = state.behavior;
   const rawOptions = behavior?.options;
   if (!behavior || !rawOptions?.length || !isPlaybackSettledForBehavior(state.status)) {
+    return [];
+  }
+  if (
+    state.pendingBehaviorCommandVersion !== undefined &&
+    state.pendingBehaviorCommandVersion === behavior.stateVersion
+  ) {
     return [];
   }
   const hasDialogContent = Boolean(state.error || state.dialogHtml || state.dialogText || state.characterName);
