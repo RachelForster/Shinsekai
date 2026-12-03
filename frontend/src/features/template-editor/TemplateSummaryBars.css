@@ -20,7 +20,7 @@
 
 .template-summary-bar--interactive {
   cursor: pointer;
-  user-select: none;
+  user-select: text;
   -webkit-tap-highlight-color: transparent;
 }
 

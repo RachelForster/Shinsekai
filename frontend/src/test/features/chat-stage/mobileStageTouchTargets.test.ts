@@ -11,6 +11,7 @@ const mobileStageControlsCss: string = readFileSync("src/app/shell/mobile-chat-s
 const mobileStageInputCss: string = readFileSync("src/app/shell/mobile-chat-stage-input.css", "utf8");
 const mobileStageModalsCss: string = readFileSync("src/app/shell/mobile-chat-stage-modals.css", "utf8");
 const mobilePagesCss: string = readFileSync("src/app/shell/mobile-pages-adapt.css", "utf8");
+const templateSummaryBarsCss: string = readFileSync("src/features/template-editor/TemplateSummaryBars.css", "utf8");
 
 function readVarPx(css: string, name: string): number {
   const match = css.match(new RegExp(`${name}:\\s*(\\d+(?:\\.\\d+)?)px`));
@@ -50,6 +51,14 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain(".options-layer__item:is(");
     expect(mobileStageCss).toContain("padding: 4px 2px;");
     expect(mobileStageCss).toContain("overflow-y: hidden;");
+    expect(mobileStageCss).toContain(
+      "var(--chat-dialog-responsive-width, calc(100vw - 2 * var(--mobile-stage-gutter)))",
+    );
+    expect(mobileStageCss).toContain("scale(var(--chat-dialog-composed-scale, 1))");
+    expect(mobileStageCss).toContain('[data-layout="pill"][data-has-attachments="true"]');
+    expect(mobileStageCss).toContain("--mobile-stage-input-height: 124px;");
+    expect(mobileStageCss).toContain(':not([data-layout="pill"])[data-has-attachments="true"]');
+    expect(mobileStageCss).toContain("--mobile-stage-input-height: 178px;");
 
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__button.button");
     expect(mobileStageControlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
@@ -79,5 +88,7 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobilePagesCss).toContain(".app-shell .template-summary-bar--interactive");
     expect(mobilePagesCss).toContain(".app-shell .template-page__footer");
     expect(mobilePagesCss).toContain("min-height: 48px;");
+    expect(templateSummaryBarsCss).toContain("user-select: text;");
+    expect(templateSummaryBarsCss).not.toContain("user-select: none;");
   });
 });

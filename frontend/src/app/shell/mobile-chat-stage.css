@@ -17,8 +17,16 @@
     --chat-option-icon-size: 24px !important;
   }
 
+  .chat-stage:not([data-mini-avatar="true"]):has(.input-layer[data-layout="pill"][data-has-attachments="true"]) {
+    --mobile-stage-input-height: 124px;
+  }
+
   .chat-stage:not([data-mini-avatar="true"]):has(.input-layer:not([data-layout="pill"])) {
     --mobile-stage-input-height: 116px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]):has(.input-layer:not([data-layout="pill"])[data-has-attachments="true"]) {
+    --mobile-stage-input-height: 178px;
   }
 
   .chat-stage:not([data-mini-avatar="true"])::before,
@@ -257,15 +265,15 @@
 
   /* Zone 5C: Full-width choice pills (>= 48px height) & proportioned dialogue box */
   .chat-stage:not([data-mini-avatar="true"]) :is(.dialog-stack, .dialog-stack:has(.options-layer)) {
-    left: 50% !important;
-    right: auto !important;
+    left: 50%;
+    right: auto;
     bottom: calc(
       var(--stage-safe-bottom) + var(--mobile-stage-input-height) + var(--mobile-stage-toolbar-height) + 2 *
         var(--mobile-stage-stack-gap) + 4px
-    ) !important;
-    width: calc(100vw - 2 * var(--mobile-stage-gutter)) !important;
-    max-width: calc(100vw - 2 * var(--mobile-stage-gutter)) !important;
-    transform: translateX(-50%) !important;
+    );
+    width: var(--chat-dialog-responsive-width, calc(100vw - 2 * var(--mobile-stage-gutter)));
+    max-width: var(--chat-dialog-responsive-width, calc(100vw - 2 * var(--mobile-stage-gutter)));
+    transform: translateX(-50%) scale(var(--chat-dialog-composed-scale, 1));
   }
 
   .chat-stage:not([data-mini-avatar="true"]) .options-layer {

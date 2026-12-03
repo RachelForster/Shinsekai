@@ -18,6 +18,16 @@
     padding: 6px 8px 6px 10px;
   }
 
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"][data-has-attachments="true"] {
+    border-radius: 24px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer[data-layout="pill"][data-has-attachments="true"]
+    .input-layer__attachments {
+    padding-left: 4px;
+  }
+
   .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"] .input-layer__input {
     height: 48px;
     min-height: 48px;
