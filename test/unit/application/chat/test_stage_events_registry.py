@@ -185,3 +185,52 @@ def test_story_progress_ignores_events_before_story_state_exists() -> None:
         "payload": {"nodeId": "gate"},
         "revision": 2,
     }
+
+
+def test_plugin_page_present_folds_slot_layer_fields_and_caps_per_plugin() -> None:
+    snapshot = make_empty_chat_snapshot()
+    for idx in range(5):
+        snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "type": "plugin.page.present",
+                "pluginId": "demo.plugin",
+                "pageId": f"layer-{idx}",
+                "presentationId": f"pres-{idx}",
+                "mode": "layer",
+                "slot": "hud" if idx % 2 == 0 else "backdrop",
+                "order": idx * 10,
+                "replaces": ["sprites", "input"],  # "input" must be filtered out non-strictly
+                "pointerMode": "none",
+                "region": {"kind": "dock", "anchor": "top-left", "width": "240px"},
+                "chrome": "pill",
+                "seq": idx + 1,
+            },
+        )
+
+    presentations = snapshot["pluginPagePresentations"]
+    assert [item["presentationId"] for item in presentations] == [
+        "pres-1",
+        "pres-2",
+        "pres-3",
+        "pres-4",
+    ]
+    assert presentations[-1]["mode"] == "layer"
+    assert presentations[-1]["slot"] == "hud"
+    assert presentations[-1]["replaces"] == ["sprites"]
+    assert presentations[-1]["region"] == {"kind": "dock", "anchor": "top-left", "width": "240px"}
+
+    after_dismiss = fold_event_into_snapshot(
+        snapshot,
+        {
+            "type": "plugin.page.dismiss",
+            "pluginId": "demo.plugin",
+            "presentationId": "pres-2",
+            "seq": 6,
+        },
+    )
+    assert [item["presentationId"] for item in after_dismiss["pluginPagePresentations"]] == [
+        "pres-1",
+        "pres-3",
+        "pres-4",
+    ]

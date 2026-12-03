@@ -257,8 +257,8 @@ body[data-chat-stage-transparent="true"] #root {
   display: none;
 }
 
-.chat-stage::before,
-.chat-stage::after {
+.chat-stage:not([data-stage-layered="true"])::before,
+.chat-stage:not([data-stage-layered="true"])::after {
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -267,7 +267,7 @@ body[data-chat-stage-transparent="true"] #root {
 }
 
 /* Bottom readability scrim — guarantees dialog/options/input contrast over any CG. */
-.chat-stage::before {
+.chat-stage:not([data-stage-layered="true"])::before {
   opacity: var(--chat-stage-scrim-opacity, 1);
   background: linear-gradient(
     to top,
@@ -278,7 +278,7 @@ body[data-chat-stage-transparent="true"] #root {
 }
 
 /* Subtle top fade — keeps the status / window tools legible without muddying the art. */
-.chat-stage::after {
+.chat-stage:not([data-stage-layered="true"])::after {
   opacity: var(--chat-stage-scrim-opacity, 1);
   background:
     radial-gradient(125% 105% at 50% 48%, transparent 58%, rgba(0, 0, 0, 0.24) 100%),
