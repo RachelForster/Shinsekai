@@ -36,6 +36,7 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(readVarPx(tokensCss, "--mobile-stage-top-bar-height")).toBeGreaterThanOrEqual(56);
     expect(readVarPx(tokensCss, "--mobile-stage-toolbar-height")).toBeGreaterThanOrEqual(56);
     expect(readVarPx(tokensCss, "--mobile-stage-input-height")).toBeGreaterThanOrEqual(60);
+    expect(readVarPx(tokensCss, "--mobile-stage-option-font")).toBeGreaterThanOrEqual(17);
   });
 
   it("enforces >= 48x48px touch targets on stage HUD, input, toolbar, options, replay, and modals", () => {
@@ -46,7 +47,10 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain(".chat-stage__cg-button.button");
     expect(mobileStageCss).toContain("min-width: 48px;");
     expect(mobileStageCss).toContain("min-height: 48px;");
-    expect(mobileStageCss).toContain("min-height: 52px !important;");
+    expect(mobileStageCss).toContain("min-height: 54px !important;");
+    expect(mobileStageCss).toContain("font-size: 14.5px;");
+    expect(mobileStageCss).toContain("font-size: 15.5px;");
+    expect(mobileStageCss).toContain(".token-usage-layer__chip");
     expect(mobileStageCss).toContain("overflow-x: hidden;");
     expect(mobileStageCss).toContain(".options-layer__item:is(");
     expect(mobileStageCss).toContain("padding: 4px 2px;");
