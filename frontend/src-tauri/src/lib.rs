@@ -1,3 +1,4 @@
+#[cfg(desktop)]
 use std::{
     env,
     path::PathBuf,
@@ -5,51 +6,82 @@ use std::{
     thread,
 };
 
+#[cfg(desktop)]
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+#[cfg(desktop)]
 mod atomic_file;
+#[cfg(desktop)]
 mod autostart;
+#[cfg(desktop)]
 mod background;
+#[cfg(desktop)]
 mod bridge;
+#[cfg(desktop)]
 mod bridge_restart;
+#[cfg(desktop)]
 mod desktop_files;
+#[cfg(desktop)]
 mod frontend_protocol;
+#[cfg(desktop)]
 mod paths;
+#[cfg(desktop)]
 mod process_guard;
+#[cfg(desktop)]
 mod project_root;
+#[cfg(desktop)]
 mod reminders;
+#[cfg(desktop)]
 mod runtime;
+#[cfg(desktop)]
 mod runtime_commands;
+#[cfg(desktop)]
 mod state;
-#[cfg(test)]
+#[cfg(all(desktop, test))]
 mod tests;
 #[cfg(desktop)]
 mod updater;
+#[cfg(desktop)]
 mod window_controls;
 
+#[cfg(desktop)]
 pub(crate) use bridge::shutdown_desktop_app;
+#[cfg(desktop)]
 pub(crate) use frontend_protocol::app_window_url_for_route;
+#[cfg(desktop)]
 pub(crate) use state::{restart_debug_log, show_backend_console, DesktopResult, DesktopState};
 
+#[cfg(desktop)]
 use bridge::{choose_bridge_port, request_bridge_chat_close};
+#[cfg(desktop)]
 use frontend_protocol::{
     app_window_url, serve_live_frontend_protocol, LIVE_FRONTEND_SCHEME,
 };
+#[cfg(desktop)]
 use paths::{
     resolve_app_root, resolve_frontend_dist, resolve_project_root, resolve_source_root,
 };
+#[cfg(desktop)]
 use runtime_commands::{
     bootstrap_runtime, project_root_setup_log_event, should_bootstrap_runtime,
 };
+#[cfg(desktop)]
 use state::{generate_bridge_auth_token, plugin_chat_wake_argument, PluginChatWake};
+#[cfg(desktop)]
 use window_controls::schedule_mini_input_global_shortcut_sync;
 
+#[cfg(desktop)]
 pub(crate) const MAIN_WINDOW_DEFAULT_WIDTH: f64 = 1416.0;
+#[cfg(desktop)]
 pub(crate) const MAIN_WINDOW_DEFAULT_HEIGHT: f64 = 936.0;
+#[cfg(desktop)]
 pub(crate) const MAIN_WINDOW_MIN_WIDTH: f64 = 860.0;
+#[cfg(desktop)]
 pub(crate) const MAIN_WINDOW_MIN_HEIGHT: f64 = 620.0;
+#[cfg(desktop)]
 const MAIN_WINDOW_WORK_AREA_RATIO: f64 = 0.96;
 
+#[cfg(desktop)]
 pub(crate) fn resolve_main_window_initial_size(
     work_area_logical: Option<(f64, f64)>,
 ) -> (f64, f64) {
@@ -76,6 +108,7 @@ pub(crate) fn resolve_main_window_initial_size(
     )
 }
 
+#[cfg(desktop)]
 pub fn run() {
     restart_debug_log("run enter");
     let protocol_frontend_dist = Arc::new(Mutex::new(None::<PathBuf>));
@@ -275,4 +308,55 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running Shinsekai desktop shell");
+}
+
+#[cfg(mobile)]
+fn percent_encode_query_component(raw: &str) -> String {
+    let mut encoded = String::with_capacity(raw.len());
+    for byte in raw.as_bytes() {
+        let is_unreserved = byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~');
+        if is_unreserved {
+            encoded.push(*byte as char);
+        } else {
+            encoded.push_str(&format!("%{:02X}", byte));
+        }
+    }
+    encoded
+}
+
+#[cfg(mobile)]
+fn resolve_mobile_initial_url() -> String {
+    let port = std::env::var("SHINSEKAI_MOBILE_BRIDGE_PORT").unwrap_or_default();
+    let token = std::env::var("SHINSEKAI_MOBILE_BRIDGE_TOKEN").unwrap_or_default();
+    let trimmed_port = port.trim();
+    let trimmed_token = token.trim();
+    if let Ok(parsed_port) = trimmed_port.parse::<u16>() {
+        if parsed_port > 0 && !trimmed_token.is_empty() {
+            let encoded_token = percent_encode_query_component(trimmed_token);
+            return format!(
+                "index.html?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A{parsed_port}&shinsekai_bridge_token={encoded_token}"
+            );
+        }
+    }
+    "index.html".to_string()
+}
+
+#[cfg(mobile)]
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let initial_url = resolve_mobile_initial_url();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(move |app| {
+            tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App(initial_url.into()),
+            )
+            .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Shinsekai mobile shell");
 }

@@ -33,8 +33,10 @@ MOBILE_CORE_FILES = frozenset(
         "application/chat/runtime/startup.py",
         "application/chat/runtime/stream_wiring.py",
         "application/plugins/session_behaviors.py",
+        "frontend_bridge_core/mobile_server.py",
         "frontend_bridge_core/server.py",
         "frontend_bridge_core/transport/chat_session.py",
+        "frontend_bridge_core/transport/in_process_chat.py",
         "ai/tts/adapters/local_http.py",
         "ai/tts/registry.py",
         "ai/tts/tts_manager.py",
@@ -44,6 +46,7 @@ MOBILE_CORE_FILES = frozenset(
         "core/chat_history/in_memory.py",
         "core/chat_history/models.py",
         "core/chat_history/ports.py",
+        "mobile_bridge.py",
     }
 )
 
@@ -240,6 +243,21 @@ def test_mobile_core_import_closure_avoids_desktop_and_native() -> None:
         "Mobile chat-runtime core import closure must not reach desktop-native "
         f"packages: {sorted(native)}"
     )
+
+
+def test_mobile_bridge_smoke_runs_under_mobile_target(monkeypatch, tmp_path) -> None:
+    import os
+
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+    monkeypatch.setenv("SHINSEKAI_PROJECT_ROOT", "")
+    monkeypatch.delenv("SHINSEKAI_PROJECT_ROOT")
+    monkeypatch.setenv("SHINSEKAI_SOURCE_ROOT", os.environ.get("SHINSEKAI_SOURCE_ROOT", ""))
+
+    import mobile_bridge
+
+    result = mobile_bridge.smoke(project_root=str(tmp_path))
+    assert result == "mobile-runtime-ok input=True dialog=True presentation=True"
+    assert mobile_bridge.os.environ["SHINSEKAI_PROJECT_ROOT"] == str(tmp_path)
 
 
 def test_mobile_session_store_defaults_to_noop_memory_repo(monkeypatch) -> None:
