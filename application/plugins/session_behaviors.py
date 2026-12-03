@@ -6,8 +6,18 @@ from collections.abc import Mapping
 from typing import Any
 
 from application.plugins.catalog import frontend_page_contributions
-from plugin_system.host import get_plugin_manager
+from sdk.desktop_only import is_mobile
 from sdk.session_setup import serialize_session_setup_spec
+
+
+def get_plugin_manager() -> Any:
+    if is_mobile():
+        return None
+    try:
+        from plugin_system.host import get_plugin_manager as _get_plugin_manager
+    except ModuleNotFoundError:
+        return None
+    return _get_plugin_manager()
 
 
 def _to_json_dict(value: Any) -> dict[str, Any]:

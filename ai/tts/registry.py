@@ -7,6 +7,20 @@ from typing import Any
 
 from core.adapters import AdapterRegistration, AdapterRegistry, discover_builtin_adapters
 from sdk.adapters.tts import TTSAdapter
+from sdk.desktop_only import is_mobile
+
+_DESKTOP_ONLY_TTS_ADAPTER_MODULES = frozenset(
+    {
+        "fish_audio_llama",
+        "fish_audio_protocol",
+        "fish_audio_s2_pro",
+        "genie_tts",
+        "gpt_sovits",
+        "index_tts",
+        "qwen3_tts",
+        "qwen3_tts_discovery",
+    }
+)
 
 
 def _normalize_tts_key(key: str) -> str:
@@ -16,9 +30,10 @@ def _normalize_tts_key(key: str) -> str:
 def configure_builtin_tts_adapters(
     registry: AdapterRegistry[TTSAdapter] | None = None,
 ) -> None:
-    """Auto-discover and register all built-in TTS adapters from ``ai.tts.adapters``."""
+    """Auto-discover and register built-in TTS adapters from ``ai.tts.adapters``."""
     target = registry if registry is not None else _DEFAULT_REGISTRY
-    discover_builtin_adapters("ai.tts.adapters", target)
+    skip = _DESKTOP_ONLY_TTS_ADAPTER_MODULES if is_mobile() else ()
+    discover_builtin_adapters("ai.tts.adapters", target, skip_modules=skip)
 
 
 def create_tts_adapter_registry(

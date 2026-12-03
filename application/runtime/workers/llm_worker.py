@@ -113,16 +113,25 @@ class LLMWorker(ThreadDagNode):
                     or getattr(rt, "config_manager", None)
                     or getattr(rt, "config", None)
                 )
-                if self.chat_vision_service is None:
-                    from ai.vision.service import ChatVisionService
+                turn_locale = resolve_template_locale(cfg_mgr)
+                if attachments:
+                    if self.chat_vision_service is None:
+                        from ai.vision.service import ChatVisionService
 
-                    self.chat_vision_service = ChatVisionService()
-                prepared_input = self.chat_vision_service.prepare(
-                    message.text,
-                    attachments,
-                    adapter=self.llm_manager.llm_adapter,
-                    locale=resolve_template_locale(cfg_mgr),
-                )
+                        self.chat_vision_service = ChatVisionService()
+                    prepared_input = self.chat_vision_service.prepare(
+                        message.text,
+                        attachments,
+                        adapter=self.llm_manager.llm_adapter,
+                        locale=turn_locale,
+                    )
+                else:
+                    from ai.vision.prepared_input import prepare_text_chat_input
+
+                    prepared_input = prepare_text_chat_input(
+                        message.text,
+                        locale=turn_locale,
+                    )
                 logger.info(
                     "LLM worker processing user message",
                     extra={

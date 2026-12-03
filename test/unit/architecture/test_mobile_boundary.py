@@ -23,13 +23,30 @@ MOBILE_CORE_FILES = frozenset(
         "application/runtime/workers/llm_worker.py",
         "application/runtime/workers/dialog_media_worker.py",
         "application/runtime/workers/headless_sink.py",
+        "application/runtime/workers/presentation_worker.py",
+        "application/runtime/workflow.py",
         "application/chat/capabilities/memory.py",
         "application/chat/capabilities/outfit.py",
+        "application/chat/runtime/launch_args.py",
+        "application/chat/runtime/plugin_bridge.py",
+        "application/chat/runtime/session.py",
+        "application/chat/runtime/startup.py",
+        "application/chat/runtime/stream_wiring.py",
+        "application/plugins/session_behaviors.py",
+        "frontend_bridge_core/mobile_server.py",
+        "frontend_bridge_core/server.py",
+        "frontend_bridge_core/transport/chat_session.py",
+        "frontend_bridge_core/transport/in_process_chat.py",
+        "ai/tts/adapters/local_http.py",
+        "ai/tts/registry.py",
+        "ai/tts/tts_manager.py",
+        "ai/vision/prepared_input.py",
         "core/chat_history/storage.py",
         "core/chat_history/sqlite_session_store.py",
         "core/chat_history/in_memory.py",
         "core/chat_history/models.py",
         "core/chat_history/ports.py",
+        "mobile_bridge.py",
     }
 )
 
@@ -37,7 +54,6 @@ MOBILE_CORE_FILES = frozenset(
 DESKTOP_ONLY_MODULES = frozenset(
     {
         "ai.vision.service",
-        "application.runtime.workers.presentation_worker",
         "core.vector_store.sqlite_hybrid_store",
         "core.vector_store.in_memory",
         "ai.tts.server_process",
@@ -70,9 +86,6 @@ DESKTOP_ONLY_NATIVE_PACKAGES = frozenset(
 # Modules that self-declare the marker, mapped to their source path.
 DESKTOP_ONLY_MARKED_MODULES = {
     "ai.vision.service": "ai/vision/service.py",
-    "application.runtime.workers.presentation_worker": (
-        "application/runtime/workers/presentation_worker.py"
-    ),
     "core.vector_store.sqlite_hybrid_store": (
         "core/vector_store/sqlite_hybrid_store.py"
     ),
@@ -119,12 +132,37 @@ def test_mobile_core_does_not_module_level_import_desktop_only() -> None:
     )
 
 
+def _declares_desktop_only_marker(tree: ast.Module) -> bool:
+    """Return True when the module assigns ``__desktop_only__ = True`` at top level."""
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        else:
+            continue
+        if (
+            any(
+                isinstance(target, ast.Name) and target.id == "__desktop_only__"
+                for target in targets
+            )
+            and isinstance(node.value, ast.Constant)
+            and node.value.value is True
+        ):
+            return True
+    return False
+
+
 def test_desktop_only_modules_declare_the_marker() -> None:
     missing = [
         module
         for module, relative in sorted(DESKTOP_ONLY_MARKED_MODULES.items())
-        if "__desktop_only__ = True"
-        not in (REPO_ROOT / relative).read_text(encoding="utf-8")
+        if not _declares_desktop_only_marker(
+            ast.parse(
+                (REPO_ROOT / relative).read_text(encoding="utf-8"),
+                filename=relative,
+            )
+        )
     ]
 
     assert not missing, (
@@ -149,9 +187,8 @@ PROJECT_ROOTS = frozenset(
 )
 
 
-def _module_level_module_paths(source: Path) -> set[str]:
+def _module_level_module_paths(tree: ast.Module) -> set[str]:
     """Return module paths (not imported symbols) from module-level statements."""
-    tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
     paths: set[str] = set()
     for node in tree.body:
         if isinstance(node, ast.Import):
@@ -185,10 +222,10 @@ def test_mobile_core_import_closure_avoids_desktop_and_native() -> None:
         if source in seen:
             continue
         seen.add(source)
-        text = source.read_text(encoding="utf-8")
-        if "__desktop_only__ = True" in text:
+        tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+        if _declares_desktop_only_marker(tree):
             desktop.add(source.relative_to(REPO_ROOT).as_posix())
-        for imported in _module_level_module_paths(source):
+        for imported in _module_level_module_paths(tree):
             root = imported.partition(".")[0]
             if root not in PROJECT_ROOTS:
                 if root in DESKTOP_ONLY_NATIVE_PACKAGES:
@@ -206,3 +243,66 @@ def test_mobile_core_import_closure_avoids_desktop_and_native() -> None:
         "Mobile chat-runtime core import closure must not reach desktop-native "
         f"packages: {sorted(native)}"
     )
+
+
+def test_mobile_bridge_smoke_runs_under_mobile_target(monkeypatch, tmp_path) -> None:
+    import os
+
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+    monkeypatch.setenv("SHINSEKAI_PROJECT_ROOT", "")
+    monkeypatch.delenv("SHINSEKAI_PROJECT_ROOT")
+    monkeypatch.setenv("SHINSEKAI_SOURCE_ROOT", os.environ.get("SHINSEKAI_SOURCE_ROOT", ""))
+
+    import mobile_bridge
+
+    result = mobile_bridge.smoke(project_root=str(tmp_path))
+    assert result == "mobile-runtime-ok input=True dialog=True presentation=True"
+    assert mobile_bridge.os.environ["SHINSEKAI_PROJECT_ROOT"] == str(tmp_path)
+
+
+def test_mobile_session_store_defaults_to_noop_memory_repo(monkeypatch) -> None:
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+
+    from core.chat_history.sqlite_session_store import SqliteSessionStore
+    from sdk.adapters.memory import NoopMemoryRepository
+
+    store = SqliteSessionStore(":memory:")
+    try:
+        assert store._memory_store is None
+        assert isinstance(store._save_repo, NoopMemoryRepository)
+    finally:
+        store.close()
+
+
+def test_mobile_dialog_media_chain_skips_plugin_system(monkeypatch) -> None:
+    import sys
+
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+    monkeypatch.setitem(sys.modules, "plugin_system.host", None)
+
+    from application.chat.presentation.handlers.registry import (
+        default_dialog_media_handler_chain,
+    )
+
+    dispatcher = default_dialog_media_handler_chain()
+    assert len(dispatcher.handlers) > 0
+
+
+def test_mobile_tts_registry_registers_only_http_adapters(monkeypatch) -> None:
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+
+    from ai.tts.registry import create_tts_adapter_registry
+
+    registry = create_tts_adapter_registry(include_builtins=True)
+    keys = set(registry.keys())
+    assert {"cosyvoice", "kaggle-gpt-sovits"}.issubset(keys)
+    assert keys.isdisjoint({"gpt-sovits", "genie-tts", "index-tts", "qwen3-tts-gguf", "fish-audio-s2-pro"})
+
+
+def test_prepare_text_chat_input_matches_chat_vision_service() -> None:
+    from ai.vision.prepared_input import prepare_text_chat_input
+    from ai.vision.service import ChatVisionService
+
+    pure = prepare_text_chat_input("hello", locale="en")
+    service = ChatVisionService().prepare("hello", [], adapter=None, locale="en")
+    assert pure == service

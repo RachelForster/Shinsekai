@@ -14,7 +14,6 @@ from ai.tts.adapters.local_http import (
     format_http_error,
     is_local_server_url,
 )
-from ai.tts.server_process import server_python, start_server_process
 from core.adapters import builtin_adapter
 from sdk.logging import get_logger
 
@@ -130,6 +129,8 @@ class GPTSoVitsAdapter(LocalHttpTTSAdapter):
         api_path = os_path / "api_v2.py"
         if not api_path.is_file():
             raise FileNotFoundError(f"GPT-SoVITS api_v2.py not found: {api_path}")
+
+        from ai.tts.server_process import server_python, start_server_process
 
         bundled_python = server_python(
             os_path / "runtime" / ("python.exe" if os.name == "nt" else "python")

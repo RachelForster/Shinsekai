@@ -10,11 +10,7 @@ from typing import Any
 from ai.vision.vision_adapter import VisionAdapter
 from core.adapters import builtin_adapter
 from core.model_assets.service import ModelAssetSpec, find_cached_huggingface_snapshot
-from plugin_system.host import infer_plugin_package_directory, read_plugin_manifest_items
-from plugin_system.requirements.install import (
-    ensure_plugin_site_packages_on_syspath,
-    ensure_plugins_namespace_on_syspath,
-)
+from sdk.desktop_only import is_mobile
 
 MOONDREAM_PLUGIN_ID = "com.shinsekai.moondream_vision"
 MOONDREAM_PLUGIN_ENTRY = "plugins.moondream_vision.plugin:MoondreamVisionPlugin"
@@ -45,6 +41,15 @@ class MoondreamPluginUnavailable(RuntimeError):
 
 
 def installed_moondream_directory() -> Path | None:
+    if is_mobile():
+        return None
+    try:
+        from plugin_system.host import (
+            infer_plugin_package_directory,
+            read_plugin_manifest_items,
+        )
+    except ModuleNotFoundError:
+        return None
     for item in read_plugin_manifest_items():
         entry = str(item.get("entry") or "").strip()
         if entry != MOONDREAM_PLUGIN_ENTRY:
@@ -94,9 +99,14 @@ class MoondreamVisionAdapter(VisionAdapter):
                 "Moondream 模型尚未下载，请先在 AI 服务的视觉配置中下载模型。"
             )
 
-        ensure_plugins_namespace_on_syspath()
-        ensure_plugin_site_packages_on_syspath()
         try:
+            from plugin_system.requirements.install import (
+                ensure_plugin_site_packages_on_syspath,
+                ensure_plugins_namespace_on_syspath,
+            )
+
+            ensure_plugins_namespace_on_syspath()
+            ensure_plugin_site_packages_on_syspath()
             config_module = importlib.import_module("plugins.moondream_vision.config_model")
             infer_module = importlib.import_module("plugins.moondream_vision.local_infer")
             runtime_module = importlib.import_module("plugins.moondream_vision.runtime")

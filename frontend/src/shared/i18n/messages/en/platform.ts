@@ -11,6 +11,8 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.chat_theme_ai_invalid_output":
     "The AI returned an invalid chat theme payload. Please refine your prompt and try again.",
   "error.chat_theme_ai_prompt_required": "Please enter a style prompt for AI theme generation.",
+  "error.files_stage_upload_failed": "Failed to stage uploaded files. Check disk space and write permissions.",
+  "error.files_stage_upload_invalid": "The uploaded files are invalid or missing. Please select them again.",
   "error.llm_config_incomplete": "LLM settings are incomplete. Configure your provider, model, and API key first.",
   "error.local_app_required": "This feature requires connecting to the local Shinsekai desktop app.",
   "error.no_valid_characters": "Please select at least one valid character.",

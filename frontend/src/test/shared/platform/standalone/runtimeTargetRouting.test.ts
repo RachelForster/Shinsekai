@@ -1,17 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { saveRemoteBridgeConfig } from "../../../../shared/platform/runtimeTarget";
+import {
+  isDesktopOnlyFeaturesHidden,
+  isStandaloneRuntimeActive,
+  saveRemoteBridgeConfig,
+} from "../../../../shared/platform/runtimeTarget";
+
+const originalLocation = window.location;
 
 describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.unstubAllEnvs();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
     window.localStorage.clear();
+    window.history.replaceState({}, "", "/");
     delete (window as Window & { toy?: unknown }).toy;
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
+    window.history.replaceState({}, "", "/");
     delete (window as Window & { toy?: unknown }).toy;
   });
 
@@ -60,5 +76,43 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     const switchedPlat = mod.getPlatform();
     expect(switchedPlat).not.toBe(standalonePlat);
     unsub();
+  });
+
+  it("hides desktop-only UI on pure mobile even with embedded Python bridge while keeping transport routing", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261#/");
+
+    expect(isStandaloneRuntimeActive()).toBe(false);
+    expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+
+    const mod = await import("../../../../shared/platform/platform");
+    expect(mod.resolvePlatformHttpUrl("/api/config")).toBe("http://127.0.0.1:41261/api/config");
+
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2Flocalhost%3A41261#/");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F%5B%3A%3A1%5D%3A41261#/");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F192.168.1.88%3A8787#/");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(false);
+
+    window.history.replaceState({}, "", "/");
+    saveRemoteBridgeConfig({
+      mode: "remote-pc",
+      url: "http://192.168.1.88:8787",
+      token: "pc-secret",
+    });
+    expect(isDesktopOnlyFeaturesHidden()).toBe(false);
+
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "desktop");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(false);
+
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "web");
+    window.localStorage.clear();
+    expect(isDesktopOnlyFeaturesHidden()).toBe(false);
+
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "toy");
+    expect(isDesktopOnlyFeaturesHidden()).toBe(true);
   });
 });

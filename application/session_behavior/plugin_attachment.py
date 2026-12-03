@@ -12,7 +12,7 @@ from application.session_behavior.runtime_port import HostSessionRuntimePort
 from core.chat_history.behavior_state_store import BehaviorStateStore
 from core.chat_history.sqlite_session_store import SqliteSessionStore
 from core.chat_history.storage import chat_history_session_dir, open_session_store
-from plugin_system.host import get_plugin_manager
+from sdk.desktop_only import is_mobile
 from sdk.session_behavior import (
     BehaviorStateEnvelope,
     BehaviorTransition,
@@ -69,8 +69,13 @@ def try_attach_plugin_behavior(
         return False
 
     manager = getattr(startup, "plugin_manager", None) if startup is not None else None
-    if manager is None:
-        manager = get_plugin_manager()
+    if manager is None and not is_mobile():
+        try:
+            from plugin_system.host import get_plugin_manager
+
+            manager = get_plugin_manager()
+        except ModuleNotFoundError:
+            manager = None
     if manager is None:
         logger.warning("Cannot attach SessionBehavior %r: plugin manager unavailable", behavior_id)
         return False

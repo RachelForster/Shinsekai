@@ -1,6 +1,7 @@
 import type { SystemConfig } from "../../entities/config/types";
 import { isTauriDesktop } from "../../shared/desktop/desktopApi";
 import type { FormGroupSchema } from "../../shared/form-schema";
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import type { PageSectionDescriptor } from "../../shared/ui";
 import { SystemChatThemeSection } from "./sections/SystemChatThemeSection";
 import { SystemNetworkProxySection } from "./sections/SystemNetworkProxySection";
@@ -17,6 +18,8 @@ import {
   type SystemSettingsPageContext,
 } from "./systemSettingsContext";
 
+const desktopOnlyVisible = () => !isDesktopOnlyFeaturesHidden();
+
 function createSchemaGroupDescriptor(
   group: FormGroupSchema<SystemConfig>,
   order: number,
@@ -24,6 +27,7 @@ function createSchemaGroupDescriptor(
   return {
     Component: createSystemGroupComponent(group),
     id: `system-${group.id}`,
+    ...(group.id === "mirrors" ? { isVisible: desktopOnlyVisible } : {}),
     navLabel: group.title,
     navLabelKey: group.titleKey,
     order,
@@ -61,7 +65,7 @@ export const SYSTEM_SETTINGS_SECTIONS: readonly PageSectionDescriptor<SystemSett
   {
     Component: SystemNetworkProxySection,
     id: "system-network-proxy",
-    isVisible: () => Boolean(systemNetworkProxyGroup),
+    isVisible: () => Boolean(systemNetworkProxyGroup) && !isDesktopOnlyFeaturesHidden(),
     navLabel: systemNetworkProxyGroup?.title,
     navLabelKey: systemNetworkProxyGroup?.titleKey,
     order: 60,
