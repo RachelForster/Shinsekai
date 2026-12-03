@@ -269,6 +269,7 @@
   .chat-stage:not([data-mini-avatar="true"]) .options-layer {
     translate: none;
     max-height: min(36dvh, 260px);
+    overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -276,6 +277,16 @@
   .chat-stage:not([data-mini-avatar="true"]) .options-layer__scroll {
     gap: 8px;
     padding: 2px 0;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .options-layer
+    .options-layer__item:is(
+      :has(.options-layer__button:hover:not(:disabled)),
+      :has(.options-layer__button:focus-visible),
+      :has(.options-layer__button:active:not(:disabled))
+    ) {
+    transform: none;
   }
 
   .chat-stage:not([data-mini-avatar="true"]) .options-layer .options-layer__button {

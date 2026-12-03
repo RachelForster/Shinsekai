@@ -46,6 +46,8 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain("min-width: 48px;");
     expect(mobileStageCss).toContain("min-height: 48px;");
     expect(mobileStageCss).toContain("min-height: 52px !important;");
+    expect(mobileStageCss).toContain("overflow-x: hidden;");
+    expect(mobileStageCss).toContain(".options-layer__item:is(");
 
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__button.button");
     expect(mobileStageControlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
