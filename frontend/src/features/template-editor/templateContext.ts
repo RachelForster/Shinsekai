@@ -19,8 +19,29 @@ import type {
 import { DEFAULT_SPRITE_GROUP } from "../../shared/constants";
 import type { ChatInitializationService } from "../chat-startup/useChatInitialization";
 import type { CharacterConfigCommit } from "./CharacterConfigDialog";
+import type { ResolvedTemplateSetup } from "./setupSpec";
 import type { SystemPromptCommit, SystemPromptRulesDraft } from "./SystemPromptDialog";
 import type { UserPromptCommit } from "./UserPromptPresetsDialog";
+
+export interface SetupDraftPatch {
+  autoOutfitSwitch?: boolean;
+  background?: string;
+  baseScenario?: string;
+  behaviorConfig?: Record<string, unknown>;
+  characterPromptMode?: CharacterPromptMode;
+  mediaSelectionMode?: MediaSelectionMode;
+  memoryMode?: MemoryMode;
+  outputFormat?: DialogOutputFormatId;
+  playerCharacter?: string;
+  primaryCharacters?: string[];
+  selectedCharacters?: string[];
+  selectedPresetIds?: string[];
+  showInitialSprite?: boolean;
+  systemPrompt?: string;
+  templateId?: string;
+  useCg?: boolean;
+  voiceLanguage?: string;
+}
 
 export type TemplateSectionSlot = "main" | "sidebar";
 
@@ -30,6 +51,7 @@ export interface TemplateEditorPageProps {
   conversationId?: string;
   conversationTitle?: string;
   createOnly?: boolean;
+  initialBehaviorId?: string;
   initializationService?: ChatInitializationService;
   onApplied?: (snapshot: ChatSnapshot) => void;
   onLaunchStarted?: () => void;
@@ -100,6 +122,7 @@ export type ResolvedPresetView = UserPromptPreset & { isDeleted?: boolean };
 
 export interface TemplateEditorContext {
   allowPlayerDialogue: boolean;
+  applySetupDraftPatch: (patch: SetupDraftPatch) => void;
   appliedPresetsSnapshot: AppliedUserPromptPreset[];
   autoOutfitSwitch: boolean;
   backgroundOptions: string[];
@@ -127,8 +150,9 @@ export interface TemplateEditorContext {
   generatePending: boolean;
   handleConfirmSystemPrompt: (commit: SystemPromptCommit) => void;
   handleConfirmUserPrompt: (commit: UserPromptCommit) => void;
-  handleLaunch: (resetHistory: boolean) => void;
+  handleLaunch: (resetHistory: boolean, overrides?: SetupDraftPatch) => void;
   handleRegenerateFromDialog: (rules: SystemPromptRulesDraft, options: { silent: boolean }) => Promise<string | null>;
+  launchSetup: (resetHistory: boolean, overrides?: SetupDraftPatch) => Promise<ChatSnapshot>;
   handleTemplateSelect: (nextId: string) => void;
   handleVoiceLanguageChange: (nextLanguage: string) => void;
   hiddenPresetCount: number;
@@ -181,12 +205,15 @@ export interface TemplateEditorContext {
   sessionDraftActive: boolean;
   sessionRestored: boolean;
   setAutoOutfitSwitch: Dispatch<SetStateAction<boolean>>;
+  setBehaviorConfig: Dispatch<SetStateAction<Record<string, unknown>>>;
   setCharacterDialogOpen: Dispatch<SetStateAction<boolean>>;
   setHistoryPath: Dispatch<SetStateAction<string>>;
   setInitialOutfits: Dispatch<SetStateAction<Record<string, string>>>;
   setInitSpritePath: Dispatch<SetStateAction<string>>;
+  setMediaSelectionMode: Dispatch<SetStateAction<MediaSelectionMode>>;
   setMemoryMode: Dispatch<SetStateAction<MemoryMode>>;
   setNameError: Dispatch<SetStateAction<string>>;
+  setOutputFormat: Dispatch<SetStateAction<DialogOutputFormatId>>;
   setQuickRestartOpen: Dispatch<SetStateAction<boolean>>;
   setSelectedBackground: Dispatch<SetStateAction<string>>;
   setSessionDraftActive: Dispatch<SetStateAction<boolean>>;
@@ -194,6 +221,7 @@ export interface TemplateEditorContext {
   setSystemPromptDialogOpen: Dispatch<SetStateAction<boolean>>;
   setUseCg: Dispatch<SetStateAction<boolean>>;
   setUserPromptDialogOpen: Dispatch<SetStateAction<boolean>>;
+  setup: ResolvedTemplateSetup;
   showInitialSprite: boolean;
   showRoleSummary: boolean;
   systemConfigStale: boolean;

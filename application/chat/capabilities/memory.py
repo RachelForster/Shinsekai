@@ -27,20 +27,25 @@ from core.chat_history.models import (
     normalize_memory_mode,
     rollback_memory_for_timeline,
 )
-from core.chat_history.sqlite_session_store import set_default_shared_memory_rollback
 from core.chat_history.storage import (
     legacy_active_history_branch,
     open_session_store,
     peek_open_session_store,
     session_id_for_history_path,
 )
+from sdk.desktop_only import is_mobile
+from sdk.logging import get_logger
 
 if TYPE_CHECKING:
     from sdk.hooks import BeforeChatContext, MessageAddedContext
 
+logger = get_logger(__name__)
+
 
 def is_memory_auto_enabled() -> bool:
     """Return whether automatic long-term memory is enabled via environment."""
+    if is_mobile():
+        return False
     return str(
         os.environ.get("SHINSEKAI_MEMORY_AUTO_ENABLED") or "1"
     ).strip().lower() not in {
@@ -129,17 +134,13 @@ class MemorySessionCapability(BaseSessionCapability):
         self._history_arg: str = ""
         self._session_id: str = ""
         self._memory_mode: str = "shared"
+        self._memory_available: bool = False
         self._transport: Any | None = None
 
     def init_chat_flags(self) -> Mapping[str, Any]:
         return {"memory_enabled": is_memory_auto_enabled()}
 
     def on_llm_ready(self, context: StartupCapabilityContext) -> None:
-        from ai.memory.operations import (
-            bind_memory_tool_context,
-            memory_rollback_count,
-        )
-
         history_arg = str(getattr(context.args, "history", "") or "")
         resolved_session_id = session_id_for_history_path(history_arg) if history_arg else ""
         raw_player = str(getattr(context.args, "player_character", "") or "").strip()
@@ -167,6 +168,29 @@ class MemorySessionCapability(BaseSessionCapability):
         self._history_arg = history_arg
         self._session_id = resolved_session_id
         self._memory_mode = resolved_memory_mode or "shared"
+        self._memory_available = False
+
+        if is_mobile():
+            return
+
+        try:
+            from ai.memory.operations import (
+                bind_memory_tool_context,
+                memory_rollback_count,
+            )
+        except ModuleNotFoundError as exc:
+            logger.warning(
+                "Long-term memory skipped; optional dependency unavailable: %s",
+                exc,
+                extra={"event": "chat.memory.unavailable"},
+            )
+            return
+
+        from core.chat_history.sqlite_session_store import (
+            set_default_shared_memory_rollback,
+        )
+
+        self._memory_available = True
 
         bind_kwargs: dict[str, Any] = {
             "session_id": resolved_session_id,
@@ -247,7 +271,11 @@ class MemorySessionCapability(BaseSessionCapability):
         context: SessionRuntimeCapabilityContext,
     ) -> None:
         self._transport = context.transport
-        if context.mode == "stream" and hasattr(context.transport, "emit"):
+        if (
+            self._memory_available
+            and context.mode == "stream"
+            and hasattr(context.transport, "emit")
+        ):
             context.transport.emit(
                 {"type": "memory.mode", "memoryMode": self._memory_mode}
             )
@@ -256,8 +284,6 @@ class MemorySessionCapability(BaseSessionCapability):
         return {"set-memory-mode": self._handle_set_memory_mode}
 
     def _handle_set_memory_mode(self, payload: object) -> None:
-        from ai.memory.operations import update_memory_tool_context_mode
-
         raw = (
             payload.get("memoryMode")
             if isinstance(payload, Mapping)
@@ -282,14 +308,24 @@ class MemorySessionCapability(BaseSessionCapability):
             set_hook_mode(mode, up_to_seq=last_seq)
         elif self._hooks is not None:
             self._hooks.memory_mode = mode
-        update_memory_tool_context_mode(self._session_id, mode)
+        if not is_mobile():
+            try:
+                from ai.memory.operations import update_memory_tool_context_mode
+            except ModuleNotFoundError:
+                pass
+            else:
+                update_memory_tool_context_mode(self._session_id, mode)
         if self._transport is not None and hasattr(self._transport, "emit"):
             self._transport.emit({"type": "memory.mode", "memoryMode": mode})
 
     def on_shutdown(self) -> None:
-        from ai.memory.operations import reset_memory_tool_context
-
-        reset_memory_tool_context(self._tool_ctx_token)
+        if not is_mobile():
+            try:
+                from ai.memory.operations import reset_memory_tool_context
+            except ModuleNotFoundError:
+                pass
+            else:
+                reset_memory_tool_context(self._tool_ctx_token)
         self._tool_ctx_token = None
         self._transport = None
 

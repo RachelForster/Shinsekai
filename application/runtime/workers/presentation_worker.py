@@ -5,11 +5,10 @@ from collections.abc import Callable
 from queue import Empty, Queue
 from typing import Any, Optional
 
-import pygame
-
 from application.chat.presentation.handlers.registry import (
     default_presentation_handler_chain,
 )
+from sdk.desktop_only import is_mobile
 from sdk.graph import Port
 from sdk.logging import get_logger
 from sdk.messages import PresentationMessage
@@ -73,6 +72,8 @@ class PresentationWorker(ThreadDagNode):
         ):
             playback_backend = FrontendVoicePlaybackBackend(self.ui_update_manager)
         elif self.dialog_channel is not None:
+            import pygame
+
             playback_backend = PygameVoicePlaybackBackend(
                 channel=self.dialog_channel,
                 sound_factory=pygame.mixer.Sound,
@@ -105,11 +106,17 @@ class PresentationWorker(ThreadDagNode):
             self.dialog_channel = None
             print("UIWorker: React runtime delegates audio playback to the frontend.")
             return
+        if is_mobile():
+            self.dialog_channel = None
+            print("UIWorker: Mobile runtime disables native pygame audio playback.")
+            return
         try:
+            import pygame
+
             pygame.mixer.init()
             if pygame.mixer.get_num_channels() < self.DIALOG_CHANNEL_ID + 1:
                 pygame.mixer.set_num_channels(self.DIALOG_CHANNEL_ID + 1)
-            self.dialog_channel: pygame.mixer.Channel = pygame.mixer.Channel(
+            self.dialog_channel = pygame.mixer.Channel(
                 self.DIALOG_CHANNEL_ID
             )
             print(

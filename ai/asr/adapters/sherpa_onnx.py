@@ -8,6 +8,8 @@ Stage 2 (endpoint final polish, ~50-80ms on CPU, zh/en/ja/yue/ko + punctuation):
 
 from __future__ import annotations
 
+__desktop_only__ = True
+
 from collections import deque
 from pathlib import Path
 import threading

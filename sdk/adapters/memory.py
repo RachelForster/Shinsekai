@@ -263,6 +263,55 @@ class MemoryRepository(Protocol):
         """Delete one memory record by ID and restore any record it superseded."""
 
 
+class NoopMemoryRepository(MemoryRepository):
+    """Null ``MemoryRepository`` that stores nothing and returns empty results.
+
+    Used by numpy-free runtimes (e.g. embedded mobile) that run the chat runtime
+    without the local memory / embedding feature. It imports nothing beyond the
+    stdlib and satisfies the ``MemoryRepository`` port structurally.
+    """
+
+    def upsert(self, record: MemoryRecord) -> str:
+        return record.id
+
+    def get(self, memory_id: str) -> MemoryRecord | None:
+        return None
+
+    def search_candidates(self, query: MemoryCandidateQuery) -> Sequence[CandidateHit]:
+        return ()
+
+    def expand_entities(
+        self,
+        entities: Sequence[str],
+        scope_filter: MemoryScopeFilter,
+        *,
+        limit: int = 10,
+    ) -> Sequence[MemoryRecord]:
+        return ()
+
+    def list_by_scope(
+        self,
+        scope_filter: MemoryScopeFilter,
+        *,
+        limit: int = 200,
+    ) -> Sequence[MemoryRecord]:
+        return ()
+
+    def record_recall(self, memory_ids: Sequence[str], *, recalled_at: float) -> int:
+        return 0
+
+    def rollback_after_turn(
+        self, session_id: str, turn_seq: int, *, protected_turn_seqs: Sequence[int] = (),
+    ) -> int:
+        return 0
+
+    def set_pinned(self, memory_id: str, pinned: bool) -> bool:
+        return False
+
+    def delete(self, memory_id: str) -> bool:
+        return False
+
+
 @runtime_checkable
 class StaticVectorStorePort(Protocol):
     """Segregated port for static vector slices (knowledge bases & media assets)."""
@@ -368,6 +417,7 @@ __all__ = [
     "MemoryKind",
     "MemoryRecord",
     "MemoryRepository",
+    "NoopMemoryRepository",
     "MemoryRepositoryContribution",
     "MemoryRepositoryFactory",
     "MemoryScope",

@@ -113,6 +113,7 @@ export const chatZhCNMessages = {
   "conversation.emptyGreeting": "请新建聊天喵",
   "conversation.normal": "普通聊天",
   "conversation.story": "剧本聊天",
+  "conversation.pluginModes": "插件玩法",
   "conversation.noMessages": "尚无对话",
   "conversation.missingStory": "缺少剧本关联，请从剧本库恢复此存档。",
   "conversation.createAndStart": "创建并开始",

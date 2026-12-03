@@ -3,7 +3,6 @@ from collections.abc import Callable, Mapping
 import copy
 import json
 import math
-import tiktoken
 from typing import List, Dict, Any
 import logging
 
@@ -79,8 +78,10 @@ class CompactManager:
         # 尝试使用tiktoken进行token计数
         try:
             # 对于DeepSeek，使用cl100k_base编码
+            import tiktoken
+
             self.encoder = tiktoken.get_encoding("cl100k_base")
-        except:
+        except Exception:
             self.encoder = None
             logger.warning("tiktoken not available, using approximate token counting")
 

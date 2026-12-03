@@ -19,9 +19,14 @@ from ai.llm.template.integrations.localization import (
     LocaleInput,
     resolve_dynamic_locale,
 )
-from ai.vision import configured_vision_manager
 from application.media.sprite_tags import normalize_sprite_tags
 from core.media.asset_tags import normalize_generated_tags, numbered_tags, tag_contents
+
+
+def configured_vision_manager(api_config: Any | None = None) -> Any:
+    from ai.vision import configured_vision_manager as _configured_vision_manager
+
+    return _configured_vision_manager(api_config=api_config)
 
 
 ProgressCallback = Callable[[int, int, str, str], None]

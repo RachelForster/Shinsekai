@@ -58,12 +58,14 @@ export function buildRestoredSessionSnapshot({
   availableOutputFormats,
   createOnly,
   defaultName,
+  initialBehaviorId,
   launchSession,
   templates,
 }: {
   availableOutputFormats?: readonly import("../../../shared/platform/types").DialogFormatOption[];
   createOnly: boolean;
   defaultName: string;
+  initialBehaviorId?: string;
   launchSession: TemplateLaunchSession;
   templates: TemplateSummary[];
 }): RestoredSessionSnapshot {
@@ -80,7 +82,9 @@ export function buildRestoredSessionSnapshot({
   const sessionBackground = launchSession.background || TRANSPARENT_BACKGROUND_NAME;
   const restoredBackground = createOnly ? TRANSPARENT_BACKGROUND_NAME : sessionBackground;
   const restoredSessionBackground = sessionBackground !== restoredBackground ? sessionBackground : null;
-  const restoredBehaviorId = createOnly ? "" : String(launchSession.behaviorId ?? "").trim();
+  const restoredBehaviorId = createOnly
+    ? String(initialBehaviorId ?? "").trim()
+    : String(launchSession.behaviorId ?? "").trim();
   const restoredBehaviorConfig =
     !createOnly && restoredBehaviorId && launchSession.behaviorConfig ? { ...launchSession.behaviorConfig } : {};
 

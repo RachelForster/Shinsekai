@@ -1,30 +1,66 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatWorkspacePage } from "../../../features/chat-workspace/ChatWorkspacePage";
 import { I18nProvider } from "../../../shared/i18n";
 import { resolveConversationTitle } from "../../../entities/chat/conversationTitle";
 import { ToastProvider } from "../../../shared/ui";
 
+const pluginMocks = vi.hoisted(() => ({
+  listPluginSessionBehaviors: vi.fn(),
+}));
+
+vi.mock("../../../entities/plugin/repository", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../entities/plugin/repository")>();
+  return {
+    ...actual,
+    listPluginSessionBehaviors: () => pluginMocks.listPluginSessionBehaviors(),
+  };
+});
+
 vi.mock("../../../features/template-editor/TemplateEditorPage", () => ({
   TemplateEditorPage: ({
     conversationTitle,
     conversationId,
+    initialBehaviorId,
   }: {
     conversationTitle?: string;
     conversationId?: string;
+    initialBehaviorId?: string;
   }) => (
-    <div data-testid="normal-editor">
+    <div data-behavior-id={initialBehaviorId ?? ""} data-testid="normal-editor">
       {conversationTitle || conversationId}
       <input aria-label="Normal draft" />
     </div>
   ),
 }));
+vi.mock("../../../features/template-editor/PluginSessionSetupHost", () => ({
+  PluginSessionSetupHost: ({
+    behavior,
+    conversationId,
+    conversationTitle,
+  }: {
+    behavior: { behaviorId: string };
+    conversationId?: string;
+    conversationTitle?: string;
+  }) => (
+    <div data-behavior-id={behavior.behaviorId} data-testid="plugin-setup-host">
+      {conversationTitle || conversationId}
+    </div>
+  ),
+}));
 vi.mock("../../../features/chat-workspace/ConversationLibrary", () => ({
-  ConversationLibrary: ({ onCreate, onEdit }: { onCreate: () => void; onEdit: (id: string, kind: string) => void }) => (
+  ConversationLibrary: ({
+    onCreate,
+    onEdit,
+  }: {
+    onCreate: () => void;
+    onEdit: (id: string, kind: string, behaviorId?: string) => void;
+  }) => (
     <>
       <button onClick={onCreate}>New chat</button>
       <button onClick={() => onEdit("old-story", "story")}>Edit story</button>
+      <button onClick={() => onEdit("conv-ww", "normal", "werewolf")}>Edit werewolf</button>
     </>
   ),
 }));
@@ -51,6 +87,10 @@ function renderPage(path = "/settings/templates") {
 }
 
 describe("chat workspace", () => {
+  beforeEach(() => {
+    pluginMocks.listPluginSessionBehaviors.mockResolvedValue([]);
+  });
+
   it("uses local time for empty titles and preserves user-supplied names", () => {
     const createdAt = new Date(2026, 0, 2, 3, 4, 5);
     expect(resolveConversationTitle(undefined, createdAt)).toBe("2026-01-02 03:04:05");
@@ -107,5 +147,60 @@ describe("chat workspace", () => {
     expect(screen.queryByTestId("normal-editor")).not.toBeInTheDocument();
     expect(screen.getByText("Story chat")).toBeVisible();
     expect(screen.queryByLabelText("Chat title")).not.toBeInTheDocument();
+  });
+
+  it("offers registered plugin behaviors in New chat and forwards selected behavior to template editor", async () => {
+    pluginMocks.listPluginSessionBehaviors.mockResolvedValue([
+      {
+        behaviorId: "werewolf",
+        defaultConfig: { preset: "6p" },
+        description: "Circular Class Trial werewolf game",
+        i18n: {
+          en: {
+            description: "Circular Class Trial werewolf game",
+            name: "Werewolf · Class Trial",
+          },
+        },
+        name: "狼人杀",
+        pluginId: "com.shinsekai.werewolf",
+      },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const werewolfRadio = await dialog.findByRole("radio", { name: /Werewolf/ });
+    fireEvent.click(werewolfRadio);
+    expect(dialog.getByText("Circular Class Trial werewolf game")).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Chat title (optional)"), { target: { value: "Trial 1" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Next" }));
+
+    const editor = await screen.findByTestId("normal-editor");
+    expect(editor).toHaveAttribute("data-behavior-id", "werewolf");
+    expect(editor).toHaveTextContent("Trial 1");
+    expect(screen.getByText("Werewolf · Class Trial")).toBeVisible();
+  });
+
+  it("routes custom_page SessionBehaviors to PluginSessionSetupHost on both create and settings edit", async () => {
+    pluginMocks.listPluginSessionBehaviors.mockResolvedValue([
+      {
+        behaviorId: "werewolf",
+        defaultConfig: {},
+        description: "Werewolf wizard",
+        name: "Werewolf Lobby",
+        pluginId: "demo.werewolf",
+        setup: {
+          frontendUrl: "/api/plugins/demo.werewolf/frontend/lobby/",
+          mode: "custom_page",
+          pageId: "lobby",
+          pageRegistered: true,
+        },
+      },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit werewolf" }));
+    const customHost = await screen.findByTestId("plugin-setup-host");
+    expect(customHost).toHaveAttribute("data-behavior-id", "werewolf");
+    expect(customHost).toHaveTextContent("conv-ww");
+    expect(screen.getByText("Werewolf Lobby")).toBeVisible();
   });
 });

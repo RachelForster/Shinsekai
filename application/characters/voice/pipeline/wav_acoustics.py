@@ -6,9 +6,11 @@ from dataclasses import dataclass
 import math
 from pathlib import Path
 import re
+from typing import TYPE_CHECKING
 import wave
 
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
 
 
 SLICE_SAMPLE_RATE = 32_000
@@ -41,6 +43,8 @@ def audio_duration_from_span(path: Path) -> float | None:
 def _pcm_bytes_to_float32(raw: bytes, sampwidth: int, channels: int) -> np.ndarray | None:
     if not raw or channels <= 0:
         return None
+    import numpy as np
+
     if sampwidth == 1:
         samples = (np.frombuffer(raw, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
     elif sampwidth == 2:
@@ -73,6 +77,8 @@ def analyze_wav_acoustics(path: Path) -> WavAcoustics | None:
     """Measure duration, loudness, clipping, active speech ratio, and edge silence."""
     if path.suffix.lower() != ".wav" or not path.is_file():
         return None
+    import numpy as np
+
     try:
         with wave.open(str(path), "rb") as handle:
             channels = handle.getnchannels()

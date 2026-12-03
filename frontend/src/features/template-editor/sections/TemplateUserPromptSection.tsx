@@ -6,13 +6,16 @@ import type { TemplateEditorContext } from "../templateContext";
 
 export function TemplateUserPromptSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
+  const override = ctx.setup.blockOverridesById.get("user-prompt");
+  const title = override?.title || t("template.bar.userPrompt");
+  const placeholder = override?.placeholder || t("template.presets.basePromptPlaceholder");
 
   return (
     <section className="template-user-prompt-card" data-section="user-prompt">
       <div className="template-summary-bar__header">
         <div className="template-summary-bar__title-group">
           <label className="template-panel__label" htmlFor="template-user-prompt">
-            {t("template.bar.userPrompt")}
+            {title}
           </label>
           <span className="template-summary-pill">{t(ctx.scenarioStatusKey)}</span>
           {ctx.resolvedSelectedPresets.length > 0 ? (
@@ -36,7 +39,7 @@ export function TemplateUserPromptSection({ ctx }: PageSectionProps<TemplateEdit
           ctx.setSessionDraftActive(true);
           ctx.updateDraft({ baseScenario: event.target.value });
         }}
-        placeholder={t("template.presets.basePromptPlaceholder")}
+        placeholder={placeholder}
         rows={6}
         value={ctx.baseScenario}
       />

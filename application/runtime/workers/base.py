@@ -2,7 +2,6 @@
 
 import threading
 
-from config.config_manager import ConfigManager
 from sdk.graph import DagNode
 
 from ..context import try_get_app_runtime
@@ -53,4 +52,6 @@ def getCharacter(name: str):
     rt = try_get_app_runtime()
     if rt is not None:
         return rt.config.get_character_by_name(name)
+    from config.config_manager import ConfigManager
+
     return ConfigManager().get_character_by_name(name)

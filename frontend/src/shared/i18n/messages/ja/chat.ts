@@ -117,6 +117,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "conversation.emptyGreeting": "新しいチャットを作ってほしいにゃ",
   "conversation.normal": "通常チャット",
   "conversation.story": "ストーリーチャット",
+  "conversation.pluginModes": "プラグインモード",
   "conversation.noMessages": "メッセージはまだありません",
   "conversation.missingStory": "ストーリーとの関連付けがありません。ストーリー一覧からこのセーブを復元してください。",
   "conversation.createAndStart": "作成して開始",

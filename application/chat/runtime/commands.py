@@ -220,6 +220,18 @@ class ChatCommandDispatcher:
         self.bindings.ui.sync_history()
         self.bindings.ui.notify("语音已保存")
 
+    def _run_user_input_interceptors(
+        self, text: str, attachments: list[dict[str, Any]]
+    ) -> tuple[bool, str]:
+        for interceptor in tuple(self._user_input_interceptors):
+            handled, next_text = interceptor(text, list(attachments))
+            if handled:
+                self.runtime_asr.pause_for_turn()
+                return True, text
+            if next_text is not None:
+                text = str(next_text)
+        return False, text
+
     def _send_message(self, payload: object) -> None:
         if isinstance(payload, Mapping):
             raw_attachments = payload.get("attachments")
@@ -233,13 +245,9 @@ class ChatCommandDispatcher:
             attachments = []
             has_attachment_list = False
 
-        for interceptor in tuple(self._user_input_interceptors):
-            handled, next_text = interceptor(text, list(attachments))
-            if handled:
-                self.runtime_asr.pause_for_turn()
-                return
-            if next_text is not None:
-                text = str(next_text)
+        handled, text = self._run_user_input_interceptors(text, attachments)
+        if handled:
+            return
 
         self._ensure_free_text_allowed()
         self.runtime_asr.pause_for_turn()
@@ -266,9 +274,13 @@ class ChatCommandDispatcher:
             return
         if isinstance(payload, Mapping):
             raise ValueError("Option selection must be a string.")
+        text = str(payload or "")
+        handled, text = self._run_user_input_interceptors(text, [])
+        if handled:
+            return
         self._ensure_free_text_allowed()
         self.runtime_asr.pause_for_turn()
-        self.bindings.submit_text(str(payload or ""))
+        self.bindings.submit_text(text)
 
     def _update_turn_options(self, payload: object) -> None:
         if not isinstance(payload, Mapping):
