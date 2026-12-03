@@ -9,7 +9,6 @@ import {
   EffectImageLayer,
   NotificationLayer,
   SpriteLayer,
-  StandaloneDesktopResizeHandles,
   StatLayer,
   TokenUsageLayer,
 } from "../components/StageLayers";
@@ -281,17 +280,6 @@ export function buildBuiltinSceneLayers(
       slot: "chrome",
       source: "builtin",
       visible: ({ miniAvatarActive }) => viewModel.layers.cg && !miniAvatarActive,
-    },
-    {
-      builtinId: "desktop-resize",
-      id: "builtin:desktop-resize",
-      modes: { miniAvatar: false },
-      order: 80,
-      pointerMode: "hitbox",
-      render: ({ hidden }) => <StandaloneDesktopResizeHandles hidden={hidden} />,
-      slot: "chrome",
-      source: "builtin",
-      visible: ({ miniAvatarActive }) => desktop.standaloneDesktopWindow && !miniAvatarActive,
     },
   ];
 }

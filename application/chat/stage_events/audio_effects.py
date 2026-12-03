@@ -46,7 +46,7 @@ def _fold_tts_skip(next_snapshot: SnapshotDict, event: EventDict) -> None:
     if should_stop:
         next_snapshot["activePlayback"] = None
         if str(next_snapshot.get("status") or "") == "speaking":
-            next_snapshot["status"] = "idle"
+            next_snapshot["status"] = "streaming"
 
 
 def _fold_effect_play(_next_snapshot: SnapshotDict, _event: EventDict) -> None:

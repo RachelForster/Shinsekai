@@ -204,6 +204,7 @@ __all__ = [
     "UIOutputMessageHandler",
     "UserInputMessage",
     "UserInputInterceptResult",
+    "WindowTopBarPolicy",
     "WorkflowContribution",
     "VisionAdapter",
     "VisionAdapterFactory",
@@ -456,6 +457,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "sdk.session_behavior",
         "UserInputInterceptResult",
     ),
+    "WindowTopBarPolicy": ("sdk.session_behavior", "WindowTopBarPolicy"),
     "parse_behavior_command": ("sdk.session_behavior", "parse_behavior_command"),
 }
 

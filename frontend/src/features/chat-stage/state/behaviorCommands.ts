@@ -6,6 +6,7 @@ import type {
   ChatRuntimeStatus,
   ChatToolConfirmation,
 } from "../../../shared/platform/types";
+import type { PendingBehaviorCommand } from "./types";
 
 let behaviorCommandSequence = 0;
 
@@ -46,20 +47,25 @@ export function isPlaybackSettledForBehavior(status: ChatRuntimeStatus): boolean
 
 export function resolveBehaviorOptions(state: {
   behavior?: ChatBehaviorState | null;
+  busyText?: string;
   characterName?: string;
   dialogHtml?: string;
   dialogText?: string;
   error?: string;
   options: ChatOption[];
+  pendingBehaviorCommand?: PendingBehaviorCommand;
   status: ChatRuntimeStatus;
   toolConfirmation?: ChatToolConfirmation | null;
 }): ChatBehaviorChoiceOption[] {
-  if (state.options.length > 0 || state.toolConfirmation) {
+  if (state.options.length > 0 || state.toolConfirmation || state.busyText?.trim()) {
     return [];
   }
   const behavior = state.behavior;
   const rawOptions = behavior?.options;
   if (!behavior || !rawOptions?.length || !isPlaybackSettledForBehavior(state.status)) {
+    return [];
+  }
+  if (state.pendingBehaviorCommand && state.pendingBehaviorCommand.expectedStateVersion === behavior.stateVersion) {
     return [];
   }
   const hasDialogContent = Boolean(state.error || state.dialogHtml || state.dialogText || state.characterName);

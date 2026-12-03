@@ -1,10 +1,13 @@
 export type ChatPlaybackEndAction = "idle" | "auto_advance" | "show_options";
 
+export type ChatWindowTopBarPolicy = "auto" | "show" | "hide";
+
 export interface ChatStagePolicy {
   hideInputLayer: boolean;
   playbackEndAction: ChatPlaybackEndAction;
   allowFreeTextInterject: boolean;
   allowUnboundSpeakers: boolean;
+  windowTopbar?: ChatWindowTopBarPolicy;
 }
 
 export interface ChatBehaviorOption {
