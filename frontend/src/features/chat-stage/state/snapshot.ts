@@ -203,6 +203,8 @@ export function hydrateFromSnapshot(state: ChatStageState, snapshot: ChatSnapsho
     pluginPagePresentations: (snapshot.pluginPagePresentations ?? []).map((presentation) => ({
       ...presentation,
       payload: { ...presentation.payload },
+      ...(presentation.replaces ? { replaces: [...presentation.replaces] } : {}),
+      ...(presentation.region ? { region: { ...presentation.region } } : {}),
     })),
     sprites: normalizeChatStageSprites(
       snapshot.sprites.map((sprite) => {

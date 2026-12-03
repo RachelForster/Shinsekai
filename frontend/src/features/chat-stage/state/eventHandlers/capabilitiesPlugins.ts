@@ -73,22 +73,36 @@ export const capabilityPluginHandlers: Pick<StageEventHandlerMap, CapabilityPlug
       memoryMode: event.memoryMode,
     }),
   "plugin.page.present": (state, event, ctx) => {
+    const mode: "overlay" | "layer" = event.mode === "layer" ? "layer" : "overlay";
     const presentation = {
-      mode: "overlay" as const,
+      mode,
       pageId: event.pageId,
       payload: { ...event.payload },
       pluginId: event.pluginId,
       presentationId: event.presentationId,
+      ...(event.slot !== undefined ? { slot: event.slot } : {}),
+      ...(event.order !== undefined ? { order: event.order } : {}),
+      ...(event.replaces !== undefined ? { replaces: [...event.replaces] } : {}),
+      ...(event.pointerMode !== undefined ? { pointerMode: event.pointerMode } : {}),
+      ...(event.region !== undefined ? { region: { ...event.region } } : {}),
+      ...(event.chrome !== undefined ? { chrome: event.chrome } : {}),
+      ...(event.keepMounted !== undefined ? { keepMounted: event.keepMounted } : {}),
+      ...(event.opaqueSurface !== undefined ? { opaqueSurface: event.opaqueSurface } : {}),
     };
+    const filtered = (state.pluginPagePresentations ?? []).filter(
+      (item) => item.pluginId !== presentation.pluginId || item.presentationId !== presentation.presentationId,
+    );
+    let pluginCount = filtered.filter((item) => item.pluginId === presentation.pluginId).length;
+    while (pluginCount >= 4) {
+      const idx = filtered.findIndex((item) => item.pluginId === presentation.pluginId);
+      if (idx < 0) break;
+      filtered.splice(idx, 1);
+      pluginCount -= 1;
+    }
     return withResolvedLayers({
       ...state,
       eventSeq: ctx.eventSeq,
-      pluginPagePresentations: [
-        ...(state.pluginPagePresentations ?? []).filter(
-          (item) => item.pluginId !== presentation.pluginId || item.presentationId !== presentation.presentationId,
-        ),
-        presentation,
-      ].slice(-8),
+      pluginPagePresentations: [...filtered, presentation].slice(-8),
     });
   },
   "plugin.page.dismiss": (state, event, ctx) =>

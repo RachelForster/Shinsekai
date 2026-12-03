@@ -28,6 +28,7 @@ from sdk.session_setup import (
     SessionSetupSpec,
     SetupBlockRef,
 )
+from sdk.stage_layers import PluginAllowedStageSlot
 
 PlaybackEndAction = Literal["idle", "auto_advance", "show_options"]
 WindowTopBarPolicy = Literal["auto", "show", "hide"]
@@ -238,7 +239,16 @@ class SessionRuntimePort(Protocol):
         page_id: str,
         *,
         title: str = "",
+        mode: Literal["overlay", "layer"] = "overlay",
         params: Mapping[str, Any] | None = None,
+        slot: PluginAllowedStageSlot | None = None,
+        order: int | None = None,
+        replaces: Sequence[str] | None = None,
+        pointer_mode: Literal["auto", "none"] | None = None,
+        region: str | Mapping[str, Any] | None = None,
+        chrome: Literal["auto", "bar", "pill", "none"] | None = None,
+        keep_mounted: bool | None = None,
+        opaque_surface: bool | None = None,
     ) -> str: ...
 
     def dismiss_plugin_page(self, page_id: str | None = None) -> None: ...

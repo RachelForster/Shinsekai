@@ -145,6 +145,33 @@ def test_runtime_port_present_and_dismiss_plugin_page() -> None:
         second_board = port.present_plugin_page("board")
         port.dismiss_plugin_page(second_board)
         assert dispatched[-1]["presentationId"] == second_board
+
+        layer_uuid = port.present_plugin_page(
+            "board",
+            title="Backdrop Canvas",
+            mode="layer",
+            slot="backdrop",
+            order=25,
+            replaces=("background",),
+            pointer_mode="auto",
+            region="safe",
+            chrome="none",
+        )
+        assert layer_uuid
+        assert dispatched[-1] == {
+            "type": "plugin.page.present",
+            "mode": "layer",
+            "pageId": "board",
+            "payload": {"title": "Backdrop Canvas"},
+            "pluginId": "com.example.game",
+            "presentationId": layer_uuid,
+            "slot": "backdrop",
+            "order": 25,
+            "replaces": ["background"],
+            "pointerMode": "auto",
+            "region": {"kind": "safe"},
+            "chrome": "none",
+        }
     finally:
         _bind_frontend_ui_dispatcher(None)
 

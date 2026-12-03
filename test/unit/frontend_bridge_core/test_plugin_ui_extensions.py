@@ -436,3 +436,42 @@ def test_section_behavior_ids_filtering(monkeypatch: pytest.MonkeyPatch) -> None
     )
     assert [row["id"] for row in matched] == ["werewolf-setup"]
     assert matched[0]["behaviorIds"] == ["werewolf"]
+
+
+def test_chat_ui_layer_contribution_serializes_stage_layer_options(monkeypatch: pytest.MonkeyPatch) -> None:
+    layer_action = FrontendChatUIContribution(
+        plugin_id="werewolf.plugin",
+        plugin_version="1.0.0",
+        contribution_id="open-hud",
+        slot="chat-dialog-actions",
+        title="Open Vote HUD",
+        action={
+            "type": "open-plugin-page",
+            "page_id": "vote-hud",
+            "mode": "layer",
+            "slot": "hud",
+            "order": 30,
+            "replaces": ["ambient-front"],
+            "pointer_mode": "auto",
+            "region": {"kind": "dock", "anchor": "top-right", "width": "280px"},
+            "chrome": "pill",
+        },
+    )
+
+    monkeypatch.setattr(
+        "frontend_bridge_core.plugin_ui._frontend_chat_ui_contributions",
+        lambda: [layer_action],
+    )
+
+    from frontend_bridge_core.plugin_ui import _frontend_chat_ui_contribution_payloads
+
+    chat_rows = _frontend_chat_ui_contribution_payloads()
+    assert [row["pageMode"] for row in chat_rows] == ["layer"]
+    assert chat_rows[0]["stageLayer"] == {
+        "slot": "hud",
+        "order": 30,
+        "replaces": ["ambient-front"],
+        "pointerMode": "auto",
+        "region": {"kind": "dock", "anchor": "top-right", "width": "280px"},
+        "chrome": "pill",
+    }

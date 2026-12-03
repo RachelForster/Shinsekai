@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from sdk.stage_layers import extract_stage_layer_options
+
 from .snapshot import EventDict, EventFoldSpec, EventHandler, SnapshotDict, parse_int
 
 _MAX_PLUGIN_BEHAVIOR_EVENTS = 32
+_MAX_PLUGIN_PAGE_PRESENTATIONS = 8
+_MAX_PRESENTATIONS_PER_PLUGIN = 4
 
 _STORY_LAST_EVENT_TYPES = (
     "story.node.entered",
@@ -91,20 +95,32 @@ def _fold_plugin_page_present(
             or str(item.get("presentationId") or "") != presentation_id
         )
     ]
-    current.append(
-        {
-            "mode": "overlay",
-            "pageId": page_id,
-            "payload": (
-                dict(event.get("payload"))
-                if isinstance(event.get("payload"), dict)
-                else {}
-            ),
-            "pluginId": plugin_id,
-            "presentationId": presentation_id,
-        }
+    per_plugin_count = sum(
+        1 for item in current if str(item.get("pluginId") or "") == plugin_id
     )
-    next_snapshot["pluginPagePresentations"] = current[-8:]
+    while per_plugin_count >= _MAX_PRESENTATIONS_PER_PLUGIN:
+        for idx, item in enumerate(current):
+            if str(item.get("pluginId") or "") == plugin_id:
+                current.pop(idx)
+                per_plugin_count -= 1
+                break
+    raw_mode = str(event.get("mode") or "overlay").strip().lower()
+    mode = raw_mode if raw_mode in {"overlay", "layer"} else "overlay"
+    layer_fields = extract_stage_layer_options(event, strict=False)
+    entry: dict[str, object] = {
+        "mode": mode,
+        "pageId": page_id,
+        "payload": (
+            dict(event.get("payload"))
+            if isinstance(event.get("payload"), dict)
+            else {}
+        ),
+        "pluginId": plugin_id,
+        "presentationId": presentation_id,
+        **layer_fields,
+    }
+    current.append(entry)
+    next_snapshot["pluginPagePresentations"] = current[-_MAX_PLUGIN_PAGE_PRESENTATIONS:]
 
 
 def _fold_plugin_page_dismiss(
