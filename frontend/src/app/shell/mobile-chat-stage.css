@@ -49,7 +49,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 4px 6px 4px 12px;
+    padding: 0 6px 0 12px;
     opacity: 1 !important;
     pointer-events: auto !important;
     transform: none !important;
@@ -63,7 +63,7 @@
     max-width: none;
     gap: 6px;
     margin-right: 0;
-    padding: 0 0 0 12px;
+    padding: 4px 0 4px 12px;
   }
 
   .chat-stage:not([data-mini-avatar="true"]) .top-stage-tools__status::after {
@@ -89,7 +89,9 @@
     gap: 4px;
     max-width: 74%;
     flex: 0 1 auto;
+    padding: 4px 2px;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     opacity: 1;

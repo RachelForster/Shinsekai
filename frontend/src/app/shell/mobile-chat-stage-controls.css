@@ -38,15 +38,18 @@
     justify-content: center;
   }
 
-  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__surface {
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__surface,
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls[data-density] .dialog-stage-controls__surface {
     max-width: 100%;
-    padding: 4px 6px;
+    padding: 0 4px;
   }
 
   .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__rail {
     justify-content: flex-start;
     gap: 4px;
+    padding: 4px 2px;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
@@ -206,6 +209,7 @@
 
   .chat-stage:not([data-mini-avatar="true"]) .chat-replay-controls {
     overflow-x: auto;
+    overflow-y: hidden;
     padding: 4px 6px;
     padding-inline-end: 58px;
     gap: 4px;

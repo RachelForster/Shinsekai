@@ -48,10 +48,14 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain("min-height: 52px !important;");
     expect(mobileStageCss).toContain("overflow-x: hidden;");
     expect(mobileStageCss).toContain(".options-layer__item:is(");
+    expect(mobileStageCss).toContain("padding: 4px 2px;");
+    expect(mobileStageCss).toContain("overflow-y: hidden;");
 
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__button.button");
     expect(mobileStageControlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
     expect(mobileStageControlsCss).toContain("min-height: 48px;");
+    expect(mobileStageControlsCss).toContain("padding: 4px 2px;");
+    expect(mobileStageControlsCss).toContain("overflow-y: hidden;");
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__pill");
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__chat-settings-close.icon-button");
     expect(mobileStageControlsCss).toContain(".chat-replay-controls .chat-replay-icon");
