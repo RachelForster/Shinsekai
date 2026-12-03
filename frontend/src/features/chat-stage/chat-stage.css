@@ -15,10 +15,11 @@
 @import "./styles/mini-avatar.css";
 @import "./styles/stage-effects.css";
 @import "./styles/plugin-extensions.css";
+@import "./layers/StageLayerHost.css";
 
 .chat-stage__audio-unlock {
   position: absolute;
-  z-index: 140;
+  z-index: 1120;
   top: max(16px, env(safe-area-inset-top));
   left: 50%;
   display: flex;

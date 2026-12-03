@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Activity, BookOpen, CircleUserRound, KeyRound, LayoutGrid, Maximize2, Minus, X } from "lucide-react";
 
 import { minimizeDesktopWindow, toggleMaximizeDesktopWindow } from "../../../shared/desktop/desktopApi";
@@ -12,6 +13,8 @@ import { ChatThemePicker } from "../theme/ChatThemePicker";
 export function TopStageTools({
   autoHide = false,
   hidden,
+  layerManager,
+  layerManagerOpen = false,
   miniAvatarDisabled = false,
   needsApiKeyBadge = false,
   novelProgressLabel,
@@ -34,6 +37,8 @@ export function TopStageTools({
 }: {
   autoHide?: boolean;
   hidden: boolean;
+  layerManager?: ReactNode;
+  layerManagerOpen?: boolean;
   miniAvatarDisabled?: boolean;
   needsApiKeyBadge?: boolean;
   novelProgressLabel?: string;
@@ -55,7 +60,7 @@ export function TopStageTools({
   transportState: ChatTransportState;
 }) {
   const { t } = useI18n();
-  const autoHideRegion = useAutoHideRegion({ enabled: autoHide, forceVisible: tokenUsageOpen });
+  const autoHideRegion = useAutoHideRegion({ enabled: autoHide, forceVisible: tokenUsageOpen || layerManagerOpen });
 
   if (hidden) {
     return null;
@@ -102,6 +107,7 @@ export function TopStageTools({
           onOpenPluginPage={onOpenPluginPage}
           slot="chat-top-toolbar"
         />
+        {layerManager}
         {onOpenNovelChapters ? (
           <IconButton
             className="top-stage-tools__button"

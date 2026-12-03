@@ -368,9 +368,18 @@ class HostSessionRuntimePort:
         page_id: str,
         *,
         title: str = "",
+        mode: str = "overlay",
         params: Mapping[str, Any] | None = None,
+        slot: str | None = None,
+        order: int | None = None,
+        replaces: Sequence[str] | None = None,
+        pointer_mode: str | None = None,
+        region: str | Mapping[str, Any] | None = None,
+        chrome: str | None = None,
+        keep_mounted: bool | None = None,
+        opaque_surface: bool | None = None,
     ) -> str:
-        """Present a registered overlay page scoped to this behavior's plugin_id."""
+        """Present a registered overlay or slot layer page scoped to this behavior's plugin_id."""
         if not self._plugin_id:
             raise RuntimeError("Behavior plugin_id is unavailable.")
         clean_page_id = str(page_id or "").strip()
@@ -382,8 +391,16 @@ class HostSessionRuntimePort:
         controller = _controller_for_plugin(self._plugin_id)
         presentation_id = controller.present_page(
             clean_page_id,
-            mode="overlay",
+            mode=mode,
             payload=payload or None,
+            slot=slot,
+            order=order,
+            replaces=replaces,
+            pointer_mode=pointer_mode,
+            region=region,
+            chrome=chrome,
+            keep_mounted=keep_mounted,
+            opaque_surface=opaque_surface,
         )
         with self._presentation_lock:
             self._presentations_by_page.setdefault(clean_page_id, []).append(

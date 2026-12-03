@@ -15,6 +15,7 @@ import type {
   PluginSlotContribution,
   PluginSlotContributionPageMode,
   PluginSlotId,
+  PluginStageLayerOptions,
 } from "../platform/types";
 import { useOptionalToast } from "../ui";
 import { useOptionalQueryClient } from "./optionalQueryClient";
@@ -36,6 +37,7 @@ export interface PluginPageTarget {
   payload?: Record<string, unknown>;
   pluginId: string;
   presentationId?: string;
+  stageLayer?: PluginStageLayerOptions;
 }
 
 /** Trusted in-process contribution kept for host-owned extensions and compatibility. */
@@ -89,7 +91,7 @@ export function normalizeSerializablePluginContributions(
         description: item.description.trim(),
         id: item.id.trim(),
         pageId: item.pageId?.trim() ?? "",
-        pageMode: item.pageMode === "overlay" ? "overlay" : "navigate",
+        pageMode: item.pageMode === "overlay" || item.pageMode === "layer" ? item.pageMode : "navigate",
         pluginId: item.pluginId.trim(),
         presentation: item.presentation === "icon-only" ? "icon-only" : "button",
         title: item.title.trim(),
@@ -163,7 +165,12 @@ export function usePluginContributionRunner({
         return;
       }
       if (onOpenPluginPage) {
-        onOpenPluginPage({ mode: contribution.pageMode, pageId: contribution.pageId, pluginId: contribution.pluginId });
+        onOpenPluginPage({
+          mode: contribution.pageMode,
+          pageId: contribution.pageId,
+          pluginId: contribution.pluginId,
+          ...(contribution.stageLayer ? { stageLayer: contribution.stageLayer } : {}),
+        });
       } else if (navigate) {
         navigate(
           `/settings/plugins/${encodeURIComponent(contribution.pluginId)}/${encodeURIComponent(contribution.pageId)}`,

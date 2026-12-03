@@ -13,6 +13,7 @@ from frontend_bridge_core.plugin_ui_builtin import (
     _plugin_data_root,
     _save_builtin_plugin_config,
 )
+from sdk.stage_layers import extract_stage_layer_options
 from sdk.ui_extensions import PLUGIN_ACTION_SLOTS, PLUGIN_UI_ICONS
 
 
@@ -36,8 +37,7 @@ def _frontend_chat_ui_contributions() -> list[Any]:
 
 def _frontend_chat_ui_action(contribution: Any) -> tuple[str, str, str]:
     """Return (actionType, pageId, pageMode). pageMode is how an open-plugin-page
-    contribution presents its page: "navigate" (default) or "overlay" (a floating
-    window hosted over the chat stage)."""
+    contribution presents its page: "navigate" (default), "overlay", or "layer"."""
     action = getattr(contribution, "action", None)
     if callable(action):
         return "callback", "", "navigate"
@@ -45,11 +45,28 @@ def _frontend_chat_ui_action(contribution: Any) -> tuple[str, str, str]:
         action_type = str(action.get("type") or "").strip()
         page_id = str(action.get("page_id") or action.get("pageId") or "").strip()
         if action_type == "open-plugin-page" and page_id:
-            mode = str(action.get("mode") or "navigate").strip().lower()
-            if mode not in ("navigate", "overlay"):
+            raw_mode = str(action.get("mode") or "").strip().lower()
+            if not raw_mode:
+                stage_layer = extract_stage_layer_options(action, strict=False)
+                if "slot" in stage_layer:
+                    mode = "overlay" if stage_layer["slot"] == "floating" else "layer"
+                else:
+                    mode = "navigate"
+            elif raw_mode in ("navigate", "overlay", "layer"):
+                mode = raw_mode
+            else:
                 mode = "navigate"
             return action_type, page_id, mode
     return "none", "", "navigate"
+
+
+def _frontend_chat_ui_stage_layer(contribution: Any) -> dict[str, Any]:
+    action = getattr(contribution, "action", None)
+    if not isinstance(action, Mapping):
+        return {}
+    if str(action.get("type") or "").strip() != "open-plugin-page":
+        return {}
+    return extract_stage_layer_options(action, strict=False)
 
 
 def _frontend_chat_ui_contribution_payloads() -> list[dict[str, Any]]:
@@ -69,6 +86,7 @@ def _frontend_chat_ui_contribution_payloads() -> list[dict[str, Any]]:
             continue
         seen.add(key)
         action_type, page_id, page_mode = _frontend_chat_ui_action(contribution)
+        stage_layer = _frontend_chat_ui_stage_layer(contribution)
         icon = str(getattr(contribution, "icon", "") or "puzzle").strip()
         presentation = str(getattr(contribution, "presentation", "") or "button").strip()
         if slot == "chat-top-toolbar":
@@ -90,6 +108,7 @@ def _frontend_chat_ui_contribution_payloads() -> list[dict[str, Any]]:
                 "order": float(getattr(contribution, "order", 100.0) or 100.0),
                 "pageId": page_id,
                 "pageMode": page_mode,
+                **({"stageLayer": stage_layer} if stage_layer else {}),
                 "pluginId": plugin_id,
                 "pluginVersion": str(getattr(contribution, "plugin_version", "") or "")[:64],
                 "presentation": presentation if presentation in allowed_presentations else "button",

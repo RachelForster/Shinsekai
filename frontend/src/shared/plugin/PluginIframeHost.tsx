@@ -7,7 +7,7 @@ import { normalizeThemeColor } from "../theme/appTheme";
 import { useOptionalQueryClient } from "./optionalQueryClient";
 import { invalidatePluginRefreshTargets } from "./pluginRefresh";
 
-interface HostThemeSnapshot {
+export interface HostThemeSnapshot {
   accent: string;
   colorScheme: "dark" | "light";
   density: "compact" | "normal";
@@ -25,7 +25,7 @@ export interface PluginIframeHostProps {
   title: string;
 }
 
-function readHostTheme(element: HTMLElement | null): HostThemeSnapshot {
+export function readHostTheme(element: HTMLElement | null): HostThemeSnapshot {
   const root = typeof document !== "undefined" ? document.documentElement : null;
   const computedAccent =
     root && typeof getComputedStyle === "function" ? getComputedStyle(root).getPropertyValue("--theme-accent") : "";

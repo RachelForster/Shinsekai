@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { getPluginUiDetail } from "../../../entities/plugin/repository";
 import { useI18n } from "../../../shared/i18n";
 import { resolvePlatformHttpUrl } from "../../../shared/platform/platform";
-import type { ChatBehaviorState, PluginBehaviorEvent } from "../../../shared/platform/types";
+import type {
+  ChatBehaviorState,
+  PluginBehaviorEvent,
+  PluginStageLayerChrome,
+  PluginStageLayerSlot,
+} from "../../../shared/platform/types";
 import type { PluginPageTarget } from "../../../shared/plugin/PluginSlot";
+import { usePluginOverlayBridge, type PluginStageMediaSnapshot } from "./pluginOverlayBridge";
 import "./PluginPageOverlay.css";
+
+export type { PluginStageMediaSnapshot };
 
 const DEFAULT_WIDTH = 360;
 const DEFAULT_HEIGHT = 640;
+const STAGE_FLOAT_WIDTH = 720;
+const STAGE_FLOAT_HEIGHT = 540;
 const VIEWPORT_MARGIN = 8;
-const MAX_PENDING_BEHAVIOR_EVENTS = 32;
 
 type Pos = { x: number; y: number };
 type Size = { height: number; width: number };
@@ -26,10 +35,13 @@ type OverlayPage = { src: string; title: string };
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(min, value), Math.max(min, max));
 
-function viewportSize(): Size {
+function viewportSize(mode?: PluginPageTarget["mode"]): Size {
+  const wide = mode === "layer";
+  const maxWidth = wide ? STAGE_FLOAT_WIDTH : DEFAULT_WIDTH;
+  const maxHeight = wide ? STAGE_FLOAT_HEIGHT : DEFAULT_HEIGHT;
   return {
-    height: Math.max(1, Math.min(DEFAULT_HEIGHT, window.innerHeight - VIEWPORT_MARGIN * 2)),
-    width: Math.max(1, Math.min(DEFAULT_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2)),
+    height: Math.max(1, Math.min(maxHeight, window.innerHeight - VIEWPORT_MARGIN * 2)),
+    width: Math.max(1, Math.min(maxWidth, window.innerWidth - VIEWPORT_MARGIN * 2)),
   };
 }
 
@@ -50,28 +62,51 @@ function initialPosition(size: Size): Pos {
   );
 }
 
+export interface PluginPageOverlayProps {
+  behavior?: ChatBehaviorState | null;
+  chrome?: PluginStageLayerChrome;
+  floating?: boolean;
+  inlineStage?: boolean;
+  interactive?: boolean;
+  layerId?: string;
+  layerSlot?: PluginStageLayerSlot;
+  onClose: () => void;
+  onLayerFloatingChange?: (floating: boolean) => void;
+  onLayerInteractiveChange?: (interactive: boolean) => void;
+  renderInlineFloating?: boolean;
+  stageMedia?: PluginStageMediaSnapshot | null;
+  subscribeBehaviorEvents?: (listener: (event: PluginBehaviorEvent) => void, pluginId?: string) => () => void;
+  syncHostTheme?: boolean;
+  target: PluginPageTarget;
+}
+
 /**
- * A floating, draggable window that hosts a plugin's frontend page over the chat
- * stage. Opened when a chat-UI-slot contribution declares pageMode "overlay"
- * (see FrontendChatUIContribution). Drag it by the bottom bar, or — for a
- * cooperating page — from any blank area inside it (the page streams
- * `{ __pluginOverlay: "drag", type, dx, dy }` messages using absolute screen
- * coordinates). Tapping the bottom bar (a press with no drag) collapses it.
+ * Hosts a plugin's frontend page inside the chat stage as a floating window
+ * or a docked slot layer.
  */
 export function PluginPageOverlay({
   behavior,
+  chrome = "auto",
+  floating,
+  inlineStage = false,
+  interactive = true,
+  layerId,
+  layerSlot,
   onClose,
+  onLayerFloatingChange,
+  onLayerInteractiveChange,
+  renderInlineFloating = false,
+  stageMedia,
   subscribeBehaviorEvents,
+  syncHostTheme = false,
   target,
-}: {
-  behavior?: ChatBehaviorState | null;
-  onClose: () => void;
-  subscribeBehaviorEvents?: (listener: (event: PluginBehaviorEvent) => void, pluginId?: string) => () => void;
-  target: PluginPageTarget;
-}) {
-  const { t } = useI18n();
-  const [size, setSize] = useState<Size>(viewportSize);
-  const [pos, setPos] = useState<Pos>(() => initialPosition(viewportSize()));
+}: PluginPageOverlayProps) {
+  const { language, t } = useI18n();
+  const [internalFloating, setInternalFloating] = useState(false);
+  const [size, setSize] = useState<Size>(() => viewportSize(target.mode));
+  const [pos, setPos] = useState<Pos>(() => initialPosition(viewportSize(target.mode)));
+  const effectiveFloating = floating ?? internalFloating;
+  const isDockedLayer = inlineStage && !effectiveFloating;
   const [page, setPage] = useState<OverlayPage | null>(null);
   const [pageError, setPageError] = useState(false);
   const posRef = useRef(pos);
@@ -80,15 +115,30 @@ export function PluginPageOverlay({
   const pointerDragRef = useRef<PointerDrag | null>(null);
   const suppressClickRef = useRef(false);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const frameLoadedRef = useRef(false);
-  const hadPluginBehaviorRef = useRef(false);
-  const pendingEventsRef = useRef<PluginBehaviorEvent[]>([]);
+
+  const setFloatingState = (nextFloating: boolean) => {
+    if (nextFloating) {
+      const nextSize = viewportSize(target.mode);
+      setSize(nextSize);
+      setPos(initialPosition(nextSize));
+    }
+    if (floating === undefined) {
+      setInternalFloating(nextFloating);
+    }
+    onLayerFloatingChange?.(nextFloating);
+  };
+
+  useEffect(() => {
+    if (floating === undefined) {
+      setInternalFloating(false);
+    }
+    const nextSize = viewportSize(target.mode);
+    setSize(nextSize);
+    setPos(initialPosition(nextSize));
+  }, [floating, target.mode, target.pageId, target.pluginId, target.presentationId]);
 
   useEffect(() => {
     let active = true;
-    frameLoadedRef.current = false;
-    hadPluginBehaviorRef.current = false;
-    pendingEventsRef.current = [];
     setPage(null);
     setPageError(false);
     void getPluginUiDetail(target.pluginId)
@@ -118,127 +168,33 @@ export function PluginPageOverlay({
     };
   }, [target.pageId, target.pluginId]);
 
-  const postToPluginFrame = useCallback(
-    (message: Record<string, unknown>) => {
-      const frameWindow = frameRef.current?.contentWindow;
-      if (!frameWindow || !page) {
-        return false;
-      }
-      try {
-        const targetOrigin = new URL(page.src, window.location.href).origin;
-        frameWindow.postMessage(
-          {
-            __shinsekai: "plugin-page",
-            ...message,
-          },
-          targetOrigin,
-        );
-        return true;
-      } catch {
-        // A malformed page URL is handled by the iframe load/error state.
-        return false;
-      }
-    },
-    [page],
-  );
-
-  const postPresentation = useCallback(() => {
-    if (!target.presentationId) {
-      return;
-    }
-    postToPluginFrame({
-      payload: target.payload ?? {},
-      presentationId: target.presentationId,
-      type: "present",
-    });
-  }, [postToPluginFrame, target.payload, target.presentationId]);
-
-  const postBehaviorState = useCallback(() => {
-    if (!frameLoadedRef.current) {
-      return;
-    }
-    if (behavior && behavior.pluginId === target.pluginId) {
-      hadPluginBehaviorRef.current = true;
-      postToPluginFrame({
-        behavior,
-        type: "behavior.state",
-      });
-      return;
-    }
-    if (!behavior && hadPluginBehaviorRef.current) {
-      hadPluginBehaviorRef.current = false;
-      postToPluginFrame({
-        behavior: null,
-        type: "behavior.state",
-      });
-    }
-  }, [behavior, postToPluginFrame, target.pluginId]);
-
-  const postBehaviorEvent = useCallback(
-    (event: PluginBehaviorEvent) => {
-      if (event.pluginId !== target.pluginId) {
-        return;
-      }
-      if (
-        !frameLoadedRef.current ||
-        !postToPluginFrame({
-          eventType: event.eventType,
-          payload: event.payload,
-          pluginId: event.pluginId,
-          seq: event.seq,
-          type: "behavior.event",
-        })
-      ) {
-        const queue = pendingEventsRef.current;
-        queue.push(event);
-        if (queue.length > MAX_PENDING_BEHAVIOR_EVENTS) {
-          queue.shift();
-        }
-      }
-    },
-    [postToPluginFrame, target.pluginId],
-  );
-
-  const flushPendingBehaviorEvents = useCallback(() => {
-    if (!frameLoadedRef.current || !pendingEventsRef.current.length) {
-      return;
-    }
-    const queued = pendingEventsRef.current.splice(0);
-    for (const event of queued) {
-      postBehaviorEvent(event);
-    }
-  }, [postBehaviorEvent]);
-
-  useEffect(() => {
-    if (frameLoadedRef.current) {
-      postPresentation();
-    }
-  }, [postPresentation]);
-
-  useEffect(() => {
-    if (frameLoadedRef.current) {
-      postBehaviorState();
-    }
-  }, [postBehaviorState]);
-
-  useEffect(() => {
-    if (!subscribeBehaviorEvents) {
-      return;
-    }
-    return subscribeBehaviorEvents((event) => {
-      postBehaviorEvent(event);
-    }, target.pluginId);
-  }, [postBehaviorEvent, subscribeBehaviorEvents, target.pluginId]);
+  const { handleFrameLoad } = usePluginOverlayBridge({
+    behavior,
+    floating: effectiveFloating,
+    frameRef,
+    interactive,
+    language,
+    layerId,
+    layerSlot,
+    onClose,
+    onLayerFloatingChange: setFloatingState,
+    onLayerInteractiveChange,
+    pageSrc: page?.src,
+    stageMedia,
+    subscribeBehaviorEvents,
+    syncHostTheme: syncHostTheme || Boolean(layerSlot || layerId),
+    target,
+  });
 
   useEffect(() => {
     const handleResize = () => {
-      const nextSize = viewportSize();
+      const nextSize = viewportSize(target.mode);
       setSize(nextSize);
       setPos((current) => clampPosition(current, nextSize));
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  }, [target.mode]);
 
   const onBarPointerDown = (event: ReactPointerEvent) => {
     if (event.button !== 0) {
@@ -287,8 +243,6 @@ export function PluginPageOverlay({
     onClose();
   };
 
-  // Optional drag from inside a cooperating iframe page (press any blank area), streamed
-  // via postMessage as absolute screen-coordinate deltas so moving the window stays exact.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const frame = frameRef.current;
@@ -297,6 +251,13 @@ export function PluginPageOverlay({
       }
       const d = event.data as { __pluginOverlay?: string; dx?: number; dy?: number; type?: string } | null;
       if (!d || d.__pluginOverlay !== "drag") {
+        return;
+      }
+      if (d.type === "close") {
+        onClose();
+        return;
+      }
+      if (isDockedLayer) {
         return;
       }
       if (d.type === "start") {
@@ -315,55 +276,120 @@ export function PluginPageOverlay({
         );
       } else if (d.type === "end") {
         dragBase.current = null;
-      } else if (d.type === "close") {
-        onClose();
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [onClose, size]);
+  }, [isDockedLayer, onClose, size]);
 
-  return createPortal(
+  const resolvedChrome = chrome === "auto" ? (isDockedLayer ? "pill" : "bar") : chrome;
+  const stageClass = isDockedLayer
+    ? " plugin-overlay--docked"
+    : renderInlineFloating
+      ? " plugin-overlay--inline-floating"
+      : "";
+  const canDock = Boolean(onLayerFloatingChange);
+
+  const overlayNode = (
     <section
       aria-label={page?.title || target.pageId}
-      className="plugin-overlay"
-      data-chat-stage-hitbox="true"
+      className={`plugin-overlay${stageClass}`}
+      data-chat-stage-hitbox={interactive ? "true" : undefined}
       data-plugin-page-overlay="true"
+      data-stage-layer-chrome={resolvedChrome}
       role="dialog"
-      style={{ height: size.height, left: pos.x, top: pos.y, width: size.width }}
+      style={isDockedLayer ? undefined : { height: size.height, left: pos.x, top: pos.y, width: size.width }}
     >
+      {isDockedLayer && resolvedChrome === "bar" ? (
+        <header className="plugin-overlay__stage-bar">
+          <span className="plugin-overlay__stage-title">{page?.title || target.pageId}</span>
+          <div className="plugin-overlay__stage-actions">
+            {canDock ? (
+              <button className="plugin-overlay__stage-btn" onClick={() => setFloatingState(true)} type="button">
+                {t("plugin.stage.float")}
+              </button>
+            ) : null}
+            <button
+              className="plugin-overlay__stage-btn plugin-overlay__stage-btn--close"
+              onClick={onClose}
+              type="button"
+            >
+              {t("plugin.stage.returnToStage")}
+            </button>
+          </div>
+        </header>
+      ) : null}
+      {isDockedLayer && resolvedChrome === "pill" ? (
+        <div className="plugin-overlay__pill-bar">
+          {canDock ? (
+            <button className="plugin-overlay__stage-btn" onClick={() => setFloatingState(true)} type="button">
+              {t("plugin.stage.float")}
+            </button>
+          ) : null}
+          <button
+            aria-label={t("plugin.stage.layerClose")}
+            className="plugin-overlay__stage-btn plugin-overlay__stage-btn--close"
+            onClick={onClose}
+            type="button"
+          >
+            {t("plugin.stage.layerClose")}
+          </button>
+        </div>
+      ) : null}
       {page ? (
         <iframe
           className="plugin-overlay__frame"
+          onLoad={handleFrameLoad}
           ref={frameRef}
           sandbox="allow-forms allow-same-origin allow-scripts"
           src={page.src}
           title={page.title}
-          onLoad={() => {
-            frameLoadedRef.current = true;
-            postPresentation();
-            postBehaviorState();
-            flushPendingBehaviorEvents();
-          }}
         />
       ) : (
         <div className="plugin-overlay__status" role={pageError ? "alert" : "status"}>
           {t(pageError ? "plugin.loadError.unavailable" : "plugin.detail.loading")}
         </div>
       )}
-      <button
-        aria-label={t("common.close")}
-        className="plugin-overlay__bar"
-        onClick={onBarClick}
-        onPointerCancel={finishBarPointerDrag}
-        onPointerDown={onBarPointerDown}
-        onPointerMove={onBarPointerMove}
-        onPointerUp={finishBarPointerDrag}
-        type="button"
-      >
-        <span aria-hidden className="plugin-overlay__grip" />
-      </button>
-    </section>,
-    document.body,
+      {!isDockedLayer && resolvedChrome !== "none" ? (
+        canDock ? (
+          <div className="plugin-overlay__footer">
+            <button
+              aria-label={t("common.close")}
+              className="plugin-overlay__bar"
+              onClick={onBarClick}
+              onPointerCancel={finishBarPointerDrag}
+              onPointerDown={onBarPointerDown}
+              onPointerMove={onBarPointerMove}
+              onPointerUp={finishBarPointerDrag}
+              type="button"
+            >
+              <span aria-hidden className="plugin-overlay__grip" />
+            </button>
+            <button
+              className="plugin-overlay__stage-btn plugin-overlay__expand-btn"
+              onClick={() => setFloatingState(false)}
+              type="button"
+            >
+              {t("plugin.stage.expand")}
+            </button>
+          </div>
+        ) : (
+          <button
+            aria-label={t("common.close")}
+            className="plugin-overlay__bar"
+            onClick={onBarClick}
+            onPointerCancel={finishBarPointerDrag}
+            onPointerDown={onBarPointerDown}
+            onPointerMove={onBarPointerMove}
+            onPointerUp={finishBarPointerDrag}
+            type="button"
+          >
+            <span aria-hidden className="plugin-overlay__grip" />
+          </button>
+        )
+      ) : null}
+    </section>
   );
+
+  return inlineStage || renderInlineFloating ? overlayNode : createPortal(overlayNode, document.body);
 }
