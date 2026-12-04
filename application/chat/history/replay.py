@@ -434,6 +434,7 @@ class ChatReplayService:
         from ai.tts.model_session import tts_model_session
         from ai.tts.tts_manager import TTSAdapterFactory, TTSManager
         from ai.tts.voice_tags import strip_inline_voice_tags
+        from sdk.host.voice_tags import strip_voice_tone_tags
         settings = plan["settings"]
         manager = TTSManager(audio_cache_dir=Path(self.state.project_root_dir) / "cache" / "audio", unique_cache_files=True)
         adapter = None
@@ -447,9 +448,12 @@ class ChatReplayService:
             speech = processor.html_to_plain_qt(processor.remove_parentheses(source)).strip()
             if not speech:
                 raise ValueError("此句只有动作描述，没有可合成的台词")
+            if getattr(character, "voice_references", None):
+                speech = strip_voice_tone_tags(speech)
             # Read the saved line in its own language. Replay never asks a
             # translation service to rewrite the historical dialogue.
-            manager.set_language(processor.decide_language(strip_inline_voice_tags(speech) or speech))
+            lang_probe = strip_voice_tone_tags(strip_inline_voice_tags(speech)) or speech
+            manager.set_language(processor.decide_language(lang_probe))
             def absolute(value):
                 if not value or str(value).startswith("/kaggle/"):
                     return value or ""

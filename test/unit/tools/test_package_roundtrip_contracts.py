@@ -40,6 +40,7 @@ from config.schema import (
     RelationGraph,
     Sprite,
     SpriteTransition,
+    VoiceReference,
 )
 from config.sprite_files import sprite_fingerprint
 from config.sprite_mouth import correction
@@ -209,10 +210,11 @@ def _build_full_character_fixture(src: Path) -> tuple[Character, dict[str, bytes
     prefix = "alice"
     sprite_dir = src / "data" / "sprite" / prefix
     speech_dir = src / "data" / "speech" / prefix
+    voice_refs_dir = speech_dir / "voice_refs"
     model_dir = src / "data" / "models" / prefix
     l2d_dir = sprite_dir / "avatars" / "l2d" / "original"
     transitions_dir = sprite_dir / "transitions"
-    for directory in (sprite_dir, speech_dir, model_dir, l2d_dir, transitions_dir):
+    for directory in (sprite_dir, speech_dir, voice_refs_dir, model_dir, l2d_dir, transitions_dir):
         directory.mkdir(parents=True, exist_ok=True)
 
     smile_png = sprite_dir / "smile.png"
@@ -222,8 +224,10 @@ def _build_full_character_fixture(src: Path) -> tuple[Character, dict[str, bytes
 
     smile_wav = speech_dir / "smile.wav"
     angry_wav = speech_dir / "angry.wav"
+    voice_ref_wav = voice_refs_dir / "cheerful.wav"
     smile_wav.write_bytes(b"RIFF-smile-wav")
     angry_wav.write_bytes(b"RIFF-angry-wav")
+    voice_ref_wav.write_bytes(b"RIFF-voice-ref-cheerful")
 
     mouth_manifest = _write_mouth_bundle(sprite_dir / "mouth-sync" / "smile", smile_png)
 
@@ -331,12 +335,25 @@ def _build_full_character_fixture(src: Path) -> tuple[Character, dict[str, bytes
         "speech_speed": 1.15,
         "speech_volume": 0.85,
         "pronunciation_map": {"Alice": "アリス"},
+        "voice_references": [
+            {
+                "id": "vref-1",
+                "path": str(voice_ref_wav),
+                "emotion": "cheerful",
+                "trigger_tag": "happy",
+                "text": "Good morning!",
+                "lang": "en",
+                "duration_seconds": 4.2,
+                "detected_emotion": "HAPPY",
+            }
+        ],
     }
 
     assert set(character_payload) == set(Character.model_fields) - RESERVED_CHARACTER_FIELDS
     assert set(character_payload["sprites"][0]) == set(Sprite.model_fields)
     assert set(character_payload["sprite_transitions"][0]) == set(SpriteTransition.model_fields)
     assert set(character_payload["avatars"]["l2d"]) == set(ModelSprites.model_fields)
+    assert set(character_payload["voice_references"][0]) == set(VoiceReference.model_fields)
 
     expected_bytes = {
         "smile.png": smile_png.read_bytes(),
@@ -353,6 +370,7 @@ def _build_full_character_fixture(src: Path) -> tuple[Character, dict[str, bytes
         "gpt_ckpt": gpt_ckpt.read_bytes(),
         "sovits_pth": sovits_pth.read_bytes(),
         "refer_wav": refer_wav.read_bytes(),
+        "voice_ref_cheerful": voice_ref_wav.read_bytes(),
     }
     return Character.model_validate(character_payload), expected_bytes
 
@@ -387,6 +405,17 @@ def test_schema_field_sets_match_roundtrip_contract_expectations() -> None:
         "speech_speed",
         "speech_volume",
         "pronunciation_map",
+        "voice_references",
+    }
+    assert set(VoiceReference.model_fields) == {
+        "id",
+        "path",
+        "emotion",
+        "trigger_tag",
+        "text",
+        "lang",
+        "duration_seconds",
+        "detected_emotion",
     }
     assert set(Sprite.model_fields) == {
         "path",
@@ -615,6 +644,22 @@ def test_character_use_case_export_import_preserves_every_field_and_conflict_cop
                 model_file_path = Path(getattr(imported, attr)).resolve()
                 assert model_file_path.is_relative_to((dst / "data" / "models" / expected_prefix).resolve())
                 assert model_file_path.read_bytes() == expected_bytes[byte_key]
+
+            # Multi-emotion voice references
+            assert len(imported.voice_references) == 1
+            vref = VoiceReference.model_validate(imported.voice_references[0])
+            assert vref.id == "vref-1"
+            assert vref.emotion == "cheerful"
+            assert vref.trigger_tag == "happy"
+            assert vref.text == "Good morning!"
+            assert vref.lang == "en"
+            assert vref.duration_seconds == 4.2
+            assert vref.detected_emotion == "HAPPY"
+            vref_path = Path(vref.path).resolve()
+            assert vref_path.is_relative_to(
+                (dst / "data" / "speech" / expected_prefix / "voice_refs").resolve()
+            )
+            assert vref_path.read_bytes() == expected_bytes["voice_ref_cheerful"]
 
         _assert_character_preserved(char1, expected_name="Alice", expected_prefix="alice")
 

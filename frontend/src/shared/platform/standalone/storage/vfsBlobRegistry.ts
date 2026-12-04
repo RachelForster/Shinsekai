@@ -51,8 +51,10 @@ export function guessMimeTypeFromPath(path: string, fallback = "application/octe
   if (lower.endsWith(".webm")) return "video/webm";
   if (lower.endsWith(".wav")) return "audio/wav";
   if (lower.endsWith(".mp3")) return "audio/mpeg";
+  if (lower.endsWith(".flac")) return "audio/flac";
   if (lower.endsWith(".ogg")) return "audio/ogg";
   if (lower.endsWith(".m4a")) return "audio/mp4";
+  if (lower.endsWith(".opus")) return "audio/opus";
   if (lower.endsWith(".json")) return "application/json";
   if (lower.endsWith(".yaml") || lower.endsWith(".yml")) return "text/yaml";
   if (lower.endsWith(".char") || lower.endsWith(".zip")) return "application/zip";

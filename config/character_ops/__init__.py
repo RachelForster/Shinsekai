@@ -36,16 +36,27 @@ from config.character_ops.voices import (
     upload_character_sprite_voice,
     voice_filename_for_sprite,
 )
+from config.character_ops.voice_references import (
+    VOICE_REF_SUBDIR,
+    append_character_voice_references,
+    delete_character_voice_references,
+    update_character_voice_references,
+    upload_character_voice_references,
+    voice_ref_filename,
+)
 
 __all__ = [
     "CHARACTER_MUTATION_LOCK",
     "CharacterPersistenceTarget",
     "CharacterProfileError",
     "ConfigManagerCharacterTarget",
+    "VOICE_REF_SUBDIR",
+    "append_character_voice_references",
     "clamp_portrait_sprite_index",
     "delete_all_character_sprites",
     "delete_character_and_assets",
     "delete_character_sprite_voice",
+    "delete_character_voice_references",
     "delete_single_character_sprite",
     "get_character_sprite_voice",
     "parse_relation_graph",
@@ -61,7 +72,10 @@ __all__ = [
     "save_character_sprite_voice_text",
     "save_character_sprite_voice_type",
     "update_character_relation_graph",
+    "update_character_voice_references",
     "upload_character_sprite_voice",
     "upload_character_sprites",
+    "upload_character_voice_references",
     "voice_filename_for_sprite",
+    "voice_ref_filename",
 ]

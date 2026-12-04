@@ -12,6 +12,7 @@ from config.models.character import (
     RelationNode,
     Sprite,
     SpriteTransition,
+    VoiceReference,
     build_default_self_persona,
 )
 from config.models.common import (
@@ -60,6 +61,7 @@ __all__ = [
     "SELF_PERSONA_SPRITE_PREFIX",
     "Sprite",
     "SpriteTransition",
+    "VoiceReference",
     "SystemConfig",
     "UiRuntimeState",
     "UserPromptPreset",

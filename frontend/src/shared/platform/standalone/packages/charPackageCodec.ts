@@ -1,7 +1,7 @@
 import type { SpriteMouthManifest } from "../../../assets/spriteMouth";
 import { translateRuntimeMessage } from "../../../i18n/runtimeLanguage";
 import { SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX } from "../../../playerCharacterOptions";
-import type { Character, Sprite, SpriteTransition } from "../../slices/characterTypes";
+import type { Character, Sprite, SpriteTransition, VoiceReference } from "../../slices/characterTypes";
 import {
   getVfsBlobAsync,
   guessMimeTypeFromPath,
@@ -477,6 +477,43 @@ export async function importCharPackage(
       }
     }
 
+    const nextVoiceReferences: VoiceReference[] = [];
+    const voiceRefsRaw = Array.isArray(raw.voice_references) ? raw.voice_references : [];
+    for (const vrItem of voiceRefsRaw) {
+      if (!vrItem || typeof vrItem !== "object") continue;
+      const vr = vrItem as Record<string, unknown>;
+      const origVoiceRefPath = String(vr.path ?? "").trim();
+      if (!origVoiceRefPath) continue;
+      const refFileName = baseName(origVoiceRefPath);
+      const foundVoiceRef =
+        findEntryBytes(entries, [
+          joinPosix("speech", originalPrefix, "voice_refs", refFileName),
+          joinPosix("speech", originalPrefix, origVoiceRefPath.replace(/\\/g, "/")),
+          origVoiceRefPath.replace(/\\/g, "/"),
+        ]) ?? findEntryByBasenameUnderPrefix(entries, "speech", refFileName);
+      if (!foundVoiceRef) continue;
+
+      const vfsVoiceRefPath = `vfs://characters/${newPrefix}/speech/voice_refs/${refFileName}`;
+      await putVfsBlob(vfsVoiceRefPath, foundVoiceRef.bytes, {
+        mimeType: guessMimeTypeFromPath(refFileName, "audio/wav"),
+        persist: true,
+      });
+      nextVoiceReferences.push({
+        id: String(vr.id ?? "").trim() || `${newPrefix}_${nextVoiceReferences.length + 1}`,
+        path: vfsVoiceRefPath,
+        emotion: String(vr.emotion ?? "").trim(),
+        trigger_tag: String(vr.trigger_tag ?? "")
+          .trim()
+          .toLowerCase(),
+        text: String(vr.text ?? "").trim(),
+        lang: String(vr.lang ?? "")
+          .trim()
+          .toLowerCase(),
+        duration_seconds: typeof vr.duration_seconds === "number" ? vr.duration_seconds : null,
+        detected_emotion: String(vr.detected_emotion ?? "").trim(),
+      });
+    }
+
     const character: Character = {
       ...(passthroughCharacterFields(raw) as Partial<Character>),
       name: newName,
@@ -504,6 +541,7 @@ export async function importCharPackage(
       refer_audio_path: vfsReferAudio,
       prompt_text: String(raw.prompt_text ?? ""),
       prompt_lang: String(raw.prompt_lang ?? ""),
+      voice_references: nextVoiceReferences,
       speech_speed: typeof raw.speech_speed === "number" ? raw.speech_speed : 1,
       speech_volume: typeof raw.speech_volume === "number" ? raw.speech_volume : 1,
       pronunciation_map:
@@ -631,6 +669,25 @@ export async function exportCharPackage(
     }
   }
 
+  const exportedVoiceRefs: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < (character.voice_references ?? []).length; i += 1) {
+    const vr = character.voice_references![i];
+    const refFileName = baseName(vr.path) || `voice_ref_${i + 1}.wav`;
+    const refBytes = await readAssetBytes(vr.path);
+    if (!refBytes) continue;
+    archiveEntries[`speech/${prefix}/voice_refs/${refFileName}`] = refBytes;
+    exportedVoiceRefs.push({
+      id: vr.id,
+      path: `voice_refs/${refFileName}`,
+      emotion: vr.emotion ?? "",
+      trigger_tag: vr.trigger_tag ?? "",
+      text: vr.text ?? "",
+      lang: vr.lang ?? "",
+      ...(vr.duration_seconds !== undefined ? { duration_seconds: vr.duration_seconds } : {}),
+      ...(vr.detected_emotion ? { detected_emotion: vr.detected_emotion } : {}),
+    });
+  }
+
   const yamlObj: Record<string, unknown> = {
     ...passthroughCharacterFields(character as unknown as Record<string, unknown>),
     name: character.name,
@@ -638,6 +695,7 @@ export async function exportCharPackage(
     sprite_prefix: prefix,
     prompt_text: character.prompt_text ?? "",
     prompt_lang: character.prompt_lang ?? "",
+    voice_references: exportedVoiceRefs,
     sprite_scale: character.sprite_scale ?? 1,
     portrait_sprite_index: character.portrait_sprite_index ?? 0,
     portrait_crop: character.portrait_crop ?? null,

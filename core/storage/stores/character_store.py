@@ -14,6 +14,7 @@ from config.models import (
     SELF_PERSONA_ID,
     SELF_PERSONA_NAME,
     Sprite,
+    VoiceReference,
     build_default_self_persona,
     is_self_persona,
     is_self_persona_name,
@@ -34,6 +35,12 @@ def _normalize_character_for_storage(item: Character) -> Character:
         updates["sprites"] = [
             Sprite.model_validate(sprite) if isinstance(sprite, dict) else sprite
             for sprite in item.sprites
+        ]
+    voice_refs = getattr(item, "voice_references", None) or []
+    if any(isinstance(ref, dict) for ref in voice_refs):
+        updates["voice_references"] = [
+            VoiceReference.model_validate(ref) if isinstance(ref, dict) else ref
+            for ref in voice_refs
         ]
     avatars = item.avatars or {}
     if any(

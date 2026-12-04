@@ -45,7 +45,9 @@ describe("charPackageCodec", () => {
       ),
       { mimeType: "application/json" },
     );
+    const voiceRefPath = "vfs://characters/hoshina/speech/voice_refs/happy.wav";
     await putVfsBlob(referPath, wavBytes, { mimeType: "audio/wav" });
+    await putVfsBlob(voiceRefPath, wavBytes, { mimeType: "audio/wav" });
 
     const original: Character & Record<string, unknown> = {
       id: "local-secret-id",
@@ -69,6 +71,18 @@ describe("charPackageCodec", () => {
       refer_audio_path: referPath,
       prompt_text: "你好呀",
       prompt_lang: "zh",
+      voice_references: [
+        {
+          id: "vr_happy",
+          path: voiceRefPath,
+          emotion: "欢快",
+          trigger_tag: "happy",
+          text: "今天天气真好！",
+          lang: "zh",
+          duration_seconds: 4.5,
+          detected_emotion: "happy",
+        },
+      ],
       speech_speed: 1,
       speech_volume: 1,
       pronunciation_map: {},
@@ -94,6 +108,19 @@ describe("charPackageCodec", () => {
     expect(dup.character_setting).toContain("第二行说话习惯");
     expect(dup.refer_audio_path).toMatch(/^vfs:\/\/characters\/hoshina1\/models\/ref\.wav$/);
     expect(getVfsBlob(dup.refer_audio_path!)).toBeDefined();
+    expect(dup.voice_references).toEqual([
+      expect.objectContaining({
+        id: "vr_happy",
+        path: "vfs://characters/hoshina1/speech/voice_refs/happy.wav",
+        emotion: "欢快",
+        trigger_tag: "happy",
+        text: "今天天气真好！",
+        lang: "zh",
+        duration_seconds: 4.5,
+        detected_emotion: "happy",
+      }),
+    ]);
+    expect(getVfsBlob(dup.voice_references![0].path)).toBeDefined();
 
     // Verify import -> export -> import round-trip preserves non-reserved extension scalars
     const reExported = await exportCharPackage(dup, { triggerDownload: false });

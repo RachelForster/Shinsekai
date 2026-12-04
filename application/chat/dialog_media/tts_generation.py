@@ -9,6 +9,11 @@ from urllib.parse import urlparse
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import split_tts_sentences_preserving_tags
+from sdk.host.voice_tags import (
+    extract_leading_voice_tone_tag,
+    normalize_voice_trigger_tag,
+    split_voice_tone_segments,
+)
 from .models import TtsGenerationRequest
 
 
@@ -66,26 +71,100 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             return
 
         speech_text, text_processor = self._speech_input(request)
-        ref_audio_path = self._absolute(character.refer_audio_path)
-        prompt_text = character.prompt_text
+        default_ref_audio = self._absolute(character.refer_audio_path)
+        default_prompt_text = character.prompt_text
+        default_prompt_lang = character.prompt_lang
         if self._can_use_sprite_reference(request):
-            ref_audio_path = self._absolute(sprite.voice_path)
-            prompt_text = sprite.voice_text
-
-        if text_processor:
-            speech_text = text_processor.remove_parentheses(speech_text)
+            default_ref_audio = self._absolute(sprite.voice_path)
+            default_prompt_text = sprite.voice_text
 
         voice_instruct = str(getattr(request.message, "voice_instruct", "") or "").strip()
         extra_tts_kwargs = {"voice_instruct": voice_instruct} if voice_instruct else {}
+
+        voice_ref_by_tag = self._voice_references_by_tag(
+            request,
+            default_prompt_text=default_prompt_text,
+            default_prompt_lang=default_prompt_lang,
+        )
+        has_configured_voice_refs = bool(getattr(character, "voice_references", None))
+
+        if has_configured_voice_refs or voice_ref_by_tag:
+            raw_segments = split_voice_tone_segments(speech_text)
+            if (
+                request.message.translate
+                and raw_segments
+                and all(tag is None for tag, _ in raw_segments)
+            ):
+                leading_tag = extract_leading_voice_tone_tag(request.message.text or "")
+                if leading_tag and leading_tag in voice_ref_by_tag:
+                    raw_segments = [(leading_tag, seg) for _t, seg in raw_segments]
+
+            calls: list[tuple[str, str, str | None, str | None]] = []
+            for tone_tag, seg_text in raw_segments:
+                clean_seg = (
+                    text_processor.remove_parentheses(seg_text)
+                    if text_processor
+                    else seg_text
+                )
+                if not str(clean_seg or "").strip():
+                    continue
+                if tone_tag and tone_tag in voice_ref_by_tag:
+                    seg_ref, seg_prompt, seg_lang = voice_ref_by_tag[tone_tag]
+                else:
+                    seg_ref, seg_prompt, seg_lang = (
+                        default_ref_audio,
+                        default_prompt_text,
+                        default_prompt_lang,
+                    )
+                sub_sentences = self._sentences(request, clean_seg) or [clean_seg]
+                for sentence in sub_sentences:
+                    calls.append((sentence, seg_ref, seg_prompt, seg_lang))
+
+            if not calls:
+                yield ""
+                return
+            if len(calls) == 1:
+                sentence, seg_ref, seg_prompt, seg_lang = calls[0]
+                audio_path = manager.generate_tts(
+                    sentence,
+                    text_processor=text_processor,
+                    ref_audio_path=seg_ref,
+                    prompt_text=seg_prompt,
+                    prompt_lang=seg_lang,
+                    character_name=request.character_name,
+                    speed_factor=character.speech_speed,
+                    **extra_tts_kwargs,
+                )
+                yield audio_path or ""
+                return
+            for sentence, seg_ref, seg_prompt, seg_lang in calls:
+                audio_path = manager.generate_tts(
+                    sentence,
+                    text_processor=text_processor,
+                    ref_audio_path=seg_ref,
+                    prompt_text=seg_prompt,
+                    prompt_lang=seg_lang,
+                    character_name=request.character_name,
+                    speed_factor=character.speech_speed,
+                    **extra_tts_kwargs,
+                )
+                if not self._is_audio_file(audio_path):
+                    yield ""
+                    return
+                yield audio_path
+            return
+
+        if text_processor:
+            speech_text = text_processor.remove_parentheses(speech_text)
 
         sentences = self._sentences(request, speech_text)
         if len(sentences) <= 1:
             audio_path = manager.generate_tts(
                 speech_text,
                 text_processor=text_processor,
-                ref_audio_path=ref_audio_path,
-                prompt_text=prompt_text,
-                prompt_lang=character.prompt_lang,
+                ref_audio_path=default_ref_audio,
+                prompt_text=default_prompt_text,
+                prompt_lang=default_prompt_lang,
                 character_name=request.character_name,
                 speed_factor=character.speech_speed,
                 **extra_tts_kwargs,
@@ -97,9 +176,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             audio_path = manager.generate_tts(
                 sentence,
                 text_processor=text_processor,
-                ref_audio_path=ref_audio_path,
-                prompt_text=prompt_text,
-                prompt_lang=character.prompt_lang,
+                ref_audio_path=default_ref_audio,
+                prompt_text=default_prompt_text,
+                prompt_lang=default_prompt_lang,
                 character_name=request.character_name,
                 speed_factor=character.speech_speed,
                 **extra_tts_kwargs,
@@ -163,6 +242,56 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
         if str(path).startswith("/kaggle/"):
             return str(path)
         return Path(path).resolve().as_posix()
+
+    @classmethod
+    def _voice_references_by_tag(
+        cls,
+        request: TtsGenerationRequest,
+        *,
+        default_prompt_text: str | None,
+        default_prompt_lang: str | None,
+    ) -> dict[str, tuple[str, str | None, str | None]]:
+        raw_refs = getattr(request.character, "voice_references", None) or ()
+        is_remote = cls._is_remote_gpt_sovits(request)
+        resolved: dict[str, tuple[str, str | None, str | None]] = {}
+        for ref in raw_refs:
+            raw_tag = (
+                ref.get("trigger_tag")
+                if isinstance(ref, dict)
+                else getattr(ref, "trigger_tag", "")
+            )
+            tag = normalize_voice_trigger_tag(raw_tag, coerce=True)
+            raw_path = (
+                ref.get("path")
+                if isinstance(ref, dict)
+                else getattr(ref, "path", "")
+            )
+            raw_path_str = str(raw_path or "").strip()
+            if not tag or not raw_path_str:
+                continue
+            if is_remote and not raw_path_str.startswith("/kaggle/"):
+                continue
+            abs_path = cls._absolute(raw_path_str)
+            if not abs_path:
+                continue
+            if not abs_path.startswith("/kaggle/") and not Path(abs_path).is_file():
+                continue
+            ref_text = (
+                ref.get("text")
+                if isinstance(ref, dict)
+                else getattr(ref, "text", "")
+            )
+            ref_lang = (
+                ref.get("lang")
+                if isinstance(ref, dict)
+                else getattr(ref, "lang", "")
+            )
+            resolved[tag] = (
+                abs_path,
+                str(ref_text or "").strip() or default_prompt_text,
+                str(ref_lang or "").strip() or default_prompt_lang,
+            )
+        return resolved
 
     @staticmethod
     def _is_audio_file(path: str | None) -> bool:

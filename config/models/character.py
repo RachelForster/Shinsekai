@@ -159,6 +159,47 @@ class ModelSprites(BaseModel):
         return _coerce_path_str(value)
 
 
+class VoiceReference(BaseModel):
+    """角色的情绪/语气参考语音条目（用于按内联 ``{tag}`` 动态切换参考音频）。"""
+
+    id: DefaultIfNone[str] = Field(
+        default_factory=lambda: uuid4().hex,
+        description="参考语音条目的唯一标识",
+    )
+    path: str = Field(..., description="参考语音文件的路径")
+    emotion: DefaultIfNone[str] = Field(
+        default="", description="语音情绪或语气描述"
+    )
+    trigger_tag: DefaultIfNone[str] = Field(
+        default="", description="英文触发标签（在回复中以 {tag} 引用）"
+    )
+    text: DefaultIfNone[str] = Field(
+        default="", description="参考语音对应的台词文本"
+    )
+    lang: DefaultIfNone[str] = Field(
+        default="", description="参考语音的语言代码，例如 zh / ja / en / ko / yue"
+    )
+    duration_seconds: Optional[float] = Field(
+        default=None, ge=0.0, description="参考语音时长（秒）"
+    )
+    detected_emotion: DefaultIfNone[str] = Field(
+        default="", description="本地 ONNX 模型识别的情绪标签"
+    )
+
+    @field_validator("path", mode="before")
+    @classmethod
+    def _coerce_voice_ref_path(cls, value: Any) -> Any:
+        return _coerce_path_str(value)
+
+    @field_validator("trigger_tag", mode="before")
+    @classmethod
+    def _normalize_trigger_tag(cls, value: Any) -> str:
+        text = str(value or "").strip()
+        if text.startswith("{") and text.endswith("}"):
+            text = text[1:-1].strip()
+        return text.lower()
+
+
 class SpriteTransition(BaseModel):
     """A directed clip tied to the exact source assets, including legacy five-frame clips."""
 
@@ -251,6 +292,10 @@ class Character(BaseModel):
     speech_volume: DefaultIfNone[float] = Field(default=1.0, description="角色TTS语音音量 (0.0-2.0, 默认 1.0)")
     pronunciation_map: DefaultIfNone[Dict[str, str]] = Field(
         default_factory=dict, description="角色名 → 日语读音映射（用于 TTS 发音替换）"
+    )
+    voice_references: DefaultIfNone[List[VoiceReference]] = Field(
+        default_factory=list,
+        description="角色多情绪/多语气参考语音库（支持通过 {tag} 内联切换）",
     )
 
     @field_validator("id", mode="before")
@@ -354,5 +399,6 @@ __all__ = [
     "RelationNode",
     "Sprite",
     "SpriteTransition",
+    "VoiceReference",
     "build_default_self_persona",
 ]

@@ -75,6 +75,12 @@ vi.mock("../../../entities/character/repository", () => ({
   translateCharacterFields: vi.fn(),
   uploadCharacterSprites: vi.fn(),
   uploadSpriteVoice: vi.fn(),
+  annotateCharacterVoiceReferences: vi.fn(),
+  cancelCharacterVoiceReferenceTask: vi.fn(),
+  deleteCharacterVoiceReferences: vi.fn(),
+  smartPickCharacterVoiceReferences: vi.fn(),
+  updateCharacterVoiceReferences: vi.fn(),
+  uploadCharacterVoiceReferences: vi.fn(),
 }));
 
 const selfBaseCharacter: Character = {

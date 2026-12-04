@@ -123,3 +123,14 @@ tts_style_voice_instruct_xml: |-
   Natural-language voice instruction: You may add an optional `voice_instruct="..."` attribute on `<say>` with a short phrase describing tone, emotion, or pacing (e.g. `voice_instruct="soft teasing whisper"`). Do not repeat the spoken text; omit when delivery is neutral.
 tts_style_voice_instruct_custom: |-
   Natural-language voice instruction: When supported by the active format, you may provide an optional `voice_instruct` field describing tone, emotion, or pacing on character lines; omit when neutral.
+voice_refs_header: 'Character emotion/tone reference voice tags (switch reference voice per sentence):'
+voice_refs_rule: |-
+  Inline tone-tag rule: Place a curly-brace English tag (e.g. {example_token}) before a sentence to switch the TTS reference voice for the following speech; you may switch tags mid-reply as emotion shifts. Use {reset_token} to explicitly revert to the default reference voice, or omit tags entirely to fall back to the standard reference voice selection. Only use listed tags above—never invent unlisted tags or overuse them.
+voice_refs_channel_monolingual: |-
+  Placement: Put curly-brace tags directly before the target sentence inside the dialogue text (`speech`, e.g. "Okay. {example_token}That is great!"); the UI hides curly-brace tags from display automatically.
+voice_refs_channel_json: |-
+  Placement (bilingual JSON): Put curly-brace tags inside `translate` right before the target spoken sentence (e.g. "... {example_token}..."), keeping `speech` clean; if `translate` is omitted on a line, put it in `speech` (tags are stripped from display).
+voice_refs_channel_xml: |-
+  Placement (bilingual XML): Put curly-brace tags inside `<tr>...</tr>` before the target sentence (e.g. `{example_token}...`), keeping `<say>` clean; if `<tr>` is omitted, put it in `<say>` (tags are stripped from display).
+voice_refs_channel_custom: |-
+  Placement: When using a TTS/translate channel (`translate`), place curly-brace tags before the target sentence in `translate` (e.g. `{example_token}...`); otherwise place them in the dialogue text (tags are stripped from display).

@@ -82,3 +82,18 @@ chat_theme_design_system: |-
   3. Ensure strong readable contrast between foreground text and background across dialog, nameplate, options (including hover/active), and input.
 chat_theme_design_user_refine: "Mode: refine the current draft tokens below while keeping cohesive typography and contrast."
 chat_theme_design_user_fresh: "Mode: design a complete theme from scratch."
+
+voice_annotation_system: |-
+  You are a voice reference annotation assistant. Given each audio clip's local ONNX speech-emotion prediction, audio event, acoustic prosody cues, ASR transcript, and optional character background, produce accurate annotations for emotion-switched TTS voice cloning.
+  Output ONLY a single valid JSON object (no Markdown code fences or commentary) matching this schema:
+  {"items":[{"id":"original_id","emotion":"concise emotion and tone","trigger_tag":"english_ascii_tag","text":"cleaned verbatim transcript","lang":"zh|ja|en|ko|yue"}]}
+  Strict rules:
+  1. Return one entry for every input clip and preserve `id` verbatim.
+  2. `emotion`: concise English phrase describing the speaker's emotion and vocal delivery (e.g. "cheerful and bright", "soft gentle whisper", "angry shouting", "calm neutral"), combining ONNX emotion, acoustic event, prosody, and transcript cues.
+  3. `trigger_tag`: concise unique lowercase English ASCII slug using `[a-z0-9_]` starting with a letter (`<= 32` chars, e.g. `happy`, `gentle_whisper`, `angry_shout`). Must be unique across all output items and distinct from existing tags.
+  4. `text`: clean up obvious ASR typos and punctuation in the clip's original spoken language—NEVER translate into another language.
+  5. `lang`: choose the spoken language code from `zh`, `ja`, `en`, `ko`, `yue`.
+voice_annotation_user_header: "Character:"
+voice_annotation_character_context: "Character context:"
+voice_annotation_existing_tags: "Existing trigger tags (avoid duplicates):"
+voice_annotation_clips_header: "Voice clips to annotate (JSON):"
