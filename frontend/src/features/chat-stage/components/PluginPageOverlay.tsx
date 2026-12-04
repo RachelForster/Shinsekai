@@ -11,6 +11,8 @@ import type {
   PluginStageLayerSlot,
 } from "../../../shared/platform/types";
 import type { PluginPageTarget } from "../../../shared/plugin/PluginSlot";
+import { useIframeLoadingState } from "../../../shared/plugin/useIframeLoadingState";
+import { SkeletonLoader } from "../../../shared/ui";
 import { usePluginOverlayBridge, type PluginStageMediaSnapshot } from "./pluginOverlayBridge";
 import "./PluginPageOverlay.css";
 
@@ -115,6 +117,11 @@ export function PluginPageOverlay({
   const pointerDragRef = useRef<PointerDrag | null>(null);
   const suppressClickRef = useRef(false);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const {
+    isLoaded: isFrameLoaded,
+    markLoaded: markFrameLoaded,
+    resetLoaded: resetFrameLoaded,
+  } = useIframeLoadingState(page?.src, frameRef);
 
   const setFloatingState = (nextFloating: boolean) => {
     if (nextFloating) {
@@ -141,6 +148,7 @@ export function PluginPageOverlay({
     let active = true;
     setPage(null);
     setPageError(false);
+    resetFrameLoaded();
     void getPluginUiDetail(target.pluginId)
       .then((detail) => {
         if (!active) {
@@ -166,7 +174,7 @@ export function PluginPageOverlay({
     return () => {
       active = false;
     };
-  }, [target.pageId, target.pluginId]);
+  }, [resetFrameLoaded, target.pageId, target.pluginId]);
 
   const { handleFrameLoad } = usePluginOverlayBridge({
     behavior,
@@ -337,18 +345,38 @@ export function PluginPageOverlay({
         </div>
       ) : null}
       {page ? (
-        <iframe
-          className="plugin-overlay__frame"
-          onLoad={handleFrameLoad}
-          ref={frameRef}
-          sandbox="allow-forms allow-same-origin allow-scripts"
-          src={page.src}
-          title={page.title}
-        />
-      ) : (
-        <div className="plugin-overlay__status" role={pageError ? "alert" : "status"}>
-          {t(pageError ? "plugin.loadError.unavailable" : "plugin.detail.loading")}
+        <div className="plugin-overlay__frame-wrap" data-iframe-loaded={isFrameLoaded ? "true" : "false"}>
+          {!isFrameLoaded ? (
+            <SkeletonLoader
+              className="plugin-overlay__skeleton"
+              label={t("plugin.page.loading")}
+              tone="stage"
+              variant="overlay"
+            />
+          ) : null}
+          <iframe
+            className={`plugin-overlay__frame${!isFrameLoaded ? " plugin-overlay__frame--loading" : ""}`}
+            onLoad={() => {
+              markFrameLoaded();
+              handleFrameLoad();
+            }}
+            ref={frameRef}
+            sandbox="allow-forms allow-same-origin allow-scripts"
+            src={page.src}
+            title={page.title}
+          />
         </div>
+      ) : pageError ? (
+        <div className="plugin-overlay__status" role="alert">
+          {t("plugin.loadError.unavailable")}
+        </div>
+      ) : (
+        <SkeletonLoader
+          className="plugin-overlay__skeleton-placeholder"
+          label={t("plugin.page.loading")}
+          tone="stage"
+          variant="overlay"
+        />
       )}
       {!isDockedLayer && resolvedChrome !== "none" ? (
         canDock ? (

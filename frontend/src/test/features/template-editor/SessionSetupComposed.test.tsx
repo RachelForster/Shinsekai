@@ -111,6 +111,85 @@ vi.mock("../../../features/chat-workspace/ConversationLibrary", () => ({
 
 const queryClients = new Set<QueryClient>();
 
+function createMultiFieldBehavior() {
+  return {
+    behaviorId: "werewolf",
+    defaultConfig: {
+      free_discussion_seconds: 60,
+      preset: "6p",
+      witch_first_night_self_save: true,
+    },
+    description: "Werewolf host",
+    name: "Werewolf",
+    pluginId: "demo.werewolf",
+    setup: {
+      blocks: [
+        { blockId: "behavior-config", order: 10 },
+        { blockId: "characters", order: 20 },
+        { blockId: "output-format", order: 30 },
+        { blockId: "user-prompt", order: 40 },
+      ],
+      characterConstraints: { allowPlayerCharacter: true, maxCount: 9, minCount: 1 },
+      configI18n: {
+        en: {
+          groups: {
+            rules: {
+              fields: {
+                free_discussion_seconds: {
+                  label: "Free discussion",
+                  options: { "0": "Off", "60": "60s" },
+                },
+                preset: {
+                  label: "Match Preset",
+                  options: { "6p": "6 Players", "9p": "9 Players" },
+                },
+                witch_first_night_self_save: {
+                  label: "Self-save Night 1",
+                },
+              },
+              title: "Werewolf Rules",
+            },
+          },
+        },
+      },
+      configSchema: [
+        {
+          fields: [
+            {
+              key: "preset",
+              label: "Board",
+              options: [
+                { label: "6p", value: "6p" },
+                { label: "9p", value: "9p" },
+              ],
+              type: "select",
+            },
+            {
+              key: "free_discussion_seconds",
+              label: "Discussion",
+              options: [
+                { label: "0s", value: "0" },
+                { label: "60s", value: "60" },
+              ],
+              type: "select",
+            },
+            {
+              key: "witch_first_night_self_save",
+              label: "Self-save",
+              type: "boolean",
+            },
+          ],
+          id: "rules",
+          title: "Rules",
+        },
+      ],
+      mode: "composed" as const,
+      showSidebar: false,
+      showTemplateHeader: true,
+    },
+  };
+}
+
 function renderComposedEditor(props: Parameters<typeof TemplateEditorPage>[0]) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
@@ -315,5 +394,79 @@ describe("TemplateEditorPage SessionSetup mode=composed", () => {
       ),
     );
     expect(mocks.generateTemplate).not.toHaveBeenCalled();
+  });
+
+  it("preserves seeded behavior defaults when a prior session resolves asynchronously in createOnly mode", async () => {
+    let resolveSession!: (value: unknown) => void;
+    mocks.getTemplateSession.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSession = resolve;
+        }),
+    );
+    mocks.listPluginSessionBehaviors.mockResolvedValue([createMultiFieldBehavior()]);
+
+    renderComposedEditor({
+      conversationTitle: "Trial Night",
+      createOnly: true,
+      initialBehaviorId: "werewolf",
+    });
+
+    const presetSelect = await screen.findByRole("combobox", { name: "Match Preset" });
+    await waitFor(() => expect(presetSelect).toHaveTextContent("6 Players"));
+    expect(screen.getByRole("combobox", { name: "Free discussion" })).toHaveTextContent("60s");
+    expect(screen.getByRole("checkbox", { name: "Self-save Night 1" })).toBeChecked();
+
+    await act(async () => {
+      resolveSession({
+        background: "透明场景",
+        behaviorId: "",
+        effectNames: [],
+        filenameStub: "_temp",
+        historyPath: "",
+        initSpritePath: "",
+        mediaSelectionMode: "indexed",
+        roomId: "",
+        scenario: "Previous draft",
+        selectedCharacters: ["Kirigiri"],
+        system: "System rules",
+        templateFileDropdown: "opening",
+        voiceLanguage: "ja",
+      });
+    });
+
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Template name/i })).toHaveValue("_temp"));
+    expect(screen.getByRole("combobox", { name: "Match Preset" })).toHaveTextContent("6 Players");
+    expect(screen.getByRole("combobox", { name: "Free discussion" })).toHaveTextContent("60s");
+    expect(screen.getByRole("checkbox", { name: "Self-save Night 1" })).toBeChecked();
+  });
+
+  it("merges behavior defaults behind partial restored behaviorConfig when reopening a session", async () => {
+    mocks.listPluginSessionBehaviors.mockResolvedValue([createMultiFieldBehavior()]);
+    mocks.getTemplateSession.mockResolvedValue({
+      background: "透明场景",
+      behaviorConfig: { preset: "9p" },
+      behaviorId: "werewolf",
+      effectNames: [],
+      filenameStub: "_temp",
+      historyPath: "",
+      initSpritePath: "",
+      mediaSelectionMode: "indexed",
+      roomId: "",
+      scenario: "Saved draft",
+      selectedCharacters: ["Kirigiri"],
+      system: "System rules",
+      templateFileDropdown: "opening",
+      voiceLanguage: "ja",
+    });
+
+    renderComposedEditor({
+      conversationTitle: "Saved Trial",
+      createOnly: false,
+    });
+
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Match Preset" })).toHaveTextContent("9 Players"));
+    expect(screen.getByRole("combobox", { name: "Free discussion" })).toHaveTextContent("60s");
+    expect(screen.getByRole("checkbox", { name: "Self-save Night 1" })).toBeChecked();
   });
 });

@@ -21,6 +21,7 @@ import {
   QueryErrorState,
   SchemaDrivenForm,
   SegmentedTabs,
+  SkeletonLoader,
   useToast,
 } from "../../shared/ui";
 import {
@@ -267,7 +268,9 @@ export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: 
       ) : null}
 
       {pluginDetailQuery.isLoading && !pluginDetailQuery.data ? (
-        <EmptyState title={t("plugin.detail.loading")} />
+        <section className="section plugin-frontend-frame-section">
+          <SkeletonLoader label={t("plugin.detail.loading")} minHeight={320} variant="page" />
+        </section>
       ) : null}
       {pluginDetailQuery.isError ? (
         <QueryErrorState

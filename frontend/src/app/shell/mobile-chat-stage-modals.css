@@ -1,0 +1,181 @@
+/* Android / Mobile Chat Stage >= 48x48px touch targets for stage modals, drawers, and dialogs. */
+
+@media (max-width: 760px) {
+  .chat-stage:not([data-mini-avatar="true"]) .chat-stage-modal .chat-stage-modal__close.icon-button {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-stage-modal .chat-stage-modal__close .icon-button__icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-stage-modal :is(.button, .icon-button) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-stage-modal .icon-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .chat-config-dialog
+    :is(
+      .select,
+      .custom-select__button,
+      .chat-config-dialog__text-input,
+      .chat-config-dialog__shortcut-recorder,
+      .chat-config-dialog__shortcut-action,
+      .chat-config-dialog__theme-reset,
+      .segmented-radio__surface
+    ) {
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-config-dialog .chat-config-dialog__color-input {
+    min-width: 56px;
+    height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-config-dialog .chat-config-dialog__range {
+    height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-config-dialog .chat-config-dialog__switch.switch {
+    min-width: 52px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-config-dialog .chat-config-dialog__theme-reset,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-config-dialog .chat-config-dialog__shortcut-action {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 0 14px;
+    color: var(--chat-dialog-color, #fffaf0);
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__search,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__header-action,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__select-mode,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__voice-toggle,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__voice-toggle label,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__actions :is(.button, .icon-button),
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history-selection :is(.button, .icon-button),
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history-selection__voice {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__voice-toggle label,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history-selection__voice {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__voice-toggle .switch,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .switch {
+    min-width: 52px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history-selection .button {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history-selection__voice input,
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__voice-toggle input {
+    width: 22px;
+    height: 22px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__list[data-multi] .chat-history__entry {
+    margin-left: 56px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__checkbox {
+    top: 2px;
+    left: -52px;
+    box-sizing: border-box;
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    border: 10px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--history-border);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__checkbox[aria-checked="true"] {
+    border-color: transparent;
+    background-color: var(--history-accent);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--history-accent);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .chat-history-dialog .chat-history__checkbox:focus-visible,
+  .chat-stage:not([data-mini-avatar="true"])
+    .chat-history-dialog
+    .chat-history__entry[data-history-anchor]
+    .chat-history__checkbox {
+    outline-offset: -7px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .screen-share-settings-dialog .segmented-radio__surface {
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .novel-chapter-drawer__item,
+  .chat-stage:not([data-mini-avatar="true"]) .novel-chapter-drawer :is(.button, .icon-button) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .novel-chapter-drawer .icon-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* ChatThemePicker portals via Dialog directly into document.body; flex avoids ::before handle breaking CSS grid rows */
+  body .dialog.chat-theme-picker__dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px));
+    overflow: hidden;
+  }
+
+  body .dialog.chat-theme-picker__dialog > .dialog__header {
+    flex: 0 0 auto;
+  }
+
+  body .dialog.chat-theme-picker__dialog > .dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  body .dialog.chat-theme-picker__dialog :is(.button, .icon-button) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  body .dialog.chat-theme-picker__dialog .icon-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  body .dialog.chat-theme-picker__dialog .chat-theme-picker__actions > .button:first-child {
+    flex: 1 1 auto;
+  }
+}

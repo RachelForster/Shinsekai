@@ -1,67 +1,59 @@
 import type { CSSProperties } from "react";
-import { Pencil } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import { Button, type PageSectionProps } from "../../../shared/ui";
+import { type PageSectionProps } from "../../../shared/ui";
 import { UserPromptPresetsDialog } from "../UserPromptPresetsDialog";
 import type { TemplateEditorContext } from "../templateContext";
+import { TemplateSummaryBar } from "./TemplateSummaryBar";
 
 export function TemplatePresetPromptsSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
 
   return (
     <>
-      <section className="template-summary-bar" data-section="preset-prompts">
-        <div className="template-summary-bar__header">
-          <div className="template-summary-bar__title-group">
-            <span className="template-panel__label">{t("template.bar.presetPrompts")}</span>
-            {ctx.resolvedSelectedPresets.length > 0 ? (
+      <TemplateSummaryBar
+        badges={
+          ctx.resolvedSelectedPresets.length > 0 ? (
+            <span className="template-summary-pill">
+              {t("template.bar.presetsSelectedCount", { count: ctx.resolvedSelectedPresets.length })}
+            </span>
+          ) : null
+        }
+        editAriaLabel={t("template.bar.editPresetPrompts")}
+        onEdit={() => ctx.setUserPromptDialogOpen(true)}
+        sectionId="preset-prompts"
+        title={t("template.bar.presetPrompts")}
+      >
+        {ctx.resolvedSelectedPresets.length === 0 ? (
+          <span className="template-summary-bar__empty">{t("template.bar.noPresets")}</span>
+        ) : (
+          <div className="template-summary-chips" role="list">
+            {ctx.visiblePresetChips.map((preset) => (
+              <span
+                className={`template-summary-chip${preset.isDeleted ? " is-unavailable" : ""}`}
+                key={preset.id}
+                role="listitem"
+                style={
+                  {
+                    "--template-character-color": preset.color || "#5b8def",
+                  } as CSSProperties
+                }
+              >
+                <span aria-hidden className="template-character-card__dot" />
+                <span className="template-summary-chip__name">{preset.name}</span>
+                {preset.isDeleted ? (
+                  <span className="template-summary-chip__badge">{t("template.presets.deletedBadge")}</span>
+                ) : null}
+              </span>
+            ))}
+            {ctx.hiddenPresetCount > 0 ? (
               <span className="template-summary-pill">
-                {t("template.bar.presetsSelectedCount", { count: ctx.resolvedSelectedPresets.length })}
+                {t("template.bar.moreItems", { count: ctx.hiddenPresetCount })}
               </span>
             ) : null}
           </div>
-          <Button
-            aria-label={t("template.bar.editPresetPrompts")}
-            icon={<Pencil aria-hidden className="button__icon" />}
-            onClick={() => ctx.setUserPromptDialogOpen(true)}
-            variant="ghost"
-          >
-            {t("template.mode.edit")}
-          </Button>
-        </div>
-        <div className="template-summary-bar__body">
-          {ctx.resolvedSelectedPresets.length === 0 ? (
-            <span className="template-summary-bar__empty">{t("template.bar.noPresets")}</span>
-          ) : (
-            <div className="template-summary-chips" role="list">
-              {ctx.visiblePresetChips.map((preset) => (
-                <span
-                  className={`template-summary-chip${preset.isDeleted ? " is-unavailable" : ""}`}
-                  key={preset.id}
-                  role="listitem"
-                  style={
-                    {
-                      "--template-character-color": preset.color || "#5b8def",
-                    } as CSSProperties
-                  }
-                >
-                  <span aria-hidden className="template-character-card__dot" />
-                  <span className="template-summary-chip__name">{preset.name}</span>
-                  {preset.isDeleted ? (
-                    <span className="template-summary-chip__badge">{t("template.presets.deletedBadge")}</span>
-                  ) : null}
-                </span>
-              ))}
-              {ctx.hiddenPresetCount > 0 ? (
-                <span className="template-summary-pill">
-                  {t("template.bar.moreItems", { count: ctx.hiddenPresetCount })}
-                </span>
-              ) : null}
-            </div>
-          )}
-        </div>
-      </section>
+        )}
+      </TemplateSummaryBar>
 
       <UserPromptPresetsDialog
         appliedPresets={ctx.appliedPresetsSnapshot}

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,8 +14,10 @@ describe("PluginIframeHost", () => {
   });
 
   afterEach(() => {
+    cleanup();
     document.documentElement.removeAttribute("data-density");
     document.documentElement.removeAttribute("data-color-scheme");
+    document.documentElement.style.removeProperty("--theme-accent");
   });
 
   it("embeds initial SDK params without losing tokens and syncs live updates via postMessage", async () => {
@@ -57,6 +59,11 @@ describe("PluginIframeHost", () => {
     const initialSrc = iframe.getAttribute("src") ?? "";
     const parsed = new URL(initialSrc, "http://127.0.0.1");
 
+    const skeleton = screen.getByRole("status", { name: "正在加载插件区块..." });
+    expect(skeleton).toHaveAttribute("data-skeleton-loader", "section");
+    expect(iframe).toHaveClass("plugin-iframe-host__frame--loading");
+    expect(iframe.closest(".plugin-iframe-host")).toHaveAttribute("data-iframe-loaded", "false");
+
     expect(parsed.pathname).toBe("/api/plugins/demo/frontend/panel/");
     expect(parsed.searchParams.get("shinsekai_bridge_token")).toBe("tok123");
     expect(parsed.searchParams.get("surface")).toBe("section");
@@ -69,6 +76,9 @@ describe("PluginIframeHost", () => {
     await act(async () => {
       iframe.dispatchEvent(new Event("load"));
     });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(iframe).not.toHaveClass("plugin-iframe-host__frame--loading");
+    expect(iframe.closest(".plugin-iframe-host")).toHaveAttribute("data-iframe-loaded", "true");
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ __shinsekai: "plugin-host", type: "theme.change" }),
       window.location.origin,
@@ -109,8 +119,9 @@ describe("PluginIframeHost", () => {
       screen.getByRole("button", { name: "Switch Entity" }).click();
     });
 
-    // Live updates must NOT reload iframe src
+    // Live updates must NOT reload iframe src or re-show skeleton
     expect(iframe.getAttribute("src")).toBe(initialSrc);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ __shinsekai: "plugin-host", language: "en", type: "locale.change" }),
       window.location.origin,
@@ -152,5 +163,41 @@ describe("PluginIframeHost", () => {
     expect(iframe.style.height).toBe("500px");
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["characters"] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["templates"] });
+  });
+
+  it("re-shows page skeleton across A -> B -> A URL transitions and clears on error", () => {
+    function SwitchHarness() {
+      const [page, setPage] = useState("alpha");
+      return (
+        <I18nProvider language="en">
+          <button onClick={() => setPage("beta")} type="button">
+            Go Beta
+          </button>
+          <button onClick={() => setPage("alpha")} type="button">
+            Go Alpha
+          </button>
+          <PluginIframeHost frontendUrl={`/api/plugins/demo/frontend/${page}/`} surface="page" title="Switch Frame" />
+        </I18nProvider>
+      );
+    }
+
+    render(<SwitchHarness />);
+    const iframe = screen.getByTitle("Switch Frame") as HTMLIFrameElement;
+
+    const initialSkeleton = screen.getByRole("status", { name: "Loading plugin page…" });
+    expect(initialSkeleton).toHaveAttribute("data-skeleton-loader", "page");
+
+    fireEvent.load(iframe);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    // Switch A -> B without finishing load, then back B -> A: skeleton must reappear for both.
+    fireEvent.click(screen.getByRole("button", { name: "Go Beta" }));
+    expect(screen.getByRole("status", { name: "Loading plugin page…" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Go Alpha" }));
+    expect(screen.getByRole("status", { name: "Loading plugin page…" })).toBeInTheDocument();
+
+    fireEvent.error(iframe);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

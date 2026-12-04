@@ -19,3 +19,8 @@
   border: 0;
   background: var(--color-bg-app);
 }
+
+.plugin-standalone-page__skeleton {
+  height: calc(100vh - 160px);
+  min-height: 540px;
+}
