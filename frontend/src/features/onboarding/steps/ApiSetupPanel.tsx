@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, PlugZap, Save, Search } from "lucide-react";
 
 import {
   configQueryKey,
@@ -12,9 +11,10 @@ import {
   ttsBundleRecommendationQueryKey,
 } from "../../../entities/config/repository";
 import type { ApiConfig } from "../../../entities/config/types";
-import { formatLlmProviderLabel, useI18n } from "../../../shared/i18n";
+import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
+import { useI18n } from "../../../shared/i18n";
 import type { LlmModelOption, TtsBundleDownloadResult } from "../../../shared/platform/types";
-import { AsyncButton, Button, EmptyState, QueryErrorState, Select, TextInput, useToast } from "../../../shared/ui";
+import { EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
 import {
   applyDownloadedTtsBundle,
   llmDefaultBaseUrls,
@@ -22,25 +22,37 @@ import {
   normalizeProviderBaseUrls,
   normalizeTtsProvider,
 } from "../../api-settings/apiSettingsUtils";
-import { EditableModelSelect } from "../../api-settings/EditableModelSelect";
-import { FieldBlock, OnboardingPanelLayout } from "../OnboardingPanelLayout";
+import { OnboardingPanelLayout } from "../OnboardingPanelLayout";
 import {
   activeProviderValue,
-  defaultModelPlaceholder,
   formatPersistedLlmSummary,
   isLlmDraftComplete,
   isPersistedLlmConfigured,
+  llmAutoFetchKey,
+  llmConfigKey,
+  mergeLlmFieldsIntoConfig,
   providerRequiresApiKey,
   updateProviderValue,
 } from "../onboardingUtils";
+import { LlmConnectionCard, type ModelFieldHelp } from "./LlmConnectionCard";
 import { VoiceBundleCard } from "./VoiceBundleCard";
 
+type AppConfigResult = Awaited<ReturnType<typeof getAppConfig>>;
+
+type ModelFetchStatus =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { count: number; kind: "fetched" }
+  | { kind: "empty" }
+  | { detail: string; kind: "error" };
+
 interface ApiSetupPanelProps {
+  flushSaveRef?: MutableRefObject<(() => Promise<boolean>) | null>;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function ApiSetupPanel({ onBusyChange, onDirtyChange }: ApiSetupPanelProps) {
+export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: ApiSetupPanelProps) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -50,20 +62,82 @@ export function ApiSetupPanel({ onBusyChange, onDirtyChange }: ApiSetupPanelProp
     queryKey: ttsBundleRecommendationQueryKey,
     staleTime: 300_000,
   });
+
   const [draft, setDraft] = useState<ApiConfig | null>(null);
+  const draftRef = useRef<ApiConfig | null>(null);
+  draftRef.current = draft;
+
   const [modelOptions, setModelOptions] = useState<LlmModelOption[]>([]);
+  const [modelFetchStatus, setModelFetchStatus] = useState<ModelFetchStatus>({ kind: "idle" });
+  const [verifiedLlmKey, setVerifiedLlmKey] = useState<string | null>(null);
   const [ttsBusy, setTtsBusy] = useState(false);
+
+  const mountedRef = useRef(true);
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const lastAutoFetchKeyRef = useRef<string | null>(null);
+  const modelFetchSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const persistedApiConfig = useMemo(
     () => (configQuery.data?.api_config ? normalizeProviderBaseUrls(configQuery.data.api_config) : null),
     [configQuery.data?.api_config],
   );
+  const persistedApiConfigRef = useRef<ApiConfig | null>(null);
+  persistedApiConfigRef.current = persistedApiConfig;
 
   useEffect(() => {
     if (persistedApiConfig && !draft) {
+      draftRef.current = persistedApiConfig;
       setDraft(persistedApiConfig);
+      if (lastAutoFetchKeyRef.current === null) {
+        lastAutoFetchKeyRef.current = llmAutoFetchKey(persistedApiConfig);
+      }
     }
   }, [draft, persistedApiConfig]);
+
+  const updateDraft = useCallback((updater: (current: ApiConfig) => ApiConfig) => {
+    setDraft((current) => {
+      if (!current) {
+        return current;
+      }
+      const next = updater(current);
+      draftRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const enqueueApiConfigPatch = useCallback(
+    (patch: (latest: ApiConfig) => ApiConfig): Promise<ApiConfig> => {
+      const run = async (): Promise<ApiConfig> => {
+        const cached = queryClient.getQueryData<AppConfigResult>(configQueryKey)?.api_config;
+        const latestBase = normalizeProviderBaseUrls(cached ?? persistedApiConfigRef.current ?? draftRef.current!);
+        const payload = patch(latestBase);
+        const saved = await saveApiConfig(payload);
+        queryClient.setQueryData<AppConfigResult>(configQueryKey, (current) =>
+          current ? { ...current, api_config: saved } : current,
+        );
+        return saved;
+      };
+      const chained = saveQueueRef.current.then(run, run);
+      saveQueueRef.current = chained.catch(() => undefined);
+      return chained;
+    },
+    [queryClient],
+  );
+
+  const handleSaveTtsBundle = useCallback(
+    (result: TtsBundleDownloadResult): Promise<ApiConfig> => {
+      updateDraft((current) => applyDownloadedTtsBundle(current, result));
+      return enqueueApiConfigPatch((latest) => applyDownloadedTtsBundle(latest, result));
+    },
+    [enqueueApiConfigPatch, updateDraft],
+  );
 
   const providerOptions = configQuery.data?.adapter_catalog?.llm ?? [];
   const provider = draft?.llm_provider || providerOptions[0]?.value || "";
@@ -72,28 +146,184 @@ export function ApiSetupPanel({ onBusyChange, onDirtyChange }: ApiSetupPanelProp
   const baseUrl = draft?.llm_base_url ?? "";
   const requiresApiKey = providerRequiresApiKey(provider);
 
+  const currentAutoFetchKey = llmAutoFetchKey(draft);
+  const currentFetchKeyRef = useRef(currentAutoFetchKey);
+  currentFetchKeyRef.current = currentAutoFetchKey;
+
   const hasVerifiedBundledQwen3Tts = Boolean(configQuery.data?.tts_bundle_installed_paths?.["qwen3-tts-gguf"]?.trim());
   const isBundledQwen3TtsReady =
     normalizeTtsProvider(draft?.tts_provider ?? "") === "qwen3-tts-gguf" && hasVerifiedBundledQwen3Tts;
 
-  const isDirty = useMemo(() => {
-    if (!draft || !persistedApiConfig) {
-      return false;
-    }
-    return (
-      draft.llm_provider !== persistedApiConfig.llm_provider ||
-      (draft.llm_base_url ?? "").trim() !== (persistedApiConfig.llm_base_url ?? "").trim() ||
-      activeProviderValue(draft.llm_api_key, draft.llm_provider) !==
-        activeProviderValue(persistedApiConfig.llm_api_key, persistedApiConfig.llm_provider) ||
-      activeProviderValue(draft.llm_model, draft.llm_provider).trim() !==
-        activeProviderValue(persistedApiConfig.llm_model, persistedApiConfig.llm_provider).trim()
-    );
-  }, [draft, persistedApiConfig]);
+  const baselineLlmKey = useMemo(() => llmConfigKey(persistedApiConfig), [persistedApiConfig]);
+  const currentLlmKey = useMemo(() => llmConfigKey(draft), [draft]);
+  const isDirty = Boolean(draft && persistedApiConfig && currentLlmKey !== baselineLlmKey);
 
   const llmConfigured = isPersistedLlmConfigured(persistedApiConfig ?? undefined);
   const llmSummary = formatPersistedLlmSummary(persistedApiConfig ?? undefined);
-  const canFetchModels = Boolean(provider && baseUrl.trim() && (!requiresApiKey || apiKey.trim()));
   const canSave = Boolean(draft && isLlmDraftComplete(draft));
+
+  const autoSave = useDebouncedAutoSave<ApiConfig>({
+    baselineKey: baselineLlmKey,
+    buildPayload: () => draftRef.current!,
+    currentKey: currentLlmKey,
+    debounceMs: 400,
+    enabled: canSave && Boolean(persistedApiConfig),
+    onError: (error) => {
+      if (!mountedRef.current) {
+        return;
+      }
+      showToast({
+        kind: "error",
+        message: error instanceof Error ? error.message : "",
+        title: t("onboarding.toastFailed"),
+      });
+    },
+    onSave: async (snapshot) => enqueueApiConfigPatch((latest) => mergeLlmFieldsIntoConfig(latest, snapshot)),
+    resetKey: "onboarding-llm",
+  });
+  const autoSaveRef = useRef(autoSave);
+  autoSaveRef.current = autoSave;
+
+  const flushPendingLlmSave = useCallback(async (): Promise<boolean> => {
+    const currentDraft = draftRef.current;
+    const latestCached =
+      queryClient.getQueryData<AppConfigResult>(configQueryKey)?.api_config ?? persistedApiConfigRef.current;
+    if (!currentDraft || !isLlmDraftComplete(currentDraft)) {
+      await saveQueueRef.current.catch(() => undefined);
+      const after = queryClient.getQueryData<AppConfigResult>(configQueryKey)?.api_config;
+      return isPersistedLlmConfigured(after ?? undefined);
+    }
+
+    const normalizedCached = latestCached ? normalizeProviderBaseUrls(latestCached) : null;
+    if (llmConfigKey(currentDraft) !== llmConfigKey(normalizedCached)) {
+      if (autoSaveRef.current.phase === "error") {
+        autoSaveRef.current.retry();
+      } else {
+        autoSaveRef.current.flush();
+      }
+      await saveQueueRef.current.catch(() => undefined);
+
+      const cachedAfterFlush = queryClient.getQueryData<AppConfigResult>(configQueryKey)?.api_config;
+      const normalizedAfterFlush = cachedAfterFlush ? normalizeProviderBaseUrls(cachedAfterFlush) : null;
+      if (llmConfigKey(currentDraft) !== llmConfigKey(normalizedAfterFlush)) {
+        try {
+          await enqueueApiConfigPatch((latest) => mergeLlmFieldsIntoConfig(latest, currentDraft));
+        } catch (error) {
+          if (mountedRef.current) {
+            showToast({
+              kind: "error",
+              message: error instanceof Error ? error.message : "",
+              title: t("onboarding.toastFailed"),
+            });
+          }
+        }
+      }
+    } else {
+      await saveQueueRef.current.catch(() => undefined);
+    }
+
+    const finalCached = queryClient.getQueryData<AppConfigResult>(configQueryKey)?.api_config;
+    return isPersistedLlmConfigured(finalCached ?? undefined);
+  }, [enqueueApiConfigPatch, queryClient, showToast, t]);
+
+  useEffect(() => {
+    if (!flushSaveRef) {
+      return;
+    }
+    flushSaveRef.current = flushPendingLlmSave;
+    return () => {
+      flushSaveRef.current = null;
+    };
+  }, [flushPendingLlmSave, flushSaveRef]);
+
+  const requestModelList = useCallback(
+    async (targetDraft: ApiConfig) => {
+      const targetProvider = (targetDraft.llm_provider || "").trim();
+      const targetBaseUrl = (targetDraft.llm_base_url ?? "").trim();
+      const targetApiKey = activeProviderValue(targetDraft.llm_api_key, targetProvider);
+      if (!targetProvider || !targetBaseUrl || (providerRequiresApiKey(targetProvider) && !targetApiKey.trim())) {
+        return;
+      }
+
+      const fetchKey = llmAutoFetchKey(targetDraft);
+      if (!fetchKey || fetchKey === lastAutoFetchKeyRef.current) {
+        return;
+      }
+
+      lastAutoFetchKeyRef.current = fetchKey;
+      const seq = ++modelFetchSeqRef.current;
+      if (mountedRef.current) {
+        setModelFetchStatus({ kind: "loading" });
+      }
+
+      try {
+        const result = await fetchLlmModels({
+          apiKey: targetApiKey,
+          baseUrl: targetBaseUrl,
+          provider: targetProvider,
+        });
+        if (!mountedRef.current || seq !== modelFetchSeqRef.current || fetchKey !== currentFetchKeyRef.current) {
+          return;
+        }
+        setModelOptions(result);
+        if (!result.length) {
+          setModelFetchStatus({ kind: "empty" });
+          return;
+        }
+        setModelFetchStatus({ count: result.length, kind: "fetched" });
+        const firstModelId = result[0]?.id?.trim();
+        if (firstModelId && !activeProviderValue(draftRef.current?.llm_model, targetProvider).trim()) {
+          updateDraft((current) => {
+            if ((current.llm_provider || "").trim() !== targetProvider) {
+              return current;
+            }
+            if (activeProviderValue(current.llm_model, targetProvider).trim()) {
+              return current;
+            }
+            return {
+              ...current,
+              llm_model: updateProviderValue(current.llm_model, targetProvider, firstModelId),
+            };
+          });
+        }
+      } catch (error) {
+        if (!mountedRef.current || seq !== modelFetchSeqRef.current || fetchKey !== currentFetchKeyRef.current) {
+          return;
+        }
+        lastAutoFetchKeyRef.current = "";
+        setModelFetchStatus({
+          detail: error instanceof Error ? error.message : "",
+          kind: "error",
+        });
+      }
+    },
+    [updateDraft],
+  );
+
+  const testMutation = useMutation({
+    mutationFn: async (next: ApiConfig) => {
+      await flushPendingLlmSave();
+      await testLlmConnection({
+        apiKey: activeProviderValue(next.llm_api_key, next.llm_provider),
+        baseUrl: next.llm_base_url,
+        model: activeProviderValue(next.llm_model, next.llm_provider),
+        provider: next.llm_provider,
+      });
+      return llmConfigKey(next);
+    },
+    onError(error) {
+      setVerifiedLlmKey(null);
+      showToast({
+        kind: "error",
+        message: error instanceof Error ? error.message : "",
+        title: t("onboarding.toastFailed"),
+      });
+    },
+    onSuccess(testedKey) {
+      setVerifiedLlmKey(testedKey);
+      showToast({ kind: "success", title: t("onboarding.api.connectionPassed") });
+    },
+  });
 
   const providerChoices = useMemo(() => {
     if (providerOptions.length) {
@@ -108,104 +338,65 @@ export function ApiSetupPanel({ onBusyChange, onDirtyChange }: ApiSetupPanelProp
     [model, modelOptions],
   );
 
-  const syncSavedConfig = useCallback(
-    (saved: ApiConfig) => {
-      queryClient.setQueryData(configQueryKey, (current: typeof configQuery.data) =>
-        current ? { ...current, api_config: saved } : current,
-      );
-      setDraft(normalizeProviderBaseUrls(saved));
-    },
-    [queryClient],
-  );
-
-  const saveMutation = useMutation({
-    mutationFn: (next: ApiConfig) => saveApiConfig(next),
-    onError(error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "",
-        title: t("onboarding.toastFailed"),
-      });
-    },
-    onSuccess(saved) {
-      syncSavedConfig(saved);
-      showToast({ kind: "success", title: t("onboarding.actions.saved") });
-    },
-  });
-
-  const modelsMutation = useMutation({
-    mutationFn: () => fetchLlmModels({ apiKey, baseUrl, provider }),
-    onError(error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "",
-        title: t("onboarding.toastFailed"),
-      });
-    },
-    onSuccess(result) {
-      setModelOptions(result);
-      if (!result.length) {
-        showToast({
-          kind: "info",
-          message: t("onboarding.api.modelsEmpty"),
-          title: t("onboarding.actions.fetchModels"),
-        });
-        return;
-      }
-      if (!model.trim() && result[0]?.id) {
-        setDraft((current) =>
-          current
-            ? {
-                ...current,
-                llm_model: updateProviderValue(current.llm_model, provider, result[0].id),
-              }
-            : current,
-        );
-      }
-      showToast({
-        kind: "success",
-        message: t("onboarding.api.modelsFetched", { count: result.length }),
-        title: t("onboarding.actions.fetchModels"),
-      });
-    },
-  });
-
-  const testAndSaveMutation = useMutation({
-    mutationFn: async (next: ApiConfig) => {
-      await testLlmConnection({
-        apiKey: activeProviderValue(next.llm_api_key, next.llm_provider),
-        baseUrl: next.llm_base_url,
-        model: activeProviderValue(next.llm_model, next.llm_provider),
-        provider: next.llm_provider,
-      });
-      return saveApiConfig(next);
-    },
-    onError(error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : "",
-        title: t("onboarding.toastFailed"),
-      });
-    },
-    onSuccess(saved) {
-      syncSavedConfig(saved);
-      showToast({ kind: "success", title: t("onboarding.api.connected") });
-    },
-  });
-
-  const llmBusy = saveMutation.isPending || testAndSaveMutation.isPending || modelsMutation.isPending;
-
   useEffect(() => {
-    onBusyChange?.(llmBusy || ttsBusy);
-  }, [llmBusy, onBusyChange, ttsBusy]);
+    onBusyChange?.(testMutation.isPending || ttsBusy);
+  }, [onBusyChange, testMutation.isPending, ttsBusy]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const handleTtsApplied = useCallback((result: TtsBundleDownloadResult) => {
-    setDraft((current) => (current ? applyDownloadedTtsBundle(current, result) : current));
-  }, []);
+  const modelFieldHelp = useMemo<ModelFieldHelp | null>(() => {
+    switch (modelFetchStatus.kind) {
+      case "loading":
+        return { text: t("onboarding.api.fetchingModels"), tone: "info" };
+      case "fetched":
+        return { text: t("onboarding.api.modelsFetched", { count: modelFetchStatus.count }), tone: "info" };
+      case "empty":
+        return { text: t("onboarding.api.modelsEmpty"), tone: "muted" };
+      case "error":
+        return {
+          text: modelFetchStatus.detail
+            ? t("onboarding.api.modelsFetchFailed", { detail: modelFetchStatus.detail })
+            : t("onboarding.api.modelsFetchFailedNoDetail"),
+          tone: "error",
+        };
+      default:
+        return null;
+    }
+  }, [modelFetchStatus, t]);
+
+  const handleProviderChange = useCallback(
+    (nextProvider: string) => {
+      const current = draftRef.current;
+      if (!current) {
+        return;
+      }
+      const nextBaseUrl =
+        activeProviderValue(current.llm_base_urls, nextProvider) || llmDefaultBaseUrls[nextProvider] || "";
+      const nextDraft: ApiConfig = {
+        ...current,
+        llm_base_url: nextBaseUrl,
+        llm_base_urls: updateProviderValue(current.llm_base_urls, nextProvider, nextBaseUrl),
+        llm_provider: nextProvider,
+      };
+      modelFetchSeqRef.current += 1;
+      currentFetchKeyRef.current = llmAutoFetchKey(nextDraft);
+      setModelOptions([]);
+      setModelFetchStatus({ kind: "idle" });
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
+      void requestModelList(nextDraft);
+    },
+    [requestModelList],
+  );
+
+  const handleFieldBlurWithModelFetch = useCallback(() => {
+    if (draftRef.current) {
+      void requestModelList(draftRef.current);
+    }
+    autoSaveRef.current.flush();
+  }, [requestModelList]);
 
   if (configQuery.isLoading || !draft || !persistedApiConfig) {
     return <EmptyState title={t("onboarding.common.loading")} />;
@@ -228,149 +419,55 @@ export function ApiSetupPanel({ onBusyChange, onDirtyChange }: ApiSetupPanelProp
       done={llmConfigured && !isDirty}
       title={t("onboarding.api.title")}
     >
-      <section className="onboarding-section-card">
-        <div className="onboarding-section-card__header">
-          <div>
-            <h3>{t("onboarding.api.llmSectionTitle")}</h3>
-            <p>{t("onboarding.api.llmSectionDesc")}</p>
-          </div>
-          {llmConfigured && !isDirty && llmSummary ? (
-            <span className="onboarding-inline-status">
-              <CheckCircle2 aria-hidden size={15} />
-              <span>{t("onboarding.api.llmReadyStatus", { summary: llmSummary })}</span>
-            </span>
-          ) : null}
-        </div>
-
-        <div className="onboarding-form-grid">
-          <FieldBlock label={t("onboarding.api.provider")}>
-            <Select
-              disabled={llmBusy}
-              onChange={(event) => {
-                const nextProvider = event.target.value;
-                setModelOptions([]);
-                setDraft((current) => {
-                  if (!current) return current;
-                  const nextBaseUrl =
-                    activeProviderValue(current.llm_base_urls, nextProvider) || llmDefaultBaseUrls[nextProvider] || "";
-                  return {
-                    ...current,
-                    llm_base_url: nextBaseUrl,
-                    llm_base_urls: updateProviderValue(current.llm_base_urls, nextProvider, nextBaseUrl),
-                    llm_provider: nextProvider,
-                  };
-                });
-              }}
-              value={provider}
-            >
-              {providerChoices.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {formatLlmProviderLabel(option.value, t, option.label)}
-                </option>
-              ))}
-            </Select>
-          </FieldBlock>
-
-          <FieldBlock label={t("onboarding.api.baseUrl")}>
-            <TextInput
-              disabled={llmBusy}
-              onChange={(event) => {
-                const nextBaseUrl = event.target.value;
-                setModelOptions([]);
-                setDraft((current) =>
-                  current
-                    ? {
-                        ...current,
-                        llm_base_url: nextBaseUrl,
-                        llm_base_urls: updateProviderValue(current.llm_base_urls, provider, nextBaseUrl),
-                      }
-                    : current,
-                );
-              }}
-              placeholder={llmDefaultBaseUrls[provider] || "https://api.openai.com/v1"}
-              value={baseUrl}
-            />
-          </FieldBlock>
-
-          <FieldBlock
-            help={!requiresApiKey ? t("onboarding.api.apiKeyOptionalOllama") : undefined}
-            label={t("onboarding.api.apiKey")}
-          >
-            <TextInput
-              disabled={llmBusy}
-              onChange={(event) =>
-                setDraft((current) =>
-                  current
-                    ? {
-                        ...current,
-                        llm_api_key: updateProviderValue(current.llm_api_key, provider, event.target.value),
-                      }
-                    : current,
-                )
-              }
-              type="password"
-              value={apiKey}
-            />
-          </FieldBlock>
-
-          <FieldBlock label={t("onboarding.api.model")}>
-            <EditableModelSelect
-              disabled={llmBusy}
-              id="onboarding-llm-model-candidates"
-              onChange={(value) =>
-                setDraft((current) =>
-                  current
-                    ? {
-                        ...current,
-                        llm_model: updateProviderValue(current.llm_model, provider, value),
-                      }
-                    : current,
-                )
-              }
-              options={availableModelOptions}
-              placeholder={defaultModelPlaceholder(provider)}
-              value={model}
-            />
-          </FieldBlock>
-        </div>
-
-        <div className="onboarding-section-card__footer">
-          {!canSave ? (
-            <p className="onboarding-field-hint">
-              {t(requiresApiKey ? "onboarding.api.missingFieldsHint" : "onboarding.api.missingFieldsHintNoKey")}
-            </p>
-          ) : (
-            <span />
-          )}
-          <div className="onboarding-panel-inline-actions">
-            <Button
-              disabled={!canFetchModels || llmBusy}
-              icon={<Search aria-hidden size={16} />}
-              loading={modelsMutation.isPending}
-              onClick={() => modelsMutation.mutate()}
-            >
-              {t("onboarding.actions.fetchModels")}
-            </Button>
-            <AsyncButton
-              disabled={!canSave || llmBusy}
-              icon={<Save aria-hidden size={16} />}
-              loading={saveMutation.isPending}
-              onClick={() => draft && saveMutation.mutate(draft)}
-            >
-              {t("onboarding.actions.saveOnly")}
-            </AsyncButton>
-            <AsyncButton
-              disabled={!canSave || llmBusy}
-              icon={<PlugZap aria-hidden size={16} />}
-              loading={testAndSaveMutation.isPending}
-              onClick={() => draft && testAndSaveMutation.mutate(draft)}
-              variant="primary"
-            >
-              {t("onboarding.actions.testAndSave")}
-            </AsyncButton>
-          </div>
-        </div>
-      </section>
+      <LlmConnectionCard
+        apiKey={apiKey}
+        autoSaveErrorMessage={autoSave.errorMessage}
+        autoSavePhase={autoSave.phase}
+        availableModelOptions={availableModelOptions}
+        baseUrl={baseUrl}
+        canSave={canSave}
+        isConnectionVerified={Boolean(verifiedLlmKey && verifiedLlmKey === currentLlmKey)}
+        isDirty={isDirty}
+        llmConfigured={llmConfigured}
+        llmSummary={llmSummary}
+        model={model}
+        modelFieldHelp={modelFieldHelp}
+        onApiKeyBlur={handleFieldBlurWithModelFetch}
+        onApiKeyChange={(nextApiKey) => {
+          modelFetchSeqRef.current += 1;
+          setModelOptions([]);
+          setModelFetchStatus({ kind: "idle" });
+          updateDraft((current) => ({
+            ...current,
+            llm_api_key: updateProviderValue(current.llm_api_key, provider, nextApiKey),
+          }));
+        }}
+        onAutoSaveRetry={autoSave.retry}
+        onBaseUrlBlur={handleFieldBlurWithModelFetch}
+        onBaseUrlChange={(nextBaseUrl) => {
+          modelFetchSeqRef.current += 1;
+          setModelOptions([]);
+          setModelFetchStatus({ kind: "idle" });
+          updateDraft((current) => ({
+            ...current,
+            llm_base_url: nextBaseUrl,
+            llm_base_urls: updateProviderValue(current.llm_base_urls, provider, nextBaseUrl),
+          }));
+        }}
+        onModelBlur={() => autoSave.flush()}
+        onModelChange={(value) =>
+          updateDraft((current) => ({
+            ...current,
+            llm_model: updateProviderValue(current.llm_model, provider, value),
+          }))
+        }
+        onProviderChange={handleProviderChange}
+        onTestConnection={() => draft && testMutation.mutate(draft)}
+        provider={provider}
+        providerChoices={providerChoices}
+        requiresApiKey={requiresApiKey}
+        testing={testMutation.isPending}
+      />
 
       <VoiceBundleCard
         baseApiConfig={persistedApiConfig}
@@ -378,7 +475,7 @@ export function ApiSetupPanel({ onBusyChange, onDirtyChange }: ApiSetupPanelProp
         isBundledQwen3TtsReady={isBundledQwen3TtsReady}
         onBusyChange={setTtsBusy}
         onRetryRecommendation={() => void recommendationQuery.refetch()}
-        onTtsApplied={handleTtsApplied}
+        onSaveTtsBundle={handleSaveTtsBundle}
         recommendation={recommendationQuery.data}
         recommendationError={recommendationQuery.isError}
         recommendationLoading={recommendationQuery.isLoading || recommendationQuery.isFetching}

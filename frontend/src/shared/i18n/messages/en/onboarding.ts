@@ -14,7 +14,7 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.install": "Install",
   "onboarding.actions.installed": "Ready",
   "onboarding.actions.launch": "Launch",
-  "onboarding.actions.next": "Open next step",
+  "onboarding.actions.next": "Next",
   "onboarding.actions.openCharactersPage": "Create in Characters",
   "onboarding.actions.plugins": "Plugin market",
   "onboarding.actions.previous": "Previous",
@@ -28,6 +28,7 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.templates": "Chat workspace",
   "onboarding.actions.test": "Test",
   "onboarding.actions.testAndSave": "Test & save",
+  "onboarding.actions.testConnection": "Test connection",
   "onboarding.api.apiKey": "API key",
   "onboarding.api.apiKeyOptionalOllama": "Local Ollama models do not require an API key; you can leave this blank.",
   "onboarding.api.baseUrl": "Base URL",
@@ -36,15 +37,20 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.api.bundleHint":
     "Extraction after download can take a while. Keep this step open until progress finishes.",
   "onboarding.api.connected": "Connection passed and configuration saved",
+  "onboarding.api.connectionPassed": "Connection verified",
   "onboarding.api.description":
     "Configure your AI chat model connection, and optionally download a local character-likeness voice bundle.",
+  "onboarding.api.fetchingModels": "Fetching models automatically...",
   "onboarding.api.llmReadyStatus": "Saved configuration: {summary}",
-  "onboarding.api.llmSectionDesc": "Enter provider, base URL, API key, and model ID, then click Test & save.",
+  "onboarding.api.llmSectionDesc":
+    "Models load automatically after entering your API key. Complete settings auto-save; click Test connection to verify.",
   "onboarding.api.llmSectionTitle": "LLM connection",
-  "onboarding.api.missingFieldsHint": "Fill in Base URL, API key, and Model ID before testing or saving.",
-  "onboarding.api.missingFieldsHintNoKey": "Fill in Base URL and Model ID before testing or saving.",
+  "onboarding.api.missingFieldsHint": "Fill in Base URL, API key, and Model ID to auto-save and test connection.",
+  "onboarding.api.missingFieldsHintNoKey": "Fill in Base URL and Model ID to auto-save and test connection.",
   "onboarding.api.model": "Model ID",
   "onboarding.api.modelsEmpty": "No models were returned; enter a Model ID manually.",
+  "onboarding.api.modelsFetchFailed": "Could not fetch models automatically; enter a Model ID manually ({detail}).",
+  "onboarding.api.modelsFetchFailedNoDetail": "Could not fetch models automatically; enter a Model ID manually.",
   "onboarding.api.modelsFetched": "Fetched {count} models",
   "onboarding.api.provider": "Provider",
   "onboarding.api.title": "API setup",
@@ -54,10 +60,14 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.api.unsavedChangesWarning": "You have unsaved API changes. Leave this step without saving?",
   "onboarding.api.unsavedWarning":
     "Your LLM connection is not saved yet. Shinsekai cannot reply without a model provider. Skip anyway?",
+  "onboarding.api.voiceBundledBadge": "Qwen3-TTS built-in",
   "onboarding.api.voiceBundledDescription":
     "Built-in Qwen3-TTS voice is ready to use; expand to download Genie / GPT-SoVITS for closer character voice likeness.",
   "onboarding.api.voiceBundledHint":
     "Built-in local Qwen3-TTS is active by default once your LLM connection is ready. For closer character voice likeness, download the Genie / GPT-SoVITS bundle below.",
+  "onboarding.api.voiceConfiguredBadge": "Configured: {provider}",
+  "onboarding.api.voiceConfiguredHint":
+    "{provider} voice settings are saved and ready to use. You can download a different bundle anytime.",
   "onboarding.api.voiceDescription":
     "Expand to download the recommended local voice bundle if you want character voice synthesis.",
   "onboarding.api.voiceTitle": "Local voice (optional)",

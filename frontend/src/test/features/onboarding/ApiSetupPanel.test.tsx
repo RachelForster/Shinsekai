@@ -82,6 +82,75 @@ describe("ApiSetupPanel", () => {
     });
   });
 
+  it("renders only the connection test button in the LLM card", async () => {
+    renderPanel();
+
+    expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "连通检测" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "获取模型" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "仅保存" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "测试并保存" })).not.toBeInTheDocument();
+  });
+
+  it("auto-fetches models on API key blur, auto-saves complete LLM config, and deduplicates repeat blur", async () => {
+    mocks.getAppConfig.mockResolvedValue(
+      appConfigForOnboarding({
+        llm_api_key: { Deepseek: "" },
+        llm_model: { Deepseek: "" },
+      }),
+    );
+    mocks.fetchLlmModels.mockResolvedValue([
+      { id: "deepseek-chat", tags: ["text"] },
+      { id: "deepseek-reasoner", tags: ["text"] },
+    ]);
+
+    renderPanel();
+    const apiKeyInput = await screen.findByLabelText("API Key");
+    expect(mocks.fetchLlmModels).not.toHaveBeenCalled();
+
+    fireEvent.change(apiKeyInput, { target: { value: "sk-live-123" } });
+    fireEvent.blur(apiKeyInput);
+
+    await waitFor(() => {
+      expect(mocks.fetchLlmModels).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.fetchLlmModels).toHaveBeenCalledWith({
+      apiKey: "sk-live-123",
+      baseUrl: "https://api.deepseek.com/v1",
+      provider: "Deepseek",
+    });
+    expect(await screen.findByText("已获取 2 个可用模型")).toBeInTheDocument();
+
+    const modelInput = screen.getByRole("combobox", { name: "模型 ID" });
+    expect(modelInput).toHaveValue("deepseek-chat");
+
+    await waitFor(() => {
+      expect(mocks.saveApiConfig).toHaveBeenCalled();
+    });
+    const autoSaved = mocks.saveApiConfig.mock.calls.at(-1)?.[0] as {
+      llm_api_key: Record<string, string>;
+      llm_model: Record<string, string>;
+    };
+    expect(autoSaved.llm_api_key.Deepseek).toBe("sk-live-123");
+    expect(autoSaved.llm_model.Deepseek).toBe("deepseek-chat");
+
+    fireEvent.focus(apiKeyInput);
+    fireEvent.blur(apiKeyInput);
+    expect(mocks.fetchLlmModels).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(modelInput, { target: { value: "deepseek-reasoner" } });
+    fireEvent.blur(modelInput);
+    await waitFor(() => {
+      const updated = mocks.saveApiConfig.mock.calls.at(-1)?.[0] as {
+        llm_model: Record<string, string>;
+      };
+      expect(updated.llm_model.Deepseek).toBe("deepseek-reasoner");
+    });
+
+    fireEvent.change(screen.getByLabelText("服务商"), { target: { value: "ChatGPT" } });
+    expect(screen.getByRole("button", { name: "gpt-4o-mini" })).toBeDisabled();
+  });
+
   it("passes the recommended bundle kind and shows hardware info", async () => {
     renderPanel();
 
@@ -98,7 +167,7 @@ describe("ApiSetupPanel", () => {
     expect(mocks.downloadTtsBundle.mock.calls[0][0]).toEqual({ kind: "gptso" });
   });
 
-  it("uses API settings defaults for TTS provider, URL, and path after bundle download", async () => {
+  it("auto-saves TTS provider, URL, and path after bundle download and displays configured badge", async () => {
     mocks.getAppConfig.mockResolvedValue(
       appConfigForOnboarding({
         gpt_sovits_url: HTTPS_DEFAULT_TTS_SERVER_URL,
@@ -120,6 +189,61 @@ describe("ApiSetupPanel", () => {
     expect(saved.tts_provider).toBe("gpt-sovits");
     expect(saved.gpt_sovits_url).toBe(DEFAULT_TTS_SERVER_URL);
     expect(saved.gpt_sovits_api_path).toBe("/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro");
+    expect(await screen.findByText("已配置：GPT-SoVITS")).toBeInTheDocument();
+  });
+
+  it("preserves concurrently saved LLM settings when voice bundle download completes", async () => {
+    mocks.getAppConfig.mockResolvedValue(
+      appConfigForOnboarding({
+        llm_api_key: { Deepseek: "" },
+        llm_model: { Deepseek: "" },
+      }),
+    );
+
+    let resolveDownload: (value: { path: string; provider: string }) => void = () => {};
+    mocks.downloadTtsBundle.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDownload = resolve;
+        }),
+    );
+
+    renderPanel();
+    const apiKeyInput = await screen.findByLabelText("API Key");
+    const modelInput = screen.getByRole("combobox", { name: "模型 ID" });
+
+    const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
+    await waitFor(() => expect(downloadButton).toBeEnabled());
+    fireEvent.click(downloadButton);
+
+    fireEvent.change(apiKeyInput, { target: { value: "sk-concurrent" } });
+    fireEvent.change(modelInput, { target: { value: "deepseek-chat" } });
+    fireEvent.blur(modelInput);
+
+    await waitFor(() => {
+      expect(mocks.saveApiConfig).toHaveBeenCalledTimes(1);
+    });
+
+    resolveDownload({
+      path: "/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro",
+      provider: "gpt-sovits",
+    });
+
+    await waitFor(() => {
+      expect(mocks.saveApiConfig).toHaveBeenCalledTimes(2);
+    });
+    const combinedSave = mocks.saveApiConfig.mock.calls[1][0] as {
+      gpt_sovits_api_path: string;
+      llm_api_key: Record<string, string>;
+      llm_model: Record<string, string>;
+      tts_provider: string;
+    };
+    expect(combinedSave.llm_api_key.Deepseek).toBe("sk-concurrent");
+    expect(combinedSave.llm_model.Deepseek).toBe("deepseek-chat");
+    expect(combinedSave.tts_provider).toBe("gpt-sovits");
+    expect(combinedSave.gpt_sovits_api_path).toBe(
+      "/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro",
+    );
   });
 
   it("does not mark unconfigured LLM as done after downloading a voice bundle", async () => {
@@ -182,23 +306,7 @@ describe("ApiSetupPanel", () => {
     await waitFor(() => expect(mocks.saveApiConfig).toHaveBeenCalled());
   });
 
-  it("saves LLM config without TTS fields triggering validation errors", async () => {
-    renderPanel();
-    expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
-
-    const saveButton = screen.getByRole("button", { name: "仅保存" });
-    expect(saveButton).toBeEnabled();
-    fireEvent.click(saveButton);
-
-    await waitFor(() => {
-      expect(mocks.saveApiConfig).toHaveBeenCalled();
-    });
-
-    const saved = mocks.saveApiConfig.mock.calls[0][0] as Record<string, unknown>;
-    expect(saved.tts_provider || "").toBe("");
-  });
-
-  it("supports Ollama without an API key and uses provider-specific model placeholders", async () => {
+  it("supports Ollama without an API key, auto-fetches on switch, auto-saves, and runs connection test", async () => {
     const baseConfig = appConfigForOnboarding({ llm_api_key: {}, llm_model: {} });
     mocks.getAppConfig.mockResolvedValue({
       ...baseConfig,
@@ -207,6 +315,7 @@ describe("ApiSetupPanel", () => {
         llm: [...(baseConfig.adapter_catalog?.llm ?? []), { label: "Ollama", schema: {}, value: "Ollama" }],
       },
     });
+    mocks.fetchLlmModels.mockResolvedValue([{ id: "qwen2.5:7b", tags: ["text"] }]);
 
     renderPanel();
     const providerSelect = await screen.findByLabelText("服务商");
@@ -216,33 +325,16 @@ describe("ApiSetupPanel", () => {
     expect(screen.getByText("本地 Ollama 模型无需 API Key，留空即可。")).toBeInTheDocument();
     expect(screen.getByLabelText("模型 ID")).toHaveAttribute("placeholder", "qwen2.5:7b");
 
-    fireEvent.change(screen.getByLabelText("模型 ID"), { target: { value: "qwen2.5:7b" } });
-    const testAndSave = screen.getByRole("button", { name: "测试并保存" });
-    expect(testAndSave).toBeEnabled();
-    fireEvent.click(testAndSave);
+    await waitFor(() => expect(mocks.fetchLlmModels).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByLabelText("模型 ID")).toHaveValue("qwen2.5:7b"));
 
-    await waitFor(() => expect(mocks.testLlmConnection).toHaveBeenCalled());
+    const testConnection = screen.getByRole("button", { name: "连通检测" });
+    expect(testConnection).toBeEnabled();
+    fireEvent.click(testConnection);
+
     await waitFor(() => expect(mocks.saveApiConfig).toHaveBeenCalled());
-  });
-
-  it("fetches models into EditableModelSelect, allows manual input, and clears on provider switch", async () => {
-    mocks.fetchLlmModels.mockResolvedValue([
-      { id: "deepseek-chat", tags: ["text"] },
-      { id: "deepseek-reasoner", tags: ["text"] },
-    ]);
-
-    renderPanel();
-    await screen.findByLabelText("基础地址");
-
-    fireEvent.click(screen.getByRole("button", { name: "获取模型" }));
-    expect(await screen.findByText("已获取 2 个可用模型")).toBeInTheDocument();
-
-    const modelInput = screen.getByRole("combobox", { name: "模型 ID" });
-    fireEvent.change(modelInput, { target: { value: "custom-model-v1" } });
-    expect(modelInput).toHaveValue("custom-model-v1");
-
-    fireEvent.change(screen.getByLabelText("服务商"), { target: { value: "ChatGPT" } });
-    expect(screen.getByRole("button", { name: "gpt-4o-mini" })).toBeDisabled();
+    await waitFor(() => expect(mocks.testLlmConnection).toHaveBeenCalled());
+    expect(await screen.findAllByText("连通检测通过")).not.toHaveLength(0);
   });
 
   it("disables the download button while the recommendation is loading", async () => {
@@ -270,7 +362,7 @@ describe("ApiSetupPanel", () => {
     });
   });
 
-  it("collapses the voice download section with a likeness tip when Qwen3-TTS GGUF is already enabled and verified", async () => {
+  it("collapses the voice download section with a built-in badge when Qwen3-TTS GGUF is ready", async () => {
     mocks.getAppConfig.mockResolvedValue({
       ...appConfigForOnboarding({
         tts_provider: "qwen3-tts-gguf",
@@ -284,6 +376,7 @@ describe("ApiSetupPanel", () => {
     renderPanel();
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
 
+    expect(screen.getByText("已内置 Qwen3-TTS")).toBeInTheDocument();
     const voiceSummaryText = screen.getByText(/已内置开箱即用的 Qwen3-TTS 语音/);
     const detailsEl = voiceSummaryText.closest("details");
     expect(detailsEl).not.toBeNull();
@@ -303,6 +396,7 @@ describe("ApiSetupPanel", () => {
     renderPanel();
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
 
+    expect(screen.queryByText("已内置 Qwen3-TTS")).not.toBeInTheDocument();
     expect(screen.queryByText(/已内置开箱即用的 Qwen3-TTS 语音/)).not.toBeInTheDocument();
     const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
     const detailsEl = downloadButton.closest("details");

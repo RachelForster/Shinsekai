@@ -1,14 +1,8 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { DownloadCloud, RotateCcw } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { CheckCircle2, DownloadCloud, RotateCcw } from "lucide-react";
 
-import {
-  cancelTtsBundleDownload,
-  configQueryKey,
-  downloadTtsBundle,
-  getAppConfig,
-  saveApiConfig,
-} from "../../../entities/config/repository";
+import { cancelTtsBundleDownload, downloadTtsBundle } from "../../../entities/config/repository";
 import type { ApiConfig } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import type {
@@ -19,11 +13,10 @@ import type {
   TtsGpuInfo,
 } from "../../../shared/platform/types";
 import { AsyncButton, Button, Select, TaskProgress, useToast } from "../../../shared/ui";
-import { applyDownloadedTtsBundle, isTaskCancelledError, isTaskRunning } from "../../api-settings/apiSettingsUtils";
+import { isTaskCancelledError, isTaskRunning } from "../../api-settings/apiSettingsUtils";
 import { formatTtsBundleFailure } from "../../api-settings/controllers/apiSettingsValidation";
 import { OnboardingTaskPanel } from "../OnboardingPanelLayout";
-
-type AppConfigResult = Awaited<ReturnType<typeof getAppConfig>>;
+import { formatConfiguredTtsProviderLabel } from "../onboardingUtils";
 
 interface VoiceBundleCardProps {
   baseApiConfig: ApiConfig;
@@ -31,7 +24,7 @@ interface VoiceBundleCardProps {
   isBundledQwen3TtsReady: boolean;
   onBusyChange?: (busy: boolean) => void;
   onRetryRecommendation: () => void;
-  onTtsApplied?: (result: TtsBundleDownloadResult) => void;
+  onSaveTtsBundle: (result: TtsBundleDownloadResult) => Promise<ApiConfig>;
   recommendation?: TtsBundleRecommendation;
   recommendationError: boolean;
   recommendationLoading: boolean;
@@ -55,13 +48,12 @@ export function VoiceBundleCard({
   isBundledQwen3TtsReady,
   onBusyChange,
   onRetryRecommendation,
-  onTtsApplied,
+  onSaveTtsBundle,
   recommendation,
   recommendationError,
   recommendationLoading,
 }: VoiceBundleCardProps) {
   const { t } = useI18n();
-  const queryClient = useQueryClient();
   const { showToast } = useToast();
 
   const [selectedKind, setSelectedKind] = useState<TtsBundleKind>("genie");
@@ -70,7 +62,7 @@ export function VoiceBundleCard({
   const [ttsBundleTask, setTtsBundleTask] = useState<TaskSnapshot<TtsBundleDownloadResult> | null>(null);
 
   const saveTtsMutation = useMutation({
-    mutationFn: (nextConfig: ApiConfig) => saveApiConfig(nextConfig),
+    mutationFn: (result: TtsBundleDownloadResult) => onSaveTtsBundle(result),
     onError(error) {
       showToast({
         kind: "error",
@@ -78,10 +70,12 @@ export function VoiceBundleCard({
         title: t("onboarding.toastFailed"),
       });
     },
-    onSuccess(saved) {
-      queryClient.setQueryData<AppConfigResult>(configQueryKey, (current) =>
-        current ? { ...current, api_config: saved } : current,
-      );
+    onSuccess() {
+      showToast({
+        kind: "success",
+        message: t("onboarding.api.bundleDone"),
+        title: t("onboarding.api.voiceTitle"),
+      });
     },
   });
 
@@ -105,14 +99,7 @@ export function VoiceBundleCard({
     },
     onSuccess(result) {
       setBundleError(null);
-      const next = applyDownloadedTtsBundle(baseApiConfig, result);
-      onTtsApplied?.(result);
-      saveTtsMutation.mutate(next);
-      showToast({
-        kind: "success",
-        message: t("onboarding.api.bundleDone"),
-        title: t("onboarding.api.voiceTitle"),
-      });
+      saveTtsMutation.mutate(result);
     },
   });
 
@@ -164,6 +151,12 @@ export function VoiceBundleCard({
       )
     : [];
   const canCancel = downloadMutation.isPending && isTaskRunning(ttsBundleTask) && !ttsBundleTask?.cancelRequested;
+  const configuredVoiceProvider = formatConfiguredTtsProviderLabel(baseApiConfig);
+  const statusBadge = isBundledQwen3TtsReady
+    ? t("onboarding.api.voiceBundledBadge")
+    : configuredVoiceProvider
+      ? t("onboarding.api.voiceConfiguredBadge", { provider: configuredVoiceProvider })
+      : undefined;
 
   return (
     <OnboardingTaskPanel
@@ -171,11 +164,25 @@ export function VoiceBundleCard({
       description={t(
         isBundledQwen3TtsReady ? "onboarding.api.voiceBundledDescription" : "onboarding.api.voiceDescription",
       )}
+      statusBadge={statusBadge}
       title={t("onboarding.api.voiceTitle")}
     >
-      <p className="onboarding-card-intro">
-        {t(isBundledQwen3TtsReady ? "onboarding.api.voiceBundledHint" : "onboarding.api.bundleHint")}
-      </p>
+      {isBundledQwen3TtsReady ? (
+        <div className="onboarding-inline-status">
+          <CheckCircle2 aria-hidden size={15} />
+          <span>{t("onboarding.api.voiceBundledHint")}</span>
+        </div>
+      ) : (
+        <>
+          {configuredVoiceProvider ? (
+            <div className="onboarding-inline-status">
+              <CheckCircle2 aria-hidden size={15} />
+              <span>{t("onboarding.api.voiceConfiguredHint", { provider: configuredVoiceProvider })}</span>
+            </div>
+          ) : null}
+          <p className="onboarding-card-intro">{t("onboarding.api.bundleHint")}</p>
+        </>
+      )}
 
       <div className="onboarding-voice-meta" aria-live="polite">
         <div className="onboarding-voice-meta__row">

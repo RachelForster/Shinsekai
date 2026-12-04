@@ -14,7 +14,7 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.install": "インストール",
   "onboarding.actions.installed": "準備済み",
   "onboarding.actions.launch": "起動",
-  "onboarding.actions.next": "次のステップへ",
+  "onboarding.actions.next": "次へ",
   "onboarding.actions.openCharactersPage": "キャラクター管理で作る",
   "onboarding.actions.plugins": "プラグイン市場",
   "onboarding.actions.previous": "戻る",
@@ -28,6 +28,7 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.templates": "チャット管理",
   "onboarding.actions.test": "テスト",
   "onboarding.actions.testAndSave": "テストして保存",
+  "onboarding.actions.testConnection": "接続テスト",
   "onboarding.api.apiKey": "API Key",
   "onboarding.api.apiKeyOptionalOllama": "ローカルの Ollama モデルには API Key は不要です（空欄のままで可）。",
   "onboarding.api.baseUrl": "Base URL",
@@ -36,15 +37,23 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.api.bundleHint":
     "ダウンロード後の展開には時間がかかることがあります。進捗が完了するまでこのステップを開いたままにしてください。",
   "onboarding.api.connected": "接続テストに成功し、設定を保存しました",
+  "onboarding.api.connectionPassed": "接続テスト成功",
   "onboarding.api.description":
     "AI 会話モデルの接続を設定し、必要に応じてより原音に近いローカル音声パックをダウンロードできます。",
+  "onboarding.api.fetchingModels": "モデル一覧を自動取得中...",
   "onboarding.api.llmReadyStatus": "保存済み設定：{summary}",
-  "onboarding.api.llmSectionDesc": "プロバイダー・URL・キー・モデル ID を入力し、「テストして保存」を押してください。",
+  "onboarding.api.llmSectionDesc":
+    "API Key 入力後にフォーカスを外すとモデル一覧を自動取得し、設定が揃うと自動保存されます。「接続テスト」で疎通確認できます。",
   "onboarding.api.llmSectionTitle": "LLM 接続",
-  "onboarding.api.missingFieldsHint": "Base URL、API Key、モデル ID を入力してからテストまたは保存してください。",
-  "onboarding.api.missingFieldsHintNoKey": "Base URL とモデル ID を入力してからテストまたは保存してください。",
+  "onboarding.api.missingFieldsHint":
+    "Base URL、API Key、モデル ID を入力すると自動保存され、接続テストが可能になります。",
+  "onboarding.api.missingFieldsHintNoKey":
+    "Base URL とモデル ID を入力すると自動保存され、接続テストが可能になります。",
   "onboarding.api.model": "モデル ID",
   "onboarding.api.modelsEmpty": "利用可能なモデルが見つかりませんでした。モデル ID を手入力してください。",
+  "onboarding.api.modelsFetchFailed":
+    "モデル一覧の自動取得に失敗しました。モデル ID を手入力してください（{detail}）。",
+  "onboarding.api.modelsFetchFailedNoDetail": "モデル一覧の自動取得に失敗しました。モデル ID を手入力してください。",
   "onboarding.api.modelsFetched": "{count} 件のモデルを取得しました",
   "onboarding.api.provider": "プロバイダー",
   "onboarding.api.title": "API 設定",
@@ -54,10 +63,14 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.api.unsavedChangesWarning": "未保存の API 設定変更があります。保存せずにこのステップを離れますか？",
   "onboarding.api.unsavedWarning":
     "LLM 接続がまだ保存されていません。モデル設定がないと AI は応答できません。それでもスキップしますか？",
+  "onboarding.api.voiceBundledBadge": "Qwen3-TTS 内蔵",
   "onboarding.api.voiceBundledDescription":
     "内蔵 Qwen3-TTS 音声がすぐ使えます。より原音に近い声質にしたい場合は展開して Genie / GPT-SoVITS をダウンロードしてください。",
   "onboarding.api.voiceBundledHint":
     "内蔵のローカル Qwen3-TTS が既定で有効になっており、LLM 接続を設定すればすぐ発話できます。より原音に近い声質にしたい場合は下の Genie / GPT-SoVITS 音声パックをダウンロードしてください。",
+  "onboarding.api.voiceConfiguredBadge": "設定済み：{provider}",
+  "onboarding.api.voiceConfiguredHint":
+    "{provider} の音声設定を自動保存しました。このまま利用できます（別の音声パックを再ダウンロードすることも可能です）。",
   "onboarding.api.voiceDescription": "ローカル音声合成を使う場合は、展開して推奨音声パックをダウンロードしてください。",
   "onboarding.api.voiceTitle": "ローカル音声（任意）",
   "onboarding.backgrounds.description":

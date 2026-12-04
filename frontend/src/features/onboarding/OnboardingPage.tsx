@@ -54,6 +54,7 @@ export function OnboardingPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmBody, setConfirmBody] = useState("");
   const confirmResolver = useRef<((ok: boolean) => void) | null>(null);
+  const flushLlmSaveRef = useRef<(() => Promise<boolean>) | null>(null);
 
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
   const pluginsQuery = useQuery({ queryFn: listPlugins, queryKey: pluginsQueryKey });
@@ -198,7 +199,7 @@ export function OnboardingPage() {
       {
         accent: "accent" as const,
         badge: "required" as const,
-        content: <ApiSetupPanel onBusyChange={setApiBusy} onDirtyChange={setApiDirty} />,
+        content: <ApiSetupPanel flushSaveRef={flushLlmSaveRef} onBusyChange={setApiBusy} onDirtyChange={setApiDirty} />,
         icon: <Settings aria-hidden size={18} />,
         id: "api",
         status: llmReady && !apiDirty ? ("complete" as const) : ("pending" as const),
@@ -259,14 +260,15 @@ export function OnboardingPage() {
       <GuidedFlow
         activeId={activeStep}
         backLabel={t("onboarding.actions.previous")}
-        beforeNext={(stepId) => {
+        beforeNext={async (stepId) => {
           if (stepId === "api") {
-            if (!llmReady) {
+            const flushed = await flushLlmSaveRef.current?.();
+            const latestApiConfig =
+              queryClient.getQueryData<Awaited<ReturnType<typeof getAppConfig>>>(configQueryKey)?.api_config;
+            if (!(flushed || isPersistedLlmConfigured(latestApiConfig))) {
               return showConfirm(t("onboarding.api.unsavedWarning"));
             }
-            if (apiDirty) {
-              return showConfirm(t("onboarding.api.unsavedChangesWarning"));
-            }
+            return true;
           }
           if (stepId === "characters" && !charactersReady) {
             return showConfirm(t("onboarding.characters.missingWarning"));
@@ -274,7 +276,19 @@ export function OnboardingPage() {
           return true;
         }}
         beforeStepChange={(currentStepId) => {
-          if ((currentStepId === "api" && apiBusy) || (currentStepId === "plugins" && pluginsBusy)) {
+          if (currentStepId === "api") {
+            if (apiDirty) {
+              return (async () => {
+                await flushLlmSaveRef.current?.();
+                return apiBusy ? showConfirm(t("onboarding.common.taskInProgressWarning")) : true;
+              })();
+            }
+            if (apiBusy) {
+              return showConfirm(t("onboarding.common.taskInProgressWarning"));
+            }
+            return true;
+          }
+          if (currentStepId === "plugins" && pluginsBusy) {
             return showConfirm(t("onboarding.common.taskInProgressWarning"));
           }
           return true;

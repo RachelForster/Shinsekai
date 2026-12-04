@@ -228,7 +228,7 @@ describe("onboarding flow", () => {
     expect(within(within(stepNavigation).getByRole("button", { name: /^Ready\b/ })).queryByText("Required")).toBeNull();
 
     // Step 1 -> Step 2 warns when LLM is unconfigured
-    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     const apiDialog = await screen.findByRole("dialog", { name: "Confirm" });
     expect(apiDialog).toHaveTextContent("LLM connection is not saved yet");
     fireEvent.click(within(apiDialog).getByRole("button", { name: "Confirm" }));
@@ -236,14 +236,14 @@ describe("onboarding flow", () => {
     // Step 2 (optional) advances directly without confirmation modal
     expect(await screen.findByRole("heading", { name: "Common plugins" })).toBeInTheDocument();
     expect(screen.queryByText(/Doki Chat/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.queryByRole("dialog", { name: "Confirm" })).not.toBeInTheDocument();
 
     // Step 3 filters out built-in __self__ persona: not marked Done and warns when 0 AI characters exist
     expect(await screen.findByRole("heading", { name: "Characters" })).toBeInTheDocument();
     expect(screen.queryByText("Done")).not.toBeInTheDocument();
     expect(screen.getByText("No AI characters yet.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     const charDialog = await screen.findByRole("dialog", { name: "Confirm" });
     expect(charDialog).toHaveTextContent("haven't imported or created any AI characters");
@@ -251,7 +251,7 @@ describe("onboarding flow", () => {
 
     // Step 4 (optional) advances directly to Step 5
     expect(await screen.findByRole("heading", { name: "Backgrounds" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 5 shows accurate incomplete checklist and single finish button
     expect(await screen.findByText("A few required steps are still pending")).toBeInTheDocument();
@@ -288,13 +288,30 @@ describe("onboarding flow", () => {
     renderWithProviders(<OnboardingPage />);
 
     expect(await screen.findByText("Saved configuration: Deepseek · deepseek-chat")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.queryByRole("dialog", { name: "Confirm" })).not.toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Common plugins" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^Ready\b/ }));
     expect(await screen.findByText("Setup complete. Time to chat.")).toBeInTheDocument();
     expect(screen.getByText("1 AI character(s) ready: Nanami")).toBeInTheDocument();
+  });
+
+  it("flushes auto-save when clicking Next immediately after entering a complete LLM config", async () => {
+    renderWithProviders(<OnboardingPage />);
+
+    const apiKeyInput = await screen.findByLabelText("API key");
+    const modelInput = screen.getByRole("combobox", { name: "Model ID" });
+    fireEvent.change(apiKeyInput, { target: { value: "sk-auto-next" } });
+    fireEvent.change(modelInput, { target: { value: "deepseek-chat" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await waitFor(() => {
+      expect(mocks.saveApiConfig).toHaveBeenCalled();
+    });
+    expect(await screen.findByRole("heading", { name: "Common plugins" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Confirm" })).not.toBeInTheDocument();
   });
 
   it("installs Heartbeat and Browser plugins without Doki Chat and prevents re-selecting installed plugins", async () => {

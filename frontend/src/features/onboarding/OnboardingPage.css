@@ -153,10 +153,25 @@
   white-space: normal;
 }
 
+.onboarding-task-panel__summary-end {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .onboarding-task-panel__chevron {
   flex: 0 0 auto;
   color: var(--color-text-muted);
   transition: transform 150ms ease;
+}
+
+.onboarding-llm-status-group {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .onboarding-task-panel[open] .onboarding-task-panel__chevron {
@@ -194,7 +209,8 @@
   gap: var(--space-2);
 }
 
-.onboarding-field {
+.onboarding-field,
+.onboarding-field__control {
   display: grid;
   min-width: 0;
   gap: var(--space-1);
@@ -209,6 +225,7 @@
 
 .onboarding-field__help,
 .onboarding-field__muted-help,
+.onboarding-field__error-help,
 .onboarding-field-hint {
   margin: 0;
   font-size: 12px;
@@ -222,6 +239,10 @@
 .onboarding-field__muted-help,
 .onboarding-field-hint {
   color: var(--color-text-muted);
+}
+
+.onboarding-field__error-help {
+  color: var(--color-danger);
 }
 
 .onboarding-card-intro {

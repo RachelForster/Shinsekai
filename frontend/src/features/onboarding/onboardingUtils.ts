@@ -2,7 +2,7 @@ import type { ApiConfig, Character } from "../../entities/config/types";
 import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/types";
 import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
 import { isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
-import { normalizeProviderBaseUrls } from "../api-settings/apiSettingsUtils";
+import { normalizeProviderBaseUrls, normalizeTtsProvider } from "../api-settings/apiSettingsUtils";
 
 export type OnboardingStepId = "api" | "plugins" | "characters" | "backgrounds" | "complete";
 export type PluginPresetId = "heartbeat" | "browser";
@@ -79,6 +79,73 @@ export function formatPersistedLlmSummary(apiConfig: ApiConfig | undefined): str
   const provider = normalized.llm_provider.trim();
   const model = activeProviderValue(normalized.llm_model, provider).trim();
   return `${provider} · ${model}`;
+}
+
+export function llmConfigKey(config: ApiConfig | null | undefined): string {
+  if (!config) {
+    return "";
+  }
+  const provider = (config.llm_provider || "").trim();
+  return JSON.stringify([
+    provider,
+    (config.llm_base_url ?? "").trim(),
+    activeProviderValue(config.llm_api_key, provider),
+    activeProviderValue(config.llm_model, provider).trim(),
+  ]);
+}
+
+export function llmAutoFetchKey(
+  config: Pick<ApiConfig, "llm_provider" | "llm_base_url" | "llm_api_key"> | null | undefined,
+): string {
+  if (!config) {
+    return "";
+  }
+  const provider = (config.llm_provider || "").trim();
+  return JSON.stringify([
+    provider,
+    (config.llm_base_url ?? "").trim(),
+    activeProviderValue(config.llm_api_key, provider).trim(),
+  ]);
+}
+
+export function mergeLlmFieldsIntoConfig(base: ApiConfig, draft: ApiConfig): ApiConfig {
+  const provider = (draft.llm_provider || "").trim() || base.llm_provider;
+  const baseUrl = (draft.llm_base_url ?? "").trim();
+  const baseUrls = { ...(base.llm_base_urls ?? {}), ...(draft.llm_base_urls ?? {}) };
+  if (provider && baseUrl) {
+    baseUrls[provider] = baseUrl;
+  }
+  return {
+    ...base,
+    llm_api_key: { ...(base.llm_api_key ?? {}), ...(draft.llm_api_key ?? {}) },
+    llm_base_url: baseUrl,
+    llm_base_urls: baseUrls,
+    llm_model: { ...(base.llm_model ?? {}), ...(draft.llm_model ?? {}) },
+    llm_provider: provider,
+  };
+}
+
+export function formatConfiguredTtsProviderLabel(apiConfig: ApiConfig | null | undefined): string | null {
+  const rawProvider = String(apiConfig?.tts_provider ?? "").trim();
+  if (!rawProvider) {
+    return null;
+  }
+  const normalized = normalizeTtsProvider(rawProvider);
+  if (normalized === "none" || normalized === "qwen3-tts-gguf") {
+    return null;
+  }
+  if (normalized === "genie-tts" || normalized === "gpt-sovits" || normalized === "index-tts") {
+    if (!String(apiConfig?.gpt_sovits_api_path ?? "").trim()) {
+      return null;
+    }
+    if (normalized === "genie-tts") return "Genie TTS";
+    if (normalized === "gpt-sovits") return "GPT-SoVITS";
+    return "IndexTTS";
+  }
+  if (normalized === "kaggle-gpt-sovits") {
+    return String(apiConfig?.gpt_sovits_url ?? "").trim() ? "Kaggle GPT-SoVITS" : null;
+  }
+  return null;
 }
 
 export function getAiCharacters(characters: readonly Character[]): Character[] {
