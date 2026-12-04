@@ -1,0 +1,379 @@
+name: Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag (e.g. v2.7.0-rc.1 or v2.7.0). Leave empty for build-only artifact."
+        required: false
+        default: ""
+        type: string
+      publish_release:
+        description: "Attach APK to the matching GitHub Release when release_tag is set"
+        required: false
+        default: true
+        type: boolean
+      prerelease:
+        description: "Mark a newly created GitHub Release as a prerelease"
+        required: false
+        default: true
+        type: boolean
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Resolve Android release plan
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      publish_release: ${{ steps.plan.outputs.publish_release }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      make_latest: ${{ steps.plan.outputs.make_latest }}
+      signing_mode: ${{ steps.plan.outputs.signing_mode }}
+      notes_path: ${{ steps.plan.outputs.notes_path }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve Android release plan
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF: ${{ github.ref }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          HAS_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: python3 scripts/android/plan_release.py
+
+  build:
+    needs: plan
+    name: Build Android arm64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;27.2.12479018
+
+      - name: Export Android SDK, NDK, and Python paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          NDK_ROOT="${SDK_ROOT}/ndk/27.2.12479018"
+          if [[ ! -d "${NDK_ROOT}" ]]; then
+            NDK_ROOT="$(find "${SDK_ROOT}/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          fi
+          if [[ -z "${NDK_ROOT}" || ! -d "${NDK_ROOT}" ]]; then
+            echo "Android NDK not found under ${SDK_ROOT}/ndk" >&2
+            exit 1
+          fi
+          PYTHON_BIN="$(command -v python3)"
+          {
+            echo "ANDROID_HOME=${SDK_ROOT}"
+            echo "ANDROID_SDK_ROOT=${SDK_ROOT}"
+            echo "NDK_HOME=${NDK_ROOT}"
+            echo "ANDROID_NDK_HOME=${NDK_ROOT}"
+            echo "ANDROID_NDK_ROOT=${NDK_ROOT}"
+            echo "CHAQUOPY_BUILD_PYTHON=${PYTHON_BIN}"
+          } >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri -> target
+          shared-key: android-arm64
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Android Python wheels
+        id: android-wheels-cache
+        uses: actions/cache@v4
+        with:
+          path: wheels/android/arm64-v8a
+          key: android-wheels-arm64-v8a-py313-${{ hashFiles('scripts/build_android_wheels.py') }}
+
+      - name: Build Android arm64 Python wheels
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pydantic_wheels=(wheels/android/arm64-v8a/pydantic_core-2.27.1-*-android_24_arm64_v8a.whl)
+          jiter_wheels=(wheels/android/arm64-v8a/jiter-0.15.0-*-android_24_arm64_v8a.whl)
+          if [[ "${#pydantic_wheels[@]}" -eq 0 || "${#jiter_wheels[@]}" -eq 0 ]]; then
+            python3 -m pip install --upgrade pip -q
+            python3 -m pip install "maturin>=1.7,<2" -q
+            python3 scripts/build_android_wheels.py \
+              --build-python "$CHAQUOPY_BUILD_PYTHON" \
+              --maturin "$(command -v maturin)" \
+              --ndk-dir "$NDK_HOME" \
+              --skip-existing
+          fi
+          pydantic_wheels=(wheels/android/arm64-v8a/pydantic_core-2.27.1-*-android_24_arm64_v8a.whl)
+          jiter_wheels=(wheels/android/arm64-v8a/jiter-0.15.0-*-android_24_arm64_v8a.whl)
+          if [[ "${#pydantic_wheels[@]}" -eq 0 || "${#jiter_wheels[@]}" -eq 0 ]]; then
+            echo "Expected Android arm64 wheels were not produced." >&2
+            exit 1
+          fi
+          ls -lh wheels/android/arm64-v8a
+
+      - name: Prepare Tauri Android project
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm prepare:android
+          pnpm prepare:android --verify
+
+      - name: Configure Android release signing
+        if: needs.plan.outputs.signing_mode == 'release'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/shinsekai-release.keystore"
+          PROPS_PATH="frontend/src-tauri/gen/android/keystore.properties"
+          python3 - <<'PY' "$KEYSTORE_PATH" "$PROPS_PATH"
+          import base64
+          import os
+          import sys
+          from pathlib import Path
+
+          keystore_path = Path(sys.argv[1])
+          props_path = Path(sys.argv[2])
+
+          raw_b64 = "".join(os.environ["ANDROID_KEYSTORE_BASE64"].split())
+          keystore_path.write_bytes(base64.b64decode(raw_b64, validate=True))
+          os.chmod(keystore_path, 0o600)
+
+          def escape_prop(val: str) -> str:
+              out: list[str] = []
+              for idx, ch in enumerate(val):
+                  if ch == "\\":
+                      out.append("\\\\")
+                  elif ch == "\n":
+                      out.append("\\n")
+                  elif ch == "\r":
+                      out.append("\\r")
+                  elif ch == "\t":
+                      out.append("\\t")
+                  elif ch == " " and idx == 0:
+                      out.append("\\ ")
+                  elif ch in ("=", ":", "#", "!"):
+                      out.append(f"\\{ch}")
+                  else:
+                      out.append(ch)
+              return "".join(out)
+
+          lines = [
+              f"storeFile={escape_prop(str(keystore_path))}",
+              f"storePassword={escape_prop(os.environ['ANDROID_KEYSTORE_PASSWORD'])}",
+              f"keyAlias={escape_prop(os.environ['ANDROID_KEY_ALIAS'])}",
+              f"keyPassword={escape_prop(os.environ['ANDROID_KEY_PASSWORD'])}",
+          ]
+          props_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          os.chmod(props_path, 0o600)
+          PY
+
+      - name: Configure Android fallback testkey signing
+        if: needs.plan.outputs.signing_mode == 'fallback'
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/shinsekai-testkey.keystore"
+          PROPS_PATH="frontend/src-tauri/gen/android/keystore.properties"
+          rm -f "$KEYSTORE_PATH"
+          keytool -genkeypair \
+            -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 3650 \
+            -alias shinsekai-test \
+            -storepass shinsekai-test-pass \
+            -keypass shinsekai-test-pass \
+            -dname "CN=Shinsekai CI Testkey, OU=Engineering, O=Shinsekai, L=Unknown, ST=Unknown, C=US"
+          chmod 600 "$KEYSTORE_PATH"
+          printf 'storeFile=%s\nstorePassword=shinsekai-test-pass\nkeyAlias=shinsekai-test\nkeyPassword=shinsekai-test-pass\n' "$KEYSTORE_PATH" > "$PROPS_PATH"
+          chmod 600 "$PROPS_PATH"
+
+      - name: Build Android release APK
+        working-directory: frontend
+        shell: bash
+        env:
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: pnpm tauri android build --ci --apk --target aarch64 --split-per-abi
+
+      - name: Collect, verify, and checksum release APK
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          SIGNING_MODE: ${{ needs.plan.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+          APK_PATH="frontend/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release.apk"
+          if [[ ! -f "${APK_PATH}" ]]; then
+            echo "Expected signed release APK not found at ${APK_PATH}" >&2
+            find frontend/src-tauri/gen/android/app/build/outputs/apk -maxdepth 4 -print || true
+            exit 1
+          fi
+          APKSIGNER_BIN="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
+          if [[ ! -f "${APKSIGNER_BIN}" ]]; then
+            APKSIGNER_BIN="$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
+          fi
+          if [[ -z "${APKSIGNER_BIN}" || ! -f "${APKSIGNER_BIN}" ]]; then
+            echo "apksigner not found under ${ANDROID_HOME}/build-tools" >&2
+            exit 1
+          fi
+          python3 scripts/android/verify_apk.py \
+            --apk "${APK_PATH}" \
+            --require-signed \
+            --apksigner "${APKSIGNER_BIN}"
+
+          rm -rf release-assets
+          mkdir -p release-assets
+          if [[ "${SIGNING_MODE}" == "release" ]]; then
+            ASSET_NAME="Shinsekai-${VERSION}_android-arm64.apk"
+          else
+            ASSET_NAME="Shinsekai-${VERSION}_android-arm64-testkey.apk"
+          fi
+          cp "${APK_PATH}" "release-assets/${ASSET_NAME}"
+          (cd release-assets && sha256sum "${ASSET_NAME}" > "${ASSET_NAME}.sha256")
+          ls -lh release-assets
+
+          {
+            echo "## Android APK Build"
+            echo ""
+            echo "- Version: \`${VERSION}\`"
+            echo "- Asset: \`${ASSET_NAME}\`"
+            echo "- Signing mode: \`${SIGNING_MODE}\`"
+            if [[ "${SIGNING_MODE}" == "fallback" ]]; then
+              echo "- Note: Signed with an ephemeral testkey because \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\`, and \`ANDROID_KEY_PASSWORD\` were not configured."
+            fi
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary signing files
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/shinsekai-release.keystore" \
+                "$RUNNER_TEMP/shinsekai-testkey.keystore" \
+                "frontend/src-tauri/gen/android/keystore.properties"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinsekai-android-arm64
+          path: release-assets/*
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish Android APK to GitHub Release
+        if: needs.plan.outputs.publish_release == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          IS_PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          MAKE_LATEST: ${{ needs.plan.outputs.make_latest }}
+          SIGNING_MODE: ${{ needs.plan.outputs.signing_mode }}
+          NOTES_PATH: ${{ needs.plan.outputs.notes_path }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+          else
+            create_args=(
+              "${RELEASE_TAG}"
+              release-assets/*
+              --target "${GITHUB_SHA}"
+              --title "${RELEASE_TAG}"
+            )
+            if [[ -n "${NOTES_PATH}" && -s "${NOTES_PATH}" ]]; then
+              create_args+=(--notes-file "${NOTES_PATH}")
+            else
+              create_args+=(--generate-notes)
+            fi
+            if [[ "${IS_PRERELEASE}" == "true" ]]; then
+              create_args+=(--prerelease)
+            elif [[ "${MAKE_LATEST}" == "true" ]]; then
+              create_args+=(--latest)
+            else
+              create_args+=(--latest=false)
+            fi
+            if ! gh release create "${create_args[@]}"; then
+              if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+                gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+              else
+                exit 1
+              fi
+            fi
+          fi
+
+          if [[ "${SIGNING_MODE}" == "release" ]]; then
+            for stale in \
+              "Shinsekai-${VERSION}_android-arm64-testkey.apk" \
+              "Shinsekai-${VERSION}_android-arm64-testkey.apk.sha256"
+            do
+              if gh release view "${RELEASE_TAG}" --json assets --jq ".assets[].name" | grep -Fxq "${stale}"; then
+                gh release delete-asset "${RELEASE_TAG}" "${stale}" --yes
+              fi
+            done
+          fi

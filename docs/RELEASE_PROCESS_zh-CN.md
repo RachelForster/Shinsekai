@@ -265,3 +265,61 @@ git push origin v2.1.0
 | Variable | `MODELSCOPE_PORTABLE_REPO_ID` | 魔搭目标仓库（如 `owner/shinsekai-portable`） |
 | Variable | `MODELSCOPE_PORTABLE_REPO_TYPE` | 可选，魔搭仓库类型：`model`（默认）或 `dataset` |
 | Variable | `SHINSEKAI_LLAMA_CPP_TAG` | 可选，覆盖默认拉取的 `ggml-org/llama.cpp` 发布标签（默认 `b12669`） |
+
+## 10. Android APK 构建与发布（`android-release.yml`）
+
+Android 端基于 Tauri v2 + Chaquopy（Python 3.13）构建内嵌 Python 桥接的 `arm64-v8a` 安装包，由独立工作流 `.github/workflows/android-release.yml` 完成交叉编译原生 Python wheels、应用 Android 工程覆盖层、签名与发布挂载，避免阻塞桌面端 `release.yml` 的 `latest.json` 更新清单生成。
+
+### 触发方式
+
+- **Tag 自动触发（`push: tags: ["v*"]`）**：与桌面版 `release.yml` 并行触发，编译并校验 `arm64-v8a` APK 后自动上传到同一 `v*` GitHub Release（`gh release upload --clobber`；若对应 Release 尚未创建则会先行创建）。
+- **手动触发（`workflow_dispatch`）**：
+  - 留空 `release_tag` 或关闭 `publish_release`：仅构建并上传到 GitHub Actions Artifacts（`shinsekai-android-arm64`），不改动 GitHub Release；
+  - 填写 `release_tag`（如 `v2.7.0-rc.1` 或 `v2.7.0`）且开启 `publish_release`：在校验版本一致性后同步上传到对应 GitHub Release。
+
+### 产物命名与架构说明
+
+- 目标 ABI：当前默认构建 `arm64-v8a`（对应预编译 `pydantic-core` 与 `jiter` Android arm64 wheels）。
+- 正式签名产物：`Shinsekai-<version>_android-arm64.apk` 与 `Shinsekai-<version>_android-arm64.apk.sha256`。
+- 测试密钥兜底产物（未配置签名密钥的 RC / 手动构建）：`Shinsekai-<version>_android-arm64-testkey.apk` 与对应 `.sha256`（当后续正式发布使用发布密钥重发同一 tag 时，工作流会自动清理旧 `-testkey.apk` 资产）。
+
+### 签名密钥配置（GitHub Repository Secrets）
+
+在仓库 `Settings -> Secrets and variables -> Actions` 中配置以下 4 个 Secret：
+
+| 类型 | 名称 | 说明 |
+| --- | --- | --- |
+| Secret | `ANDROID_KEYSTORE_BASE64` | PKCS12 / JKS 签名密钥库的 Base64 编码字符串 |
+| Secret | `ANDROID_KEYSTORE_PASSWORD` | Keystore 仓库密码 |
+| Secret | `ANDROID_KEY_ALIAS` | 签名密钥别名（Alias） |
+| Secret | `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
+
+- **正式版强制校验**：非 `-rc.` 的正式 release（`prerelease = false`）必须完整配置以上 4 个 Secret，否则 `plan` 阶段直接失败拦截；若只配置了部分 Secret 也会立即报错。
+- **RC / 手动测试兜底**：当 4 个 Secret 均未配置且当前为 prerelease 或纯产物构建时，CI 会自动通过 `keytool` 生成临时 testkey 签名（并在产物名中标注 `-testkey.apk`），确保测试 APK 可直接安装验证。
+
+生成并编码发布 Keystore 的示例命令：
+
+```bash
+keytool -genkeypair -v -keystore shinsekai-release.keystore \
+  -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias shinsekai
+# Linux/macOS 编码：base64 -w 0 shinsekai-release.keystore
+# Windows PowerShell 编码：[Convert]::ToBase64String([IO.File]::ReadAllBytes("shinsekai-release.keystore"))
+```
+
+### 本地构建准备
+
+仓库通过 `frontend/src-tauri/android/` 维护受版本控制的 Android 工程覆盖层（`build.gradle.kts`、`app/build.gradle.kts`、`MainActivity.kt`、`AndroidManifest.xml`、R8 keep 规则与网络配置），`frontend/src-tauri/gen/` 仍保持 gitignore：
+
+```bash
+# 1. 交叉编译 Chaquopy Python 3.13 所需的 arm64-v8a wheels（需要 Android NDK、Rust aarch64-linux-android 与 maturin）
+python scripts/build_android_wheels.py --skip-existing
+
+# 2. 初始化（如尚未生成 gen/android）并应用版本化覆盖层与 Android 图标
+cd frontend
+pnpm prepare:android
+pnpm prepare:android --verify
+
+# 3. 构建 arm64 Release APK
+pnpm tauri android build --ci --apk --target aarch64 --split-per-abi
+```
