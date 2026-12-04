@@ -9,6 +9,7 @@ import { perceptionEnMessages } from "./en/perception";
 import { platformEnMessages } from "./en/platform";
 import { pluginsEnMessages } from "./en/plugins";
 import { relationEnMessages } from "./en/relation";
+import { remoteEnMessages } from "./en/remote";
 import { settingsEnMessages } from "./en/settings";
 import { shellEnMessages } from "./en/shell";
 import { spritesEnMessages } from "./en/sprites";
@@ -33,6 +34,7 @@ export const enMessageSlices = {
   onboarding: onboardingEnMessages,
   operations: operationsEnMessages,
   platform: platformEnMessages,
+  remote: remoteEnMessages,
 };
 
 export const enMessages: Record<MessageKey, string> = {
@@ -52,4 +54,5 @@ export const enMessages: Record<MessageKey, string> = {
   ...onboardingEnMessages,
   ...operationsEnMessages,
   ...platformEnMessages,
+  ...remoteEnMessages,
 };

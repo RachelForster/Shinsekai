@@ -466,6 +466,7 @@ export interface ChatCommandResult extends ChatSnapshot {
   clipboardText?: string;
   downloadUrl?: string;
   openedPath?: string;
+  queued?: boolean;
 }
 
 export type ChatTransportState = "connected" | "connecting" | "polling" | "reconnecting";

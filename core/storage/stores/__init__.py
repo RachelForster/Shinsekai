@@ -9,6 +9,7 @@ from core.storage.stores.media_stores import (
     SqliteBackgroundCatalog,
     SqliteEffectCatalog,
 )
+from core.storage.stores.paired_device_store import YamlPairedDeviceStore
 from core.storage.stores.reminder_store import UnifiedReminderStore
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "SqliteEffectCatalog",
     "SqliteKnowledgeBindingStore",
     "UnifiedReminderStore",
+    "YamlPairedDeviceStore",
 ]

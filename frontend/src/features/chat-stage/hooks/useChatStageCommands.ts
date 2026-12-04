@@ -60,7 +60,7 @@ export function useChatStageCommands({
           "send-message",
           "submit-option",
         ].includes(command.type);
-        if (command.type !== "copy-history" && !commandAppliedByEventStream) {
+        if (!snapshot.queued && command.type !== "copy-history" && !commandAppliedByEventStream) {
           dispatch({ snapshot, type: "hydrate", receivedAt: performance.now() });
         }
         if (command.type === "copy-history") {

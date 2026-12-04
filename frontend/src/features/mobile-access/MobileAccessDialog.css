@@ -81,3 +81,36 @@
   color: var(--color-text-secondary);
   line-height: 1.55;
 }
+
+.mobile-access-dialog__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mobile-access-dialog__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.mobile-access-dialog__tab[data-active="true"] {
+  border-color: var(--color-accent-border);
+  background: rgba(91, 141, 239, 0.14);
+  color: var(--color-accent-primary);
+  font-weight: 600;
+}
+
+.mobile-access-dialog__p2p {
+  width: 100%;
+}

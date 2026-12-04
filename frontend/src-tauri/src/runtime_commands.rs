@@ -284,25 +284,21 @@ fn start_runtime_candidate_for_state(
 
     let mut result = Err("failed to start Shinsekai Python bridge".to_string());
     for attempt in 0..2 {
-        result = runtime::find_install_dir_python_runtime_for_app(
-            &state.source_root,
-            &state.app_root,
-        )
-        .map_err(|error| error.to_string())
-        .and_then(|runtime| {
-            restart_debug_log(format!(
+        result =
+            runtime::find_install_dir_python_runtime_for_app(&state.source_root, &state.app_root)
+                .map_err(|error| error.to_string())
+                .and_then(|runtime| {
+                    restart_debug_log(format!(
                 "start_runtime_candidate launching bridge attempt={} runtime={} candidate_id={}",
                 attempt + 1,
                 runtime.description,
                 runtime.candidate_id.as_deref().unwrap_or("")
             ));
-            start_bridge_for_state(state, runtime).map_err(|error| error.to_string())
-        });
+                    start_bridge_for_state(state, runtime).map_err(|error| error.to_string())
+                });
         match &result {
             Ok(()) => break,
-            Err(message)
-                if attempt == 0 && message.contains("exited before startup completed") =>
-            {
+            Err(message) if attempt == 0 && message.contains("exited before startup completed") => {
                 restart_debug_log(format!(
                     "start_runtime_candidate retrying transient early exit error={message}"
                 ));
@@ -319,6 +315,9 @@ fn start_runtime_candidate_for_state(
             restart_debug_log("start_runtime_candidate ready");
             emit_runtime_progress(app, "ready", None, None, Some("Runtime is ready"));
             state.set_runtime(DesktopRuntimePhase::Ready { view: Some(view) });
+            tauri::async_runtime::spawn(crate::p2p::commands::auto_start_host_if_enabled(
+                app.clone(),
+            ));
             Ok(state.runtime_view())
         }
         Err(message) => {

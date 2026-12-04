@@ -1,0 +1,139 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { P2pPairingPanel } from "../../../features/mobile-access/P2pPairingPanel";
+import { I18nProvider } from "../../../shared/i18n";
+import type { RemoteAccessConfigDto, RemoteDeviceListDto } from "../../../shared/platform/types";
+import { ToastProvider } from "../../../shared/ui";
+
+const mockGetConfig = vi.fn<() => Promise<RemoteAccessConfigDto>>();
+const mockSaveConfig = vi.fn<(patch: Record<string, unknown>) => Promise<RemoteAccessConfigDto>>();
+const mockListDevices = vi.fn<() => Promise<RemoteDeviceListDto>>();
+const mockDeleteDevice = vi.fn<(id: string) => Promise<{ deleted: boolean }>>();
+const mockRenderPairingQr = vi.fn<(uri: string) => Promise<{ uri: string; qrCodeDataUrl: string }>>();
+
+const mockGetP2pHostStatus = vi.fn();
+const mockSyncP2pHostConfig = vi.fn();
+const mockCreateP2pPairingQr = vi.fn();
+const mockRevokeP2pDevice = vi.fn();
+
+vi.mock("../../../shared/platform/platform", () => ({
+  getPlatform: () => ({
+    remote: {
+      getConfig: mockGetConfig,
+      saveConfig: mockSaveConfig,
+      listDevices: mockListDevices,
+      revokeDevice: vi.fn(),
+      deleteDevice: mockDeleteDevice,
+      renderPairingQr: mockRenderPairingQr,
+    },
+  }),
+}));
+
+vi.mock("../../../shared/desktop/p2pApi", () => ({
+  isTauriP2pAvailable: () => true,
+  getP2pHostStatus: () => mockGetP2pHostStatus(),
+  syncP2pHostConfig: () => mockSyncP2pHostConfig(),
+  createP2pPairingQr: (ttl?: number) => mockCreateP2pPairingQr(ttl),
+  revokeP2pDevice: (id: string) => mockRevokeP2pDevice(id),
+  parseP2pCommandError: (err: unknown) => ({
+    message: err instanceof Error ? err.message : String(err),
+  }),
+}));
+
+function renderPanel() {
+  return render(
+    <I18nProvider language="en">
+      <ToastProvider>
+        <P2pPairingPanel />
+      </ToastProvider>
+    </I18nProvider>,
+  );
+}
+
+describe("P2pPairingPanel", () => {
+  const baseConfig: RemoteAccessConfigDto = {
+    enabled: true,
+    deviceName: "Home PC",
+    bootstrapUrl: "",
+    customRelayEnabled: false,
+    customRelayUrl: "",
+    customRelayQuicPort: 7842,
+    defaultRelayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+    defaultRelayQuicPort: 7842,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetConfig.mockResolvedValue(baseConfig);
+    mockSaveConfig.mockImplementation(async (patch) => ({ ...baseConfig, ...patch }));
+    mockListDevices.mockResolvedValue({
+      devices: [
+        {
+          endpointId: "mobile-peer-1234567890",
+          deviceName: "Pixel 9",
+          pairedAt: 1700000000,
+          lastSeenAt: 1700001000,
+          revoked: false,
+        },
+      ],
+      activeEndpointIds: ["mobile-peer-1234567890"],
+    });
+    mockGetP2pHostStatus.mockResolvedValue({
+      running: true,
+      endpointId: "pc-endpoint-1234567890",
+      relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+      relaySource: "builtin",
+      connectedPeers: 1,
+      allowedDeviceCount: 1,
+      pcName: "Home PC",
+    });
+    mockSyncP2pHostConfig.mockResolvedValue({
+      running: false,
+      endpointId: "pc-endpoint-1234567890",
+      relayUrl: null,
+      relaySource: null,
+      connectedPeers: 0,
+      allowedDeviceCount: 1,
+      pcName: "Home PC",
+    });
+    mockCreateP2pPairingQr.mockResolvedValue({
+      uri: "shinsekai://pair?v=1&eid=pc-endpoint-1234567890&relay=https%3A%2F%2Fwww.dreemurr.com.cn%2Fshinsekai%2Fservice%2F&code=654321&exp=1999999999",
+      pairCode: "654321",
+      endpointId: "pc-endpoint-1234567890",
+      relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+      expiresAt: Math.floor(Date.now() / 1000) + 300,
+      lanHint: "192.168.1.5:8787",
+      pcName: "Home PC",
+    });
+    mockRenderPairingQr.mockResolvedValue({
+      uri: "shinsekai://pair?v=1&eid=pc-endpoint-1234567890",
+      qrCodeDataUrl: "data:image/png;base64,ZmFrZQ==",
+    });
+    mockRevokeP2pDevice.mockResolvedValue(undefined);
+    mockDeleteDevice.mockResolvedValue({ deleted: true });
+  });
+
+  it("renders status, paired devices, generates QR, and handles revoke/delete/toggle", async () => {
+    renderPanel();
+
+    await waitFor(() => expect(screen.getByText("Pixel 9")).toBeInTheDocument());
+    expect(screen.getByText("Running")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate Pairing QR" }));
+    await waitFor(() => expect(screen.getByText("654321")).toBeInTheDocument());
+    expect(mockCreateP2pPairingQr).toHaveBeenCalledWith(300);
+    expect(mockRenderPairingQr).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(mockRevokeP2pDevice).toHaveBeenCalledWith("mobile-peer-1234567890"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(mockDeleteDevice).toHaveBeenCalledWith("mobile-peer-1234567890"));
+    expect(mockSyncP2pHostConfig).toHaveBeenCalled();
+
+    const toggle = screen.getByRole("checkbox", { name: "Enable P2P Mobile Access" });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(mockSaveConfig).toHaveBeenCalledWith({ enabled: false }));
+  });
+});
