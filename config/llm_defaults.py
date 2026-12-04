@@ -28,6 +28,13 @@ LLM_MODELS = {
 }
 
 DASHSCOPE_PROVIDER_KEYWORDS = ("通义", "qwen", "dashscope")
+LLM_PROVIDERS_WITHOUT_API_KEY = frozenset({"ollama"})
+
+
+def llm_provider_requires_api_key(provider: str) -> bool:
+    """Return True unless the active provider can operate without an API key."""
+    provider_key = str(provider or "").strip().lower()
+    return provider_key not in LLM_PROVIDERS_WITHOUT_API_KEY
 
 
 def resolve_llm_base_url(api_config: Any, provider: str) -> str:

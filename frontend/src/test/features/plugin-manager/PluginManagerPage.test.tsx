@@ -363,7 +363,7 @@ describe("PluginManagerPage", () => {
     );
 
     expect(await screen.findByText("Dynamic detail description")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Back to plugins" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to onboarding" }));
 
     await waitFor(() => expect(screen.getByLabelText("location")).toHaveTextContent("/settings/onboarding"));
     expect(screen.getByLabelText("location")).toHaveTextContent('"activeStep":"plugins"');

@@ -44,6 +44,10 @@ export function formatTtsBundleFailure(error: unknown, t: ApiSettingsTranslate) 
   return archive ? `${message}\n${t("api.tts.bundleErrorManual", { path: archive })}` : message;
 }
 
+export function llmProviderRequiresApiKey(provider: string) {
+  return provider.trim().toLowerCase() !== "ollama";
+}
+
 export interface ApiSettingsValidationResult {
   errors: SchemaErrorMap<ApiConfig>;
   errorMessage?: string;
@@ -68,7 +72,12 @@ export function validateAndBuildApiSettingsPayload({
 
   const activeApiKey = activeMapValue(draft.llm_api_key, draft.llm_provider);
   const activeModel = activeMapValue(draft.llm_model, draft.llm_provider);
-  if (!draft.llm_provider.trim() || !draft.llm_base_url.trim() || !activeApiKey.trim() || !activeModel.trim()) {
+  if (
+    !draft.llm_provider.trim() ||
+    !draft.llm_base_url.trim() ||
+    (llmProviderRequiresApiKey(draft.llm_provider) && !activeApiKey.trim()) ||
+    !activeModel.trim()
+  ) {
     return { errors: nextErrors, errorMessage: t("api.llm.required") };
   }
   if (containsPathQuotes(draft.llm_base_url)) {

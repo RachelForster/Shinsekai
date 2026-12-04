@@ -1,17 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, DownloadCloud, Globe2, Heart, Settings, Smartphone } from "lucide-react";
+import { CheckCircle2, CheckSquare, DownloadCloud, Info, Settings, Square } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { installMissingRuntimeDependency } from "../../../entities/chat/repository";
 import {
   installPlugin,
-  listPlugins,
   listPluginCatalog,
+  listPlugins,
   pluginCatalogQueryKey,
   pluginsQueryKey,
 } from "../../../entities/plugin/repository";
-import type { PluginCatalogItem, PluginManifest } from "../../../entities/plugin/types";
+import type { PluginManifest } from "../../../entities/plugin/types";
 import {
   desktopRestartErrorMessage,
   isTauriDesktop,
@@ -22,161 +22,38 @@ import type { RuntimeDependencyInstallResult, TaskSnapshot } from "../../../shar
 import { Button, EmptyState, QueryErrorState, TaskProgress, useToast } from "../../../shared/ui";
 import { catalogInstallSource } from "../../plugin-manager/pluginUtils";
 import { reloadPluginService } from "../../plugin-manager/pluginReload";
-import { OnboardingPanelLayout, OnboardingTaskPanel } from "../OnboardingPanelLayout";
-
-type PluginPresetId = "heartbeat" | "chatPhone" | "browser";
-
-interface PluginPreset {
-  body: string;
-  dependencies: string[];
-  excludedKeywords?: string[];
-  guide: string;
-  id: PluginPresetId;
-  keywords: string[];
-  title: string;
-}
+import { OnboardingPanelLayout } from "../OnboardingPanelLayout";
+import {
+  findInstalledPresetPlugin,
+  findPluginMatch,
+  findReloadedPlugin,
+  pluginHasConfig,
+  pluginTitle,
+  splitKeywords,
+  type PluginPreset,
+  type PluginPresetId,
+} from "../onboardingUtils";
+import "./PluginSetupPanel.css";
 
 interface PluginSetupPanelProps {
-  onInstalled?: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }
 
-type PluginReloadStatus = "idle" | "reloading" | "done" | "failed";
+type PluginReloadStatus = "idle" | "reloading" | "done" | "done-no-reload" | "failed";
 
-function splitKeywords(csv: string): string[] {
-  return csv
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function normalizeSearchText(value: string) {
-  return value.toLowerCase().replace(/[_-]+/g, " ");
-}
-
-function pluginSearchText(plugin: PluginCatalogItem) {
-  return normalizeSearchText(
-    [
-      plugin.id,
-      plugin.name,
-      plugin.displayName,
-      plugin.description,
-      plugin.shortDescription,
-      plugin.entry,
-      plugin.repo,
-      ...(plugin.tags ?? []),
-    ]
-      .filter(Boolean)
-      .join(" "),
-  );
-}
-
-function pluginIdentityText(plugin: PluginCatalogItem) {
-  return normalizeSearchText(
-    [plugin.id, plugin.name, plugin.displayName, plugin.entry, plugin.repo, ...(plugin.tags ?? [])]
-      .filter(Boolean)
-      .join(" "),
-  );
-}
-
-function pluginTitle(plugin: PluginCatalogItem) {
-  const raw = plugin as PluginCatalogItem & { display_name?: string; title?: string };
-  return plugin.displayName || raw.display_name || raw.title || plugin.name || plugin.id || plugin.entry;
-}
-
-function pluginMatchScore(plugin: PluginCatalogItem, preset: PluginPreset) {
-  const identity = pluginIdentityText(plugin);
-  const text = pluginSearchText(plugin);
-  if (preset.excludedKeywords?.some((keyword) => text.includes(normalizeSearchText(keyword)))) {
-    return 0;
-  }
-  return preset.keywords.reduce((score, keyword) => {
-    const normalized = normalizeSearchText(keyword);
-    if (identity.includes(normalized)) {
-      return score + 3;
-    }
-    if (text.includes(normalized)) {
-      return score + 1;
-    }
-    return score;
-  }, 0);
-}
-
-function findPluginMatch(catalog: PluginCatalogItem[], preset: PluginPreset) {
-  let best: { plugin: PluginCatalogItem; score: number } | null = null;
-  for (const plugin of catalog) {
-    const score = pluginMatchScore(plugin, preset);
-    if (score > 0 && (!best || score > best.score)) {
-      best = { plugin, score };
-    }
-  }
-  return best?.plugin;
-}
-
-function pluginHasConfig(plugin: PluginManifest | null | undefined) {
-  return Boolean(plugin && ((plugin.settingsPages ?? []).length || (plugin.toolsTabs ?? []).length));
-}
-
-function findReloadedPlugin(plugin: PluginManifest, plugins: PluginManifest[]) {
-  return (
-    plugins.find((item) => item.id === plugin.id) ??
-    plugins.find((item) => item.entry && item.entry === plugin.entry) ??
-    plugins.find((item) => item.title && item.title === plugin.title)
-  );
-}
-
-function pluginManifestText(plugin: PluginManifest) {
-  return normalizeSearchText(
-    [
-      plugin.id,
-      plugin.title,
-      plugin.description,
-      plugin.entry,
-      plugin.directory,
-      plugin.install?.entry,
-      plugin.install?.repo,
-      plugin.install?.sourceLabel,
-      ...(plugin.settingsPages ?? []),
-      ...(plugin.toolsTabs ?? []),
-      ...(plugin.slots ?? []),
-    ]
-      .filter(Boolean)
-      .join(" "),
-  );
-}
-
-function installedPluginMatchScore(plugin: PluginManifest, preset: PluginPreset) {
-  const text = pluginManifestText(plugin);
-  if (preset.excludedKeywords?.some((keyword) => text.includes(normalizeSearchText(keyword)))) {
-    return 0;
-  }
-  return preset.keywords.reduce((score, keyword) => {
-    return text.includes(normalizeSearchText(keyword)) ? score + 1 : score;
-  }, 0);
-}
-
-function findInstalledPresetPlugin(plugins: PluginManifest[], preset: PluginPreset) {
-  let best: { plugin: PluginManifest; score: number } | null = null;
-  for (const plugin of plugins) {
-    const score = installedPluginMatchScore(plugin, preset);
-    if (score > 0 && (!best || score > best.score)) {
-      best = { plugin, score };
-    }
-  }
-  return best?.plugin;
-}
-
-export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
+export function PluginSetupPanel({ onBusyChange }: PluginSetupPanelProps) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [selectedIds, setSelectedIds] = useState<PluginPresetId[]>(["heartbeat", "chatPhone", "browser"]);
+  const [deselectedIds, setDeselectedIds] = useState<PluginPresetId[]>([]);
   const [dependencyTask, setDependencyTask] = useState<TaskSnapshot<RuntimeDependencyInstallResult> | null>(null);
   const [installTask, setInstallTask] = useState<TaskSnapshot<PluginManifest> | null>(null);
   const [installedPlugins, setInstalledPlugins] = useState<Partial<Record<PluginPresetId, PluginManifest>>>({});
   const [reloadError, setReloadError] = useState("");
   const [reloadStatus, setReloadStatus] = useState<PluginReloadStatus>("idle");
+
   const catalogQuery = useQuery({
     queryFn: listPluginCatalog,
     queryKey: pluginCatalogQueryKey,
@@ -193,20 +70,11 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
       {
         body: t("onboarding.plugins.heartbeatBody"),
         dependencies: [],
-        excludedKeywords: ["browser", "playwright", "chat_phone", "doki"],
+        excludedKeywords: ["browser", "playwright"],
         guide: t("onboarding.plugins.heartbeatGuide"),
         id: "heartbeat",
         keywords: splitKeywords(t("onboarding.plugins.keywords.heartbeat")),
         title: t("onboarding.plugins.heartbeatTitle"),
-      },
-      {
-        body: t("onboarding.plugins.chatPhoneBody"),
-        dependencies: [],
-        excludedKeywords: ["browser", "playwright", "heartbeat"],
-        guide: t("onboarding.plugins.chatPhoneGuide"),
-        id: "chatPhone",
-        keywords: splitKeywords(t("onboarding.plugins.keywords.chatPhone")),
-        title: t("onboarding.plugins.chatPhoneTitle"),
       },
       {
         body: t("onboarding.plugins.browserBody"),
@@ -220,8 +88,25 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
     ],
     [t],
   );
+
   const catalog = catalogQuery.data ?? [];
-  const selectedPresets = presets.filter((preset) => selectedIds.includes(preset.id));
+  const currentPlugins = pluginsQuery.data ?? [];
+
+  const resolvedPresets = useMemo(
+    () =>
+      presets.map((preset) => {
+        const installedPlugin = installedPlugins[preset.id] ?? findInstalledPresetPlugin(currentPlugins, preset);
+        const matchedCatalog = findPluginMatch(catalog, preset);
+        const installable = !installedPlugin && Boolean(matchedCatalog);
+        const selected = installable && !deselectedIds.includes(preset.id);
+        return { installedPlugin, installable, matchedCatalog, preset, selected };
+      }),
+    [catalog, currentPlugins, deselectedIds, installedPlugins, presets],
+  );
+
+  const selectedPresets = resolvedPresets.filter((item) => item.selected).map((item) => item.preset);
+  const allInstalled = resolvedPresets.every((item) => Boolean(item.installedPlugin));
+  const anyInstalled = resolvedPresets.some((item) => Boolean(item.installedPlugin));
 
   const installMutation = useMutation({
     mutationFn: async () => {
@@ -239,8 +124,9 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
         installed[preset.id] = await installPlugin(source, { onTaskUpdate: setInstallTask });
       }
       if (Object.keys(installed).length) {
-        setInstalledPlugins(installed);
-        if (isTauriDesktop()) {
+        setInstalledPlugins((prev) => ({ ...prev, ...installed }));
+        const desktop = isTauriDesktop();
+        if (desktop) {
           setReloadStatus("reloading");
           try {
             await reloadPluginService(queryClient);
@@ -252,6 +138,8 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
             throw error;
           }
           setReloadStatus("done");
+        } else {
+          setReloadStatus("done-no-reload");
         }
         const reloadedPlugins = await queryClient.fetchQuery({ queryFn: listPlugins, queryKey: pluginsQueryKey });
         const refreshed = Object.fromEntries(
@@ -260,13 +148,12 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
             findReloadedPlugin(plugin, reloadedPlugins) ?? plugin,
           ]),
         ) as Partial<Record<PluginPresetId, PluginManifest>>;
-        setInstalledPlugins(refreshed);
+        setInstalledPlugins((prev) => ({ ...prev, ...refreshed }));
       }
     },
     onMutate() {
       setDependencyTask(null);
       setInstallTask(null);
-      setInstalledPlugins({});
       setReloadError("");
       setReloadStatus("idle");
     },
@@ -278,25 +165,34 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
       });
     },
     onSuccess() {
-      showToast({ kind: "success", title: t("onboarding.plugins.installDone") });
-      onInstalled?.();
+      showToast({
+        kind: "success",
+        title: isTauriDesktop() ? t("onboarding.plugins.installDone") : t("onboarding.plugins.installDoneNoReload"),
+      });
       void queryClient.invalidateQueries({ queryKey: pluginsQueryKey });
       void queryClient.invalidateQueries({ queryKey: pluginCatalogQueryKey });
     },
   });
 
+  useEffect(() => {
+    onBusyChange?.(installMutation.isPending || reloadStatus === "reloading");
+  }, [installMutation.isPending, onBusyChange, reloadStatus]);
+
   const toggleSelected = (id: PluginPresetId) => {
-    setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+    setDeselectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   };
 
   let content;
-  if (catalogQuery.isLoading) {
+  if (catalogQuery.isLoading || pluginsQuery.isLoading) {
     content = <EmptyState title={t("onboarding.plugins.loading")} />;
-  } else if (catalogQuery.isError) {
+  } else if (catalogQuery.isError || pluginsQuery.isError) {
     content = (
       <QueryErrorState
-        error={catalogQuery.error}
-        onRetry={() => void catalogQuery.refetch()}
+        error={catalogQuery.error ?? pluginsQuery.error}
+        onRetry={() => {
+          void catalogQuery.refetch();
+          void pluginsQuery.refetch();
+        }}
         retryLabel={t("onboarding.actions.retry")}
         title={t("onboarding.toastFailed")}
       />
@@ -304,14 +200,13 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
   } else {
     content = (
       <div className="onboarding-plugin-stack">
-        <div className="onboarding-plugin-dependency-note">{t("onboarding.plugins.marketplaceHint")}</div>
+        <div className="onboarding-resource-note onboarding-resource-note--soft">
+          <Info aria-hidden size={18} />
+          <span>{t("onboarding.plugins.marketplaceHint")}</span>
+        </div>
+
         <div className="onboarding-plugin-choice-grid">
-          {presets.map((preset) => {
-            const plugin = findPluginMatch(catalog, preset);
-            const selected = selectedIds.includes(preset.id);
-            const Icon = preset.id === "heartbeat" ? Heart : preset.id === "chatPhone" ? Smartphone : Globe2;
-            const installedPlugin =
-              installedPlugins[preset.id] ?? findInstalledPresetPlugin(pluginsQuery.data ?? [], preset);
+          {resolvedPresets.map(({ installedPlugin, installable, matchedCatalog, preset, selected }) => {
             const hasConfig = pluginHasConfig(installedPlugin);
             const canConfigure = Boolean(
               installedPlugin && hasConfig && (reloadStatus === "done" || installedPlugin.loaded !== false),
@@ -320,36 +215,61 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
               ? hasConfig
                 ? t("onboarding.plugins.configReady")
                 : t("onboarding.plugins.installedNoConfig")
-              : plugin
-                ? pluginTitle(plugin)
+              : matchedCatalog
+                ? pluginTitle(matchedCatalog)
                 : t("onboarding.plugins.noMatch");
+
+            const cardBody = (
+              <>
+                <span className="onboarding-plugin-choice__mark">
+                  {installedPlugin ? (
+                    <CheckCircle2 aria-hidden size={18} />
+                  ) : selected ? (
+                    <CheckSquare aria-hidden size={18} />
+                  ) : (
+                    <Square aria-hidden size={18} />
+                  )}
+                </span>
+                <span className="onboarding-plugin-choice__body">
+                  <span className="onboarding-plugin-choice__title-row">
+                    <strong>{preset.title}</strong>
+                    {installedPlugin ? (
+                      <span className="onboarding-plugin-choice__badge" data-variant="installed">
+                        {t("onboarding.plugins.installedBadge")}
+                      </span>
+                    ) : preset.dependencies.length ? (
+                      <span className="onboarding-plugin-choice__badge" data-variant="dependency">
+                        {t("onboarding.plugins.dependencyBadge")}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span>{preset.body}</span>
+                  <em>{status}</em>
+                  {installedPlugin ? <small>{preset.guide}</small> : null}
+                </span>
+              </>
+            );
+
             return (
               <article
                 className="onboarding-plugin-choice"
-                data-selected={selected ? "true" : undefined}
                 data-installed={installedPlugin ? "true" : undefined}
+                data-selected={selected ? "true" : undefined}
                 key={preset.id}
               >
-                <button
-                  className="onboarding-plugin-choice__select"
-                  disabled={installMutation.isPending}
-                  onClick={() => toggleSelected(preset.id)}
-                  type="button"
-                >
-                  <span className="onboarding-plugin-choice__mark">
-                    {installedPlugin || selected ? (
-                      <CheckCircle2 aria-hidden size={18} />
-                    ) : (
-                      <Icon aria-hidden size={18} />
-                    )}
-                  </span>
-                  <span className="onboarding-plugin-choice__body">
-                    <strong>{preset.title}</strong>
-                    <span>{preset.body}</span>
-                    <em>{status}</em>
-                    <small>{preset.guide}</small>
-                  </span>
-                </button>
+                {installedPlugin ? (
+                  <div className="onboarding-plugin-choice__static">{cardBody}</div>
+                ) : (
+                  <button
+                    aria-pressed={selected}
+                    className="onboarding-plugin-choice__select"
+                    disabled={installMutation.isPending || !installable}
+                    onClick={() => toggleSelected(preset.id)}
+                    type="button"
+                  >
+                    {cardBody}
+                  </button>
+                )}
                 {installedPlugin && canConfigure ? (
                   <Button
                     className="onboarding-plugin-choice__configure"
@@ -376,31 +296,43 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
             );
           })}
         </div>
-        <div className="onboarding-plugin-install-bar">
-          <span>{t("onboarding.plugins.selectedCount", { count: selectedPresets.length })}</span>
-          <Button
-            disabled={!selectedPresets.length || installMutation.isPending}
-            icon={<DownloadCloud aria-hidden size={16} />}
-            loading={installMutation.isPending}
-            onClick={() => installMutation.mutate()}
-            variant="primary"
-          >
-            {t("onboarding.plugins.installSelected")}
-          </Button>
-        </div>
+
+        {allInstalled ? (
+          <div className="onboarding-inline-status">
+            <CheckCircle2 aria-hidden size={16} />
+            <span>{t("onboarding.plugins.allInstalledHint")}</span>
+          </div>
+        ) : (
+          <div className="onboarding-plugin-install-bar">
+            <span>{t("onboarding.plugins.selectedCount", { count: selectedPresets.length })}</span>
+            <Button
+              disabled={!selectedPresets.length || installMutation.isPending}
+              icon={<DownloadCloud aria-hidden size={16} />}
+              loading={installMutation.isPending}
+              onClick={() => installMutation.mutate()}
+              variant="primary"
+            >
+              {t("onboarding.plugins.installSelected", { count: selectedPresets.length })}
+            </Button>
+          </div>
+        )}
+
         {installMutation.isPending || reloadStatus !== "idle" ? (
           <div className="onboarding-plugin-install-status" data-state={reloadStatus}>
             {reloadStatus === "reloading"
               ? t("onboarding.plugins.reloadPending")
               : reloadStatus === "done"
                 ? t("onboarding.plugins.installDone")
-                : reloadStatus === "failed"
-                  ? reloadError
-                    ? t("onboarding.plugins.reloadFailedDetail", { detail: reloadError })
-                    : t("onboarding.plugins.reloadFailed")
-                  : t("onboarding.plugins.installPending")}
+                : reloadStatus === "done-no-reload"
+                  ? t("onboarding.plugins.installDoneNoReload")
+                  : reloadStatus === "failed"
+                    ? reloadError
+                      ? t("onboarding.plugins.reloadFailedDetail", { detail: reloadError })
+                      : t("onboarding.plugins.reloadFailed")
+                    : t("onboarding.plugins.installPending")}
           </div>
         ) : null}
+
         <TaskProgress task={dependencyTask} />
         <TaskProgress task={installTask} />
       </div>
@@ -408,14 +340,12 @@ export function PluginSetupPanel({ onInstalled }: PluginSetupPanelProps) {
   }
 
   return (
-    <OnboardingPanelLayout description={t("onboarding.plugins.description")} title={t("onboarding.plugins.title")}>
-      <OnboardingTaskPanel
-        defaultOpen
-        description={t("onboarding.plugins.dependencyStep")}
-        title={t("onboarding.plugins.title")}
-      >
-        {content}
-      </OnboardingTaskPanel>
+    <OnboardingPanelLayout
+      description={t("onboarding.plugins.description")}
+      done={anyInstalled}
+      title={t("onboarding.plugins.title")}
+    >
+      {content}
     </OnboardingPanelLayout>
   );
 }

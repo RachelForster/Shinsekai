@@ -476,7 +476,14 @@ export function PluginManagerPage() {
   };
 
   if (detail) {
-    return <PluginDetailPanel detailPlugin={detail.plugin} initialPageId={detail.pageId} onBack={handleDetailBack} />;
+    return (
+      <PluginDetailPanel
+        detailPlugin={detail.plugin}
+        initialPageId={detail.pageId}
+        onBack={handleDetailBack}
+        returnToPathname={detail.returnTo?.pathname}
+      />
+    );
   }
 
   return (

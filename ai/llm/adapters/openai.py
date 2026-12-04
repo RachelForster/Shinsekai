@@ -61,10 +61,15 @@ class OpenAIAdapter(LLMAdapter):
         super().__init__(**kwargs)
         from openai import OpenAI
 
+        effective_api_key = (
+            api_key
+            if str(api_key or "").strip()
+            else ("ollama" if str(getattr(self, "provider", "") or "").strip().casefold() == "ollama" else api_key)
+        )
         if base_url:
-            self.client = OpenAI(api_key=api_key, base_url=base_url)
+            self.client = OpenAI(api_key=effective_api_key, base_url=base_url)
         else:
-            self.client = OpenAI(api_key=api_key)
+            self.client = OpenAI(api_key=effective_api_key)
         self.model = model
         self._supports_streaming_tools_override = (
             None if supports_streaming_tools is None else bool(supports_streaming_tools)
