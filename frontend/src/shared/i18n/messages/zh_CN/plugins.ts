@@ -238,6 +238,7 @@ export const pluginsZhCNMessages = {
   "plugin.section.save": "保存区块设置",
   "plugin.section.saved": "插件区块设置已保存",
   "plugin.section.saveFailed": "保存插件区块设置失败",
+  "plugin.page.loading": "正在加载插件页面…",
   "plugin.page.notFound": "未找到对应的插件页面",
   "plugin.page.backToPlugins": "返回插件管理",
   "plugin.stage.returnToStage": "切回立绘舞台",

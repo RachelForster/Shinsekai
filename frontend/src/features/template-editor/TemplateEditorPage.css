@@ -76,6 +76,10 @@
   scrollbar-gutter: stable;
 }
 
+.template-workbench__main > * {
+  flex-shrink: 0;
+}
+
 .template-panel {
   min-width: 0;
 }
@@ -306,7 +310,7 @@
 .template-user-prompt-card {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   gap: var(--space-2);
   min-height: 180px;
   padding: var(--space-3) var(--space-4);

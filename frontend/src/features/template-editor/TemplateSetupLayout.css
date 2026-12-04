@@ -2,6 +2,12 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.template-user-prompt-card.template-behavior-config-card,
+.template-user-prompt-card.template-output-format-card {
+  flex: 0 0 auto;
+  min-height: auto;
+}
+
 .template-output-format-card__body,
 .template-behavior-config-card__body {
   display: flex;
