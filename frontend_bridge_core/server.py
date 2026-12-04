@@ -6,7 +6,6 @@ import contextlib
 import os
 import secrets
 from collections.abc import Callable
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +14,7 @@ from application.runtime.bridge_lifecycle import (
     start_bridge_runtime_services,
 )
 from frontend_bridge_core.chat_stream import ChatStreamService
+from frontend_bridge_core.http_server import BridgeThreadingHTTPServer
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.static import _schedule_browser_open
 from frontend_bridge_core.transport.agent_http_tools import build_bridge_http_tools
@@ -85,8 +85,8 @@ def run(
 
     def create_mobile_http_server(
         bind_host: str, mobile_port: int
-    ) -> ThreadingHTTPServer:
-        mobile_server = ThreadingHTTPServer(
+    ) -> BridgeThreadingHTTPServer:
+        mobile_server = BridgeThreadingHTTPServer(
             (bind_host, mobile_port),
             FrontendBridgeHandler,
         )
@@ -100,7 +100,7 @@ def run(
         start_websocket=state.chat_stream.start_mobile_listener,
         stop_websocket=state.chat_stream.stop_mobile_listener,
     )
-    server = ThreadingHTTPServer((host, port), FrontendBridgeHandler)
+    server = BridgeThreadingHTTPServer((host, port), FrontendBridgeHandler)
     server.state = state  # type: ignore[attr-defined]
     restart_debug_log(
         f"server listening host={host} port={port} frontend_dist={resolved_frontend_dist}"
