@@ -394,7 +394,9 @@ describe("onboarding flow", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "新手引导" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("combobox", { name: "界面语言" }));
+    const languageCombobox = screen.getByRole("combobox", { name: "界面语言" });
+    await waitFor(() => expect(languageCombobox).toBeEnabled());
+    fireEvent.click(languageCombobox);
     fireEvent.click(await screen.findByRole("option", { name: "English" }));
 
     expect(await screen.findByRole("heading", { name: "Onboarding" })).toBeInTheDocument();
@@ -403,6 +405,32 @@ describe("onboarding flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip guide" }));
     expect(await screen.findByText("Chat workspace destination")).toBeInTheDocument();
     expect(localStorage.getItem("shinsekai-onboarding-seen")).toBe("true");
+  });
+
+  it("disables language switch until config loads and keeps current language when save fails", async () => {
+    let resolveConfig: (value: typeof sampleConfig) => void = () => {};
+    mocks.getAppConfig.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveConfig = resolve;
+      }),
+    );
+
+    renderWithProviders(<OnboardingPage />, "/onboarding", "zh_CN");
+
+    const languageCombobox = await screen.findByRole("combobox", { name: "界面语言" });
+    expect(languageCombobox).toBeDisabled();
+
+    resolveConfig(structuredClone(sampleConfig));
+    await waitFor(() => expect(languageCombobox).toBeEnabled());
+
+    mocks.saveSystemConfig.mockRejectedValueOnce(new Error("save failed"));
+    fireEvent.click(languageCombobox);
+    fireEvent.click(await screen.findByRole("option", { name: "English" }));
+
+    await waitFor(() => expect(mocks.saveSystemConfig).toHaveBeenCalled());
+    expect(await screen.findByText("操作失败")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "新手引导" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Onboarding" })).not.toBeInTheDocument();
   });
 
   it("renders completion checklist jump buttons", () => {

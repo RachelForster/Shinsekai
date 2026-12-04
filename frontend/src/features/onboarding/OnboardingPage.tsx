@@ -97,25 +97,26 @@ export function OnboardingPage() {
 
   const languageMutation = useMutation({
     mutationFn: async (nextLanguage: UiLanguage) => {
-      const baseSystem = configQuery.data?.system_config;
+      const baseSystem =
+        queryClient.getQueryData<Awaited<ReturnType<typeof getAppConfig>>>(configQueryKey)?.system_config ??
+        configQuery.data?.system_config;
       if (!baseSystem) {
-        return null;
+        throw new Error(t("system.error.saveFallback"));
       }
       return saveSystemConfig({ ...baseSystem, ui_language: nextLanguage });
     },
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : "",
+        message: error instanceof Error ? error.message : t("system.error.saveFallback"),
         title: t("onboarding.toastFailed"),
       });
     },
     onSuccess(saved) {
-      if (saved) {
-        queryClient.setQueryData(configQueryKey, (current: typeof configQuery.data) =>
-          current ? { ...current, system_config: saved } : current,
-        );
-      }
+      queryClient.setQueryData(configQueryKey, (current: typeof configQuery.data) =>
+        current ? { ...current, system_config: saved } : current,
+      );
+      appState?.dispatch({ language: normalizeUiLanguage(saved.ui_language), type: "setLanguage" });
     },
   });
 
@@ -175,12 +176,8 @@ export function OnboardingPage() {
         <Globe aria-hidden size={14} />
         <Select
           aria-label={t("onboarding.languageAria")}
-          disabled={languageMutation.isPending}
-          onChange={(event) => {
-            const nextLanguage = normalizeUiLanguage(event.target.value);
-            appState?.dispatch({ language: nextLanguage, type: "setLanguage" });
-            languageMutation.mutate(nextLanguage);
-          }}
+          disabled={languageMutation.isPending || !configQuery.data?.system_config}
+          onChange={(event) => languageMutation.mutate(normalizeUiLanguage(event.target.value))}
           value={currentLanguage}
         >
           <option value="zh_CN">{t("api.language.zh")}</option>
