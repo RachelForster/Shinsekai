@@ -350,4 +350,86 @@ describe("behaviorState plumbing", () => {
     expect(newerSeqSnapshot.pendingBehaviorCommand).toBeUndefined();
     expect(newerSeqSnapshot.layers.options).toBe(true);
   });
+
+  it("reconciles pending behavior command on hydrate, lifecycle events, and setStatus", () => {
+    const initialSnapshot = {
+      ...emptyChatState,
+      effectImage: null,
+      eventSeq: 4,
+      status: "idle" as const,
+      behavior: {
+        behaviorId: "werewolf",
+        stateVersion: 9,
+        stagePolicy: {
+          hideInputLayer: false,
+          playbackEndAction: "show_options" as const,
+          allowFreeTextInterject: true,
+          allowUnboundSpeakers: true,
+        },
+        options: [{ id: "opt-1", label: "Vote #3", action: "vote", payload: { targetId: "s3" } }],
+      },
+    };
+    const baseState = chatStageReducer(emptyChatState, {
+      type: "hydrate",
+      snapshot: initialSnapshot,
+    });
+    const pendingState = chatStageReducer(baseState, {
+      cmdId: "cmd-slow-9",
+      expectedStateVersion: 9,
+      type: "submitBehaviorCommand",
+    });
+
+    // setStatus("idle") must not bypass cmdId scoping.
+    const afterSetStatus = chatStageReducer(pendingState, { status: "idle", type: "setStatus" });
+    expect(afterSetStatus.pendingBehaviorCommand).toEqual(pendingState.pendingBehaviorCommand);
+    expect(afterSetStatus.layers.options).toBe(false);
+
+    // Direct hydrate preserves pending across equal-seq snapshots and clears on newer seq or closed session.
+    const hydratedSameSeq = chatStageReducer(pendingState, {
+      type: "hydrate",
+      snapshot: initialSnapshot,
+    });
+    expect(hydratedSameSeq.pendingBehaviorCommand).toEqual(pendingState.pendingBehaviorCommand);
+    expect(hydratedSameSeq.layers.options).toBe(false);
+
+    const hydratedClosed = chatStageReducer(pendingState, {
+      type: "hydrate",
+      snapshot: { ...initialSnapshot, sessionClosedReason: "Ended" },
+    });
+    expect(hydratedClosed.pendingBehaviorCommand).toBeUndefined();
+
+    const hydratedNewerSeq = chatStageReducer(pendingState, {
+      type: "hydrate",
+      snapshot: { ...initialSnapshot, eventSeq: 5 },
+    });
+    expect(hydratedNewerSeq.pendingBehaviorCommand).toBeUndefined();
+    expect(hydratedNewerSeq.layers.options).toBe(true);
+
+    // Stale out-of-order lifecycle events (seq <= eventSeq) must not clear pending.
+    const staleReplyFinished = chatStageReducer(pendingState, {
+      type: "event",
+      event: { type: "reply.finished", seq: 4, ts: 150, v: 1 },
+    });
+    expect(staleReplyFinished.pendingBehaviorCommand).toEqual(pendingState.pendingBehaviorCommand);
+
+    const staleReplace = chatStageReducer(pendingState, {
+      type: "event",
+      event: { type: "behavior.state.replace", seq: 4, ts: 155, v: 1, behavior: initialSnapshot.behavior },
+    });
+    expect(staleReplace.pendingBehaviorCommand).toEqual(pendingState.pendingBehaviorCommand);
+
+    // Fresh reply.finished and session.closed clear pending.
+    const freshReplyFinished = chatStageReducer(pendingState, {
+      type: "event",
+      event: { type: "reply.finished", seq: 5, ts: 160, v: 1 },
+    });
+    expect(freshReplyFinished.pendingBehaviorCommand).toBeUndefined();
+    expect(freshReplyFinished.layers.options).toBe(true);
+
+    const freshSessionClosed = chatStageReducer(pendingState, {
+      type: "event",
+      event: { type: "session.closed", seq: 5, ts: 170, v: 1, reason: "Session ended" },
+    });
+    expect(freshSessionClosed.pendingBehaviorCommand).toBeUndefined();
+  });
 });
