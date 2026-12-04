@@ -75,14 +75,36 @@ def shinsekai_runtime_python_path(
     return ""
 
 
+def looks_like_bundled_runtime_python(path: str | Path | None) -> bool:
+    """Return True when `path` points to a bundled `runtime/...` Python executable."""
+    clean = str(path or "").strip().strip('"')
+    if not clean:
+        return False
+    parts = [part.casefold() for part in clean.replace("\\", "/").split("/") if part]
+    if len(parts) < 2 or parts[-1] not in {"python", "python3", "python.exe", "python3.exe"}:
+        return False
+    if parts[-2] == "runtime":
+        return True
+    return len(parts) >= 3 and parts[-2] in {"scripts", "bin"} and parts[-3] == "runtime"
+
+
 def default_perception_python_path(
     current_path: str | None = "",
     project_root: str | Path | None = None,
     app_root: str | Path | None = None,
 ) -> str:
-    """Return explicit `current_path` when set, otherwise Shinsekai's own Python interpreter."""
+    """Return explicit `current_path` when set, falling back on relocated bundled paths."""
     clean_path = str(current_path or "").strip()
     if clean_path:
+        try:
+            if Path(clean_path).expanduser().is_file():
+                return clean_path
+        except OSError:
+            pass
+        if looks_like_bundled_runtime_python(clean_path):
+            fallback = shinsekai_runtime_python_path(project_root=project_root, app_root=app_root)
+            if fallback:
+                return fallback
         return clean_path
     return shinsekai_runtime_python_path(project_root=project_root, app_root=app_root)
 

@@ -831,11 +831,16 @@ class PerceptionCoordinator:
             live_screen = frame is not None and frame.source == "screen_share"
             frame_max_age = max(3.0, min(8.0, cfg.interval_sec * 2 + 1.0))
 
-            def current_screen_frame() -> bool:
+            def screen_session_current() -> bool:
                 return (
                     self._screen_share_active
                     and screen_generation == self._screen_generation
                     and frame is not None
+                )
+
+            def screen_frame_fresh() -> bool:
+                return (
+                    screen_session_current()
                     and time.time() - frame.captured_at <= frame_max_age
                 )
 
@@ -849,7 +854,7 @@ class PerceptionCoordinator:
                 with self._lock:
                     if epoch != self._analysis_epoch or self._stop_event.is_set():
                         return
-                    if live_screen and not current_screen_frame():
+                    if live_screen and not screen_session_current():
                         return
                 displayed_reflex = self._maybe_fire_reflex(
                     reflex,
@@ -880,7 +885,7 @@ class PerceptionCoordinator:
                 recent_subtitles: list[str] = []
                 voice_style = ""
                 with self._lock:
-                    if live_screen and not current_screen_frame():
+                    if live_screen and not screen_frame_fresh():
                         snapshot = replace(snapshot, frame=None)
                         live_screen = False
                         frame = None
@@ -953,7 +958,7 @@ class PerceptionCoordinator:
                 with self._lock:
                     if epoch != self._analysis_epoch or (
                         live_screen and (
-                            not current_screen_frame() or ocr_scope_revision != self._ocr_scope_revision
+                            not screen_session_current() or ocr_scope_revision != self._ocr_scope_revision
                         )
                     ):
                         continue
@@ -987,7 +992,7 @@ class PerceptionCoordinator:
                 with self._lock:
                     if epoch != self._analysis_epoch or self._stop_event.is_set() or (
                         live_screen and (
-                            not current_screen_frame() or ocr_scope_revision != self._ocr_scope_revision
+                            not screen_session_current() or ocr_scope_revision != self._ocr_scope_revision
                         )
                     ):
                         continue
