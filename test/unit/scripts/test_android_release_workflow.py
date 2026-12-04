@@ -52,6 +52,7 @@ def _write_fake_apk(
             "mobile_bridge.pyc",
             "frontend_bridge_core/mobile_server.pyc",
             "assets/system/workflow/headless.yaml",
+            "VERSION",
         ):
             if item not in omit_app:
                 app_zip.writestr(item, b"data")
@@ -225,6 +226,36 @@ def test_plan_validation_failures(
         )
 
 
+def test_plan_stable_tag_cannot_bypass_signing_or_notes_via_prerelease_checkbox(
+    tmp_path: Path,
+) -> None:
+    _seed_release_repo(tmp_path, "2.7.0", notes="Notes")
+    with pytest.raises(ValueError, match="Stable Android release tags require"):
+        plan_release.resolve_android_release_plan(
+            source_root=tmp_path,
+            event_name="workflow_dispatch",
+            input_release_tag="v2.7.0",
+            input_publish_release="true",
+            input_prerelease="true",
+        )
+
+    no_notes_root = tmp_path / "no-notes"
+    no_notes_root.mkdir()
+    _seed_release_repo(no_notes_root, "2.7.0", notes=None)
+    with pytest.raises(ValueError, match="Missing release notes"):
+        plan_release.resolve_android_release_plan(
+            source_root=no_notes_root,
+            event_name="workflow_dispatch",
+            input_release_tag="v2.7.0",
+            input_publish_release="true",
+            input_prerelease="true",
+            has_keystore_base64=True,
+            has_keystore_password=True,
+            has_key_alias=True,
+            has_key_password=True,
+        )
+
+
 def test_verify_apk_accepts_valid_bundle_and_rejects_missing_parts(tmp_path: Path) -> None:
     valid_apk = _write_fake_apk(tmp_path / "app-arm64-release.apk")
     summary = verify_apk.verify_android_apk(valid_apk, require_signed=False)
@@ -239,6 +270,10 @@ def test_verify_apk_accepts_valid_bundle_and_rejects_missing_parts(tmp_path: Pat
     broken_app = _write_fake_apk(tmp_path / "broken-app.apk", omit_app={"mobile_bridge.pyc"})
     with pytest.raises(ValueError, match="mobile_bridge"):
         verify_apk.verify_android_apk(broken_app)
+
+    broken_ver = _write_fake_apk(tmp_path / "broken-ver.apk", omit_app={"VERSION"})
+    with pytest.raises(ValueError, match="VERSION"):
+        verify_apk.verify_android_apk(broken_ver)
 
     for wheel_bin in verify_apk.REQUIRED_WHEEL_BINARIES:
         broken_req = _write_fake_apk(tmp_path / "broken-req.apk", omit_req={wheel_bin})
@@ -350,8 +385,15 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert "workflow_dispatch" in triggers
     assert workflow["permissions"] == {"contents": "write"}
 
+    plan_job = workflow["jobs"]["plan"]
+    assert plan_job["outputs"]["checkout_ref"] == "${{ steps.target.outputs.checkout_ref }}"
+    assert plan_job["outputs"]["target_sha"] == "${{ steps.target.outputs.target_sha }}"
+    assert "refs/tags/${TAG_TRIMMED}" in workflow_text
+
     build_job = workflow["jobs"]["build"]
     steps = build_job["steps"]
+    checkout_step = next(s for s in steps if s.get("uses") == "actions/checkout@v4")
+    assert checkout_step["with"]["ref"] == "${{ needs.plan.outputs.checkout_ref }}"
     step_uses = {step.get("uses") for step in steps if step.get("uses")}
     assert "dtolnay/rust-toolchain@1.96.0" in step_uses
     rust_step = next(s for s in steps if s.get("uses") == "dtolnay/rust-toolchain@1.96.0")
@@ -362,13 +404,16 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert str(py_step["with"]["python-version"]) == "3.13"
 
     assert "--split-per-abi" in workflow_text
+    assert '--target "${TARGET_SHA}"' in workflow_text
+    assert "${GITHUB_SHA}" not in workflow_text
     assert "gh release upload" in workflow_text and "--clobber" in workflow_text
-    for secret in plan_release.REQUIRED_SIGNING_SECRETS:
+    for secret in plan_release.SIGNING_INPUT_NAMES:
         assert secret in workflow_text
 
     app_gradle = (REPO_ROOT / "frontend" / "src-tauri" / "android" / "app" / "build.gradle.kts").read_text(
         encoding="utf-8"
     )
+    assert 'include("mobile_bridge.py", "VERSION")' in app_gradle
     assert 'install("pydantic-core==2.27.1")' in app_gradle
     assert 'install("jiter==0.15.0")' in app_gradle
     assert 'manifestPlaceholders["usesCleartextTraffic"] = "true"' in app_gradle

@@ -102,6 +102,8 @@ def verify_android_apk(
             raise ValueError(
                 "app.imy is missing assets/system/workflow/headless.yaml"
             )
+        if "VERSION" not in app_entries:
+            raise ValueError("app.imy is missing VERSION")
 
         present_req_archives = [
             name for name in REQUIREMENTS_ARCHIVES if name in apk_entries

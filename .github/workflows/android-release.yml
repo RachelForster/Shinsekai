@@ -28,7 +28,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-release-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -43,8 +43,45 @@ jobs:
       make_latest: ${{ steps.plan.outputs.make_latest }}
       signing_mode: ${{ steps.plan.outputs.signing_mode }}
       notes_path: ${{ steps.plan.outputs.notes_path }}
+      checkout_ref: ${{ steps.target.outputs.checkout_ref }}
+      target_sha: ${{ steps.target.outputs.target_sha }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve and checkout target ref
+        id: target
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+        run: |
+          set -euo pipefail
+          TAG_TRIMMED="$(printf '%s' "${INPUT_RELEASE_TAG}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" && "${INPUT_PUBLISH_RELEASE}" != "false" && -n "${TAG_TRIMMED}" ]]; then
+            if [[ ! "${TAG_TRIMMED}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+              echo "Invalid release tag: ${TAG_TRIMMED}" >&2
+              exit 1
+            fi
+            if ! git fetch --no-tags --depth=1 origin "refs/tags/${TAG_TRIMMED}:refs/tags/${TAG_TRIMMED}"; then
+              echo "Target release tag refs/tags/${TAG_TRIMMED} does not exist on origin." >&2
+              exit 1
+            fi
+            TARGET_SHA="$(git rev-parse "refs/tags/${TAG_TRIMMED}^{commit}")"
+            git checkout --detach "${TARGET_SHA}"
+            CHECKOUT_REF="refs/tags/${TAG_TRIMMED}"
+          elif [[ "${EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/tags/* ]]; then
+            TARGET_SHA="$(git rev-parse HEAD)"
+            CHECKOUT_REF="${GITHUB_REF}"
+          else
+            TARGET_SHA="$(git rev-parse HEAD)"
+            CHECKOUT_REF="${TARGET_SHA}"
+          fi
+          {
+            echo "checkout_ref=${CHECKOUT_REF}"
+            echo "target_sha=${TARGET_SHA}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Resolve Android release plan
         id: plan
@@ -70,6 +107,20 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.checkout_ref }}
+
+      - name: Verify checked-out target commit
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ needs.plan.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "${ACTUAL_SHA}" != "${EXPECTED_SHA}" ]]; then
+            echo "Checked-out commit (${ACTUAL_SHA}) does not match expected target commit (${EXPECTED_SHA})." >&2
+            exit 1
+          fi
 
       - uses: pnpm/action-setup@v4
         with:
@@ -330,6 +381,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
           IS_PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           MAKE_LATEST: ${{ needs.plan.outputs.make_latest }}
           SIGNING_MODE: ${{ needs.plan.outputs.signing_mode }}
@@ -337,13 +389,19 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
+          git fetch --no-tags --depth=1 origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          REMOTE_TAG_SHA="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+          if [[ "${REMOTE_TAG_SHA}" != "${TARGET_SHA}" ]]; then
+            echo "Remote tag ${RELEASE_TAG} moved from ${TARGET_SHA} to ${REMOTE_TAG_SHA}; aborting publish." >&2
+            exit 1
+          fi
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" release-assets/* --clobber
           else
             create_args=(
               "${RELEASE_TAG}"
               release-assets/*
-              --target "${GITHUB_SHA}"
+              --target "${TARGET_SHA}"
               --title "${RELEASE_TAG}"
             )
             if [[ -n "${NOTES_PATH}" && -s "${NOTES_PATH}" ]]; then

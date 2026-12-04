@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RELEASE_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(-rc\.\d+)?$")
-REQUIRED_SIGNING_SECRETS = (
+SIGNING_INPUT_NAMES = (
     "ANDROID_KEYSTORE_BASE64",
     "ANDROID_KEYSTORE_PASSWORD",
     "ANDROID_KEY_ALIAS",
@@ -93,37 +93,40 @@ def resolve_android_release_plan(
                 f"Release tag ({tag}) must match VERSION ({clean_version}). "
                 "Run pnpm sync:version before releasing."
             )
+        is_stable_tag = "-rc." not in tag
         notes_rel = f"docs/releases/{clean_version}.md"
         notes_file = source_root / notes_rel
         has_notes = notes_file.is_file() and bool(
             notes_file.read_text(encoding="utf-8").strip()
         )
-        if not prerelease and not has_notes:
+        if (is_stable_tag or not prerelease) and not has_notes:
             raise ValueError(f"Missing release notes: {notes_rel}")
         notes_path = notes_rel if has_notes else ""
         make_latest = "false" if prerelease else "true"
     else:
         make_latest = "false"
 
-    secret_flags = {
+    configured_flags = {
         "ANDROID_KEYSTORE_BASE64": bool(has_keystore_base64),
         "ANDROID_KEYSTORE_PASSWORD": bool(has_keystore_password),
         "ANDROID_KEY_ALIAS": bool(has_key_alias),
         "ANDROID_KEY_PASSWORD": bool(has_key_password),
     }
-    present_count = sum(1 for present in secret_flags.values() if present)
-    missing_secrets = [name for name, present in secret_flags.items() if not present]
-    if present_count == len(REQUIRED_SIGNING_SECRETS):
+    present_count = sum(1 for present in configured_flags.values() if present)
+    missing_inputs = [
+        name for name, present in configured_flags.items() if not present
+    ]
+    if present_count == len(SIGNING_INPUT_NAMES):
         signing_mode = "release"
     elif present_count > 0:
         raise ValueError(
-            "Incomplete Android signing secrets configured; missing: "
-            + ", ".join(missing_secrets)
+            "Incomplete Android signing configuration; missing: "
+            + ", ".join(missing_inputs)
         )
-    elif publish_release and not prerelease:
+    elif publish_release and "-rc." not in tag:
         raise ValueError(
-            "Formal Android release requires signing secrets: "
-            + ", ".join(REQUIRED_SIGNING_SECRETS)
+            "Stable Android release tags require official signing configuration: "
+            + ", ".join(SIGNING_INPUT_NAMES)
         )
     else:
         signing_mode = "fallback"
@@ -164,8 +167,7 @@ def main() -> int:
 
     if outputs["signing_mode"] == "fallback":
         print(
-            "::warning::Android signing secrets "
-            f"({', '.join(REQUIRED_SIGNING_SECRETS)}) are not configured; "
+            "::warning::Android release signing configuration is not set; "
             "using ephemeral fallback testkey signing."
         )
 

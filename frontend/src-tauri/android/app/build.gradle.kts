@@ -151,7 +151,7 @@ val stageMobilePythonSources by tasks.registering(Sync::class) {
         }
     }
     from(repoRootDir) {
-        include("mobile_bridge.py")
+        include("mobile_bridge.py", "VERSION")
     }
     from(repoRootDir.resolve("assets/system/workflow")) {
         into("assets/system/workflow")
