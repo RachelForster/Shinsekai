@@ -257,22 +257,15 @@ class HostSessionRuntimePort:
 
     def set_busy(self, text: str | None = None) -> None:
         """Publish or clear a non-blocking stage busy message."""
+        if self._capability is None:
+            return
         clean = str(text or "").strip()
-        if self._capability is not None:
-            if clean:
-                self._capability.emit_runtime_event(
-                    {"type": "busy.show", "text": clean, "durationSeconds": 0.0}
-                )
-            else:
-                self._capability.emit_runtime_event({"type": "busy.hide"})
-            return
-        ui_updates = getattr(self._app_runtime, "ui_update_manager", None)
-        if ui_updates is None:
-            return
-        if clean and callable(getattr(ui_updates, "post_busy_bar", None)):
-            ui_updates.post_busy_bar(clean, 0.0)
-        elif not clean and callable(getattr(ui_updates, "hide_busy_bar", None)):
-            ui_updates.hide_busy_bar()
+        if clean:
+            self._capability.emit_runtime_event(
+                {"type": "busy.show", "text": clean, "durationSeconds": 0.0}
+            )
+        else:
+            self._capability.emit_runtime_event({"type": "busy.hide"})
 
     def deliver_dialogs(
         self,

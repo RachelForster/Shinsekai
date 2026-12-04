@@ -168,15 +168,9 @@ export function hydrateFromSnapshot(state: ChatStageState, snapshot: ChatSnapsho
     ? { transportMode: state.transportMode, transportState: state.transportState }
     : transportFromSnapshot(snapshot);
   const audioCommands = recoveryAudioCommands(state, snapshot, nextEventSeq);
-  const preservePendingBehaviorCommand =
-    Boolean(state.pendingBehaviorCommand) &&
-    !snapshot.sessionClosedReason &&
-    nextEventSeq <= state.pendingBehaviorCommand!.eventSeq &&
-    snapshot.behavior?.stateVersion === state.pendingBehaviorCommand!.expectedStateVersion;
   return withResolvedLayers({
     ...emptyChatState,
     ...snapshot,
-    pendingBehaviorCommand: preservePendingBehaviorCommand ? state.pendingBehaviorCommand : undefined,
     backgroundTransition: restoreBackgroundTransition(state, snapshot),
     effectImage: restoreEffectImage(state, snapshot, receivedAt),
     outfits: snapshot.outfits
