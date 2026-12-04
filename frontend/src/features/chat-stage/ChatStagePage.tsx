@@ -1,9 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { useI18n } from "../../shared/i18n";
+import type { ChatWindowTopBarPolicy } from "../../shared/platform/types";
 import "./chat-stage.css";
 import { ChatSoundPlayer } from "./audio/ChatSoundPlayer";
 import { ChatStageRootOverlays } from "./components/ChatStageRootOverlays";
+import { ChatWindowTopBarSlot, type ChatWindowTopBarSlotRenderContext } from "./components/ChatWindowTopBarSlot";
+import { StandaloneDesktopResizeHandles } from "./components/StageLayers";
 import { useChatStagePageController } from "./controllers/useChatStagePageController";
 import { buildBuiltinOverlayLayers } from "./layers/builtinOverlayLayers";
 import { buildBuiltinSceneLayers } from "./layers/builtinSceneLayers";
@@ -15,12 +18,14 @@ import type { StageLayerDefinition } from "./layers/types";
 
 export interface ChatStagePageProps {
   extraLayers?: StageLayerDefinition[];
+  renderWindowTopBarSlot?: (context: ChatWindowTopBarSlotRenderContext) => ReactNode;
+  windowTopBar?: ChatWindowTopBarPolicy;
 }
 
-function ChatStagePageInner() {
+function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatStagePageProps, "extraLayers">) {
   const { t } = useI18n();
   const registeredExtraLayers = useRegisteredStageLayers();
-  const controller = useChatStagePageController({ registeredExtraLayers });
+  const controller = useChatStagePageController({ registeredExtraLayers, windowTopBar });
   const { composer, desktop, dialogPlayback, historyReplay, layers, pluginOverlay, runtime, stage, state, viewModel } =
     controller;
 
@@ -56,49 +61,63 @@ function ChatStagePageInner() {
 
   return (
     <>
-      <main
-        ref={composer.stageRef}
-        className="chat-stage"
-        data-background={stage.transparentBackground ? "transparent" : "media"}
-        data-click-through={desktop.clickThroughEnabled ? "true" : "false"}
-        data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
-        data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
-        data-replay-recording={historyReplay.capturingReplay ? "true" : undefined}
-        data-replaying={historyReplay.replaying ? "true" : undefined}
-        data-stage-layered="true"
-        data-standalone={stage.standalone ? "true" : "false"}
-        data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}
-        data-token-visible={stage.tokenUsageVisible && !stage.miniAvatarActive ? "true" : "false"}
-        data-viewport-vn={stage.vnDialogActive ? "true" : "false"}
+      <div
+        className="chat-stage-window"
+        data-standalone-desktop={desktop.standaloneDesktopWindow ? "true" : "false"}
+        data-window-topbar-source={stage.windowTopBarSource}
+        data-window-topbar-visible={stage.windowTopBarVisible ? "true" : "false"}
         onContextMenuCapture={desktop.handleStageContextMenu}
         onFocusCapture={desktop.handleStageFocus}
         onPointerDownCapture={desktop.handleStagePointerDown}
         onPointerLeave={desktop.handleStagePointerLeave}
         onPointerMoveCapture={desktop.handleStagePointerMove}
-        style={stage.stageStyle}
       >
-        <ChatSoundPlayer
-          ambientEffects={state.ambientEffects}
-          bgmPath={viewModel.bgmPath}
-          bgmVolume={runtime.runtimeConfig.bgmVolume}
-          commands={state.audioCommands}
-          effectVolume={runtime.runtimeConfig.effectVolume}
-          key={state.sessionId}
-          onPlaybackSignal={dialogPlayback.handlePlaybackSignal}
-          ref={historyReplay.soundPlayerRef}
-          voicePaused={Boolean(state.replay?.paused)}
+        <StandaloneDesktopResizeHandles hidden={!desktop.standaloneDesktopWindow || stage.miniAvatarActive} />
+        <ChatWindowTopBarSlot
+          onClose={desktop.closeSurface}
+          renderSlot={renderWindowTopBarSlot}
+          source={stage.windowTopBarSource}
+          visible={stage.windowTopBarVisible}
         />
-        <StageLayerHost onLayerError={layers.handleLayerError} resolvedLayers={resolvedStage.layers} />
-      </main>
+        <main
+          ref={composer.stageRef}
+          className="chat-stage"
+          data-background={stage.transparentBackground ? "transparent" : "media"}
+          data-click-through={desktop.clickThroughEnabled ? "true" : "false"}
+          data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
+          data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
+          data-replay-recording={historyReplay.capturingReplay ? "true" : undefined}
+          data-replaying={historyReplay.replaying ? "true" : undefined}
+          data-stage-layered="true"
+          data-standalone={stage.standalone ? "true" : "false"}
+          data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}
+          data-token-visible={stage.tokenUsageVisible && !stage.miniAvatarActive ? "true" : "false"}
+          data-viewport-vn={stage.vnDialogActive ? "true" : "false"}
+          style={stage.stageStyle}
+        >
+          <ChatSoundPlayer
+            ambientEffects={state.ambientEffects}
+            bgmPath={viewModel.bgmPath}
+            bgmVolume={runtime.runtimeConfig.bgmVolume}
+            commands={state.audioCommands}
+            effectVolume={runtime.runtimeConfig.effectVolume}
+            key={state.sessionId}
+            onPlaybackSignal={dialogPlayback.handlePlaybackSignal}
+            ref={historyReplay.soundPlayerRef}
+            voicePaused={Boolean(state.replay?.paused)}
+          />
+          <StageLayerHost onLayerError={layers.handleLayerError} resolvedLayers={resolvedStage.layers} />
+        </main>
+      </div>
       <ChatStageRootOverlays controller={controller} />
     </>
   );
 }
 
-export function ChatStagePage({ extraLayers }: ChatStagePageProps = {}) {
+export function ChatStagePage({ extraLayers, renderWindowTopBarSlot, windowTopBar }: ChatStagePageProps = {}) {
   return (
     <StageLayerProvider extraLayers={extraLayers}>
-      <ChatStagePageInner />
+      <ChatStagePageInner renderWindowTopBarSlot={renderWindowTopBarSlot} windowTopBar={windowTopBar} />
     </StageLayerProvider>
   );
 }

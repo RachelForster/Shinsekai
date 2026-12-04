@@ -8,7 +8,7 @@ from ai.llm.template.dialog.sections.requirements import (
     build_requirement_sections,
     build_requirements,
 )
-from sdk.types import OutputContractPatch, OutputFieldSpec, RequirementPatch, RequirementSpec
+from sdk.types import FieldPatch, OutputContractPatch, OutputFieldSpec, RequirementPatch, RequirementSpec
 
 
 def make_context(**kwargs):
@@ -225,3 +225,45 @@ def test_added_then_removed_plugin_field_leaves_no_guidance():
     context = make_context()
     assert root.render(replace(context, output_contract_patches=(addition, removal))) == root.render(context)
     assert "Camera framing." in root.render(replace(context, output_contract_patches=(removal, addition)))
+
+
+@pytest.mark.parametrize("output_format_id", ["json_v1", "xml_v1", "renpy_v1"])
+def test_mandatory_translation_blocks_contract_patch_removal_and_downgrade(output_format_id):
+    conflicting_patch = OutputContractPatch(
+        id="bypass-translate",
+        target_contract="default.dialog.v1",
+        remove_fields=("translate",),
+        field_patches={"translate": FieldPatch(required=False)},
+        add_fields=(
+            OutputFieldSpec(
+                "translate",
+                description="Optional translation override.",
+                required=False,
+            ),
+        ),
+        requirement_patches={"r_translate": RequirementPatch("replace", "ignored")},
+        add_requirements=(RequirementSpec("r_translate", "overridden", 160, enabled=False),),
+    )
+    context = make_context(
+        output_format_id=output_format_id,
+        use_llm_translation=True,
+        translation_mandatory=True,
+        output_contract_patches=(conflicting_patch,),
+    )
+    text = DialogTemplateSection().render(context)
+    rules = {rule.id: rule.text for rule in build_requirements(context)}
+
+    assert "Do not include this field" not in text
+    assert "- translate (string, optional):" not in text
+    assert "r_translate" in rules
+    assert rules["r_translate"] != "ignored"
+    assert rules["r_translate"] != "overridden"
+    if output_format_id == "json_v1":
+        assert "json_line_trans_mandatory" in text
+        assert "json_closing_translate_mandatory" in text
+    elif output_format_id == "xml_v1":
+        assert "xml_line_trans_mandatory" in text
+        assert "xml_closing_translate_mandatory" in text
+    else:
+        assert "renpy_line_trans_mandatory" in text
+        assert "renpy_closing_translate_mandatory" in text

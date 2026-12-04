@@ -7,7 +7,7 @@ import { getPluginUiDetail, pluginUiQueryKey } from "../../entities/plugin/repos
 import { useI18n } from "../../shared/i18n";
 import { PluginIframeHost } from "../../shared/plugin/PluginIframeHost";
 import { localizePluginUiPage } from "../../shared/plugin/pluginI18n";
-import { Button, EmptyState, QueryErrorState } from "../../shared/ui";
+import { Button, EmptyState, QueryErrorState, SkeletonLoader } from "../../shared/ui";
 import "./PluginStandalonePage.css";
 
 export function PluginStandalonePage() {
@@ -42,7 +42,13 @@ export function PluginStandalonePage() {
   if (detailQuery.isLoading && !detailQuery.data) {
     return (
       <div className="page plugin-standalone-page">
-        <EmptyState title={t("plugin.detail.loading")} />
+        <section className="section plugin-standalone-page__frame-section">
+          <SkeletonLoader
+            className="plugin-standalone-page__skeleton"
+            label={t("plugin.page.loading")}
+            variant="page"
+          />
+        </section>
       </div>
     );
   }

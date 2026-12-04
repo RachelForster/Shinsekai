@@ -292,3 +292,39 @@ def test_retired_internal_top_level_sdk_paths_are_removed_and_unused() -> None:
                     elif parts[0] == "sdk" and len(parts) >= 2 and parts[1] in retired_members:
                         violations.append(f"{py_path.relative_to(REPO_ROOT)}:{node.lineno} from {mod} import ...")
     assert violations == [], f"Found imports of retired top-level sdk modules: {violations}"
+
+
+def test_dialog_format_prompt_context_preserves_positional_field_order() -> None:
+    from sdk.adapters.dialog_format import DialogFormatPromptContext
+
+    translate_fn = lambda key, **kwargs: key  # noqa: E731
+    ctx = DialogFormatPromptContext(
+        "en",
+        "vibe",
+        True,
+        True,
+        True,
+        True,
+        False,
+        False,
+        False,
+        True,
+        True,
+        True,
+        "Japanese",
+        "Alice, Bob",
+        80,
+        5,
+        ("effect",),
+        translate_fn,
+    )
+    assert ctx.locale == "en"
+    assert ctx.media_field == "vibe"
+    assert ctx.use_llm_translation is True
+    assert ctx.target_voice_name == "Japanese"
+    assert ctx.names == "Alice, Bob"
+    assert ctx.max_speech_chars == 80
+    assert ctx.max_dialog_items == 5
+    assert ctx.removed_optional_fields == ("effect",)
+    assert ctx.translate is translate_fn
+    assert ctx.translation_mandatory is False

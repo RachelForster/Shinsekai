@@ -1,6 +1,6 @@
 /// <reference types="vitest/jsdom" />
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ComponentProps } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1446,7 +1446,8 @@ describe("MiniAvatarStage component", () => {
     fireEvent.keyDown(recorder, { code: "Space", ctrlKey: true, key: " ", shiftKey: true });
     expect(recorder).toHaveTextContent("Ctrl + Shift + Space");
 
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const configDialog = screen.getByRole("dialog", { name: "Chat appearance settings" });
+    fireEvent.click(within(configDialog).getByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Chat appearance settings" })).not.toBeInTheDocument(),
     );

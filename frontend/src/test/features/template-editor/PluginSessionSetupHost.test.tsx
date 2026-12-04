@@ -192,8 +192,15 @@ describe("PluginSessionSetupHost (mode=custom_page)", () => {
     const frame = (await screen.findByTitle("Werewolf Lobby")) as HTMLIFrameElement;
     expect(frame.style.minHeight).toBe("620px");
 
+    const skeleton = screen.getByRole("status", { name: "Loading plugin page…" });
+    expect(skeleton).toHaveAttribute("data-skeleton-loader", "page");
+    expect(frame).toHaveClass("plugin-setup-page__frame--loading");
+
     const postMessage = vi.spyOn(frame.contentWindow!, "postMessage");
     fireEvent.load(frame);
+
+    expect(screen.queryByRole("status", { name: "Loading plugin page…" })).not.toBeInTheDocument();
+    expect(frame).not.toHaveClass("plugin-setup-page__frame--loading");
 
     await waitFor(() =>
       expect(postMessage).toHaveBeenCalledWith(

@@ -8,6 +8,7 @@ from ai.llm.template.dialog import DialogTemplateContext
 from ai.llm.template.integrations.localization import (
     _target_voice_display_name,
     _ui_voice_same_lang,
+    is_explicit_voice_language,
     resolve_template_locale,
     translate_template,
 )
@@ -58,6 +59,13 @@ class ReminderDialogWorkflow:
 
         now = datetime.now().astimezone()
         previous_count = data.get("delivery_count", 0)
+        characters = ((character.name, character),)
+        use_llm_translation = not _ui_voice_same_lang(
+            self.config, characters=characters
+        )
+        translation_mandatory = bool(
+            use_llm_translation and is_explicit_voice_language(self.config)
+        )
         context = ReminderContext(
             payload={
                 **data,
@@ -69,12 +77,15 @@ class ReminderDialogWorkflow:
             },
             locale=locale,
             dialog=DialogTemplateContext(
-                characters=((character.name, character),),
+                characters=characters,
                 translate=translate,
-                target_voice_name=_target_voice_display_name(self.config, translate),
+                target_voice_name=_target_voice_display_name(
+                    self.config, translate, characters=characters
+                ),
                 json_reminder=translate("closing_json_reminder"),
                 locale=locale,
-                use_llm_translation=not _ui_voice_same_lang(self.config),
+                use_llm_translation=use_llm_translation,
+                translation_mandatory=translation_mandatory,
                 use_choice=False,
                 use_narration=False,
                 use_stat=False,

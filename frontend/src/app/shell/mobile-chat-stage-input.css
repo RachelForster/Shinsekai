@@ -1,0 +1,214 @@
+/* Android / Mobile Chat Stage >= 48x48px touch targets for Zone 5A bottom input bar (pill & default layouts). */
+
+@media (max-width: 760px) {
+  /* Zone 5A: Bottom input bar (>= 48x48px controls for both pill & default layouts) */
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer {
+    bottom: var(--stage-safe-bottom);
+    width: calc(100vw - 2 * var(--mobile-stage-gutter));
+    max-width: calc(100vw - 2 * var(--mobile-stage-gutter));
+    min-height: var(--mobile-stage-input-height);
+    padding: 6px 8px;
+    gap: 6px;
+    transform: translateX(-50%);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"] {
+    min-height: var(--mobile-stage-input-height);
+    border-radius: 999px;
+    padding: 6px 8px 6px 10px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"][data-has-attachments="true"] {
+    border-radius: 24px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer[data-layout="pill"][data-has-attachments="true"]
+    .input-layer__attachments {
+    padding-left: 4px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"] .input-layer__input {
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    font-size: 15.5px;
+    line-height: 48px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer
+    :is(.input-layer__quick-submit, .input-layer__extra-toggle, .input-layer__press) {
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer
+    :is(.input-layer__quick-submit, .input-layer__extra-toggle, .input-layer__press)
+    .icon-button__icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer__panel {
+    z-index: 12;
+    bottom: calc(100% + var(--mobile-stage-toolbar-height) + var(--mobile-stage-stack-gap) + 8px);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    :is(.input-layer__panel, .input-layer__plugin-menu)
+    .input-layer__panel-button {
+    min-height: 48px;
+    padding: 10px 14px;
+    font-size: 14.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer__panel-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) {
+    grid-template-columns: auto auto minmax(0, 1fr) 48px !important;
+    grid-template-rows: auto auto;
+    align-items: center;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"])[data-has-attachments="true"] {
+    grid-template-rows: auto auto auto;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__field {
+    display: contents !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__attachments {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding-left: 0;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer .input-layer__attachment {
+    min-height: 48px;
+    padding: 6px 12px 6px 14px;
+    font-size: 13.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__input {
+    grid-column: 1 / -1 !important;
+    grid-row: 1;
+    min-height: 48px;
+    max-height: 96px;
+    padding: 11px 12px !important;
+    font-size: 15.5px;
+    line-height: 1.45;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])[data-has-attachments="true"]
+    .input-layer__input {
+    grid-row: 2;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
+    grid-row: 2;
+    display: flex !important;
+    width: auto;
+    min-width: 0;
+    min-height: 48px;
+    gap: 6px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__attachment-stack {
+    grid-column: 1 !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__voice-stack {
+    grid-column: 2 !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    :is(
+      .input-layer__attachment-button,
+      .input-layer__voice-button,
+      .input-layer__plugin-button,
+      .input-layer__plugin-more
+    ) {
+    flex: 0 0 48px;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    border-radius: 12px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    :is(
+      .input-layer__attachment-button,
+      .input-layer__voice-button,
+      .input-layer__plugin-button,
+      .input-layer__plugin-more
+    )
+    .icon-button__icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__send.button--primary {
+    position: static !important;
+    top: auto !important;
+    right: auto !important;
+    transform: none !important;
+    grid-column: 4 !important;
+    grid-row: 2;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 !important;
+    border-radius: 12px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])[data-has-attachments="true"]
+    :is(.input-layer__attachment-stack, .input-layer__voice-stack, .input-layer__send.button--primary) {
+    grid-row: 3;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    .input-layer__send.button--primary
+    .button__icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"]
+    :is(.input-layer__press, .input-layer__voice-stack) {
+    display: none !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"] .input-layer[data-layout="pill"] {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    padding-left: 18px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"]
+    .input-layer[data-layout="pill"]
+    .input-layer__input {
+    grid-column: 1 !important;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"]
+    .input-layer[data-layout="pill"]
+    .input-layer__pill-actions {
+    grid-column: 2 !important;
+  }
+}

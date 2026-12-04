@@ -31,6 +31,26 @@ from sdk.session_setup import (
 from sdk.stage_layers import PluginAllowedStageSlot
 
 PlaybackEndAction = Literal["idle", "auto_advance", "show_options"]
+WindowTopBarPolicy = Literal["auto", "show", "hide"]
+_WINDOW_TOPBAR_POLICIES: tuple[WindowTopBarPolicy, ...] = ("auto", "show", "hide")
+
+
+def _normalize_window_topbar_policy(value: object) -> WindowTopBarPolicy:
+    """Normalize ``InteractionPolicy.window_topbar`` (auto/show/hide, bool, or None)."""
+    if value is None:
+        return "auto"
+    if isinstance(value, bool):
+        return "show" if value else "hide"
+    if isinstance(value, str):
+        cleaned = value.strip().lower()
+        if cleaned == "auto":
+            return "auto"
+        if cleaned == "show":
+            return "show"
+        if cleaned == "hide":
+            return "hide"
+    allowed = ", ".join(_WINDOW_TOPBAR_POLICIES)
+    raise ValueError(f"Unsupported window_topbar policy {value!r}; allowed: {allowed}")
 
 
 class BehaviorStateSnapshotLike(Protocol):
@@ -76,6 +96,14 @@ class InteractionPolicy:
     playback_end_action: PlaybackEndAction = "idle"
     allow_free_text_interject: bool = True
     allow_unbound_speakers: bool = False
+    window_topbar: WindowTopBarPolicy = "auto"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "window_topbar",
+            _normalize_window_topbar_policy(self.window_topbar),
+        )
 
     def to_camel_dict(self) -> dict[str, Any]:
         return {
@@ -83,6 +111,7 @@ class InteractionPolicy:
             "playbackEndAction": str(self.playback_end_action),
             "allowFreeTextInterject": bool(self.allow_free_text_interject),
             "allowUnboundSpeakers": bool(self.allow_unbound_speakers),
+            "windowTopbar": str(self.window_topbar),
         }
 
 
@@ -456,5 +485,6 @@ __all__ = [
     "SessionSetupSpec",
     "SetupBlockRef",
     "UserInputInterceptResult",
+    "WindowTopBarPolicy",
     "parse_behavior_command",
 ]

@@ -179,6 +179,22 @@ def test_same_language_uses_normal_contract_without_translate_field(presenter):
     assert '"translate"' not in presenter.workflow.complete.call_args.args[0]
 
 
+def test_explicit_and_auto_cross_language_reminders_set_mandatory_flag(presenter):
+    presenter.workflow.complete = Mock(return_value=output())
+    presenter.render(reminder())
+    explicit_system = presenter.workflow.complete.call_args.args[0]
+    assert "翻译字段（强制必填）" in explicit_system
+    assert "绝对不可省略" in explicit_system
+
+    presenter.config.config.system_config.voice_language = "auto"
+    presenter.config.config.characters[0].prompt_lang = "ja"
+    presenter.render(reminder())
+    auto_system = presenter.workflow.complete.call_args.args[0]
+    assert "日语译文" in auto_system
+    assert "翻译字段（强制必填）" not in auto_system
+    assert "绝对不可省略" not in auto_system
+
+
 def test_extra_dialogs_and_other_speakers_never_produce_multiple_reminders(presenter):
     presenter.workflow.complete = Mock(
         return_value=output(
@@ -359,6 +375,21 @@ def test_missing_translate_uses_existing_tts_translation_fallback(
     )["audio_path"]
     translate.assert_called_once_with("喝水吧。", source="zh", target="ja")
     assert adapter.generate_speech.call_args.kwargs["text"] == "水を飲んで。"
+
+
+def test_missing_translate_falls_back_to_source_language_when_translation_fails(
+    presenter, monkeypatch
+):
+    adapter = configure_tts(monkeypatch)
+    monkeypatch.setattr(
+        "ai.llm.text_processor.TextProcessor.libre_translate",
+        Mock(side_effect=RuntimeError("translation timeout")),
+    )
+    assert presenter.speech(
+        {"dialog": dialog(speech="（招手）<b>喝水吧。</b>", translate="")}
+    )["audio_path"]
+    assert adapter.generate_speech.call_args.kwargs["text"] == "喝水吧。"
+    assert adapter.generate_speech.call_args.kwargs["text_lang"] == "zh"
 
 
 def test_failed_tts_removes_partial_files_and_allows_next_attempt(

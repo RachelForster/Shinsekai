@@ -11,7 +11,6 @@ import {
   NotificationLayer,
   SpriteLayer,
   StatLayer,
-  StandaloneDesktopResizeHandles,
   TokenUsageLayer,
 } from "./StageLayers";
 import { parseNovelHud } from "./NovelChapterDrawer";
@@ -31,7 +30,6 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
 
   return (
     <>
-      <StandaloneDesktopResizeHandles hidden={!desktop.standaloneDesktopWindow || stage.miniAvatarActive} />
       <TopStageTools
         autoHide={
           !historyReplay.activeReplay && runtime.runtimeConfig.immersiveMode && runtime.runtimeConfig.autoHideTopTools

@@ -3263,9 +3263,9 @@ describe("ChatStagePage", () => {
     expect(screen.queryByRole("button", { name: "Drag window" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close chat" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
-    fireEvent.click(screen.getByRole("button", { name: "Maximize" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(within(topControls).getByRole("button", { name: "Minimize" }));
+    fireEvent.click(within(topControls).getByRole("button", { name: "Maximize" }));
+    fireEvent.click(within(topControls).getByRole("button", { name: "Close" }));
 
     await waitFor(() => expect(desktopApiMocks.minimizeDesktopWindow).toHaveBeenCalledTimes(1));
     expect(desktopApiMocks.toggleMaximizeDesktopWindow).toHaveBeenCalledTimes(1);

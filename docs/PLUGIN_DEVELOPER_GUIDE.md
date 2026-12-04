@@ -711,6 +711,7 @@ class MyGameBehavior(BaseSessionBehavior):
                 playback_end_action="show_options",  # "idle" | "auto_advance" | "show_options"
                 allow_free_text_interject=True,
                 allow_unbound_speakers=True,
+                window_topbar="auto",  # "auto" (follow background) | "show" | "hide"
             ),
             hud={"phase": state.get("phase", "intro")},
             options=(BehaviorOption(id="next", label="Continue", action="advance"),),

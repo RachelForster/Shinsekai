@@ -1,48 +1,37 @@
-import { Pencil } from "lucide-react";
-
 import { useI18n } from "../../../shared/i18n";
-import { Button, type PageSectionProps } from "../../../shared/ui";
+import { type PageSectionProps } from "../../../shared/ui";
 import { resolveDialogFormatLabel, SystemPromptDialog } from "../SystemPromptDialog";
 import type { TemplateEditorContext } from "../templateContext";
+import { TemplateSummaryBar } from "./TemplateSummaryBar";
 
 export function TemplateSystemPromptSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
 
   return (
     <>
-      <section className="template-summary-bar" data-section="system-prompt">
-        <div className="template-summary-bar__header">
-          <div className="template-summary-bar__title-group">
-            <span className="template-panel__label">{t("template.bar.systemPrompt")}</span>
-            <span className={`template-status-pill ${ctx.systemStatusPill.className}`}>
-              {ctx.systemStatusPill.label}
-            </span>
-          </div>
-          <Button
-            aria-label={t("template.bar.editSystemPrompt")}
-            icon={<Pencil aria-hidden className="button__icon" />}
-            onClick={() => ctx.setSystemPromptDialogOpen(true)}
-            variant="ghost"
-          >
-            {t("template.mode.edit")}
-          </Button>
+      <TemplateSummaryBar
+        badges={
+          <span className={`template-status-pill ${ctx.systemStatusPill.className}`}>{ctx.systemStatusPill.label}</span>
+        }
+        editAriaLabel={t("template.bar.editSystemPrompt")}
+        onEdit={() => ctx.setSystemPromptDialogOpen(true)}
+        sectionId="system-prompt"
+        title={t("template.bar.systemPrompt")}
+      >
+        <div className="template-summary-chips">
+          <span className="template-summary-pill">
+            {t("template.bar.outputFormat", {
+              format: resolveDialogFormatLabel(ctx.outputFormat, ctx.dialogFormats),
+            })}
+          </span>
+          <span className="template-summary-pill">
+            {t(ctx.mediaSelectionMode === "semantic" ? "template.semanticMedia.label" : "template.bar.mediaIndexed")}
+          </span>
+          <span className="template-summary-pill">
+            {t("template.bar.rulesEnabledCount", { count: ctx.enabledRulesCount })}
+          </span>
         </div>
-        <div className="template-summary-bar__body">
-          <div className="template-summary-chips">
-            <span className="template-summary-pill">
-              {t("template.bar.outputFormat", {
-                format: resolveDialogFormatLabel(ctx.outputFormat, ctx.dialogFormats),
-              })}
-            </span>
-            <span className="template-summary-pill">
-              {t(ctx.mediaSelectionMode === "semantic" ? "template.semanticMedia.label" : "template.bar.mediaIndexed")}
-            </span>
-            <span className="template-summary-pill">
-              {t("template.bar.rulesEnabledCount", { count: ctx.enabledRulesCount })}
-            </span>
-          </div>
-        </div>
-      </section>
+      </TemplateSummaryBar>
 
       <SystemPromptDialog
         canAutoSync={
