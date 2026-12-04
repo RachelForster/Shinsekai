@@ -102,7 +102,9 @@ def render_xml_schema_hint(
     if trans_enabled:
         lines.append(
             translate_dialog(
-                "xml_line_trans",
+                "xml_line_trans_mandatory"
+                if prompt.translation_mandatory
+                else "xml_line_trans",
                 locale=loc,
                 translate=tr,
                 target_voice_name=prompt.target_voice_name,
@@ -237,7 +239,9 @@ def render_xml_requirements(context: DialogFormatPromptContext) -> list[Requirem
             "r_translate",
             160,
             context.use_llm_translation,
-            "xml_r_translate",
+            "xml_r_translate_mandatory"
+            if context.translation_mandatory
+            else "xml_r_translate",
             lambda: {"target_voice_name": context.target_voice_name},
         ),
         ("r_effect", 170, context.use_effect, "xml_r_effect", dict),

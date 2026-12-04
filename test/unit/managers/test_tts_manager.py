@@ -357,3 +357,112 @@ class TestTTSManagerWithMock:
         langs = [entry["kwargs"]["text_lang"] for entry in mock_tts_adapter.call_history]
         assert langs == ["zh", "ja", "en", "zh", "zh"]
         assert proc.translations == [("Hello", "en", "zh")]
+
+    def test_libre_translate_passes_timeout_and_validates_payload(self, monkeypatch):
+        from ai.llm.text_processor import DEFAULT_TRANSLATE_TIMEOUT, TextProcessor
+
+        captured = {}
+
+        class DummyResp:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"responseData": {"translatedText": "こんにちは"}}
+
+        def fake_get(url, *, params=None, timeout=None):
+            captured["url"] = url
+            captured["params"] = params
+            captured["timeout"] = timeout
+            return DummyResp()
+
+        monkeypatch.setattr(requests, "get", fake_get)
+        result = TextProcessor().libre_translate("你好", source="zh", target="ja")
+        assert result == "こんにちは"
+        assert captured["timeout"] == DEFAULT_TRANSLATE_TIMEOUT
+        assert captured["params"] == {"q": "你好", "langpair": "zh|ja"}
+
+        class EmptyResp:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"responseData": {"translatedText": ""}}
+
+        monkeypatch.setattr(requests, "get", lambda *a, **kw: EmptyResp())
+        with pytest.raises(ValueError, match="translatedText"):
+            TextProcessor().libre_translate("你好", source="zh", target="ja")
+
+    def test_generate_tts_falls_back_to_original_text_when_translation_fails(self, mock_tts_adapter, tmp_path):
+        class FailingTranslator:
+            def remove_parentheses(self, t):
+                return t
+
+            def html_to_plain_qt(self, t):
+                return t
+
+            def decide_language(self, _t):
+                return "zh"
+
+            def replace_names(self, t):
+                return t
+
+            def libre_translate(self, _t, source, target):
+                raise requests.exceptions.SSLError("EOF occurred in violation of protocol")
+
+            def replace_watashi(self, t):
+                return t
+
+        mgr = TTSManager(audio_cache_dir=str(tmp_path), unique_cache_files=True)
+        mgr.set_tts_adapter(mock_tts_adapter)
+        mgr.set_language("ja")
+        try:
+            audio_path = mgr.generate_tts(
+                text="你好世界",
+                text_processor=FailingTranslator(),
+                ref_audio_path="ref.wav",
+            )
+        finally:
+            mgr.shutdown()
+
+        assert Path(audio_path).is_file()
+        assert mock_tts_adapter.call_history[-1]["text"] == "你好世界"
+        assert mock_tts_adapter.call_history[-1]["kwargs"]["text_lang"] == "zh"
+
+    def test_generate_tts_falls_back_to_source_language_on_blank_translation(
+        self, mock_tts_adapter, tmp_path
+    ):
+        class BlankTranslator:
+            def remove_parentheses(self, t):
+                return t
+
+            def html_to_plain_qt(self, t):
+                return t
+
+            def decide_language(self, _t):
+                return "zh"
+
+            def replace_names(self, t):
+                return t
+
+            def libre_translate(self, _t, source, target):
+                return "   "
+
+            def replace_watashi(self, t):
+                return t
+
+        mgr = TTSManager(audio_cache_dir=str(tmp_path), unique_cache_files=True)
+        mgr.set_tts_adapter(mock_tts_adapter)
+        mgr.set_language("ja")
+        try:
+            audio_path = mgr.generate_tts(
+                text="你好世界",
+                text_processor=BlankTranslator(),
+                ref_audio_path="ref.wav",
+            )
+        finally:
+            mgr.shutdown()
+
+        assert Path(audio_path).is_file()
+        assert mock_tts_adapter.call_history[-1]["text"] == "你好世界"
+        assert mock_tts_adapter.call_history[-1]["kwargs"]["text_lang"] == "zh"

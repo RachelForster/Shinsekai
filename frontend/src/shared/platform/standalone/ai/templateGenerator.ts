@@ -34,7 +34,11 @@ import {
   targetVoiceKey,
 } from "./templateResolution";
 import { buildStandalonePlayerSection, withStandaloneSelfPersonaNote } from "./templateSections";
-import { isUiVoiceSameLanguage as isUiVoiceSameTarget, resolveCastVoiceTarget } from "./voiceLanguage";
+import {
+  isUiVoiceSameLanguage as isUiVoiceSameTarget,
+  normalizeVoiceLanguageCode,
+  resolveCastVoiceTarget,
+} from "./voiceLanguage";
 
 export {
   DEFAULT_EMPTY_SCENARIO,
@@ -168,6 +172,9 @@ export function generateStandaloneDialogSystemTemplate(options: GenerateTemplate
         : t("voice_target_auto")
       : t(`voice_target_${castVoice.target}`);
   const useLlmTranslation = Boolean(input.useTranslation && !isUiVoiceSameTarget(uiLanguage, castVoice.target));
+  const translationMandatory = Boolean(
+    useLlmTranslation && normalizeVoiceLanguageCode(voiceLanguage || "ja") !== "auto",
+  );
   const useEffect = input.useEffect !== false;
   const useCg = Boolean(input.useCg);
   const useCot = Boolean(input.useCot);
@@ -192,7 +199,11 @@ export function generateStandaloneDialogSystemTemplate(options: GenerateTemplate
     parts.push(t("json_line_effect"));
   }
   if (useLlmTranslation) {
-    parts.push(t("json_line_trans", { target_voice_name: targetVoiceDisplay }));
+    parts.push(
+      t(translationMandatory ? "json_line_trans_mandatory" : "json_line_trans", {
+        target_voice_name: targetVoiceDisplay,
+      }),
+    );
   }
   parts.push(t("json_foot"));
 
@@ -302,7 +313,12 @@ export function generateStandaloneDialogSystemTemplate(options: GenerateTemplate
     { enabled: useChoice, text: t("r_choice_balance") },
     { enabled: useStat, text: t("r_stats", { stat: STAT_TOKEN }) },
     { enabled: useCg, text: t("r_cg", { cg: CG_TOKEN }) },
-    { enabled: useLlmTranslation, text: t("r_translate", { target_voice_name: targetVoiceDisplay }) },
+    {
+      enabled: useLlmTranslation,
+      text: t(translationMandatory ? "r_translate_mandatory" : "r_translate", {
+        target_voice_name: targetVoiceDisplay,
+      }),
+    },
     { enabled: useEffect, text: t("r_effect") },
   ];
 
@@ -313,6 +329,9 @@ export function generateStandaloneDialogSystemTemplate(options: GenerateTemplate
     }
   }
   parts.push(t("closing", { extra: hasRealBackground ? t("closing_extra_bgm") : "" }));
+  if (translationMandatory) {
+    parts.push(`${t("json_closing_translate_mandatory", { target_voice_name: targetVoiceDisplay })}\n`);
+  }
   parts.push(`${t("closing_json_reminder")}\n`);
 
   return {

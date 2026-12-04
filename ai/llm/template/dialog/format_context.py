@@ -26,6 +26,7 @@ def build_dialog_format_prompt_context(
         use_cg=bool(context.use_cg),
         use_effect=bool(context.use_effect),
         use_llm_translation=bool(context.use_llm_translation),
+        translation_mandatory=bool(context.translation_mandatory),
         target_voice_name=str(context.target_voice_name or ""),
         names=str(context.names or ""),
         max_speech_chars=int(context.max_speech_chars or 0),

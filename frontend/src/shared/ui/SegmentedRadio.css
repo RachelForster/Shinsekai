@@ -119,6 +119,29 @@
   box-shadow: var(--focus-ring);
 }
 
+.segmented-radio--wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--m3-shape-md, var(--radius-control));
+}
+
+.segmented-radio--wrap .segmented-radio__option {
+  flex: 1 0 auto;
+}
+
+.segmented-radio--wrap .segmented-radio__surface {
+  border-radius: var(--m3-shape-sm, var(--radius-control));
+  padding: 4px 10px;
+}
+
+.segmented-radio--wrap .segmented-radio__label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
 :is(.chat-stage, .chat-stage-modal) .segmented-radio {
   border-color: rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);

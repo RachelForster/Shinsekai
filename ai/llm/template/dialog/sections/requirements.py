@@ -4,7 +4,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ai.llm.formats import resolve_dialog_format
-from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
+from sdk.adapters.dialog_format import (
+    DEFAULT_DIALOG_FORMAT_ID,
+    RENPY_DIALOG_FORMAT_ID,
+    XML_DIALOG_FORMAT_ID,
+)
 from sdk.types import RequirementSpec
 
 from ...core import Section, TextSection
@@ -114,6 +118,11 @@ def _resolve_requirement_specs(
     context: DialogTemplateContext,
 ) -> list[RequirementSpec]:
     removed_rules = {f"r_{key}" for key in removed_optional_fields(context)}
+    protected_requirements = (
+        frozenset({"r_translate"})
+        if context.translation_mandatory and context.use_llm_translation
+        else frozenset()
+    )
     specs = [
         RequirementSpec(section.id, section.requirement_text(context), section.priority)
         for section in sections
@@ -121,7 +130,11 @@ def _resolve_requirement_specs(
     ]
     return [
         spec
-        for spec in apply_requirement_patches(specs, context.output_contract_patches)
+        for spec in apply_requirement_patches(
+            specs,
+            context.output_contract_patches,
+            protected_requirements=protected_requirements,
+        )
         if spec.id not in removed_rules
     ]
 
@@ -153,6 +166,13 @@ def build_requirements(context: DialogTemplateContext) -> list[RequirementSpec]:
     return _resolve_requirement_specs(build_requirement_sections(context), context)
 
 
+_CLOSING_TRANSLATE_KEYS: dict[str, str] = {
+    DEFAULT_DIALOG_FORMAT_ID: "json_closing_translate_mandatory",
+    XML_DIALOG_FORMAT_ID: "xml_closing_translate_mandatory",
+    RENPY_DIALOG_FORMAT_ID: "renpy_closing_translate_mandatory",
+}
+
+
 @dataclass(frozen=True)
 class RequirementsSection(Section[DialogTemplateContext]):
     id: str = "requirements"
@@ -176,6 +196,24 @@ class RequirementsSection(Section[DialogTemplateContext]):
             enabled=context.has_real_background,
             text=lambda ctx: ctx.translate("closing_extra_bgm"),
         )
+        format_id = str(
+            context.output_format_id or DEFAULT_DIALOG_FORMAT_ID
+        ).strip().lower()
+        closing_translate_key = _CLOSING_TRANSLATE_KEYS.get(format_id, "")
+        closing_translate_enabled = bool(
+            closing_translate_key
+            and context.translation_mandatory
+            and context.use_llm_translation
+            and "translate" not in removed_optional_fields(context)
+        )
+        closing_translate = TextSection(
+            "closing_translate",
+            priority=10,
+            enabled=closing_translate_enabled,
+            text=lambda ctx: (
+                f"{ctx.translate(closing_translate_key, target_voice_name=ctx.target_voice_name)}\n"
+            ),
+        )
         generated = (
             TextSection("tools", text=lambda ctx: ctx.tools_block, priority=10),
             rules,
@@ -183,6 +221,7 @@ class RequirementsSection(Section[DialogTemplateContext]):
                 "closing",
                 priority=30,
                 text=lambda ctx: ctx.translate("closing", extra=extra_bgm.render(ctx)),
+                children=(closing_translate,),
             ),
             TextSection(
                 "json_reminder",
