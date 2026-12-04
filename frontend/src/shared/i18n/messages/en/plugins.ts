@@ -154,6 +154,7 @@ export const pluginsEnMessages: Record<PluginsMessageKey, string> = {
   "plugin.package.updatedAt": "Updated",
   "plugin.directory": "Directory",
   "plugin.detail.back": "Back to plugins",
+  "plugin.detail.backToOnboarding": "Back to onboarding",
   "plugin.detail.errorBody": "The plugin page metadata could not be loaded.",
   "plugin.detail.errorTitle": "Could not load plugin settings",
   "plugin.detail.kindSettings": "Settings page",

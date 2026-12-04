@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_TTS_SERVER_URL, HTTPS_DEFAULT_TTS_SERVER_URL } from "../../../features/api-settings/apiSettingsUtils";
 import { ApiSetupPanel } from "../../../features/onboarding/steps/ApiSetupPanel";
@@ -9,6 +9,7 @@ import { sampleConfig } from "../../../shared/platform/sampleData";
 import { ToastProvider } from "../../../shared/ui";
 
 const mocks = vi.hoisted(() => ({
+  cancelTtsBundleDownload: vi.fn(),
   downloadTtsBundle: vi.fn(),
   fetchLlmModels: vi.fn(),
   getAppConfig: vi.fn(),
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../entities/config/repository", () => ({
+  cancelTtsBundleDownload: (...args: unknown[]) => mocks.cancelTtsBundleDownload(...args),
   configQueryKey: ["config"],
   downloadTtsBundle: (...args: unknown[]) => mocks.downloadTtsBundle(...args),
   fetchLlmModels: (...args: unknown[]) => mocks.fetchLlmModels(...args),
@@ -48,7 +50,7 @@ function appConfigForOnboarding(overrides: Partial<typeof sampleConfig.api_confi
       ...sampleConfig.api_config,
       llm_api_key: { Deepseek: "sk-test" },
       llm_model: { Deepseek: "deepseek-chat" },
-      tts_provider: "", // not configured yet
+      tts_provider: "",
       gpt_sovits_url: "",
       gpt_sovits_api_path: "",
       ...overrides,
@@ -56,7 +58,7 @@ function appConfigForOnboarding(overrides: Partial<typeof sampleConfig.api_confi
   };
 }
 
-describe("ApiSetupPanel TTS bundle flow", () => {
+describe("ApiSetupPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getTtsBundleRecommendation.mockResolvedValue({
@@ -66,23 +68,26 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     });
     mocks.getAppConfig.mockResolvedValue(appConfigForOnboarding());
     mocks.fetchLlmModels.mockResolvedValue([]);
-    mocks.testLlmConnection.mockResolvedValue(undefined);
-    mocks.saveApiConfig.mockResolvedValue({
-      ...appConfigForOnboarding().api_config,
-    });
+    mocks.testLlmConnection.mockResolvedValue({ ok: true });
+    mocks.saveApiConfig.mockImplementation(async (input) => input);
     mocks.downloadTtsBundle.mockResolvedValue({
       path: "/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro",
       provider: "gpt-sovits",
     });
+    mocks.cancelTtsBundleDownload.mockResolvedValue({
+      id: "task-1",
+      phase: "cancelled",
+      progress: null,
+      status: "cancelled",
+    });
   });
 
-  it("passes the recommended bundle kind when the user clicks download", async () => {
+  it("passes the recommended bundle kind and shows hardware info", async () => {
     renderPanel();
 
-    // Wait for the panel to load (LLM fields visible)
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
+    expect(await screen.findByText("NVIDIA RTX 4090 / 24 GB")).toBeInTheDocument();
 
-    // Click the one-click download button
     const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
     expect(downloadButton).toBeEnabled();
     fireEvent.click(downloadButton);
@@ -90,14 +95,10 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     await waitFor(() => {
       expect(mocks.downloadTtsBundle).toHaveBeenCalledTimes(1);
     });
-
-    // The recommended kind "gptso" should be passed, not "genie"
-    const [firstArg] = mocks.downloadTtsBundle.mock.calls[0];
-    expect(firstArg).toEqual({ kind: "gptso" });
+    expect(mocks.downloadTtsBundle.mock.calls[0][0]).toEqual({ kind: "gptso" });
   });
 
   it("uses API settings defaults for TTS provider, URL, and path after bundle download", async () => {
-    mocks.saveApiConfig.mockImplementation(async (config: Record<string, unknown>) => config);
     mocks.getAppConfig.mockResolvedValue(
       appConfigForOnboarding({
         gpt_sovits_url: HTTPS_DEFAULT_TTS_SERVER_URL,
@@ -107,10 +108,10 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     renderPanel();
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
 
-    // Trigger download
-    fireEvent.click(screen.getByRole("button", { name: "一键下载语音包" }));
+    const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
+    await waitFor(() => expect(downloadButton).toBeEnabled());
+    fireEvent.click(downloadButton);
 
-    // Wait for download success → auto-save
     await waitFor(() => {
       expect(mocks.saveApiConfig).toHaveBeenCalled();
     });
@@ -121,44 +122,71 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     expect(saved.gpt_sovits_api_path).toBe("/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro");
   });
 
-  it("saves successfully after TTS bundle download without validation errors", async () => {
-    mocks.saveApiConfig.mockResolvedValue({
-      ...appConfigForOnboarding().api_config,
-      tts_provider: "gpt-sovits",
-      gpt_sovits_url: DEFAULT_TTS_SERVER_URL,
-      gpt_sovits_api_path: "/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro",
-    });
+  it("does not mark unconfigured LLM as done after downloading a voice bundle", async () => {
+    mocks.getAppConfig.mockResolvedValue(
+      appConfigForOnboarding({
+        llm_api_key: { Deepseek: "" },
+        llm_model: { Deepseek: "" },
+      }),
+    );
 
     renderPanel();
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
+    expect(screen.queryByText("已完成")).not.toBeInTheDocument();
 
-    // Trigger download
-    fireEvent.click(screen.getByRole("button", { name: "一键下载语音包" }));
+    const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
+    await waitFor(() => expect(downloadButton).toBeEnabled());
+    fireEvent.click(downloadButton);
+    await waitFor(() => expect(mocks.saveApiConfig).toHaveBeenCalled());
 
-    // Wait for the onSuccess callback to call saveMutation
-    await waitFor(() => {
-      expect(mocks.saveApiConfig).toHaveBeenCalled();
+    expect(screen.queryByText("已完成")).not.toBeInTheDocument();
+  });
+
+  it("allows retrying TTS hardware detection when recommendation fails and cancelling active download", async () => {
+    mocks.getTtsBundleRecommendation.mockRejectedValueOnce(new Error("probe failed")).mockResolvedValueOnce({
+      gpus: [{ device: "RTX 4090", vendor: "NVIDIA", vram_gb: 24 }],
+      kind: "gptso",
+      platform: "Windows",
     });
 
-    // The save should have succeeded (no error toast)
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    let resolveDownload: (value: { path: string; provider: string }) => void = () => {};
+    mocks.downloadTtsBundle.mockImplementationOnce((_input, options) => {
+      options?.onTaskUpdate?.({
+        cancelRequested: false,
+        id: "tts-task-1",
+        message: "downloading",
+        phase: "download",
+        progress: 0.4,
+        status: "running",
+      });
+      return new Promise((resolve) => {
+        resolveDownload = resolve;
+      });
+    });
+
+    renderPanel();
+    expect(await screen.findByRole("button", { name: "重试" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+
+    expect(await screen.findByText("NVIDIA RTX 4090 / 24 GB")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "一键下载语音包" }));
+
+    const cancelButton = await screen.findByRole("button", { name: "取消下载" });
+    fireEvent.click(cancelButton);
+    await waitFor(() => expect(mocks.cancelTtsBundleDownload).toHaveBeenCalledWith("tts-task-1"));
+
+    resolveDownload({
+      path: "/project/data/tts_bundles/installed/gpt_sovits_v2pro/GPT-SoVITS-v2pro",
+      provider: "gpt-sovits",
+    });
+    await waitFor(() => expect(mocks.saveApiConfig).toHaveBeenCalled());
   });
 
   it("saves LLM config without TTS fields triggering validation errors", async () => {
-    // User fills in LLM fields but never touches TTS
-    mocks.saveApiConfig.mockResolvedValue({
-      ...appConfigForOnboarding({
-        tts_provider: "",
-        gpt_sovits_url: "",
-        gpt_sovits_api_path: "",
-      }).api_config,
-    });
-
     renderPanel();
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
 
-    // Click save directly (no TTS download)
-    const saveButton = screen.getByRole("button", { name: "保存" });
+    const saveButton = screen.getByRole("button", { name: "仅保存" });
     expect(saveButton).toBeEnabled();
     fireEvent.click(saveButton);
 
@@ -167,12 +195,57 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     });
 
     const saved = mocks.saveApiConfig.mock.calls[0][0] as Record<string, unknown>;
-    // TTS fields are empty — save should still succeed because normalized to "none"
     expect(saved.tts_provider || "").toBe("");
   });
 
+  it("supports Ollama without an API key and uses provider-specific model placeholders", async () => {
+    const baseConfig = appConfigForOnboarding({ llm_api_key: {}, llm_model: {} });
+    mocks.getAppConfig.mockResolvedValue({
+      ...baseConfig,
+      adapter_catalog: {
+        ...baseConfig.adapter_catalog,
+        llm: [...(baseConfig.adapter_catalog?.llm ?? []), { label: "Ollama", schema: {}, value: "Ollama" }],
+      },
+    });
+
+    renderPanel();
+    const providerSelect = await screen.findByLabelText("服务商");
+    expect(screen.getByLabelText("模型 ID")).toHaveAttribute("placeholder", "deepseek-chat");
+
+    fireEvent.change(providerSelect, { target: { value: "Ollama" } });
+    expect(screen.getByText("本地 Ollama 模型无需 API Key，留空即可。")).toBeInTheDocument();
+    expect(screen.getByLabelText("模型 ID")).toHaveAttribute("placeholder", "qwen2.5:7b");
+
+    fireEvent.change(screen.getByLabelText("模型 ID"), { target: { value: "qwen2.5:7b" } });
+    const testAndSave = screen.getByRole("button", { name: "测试并保存" });
+    expect(testAndSave).toBeEnabled();
+    fireEvent.click(testAndSave);
+
+    await waitFor(() => expect(mocks.testLlmConnection).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.saveApiConfig).toHaveBeenCalled());
+  });
+
+  it("fetches models into EditableModelSelect, allows manual input, and clears on provider switch", async () => {
+    mocks.fetchLlmModels.mockResolvedValue([
+      { id: "deepseek-chat", tags: ["text"] },
+      { id: "deepseek-reasoner", tags: ["text"] },
+    ]);
+
+    renderPanel();
+    await screen.findByLabelText("基础地址");
+
+    fireEvent.click(screen.getByRole("button", { name: "获取模型" }));
+    expect(await screen.findByText("已获取 2 个可用模型")).toBeInTheDocument();
+
+    const modelInput = screen.getByRole("combobox", { name: "模型 ID" });
+    fireEvent.change(modelInput, { target: { value: "custom-model-v1" } });
+    expect(modelInput).toHaveValue("custom-model-v1");
+
+    fireEvent.change(screen.getByLabelText("服务商"), { target: { value: "ChatGPT" } });
+    expect(screen.getByRole("button", { name: "gpt-4o-mini" })).toBeDisabled();
+  });
+
   it("disables the download button while the recommendation is loading", async () => {
-    // Recommendation hangs — never resolves during this test
     let resolveRecommendation: (value: unknown) => void = () => {};
     mocks.getTtsBundleRecommendation.mockReturnValue(
       new Promise((resolve) => {
@@ -183,11 +256,9 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     renderPanel();
     expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
 
-    // Button should be disabled while recommendation is still loading
     const downloadButton = screen.getByRole("button", { name: "一键下载语音包" });
     expect(downloadButton).toBeDisabled();
 
-    // Resolve the recommendation
     resolveRecommendation({
       gpus: [{ device: "RTX 4090", vendor: "NVIDIA", vram_gb: 24 }],
       kind: "gptso",
@@ -217,10 +288,8 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     const detailsEl = voiceSummaryText.closest("details");
     expect(detailsEl).not.toBeNull();
     expect(detailsEl?.open).toBe(false);
-    expect(
-      screen.getByText(/如果想让语音听起来更像角色原声，请一键下载 Genie \/ GPT-SoVITS 语音包/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "一键下载语音包" })).toBeEnabled();
+    expect(screen.getByText(/如果想让音色更接近角色原声/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "一键下载语音包" })).toBeEnabled());
   });
 
   it("keeps the voice download section open when Qwen3-TTS GGUF is selected without verified local assets", async () => {
@@ -239,6 +308,6 @@ describe("ApiSetupPanel TTS bundle flow", () => {
     const detailsEl = downloadButton.closest("details");
     expect(detailsEl).not.toBeNull();
     expect(detailsEl?.open).toBe(true);
-    expect(downloadButton).toBeEnabled();
+    await waitFor(() => expect(downloadButton).toBeEnabled());
   });
 });

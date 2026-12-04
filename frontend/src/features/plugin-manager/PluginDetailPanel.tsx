@@ -191,9 +191,15 @@ interface PluginDetailPanelProps {
   detailPlugin: PluginManifest;
   initialPageId?: string;
   onBack: () => void;
+  returnToPathname?: string;
 }
 
-export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: PluginDetailPanelProps) {
+export function PluginDetailPanel({
+  detailPlugin,
+  initialPageId = "",
+  onBack,
+  returnToPathname,
+}: PluginDetailPanelProps) {
   const { language, t } = useI18n();
   const detailLookupId = pluginActionId(detailPlugin);
   const [activeDetailPageId, setActiveDetailPageId] = useState("");
@@ -251,7 +257,9 @@ export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: 
             onClick={onBack}
             variant="ghost"
           >
-            {t("plugin.detail.back")}
+            {returnToPathname === "/settings/onboarding"
+              ? t("plugin.detail.backToOnboarding")
+              : t("plugin.detail.back")}
           </Button>
           <h1 className="page__title">{t("plugin.detail.title", { title: detailPluginRow.title })}</h1>
         </div>

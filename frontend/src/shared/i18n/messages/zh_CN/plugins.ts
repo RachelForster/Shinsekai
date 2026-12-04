@@ -151,6 +151,7 @@ export const pluginsZhCNMessages = {
   "plugin.package.updatedAt": "更新日期",
   "plugin.directory": "位置",
   "plugin.detail.back": "返回插件列表",
+  "plugin.detail.backToOnboarding": "返回新手引导",
   "plugin.detail.errorBody": "插件页面元数据读取失败。",
   "plugin.detail.errorTitle": "无法读取插件设置",
   "plugin.detail.kindSettings": "设置页",

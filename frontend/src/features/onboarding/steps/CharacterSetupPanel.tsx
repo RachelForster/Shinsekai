@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileUp } from "lucide-react";
+import { ArrowUpRight, ExternalLink, FileUp, Info } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { openExternal } from "../../../entities/files/repository";
 import { charactersQueryKey, importCharacters, listCharacters } from "../../../entities/character/repository";
@@ -7,9 +8,11 @@ import { formatCharacterDisplayName, useI18n } from "../../../shared/i18n";
 import { Button, EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
 import { CHARACTER_RESOURCES_URL } from "../../character-editor/characterEditorUtils";
 import { ExistingList, OnboardingPanelLayout } from "../OnboardingPanelLayout";
+import { getAiCharacters } from "../onboardingUtils";
 
 export function CharacterSetupPanel() {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const charactersQuery = useQuery({ queryFn: listCharacters, queryKey: charactersQueryKey });
@@ -27,7 +30,7 @@ export function CharacterSetupPanel() {
       void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
       showToast({
         kind: "success",
-        message: String(imported.length),
+        message: t("onboarding.characters.importedCount", { count: imported.length }),
         title: t("onboarding.characters.imported"),
       });
     },
@@ -48,12 +51,12 @@ export function CharacterSetupPanel() {
     );
   }
 
-  const characters = charactersQuery.data ?? [];
+  const aiCharacters = getAiCharacters(charactersQuery.data ?? []);
 
   return (
     <OnboardingPanelLayout
       description={t("onboarding.characters.description")}
-      done={characters.length > 0}
+      done={aiCharacters.length > 0}
       title={t("onboarding.characters.title")}
     >
       <div className="onboarding-resource-steps">
@@ -72,14 +75,15 @@ export function CharacterSetupPanel() {
             {t("onboarding.characters.resourceLink")}
           </Button>
         </section>
+
         <section className="onboarding-resource-step">
           <span className="onboarding-resource-step__index">2</span>
           <div className="onboarding-resource-step__body">
-            <h3>{t("onboarding.actions.import")}</h3>
-            <p>{t("onboarding.characters.description")}</p>
+            <h3>{t("onboarding.characters.importTitle")}</h3>
+            <p>{t("onboarding.characters.importHint")}</p>
             <ExistingList
               emptyLabel={t("onboarding.characters.empty")}
-              items={characters.map((item) => formatCharacterDisplayName(item, t))}
+              items={aiCharacters.map((item) => formatCharacterDisplayName(item, t))}
             />
           </div>
           <Button
@@ -103,6 +107,19 @@ export function CharacterSetupPanel() {
             />
           </Button>
         </section>
+      </div>
+
+      <div className="onboarding-resource-note onboarding-resource-note--with-action">
+        <Info aria-hidden size={18} />
+        <span>{t("onboarding.characters.selfPersonaHint")}</span>
+        <Button
+          className="onboarding-compact-button"
+          icon={<ArrowUpRight aria-hidden size={14} />}
+          onClick={() => navigate("/settings/characters")}
+          variant="ghost"
+        >
+          {t("onboarding.actions.openCharactersPage")}
+        </Button>
       </div>
     </OnboardingPanelLayout>
   );

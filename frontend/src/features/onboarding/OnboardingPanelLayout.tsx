@@ -40,16 +40,24 @@ export function FieldBlock({ children, help, label }: { children: ReactNode; hel
 }
 
 export function ExistingList({ emptyLabel, items }: { emptyLabel: string; items: string[] }) {
+  const { t } = useI18n();
   if (!items.length) {
     return <p className="onboarding-list-empty">{emptyLabel}</p>;
   }
+  const visible = items.slice(0, 8);
+  const remaining = items.length - visible.length;
   return (
     <div className="onboarding-pill-list">
-      {items.slice(0, 8).map((item) => (
+      {visible.map((item) => (
         <span className="onboarding-pill" key={item}>
           {item}
         </span>
       ))}
+      {remaining > 0 ? (
+        <span className="onboarding-pill onboarding-pill--muted">
+          {t("onboarding.common.moreCount", { count: remaining })}
+        </span>
+      ) : null}
     </div>
   );
 }

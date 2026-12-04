@@ -5,6 +5,7 @@ import { backgroundsQueryKey, importBackgrounds, listBackgrounds } from "../../.
 import { openExternal } from "../../../entities/files/repository";
 import { formatBackgroundName, useI18n } from "../../../shared/i18n";
 import { Button, EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
+import { CHARACTER_RESOURCES_URL } from "../../character-editor/characterEditorUtils";
 import { ExistingList, OnboardingPanelLayout } from "../OnboardingPanelLayout";
 
 export function BackgroundSetupPanel() {
@@ -26,7 +27,7 @@ export function BackgroundSetupPanel() {
       void queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       showToast({
         kind: "success",
-        message: String(imported.length),
+        message: t("onboarding.backgrounds.importedCount", { count: imported.length }),
         title: t("onboarding.backgrounds.imported"),
       });
     },
@@ -65,17 +66,18 @@ export function BackgroundSetupPanel() {
           <Button
             className="onboarding-compact-button"
             icon={<ExternalLink aria-hidden size={14} />}
-            onClick={() => openExternal("https://shinsekai.end0rph1n.icu/resources")}
+            onClick={() => openExternal(CHARACTER_RESOURCES_URL)}
             variant="ghost"
           >
             {t("onboarding.backgrounds.resourceLink")}
           </Button>
         </section>
+
         <section className="onboarding-resource-step">
           <span className="onboarding-resource-step__index">2</span>
           <div className="onboarding-resource-step__body">
-            <h3>{t("onboarding.actions.import")}</h3>
-            <p>{t("onboarding.backgrounds.description")}</p>
+            <h3>{t("onboarding.backgrounds.importTitle")}</h3>
+            <p>{t("onboarding.backgrounds.importHint")}</p>
             <ExistingList
               emptyLabel={t("onboarding.backgrounds.empty")}
               items={backgrounds.map((item) => formatBackgroundName(item.name, t))}
@@ -103,6 +105,7 @@ export function BackgroundSetupPanel() {
           </Button>
         </section>
       </div>
+
       <div className="onboarding-resource-transparent">
         <div className="onboarding-resource-note onboarding-resource-note--soft">
           <Sparkles aria-hidden size={18} />

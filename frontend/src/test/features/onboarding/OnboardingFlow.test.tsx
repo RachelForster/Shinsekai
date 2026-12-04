@@ -8,11 +8,13 @@ import { BackgroundSetupPanel } from "../../../features/onboarding/steps/Backgro
 import { CharacterSetupPanel } from "../../../features/onboarding/steps/CharacterSetupPanel";
 import { CompletionSetupPanel } from "../../../features/onboarding/steps/CompletionSetupPanel";
 import { PluginSetupPanel } from "../../../features/onboarding/steps/PluginSetupPanel";
-import { I18nProvider, translateMessage } from "../../../shared/i18n";
+import { AppStateProvider, useAppState } from "../../../shared/app-state/AppState";
+import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import { ToastProvider } from "../../../shared/ui";
 
 const mocks = vi.hoisted(() => ({
+  cancelTtsBundleDownload: vi.fn(),
   downloadTtsBundle: vi.fn(),
   fetchLlmModels: vi.fn(),
   getAppConfig: vi.fn(),
@@ -29,17 +31,20 @@ const mocks = vi.hoisted(() => ({
   openExternal: vi.fn(),
   reloadPluginService: vi.fn(),
   saveApiConfig: vi.fn(),
+  saveSystemConfig: vi.fn(),
   testLlmConnection: vi.fn(),
   writeDesktopRestartDebugLog: vi.fn(),
 }));
 
 vi.mock("../../../entities/config/repository", () => ({
+  cancelTtsBundleDownload: (...args: unknown[]) => mocks.cancelTtsBundleDownload(...args),
   configQueryKey: ["config"],
   downloadTtsBundle: (...args: unknown[]) => mocks.downloadTtsBundle(...args),
   fetchLlmModels: (...args: unknown[]) => mocks.fetchLlmModels(...args),
   getAppConfig: () => mocks.getAppConfig(),
   getTtsBundleRecommendation: (...args: unknown[]) => mocks.getTtsBundleRecommendation(...args),
   saveApiConfig: (...args: unknown[]) => mocks.saveApiConfig(...args),
+  saveSystemConfig: (...args: unknown[]) => mocks.saveSystemConfig(...args),
   testLlmConnection: (...args: unknown[]) => mocks.testLlmConnection(...args),
   ttsBundleRecommendationQueryKey: ["tts", "bundleRecommendation"],
 }));
@@ -96,32 +101,6 @@ const heartbeatCatalogItem = {
   tags: ["心跳陪伴", "学习监督"],
 };
 
-const chatPhoneCatalogItem = {
-  author: "Mizushima-Mihane",
-  description: "Virtual phone for texting and calling characters",
-  displayName: "Doki Chat",
-  downloaded: false,
-  entry: "plugins.shinsekai_chat_phone.plugin:ChatPhonePlugin",
-  id: "shinsekai_chat_phone",
-  installed: false,
-  name: "shinsekai_chat_phone",
-  repo: "Mizushima-Mihane/Shinsekai-chat-phone",
-  tags: [],
-};
-
-const moondreamCatalogItem = {
-  author: "RachelForster",
-  description: "Moondream screen understanding plugin",
-  displayName: "Moondream Vision",
-  downloaded: false,
-  entry: "moondream_vision.plugin:MoondreamVisionPlugin",
-  id: "moondream_vision",
-  installed: false,
-  name: "moondream_vision",
-  repo: "RachelForster/shinsekai-moondream-vision",
-  tags: ["vision", "screen"],
-};
-
 const browserCatalogItem = {
   author: "Preview",
   description: "playwright browser control",
@@ -134,19 +113,7 @@ const browserCatalogItem = {
   tags: ["playwright", "browser"],
 };
 
-const voiceCatalogItem = {
-  author: "Preview",
-  description: "whisper voice microphone input",
-  downloaded: false,
-  entry: "voice.plugin:VoicePlugin",
-  id: "voice-plugin",
-  installed: false,
-  name: "Voice Plugin",
-  repo: "example/voice",
-  tags: ["voice", "whisper"],
-};
-
-const installedPlugin = {
+const installedHeartbeat = {
   author: "Preview",
   description: "Installed plugin",
   directory: "plugins/shinsekai_heartbeat",
@@ -155,25 +122,62 @@ const installedPlugin = {
   id: "shinsekai_heartbeat",
   loaded: true,
   permissions: ["settings"],
-  settingsPages: ["Plugin settings"],
+  settingsPages: ["Plugin settings"] as string[],
   slots: ["settings-extension" as const],
   title: "Heartbeat Companion",
-  toolsTabs: [],
+  toolsTabs: [] as string[],
   version: "1.0.0",
 };
 
-function createClient() {
-  return new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
+const installedBrowser = {
+  ...installedHeartbeat,
+  directory: "plugins/browser",
+  entry: "browser.plugin:BrowserPlugin",
+  id: "browser-plugin",
+  settingsPages: [] as string[],
+  title: "Browser Plugin",
+  toolsTabs: ["Browser tools"] as string[],
+};
+
+const selfPersonaCharacter = {
+  avatar_type: "static",
+  character_setting: "",
+  color: "#d4788e",
+  id: "__self__",
+  is_builtin: true,
+  name: "自设",
+  sprite_prefix: "__self__",
+  sprites: [],
+  undeletable: true,
+};
+
+function DynamicI18nBridge({ children }: { children: React.ReactNode }) {
+  const { state } = useAppState();
+  return <I18nProvider language={state.language}>{children}</I18nProvider>;
 }
 
-function renderWithProviders(children: React.ReactNode, initialPath = "/onboarding") {
-  return render(
-    <QueryClientProvider client={createClient()}>
-      <ToastProvider>
-        <I18nProvider language="en">
+function renderWithProviders(
+  children: React.ReactNode,
+  initialPath = "/onboarding",
+  initialLanguage: "en" | "zh_CN" = "en",
+) {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
+  const content =
+    initialLanguage === "en" ? (
+      <I18nProvider language="en">
+        <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
+      </I18nProvider>
+    ) : (
+      <AppStateProvider>
+        <DynamicI18nBridge>
           <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
-        </I18nProvider>
-      </ToastProvider>
+        </DynamicI18nBridge>
+      </AppStateProvider>
+    );
+
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>{content}</ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -181,19 +185,15 @@ function renderWithProviders(children: React.ReactNode, initialPath = "/onboardi
 describe("onboarding flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     mocks.getAppConfig.mockResolvedValue(structuredClone(sampleConfig));
     mocks.getTtsBundleRecommendation.mockResolvedValue({ gpus: [], kind: "gptso", platform: "Preview" });
     mocks.fetchLlmModels.mockResolvedValue([]);
     mocks.testLlmConnection.mockResolvedValue(undefined);
     mocks.saveApiConfig.mockImplementation(async (input) => input);
+    mocks.saveSystemConfig.mockImplementation(async (input) => input);
     mocks.downloadTtsBundle.mockResolvedValue({ path: "/tmp/gpt-sovits", provider: "gpt-sovits" });
-    mocks.listPluginCatalog.mockResolvedValue([
-      heartbeatCatalogItem,
-      chatPhoneCatalogItem,
-      moondreamCatalogItem,
-      browserCatalogItem,
-      voiceCatalogItem,
-    ]);
+    mocks.listPluginCatalog.mockResolvedValue([heartbeatCatalogItem, browserCatalogItem]);
     mocks.listPlugins.mockResolvedValue([]);
     mocks.installMissingRuntimeDependency.mockImplementation(async (_input, options) => {
       options?.onTaskUpdate?.({ message: "dependency", phase: "completed", progress: 1, status: "succeeded" });
@@ -201,160 +201,152 @@ describe("onboarding flow", () => {
     });
     mocks.installPlugin.mockImplementation(async (source, options) => {
       options?.onTaskUpdate?.({ message: "plugin", phase: "completed", progress: 1, status: "succeeded" });
-      const text = String(source);
-      if (text.includes("browser")) {
-        return {
-          ...installedPlugin,
-          directory: "plugins/browser",
-          entry: "browser.plugin:BrowserPlugin",
-          id: "browser-plugin",
-          title: "Browser Plugin",
-          toolsTabs: ["Browser tools"],
-        };
+      if (String(source).includes("browser")) {
+        return installedBrowser;
       }
-      if (text.includes("chat-phone") || text.includes("chat_phone")) {
-        return {
-          ...installedPlugin,
-          directory: "plugins/shinsekai_chat_phone",
-          entry: "plugins.shinsekai_chat_phone.plugin:ChatPhonePlugin",
-          id: "shinsekai_chat_phone",
-          title: "Doki Chat",
-        };
-      }
-      return installedPlugin;
+      return installedHeartbeat;
     });
     mocks.isTauriDesktop.mockReturnValue(false);
     mocks.reloadPluginService.mockResolvedValue(undefined);
-    mocks.listCharacters.mockResolvedValue([]);
+    mocks.listCharacters.mockResolvedValue([selfPersonaCharacter]);
     mocks.listBackgrounds.mockResolvedValue([]);
     mocks.importCharacters.mockResolvedValue([{ name: "Imported Nanami" }]);
     mocks.importBackgrounds.mockResolvedValue([{ name: "Imported Room" }]);
   });
 
-  it("guards unsaved optional steps and finishes through the guided flow", async () => {
+  it("guards required steps (API & AI characters), skips optional steps without nag, and marks seen on finish", async () => {
     renderWithProviders(
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route path="/settings/templates" element={<div>Templates destination</div>} />
+        <Route path="/settings/templates" element={<div>Chat workspace destination</div>} />
       </Routes>,
     );
 
-    expect(await screen.findByRole("heading", { name: "First run guide" })).toBeInTheDocument();
-    const stepNavigation = screen.getByRole("navigation", { name: "First run guide" });
+    expect(await screen.findByRole("heading", { name: "Onboarding" })).toBeInTheDocument();
+    const stepNavigation = screen.getByRole("navigation", { name: "Onboarding" });
     expect(within(stepNavigation).getAllByRole("button")).toHaveLength(5);
-    expect(
-      within(stepNavigation).queryByText(translateMessage("en", "onboarding.api.description")),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    expect(within(within(stepNavigation).getByRole("button", { name: /^Ready\b/ })).queryByText("Required")).toBeNull();
 
+    // Step 1 -> Step 2 warns when LLM is unconfigured
+    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
     const apiDialog = await screen.findByRole("dialog", { name: "Confirm" });
-    expect(apiDialog).toHaveTextContent("Skip anyway?");
+    expect(apiDialog).toHaveTextContent("LLM connection is not saved yet");
     fireEvent.click(within(apiDialog).getByRole("button", { name: "Confirm" }));
 
+    // Step 2 (optional) advances directly without confirmation modal
     expect(await screen.findByRole("heading", { name: "Common plugins" })).toBeInTheDocument();
+    expect(screen.queryByText(/Doki Chat/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
-    const pluginDialog = await screen.findByRole("dialog", { name: "Confirm" });
-    expect(pluginDialog).toHaveTextContent("No plugins have been installed yet");
-    fireEvent.click(within(pluginDialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("heading", { name: "Common plugins" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Confirm" })).not.toBeInTheDocument();
 
+    // Step 3 filters out built-in __self__ persona: not marked Done and warns when 0 AI characters exist
+    expect(await screen.findByRole("heading", { name: "Characters" })).toBeInTheDocument();
+    expect(screen.queryByText("Done")).not.toBeInTheDocument();
+    expect(screen.getByText("No AI characters yet.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog", { name: "Confirm" })).getByRole("button", { name: "Confirm" }),
-    );
-    expect(await screen.findByText("Characters")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Backgrounds\b/ }));
-    expect(await screen.findByText(/Skipping background import is fine/)).toBeInTheDocument();
+    const charDialog = await screen.findByRole("dialog", { name: "Confirm" });
+    expect(charDialog).toHaveTextContent("haven't imported or created any AI characters");
+    fireEvent.click(within(charDialog).getByRole("button", { name: "Confirm" }));
+
+    // Step 4 (optional) advances directly to Step 5
+    expect(await screen.findByRole("heading", { name: "Backgrounds" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+
+    // Step 5 shows accurate incomplete checklist and single finish button
+    expect(await screen.findByText("A few required steps are still pending")).toBeInTheDocument();
+    expect(screen.getByText("LLM connection not configured yet")).toBeInTheDocument();
+    expect(screen.getByText("No AI characters yet")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Open Chat workspace" })).toHaveLength(1);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Configure" })[0]);
+    expect(await screen.findByRole("heading", { name: "API setup" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^Ready\b/ }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Open templates" })[0]);
-    expect(await screen.findByText("Templates destination")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Open Chat workspace" }));
+    expect(await screen.findByText("Chat workspace destination")).toBeInTheDocument();
+    expect(localStorage.getItem("shinsekai-onboarding-seen")).toBe("true");
   });
 
-  it("installs selected plugin presets and exposes configuration after reload", async () => {
-    const onInstalled = vi.fn();
-    mocks.listPlugins.mockImplementation(async () => [
-      { ...installedPlugin, id: "shinsekai_heartbeat", title: "Heartbeat Companion" },
+  it("derives real persisted readiness when LLM and AI characters exist", async () => {
+    const configured = structuredClone(sampleConfig);
+    configured.api_config.llm_api_key = { Deepseek: "sk-ready" };
+    configured.api_config.llm_model = { Deepseek: "deepseek-chat" };
+    mocks.getAppConfig.mockResolvedValue(configured);
+    mocks.listCharacters.mockResolvedValue([
+      selfPersonaCharacter,
       {
-        ...installedPlugin,
-        directory: "plugins/shinsekai_chat_phone",
-        entry: "plugins.shinsekai_chat_phone.plugin:ChatPhonePlugin",
-        id: "shinsekai_chat_phone",
-        title: "Doki Chat",
-      },
-      {
-        ...installedPlugin,
-        directory: "plugins/browser",
-        entry: "browser.plugin:BrowserPlugin",
-        id: "browser-plugin",
-        title: "Browser Plugin",
-        toolsTabs: ["Browser tools"],
-      },
-      {
-        ...installedPlugin,
-        directory: "plugins/moondream_vision",
-        entry: "moondream_vision.plugin:MoondreamVisionPlugin",
-        id: "moondream_vision",
-        title: "Moondream Vision",
-      },
-      {
-        ...installedPlugin,
-        directory: "plugins/voice",
-        entry: "voice.plugin:VoicePlugin",
-        id: "voice-plugin",
-        settingsPages: [],
-        title: "Voice Plugin",
+        ...selfPersonaCharacter,
+        id: "char-nanami",
+        is_builtin: false,
+        name: "Nanami",
+        sprite_prefix: "nanami",
+        undeletable: false,
       },
     ]);
 
-    renderWithProviders(<PluginSetupPanel onInstalled={onInstalled} />);
+    renderWithProviders(<OnboardingPage />);
+
+    expect(await screen.findByText("Saved configuration: Deepseek · deepseek-chat")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open next step" }));
+    expect(screen.queryByRole("dialog", { name: "Confirm" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Common plugins" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Ready\b/ }));
+    expect(await screen.findByText("Setup complete. Time to chat.")).toBeInTheDocument();
+    expect(screen.getByText("1 AI character(s) ready: Nanami")).toBeInTheDocument();
+  });
+
+  it("installs Heartbeat and Browser plugins without Doki Chat and prevents re-selecting installed plugins", async () => {
+    const installedList: Array<typeof installedHeartbeat> = [];
+    mocks.listPlugins.mockImplementation(async () => installedList);
+    mocks.installPlugin.mockImplementation(async (source, options) => {
+      options?.onTaskUpdate?.({ message: "plugin", phase: "completed", progress: 1, status: "succeeded" });
+      const item = String(source).includes("browser") ? installedBrowser : installedHeartbeat;
+      installedList.push(item);
+      return item;
+    });
+
+    renderWithProviders(<PluginSetupPanel />);
 
     expect(await screen.findByText("Heartbeat companion")).toBeInTheDocument();
-    expect(screen.getByText("Doki Chat phone")).toBeInTheDocument();
     expect(screen.getByText("Browser plugin")).toBeInTheDocument();
-    expect(screen.queryByText("Visual plugin")).not.toBeInTheDocument();
-    expect(screen.queryByText("Voice input plugin")).not.toBeInTheDocument();
-    expect(screen.queryByText("Moondream Vision")).not.toBeInTheDocument();
+    expect(screen.getByText("Installs Playwright runtime")).toBeInTheDocument();
+    expect(screen.queryByText(/Doki Chat/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "One-click download" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install selected (2)" }));
 
-    await waitFor(() => expect(mocks.installMissingRuntimeDependency).toHaveBeenCalledTimes(1));
-    expect(mocks.installMissingRuntimeDependency).toHaveBeenCalledWith(
-      { moduleName: "playwright" },
-      expect.any(Object),
+    await waitFor(() =>
+      expect(mocks.installMissingRuntimeDependency).toHaveBeenCalledWith(
+        { moduleName: "playwright" },
+        expect.any(Object),
+      ),
     );
-    await waitFor(() => expect(mocks.installPlugin).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(mocks.installPlugin).toHaveBeenCalledTimes(2));
     expect(mocks.installPlugin).toHaveBeenNthCalledWith(1, "Hard-to-tell/shinsekai-heartbeat", expect.any(Object));
-    expect(mocks.installPlugin).toHaveBeenNthCalledWith(2, "Mizushima-Mihane/Shinsekai-chat-phone", expect.any(Object));
-    expect(mocks.installPlugin).toHaveBeenNthCalledWith(3, "example/browser", expect.any(Object));
-    expect(mocks.installPlugin).not.toHaveBeenCalledWith(expect.stringContaining("moondream"), expect.anything());
-    await waitFor(() => expect(onInstalled).toHaveBeenCalledTimes(1));
-    expect(await screen.findAllByRole("button", { name: "Configure" })).toHaveLength(3);
-    expect(screen.getByText(/Dependencies and selected plugins are installed/)).toBeInTheDocument();
+    expect(mocks.installPlugin).toHaveBeenNthCalledWith(2, "example/browser", expect.any(Object));
+    expect(await screen.findAllByRole("button", { name: "Configure" })).toHaveLength(2);
+    expect(screen.getByText("All recommended plugins are already installed.")).toBeInTheDocument();
   });
 
   it("skips runtime dependency installs when browser preset is deselected", async () => {
-    const onInstalled = vi.fn();
-    renderWithProviders(<PluginSetupPanel onInstalled={onInstalled} />);
+    renderWithProviders(<PluginSetupPanel />);
 
     expect(await screen.findByText("Heartbeat companion")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Browser plugin/i }));
-    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    expect(screen.getByText("1 ready to install")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "One-click download" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install selected (1)" }));
 
-    await waitFor(() => expect(mocks.installPlugin).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.installPlugin).toHaveBeenCalledTimes(1));
     expect(mocks.installMissingRuntimeDependency).not.toHaveBeenCalled();
-    expect(mocks.installPlugin).toHaveBeenNthCalledWith(1, "Hard-to-tell/shinsekai-heartbeat", expect.any(Object));
-    expect(mocks.installPlugin).toHaveBeenNthCalledWith(2, "Mizushima-Mihane/Shinsekai-chat-phone", expect.any(Object));
-    await waitFor(() => expect(onInstalled).toHaveBeenCalledTimes(1));
+    expect(mocks.installPlugin).toHaveBeenCalledWith("Hard-to-tell/shinsekai-heartbeat", expect.any(Object));
   });
 
-  it("imports characters and backgrounds and opens resource links", async () => {
+  it("imports characters and backgrounds with count feedback and opens resource links", async () => {
     const characterView = renderWithProviders(<CharacterSetupPanel />);
 
-    expect(await screen.findByText("No characters yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No AI characters yet.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open resource library" }));
     expect(mocks.openExternal).toHaveBeenCalled();
 
@@ -362,27 +354,55 @@ describe("onboarding flow", () => {
     const characterFile = new File(["char"], "nanami.char");
     fireEvent.change(characterInput!, { target: { files: [characterFile] } });
     await waitFor(() => expect(mocks.importCharacters).toHaveBeenCalledWith([characterFile]));
+    expect(await screen.findByText("Imported 1 character(s).")).toBeInTheDocument();
     characterView.unmount();
 
     const backgroundView = renderWithProviders(<BackgroundSetupPanel />);
-    expect(await screen.findByText("No backgrounds yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No backgrounds imported yet.")).toBeInTheDocument();
     const backgroundInput = backgroundView.container.querySelector<HTMLInputElement>('input[type="file"]');
     const backgroundFile = new File(["bg"], "room.bg");
     fireEvent.change(backgroundInput!, { target: { files: [backgroundFile] } });
     await waitFor(() => expect(mocks.importBackgrounds).toHaveBeenCalledWith([backgroundFile]));
-    expect(screen.getByText(/Skipping background import is fine/)).toBeInTheDocument();
+    expect(await screen.findByText("Imported 1 background(s).")).toBeInTheDocument();
   });
 
-  it("opens templates from the completion panel action", async () => {
+  it("switches language and supports skipping guide from the header", async () => {
     renderWithProviders(
       <Routes>
-        <Route path="/onboarding" element={<CompletionSetupPanel />} />
-        <Route path="/settings/templates" element={<div>Templates destination</div>} />
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/settings/templates" element={<div>Chat workspace destination</div>} />
       </Routes>,
+      "/onboarding",
+      "zh_CN",
+    );
+
+    expect(await screen.findByRole("heading", { name: "新手引导" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "界面语言" }));
+    fireEvent.click(await screen.findByRole("option", { name: "English" }));
+
+    expect(await screen.findByRole("heading", { name: "Onboarding" })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.saveSystemConfig).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip guide" }));
+    expect(await screen.findByText("Chat workspace destination")).toBeInTheDocument();
+    expect(localStorage.getItem("shinsekai-onboarding-seen")).toBe("true");
+  });
+
+  it("renders completion checklist jump buttons", () => {
+    const onJump = vi.fn();
+    renderWithProviders(
+      <CompletionSetupPanel
+        aiCharacterNames={["Nanami"]}
+        backgroundCount={1}
+        installedPluginCount={1}
+        llmSummary="Deepseek · deepseek-chat"
+        onJumpToStep={onJump}
+      />,
     );
 
     expect(screen.getByText("Setup complete. Time to chat.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open templates" }));
-    expect(await screen.findByText("Templates destination")).toBeInTheDocument();
+    expect(screen.getByText("1 AI character(s) ready: Nanami")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    expect(onJump).toHaveBeenCalledWith("api");
   });
 });
