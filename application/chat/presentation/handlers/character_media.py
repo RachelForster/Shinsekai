@@ -142,7 +142,7 @@ class CharacterMediaHandler(MessageHandler):
         sprite: ResolvedSpriteAsset,
         audio_paths: Iterable[str],
         voice_id: str = "",
-        strip_tone_tags: bool = False,
+        strip_tone_tags: bool = True,
     ) -> Iterator[PresentationMessage]:
         speech = message.text or ""
         if sprite.voice_type == "preset" and sprite.voice_path:
@@ -184,7 +184,7 @@ class CharacterMediaHandler(MessageHandler):
                 voice_id="",
                 dialog_id=msg.dialog_id,
                 name=raw_name,
-                text=msg.text or "",
+                text=strip_voice_tone_tags(msg.text or ""),
                 asset_id="-1",
                 effect=msg.effect or "",
                 is_system_message=False,
@@ -404,7 +404,7 @@ class CharacterMediaHandler(MessageHandler):
                 sprite=speech_sprite,
                 audio_paths=track_audio(),
                 voice_id=voice_id,
-                strip_tone_tags=bool(getattr(character_config, "voice_references", None)),
+                strip_tone_tags=True,
             ):
                 rt.presentation_queue.put(output)
         finally:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ai.asr.voice_emotion import AUDIO_EXTENSIONS, probe_audio_duration
+from ai.asr.offline import AUDIO_EXTENSIONS, probe_audio_duration
 from config.character_ops import (
     delete_character_voice_references,
     update_character_voice_references,

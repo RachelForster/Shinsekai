@@ -7,11 +7,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from ai.asr.voice_emotion import (
+from ai.asr.offline import (
     AUDIO_EXTENSIONS,
     analyze_audio_prosody,
     decode_audio_to_16k_mono,
-    get_sensevoice_emotion_analyzer,
+    get_offline_asr_adapter,
     probe_audio_duration,
 )
 from ai.llm.template.integrations.localization import LocaleInput, resolve_dynamic_locale
@@ -148,8 +148,8 @@ def smart_pick_character_voice_references(
             if prosody.rms_dbfs < -42.0 or prosody.clip_ratio > 0.02 or prosody.voiced_ratio < 0.20:
                 continue
             if active_analyzer is None:
-                active_analyzer = get_sensevoice_emotion_analyzer()
-            analysis = active_analyzer.analyze_samples(samples_16k, duration_seconds=dur)
+                active_analyzer = get_offline_asr_adapter()
+            analysis = active_analyzer.transcribe_samples(samples_16k, duration_seconds=dur)
             sidecar_text, sidecar_lang = sidecar.get(clip_path.name, ("", ""))
             candidates.append(
                 AnalyzedVoiceCandidate(

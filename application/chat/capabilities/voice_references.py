@@ -32,11 +32,19 @@ if TYPE_CHECKING:
 
 
 def _session_characters(config: Any, character_names: Sequence[str]) -> list[Any]:
+    clean_names = [str(n).strip() for n in character_names if str(n).strip()]
+    if not clean_names:
+        return []
     getter = getattr(config, "get_character_by_name", None)
-    if character_names and callable(getter):
-        resolved = [getter(name) for name in character_names]
+    if callable(getter):
+        resolved = [getter(name) for name in clean_names]
         return [char for char in resolved if char is not None]
-    return list(getattr(getattr(config, "config", None), "characters", ()) or ())
+    by_name = {
+        str(getattr(char, "name", "") or "").strip(): char
+        for char in (getattr(getattr(config, "config", None), "characters", ()) or ())
+        if str(getattr(char, "name", "") or "").strip()
+    }
+    return [by_name[name] for name in clean_names if name in by_name]
 
 
 def _has_translate_channel(
@@ -65,6 +73,8 @@ class VoiceReferenceTurnContextProvider(BaseTurnContextProvider):
         character_names: Sequence[str] = (),
         output_format_id: str = DEFAULT_DIALOG_FORMAT_ID,
         use_llm_translation: bool | None = None,
+        player_character: str = "",
+        read_player_speech: bool = False,
     ) -> None:
         self._config = config
         self._tts_adapter_getter = tts_adapter_getter
@@ -73,6 +83,8 @@ class VoiceReferenceTurnContextProvider(BaseTurnContextProvider):
         )
         self._output_format_id = str(output_format_id or DEFAULT_DIALOG_FORMAT_ID)
         self._use_llm_translation = use_llm_translation
+        self._player_character = str(player_character or "").strip()
+        self._read_player_speech = bool(read_player_speech)
 
     def before_chat(self, context: BeforeChatContext) -> None:
         strip_system_messages_with_markers(
@@ -83,7 +95,17 @@ class VoiceReferenceTurnContextProvider(BaseTurnContextProvider):
 
         chars = _session_characters(self._config, self._character_names)
         entries: list[VoiceReferenceCharacterEntry] = []
+        forbidden_speakers: list[str] = []
         for char in chars:
+            char_name = str(getattr(char, "name", "") or "").strip()
+            if (
+                self._player_character
+                and not self._read_player_speech
+                and char_name.casefold() == self._player_character.casefold()
+            ):
+                if char_name:
+                    forbidden_speakers.append(char_name)
+                continue
             raw_refs = getattr(char, "voice_references", None) or ()
             tag_entries: list[VoiceReferenceTagEntry] = []
             for ref in raw_refs:
@@ -114,10 +136,12 @@ class VoiceReferenceTurnContextProvider(BaseTurnContextProvider):
             if tag_entries:
                 entries.append(
                     VoiceReferenceCharacterEntry(
-                        name=str(getattr(char, "name", "") or "").strip(),
+                        name=char_name,
                         tags=tuple(tag_entries),
                     )
                 )
+            elif char_name:
+                forbidden_speakers.append(char_name)
 
         if not entries:
             return
@@ -125,6 +149,7 @@ class VoiceReferenceTurnContextProvider(BaseTurnContextProvider):
         rendered = VOICE_REFERENCE_CONTEXT_SPEC.render_system(
             VoiceReferenceContextPromptContext(
                 entries=tuple(entries),
+                forbidden_speakers=tuple(dict.fromkeys(forbidden_speakers)),
                 output_format_id=self._output_format_id,
                 has_translate_channel=_has_translate_channel(
                     self._config, chars, self._use_llm_translation
@@ -167,6 +192,8 @@ class VoiceReferenceSessionCapability(BaseSessionCapability):
             character_names=character_names,
             output_format_id=output_format_id,
             use_llm_translation=explicit_tr,
+            player_character=str(getattr(args, "player_character", "") or "").strip(),
+            read_player_speech=bool(getattr(args, "read_player_speech", False)),
         )
 
     def on_llm_ready(self, context: StartupCapabilityContext) -> None:

@@ -10,7 +10,7 @@ import wave
 import numpy as np
 import pytest
 
-from ai.asr.voice_emotion import VoiceEmotionAnalysis, VoiceProsody
+from sdk.adapters.asr import OfflineASRResult, VoiceProsody
 from application.characters.persistence import CatalogCharacterTarget
 from application.characters.voice.annotate_references import (
     annotate_character_voice_references,
@@ -170,9 +170,9 @@ def test_annotate_voice_references_uses_onnx_and_llm_with_fallback(tmp_path: Pat
     saved, added = upload_character_voice_references(target, "Mika", [c1, c2], voice_dir=speech_dir)
 
     class _FakeAnalyzer:
-        def analyze_file(self, path: Path) -> VoiceEmotionAnalysis:
+        def transcribe_file(self, path: Path) -> OfflineASRResult:
             is_first = path.name == Path(added[0].path).name
-            return VoiceEmotionAnalysis(
+            return OfflineASRResult(
                 transcript="Today is wonderful!" if is_first else "It started raining...",
                 language="en",
                 emotion="happy" if is_first else "sad",
@@ -238,7 +238,7 @@ def test_select_diverse_candidates_and_smart_pick_folder(tmp_path: Path) -> None
     def _cand(name: str, emotion: str, dur: float, pitch: float, conf: float = 0.85, rms: float = -18.0, clip: float = 0.0, voiced: float = 0.8) -> AnalyzedVoiceCandidate:
         return AnalyzedVoiceCandidate(
             path=tmp_path / name,
-            analysis=VoiceEmotionAnalysis(
+            analysis=OfflineASRResult(
                 transcript=f"line from {name}",
                 language="en",
                 emotion=emotion,
@@ -277,10 +277,10 @@ def test_select_diverse_candidates_and_smart_pick_folder(tmp_path: Path) -> None
     )
 
     class _FolderAnalyzer:
-        def analyze_samples(self, samples_16k: np.ndarray, *, duration_seconds: float, language: str = "auto") -> VoiceEmotionAnalysis:
+        def transcribe_samples(self, samples_16k: np.ndarray, *, duration_seconds: float, language: str = "auto") -> OfflineASRResult:
             is_sad = abs(duration_seconds - 6.2) < 0.4
             emo = "sad" if is_sad else "happy"
-            return VoiceEmotionAnalysis(
+            return OfflineASRResult(
                 transcript="fallback asr",
                 language="zh",
                 emotion=emo,
@@ -390,8 +390,8 @@ def test_review_fixes_cancellation_conflicts_sprites_and_package_invariants(tmp_
 
     # 3. Post-LLM cancellation & concurrent manual edit protection in annotate_character_voice_references
     class _FakeAnalyzer:
-        def analyze_file(self, path: Path) -> VoiceEmotionAnalysis:
-            return VoiceEmotionAnalysis("line", "en", "happy", 0.9, {"happy": 0.9}, "speech", 4.0, VoiceProsody(4.0, -18.0, 0.3, 0.0, 0.8, -35.0, 220.0, 12.0, 10.0))
+        def transcribe_file(self, path: Path) -> OfflineASRResult:
+            return OfflineASRResult("line", "en", "happy", 0.9, {"happy": 0.9}, "speech", 4.0, VoiceProsody(4.0, -18.0, 0.3, 0.0, 0.8, -35.0, 220.0, 12.0, 10.0))
 
     cancel_flag = False
 

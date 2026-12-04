@@ -19,6 +19,7 @@ from core.chat_history.storage import chat_history_session_dir
 from core.chat_history.identity import CHAT_TURN_ID, DialogIdentities
 from core.chat_history.text import parse_assistant_dialog_content
 from core.messaging.dialog_tokens import match_scene_name
+from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.messages import LLMDialogMessage
 
 
@@ -59,12 +60,22 @@ def replay_dialog_inputs(messages):
                 sprites.clear()
                 continue
             key = (speaker, text)
+            stripped_text = strip_voice_tone_tags(text)
+            stripped_key = (
+                (speaker, stripped_text)
+                if stripped_text and stripped_text != text
+                else None
+            )
             speech = (dialog.translate or "").strip() or text
             if speech:
                 _index_dialog(speech_by_id, speech_by_text, identity, key, speech)
+                if stripped_key is not None:
+                    _index_dialog(speech_by_id, speech_by_text, "", stripped_key, speech)
             voice_instruct = str(getattr(dialog, "voice_instruct", "") or "").strip()
             if voice_instruct:
                 _index_dialog(instruct_by_id, instruct_by_text, identity, key, voice_instruct)
+                if stripped_key is not None:
+                    _index_dialog(instruct_by_id, instruct_by_text, "", stripped_key, voice_instruct)
             asset_id = str(dialog.asset_id or "")
             if re.fullmatch(r"[1-9][0-9]{0,8}", asset_id):
                 sprites[speaker] = asset_id
@@ -72,6 +83,8 @@ def replay_dialog_inputs(messages):
                 continue
             payload = {"asset_id": sprites[speaker], "effect": dialog.effect or ""}
             _index_dialog(by_id, by_text, identity, key, payload)
+            if stripped_key is not None:
+                _index_dialog(by_id, by_text, "", stripped_key, payload)
     return by_id, by_text, speech_by_id, speech_by_text, instruct_by_id, instruct_by_text
 
 

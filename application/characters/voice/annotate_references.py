@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from ai.asr.voice_emotion import VoiceEmotionAnalysis, get_sensevoice_emotion_analyzer
+from ai.asr.offline import get_offline_asr_adapter
 from ai.llm.llm_manager import LLMAdapterFactory, LLMManager
 from ai.llm.template.generation.voice_annotation import render_voice_annotation_prompts
 from ai.llm.template.integrations.localization import LocaleInput, resolve_dynamic_locale
@@ -25,6 +25,7 @@ from config.character_ops import (
     resolve_mutable_character,
 )
 from config.schema import VoiceReference
+from sdk.adapters.asr import OfflineASRResult
 from sdk.host.voice_lang import normalize_voice_language
 from sdk.host.voice_tags import dedupe_voice_trigger_tag
 
@@ -122,7 +123,7 @@ def _normalize_annotation_lang(raw_lang: str, fallback_lang: str) -> str:
 def _build_clip_prompt_entry(
     clip_id: str,
     filename: str,
-    analysis: VoiceEmotionAnalysis,
+    analysis: OfflineASRResult,
     *,
     existing_emotion: str = "",
     existing_trigger_tag: str = "",
@@ -159,7 +160,7 @@ def annotate_analyzed_clips_with_llm(
     *,
     character_name: str,
     character_context: str,
-    clips: Sequence[tuple[dict[str, Any], VoiceEmotionAnalysis]],
+    clips: Sequence[tuple[dict[str, Any], OfflineASRResult]],
     existing_tags: set[str],
     locale: LocaleInput,
     config_manager: Any,
@@ -305,7 +306,7 @@ def annotate_character_voice_references(
 
     effective_locale = resolve_dynamic_locale(locale, config_manager=config_manager)
     total_steps = len(target_refs) + 1
-    analyzed_pairs: list[tuple[dict[str, Any], VoiceEmotionAnalysis]] = []
+    analyzed_pairs: list[tuple[dict[str, Any], OfflineASRResult]] = []
     failures: list[dict[str, Any]] = []
     active_analyzer = analyzer
 
@@ -322,9 +323,9 @@ def annotate_character_voice_references(
             )
         try:
             if active_analyzer is None:
-                active_analyzer = get_sensevoice_emotion_analyzer()
+                active_analyzer = get_offline_asr_adapter()
             audio_path = _resolve_audio_path(ref.path, project_root)
-            analysis = active_analyzer.analyze_file(audio_path)
+            analysis = active_analyzer.transcribe_file(audio_path)
             prompt_entry = _build_clip_prompt_entry(
                 ref.id,
                 audio_path.name,

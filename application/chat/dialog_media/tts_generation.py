@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import split_tts_sentences_preserving_tags
-from sdk.host.voice_tags import extract_leading_voice_tone_tag
+from sdk.host.voice_tags import extract_leading_voice_tone_tag, strip_voice_tone_tags
 from .models import TtsGenerationRequest
 from .voice_routing import (
     build_voice_tone_tts_calls,
@@ -142,6 +142,10 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
                 yield audio_path
             return
 
+        speech_text = strip_voice_tone_tags(speech_text)
+        if not speech_text.strip():
+            yield ""
+            return
         if text_processor:
             speech_text = text_processor.remove_parentheses(speech_text)
 

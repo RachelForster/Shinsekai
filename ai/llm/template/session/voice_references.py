@@ -36,6 +36,7 @@ class VoiceReferenceContextPromptContext(TemplateContext):
     """Per-session prompt context listing character inline voice ``{tag}`` options."""
 
     entries: tuple[VoiceReferenceCharacterEntry, ...] = ()
+    forbidden_speakers: tuple[str, ...] = ()
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID
     has_translate_channel: bool = False
 
@@ -87,7 +88,7 @@ class _VoiceReferenceContextSection(Section[VoiceReferenceContextPromptContext])
             else:
                 channel_key = "session.voice_refs_channel_custom"
 
-        return (
+        children: list[Section[VoiceReferenceContextPromptContext]] = [
             TextSection(
                 id="header",
                 priority=10,
@@ -98,22 +99,43 @@ class _VoiceReferenceContextSection(Section[VoiceReferenceContextPromptContext])
                 priority=20,
                 text=rendered_entries,
             ),
-            I18nSection(
-                id="rule",
-                priority=30,
-                key="session.voice_refs_rule",
-                params=lambda _ctx: {
-                    "example_token": example_token,
-                    "reset_token": "{}",
-                },
-            ),
-            I18nSection(
-                id="channel",
-                priority=40,
-                key=channel_key,
-                params=lambda _ctx: {"example_token": example_token},
-            ),
+        ]
+        forbidden = tuple(
+            str(name).strip()
+            for name in context.forbidden_speakers
+            if str(name).strip()
         )
+        if forbidden:
+            children.append(
+                TextSection(
+                    id="forbidden_speakers",
+                    priority=25,
+                    text=lambda ctx, names=forbidden: (
+                        f"{ctx.tr('session.voice_refs_forbidden_speakers')}"
+                        f"{ctx.tr('session.list_sep_comma').join(names)}"
+                    ),
+                )
+            )
+        children.extend(
+            (
+                I18nSection(
+                    id="rule",
+                    priority=30,
+                    key="session.voice_refs_rule",
+                    params=lambda _ctx: {
+                        "example_token": example_token,
+                        "reset_token": "{}",
+                    },
+                ),
+                I18nSection(
+                    id="channel",
+                    priority=40,
+                    key=channel_key,
+                    params=lambda _ctx: {"example_token": example_token},
+                ),
+            )
+        )
+        return tuple(children)
 
 
 def build_voice_reference_context_section() -> Section[VoiceReferenceContextPromptContext]:

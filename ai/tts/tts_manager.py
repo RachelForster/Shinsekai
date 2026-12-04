@@ -20,6 +20,7 @@ from ai.tts.tts_adapter import (  # noqa: F401
 from ai.tts.voice_tags import strip_inline_voice_tags
 from sdk.desktop_only import desktop_only
 from sdk.host.voice_lang import resolve_character_voice_language
+from sdk.host.voice_tags import strip_voice_tone_tags
 
 
 class TTSAdapterFactory:
@@ -96,6 +97,9 @@ class TTSManager:
         voice_instruct: str | None = None,
     ) -> str:
         """Generate TTS audio using the currently active adapter."""
+        text = strip_voice_tone_tags(text)
+        if not text:
+            return ""
         print("Generating speech")
 
         if text_processor:

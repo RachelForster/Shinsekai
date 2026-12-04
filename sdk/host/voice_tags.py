@@ -16,6 +16,15 @@ DEFAULT_VOICE_TONE_RESET_TAGS: frozenset[str] = (
 _WHITESPACE_OR_SEP_RE = re.compile(r"[\s./:,;]+")
 _DISALLOWED_TAG_CHARS_RE = re.compile(r"[^a-z0-9_-]+")
 _MULTI_UNDERSCORE_RE = re.compile(r"_+")
+_CJK_EXTRA_PUNCT = frozenset("…—～「」『』【】（）《》〈〉、。，！？；：“”‘’")
+
+
+def _is_cjk_or_fullwidth_char(ch: str) -> bool:
+    return bool(ch) and (
+        "\u3000" <= ch <= "\u9fff"
+        or "\uff00" <= ch <= "\uffef"
+        or ch in _CJK_EXTRA_PUNCT
+    )
 
 
 def normalize_voice_trigger_tag(raw: str | None, *, coerce: bool = False) -> str:
@@ -94,7 +103,13 @@ def split_voice_tone_segments(text: str | None) -> list[tuple[str | None, str]]:
             return
         if segments and segments[-1][0] == tag:
             prev_tag, prev_text = segments[-1]
-            segments[-1] = (prev_tag, f"{prev_text} {cleaned}")
+            sep = (
+                ""
+                if _is_cjk_or_fullwidth_char(prev_text[-1])
+                and _is_cjk_or_fullwidth_char(cleaned[0])
+                else " "
+            )
+            segments[-1] = (prev_tag, f"{prev_text}{sep}{cleaned}")
         else:
             segments.append((tag, cleaned))
 
@@ -131,22 +146,57 @@ def strip_voice_tone_tags(text: str | None) -> str:
     raw = str(text or "")
     if not raw:
         return ""
+    matches = list(INLINE_VOICE_TONE_TAG_RE.finditer(raw))
     out: list[str] = []
     cursor = 0
-    for match in INLINE_VOICE_TONE_TAG_RE.finditer(raw):
-        start, end = match.span()
-        if start > cursor:
-            out.append(raw[cursor:start])
-        prev_char = raw[start - 1] if start > 0 else ""
-        # Consume spaces after the tag only when it sits after start/newline/CJK punctuation
-        # so ``Hello {tag} world`` keeps one separating space while ``。{tag} 太好了`` joins cleanly.
+    idx = 0
+    while idx < len(matches):
+        run_start = matches[idx].start()
+        run_end = matches[idx].end()
+        idx += 1
+        while idx < len(matches):
+            between = raw[run_end : matches[idx].start()]
+            if between and any(ch not in " \t" for ch in between):
+                break
+            run_end = matches[idx].end()
+            idx += 1
+
+        if run_start > cursor:
+            out.append(raw[cursor:run_start])
+
+        had_space = False
+        while out:
+            trimmed = out[-1].rstrip(" \t")
+            if len(trimmed) < len(out[-1]):
+                had_space = True
+            if trimmed:
+                out[-1] = trimmed
+                break
+            out.pop()
+
+        after_end = run_end
+        while after_end < len(raw) and raw[after_end] in " \t":
+            had_space = True
+            after_end += 1
+        cursor = after_end
+
+        left_char = out[-1][-1] if out else ""
+        right_char = raw[cursor] if cursor < len(raw) else ""
         if (
-            not prev_char
-            or prev_char in "\r\n。！？，、；：「『（【"
+            had_space
+            and left_char
+            and left_char not in "\r\n"
+            and right_char
+            and right_char not in "\r\n"
+            and right_char not in ".,!?;:)]}'\""
+            and left_char not in "([{\"'`"
+            and not (
+                _is_cjk_or_fullwidth_char(left_char)
+                and _is_cjk_or_fullwidth_char(right_char)
+            )
         ):
-            while end < len(raw) and raw[end] in " \t":
-                end += 1
-        cursor = end
+            out.append(" ")
+
     if cursor < len(raw):
         out.append(raw[cursor:])
     cleaned = "".join(out)

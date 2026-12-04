@@ -71,6 +71,21 @@ def test_split_voice_tone_segments() -> None:
     assert split_voice_tone_segments("{a}First. {a}Second.") == [
         ("a", "First. Second."),
     ]
+    assert split_voice_tone_segments(
+        "本来不想去的，{happy}不过既然你这么说！"
+    ) == [
+        (None, "本来不想去的，"),
+        ("happy", "不过既然你这么说！"),
+    ]
+    assert split_voice_tone_segments(
+        "I tried to stay calm, {angry}then I snapped."
+    ) == [
+        (None, "I tried to stay calm,"),
+        ("angry", "then I snapped."),
+    ]
+    assert split_voice_tone_segments("{happy}第一句。{happy}第二句。") == [
+        ("happy", "第一句。第二句。"),
+    ]
 
 
 def test_extract_leading_voice_tone_tag() -> None:
@@ -91,3 +106,12 @@ def test_strip_voice_tone_tags_preserves_newlines_and_non_tag_braces() -> None:
         strip_voice_tone_tags("Hello {soft_laugh} world! {123} {中文}")
         == "Hello world! {123} {中文}"
     )
+    assert (
+        strip_voice_tone_tags("本来不想去的……{happy} 不过既然你这么说！")
+        == "本来不想去的……不过既然你这么说！"
+    )
+    assert strip_voice_tone_tags("我其实 {happy} 很开心！") == "我其实很开心！"
+    assert strip_voice_tone_tags("Hello {happy} {sad} world!") == "Hello world!"
+    assert strip_voice_tone_tags("Wait, {happy} really?") == "Wait, really?"
+    assert strip_voice_tone_tags("Good morning! {}See you.") == "Good morning! See you."
+    assert strip_voice_tone_tags("Hello {happy}!") == "Hello!"

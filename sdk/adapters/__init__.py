@@ -1,6 +1,12 @@
 """Abstract adapter bases and provider contributions for plugin subsystems."""
 
-from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
+from sdk.adapters.asr import (
+    ASRAdapter,
+    OfflineASRAdapter,
+    OfflineASRResult,
+    TranscriptionCallback,
+    VoiceProsody,
+)
 from sdk.adapters.avatar import (
     AvatarFormatContribution,
     ModelAssetAdapter,
@@ -104,6 +110,8 @@ __all__ = [
     "ModelCapabilities",
     "ModelFiles",
     "ModelRuntimeInstaller",
+    "OfflineASRAdapter",
+    "OfflineASRResult",
     "RENPY_DIALOG_FORMAT_ID",
     "T2IAdapter",
     "TTSAdapter",
@@ -112,5 +120,6 @@ __all__ = [
     "VisionAdapterFactory",
     "VisionAvailabilityProbe",
     "VisionFallbackContribution",
+    "VoiceProsody",
     "XML_DIALOG_FORMAT_ID",
 ]

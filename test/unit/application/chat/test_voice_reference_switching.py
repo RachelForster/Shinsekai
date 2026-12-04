@@ -67,14 +67,22 @@ def test_voice_reference_capability_injects_context_only_when_tts_and_tags_exist
     no_tts.before_chat(ctx)
     assert len(ctx.messages) == 1
 
+    # With TTS adapter + empty character_names, nothing injected even when config has tagged chars
+    no_chars = VoiceReferenceTurnContextProvider(config=cfg, tts_adapter_getter=lambda: object(), character_names=())
+    no_chars.before_chat(ctx)
+    assert len(ctx.messages) == 1
+
     # With TTS adapter + plain char only, nothing injected
     only_plain = VoiceReferenceTurnContextProvider(config=cfg, tts_adapter_getter=lambda: object(), character_names=["Rei"])
     only_plain.before_chat(ctx)
     assert len(ctx.messages) == 1
 
-    # With TTS adapter + tagged char, injects [Shinsekai:voice_references]
+    # With TTS adapter + mixed session cast, injects Mika's tags AND forbids Rei from using tags
     with_tags = VoiceReferenceTurnContextProvider(
-        config=cfg, tts_adapter_getter=lambda: object(), character_names=["Mika"], use_llm_translation=True
+        config=cfg,
+        tts_adapter_getter=lambda: object(),
+        character_names=["Mika", "Rei"],
+        use_llm_translation=True,
     )
     with_tags.before_chat(ctx)
     assert len(ctx.messages) == 2
@@ -82,6 +90,18 @@ def test_voice_reference_capability_injects_context_only_when_tts_and_tags_exist
     assert "[Shinsekai:voice_refs]" in injected
     assert "{happy}" in injected
     assert "cheerful" in injected
+    assert "Rei" in injected
+
+    # Silent player character is placed on forbidden list even when it has voice_references
+    with_silent_player = VoiceReferenceTurnContextProvider(
+        config=cfg,
+        tts_adapter_getter=lambda: object(),
+        character_names=["Mika"],
+        player_character="Mika",
+        read_player_speech=False,
+    )
+    with_silent_player.before_chat(ctx)
+    assert len(ctx.messages) == 1
 
 
 def test_tts_generation_switches_ref_per_sentence_and_falls_back(tmp_path: Path) -> None:
@@ -180,8 +200,52 @@ def test_tts_generation_switches_ref_per_sentence_and_falls_back(tmp_path: Path)
     )
     assert tts_calls[0]["ref_audio_path"] == "/kaggle/input/default.wav"
 
+    # Mid-sentence {tag} switching routes leading clause to default ref and trailing clause to tagged ref
+    tts_calls.clear()
+    mid_sentence_msg = LLMDialogMessage(name="Mika", text="本来不想去的，{happy}不过既然你这么说！", asset_id="1")
+    list(strategy.generate(TtsGenerationRequest(runtime=runtime, character=char, character_name="Mika", message=mid_sentence_msg, sprite=sprite)))
+    assert [(c["text"], c["ref_audio_path"]) for c in tts_calls] == [
+        ("本来不想去的，", sprite_ref.resolve().as_posix()),
+        ("不过既然你这么说！", happy_ref.resolve().as_posix()),
+    ]
 
-def test_presentation_and_replay_strip_tone_tags_only_when_voice_refs_configured(tmp_path: Path) -> None:
+    # Character WITHOUT voice_references strips hallucinated {happy} before calling TTS
+    rei = Character(
+        id="c2",
+        name="Rei",
+        color="#ff6666",
+        sprite_prefix="rei",
+        refer_audio_path=str(default_ref),
+        prompt_text="default line",
+        prompt_lang="zh",
+        speech_speed=1.0,
+        voice_references=[],
+    )
+    rei_rt = SimpleNamespace(config=_fake_config_manager([rei]), tts_manager=_FakeTtsManager(), text_processor=_FakeTextProc())
+    tts_calls.clear()
+    list(
+        strategy.generate(
+            TtsGenerationRequest(
+                runtime=rei_rt,
+                character=rei,
+                character_name="Rei",
+                message=LLMDialogMessage(name="Rei", text="本来想哭。{happy}太好了", asset_id="1"),
+                sprite=ResolvedSpriteAsset(asset_id="1"),
+            )
+        )
+    )
+    assert [(c["text"], c["ref_audio_path"]) for c in tts_calls] == [
+        ("本来想哭。太好了", default_ref.resolve().as_posix())
+    ]
+
+
+def test_presentation_history_and_replay_strip_tone_tags_across_all_speakers(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    from application.chat.host.history import _serialize_history_entries_from_messages
+    from application.chat.presentation.handlers.dialog_media import SystemDialogMediaHandler
+
     sprite = ResolvedSpriteAsset(asset_id="0")
     msg = LLMDialogMessage(name="Mika", text="{happy}Good morning! {}See you.", dialog_id="d1")
 
@@ -191,24 +255,68 @@ def test_presentation_and_replay_strip_tone_tags_only_when_voice_refs_configured
             message=msg,
             sprite=sprite,
             audio_paths=("a.wav",),
-            strip_tone_tags=True,
         )
     )
     assert with_refs[0].text == "Good morning! See you."
 
-    # Literal {unknown} text for characters without voice_references stays untouched
+    # Speakers without voice_references also strip ASCII {tag} markers while keeping {123} / {中文}
     without_refs = list(
         CharacterMediaHandler._presentation_messages(
             character_name="Rei",
-            message=LLMDialogMessage(name="Rei", text="Set {foo} literal", dialog_id="d2"),
+            message=LLMDialogMessage(name="Rei", text="I am {foo} happy! {123} {中文}", dialog_id="d2"),
             sprite=sprite,
             audio_paths=("b.wav",),
-            strip_tone_tags=False,
         )
     )
-    assert without_refs[0].text == "Set {foo} literal"
+    assert without_refs[0].text == "I am happy! {123} {中文}"
 
-    # Replay synthesis strips inline {tag} when character has voice_references
+    # Unbound NPCs and NARR narration strip {tag}, while STAT keeps structured braces untouched
+    emitted: list[PresentationMessage] = []
+    monkeypatch.setattr(
+        "application.chat.presentation.handlers.dialog_media._cc",
+        lambda: SimpleNamespace(convert=lambda value: value),
+    )
+    monkeypatch.setattr(
+        "application.chat.presentation.handlers.dialog_media.emit_presentation_message",
+        lambda name, text, asset_id, audio_path, **kw: emitted.append(
+            PresentationMessage(name=name, text=text, asset_id=asset_id, audio_path=audio_path, **kw)
+        ),
+    )
+    npc_q: Queue[PresentationMessage] = Queue()
+    CharacterMediaHandler()._emit_unbound_npc_dialog(
+        SimpleNamespace(presentation_queue=npc_q),
+        raw_name="路人甲",
+        msg=LLMDialogMessage(name="路人甲", text="那个……{happy}真厉害！", dialog_id="d3"),
+        replaying=False,
+    )
+    assert npc_q.get_nowait().text == "那个……真厉害！"
+
+    sys_handler = SystemDialogMediaHandler()
+    sys_handler.handle(LLMDialogMessage(name="NARR", text="{happy}风轻轻吹过。", asset_id="-1"))
+    sys_handler.handle(LLMDialogMessage(name="STAT", text="HP {foo}", asset_id="-1"))
+    assert emitted[0].text == "风轻轻吹过。"
+    assert emitted[1].text == "HP {foo}"
+
+    history_entries = _serialize_history_entries_from_messages(
+        [
+            {
+                "role": "assistant",
+                "content": json.dumps(
+                    {
+                        "dialog": [
+                            {"character_name": "Rei", "speech": "本来想走的，{happy}还是留下吧！", "sprite": "1"},
+                            {"character_name": "STAT", "speech": "HP {foo}", "sprite": "-1"},
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+            }
+        ]
+    )
+    assert history_entries[0]["text"] == "Rei: 本来想走的，还是留下吧！"
+    assert history_entries[1]["text"] == "STAT: HP {foo}"
+
+    # Replay synthesis strips inline {tag} both with and without voice_references
     mika = Character(
         id="c1",
         name="Mika",
@@ -216,6 +324,7 @@ def test_presentation_and_replay_strip_tone_tags_only_when_voice_refs_configured
         sprite_prefix="mika",
         voice_references=[VoiceReference(id="v1", path="x.wav", emotion="happy", trigger_tag="happy", text="Hi", lang="en")],
     )
+    rei = Character(id="c2", name="Rei", color="#ff6666", sprite_prefix="rei", voice_references=[])
     out_wav = tmp_path / "replay_out.wav"
     out_wav.write_bytes(b"RIFFdemo")
     spoken: list[str] = []
@@ -259,15 +368,18 @@ def test_presentation_and_replay_strip_tone_tags_only_when_voice_refs_configured
         plan = {
             "id": "p1",
             "settings": {"provider": "gpt-sovits", "kwargs": {}, "url": "http://127.0.0.1:9880"},
-            "private": {"k1": {"speech": "{happy}Hello again! {}"}},
+            "private": {
+                "k1": {"speech": "{happy}Hello again! {}"},
+                "k2": {"speech": "Wait, {happy} really?"},
+            },
         }
-        entry = {"key": "k1", "speaker": "Mika"}
-        service._synthesize(plan, entry, mika)
+        service._synthesize(plan, {"key": "k1", "speaker": "Mika"}, mika)
+        service._synthesize(plan, {"key": "k2", "speaker": "Rei"}, rei)
     finally:
         tts_mod.TTSAdapterFactory = orig_factory
         tts_mod.TTSManager = orig_mgr
 
-    assert spoken == ["Hello again!"]
+    assert spoken == ["Hello again!", "Wait, really?"]
 
 
 def test_replay_service_routes_and_caches_multi_tone_segments(tmp_path: Path, monkeypatch) -> None:

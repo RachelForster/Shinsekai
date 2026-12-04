@@ -7,12 +7,12 @@ from dataclasses import dataclass
 import math
 from pathlib import Path
 
-from ai.asr.voice_emotion import VoiceEmotionAnalysis
 from application.characters.voice.pipeline.reference_selection import (
     REF_MAX_SECONDS,
     REF_MIN_SECONDS,
     is_hallucinated_transcript,
 )
+from sdk.adapters.asr import OfflineASRResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +20,7 @@ class AnalyzedVoiceCandidate:
     """One duration-filtered audio clip scored by ONNX emotion and acoustic prosody."""
 
     path: Path
-    analysis: VoiceEmotionAnalysis
+    analysis: OfflineASRResult
     sidecar_text: str = ""
     sidecar_lang: str = ""
     base_score: float = 0.0
@@ -43,7 +43,7 @@ class AnalyzedVoiceCandidate:
 
 
 def _score_candidate(
-    analysis: VoiceEmotionAnalysis,
+    analysis: OfflineASRResult,
     *,
     effective_text: str,
 ) -> float | None:

@@ -221,12 +221,14 @@ def synthesize_replay_voice(
                     generated_paths.append(Path(path))
             return generated_paths[0] if len(generated_paths) == 1 else generated_paths
 
-        speech = processor.html_to_plain_qt(processor.remove_parentheses(source)).strip()
+        speech = strip_voice_tone_tags(
+            processor.html_to_plain_qt(processor.remove_parentheses(source))
+        ).strip()
         if not speech:
             raise ValueError("此句只有动作描述，没有可合成的台词")
         # Read the saved line in its own language. Replay never asks a
         # translation service to rewrite the historical dialogue.
-        lang_probe = strip_voice_tone_tags(strip_inline_voice_tags(speech)) or speech
+        lang_probe = strip_inline_voice_tags(speech) or speech
         manager.set_language(processor.decide_language(lang_probe))
         with tts_model_session(adapter, settings["url"]):
             check_plan(plan["id"])
