@@ -648,3 +648,102 @@ def test_user_can_cancel_and_restart_lazy_adapter_loading() -> None:
     controller.user_resume()
     _wait_until(lambda: "start" in adapters[0].calls)
     controller.close()
+
+
+class _ExternalCapableASRAdapter(_FakeASRAdapter):
+    def __init__(self, callback, *, language: str = "en") -> None:
+        super().__init__(callback, language=language)
+        self.fed_chunks: list[bytes] = []
+
+    def supports_external_audio(self) -> bool:
+        return True
+
+    def feed_audio(self, pcm_int16_16k: bytes) -> None:
+        self.fed_chunks.append(pcm_int16_16k)
+
+
+def test_external_audio_mode_routes_pcm_and_handles_owner_pause_and_source_switch() -> None:
+    from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL, AUDIO_SOURCE_LOCAL
+
+    adapters: list[_ExternalCapableASRAdapter] = []
+    events: list[dict] = []
+
+    def factory(callback):
+        adapter = _ExternalCapableASRAdapter(callback)
+        adapters.append(adapter)
+        return adapter
+
+    controller = StreamingASRController(
+        adapter_factory=factory,
+        emit_event=events.append,
+        submit_final=lambda _text: True,
+    )
+    try:
+        controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
+        _wait_until(lambda: controller._active)
+        adapter = adapters[0]
+        assert adapter.audio_source == AUDIO_SOURCE_EXTERNAL
+        assert events[-1] == {
+            "type": "asr.state",
+            "enabled": True,
+            "loading": False,
+            "running": True,
+            "audioSource": "client",
+            "ownerRendererId": "renderer-mobile",
+        }
+
+        controller.feed_audio(b"\x01\x02\x03\x04")
+        assert adapter.fed_chunks == [b"\x01\x02\x03\x04"]
+
+        # Mismatched owner disconnect must not stop active streaming.
+        controller.user_pause(expected_owner="renderer-other")
+        assert controller.enabled is True
+
+        # Switching to local stops external mode and restarts in local mode without audioSource field.
+        controller.user_resume(audio_source="local")
+        _wait_until(lambda: adapter.calls == ["start", "stop", "start"])
+        assert adapter.audio_source == AUDIO_SOURCE_LOCAL
+        assert events[-1] == {
+            "type": "asr.state",
+            "enabled": True,
+            "loading": False,
+            "running": True,
+        }
+
+        # Feed is ignored when running in local mode.
+        controller.feed_audio(b"\x05\x06")
+        assert adapter.fed_chunks == [b"\x01\x02\x03\x04"]
+
+        # Switch back to external and pause by matching owner.
+        controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
+        _wait_until(lambda: adapter.calls == ["start", "stop", "start", "stop", "start"])
+        controller.user_pause(expected_owner="renderer-mobile")
+        assert controller.enabled is False
+        assert adapter.calls[-1] == "stop"
+    finally:
+        controller.close()
+
+
+def test_external_audio_rejects_adapter_without_external_support() -> None:
+    events: list[dict] = []
+    errors: list[tuple[str, str]] = []
+    controller = StreamingASRController(
+        adapter_factory=lambda callback: _FakeASRAdapter(callback),
+        emit_event=events.append,
+        submit_final=lambda _text: True,
+        on_error=lambda operation, exc: errors.append((operation, str(exc))),
+    )
+    try:
+        controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
+        _wait_until(lambda: bool(errors))
+        assert errors[0][0] == "start"
+        assert "does not support client microphone streaming" in errors[0][1]
+        assert controller.enabled is False
+        assert events[-1] == {
+            "type": "asr.state",
+            "enabled": False,
+            "loading": False,
+            "running": False,
+        }
+    finally:
+        controller.close()

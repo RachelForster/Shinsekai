@@ -272,6 +272,9 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.input.holdToTalk": "押して話す",
   "chat.input.micStart": "マイクを開始",
   "chat.input.micStop": "マイクを停止",
+  "chat.input.micRequiresHttps": "リモートブラウザでマイクを使用するには、HTTPS接続またはモバイルアプリが必要です。",
+  "chat.input.micRequiresRealtime":
+    "マイク音声のストリーミングにはリアルタイムWebSocket接続が必要です。再接続後に再度お試しください。",
   "chat.input.micUnsupported":
     "このブラウザは音声認識に対応していません。ローカルの React bridge で Chrome/Edge を使用してください。",
   "chat.input.attachFile": "ファイル",

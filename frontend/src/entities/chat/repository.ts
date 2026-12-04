@@ -220,3 +220,7 @@ export function generateChatTheme(input: GenerateChatThemeInput): Promise<Genera
 export function subscribeChatEvents(listener: (event: ChatStageEvent) => void): () => void {
   return getPlatform().chat.subscribeEvents(listener);
 }
+
+export function sendChatAudioChunk(pcmInt16: ArrayBuffer): boolean {
+  return getPlatform().chat.sendAudioChunk?.(pcmInt16) ?? false;
+}

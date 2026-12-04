@@ -375,3 +375,143 @@ class TestWhisperTriplet:
         assert sz == "large-v3"
         assert dev == "cuda"
         assert ct == "float16"
+
+
+def test_sdk_asr_adapter_audio_source_defaults_and_validation() -> None:
+    from sdk.adapters.asr import (
+        AUDIO_SOURCE_EXTERNAL,
+        AUDIO_SOURCE_LOCAL,
+        normalize_audio_source,
+    )
+
+    assert normalize_audio_source(None) == AUDIO_SOURCE_LOCAL
+    assert normalize_audio_source("") == AUDIO_SOURCE_LOCAL
+    assert normalize_audio_source("LOCAL") == AUDIO_SOURCE_LOCAL
+    assert normalize_audio_source("client") == AUDIO_SOURCE_EXTERNAL
+    assert normalize_audio_source("External") == AUDIO_SOURCE_EXTERNAL
+    with pytest.raises(ValueError, match="Unsupported ASR audio source"):
+        normalize_audio_source("bluetooth")
+
+    class _LocalOnlyAdapter(ASRAdapter):
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+        def get_status(self) -> str:
+            return "Stopped"
+
+        def pause(self) -> None:
+            pass
+
+        def resume(self) -> None:
+            pass
+
+    adapter = _LocalOnlyAdapter("zh", lambda *_a: None)
+    assert adapter.audio_source == AUDIO_SOURCE_LOCAL
+    assert adapter.supports_external_audio() is False
+    adapter.set_audio_source("local")
+    assert adapter.audio_source == AUDIO_SOURCE_LOCAL
+    with pytest.raises(NotImplementedError):
+        adapter.set_audio_source("external")
+    with pytest.raises(NotImplementedError):
+        adapter.feed_audio(b"\x00\x00")
+
+    stub = object.__new__(_LocalOnlyAdapter)
+    assert stub.audio_source == AUDIO_SOURCE_LOCAL
+
+
+def test_sherpa_onnx_external_audio_stream_feeds_chunks_and_flushes_hold() -> None:
+    from collections import deque
+    from threading import Event, Lock
+    import numpy as np
+    from ai.asr.sherpa_onnx_adapter import SherpaOnnxAdapter
+    from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL
+
+    events: list[tuple[str, bool]] = []
+    adapter = object.__new__(SherpaOnnxAdapter)
+    adapter.language = "zh"
+    adapter.callback = lambda text, is_partial: events.append((text, is_partial))
+    adapter._np = np
+    adapter._rms_threshold = 0.012
+    adapter._decode_lock = Lock()
+    adapter._online_stream = Mock()
+    adapter._preroll = deque(maxlen=SherpaOnnxAdapter.PREROLL_CHUNKS)
+    adapter._utterance_chunks = []
+    adapter._speech_chunks = 0
+    adapter._silent_chunks = 0
+    adapter._last_partial = ""
+    adapter._is_running = False
+    adapter._finalize_on_stop = False
+    adapter._capture_error = None
+    adapter._pause_event = Event()
+    adapter._pause_event.set()
+    adapter._thread = None
+
+    online = Mock()
+    online.create_stream.return_value = Mock()
+    online.is_ready.return_value = False
+    online.get_result.return_value = "你好"
+    online.is_endpoint.return_value = False
+    adapter._online_recognizer = online
+
+    offline_stream = Mock()
+    offline_stream.result = SimpleNamespace(text="你好。")
+    offline = Mock()
+    offline.create_stream.return_value = offline_stream
+    adapter._offline_recognizer = offline
+
+    assert adapter.supports_external_audio() is True
+    adapter.set_audio_source(AUDIO_SOURCE_EXTERNAL)
+    adapter.start()
+    try:
+        voiced_pcm = (np.full(1600, 0.05, dtype=np.float32) * 32768.0).astype(np.int16).tobytes()
+        # Send split chunks (half-frame + half-frame + full frame + trailing half-frame)
+        # totaling >= 0.15s so re-chunking, hold flush, and offline SenseVoice polish all run.
+        adapter.feed_audio(voiced_pcm[:1600])
+        adapter.feed_audio(voiced_pcm[1600:])
+        adapter.feed_audio(voiced_pcm)
+        adapter.feed_audio(voiced_pcm[:800])
+        assert adapter.finish_hold(cancel=False) is True
+    finally:
+        adapter.stop()
+
+    assert events == [("你好", True), ("你好。", False)]
+
+
+def test_vosk_external_audio_stream_processes_pcm_without_pyaudio() -> None:
+    import json
+    from threading import Event
+    from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL
+
+    events: list[tuple[str, bool]] = []
+    adapter = object.__new__(VoskAdapter)
+    adapter.language = "zh"
+    adapter.callback = lambda text, is_partial: events.append((text, is_partial))
+    adapter.model = object()
+    adapter.model_path = "stub"
+    adapter.samplerate = 16000
+    adapter.chunk_size = 8192
+    adapter._is_running = False
+    adapter._finalize_on_stop = False
+    adapter._capture_error = None
+    adapter._thread = None
+    adapter._pause_event = Event()
+    adapter._pause_event.set()
+    adapter._pyaudio = None
+
+    recognizer = Mock()
+    recognizer.AcceptWaveform.side_effect = [False, True]
+    recognizer.PartialResult.return_value = json.dumps({"partial": "你"})
+    recognizer.Result.return_value = json.dumps({"text": "你好"})
+    recognizer.FinalResult.return_value = json.dumps({"text": "尾音"})
+    adapter._KaldiRecognizer = lambda *_args: recognizer
+
+    adapter.set_audio_source(AUDIO_SOURCE_EXTERNAL)
+    adapter.start()
+    adapter.feed_audio(b"\x01\x00" * 1600)
+    adapter.feed_audio(b"\x02\x00" * 1600)
+    adapter.finish()
+
+    assert events == [("你", True), ("你好", False), ("尾音", False)]

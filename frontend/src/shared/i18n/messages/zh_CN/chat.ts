@@ -267,6 +267,8 @@ export const chatZhCNMessages = {
   "chat.input.holdToTalk": "按住说话",
   "chat.input.micStart": "启动麦克风",
   "chat.input.micStop": "停止麦克风",
+  "chat.input.micRequiresHttps": "远程浏览器的麦克风需要 HTTPS 安全连接或使用移动客户端访问。",
+  "chat.input.micRequiresRealtime": "麦克风音频流需要实时 WebSocket 连接，请等待连接恢复后重试。",
   "chat.input.micUnsupported": "当前浏览器不支持语音识别。请在本地 React bridge 中使用 Chrome/Edge。",
   "chat.input.attachFile": "文件",
   "chat.input.attachImage": "图片",

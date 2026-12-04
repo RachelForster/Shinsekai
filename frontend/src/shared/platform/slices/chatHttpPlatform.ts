@@ -58,6 +58,7 @@ function chatSnapshotPath(claimRenderer = true) {
 
 export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
   const { authToken, bridgeUrl, encodePath, openBridgeWindow, requestJson, uploadFiles, waitForTask } = transport;
+  let activeEventSocket: WebSocket | null = null;
 
   return {
     close: (options) =>
@@ -211,6 +212,25 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
     ...createChatHttpThemeActions(transport),
     uploadAttachments: (files) =>
       uploadFiles<{ attachments: ChatAttachmentInput[] }>("/api/chat/attachments/upload", files),
+    sendAudioChunk(pcmInt16) {
+      const ws = activeEventSocket;
+      if (
+        !ws ||
+        ws.readyState !== WebSocket.OPEN ||
+        pcmInt16.byteLength <= 0 ||
+        pcmInt16.byteLength > 65536 ||
+        pcmInt16.byteLength % 2 !== 0 ||
+        ws.bufferedAmount > 65536
+      ) {
+        return false;
+      }
+      try {
+        ws.send(pcmInt16);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     subscribeEvents(listener) {
       let stopped = false;
       let timeoutId = 0;
@@ -270,6 +290,9 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         } catch {
           // ignore
         }
+        if (activeEventSocket === socket) {
+          activeEventSocket = null;
+        }
         socket = null;
       };
 
@@ -296,6 +319,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
             return;
           }
           websocketConnected = true;
+          activeEventSocket = ws;
           window.clearTimeout(connectTimeoutId);
           connectTimeoutId = 0;
           emitTransportState("connected", "websocket");
@@ -304,6 +328,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
           try {
             if (!websocketConnected) {
               websocketConnected = true;
+              activeEventSocket = ws;
               window.clearTimeout(connectTimeoutId);
               connectTimeoutId = 0;
               emitTransportState("connected", "websocket");
@@ -339,6 +364,9 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
           }
         };
         ws.onclose = () => {
+          if (activeEventSocket === ws) {
+            activeEventSocket = null;
+          }
           if (socket === ws) {
             socket = null;
           }

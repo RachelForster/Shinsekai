@@ -355,3 +355,41 @@ def test_story_choice_validation_precedes_mutation(state, monkeypatch, payload):
     with pytest.raises(ValueError):
         chat._handle_chat_command(state, {"type": "submit-option", "payload": payload})
     story.execute.assert_not_called()
+
+
+def test_asr_client_audio_payload_is_validated_and_normalized(state) -> None:
+    resumed = chat._handle_chat_command(
+        state,
+        {
+            "type": "resume-asr",
+            "payload": {"audioSource": " CLIENT ", "rendererId": " renderer-1 "},
+        },
+    )
+    assert resumed["status"] == "listening"
+    assert state.chat_stream.commands[-1][1]["payload"] == {
+        "audioSource": "client",
+        "rendererId": "renderer-1",
+    }
+
+    held = chat._handle_chat_command(
+        state,
+        {
+            "type": "begin-asr-hold",
+            "payload": {"audioSource": "client", "rendererId": "renderer-2"},
+        },
+    )
+    assert held["status"] == "listening"
+    assert state.chat_stream.commands[-1][1]["payload"] == {
+        "audioSource": "client",
+        "rendererId": "renderer-2",
+    }
+
+    for invalid_cmd in (
+        {"type": "resume-asr", "payload": "invalid"},
+        {"type": "resume-asr", "payload": {"audioSource": "bluetooth", "rendererId": "r1"}},
+        {"type": "resume-asr", "payload": {"audioSource": "client", "rendererId": ""}},
+        {"type": "begin-asr-hold", "payload": {"audioSource": "client"}},
+        {"type": "pause-asr", "payload": {"reason": "unknown"}},
+    ):
+        with pytest.raises(ValueError):
+            chat._handle_chat_command(state, invalid_cmd)

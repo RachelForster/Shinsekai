@@ -26,6 +26,7 @@ import { useChatStageDesktopWindowController } from "./useChatStageDesktopWindow
 import { useChatStageDialogPlaybackController } from "./useChatStageDialogPlaybackController";
 import { useChatStageHistoryReplayController } from "./useChatStageHistoryReplayController";
 import { useChatStageLayerComposition } from "./useChatStageLayerComposition";
+import { useChatStageMicStreamController } from "./useChatStageMicStreamController";
 import { useChatStagePluginOverlayController } from "./useChatStagePluginOverlayController";
 import { useChatStageRuntimeConfigController } from "./useChatStageRuntimeConfigController";
 import { useChatStageScreenShareController } from "./useChatStageScreenShareController";
@@ -82,14 +83,22 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     t,
   });
 
+  const micStream = useChatStageMicStreamController({
+    baseSendCommand: commands.sendCommand,
+    remoteMobileAccess,
+    showToast,
+    state,
+    t,
+  });
+
   const runtime = useChatStageRuntimeConfigController({
-    sendCommand: commands.sendCommand,
+    sendCommand: micStream.sendCommand,
   });
 
   const historyReplay = useChatStageHistoryReplayController({
     dispatch,
     refreshHistory: commands.refreshHistory,
-    sendCommand: commands.sendCommand,
+    sendCommand: micStream.sendCommand,
     setAuto: runtime.setAuto,
     showToast,
     state,
@@ -103,7 +112,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     location,
     navigate,
     pluginPagePresentations: state.pluginPagePresentations,
-    sendCommand: commands.sendCommand,
+    sendCommand: micStream.sendCommand,
   });
 
   const screenShare = useChatStageScreenShareController({
@@ -189,7 +198,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     modalOpen,
     onPluginBehaviorEvent: pluginOverlay.emitBehaviorEvent,
     onPluginBehaviorSessionReset: pluginOverlay.resetPendingBehaviorEvents,
-    sendCommand: commands.sendCommand,
+    sendCommand: micStream.sendCommand,
     state,
     t,
     toggleAuto: runtime.toggleAuto,
@@ -209,7 +218,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     dispatch,
     hasPendingUploads: attachments.hasPendingUploads,
     modalOpen,
-    sendCommand: commands.sendCommand,
+    sendCommand: micStream.sendCommand,
     showDialogImmediately: dialogPlayback.showDialogImmediately,
     showToast,
     state,
@@ -327,10 +336,14 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   }, [navigate]);
 
   const handleStageSurfaceChange = useCallback((_embedded: boolean) => undefined, []);
+  const wrappedCommands = useMemo(
+    () => ({ ...commands, sendCommand: micStream.sendCommand }),
+    [commands, micStream.sendCommand],
+  );
 
   return {
     attachments,
-    commands,
+    commands: wrappedCommands,
     composer,
     desktop,
     dialogPlayback,

@@ -127,6 +127,9 @@ class _StreamingSessionWiring:
         self._bind_asr_presentation_hooks()
         command_dispatcher = self._create_command_dispatcher()
         self.transport.bind_command_dispatcher(command_dispatcher)
+        bind_audio = getattr(self.transport, "bind_audio_chunk_handler", None)
+        if callable(bind_audio):
+            bind_audio(self.runtime_asr.feed_audio)
         return StreamingSessionBindings(
             runtime_asr=self.runtime_asr,
             submit_text=self.submit_runtime_text,

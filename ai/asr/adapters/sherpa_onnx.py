@@ -11,169 +11,32 @@ from __future__ import annotations
 __desktop_only__ = True
 
 from collections import deque
-from pathlib import Path
+import queue
 import threading
 import time
 from typing import Any, Optional
 
-from core.adapters import builtin_adapter
-from core.model_assets.service import (
-    ModelAssetSpec,
-    download_model_asset,
-    find_cached_huggingface_snapshot,
+from ai.asr.adapters._external_pcm import ExternalPcmQueue
+from ai.asr.adapters._sherpa_onnx_assets import (
+    SENSEVOICE_MODEL,
+    SENSEVOICE_TOKENS,
+    SHERPA_SENSEVOICE_ASSET,
+    SHERPA_SENSEVOICE_REPO,
+    SHERPA_ZIPFORMER_ASSET,
+    SHERPA_ZIPFORMER_REPO,
+    ZIPFORMER_DECODER,
+    ZIPFORMER_ENCODER,
+    ZIPFORMER_JOINER,
+    ZIPFORMER_TOKENS,
+    _download_snapshot_via_direct_http,
+    _resolve_or_download_asset,
+    normalize_sensevoice_language,
 )
-from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
+from core.adapters import builtin_adapter
+from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL, ASRAdapter, TranscriptionCallback
 from sdk.logging import get_logger
 
 _log = get_logger(__name__)
-
-SHERPA_ZIPFORMER_REPO = "csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20"
-SHERPA_SENSEVOICE_REPO = "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
-
-ZIPFORMER_ENCODER = "encoder-epoch-99-avg-1.int8.onnx"
-ZIPFORMER_DECODER = "decoder-epoch-99-avg-1.onnx"
-ZIPFORMER_JOINER = "joiner-epoch-99-avg-1.int8.onnx"
-ZIPFORMER_TOKENS = "tokens.txt"
-
-SENSEVOICE_MODEL = "model.int8.onnx"
-SENSEVOICE_TOKENS = "tokens.txt"
-
-SHERPA_ZIPFORMER_ASSET = ModelAssetSpec(
-    asset_id="asr.sherpa-zipformer",
-    title="Sherpa-ONNX Streaming Zipformer (zh-en int8)",
-    variant="streaming-zipformer-bilingual-zh-en",
-    repo_id=SHERPA_ZIPFORMER_REPO,
-    allow_patterns=(
-        ZIPFORMER_ENCODER,
-        ZIPFORMER_DECODER,
-        ZIPFORMER_JOINER,
-        ZIPFORMER_TOKENS,
-    ),
-    required_file_groups=(
-        (ZIPFORMER_ENCODER,),
-        (ZIPFORMER_DECODER,),
-        (ZIPFORMER_JOINER,),
-        (ZIPFORMER_TOKENS,),
-    ),
-    enforce_allow_patterns=False,
-)
-
-SHERPA_SENSEVOICE_ASSET = ModelAssetSpec(
-    asset_id="asr.sherpa-sensevoice",
-    title="Sherpa-ONNX SenseVoiceSmall (zh/en/ja/ko/yue int8)",
-    variant="sense-voice-zh-en-ja-ko-yue-int8",
-    repo_id=SHERPA_SENSEVOICE_REPO,
-    allow_patterns=(
-        SENSEVOICE_MODEL,
-        SENSEVOICE_TOKENS,
-    ),
-    required_file_groups=(
-        (SENSEVOICE_MODEL,),
-        (SENSEVOICE_TOKENS,),
-    ),
-    enforce_allow_patterns=False,
-)
-
-_SUPPORTED_SENSEVOICE_LANGS = frozenset({"zh", "en", "ja", "yue", "ko"})
-
-
-def normalize_sensevoice_language(explicit_language: str) -> str:
-    """Map an explicit UI/config language code to SenseVoice code, or '' for auto-detect."""
-    raw = str(explicit_language or "").strip().lower().replace("-", "_")
-    if not raw or raw == "auto":
-        return ""
-    if raw.startswith("zh_yue") or raw in {"yue", "cantonese"}:
-        return "yue"
-    if raw.startswith("zh"):
-        return "zh"
-    if raw in {"ja", "jp"}:
-        return "ja"
-    if raw.startswith("en"):
-        return "en"
-    if raw.startswith("ko"):
-        return "ko"
-    return raw if raw in _SUPPORTED_SENSEVOICE_LANGS else ""
-
-
-def _download_snapshot_via_direct_http(spec: ModelAssetSpec) -> Path:
-    """Fallback downloader using direct HTTP GET when HF mirrors redirect HEAD to huggingface.co."""
-    import os
-    from core.downloads import download_archive
-    from core.model_assets.service import _huggingface_cache_roots
-    from huggingface_hub import HfApi
-
-    endpoint = (
-        os.environ.get("HF_ENDPOINT", "").strip()
-        or os.environ.get("HUGGINGFACE_HUB_ENDPOINT", "").strip()
-        or "https://hf-mirror.com"
-    ).rstrip("/")
-    api = HfApi(endpoint=endpoint)
-    info = api.model_info(spec.repo_id, revision=spec.revision or None, timeout=15.0)
-    revision = str(getattr(info, "sha", "") or "").strip()
-    if not revision or len(revision) != 40:
-        raise RuntimeError(f"Could not resolve commit hash for {spec.repo_id}")
-
-    hub_root = _huggingface_cache_roots()[0]
-    repo_dir = hub_root / ("models--" + spec.repo_id.replace("/", "--"))
-    snapshot_dir = repo_dir / "snapshots" / revision
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-
-    for group in spec.required_file_groups:
-        rel_path = group[0]
-        target = snapshot_dir / rel_path
-        if target.is_file() and target.stat().st_size > 0:
-            continue
-        url = f"{endpoint}/{spec.repo_id}/resolve/{revision}/{rel_path}"
-        _log.info("Direct HTTP GET %s -> %s", url, target)
-        download_archive(url, target, {"User-Agent": "Shinsekai-Sherpa-ASR"})
-
-    refs_dir = repo_dir / "refs"
-    refs_dir.mkdir(parents=True, exist_ok=True)
-    (refs_dir / (spec.revision or "main")).write_text(revision, encoding="utf-8")
-    return snapshot_dir
-
-
-def _resolve_or_download_asset(
-    spec: ModelAssetSpec,
-    explicit_dir: str = "",
-    *,
-    auto_download: bool = True,
-) -> Path:
-    clean_dir = str(explicit_dir or "").strip()
-    if clean_dir:
-        local = Path(clean_dir).expanduser().resolve(strict=False)
-        if local.is_dir():
-            return local
-        raise FileNotFoundError(f"{spec.title} local directory not found: {local}")
-
-    cached = find_cached_huggingface_snapshot(spec)
-    if cached is not None:
-        return cached
-    if not auto_download:
-        raise FileNotFoundError(
-            f"{spec.title} is not cached locally ({spec.repo_id})."
-        )
-
-    _log.info("Downloading missing ASR asset %s (%s)...", spec.asset_id, spec.repo_id)
-    try:
-        download_model_asset(
-            spec,
-            update_task=lambda **kw: _log.info(
-                "ASR download [%s]: %s", spec.asset_id, kw.get("message", "")
-            ),
-        )
-    except Exception:
-        _log.warning(
-            "Standard HF snapshot download failed for %s; falling back to direct HTTP GET",
-            spec.repo_id,
-            exc_info=True,
-        )
-        _download_snapshot_via_direct_http(spec)
-
-    resolved = find_cached_huggingface_snapshot(spec)
-    if resolved is None:
-        raise RuntimeError(f"Failed to resolve {spec.title} after download.")
-    return resolved
 
 
 @builtin_adapter("sherpa_onnx", label="Sherpa-ONNX", order=10)
@@ -186,6 +49,7 @@ class SherpaOnnxAdapter(ASRAdapter):
     MIN_RMS_SPEECH_CHUNKS = 3  # 300ms minimum speech for RMS-only fallback endpoint
     RMS_TRAILING_SILENCE_CHUNKS = 8  # 800ms silence after RMS speech when transducer stays blank
     MAX_UTTERANCE_CHUNKS = 250  # 25s max single segment before forced polish
+    EXTERNAL_QUEUE_MAX = 64
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict]:
@@ -227,11 +91,10 @@ class SherpaOnnxAdapter(ASRAdapter):
     ):
         super().__init__(language, callback)
         import numpy as np
-        import pyaudio
         import sherpa_onnx
 
         self._np = np
-        self._pyaudio = pyaudio
+        self._pyaudio: Any = None
         self._sherpa_onnx = sherpa_onnx
 
         self._sensevoice_lang = normalize_sensevoice_language(explicit_language)
@@ -240,14 +103,10 @@ class SherpaOnnxAdapter(ASRAdapter):
         self._use_itn = bool(use_itn)
 
         zipformer_dir = _resolve_or_download_asset(
-            SHERPA_ZIPFORMER_ASSET,
-            zipformer_model_dir,
-            auto_download=auto_download,
+            SHERPA_ZIPFORMER_ASSET, zipformer_model_dir, auto_download=auto_download
         )
         sensevoice_dir = _resolve_or_download_asset(
-            SHERPA_SENSEVOICE_ASSET,
-            sensevoice_model_dir,
-            auto_download=auto_download,
+            SHERPA_SENSEVOICE_ASSET, sensevoice_model_dir, auto_download=auto_download
         )
 
         self._online_recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
@@ -289,6 +148,41 @@ class SherpaOnnxAdapter(ASRAdapter):
         self._pause_event = threading.Event()
         self._pause_event.set()
         self._thread: Optional[threading.Thread] = None
+        self._external_pcm = ExternalPcmQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
+
+    def supports_external_audio(self) -> bool:
+        return True
+
+    def _pcm_queue(self) -> ExternalPcmQueue:
+        pcm_queue = getattr(self, "_external_pcm", None)
+        if pcm_queue is None:
+            pcm_queue = ExternalPcmQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
+            self._external_pcm = pcm_queue
+        return pcm_queue
+
+    def feed_audio(self, pcm_int16_16k: bytes) -> None:
+        if (
+            not getattr(self, "_is_running", False)
+            or self.audio_source != AUDIO_SOURCE_EXTERNAL
+            or not self._pause_event.is_set()
+            or not pcm_int16_16k
+        ):
+            return
+        self._pcm_queue().put(pcm_int16_16k)
+
+    def _consume_external_bytes(self, data: bytes, *, flush_partial: bool = False) -> None:
+        np = self._np
+        frames = self._pcm_queue().slice_frames(
+            data, frame_bytes=self.CHUNK * 2, flush_partial=flush_partial
+        )
+        for frame in frames:
+            samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
+            self._process_audio_chunk(samples)
+
+    def _drain_external_queue(self, *, flush_partial: bool = False) -> None:
+        chunks = self._pcm_queue().drain_raw()
+        if chunks or flush_partial:
+            self._consume_external_bytes(b"".join(chunks), flush_partial=flush_partial)
 
     def _reset_segment_state_locked(self) -> None:
         if self._online_stream is not None:
@@ -395,9 +289,14 @@ class SherpaOnnxAdapter(ASRAdapter):
         if final_to_emit:
             self.callback(final_to_emit, False)
 
-    def _recognition_loop(self) -> None:
+    def _local_recognition_loop(self) -> None:
         np = self._np
-        pyaudio = self._pyaudio
+        pyaudio = getattr(self, "_pyaudio", None)
+        if pyaudio is None:
+            import pyaudio as _pyaudio
+
+            pyaudio = _pyaudio
+            self._pyaudio = pyaudio
         pa = pyaudio.PyAudio()
         stream = pa.open(
             format=pyaudio.paInt16,
@@ -431,22 +330,57 @@ class SherpaOnnxAdapter(ASRAdapter):
                 stream.close()
             finally:
                 pa.terminate()
-        _log.info("Sherpa-ONNX recognition loop ended")
+        _log.info("Sherpa-ONNX local recognition loop ended")
+
+    def _external_recognition_loop(self) -> None:
+        pcm_queue = self._pcm_queue()
+        try:
+            while self._is_running:
+                try:
+                    item = pcm_queue.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if item is None:
+                    break
+                if not self._pause_event.is_set():
+                    pcm_queue.clear()
+                    continue
+                self._consume_external_bytes(item)
+
+            if self._finalize_on_stop:
+                self._drain_external_queue(flush_partial=True)
+                self._flush_segment(emit=True)
+        except Exception as exc:
+            self._capture_error = exc
+            _log.exception("Sherpa-ONNX external stream processing failed")
+        finally:
+            self._is_running = False
+        _log.info("Sherpa-ONNX external recognition loop ended")
 
     def start(self) -> None:
         if self._is_running:
             _log.warning("Sherpa-ONNX start: already running")
             return
-        _log.info("Sherpa-ONNX starting (sensevoice_lang=%r)...", self._sensevoice_lang or "auto")
+        _log.info(
+            "Sherpa-ONNX starting (source=%s, sensevoice_lang=%r)...",
+            self.audio_source,
+            getattr(self, "_sensevoice_lang", "") or "auto",
+        )
         with self._decode_lock:
             self._online_stream = self._online_recognizer.create_stream()
             self._reset_segment_state_locked()
+        self._pcm_queue().clear()
         self._finalize_on_stop = False
         self._capture_error = None
         self._pause_event.set()
         self._is_running = True
+        target = (
+            self._external_recognition_loop
+            if self.audio_source == AUDIO_SOURCE_EXTERNAL
+            else self._local_recognition_loop
+        )
         self._thread = threading.Thread(
-            target=self._recognition_loop,
+            target=target,
             name="sherpa_onnx_asr",
             daemon=True,
         )
@@ -456,9 +390,11 @@ class SherpaOnnxAdapter(ASRAdapter):
     def stop(self) -> None:
         _log.info("Sherpa-ONNX stopping...")
         self._is_running = False
+        self._pcm_queue().put_stop()
         if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(timeout=5.0)
         self._thread = None
+        self._pcm_queue().clear()
         _log.info("Sherpa-ONNX stopped")
 
     def finish(self) -> None:
@@ -471,6 +407,11 @@ class SherpaOnnxAdapter(ASRAdapter):
         if not self._is_running:
             return False
         self._pause_event.clear()
+        if self.audio_source == AUDIO_SOURCE_EXTERNAL:
+            if cancel:
+                self._pcm_queue().clear()
+            else:
+                self._drain_external_queue(flush_partial=True)
         self._flush_segment(emit=not cancel)
         return self._is_running
 
@@ -481,6 +422,7 @@ class SherpaOnnxAdapter(ASRAdapter):
         if self._is_running:
             _log.info("Sherpa-ONNX pause")
             self._pause_event.clear()
+            self._pcm_queue().clear()
             self._flush_segment(emit=False)
 
     def resume(self) -> None:
@@ -488,4 +430,23 @@ class SherpaOnnxAdapter(ASRAdapter):
             _log.info("Sherpa-ONNX resume")
             with self._decode_lock:
                 self._reset_segment_state_locked()
+            self._pcm_queue().clear()
             self._pause_event.set()
+
+
+__all__ = [
+    "SENSEVOICE_MODEL",
+    "SENSEVOICE_TOKENS",
+    "SHERPA_SENSEVOICE_ASSET",
+    "SHERPA_SENSEVOICE_REPO",
+    "SHERPA_ZIPFORMER_ASSET",
+    "SHERPA_ZIPFORMER_REPO",
+    "ZIPFORMER_DECODER",
+    "ZIPFORMER_ENCODER",
+    "ZIPFORMER_JOINER",
+    "ZIPFORMER_TOKENS",
+    "SherpaOnnxAdapter",
+    "_download_snapshot_via_direct_http",
+    "_resolve_or_download_asset",
+    "normalize_sensevoice_language",
+]

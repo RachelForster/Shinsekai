@@ -7,8 +7,19 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
-
+from ai.asr.controller_activation import (
+    activate_adapter_worker,
+    pause_adapter_safe,
+    stop_adapter_safe,
+)
+from ai.asr.transcript_state import append_hold_piece, merge_final_piece
+from sdk.adapters.asr import (
+    AUDIO_SOURCE_EXTERNAL,
+    AUDIO_SOURCE_LOCAL,
+    ASRAdapter,
+    TranscriptionCallback,
+    normalize_audio_source,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -17,13 +28,7 @@ AdapterFactory = Callable[[TranscriptionCallback], ASRAdapter]
 
 
 class StreamingASRController:
-    """Run the configured ASR adapter for the non-Qt streaming chat runtime.
-
-    The lifecycle mirrors ``MicButton``: the adapter remains loaded while it is
-    paused for a chat turn, a final transcript is submitted immediately, and
-    listening resumes shortly after the reply finishes. Partial-only adapters
-    are finalized after a short silence so they cannot strand a recognized turn.
-    """
+    """Run the configured ASR adapter for the non-Qt streaming chat runtime."""
 
     def __init__(
         self,
@@ -45,8 +50,6 @@ class StreamingASRController:
         self._silence_submit_seconds = max(0.0, float(silence_submit_seconds))
 
         self._lock = threading.RLock()
-        # Serialize callbacks with close(). Once close() returns, no callback
-        # that already passed the state guard can still publish or submit.
         self._callback_lock = threading.RLock()
         self._adapter: ASRAdapter | None = None
         self._enabled = False
@@ -66,32 +69,54 @@ class StreamingASRController:
         self._hold_to_talk = False
         self._finishing_hold = False
         self._hold_adapter_warm = False
+        self._audio_source: str = AUDIO_SOURCE_LOCAL
+        self._audio_owner: str = ""
+        self._started_audio_source: str | None = None
 
     @property
     def enabled(self) -> bool:
         with self._lock:
             return self._enabled and not self._closed
 
-    def user_resume(self) -> None:
+    def user_resume(
+        self,
+        *,
+        audio_source: str = AUDIO_SOURCE_LOCAL,
+        owner_renderer_id: str = "",
+    ) -> None:
         """Enable ASR, loading the selected adapter lazily on first use."""
+        requested = normalize_audio_source(audio_source)
         if self._hold_to_talk or self._finishing_hold:
             self.user_pause()
+        adapter_to_stop: ASRAdapter | None = None
         with self._lock:
             if self._closed:
                 return
+            if self._started and self._started_audio_source != requested:
+                adapter_to_stop = self._adapter
+                self._started = False
+                self._active = False
+                self._started_audio_source = None
             self._enabled = True
             self._turn_paused = False
             self._clear_on_activation = True
             self._hold_adapter_warm = False
+            self._audio_source = requested
+            self._audio_owner = str(owner_renderer_id or "").strip()
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
+        if adapter_to_stop is not None:
+            self._stop_adapter(adapter_to_stop)
         self._emit_state()
         self._activate_async()
 
-    def user_pause(self) -> None:
+    def user_pause(self, *, expected_owner: str = "") -> None:
         """Disable ASR and release capture until the user enables it again."""
+        owner_filter = str(expected_owner or "").strip()
         with self._lock:
             if self._closed:
+                return
+            if owner_filter and self._audio_owner != owner_filter:
                 return
             self._enabled = False
             self._active = False
@@ -99,6 +124,9 @@ class StreamingASRController:
             self._clear_on_activation = False
             self._hold_to_talk = False
             self._hold_adapter_warm = False
+            self._audio_owner = ""
+            self._audio_source = AUDIO_SOURCE_LOCAL
+            self._started_audio_source = None
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
             adapter = self._adapter if self._started else None
@@ -106,8 +134,14 @@ class StreamingASRController:
         self._stop_adapter(adapter)
         self._emit_state()
 
-    def begin_hold(self) -> None:
+    def begin_hold(
+        self,
+        *,
+        audio_source: str = AUDIO_SOURCE_LOCAL,
+        owner_renderer_id: str = "",
+    ) -> None:
         """Collect a single utterance until an explicit release, without auto-send."""
+        requested = normalize_audio_source(audio_source)
         with self._lock:
             if self._closed or self._hold_to_talk or self._finishing_hold:
                 return
@@ -115,6 +149,7 @@ class StreamingASRController:
                 self._hold_adapter_warm
                 and self._adapter is not None
                 and self._started
+                and self._started_audio_source == requested
             )
         if not reuse_warm_adapter:
             self.user_pause()
@@ -124,6 +159,8 @@ class StreamingASRController:
             self._hold_to_talk = True
             self._hold_adapter_warm = False
             self._enabled = True
+            self._audio_source = requested
+            self._audio_owner = str(owner_renderer_id or "").strip()
             self._original_text = self._current_text = ""
             self._clear_on_activation = False
         self._emit_event_safe({"type": "asr.partial", "text": ""})
@@ -164,6 +201,10 @@ class StreamingASRController:
                     self._started = kept_warm and not failed and not self._closed
                     self._hold_adapter_warm = self._started
                     self._turn_paused = False
+                    self._audio_owner = ""
+                    if not self._started:
+                        self._started_audio_source = None
+                        self._audio_source = AUDIO_SOURCE_LOCAL
                 if submit:
                     try:
                         if self._submit_final(text) is False:
@@ -181,6 +222,23 @@ class StreamingASRController:
                     self._emit_state()
                 else:
                     self._emit_state()
+
+    def feed_audio(self, pcm_int16_16k: bytes) -> None:
+        """Forward external client PCM bytes to the active ASR adapter."""
+        if not pcm_int16_16k:
+            return
+        with self._lock:
+            if (
+                self._closed
+                or not self._enabled
+                or self._turn_paused
+                or not self._active
+                or self._audio_source != AUDIO_SOURCE_EXTERNAL
+            ):
+                return
+            adapter = self._adapter
+        if adapter is not None:
+            adapter.feed_audio(pcm_int16_16k)
 
     def pause_for_turn(self) -> bool:
         """Temporarily pause an enabled adapter while a chat turn is processed."""
@@ -205,9 +263,7 @@ class StreamingASRController:
             if self._closed or not self._enabled or not self._turn_paused:
                 return
             self._cancel_resume_timer_locked()
-            timer = threading.Timer(
-                self._resume_delay_seconds, self._resume_after_delay
-            )
+            timer = threading.Timer(self._resume_delay_seconds, self._resume_after_delay)
             timer.daemon = True
             self._resume_timer = timer
         timer.start()
@@ -228,8 +284,9 @@ class StreamingASRController:
             self._adapter = None
             self._started = False
             self._hold_adapter_warm = False
-        # A callback may have left _lock just before _closed was set. Wait for
-        # that callback to finish before the caller publishes session.closed.
+            self._audio_owner = ""
+            self._audio_source = AUDIO_SOURCE_LOCAL
+            self._started_audio_source = None
         with self._callback_lock:
             pass
         self._stop_adapter(adapter)
@@ -265,125 +322,7 @@ class StreamingASRController:
         ).start()
 
     def _activate_worker(self, generation: int) -> None:
-        adapter: ASRAdapter | None
-        with self._lock:
-            adapter = self._adapter
-            should_load = adapter is None
-            if should_load:
-                self._loading = True
-        if should_load:
-            self._notify_loading(True)
-            try:
-                adapter = self._adapter_factory(self._handle_transcription)
-            except BaseException as exc:
-                with self._lock:
-                    if generation == self._generation:
-                        self._activating = False
-                        self._loading = False
-                        self._enabled = False
-                self._notify_loading(False)
-                self._report_error("load", exc)
-                self._emit_state()
-                return
-            with self._lock:
-                self._loading = False
-                stale = self._closed or generation != self._generation
-                if not stale:
-                    self._adapter = adapter
-            self._notify_loading(False)
-            if stale:
-                with self._lock:
-                    self._activating = False
-                    retry_activation = (
-                        not self._closed
-                        and self._enabled
-                        and not self._turn_paused
-                        and not self._active
-                    )
-                self._stop_adapter(adapter, report=False)
-                if retry_activation:
-                    self._activate_async()
-                return
-
-        if adapter is None:
-            return
-
-        with self._lock:
-            should_activate = (
-                not self._closed
-                and generation == self._generation
-                and self._enabled
-                and not self._turn_paused
-            )
-            started = self._started
-        if not should_activate:
-            with self._lock:
-                if generation == self._generation:
-                    self._activating = False
-                retry_activation = (
-                    not self._closed
-                    and self._enabled
-                    and not self._turn_paused
-                    and not self._active
-                )
-            if retry_activation:
-                self._activate_async()
-            return
-
-        try:
-            if started:
-                adapter.resume()
-            else:
-                adapter.start()
-            status = adapter.get_status()
-            normalized_status = str(status or "").strip().lower()
-            if normalized_status in {"error", "failed", "idle", "paused", "stopped"}:
-                raise RuntimeError(
-                    f"ASR adapter did not enter a running state (status={status!r})"
-                )
-        except BaseException as exc:
-            with self._lock:
-                if generation == self._generation:
-                    self._activating = False
-                    self._active = False
-                    self._enabled = False
-                    self._started = False
-            self._stop_adapter(adapter, report=False)
-            self._report_error("start", exc)
-            self._emit_state()
-            return
-
-        with self._lock:
-            self._started = True
-            self._activating = False
-            should_remain_active = (
-                not self._closed
-                and generation == self._generation
-                and self._enabled
-                and not self._turn_paused
-            )
-            self._active = should_remain_active
-            clear_transcript = should_remain_active and self._clear_on_activation
-            if clear_transcript:
-                self._clear_on_activation = False
-                self._original_text = ""
-                self._current_text = ""
-
-        if not should_remain_active:
-            with self._lock:
-                closed = self._closed
-                enabled = self._enabled
-            if closed or not enabled:
-                with self._lock:
-                    self._started = False
-                self._stop_adapter(adapter)
-            else:
-                self._pause_adapter(adapter)
-            self._emit_state()
-            return
-        if clear_transcript:
-            self._emit_event_safe({"type": "asr.partial", "text": ""})
-        self._emit_state()
+        activate_adapter_worker(self, generation)
 
     def _handle_transcription(self, text: str, is_partial: bool) -> None:
         with self._callback_lock:
@@ -397,14 +336,13 @@ class StreamingASRController:
             adapter = self._adapter
             language = str(getattr(adapter, "language", "") or "").strip().lower()
             if self._hold_to_talk:
-                piece = raw_text.strip() if language.startswith("en") else raw_text.replace(" ", "").strip()
-                if not piece:
+                next_current, next_original, has_content = append_hold_piece(
+                    self._original_text, raw_text, language, is_partial=is_partial
+                )
+                if not has_content:
                     return
-                separator = " " if language.startswith("en") else "，"
-                self._current_text = f"{self._original_text}{separator if self._original_text else ''}{piece}"
-                if not is_partial:
-                    self._original_text = self._current_text
-                # Endpoint detection is only a segment boundary in hold mode.
+                self._current_text = next_current
+                self._original_text = next_original
                 self._emit_event_safe({"type": "asr.partial", "text": self._current_text})
                 return
             if is_partial:
@@ -413,32 +351,17 @@ class StreamingASRController:
                 previous = self._current_text
                 self._current_text = f"{self._original_text}{raw_text}"
                 displayed = self._current_text
-                # Some realtime engines keep reporting the same hypothesis while
-                # the microphone is silent. Treat only transcript changes as
-                # speech activity so those duplicate callbacks cannot postpone
-                # the silence fallback forever.
                 if displayed != previous or self._silence_timer is None:
                     self._schedule_silence_submit_locked()
             else:
                 self._cancel_silence_timer_locked()
-                final_piece = (
-                    raw_text.strip()
-                    if language.startswith("en")
-                    else raw_text.replace(" ", "").strip()
+                next_current, next_original, displayed, has_content = merge_final_piece(
+                    self._original_text, self._current_text, raw_text, language
                 )
-                if not final_piece:
+                if not has_content:
                     return
-                separator = " " if language.startswith("en") else "，"
-                built = f"{self._original_text}{separator if self._original_text else ''}{final_piece}"
-                current = self._current_text.strip()
-                if current and (
-                    current == built.strip() or current.endswith(final_piece)
-                ):
-                    self._original_text = self._current_text
-                else:
-                    self._current_text = built
-                    self._original_text = built
-                displayed = self._current_text.strip()
+                self._current_text = next_current
+                self._original_text = next_original
                 self._turn_paused = True
                 self._active = False
                 active_adapter = adapter
@@ -467,44 +390,31 @@ class StreamingASRController:
         self._emit_state()
 
     def _pause_adapter(self, adapter: ASRAdapter | None) -> None:
-        if adapter is None:
-            return
-        try:
-            adapter.pause()
-        except Exception as exc:
-            self._report_error("pause", exc)
+        pause_adapter_safe(self, adapter)
 
     def _stop_adapter(self, adapter: ASRAdapter | None, *, report: bool = True) -> None:
-        if adapter is None:
-            return
-        try:
-            adapter.stop()
-        except Exception as exc:
-            if report:
-                self._report_error("stop", exc)
-            else:
-                _log.debug("Failed to stop streaming ASR adapter", exc_info=True)
+        stop_adapter_safe(self, adapter, report=report)
+
+    def _log_stop_debug(self) -> None:
+        _log.debug("Failed to stop streaming ASR adapter", exc_info=True)
 
     def _emit_state(self) -> None:
         with self._lock:
             enabled = self._enabled and not self._closed
             running = enabled and self._active and not self._turn_paused
-            loading = (
-                enabled
-                and not self._turn_paused
-                and (
-                    self._loading
-                    or (self._activating and not self._started)
-                )
+            loading = enabled and not self._turn_paused and (
+                self._loading or (self._activating and not self._started)
             )
-        self._emit_event_safe(
-            {
-                "type": "asr.state",
-                "enabled": enabled,
-                "loading": loading,
-                "running": running,
-            }
-        )
+            audio_source = self._audio_source
+            owner = self._audio_owner
+        event: dict[str, Any] = {
+            "type": "asr.state", "enabled": enabled, "loading": loading, "running": running,
+        }
+        if enabled and audio_source == AUDIO_SOURCE_EXTERNAL:
+            event["audioSource"] = "client"
+            if owner:
+                event["ownerRendererId"] = owner
+        self._emit_event_safe(event)
 
     def _emit_event_safe(self, event: dict[str, Any]) -> None:
         with self._callback_lock:
@@ -527,10 +437,7 @@ class StreamingASRController:
 
     def _report_error(self, operation: str, exc: BaseException) -> None:
         _log.error(
-            "Streaming ASR %s failed: %s",
-            operation,
-            exc,
-            exc_info=(type(exc), exc, exc.__traceback__),
+            "Streaming ASR %s failed: %s", operation, exc, exc_info=(type(exc), exc, exc.__traceback__),
         )
         callback = self._on_error
         with self._lock:
@@ -551,11 +458,8 @@ class StreamingASRController:
         self._cancel_silence_timer_locked()
         if self._silence_submit_seconds <= 0:
             return
-        generation = self._silence_generation
         timer = threading.Timer(
-            self._silence_submit_seconds,
-            self._submit_after_silence,
-            args=(generation,),
+            self._silence_submit_seconds, self._submit_after_silence, args=(self._silence_generation,),
         )
         timer.daemon = True
         self._silence_timer = timer

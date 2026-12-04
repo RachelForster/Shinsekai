@@ -29,6 +29,7 @@ class WSClientSink(BaseEventSink):
         self._buffer_lock = threading.Lock()
         self._buffer_ready = threading.Event()
         self._command_handler: Callable[[dict[str, Any]], None] | None = None
+        self._audio_chunk_handler: Callable[[bytes], None] | None = None
         self._closed = False
         self._reader_started = False
         self._reader_lock = threading.Lock()
@@ -66,6 +67,12 @@ class WSClientSink(BaseEventSink):
         handler: Callable[[dict[str, Any]], None] | None,
     ) -> None:
         self._command_handler = handler
+
+    def set_audio_chunk_handler(
+        self,
+        handler: Callable[[bytes], None] | None,
+    ) -> None:
+        self._audio_chunk_handler = handler
 
     def _ensure_worker(self) -> None:
         with self._worker_lock:
@@ -196,6 +203,9 @@ class WSClientSink(BaseEventSink):
                 if opcode == 0x9:
                     self._send_control_frame(sock, 0xA, payload)
                     continue
+                if opcode == 0x2:
+                    self._dispatch_audio_chunk(payload)
+                    continue
                 if opcode != 0x1:
                     continue
                 message = json.loads(payload.decode("utf-8"))
@@ -218,6 +228,15 @@ class WSClientSink(BaseEventSink):
             return
         try:
             handler(command)
+        except Exception:
+            pass
+
+    def _dispatch_audio_chunk(self, payload: bytes) -> None:
+        handler = self._audio_chunk_handler
+        if handler is None or not payload:
+            return
+        try:
+            handler(payload)
         except Exception:
             pass
 

@@ -275,6 +275,10 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.input.holdToTalk": "Hold to talk",
   "chat.input.micStart": "Start microphone",
   "chat.input.micStop": "Stop microphone",
+  "chat.input.micRequiresHttps":
+    "Microphone streaming in a remote browser requires an HTTPS connection or the mobile app.",
+  "chat.input.micRequiresRealtime":
+    "Microphone streaming requires an active realtime WebSocket connection. Wait for reconnection and try again.",
   "chat.input.micUnsupported":
     "This browser does not support speech recognition. Use Chrome/Edge on the local React bridge.",
   "chat.input.attachFile": "File",
