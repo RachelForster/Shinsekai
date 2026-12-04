@@ -370,4 +370,100 @@ describe("CharacterVoiceReferencesSection", () => {
 
     await waitFor(() => expect(mockDeleteVoiceReferences).toHaveBeenCalledWith({ ids: ["v1"], name: "Mika" }));
   });
+
+  it("blocks reserved trigger tags and ignores late async mutations after switching characters", async () => {
+    const refs: VoiceReference[] = [
+      {
+        id: "v1",
+        path: "data/speech/mika/voice_refs/clip_1.wav",
+        emotion: "happy",
+        trigger_tag: "happy",
+        text: "Yay!",
+        lang: "en",
+        duration_seconds: 5.0,
+      },
+    ];
+    const mika = buildCharacter(refs);
+    const rei = { ...buildCharacter([]), name: "Rei", sprite_prefix: "rei" };
+    let resolveAnnotate!: (value: unknown) => void;
+    let emitTask!: (task: unknown) => void;
+
+    mockAnnotateVoiceReferences.mockImplementation((_input, opts) => {
+      emitTask = (task) => opts?.onTaskUpdate?.(task);
+      return new Promise((resolve) => {
+        resolveAnnotate = resolve;
+      });
+    });
+
+    const isSelectionActive = vi.fn((sourceKey: string, wasCreating: boolean) => sourceKey === "Mika" && !wasCreating);
+    const sharedReplaceCharacterInCache = vi.fn();
+    const sharedInvalidateCharacters = vi.fn();
+    const sharedPatchDraft = vi.fn();
+    const ctxMika = makeCtx(mika, {
+      invalidateCharacters: sharedInvalidateCharacters,
+      isSelectionActive,
+      patchDraft: sharedPatchDraft,
+      replaceCharacterInCache: sharedReplaceCharacterInCache,
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrap = (ctx: CharacterPageContext) => (
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <I18nProvider language="en">
+            <CharacterVoiceReferencesSection ctx={ctx} />
+          </I18nProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+
+    const view = render(wrap(ctxMika));
+
+    // Reserved directive validation blocks saving
+    const tagInput = screen.getByPlaceholderText("happy");
+    fireEvent.change(tagInput, { target: { value: "default" } });
+    expect(screen.getByText('"default" is reserved to reset to the default voice.')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save labels (1)" })).toBeDisabled();
+    fireEvent.change(tagInput, { target: { value: "happy" } });
+
+    // Start long-running annotation for Mika, then switch active selection to Rei before completion
+    fireEvent.click(screen.getByRole("button", { name: "Smart annotate" }));
+    await waitFor(() => expect(mockAnnotateVoiceReferences).toHaveBeenCalledTimes(1));
+
+    isSelectionActive.mockReturnValue(false);
+    const ctxRei = makeCtx(rei, {
+      invalidateCharacters: sharedInvalidateCharacters,
+      isSelectionActive,
+      patchDraft: sharedPatchDraft,
+      replaceCharacterInCache: sharedReplaceCharacterInCache,
+    });
+    view.rerender(wrap(ctxRei));
+
+    emitTask({
+      createdAt: 1,
+      id: "task-stale",
+      kind: "character-voice-annotate",
+      logs: [],
+      message: "Late progress",
+      phase: "annotating",
+      progress: 0.5,
+      status: "running",
+      title: "Annotate",
+      updatedAt: 2,
+    });
+    expect(screen.queryByText("Late progress")).not.toBeInTheDocument();
+
+    const updatedMika = buildCharacter([
+      { ...refs[0], emotion: "joyful", trigger_tag: "joy", text: "Updated!", lang: "en" },
+    ]);
+    resolveAnnotate({
+      annotatedCount: 1,
+      character: updatedMika,
+      failedCount: 0,
+      failures: [],
+      skippedCount: 0,
+    });
+
+    await waitFor(() => expect(sharedReplaceCharacterInCache).toHaveBeenCalledWith(updatedMika));
+    expect(sharedPatchDraft).not.toHaveBeenCalled();
+  });
 });

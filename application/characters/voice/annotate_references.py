@@ -145,6 +145,16 @@ def _build_clip_prompt_entry(
     }
 
 
+def _ref_snapshot_fingerprint(ref: VoiceReference) -> tuple[str, str, str, str, str]:
+    return (
+        str(ref.path or "").strip(),
+        str(ref.emotion or "").strip(),
+        str(ref.trigger_tag or "").strip().lower(),
+        str(ref.text or "").strip(),
+        str(ref.lang or "").strip().lower(),
+    )
+
+
 def annotate_analyzed_clips_with_llm(
     *,
     character_name: str,
@@ -154,6 +164,7 @@ def annotate_analyzed_clips_with_llm(
     locale: LocaleInput,
     config_manager: Any,
     llm_call: LlmAnnotateFn | None = None,
+    is_cancelled: CancelCallback | None = None,
 ) -> tuple[dict[str, dict[str, Any]], str]:
     """Enrich ONNX + ASR clip records via LLM, falling back cleanly if LLM fails."""
     results: dict[str, dict[str, Any]] = {}
@@ -162,6 +173,8 @@ def annotate_analyzed_clips_with_llm(
     caller = llm_call
 
     for batch_start in range(0, len(clips), _ANNOTATION_BATCH_SIZE):
+        if is_cancelled and is_cancelled():
+            raise VoiceAnnotationCancelled("Voice annotation cancelled")
         batch = clips[batch_start : batch_start + _ANNOTATION_BATCH_SIZE]
         payload_items = [prompt_entry for prompt_entry, _ in batch]
         by_id_analysis = {
@@ -346,6 +359,8 @@ def annotate_character_voice_references(
         for ref in all_refs
         if ref.id not in target_id_set and str(ref.trigger_tag or "").strip()
     }
+    character_id = str(getattr(character, "id", "") or "").strip()
+    initial_snapshots = {ref.id: _ref_snapshot_fingerprint(ref) for ref in target_refs}
     char_context = (
         str(getattr(character, "character_brief", "") or "").strip()
         or str(getattr(character, "character_setting", "") or "").strip()[:600]
@@ -358,30 +373,43 @@ def annotate_character_voice_references(
         locale=effective_locale,
         config_manager=config_manager,
         llm_call=llm_call,
+        is_cancelled=is_cancelled,
     )
+    if is_cancelled and is_cancelled():
+        raise VoiceAnnotationCancelled("Voice annotation cancelled")
 
     with CHARACTER_MUTATION_LOCK:
+        if is_cancelled and is_cancelled():
+            raise VoiceAnnotationCancelled("Voice annotation cancelled")
         latest = (
-            target.get_by_id(character.id)
-            if getattr(character, "id", None)
-            else None
-        ) or resolve_mutable_character(target, cleaned_name)
+            target.get_by_id(character_id)
+            if character_id
+            else resolve_mutable_character(target, cleaned_name)
+        )
         if latest is None:
             raise KeyError(f"character not found: {cleaned_name}")
 
         latest_refs = list(getattr(latest, "voice_references", None) or [])
+        eligible_ids = {
+            ref.id
+            for ref in latest_refs
+            if ref.id in annotations and _ref_snapshot_fingerprint(ref) == initial_snapshots.get(ref.id)
+        }
+        concurrent_skipped = sum(
+            1 for ref in latest_refs if ref.id in annotations and ref.id not in eligible_ids
+        )
         taken_tags = {
             str(ref.trigger_tag).strip().lower()
             for ref in latest_refs
-            if ref.id not in annotations and str(ref.trigger_tag or "").strip()
+            if ref.id not in eligible_ids and str(ref.trigger_tag or "").strip()
         }
         updated_refs: list[VoiceReference] = []
         annotated_count = 0
         for ref in latest_refs:
-            ann = annotations.get(ref.id)
-            if ann is None:
+            if ref.id not in eligible_ids:
                 updated_refs.append(ref)
                 continue
+            ann = annotations[ref.id]
             unique_tag = dedupe_voice_trigger_tag(ann["trigger_tag"], taken_tags)
             taken_tags.add(unique_tag)
             updated_refs.append(
@@ -398,9 +426,11 @@ def annotate_character_voice_references(
             )
             annotated_count += 1
 
-        saved = latest.model_copy(update={"voice_references": updated_refs})
-        target.save_character(saved)
-        _refresh_characters(config_manager)
+        saved = latest
+        if annotated_count > 0:
+            saved = latest.model_copy(update={"voice_references": updated_refs})
+            target.save_character(saved)
+            _refresh_characters(config_manager)
 
     if on_progress:
         on_progress(total_steps, total_steps, f"Annotated {annotated_count} voice clips.", "completed")
@@ -410,7 +440,7 @@ def annotate_character_voice_references(
         "annotatedCount": annotated_count,
         "failedCount": len(failures),
         "failures": failures,
-        "skippedCount": len(all_refs) - len(target_refs),
+        "skippedCount": (len(all_refs) - len(target_refs)) + concurrent_skipped,
         "llmFallbackWarning": llm_warning,
     }
 

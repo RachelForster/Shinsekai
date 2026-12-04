@@ -90,7 +90,7 @@ voice_annotation_system: |-
   Strict rules:
   1. Return one entry for every input clip and preserve `id` verbatim.
   2. `emotion`: concise English phrase describing the speaker's emotion and vocal delivery (e.g. "cheerful and bright", "soft gentle whisper", "angry shouting", "calm neutral"), combining ONNX emotion, acoustic event, prosody, and transcript cues.
-  3. `trigger_tag`: concise unique lowercase English ASCII slug using `[a-z0-9_]` starting with a letter (`<= 32` chars, e.g. `happy`, `gentle_whisper`, `angry_shout`). Must be unique across all output items and distinct from existing tags.
+  3. `trigger_tag`: concise unique lowercase English ASCII slug using `[a-z0-9_]` starting with a letter (`<= 32` chars, e.g. `happy`, `gentle_whisper`, `angry_shout`). Must be unique across all output items, distinct from existing tags, and NEVER use reserved reset directives (`default`, `reset`, `none`).
   4. `text`: clean up obvious ASR typos and punctuation in the clip's original spoken language—NEVER translate into another language.
   5. `lang`: choose the spoken language code from `zh`, `ja`, `en`, `ko`, `yue`.
 voice_annotation_user_header: "Character:"

@@ -238,6 +238,8 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.textLang": "合成文本语种",
   "plat.standalone.turnFailed": "对话请求失败：{error}",
   "plat.standalone.vfsMissingUpload": "未找到上传资源: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "离线网页模式暂不支持从本地文件夹智能挑选参考语音，请手动上传音频或使用桌面端/后端运行时。",
 } satisfies Record<string, string>;
 
 export type PlatformMessageKey = keyof typeof platformZhCNMessages;

@@ -2,6 +2,7 @@ import type { SpriteMouthManifest } from "../../../assets/spriteMouth";
 import { translateRuntimeMessage } from "../../../i18n/runtimeLanguage";
 import { SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX } from "../../../playerCharacterOptions";
 import type { Character, Sprite, SpriteTransition, VoiceReference } from "../../slices/characterTypes";
+import { normalizeImportedVoiceTag } from "../../slices/voiceReferenceTags";
 import {
   getVfsBlobAsync,
   guessMimeTypeFromPath,
@@ -478,6 +479,8 @@ export async function importCharPackage(
     }
 
     const nextVoiceReferences: VoiceReference[] = [];
+    const seenVoiceIds = new Set<string>();
+    const seenVoiceTags = new Set<string>();
     const voiceRefsRaw = Array.isArray(raw.voice_references) ? raw.voice_references : [];
     for (const vrItem of voiceRefsRaw) {
       if (!vrItem || typeof vrItem !== "object") continue;
@@ -498,13 +501,24 @@ export async function importCharPackage(
         mimeType: guessMimeTypeFromPath(refFileName, "audio/wav"),
         persist: true,
       });
+      const rawId = String(vr.id ?? "").trim();
+      let resolvedId = rawId && !seenVoiceIds.has(rawId) ? rawId : "";
+      if (!resolvedId) {
+        let counter = nextVoiceReferences.length + 1;
+        do {
+          resolvedId = `${newPrefix}_${counter}`;
+          counter += 1;
+        } while (seenVoiceIds.has(resolvedId));
+      }
+      seenVoiceIds.add(resolvedId);
+      const resolvedTag = normalizeImportedVoiceTag(String(vr.trigger_tag ?? ""), seenVoiceTags);
+      if (resolvedTag) seenVoiceTags.add(resolvedTag);
+
       nextVoiceReferences.push({
-        id: String(vr.id ?? "").trim() || `${newPrefix}_${nextVoiceReferences.length + 1}`,
+        id: resolvedId,
         path: vfsVoiceRefPath,
         emotion: String(vr.emotion ?? "").trim(),
-        trigger_tag: String(vr.trigger_tag ?? "")
-          .trim()
-          .toLowerCase(),
+        trigger_tag: resolvedTag,
         text: String(vr.text ?? "").trim(),
         lang: String(vr.lang ?? "")
           .trim()

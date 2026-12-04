@@ -312,6 +312,7 @@ export const characterZhCNMessages = {
   "character.voiceRefs.triggerTag": "触发标签（英语）",
   "character.voiceRefs.triggerTagPlaceholder": "happy",
   "character.voiceRefs.triggerTagInvalid": "仅允许小写英文、数字、下划线或连字符（a-z, 0-9, _, -）。",
+  "character.voiceRefs.triggerTagReserved": "“{tag}”为保留的默认语音重置指令，请更换其他英文标签。",
   "character.voiceRefs.triggerTagDuplicate": "触发标签“{tag}”重复。",
   "character.voiceRefs.lang": "语言",
   "character.voiceRefs.langAuto": "自动 / 未指定",

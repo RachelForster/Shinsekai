@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-import hashlib
 from pathlib import Path
-import shutil
 from typing import Any
 from uuid import uuid4
 
@@ -38,10 +36,8 @@ from application.characters.voice.pipeline.reference_selection import (
 from application.runtime.state import _jsonify
 from application.runtime.tasks import TaskCancelled
 from config.character_ops import (
-    VOICE_REF_SUBDIR,
-    append_character_voice_references,
+    publish_character_voice_references,
     resolve_mutable_character,
-    voice_ref_filename,
 )
 from config.schema import VoiceReference
 from core.storage.layout import StorageLayout
@@ -64,21 +60,6 @@ def _uniform_sample(items: Sequence[Path], max_items: int) -> list[Path]:
         return list(items)
     step = len(items) / float(max_items)
     return [items[min(len(items) - 1, int(i * step))] for i in range(max_items)]
-
-
-def _copy_to_voice_refs(
-    source: Path,
-    *,
-    speech_dir: Path,
-    sprite_prefix: str,
-) -> Path:
-    dest_dir = (speech_dir / sprite_prefix / VOICE_REF_SUBDIR).resolve(strict=False)
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha1(source.read_bytes()).hexdigest()
-    dest = dest_dir / voice_ref_filename(source, digest)
-    if not dest.exists():
-        shutil.copy2(source, dest)
-    return dest
 
 
 def smart_pick_character_voice_references(
@@ -107,6 +88,7 @@ def smart_pick_character_voice_references(
     character = resolve_mutable_character(target, cleaned_name)
     if character is None:
         raise KeyError(f"character not found: {cleaned_name}")
+    character_id = str(getattr(character, "id", "") or "").strip()
 
     roots = tuple(file_access_roots) or _local_input_roots()
     folder = safe_existing_path(
@@ -233,33 +215,45 @@ def smart_pick_character_voice_references(
         locale=effective_locale,
         config_manager=config_manager,
         llm_call=llm_call,
+        is_cancelled=is_cancelled,
     )
+    if is_cancelled and is_cancelled():
+        raise VoiceAnnotationCancelled("Smart voice pick cancelled")
 
     resolved_speech_dir = (
         speech_dir.resolve(strict=False)
         if speech_dir is not None
         else StorageLayout(project_root).media_dir("speech")
     )
-    new_entries: list[VoiceReference] = []
+    source_items: list[tuple[Path, VoiceReference]] = []
     for cid, cand in zip(clip_ids, picked):
-        dest_path = _copy_to_voice_refs(
-            cand.path, speech_dir=resolved_speech_dir, sprite_prefix=character.sprite_prefix
-        )
         ann = annotations[cid]
-        new_entries.append(
-            VoiceReference(
-                id=cid,
-                path=dest_path.as_posix(),
-                emotion=ann["emotion"],
-                trigger_tag=ann["trigger_tag"],
-                text=ann["text"],
-                lang=ann["lang"],
-                duration_seconds=ann["duration_seconds"],
-                detected_emotion=ann["detected_emotion"],
+        source_items.append(
+            (
+                cand.path,
+                VoiceReference(
+                    id=cid,
+                    path="",
+                    emotion=ann["emotion"],
+                    trigger_tag=ann["trigger_tag"],
+                    text=ann["text"],
+                    lang=ann["lang"],
+                    duration_seconds=ann["duration_seconds"],
+                    detected_emotion=ann["detected_emotion"],
+                ),
             )
         )
 
-    saved = append_character_voice_references(target, cleaned_name, new_entries)
+    saved = publish_character_voice_references(
+        target,
+        cleaned_name,
+        source_items,
+        voice_dir=resolved_speech_dir,
+        character_id=character_id,
+        is_cancelled=is_cancelled,
+        on_cancelled=lambda: VoiceAnnotationCancelled("Smart voice pick cancelled"),
+    )
+    new_entries = list(getattr(saved, "voice_references", None) or [])[-len(source_items) :]
     refresh = getattr(config_manager, "refresh_characters", None)
     if callable(refresh):
         refresh()

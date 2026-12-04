@@ -7,35 +7,16 @@ import type {
   VoiceReferenceSmartPickResult,
 } from "./characterVoiceTypes";
 import { type BrowserPreviewContext, delay, previewTask } from "./previewContext";
+import {
+  RESERVED_VOICE_TRIGGER_TAGS,
+  STRICT_VOICE_TRIGGER_TAG_RE,
+  dedupeVoiceTriggerTag,
+  unwrapVoiceTriggerTag,
+} from "./voiceReferenceTags";
 
-const STRICT_TRIGGER_TAG_RE = /^[a-z][a-z0-9_-]{0,47}$/;
-
-function unwrapTriggerTag(raw: string): string {
-  const trimmed = raw.trim();
-  return (trimmed.startsWith("{") && trimmed.endsWith("}") ? trimmed.slice(1, -1).trim() : trimmed).toLowerCase();
-}
-
-function normalizeTriggerTag(raw: string): string {
-  const slug = unwrapTriggerTag(raw)
-    .replace(/[\s./:,;]+/g, "_")
-    .replace(/[^a-z0-9_-]+/g, "")
-    .replace(/_+/g, "_")
-    .replace(/^[-_]+|[-_]+$/g, "");
-  if (!slug) return "";
-  const prefixed = /^[a-z]/.test(slug) ? slug : `tone_${slug}`;
-  return prefixed.slice(0, 48).replace(/[-_]+$/g, "");
-}
-
-function dedupeTriggerTag(raw: string, used: Set<string>): string {
-  const base = normalizeTriggerTag(raw) || "tone";
-  let candidate = base;
-  let counter = 2;
-  while (used.has(candidate)) {
-    candidate = `${base.slice(0, 42).replace(/[-_]+$/g, "") || "tone"}_${counter}`;
-    counter += 1;
-  }
-  return candidate;
-}
+const STRICT_TRIGGER_TAG_RE = STRICT_VOICE_TRIGGER_TAG_RE;
+const unwrapTriggerTag = unwrapVoiceTriggerTag;
+const dedupeTriggerTag = dedupeVoiceTriggerTag;
 
 function fileBasename(rawPath: string): string {
   const clean = rawPath.replace(/\\/g, "/").split(/[?#]/)[0];
@@ -104,8 +85,8 @@ export function createCharacterVoiceReferencesPreviewPlatform(
         let nextTag = ref.trigger_tag;
         if (patch.trigger_tag !== undefined) {
           const candidate = unwrapTriggerTag(patch.trigger_tag);
-          if (candidate && !STRICT_TRIGGER_TAG_RE.test(candidate)) {
-            throw new Error(`Invalid English trigger tag: ${patch.trigger_tag}`);
+          if (candidate && (!STRICT_TRIGGER_TAG_RE.test(candidate) || RESERVED_VOICE_TRIGGER_TAGS.has(candidate))) {
+            throw new Error(`Invalid or reserved English trigger tag: ${patch.trigger_tag}`);
           }
           nextTag = candidate;
         }

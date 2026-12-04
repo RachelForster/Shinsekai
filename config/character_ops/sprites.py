@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from config.character_ops.profile import clamp_portrait_sprite_index
 from config.character_ops.target import CharacterPersistenceTarget, _with_character_lock
+from config.character_ops.voice_references import VOICE_REF_SUBDIR, _norm_path_key
 from config.schema import (
     Character,
     DEFAULT_SPRITE_GROUP,
@@ -23,6 +24,18 @@ from config.sprite_mouth import read_manifest
 from sdk.asset_tags import numbered_tags, tag_contents
 from sdk.host.path_utils import safe_child_path
 from i18n import err_tr, tr
+
+
+def _protected_voice_paths(character: Character) -> set[str]:
+    protected = {
+        _norm_path_key(getattr(ref, "path", ""))
+        for ref in (getattr(character, "voice_references", None) or ())
+        if getattr(ref, "path", "")
+    }
+    if getattr(character, "refer_audio_path", None):
+        protected.add(_norm_path_key(character.refer_audio_path))
+    protected.discard("")
+    return protected
 
 
 def _sprite_path(sprite: Sprite | dict[str, Any]) -> str:
@@ -201,8 +214,17 @@ def delete_all_character_sprites(
         if not any(char_dir.iterdir()):
             char_dir.rmdir()
 
-    if char_voice_dir.exists():
-        shutil.rmtree(char_voice_dir)
+    protected_voices = _protected_voice_paths(character)
+    if char_voice_dir.is_dir():
+        for child in char_voice_dir.iterdir():
+            if child.name.lower() == VOICE_REF_SUBDIR:
+                continue
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(safe_child_path(char_voice_dir, child.name))
+            elif _norm_path_key(str(child)) not in protected_voices:
+                child.unlink()
+        if not any(char_voice_dir.iterdir()):
+            char_voice_dir.rmdir()
 
     updated = character.model_copy(
         update={
@@ -240,9 +262,10 @@ def delete_single_character_sprite(
         if isinstance(sprite_data, Sprite)
         else sprite_data.get("voice_path", "")
     )
+    protected_voices = _protected_voice_paths(character)
     if s_path and os.path.isfile(s_path):
         os.remove(s_path)
-    if v_path and os.path.isfile(v_path):
+    if v_path and _norm_path_key(v_path) not in protected_voices and os.path.isfile(v_path):
         os.remove(v_path)
 
     sprites.pop(sprite_index)

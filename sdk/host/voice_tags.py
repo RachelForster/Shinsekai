@@ -8,8 +8,9 @@ import re
 VOICE_TRIGGER_TAG_MAX_LENGTH = 48
 VOICE_TRIGGER_TAG_RE = re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 INLINE_VOICE_TONE_TAG_RE = re.compile(r"\{([A-Za-z][A-Za-z0-9_-]{0,47})?\}")
-DEFAULT_VOICE_TONE_RESET_TAGS: frozenset[str] = frozenset(
-    {"", "default", "reset", "none"}
+RESERVED_VOICE_TRIGGER_TAGS: frozenset[str] = frozenset({"default", "reset", "none"})
+DEFAULT_VOICE_TONE_RESET_TAGS: frozenset[str] = (
+    frozenset({""}) | RESERVED_VOICE_TRIGGER_TAGS
 )
 
 _WHITESPACE_OR_SEP_RE = re.compile(r"[\s./:,;]+")
@@ -40,6 +41,11 @@ def normalize_voice_trigger_tag(raw: str | None, *, coerce: bool = False) -> str
                 f"Invalid voice trigger tag {raw!r}: expected lowercase ASCII "
                 "letters, digits, '_' or '-' starting with a letter."
             )
+        if text in RESERVED_VOICE_TRIGGER_TAGS:
+            raise ValueError(
+                f"Reserved voice trigger tag {raw!r}: 'default', 'reset', and 'none' "
+                "are reserved reset directives."
+            )
         return text
 
     slug = _WHITESPACE_OR_SEP_RE.sub("_", text)
@@ -47,21 +53,22 @@ def normalize_voice_trigger_tag(raw: str | None, *, coerce: bool = False) -> str
     slug = _MULTI_UNDERSCORE_RE.sub("_", slug).strip("_-")
     if not slug:
         return ""
-    if not slug[0].isalpha():
+    if not slug[0].isalpha() or slug in RESERVED_VOICE_TRIGGER_TAGS:
         slug = f"tone_{slug}"
     return slug[:VOICE_TRIGGER_TAG_MAX_LENGTH].rstrip("_-")
 
 
 def dedupe_voice_trigger_tag(base: str, used: AbstractSet[str]) -> str:
-    """Return a unique trigger tag not present in ``used``."""
+    """Return a unique non-reserved trigger tag not present in ``used``."""
+    blocked = set(used) | RESERVED_VOICE_TRIGGER_TAGS
     clean = normalize_voice_trigger_tag(base, coerce=True) or "tone"
-    if clean not in used:
+    if clean not in blocked:
         return clean
     stem = clean[:42].rstrip("_-") or "tone"
     suffix = 2
     while True:
         candidate = f"{stem}_{suffix}"
-        if candidate not in used:
+        if candidate not in blocked:
             return candidate
         suffix += 1
 
@@ -151,6 +158,7 @@ def strip_voice_tone_tags(text: str | None) -> str:
 __all__ = [
     "DEFAULT_VOICE_TONE_RESET_TAGS",
     "INLINE_VOICE_TONE_TAG_RE",
+    "RESERVED_VOICE_TRIGGER_TAGS",
     "VOICE_TRIGGER_TAG_MAX_LENGTH",
     "VOICE_TRIGGER_TAG_RE",
     "dedupe_voice_trigger_tag",

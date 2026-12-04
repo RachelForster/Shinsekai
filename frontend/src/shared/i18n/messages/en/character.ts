@@ -324,6 +324,7 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.voiceRefs.triggerTagPlaceholder": "happy",
   "character.voiceRefs.triggerTagInvalid":
     "Use lowercase letters, digits, underscores, or hyphens only (a-z, 0-9, _, -).",
+  "character.voiceRefs.triggerTagReserved": '"{tag}" is reserved to reset to the default voice.',
   "character.voiceRefs.triggerTagDuplicate": 'Duplicate trigger tag "{tag}".',
   "character.voiceRefs.lang": "Language",
   "character.voiceRefs.langAuto": "Auto / Unset",

@@ -9,12 +9,13 @@ from urllib.parse import urlparse
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import split_tts_sentences_preserving_tags
-from sdk.host.voice_tags import (
-    extract_leading_voice_tone_tag,
-    normalize_voice_trigger_tag,
-    split_voice_tone_segments,
-)
+from sdk.host.voice_tags import extract_leading_voice_tone_tag
 from .models import TtsGenerationRequest
+from .voice_routing import (
+    build_voice_tone_tts_calls,
+    is_remote_gpt_sovits,
+    resolve_voice_references_by_tag,
+)
 
 
 class TtsGenerationStrategy(ABC):
@@ -89,36 +90,23 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
         has_configured_voice_refs = bool(getattr(character, "voice_references", None))
 
         if has_configured_voice_refs or voice_ref_by_tag:
-            raw_segments = split_voice_tone_segments(speech_text)
-            if (
-                request.message.translate
-                and raw_segments
-                and all(tag is None for tag, _ in raw_segments)
-            ):
-                leading_tag = extract_leading_voice_tone_tag(request.message.text or "")
-                if leading_tag and leading_tag in voice_ref_by_tag:
-                    raw_segments = [(leading_tag, seg) for _t, seg in raw_segments]
-
-            calls: list[tuple[str, str, str | None, str | None]] = []
-            for tone_tag, seg_text in raw_segments:
-                clean_seg = (
-                    text_processor.remove_parentheses(seg_text)
-                    if text_processor
-                    else seg_text
-                )
-                if not str(clean_seg or "").strip():
-                    continue
-                if tone_tag and tone_tag in voice_ref_by_tag:
-                    seg_ref, seg_prompt, seg_lang = voice_ref_by_tag[tone_tag]
-                else:
-                    seg_ref, seg_prompt, seg_lang = (
-                        default_ref_audio,
-                        default_prompt_text,
-                        default_prompt_lang,
-                    )
-                sub_sentences = self._sentences(request, clean_seg) or [clean_seg]
-                for sentence in sub_sentences:
-                    calls.append((sentence, seg_ref, seg_prompt, seg_lang))
+            fallback_tag = (
+                extract_leading_voice_tone_tag(request.message.text or "")
+                if request.message.translate
+                else None
+            )
+            calls = build_voice_tone_tts_calls(
+                speech_text,
+                voice_ref_by_tag=voice_ref_by_tag,
+                default_ref_audio=default_ref_audio,
+                default_prompt_text=default_prompt_text,
+                default_prompt_lang=default_prompt_lang,
+                remove_parentheses=(
+                    text_processor.remove_parentheses if text_processor else None
+                ),
+                split_sentences=lambda chunk: self._sentences(request, chunk),
+                fallback_leading_tag=fallback_tag,
+            )
 
             if not calls:
                 yield ""
@@ -225,14 +213,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
     @staticmethod
     def _is_remote_gpt_sovits(request: TtsGenerationRequest) -> bool:
         api_config = request.runtime.config.config.api_config
-        provider = str(getattr(api_config, "tts_provider", "") or "").strip().lower()
-        host = (
-            urlparse(str(getattr(api_config, "gpt_sovits_url", "") or "")).hostname
-            or ""
-        ).lower()
-        return provider == "kaggle-gpt-sovits" or (
-            provider == "gpt-sovits"
-            and host not in {"", "127.0.0.1", "localhost", "0.0.0.0", "::1"}
+        return is_remote_gpt_sovits(
+            getattr(api_config, "tts_provider", ""),
+            getattr(api_config, "gpt_sovits_url", ""),
         )
 
     @staticmethod
@@ -251,47 +234,13 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
         default_prompt_text: str | None,
         default_prompt_lang: str | None,
     ) -> dict[str, tuple[str, str | None, str | None]]:
-        raw_refs = getattr(request.character, "voice_references", None) or ()
-        is_remote = cls._is_remote_gpt_sovits(request)
-        resolved: dict[str, tuple[str, str | None, str | None]] = {}
-        for ref in raw_refs:
-            raw_tag = (
-                ref.get("trigger_tag")
-                if isinstance(ref, dict)
-                else getattr(ref, "trigger_tag", "")
-            )
-            tag = normalize_voice_trigger_tag(raw_tag, coerce=True)
-            raw_path = (
-                ref.get("path")
-                if isinstance(ref, dict)
-                else getattr(ref, "path", "")
-            )
-            raw_path_str = str(raw_path or "").strip()
-            if not tag or not raw_path_str:
-                continue
-            if is_remote and not raw_path_str.startswith("/kaggle/"):
-                continue
-            abs_path = cls._absolute(raw_path_str)
-            if not abs_path:
-                continue
-            if not abs_path.startswith("/kaggle/") and not Path(abs_path).is_file():
-                continue
-            ref_text = (
-                ref.get("text")
-                if isinstance(ref, dict)
-                else getattr(ref, "text", "")
-            )
-            ref_lang = (
-                ref.get("lang")
-                if isinstance(ref, dict)
-                else getattr(ref, "lang", "")
-            )
-            resolved[tag] = (
-                abs_path,
-                str(ref_text or "").strip() or default_prompt_text,
-                str(ref_lang or "").strip() or default_prompt_lang,
-            )
-        return resolved
+        return resolve_voice_references_by_tag(
+            request.character,
+            default_prompt_text=default_prompt_text,
+            default_prompt_lang=default_prompt_lang,
+            is_remote=cls._is_remote_gpt_sovits(request),
+            path_resolver=cls._absolute,
+        )
 
     @staticmethod
     def _is_audio_file(path: str | None) -> bool:

@@ -326,6 +326,7 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.voiceRefs.triggerTagPlaceholder": "happy",
   "character.voiceRefs.triggerTagInvalid":
     "小文字英字・数字・アンダースコア・ハイフンのみ使用できます（a-z, 0-9, _, -）。",
+  "character.voiceRefs.triggerTagReserved": "「{tag}」は既定音声へ戻す予約済みタグのため使用できません。",
   "character.voiceRefs.triggerTagDuplicate": "トリガータグ「{tag}」が重複しています。",
   "character.voiceRefs.lang": "言語",
   "character.voiceRefs.langAuto": "自動 / 未設定",

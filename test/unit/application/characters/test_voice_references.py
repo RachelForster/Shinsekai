@@ -356,3 +356,113 @@ def test_select_diverse_candidates_and_smart_pick_folder(tmp_path: Path) -> None
     for ref in reimported.voice_references:
         restored_file = tmp_path / ref.path if not Path(ref.path).is_absolute() else Path(ref.path)
         assert restored_file.is_file()
+
+
+def test_review_fixes_cancellation_conflicts_sprites_and_package_invariants(tmp_path: Path) -> None:
+    from application.characters.voice.annotate_references import VoiceAnnotationCancelled
+    from config.character_ops.sprites import delete_all_character_sprites
+    from config.character_ops.voice_references import publish_character_voice_references
+    from core.packaging.character_voice_refs import restore_voice_references_on_import
+    from sdk.host.voice_tags import normalize_voice_trigger_tag
+
+    target, ctx = _make_target()
+    c1 = _make_wav(tmp_path / "c1.wav", 4.0)
+    c2 = _make_wav(tmp_path / "c2.wav", 4.2)
+    speech_dir = tmp_path / "data" / "speech"
+    _, added = upload_character_voice_references(target, "Mika", [c1, c2], voice_dir=speech_dir)
+
+    # 1. Reserved trigger tags are rejected on manual update
+    with pytest.raises(ValueError, match="Reserved"):
+        normalize_voice_trigger_tag("default", coerce=False)
+    with pytest.raises(ValueError, match="Reserved"):
+        update_character_voice_references(target, "Mika", [{"id": added[0].id, "trigger_tag": "reset"}])
+
+    # 2. delete_all_character_sprites keeps voice_refs/ directory & voice_references metadata
+    sprite_dir = tmp_path / "data" / "sprite"
+    (sprite_dir / "mika").mkdir(parents=True, exist_ok=True)
+    static_voice = speech_dir / "mika" / "sprite_1.wav"
+    static_voice.write_bytes(b"RIFFsprite")
+    delete_all_character_sprites(target, "Mika", upload_dir=sprite_dir, voice_dir=speech_dir)
+    assert not static_voice.exists()
+    after_clear = ctx.catalog.get_by_name("Mika")
+    assert len(after_clear.voice_references) == 2
+    assert all(Path(r.path).is_file() for r in after_clear.voice_references)
+
+    # 3. Post-LLM cancellation & concurrent manual edit protection in annotate_character_voice_references
+    class _FakeAnalyzer:
+        def analyze_file(self, path: Path) -> VoiceEmotionAnalysis:
+            return VoiceEmotionAnalysis("line", "en", "happy", 0.9, {"happy": 0.9}, "speech", 4.0, VoiceProsody(4.0, -18.0, 0.3, 0.0, 0.8, -35.0, 220.0, 12.0, 10.0))
+
+    cancel_flag = False
+
+    def _cancel_during_llm(_sys: str, _usr: str) -> str:
+        nonlocal cancel_flag
+        cancel_flag = True
+        return json.dumps({"items": [{"id": added[0].id, "emotion": "e1", "trigger_tag": "happy", "text": "t1", "lang": "en"}, {"id": added[1].id, "emotion": "e2", "trigger_tag": "gentle", "text": "t2", "lang": "en"}]})
+
+    with pytest.raises(VoiceAnnotationCancelled):
+        annotate_character_voice_references(
+            ctx.cfg_mgr,
+            "Mika",
+            project_root=tmp_path,
+            overwrite=True,
+            analyzer=_FakeAnalyzer(),
+            llm_call=_cancel_during_llm,
+            is_cancelled=lambda: cancel_flag,
+            characters=ctx.catalog,
+        )
+    assert all(r.trigger_tag == "" for r in ctx.catalog.get_by_name("Mika").voice_references)
+
+    def _edit_first_during_llm(_sys: str, _usr: str) -> str:
+        update_character_voice_references(target, "Mika", [{"id": added[0].id, "emotion": "手动欢快", "trigger_tag": "gentle"}])
+        return json.dumps({"items": [{"id": added[0].id, "emotion": "AI覆盖", "trigger_tag": "ai_happy", "text": "ai", "lang": "en"}, {"id": added[1].id, "emotion": "温柔", "trigger_tag": "gentle", "text": "Second line", "lang": "en"}]})
+
+    conc_res = annotate_character_voice_references(
+        ctx.cfg_mgr,
+        "Mika",
+        project_root=tmp_path,
+        overwrite=True,
+        analyzer=_FakeAnalyzer(),
+        llm_call=_edit_first_during_llm,
+        characters=ctx.catalog,
+    )
+    assert conc_res["annotatedCount"] == 1 and conc_res["skippedCount"] == 1
+    refs_after = {r.id: r for r in ctx.catalog.get_by_name("Mika").voice_references}
+    assert refs_after[added[0].id].emotion == "手动欢快" and refs_after[added[0].id].trigger_tag == "gentle"
+    assert refs_after[added[1].id].trigger_tag == "gentle_2" and refs_after[added[1].id].text == "Second line"
+
+    # 4. Atomic publish rollback & latest prefix resolution on smart-pick failure
+    failing_src = _make_wav(tmp_path / "fail_clip.wav", 4.0)
+    mika_obj = ctx.catalog.get_by_name("Mika")
+    renamed = mika_obj.model_copy(update={"sprite_prefix": "mika_new"})
+    target.save_character(renamed)
+    original_save = target.save_character
+
+    def _boom_save(_char: Character) -> None:
+        raise RuntimeError("disk full")
+
+    target.save_character = _boom_save  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="disk full"):
+        publish_character_voice_references(
+            target,
+            "WrongOldName",
+            [(failing_src, VoiceReference(id="new1", path="", trigger_tag="happy"))],
+            voice_dir=speech_dir,
+            character_id=mika_obj.id,
+        )
+    target.save_character = original_save  # type: ignore[method-assign]
+    assert not (speech_dir / "mika_new" / "voice_refs").exists() or not any((speech_dir / "mika_new" / "voice_refs").iterdir())
+
+    # 5. .char import invariant normalization (empty/duplicate IDs + duplicate/reserved tags)
+    import_payload = {
+        "voice_references": [
+            {"id": "", "path": "voice_refs/a.wav", "trigger_tag": "default"},
+            {"id": "dup", "path": "voice_refs/b.wav", "trigger_tag": "happy"},
+            {"id": "dup", "path": "voice_refs/c.wav", "trigger_tag": "happy"},
+        ]
+    }
+    restore_voice_references_on_import(import_payload, dest_speech_dir=speech_dir / "mika", new_prefix="mika", cwd_base=tmp_path)
+    ids = [entry["id"] for entry in import_payload["voice_references"]]
+    tags = [entry["trigger_tag"] for entry in import_payload["voice_references"]]
+    assert all(ids) and len(set(ids)) == 3
+    assert tags == ["tone_default", "happy", "happy_2"]

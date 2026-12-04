@@ -56,6 +56,7 @@ import { buildStandaloneAdapterCatalog, resolveLlmAdapter } from "./ai/adapters/
 import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
+import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
 import { createStandaloneTemplateTranslator } from "./ai/standaloneTemplateLocales";
 import { generateStandaloneChatTheme } from "./ai/chatThemeGenerator";
@@ -1642,52 +1643,15 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await persistAppConfig();
         return res;
       },
-      async uploadVoiceReferences(input) {
-        await ensureInitialized();
-        const targetChar = ctx.config.characters.find((c) => c.name === input.name);
-        if (!targetChar) {
-          throw new Error(tr("plat.preview.char.notFound", { name: input.name }));
-        }
-        const prefix = sanitizeVfsFileName(targetChar.sprite_prefix || targetChar.name || "character");
-        const existingPaths = (targetChar.voice_references ?? []).map((vr) => vr.path).filter(Boolean);
-        const relocatedPaths = await relocatePathsList(
-          input.paths,
-          `vfs://characters/${prefix}/speech/voice_refs`,
-          existingPaths,
-        );
-        const res = await baseCharacters.uploadVoiceReferences({ ...input, paths: relocatedPaths });
-        await persistAppConfig();
-        return res;
-      },
-      async updateVoiceReferences(input) {
-        await ensureInitialized();
-        const res = await baseCharacters.updateVoiceReferences(input);
-        await persistAppConfig();
-        return res;
-      },
-      async deleteVoiceReferences(input) {
-        await ensureInitialized();
-        const res = await baseCharacters.deleteVoiceReferences(input);
-        await persistAppConfig();
-        return res;
-      },
-      async annotateVoiceReferences(input, options) {
-        await ensureInitialized();
-        const res = await baseCharacters.annotateVoiceReferences(input, options);
-        await persistAppConfig();
-        return res;
-      },
-      async smartPickVoiceReferences(input, options) {
-        await ensureInitialized();
-        const res = await baseCharacters.smartPickVoiceReferences(input, options);
-        await persistAppConfig();
-        return res;
-      },
-      cancelVoiceReferenceTask(taskId) {
-        return baseCharacters.cancelVoiceReferenceTask
-          ? baseCharacters.cancelVoiceReferenceTask(taskId)
-          : Promise.resolve({ cancelRequested: true, id: taskId });
-      },
+      ...createStandaloneCharacterVoiceReferences({
+        baseCharacters,
+        ensureInitialized,
+        getCharacters: () => ctx.config.characters,
+        persistAppConfig,
+        relocatePathsList,
+        sanitizeVfsFileName,
+        tr,
+      }),
       async import(items) {
         await ensureInitialized();
         const importedAll: Character[] = [];

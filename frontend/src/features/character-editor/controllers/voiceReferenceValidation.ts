@@ -1,9 +1,13 @@
 import type { VoiceReference } from "../../../entities/config/types";
+import {
+  RESERVED_VOICE_TRIGGER_TAGS,
+  STRICT_VOICE_TRIGGER_TAG_RE,
+  unwrapVoiceTriggerTag,
+} from "../../../shared/platform/slices/voiceReferenceTags";
 import type { VoiceReferenceUpdateItem } from "../../../shared/platform/types";
 
 export const VOICE_REF_EXTENSIONS = [".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav"];
 export const VOICE_LANG_CODES = ["zh", "ja", "en", "ko", "yue"] as const;
-const TRIGGER_TAG_RE = /^[a-z][a-z0-9_-]{0,47}$/;
 
 export interface VoiceRefRowDraft {
   emotion: string;
@@ -13,9 +17,7 @@ export interface VoiceRefRowDraft {
 }
 
 export function cleanTriggerTagInput(raw: string): string {
-  const trimmed = raw.trim();
-  const unwrapped = trimmed.startsWith("{") && trimmed.endsWith("}") ? trimmed.slice(1, -1).trim() : trimmed;
-  return unwrapped.toLowerCase();
+  return unwrapVoiceTriggerTag(raw);
 }
 
 export function rowDraftFromSaved(ref: VoiceReference): VoiceRefRowDraft {
@@ -41,6 +43,7 @@ export function computeVoiceRefTagErrors(
   draftEdits: Record<string, VoiceRefRowDraft>,
   messages: {
     invalid: string;
+    reserved: (tag: string) => string;
     duplicate: (tag: string) => string;
   },
 ): Record<string, string> {
@@ -52,8 +55,12 @@ export function computeVoiceRefTagErrors(
     const norm = cleanTriggerTagInput(draft.trigger_tag);
     normalizedById.set(ref.id, norm);
     if (!norm) continue;
-    if (!TRIGGER_TAG_RE.test(norm)) {
+    if (!STRICT_VOICE_TRIGGER_TAG_RE.test(norm)) {
       errors[ref.id] = messages.invalid;
+      continue;
+    }
+    if (RESERVED_VOICE_TRIGGER_TAGS.has(norm)) {
+      errors[ref.id] = messages.reserved(norm);
       continue;
     }
     counts.set(norm, (counts.get(norm) ?? 0) + 1);

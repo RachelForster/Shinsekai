@@ -8,8 +8,13 @@ from pathlib import Path
 import re
 import shutil
 from typing import Any
+from uuid import uuid4
 
 from core.packaging.zip_io import format_restored_path, safe_package_relpath
+from sdk.host.voice_tags import (
+    dedupe_voice_trigger_tag,
+    normalize_voice_trigger_tag,
+)
 
 
 def _export_voice_filename(source: Path) -> str:
@@ -79,6 +84,42 @@ def validate_packaged_voice_references(char_data: dict[str, Any]) -> None:
             safe_package_relpath(raw_path, "voice reference")
 
 
+def _normalize_imported_voice_ref_invariants(raw_refs: list[Any]) -> None:
+    """Enforce unique non-empty IDs and unique valid non-reserved tags on import."""
+    seen_ids: set[str] = set()
+    seen_tags: set[str] = set()
+    for item in raw_refs:
+        if not isinstance(item, dict):
+            continue
+        raw_id = str(item.get("id") or "").strip()
+        if not raw_id or raw_id in seen_ids:
+            uid = uuid4().hex
+            while uid in seen_ids:
+                uid = uuid4().hex
+            raw_id = uid
+        item["id"] = raw_id
+        seen_ids.add(raw_id)
+
+        raw_tag = str(item.get("trigger_tag") or "").strip()
+        if not raw_tag:
+            item["trigger_tag"] = ""
+            continue
+        normalized_tag: str | None = None
+        try:
+            candidate = normalize_voice_trigger_tag(raw_tag, coerce=False)
+            if candidate and candidate not in seen_tags:
+                normalized_tag = candidate
+        except ValueError:
+            normalized_tag = None
+
+        if normalized_tag is None:
+            coerced = normalize_voice_trigger_tag(raw_tag, coerce=True)
+            normalized_tag = dedupe_voice_trigger_tag(coerced, seen_tags) if coerced else ""
+        item["trigger_tag"] = normalized_tag
+        if normalized_tag:
+            seen_tags.add(normalized_tag)
+
+
 def restore_voice_references_on_import(
     char_data: dict[str, Any],
     *,
@@ -86,10 +127,11 @@ def restore_voice_references_on_import(
     new_prefix: str,
     cwd_base: Path | None,
 ) -> None:
-    """Rewrite imported ``voice_references`` relative archive paths to destination paths."""
+    """Rewrite imported ``voice_references`` relative archive paths and enforce invariants."""
     raw_refs = char_data.get("voice_references")
     if not isinstance(raw_refs, list):
         return
+    _normalize_imported_voice_ref_invariants(raw_refs)
     for item in raw_refs:
         if not isinstance(item, dict):
             continue

@@ -1,26 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FocusEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
 
-import {
-  annotateCharacterVoiceReferences,
-  cancelCharacterVoiceReferenceTask,
-  deleteCharacterVoiceReferences,
-  saveCharacter,
-  smartPickCharacterVoiceReferences,
-  updateCharacterVoiceReferences,
-  uploadCharacterVoiceReferences,
-} from "../../../entities/character/repository";
-import type { Character, VoiceReference } from "../../../entities/config/types";
+import { cancelCharacterVoiceReferenceTask } from "../../../entities/character/repository";
+import type { VoiceReference } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
-import { formatPlatformError } from "../../../shared/platform/errors";
-import type {
-  TaskSnapshot,
-  VoiceReferenceAnnotateResult,
-  VoiceReferenceSmartPickResult,
-  VoiceReferenceUpdateItem,
-} from "../../../shared/platform/types";
-import { useToast, withSectionBusy } from "../../../shared/ui";
+import type { TaskSnapshot, VoiceReferenceUpdateItem } from "../../../shared/platform/types";
 import type { CharacterPageContext } from "../characterContext";
+import { useCharacterVoiceReferenceMutations } from "./useCharacterVoiceReferenceMutations";
 import {
   VOICE_LANG_CODES,
   VOICE_REF_EXTENSIONS,
@@ -34,7 +19,6 @@ import {
 export { VOICE_LANG_CODES, VOICE_REF_EXTENSIONS, cleanTriggerTagInput, type VoiceRefRowDraft };
 
 export function useCharacterVoiceReferencesController(ctx: CharacterPageContext) {
-  const { showToast } = useToast();
   const { t } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [draftEdits, setDraftEdits] = useState<Record<string, VoiceRefRowDraft>>({});
@@ -64,11 +48,8 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
       let changed = false;
       const next = new Set<string>();
       for (const id of current) {
-        if (validIds.has(id)) {
-          next.add(id);
-        } else {
-          changed = true;
-        }
+        if (validIds.has(id)) next.add(id);
+        else changed = true;
       }
       return changed ? next : current;
     });
@@ -76,27 +57,12 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
       let changed = false;
       const next: Record<string, VoiceRefRowDraft> = {};
       for (const [id, value] of Object.entries(current)) {
-        if (validIds.has(id)) {
-          next[id] = value;
-        } else {
-          changed = true;
-        }
+        if (validIds.has(id)) next[id] = value;
+        else changed = true;
       }
       return changed ? next : current;
     });
   }, [voiceReferences]);
-
-  const syncVoiceReferences = useCallback(
-    (saved: Character) => {
-      ctx.replaceCharacterInCache(saved);
-      ctx.invalidateCharacters();
-      ctx.patchDraft((current) => ({
-        ...current,
-        voice_references: saved.voice_references ?? [],
-      }));
-    },
-    [ctx],
-  );
 
   const rowDraftFor = useCallback(
     (ref: VoiceReference): VoiceRefRowDraft => draftEdits[ref.id] ?? rowDraftFromSaved(ref),
@@ -108,6 +74,7 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
       computeVoiceRefTagErrors(voiceReferences, draftEdits, {
         duplicate: (tag) => t("character.voiceRefs.triggerTagDuplicate", { tag }),
         invalid: t("character.voiceRefs.triggerTagInvalid"),
+        reserved: (tag) => t("character.voiceRefs.triggerTagReserved", { tag }),
       }),
     [draftEdits, t, voiceReferences],
   );
@@ -117,193 +84,27 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
     [draftEdits, voiceReferences],
   );
 
-  const uploadMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
-      mutationFn: async ({
-        character,
-        originalName,
-        paths,
-        saveFirst,
-      }: {
-        character: Character;
-        originalName?: string;
-        paths: string[];
-        saveFirst: boolean;
-      }) => {
-        const targetChar = saveFirst ? await saveCharacter(character, originalName) : character;
-        return uploadCharacterVoiceReferences({ name: targetChar.name, paths });
-      },
-      onError(error) {
-        showToast({
-          kind: "error",
-          message: formatPlatformError(error, t),
-          title: t("character.voiceRefs.errorTitle"),
-        });
-      },
-      onSuccess(saved, variables) {
-        const addedCount = Math.max(0, (saved.voice_references?.length ?? 0) - voiceReferences.length);
-        if (variables.saveFirst) {
-          ctx.applyUploadedCharacter(saved, {
-            originalName: variables.originalName,
-            saveFirst: true,
-          });
-        } else {
-          syncVoiceReferences(saved);
-        }
-        showToast({
-          kind: "success",
-          title: t("character.voiceRefs.toastUploaded", { count: addedCount || variables.paths.length }),
-        });
-      },
-    }),
-  );
-
-  const updateMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
-      mutationFn: (items: VoiceReferenceUpdateItem[]) =>
-        updateCharacterVoiceReferences({ name: ctx.currentCharacterName, items }),
-      onError(error) {
-        showToast({
-          kind: "error",
-          message: formatPlatformError(error, t),
-          title: t("character.voiceRefs.errorTitle"),
-        });
-      },
-      onSuccess(saved, items) {
-        const updatedIds = new Set(items.map((item) => item.id));
-        setDraftEdits((current) => {
-          const next = { ...current };
-          for (const id of updatedIds) {
-            delete next[id];
-          }
-          return next;
-        });
-        syncVoiceReferences(saved);
-        showToast({ kind: "success", title: t("character.voiceRefs.toastSaved") });
-      },
-    }),
-  );
-
-  const deleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
-      mutationFn: (ids: string[]) => deleteCharacterVoiceReferences({ name: ctx.currentCharacterName, ids }),
-      onError(error) {
-        showToast({
-          kind: "error",
-          message: formatPlatformError(error, t),
-          title: t("character.voiceRefs.errorTitle"),
-        });
-      },
-      onSuccess(saved, ids) {
-        setPendingDeleteIds(null);
-        setSelectedIds((current) => {
-          const next = new Set(current);
-          for (const id of ids) next.delete(id);
-          return next;
-        });
-        syncVoiceReferences(saved);
-        showToast({
-          kind: "success",
-          title: t("character.voiceRefs.toastDeleted", { count: ids.length }),
-        });
-      },
-    }),
-  );
-
-  const annotateMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
-      mutationFn: ({ ids, overwrite }: { ids?: string[]; overwrite: boolean }) =>
-        annotateCharacterVoiceReferences(
-          { name: ctx.currentCharacterName, ids, overwrite },
-          { onTaskUpdate: (task) => setActiveTask(task as TaskSnapshot<unknown>) },
-        ),
-      onError(error) {
-        showToast({
-          kind: "error",
-          message: formatPlatformError(error, t),
-          title: t("character.voiceRefs.errorTitle"),
-        });
-      },
-      onSuccess(result: VoiceReferenceAnnotateResult) {
-        setDraftEdits({});
-        syncVoiceReferences(result.character);
-        showToast({
-          kind: result.failedCount || result.llmFallbackWarning ? "info" : "success",
-          message: result.llmFallbackWarning
-            ? t("character.voiceRefs.llmFallbackNotice", { warning: result.llmFallbackWarning })
-            : undefined,
-          title: t("character.voiceRefs.toastAnnotated", {
-            annotated: result.annotatedCount,
-            failed: result.failedCount,
-            skipped: result.skippedCount,
-          }),
-        });
-      },
-    }),
-  );
-
-  const smartPickMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
-      mutationFn: async ({
-        character,
-        folderPath,
-        maxCount,
-        originalName,
-        saveFirst,
-      }: {
-        character: Character;
-        folderPath: string;
-        maxCount: number;
-        originalName?: string;
-        saveFirst: boolean;
-      }) => {
-        const targetChar = saveFirst ? await saveCharacter(character, originalName) : character;
-        return smartPickCharacterVoiceReferences(
-          { name: targetChar.name, folderPath, maxCount },
-          { onTaskUpdate: (task) => setActiveTask(task as TaskSnapshot<unknown>) },
-        );
-      },
-      onError(error) {
-        showToast({
-          kind: "error",
-          message: formatPlatformError(error, t),
-          title: t("character.voiceRefs.errorTitle"),
-        });
-      },
-      onSuccess(result: VoiceReferenceSmartPickResult, variables) {
-        setSmartPickDialogOpen(false);
-        if (variables.saveFirst) {
-          ctx.applyUploadedCharacter(result.character, {
-            originalName: variables.originalName,
-            saveFirst: true,
-          });
-        } else {
-          syncVoiceReferences(result.character);
-        }
-        showToast({
-          kind: result.llmFallbackWarning ? "info" : "success",
-          message: result.llmFallbackWarning
-            ? t("character.voiceRefs.llmFallbackNotice", { warning: result.llmFallbackWarning })
-            : undefined,
-          title: t("character.voiceRefs.toastPicked", {
-            buckets: result.emotionBuckets.join(", ") || "-",
-            count: result.pickedCount,
-          }),
-        });
-      },
-    }),
-  );
+  const { annotateMutation, deleteMutation, smartPickMutation, updateMutation, uploadMutation } =
+    useCharacterVoiceReferenceMutations(ctx, {
+      setActiveTask,
+      setDraftEdits,
+      setPendingDeleteIds,
+      setSelectedIds,
+      setSmartPickDialogOpen,
+    });
 
   const handleUploadPaths = useCallback(
     (paths: string[]) => {
       if (!paths.length || ctx.voiceReferenceReadOnly) return;
+      const sourceKey = ctx.selectedCharacterKey;
+      const wasCreating = ctx.isCreating;
       if (!ctx.isSavedCharacter || !ctx.selected) {
         const input = ctx.buildCharacterCreateInput();
         if (!input) return;
-        uploadMutation.mutate({ ...input, paths, saveFirst: true });
+        uploadMutation.mutate({ ...input, paths, saveFirst: true, sourceKey, wasCreating });
         return;
       }
-      uploadMutation.mutate({ character: ctx.draft, paths, saveFirst: false });
+      uploadMutation.mutate({ character: ctx.draft, paths, saveFirst: false, sourceKey, wasCreating });
     },
     [ctx, uploadMutation],
   );
@@ -321,8 +122,22 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
   const saveAllDirty = useCallback(() => {
     const validDirty = dirtyItems.filter((item) => !tagErrors[item.id]);
     if (!validDirty.length || ctx.voiceReferenceReadOnly || !ctx.isSavedCharacter) return;
-    updateMutation.mutate(validDirty);
-  }, [ctx.isSavedCharacter, ctx.voiceReferenceReadOnly, dirtyItems, tagErrors, updateMutation]);
+    updateMutation.mutate({
+      characterName: ctx.currentCharacterName,
+      items: validDirty,
+      sourceKey: ctx.selectedCharacterKey,
+      wasCreating: ctx.isCreating,
+    });
+  }, [
+    ctx.currentCharacterName,
+    ctx.isCreating,
+    ctx.isSavedCharacter,
+    ctx.selectedCharacterKey,
+    ctx.voiceReferenceReadOnly,
+    dirtyItems,
+    tagErrors,
+    updateMutation,
+  ]);
 
   const handleRowBlur = useCallback(
     (refId: string, event: FocusEvent<HTMLElement>) => {
@@ -339,39 +154,67 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
       ) {
         return;
       }
-      updateMutation.mutate([item]);
+      updateMutation.mutate({
+        characterName: ctx.currentCharacterName,
+        items: [item],
+        sourceKey: ctx.selectedCharacterKey,
+        wasCreating: ctx.isCreating,
+      });
     },
-    [ctx.isSavedCharacter, ctx.voiceReferenceReadOnly, dirtyItems, tagErrors, updateMutation],
+    [
+      ctx.currentCharacterName,
+      ctx.isCreating,
+      ctx.isSavedCharacter,
+      ctx.selectedCharacterKey,
+      ctx.voiceReferenceReadOnly,
+      dirtyItems,
+      tagErrors,
+      updateMutation,
+    ],
   );
 
   const handleSmartAnnotate = useCallback(() => {
     if (!ctx.isSavedCharacter || !voiceReferences.length || ctx.voiceReferenceReadOnly) return;
+    const sourceKey = ctx.selectedCharacterKey;
+    const wasCreating = ctx.isCreating;
+    const characterName = ctx.currentCharacterName;
     const selectedList = voiceReferences.filter((item) => selectedIds.has(item.id)).map((item) => item.id);
     if (selectedList.length > 0) {
       setActiveTaskKind("annotate");
-      annotateMutation.mutate({ ids: selectedList, overwrite: true });
+      annotateMutation.mutate({ characterName, ids: selectedList, overwrite: true, sourceKey, wasCreating });
       return;
     }
     const hasMissing = voiceReferences.some(
       (item) => !item.emotion.trim() || !item.trigger_tag.trim() || !item.text.trim() || !item.lang.trim(),
     );
     setActiveTaskKind("annotate");
-    annotateMutation.mutate({ overwrite: !hasMissing });
-  }, [annotateMutation, ctx.isSavedCharacter, ctx.voiceReferenceReadOnly, selectedIds, voiceReferences]);
+    annotateMutation.mutate({ characterName, overwrite: !hasMissing, sourceKey, wasCreating });
+  }, [
+    annotateMutation,
+    ctx.currentCharacterName,
+    ctx.isCreating,
+    ctx.isSavedCharacter,
+    ctx.selectedCharacterKey,
+    ctx.voiceReferenceReadOnly,
+    selectedIds,
+    voiceReferences,
+  ]);
 
   const handleConfirmSmartPick = useCallback(() => {
     const folderPath = smartPickFolderPath.trim();
     if (!folderPath || ctx.voiceReferenceReadOnly) return;
     const maxCount = Math.max(1, Math.min(20, Math.round(Number(smartPickMaxCount) || 8)));
+    const sourceKey = ctx.selectedCharacterKey;
+    const wasCreating = ctx.isCreating;
     if (!ctx.isSavedCharacter || !ctx.selected) {
       const input = ctx.buildCharacterCreateInput();
       if (!input) return;
       setActiveTaskKind("smart-pick");
-      smartPickMutation.mutate({ ...input, folderPath, maxCount, saveFirst: true });
+      smartPickMutation.mutate({ ...input, folderPath, maxCount, saveFirst: true, sourceKey, wasCreating });
       return;
     }
     setActiveTaskKind("smart-pick");
-    smartPickMutation.mutate({ character: ctx.draft, folderPath, maxCount, saveFirst: false });
+    smartPickMutation.mutate({ character: ctx.draft, folderPath, maxCount, saveFirst: false, sourceKey, wasCreating });
   }, [ctx, smartPickFolderPath, smartPickMaxCount, smartPickMutation]);
 
   const toggleSelect = useCallback((id: string, checked: boolean) => {
@@ -432,7 +275,14 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
     requestDeleteSingle: (id: string) => setPendingDeleteIds([id]),
     cancelDelete: () => setPendingDeleteIds(null),
     confirmDelete: () => {
-      if (pendingDeleteIds?.length) deleteMutation.mutate(pendingDeleteIds);
+      if (pendingDeleteIds?.length) {
+        deleteMutation.mutate({
+          characterName: ctx.currentCharacterName,
+          ids: pendingDeleteIds,
+          sourceKey: ctx.selectedCharacterKey,
+          wasCreating: ctx.isCreating,
+        });
+      }
     },
     rowDraftFor,
     saveAllDirty,

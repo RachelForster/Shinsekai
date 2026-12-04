@@ -254,6 +254,88 @@ def append_character_voice_references(
 
 
 @_with_character_lock
+def publish_character_voice_references(
+    target: CharacterPersistenceTarget,
+    character_name: str,
+    source_items: Sequence[tuple[str | Path, VoiceReference]],
+    *,
+    voice_dir: str | Path,
+    character_id: str = "",
+    is_cancelled: Callable[[], bool] | None = None,
+    on_cancelled: Callable[[], Exception] | None = None,
+) -> Any:
+    """Atomically copy new audio files under current ``sprite_prefix`` and append metadata."""
+    if is_cancelled and is_cancelled():
+        raise (on_cancelled() if on_cancelled else RuntimeError("Voice reference publish cancelled"))
+
+    cleaned_id = str(character_id or "").strip()
+    cleaned_name = str(character_name or "").strip()
+    if not cleaned_id and not cleaned_name:
+        raise CharacterProfileError("Character name is required.")
+    character = (
+        target.get_by_id(cleaned_id)
+        if cleaned_id
+        else resolve_mutable_character(target, cleaned_name)
+    )
+    if character is None:
+        raise KeyError(f"Character not found: {cleaned_name or cleaned_id}")
+
+    refs_dir = _voice_refs_dir(voice_dir, character.sprite_prefix)
+    refs_dir.mkdir(parents=True, exist_ok=True)
+    current = _coerce_voice_refs(getattr(character, "voice_references", None))
+    used_tags = {
+        normalize_voice_trigger_tag(entry.trigger_tag, coerce=True)
+        for entry in current
+        if str(entry.trigger_tag or "").strip()
+    }
+    used_tags.discard("")
+
+    created_files: list[Path] = []
+    added: list[VoiceReference] = []
+    try:
+        for raw_source, template in source_items:
+            src = Path(raw_source).expanduser().resolve(strict=True)
+            if not src.is_file():
+                raise FileNotFoundError(f"Voice file not found: {src}")
+            digest = hashlib.sha1(src.read_bytes()).hexdigest()
+            dest = refs_dir / voice_ref_filename(src, digest)
+            if not dest.exists():
+                shutil.copyfile(src, dest)
+                created_files.append(dest)
+            raw_tag = str(template.trigger_tag or "").strip()
+            unique_tag = dedupe_voice_trigger_tag(raw_tag, used_tags) if raw_tag else ""
+            if unique_tag:
+                used_tags.add(unique_tag)
+            added.append(
+                template.model_copy(
+                    update={
+                        "id": str(template.id or "").strip() or uuid4().hex,
+                        "path": dest.as_posix(),
+                        "trigger_tag": unique_tag,
+                    }
+                )
+            )
+        if is_cancelled and is_cancelled():
+            raise (
+                on_cancelled()
+                if on_cancelled
+                else RuntimeError("Voice reference publish cancelled")
+            )
+        updated = character.model_copy(
+            update={"voice_references": [*current, *added]}
+        )
+        target.save_character(updated)
+    except BaseException:
+        for created in created_files:
+            try:
+                created.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+    return updated
+
+
+@_with_character_lock
 def delete_character_voice_references(
     target: CharacterPersistenceTarget,
     character_name: str,
@@ -318,6 +400,7 @@ __all__ = [
     "VOICE_REF_SUBDIR",
     "append_character_voice_references",
     "delete_character_voice_references",
+    "publish_character_voice_references",
     "update_character_voice_references",
     "upload_character_voice_references",
     "voice_ref_filename",

@@ -33,12 +33,20 @@ def test_normalize_voice_trigger_tag_strict_and_coerced() -> None:
     long_tag = normalize_voice_trigger_tag("a" * 60, coerce=True)
     assert len(long_tag) == 48
 
+    for reserved in ("default", "RESET", "{none}"):
+        with pytest.raises(ValueError, match="Reserved"):
+            normalize_voice_trigger_tag(reserved)
+        coerced = normalize_voice_trigger_tag(reserved, coerce=True)
+        assert coerced.startswith("tone_")
+
 
 def test_dedupe_voice_trigger_tag() -> None:
     used = {"happy", "happy_2"}
     assert dedupe_voice_trigger_tag("gentle", used) == "gentle"
     assert dedupe_voice_trigger_tag("happy", used) == "happy_3"
     assert dedupe_voice_trigger_tag("???", set()) == "tone"
+    assert dedupe_voice_trigger_tag("default", set()) == "tone_default"
+    assert dedupe_voice_trigger_tag("reset", {"tone_reset"}) == "tone_reset_2"
 
 
 def test_split_voice_tone_segments() -> None:

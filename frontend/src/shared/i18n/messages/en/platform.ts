@@ -257,4 +257,6 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.textLang": "Target speech language",
   "plat.standalone.turnFailed": "Chat request failed: {error}",
   "plat.standalone.vfsMissingUpload": "Uploaded asset not found: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "Smart folder voice picking requires local ONNX models and the desktop/backend runtime.",
 };
