@@ -118,6 +118,11 @@ def _resolve_requirement_specs(
     context: DialogTemplateContext,
 ) -> list[RequirementSpec]:
     removed_rules = {f"r_{key}" for key in removed_optional_fields(context)}
+    protected_requirements = (
+        frozenset({"r_translate"})
+        if context.translation_mandatory and context.use_llm_translation
+        else frozenset()
+    )
     specs = [
         RequirementSpec(section.id, section.requirement_text(context), section.priority)
         for section in sections
@@ -125,7 +130,11 @@ def _resolve_requirement_specs(
     ]
     return [
         spec
-        for spec in apply_requirement_patches(specs, context.output_contract_patches)
+        for spec in apply_requirement_patches(
+            specs,
+            context.output_contract_patches,
+            protected_requirements=protected_requirements,
+        )
         if spec.id not in removed_rules
     ]
 

@@ -32,13 +32,13 @@ class DialogFormatPromptContext:
     use_cg: bool = False
     use_effect: bool = False
     use_llm_translation: bool = False
-    translation_mandatory: bool = False
     target_voice_name: str = ""
     names: str = ""
     max_speech_chars: int = 0
     max_dialog_items: int = 0
     removed_optional_fields: tuple[str, ...] = ()
     translate: Callable[..., str] | None = field(default=None, repr=False, compare=False)
+    translation_mandatory: bool = False
 
 
 @dataclass(frozen=True, slots=True)

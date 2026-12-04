@@ -427,4 +427,42 @@ class TestTTSManagerWithMock:
 
         assert Path(audio_path).is_file()
         assert mock_tts_adapter.call_history[-1]["text"] == "你好世界"
-        assert mock_tts_adapter.call_history[-1]["kwargs"]["text_lang"] == "ja"
+        assert mock_tts_adapter.call_history[-1]["kwargs"]["text_lang"] == "zh"
+
+    def test_generate_tts_falls_back_to_source_language_on_blank_translation(
+        self, mock_tts_adapter, tmp_path
+    ):
+        class BlankTranslator:
+            def remove_parentheses(self, t):
+                return t
+
+            def html_to_plain_qt(self, t):
+                return t
+
+            def decide_language(self, _t):
+                return "zh"
+
+            def replace_names(self, t):
+                return t
+
+            def libre_translate(self, _t, source, target):
+                return "   "
+
+            def replace_watashi(self, t):
+                return t
+
+        mgr = TTSManager(audio_cache_dir=str(tmp_path), unique_cache_files=True)
+        mgr.set_tts_adapter(mock_tts_adapter)
+        mgr.set_language("ja")
+        try:
+            audio_path = mgr.generate_tts(
+                text="你好世界",
+                text_processor=BlankTranslator(),
+                ref_audio_path="ref.wav",
+            )
+        finally:
+            mgr.shutdown()
+
+        assert Path(audio_path).is_file()
+        assert mock_tts_adapter.call_history[-1]["text"] == "你好世界"
+        assert mock_tts_adapter.call_history[-1]["kwargs"]["text_lang"] == "zh"

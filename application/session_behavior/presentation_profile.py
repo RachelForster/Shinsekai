@@ -9,6 +9,7 @@ from typing import Any
 from ai.llm.formats import parse_dialog_content, resolve_dialog_format
 from ai.llm.template.core import PROMPT_CATALOG
 from ai.llm.template.integrations.localization import (
+    is_explicit_voice_language,
     resolve_cast_voice_target,
     resolve_template_locale,
 )
@@ -357,6 +358,7 @@ def build_session_presentation_profile(
         use_cg=resolved_cg,
         use_effect=resolved_effect,
         use_llm_translation=use_tr,
+        translation_mandatory=bool(use_tr and is_explicit_voice_language(config)),
         target_voice_name=target_voice_name,
         names=", ".join(str(n).strip() for n in speaker_names if str(n).strip()),
     )

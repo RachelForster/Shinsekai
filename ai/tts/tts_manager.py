@@ -121,6 +121,14 @@ class TTSManager:
                     )
                     if isinstance(translated, str) and translated.strip():
                         text = translated
+                    else:
+                        logger.warning(
+                            "External TTS translation returned empty text (%s -> %s); falling back to source language",
+                            language,
+                            effective_voice_lang,
+                            extra={"event": "tts.translation.fallback"},
+                        )
+                        effective_voice_lang = language or effective_voice_lang
                 except Exception as exc:
                     logger.warning(
                         "External TTS translation failed (%s -> %s); falling back to original text: %s",
@@ -129,6 +137,7 @@ class TTSManager:
                         exc,
                         extra={"event": "tts.translation.fallback"},
                     )
+                    effective_voice_lang = language or effective_voice_lang
             if effective_voice_lang == "ja" and character_name in {
                 "狛枝凪斗",
                 "仆役",

@@ -46,7 +46,6 @@ class DialogTemplateContext(TemplateContext):
     use_effect: bool = False
     use_cg: bool = False
     use_llm_translation: bool = False
-    translation_mandatory: bool = False
     use_cot: bool = False
     use_choice: bool = True
     use_narration: bool = True
@@ -56,6 +55,7 @@ class DialogTemplateContext(TemplateContext):
     media_selection_mode: str = "indexed"
     include_character_profiles: bool = True
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID
+    translation_mandatory: bool = False
 
     @property
     def names(self) -> str:
