@@ -38,6 +38,7 @@ class DialogFormatPromptContext:
     max_dialog_items: int = 0
     removed_optional_fields: tuple[str, ...] = ()
     translate: Callable[..., str] | None = field(default=None, repr=False, compare=False)
+    translation_mandatory: bool = False
 
 
 @dataclass(frozen=True, slots=True)

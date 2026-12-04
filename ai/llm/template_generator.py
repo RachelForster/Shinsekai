@@ -28,6 +28,7 @@ from .template.integrations.localization import (
     TRANSPARENT_BG,
     _target_voice_display_name as _voice_display_name,
     _ui_voice_same_lang as _same_voice_language,
+    is_explicit_voice_language as _explicit_voice_language,
     is_transparent_background,
     resolve_template_locale,
     translate_template,
@@ -149,6 +150,10 @@ def _format_llm_tools_block_for_format(output_format_id: str) -> str:
 
 def _ui_voice_same_lang(characters=None) -> bool:
     return _same_voice_language(config_manager, characters=characters)
+
+
+def _is_explicit_voice_language() -> bool:
+    return _explicit_voice_language(config_manager)
 
 
 def _target_voice_display_name(characters=None) -> str:
@@ -320,6 +325,12 @@ class TemplateGenerator:
             )
         ):
             voice_characters.append((resolved_player_name, player))
+        effective_translation = bool(
+            use_llm_translation and not _ui_voice_same_lang(characters=voice_characters)
+        )
+        translation_mandatory = bool(
+            effective_translation and _is_explicit_voice_language()
+        )
         context = DialogTemplateContext(
             characters=tuple(characters),
             translate=_T,
@@ -352,7 +363,8 @@ class TemplateGenerator:
             output_contract_patches=tuple(self._get_output_contract_patches()),
             use_effect=use_effect,
             use_cg=use_cg,
-            use_llm_translation=bool(use_llm_translation and not _ui_voice_same_lang(characters=voice_characters)),
+            use_llm_translation=effective_translation,
+            translation_mandatory=translation_mandatory,
             use_cot=use_cot,
             use_choice=use_choice,
             use_narration=use_narration,

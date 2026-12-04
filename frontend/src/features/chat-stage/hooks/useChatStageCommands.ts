@@ -84,8 +84,9 @@ export function useChatStageCommands({
         if (command.type === "send-message" || command.type === "submit-option") {
           dispatch({ source: command.type, type: "rollbackUserSubmission" });
         } else if (command.type === "behavior-command") {
-          dispatch({ cmdId: command.cmdId, type: "clearPendingBehaviorCommand" });
-          dispatch({ status: "idle", type: "setStatus" });
+          if (command.cmdId) {
+            dispatch({ cmdId: command.cmdId, type: "clearPendingBehaviorCommand" });
+          }
         } else {
           dispatch({ status: "idle", type: "setStatus" });
         }

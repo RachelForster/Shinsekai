@@ -83,7 +83,11 @@ class _RenpySchemaSection(Section[RenpySchemaContext]):
                 "trans_note",
                 priority=75,
                 enabled=context.trans_enabled,
-                key="dialog.renpy_line_trans",
+                key=(
+                    "dialog.renpy_line_trans_mandatory"
+                    if prompt.translation_mandatory
+                    else "dialog.renpy_line_trans"
+                ),
                 params=lambda ctx: {"target_voice_name": ctx.prompt.target_voice_name},
             ),
             I18nSection(

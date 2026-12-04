@@ -170,3 +170,48 @@ def test_auto_voice_language_follows_character_prompt_languages(monkeypatch):
 
     mixed = run([("七海", "ja", ""), ("寸策", "", "今天天气不错")])
     assert "该角色参考语音对应的语言（七海:日语，寸策:中文）" in mixed
+    assert "绝对不可省略" not in mixed
+
+
+def test_explicit_non_auto_voice_language_adds_mandatory_json_translation_rules(monkeypatch) -> None:
+    char_map = {
+        "七海": SimpleNamespace(
+            name="七海",
+            sprites=[object()],
+            emotion_tags="",
+            character_setting="Profile",
+            prompt_lang="ja",
+            prompt_text="",
+        )
+    }
+    manager = SimpleNamespace(
+        get_character_by_name=lambda n: char_map.get(n),
+        get_background_by_name=lambda _n: None,
+        config=SimpleNamespace(system_config=SimpleNamespace(ui_language="zh_CN", voice_language="ja")),
+    )
+    monkeypatch.setattr(legacy, "config_manager", manager)
+    monkeypatch.setattr(
+        legacy,
+        "_T",
+        lambda key, **kwargs: PROMPT_CATALOG.translate(f"dialog.{key}", locale="zh_CN", **kwargs),
+    )
+    monkeypatch.setattr(legacy, "_format_llm_tools_block", lambda: "")
+    text, _ = legacy.TemplateGenerator(output_contract_patches=[]).generate_chat_template(
+        selected_characters=["七海"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+    )
+    assert PROMPT_CATALOG.translate("dialog.r_translate_mandatory", locale="zh_CN", target_voice_name="日语") in text
+    assert PROMPT_CATALOG.translate("dialog.json_closing_translate_mandatory", locale="zh_CN", target_voice_name="日语") in text
+
+    manager.config.system_config.voice_language = "zh"
+    same_lang_text, _ = legacy.TemplateGenerator(output_contract_patches=[]).generate_chat_template(
+        selected_characters=["七海"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+    )
+    assert '"translate"' not in same_lang_text

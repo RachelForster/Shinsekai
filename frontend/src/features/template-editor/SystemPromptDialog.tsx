@@ -273,7 +273,7 @@ export function SystemPromptDialog({
           </AsyncButton>
         </div>
 
-        <p className="template-options-panel__hint">
+        <p className="ui-hint">
           {draftManuallyEdited
             ? t(draftLocalStale ? "template.systemDialog.staleHint" : "template.systemDialog.manualHint")
             : t("template.systemDialog.autoHint")}
@@ -297,7 +297,7 @@ export function SystemPromptDialog({
               </option>
             ))}
           </Select>
-          <span className="template-options-panel__hint">{t("template.field.outputFormatHint")}</span>
+          <span className="ui-hint">{t("template.field.outputFormatHint")}</span>
         </label>
 
         <div className="template-option-list template-option-list--dialog">

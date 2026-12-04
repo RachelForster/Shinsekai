@@ -90,4 +90,13 @@ describe("SegmentedRadio", () => {
       expect(radio).toHaveAttribute("name", "explicit-group");
     }
   });
+
+  it("supports wrap mode so multi-option groups flow across rows without clipping", () => {
+    render(<SegmentedRadio ariaLabel="Language" onChange={() => {}} options={options} value="alpha" wrap />);
+
+    expect(screen.getByRole("radiogroup", { name: "Language" })).toHaveClass(
+      "segmented-radio",
+      "segmented-radio--wrap",
+    );
+  });
 });

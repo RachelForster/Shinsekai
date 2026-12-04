@@ -245,6 +245,7 @@ export const pluginsJaMessages: Record<PluginsMessageKey, string> = {
   "plugin.section.save": "セクションを保存",
   "plugin.section.saved": "プラグインセクションを保存しました",
   "plugin.section.saveFailed": "プラグインセクションの保存に失敗しました",
+  "plugin.page.loading": "プラグインページを読み込み中…",
   "plugin.page.notFound": "対象のプラグインページが見つかりません",
   "plugin.page.backToPlugins": "プラグイン管理に戻る",
   "plugin.stage.returnToStage": "立ち絵舞台へ",

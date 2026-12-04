@@ -176,7 +176,15 @@ def render_renpy_requirements(context: DialogFormatPromptContext) -> list[Requir
             "r_translate",
             160,
             context.use_llm_translation,
-            I18nSection("r_translate", key="dialog.renpy_r_translate", params={"target_voice_name": context.target_voice_name}),
+            I18nSection(
+                "r_translate",
+                key=(
+                    "dialog.renpy_r_translate_mandatory"
+                    if context.translation_mandatory
+                    else "dialog.renpy_r_translate"
+                ),
+                params={"target_voice_name": context.target_voice_name},
+            ),
         ),
         ("r_effect", 170, context.use_effect, I18nSection("r_effect", key="dialog.renpy_r_effect")),
         ("r_scene_transition", 172, context.has_real_background, I18nSection("r_scene_transition", key="dialog.renpy_r_scene_transition")),

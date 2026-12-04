@@ -72,7 +72,9 @@ def render_json_schema_hint(
     if prompt.use_llm_translation and "translate" not in removed:
         parts.append(
             translate_dialog(
-                "json_line_trans",
+                "json_line_trans_mandatory"
+                if prompt.translation_mandatory
+                else "json_line_trans",
                 locale=loc,
                 translate=tr,
                 target_voice_name=_json_string_content(prompt.target_voice_name),
@@ -215,7 +217,7 @@ def render_json_requirements(context: DialogFormatPromptContext) -> list[Require
             "r_translate",
             160,
             context.use_llm_translation,
-            "r_translate",
+            "r_translate_mandatory" if context.translation_mandatory else "r_translate",
             lambda: {"target_voice_name": context.target_voice_name},
         ),
         ("r_effect", 170, context.use_effect, "r_effect", dict),

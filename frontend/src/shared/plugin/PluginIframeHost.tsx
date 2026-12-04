@@ -4,8 +4,11 @@ import { useOptionalI18n, type FrontendLanguage } from "../i18n";
 import { resolvePlatformHttpUrl } from "../platform/platform";
 import type { PluginActionRunContext } from "../platform/types";
 import { normalizeThemeColor } from "../theme/appTheme";
+import { SkeletonLoader } from "../ui";
 import { useOptionalQueryClient } from "./optionalQueryClient";
 import { invalidatePluginRefreshTargets } from "./pluginRefresh";
+import { useIframeLoadingState } from "./useIframeLoadingState";
+import "./PluginIframeHost.css";
 
 export interface HostThemeSnapshot {
   accent: string;
@@ -91,7 +94,7 @@ export function PluginIframeHost({
   title,
 }: PluginIframeHostProps) {
   const queryClient = useOptionalQueryClient();
-  const { language } = useOptionalI18n();
+  const { language, t } = useOptionalI18n();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [sectionHeight, setSectionHeight] = useState<number>(minHeight);
   const [themeSnapshot, setThemeSnapshot] = useState<HostThemeSnapshot>(() => readHostTheme(null));
@@ -110,6 +113,7 @@ export function PluginIframeHost({
     frameSeedRef.current = { key: frameKey, ...built };
   }
   const { src, targetOrigin } = frameSeedRef.current;
+  const { isLoaded, markLoaded } = useIframeLoadingState(src, iframeRef);
 
   const normalizedMinHeight = Math.max(80, minHeight);
   const normalizedMaxHeight = Math.max(normalizedMinHeight, maxHeight);
@@ -216,17 +220,36 @@ export function PluginIframeHost({
     return () => window.removeEventListener("message", onMessage);
   }, [normalizedMaxHeight, normalizedMinHeight, queryClient, surface, targetOrigin]);
 
+  const frameClassName = ["plugin-iframe-host__frame", !isLoaded ? "plugin-iframe-host__frame--loading" : "", className]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <iframe
-      className={className}
-      onLoad={() => pushStateToIframe(themeSnapshot, language)}
-      ref={iframeRef}
-      sandbox="allow-forms allow-same-origin allow-scripts"
-      src={src}
-      style={
-        surface === "section" ? { height: `${sectionHeight}px`, minHeight: `${normalizedMinHeight}px` } : undefined
-      }
-      title={title}
-    />
+    <div
+      className={`plugin-iframe-host plugin-iframe-host--${surface}`}
+      data-iframe-loaded={isLoaded ? "true" : "false"}
+    >
+      {!isLoaded ? (
+        <SkeletonLoader
+          className="plugin-iframe-host__skeleton"
+          label={t(surface === "section" ? "plugin.section.loading" : "plugin.page.loading")}
+          variant={surface === "section" ? "section" : "page"}
+        />
+      ) : null}
+      <iframe
+        className={frameClassName}
+        onLoad={() => {
+          markLoaded();
+          pushStateToIframe(themeSnapshot, language);
+        }}
+        ref={iframeRef}
+        sandbox="allow-forms allow-same-origin allow-scripts"
+        src={src}
+        style={
+          surface === "section" ? { height: `${sectionHeight}px`, minHeight: `${normalizedMinHeight}px` } : undefined
+        }
+        title={title}
+      />
+    </div>
   );
 }

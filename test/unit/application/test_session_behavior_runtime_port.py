@@ -309,6 +309,7 @@ def test_runtime_port_presentation_profile_and_parse_xml_and_turn_lifecycle() ->
     assert profile.use_llm_translation is True
     assert "<say" in profile.schema_hint
     assert "<tr>" in profile.schema_hint
+    assert any("必填" in rule for rule in profile.requirements)
 
     app_rt.llm_manager.output_format = "json_v1"
     json_profile = port.get_presentation_profile(speaker_names=("Alice",), locale="zh_CN")
@@ -452,6 +453,13 @@ def test_runtime_port_dialog_stream_status_and_set_busy(tmp_path) -> None:
             {"type": "busy.show", "text": "Seat 2 is thinking...", "durationSeconds": 0.0},
             {"type": "busy.hide"},
         ]
+
+        no_cap_port = HostSessionRuntimePort(
+            plugin_id="com.example.werewolf",
+            config=SimpleNamespace(config=SimpleNamespace(characters=[])),
+        )
+        no_cap_port.set_busy("Ignored")
+        no_cap_port.set_busy(None)
 
         events.clear()
         with port.open_dialog_stream() as empty_stream:

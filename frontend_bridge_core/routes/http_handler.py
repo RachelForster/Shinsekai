@@ -6,6 +6,8 @@ import threading
 from contextlib import nullcontext
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
+
+CORS_PREFLIGHT_MAX_AGE_SECONDS = 600
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
@@ -398,4 +400,5 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
             return
         self.send_response(HTTPStatus.NO_CONTENT)
         self._send_cors()
+        self.send_header("Access-Control-Max-Age", str(CORS_PREFLIGHT_MAX_AGE_SECONDS))
         self.end_headers()

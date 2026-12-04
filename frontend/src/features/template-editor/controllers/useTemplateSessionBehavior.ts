@@ -43,6 +43,8 @@ export function useTemplateSessionBehavior(initialBehaviorId = "") {
   const [behaviorId, setBehaviorId] = useState(normalizedInitialId);
   const [behaviorConfig, setBehaviorConfig] = useState<Record<string, unknown>>({});
   const seededRef = useRef("");
+  const sessionBehaviorsRef = useRef(sessionBehaviors);
+  sessionBehaviorsRef.current = sessionBehaviors;
 
   const activeBehavior = useMemo(
     () => (behaviorId ? sessionBehaviors.find((item) => item.behaviorId === behaviorId) : undefined),
@@ -83,10 +85,41 @@ export function useTemplateSessionBehavior(initialBehaviorId = "") {
     [sessionBehaviors],
   );
 
+  const restoreBehavior = useCallback((nextId: string, nextConfig: Record<string, unknown>) => {
+    const normalizedId = nextId.trim();
+    const sameSeededBehavior = Boolean(normalizedId) && seededRef.current === normalizedId;
+    setBehaviorId(normalizedId);
+    if (!normalizedId) {
+      seededRef.current = "";
+      setBehaviorConfig({});
+      return;
+    }
+    const match = sessionBehaviorsRef.current.find((item) => item.behaviorId === normalizedId);
+    if (!match) {
+      seededRef.current = "";
+      setBehaviorConfig((current) =>
+        Object.keys(nextConfig).length > 0 ? { ...nextConfig } : sameSeededBehavior ? current : {},
+      );
+      return;
+    }
+    const defaults = seedBehaviorConfig(match);
+    seededRef.current = normalizedId;
+    setBehaviorConfig((current) => {
+      if (Object.keys(nextConfig).length > 0) {
+        return { ...defaults, ...nextConfig };
+      }
+      if (sameSeededBehavior && Object.keys(current).length > 0) {
+        return { ...defaults, ...current };
+      }
+      return defaults;
+    });
+  }, []);
+
   return {
     activeBehavior,
     behaviorConfig,
     behaviorId,
+    restoreBehavior,
     selectBehaviorId,
     sessionBehaviors,
     setBehaviorConfig,

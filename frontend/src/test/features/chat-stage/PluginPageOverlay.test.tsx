@@ -53,6 +53,87 @@ describe("PluginPageOverlay", () => {
     });
   });
 
+  it("shows stage overlay skeleton during metadata fetch and iframe load, then resets on page switch", async () => {
+    let resolveFetch!: (value: unknown) => void;
+    repository.getUi.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <PluginPageOverlay
+          onClose={vi.fn()}
+          target={{ mode: "overlay", pageId: "dashboard", pluginId: "demo.plugin" }}
+        />
+      </I18nProvider>,
+    );
+
+    const pendingSkeleton = screen.getByRole("status", { name: "Loading plugin page…" });
+    expect(pendingSkeleton).toHaveAttribute("data-skeleton-loader", "overlay");
+    expect(pendingSkeleton).toHaveAttribute("data-skeleton-tone", "stage");
+
+    await act(async () => {
+      resolveFetch({
+        pages: [
+          {
+            frontendUrl: "/api/plugins/demo.plugin/frontend/dashboard/",
+            id: "dashboard",
+            kind: "tools",
+            order: 10,
+            pluginId: "demo.plugin",
+            pluginVersion: "1.0.0",
+            title: "Dashboard",
+          },
+        ],
+        plugin: { id: "demo.plugin" },
+      });
+    });
+
+    const frame = (await screen.findByTitle("Dashboard")) as HTMLIFrameElement;
+    expect(frame).toHaveClass("plugin-overlay__frame--loading");
+    expect(screen.getByRole("status", { name: "Loading plugin page…" })).toHaveAttribute("data-skeleton-tone", "stage");
+
+    fireEvent.load(frame);
+    expect(screen.queryByRole("status", { name: "Loading plugin page…" })).not.toBeInTheDocument();
+    expect(frame).not.toHaveClass("plugin-overlay__frame--loading");
+
+    repository.getUi.mockResolvedValueOnce({
+      pages: [
+        {
+          frontendUrl: "/api/plugins/demo.plugin/frontend/settings/",
+          id: "settings",
+          kind: "settings",
+          order: 20,
+          pluginId: "demo.plugin",
+          pluginVersion: "1.0.0",
+          title: "Settings",
+        },
+      ],
+      plugin: { id: "demo.plugin" },
+    });
+
+    rerender(
+      <I18nProvider language="en">
+        <PluginPageOverlay
+          onClose={vi.fn()}
+          target={{ mode: "overlay", pageId: "settings", pluginId: "demo.plugin" }}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("status", { name: "Loading plugin page…" })).toHaveAttribute(
+      "data-skeleton-loader",
+      "overlay",
+    );
+    const nextFrame = (await screen.findByTitle("Settings")) as HTMLIFrameElement;
+    expect(nextFrame).toHaveClass("plugin-overlay__frame--loading");
+    fireEvent.load(nextFrame);
+    expect(screen.queryByRole("status", { name: "Loading plugin page…" })).not.toBeInTheDocument();
+  });
+
   it("loads the registered page through the configured bridge and stays inside a small viewport", async () => {
     vi.stubEnv("VITE_SHINSEKAI_API_BASE", "http://127.0.0.1:8787");
     renderOverlay();

@@ -67,6 +67,7 @@ export function TemplateStageSection({ ctx }: PageSectionProps<TemplateEditorCon
           }))}
           size="sm"
           value={ctx.voiceLanguage}
+          wrap
         />
       </div>
     </>
