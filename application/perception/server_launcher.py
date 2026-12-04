@@ -33,7 +33,8 @@ from application.runtime.dependencies import (
 from config.perception import (
     DEFAULT_PERCEPTION_MODEL,
     default_perception_python_path,
-    looks_like_bundled_runtime_python,
+    find_bundled_runtime_python,
+    is_bundled_runtime_python_path,
 )
 from core.model_assets.service import (
     ModelAssetSpec,
@@ -201,19 +202,22 @@ def discover_perception_python(
             raise ValueError(f"指定的环境目录中未找到 Python 可执行文件：{p}")
         if p.is_file():
             return str(p)
-        if looks_like_bundled_runtime_python(raw):
-            fallback = default_perception_python_path(
-                "",
+        if is_bundled_runtime_python_path(
+            raw,
+            project_root=project_root,
+            app_root=app_root,
+        ):
+            fallback = find_bundled_runtime_python(
                 project_root=project_root,
                 app_root=app_root,
             )
-            if fallback and Path(fallback).is_file():
+            if fallback is not None and fallback.is_file():
                 logger.warning(
                     "Configured bundled perception Python path %s is missing; falling back to %s",
                     p,
                     fallback,
                 )
-                return fallback
+                return str(fallback)
         raise ValueError(f"指定的 Python 路径不存在：{p}")
 
     shinsekai_py = default_perception_python_path(

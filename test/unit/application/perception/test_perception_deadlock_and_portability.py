@@ -228,16 +228,16 @@ def test_perception_http_server_sets_backlog_and_daemon_threads() -> None:
 
 
 def _make_test_coordinator(
-    *,
     decision_client: object,
-    applied: list[tuple[str, int | None, str]],
-    notified: list[str],
-    state_events: list[dict[str, object]],
-) -> PerceptionCoordinator:
-    return PerceptionCoordinator(
+    *,
+    interval_sec: float = 2.0,
+) -> tuple[PerceptionCoordinator, list[tuple[str, int | None, str]], list[str]]:
+    applied: list[tuple[str, int | None, str]] = []
+    notified: list[str] = []
+    coordinator = PerceptionCoordinator(
         get_api_config=lambda: SimpleNamespace(
             perception_enabled=True,
-            perception_interval_sec=2.0,
+            perception_interval_sec=interval_sec,
             perception_reflex_enabled=True,
             perception_proactive_enabled=False,
             perception_ocr_enabled=False,
@@ -251,10 +251,10 @@ def _make_test_coordinator(
         is_chat_busy=lambda: False,
         apply_reflex=lambda name, sprite, bark: applied.append((name, sprite, bark)),
         enqueue_proactive_turn=lambda _prompt: False,
-        publish_state=lambda snapshot: state_events.append(snapshot),
         notify_once=lambda message: notified.append(message),
         decision_client=decision_client,  # type: ignore[arg-type]
     )
+    return coordinator, applied, notified
 
 
 def _wait_for_processed_revision(coordinator: PerceptionCoordinator, target: int, timeout: float = 3.0) -> bool:
@@ -272,10 +272,6 @@ def test_coordinator_accepts_slow_live_screen_decision_beyond_frame_max_age(monk
     clock = [1000.0]
     monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
 
-    applied: list[tuple[str, int | None, str]] = []
-    notified: list[str] = []
-    state_events: list[dict[str, object]] = []
-
     class SlowDecisionClient:
         def decide(self, _snapshot, _config, **_kwargs):
             clock[0] = 1012.0  # > frame_max_age (5.0s)
@@ -286,15 +282,10 @@ def test_coordinator_accepts_slow_live_screen_decision_beyond_frame_max_age(monk
                 digest="浏览器打开了文档页面",
             )
 
-    coordinator = _make_test_coordinator(
-        decision_client=SlowDecisionClient(),
-        applied=applied,
-        notified=notified,
-        state_events=state_events,
-    )
+    coordinator, applied, _notified = _make_test_coordinator(SlowDecisionClient())
     coordinator.start()
     try:
-        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": int(1000.0 * 1000)})
+        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": 1000000})
         assert _wait_for_processed_revision(coordinator, 1)
         assert coordinator._server_verified is True
         assert coordinator._screen_digest == "浏览器打开了文档页面"
@@ -308,24 +299,15 @@ def test_coordinator_surfaces_slow_live_screen_error_beyond_frame_max_age(monkey
     clock = [2000.0]
     monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
 
-    applied: list[tuple[str, int | None, str]] = []
-    notified: list[str] = []
-    state_events: list[dict[str, object]] = []
-
     class SlowTimeoutClient:
         def decide(self, _snapshot, _config, **_kwargs):
             clock[0] = 2012.0  # > frame_max_age (5.0s)
             raise TimeoutError("timed out waiting for VLM")
 
-    coordinator = _make_test_coordinator(
-        decision_client=SlowTimeoutClient(),
-        applied=applied,
-        notified=notified,
-        state_events=state_events,
-    )
+    coordinator, applied, notified = _make_test_coordinator(SlowTimeoutClient())
     coordinator.start()
     try:
-        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": int(2000.0 * 1000)})
+        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": 2000000})
         assert _wait_for_processed_revision(coordinator, 1)
         assert "timed out" in coordinator.status_snapshot()["lastError"]
         assert notified
@@ -337,15 +319,11 @@ def test_coordinator_surfaces_slow_live_screen_error_beyond_frame_max_age(monkey
 def test_coordinator_discards_result_if_screen_share_restarts_mid_inference(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = [3000.0]
     monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
-
-    applied: list[tuple[str, int | None, str]] = []
-    notified: list[str] = []
-    state_events: list[dict[str, object]] = []
-    coordinator_holder: list[PerceptionCoordinator] = []
+    coord_ref: list[PerceptionCoordinator] = []
 
     class RestartingClient:
         def decide(self, _snapshot, _config, **_kwargs):
-            coord = coordinator_holder[0]
+            coord = coord_ref[0]
             coord.set_screen_share_active(False)
             coord.set_screen_share_active(True)
             return PerceptionDigestResult(
@@ -355,16 +333,11 @@ def test_coordinator_discards_result_if_screen_share_restarts_mid_inference(monk
                 digest="旧会话画面",
             )
 
-    coordinator = _make_test_coordinator(
-        decision_client=RestartingClient(),
-        applied=applied,
-        notified=notified,
-        state_events=state_events,
-    )
-    coordinator_holder.append(coordinator)
+    coordinator, applied, _notified = _make_test_coordinator(RestartingClient())
+    coord_ref.append(coordinator)
     coordinator.start()
     try:
-        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": int(3000.0 * 1000)})
+        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": 3000000})
         assert _wait_for_processed_revision(coordinator, 1)
         assert coordinator._server_verified is False
         assert coordinator._screen_digest == ""
@@ -376,7 +349,6 @@ def test_coordinator_discards_result_if_screen_share_restarts_mid_inference(monk
 def test_coordinator_skips_pre_inference_stale_frame(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = [4000.0]
     monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
-
     called = threading.Event()
 
     class GuardClient:
@@ -384,17 +356,107 @@ def test_coordinator_skips_pre_inference_stale_frame(monkeypatch: pytest.MonkeyP
             called.set()
             return PerceptionDigestResult(digest="unexpected")
 
-    coordinator = _make_test_coordinator(
-        decision_client=GuardClient(),
-        applied=[],
-        notified=[],
-        state_events=[],
-    )
+    coordinator, _applied, _notified = _make_test_coordinator(GuardClient())
     coordinator.start()
     try:
-        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": int(3980.0 * 1000)})
+        coordinator.ingest({"source": "screen_share", "imageBase64": "YQ==", "capturedAtMs": 3980000})
         assert _wait_for_processed_revision(coordinator, 1)
         assert not called.is_set()
+    finally:
+        coordinator.stop()
+
+
+def test_coordinator_discards_slow_superseded_live_screen_decision(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [5000.0]
+    monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
+    coord_ref: list[PerceptionCoordinator] = []
+
+    class SupersedingClient:
+        def decide(self, snapshot, _config, **_kwargs):
+            if snapshot.frame.image_base64 == "frameA":
+                clock[0] = 5006.0
+                coord_ref[0].ingest({"source": "screen_share", "imageBase64": "frameB", "capturedAtMs": 5006000})
+                clock[0] = 5007.0  # > frame_max_age (3.0s) for frameA, fresh (1.0s) for frameB
+                return PerceptionDigestResult(
+                    reflex=ReflexDecision(act=True, sprite=0, bark="旧画面A"),
+                    salience=0.9,
+                    mood="joyful",
+                    digest="旧画面A",
+                )
+            return PerceptionDigestResult(
+                reflex=ReflexDecision(act=True, sprite=0, bark="新画面B"),
+                salience=0.9,
+                mood="joyful",
+                digest="新画面B",
+            )
+
+    coordinator, applied, _notified = _make_test_coordinator(SupersedingClient(), interval_sec=0.4)
+    coord_ref.append(coordinator)
+    coordinator.start()
+    try:
+        coordinator.ingest({"source": "screen_share", "imageBase64": "frameA", "capturedAtMs": 5000000})
+        assert _wait_for_processed_revision(coordinator, 2)
+        assert coordinator._screen_digest == "新画面B"
+        assert applied == [("Alice", 0, "新画面B")]
+        assert coordinator.status_snapshot()["lastError"] == ""
+    finally:
+        coordinator.stop()
+
+
+def test_coordinator_discards_slow_superseded_live_screen_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [5500.0]
+    monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
+    coord_ref: list[PerceptionCoordinator] = []
+
+    class SupersededErrorClient:
+        def decide(self, snapshot, _config, **_kwargs):
+            if snapshot.frame.image_base64 == "frameA":
+                clock[0] = 5506.0
+                coord_ref[0].ingest({"source": "screen_share", "imageBase64": "frameB", "capturedAtMs": 5506000})
+                clock[0] = 5507.0
+                raise TimeoutError("stale frameA timed out")
+            return PerceptionDigestResult(salience=0.9, mood="joyful", digest="最新B正常")
+
+    coordinator, _applied, notified = _make_test_coordinator(SupersededErrorClient(), interval_sec=0.4)
+    coord_ref.append(coordinator)
+    coordinator.start()
+    try:
+        coordinator.ingest({"source": "screen_share", "imageBase64": "frameA", "capturedAtMs": 5500000})
+        assert _wait_for_processed_revision(coordinator, 1)
+        assert notified == []
+        assert coordinator.status_snapshot()["lastError"] == ""
+        assert _wait_for_processed_revision(coordinator, 2)
+        assert coordinator._screen_digest == "最新B正常"
+    finally:
+        coordinator.stop()
+
+
+def test_coordinator_accepts_slow_first_frame_when_only_ocr_frames_arrive(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [6000.0]
+    monkeypatch.setattr("application.perception.coordinator.time.time", lambda: clock[0])
+    coord_ref: list[PerceptionCoordinator] = []
+
+    class OcrInterleavedSlowClient:
+        def decide(self, _snapshot, _config, **_kwargs):
+            clock[0] = 6002.0
+            coord_ref[0].ingest({"source": "screen_share", "imageBase64": "ocrOnly", "ocrOnly": True, "capturedAtMs": 6002000})
+            clock[0] = 6012.0  # > frame_max_age, but no newer visual frame arrived
+            return PerceptionDigestResult(
+                reflex=ReflexDecision(act=True, sprite=0, bark="首帧完成"),
+                salience=0.9,
+                mood="joyful",
+                digest="首帧视觉结果",
+            )
+
+    coordinator, applied, _notified = _make_test_coordinator(OcrInterleavedSlowClient())
+    coord_ref.append(coordinator)
+    coordinator.start()
+    try:
+        coordinator.ingest({"source": "screen_share", "imageBase64": "frameA", "capturedAtMs": 6000000})
+        assert _wait_for_processed_revision(coordinator, 1)
+        assert coordinator._server_verified is True
+        assert coordinator._screen_digest == "首帧视觉结果"
+        assert applied == [("Alice", 0, "首帧完成")]
     finally:
         coordinator.stop()
 
@@ -404,25 +466,31 @@ def test_portable_relocated_bundled_runtime_falls_back_while_custom_venv_preserv
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rel_py = Path("runtime/python.exe") if os.name == "nt" else Path("runtime/bin/python3")
-    new_root = tmp_path / "NewPortable"
+    new_root = tmp_path / "Shinsekai-Portable-v2.7.0-win-x64"
     new_py = new_root / rel_py
     new_py.parent.mkdir(parents=True, exist_ok=True)
     new_py.write_bytes(b"fake-python")
 
     monkeypatch.setenv("SHINSEKAI_PERCEPTION_PYTHON", "")
 
-    stale_bundled = str(tmp_path / "OldPortable" / rel_py)
-    assert Path(default_perception_python_path(stale_bundled, app_root=new_root)).resolve() == new_py.resolve()
-    assert (
-        Path(server_launcher.discover_perception_python(stale_bundled, app_root=new_root)).resolve()
-        == new_py.resolve()
-    )
+    # Same release folder moved across drives, and upgraded Shinsekai portable folder
+    stale_moved = rf"D:\Downloads\Shinsekai-Portable-v2.7.0-win-x64\{rel_py.as_posix()}"
+    stale_prev_ver = rf"D:\Downloads\Shinsekai-Portable-v2.6.0-win-x64\{rel_py.as_posix()}"
+    missing_in_current_app = str(new_root / "runtime" / ("python3.exe" if os.name == "nt" else "python3"))
+    for candidate in (stale_moved, stale_prev_ver, missing_in_current_app):
+        assert Path(default_perception_python_path(candidate, app_root=new_root)).resolve() == new_py.resolve()
+        assert (
+            Path(server_launcher.discover_perception_python(candidate, app_root=new_root)).resolve()
+            == new_py.resolve()
+        )
 
-    # Also verify cross-separator portable Windows path recorded in a migrated api.yaml
-    win_stale = r"D:\Downloads\OldPortable\runtime\python.exe"
-    assert Path(default_perception_python_path(win_stale, app_root=new_root)).resolve() == new_py.resolve()
-
-    custom_venv = str(tmp_path / "custom-venv" / ("python.exe" if os.name == "nt" else "python"))
-    assert default_perception_python_path(custom_venv, app_root=new_root) == custom_venv
-    with pytest.raises(ValueError, match="指定的 Python 路径不存在"):
-        server_launcher.discover_perception_python(custom_venv, app_root=new_root)
+    # External virtual environments (including */runtime/Scripts/python.exe) must NOT be hijacked
+    for external_path in (
+        r"C:\work\runtime\Scripts\python.exe",
+        r"C:\work\runtime\python.exe",
+        "/home/dev/runtime/bin/python3",
+        str(tmp_path / "custom-venv" / ("python.exe" if os.name == "nt" else "python")),
+    ):
+        assert default_perception_python_path(external_path, app_root=new_root) == external_path
+        with pytest.raises(ValueError, match="指定的 Python 路径不存在"):
+            server_launcher.discover_perception_python(external_path, app_root=new_root)

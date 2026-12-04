@@ -129,6 +129,8 @@ class PerceptionCoordinator:
         self._playback_stopped_at = 0.0
         self._ocr_scope_revision = 0
         self._latest_screen_frame: PerceptionFrame | None = None
+        self._latest_visual_screen_frame: PerceptionFrame | None = None
+        self._visual_frame_revision = 0
         self._previous_vision_frame: PerceptionFrame | None = None
         self._latest_ocr: tuple[float, str] = (0.0, "")
         self._last_subtitle_monotonic: float = 0.0
@@ -235,6 +237,7 @@ class PerceptionCoordinator:
                 self._screen_audio = "unavailable"
                 self._screen_audio_at = self._playback_stopped_at = 0.0
                 self._latest_screen_frame = None
+                self._latest_visual_screen_frame = None
                 self._previous_vision_frame = None
                 self._latest_ocr = (0.0, "")
                 self._last_subtitle_monotonic = 0.0
@@ -371,6 +374,12 @@ class PerceptionCoordinator:
                         self._latest_screen_frame = frame
                         self._ocr_wake_event.set()
                     if not payload.get("ocrOnly"):
+                        if (
+                            self._latest_visual_screen_frame is None
+                            or captured_at >= self._latest_visual_screen_frame.captured_at
+                        ):
+                            self._latest_visual_screen_frame = frame
+                            self._visual_frame_revision += 1
                         self.raw_buffer.ingest_frame(frame)
 
         if self.raw_buffer.has_dirty():
@@ -821,6 +830,7 @@ class PerceptionCoordinator:
                     continue
                 epoch = self._analysis_epoch
                 screen_generation = self._screen_generation
+                visual_frame_revision = self._visual_frame_revision
                 snapshot = self.raw_buffer.drain_snapshot()
             if snapshot.is_empty:
                 continue
@@ -844,6 +854,15 @@ class PerceptionCoordinator:
                     and time.time() - frame.captured_at <= frame_max_age
                 )
 
+            def screen_frame_unreplaced() -> bool:
+                return (
+                    screen_session_current()
+                    and visual_frame_revision == self._visual_frame_revision
+                )
+
+            def screen_result_current() -> bool:
+                return screen_frame_fresh() or screen_frame_unreplaced()
+
             def on_reflex(
                 reflex: ReflexDecision,
                 *,
@@ -854,7 +873,7 @@ class PerceptionCoordinator:
                 with self._lock:
                     if epoch != self._analysis_epoch or self._stop_event.is_set():
                         return
-                    if live_screen and not screen_session_current():
+                    if live_screen and not screen_result_current():
                         return
                 displayed_reflex = self._maybe_fire_reflex(
                     reflex,
@@ -958,7 +977,7 @@ class PerceptionCoordinator:
                 with self._lock:
                     if epoch != self._analysis_epoch or (
                         live_screen and (
-                            not screen_session_current() or ocr_scope_revision != self._ocr_scope_revision
+                            not screen_result_current() or ocr_scope_revision != self._ocr_scope_revision
                         )
                     ):
                         continue
@@ -992,7 +1011,7 @@ class PerceptionCoordinator:
                 with self._lock:
                     if epoch != self._analysis_epoch or self._stop_event.is_set() or (
                         live_screen and (
-                            not screen_session_current() or ocr_scope_revision != self._ocr_scope_revision
+                            not screen_result_current() or ocr_scope_revision != self._ocr_scope_revision
                         )
                     ):
                         continue
