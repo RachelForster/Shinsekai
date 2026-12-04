@@ -51,6 +51,49 @@ function snapshotReplacesOptimisticPresentation(
   return Boolean(speaker && speaker !== userName);
 }
 
+function shouldPreservePendingBehaviorCommand(
+  state: ChatStageState,
+  next: ChatStageState,
+  authoritativeEventSeq: number,
+): boolean {
+  const pending = state.pendingBehaviorCommand;
+  if (!pending) {
+    return false;
+  }
+  if (state.sessionId && next.sessionId && next.sessionId !== state.sessionId) {
+    return false;
+  }
+  if (next.sessionClosedReason) {
+    return false;
+  }
+  return authoritativeEventSeq <= pending.eventSeq && next.behavior?.stateVersion === pending.expectedStateVersion;
+}
+
+function reconcilePendingBehaviorCommandOnEvent(
+  state: ChatStageState,
+  folded: ChatStageState,
+  event: Extract<ChatStageAction, { type: "event" }>["event"],
+): ChatStageState {
+  if (folded === state || !state.pendingBehaviorCommand) {
+    return folded;
+  }
+  if (state.sessionId && folded.sessionId && folded.sessionId !== state.sessionId) {
+    return folded.pendingBehaviorCommand
+      ? withResolvedLayers({ ...folded, pendingBehaviorCommand: undefined })
+      : folded;
+  }
+  if (event.type === "snapshot") {
+    const authoritativeEventSeq = Math.max(snapshotEventSeq(event.snapshot), event.seq);
+    return shouldPreservePendingBehaviorCommand(state, folded, authoritativeEventSeq)
+      ? withResolvedLayers({ ...folded, pendingBehaviorCommand: state.pendingBehaviorCommand })
+      : folded;
+  }
+  if (event.type === "behavior.state.replace" || event.type === "reply.finished" || event.type === "session.closed") {
+    return withResolvedLayers({ ...folded, pendingBehaviorCommand: undefined });
+  }
+  return folded;
+}
+
 function submitUserMessageState(
   state: ChatStageState,
   {
@@ -122,7 +165,27 @@ function submitUserMessageState(
 export function chatStageReducer(state: ChatStageState, action: ChatStageAction): ChatStageState {
   switch (action.type) {
     case "event": {
-      const next = applyStageEvent(state, action.event, action.receivedAt);
+      if (action.event.type === "cmd.ack") {
+        if (action.event.seq > 0 && action.event.seq <= state.eventSeq) {
+          return state;
+        }
+        const pending = state.pendingBehaviorCommand;
+        if (
+          pending &&
+          action.event.commandType === "behavior-command" &&
+          pending.cmdId === action.event.cmdId &&
+          !action.event.ok
+        ) {
+          return withResolvedLayers({
+            ...state,
+            eventSeq: Math.max(state.eventSeq, action.event.seq),
+            pendingBehaviorCommand: undefined,
+          });
+        }
+        return state;
+      }
+      const folded = applyStageEvent(state, action.event, action.receivedAt);
+      const next = reconcilePendingBehaviorCommandOnEvent(state, folded, action.event);
       if (
         next !== state &&
         action.event.type === "asr.final" &&
@@ -158,7 +221,11 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
     case "replaceSession":
       return hydrateFromSnapshot(emptyChatState, action.snapshot, action.receivedAt);
     case "hydrate": {
-      const next = hydrateFromSnapshot(state, action.snapshot, action.receivedAt);
+      const folded = hydrateFromSnapshot(state, action.snapshot, action.receivedAt);
+      const next =
+        folded !== state && shouldPreservePendingBehaviorCommand(state, folded, snapshotEventSeq(action.snapshot))
+          ? withResolvedLayers({ ...folded, pendingBehaviorCommand: state.pendingBehaviorCommand })
+          : folded;
       if (
         (state.sessionId && next.sessionId && next.sessionId !== state.sessionId) ||
         !state.optimisticSubmission ||
@@ -184,7 +251,7 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
         },
       });
     case "clearPendingBehaviorCommand":
-      if (!state.pendingBehaviorCommand || (action.cmdId && state.pendingBehaviorCommand.cmdId !== action.cmdId)) {
+      if (!state.pendingBehaviorCommand || state.pendingBehaviorCommand.cmdId !== action.cmdId) {
         return state;
       }
       return withResolvedLayers({
@@ -246,7 +313,6 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
     case "setStatus":
       return withResolvedLayers({
         ...state,
-        pendingBehaviorCommand: action.status === "idle" ? undefined : state.pendingBehaviorCommand,
         sessionClosedReason: undefined,
         status: action.status,
       });
