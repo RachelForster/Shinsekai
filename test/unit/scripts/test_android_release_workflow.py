@@ -406,6 +406,8 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert "--split-per-abi" in workflow_text
     assert '--target "${TARGET_SHA}"' in workflow_text
     assert "${GITHUB_SHA}" not in workflow_text
+    assert "actions/cache@" not in workflow_text
+    assert "actions/cache/save@" not in workflow_text
     assert "gh release upload" in workflow_text and "--clobber" in workflow_text
     for secret in plan_release.SIGNING_INPUT_NAMES:
         assert secret in workflow_text

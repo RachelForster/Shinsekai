@@ -187,29 +187,18 @@ jobs:
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
-      - name: Cache Android Python wheels
-        id: android-wheels-cache
-        uses: actions/cache@v4
-        with:
-          path: wheels/android/arm64-v8a
-          key: android-wheels-arm64-v8a-py313-${{ hashFiles('scripts/build_android_wheels.py') }}
-
       - name: Build Android arm64 Python wheels
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          pydantic_wheels=(wheels/android/arm64-v8a/pydantic_core-2.27.1-*-android_24_arm64_v8a.whl)
-          jiter_wheels=(wheels/android/arm64-v8a/jiter-0.15.0-*-android_24_arm64_v8a.whl)
-          if [[ "${#pydantic_wheels[@]}" -eq 0 || "${#jiter_wheels[@]}" -eq 0 ]]; then
-            python3 -m pip install --upgrade pip -q
-            python3 -m pip install "maturin>=1.7,<2" -q
-            python3 scripts/build_android_wheels.py \
-              --build-python "$CHAQUOPY_BUILD_PYTHON" \
-              --maturin "$(command -v maturin)" \
-              --ndk-dir "$NDK_HOME" \
-              --skip-existing
-          fi
+          python3 -m pip install --upgrade pip -q
+          python3 -m pip install "maturin>=1.7,<2" -q
+          python3 scripts/build_android_wheels.py \
+            --build-python "$CHAQUOPY_BUILD_PYTHON" \
+            --maturin "$(command -v maturin)" \
+            --ndk-dir "$NDK_HOME" \
+            --skip-existing
           pydantic_wheels=(wheels/android/arm64-v8a/pydantic_core-2.27.1-*-android_24_arm64_v8a.whl)
           jiter_wheels=(wheels/android/arm64-v8a/jiter-0.15.0-*-android_24_arm64_v8a.whl)
           if [[ "${#pydantic_wheels[@]}" -eq 0 || "${#jiter_wheels[@]}" -eq 0 ]]; then
