@@ -1,5 +1,6 @@
 import threading
 
+from sdk.exception.types import AppError
 from application.runtime.state import BridgeState, plugin_load_snapshot, set_plugin_load_status
 from application.runtime.tasks import (
     TaskCancelled,
@@ -141,3 +142,77 @@ def test_task_cancel_and_bridge_shutdown_invoke_registered_callbacks_and_join_wo
     assert terminated.is_set()
     assert not thread.is_alive()
     assert _get_task(state, task["id"])["status"] == "cancelled"
+
+
+def test_task_i18n_keys_clear_stale_message_key_on_raw_updates_and_cancel():
+    state = _state()
+    task = _create_task(
+        state,
+        kind="character-voice-annotate",
+        title="Annotate",
+        message="Queued",
+        title_key="character.voiceRefs.taskAnnotateTitle",
+        title_params={"name": "Mika"},
+        message_key="character.voiceRefs.taskAnnotateQueued",
+        message_params={"step": 1},
+    )
+    assert task["titleKey"] == "character.voiceRefs.taskAnnotateTitle"
+    assert task["titleParams"] == {"name": "Mika"}
+    assert task["messageKey"] == "character.voiceRefs.taskAnnotateQueued"
+    assert task["messageParams"] == {"step": 1}
+
+    updated = _update_task(state, task["id"], message="Raw progress update")
+    assert updated["message"] == "Raw progress update"
+    assert "messageKey" not in updated
+    assert "messageParams" not in updated
+    assert updated["titleKey"] == "character.voiceRefs.taskAnnotateTitle"
+    assert updated["titleParams"] == {"name": "Mika"}
+
+    rekeyed = _update_task(
+        state,
+        task["id"],
+        message="Queued again",
+        messageKey="character.voiceRefs.taskPickQueued",
+        messageParams={"count": 2},
+    )
+    assert rekeyed["messageKey"] == "character.voiceRefs.taskPickQueued"
+    assert rekeyed["messageParams"] == {"count": 2}
+
+    cancelled = _request_task_cancel(state, task["id"])
+    assert cancelled["phase"] == "cancelling"
+    assert "messageKey" not in cancelled
+    assert "messageParams" not in cancelled
+
+
+def test_background_task_records_structured_app_error_and_redacts_unstructured_errors():
+    state = _state()
+    structured = _create_task(state, kind="character-sprite-render", title="Render")
+    unstructured = _create_task(state, kind="character-sprite-render", title="Render")
+
+    def fail_structured():
+        raise AppError(
+            "t2i_auth_failed",
+            params={"provider": "OpenAI", "status": 401},
+            fallback_message="OpenAI T2I authentication failed (HTTP 401).",
+            http_status=502,
+        )
+
+    def fail_unstructured():
+        raise RuntimeError("Upstream failed: Bearer top-secret-token sk-abcd1234efgh5678")
+
+    _run_background_task(state, structured["id"], fail_structured)
+    _run_background_task(state, unstructured["id"], fail_unstructured)
+
+    structured_snapshot = _get_task(state, structured["id"])
+    assert structured_snapshot["status"] == "failed"
+    assert structured_snapshot["errorCode"] == "t2i_auth_failed"
+    assert structured_snapshot["errorParams"] == {"provider": "OpenAI", "status": 401}
+    assert structured_snapshot["messageKey"] == "error.t2i_auth_failed"
+    assert structured_snapshot["messageParams"] == {"provider": "OpenAI", "status": 401}
+    assert structured_snapshot["httpStatus"] == 502
+
+    unstructured_snapshot = _get_task(state, unstructured["id"])
+    assert unstructured_snapshot["status"] == "failed"
+    assert "top-secret-token" not in unstructured_snapshot["error"]
+    assert "sk-abcd1234efgh5678" not in unstructured_snapshot["error"]
+    assert "<redacted>" in unstructured_snapshot["error"]

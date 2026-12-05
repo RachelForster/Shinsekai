@@ -2,7 +2,16 @@ import type { ChatThemePayload } from "../../theme/chatChromeTheme";
 import { createChatHttpThemeActions } from "./chatHttpThemes";
 import { currentChatRendererId } from "../chatRenderer";
 import type { HttpTransport } from "../httpTransport";
-import type { StorySuggestion } from "../storyEditorTypes";
+import { p2pConnectionManager } from "../p2pConnectionManager";
+import { getActiveRemoteEndpoint } from "../runtimeTarget";
+import {
+  bindChatCommandQueueTransport,
+  isActiveP2pTransport,
+  isQueueableChatCommand,
+  isTransientP2pCommandError,
+  normalizeChatWebSocketUrl,
+  sharedChatCommandQueue,
+} from "./chatCommandQueue";
 import type {
   ChatAttachmentInput,
   ChatCommand,
@@ -17,15 +26,15 @@ import type {
   ChatStageEvent,
   ChatUpstreamCommand,
   ChatVnExportResult,
-  StoryPlatform,
 } from "./chatTypes";
-import type { StoryGenerationTask } from "./storyTypes";
 import type { TaskSnapshot } from "./taskTypes";
+
+export { createStoryHttpPlatform } from "./storyHttpPlatform";
 
 const CHAT_WEBSOCKET_HANDSHAKE_TIMEOUT_MS = 1500;
 
-function buildChatViewerWebSocketUrl(wsUrl: string, sessionId: string, authToken = "") {
-  const url = new URL(wsUrl);
+function buildChatViewerWebSocketUrl(wsUrl: string, sessionId: string, bridgeHttpBase: string, authToken = "") {
+  const url = new URL(normalizeChatWebSocketUrl(wsUrl, bridgeHttpBase));
   url.searchParams.set("sessionId", sessionId);
   url.searchParams.set("role", "viewer");
   url.searchParams.set("rendererId", currentChatRendererId());
@@ -59,6 +68,20 @@ function chatSnapshotPath(claimRenderer = true) {
 export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
   const { authToken, bridgeUrl, encodePath, openBridgeWindow, requestJson, uploadFiles, waitForTask } = transport;
   let activeEventSocket: WebSocket | null = null;
+  let latestSnapshot: ChatSnapshot | null = null;
+  bindChatCommandQueueTransport({
+    reconcileSnapshot: async () => {
+      latestSnapshot = await requestJson<ChatSnapshot>(chatSnapshotPath(false));
+      return latestSnapshot;
+    },
+    sendCommand: async (queued) => {
+      latestSnapshot = await requestJson<ChatCommandResult>("/api/chat/command", {
+        body: JSON.stringify(queued),
+        method: "POST",
+      });
+      return latestSnapshot;
+    },
+  });
 
   return {
     close: (options) =>
@@ -79,10 +102,28 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
           },
         };
       }
-      const result = await requestJson<ChatCommandResult>("/api/chat/command", {
-        body: JSON.stringify(payload),
-        method: "POST",
-      });
+      let result: ChatCommandResult;
+      try {
+        result = await requestJson<ChatCommandResult>("/api/chat/command", {
+          body: JSON.stringify(payload),
+          method: "POST",
+        });
+      } catch (error) {
+        if (
+          isQueueableChatCommand(payload) &&
+          latestSnapshot?.sessionId &&
+          isTransientP2pCommandError(error, p2pConnectionManager.getSnapshot().state, isActiveP2pTransport())
+        ) {
+          sharedChatCommandQueue.enqueue(payload, {
+            sessionId: latestSnapshot.sessionId,
+            baseEventSeq: latestSnapshot.eventSeq,
+            baseStoryRevision: latestSnapshot.story?.revision,
+          });
+          return { ...latestSnapshot, queued: true };
+        }
+        throw error;
+      }
+      latestSnapshot = result;
       if (result.clipboardText != null) {
         await navigator.clipboard.writeText(result.clipboardText);
       }
@@ -170,7 +211,11 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         body: JSON.stringify(input),
       }),
     getRuntimeStatus: () => requestJson<ChatRuntimeProcessState>("/api/chat/runtime-status"),
-    getSnapshot: (options) => requestJson<ChatSnapshot>(chatSnapshotPath(options?.claimRenderer)),
+    getSnapshot: async (options) => {
+      const snapshot = await requestJson<ChatSnapshot>(chatSnapshotPath(options?.claimRenderer));
+      latestSnapshot = snapshot;
+      return snapshot;
+    },
     getTheme: () => requestJson<ChatThemePayload>("/api/chat/theme"),
     async launch(payload: ChatLaunchPayload, options) {
       const task = await requestJson<TaskSnapshot<ChatSnapshot>>("/api/chat/init", {
@@ -193,6 +238,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
       const poll = async () => {
         try {
           const snapshot = await requestJson<ChatSnapshot>(chatSnapshotPath());
+          latestSnapshot = snapshot;
           if (!stopped) {
             listener(snapshot);
           }
@@ -241,6 +287,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
       let currentSessionId = "";
 
       const emitSnapshot = (snapshot: ChatSnapshot) => {
+        latestSnapshot = snapshot;
         if (snapshot.sessionId && snapshot.sessionId !== currentSessionId) {
           currentSessionId = snapshot.sessionId;
           seq = 0;
@@ -304,7 +351,10 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         }
         closeSocket();
         let websocketConnected = false;
-        const ws = new WebSocketCtor(buildChatViewerWebSocketUrl(snapshot.wsUrl, snapshot.sessionId, authToken()));
+        const p2pBase = getActiveRemoteEndpoint()?.apiBase ?? "";
+        const ws = new WebSocketCtor(
+          buildChatViewerWebSocketUrl(snapshot.wsUrl, snapshot.sessionId, p2pBase, authToken()),
+        );
         socket = ws;
         connectTimeoutId = window.setTimeout(() => {
           if (stopped || socket !== ws || websocketConnected) {
@@ -336,6 +386,18 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
             const parsed = JSON.parse(String(message.data ?? ""));
             if (!parsed || typeof parsed !== "object" || typeof parsed.type !== "string") {
               return;
+            }
+            if (parsed.type === "cmd.ack" && typeof parsed.cmdId === "string" && parsed.ok !== false) {
+              sharedChatCommandQueue.markConfirmed(parsed.cmdId);
+            }
+            if (parsed.type === "snapshot" && parsed.snapshot && typeof parsed.snapshot === "object") {
+              latestSnapshot = parsed.snapshot as ChatSnapshot;
+            } else if (
+              latestSnapshot &&
+              typeof parsed.seq === "number" &&
+              parsed.seq > (latestSnapshot.eventSeq ?? 0)
+            ) {
+              latestSnapshot = { ...latestSnapshot, eventSeq: parsed.seq };
             }
             if (typeof parsed.seq === "number") {
               if (lastEventSeq > 0 && parsed.seq > lastEventSeq + 1) {
@@ -384,6 +446,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
       const poll = async () => {
         try {
           const snapshot = await requestJson<ChatSnapshot>(chatSnapshotPath());
+          latestSnapshot = snapshot;
           if (!stopped) {
             emitSnapshot(snapshot);
             if (connectWebSocket(snapshot)) {
@@ -423,75 +486,6 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         window.clearTimeout(connectTimeoutId);
         closeSocket();
       };
-    },
-  };
-}
-
-export function createStoryHttpPlatform(transport: HttpTransport): StoryPlatform {
-  const { encodePath, requestJson, waitForTask } = transport;
-
-  return {
-    readDocument: (storyPath) =>
-      requestJson("/api/story/editor/read", {
-        body: JSON.stringify({ storyPath }),
-        method: "POST",
-      }),
-    saveDocument: (input) =>
-      requestJson("/api/story/editor/save", {
-        body: JSON.stringify(input),
-        method: "POST",
-      }),
-    async suggestGraph(input) {
-      const task = await requestJson<TaskSnapshot<StorySuggestion>>("/api/story/editor/suggest", {
-        body: JSON.stringify(input),
-        method: "POST",
-      });
-      return waitForTask(task);
-    },
-    list: () => requestJson("/api/story/library"),
-    delete: async (storyPath) => {
-      await requestJson("/api/story/library/delete", {
-        body: JSON.stringify({ storyPath }),
-        method: "POST",
-      });
-    },
-    prepareLaunch: (storyPath, historyPath = "") =>
-      requestJson("/api/story/launch-payload", {
-        body: JSON.stringify({ storyPath, historyPath }),
-        method: "POST",
-      }),
-    getPreview: (id) => requestJson(`/api/story/generation/${encodePath(id)}/preview`),
-    startSession: (storyPath) =>
-      requestJson("/api/story/start", {
-        body: JSON.stringify({ storyPath }),
-        method: "POST",
-      }),
-    cancelGeneration: (id) =>
-      requestJson<StoryGenerationTask>(`/api/story/generation/${encodePath(id)}/cancel`, {
-        body: JSON.stringify({}),
-        method: "POST",
-      }),
-    getGeneration: (id) => requestJson<StoryGenerationTask>(`/api/story/generation/${encodePath(id)}`),
-    async regenerateGeneration(id, stage, options) {
-      const task = await requestJson<TaskSnapshot<StoryGenerationTask>>(
-        `/api/story/generation/${encodePath(id)}/regenerate`,
-        { body: JSON.stringify({ stage }), method: "POST" },
-      );
-      return waitForTask(task, options);
-    },
-    async resumeGeneration(id, options) {
-      const task = await requestJson<TaskSnapshot<StoryGenerationTask>>(
-        `/api/story/generation/${encodePath(id)}/resume`,
-        { body: JSON.stringify({}), method: "POST" },
-      );
-      return waitForTask(task, options);
-    },
-    async startGeneration(input, options) {
-      const task = await requestJson<TaskSnapshot<StoryGenerationTask>>("/api/story/generation/start", {
-        body: JSON.stringify(input),
-        method: "POST",
-      });
-      return waitForTask(task, options);
     },
   };
 }

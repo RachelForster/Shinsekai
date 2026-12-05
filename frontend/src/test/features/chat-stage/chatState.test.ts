@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildChatStageViewModel, chatStageReducer, emptyChatState } from "../../../features/chat-stage/chatState";
+import { translateMessage, type MessageKey, type MessageValues } from "../../../shared/i18n";
 import { chatStageSpriteAxisCenter, limitChatStageSpritesToSlots } from "../../../features/chat-stage/state/sprites";
 
 describe("chatStageReducer", () => {
@@ -1734,5 +1735,74 @@ describe("chatStageReducer", () => {
     expect(legacyView.layers.dialog).toBe(false);
     expect(legacyView.layers.notification).toBe(true);
     expect(legacyView.notificationText).toBe("您的消息已提交，正在等待 LLM 处理...");
+  });
+
+  it("localizes structured dialog.end system notices and clears them on subsequent normal dialog", () => {
+    const noticeState = chatStageReducer(emptyChatState, {
+      event: {
+        color: "#84C2D5",
+        errorCode: "t2i_auth_failed",
+        errorParams: { provider: "OpenAI", status: 401 },
+        fullHtml: "<p><b>SYSTEM</b>：Failed to generate CG: OpenAI</p>",
+        isSystem: true,
+        messageKey: "chat.cg.generateFailedDetail",
+        seq: 1,
+        speaker: "SYSTEM",
+        ts: 1,
+        type: "dialog.end",
+        v: 1,
+      },
+      type: "event",
+    });
+
+    const zhT = (key: MessageKey, values?: MessageValues) => translateMessage("zh_CN", key, values);
+    const jaT = (key: MessageKey, values?: MessageValues) => translateMessage("ja", key, values);
+    const zhView = buildChatStageViewModel(noticeState, zhT);
+    expect(zhView.layers.dialog).toBe(true);
+    expect(zhView.dialogCharacterName).toBe("SYSTEM");
+    expect(zhView.dialogHtml).toBeUndefined();
+    expect(zhView.dialogText).toBe("CG 生成失败：OpenAI 图像生成鉴权失败（HTTP 401），请检查 API Key。");
+    expect(buildChatStageViewModel(noticeState, jaT).dialogText).toBe(
+      "CG の生成に失敗しました：OpenAI 画像生成の認証に失敗しました（HTTP 401）。API キーを確認してください。",
+    );
+
+    const hydrated = chatStageReducer(emptyChatState, {
+      snapshot: {
+        characterName: "SYSTEM",
+        dialogErrorCode: "t2i_auth_failed",
+        dialogErrorParams: { provider: "OpenAI", status: 401 },
+        dialogHtml: "<p><b>SYSTEM</b>：Failed to generate CG</p>",
+        dialogMessageKey: "chat.cg.generateFailedDetail",
+        dialogText: "SYSTEM：Failed to generate CG",
+        eventSeq: 2,
+        inputDraft: "",
+        options: [],
+        sprites: [],
+        status: "idle",
+      },
+      type: "hydrate",
+    });
+    expect(buildChatStageViewModel(hydrated, zhT).dialogText).toBe(
+      "CG 生成失败：OpenAI 图像生成鉴权失败（HTTP 401），请检查 API Key。",
+    );
+
+    const nextDialog = chatStageReducer(noticeState, {
+      event: {
+        color: "#fff",
+        fullHtml: "<p>Normal line</p>",
+        isSystem: false,
+        seq: 3,
+        speaker: "Mio",
+        ts: 3,
+        type: "dialog.end",
+        v: 1,
+      },
+      type: "event",
+    });
+    expect(nextDialog.dialogMessageKey).toBeUndefined();
+    expect(nextDialog.dialogErrorCode).toBeUndefined();
+    const nextView = buildChatStageViewModel(nextDialog, zhT);
+    expect(nextView.dialogHtml).toBe("<p>Normal line</p>");
+    expect(nextView.dialogText).toBe("Normal line");
   });
 });

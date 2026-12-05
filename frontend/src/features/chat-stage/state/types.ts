@@ -121,7 +121,11 @@ export interface ChatStageState extends Omit<
     eventSeq: number;
     previous: {
       characterName?: string;
+      dialogErrorCode?: string;
+      dialogErrorParams?: Record<string, string | number>;
       dialogHtml?: string;
+      dialogMessageKey?: string;
+      dialogMessageParams?: Record<string, string | number>;
       dialogText: string;
       error?: string;
       inputDraft: string;

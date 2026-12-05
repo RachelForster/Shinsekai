@@ -18,38 +18,63 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-import urllib.request
 import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.android.chaquopy_target import (  # noqa: E402
+    DEFAULT_CHAQUOPY_MAVEN_BASE,
+    DEFAULT_CHAQUOPY_MAVEN_BASES,
+    USER_AGENT,
+    chaquopy_target_url as _chaquopy_target_url,
+    ensure_chaquopy_target as _ensure_chaquopy_target,
+    find_libpython_dir as _find_libpython_dir,
+    http_read as _http_read,
+    redact_url as _redact_url,
+    safe_extract_zip as _safe_extract_zip,
+)
+
 DEFAULT_BUILD_ROOT = REPO_ROOT / ".tmp" / "android-wheel-build"
 DEFAULT_OUT_DIR = REPO_ROOT / "wheels" / "android" / "arm64-v8a"
 DEFAULT_INDEX_URL = os.environ.get("PIP_INDEX_URL") or "https://pypi.org/simple/"
 DEFAULT_CHAQUOPY_TARGET_VERSION = "3.13.9-0"
-DEFAULT_CHAQUOPY_MAVEN_BASE = "https://repo.maven.apache.org/maven2"
 TARGET_TRIPLE = "aarch64-linux-android"
 ANDROID_API_LEVEL = "24"
 ANDROID_PLATFORM_TAG = "android_24_arm64_v8a"
-USER_AGENT = "Shinsekai-Android-Wheel-Builder/1.0"
 GOOD_EXT_SUFFIX = ".cpython-313-aarch64-linux-android.so"
 EXT_SUFFIX_RE = re.compile(r"\.cpython-313-[^/]+\.so$")
+REQUIRED_BUILD_PYTHON_MODULES = ("typing_extensions",)
 
 
-def _http_read(url: str, *, timeout: int = 30) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as resp:
-        return resp.read()
-
-
-def _chaquopy_target_url(
-    target_version: str,
-    maven_base: str = DEFAULT_CHAQUOPY_MAVEN_BASE,
-) -> str:
-    return (
-        f"{maven_base.rstrip('/')}/com/chaquo/python/target/"
-        f"{target_version}/target-{target_version}-arm64-v8a.zip"
+def _verify_build_python_modules(
+    build_python: Path,
+    modules: tuple[str, ...] = REQUIRED_BUILD_PYTHON_MODULES,
+) -> None:
+    """Ensure the interpreter running build.rs scripts has required wheel build dependencies."""
+    check_code = (
+        "import importlib.util, sys; "
+        "missing = [m for m in sys.argv[1:] if importlib.util.find_spec(m) is None]; "
+        "print(','.join(missing)); "
+        "raise SystemExit(1 if missing else 0)"
     )
+    proc = subprocess.run(
+        [str(build_python), "-c", check_code, *modules],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        missing_text = (proc.stdout or "").strip() or ", ".join(modules)
+        detail = (proc.stderr or "").strip()
+        suffix = f" ({detail})" if detail else ""
+        raise RuntimeError(
+            f"Build Python interpreter {build_python} is missing required modules "
+            f"({missing_text}) needed by native wheel build scripts{suffix}. "
+            f'Install them with: "{build_python}" -m pip install "maturin>=1.9.4,<2" "typing-extensions>=4.6.0,!=4.7.0"'
+        )
 
 
 def _host_ndk_toolchain_paths(
@@ -151,46 +176,6 @@ def _resolve_build_tools(
     return py_path, maturin_path
 
 
-def _find_libpython_dir(target_dir: Path) -> Path:
-    for candidate in target_dir.rglob("libpython3.13.so"):
-        return candidate.parent
-    raise FileNotFoundError(
-        f"libpython3.13.so not found under {target_dir}; download Chaquopy target zip first."
-    )
-
-
-def _safe_extract_zip(archive_path: Path, dest_dir: Path) -> None:
-    resolved_dest = dest_dir.resolve()
-    with zipfile.ZipFile(archive_path, "r") as zf:
-        for member in zf.infolist():
-            member_path = (resolved_dest / member.filename).resolve()
-            if resolved_dest != member_path and resolved_dest not in member_path.parents:
-                raise ValueError(f"Unsafe zip entry path: {member.filename}")
-        zf.extractall(resolved_dest)
-
-
-def _ensure_chaquopy_target(
-    target_dir: Path,
-    *,
-    target_version: str,
-    maven_base: str,
-) -> Path:
-    try:
-        return _find_libpython_dir(target_dir)
-    except FileNotFoundError:
-        pass
-
-    target_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = target_dir / f"target-{target_version}-arm64-v8a.zip"
-    if not zip_path.is_file() or zip_path.stat().st_size == 0:
-        url = _chaquopy_target_url(target_version, maven_base)
-        tmp_path = zip_path.with_suffix(".zip.part")
-        tmp_path.write_bytes(_http_read(url, timeout=120))
-        tmp_path.replace(zip_path)
-    _safe_extract_zip(zip_path, target_dir)
-    return _find_libpython_dir(target_dir)
-
-
 def _write_pyo3_config(cfg_path: Path, lib_dir: Path, build_python: Path) -> None:
     content = "\n".join(
         [
@@ -233,7 +218,7 @@ def _download_sdist(
     )
     match = pattern.search(html)
     if not match:
-        raise FileNotFoundError(f"Sdist not found for {package_spec} at {page_url}")
+        raise FileNotFoundError(f"Sdist not found for {package_spec} at {_redact_url(page_url)}")
     file_url = urllib.parse.urljoin(page_url, match.group(1))
     filename = file_url.rsplit("/", 1)[-1].split("#", 1)[0]
     dest = sdist_dir / filename
@@ -373,7 +358,7 @@ def main() -> int:
     parser.add_argument(
         "--chaquopy-target-version", default=DEFAULT_CHAQUOPY_TARGET_VERSION
     )
-    parser.add_argument("--chaquopy-maven-base", default=DEFAULT_CHAQUOPY_MAVEN_BASE)
+    parser.add_argument("--chaquopy-maven-base", default=None)
     parser.add_argument("--skip-existing", action="store_true")
     args = parser.parse_args()
 
@@ -398,6 +383,7 @@ def main() -> int:
         args.build_python,
         args.maturin,
     )
+    _verify_build_python_modules(build_python)
     ndk_dir = _find_ndk_dir(args.ndk_dir)
     toolchain_bin, clang_cmd, llvm_ar = _host_ndk_toolchain_paths(ndk_dir)
     if not clang_cmd.is_file():

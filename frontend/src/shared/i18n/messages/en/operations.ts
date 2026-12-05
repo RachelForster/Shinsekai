@@ -194,7 +194,7 @@ export const operationsEnMessages: Record<OperationsMessageKey, string> = {
   "ops.runtime.pcHintActive":
     "Connected to the full desktop backend, using its local GPT-SoVITS, memory store, and character library.",
   "ops.runtime.pcHintIdle":
-    "Connect to a Shinsekai desktop instance on your LAN or VPN to switch to the full backend or cache characters offline.",
+    "Connect to a Shinsekai desktop instance on your LAN or VPN to switch to the full desktop backend.",
   "ops.runtime.pcTokenLabel": "Bridge access token (if authentication is enabled)",
   "ops.runtime.pcTokenPlaceholder": "Leave empty if none",
   "ops.runtime.reuseLlmKey": "Reuse the chat LLM API key",
@@ -213,7 +213,7 @@ export const operationsEnMessages: Record<OperationsMessageKey, string> = {
   "ops.runtime.tabKeys": "API Keys & Voice",
   "ops.runtime.tabRemoteActive": "Desktop linked",
   "ops.runtime.tabRemoteIdle": "Link desktop",
-  "ops.runtime.testAndFetchChars": "Test & fetch characters",
+  "ops.runtime.testAndFetchChars": "Test connection",
   "ops.runtime.testFailed": "Connection test failed",
   "ops.runtime.testLlm": "Test chat connection",
   "ops.runtime.testPassed": "Connection passed",
@@ -227,11 +227,11 @@ export const operationsEnMessages: Record<OperationsMessageKey, string> = {
   "ops.system.chatThemeHelp": "Chat theme applied to the React stage.",
   "ops.system.crossPlatformButton": "Configure API keys / Characters / Desktop link",
   "ops.system.crossPlatformMobile":
-    "Current mode: Mobile standalone (no Python required; link a desktop backend or sync .char packages anytime).",
+    "Running in mobile standalone mode. Connect via P2P remote pairing or LAN direct to use your desktop backend.",
   "ops.system.crossPlatformRemote":
     "Current mode: Connected to full Python desktop backend (you can switch back to standalone anytime).",
   "ops.system.crossPlatformStandalone":
-    "Current mode: Browser standalone (configure API keys, import .char packages, or link a desktop backend).",
+    "Running in standalone mode. Connect via P2P remote pairing or LAN direct to use your desktop backend.",
   "ops.system.crossPlatformTitle": "Runtime mode & cross-device link",
   "ops.system.crossPlatformToy":
     "Current mode: Bilibili Toy browser standalone (local IndexedDB persistence + custom LLM / TTS API keys).",

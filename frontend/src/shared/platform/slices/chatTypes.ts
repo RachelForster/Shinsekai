@@ -387,7 +387,11 @@ export interface ChatSnapshot {
   cgPath?: string;
   chatProcessRunning?: boolean;
   chatRuntimeClosing?: boolean;
+  dialogErrorCode?: string;
+  dialogErrorParams?: Record<string, string | number>;
   dialogHtml?: string;
+  dialogMessageKey?: string;
+  dialogMessageParams?: Record<string, string | number>;
   dialogText: string;
   /** 后端已折叠进该 snapshot 的最新事件 seq，用于重连恢复幂等处理。 */
   eventSeq?: number;
@@ -455,7 +459,11 @@ export type ChatPresentation = Partial<
     | "sprites"
     | "stats"
     | "characterName"
+    | "dialogErrorCode"
+    | "dialogErrorParams"
     | "dialogHtml"
+    | "dialogMessageKey"
+    | "dialogMessageParams"
     | "dialogText"
     | "isSystemDialog"
     | "options"
@@ -468,6 +476,7 @@ export interface ChatCommandResult extends ChatSnapshot {
   clipboardText?: string;
   downloadUrl?: string;
   openedPath?: string;
+  queued?: boolean;
 }
 
 export type ChatTransportState = "connected" | "connecting" | "polling" | "reconnecting";
@@ -560,6 +569,10 @@ export type ChatStageEvent =
       isSystem: boolean;
       fullHtml: string;
       animate?: boolean;
+      messageKey?: string;
+      messageParams?: Record<string, string | number>;
+      errorCode?: string;
+      errorParams?: Record<string, string | number>;
     })
   | (ChatEventBase & { type: "user.display_name.change"; name: string })
   | (ChatEventBase & { type: "history.replace"; entries: ChatHistoryEntry[]; voiceArchiveEnabled?: boolean })

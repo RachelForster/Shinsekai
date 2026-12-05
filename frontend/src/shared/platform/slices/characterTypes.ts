@@ -11,7 +11,10 @@ export type {
   SpriteMouthManifest,
 } from "../../assets/spriteMouth";
 import type { SpriteTransitionMedia as SpriteTransitionAsset } from "../../assets/spriteTransition";
+import type { CharacterVoiceReferencesPlatform, VoiceReference } from "./characterVoiceTypes";
 import type { ImageAutoLabelResult, TaskProgressOptions, TaskSnapshot } from "./taskTypes";
+
+export type * from "./characterVoiceTypes";
 
 export interface RelationNode {
   key: string;
@@ -111,6 +114,7 @@ export interface Character {
   refer_audio_path?: string;
   prompt_text?: string;
   prompt_lang?: string;
+  voice_references?: VoiceReference[];
   speech_speed: number;
   speech_volume: number;
   pronunciation_map: Record<string, string>;
@@ -471,7 +475,7 @@ export interface AvatarRuntimesPlatform {
   install: (format: string, input: AvatarRuntimeImport & { compiled: string }) => Promise<AvatarRuntimeStatus>;
 }
 
-export interface CharactersPlatform {
+export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
   annotateModelPreview?: (
     input: { name: string; avatarType: string; modelPath: string; file: File },
     options?: TaskProgressOptions<{ tags: string }>,

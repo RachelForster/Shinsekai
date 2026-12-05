@@ -23,10 +23,21 @@ export const dialogInteractionHandlers: Pick<StageEventHandlerMap, DialogInterac
       eventSeq: ctx.eventSeq,
       error: undefined,
       ...(event.isSystem && !event.speaker.trim()
-        ? { isSystemDialog: true, systemMessageText: htmlToText(event.fullHtml) }
+        ? {
+            dialogErrorCode: event.errorCode || undefined,
+            dialogErrorParams: event.errorParams,
+            dialogMessageKey: event.messageKey || undefined,
+            dialogMessageParams: event.messageParams,
+            isSystemDialog: true,
+            systemMessageText: htmlToText(event.fullHtml),
+          }
         : {
             characterName: event.speaker,
+            dialogErrorCode: event.errorCode || undefined,
+            dialogErrorParams: event.errorParams,
             dialogHtml: event.fullHtml,
+            dialogMessageKey: event.messageKey || undefined,
+            dialogMessageParams: event.messageParams,
             dialogText: htmlToText(event.fullHtml),
             isSystemDialog: false,
             options: [],

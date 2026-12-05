@@ -1,4 +1,5 @@
 export const platformZhCNMessages = {
+  "error.character_name_required": "角色名称不能为空。",
   "error.chat_already_running": "进程已经在运行中。",
   "error.chat_closing": "聊天会话正在关闭，请稍后再启动。",
   "error.chat_history_missing": "未找到聊天记录（*.json）。请先在主窗口进行过对话。",
@@ -15,6 +16,20 @@ export const platformZhCNMessages = {
   "error.no_valid_characters": "请至少选择一个有效角色。",
   "error.plugin_slot_display_only": "该插件插槽只提供状态展示，没有可执行动作。",
   "error.plugin_slot_invalid_insert_text": "插件返回的输入框插词参数无效。",
+  "error.t2i_api_key_required": "{provider} 图像生成未配置 API Key。",
+  "error.t2i_auth_failed": "{provider} 图像生成鉴权失败（HTTP {status}），请检查 API Key。",
+  "error.t2i_cloud_api_key_required": "云端图像生成需要填写有效的 API Key，或先配置对应的 LLM API Key。",
+  "error.t2i_cloud_base_url_invalid": "云端图像生成 API 地址必须是有效且不含引号的 http(s) URL。",
+  "error.t2i_download_failed": "{provider} 生成图像下载失败，请稍后重试。",
+  "error.t2i_image_too_large": "{provider} 生成的图像超过大小限制（{maxMb} MB）。",
+  "error.t2i_imagen_no_reference": "Imagen 模型不支持参考图，请切换到 Gemini 图像模型。",
+  "error.t2i_invalid_image_url": "{provider} 返回了无效或不安全的图像下载地址。",
+  "error.t2i_invalid_response": "{provider} 图像生成返回了无效响应。",
+  "error.t2i_network_error": "{provider} 图像生成网络请求失败，请检查网络或代理设置。",
+  "error.t2i_no_image_returned": "{provider} 未返回生成图像。",
+  "error.t2i_rate_limited": "{provider} 图像生成请求过于频繁或额度不足，请稍后重试。",
+  "error.t2i_request_failed": "{provider} 图像生成请求失败（状态 {status}）。",
+  "error.t2i_timeout": "{provider} 图像生成请求超时，请稍后重试。",
   "error.vn_export_conversation_not_found": "未找到要导出的对话存档。",
   "error.vn_export_empty_history": "当前没有可导出的对话内容。",
   "error.vn_export_history_changed": "所选历史记录已发生变化，请刷新历史列表后重试。",
@@ -23,6 +38,7 @@ export const platformZhCNMessages = {
   "error.vn_export_no_playable_entries": "所选内容中不包含可游玩的对话或旁白（不能仅选选项行）。",
   "error.vn_export_output_io_failed": "写入视觉小说导出文件失败，请检查目标目录权限或磁盘空间。",
   "error.vn_export_session_changed": "当前聊天会话已切换，请重新打开历史记录后再导出。",
+  "error.voice_folder_required": "请选择或输入语音目录路径。",
   "plat.http.taskCancelled": "任务已取消。",
   "plat.http.taskEmptyResult": "任务完成但没有返回结果。",
   "plat.http.taskFailed": "任务失败。",
@@ -238,6 +254,8 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.textLang": "合成文本语种",
   "plat.standalone.turnFailed": "对话请求失败：{error}",
   "plat.standalone.vfsMissingUpload": "未找到上传资源: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "离线网页模式暂不支持从本地文件夹智能挑选参考语音，请手动上传音频或使用桌面端/后端运行时。",
 } satisfies Record<string, string>;
 
 export type PlatformMessageKey = keyof typeof platformZhCNMessages;

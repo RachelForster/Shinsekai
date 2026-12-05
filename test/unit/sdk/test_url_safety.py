@@ -210,3 +210,78 @@ def test_redirect_validation_blocks_private_hops_before_connecting_and_pins_dns(
         assert socket.getaddrinfo("proxy.example.com", 8080) == _addrinfo("9.9.9.9", 8080)
     assert rebind_calls == 1
     assert socket.getaddrinfo is rebinding_getaddrinfo
+
+
+def test_allowed_schemes_and_cross_origin_redirect_header_stripping(monkeypatch):
+    with pytest.raises(ValueError, match="不支持的"):
+        validate_public_http_url(
+            "http://1.1.1.1/image.png",
+            allowed_schemes=("https",),
+        )
+    cleaned, _ = validate_public_http_url(
+        "https://1.1.1.1/image.png",
+        allowed_schemes=("https",),
+    )
+    assert cleaned == "https://1.1.1.1/image.png"
+
+    dns_map = {
+        "origin.example.com": _addrinfo("1.1.1.1", 443),
+        "cdn.example.com": _addrinfo("8.8.8.8", 443),
+    }
+    sent_headers: list[tuple[str, dict | None]] = []
+
+    def fake_get(self, url, *args, **kwargs):
+        sent_headers.append((url, kwargs.get("headers")))
+        if url == "https://origin.example.com/start":
+            return SimpleNamespace(
+                status_code=302,
+                headers={"Location": "https://origin.example.com/same-origin"},
+                close=lambda: None,
+            )
+        if url == "https://origin.example.com/same-origin":
+            return SimpleNamespace(
+                status_code=302,
+                headers={"Location": "https://cdn.example.com/final.png"},
+                close=lambda: None,
+            )
+        if url == "https://cdn.example.com/downgrade":
+            return SimpleNamespace(
+                status_code=302,
+                headers={"Location": "http://origin.example.com/plain.png"},
+                close=lambda: None,
+            )
+        return SimpleNamespace(status_code=200, headers={}, close=lambda: None)
+
+    monkeypatch.setattr(requests.Session, "get", fake_get)
+
+    with requests.Session() as sess:
+        with open_public_http_stream(
+            sess,
+            "https://origin.example.com/start",
+            allowed_schemes=("https",),
+            headers={"Authorization": "Bearer top-secret", "Accept": "image/png"},
+            resolver=lambda host, port, type=0: dns_map[host],
+        ) as (final_url, _resp):
+            assert final_url == "https://cdn.example.com/final.png"
+
+    assert sent_headers == [
+        (
+            "https://origin.example.com/start",
+            {"Authorization": "Bearer top-secret", "Accept": "image/png"},
+        ),
+        (
+            "https://origin.example.com/same-origin",
+            {"Authorization": "Bearer top-secret", "Accept": "image/png"},
+        ),
+        ("https://cdn.example.com/final.png", {"Accept": "image/png"}),
+    ]
+
+    with pytest.raises(ValueError, match="不支持的"):
+        with requests.Session() as sess:
+            with open_public_http_stream(
+                sess,
+                "https://cdn.example.com/downgrade",
+                allowed_schemes=("https",),
+                resolver=lambda host, port, type=0: dns_map[host],
+            ):
+                pass

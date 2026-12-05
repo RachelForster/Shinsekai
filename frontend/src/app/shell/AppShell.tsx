@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
+import { P2pConnectionBanner } from "../../features/runtime-mode/P2pConnectionBanner";
 import { useI18n, type MessageKey } from "../../shared/i18n";
 import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
 import { MobileTopAppBar } from "./MobileTopAppBar";
@@ -108,6 +109,7 @@ export function AppShell() {
             ))}
           </nav>
         ) : null}
+        <P2pConnectionBanner />
         <Outlet />
       </main>
       {assistantMounted ? (

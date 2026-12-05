@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections import OrderedDict
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Dict, List, MutableSequence, Optional
 
 if TYPE_CHECKING:
@@ -277,9 +278,14 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
     def update_dialog(
         self, name: str, speech: str, color: str, is_system: bool = True,
         voice_id: str = "", dialog_id: str = "", *, animate: bool | None = None,
+        message_key: str = "", message_params: Mapping[str, Any] | None = None,
+        error_code: str = "", error_params: Mapping[str, Any] | None = None,
+        record_history: bool = True,
     ) -> None:
         self._dialog.update_dialog(
-            name, speech, color, is_system, voice_id=voice_id, dialog_id=dialog_id, animate=animate
+            name, speech, color, is_system, voice_id=voice_id, dialog_id=dialog_id,
+            animate=animate, message_key=message_key, message_params=message_params,
+            error_code=error_code, error_params=error_params, record_history=record_history,
         )
 
     def record_user_message(self, text: str) -> None:

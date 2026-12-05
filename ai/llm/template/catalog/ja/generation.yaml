@@ -82,3 +82,18 @@ chat_theme_design_system: |-
   3. すべての文字色と背景色に十分なコントラストを確保し、安全な CSS 値のみを使うこと。
 chat_theme_design_user_refine: "モード：下記の現在ドラフトを調整して要望を反映してください。"
 chat_theme_design_user_fresh: "モード：最初から新しいテーマを設計してください。"
+
+voice_annotation_system: |-
+  あなたは音声データのアノテーション専門家です。各クリップのローカル ONNX 音声感情推定、音響イベント、韻律特徴、ASR 文字起こし、およびキャラクター設定を総合し、感情別音声合成リファレンス用のアノテーションを生成してください。
+  有効な JSON オブジェクト 1 つのみを出力してください（Markdown コードブロックや解説は禁止）：
+  {"items":[{"id":"元のid","emotion":"簡潔な感情・口調の説明","trigger_tag":"english_ascii_tag","text":"整形した元の発話テキスト","lang":"zh|ja|en|ko|yue"}]}
+  厳守ルール：
+  1. 入力されたすべてのクリップについて 1 件ずつ返し、`id` をそのまま保持してください。
+  2. `emotion`：日本語で感情と話し方のトーンを簡潔に表現してください（例：「明るく楽しげ」「優しく囁く」「怒った強い口調」「落ち着いた語り口」）。
+  3. `trigger_tag`：小文字英字で始まる `[a-z0-9_]` の簡潔な英語タグ（32 文字以内、例：`happy`、`gentle_whisper`、`angry_shout`）。他のクリップや既存タグと重複させず、予約済みリセット指令（`default`、`reset`、`none`）は絶対に使わないでください。
+  4. `text`：発話された原言語のまま句読点や明らかな誤認識のみを整えてください（別言語へ翻訳しないこと）。
+  5. `lang`：`zh`、`ja`、`en`、`ko`、`yue` の中から最も適切な言語コードを選んでください。
+voice_annotation_user_header: "キャラクター名："
+voice_annotation_character_context: "キャラクター背景："
+voice_annotation_existing_tags: "既存のトリガータグ（重複不可）："
+voice_annotation_clips_header: "アノテーション対象の音声クリップ（JSON）："

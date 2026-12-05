@@ -132,10 +132,75 @@ describe("ComfyUI setup", () => {
     render(<Setup extras={{ auto_start: false }} workPath="D:/old portable" />);
     expect(screen.getByRole("checkbox", { name: /自动启动官方/ })).not.toBeChecked();
     expect(screen.queryByLabelText("官方便携版根目录")).not.toBeInTheDocument();
+    expect(screen.queryByText("启动参数")).not.toBeInTheDocument();
     expect(screen.queryByText("backend auto start")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("combobox", { name: "T2I 服务商" }));
     fireEvent.click(screen.getByRole("option", { name: "Stable Diffusion" }));
     expect(screen.queryByRole("checkbox", { name: /自动启动官方/ })).not.toBeInTheDocument();
     expect(screen.queryByText("首次连接指引（含秋叶整合包）")).not.toBeInTheDocument();
+  });
+
+  it("supports cloud T2I mode with direct primary fields, LLM key reuse hint, and custom mode switch", () => {
+    function CloudSetup() {
+      const [draft, setDraft] = useState<ApiConfig>({
+        ...sampleConfig.api_config,
+        llm_api_key: { ChatGPT: "sk-shared-llm" },
+        t2i_provider: "comfyui",
+      });
+      const catalog = sampleConfig.adapter_catalog?.t2i ?? [];
+      const currentSchema = catalog.find((item) => item.value === draft.t2i_provider)?.schema ?? {};
+      const providerOptions = catalog.map((item) => ({
+        label: item.label,
+        value: item.value,
+      }));
+      const currentExtras = draft.t2i_extra_configs[draft.t2i_provider] ?? {};
+
+      return (
+        <I18nProvider language="zh_CN">
+          <T2iSetupSection
+            disabled={false}
+            draft={draft}
+            errors={{}}
+            extraSchema={currentSchema}
+            extraValues={currentExtras}
+            onAdapterExtraChange={(key, value) =>
+              setDraft((previous) => ({
+                ...previous,
+                t2i_extra_configs: {
+                  ...previous.t2i_extra_configs,
+                  [previous.t2i_provider]: {
+                    ...(previous.t2i_extra_configs[previous.t2i_provider] ?? {}),
+                    [key]: value,
+                  },
+                },
+              }))
+            }
+            onChange={setDraft}
+            providerOptions={providerOptions}
+          />
+        </I18nProvider>
+      );
+    }
+
+    render(<CloudSetup />);
+    fireEvent.click(screen.getByRole("radio", { name: /云端服务/ }));
+
+    expect(screen.getByRole("radio", { name: /云端服务/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByLabelText("ComfyUI API 地址")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("API 工作流 JSON")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("API Key")).toBeVisible();
+    expect(screen.getByLabelText("API Base URL")).toBeVisible();
+    expect(screen.getByLabelText("生图模型")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("ChatGPT");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "T2I 服务商" }));
+    expect(screen.queryByRole("option", { name: "ComfyUI" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "MiniMax Image" }));
+    expect(screen.getByRole("status")).toHaveTextContent("填写 API Key");
+
+    fireEvent.click(screen.getByRole("radio", { name: /自定义/ }));
+    expect(screen.getByRole("radio", { name: /自定义/ })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("combobox", { name: "T2I 服务商" }));
+    expect(screen.getByRole("option", { name: "ComfyUI" })).toBeInTheDocument();
   });
 });

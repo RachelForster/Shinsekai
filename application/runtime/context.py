@@ -8,10 +8,11 @@ from __future__ import annotations
 import json
 import secrets
 import threading
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator, List, Optional
+from typing import Any, List, Optional
 
 from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
@@ -169,6 +170,11 @@ def emit_presentation_message(
     effect: str = "",
     transition: str = "",
     motion: str = "",
+    message_key: str = "",
+    message_params: Mapping[str, Any] | None = None,
+    error_code: str = "",
+    error_params: Mapping[str, Any] | None = None,
+    record_history: bool = True,
 ) -> None:
     """Emit one presentation-ready dialog media message."""
     from sdk.messages import PresentationMessage
@@ -184,6 +190,11 @@ def emit_presentation_message(
         effect=effect,
         transition=transition,
         motion=motion,
+        message_key=str(message_key or ""),
+        message_params=dict(message_params or {}),
+        error_code=str(error_code or ""),
+        error_params=dict(error_params or {}),
+        record_history=bool(record_history),
     )
     rt.presentation_queue.put(out)
 

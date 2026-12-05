@@ -180,7 +180,15 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "cosyvoice",
         "fish-audio-s2-pro",
     )
-    assert t2i_reg.keys() == ("comfyui", "stable diffusion")
+    assert t2i_reg.keys() == (
+        "comfyui",
+        "stable diffusion",
+        "openai",
+        "gemini",
+        "siliconflow",
+        "doubao",
+        "minimax",
+    )
     assert asr_reg.keys() == ("sherpa_onnx", "vosk")
     assert vision_reg.keys() == (
         "chatgpt",

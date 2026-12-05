@@ -304,7 +304,7 @@ export const chatZhCNMessages = {
   "chat.toolbar.tokens": "Token 消耗",
   "chat.toolbar.tools": "聊天工具",
   "chat.toolbar.unlockActions": "解锁聊天操作",
-  "chat.toolbar.runtimeMode": "AI / 语音与跨端配置",
+  "chat.toolbar.runtimeMode": "连接电脑端",
   "chat.toolbar.backToWorkspace": "返回工作台 / 角色管理",
   "chat.theme.active": "当前使用",
   "chat.theme.apply": "应用",
@@ -396,6 +396,9 @@ export const chatZhCNMessages = {
   "chat.cg.saveFailed": "保存 CG 失败",
   "chat.cg.exit": "退出",
   "chat.cg.exitLabel": "退出 CG",
+  "chat.cg.generateFailed": "CG 生成失败，请检查图像生成设置或网络状态后重试。",
+  "chat.cg.generateFailedDetail": "CG 生成失败：{detail}",
+  "chat.cg.unavailable": "图像生成（T2I）未就绪，已跳过本次 CG 生成，请检查 API 设置。",
   ...chatThemeCustomizerZhCNMessages,
   ...chatVnExportZhCNMessages,
 } satisfies Record<string, string>;

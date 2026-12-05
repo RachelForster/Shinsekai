@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional release tag (e.g. v2.7.0-rc.1 or v2.7.0). Leave empty for build-only artifact."
+        description: "Optional existing release tag with Android support (e.g. v2.8.0-rc.1 or v2.8.0). Leave empty for build-only artifact."
         required: false
         default: ""
         type: string
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve and checkout target ref
+      - name: Resolve target ref
         id: target
         shell: bash
         env:
@@ -64,23 +64,33 @@ jobs:
               echo "Invalid release tag: ${TAG_TRIMMED}" >&2
               exit 1
             fi
-            if ! git fetch --no-tags --depth=1 origin "refs/tags/${TAG_TRIMMED}:refs/tags/${TAG_TRIMMED}"; then
+            if ! git fetch --no-tags --depth=1 origin "+refs/tags/${TAG_TRIMMED}:refs/tags/${TAG_TRIMMED}"; then
               echo "Target release tag refs/tags/${TAG_TRIMMED} does not exist on origin." >&2
               exit 1
             fi
             TARGET_SHA="$(git rev-parse "refs/tags/${TAG_TRIMMED}^{commit}")"
-            git checkout --detach "${TARGET_SHA}"
             CHECKOUT_REF="refs/tags/${TAG_TRIMMED}"
+            SOURCE_ROOT="${RUNNER_TEMP}/android-target-source"
+            NEEDS_WORKTREE_CLEANUP="true"
+            git worktree remove --force "${SOURCE_ROOT}" 2>/dev/null || rm -rf "${SOURCE_ROOT}"
+            git worktree prune || true
+            git worktree add --detach "${SOURCE_ROOT}" "${TARGET_SHA}"
           elif [[ "${EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/tags/* ]]; then
             TARGET_SHA="$(git rev-parse HEAD)"
             CHECKOUT_REF="${GITHUB_REF}"
+            SOURCE_ROOT="$(pwd)"
+            NEEDS_WORKTREE_CLEANUP="false"
           else
             TARGET_SHA="$(git rev-parse HEAD)"
             CHECKOUT_REF="${TARGET_SHA}"
+            SOURCE_ROOT="$(pwd)"
+            NEEDS_WORKTREE_CLEANUP="false"
           fi
           {
             echo "checkout_ref=${CHECKOUT_REF}"
             echo "target_sha=${TARGET_SHA}"
+            echo "source_root=${SOURCE_ROOT}"
+            echo "needs_worktree_cleanup=${NEEDS_WORKTREE_CLEANUP}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Resolve Android release plan
@@ -93,11 +103,25 @@ jobs:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
           INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          TARGET_SOURCE_ROOT: ${{ steps.target.outputs.source_root }}
+          TARGET_SHA: ${{ steps.target.outputs.target_sha }}
           HAS_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
           HAS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
           HAS_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
           HAS_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
-        run: python3 scripts/android/plan_release.py
+        run: |
+          python3 scripts/android/plan_release.py \
+            --source-root "${TARGET_SOURCE_ROOT}" \
+            --target-sha "${TARGET_SHA}"
+
+      - name: Clean up temporary target worktree
+        if: always() && steps.target.outputs.needs_worktree_cleanup == 'true'
+        shell: bash
+        env:
+          TARGET_SOURCE_ROOT: ${{ steps.target.outputs.source_root }}
+        run: |
+          git worktree remove --force "${TARGET_SOURCE_ROOT}" 2>/dev/null || rm -rf "${TARGET_SOURCE_ROOT}"
+          git worktree prune || true
 
   build:
     needs: plan
@@ -193,7 +217,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           python3 -m pip install --upgrade pip -q
-          python3 -m pip install "maturin>=1.7,<2" -q
+          python3 -m pip install "maturin>=1.9.4,<2" "typing-extensions>=4.6.0,!=4.7.0" -q
           python3 scripts/build_android_wheels.py \
             --build-python "$CHAQUOPY_BUILD_PYTHON" \
             --maturin "$(command -v maturin)" \

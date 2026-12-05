@@ -33,7 +33,6 @@ export interface SystemSettingsPageContext {
   draft: SystemConfig;
   errors: SchemaErrorMap<SystemConfig>;
   openChatThemes: () => void;
-  openRuntimeModeDialog: () => void;
   runDetectNetworkProxy: () => void;
   savePending: boolean;
   selectedThemeId: string;

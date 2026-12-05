@@ -4,6 +4,7 @@ import {
   llmDefaultBaseUrls,
   llmProviderOptions,
 } from "../../entities/config/schema";
+import { withCurrentOption } from "../../entities/config/providerOptions";
 import type {
   AdapterCatalog,
   AdapterExtraFieldSchema,
@@ -17,13 +18,20 @@ import { formatLlmProviderLabel, translateRuntimeMessage, type TranslateFn } fro
 import { perceptionModelSettings } from "../../shared/platform/perceptionModel";
 import type { LlmModelOption, TaskSnapshot } from "../../shared/platform/types";
 import {
+  DEFAULT_CLOUD_T2I_PROVIDER,
   DEFAULT_T2I_API_URL,
   DEFAULT_T2I_OUTPUT_NODE_ID,
   DEFAULT_T2I_PROMPT_NODE_ID,
   DEFAULT_T2I_PROVIDER,
   applyT2iSetupMode,
+  effectiveCloudT2iApiKey,
   inferT2iSetupMode,
+  isCloudT2iProvider,
   isT2iReadyForSprites,
+  resolveT2iExtraConfig,
+  splitCloudT2iSchema,
+  t2iInheritedLlmProvider,
+  t2iProviderSelectOptions,
   type T2iSetupMode,
 } from "./t2iSetupUtils";
 import {
@@ -93,13 +101,7 @@ export const asrComputeOptions = [
   { label: "float32", value: "float32" },
 ] as const;
 
-export function withCurrentOption(options: Array<{ label: string; value: string }>, currentValue: string) {
-  const cleanValue = String(currentValue || "").trim();
-  if (!cleanValue || options.some((option) => option.value === cleanValue)) {
-    return options;
-  }
-  return [...options, { label: cleanValue, value: cleanValue }];
-}
+export { withCurrentOption };
 
 export function normalizeUiLanguage(language: string): UiLanguage {
   return language === "en" || language === "ja" ? language : "zh_CN";
@@ -176,18 +178,14 @@ export function catalogOptions(
   }));
 }
 
-export function t2iProviderSelectOptions(catalog: AdapterCatalog | undefined, currentValue: string) {
-  return withCurrentOption(
-    catalogOptions(catalog?.t2i, [
-      { label: "ComfyUI", value: DEFAULT_T2I_PROVIDER },
-      { label: "Stable Diffusion", value: "stable diffusion" },
-    ]),
-    currentValue,
-  );
-}
-
 export function adapterSchema(options: AdapterOption[] | undefined, value: string) {
-  return options?.find((option) => option.value === value)?.schema ?? {};
+  const clean = String(value || "").trim();
+  const exact = options?.find((option) => option.value === clean);
+  if (exact) {
+    return exact.schema ?? {};
+  }
+  const lowered = clean.toLowerCase();
+  return options?.find((option) => option.value.trim().toLowerCase() === lowered)?.schema ?? {};
 }
 
 export function apiSchemaWithAdapterOptions(
@@ -212,17 +210,7 @@ export function apiSchemaWithAdapterOptions(
     ),
     draft?.tts_provider ?? "",
   );
-  const t2iOptions = withCurrentOption(
-    catalogOptions(
-      catalog?.t2i,
-      [
-        { label: "ComfyUI", value: "comfyui" },
-        { label: "Stable Diffusion", value: "stable diffusion" },
-      ],
-      t,
-    ),
-    draft?.t2i_provider ?? "",
-  );
+  const t2iOptions = t2iProviderSelectOptions(catalog, draft?.t2i_provider ?? "", t);
 
   return apiConfigFormSchema
     .map((group) => ({
@@ -471,6 +459,7 @@ export function hasAdapterSchema(schema: Record<string, AdapterExtraFieldSchema>
 }
 
 export {
+  DEFAULT_CLOUD_T2I_PROVIDER,
   DEFAULT_T2I_API_URL,
   DEFAULT_T2I_OUTPUT_NODE_ID,
   DEFAULT_T2I_PROMPT_NODE_ID,
@@ -483,13 +472,19 @@ export {
   applyT2iSetupMode,
   applyTtsProviderDefaults,
   defaultTtsServerUrl,
+  effectiveCloudT2iApiKey,
   inferT2iSetupMode,
+  isCloudT2iProvider,
   isT2iReadyForSprites,
   llmDefaultBaseUrls,
   llmProviderOptions,
   normalizeTtsProvider,
   requiresTtsServerConfig,
   requiresTtsWorkPath,
+  resolveT2iExtraConfig,
+  splitCloudT2iSchema,
+  t2iInheritedLlmProvider,
+  t2iProviderSelectOptions,
   ttsServerUrlOrDefault,
   type T2iSetupMode,
 };

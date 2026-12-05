@@ -1,15 +1,19 @@
-import { useOptionalI18n, type MessageKey, type TranslateFn } from "../i18n";
+import { isMessageKey, useOptionalI18n, type MessageKey, type MessageValues, type TranslateFn } from "../i18n";
 import "./TaskProgress.css";
 
 interface TaskProgressSnapshot {
   completedItems?: number;
   dependencyInstallStatus?: string;
+  errorCode?: string;
+  errorParams?: Record<string, string | number>;
   errorUserMessage?: string;
   fallbackAllowed?: boolean;
   installSource?: string;
   installSourceLabel?: string;
   logs?: readonly string[];
   message?: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   notice?: string;
   noticeKind?: "error" | "info" | "warning";
   packageSha256?: string;
@@ -19,6 +23,8 @@ interface TaskProgressSnapshot {
   phase: string;
   progress?: number | null;
   status: string;
+  titleKey?: string;
+  titleParams?: Record<string, string | number>;
   totalItems?: number;
 }
 
@@ -117,6 +123,32 @@ function compactSha(value: string | undefined) {
   return sha.length > 16 ? `${sha.slice(0, 12)}...` : sha;
 }
 
+function sanitizeMessageParams(params?: Record<string, unknown>): MessageValues | undefined {
+  if (!params) {
+    return undefined;
+  }
+  const safe: MessageValues = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string" || typeof value === "number") {
+      safe[key] = value;
+    }
+  }
+  return Object.keys(safe).length > 0 ? safe : undefined;
+}
+
+export function resolveTaskMessage(
+  key: string | undefined,
+  params: Record<string, unknown> | undefined,
+  fallback: string | undefined,
+  t: TranslateFn,
+) {
+  const trimmed = key?.trim();
+  if (trimmed && isMessageKey(trimmed)) {
+    return t(trimmed, sanitizeMessageParams(params));
+  }
+  return fallback;
+}
+
 export function TaskProgress({ compact = false, labels, logLimit = 6, task }: TaskProgressProps) {
   const { t } = useOptionalI18n();
 
@@ -134,7 +166,13 @@ export function TaskProgress({ compact = false, labels, logLimit = 6, task }: Ta
   const noticeKind = task.noticeKind || (task.status === "failed" ? "error" : "info");
   const phaseKey = phaseLabelKeys[task.phase];
   const displayPhase = labels?.phase ?? (phaseKey ? t(phaseKey) : task.phase);
-  const message = labels?.message ?? task.message ?? labels?.status ?? task.status;
+  const resolvedMessage =
+    resolveTaskMessage(task.messageKey, task.messageParams, undefined, t) ??
+    (task.status === "failed" && task.errorCode
+      ? resolveTaskMessage(`error.${task.errorCode}`, task.errorParams, undefined, t)
+      : undefined) ??
+    task.message;
+  const message = labels?.message ?? resolvedMessage ?? labels?.status ?? task.status;
   const showMessage = message !== notice && message !== displayPhase;
   const sourceLabel = task.installSourceLabel || statusLabel(task.installSource, installSourceLabelKeys, t);
   const packageLabel = statusLabel(task.packageStatus, packageStatusLabelKeys, t);

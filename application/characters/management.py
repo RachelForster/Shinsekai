@@ -50,6 +50,11 @@ from .validation import (
     validate_reference_audio,
     validate_sprite_voice_duration,
 )
+from .voice_references import (
+    delete_voice_references,
+    update_voice_references,
+    upload_voice_references,
+)
 
 _CatalogCharacterTarget = CatalogCharacterTarget
 
@@ -73,6 +78,9 @@ class CharacterOperation(str, Enum):
     DELETE_SPRITE_VOICE = "delete-sprite-voice"
     SAVE_SPRITE_GROUPS = "save-sprite-groups"
     AUTO_GROUP_SPRITES = "auto-group-sprites"
+    UPLOAD_VOICE_REFERENCES = "upload-voice-references"
+    UPDATE_VOICE_REFERENCES = "update-voice-references"
+    DELETE_VOICE_REFERENCES = "delete-voice-references"
     IMPORT = "import"
     EXPORT = "export"
 
@@ -146,6 +154,9 @@ class CharacterUseCase:
             CharacterOperation.DELETE_SPRITE_VOICE: lambda body: delete_sprite_voice(self, body),
             CharacterOperation.SAVE_SPRITE_GROUPS: lambda body: save_sprite_groups(self, body),
             CharacterOperation.AUTO_GROUP_SPRITES: lambda body: auto_group_sprites(self, body),
+            CharacterOperation.UPLOAD_VOICE_REFERENCES: lambda body: upload_voice_references(self, body),
+            CharacterOperation.UPDATE_VOICE_REFERENCES: lambda body: update_voice_references(self, body),
+            CharacterOperation.DELETE_VOICE_REFERENCES: lambda body: delete_voice_references(self, body),
             CharacterOperation.IMPORT: lambda body: import_character_packages(self, body),
             CharacterOperation.EXPORT: lambda body: export_character_package_asset(self, body),
         }

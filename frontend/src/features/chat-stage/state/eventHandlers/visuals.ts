@@ -141,14 +141,27 @@ export const visualHandlers: Pick<StageEventHandlerMap, VisualEventType> = {
     eventSeq: event.seq,
     playerPortrait: { characterName: event.characterName, url: event.url, crop: event.crop },
   }),
-  "presentation.restore": (state, event) =>
-    withResolvedLayers({
+  "presentation.restore": (state, event) => {
+    const resetsDialog =
+      "dialogHtml" in event.presentation ||
+      "dialogText" in event.presentation ||
+      "systemMessageText" in event.presentation;
+    return withResolvedLayers({
       ...state,
       ...event.presentation,
+      ...(resetsDialog
+        ? {
+            dialogErrorCode: event.presentation.dialogErrorCode,
+            dialogErrorParams: event.presentation.dialogErrorParams,
+            dialogMessageKey: event.presentation.dialogMessageKey,
+            dialogMessageParams: event.presentation.dialogMessageParams,
+          }
+        : {}),
       eventSeq: event.seq,
       replaySelectedIndex: null,
       sprites: event.presentation.sprites
         ? normalizeChatStageSprites(event.presentation.sprites.map((sprite) => ({ ...sprite, applyMode: "restore" })))
         : state.sprites,
-    }),
+    });
+  },
 };

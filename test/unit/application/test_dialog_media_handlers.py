@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from sdk.exception.types import AppError
 from sdk.messages import LLMDialogMessage
 from application.chat.presentation.handlers.registry import DialogMediaDispatcher
 from application.chat.presentation.handlers.dialog_media import (
@@ -57,6 +58,64 @@ class TestSpecializedHandlers:
         handlers = list(get_dialog_media_handlers())
         assert len(handlers) > 0
         assert isinstance(handlers[-1], CharacterMediaHandler)
+
+    def test_cg_handler_emits_localized_notice_when_t2i_unavailable(self, mock_app_runtime):
+        runtime = mock_app_runtime
+        runtime.t2i_manager = None
+
+        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+
+        output = runtime.presentation_queue.get_nowait()
+        assert output.name == "SYSTEM"
+        assert output.is_system_message is True
+        assert output.audio_path == ""
+        assert output.text
+        assert output.message_key == "chat.cg.unavailable"
+        assert output.record_history is False
+        runtime.ui_update_manager.hide_busy_bar.assert_called_once()
+
+    def test_cg_handler_emits_localized_error_notice_and_redacts_secrets(self, mock_app_runtime):
+        runtime = mock_app_runtime
+        runtime.t2i_manager = MagicMock()
+        runtime.t2i_manager.t2i.side_effect = AppError(
+            "t2i_auth_failed",
+            params={"provider": "OpenAI", "status": 401},
+            fallback_message="OpenAI T2I authentication failed (HTTP 401).",
+            http_status=502,
+        )
+
+        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+
+        output = runtime.presentation_queue.get_nowait()
+        assert output.name == "SYSTEM"
+        assert output.is_system_message is True
+        assert output.audio_path == ""
+        assert output.message_key == "chat.cg.generateFailedDetail"
+        assert output.error_code == "t2i_auth_failed"
+        assert output.error_params == {"provider": "OpenAI", "status": 401}
+        assert output.record_history is False
+        assert "OpenAI" in output.text
+        assert "401" in output.text
+        runtime.ui_update_manager.hide_busy_bar.assert_called_once()
+
+        # Unstructured error never embeds raw exception details in user UI
+        runtime.t2i_manager.t2i.side_effect = RuntimeError("Bearer sk-secret-value-12345")
+        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+        unstructured_output = runtime.presentation_queue.get_nowait()
+        assert unstructured_output.name == "SYSTEM"
+        assert unstructured_output.message_key == "chat.cg.generateFailed"
+        assert unstructured_output.error_code == ""
+        assert unstructured_output.record_history is False
+        assert "sk-secret-value-12345" not in unstructured_output.text
+
+        # Empty CG result also emits structured failure key without recording history
+        runtime.t2i_manager.t2i.side_effect = None
+        runtime.t2i_manager.t2i.return_value = ""
+        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+        empty_output = runtime.presentation_queue.get_nowait()
+        assert empty_output.name == "SYSTEM"
+        assert empty_output.message_key == "chat.cg.generateFailed"
+        assert empty_output.record_history is False
 
 
 class TestDialogMediaDispatcher:

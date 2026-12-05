@@ -28,6 +28,7 @@ describe("character editor utilities", () => {
       sprite_prefix: "char_1",
       sprite_scale: 1,
       sprites: [],
+      voice_references: [],
     });
     expect(CHARACTER_RESOURCES_URL).toBe("https://shinsekai.end0rph1n.icu/resources");
   });

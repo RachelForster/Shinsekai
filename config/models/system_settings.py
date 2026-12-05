@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from config.feature_flags import FeatureFlagConfigManager
 from config.models.common import DefaultIfNone
+from config.models.remote_access import RemoteAccessConfig
 from config.network_proxy import normalize_proxy_url
 
 
@@ -203,6 +204,10 @@ class SystemConfig(BaseModel):
     music_cover_rvc_protect: DefaultIfNone[float] = Field(
         default=0.33,
         description="清辅音保护 protect",
+    )
+    remote_access: DefaultIfNone[RemoteAccessConfig] = Field(
+        default_factory=RemoteAccessConfig,
+        description="P2P remote mobile access settings",
     )
 
     @model_validator(mode="before")

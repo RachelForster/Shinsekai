@@ -20,6 +20,7 @@ import {
   createMusicCoverPreviewPlatform,
   createRuntimePreviewPlatform,
 } from "../slices/configPreviewPlatform";
+import { createRemotePreviewPlatform } from "../slices/remotePreviewPlatform";
 import {
   createBackgroundsPreviewPlatform,
   createEffectsPreviewPlatform,
@@ -56,6 +57,7 @@ import { buildStandaloneAdapterCatalog, resolveLlmAdapter } from "./ai/adapters/
 import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
+import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
 import { createStandaloneTemplateTranslator } from "./ai/standaloneTemplateLocales";
 import { generateStandaloneChatTheme } from "./ai/chatThemeGenerator";
@@ -1436,6 +1438,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     ),
     tasks: createTasksPreviewPlatform(),
     tools: createToolsPreviewPlatform(),
+    remote: createRemotePreviewPlatform(),
     files: {
       ...baseFiles,
       stageUploads: (files) => stageUploadedFiles(files, "uploads"),
@@ -1642,6 +1645,15 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await persistAppConfig();
         return res;
       },
+      ...createStandaloneCharacterVoiceReferences({
+        baseCharacters,
+        ensureInitialized,
+        getCharacters: () => ctx.config.characters,
+        persistAppConfig,
+        relocatePathsList,
+        sanitizeVfsFileName,
+        tr,
+      }),
       async import(items) {
         await ensureInitialized();
         const importedAll: Character[] = [];

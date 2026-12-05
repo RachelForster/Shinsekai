@@ -7,9 +7,11 @@ import type { PerceptionPlatform } from "./slices/perceptionTypes";
 import type { McpPlatform, PluginsPlatform } from "./slices/pluginTypes";
 import type { NovelPlatform } from "./slices/novelTypes";
 import type { FilesPlatform, LogsPlatform, RuntimePlatform, TasksPlatform } from "./slices/taskTypes";
+import type { RemotePlatform } from "./slices/remoteTypes";
 import type { BackgroundsPlatform, EffectsPlatform, TemplatesPlatform, ToolsPlatform } from "./slices/workspaceTypes";
 
 export type * from "./slices/storyTypes";
+export type * from "./slices/remoteTypes";
 export type * from "./slices/novelTypes";
 export type * from "./slices/behaviorTypes";
 export type * from "./slices/taskTypes";
@@ -44,4 +46,5 @@ export interface ShinsekaiPlatform {
   tasks: TasksPlatform;
   templates: TemplatesPlatform;
   tools: ToolsPlatform;
+  remote: RemotePlatform;
 }

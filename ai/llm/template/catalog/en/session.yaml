@@ -123,3 +123,18 @@ tts_style_voice_instruct_xml: |-
   Natural-language voice instruction: You may add an optional `voice_instruct="..."` attribute on `<say>` with a short phrase describing tone, emotion, or pacing (e.g. `voice_instruct="soft teasing whisper"`). Do not repeat the spoken text; omit when delivery is neutral.
 tts_style_voice_instruct_custom: |-
   Natural-language voice instruction: When supported by the active format, you may provide an optional `voice_instruct` field describing tone, emotion, or pacing on character lines; omit when neutral.
+voice_refs_header: 'Character emotion/tone reference voice tags (switch reference voice per sentence or mid-sentence):'
+voice_refs_forbidden_speakers: 'Characters without reference voice groups (NEVER output any curly-brace tags for them): '
+voice_refs_rule: |-
+  Inline tone-tag rules:
+  1. ONLY characters explicitly listed above have curly-brace tags, and each character may ONLY use tags listed under their own name;
+  2. Any speaker NOT listed above (including characters without reference voice groups, unbound NPCs/bystanders, and narrator NARR) must NEVER output any `{{...}}` tags;
+  3. Only when a listed speaker's tone shifts, insert their curly-brace tag (e.g. {example_token}) at the start of a sentence or mid-sentence after a natural pause to switch the TTS reference voice for following speech until another tag or {reset_token} appears; omit tags when neutral to fall back to the default reference voice. Never invent unlisted tags or overuse them.
+voice_refs_channel_monolingual: |-
+  Placement: Put curly-brace tags on a listed speaker's line inside `speech` at sentence start or mid-sentence after a pause (e.g. "I almost said no, {example_token}but sure!"); the UI and history automatically strip curly-brace tags from display.
+voice_refs_channel_json: |-
+  Placement (bilingual JSON): Put curly-brace tags on a listed speaker's item inside `translate` at sentence start or mid-sentence (e.g. "I almost said no, {example_token}but sure!"), keeping `speech` clean; if `translate` is omitted on a line, put it in `speech` (tags are stripped from display).
+voice_refs_channel_xml: |-
+  Placement (bilingual XML): Put curly-brace tags on a listed speaker's `<say>` inside `<tr>...</tr>` at sentence start or mid-sentence (e.g. `{example_token}...`), keeping `<say>` clean; if `<tr>` is omitted, put it in `<say>` (tags are stripped from display).
+voice_refs_channel_custom: |-
+  Placement: When using a TTS/translate channel (`translate`), place curly-brace tags for listed speakers at sentence start or mid-sentence in `translate` (e.g. `{example_token}...`); otherwise place them in the dialogue text (tags are stripped from display).

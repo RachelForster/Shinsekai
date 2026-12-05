@@ -13,6 +13,11 @@ from application.model_providers.catalog import (
 from application.runtime.state import BridgeState, _jsonify
 from config.llm_defaults import llm_provider_requires_api_key, resolve_llm_base_url
 from config.perception import default_perception_python_path
+from config.t2i_defaults import (
+    is_cloud_t2i_provider,
+    resolve_cloud_t2i_api_key,
+    resolve_cloud_t2i_base_url,
+)
 from config.tts_provider_config import (
     default_tts_work_path,
     installed_tts_bundle_paths,
@@ -30,6 +35,7 @@ from config.vision_defaults import (
     vision_provider_requires_api_key,
 )
 from .i18n_helpers import bridge_error
+from sdk.exception.types import AppError
 from .llm_discovery import (  # noqa: F401
     LlmModelDiscoveryConnectionError,
     LlmModelDiscoveryHttpError,
@@ -182,6 +188,30 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
             raise bridge_error(ValueError, state, "vision_fields_required")
         if _contains_quotes(vision_base_url) or not is_http_url(vision_base_url):
             raise bridge_error(ValueError, state, "vision_base_url_invalid")
+
+    t2i_provider = _normalize_t2i_provider(getattr(config, "t2i_provider", ""))
+    if is_cloud_t2i_provider(t2i_provider):
+        t2i_api_key = resolve_cloud_t2i_api_key(config, t2i_provider)
+        t2i_base_url = resolve_cloud_t2i_base_url(config, t2i_provider)
+        if not t2i_api_key:
+            raise AppError(
+                "t2i_cloud_api_key_required",
+                fallback_message=(
+                    "Cloud image generation requires an API key "
+                    "(or a matching configured LLM API key)."
+                ),
+                http_status=400,
+            )
+        if t2i_base_url and (
+            _contains_quotes(t2i_base_url) or not is_http_url(t2i_base_url)
+        ):
+            raise AppError(
+                "t2i_cloud_base_url_invalid",
+                fallback_message=(
+                    "Cloud image generation base URL must be a valid http(s) URL without quotes."
+                ),
+                http_status=400,
+            )
 
     tts_provider = normalize_tts_provider(config.tts_provider)
     if not uses_shared_tts_server_config(tts_provider):

@@ -7,7 +7,6 @@ dialog media worker 用 LLM dialog 处理器（见 handler_registry.MessageHandl
 from __future__ import annotations
 
 from collections.abc import Callable
-import traceback
 from typing import Any, List
 
 from application.chat.dialog_media import (
@@ -29,6 +28,7 @@ from application.chat.presentation.handlers.character_media import (
 from application.runtime.context import emit_presentation_message, get_app_runtime
 from core.media.asset_tags import tag_contents
 from core.messaging.dialog_tokens import (
+    NARR_ALIASES,
     match_bgm_name,
     match_cg_name,
     match_cot_dialog,
@@ -38,8 +38,14 @@ from core.messaging.dialog_tokens import (
 )
 from core.messaging.stage_effects import normalize_scene_transition
 from i18n import tr as tr_i18n
+from sdk.exception.types import AppError
 from sdk.handlers import MessageHandler
+from sdk.host.voice_tags import strip_voice_tone_tags
+from sdk.logging import get_logger
+from sdk.logging.redaction import redact_text
 from sdk.messages import LLMDialogMessage
+
+logger = get_logger(__name__)
 
 
 class ChainOfThoughtMediaHandler(MessageHandler):
@@ -113,10 +119,16 @@ class SystemDialogMediaHandler(MessageHandler):
         return match_system_dialog(_cc(), msg.name)
 
     def handle(self, msg: LLMDialogMessage) -> None:
-        disp_name = _cc().convert(normalize_character_name(msg.name))
+        normalized = normalize_character_name(msg.name)
+        disp_name = _cc().convert(normalized)
+        text = (
+            strip_voice_tone_tags(msg.text or "")
+            if normalized in NARR_ALIASES
+            else msg.text
+        )
         emit_presentation_message(
             disp_name,
-            msg.text,
+            text,
             str(msg.asset_id),
             "",
             is_system_message=True,
@@ -182,15 +194,85 @@ class CgMediaHandler(MessageHandler):
     def handle(self, msg: LLMDialogMessage) -> None:
         _post_media_busy(tr_i18n("desktop.tts_busy_cg"))
         try:
-            cg_path = get_app_runtime().t2i_manager.t2i(
-                prompt=msg.text, prompt_processor=None
-            )
+            t2i_manager = getattr(get_app_runtime(), "t2i_manager", None)
+            if t2i_manager is None:
+                logger.warning(
+                    "CG generation skipped: T2I manager unavailable",
+                    extra={"event": "cg.unavailable"},
+                )
+                emit_presentation_message(
+                    "SYSTEM",
+                    "Image generation (T2I) is unavailable. Check your API settings; skipped CG generation.",
+                    "-1",
+                    "",
+                    is_system_message=True,
+                    message_key="chat.cg.unavailable",
+                    record_history=False,
+                )
+                return
+            cg_path = t2i_manager.t2i(prompt=msg.text, prompt_processor=None)
+            if not cg_path:
+                logger.warning(
+                    "CG generation returned no image path",
+                    extra={"event": "cg.empty_result"},
+                )
+                emit_presentation_message(
+                    "SYSTEM",
+                    "Failed to generate CG. Check your T2I settings and network connection.",
+                    "-1",
+                    "",
+                    is_system_message=True,
+                    message_key="chat.cg.generateFailed",
+                    record_history=False,
+                )
+                return
             emit_presentation_message(
                 msg.name, msg.text, "-1", cg_path, is_system_message=True
             )
-        except Exception as e:
-            print(f"生成CG失败，{e}")
-            traceback.print_exc()
+        except Exception as exc:
+            if isinstance(exc, AppError):
+                logger.warning(
+                    "CG generation failed",
+                    extra={
+                        "event": "cg.generate_failed",
+                        "error_code": exc.error_code,
+                    },
+                )
+                fallback_detail = redact_text(str(exc)).strip()
+                fallback_text = (
+                    f"Failed to generate CG: {fallback_detail}"
+                    if fallback_detail and fallback_detail != exc.error_code
+                    else "Failed to generate CG. Check your T2I settings and network connection."
+                )
+                emit_presentation_message(
+                    "SYSTEM",
+                    fallback_text,
+                    "-1",
+                    "",
+                    is_system_message=True,
+                    message_key="chat.cg.generateFailedDetail",
+                    error_code=exc.error_code,
+                    error_params=dict(exc.error_params),
+                    record_history=False,
+                )
+            else:
+                logger.warning(
+                    "CG generation failed",
+                    extra={
+                        "event": "cg.generate_failed",
+                        "error_type": type(exc).__name__,
+                        "detail": redact_text(str(exc))[:160],
+                    },
+                )
+                emit_presentation_message(
+                    "SYSTEM",
+                    "Failed to generate CG. Check your T2I settings and network connection.",
+                    "-1",
+                    "",
+                    is_system_message=True,
+                    message_key="chat.cg.generateFailed",
+                    record_history=False,
+                )
         finally:
             _hide_media_busy()
 

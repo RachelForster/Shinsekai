@@ -9,7 +9,13 @@ from urllib.parse import urlparse
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import split_tts_sentences_preserving_tags
+from sdk.host.voice_tags import extract_leading_voice_tone_tag, strip_voice_tone_tags
 from .models import TtsGenerationRequest
+from .voice_routing import (
+    build_voice_tone_tts_calls,
+    is_remote_gpt_sovits,
+    resolve_voice_references_by_tag,
+)
 
 
 class TtsGenerationStrategy(ABC):
@@ -66,26 +72,91 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             return
 
         speech_text, text_processor = self._speech_input(request)
-        ref_audio_path = self._absolute(character.refer_audio_path)
-        prompt_text = character.prompt_text
+        default_ref_audio = self._absolute(character.refer_audio_path)
+        default_prompt_text = character.prompt_text
+        default_prompt_lang = character.prompt_lang
         if self._can_use_sprite_reference(request):
-            ref_audio_path = self._absolute(sprite.voice_path)
-            prompt_text = sprite.voice_text
-
-        if text_processor:
-            speech_text = text_processor.remove_parentheses(speech_text)
+            default_ref_audio = self._absolute(sprite.voice_path)
+            default_prompt_text = sprite.voice_text
 
         voice_instruct = str(getattr(request.message, "voice_instruct", "") or "").strip()
         extra_tts_kwargs = {"voice_instruct": voice_instruct} if voice_instruct else {}
+
+        voice_ref_by_tag = self._voice_references_by_tag(
+            request,
+            default_prompt_text=default_prompt_text,
+            default_prompt_lang=default_prompt_lang,
+        )
+        has_configured_voice_refs = bool(getattr(character, "voice_references", None))
+
+        if has_configured_voice_refs or voice_ref_by_tag:
+            fallback_tag = (
+                extract_leading_voice_tone_tag(request.message.text or "")
+                if request.message.translate
+                else None
+            )
+            calls = build_voice_tone_tts_calls(
+                speech_text,
+                voice_ref_by_tag=voice_ref_by_tag,
+                default_ref_audio=default_ref_audio,
+                default_prompt_text=default_prompt_text,
+                default_prompt_lang=default_prompt_lang,
+                remove_parentheses=(
+                    text_processor.remove_parentheses if text_processor else None
+                ),
+                split_sentences=lambda chunk: self._sentences(request, chunk),
+                fallback_leading_tag=fallback_tag,
+            )
+
+            if not calls:
+                yield ""
+                return
+            if len(calls) == 1:
+                sentence, seg_ref, seg_prompt, seg_lang = calls[0]
+                audio_path = manager.generate_tts(
+                    sentence,
+                    text_processor=text_processor,
+                    ref_audio_path=seg_ref,
+                    prompt_text=seg_prompt,
+                    prompt_lang=seg_lang,
+                    character_name=request.character_name,
+                    speed_factor=character.speech_speed,
+                    **extra_tts_kwargs,
+                )
+                yield audio_path or ""
+                return
+            for sentence, seg_ref, seg_prompt, seg_lang in calls:
+                audio_path = manager.generate_tts(
+                    sentence,
+                    text_processor=text_processor,
+                    ref_audio_path=seg_ref,
+                    prompt_text=seg_prompt,
+                    prompt_lang=seg_lang,
+                    character_name=request.character_name,
+                    speed_factor=character.speech_speed,
+                    **extra_tts_kwargs,
+                )
+                if not self._is_audio_file(audio_path):
+                    yield ""
+                    return
+                yield audio_path
+            return
+
+        speech_text = strip_voice_tone_tags(speech_text)
+        if not speech_text.strip():
+            yield ""
+            return
+        if text_processor:
+            speech_text = text_processor.remove_parentheses(speech_text)
 
         sentences = self._sentences(request, speech_text)
         if len(sentences) <= 1:
             audio_path = manager.generate_tts(
                 speech_text,
                 text_processor=text_processor,
-                ref_audio_path=ref_audio_path,
-                prompt_text=prompt_text,
-                prompt_lang=character.prompt_lang,
+                ref_audio_path=default_ref_audio,
+                prompt_text=default_prompt_text,
+                prompt_lang=default_prompt_lang,
                 character_name=request.character_name,
                 speed_factor=character.speech_speed,
                 **extra_tts_kwargs,
@@ -97,9 +168,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             audio_path = manager.generate_tts(
                 sentence,
                 text_processor=text_processor,
-                ref_audio_path=ref_audio_path,
-                prompt_text=prompt_text,
-                prompt_lang=character.prompt_lang,
+                ref_audio_path=default_ref_audio,
+                prompt_text=default_prompt_text,
+                prompt_lang=default_prompt_lang,
                 character_name=request.character_name,
                 speed_factor=character.speech_speed,
                 **extra_tts_kwargs,
@@ -146,14 +217,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
     @staticmethod
     def _is_remote_gpt_sovits(request: TtsGenerationRequest) -> bool:
         api_config = request.runtime.config.config.api_config
-        provider = str(getattr(api_config, "tts_provider", "") or "").strip().lower()
-        host = (
-            urlparse(str(getattr(api_config, "gpt_sovits_url", "") or "")).hostname
-            or ""
-        ).lower()
-        return provider == "kaggle-gpt-sovits" or (
-            provider == "gpt-sovits"
-            and host not in {"", "127.0.0.1", "localhost", "0.0.0.0", "::1"}
+        return is_remote_gpt_sovits(
+            getattr(api_config, "tts_provider", ""),
+            getattr(api_config, "gpt_sovits_url", ""),
         )
 
     @staticmethod
@@ -163,6 +229,22 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
         if str(path).startswith("/kaggle/"):
             return str(path)
         return Path(path).resolve().as_posix()
+
+    @classmethod
+    def _voice_references_by_tag(
+        cls,
+        request: TtsGenerationRequest,
+        *,
+        default_prompt_text: str | None,
+        default_prompt_lang: str | None,
+    ) -> dict[str, tuple[str, str | None, str | None]]:
+        return resolve_voice_references_by_tag(
+            request.character,
+            default_prompt_text=default_prompt_text,
+            default_prompt_lang=default_prompt_lang,
+            is_remote=cls._is_remote_gpt_sovits(request),
+            path_resolver=cls._absolute,
+        )
 
     @staticmethod
     def _is_audio_file(path: str | None) -> bool:

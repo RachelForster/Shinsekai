@@ -8,6 +8,7 @@ import { installMissingRuntimeDependency, resumeLastChat } from "../../../entiti
 import { useAppState } from "../../../shared/app-state/AppState";
 import { showChatSurface } from "../../../shared/desktop/chatWindow";
 import { useI18n } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import { useToast } from "../../../shared/ui";
 import { useChatInitialization } from "../../chat-startup/useChatInitialization";
 import { useChatLaunchGuard } from "../../chat-startup/useChatLaunchGuard";
@@ -84,7 +85,7 @@ export function useApiSettingsPageController() {
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("api.error.saveFallback"),
+        message: error instanceof Error ? formatPlatformError(error, t) : t("api.error.saveFallback"),
         title: t("common.saveFailed"),
       });
     },

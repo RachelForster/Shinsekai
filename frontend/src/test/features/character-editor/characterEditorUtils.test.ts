@@ -30,6 +30,7 @@ describe("character editor utilities", () => {
       sprite_prefix: "char_1",
       sprite_scale: 1,
       sprites: [],
+      voice_references: [],
     });
     expect(createCharacter(["char_1", "char_2"]).sprite_prefix).toBe("char_3");
   });

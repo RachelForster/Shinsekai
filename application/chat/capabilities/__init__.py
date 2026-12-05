@@ -54,6 +54,10 @@ from application.chat.capabilities.tts_style import (
     TtsStyleSessionCapability,
     TtsStyleTurnContextProvider,
 )
+from application.chat.capabilities.voice_references import (
+    VoiceReferenceSessionCapability,
+    VoiceReferenceTurnContextProvider,
+)
 
 
 def build_default_turn_context_pipeline() -> TurnContextPipeline:
@@ -74,6 +78,7 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             PerceptionSessionCapability(),
             SessionBehaviorCapability(),
             TtsStyleSessionCapability(),
+            VoiceReferenceSessionCapability(),
         ),
         default_turn_providers=(BackgroundTurnContextProvider(),),
     )
@@ -122,6 +127,8 @@ __all__ = [
     "TTS_STYLE_CONTEXT_MARKER",
     "TtsStyleSessionCapability",
     "TtsStyleTurnContextProvider",
+    "VoiceReferenceSessionCapability",
+    "VoiceReferenceTurnContextProvider",
     "TurnAdmissionDecision",
     "TurnAdmissionRequest",
     "TurnContextPipeline",

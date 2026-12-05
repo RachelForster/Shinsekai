@@ -1,6 +1,7 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformJaMessages: Record<PlatformMessageKey, string> = {
+  "error.character_name_required": "キャラクター名は必須です。",
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
@@ -22,6 +23,23 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.no_valid_characters": "有効なキャラクターを少なくとも 1 人選択してください。",
   "error.plugin_slot_display_only": "このプラグインスロットは状態表示専用で、実行可能なアクションはありません。",
   "error.plugin_slot_invalid_insert_text": "プラグインから無効な入力欄テキスト挿入データが返されました。",
+  "error.t2i_api_key_required": "{provider} 画像生成の API キーが設定されていません。",
+  "error.t2i_auth_failed": "{provider} 画像生成の認証に失敗しました（HTTP {status}）。API キーを確認してください。",
+  "error.t2i_cloud_api_key_required": "クラウド画像生成には API キー（または対応する LLM の API キー）が必要です。",
+  "error.t2i_cloud_base_url_invalid":
+    "クラウド画像生成のベース URL は引用符を含まない有効な http(s) URL である必要があります。",
+  "error.t2i_download_failed": "{provider} が生成した画像のダウンロードに失敗しました。",
+  "error.t2i_image_too_large": "{provider} が生成した画像がサイズ上限（{maxMb} MB）を超えています。",
+  "error.t2i_imagen_no_reference": "Imagen モデルは参照画像に対応していません。Gemini 画像モデルに切り替えてください。",
+  "error.t2i_invalid_image_url": "{provider} から安全でない、または無効な画像ダウンロード URL が返されました。",
+  "error.t2i_invalid_response": "{provider} 画像生成から無効なレスポンスが返されました。",
+  "error.t2i_network_error":
+    "{provider} 画像生成のネットワーク接続に失敗しました。通信環境やプロキシを確認してください。",
+  "error.t2i_no_image_returned": "{provider} から画像が返されませんでした。",
+  "error.t2i_rate_limited":
+    "{provider} 画像生成のリクエスト制限または上限に達しました。しばらくしてから再試行してください。",
+  "error.t2i_request_failed": "{provider} 画像生成リクエストに失敗しました（ステータス {status}）。",
+  "error.t2i_timeout": "{provider} 画像生成リクエストがタイムアウトしました。しばらくしてから再試行してください。",
   "error.vn_export_conversation_not_found": "書き出し対象の会話アーカイブが見つかりません。",
   "error.vn_export_empty_history": "書き出せるチャット履歴がありません。",
   "error.vn_export_history_changed": "選択した履歴内容が変更されました。履歴を更新して再試行してください。",
@@ -33,6 +51,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
     "ビジュアルノベルの出力ファイルの書き込みに失敗しました。権限と空き容量を確認してください。",
   "error.vn_export_session_changed":
     "アクティブなチャットセッションが切り替わりました。履歴を開き直して再試行してください。",
+  "error.voice_folder_required": "音声フォルダのパスを選択または入力してください。",
   "plat.http.taskCancelled": "タスクがキャンセルされました。",
   "plat.http.taskEmptyResult": "タスクは完了しましたが結果が返されませんでした。",
   "plat.http.taskFailed": "タスクが失敗しました。",
@@ -262,4 +281,6 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.textLang": "合成テキストの言語",
   "plat.standalone.turnFailed": "会話リクエスト失敗：{error}",
   "plat.standalone.vfsMissingUpload": "アップロードされたアセットが見つかりません: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "スタンドアロンモードではローカルフォルダからの音声スマート選定に対応していません。音声ファイルを手動アップロードするかデスクトップ/バックエンド版をご利用ください。",
 };

@@ -82,6 +82,13 @@ from .vision import (
     build_vision_describe_section,
     render_vision_describe_prompt,
 )
+from .voice_annotation import (
+    VOICE_ANNOTATION_SPEC,
+    VoiceAnnotationPromptContext,
+    build_voice_annotation_system_section,
+    build_voice_annotation_user_section,
+    render_voice_annotation_prompts,
+)
 
 __all__ = [
     "ANNOTATION_RETRY_SPEC",
@@ -110,7 +117,9 @@ __all__ = [
     "TRANSITION_RECOMMENDATION_SPEC",
     "TransitionRecommendationPromptContext",
     "VISION_DESCRIBE_SPEC",
+    "VOICE_ANNOTATION_SPEC",
     "VisionDescribePromptContext",
+    "VoiceAnnotationPromptContext",
     "build_annotation_retry_section",
     "build_background_annotation_section",
     "build_background_field_translation_system_section",
@@ -135,6 +144,8 @@ __all__ = [
     "build_transition_recommendation_system_section",
     "build_transition_recommendation_user_section",
     "build_vision_describe_section",
+    "build_voice_annotation_system_section",
+    "build_voice_annotation_user_section",
     "render_annotation_retry_prompt",
     "render_background_annotation_prompt",
     "render_background_field_translation_prompts",
@@ -151,5 +162,6 @@ __all__ = [
     "render_sprite_transition_prompt",
     "render_transition_recommendation_prompts",
     "render_vision_describe_prompt",
+    "render_voice_annotation_prompts",
     "resolve_sprite_suffixes",
 ]

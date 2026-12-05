@@ -24,6 +24,11 @@ from config.models import (
 )
 from config.sprite_voice import normalize_sprite_voice_types
 from i18n import tr
+from core.packaging.character_voice_refs import (
+    prepare_voice_references_for_export,
+    restore_voice_references_on_import,
+    validate_packaged_voice_references,
+)
 from core.packaging.zip_io import (
     format_restored_path,
     resolve_name_conflict,
@@ -260,7 +265,7 @@ def export_character_package(
                     shutil.copy2(checked, destination)
                 bank["model_path"] = model.relative_to(source_root.resolve()).as_posix()
 
-            # 5) Voice audio directory.
+            # 5) Voice audio directory & multi-emotion voice references.
             if prefix:
                 voice_src_dir = speech_dir / prefix
                 if voice_src_dir.is_dir():
@@ -269,6 +274,9 @@ def export_character_package(
                         temp_dir / "speech" / prefix,
                         dirs_exist_ok=True,
                     )
+            prepare_voice_references_for_export(
+                char_data, speech_dir=speech_dir, prefix=prefix, temp_dir=temp_dir
+            )
 
             character_data_list.append(char_data)
 
@@ -326,6 +334,7 @@ def stage_character_package_import(
 
             for char_data in yaml_data:
                 prefix = safe_package_name(char_data.get("sprite_prefix", ""), "sprite_prefix")
+                validate_packaged_voice_references(char_data)
                 package_root = temp_dir / "sprites" / prefix
                 for sprite in char_data.get("sprites") or []:
                     if isinstance(sprite, dict) and sprite.get("mouth_sync"):
@@ -450,6 +459,13 @@ def stage_character_package_import(
                     if sprite.get("mouth_sync"):
                         relative = safe_package_relpath(sprite["mouth_sync"], "mouth sync")
                         sprite["mouth_sync"] = (dest_sprite_dir / relative).resolve().as_posix()
+
+                restore_voice_references_on_import(
+                    char_data,
+                    dest_speech_dir=dest_speech_dir,
+                    new_prefix=new_prefix,
+                    cwd_base=cwd_base,
+                )
 
                 for key in ("gpt_model_path", "sovits_model_path", "refer_audio_path"):
                     raw_model_rel = char_data.get(key)

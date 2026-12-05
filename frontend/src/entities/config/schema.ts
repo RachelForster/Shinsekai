@@ -1,33 +1,9 @@
 import type { ApiConfig, SystemConfig } from "./types";
-import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
-import type { FormFieldSchema, FormGroupSchema, FormOption } from "../../shared/form-schema";
+import type { FormFieldSchema, FormGroupSchema } from "../../shared/form-schema";
 import { translateMessage, type TranslateFn } from "../../shared/i18n/I18nProvider";
+import { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions } from "./providerOptions";
 
-export const llmProviderOptions: readonly FormOption[] = [
-  { label: "Deepseek", value: "Deepseek" },
-  { label: "ChatGPT", value: "ChatGPT" },
-  { label: "Gemini", value: "Gemini" },
-  { label: "Claude", value: "Claude" },
-  { labelKey: "domain.llmProvider.doubao", value: LLM_PROVIDER_DOUBAO },
-  { labelKey: "domain.llmProvider.qwen", value: LLM_PROVIDER_QWEN },
-  { labelKey: "domain.llmProvider.siliconflow", value: LLM_PROVIDER_SILICONFLOW },
-  { label: "Moonshot", value: "Moonshot" },
-  { label: "OpenRouter", value: "OpenRouter" },
-  { label: "Ollama", value: "Ollama" },
-] as const;
-
-export const llmDefaultBaseUrls: Record<string, string> = {
-  ChatGPT: "https://api.openai.com/v1",
-  Claude: "https://api.anthropic.com/v1",
-  Deepseek: "https://api.deepseek.com/v1",
-  Gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
-  [LLM_PROVIDER_DOUBAO]: "https://ark.cn-beijing.volces.com/api/v3",
-  [LLM_PROVIDER_QWEN]: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-  [LLM_PROVIDER_SILICONFLOW]: "https://api.siliconflow.cn/v1",
-  Moonshot: "https://api.moonshot.cn/v1",
-  OpenRouter: "https://openrouter.ai/api/v1",
-  Ollama: "http://127.0.0.1:11434/v1",
-};
+export { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions };
 
 export function compactTargetRatioMax(draft: Pick<ApiConfig, "compact_threshold">) {
   const threshold = Number(draft.compact_threshold ?? 0.4);
@@ -162,10 +138,7 @@ export const apiConfigFormSchema: Array<FormGroupSchema<ApiConfig>> = [
       {
         labelKey: "api.schema.t2i.provider",
         name: "t2i_provider",
-        options: [
-          { label: "ComfyUI", value: "comfyui" },
-          { label: "Stable Diffusion", value: "stable diffusion" },
-        ],
+        options: [...t2iProviderOptions],
         required: true,
         type: "select",
       },

@@ -155,6 +155,12 @@ vi.mock("../../../entities/character/repository", () => ({
   translateCharacterFields: (input: unknown) => mockTranslateCharacterFields(input),
   uploadCharacterSprites: (input: unknown) => mockUploadCharacterSprites(input),
   uploadSpriteVoice: (input: unknown) => mockUploadSpriteVoice(input),
+  annotateCharacterVoiceReferences: vi.fn(),
+  cancelCharacterVoiceReferenceTask: vi.fn(),
+  deleteCharacterVoiceReferences: vi.fn(),
+  smartPickCharacterVoiceReferences: vi.fn(),
+  updateCharacterVoiceReferences: vi.fn(),
+  uploadCharacterVoiceReferences: vi.fn(),
 }));
 
 const character: Character = {

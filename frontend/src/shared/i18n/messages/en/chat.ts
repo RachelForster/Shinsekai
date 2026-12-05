@@ -315,7 +315,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.toolbar.tokens": "Token usage",
   "chat.toolbar.tools": "Chat tools",
   "chat.toolbar.unlockActions": "Unlock chat actions",
-  "chat.toolbar.runtimeMode": "AI, voice & cross-device settings",
+  "chat.toolbar.runtimeMode": "Connect to PC",
   "chat.toolbar.backToWorkspace": "Back to workspace / characters",
   "chat.theme.active": "Active",
   "chat.theme.apply": "Apply",
@@ -408,6 +408,9 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.cg.saveFailed": "Failed to save CG",
   "chat.cg.exit": "Exit",
   "chat.cg.exitLabel": "Exit CG",
+  "chat.cg.generateFailed": "Failed to generate CG. Check your T2I settings and network connection.",
+  "chat.cg.generateFailedDetail": "Failed to generate CG: {detail}",
+  "chat.cg.unavailable": "Image generation (T2I) is unavailable. Check your API settings; skipped CG generation.",
   ...chatThemeCustomizerEnMessages,
   ...chatVnExportEnMessages,
 };

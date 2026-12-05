@@ -24,6 +24,7 @@ import type {
   RelationNode,
   RelationRequest,
 } from "./characterTypes";
+import { createCharacterVoiceReferencesPreviewPlatform } from "./characterVoiceReferencesPreview";
 import { type BrowserPreviewContext, clone, delay, previewMemoryImport, previewTask } from "./previewContext";
 
 const identity = (name: string) => name.trim().toLowerCase();
@@ -910,5 +911,6 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
       };
       return delay(character);
     },
+    ...createCharacterVoiceReferencesPreviewPlatform(ctx),
   };
 }

@@ -35,6 +35,11 @@ _ALLOWED_LOCAL_ORIGIN_HOSTS = {
 }
 
 
+def _is_remote_admin_path(path: str) -> bool:
+    normalized = normalize_bridge_path(path)
+    return normalized == "/api/remote" or normalized.startswith("/api/remote/")
+
+
 class BridgeHttpAuthMixin:
     """Shared origin validation, token parsing, and scoped route authorization checks."""
 
@@ -198,12 +203,28 @@ class BridgeHttpAuthMixin:
         except (IndexError, TypeError, ValueError):
             return False
 
+    def _is_desktop_local_request(self) -> bool:
+        server = getattr(self, "server", None)
+        if getattr(server, "is_mobile_access_server", False):
+            return False
+        return self._is_loopback_client()
+
     def _require_authorized_read(self, path: str) -> None:
         auth_kind, plugin_id = self._auth_context()
         if auth_kind == "invalid":
             if path.startswith("/api/agent/"):
                 raise PermissionError("invalid Agent bridge authorization")
             raise PermissionError("invalid bridge auth token")
+        if _is_remote_admin_path(path):
+            if (
+                not self._request_origin_allowed()
+                or auth_kind != "master"
+                or not self._is_desktop_local_request()
+            ):
+                raise PermissionError(
+                    "Remote management routes require desktop-local master authorization"
+                )
+            return
         if normalize_bridge_path(path) in SDK_ASSET_PATHS:
             return
         if is_sensitive_master_only_read(path):
@@ -245,6 +266,13 @@ class BridgeHttpAuthMixin:
     def _require_authorized_write(self, path: str, method: str = "POST") -> None:
         if not self._request_origin_allowed():
             raise PermissionError("request origin is not allowed")
+        if _is_remote_admin_path(path):
+            auth_kind, _plugin_id = self._auth_context()
+            if auth_kind != "master" or not self._is_desktop_local_request():
+                raise PermissionError(
+                    "Remote management routes require desktop-local master authorization"
+                )
+            return
         if path.startswith("/api/"):
             auth_kind, plugin_id = self._auth_context()
             if auth_kind == "master":

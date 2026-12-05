@@ -3141,4 +3141,35 @@ describe("http platform", () => {
       expect.objectContaining({ method: "POST" }),
     );
   });
+
+  it("calls multi-tone voice reference HTTP routes and polls background tasks", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/annotate") || url.endsWith("/smart-pick")) {
+        return mockJsonResponse({ id: "vr-task", status: "succeeded", result: { annotatedCount: 1, pickedCount: 2 } });
+      }
+      if (url.endsWith("/cancel")) {
+        return mockJsonResponse({ cancelRequested: true, id: "vr-task" });
+      }
+      return mockJsonResponse({ name: "Mika", voice_references: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const platform = createHttpPlatform("http://127.0.0.1:8787", "token");
+
+    await platform.characters.uploadVoiceReferences({ name: "Mika", paths: ["a.wav"] });
+    await platform.characters.updateVoiceReferences({ name: "Mika", items: [{ id: "v1", trigger_tag: "happy" }] });
+    await platform.characters.deleteVoiceReferences({ name: "Mika", ids: ["v1"] });
+    await platform.characters.annotateVoiceReferences({ name: "Mika", overwrite: true });
+    await platform.characters.smartPickVoiceReferences({ name: "Mika", folderPath: "D:/voices", maxCount: 5 });
+    await platform.characters.cancelVoiceReferenceTask?.("vr-task");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://127.0.0.1:8787/api/characters/voice-references/upload",
+      "http://127.0.0.1:8787/api/characters/voice-references/update",
+      "http://127.0.0.1:8787/api/characters/voice-references/delete",
+      "http://127.0.0.1:8787/api/characters/voice-references/annotate",
+      "http://127.0.0.1:8787/api/characters/voice-references/smart-pick",
+      "http://127.0.0.1:8787/api/tasks/vr-task/cancel",
+    ]);
+  });
 });

@@ -2,10 +2,30 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import math
 from typing import Any
 
 from .snapshot import EventDict, EventFoldSpec, SnapshotDict, plain_text
+
+
+def _sanitize_dialog_params(raw: Any) -> dict[str, str | int | float | bool]:
+    if not isinstance(raw, Mapping):
+        return {}
+    safe: dict[str, str | int | float | bool] = {}
+    for key, value in raw.items():
+        clean_key = str(key or "").strip()[:120]
+        if not clean_key:
+            continue
+        if isinstance(value, str):
+            safe[clean_key] = value[:1000]
+        elif isinstance(value, bool):
+            safe[clean_key] = value
+        elif isinstance(value, int):
+            safe[clean_key] = value
+        elif isinstance(value, float) and math.isfinite(value):
+            safe[clean_key] = value
+    return safe
 
 
 def _fold_dialog_end(next_snapshot: SnapshotDict, event: EventDict) -> None:
@@ -13,6 +33,25 @@ def _fold_dialog_end(next_snapshot: SnapshotDict, event: EventDict) -> None:
     speaker = str(event.get("speaker") or "")
     next_snapshot["dialogHtml"] = full_html
     next_snapshot["dialogText"] = plain_text(full_html)
+    for field in (
+        "dialogMessageKey",
+        "dialogMessageParams",
+        "dialogErrorCode",
+        "dialogErrorParams",
+    ):
+        next_snapshot.pop(field, None)
+    message_key = str(event.get("messageKey") or "").strip()[:200]
+    if message_key:
+        next_snapshot["dialogMessageKey"] = message_key
+        msg_params = _sanitize_dialog_params(event.get("messageParams"))
+        if msg_params:
+            next_snapshot["dialogMessageParams"] = msg_params
+    error_code = str(event.get("errorCode") or "").strip()[:200]
+    if error_code:
+        next_snapshot["dialogErrorCode"] = error_code
+        err_params = _sanitize_dialog_params(event.get("errorParams"))
+        if err_params:
+            next_snapshot["dialogErrorParams"] = err_params
     is_speakerless_system = bool(event.get("isSystem")) and not speaker.strip()
     if is_speakerless_system:
         next_snapshot["characterName"] = ""

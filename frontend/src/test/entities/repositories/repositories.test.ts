@@ -397,6 +397,24 @@ describe("entity repositories", () => {
         translateFields: vi.fn().mockResolvedValue({ characterSetting: "kind", emotionTags: "happy", name: "Nanami" }),
         uploadSpriteVoice: vi.fn().mockResolvedValue(character),
         uploadSprites: vi.fn().mockResolvedValue(character),
+        uploadVoiceReferences: vi.fn().mockResolvedValue(character),
+        updateVoiceReferences: vi.fn().mockResolvedValue(character),
+        deleteVoiceReferences: vi.fn().mockResolvedValue(character),
+        annotateVoiceReferences: vi.fn().mockResolvedValue({
+          annotatedCount: 1,
+          character,
+          failedCount: 0,
+          failures: [],
+          skippedCount: 0,
+        }),
+        smartPickVoiceReferences: vi.fn().mockResolvedValue({
+          character,
+          eligibleCount: 1,
+          emotionBuckets: ["happy"],
+          pickedCount: 1,
+          scannedCount: 2,
+        }),
+        cancelVoiceReferenceTask: vi.fn().mockResolvedValue({ cancelRequested: true, id: "vr-task-1" }),
       },
     };
     const { background: backgrounds, character: characters } = await loadRepositories(platform);
@@ -448,6 +466,15 @@ describe("entity repositories", () => {
     await characters.saveSpriteVoiceText("Nanami", 0, "hello");
     await characters.deleteSpriteVoice("Nanami", 0);
     await characters.autoLabelCharacterSprites("Nanami");
+    await characters.uploadCharacterVoiceReferences({ name: "Nanami", paths: ["/tmp/happy.wav"] });
+    await characters.updateCharacterVoiceReferences({
+      items: [{ emotion: "happy", id: "v1", lang: "zh", text: "Hi", trigger_tag: "happy" }],
+      name: "Nanami",
+    });
+    await characters.deleteCharacterVoiceReferences({ ids: ["v1"], name: "Nanami" });
+    await characters.annotateCharacterVoiceReferences({ name: "Nanami" });
+    await characters.smartPickCharacterVoiceReferences({ folderPath: "/tmp/voices", maxCount: 6, name: "Nanami" });
+    await characters.cancelCharacterVoiceReferenceTask("vr-task-1");
 
     expect(platform.backgrounds.save).toHaveBeenCalledWith(background, "Old Room");
     expect(platform.characters.deleteMemories).toHaveBeenCalledWith("Nanami", ["memory-1", "memory-2"]);
@@ -473,6 +500,22 @@ describe("entity repositories", () => {
       voicePath: "/tmp/a.wav",
       voiceText: "hello",
     });
+    expect(platform.characters.uploadVoiceReferences).toHaveBeenCalledWith({
+      name: "Nanami",
+      paths: ["/tmp/happy.wav"],
+    });
+    expect(platform.characters.updateVoiceReferences).toHaveBeenCalledWith({
+      items: [{ emotion: "happy", id: "v1", lang: "zh", text: "Hi", trigger_tag: "happy" }],
+      name: "Nanami",
+    });
+    expect(platform.characters.deleteVoiceReferences).toHaveBeenCalledWith({ ids: ["v1"], name: "Nanami" });
+    expect(platform.characters.annotateVoiceReferences).toHaveBeenCalledWith({ name: "Nanami" });
+    expect(platform.characters.smartPickVoiceReferences).toHaveBeenCalledWith({
+      folderPath: "/tmp/voices",
+      maxCount: 6,
+      name: "Nanami",
+    });
+    expect(platform.characters.cancelVoiceReferenceTask).toHaveBeenCalledWith("vr-task-1");
   });
 
   it("delegates plugin, MCP, tool, music cover, and chat operations", async () => {

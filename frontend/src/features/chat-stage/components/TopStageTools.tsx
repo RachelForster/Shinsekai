@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Activity, BookOpen, CircleUserRound, KeyRound, LayoutGrid, Maximize2, Minus, X } from "lucide-react";
+import { Activity, BookOpen, CircleUserRound, Laptop, LayoutGrid, Maximize2, Minus, X } from "lucide-react";
 
 import { minimizeDesktopWindow, toggleMaximizeDesktopWindow } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
@@ -124,7 +124,7 @@ export function TopStageTools({
             label={t("chat.toolbar.runtimeMode")}
             onClick={onOpenRuntimeMode}
           >
-            <KeyRound aria-hidden className="icon-button__icon" />
+            <Laptop aria-hidden className="icon-button__icon" />
           </IconButton>
         ) : null}
         {onOpenWorkspace ? (
