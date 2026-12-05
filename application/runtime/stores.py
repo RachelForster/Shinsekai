@@ -23,6 +23,7 @@ from config.models import (
     Character,
     Effect,
     McpConfig,
+    PairedDevicesDocument,
     SystemConfig,
     UiRuntimeState,
     UserPromptPresetLibrary,
@@ -43,6 +44,7 @@ from core.storage.stores import (
     SqliteConversationStore,
     SqliteEffectCatalog,
     SqliteKnowledgeBindingStore,
+    YamlPairedDeviceStore,
 )
 from sdk.adapters.storage import ManagedBackend
 
@@ -77,6 +79,7 @@ class AppStores:
     effects: SqliteEffectCatalog
     conversations: SqliteConversationStore
     knowledge_bindings: SqliteKnowledgeBindingStore
+    paired_devices: YamlPairedDeviceStore
     reminders: ReminderStore
     migrator: LegacyDataMigrator
     bound_globals: bool = False
@@ -251,6 +254,15 @@ def build_app_stores(
     knowledge_bindings = hub.register(
         SqliteKnowledgeBindingStore(main_db, characters=characters)
     )
+    paired_devices = hub.register(
+        YamlPairedDeviceStore(
+            FileDocumentStore(
+                "settings.paired_devices",
+                layout.config_file("paired_devices.yaml"),
+                PydanticYamlCodec(PairedDevicesDocument),
+            )
+        )
+    )
 
     reminders = ReminderStore(layout.project_root, engine=main_db)
     if reminders._unified is not None:
@@ -285,6 +297,7 @@ def build_app_stores(
         effects=effects,
         conversations=conversations,
         knowledge_bindings=knowledge_bindings,
+        paired_devices=paired_devices,
         reminders=reminders,
         migrator=migrator,
         bound_globals=bind_globals,
