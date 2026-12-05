@@ -823,3 +823,71 @@ def test_external_audio_rejects_legacy_adapter_without_stream_support() -> None:
         }
     finally:
         controller.close()
+
+
+def test_sync_pcm_adapter_runs_on_single_decode_worker_and_turn_pause_does_not_deadlock() -> None:
+    import threading
+    from sdk.adapters.asr import SyncPcmASRAdapter
+
+    class _SyncRecordingAdapter(SyncPcmASRAdapter):
+        def __init__(self, language: str, callback) -> None:
+            super().__init__(language, callback)
+            self.thread_ids: list[int] = []
+            self.decoded: list[bytes] = []
+
+        def keep_warm_on_hold(self) -> bool:
+            return True
+
+        def open_stream(self) -> None:
+            self.thread_ids.append(threading.get_ident())
+
+        def decode_pcm(self, pcm_int16_16k: bytes) -> None:
+            self.thread_ids.append(threading.get_ident())
+            self.decoded.append(pcm_int16_16k)
+            if pcm_int16_16k == b"\xee\xee":
+                self.callback("turn final", False)
+
+        def flush_stream(self, *, emit: bool = True) -> None:
+            self.thread_ids.append(threading.get_ident())
+            if emit and self.decoded:
+                self.callback("hold final", False)
+
+        def reset_stream(self) -> None:
+            self.thread_ids.append(threading.get_ident())
+
+        def close_stream(self) -> None:
+            self.thread_ids.append(threading.get_ident())
+
+    adapters: list[_SyncRecordingAdapter] = []
+    submitted: list[str] = []
+    events: list[dict] = []
+    controller = StreamingASRController(
+        adapter_factory=lambda cb: adapters.append(_SyncRecordingAdapter("en", cb)) or adapters[-1],
+        emit_event=events.append,
+        submit_final=lambda text: submitted.append(text) or True,
+    )
+    caller_tid = threading.get_ident()
+    try:
+        controller.user_resume(audio_source="external", owner_renderer_id="r-1")
+        _wait_until(lambda: controller._active)
+        assert controller._decode_worker is not None
+
+        # Chunk triggering callback("turn final", False) invokes re-entrant turn pause on worker thread.
+        controller.feed_audio(b"\xee\xee")
+        _wait_until(lambda: submitted == ["turn final"] and not controller._active)
+        controller.user_pause()
+
+        # Hold-to-talk drains queued chunks before flush_stream(emit=True) and submitting.
+        controller.begin_hold(audio_source="external", owner_renderer_id="r-1")
+        _wait_until(lambda: controller._active)
+        controller.feed_audio(b"\x01\x02")
+        controller.feed_audio(b"\x03\x04")
+        controller.finish_hold()
+        assert submitted == ["turn final", "hold final"]
+        assert adapters[0].decoded == [b"\xee\xee", b"\x01\x02", b"\x03\x04"]
+        assert len(set(adapters[0].thread_ids)) == 1
+        assert adapters[0].thread_ids[0] != caller_tid
+    finally:
+        controller.close()
+
+    assert controller._decode_worker is None

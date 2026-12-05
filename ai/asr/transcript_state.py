@@ -121,8 +121,9 @@ def process_transcription_event(
     with controller._lock:
         if controller._closed or not controller._enabled or not controller._turn_paused:
             return
+        active_runner = controller._active_runner_locked()
     pause_local_mic_safe(controller)
-    pause_adapter_safe(controller, active_adapter)
+    pause_adapter_safe(controller, active_runner)
     try:
         accepted = controller._submit_final(displayed)
     except BaseException as exc:

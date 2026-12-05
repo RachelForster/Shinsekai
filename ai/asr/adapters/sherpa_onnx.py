@@ -11,11 +11,8 @@ from __future__ import annotations
 __desktop_only__ = True
 
 from collections import deque
-import queue
-import threading
 from typing import Any, Optional
 
-from ai.asr.adapters._pcm_queue import PcmFrameQueue
 from ai.asr.adapters._sherpa_onnx_assets import (
     SENSEVOICE_MODEL,
     SENSEVOICE_TOKENS,
@@ -32,15 +29,15 @@ from ai.asr.adapters._sherpa_onnx_assets import (
     normalize_sensevoice_language,
 )
 from core.adapters import builtin_adapter
-from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
+from sdk.adapters.asr import SyncPcmASRAdapter, TranscriptionCallback
 from sdk.logging import get_logger
 
 _log = get_logger(__name__)
 
 
 @builtin_adapter("sherpa_onnx", label="Sherpa-ONNX", order=10)
-class SherpaOnnxAdapter(ASRAdapter):
-    """Dual-stage real-time streaming ASR: Streaming Zipformer preview + SenseVoiceSmall final."""
+class SherpaOnnxAdapter(SyncPcmASRAdapter):
+    """Dual-stage synchronous PCM decoder: Streaming Zipformer preview + SenseVoiceSmall final."""
 
     SAMPLERATE = 16000
     CHUNK = 1600  # 100ms @ 16kHz
@@ -48,7 +45,6 @@ class SherpaOnnxAdapter(ASRAdapter):
     MIN_RMS_SPEECH_CHUNKS = 3  # 300ms minimum speech for RMS-only fallback endpoint
     RMS_TRAILING_SILENCE_CHUNKS = 8  # 800ms silence after RMS speech when transducer stays blank
     MAX_UTTERANCE_CHUNKS = 250  # 25s max single segment before forced polish
-    EXTERNAL_QUEUE_MAX = 64
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict]:
@@ -132,56 +128,48 @@ class SherpaOnnxAdapter(ASRAdapter):
             provider="cpu",
         )
 
-        self._decode_lock = threading.Lock()
         self._online_stream: Any = None
         self._preroll: deque[Any] = deque(maxlen=self.PREROLL_CHUNKS)
         self._utterance_chunks: list[Any] = []
         self._speech_chunks = 0
         self._silent_chunks = 0
         self._last_partial = ""
+        self._pcm_buffer = bytearray()
 
-        self._is_running = False
-        self._finalize_on_stop = False
-        self._capture_error: Optional[BaseException] = None
-        self._pause_event = threading.Event()
-        self._pause_event.set()
-        self._thread: Optional[threading.Thread] = None
-        self._pcm_frames = PcmFrameQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
-
-    def accepts_audio_stream(self) -> bool:
+    def keep_warm_on_hold(self) -> bool:
         return True
 
-    def _pcm_queue(self) -> PcmFrameQueue:
-        pcm_queue = getattr(self, "_pcm_frames", None)
-        if pcm_queue is None:
-            pcm_queue = PcmFrameQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
-            self._pcm_frames = pcm_queue
-        return pcm_queue
+    def _pcm_buffer_ref(self) -> bytearray:
+        buf = getattr(self, "_pcm_buffer", None)
+        if buf is None:
+            buf = bytearray()
+            self._pcm_buffer = buf
+        return buf
 
-    def feed_audio(self, pcm_int16_16k: bytes) -> None:
-        if (
-            not getattr(self, "_is_running", False)
-            or not self._pause_event.is_set()
-            or not pcm_int16_16k
-        ):
-            return
-        self._pcm_queue().put(pcm_int16_16k)
+    def _slice_pcm_frames(self, data: bytes, *, flush_partial: bool = False) -> list[bytes]:
+        buf = self._pcm_buffer_ref()
+        frame_bytes = self.CHUNK * 2
+        if data:
+            buf.extend(data)
+        frames: list[bytes] = []
+        while len(buf) >= frame_bytes:
+            frames.append(bytes(buf[:frame_bytes]))
+            del buf[:frame_bytes]
+        if flush_partial and len(buf) >= 2:
+            even_len = len(buf) - (len(buf) % 2)
+            tail = bytes(buf[:even_len])
+            buf.clear()
+            if tail:
+                frames.append(tail)
+        return frames
 
     def _consume_pcm_bytes(self, data: bytes, *, flush_partial: bool = False) -> None:
         np = self._np
-        frames = self._pcm_queue().slice_frames(
-            data, frame_bytes=self.CHUNK * 2, flush_partial=flush_partial
-        )
-        for frame in frames:
+        for frame in self._slice_pcm_frames(data, flush_partial=flush_partial):
             samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
             self._process_audio_chunk(samples)
 
-    def _drain_pcm_queue(self, *, flush_partial: bool = False) -> None:
-        chunks = self._pcm_queue().drain_raw()
-        if chunks or flush_partial:
-            self._consume_pcm_bytes(b"".join(chunks), flush_partial=flush_partial)
-
-    def _reset_segment_state_locked(self) -> None:
+    def _reset_segment_state(self) -> None:
         if self._online_stream is not None:
             self._online_recognizer.reset(self._online_stream)
         self._preroll.clear()
@@ -190,7 +178,7 @@ class SherpaOnnxAdapter(ASRAdapter):
         self._silent_chunks = 0
         self._last_partial = ""
 
-    def _polish_utterance_locked(self) -> str:
+    def _polish_utterance(self) -> str:
         np = self._np
         partial_fallback = self._last_partial.strip()
         if not self._utterance_chunks:
@@ -212,12 +200,9 @@ class SherpaOnnxAdapter(ASRAdapter):
         return partial_fallback
 
     def _flush_segment(self, *, emit: bool) -> None:
-        final_text = ""
-        with self._decode_lock:
-            has_content = bool(self._last_partial.strip()) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
-            if emit and has_content:
-                final_text = self._polish_utterance_locked()
-            self._reset_segment_state_locked()
+        has_content = bool(self._last_partial.strip()) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
+        final_text = self._polish_utterance() if emit and has_content else ""
+        self._reset_segment_state()
         if emit and final_text:
             self.callback(final_text, False)
 
@@ -229,156 +214,89 @@ class SherpaOnnxAdapter(ASRAdapter):
         rms = float(np.sqrt(np.mean(samples * samples))) if samples.size else 0.0
         voiced = rms >= self._rms_threshold
 
-        with self._decode_lock:
-            if self._online_stream is None:
-                self._online_stream = self._online_recognizer.create_stream()
+        if self._online_stream is None:
+            self._online_stream = self._online_recognizer.create_stream()
 
-            self._online_stream.accept_waveform(self.SAMPLERATE, samples)
-            while self._online_recognizer.is_ready(self._online_stream):
-                self._online_recognizer.decode_stream(self._online_stream)
+        self._online_stream.accept_waveform(self.SAMPLERATE, samples)
+        while self._online_recognizer.is_ready(self._online_stream):
+            self._online_recognizer.decode_stream(self._online_stream)
 
-            partial = str(self._online_recognizer.get_result(self._online_stream) or "").strip()
-            active = bool(self._utterance_chunks) or voiced or bool(partial)
+        partial = str(self._online_recognizer.get_result(self._online_stream) or "").strip()
+        active = bool(self._utterance_chunks) or voiced or bool(partial)
 
-            if not active:
-                self._preroll.append(samples)
-                return
+        if not active:
+            self._preroll.append(samples)
+            return
 
-            if not self._utterance_chunks and self._preroll:
-                self._utterance_chunks.extend(self._preroll)
-                self._preroll.clear()
-            self._utterance_chunks.append(samples)
+        if not self._utterance_chunks and self._preroll:
+            self._utterance_chunks.extend(self._preroll)
+            self._preroll.clear()
+        self._utterance_chunks.append(samples)
 
-            partial_changed = bool(partial) and partial != self._last_partial
-            if voiced or partial_changed:
-                if voiced:
-                    self._speech_chunks += 1
-                self._silent_chunks = 0
-            else:
-                self._silent_chunks += 1
+        partial_changed = bool(partial) and partial != self._last_partial
+        if voiced or partial_changed:
+            if voiced:
+                self._speech_chunks += 1
+            self._silent_chunks = 0
+        else:
+            self._silent_chunks += 1
 
-            if partial_changed:
-                self._last_partial = partial
-                partial_to_emit = partial
+        if partial_changed:
+            self._last_partial = partial
+            partial_to_emit = partial
 
-            has_speech = bool(self._last_partial) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
-            transducer_endpoint = bool(
-                self._online_recognizer.is_endpoint(self._online_stream)
-                and (bool(partial) or has_speech)
-            )
-            rms_endpoint = (
-                not partial
-                and has_speech
-                and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS
-            )
-            length_cap = len(self._utterance_chunks) >= self.MAX_UTTERANCE_CHUNKS
+        has_speech = bool(self._last_partial) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
+        transducer_endpoint = bool(
+            self._online_recognizer.is_endpoint(self._online_stream)
+            and (bool(partial) or has_speech)
+        )
+        rms_endpoint = (
+            not partial
+            and has_speech
+            and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS
+        )
+        length_cap = len(self._utterance_chunks) >= self.MAX_UTTERANCE_CHUNKS
 
-            if transducer_endpoint or rms_endpoint or length_cap:
-                final_to_emit = self._polish_utterance_locked()
-                self._reset_segment_state_locked()
-                partial_to_emit = None
-            elif not partial and not has_speech and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS:
-                # Brief ambient noise spike that never became speech: discard buffer.
-                self._reset_segment_state_locked()
+        if transducer_endpoint or rms_endpoint or length_cap:
+            final_to_emit = self._polish_utterance()
+            self._reset_segment_state()
+            partial_to_emit = None
+        elif not partial and not has_speech and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS:
+            # Brief ambient noise spike that never became speech: discard buffer.
+            self._reset_segment_state()
 
         if partial_to_emit:
             self.callback(partial_to_emit, True)
         if final_to_emit:
             self.callback(final_to_emit, False)
 
-    def _recognition_loop(self) -> None:
-        pcm_queue = self._pcm_queue()
-        try:
-            while self._is_running:
-                try:
-                    item = pcm_queue.get(timeout=0.05)
-                except queue.Empty:
-                    continue
-                if item is None:
-                    break
-                if not self._pause_event.is_set():
-                    pcm_queue.clear()
-                    continue
-                self._consume_pcm_bytes(item)
-
-            if self._finalize_on_stop:
-                self._drain_pcm_queue(flush_partial=True)
-                self._flush_segment(emit=True)
-        except Exception as exc:
-            self._capture_error = exc
-            _log.exception("Sherpa-ONNX PCM stream processing failed")
-        finally:
-            self._is_running = False
-        _log.info("Sherpa-ONNX recognition loop ended")
-
-    def start(self) -> None:
-        if self._is_running:
-            _log.warning("Sherpa-ONNX start: already running")
-            return
+    def open_stream(self) -> None:
         _log.info(
             "Sherpa-ONNX starting (sensevoice_lang=%r)...",
             getattr(self, "_sensevoice_lang", "") or "auto",
         )
-        with self._decode_lock:
-            self._online_stream = self._online_recognizer.create_stream()
-            self._reset_segment_state_locked()
-        self._pcm_queue().clear()
-        self._finalize_on_stop = False
-        self._capture_error = None
-        self._pause_event.set()
-        self._is_running = True
-        self._thread = threading.Thread(
-            target=self._recognition_loop,
-            name="sherpa_onnx_asr",
-            daemon=True,
-        )
-        self._thread.start()
-        _log.info("Sherpa-ONNX started")
+        self._online_stream = self._online_recognizer.create_stream()
+        self._pcm_buffer_ref().clear()
+        self._reset_segment_state()
 
-    def stop(self) -> None:
-        _log.info("Sherpa-ONNX stopping...")
-        self._is_running = False
-        self._pcm_queue().put_stop()
-        if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():
-            self._thread.join(timeout=5.0)
-        self._thread = None
-        self._pcm_queue().clear()
-        _log.info("Sherpa-ONNX stopped")
+    def decode_pcm(self, pcm_int16_16k: bytes) -> None:
+        self._consume_pcm_bytes(pcm_int16_16k)
 
-    def finish(self) -> None:
-        self._finalize_on_stop = True
-        self.stop()
-        if self._capture_error is not None:
-            raise RuntimeError("Sherpa-ONNX could not finalize voice input") from self._capture_error
-
-    def finish_hold(self, *, cancel: bool = False) -> bool:
-        if not self._is_running:
-            return False
-        self._pause_event.clear()
-        if cancel:
-            self._pcm_queue().clear()
+    def flush_stream(self, *, emit: bool = True) -> None:
+        if emit:
+            self._consume_pcm_bytes(b"", flush_partial=True)
         else:
-            self._drain_pcm_queue(flush_partial=True)
-        self._flush_segment(emit=not cancel)
-        return self._is_running
+            self._pcm_buffer_ref().clear()
+        self._flush_segment(emit=emit)
 
-    def get_status(self) -> str:
-        return "Running" if self._is_running else "Stopped"
+    def reset_stream(self) -> None:
+        self._pcm_buffer_ref().clear()
+        self._reset_segment_state()
 
-    def pause(self) -> None:
-        if self._is_running:
-            _log.info("Sherpa-ONNX pause")
-            self._pause_event.clear()
-            self._pcm_queue().clear()
-            self._flush_segment(emit=False)
-
-    def resume(self) -> None:
-        if self._is_running:
-            _log.info("Sherpa-ONNX resume")
-            with self._decode_lock:
-                self._reset_segment_state_locked()
-            self._pcm_queue().clear()
-            self._pause_event.set()
+    def close_stream(self) -> None:
+        self._pcm_buffer_ref().clear()
+        self._reset_segment_state()
+        _log.info("Sherpa-ONNX stopped")
 
 
 __all__ = [

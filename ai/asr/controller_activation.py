@@ -2,39 +2,51 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ai.asr.audio_input import AUDIO_SOURCE_EXTERNAL, AUDIO_SOURCE_LOCAL
-from sdk.adapters.asr import ASRAdapter
+from ai.asr.decode_worker import PcmDecodeWorker
 
 if TYPE_CHECKING:
     from ai.asr.streaming_controller import StreamingASRController
 
 
-def pause_adapter_safe(controller: StreamingASRController, adapter: ASRAdapter | None) -> None:
-    if adapter is None:
+def pause_adapter_safe(controller: StreamingASRController, runner: Any) -> None:
+    if runner is None:
         return
     try:
-        adapter.pause()
+        runner.pause()
     except Exception as exc:
         controller._report_error("pause", exc)
 
 
 def stop_adapter_safe(
     controller: StreamingASRController,
-    adapter: ASRAdapter | None,
+    runner: Any,
     *,
     report: bool = True,
 ) -> None:
-    if adapter is None:
+    if runner is None:
         return
     try:
-        adapter.stop()
+        runner.stop()
     except Exception as exc:
         if report:
             controller._report_error("stop", exc)
         else:
             controller._log_stop_debug()
+
+
+def close_decode_worker_safe(
+    controller: StreamingASRController,
+    worker: PcmDecodeWorker | None,
+) -> None:
+    if worker is None:
+        return
+    try:
+        worker.close()
+    except Exception:
+        controller._log_stop_debug()
 
 
 def stop_local_mic_safe(
@@ -90,7 +102,7 @@ def start_or_resume_local_mic(controller: StreamingASRController) -> None:
 
 def load_adapter_for_generation(
     controller: StreamingASRController, generation: int
-) -> ASRAdapter | None:
+) -> Any:
     with controller._lock:
         adapter = controller._adapter
         should_load = adapter is None
@@ -116,11 +128,20 @@ def load_adapter_for_generation(
         controller._emit_state()
         return None
 
+    needs_worker_fn = getattr(adapter, "requires_decode_worker", None)
+    needs_worker = callable(needs_worker_fn) and bool(needs_worker_fn())
+    worker = (
+        PcmDecodeWorker(adapter, on_error=controller._report_error)
+        if needs_worker
+        else None
+    )
+
     with controller._lock:
         controller._loading = False
         stale = controller._closed or generation != controller._generation
         if not stale:
             controller._adapter = adapter
+            controller._decode_worker = worker
     controller._notify_loading(False)
     if stale:
         with controller._lock:
@@ -131,6 +152,7 @@ def load_adapter_for_generation(
                 and not controller._turn_paused
                 and not controller._active
             )
+        close_decode_worker_safe(controller, worker)
         stop_adapter_safe(controller, adapter, report=False)
         if retry_activation:
             controller._activate_async()
@@ -138,7 +160,7 @@ def load_adapter_for_generation(
     return adapter
 
 
-def _adapter_accepts_stream(adapter: ASRAdapter) -> bool:
+def _adapter_accepts_stream(adapter: Any) -> bool:
     accepts = getattr(adapter, "accepts_audio_stream", None)
     return callable(accepts) and bool(accepts())
 
@@ -157,6 +179,7 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
         )
         started = controller._started
         requested_source = controller._audio_source
+        runner = controller._active_runner_locked()
     if not should_activate:
         with controller._lock:
             if generation == controller._generation:
@@ -174,14 +197,14 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
     accepts_stream = _adapter_accepts_stream(adapter)
     try:
         if started:
-            adapter.resume()
+            runner.resume()
         else:
             if requested_source == AUDIO_SOURCE_EXTERNAL and not accepts_stream:
                 raise RuntimeError(
                     "Configured ASR adapter does not support client microphone streaming"
                 )
-            adapter.start()
-        status = adapter.get_status()
+            runner.start()
+        status = runner.get_status()
         normalized_status = str(status or "").strip().lower()
         if normalized_status in {"error", "failed", "idle", "paused", "stopped"}:
             raise RuntimeError(
@@ -202,7 +225,7 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
                 controller._audio_owner = ""
                 controller._audio_source = AUDIO_SOURCE_LOCAL
         stop_local_mic_safe(controller)
-        stop_adapter_safe(controller, adapter, report=False)
+        stop_adapter_safe(controller, runner, report=False)
         controller._report_error("start", exc)
         controller._emit_state()
         return
@@ -233,10 +256,10 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
                 controller._started = False
                 controller._started_audio_source = None
             stop_local_mic_safe(controller)
-            stop_adapter_safe(controller, adapter)
+            stop_adapter_safe(controller, runner)
         else:
             pause_local_mic_safe(controller)
-            pause_adapter_safe(controller, adapter)
+            pause_adapter_safe(controller, runner)
         controller._emit_state()
         return
     if clear_transcript:

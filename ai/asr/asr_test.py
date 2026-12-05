@@ -14,6 +14,7 @@ ensure_plugins_loaded(ConfigManager())
 
 from ai.asr.asr_adapter import create_default_asr_adapter
 from ai.asr.audio_input import LocalMicAudioInput
+from ai.asr.decode_worker import PcmDecodeWorker
 
 
 def asr_callback(text: str, is_partial: bool):
@@ -26,12 +27,13 @@ def asr_callback(text: str, is_partial: bool):
 
 def main():
     adapter = create_default_asr_adapter(asr_callback)
+    runner = PcmDecodeWorker(adapter) if adapter.requires_decode_worker() else adapter
     mic = (
-        LocalMicAudioInput(on_chunk=adapter.feed_audio)
-        if adapter.accepts_audio_stream()
+        LocalMicAudioInput(on_chunk=runner.feed_audio)
+        if runner.accepts_audio_stream()
         else None
     )
-    adapter.start()
+    runner.start()
     if mic is not None:
         mic.start()
     try:
@@ -39,7 +41,10 @@ def main():
     finally:
         if mic is not None:
             mic.stop()
-        adapter.stop()
+        if isinstance(runner, PcmDecodeWorker):
+            runner.close()
+        else:
+            runner.stop()
 
 
 if __name__ == "__main__":

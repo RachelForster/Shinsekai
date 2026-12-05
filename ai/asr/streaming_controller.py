@@ -15,11 +15,13 @@ from ai.asr.audio_input import (
 )
 from ai.asr.controller_activation import (
     activate_adapter_worker,
+    close_decode_worker_safe,
     pause_adapter_safe,
     pause_local_mic_safe,
     stop_adapter_safe,
     stop_local_mic_safe,
 )
+from ai.asr.decode_worker import PcmDecodeWorker
 from ai.asr.transcript_state import process_transcription_event
 from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
 
@@ -64,6 +66,7 @@ class StreamingASRController:
         self._lock = threading.RLock()
         self._callback_lock = threading.RLock()
         self._adapter: ASRAdapter | None = None
+        self._decode_worker: PcmDecodeWorker | None = None
         self._local_mic: Any = None
         self._enabled = False
         self._active = False
@@ -91,6 +94,9 @@ class StreamingASRController:
         with self._lock:
             return self._enabled and not self._closed
 
+    def _active_runner_locked(self) -> Any:
+        return self._decode_worker if self._decode_worker is not None else self._adapter
+
     def user_resume(
         self,
         *,
@@ -101,12 +107,12 @@ class StreamingASRController:
         requested = normalize_audio_source(audio_source)
         if self._hold_to_talk or self._finishing_hold:
             self.user_pause()
-        adapter_to_stop: ASRAdapter | None = None
+        runner_to_stop: Any = None
         with self._lock:
             if self._closed:
                 return
             if self._started and self._started_audio_source != requested:
-                adapter_to_stop = self._adapter
+                runner_to_stop = self._active_runner_locked()
                 self._started = False
                 self._active = False
                 self._started_audio_source = None
@@ -118,9 +124,9 @@ class StreamingASRController:
             self._audio_owner = str(owner_renderer_id or "").strip()
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
-        if adapter_to_stop is not None:
+        if runner_to_stop is not None:
             stop_local_mic_safe(self)
-            self._stop_adapter(adapter_to_stop)
+            self._stop_adapter(runner_to_stop)
         elif requested != AUDIO_SOURCE_LOCAL:
             stop_local_mic_safe(self)
         self._emit_state()
@@ -145,10 +151,10 @@ class StreamingASRController:
             self._started_audio_source = None
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
-            adapter = self._adapter if self._started else None
+            runner = self._active_runner_locked() if self._started else None
             self._started = False
         stop_local_mic_safe(self)
-        self._stop_adapter(adapter)
+        self._stop_adapter(runner)
         self._emit_state()
 
     def begin_hold(
@@ -189,19 +195,19 @@ class StreamingASRController:
             if not self._hold_to_talk or self._finishing_hold:
                 return
             self._finishing_hold = True
-            adapter = self._adapter if self._started else None
-            if cancel or adapter is None:
+            runner = self._active_runner_locked() if self._started else None
+            if cancel or runner is None:
                 self._enabled = False
             self._cancel_silence_timer_locked()
         failed = False
         kept_warm = False
         stop_local_mic_safe(self)
         try:
-            if adapter is not None:
-                kept_warm = bool(adapter.finish_hold(cancel=cancel))
+            if runner is not None:
+                kept_warm = bool(runner.finish_hold(cancel=cancel))
         except Exception:
             failed = True
-            self._stop_adapter(adapter)
+            self._stop_adapter(runner)
             raise
         finally:
             with self._callback_lock:
@@ -209,7 +215,7 @@ class StreamingASRController:
                     text = self._current_text.strip()
                     submit = (
                         bool(text)
-                        and adapter is not None
+                        and runner is not None
                         and self._hold_to_talk
                         and not (cancel or failed or self._closed)
                     )
@@ -265,9 +271,9 @@ class StreamingASRController:
                 or self._audio_source != expected_source
             ):
                 return
-            adapter = self._adapter
-        if adapter is not None:
-            adapter.feed_audio(pcm_int16_16k)
+            runner = self._active_runner_locked()
+        if runner is not None:
+            runner.feed_audio(pcm_int16_16k)
 
     def _handle_local_mic_error(self, exc: BaseException) -> None:
         self._report_error("capture", exc)
@@ -285,9 +291,9 @@ class StreamingASRController:
             self._active = False
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
-            adapter = self._adapter if self._started else None
+            runner = self._active_runner_locked() if self._started else None
         pause_local_mic_safe(self)
-        self._pause_adapter(adapter)
+        self._pause_adapter(runner)
         self._emit_state()
         return True
 
@@ -314,8 +320,10 @@ class StreamingASRController:
             self._generation += 1
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
-            adapter = self._adapter
+            runner = self._active_runner_locked()
+            worker = self._decode_worker
             self._adapter = None
+            self._decode_worker = None
             self._started = False
             self._hold_adapter_warm = False
             self._audio_owner = ""
@@ -324,7 +332,10 @@ class StreamingASRController:
         with self._callback_lock:
             pass
         stop_local_mic_safe(self)
-        self._stop_adapter(adapter)
+        if worker is not None:
+            close_decode_worker_safe(self, worker)
+        elif runner is not None:
+            self._stop_adapter(runner)
 
     def _resume_after_delay(self) -> None:
         with self._lock:

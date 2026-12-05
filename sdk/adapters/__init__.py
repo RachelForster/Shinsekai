@@ -1,6 +1,6 @@
 """Abstract adapter bases and provider contributions for plugin subsystems."""
 
-from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
+from sdk.adapters.asr import ASRAdapter, SyncPcmASRAdapter, TranscriptionCallback
 from sdk.adapters.avatar import (
     AvatarFormatContribution,
     ModelAssetAdapter,
@@ -63,6 +63,7 @@ from sdk.adapters.vision import (
 
 __all__ = [
     "ASRAdapter",
+    "SyncPcmASRAdapter",
     "AvatarFormatContribution",
     "BackendKind",
     "BackendStatus",

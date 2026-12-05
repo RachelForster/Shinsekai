@@ -1,7 +1,6 @@
 """Unit tests for ASR Manager + Factory + adapter helper functions."""
 
 import pytest
-from threading import Event, Thread
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -48,7 +47,7 @@ def test_vosk_start_raises_when_model_failed_to_load() -> None:
 def test_vosk_flushes_decoder_only_on_finish(finish):
     adapter = object.__new__(VoskAdapter)
     adapter._is_running = False
-    adapter._pause_event = Event()
+    adapter._paused = False
     adapter.model = object()
     adapter.samplerate, adapter.chunk_size = 16000, 8192
     transcript = []
@@ -60,13 +59,8 @@ def test_vosk_flushes_decoder_only_on_finish(finish):
     adapter._KaldiRecognizer = lambda *args: recognizer
 
     adapter.start()
-    try:
-        adapter.feed_audio(b"\x01\x00" * 100)
-        deadline = __import__("time").monotonic() + 1.5
-        while transcript == [] and __import__("time").monotonic() < deadline:
-            __import__("time").sleep(0.01)
-    finally:
-        (adapter.finish if finish else adapter.stop)()
+    adapter.feed_audio(b"\x01\x00" * 100)
+    (adapter.finish if finish else adapter.stop)()
 
     assert transcript == ([("draft", True), ("final words", False)] if finish else [("draft", True)])
     assert recognizer.FinalResult.call_count == int(finish)
@@ -187,7 +181,6 @@ class TestSherpaOnnxAdapter:
     def _build_stub_adapter(self, events: list[tuple[str, bool]]):
         from collections import deque
         import numpy as np
-        from threading import Event, Lock
         from ai.asr.sherpa_onnx_adapter import SherpaOnnxAdapter
 
         adapter = object.__new__(SherpaOnnxAdapter)
@@ -195,7 +188,6 @@ class TestSherpaOnnxAdapter:
         adapter.callback = lambda text, is_partial: events.append((text, is_partial))
         adapter._np = np
         adapter._rms_threshold = 0.012
-        adapter._decode_lock = Lock()
         adapter._online_stream = Mock()
         adapter._preroll = deque(maxlen=SherpaOnnxAdapter.PREROLL_CHUNKS)
         adapter._utterance_chunks = []
@@ -203,8 +195,7 @@ class TestSherpaOnnxAdapter:
         adapter._silent_chunks = 0
         adapter._last_partial = ""
         adapter._is_running = True
-        adapter._pause_event = Event()
-        adapter._pause_event.set()
+        adapter._paused = False
         return adapter
 
     def test_normalize_sensevoice_language(self):
@@ -381,15 +372,40 @@ def test_sdk_asr_adapter_stream_defaults() -> None:
         def resume(self) -> None:
             pass
 
-    adapter = _LegacyAdapter("zh", lambda *_a: None)
-    assert adapter.accepts_audio_stream() is False
+    legacy = _LegacyAdapter("zh", lambda *_a: None)
+    assert legacy.accepts_audio_stream() is False
+    assert legacy.requires_decode_worker() is False
     with pytest.raises(NotImplementedError):
-        adapter.feed_audio(b"\x00\x00")
+        legacy.feed_audio(b"\x00\x00")
+
+    from sdk.adapters import SyncPcmASRAdapter
+
+    class _MinimalSyncAdapter(SyncPcmASRAdapter):
+        def __init__(self, language: str, callback) -> None:
+            super().__init__(language, callback)
+            self.chunks: list[bytes] = []
+
+        def decode_pcm(self, pcm_int16_16k: bytes) -> None:
+            self.chunks.append(pcm_int16_16k)
+
+    sync_adapter = _MinimalSyncAdapter("zh", lambda *_a: None)
+    assert sync_adapter.accepts_audio_stream() is True
+    assert sync_adapter.requires_decode_worker() is True
+    assert sync_adapter.get_status() == "Stopped"
+    sync_adapter.start()
+    assert sync_adapter.get_status() == "Running"
+    sync_adapter.feed_audio(b"\x01\x00")
+    sync_adapter.pause()
+    sync_adapter.feed_audio(b"\x02\x00")
+    sync_adapter.resume()
+    sync_adapter.feed_audio(b"\x03\x00")
+    assert sync_adapter.finish_hold(cancel=False) is False
+    assert sync_adapter.chunks == [b"\x01\x00", b"\x03\x00"]
+    assert sync_adapter.get_status() == "Stopped"
 
 
 def test_sherpa_onnx_stream_decodes_pushed_chunks_and_flushes_hold() -> None:
     from collections import deque
-    from threading import Event, Lock
     import numpy as np
     from ai.asr.sherpa_onnx_adapter import SherpaOnnxAdapter
 
@@ -399,7 +415,6 @@ def test_sherpa_onnx_stream_decodes_pushed_chunks_and_flushes_hold() -> None:
     adapter.callback = lambda text, is_partial: events.append((text, is_partial))
     adapter._np = np
     adapter._rms_threshold = 0.012
-    adapter._decode_lock = Lock()
     adapter._online_stream = Mock()
     adapter._preroll = deque(maxlen=SherpaOnnxAdapter.PREROLL_CHUNKS)
     adapter._utterance_chunks = []
@@ -407,11 +422,7 @@ def test_sherpa_onnx_stream_decodes_pushed_chunks_and_flushes_hold() -> None:
     adapter._silent_chunks = 0
     adapter._last_partial = ""
     adapter._is_running = False
-    adapter._finalize_on_stop = False
-    adapter._capture_error = None
-    adapter._pause_event = Event()
-    adapter._pause_event.set()
-    adapter._thread = None
+    adapter._paused = False
 
     online = Mock()
     online.create_stream.return_value = Mock()
@@ -427,6 +438,7 @@ def test_sherpa_onnx_stream_decodes_pushed_chunks_and_flushes_hold() -> None:
     adapter._offline_recognizer = offline
 
     assert adapter.accepts_audio_stream() is True
+    assert adapter.requires_decode_worker() is True
     adapter.start()
     try:
         voiced_pcm = (np.full(1600, 0.05, dtype=np.float32) * 32768.0).astype(np.int16).tobytes()
@@ -442,9 +454,8 @@ def test_sherpa_onnx_stream_decodes_pushed_chunks_and_flushes_hold() -> None:
     assert events == [("你好", True), ("你好。", False)]
 
 
-def test_vosk_decodes_pushed_pcm_without_audio_source() -> None:
+def test_vosk_decodes_pushed_pcm_synchronously() -> None:
     import json
-    from threading import Event
 
     events: list[tuple[str, bool]] = []
     adapter = object.__new__(VoskAdapter)
@@ -455,11 +466,8 @@ def test_vosk_decodes_pushed_pcm_without_audio_source() -> None:
     adapter.samplerate = 16000
     adapter.chunk_size = 8192
     adapter._is_running = False
-    adapter._finalize_on_stop = False
-    adapter._capture_error = None
-    adapter._thread = None
-    adapter._pause_event = Event()
-    adapter._pause_event.set()
+    adapter._paused = False
+    adapter._recognizer = None
 
     recognizer = Mock()
     recognizer.AcceptWaveform.side_effect = [False, True]
@@ -469,6 +477,7 @@ def test_vosk_decodes_pushed_pcm_without_audio_source() -> None:
     adapter._KaldiRecognizer = lambda *_args: recognizer
 
     assert adapter.accepts_audio_stream() is True
+    assert adapter.requires_decode_worker() is True
     adapter.start()
     adapter.feed_audio(b"\x01\x00" * 1600)
     adapter.feed_audio(b"\x02\x00" * 1600)
