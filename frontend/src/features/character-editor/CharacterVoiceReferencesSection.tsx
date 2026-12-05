@@ -11,6 +11,7 @@ import {
   FilePicker,
   NumberInput,
   PathPickerDialog,
+  resolveTaskMessage,
   TaskProgress,
 } from "../../shared/ui";
 import { CharacterVoiceReferenceRow } from "./CharacterVoiceReferenceRow";
@@ -167,9 +168,14 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
         <div className="character-voice-refs__task">
           <div className="character-voice-refs__task-header">
             <strong>
-              {ctrl.activeTaskKind === "smart-pick"
-                ? t("character.voiceRefs.taskPickTitle")
-                : t("character.voiceRefs.taskAnnotateTitle")}
+              {resolveTaskMessage(
+                ctrl.activeTask.titleKey,
+                ctrl.activeTask.titleParams,
+                ctrl.activeTaskKind === "smart-pick"
+                  ? t("character.voiceRefs.taskPickTitle")
+                  : t("character.voiceRefs.taskAnnotateTitle"),
+                t,
+              )}
             </strong>
             {taskActive ? (
               <Button onClick={ctrl.cancelActiveTask} variant="ghost">

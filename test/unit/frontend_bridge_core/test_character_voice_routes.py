@@ -11,6 +11,7 @@ from frontend_bridge_core.routes import character_voice_routes
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.routes.character_voice_routes import CHARACTER_VOICE_ROUTES
 from frontend_bridge_core.routes.router import ApiRequest, Router
+from sdk.exception import AppError
 
 
 def test_character_voice_route_contracts() -> None:
@@ -55,7 +56,6 @@ def test_annotate_and_smart_pick_routes_enqueue_tasks_and_validate(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(character_voice_routes, "bridge_tr", lambda _s, key, **_kw: key)
     monkeypatch.setattr(
         character_voice_routes,
         "_local_file_access_roots",
@@ -81,14 +81,32 @@ def test_annotate_and_smart_pick_routes_enqueue_tasks_and_validate(
     state = SimpleNamespace()
     router = Router(list(CHARACTER_VOICE_ROUTES))
 
-    # Missing folderPath triggers bridge_error with voice_folder_required
+    # Missing character name triggers AppError with character_name_required
+    ann_match = router.match("POST", "/api/characters/voice-references/annotate")
+    assert ann_match is not None
+    with pytest.raises(AppError) as ann_exc:
+        ann_match.route.handler(
+            ApiRequest(state=state, method="POST", path="/api/characters/voice-references/annotate", query={}, params={}, body={})
+        )
+    assert ann_exc.value.error_code == "character_name_required"
+    assert ann_exc.value.http_status == 400
+
     pick_match = router.match("POST", "/api/characters/voice-references/smart-pick")
     assert pick_match is not None
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(AppError) as pick_name_exc:
+        pick_match.route.handler(
+            ApiRequest(state=state, method="POST", path="/api/characters/voice-references/smart-pick", query={}, params={}, body={})
+        )
+    assert pick_name_exc.value.error_code == "character_name_required"
+    assert pick_name_exc.value.http_status == 400
+
+    # Missing folderPath triggers AppError with voice_folder_required
+    with pytest.raises(AppError) as exc_info:
         pick_match.route.handler(
             ApiRequest(state=state, method="POST", path="/api/characters/voice-references/smart-pick", query={}, params={}, body={"name": "Mika"})
         )
-    assert getattr(exc_info.value, "error_code", None) == "voice_folder_required"
+    assert exc_info.value.error_code == "voice_folder_required"
+    assert exc_info.value.http_status == 400
 
     def _run_route_via_handler(path: str, body: dict) -> dict:
         sent: list[tuple[object, HTTPStatus]] = []
@@ -124,3 +142,7 @@ def test_annotate_and_smart_pick_routes_enqueue_tasks_and_validate(
         "character-voice-annotate",
         "character-voice-smart-pick",
     ]
+    assert enqueued[0]["title_key"] == "character.voiceRefs.taskAnnotateTitle"
+    assert enqueued[0]["message_key"] == "character.voiceRefs.taskAnnotateQueued"
+    assert enqueued[1]["title_key"] == "character.voiceRefs.taskPickTitle"
+    assert enqueued[1]["message_key"] == "character.voiceRefs.taskPickQueued"

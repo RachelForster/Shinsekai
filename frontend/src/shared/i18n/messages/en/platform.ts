@@ -1,6 +1,7 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformEnMessages: Record<PlatformMessageKey, string> = {
+  "error.character_name_required": "Character name is required.",
   "error.chat_already_running": "Chat process is already running.",
   "error.chat_closing": "Chat session is closing. Please try again in a moment.",
   "error.chat_history_missing": "No chat history (*.json) found. Start a conversation first.",

@@ -1,4 +1,5 @@
 export const platformZhCNMessages = {
+  "error.character_name_required": "角色名称不能为空。",
   "error.chat_already_running": "进程已经在运行中。",
   "error.chat_closing": "聊天会话正在关闭，请稍后再启动。",
   "error.chat_history_missing": "未找到聊天记录（*.json）。请先在主窗口进行过对话。",

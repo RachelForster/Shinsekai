@@ -37,6 +37,10 @@ class TaskResponse:
     task_updates: Mapping[str, Any] | None = None
     find_existing: Callable[[], Any | None] | None = None
     enqueue_guard: Callable[[], AbstractContextManager[None]] | None = None
+    title_key: str = ""
+    title_params: Mapping[str, Any] | None = None
+    message_key: str = ""
+    message_params: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,7 +8,6 @@ from application.characters.voice import (
     run_character_voice_smart_pick,
 )
 from frontend_bridge_core.characters import _execute_character_request
-from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     JsonResponse,
@@ -16,6 +15,7 @@ from frontend_bridge_core.routes.router import (
     TaskResponse,
 )
 from frontend_bridge_core.tools import _local_file_access_roots
+from sdk.exception import AppError
 
 
 def _upload_voice_references_route(request: ApiRequest) -> JsonResponse:
@@ -52,11 +52,17 @@ def _annotate_voice_references_route(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     name = str(body.get("name") or "").strip()
     if not name:
-        raise bridge_error(ValueError, request.state, "character_name_required")
+        raise AppError(
+            "character_name_required",
+            fallback_message="Character name is required.",
+            http_status=400,
+        )
     return TaskResponse(
         kind="character-voice-annotate",
-        title=bridge_tr(request.state, "task.char_voice_annotate_title", name=name),
-        message=bridge_tr(request.state, "task.char_voice_annotate_queued"),
+        title=f"Smart-annotate voice references for {name}",
+        title_key="character.voiceRefs.taskAnnotateTitle",
+        message="Voice reference annotation task queued.",
+        message_key="character.voiceRefs.taskAnnotateQueued",
         worker=lambda task_id: run_character_voice_annotate(
             request.state,
             task_id,
@@ -69,14 +75,24 @@ def _smart_pick_voice_references_route(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     name = str(body.get("name") or "").strip()
     if not name:
-        raise bridge_error(ValueError, request.state, "character_name_required")
+        raise AppError(
+            "character_name_required",
+            fallback_message="Character name is required.",
+            http_status=400,
+        )
     folder_path = str(body.get("folderPath") or "").strip()
     if not folder_path:
-        raise bridge_error(ValueError, request.state, "voice_folder_required")
+        raise AppError(
+            "voice_folder_required",
+            fallback_message="Please select or enter a voice folder path.",
+            http_status=400,
+        )
     return TaskResponse(
         kind="character-voice-smart-pick",
-        title=bridge_tr(request.state, "task.char_voice_smart_pick_title", name=name),
-        message=bridge_tr(request.state, "task.char_voice_smart_pick_queued"),
+        title=f"Smart-pick voice references for {name}",
+        title_key="character.voiceRefs.taskPickTitle",
+        message="Smart voice selection task queued.",
+        message_key="character.voiceRefs.taskPickQueued",
         worker=lambda task_id: run_character_voice_smart_pick(
             request.state,
             task_id,

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 import threading
 import time
 import uuid
@@ -97,6 +97,8 @@ def shutdown_background_tasks(state: Any, *, wait_timeout: float = 5.0) -> None:
             if _is_running_task(task) and not task.get("cancelRequested"):
                 task["cancelRequested"] = True
                 task["message"] = "应用正在关闭，正在取消后台任务。"
+                task.pop("messageKey", None)
+                task.pop("messageParams", None)
                 task["phase"] = "cancelling"
                 task["updatedAt"] = now
         callbacks_map = _cancel_callbacks_dict(state)
@@ -128,7 +130,54 @@ def _get_task(state: BridgeState, task_id: str) -> dict[str, Any]:
         return dict(task)
 
 
-def _create_task(state: BridgeState, *, kind: str, title: str, message: str = "") -> dict[str, Any]:
+def _apply_localized_task_field(
+    task: dict[str, Any],
+    key_field: str,
+    params_field: str,
+    key: str,
+    params: Mapping[str, Any] | None,
+) -> None:
+    resolved_key = str(key or "").strip()
+    if resolved_key:
+        task[key_field] = resolved_key
+        if params:
+            task[params_field] = dict(params)
+
+
+def _sync_localized_task_field_update(
+    task: dict[str, Any],
+    changes: Mapping[str, Any],
+    *,
+    value_field: str,
+    key_field: str,
+    params_field: str,
+) -> None:
+    if key_field in changes:
+        resolved_key = str(changes[key_field] or "").strip()
+        if not resolved_key:
+            task.pop(key_field, None)
+            task.pop(params_field, None)
+            return
+        task[key_field] = resolved_key
+        if params_field not in changes or not task.get(params_field):
+            task.pop(params_field, None)
+        return
+    if value_field in changes:
+        task.pop(key_field, None)
+        task.pop(params_field, None)
+
+
+def _create_task(
+    state: BridgeState,
+    *,
+    kind: str,
+    title: str,
+    message: str = "",
+    title_key: str = "",
+    title_params: Mapping[str, Any] | None = None,
+    message_key: str = "",
+    message_params: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     task_id = uuid.uuid4().hex
     now = _now_ms()
     task = {
@@ -146,6 +195,8 @@ def _create_task(state: BridgeState, *, kind: str, title: str, message: str = ""
         "title": title,
         "updatedAt": now,
     }
+    _apply_localized_task_field(task, "titleKey", "titleParams", title_key, title_params)
+    _apply_localized_task_field(task, "messageKey", "messageParams", message_key, message_params)
     with state.task_lock:
         state.tasks[task_id] = task
     logger.info(
@@ -161,6 +212,20 @@ def _update_task(state: BridgeState, task_id: str, **changes: Any) -> dict[str, 
         if task is None:
             raise KeyError(f"task not found: {task_id}")
         task.update(changes)
+        _sync_localized_task_field_update(
+            task,
+            changes,
+            value_field="title",
+            key_field="titleKey",
+            params_field="titleParams",
+        )
+        _sync_localized_task_field_update(
+            task,
+            changes,
+            value_field="message",
+            key_field="messageKey",
+            params_field="messageParams",
+        )
         task["updatedAt"] = _now_ms()
         return dict(task)
 
@@ -175,6 +240,8 @@ def _request_task_cancel(state: BridgeState, task_id: str) -> dict[str, Any]:
             return dict(task)
         task["cancelRequested"] = True
         task["message"] = "正在取消任务。"
+        task.pop("messageKey", None)
+        task.pop("messageParams", None)
         task["phase"] = "cancelling"
         task["updatedAt"] = _now_ms()
         snapshot = dict(task)

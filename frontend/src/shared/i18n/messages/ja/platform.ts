@@ -1,6 +1,7 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformJaMessages: Record<PlatformMessageKey, string> = {
+  "error.character_name_required": "キャラクター名は必須です。",
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
