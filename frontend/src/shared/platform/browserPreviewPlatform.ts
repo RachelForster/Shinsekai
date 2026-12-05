@@ -17,6 +17,7 @@ import { createKnowledgePreviewPlatform } from "./slices/knowledgePreviewPlatfor
 import { createPerceptionPreviewPlatform } from "./slices/perceptionPreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "./slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext } from "./slices/previewContext";
+import { createRemotePreviewPlatform } from "./slices/remotePreviewPlatform";
 import {
   createBackgroundsPreviewPlatform,
   createEffectsPreviewPlatform,
@@ -77,5 +78,6 @@ export function createBrowserPreviewPlatform(): ShinsekaiPlatform {
     ),
     templates: createTemplatesPreviewPlatform(ctx),
     tools: createToolsPreviewPlatform(),
+    remote: createRemotePreviewPlatform(),
   };
 }
