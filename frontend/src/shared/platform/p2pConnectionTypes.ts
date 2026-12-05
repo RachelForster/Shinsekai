@@ -48,6 +48,63 @@ export const PEER_OFFLINE_PROBE_MS = 60_000;
 export const LAN_PROBE_TIMEOUT_MS = 800;
 export const BACKGROUND_PAUSE_AFTER_MS = 30_000;
 
+export const IDLE_RESET_SNAPSHOT_PATCH: Readonly<Partial<P2pConnectionSnapshot>> = {
+  state: "idle",
+  pathType: "unknown",
+  rttMs: null,
+  localBaseUrl: "",
+  retryAttempt: 0,
+  nextRetryAt: null,
+  errorCode: null,
+  errorI18nKey: null,
+  errorMessage: null,
+};
+
+export function canAutoReconnectP2p(cfg: ReturnType<typeof getRemoteBridgeConfig>): boolean {
+  return (
+    cfg.mode === "remote-pc" &&
+    cfg.transportType === "iroh" &&
+    Boolean(cfg.pcEndpointId?.trim()) &&
+    cfg.autoConnect !== false &&
+    !cfg.userDisconnected &&
+    !cfg.revoked
+  );
+}
+
+export function createInitialP2pSnapshot(cfg: ReturnType<typeof getRemoteBridgeConfig>): P2pConnectionSnapshot {
+  const isRevoked = isPersistedRevokedConfig(cfg);
+  return {
+    state: isRevoked ? "auth_revoked" : "idle",
+    pathType: "unknown",
+    rttMs: null,
+    pcEndpointId: cfg.pcEndpointId ?? "",
+    pcName: cfg.pcName ?? "",
+    relayUrl: cfg.relayUrl ?? "",
+    localBaseUrl: "",
+    errorCode: isRevoked ? "DEVICE_REVOKED" : null,
+    errorI18nKey: isRevoked ? "remoteP2p.error.deviceRevoked" : null,
+    errorMessage: null,
+    retryAttempt: 0,
+    nextRetryAt: null,
+    relayDataSaver: false,
+  };
+}
+
+export function buildRevokedSnapshotPatch(
+  errorCode: string,
+  errorMessage: string | null,
+): Partial<P2pConnectionSnapshot> {
+  return {
+    state: "auth_revoked",
+    localBaseUrl: "",
+    rttMs: null,
+    errorCode,
+    errorI18nKey: mapP2pErrorI18nKey(errorCode) ?? "remoteP2p.error.deviceRevoked",
+    errorMessage,
+    nextRetryAt: null,
+  };
+}
+
 export interface P2pConnectionSnapshot {
   state: P2pConnectionState;
   pathType: P2pPathType | "lan";

@@ -51,12 +51,12 @@ export function resolveEffectiveRemoteBridge(): { apiBase: string; token: string
   if (!isRemotePcActive()) {
     return null;
   }
-  const activeP2p = getActiveRemoteEndpoint();
-  if (activeP2p?.apiBase) {
-    return { apiBase: activeP2p.apiBase, token: activeP2p.token };
-  }
   const remote = getRemoteBridgeConfig();
-  if (remote.transportType !== "iroh" && remote.url) {
+  if (remote.transportType === "iroh") {
+    const activeP2p = getActiveRemoteEndpoint();
+    return activeP2p?.apiBase ? { apiBase: activeP2p.apiBase, token: activeP2p.token } : null;
+  }
+  if (remote.url) {
     return { apiBase: remote.url, token: remote.token };
   }
   return null;

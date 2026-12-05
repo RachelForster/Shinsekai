@@ -250,7 +250,7 @@ export const shellZhCNMessages = {
   "task.detail.ariaLabel": "安装详情",
   "task.detail.retryLaterSuffix": " 可稍后重试。",
   "nav.onboarding": "新手引导",
-  "nav.runtimeMode": "AI / 跨端配置",
+  "nav.runtimeMode": "连接电脑端",
   "nav.mobileBottom": "移动端底部导航",
   "nav.mobile.chatManage": "聊天管理",
   "nav.mobile.characters": "角色",

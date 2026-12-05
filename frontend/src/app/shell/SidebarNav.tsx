@@ -5,7 +5,7 @@ import {
   FileImage,
   Gamepad2,
   Github,
-  KeyRound,
+  Laptop,
   LayoutTemplate,
   MessageCircle,
   Palette,
@@ -187,7 +187,7 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
   const { language, t } = useI18n();
   const location = useLocation();
   const hideDesktopOnly = isDesktopOnlyFeaturesHidden();
-  const showRuntimeModeControl = hideDesktopOnly || isRemotePcActive() || canConnectRemotePc();
+  const showRuntimeModeControl = canConnectRemotePc();
   const [runtimeDialogOpen, setRuntimeDialogOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -258,7 +258,7 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
     location.pathname.startsWith("/settings/tools") ||
     location.pathname.startsWith("/settings/music-cover");
 
-  const runtimeModeLabel = t("nav.runtimeMode");
+  const runtimeModeLabel = isRemotePcActive() ? t("ops.runtime.tabRemoteActive") : t("nav.runtimeMode");
 
   const renderSidebarLink = (link: SidebarLink) => {
     const Icon = link.icon;
@@ -330,7 +330,7 @@ export function SidebarNav({ onAssistantToggle, assistantOpen }: SidebarNavProps
               title={runtimeModeLabel}
               type="button"
             >
-              <KeyRound aria-hidden className="sidebar__icon" />
+              <Laptop aria-hidden className="sidebar__icon" />
               <span className="sidebar__link-label">{runtimeModeLabel}</span>
             </button>
           ) : null}

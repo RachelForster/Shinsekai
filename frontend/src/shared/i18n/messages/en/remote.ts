@@ -103,5 +103,5 @@ export const remoteEnMessages = {
     "Manage encrypted P2P remote host, QR pairing authorization, and paired mobile devices.",
   "remoteP2p.section.title": "P2P Remote Access & Devices",
   "remoteP2p.tab.lan": "LAN Direct",
-  "remoteP2p.tab.p2p": "P2P QR Connect",
+  "remoteP2p.tab.p2p": "P2P Remote",
 } as const;

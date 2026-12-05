@@ -335,4 +335,59 @@ describe("P2pConnectionManager", () => {
     expect(mgr.getSnapshot().pcEndpointId).toBe("");
     mgr.dispose();
   });
+
+  it("cancels pending retry timers and suppresses auto-reconnect when setAutoConnect(false) is called", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    harness.connectMobile.mockRejectedValue("[PEER_OFFLINE] PC offline");
+    const mgr = new P2pConnectionManager(harness.deps);
+    await mgr.initAutoConnect();
+    await mgr.connectNow();
+
+    expect(mgr.getSnapshot().state).toBe("reconnecting");
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    const updated = mgr.setAutoConnect(false);
+    expect(updated.state).toBe("idle");
+    expect(harness.getConfig().autoConnect).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+
+    const callsBeforeEvents = harness.connectMobile.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    window.dispatchEvent(new Event("online"));
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await Promise.resolve();
+
+    expect(harness.connectMobile).toHaveBeenCalledTimes(callsBeforeEvents);
+    mgr.dispose();
+  });
+
+  it("switchToLanOrStandalone clears active endpoint, disconnects native P2P, cancels timers, and resets platform", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    harness.setActiveEndpoint({ apiBase: "http://127.0.0.1:50088", token: "p2p-tok", pathType: "direct" });
+    harness.connectMobile.mockRejectedValue("[PEER_OFFLINE] PC offline");
+    const mgr = new P2pConnectionManager(harness.deps);
+    await mgr.connectNow();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    const snap = await mgr.switchToLanOrStandalone({
+      mode: "remote-pc",
+      url: "http://192.168.1.9:8787",
+      token: "lan-tok",
+    });
+
+    expect(snap.state).toBe("idle");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(harness.getActiveEndpoint()).toBeNull();
+    expect(harness.disconnectMobile).toHaveBeenCalledTimes(1);
+    expect(harness.resetPlatform).toHaveBeenCalledTimes(1);
+    expect(harness.getConfig()).toMatchObject({
+      mode: "remote-pc",
+      transportType: "lan",
+      url: "http://192.168.1.9:8787",
+      token: "lan-tok",
+      userDisconnected: true,
+    });
+    mgr.dispose();
+  });
 });

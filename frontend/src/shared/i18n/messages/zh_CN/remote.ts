@@ -94,5 +94,5 @@ export const remoteZhCNMessages = {
   "remoteP2p.section.subtitle": "管理电脑端加密 P2P 接入点、扫码配对授权与已配对的移动设备。",
   "remoteP2p.section.title": "P2P 远程连接与设备管理",
   "remoteP2p.tab.lan": "局域网直连",
-  "remoteP2p.tab.p2p": "P2P 扫码互联",
+  "remoteP2p.tab.p2p": "P2P 远程连接",
 } as const;

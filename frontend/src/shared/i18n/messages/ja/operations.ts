@@ -193,8 +193,7 @@ export const operationsJaMessages: Record<OperationsMessageKey, string> = {
   "ops.runtime.pcConnected": "PC 接続成功",
   "ops.runtime.pcHintActive":
     "PC 側のフルバックエンドに接続中です。ローカル GPT-SoVITS・記憶・全キャラクターを直接利用しています。",
-  "ops.runtime.pcHintIdle":
-    "同一 LAN または VPN 上の PC 版 Shinsekai に接続して、フルバックエンドへの切り替えやキャラクターのオフライン保存が行えます。",
+  "ops.runtime.pcHintIdle": "同一 LAN または VPN 上の PC 版 Shinsekai に接続し、フルバックエンドへ切り替えられます。",
   "ops.runtime.pcTokenLabel": "Bridge アクセストークン（認証有効時のみ）",
   "ops.runtime.pcTokenPlaceholder": "トークンなしの場合は空欄",
   "ops.runtime.reuseLlmKey": "会話と同じ LLM API キーを再利用する",
@@ -213,7 +212,7 @@ export const operationsJaMessages: Record<OperationsMessageKey, string> = {
   "ops.runtime.tabKeys": "API キー / 音声",
   "ops.runtime.tabRemoteActive": "PC 接続中",
   "ops.runtime.tabRemoteIdle": "PC に接続",
-  "ops.runtime.testAndFetchChars": "接続テスト＆キャラ一覧取得",
+  "ops.runtime.testAndFetchChars": "接続テスト",
   "ops.runtime.testFailed": "接続テスト失敗",
   "ops.runtime.testLlm": "会話接続テスト",
   "ops.runtime.testPassed": "接続テスト成功",
@@ -227,11 +226,11 @@ export const operationsJaMessages: Record<OperationsMessageKey, string> = {
   "ops.system.chatThemeHelp": "React Stage に適用されるチャットテーマです。",
   "ops.system.crossPlatformButton": "API キー / キャラ / PC 接続を設定",
   "ops.system.crossPlatformMobile":
-    "現在の実行モード：モバイル独立モード（Python 不要。いつでも PC フルバックエンド接続や .char 同期が可能）。",
+    "モバイル独立モードで動作中です。P2P リモート接続または LAN 直接接続で PC フルバックエンドに切り替えられます。",
   "ops.system.crossPlatformRemote":
     "現在の実行モード：PC 版 Python フルバックエンドに接続中（いつでも独立モードに戻せます）。",
   "ops.system.crossPlatformStandalone":
-    "現在の実行モード：ブラウザ独立モード（API キー設定・.char インポート・PC 接続に対応）。",
+    "スタンドアロンモードで動作中です。P2P リモート接続または LAN 直接接続で PC バックエンドに接続できます。",
   "ops.system.crossPlatformTitle": "実行モードとクロスデバイス接続",
   "ops.system.crossPlatformToy":
     "現在の実行モード：Bilibili Toy ブラウザ独立モード（IndexedDB 永続化 + LLM / TTS API キー利用）。",
