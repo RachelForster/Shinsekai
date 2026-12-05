@@ -61,7 +61,7 @@ def test_remote_routes_require_master_token_and_block_plugin_tokens(
         template_generator=None,
         stores=stores,
         auth_token=master,
-        chat_stream=SimpleNamespace(bridge_port=8787),
+        chat_stream=SimpleNamespace(bridge_port=8787, ws_port=54999),
     )
     server = ThreadingHTTPServer(("127.0.0.1", 0), FrontendBridgeHandler)
     server.state = state  # type: ignore[attr-defined]
@@ -87,6 +87,7 @@ def test_remote_routes_require_master_token_and_block_plugin_tokens(
             assert cfg["enabled"] is False
             assert cfg["defaultRelayUrl"] == "https://www.dreemurr.com.cn/shinsekai/service/"
             assert cfg["defaultRelayQuicPort"] == 7842
+            assert cfg["wsPort"] == 54999
 
         with _http(
             f"{base}/api/remote/config",
@@ -98,6 +99,7 @@ def test_remote_routes_require_master_token_and_block_plugin_tokens(
             updated = json.loads(resp.read().decode("utf-8"))
             assert updated["enabled"] is True
             assert updated["deviceName"] == "Home PC"
+            assert updated["wsPort"] == 54999
 
         # Register, list, touch, revoke, delete device.
         with _http(

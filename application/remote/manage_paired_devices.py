@@ -184,9 +184,10 @@ def remote_access_config_to_payload(
     cfg: RemoteAccessConfig,
     *,
     lan_hint: str = "",
+    ws_port: int | None = None,
 ) -> dict[str, Any]:
     """Project ``RemoteAccessConfig`` to a camelCase bridge payload."""
-    return {
+    payload: dict[str, Any] = {
         "enabled": bool(cfg.enabled),
         "deviceName": str(cfg.device_name or ""),
         "bootstrapUrl": str(cfg.bootstrap_url or ""),
@@ -197,6 +198,9 @@ def remote_access_config_to_payload(
         "defaultRelayQuicPort": DEFAULT_IROH_RELAY_QUIC_PORT,
         "lanHint": str(lan_hint or "").strip(),
     }
+    if ws_port is not None and 1 <= int(ws_port) <= 65535:
+        payload["wsPort"] = int(ws_port)
+    return payload
 
 
 def paired_device_to_payload(record: PairedDeviceRecord) -> dict[str, Any]:

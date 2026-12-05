@@ -50,6 +50,16 @@ def _best_effort_lan_hint(state: Any) -> str:
     return f"{lan_ip}:{int(bridge_port)}" if lan_ip else ""
 
 
+def _resolved_ws_port(state: Any) -> int | None:
+    chat_stream = getattr(state, "chat_stream", None)
+    raw = getattr(chat_stream, "ws_port", None)
+    try:
+        port = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
 def _get_remote_config(request: ApiRequest) -> JsonResponse:
     _require_desktop_local_master_auth(request)
     cfg = get_remote_access_config(request.state)
@@ -57,6 +67,7 @@ def _get_remote_config(request: ApiRequest) -> JsonResponse:
         remote_access_config_to_payload(
             cfg,
             lan_hint=_best_effort_lan_hint(request.state),
+            ws_port=_resolved_ws_port(request.state),
         )
     )
 
@@ -68,6 +79,7 @@ def _put_remote_config(request: ApiRequest) -> JsonResponse:
         remote_access_config_to_payload(
             cfg,
             lan_hint=_best_effort_lan_hint(request.state),
+            ws_port=_resolved_ws_port(request.state),
         )
     )
 
