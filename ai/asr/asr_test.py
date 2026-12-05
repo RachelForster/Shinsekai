@@ -13,6 +13,7 @@ from plugin_system.host import ensure_plugins_loaded
 ensure_plugins_loaded(ConfigManager())
 
 from ai.asr.asr_adapter import create_default_asr_adapter
+from ai.asr.audio_input import LocalMicAudioInput
 
 
 def asr_callback(text: str, is_partial: bool):
@@ -25,10 +26,19 @@ def asr_callback(text: str, is_partial: bool):
 
 def main():
     adapter = create_default_asr_adapter(asr_callback)
+    mic = (
+        LocalMicAudioInput(on_chunk=adapter.feed_audio)
+        if adapter.accepts_audio_stream()
+        else None
+    )
     adapter.start()
+    if mic is not None:
+        mic.start()
     try:
         input("按回车停止…\n")
     finally:
+        if mic is not None:
+            mic.stop()
         adapter.stop()
 
 

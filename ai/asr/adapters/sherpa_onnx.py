@@ -13,10 +13,9 @@ __desktop_only__ = True
 from collections import deque
 import queue
 import threading
-import time
 from typing import Any, Optional
 
-from ai.asr.adapters._external_pcm import ExternalPcmQueue
+from ai.asr.adapters._pcm_queue import PcmFrameQueue
 from ai.asr.adapters._sherpa_onnx_assets import (
     SENSEVOICE_MODEL,
     SENSEVOICE_TOKENS,
@@ -33,7 +32,7 @@ from ai.asr.adapters._sherpa_onnx_assets import (
     normalize_sensevoice_language,
 )
 from core.adapters import builtin_adapter
-from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL, ASRAdapter, TranscriptionCallback
+from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
 from sdk.logging import get_logger
 
 _log = get_logger(__name__)
@@ -94,7 +93,6 @@ class SherpaOnnxAdapter(ASRAdapter):
         import sherpa_onnx
 
         self._np = np
-        self._pyaudio: Any = None
         self._sherpa_onnx = sherpa_onnx
 
         self._sensevoice_lang = normalize_sensevoice_language(explicit_language)
@@ -148,29 +146,28 @@ class SherpaOnnxAdapter(ASRAdapter):
         self._pause_event = threading.Event()
         self._pause_event.set()
         self._thread: Optional[threading.Thread] = None
-        self._external_pcm = ExternalPcmQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
+        self._pcm_frames = PcmFrameQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
 
-    def supports_external_audio(self) -> bool:
+    def accepts_audio_stream(self) -> bool:
         return True
 
-    def _pcm_queue(self) -> ExternalPcmQueue:
-        pcm_queue = getattr(self, "_external_pcm", None)
+    def _pcm_queue(self) -> PcmFrameQueue:
+        pcm_queue = getattr(self, "_pcm_frames", None)
         if pcm_queue is None:
-            pcm_queue = ExternalPcmQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
-            self._external_pcm = pcm_queue
+            pcm_queue = PcmFrameQueue(maxsize=self.EXTERNAL_QUEUE_MAX)
+            self._pcm_frames = pcm_queue
         return pcm_queue
 
     def feed_audio(self, pcm_int16_16k: bytes) -> None:
         if (
             not getattr(self, "_is_running", False)
-            or self.audio_source != AUDIO_SOURCE_EXTERNAL
             or not self._pause_event.is_set()
             or not pcm_int16_16k
         ):
             return
         self._pcm_queue().put(pcm_int16_16k)
 
-    def _consume_external_bytes(self, data: bytes, *, flush_partial: bool = False) -> None:
+    def _consume_pcm_bytes(self, data: bytes, *, flush_partial: bool = False) -> None:
         np = self._np
         frames = self._pcm_queue().slice_frames(
             data, frame_bytes=self.CHUNK * 2, flush_partial=flush_partial
@@ -179,10 +176,10 @@ class SherpaOnnxAdapter(ASRAdapter):
             samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
             self._process_audio_chunk(samples)
 
-    def _drain_external_queue(self, *, flush_partial: bool = False) -> None:
+    def _drain_pcm_queue(self, *, flush_partial: bool = False) -> None:
         chunks = self._pcm_queue().drain_raw()
         if chunks or flush_partial:
-            self._consume_external_bytes(b"".join(chunks), flush_partial=flush_partial)
+            self._consume_pcm_bytes(b"".join(chunks), flush_partial=flush_partial)
 
     def _reset_segment_state_locked(self) -> None:
         if self._online_stream is not None:
@@ -289,50 +286,7 @@ class SherpaOnnxAdapter(ASRAdapter):
         if final_to_emit:
             self.callback(final_to_emit, False)
 
-    def _local_recognition_loop(self) -> None:
-        np = self._np
-        pyaudio = getattr(self, "_pyaudio", None)
-        if pyaudio is None:
-            import pyaudio as _pyaudio
-
-            pyaudio = _pyaudio
-            self._pyaudio = pyaudio
-        pa = pyaudio.PyAudio()
-        stream = pa.open(
-            format=pyaudio.paInt16,
-            channels=1,
-            rate=self.SAMPLERATE,
-            input=True,
-            frames_per_buffer=self.CHUNK,
-        )
-        stream.start_stream()
-
-        try:
-            while self._is_running:
-                if not self._pause_event.is_set():
-                    time.sleep(0.05)
-                    continue
-                data = stream.read(self.CHUNK, exception_on_overflow=False)
-                if not self._pause_event.is_set():
-                    continue
-                samples = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
-                self._process_audio_chunk(samples)
-
-            if self._finalize_on_stop:
-                self._flush_segment(emit=True)
-        except Exception as exc:
-            self._capture_error = exc
-            _log.exception("Sherpa-ONNX capture failed")
-        finally:
-            self._is_running = False
-            try:
-                stream.stop_stream()
-                stream.close()
-            finally:
-                pa.terminate()
-        _log.info("Sherpa-ONNX local recognition loop ended")
-
-    def _external_recognition_loop(self) -> None:
+    def _recognition_loop(self) -> None:
         pcm_queue = self._pcm_queue()
         try:
             while self._is_running:
@@ -345,25 +299,24 @@ class SherpaOnnxAdapter(ASRAdapter):
                 if not self._pause_event.is_set():
                     pcm_queue.clear()
                     continue
-                self._consume_external_bytes(item)
+                self._consume_pcm_bytes(item)
 
             if self._finalize_on_stop:
-                self._drain_external_queue(flush_partial=True)
+                self._drain_pcm_queue(flush_partial=True)
                 self._flush_segment(emit=True)
         except Exception as exc:
             self._capture_error = exc
-            _log.exception("Sherpa-ONNX external stream processing failed")
+            _log.exception("Sherpa-ONNX PCM stream processing failed")
         finally:
             self._is_running = False
-        _log.info("Sherpa-ONNX external recognition loop ended")
+        _log.info("Sherpa-ONNX recognition loop ended")
 
     def start(self) -> None:
         if self._is_running:
             _log.warning("Sherpa-ONNX start: already running")
             return
         _log.info(
-            "Sherpa-ONNX starting (source=%s, sensevoice_lang=%r)...",
-            self.audio_source,
+            "Sherpa-ONNX starting (sensevoice_lang=%r)...",
             getattr(self, "_sensevoice_lang", "") or "auto",
         )
         with self._decode_lock:
@@ -374,13 +327,8 @@ class SherpaOnnxAdapter(ASRAdapter):
         self._capture_error = None
         self._pause_event.set()
         self._is_running = True
-        target = (
-            self._external_recognition_loop
-            if self.audio_source == AUDIO_SOURCE_EXTERNAL
-            else self._local_recognition_loop
-        )
         self._thread = threading.Thread(
-            target=target,
+            target=self._recognition_loop,
             name="sherpa_onnx_asr",
             daemon=True,
         )
@@ -407,11 +355,10 @@ class SherpaOnnxAdapter(ASRAdapter):
         if not self._is_running:
             return False
         self._pause_event.clear()
-        if self.audio_source == AUDIO_SOURCE_EXTERNAL:
-            if cancel:
-                self._pcm_queue().clear()
-            else:
-                self._drain_external_queue(flush_partial=True)
+        if cancel:
+            self._pcm_queue().clear()
+        else:
+            self._drain_pcm_queue(flush_partial=True)
         self._flush_segment(emit=not cancel)
         return self._is_running
 

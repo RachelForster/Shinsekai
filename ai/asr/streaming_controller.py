@@ -7,24 +7,34 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from ai.asr.audio_input import (
+    AUDIO_SOURCE_EXTERNAL,
+    AUDIO_SOURCE_LOCAL,
+    LocalMicAudioInput,
+    normalize_audio_source,
+)
 from ai.asr.controller_activation import (
     activate_adapter_worker,
     pause_adapter_safe,
+    pause_local_mic_safe,
     stop_adapter_safe,
+    stop_local_mic_safe,
 )
-from ai.asr.transcript_state import append_hold_piece, merge_final_piece
-from sdk.adapters.asr import (
-    AUDIO_SOURCE_EXTERNAL,
-    AUDIO_SOURCE_LOCAL,
-    ASRAdapter,
-    TranscriptionCallback,
-    normalize_audio_source,
-)
+from ai.asr.transcript_state import process_transcription_event
+from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
 
 _log = logging.getLogger(__name__)
 
 EventEmitter = Callable[[dict[str, Any]], None]
 AdapterFactory = Callable[[TranscriptionCallback], ASRAdapter]
+LocalMicFactory = Callable[[Callable[[bytes], None], Callable[[BaseException], None]], Any]
+
+
+def _default_local_mic_factory(
+    on_chunk: Callable[[bytes], None],
+    on_error: Callable[[BaseException], None],
+) -> LocalMicAudioInput:
+    return LocalMicAudioInput(on_chunk=on_chunk, on_error=on_error)
 
 
 class StreamingASRController:
@@ -38,6 +48,7 @@ class StreamingASRController:
         submit_final: Callable[[str], bool | None],
         on_loading_changed: Callable[[bool], None] | None = None,
         on_error: Callable[[str, BaseException], None] | None = None,
+        local_mic_factory: LocalMicFactory | None = None,
         resume_delay_seconds: float = 0.5,
         silence_submit_seconds: float = 3.5,
     ) -> None:
@@ -46,12 +57,14 @@ class StreamingASRController:
         self._submit_final = submit_final
         self._on_loading_changed = on_loading_changed
         self._on_error = on_error
+        self._local_mic_factory = local_mic_factory or _default_local_mic_factory
         self._resume_delay_seconds = max(0.0, float(resume_delay_seconds))
         self._silence_submit_seconds = max(0.0, float(silence_submit_seconds))
 
         self._lock = threading.RLock()
         self._callback_lock = threading.RLock()
         self._adapter: ASRAdapter | None = None
+        self._local_mic: Any = None
         self._enabled = False
         self._active = False
         self._started = False
@@ -106,7 +119,10 @@ class StreamingASRController:
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
         if adapter_to_stop is not None:
+            stop_local_mic_safe(self)
             self._stop_adapter(adapter_to_stop)
+        elif requested != AUDIO_SOURCE_LOCAL:
+            stop_local_mic_safe(self)
         self._emit_state()
         self._activate_async()
 
@@ -131,6 +147,7 @@ class StreamingASRController:
             self._cancel_silence_timer_locked()
             adapter = self._adapter if self._started else None
             self._started = False
+        stop_local_mic_safe(self)
         self._stop_adapter(adapter)
         self._emit_state()
 
@@ -178,6 +195,7 @@ class StreamingASRController:
             self._cancel_silence_timer_locked()
         failed = False
         kept_warm = False
+        stop_local_mic_safe(self)
         try:
             if adapter is not None:
                 kept_warm = bool(adapter.finish_hold(cancel=cancel))
@@ -225,6 +243,17 @@ class StreamingASRController:
 
     def feed_audio(self, pcm_int16_16k: bytes) -> None:
         """Forward external client PCM bytes to the active ASR adapter."""
+        self._push_audio_for_source(pcm_int16_16k, expected_source=AUDIO_SOURCE_EXTERNAL)
+
+    def _handle_local_mic_chunk(self, pcm_int16_16k: bytes) -> None:
+        self._push_audio_for_source(pcm_int16_16k, expected_source=AUDIO_SOURCE_LOCAL)
+
+    def _push_audio_for_source(
+        self,
+        pcm_int16_16k: bytes,
+        *,
+        expected_source: str,
+    ) -> None:
         if not pcm_int16_16k:
             return
         with self._lock:
@@ -233,12 +262,16 @@ class StreamingASRController:
                 or not self._enabled
                 or self._turn_paused
                 or not self._active
-                or self._audio_source != AUDIO_SOURCE_EXTERNAL
+                or self._audio_source != expected_source
             ):
                 return
             adapter = self._adapter
         if adapter is not None:
             adapter.feed_audio(pcm_int16_16k)
+
+    def _handle_local_mic_error(self, exc: BaseException) -> None:
+        self._report_error("capture", exc)
+        self.user_pause()
 
     def pause_for_turn(self) -> bool:
         """Temporarily pause an enabled adapter while a chat turn is processed."""
@@ -253,6 +286,7 @@ class StreamingASRController:
             self._cancel_resume_timer_locked()
             self._cancel_silence_timer_locked()
             adapter = self._adapter if self._started else None
+        pause_local_mic_safe(self)
         self._pause_adapter(adapter)
         self._emit_state()
         return True
@@ -289,6 +323,7 @@ class StreamingASRController:
             self._started_audio_source = None
         with self._callback_lock:
             pass
+        stop_local_mic_safe(self)
         self._stop_adapter(adapter)
 
     def _resume_after_delay(self) -> None:
@@ -326,68 +361,7 @@ class StreamingASRController:
 
     def _handle_transcription(self, text: str, is_partial: bool) -> None:
         with self._callback_lock:
-            self._process_transcription(text, is_partial)
-
-    def _process_transcription(self, text: str, is_partial: bool) -> None:
-        raw_text = str(text or "")
-        with self._lock:
-            if self._closed or not self._enabled or self._turn_paused:
-                return
-            adapter = self._adapter
-            language = str(getattr(adapter, "language", "") or "").strip().lower()
-            if self._hold_to_talk:
-                next_current, next_original, has_content = append_hold_piece(
-                    self._original_text, raw_text, language, is_partial=is_partial
-                )
-                if not has_content:
-                    return
-                self._current_text = next_current
-                self._original_text = next_original
-                self._emit_event_safe({"type": "asr.partial", "text": self._current_text})
-                return
-            if is_partial:
-                if not raw_text:
-                    return
-                previous = self._current_text
-                self._current_text = f"{self._original_text}{raw_text}"
-                displayed = self._current_text
-                if displayed != previous or self._silence_timer is None:
-                    self._schedule_silence_submit_locked()
-            else:
-                self._cancel_silence_timer_locked()
-                next_current, next_original, displayed, has_content = merge_final_piece(
-                    self._original_text, self._current_text, raw_text, language
-                )
-                if not has_content:
-                    return
-                self._current_text = next_current
-                self._original_text = next_original
-                self._turn_paused = True
-                self._active = False
-                active_adapter = adapter
-
-        if is_partial:
-            self._emit_event_safe({"type": "asr.partial", "text": displayed})
-            return
-
-        with self._lock:
-            if self._closed or not self._enabled or not self._turn_paused:
-                return
-        self._pause_adapter(active_adapter)
-        try:
-            accepted = self._submit_final(displayed)
-        except BaseException as exc:
-            self._report_error("submit", exc)
-            accepted = False
-        if accepted is False:
-            with self._lock:
-                if not self._closed and self._enabled:
-                    self._turn_paused = False
-                    self._clear_on_activation = True
-            self._activate_async()
-            return
-        self._emit_event_safe({"type": "asr.final", "text": displayed})
-        self._emit_state()
+            process_transcription_event(self, text, is_partial)
 
     def _pause_adapter(self, adapter: ASRAdapter | None) -> None:
         pause_adapter_safe(self, adapter)
@@ -397,6 +371,9 @@ class StreamingASRController:
 
     def _log_stop_debug(self) -> None:
         _log.debug("Failed to stop streaming ASR adapter", exc_info=True)
+
+    def _log_mic_debug(self, operation: str) -> None:
+        _log.debug("Failed to %s local mic audio input", operation, exc_info=True)
 
     def _emit_state(self) -> None:
         with self._lock:

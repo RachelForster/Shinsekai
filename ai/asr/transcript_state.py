@@ -1,6 +1,13 @@
-"""Pure transcript formatting and segment-merge helpers for StreamingASRController."""
+"""Pure transcript formatting, segment-merge, and turn transcription handling for StreamingASRController."""
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ai.asr.controller_activation import pause_adapter_safe, pause_local_mic_safe
+
+if TYPE_CHECKING:
+    from ai.asr.streaming_controller import StreamingASRController
 
 
 def format_asr_piece(raw_text: str, language: str) -> str:
@@ -62,3 +69,71 @@ def merge_final_piece(
         next_current = built
         next_original = built
     return next_current, next_original, next_current.strip(), True
+
+
+def process_transcription_event(
+    controller: StreamingASRController,
+    text: str,
+    is_partial: bool,
+) -> None:
+    """Handle one incoming partial or finalized transcription from the active adapter."""
+    raw_text = str(text or "")
+    with controller._lock:
+        if controller._closed or not controller._enabled or controller._turn_paused:
+            return
+        adapter = controller._adapter
+        language = str(getattr(adapter, "language", "") or "").strip().lower()
+        if controller._hold_to_talk:
+            next_current, next_original, has_content = append_hold_piece(
+                controller._original_text, raw_text, language, is_partial=is_partial
+            )
+            if not has_content:
+                return
+            controller._current_text = next_current
+            controller._original_text = next_original
+            controller._emit_event_safe({"type": "asr.partial", "text": controller._current_text})
+            return
+        if is_partial:
+            if not raw_text:
+                return
+            previous = controller._current_text
+            controller._current_text = f"{controller._original_text}{raw_text}"
+            displayed = controller._current_text
+            if displayed != previous or controller._silence_timer is None:
+                controller._schedule_silence_submit_locked()
+        else:
+            controller._cancel_silence_timer_locked()
+            next_current, next_original, displayed, has_content = merge_final_piece(
+                controller._original_text, controller._current_text, raw_text, language
+            )
+            if not has_content:
+                return
+            controller._current_text = next_current
+            controller._original_text = next_original
+            controller._turn_paused = True
+            controller._active = False
+            active_adapter = adapter
+
+    if is_partial:
+        controller._emit_event_safe({"type": "asr.partial", "text": displayed})
+        return
+
+    with controller._lock:
+        if controller._closed or not controller._enabled or not controller._turn_paused:
+            return
+    pause_local_mic_safe(controller)
+    pause_adapter_safe(controller, active_adapter)
+    try:
+        accepted = controller._submit_final(displayed)
+    except BaseException as exc:
+        controller._report_error("submit", exc)
+        accepted = False
+    if accepted is False:
+        with controller._lock:
+            if not controller._closed and controller._enabled:
+                controller._turn_paused = False
+                controller._clear_on_activation = True
+        controller._activate_async()
+        return
+    controller._emit_event_safe({"type": "asr.final", "text": displayed})
+    controller._emit_state()

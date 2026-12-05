@@ -650,39 +650,72 @@ def test_user_can_cancel_and_restart_lazy_adapter_loading() -> None:
     controller.close()
 
 
-class _ExternalCapableASRAdapter(_FakeASRAdapter):
+class _StreamASRAdapter(_FakeASRAdapter):
     def __init__(self, callback, *, language: str = "en") -> None:
         super().__init__(callback, language=language)
         self.fed_chunks: list[bytes] = []
 
-    def supports_external_audio(self) -> bool:
+    def accepts_audio_stream(self) -> bool:
         return True
 
     def feed_audio(self, pcm_int16_16k: bytes) -> None:
         self.fed_chunks.append(pcm_int16_16k)
 
 
-def test_external_audio_mode_routes_pcm_and_handles_owner_pause_and_source_switch() -> None:
-    from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL, AUDIO_SOURCE_LOCAL
+class _FakeLocalMic:
+    def __init__(self, on_chunk, on_error) -> None:
+        self.on_chunk = on_chunk
+        self.on_error = on_error
+        self.calls: list[str] = []
+        self.is_running = False
+        self.paused = False
 
-    adapters: list[_ExternalCapableASRAdapter] = []
+    def start(self) -> None:
+        self.is_running = True
+        self.paused = False
+        self.calls.append("start")
+
+    def pause(self) -> None:
+        self.paused = True
+        self.calls.append("pause")
+
+    def resume(self) -> None:
+        self.paused = False
+        self.calls.append("resume")
+
+    def stop(self) -> None:
+        self.is_running = False
+        self.calls.append("stop")
+
+
+def test_stream_adapter_routes_client_and_local_mic_sources_transparently() -> None:
+    adapters: list[_StreamASRAdapter] = []
+    mics: list[_FakeLocalMic] = []
     events: list[dict] = []
 
     def factory(callback):
-        adapter = _ExternalCapableASRAdapter(callback)
+        adapter = _StreamASRAdapter(callback)
         adapters.append(adapter)
         return adapter
+
+    def mic_factory(on_chunk, on_error):
+        mic = _FakeLocalMic(on_chunk, on_error)
+        mics.append(mic)
+        return mic
 
     controller = StreamingASRController(
         adapter_factory=factory,
         emit_event=events.append,
         submit_final=lambda _text: True,
+        local_mic_factory=mic_factory,
+        resume_delay_seconds=0.01,
     )
     try:
+        # External client mode never opens the host local mic.
         controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
         _wait_until(lambda: controller._active)
         adapter = adapters[0]
-        assert adapter.audio_source == AUDIO_SOURCE_EXTERNAL
+        assert mics == []
         assert events[-1] == {
             "type": "asr.state",
             "enabled": True,
@@ -699,10 +732,11 @@ def test_external_audio_mode_routes_pcm_and_handles_owner_pause_and_source_switc
         controller.user_pause(expected_owner="renderer-other")
         assert controller.enabled is True
 
-        # Switching to local stops external mode and restarts in local mode without audioSource field.
+        # Switching to local mode starts host LocalMicAudioInput and feeds the same adapter.
         controller.user_resume(audio_source="local")
-        _wait_until(lambda: adapter.calls == ["start", "stop", "start"])
-        assert adapter.audio_source == AUDIO_SOURCE_LOCAL
+        _wait_until(lambda: adapter.calls == ["start", "stop", "start"] and len(mics) == 1)
+        mic = mics[0]
+        assert mic.calls == ["start"]
         assert events[-1] == {
             "type": "asr.state",
             "enabled": True,
@@ -710,21 +744,63 @@ def test_external_audio_mode_routes_pcm_and_handles_owner_pause_and_source_switc
             "running": True,
         }
 
-        # Feed is ignored when running in local mode.
-        controller.feed_audio(b"\x05\x06")
-        assert adapter.fed_chunks == [b"\x01\x02\x03\x04"]
+        mic.on_chunk(b"\x07\x08")
+        controller.feed_audio(b"\x05\x06")  # Ignored while active source is local.
+        assert adapter.fed_chunks == [b"\x01\x02\x03\x04", b"\x07\x08"]
 
-        # Switch back to external and pause by matching owner.
+        # Turn pause/reply resume pauses and resumes host mic along with adapter.
+        assert controller.pause_for_turn() is True
+        assert mic.calls == ["start", "pause"]
+        controller.reply_finished()
+        _wait_until(lambda: mic.calls == ["start", "pause", "resume"])
+
+        # Switching back to external stops the host local mic cleanly.
         controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
-        _wait_until(lambda: adapter.calls == ["start", "stop", "start", "stop", "start"])
+        _wait_until(
+            lambda: adapter.calls == ["start", "stop", "start", "pause", "resume", "stop", "start"]
+        )
+        assert mic.calls[-1] == "stop"
         controller.user_pause(expected_owner="renderer-mobile")
         assert controller.enabled is False
         assert adapter.calls[-1] == "stop"
+
+        # Hold-to-talk in local mode stops host mic before finishing adapter hold.
+        controller.begin_hold(audio_source="local")
+        _wait_until(lambda: controller._active and len(mics) == 2)
+        hold_mic = mics[1]
+        assert hold_mic.calls == ["start"]
+        controller.finish_hold()
+        assert hold_mic.calls == ["start", "stop"]
     finally:
         controller.close()
 
 
-def test_external_audio_rejects_adapter_without_external_support() -> None:
+def test_local_mic_error_reports_and_pauses_controller() -> None:
+    mics: list[_FakeLocalMic] = []
+    errors: list[tuple[str, str]] = []
+
+    controller = StreamingASRController(
+        adapter_factory=lambda callback: _StreamASRAdapter(callback),
+        emit_event=lambda _e: None,
+        submit_final=lambda _text: True,
+        on_error=lambda operation, exc: errors.append((operation, str(exc))),
+        local_mic_factory=lambda on_chunk, on_error: mics.append(
+            _FakeLocalMic(on_chunk, on_error)
+        )
+        or mics[-1],
+    )
+    try:
+        controller.user_resume(audio_source="local")
+        _wait_until(lambda: controller._active and len(mics) == 1)
+        mics[0].on_error(RuntimeError("mic unplugged"))
+        _wait_until(lambda: not controller.enabled)
+        assert errors == [("capture", "mic unplugged")]
+        assert mics[0].calls[-1] == "stop"
+    finally:
+        controller.close()
+
+
+def test_external_audio_rejects_legacy_adapter_without_stream_support() -> None:
     events: list[dict] = []
     errors: list[tuple[str, str]] = []
     controller = StreamingASRController(

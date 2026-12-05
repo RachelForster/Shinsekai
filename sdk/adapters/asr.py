@@ -5,19 +5,6 @@ from typing import Callable
 
 TranscriptionCallback = Callable[[str, bool], None]
 
-AUDIO_SOURCE_LOCAL = "local"
-AUDIO_SOURCE_EXTERNAL = "external"
-
-
-def normalize_audio_source(raw: str | None) -> str:
-    """Normalize an ASR audio source identifier to 'local' or 'external'."""
-    value = str(raw or "").strip().lower()
-    if not value or value == AUDIO_SOURCE_LOCAL:
-        return AUDIO_SOURCE_LOCAL
-    if value in {AUDIO_SOURCE_EXTERNAL, "client"}:
-        return AUDIO_SOURCE_EXTERNAL
-    raise ValueError(f"Unsupported ASR audio source: {raw!r}")
-
 
 class ASRAdapter(ABC):
     """Abstract streaming speech-to-text adapter.
@@ -26,6 +13,9 @@ class ASRAdapter(ABC):
         - ``__init__(language, callback)``: Both required; no defaults at this ABC level.
         - ``get_config_schema()``: Returns ``{}`` by default; non-empty schema follows
           ``LLMAdapter.get_config_schema`` meta keys.
+        - Modern stream adapters override ``accepts_audio_stream()`` to return ``True``
+          and consume 16kHz mono signed 16-bit LE PCM pushed into ``feed_audio()``
+          regardless of whether audio originates from a local mic or remote client.
         - Shared fields such as language live in ``system_config`` / the main API tab form;
           schema holds backend-only extras.
     """
@@ -33,30 +23,16 @@ class ASRAdapter(ABC):
     def __init__(self, language: str, callback: TranscriptionCallback):
         self.language = language
         self.callback = callback
-        self._audio_source: str = AUDIO_SOURCE_LOCAL
 
-    @property
-    def audio_source(self) -> str:
-        return getattr(self, "_audio_source", AUDIO_SOURCE_LOCAL)
-
-    def supports_external_audio(self) -> bool:
-        """Return True if this adapter can consume external 16kHz mono PCM chunks."""
+    def accepts_audio_stream(self) -> bool:
+        """Return True when this adapter decodes pushed 16kHz mono PCM via ``feed_audio``."""
         return False
-
-    def set_audio_source(self, source: str) -> None:
-        """Configure whether this adapter reads from the local mic or external PCM."""
-        normalized = normalize_audio_source(source)
-        if normalized == AUDIO_SOURCE_EXTERNAL and not self.supports_external_audio():
-            raise NotImplementedError(
-                "This ASR adapter does not support external audio streaming."
-            )
-        self._audio_source = normalized
 
     def feed_audio(self, pcm_int16_16k: bytes) -> None:
         """Feed 16kHz mono signed 16-bit little-endian PCM bytes into the decoder."""
         del pcm_int16_16k
         raise NotImplementedError(
-            "This ASR adapter does not support external audio streaming."
+            "This ASR adapter manages its own audio capture and does not accept pushed PCM."
         )
 
     @classmethod

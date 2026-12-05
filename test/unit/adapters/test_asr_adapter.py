@@ -45,13 +45,12 @@ def test_vosk_start_raises_when_model_failed_to_load() -> None:
 
 
 @pytest.mark.parametrize("finish", [True, False])
-def test_vosk_flushes_decoder_only_on_finish_and_releases_microphone(finish):
+def test_vosk_flushes_decoder_only_on_finish(finish):
     adapter = object.__new__(VoskAdapter)
     adapter._is_running = False
     adapter._pause_event = Event()
     adapter.model = object()
     adapter.samplerate, adapter.chunk_size = 16000, 8192
-    entered, release = Event(), Event()
     transcript = []
     adapter.callback = lambda text, is_partial: transcript.append((text, is_partial))
     recognizer = Mock()
@@ -59,30 +58,18 @@ def test_vosk_flushes_decoder_only_on_finish_and_releases_microphone(finish):
     recognizer.PartialResult.return_value = '{"partial":"draft"}'
     recognizer.FinalResult.return_value = '{"text":"final words"}'
     adapter._KaldiRecognizer = lambda *args: recognizer
-    stream = Mock()
-    def read(*args, **kwargs):
-        entered.set()
-        assert release.wait(1)
-        return b"audio"
-    stream.read.side_effect = read
-    audio = Mock()
-    audio.open.return_value = stream
-    adapter._pyaudio = SimpleNamespace(PyAudio=lambda: audio, paInt16=8)
+
     adapter.start()
-    assert entered.wait(1)
-    stopped = Event()
-    def stop():
+    try:
+        adapter.feed_audio(b"\x01\x00" * 100)
+        deadline = __import__("time").monotonic() + 1.5
+        while transcript == [] and __import__("time").monotonic() < deadline:
+            __import__("time").sleep(0.01)
+    finally:
         (adapter.finish if finish else adapter.stop)()
-        stopped.set()
-    worker = Thread(target=stop)
-    worker.start()
-    release.set()
-    worker.join(2)
-    assert stopped.is_set()
-    assert transcript == ([('draft', True), ('final words', False)] if finish else [('draft', True)])
+
+    assert transcript == ([("draft", True), ("final words", False)] if finish else [("draft", True)])
     assert recognizer.FinalResult.call_count == int(finish)
-    stream.close.assert_called_once()
-    audio.terminate.assert_called_once()
 
 
 class TestMockASRAdapter:
@@ -377,22 +364,8 @@ class TestWhisperTriplet:
         assert ct == "float16"
 
 
-def test_sdk_asr_adapter_audio_source_defaults_and_validation() -> None:
-    from sdk.adapters.asr import (
-        AUDIO_SOURCE_EXTERNAL,
-        AUDIO_SOURCE_LOCAL,
-        normalize_audio_source,
-    )
-
-    assert normalize_audio_source(None) == AUDIO_SOURCE_LOCAL
-    assert normalize_audio_source("") == AUDIO_SOURCE_LOCAL
-    assert normalize_audio_source("LOCAL") == AUDIO_SOURCE_LOCAL
-    assert normalize_audio_source("client") == AUDIO_SOURCE_EXTERNAL
-    assert normalize_audio_source("External") == AUDIO_SOURCE_EXTERNAL
-    with pytest.raises(ValueError, match="Unsupported ASR audio source"):
-        normalize_audio_source("bluetooth")
-
-    class _LocalOnlyAdapter(ASRAdapter):
+def test_sdk_asr_adapter_stream_defaults() -> None:
+    class _LegacyAdapter(ASRAdapter):
         def start(self) -> None:
             pass
 
@@ -408,26 +381,17 @@ def test_sdk_asr_adapter_audio_source_defaults_and_validation() -> None:
         def resume(self) -> None:
             pass
 
-    adapter = _LocalOnlyAdapter("zh", lambda *_a: None)
-    assert adapter.audio_source == AUDIO_SOURCE_LOCAL
-    assert adapter.supports_external_audio() is False
-    adapter.set_audio_source("local")
-    assert adapter.audio_source == AUDIO_SOURCE_LOCAL
-    with pytest.raises(NotImplementedError):
-        adapter.set_audio_source("external")
+    adapter = _LegacyAdapter("zh", lambda *_a: None)
+    assert adapter.accepts_audio_stream() is False
     with pytest.raises(NotImplementedError):
         adapter.feed_audio(b"\x00\x00")
 
-    stub = object.__new__(_LocalOnlyAdapter)
-    assert stub.audio_source == AUDIO_SOURCE_LOCAL
 
-
-def test_sherpa_onnx_external_audio_stream_feeds_chunks_and_flushes_hold() -> None:
+def test_sherpa_onnx_stream_decodes_pushed_chunks_and_flushes_hold() -> None:
     from collections import deque
     from threading import Event, Lock
     import numpy as np
     from ai.asr.sherpa_onnx_adapter import SherpaOnnxAdapter
-    from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL
 
     events: list[tuple[str, bool]] = []
     adapter = object.__new__(SherpaOnnxAdapter)
@@ -462,13 +426,11 @@ def test_sherpa_onnx_external_audio_stream_feeds_chunks_and_flushes_hold() -> No
     offline.create_stream.return_value = offline_stream
     adapter._offline_recognizer = offline
 
-    assert adapter.supports_external_audio() is True
-    adapter.set_audio_source(AUDIO_SOURCE_EXTERNAL)
+    assert adapter.accepts_audio_stream() is True
     adapter.start()
     try:
         voiced_pcm = (np.full(1600, 0.05, dtype=np.float32) * 32768.0).astype(np.int16).tobytes()
-        # Send split chunks (half-frame + half-frame + full frame + trailing half-frame)
-        # totaling >= 0.15s so re-chunking, hold flush, and offline SenseVoice polish all run.
+        # Send split chunks totaling >= 0.15s so re-chunking, hold flush, and SenseVoice polish all run.
         adapter.feed_audio(voiced_pcm[:1600])
         adapter.feed_audio(voiced_pcm[1600:])
         adapter.feed_audio(voiced_pcm)
@@ -480,10 +442,9 @@ def test_sherpa_onnx_external_audio_stream_feeds_chunks_and_flushes_hold() -> No
     assert events == [("你好", True), ("你好。", False)]
 
 
-def test_vosk_external_audio_stream_processes_pcm_without_pyaudio() -> None:
+def test_vosk_decodes_pushed_pcm_without_audio_source() -> None:
     import json
     from threading import Event
-    from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL
 
     events: list[tuple[str, bool]] = []
     adapter = object.__new__(VoskAdapter)
@@ -499,7 +460,6 @@ def test_vosk_external_audio_stream_processes_pcm_without_pyaudio() -> None:
     adapter._thread = None
     adapter._pause_event = Event()
     adapter._pause_event.set()
-    adapter._pyaudio = None
 
     recognizer = Mock()
     recognizer.AcceptWaveform.side_effect = [False, True]
@@ -508,7 +468,7 @@ def test_vosk_external_audio_stream_processes_pcm_without_pyaudio() -> None:
     recognizer.FinalResult.return_value = json.dumps({"text": "尾音"})
     adapter._KaldiRecognizer = lambda *_args: recognizer
 
-    adapter.set_audio_source(AUDIO_SOURCE_EXTERNAL)
+    assert adapter.accepts_audio_stream() is True
     adapter.start()
     adapter.feed_audio(b"\x01\x00" * 1600)
     adapter.feed_audio(b"\x02\x00" * 1600)

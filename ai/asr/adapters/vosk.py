@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 from pathlib import Path
 import queue
 import threading
-import time
 from typing import Any, Optional
 
+from ai.asr.adapters._pcm_queue import PcmFrameQueue
 from core.adapters import builtin_adapter
 from core.paths import resource_path
-from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL, ASRAdapter, TranscriptionCallback
+from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
 from sdk.logging import get_logger
 
 # Vosk 模型默认路径（可按本机下载模型修改）
@@ -25,7 +24,7 @@ _log = get_logger("ai.asr.asr_adapter")
 class VoskAdapter(ASRAdapter):
     """Vosk 库的适配器。将 Vosk 的流式处理逻辑映射到 ASRAdapter 接口。"""
 
-    EXTERNAL_QUEUE_MAX = 64
+    FRAME_QUEUE_MAX = 64
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict[str, Any]]:
@@ -47,7 +46,6 @@ class VoskAdapter(ASRAdapter):
         # 禁止在模块顶层 import vosk：会立刻执行其 open_dll/add_dll_directory，冻结时路径常无效。
         from vosk import KaldiRecognizer, Model  # noqa: E402
 
-        self._pyaudio: Any = None
         self._KaldiRecognizer = KaldiRecognizer
         raw_model_path = Path(model_path).expanduser()
         self.model_path = (
@@ -62,7 +60,7 @@ class VoskAdapter(ASRAdapter):
 
         self._pause_event = threading.Event()
         self._pause_event.set()
-        self._external_queue: queue.Queue[bytes | None] = queue.Queue(maxsize=self.EXTERNAL_QUEUE_MAX)
+        self._pcm_frames = PcmFrameQueue(maxsize=self.FRAME_QUEUE_MAX)
 
         self.samplerate = 16000
         self.chunk_size = 8192
@@ -73,41 +71,24 @@ class VoskAdapter(ASRAdapter):
             _log.error("Vosk model load failed: %s path=%s", e, self.model_path)
             self.model = None
 
-    def supports_external_audio(self) -> bool:
+    def accepts_audio_stream(self) -> bool:
         return True
 
-    def _get_external_queue(self) -> queue.Queue[bytes | None]:
-        q = getattr(self, "_external_queue", None)
-        if q is None:
-            q = queue.Queue(maxsize=self.EXTERNAL_QUEUE_MAX)
-            self._external_queue = q
-        return q
-
-    def _clear_external_audio(self) -> None:
-        q = self._get_external_queue()
-        while True:
-            try:
-                q.get_nowait()
-            except queue.Empty:
-                break
+    def _pcm_queue(self) -> PcmFrameQueue:
+        pcm_queue = getattr(self, "_pcm_frames", None)
+        if pcm_queue is None:
+            pcm_queue = PcmFrameQueue(maxsize=self.FRAME_QUEUE_MAX)
+            self._pcm_frames = pcm_queue
+        return pcm_queue
 
     def feed_audio(self, pcm_int16_16k: bytes) -> None:
         if (
             not getattr(self, "_is_running", False)
-            or self.audio_source != AUDIO_SOURCE_EXTERNAL
             or not self._pause_event.is_set()
             or not pcm_int16_16k
         ):
             return
-        payload = bytes(pcm_int16_16k)
-        q = self._get_external_queue()
-        try:
-            q.put_nowait(payload)
-        except queue.Full:
-            with contextlib.suppress(queue.Empty):
-                q.get_nowait()
-            with contextlib.suppress(queue.Full):
-                q.put_nowait(payload)
+        self._pcm_queue().put(pcm_int16_16k)
 
     def _feed_vosk_recognizer(self, recognizer: Any, data: bytes) -> None:
         if recognizer.AcceptWaveform(data):
@@ -119,95 +100,42 @@ class VoskAdapter(ASRAdapter):
             if result_json.get("partial"):
                 self.callback(result_json["partial"], is_partial=True)
 
-    def _drain_external_queue(self, recognizer: Any) -> None:
-        q = self._get_external_queue()
-        while True:
-            try:
-                item = q.get_nowait()
-            except queue.Empty:
-                break
-            if item:
-                self._feed_vosk_recognizer(recognizer, item)
+    def _drain_pcm_queue(self, recognizer: Any) -> None:
+        for item in self._pcm_queue().drain_raw():
+            self._feed_vosk_recognizer(recognizer, item)
 
-    def _local_vosk_recognition_loop(self) -> None:
-        """在独立线程中运行的 Vosk 本地麦克风识别循环。"""
-        if self.model is None:
-            return
-        pyaudio = getattr(self, "_pyaudio", None)
-        if pyaudio is None:
-            import pyaudio as _pyaudio
-
-            pyaudio = _pyaudio
-            self._pyaudio = pyaudio
-        KaldiRecognizer = self._KaldiRecognizer
-
-        p = pyaudio.PyAudio()
-        stream = p.open(
-            format=pyaudio.paInt16,
-            channels=1,
-            rate=self.samplerate,
-            input=True,
-            frames_per_buffer=self.chunk_size,
-        )
-
-        recognizer = KaldiRecognizer(self.model, self.samplerate)
-        stream.start_stream()
-
-        try:
-            while self._is_running:
-                if not self._pause_event.is_set():
-                    time.sleep(0.1)
-                    continue
-
-                data = stream.read(self.chunk_size, exception_on_overflow=False)
-                self._feed_vosk_recognizer(recognizer, data)
-
-            if self._finalize_on_stop:
-                result_json = json.loads(recognizer.FinalResult())
-                if result_json.get("text"):
-                    self.callback(result_json["text"], is_partial=False)
-        except Exception as exc:
-            self._capture_error = exc
-            _log.exception("Vosk capture failed")
-        finally:
-            self._is_running = False
-            stream.stop_stream()
-            stream.close()
-            p.terminate()
-        _log.info("Vosk local recognition loop ended")
-
-    def _external_vosk_recognition_loop(self) -> None:
-        """在独立线程中运行的 Vosk 外部音频流识别循环。"""
+    def _recognition_loop(self) -> None:
+        """在独立线程中运行的 Vosk 流式识别循环。"""
         if self.model is None:
             return
         KaldiRecognizer = self._KaldiRecognizer
         recognizer = KaldiRecognizer(self.model, self.samplerate)
-        q = self._get_external_queue()
+        pcm_queue = self._pcm_queue()
 
         try:
             while self._is_running:
                 try:
-                    item = q.get(timeout=0.05)
+                    item = pcm_queue.get(timeout=0.05)
                 except queue.Empty:
                     continue
                 if item is None:
                     break
                 if not self._pause_event.is_set():
-                    self._clear_external_audio()
+                    pcm_queue.clear()
                     continue
                 self._feed_vosk_recognizer(recognizer, item)
 
             if self._finalize_on_stop:
-                self._drain_external_queue(recognizer)
+                self._drain_pcm_queue(recognizer)
                 result_json = json.loads(recognizer.FinalResult())
                 if result_json.get("text"):
                     self.callback(result_json["text"], is_partial=False)
         except Exception as exc:
             self._capture_error = exc
-            _log.exception("Vosk external stream processing failed")
+            _log.exception("Vosk stream processing failed")
         finally:
             self._is_running = False
-        _log.info("Vosk external recognition loop ended")
+        _log.info("Vosk recognition loop ended")
 
     def start(self) -> None:
         """启动 Vosk 识别线程。"""
@@ -220,18 +148,13 @@ class VoskAdapter(ASRAdapter):
             _log.error(message)
             raise RuntimeError(message)
 
-        _log.info("Vosk starting (source=%s)…", self.audio_source)
-        self._clear_external_audio()
+        _log.info("Vosk starting…")
+        self._pcm_queue().clear()
         self._finalize_on_stop = False
         self._capture_error = None
         self._pause_event.set()
         self._is_running = True
-        target = (
-            self._external_vosk_recognition_loop
-            if self.audio_source == AUDIO_SOURCE_EXTERNAL
-            else self._local_vosk_recognition_loop
-        )
-        self._thread = threading.Thread(target=target, daemon=True)
+        self._thread = threading.Thread(target=self._recognition_loop, daemon=True)
         self._thread.start()
         _log.info("Vosk started")
 
@@ -239,14 +162,7 @@ class VoskAdapter(ASRAdapter):
         """停止 Vosk 识别线程。"""
         _log.info("Vosk stopping…")
         self._is_running = False
-        q = self._get_external_queue()
-        try:
-            q.put_nowait(None)
-        except queue.Full:
-            with contextlib.suppress(queue.Empty):
-                q.get_nowait()
-            with contextlib.suppress(queue.Full):
-                q.put_nowait(None)
+        self._pcm_queue().put_stop()
         if (
             self._thread
             and self._thread.is_alive()
@@ -254,7 +170,7 @@ class VoskAdapter(ASRAdapter):
         ):
             self._thread.join(timeout=5.0)
         self._thread = None
-        self._clear_external_audio()
+        self._pcm_queue().clear()
         _log.info("Vosk stopped")
 
     def get_status(self) -> str:
@@ -272,11 +188,11 @@ class VoskAdapter(ASRAdapter):
         if self._is_running:
             _log.info("Vosk pause")
             self._pause_event.clear()
-            self._clear_external_audio()
+            self._pcm_queue().clear()
 
     def resume(self) -> None:
         """恢复 Vosk 识别。"""
         if self._is_running:
             _log.info("Vosk resume")
-            self._clear_external_audio()
+            self._pcm_queue().clear()
             self._pause_event.set()

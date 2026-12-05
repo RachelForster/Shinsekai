@@ -1,10 +1,11 @@
-"""Activation worker and adapter lifecycle helpers for StreamingASRController."""
+"""Activation worker, adapter lifecycle, and local mic helpers for StreamingASRController."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sdk.adapters.asr import AUDIO_SOURCE_EXTERNAL, AUDIO_SOURCE_LOCAL, ASRAdapter
+from ai.asr.audio_input import AUDIO_SOURCE_EXTERNAL, AUDIO_SOURCE_LOCAL
+from sdk.adapters.asr import ASRAdapter
 
 if TYPE_CHECKING:
     from ai.asr.streaming_controller import StreamingASRController
@@ -34,6 +35,57 @@ def stop_adapter_safe(
             controller._report_error("stop", exc)
         else:
             controller._log_stop_debug()
+
+
+def stop_local_mic_safe(
+    controller: StreamingASRController,
+    *,
+    report: bool = False,
+) -> None:
+    with controller._lock:
+        mic = controller._local_mic
+        controller._local_mic = None
+    if mic is None:
+        return
+    try:
+        mic.stop()
+    except Exception as exc:
+        if report:
+            controller._report_error("stop", exc)
+        else:
+            controller._log_mic_debug("stop")
+
+
+def pause_local_mic_safe(controller: StreamingASRController) -> None:
+    with controller._lock:
+        mic = controller._local_mic
+    if mic is None:
+        return
+    try:
+        mic.pause()
+    except Exception as exc:
+        controller._report_error("pause", exc)
+
+
+def start_or_resume_local_mic(controller: StreamingASRController) -> None:
+    with controller._lock:
+        if (
+            controller._closed
+            or not controller._enabled
+            or controller._turn_paused
+            or controller._audio_source != AUDIO_SOURCE_LOCAL
+        ):
+            return
+        if controller._local_mic is None:
+            controller._local_mic = controller._local_mic_factory(
+                controller._handle_local_mic_chunk,
+                controller._handle_local_mic_error,
+            )
+        mic = controller._local_mic
+    if getattr(mic, "is_running", False):
+        mic.resume()
+    else:
+        mic.start()
 
 
 def load_adapter_for_generation(
@@ -86,6 +138,11 @@ def load_adapter_for_generation(
     return adapter
 
 
+def _adapter_accepts_stream(adapter: ASRAdapter) -> bool:
+    accepts = getattr(adapter, "accepts_audio_stream", None)
+    return callable(accepts) and bool(accepts())
+
+
 def activate_adapter_worker(controller: StreamingASRController, generation: int) -> None:
     adapter = load_adapter_for_generation(controller, generation)
     if adapter is None:
@@ -114,19 +171,15 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
             controller._activate_async()
         return
 
+    accepts_stream = _adapter_accepts_stream(adapter)
     try:
         if started:
             adapter.resume()
         else:
-            if requested_source == AUDIO_SOURCE_EXTERNAL:
-                supports = getattr(adapter, "supports_external_audio", None)
-                if not (callable(supports) and supports()):
-                    raise RuntimeError(
-                        "Configured ASR adapter does not support client microphone streaming"
-                    )
-            set_source = getattr(adapter, "set_audio_source", None)
-            if callable(set_source):
-                set_source(requested_source)
+            if requested_source == AUDIO_SOURCE_EXTERNAL and not accepts_stream:
+                raise RuntimeError(
+                    "Configured ASR adapter does not support client microphone streaming"
+                )
             adapter.start()
         status = adapter.get_status()
         normalized_status = str(status or "").strip().lower()
@@ -134,6 +187,10 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
             raise RuntimeError(
                 f"ASR adapter did not enter a running state (status={status!r})"
             )
+        if requested_source == AUDIO_SOURCE_LOCAL and accepts_stream:
+            start_or_resume_local_mic(controller)
+        else:
+            stop_local_mic_safe(controller)
     except BaseException as exc:
         with controller._lock:
             if generation == controller._generation:
@@ -144,6 +201,7 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
                 controller._started_audio_source = None
                 controller._audio_owner = ""
                 controller._audio_source = AUDIO_SOURCE_LOCAL
+        stop_local_mic_safe(controller)
         stop_adapter_safe(controller, adapter, report=False)
         controller._report_error("start", exc)
         controller._emit_state()
@@ -174,8 +232,10 @@ def activate_adapter_worker(controller: StreamingASRController, generation: int)
             with controller._lock:
                 controller._started = False
                 controller._started_audio_source = None
+            stop_local_mic_safe(controller)
             stop_adapter_safe(controller, adapter)
         else:
+            pause_local_mic_safe(controller)
             pause_adapter_safe(controller, adapter)
         controller._emit_state()
         return

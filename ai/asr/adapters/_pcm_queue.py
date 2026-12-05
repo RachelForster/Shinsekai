@@ -1,4 +1,4 @@
-"""Bounded PCM queue and re-chunking helper for external-audio ASR adapters."""
+"""Bounded PCM queue and frame re-chunking helper for stream ASR adapters."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import queue
 import threading
 
 
-class ExternalPcmQueue:
+class PcmFrameQueue:
     """Thread-safe bounded queue storing 16kHz mono PCM frames for ASR workers."""
 
     def __init__(self, *, maxsize: int = 64) -> None:
