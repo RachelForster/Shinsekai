@@ -21,7 +21,11 @@ function bannerTone(state: P2pConnectionSnapshot["state"]): "ok" | "warn" | "dan
   return "info";
 }
 
-export function P2pConnectionBanner() {
+interface P2pConnectionBannerProps {
+  variant?: "inline" | "stage";
+}
+
+export function P2pConnectionBanner({ variant = "inline" }: P2pConnectionBannerProps = {}) {
   const { t } = useOptionalI18n();
   const [snapshot, setSnapshot] = useState<P2pConnectionSnapshot>(() => p2pConnectionManager.getSnapshot());
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -31,7 +35,11 @@ export function P2pConnectionBanner() {
     return p2pConnectionManager.subscribe(setSnapshot);
   }, []);
 
-  if (getRuntimeTarget() !== "mobile" || snapshot.state === "idle") {
+  if (
+    getRuntimeTarget() !== "mobile" ||
+    snapshot.state === "idle" ||
+    (variant === "stage" && snapshot.state === "connected")
+  ) {
     return dialogOpen ? (
       <RuntimeModeDialog initialTransport="p2p" onClose={() => setDialogOpen(false)} open={dialogOpen} />
     ) : null;
@@ -54,7 +62,12 @@ export function P2pConnectionBanner() {
 
   return (
     <>
-      <div className="p2p-connection-banner" data-tone={tone} role="status">
+      <div
+        className={variant === "stage" ? "p2p-connection-banner p2p-connection-banner--stage" : "p2p-connection-banner"}
+        data-tone={tone}
+        data-variant={variant}
+        role="status"
+      >
         <div className="p2p-connection-banner__status">
           {tone === "danger" ? (
             <ShieldAlert aria-hidden size={16} />

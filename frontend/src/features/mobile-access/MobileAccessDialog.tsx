@@ -39,6 +39,7 @@ export function MobileAccessDialog({ info, onClose, onOpenLocalChat }: MobileAcc
   return (
     <Dialog
       className="mobile-access-dialog"
+      closeLabel={t("common.close")}
       footer={
         <>
           {info && (!desktop || tab === "lan") ? (

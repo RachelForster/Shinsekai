@@ -4,7 +4,6 @@ import { Camera, Laptop, Link2, RefreshCw, Unlink, Wifi, WifiOff } from "lucide-
 
 import { isTauriP2pAvailable } from "../../shared/desktop/p2pApi";
 import { useOptionalI18n, type MessageKey } from "../../shared/i18n";
-import { resetPlatformForModeSwitch } from "../../shared/platform/platform";
 import { p2pConnectionManager, type P2pConnectionSnapshot } from "../../shared/platform/p2pConnectionManager";
 import {
   getRemoteBridgeConfig,
@@ -219,8 +218,11 @@ export function RemotePcConnectionTab({ initialTransport }: RemotePcConnectionTa
       return;
     }
     setConnectionMode(nextMode);
-    saveRemoteBridgeConfig({ mode: nextMode, transportType: "lan", url: cleanUrl, token: remoteToken.trim() });
-    resetPlatformForModeSwitch();
+    await p2pConnectionManager.switchToLanOrStandalone({
+      mode: nextMode,
+      url: cleanUrl,
+      token: remoteToken.trim(),
+    });
     await queryClient.invalidateQueries();
     showToast({
       kind: "success",
@@ -317,7 +319,7 @@ export function RemotePcConnectionTab({ initialTransport }: RemotePcConnectionTa
                   checked={autoConnect}
                   onChange={(e) => {
                     setAutoConnect(e.target.checked);
-                    saveRemoteBridgeConfig({ autoConnect: e.target.checked });
+                    p2pConnectionManager.setAutoConnect(e.target.checked);
                   }}
                 >
                   {t("remoteP2p.mobile.autoConnectLabel")}

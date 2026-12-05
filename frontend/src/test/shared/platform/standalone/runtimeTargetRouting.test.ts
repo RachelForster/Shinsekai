@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  clearActiveRemoteEndpoint,
+  getRemoteBridgeConfig,
   isDesktopOnlyFeaturesHidden,
   isRemotePcActive,
   isStandaloneRuntimeActive,
   saveRemoteBridgeConfig,
+  setActiveRemoteEndpoint,
 } from "../../../../shared/platform/runtimeTarget";
 
 const originalLocation = window.location;
@@ -23,6 +26,7 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
   });
 
   afterEach(() => {
+    clearActiveRemoteEndpoint();
     vi.unstubAllEnvs();
     Object.defineProperty(window, "location", {
       configurable: true,
@@ -194,5 +198,33 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+
+  it("persists customRelayQuicPort 0 across hydration and falls back on out-of-range values", () => {
+    saveRemoteBridgeConfig({ customRelayQuicPort: 0 });
+    expect(getRemoteBridgeConfig().customRelayQuicPort).toBe(0);
+
+    window.localStorage.setItem("shinsekai-remote-bridge-v1", JSON.stringify({ customRelayQuicPort: -1 }));
+    expect(getRemoteBridgeConfig().customRelayQuicPort).toBe(7842);
+
+    window.localStorage.setItem("shinsekai-remote-bridge-v1", JSON.stringify({ customRelayQuicPort: 70000 }));
+    expect(getRemoteBridgeConfig().customRelayQuicPort).toBe(7842);
+  });
+
+  it("resolveEffectiveRemoteBridge ignores leftover P2P endpoint when transportType is lan", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    setActiveRemoteEndpoint({ apiBase: "http://127.0.0.1:50099", token: "stale-p2p", pathType: "direct" });
+    saveRemoteBridgeConfig({
+      mode: "remote-pc",
+      transportType: "lan",
+      url: "http://192.168.1.42:8787",
+      token: "lan-secret",
+    });
+
+    const { resolveEffectiveRemoteBridge } = await import("../../../../shared/platform/platform");
+    expect(resolveEffectiveRemoteBridge()).toEqual({
+      apiBase: "http://192.168.1.42:8787",
+      token: "lan-secret",
+    });
   });
 });

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { P2pConnectionBanner } from "../../../features/runtime-mode/P2pConnectionBanner";
 import { RemotePcConnectionTab } from "../../../features/runtime-mode/RemotePcConnectionTab";
 import { RuntimeModeDialog } from "../../../features/runtime-mode/RuntimeModeDialog";
 import { I18nProvider } from "../../../shared/i18n";
@@ -14,6 +15,8 @@ const {
   mockConnectNow,
   mockDisconnectManual,
   mockUnbind,
+  mockSwitchToLanOrStandalone,
+  mockSetAutoConnect,
   mockSaveRemoteConfig,
   mockTestRemotePcBridge,
   mockResetPlatformForModeSwitch,
@@ -23,10 +26,13 @@ const {
   mockConnectNow: vi.fn(),
   mockDisconnectManual: vi.fn(),
   mockUnbind: vi.fn(),
+  mockSwitchToLanOrStandalone: vi.fn(),
+  mockSetAutoConnect: vi.fn(),
   mockSaveRemoteConfig: vi.fn(),
   mockTestRemotePcBridge: vi.fn(),
   mockResetPlatformForModeSwitch: vi.fn(),
   state: {
+    runtimeTarget: "mobile" as "mobile" | "web" | "desktop" | "toy",
     snapshot: {
       state: "idle",
       pathType: "unknown",
@@ -74,11 +80,15 @@ vi.mock("../../../shared/platform/p2pConnectionManager", () => ({
     connectNow: () => mockConnectNow(),
     disconnectManual: () => mockDisconnectManual(),
     unbind: () => mockUnbind(),
+    switchToLanOrStandalone: (params: { mode: "standalone" | "remote-pc"; url: string; token: string }) =>
+      mockSwitchToLanOrStandalone(params),
+    setAutoConnect: (enabled: boolean) => mockSetAutoConnect(enabled),
   },
 }));
 
 vi.mock("../../../shared/platform/runtimeTarget", () => ({
   RUNTIME_MODE_CHANGE_EVENT: "shinsekai:runtime-mode-change",
+  getRuntimeTarget: () => state.runtimeTarget,
   getRemoteBridgeConfig: () => state.config,
   saveRemoteBridgeConfig: (patch: Partial<RemoteBridgeConfig>) => {
     state.config = { ...state.config, ...patch };
@@ -159,7 +169,26 @@ describe("RemotePcConnectionTab", () => {
     mockConnectNow.mockResolvedValue(state.snapshot);
     mockDisconnectManual.mockResolvedValue({ ...state.snapshot, state: "idle", relayDataSaver: false });
     mockUnbind.mockResolvedValue({ ...state.snapshot, state: "idle", pcEndpointId: "", pcName: "" });
+    mockSwitchToLanOrStandalone.mockImplementation(
+      async (params: { mode: "standalone" | "remote-pc"; url: string; token: string }) => {
+        state.config = {
+          ...state.config,
+          mode: params.mode,
+          transportType: "lan",
+          url: params.url,
+          token: params.token,
+        };
+        mockSaveRemoteConfig({ mode: params.mode, transportType: "lan", url: params.url, token: params.token });
+        mockResetPlatformForModeSwitch();
+        return { ...state.snapshot, state: "idle" };
+      },
+    );
+    mockSetAutoConnect.mockImplementation((enabled: boolean) => {
+      state.config = { ...state.config, autoConnect: enabled };
+      return state.snapshot;
+    });
     mockTestRemotePcBridge.mockResolvedValue({ ok: true, characterCount: 2, message: "OK (2 characters)" });
+    state.runtimeTarget = "mobile";
   });
 
   it("displays connected status, relay data saver notice, validates URI, and switches to LAN tab", async () => {
@@ -232,9 +261,8 @@ describe("RemotePcConnectionTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Connect to desktop backend" }));
     await waitFor(() =>
-      expect(mockSaveRemoteConfig).toHaveBeenCalledWith({
+      expect(mockSwitchToLanOrStandalone).toHaveBeenCalledWith({
         mode: "remote-pc",
-        transportType: "lan",
         url: "http://192.168.1.42:8787",
         token: "secret-token",
       }),
@@ -243,13 +271,56 @@ describe("RemotePcConnectionTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Switch back to standalone mode" }));
     await waitFor(() =>
-      expect(mockSaveRemoteConfig).toHaveBeenCalledWith({
+      expect(mockSwitchToLanOrStandalone).toHaveBeenCalledWith({
         mode: "standalone",
-        transportType: "lan",
         url: "http://192.168.1.42:8787",
         token: "secret-token",
       }),
     );
     expect(mockResetPlatformForModeSwitch).toHaveBeenCalledTimes(2);
+  });
+
+  it("delegates auto-reconnect toggle to p2pConnectionManager.setAutoConnect", () => {
+    renderTab();
+
+    const toggle = screen.getByRole("checkbox", { name: /Auto-reconnect/i });
+    fireEvent.click(toggle);
+    expect(mockSetAutoConnect).toHaveBeenCalledWith(false);
+  });
+
+  it("renders stage P2pConnectionBanner only during non-connected active states and opens recovery modal", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderBanner = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <I18nProvider language="en">
+            <ToastProvider>
+              <P2pConnectionBanner variant="stage" />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+
+    state.snapshot = { ...state.snapshot, state: "connected" };
+    renderBanner();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    state.snapshot = { ...state.snapshot, state: "reconnecting", retryAttempt: 2 };
+    act(() => {
+      state.listener?.(state.snapshot);
+    });
+    const statusBanner = screen.getByRole("status");
+    expect(statusBanner).toHaveAttribute("data-variant", "stage");
+    expect(statusBanner).toHaveTextContent(/Reconnecting to PC \(attempt 2\)/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    expect(mockConnectNow).toHaveBeenCalledTimes(1);
+
+    state.snapshot = { ...state.snapshot, state: "auth_revoked", retryAttempt: 0 };
+    act(() => {
+      state.listener?.(state.snapshot);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Re-pair" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

@@ -133,7 +133,7 @@ export function getRemoteBridgeConfig(): RemoteBridgeConfig {
     const quicPort =
       typeof parsed.customRelayQuicPort === "number" &&
       Number.isInteger(parsed.customRelayQuicPort) &&
-      parsed.customRelayQuicPort >= 1 &&
+      parsed.customRelayQuicPort >= 0 &&
       parsed.customRelayQuicPort <= 65535
         ? parsed.customRelayQuicPort
         : 7842;

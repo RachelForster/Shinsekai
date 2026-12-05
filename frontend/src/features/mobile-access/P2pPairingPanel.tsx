@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Laptop, QrCode, RefreshCw, ShieldOff, Trash2 } from "lucide-react";
 
 import {
@@ -46,6 +46,13 @@ export function P2pPairingPanel() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [copiedUri, setCopiedUri] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hostSyncPending, setHostSyncPending] = useState(false);
+  const hostSyncPendingRef = useRef(false);
+
+  const updateHostSyncPending = useCallback((pending: boolean) => {
+    hostSyncPendingRef.current = pending;
+    setHostSyncPending(pending);
+  }, []);
 
   const [deviceName, setDeviceName] = useState("");
   const [bootstrapUrl, setBootstrapUrl] = useState("");
@@ -62,25 +69,34 @@ export function P2pPairingPanel() {
     setCustomRelayQuicPort(String(next.customRelayQuicPort ?? 7842));
   }, []);
 
+  const fetchPanelData = useCallback(async () => {
+    const remote = getPlatform().remote;
+    const [cfg, devRes, nativeStatus] = await Promise.all([
+      remote.getConfig(),
+      remote.listDevices(),
+      tauriAvailable ? getP2pHostStatus().catch(() => null) : Promise.resolve(null),
+    ]);
+    applyConfigForm(cfg);
+    setDevices(devRes.devices);
+    setHostStatus(nativeStatus);
+  }, [applyConfigForm, tauriAvailable]);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const remote = getPlatform().remote;
-      const [cfg, devRes, nativeStatus] = await Promise.all([
-        remote.getConfig(),
-        remote.listDevices(),
-        tauriAvailable ? getP2pHostStatus().catch(() => null) : Promise.resolve(null),
-      ]);
-      applyConfigForm(cfg);
-      setDevices(devRes.devices);
-      setHostStatus(nativeStatus);
+      if (hostSyncPendingRef.current && tauriAvailable) {
+        await syncP2pHostConfig();
+        updateHostSyncPending(false);
+      }
+      await fetchPanelData();
     } catch (err) {
-      setError(formatPlatformError(err, t));
+      const parsed = parseP2pCommandError(err);
+      setError(parsed.errorCode ? parsed.message : formatPlatformError(err, t));
     } finally {
       setLoading(false);
     }
-  }, [applyConfigForm, t, tauriAvailable]);
+  }, [fetchPanelData, t, tauriAvailable, updateHostSyncPending]);
 
   useEffect(() => {
     void loadAll();
@@ -113,6 +129,7 @@ export function P2pPairingPanel() {
       if (tauriAvailable) {
         const nextStatus = await syncP2pHostConfig();
         setHostStatus(nextStatus);
+        updateHostSyncPending(false);
       }
       showToast({ kind: "success", title: t("remoteP2p.desktop.savedSuccess") });
     } catch (err) {
@@ -174,13 +191,41 @@ export function P2pPairingPanel() {
     try {
       await getPlatform().remote.deleteDevice(endpointId);
       if (tauriAvailable) {
-        await syncP2pHostConfig().catch(() => null);
+        try {
+          const nextStatus = await syncP2pHostConfig();
+          setHostStatus(nextStatus);
+          updateHostSyncPending(false);
+        } catch (syncErr) {
+          updateHostSyncPending(true);
+          await fetchPanelData().catch(() => null);
+          const parsed = parseP2pCommandError(syncErr);
+          setError(parsed.errorCode ? parsed.message : formatPlatformError(syncErr, t));
+          return;
+        }
       }
       await loadAll();
     } catch (err) {
       setError(formatPlatformError(err, t));
     } finally {
       setBusyDeviceId(null);
+    }
+  };
+
+  const handleRetryHostSync = async () => {
+    if (!tauriAvailable) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const nextStatus = await syncP2pHostConfig();
+      setHostStatus(nextStatus);
+      updateHostSyncPending(false);
+      await fetchPanelData();
+      showToast({ kind: "success", title: t("remoteP2p.desktop.savedSuccess") });
+    } catch (err) {
+      const parsed = parseP2pCommandError(err);
+      setError(parsed.errorCode ? parsed.message : formatPlatformError(err, t));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -210,9 +255,19 @@ export function P2pPairingPanel() {
 
       {!tauriAvailable ? <p className="p2p-pairing-panel__error">{t("remoteP2p.desktop.unavailable")}</p> : null}
       {error ? (
-        <p className="p2p-pairing-panel__error" role="alert">
-          {error}
-        </p>
+        <div className="p2p-pairing-panel__error" role="alert">
+          <span>{error}</span>
+          {hostSyncPending ? (
+            <Button
+              disabled={loading || saving}
+              icon={<RefreshCw aria-hidden className="button__icon" />}
+              onClick={() => void handleRetryHostSync()}
+              type="button"
+            >
+              {t("common.retry")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="p2p-pairing-panel__toggle-row">

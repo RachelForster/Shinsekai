@@ -62,6 +62,18 @@
   flex-shrink: 0;
 }
 
+.p2p-connection-banner--stage {
+  position: fixed;
+  top: calc(var(--mobile-stage-top-bar-height, 56px) + env(safe-area-inset-top, 0px) + 8px);
+  left: 12px;
+  right: 12px;
+  z-index: 45;
+  margin-bottom: 0;
+  box-shadow: var(--m3-elevation-2, var(--m3-card-shadow, none));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
 .p2p-connection-banner__actions .button {
   min-height: 30px;
   padding: 4px 12px;

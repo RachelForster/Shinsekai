@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MobileAccessDialog } from "../../../features/mobile-access/MobileAccessDialog";
 import { P2pPairingPanel } from "../../../features/mobile-access/P2pPairingPanel";
 import { I18nProvider } from "../../../shared/i18n";
 import type { RemoteAccessConfigDto, RemoteDeviceListDto } from "../../../shared/platform/types";
@@ -135,5 +136,46 @@ describe("P2pPairingPanel", () => {
     const toggle = screen.getByRole("checkbox", { name: "Enable P2P Mobile Access" });
     fireEvent.click(toggle);
     await waitFor(() => expect(mockSaveConfig).toHaveBeenCalledWith({ enabled: false }));
+  });
+
+  it("surfaces host-sync failure after device deletion and clears error on retry", async () => {
+    mockSyncP2pHostConfig.mockRejectedValueOnce(new Error("Host sync failed"));
+    renderPanel();
+
+    await waitFor(() => expect(screen.getByText("Pixel 9")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Host sync failed");
+
+    const retryBtn = screen.getByRole("button", { name: "Retry" });
+    fireEvent.click(retryBtn);
+
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(mockSyncP2pHostConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders localized close button label on MobileAccessDialog", async () => {
+    render(
+      <I18nProvider language="zh_CN">
+        <ToastProvider>
+          <MobileAccessDialog
+            info={{
+              enabled: true,
+              host: "192.168.1.5",
+              httpPort: 8787,
+              websocketPort: 8788,
+              websocketUrl: "ws://192.168.1.5:8788",
+              url: "http://192.168.1.5:8787",
+              qrCodeDataUrl: "data:image/png;base64,ZmFrZQ==",
+            }}
+            onClose={vi.fn()}
+            onOpenLocalChat={vi.fn()}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "关闭" })).toBeInTheDocument();
   });
 });
