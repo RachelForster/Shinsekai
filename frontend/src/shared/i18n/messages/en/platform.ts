@@ -1,6 +1,7 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformEnMessages: Record<PlatformMessageKey, string> = {
+  "error.character_name_required": "Character name is required.",
   "error.chat_already_running": "Chat process is already running.",
   "error.chat_closing": "Chat session is closing. Please try again in a moment.",
   "error.chat_history_missing": "No chat history (*.json) found. Start a conversation first.",
@@ -28,6 +29,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.vn_export_output_io_failed":
     "Failed to write visual novel export files. Check directory permissions and disk space.",
   "error.vn_export_session_changed": "The active chat session changed. Reopen history and try again.",
+  "error.voice_folder_required": "Please select or enter a voice folder path.",
   "plat.http.taskCancelled": "Task was cancelled.",
   "plat.http.taskEmptyResult": "Task completed without returning a result.",
   "plat.http.taskFailed": "Task failed.",
@@ -257,4 +259,6 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.textLang": "Target speech language",
   "plat.standalone.turnFailed": "Chat request failed: {error}",
   "plat.standalone.vfsMissingUpload": "Uploaded asset not found: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "Smart folder voice picking requires local ONNX models and the desktop/backend runtime.",
 };

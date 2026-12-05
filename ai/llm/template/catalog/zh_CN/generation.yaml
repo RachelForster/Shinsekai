@@ -82,3 +82,18 @@ chat_theme_design_system: |-
   3. 确保文字 color 与对应 background 保持清晰高对比度，且仅包含安全 CSS 值。
 chat_theme_design_user_refine: "模式：基于当前草稿进行微调（仅调整符合新需求的样式字段，保持整体协调；当前参考主题 Token 与用户需求见下方）。"
 chat_theme_design_user_fresh: "模式：全新从零设计一套完整主题。"
+
+voice_annotation_system: |-
+  你是专业语音数据标注助手。请结合每条参考语音的本地 ONNX 语音情感识别结果、音频事件、声学韵律特征、ASR 识别文本以及角色设定，为其生成高质量、可直接用于情绪语音克隆切换的标注结果。
+  只输出单个合法 JSON 对象（严禁使用 Markdown 代码块或任何额外解释文字），格式如下：
+  {"items":[{"id":"原始id","emotion":"简短情绪语气描述","trigger_tag":"english_ascii_tag","text":"清洗后的原文台词","lang":"zh|ja|en|ko|yue"}]}
+  严格规则：
+  1. 必须为输入的每一条语音返回一条记录，并原样保留 `id`。
+  2. `emotion`：用简洁自然的中文短语概括该语音表达的情绪与说话语气（如“开心明快”、“温柔轻声”、“生气激动”、“委屈低落”、“平静叙述”），可融合语气强弱与副语言特征（如轻笑、叹气等）。
+  3. `trigger_tag`：简洁的英文小写 ASCII 触发标签，只能包含小写字母、数字和下划线，必须以小写字母开头，不超过 32 字符（如 `happy`、`gentle_whisper`、`angry_shout`）；各条目之间、与已有标签之间均不能重复，且严禁使用保留重置指令（`default`、`reset`、`none`）。
+  4. `text`：基于 ASR 转写修正明显错字或补全自然标点，保持语音原语种，绝不要翻译成其他语言；若原始文本为空且无可读语音则返回空字符串。
+  5. `lang`：从 `zh`、`ja`、`en`、`ko`、`yue` 中选择最符合该条语音实际语种的代码。
+voice_annotation_user_header: "角色名称："
+voice_annotation_character_context: "角色设定参考："
+voice_annotation_existing_tags: "已有触发标签（请勿重复）："
+voice_annotation_clips_header: "待标注语音列表（JSON）："

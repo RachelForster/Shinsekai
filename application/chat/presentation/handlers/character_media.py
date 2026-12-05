@@ -31,6 +31,7 @@ from config.sprite_groups import (
 from core.messaging.stage_effects import normalize_character_motion
 from i18n import tr as tr_i18n
 from sdk.handlers import MessageHandler
+from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.messages import LLMDialogMessage, PresentationMessage
 
 get_app_runtime = _context_get_app_runtime
@@ -141,10 +142,13 @@ class CharacterMediaHandler(MessageHandler):
         sprite: ResolvedSpriteAsset,
         audio_paths: Iterable[str],
         voice_id: str = "",
+        strip_tone_tags: bool = True,
     ) -> Iterator[PresentationMessage]:
         speech = message.text or ""
         if sprite.voice_type == "preset" and sprite.voice_path:
             speech = sprite.voice_text or speech
+        elif strip_tone_tags and speech:
+            speech = strip_voice_tone_tags(speech)
 
         for index, (audio_path, is_final) in enumerate(
             CharacterMediaHandler._audio_segments(audio_paths)
@@ -180,7 +184,7 @@ class CharacterMediaHandler(MessageHandler):
                 voice_id="",
                 dialog_id=msg.dialog_id,
                 name=raw_name,
-                text=msg.text or "",
+                text=strip_voice_tone_tags(msg.text or ""),
                 asset_id="-1",
                 effect=msg.effect or "",
                 is_system_message=False,
@@ -400,6 +404,7 @@ class CharacterMediaHandler(MessageHandler):
                 sprite=speech_sprite,
                 audio_paths=track_audio(),
                 voice_id=voice_id,
+                strip_tone_tags=True,
             ):
                 rt.presentation_queue.put(output)
         finally:

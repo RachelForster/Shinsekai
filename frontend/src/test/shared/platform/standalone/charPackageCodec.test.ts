@@ -45,7 +45,9 @@ describe("charPackageCodec", () => {
       ),
       { mimeType: "application/json" },
     );
+    const voiceRefPath = "vfs://characters/hoshina/speech/voice_refs/happy.wav";
     await putVfsBlob(referPath, wavBytes, { mimeType: "audio/wav" });
+    await putVfsBlob(voiceRefPath, wavBytes, { mimeType: "audio/wav" });
 
     const original: Character & Record<string, unknown> = {
       id: "local-secret-id",
@@ -69,6 +71,18 @@ describe("charPackageCodec", () => {
       refer_audio_path: referPath,
       prompt_text: "你好呀",
       prompt_lang: "zh",
+      voice_references: [
+        {
+          id: "vr_happy",
+          path: voiceRefPath,
+          emotion: "欢快",
+          trigger_tag: "happy",
+          text: "今天天气真好！",
+          lang: "zh",
+          duration_seconds: 4.5,
+          detected_emotion: "happy",
+        },
+      ],
       speech_speed: 1,
       speech_volume: 1,
       pronunciation_map: {},
@@ -94,6 +108,19 @@ describe("charPackageCodec", () => {
     expect(dup.character_setting).toContain("第二行说话习惯");
     expect(dup.refer_audio_path).toMatch(/^vfs:\/\/characters\/hoshina1\/models\/ref\.wav$/);
     expect(getVfsBlob(dup.refer_audio_path!)).toBeDefined();
+    expect(dup.voice_references).toEqual([
+      expect.objectContaining({
+        id: "vr_happy",
+        path: "vfs://characters/hoshina1/speech/voice_refs/happy.wav",
+        emotion: "欢快",
+        trigger_tag: "happy",
+        text: "今天天气真好！",
+        lang: "zh",
+        duration_seconds: 4.5,
+        detected_emotion: "happy",
+      }),
+    ]);
+    expect(getVfsBlob(dup.voice_references![0].path)).toBeDefined();
 
     // Verify import -> export -> import round-trip preserves non-reserved extension scalars
     const reExported = await exportCharPackage(dup, { triggerDownload: false });
@@ -119,5 +146,62 @@ describe("charPackageCodec", () => {
     expect(hydratedManifest.mouths.closed).toMatch(/^blob:/);
     expect(hydratedManifest.mouths.half).toMatch(/^blob:/);
     expect(hydratedManifest.mouths.open).toMatch(/^blob:/);
+  });
+
+  it("normalizes empty/duplicate IDs and reserved/duplicate trigger tags on .char import", async () => {
+    const wavBytes = new Uint8Array([0x52, 0x49, 0x46, 0x46, 24, 0, 0, 0, 0x57, 0x41, 0x56, 0x45]);
+    await putVfsBlob("vfs://characters/iris/speech/voice_refs/a.wav", wavBytes, { mimeType: "audio/wav" });
+    await putVfsBlob("vfs://characters/iris/speech/voice_refs/b.wav", wavBytes, { mimeType: "audio/wav" });
+    await putVfsBlob("vfs://characters/iris/speech/voice_refs/c.wav", wavBytes, { mimeType: "audio/wav" });
+
+    const charWithDuplicates: Character = {
+      avatar_type: "static",
+      avatars: {},
+      character_setting: "",
+      color: "#7dd3fc",
+      emotion_tags: "",
+      name: "Iris",
+      pronunciation_map: {},
+      speech_speed: 1,
+      speech_volume: 1,
+      sprite_prefix: "iris",
+      sprite_scale: 1,
+      sprites: [],
+      voice_references: [
+        {
+          id: "",
+          path: "vfs://characters/iris/speech/voice_refs/a.wav",
+          emotion: "default",
+          trigger_tag: "default",
+          text: "A",
+          lang: "en",
+        },
+        {
+          id: "same_id",
+          path: "vfs://characters/iris/speech/voice_refs/b.wav",
+          emotion: "happy",
+          trigger_tag: "happy",
+          text: "B",
+          lang: "en",
+        },
+        {
+          id: "same_id",
+          path: "vfs://characters/iris/speech/voice_refs/c.wav",
+          emotion: "happy",
+          trigger_tag: "happy",
+          text: "C",
+          lang: "en",
+        },
+      ],
+    };
+
+    const { blob } = await exportCharPackage(charWithDuplicates, { triggerDownload: false });
+    resetVfsRegistryForTests();
+    const [imported] = await importCharPackage(blob, []);
+    const refs = imported.voice_references ?? [];
+    expect(refs).toHaveLength(3);
+    expect(new Set(refs.map((r) => r.id)).size).toBe(3);
+    expect(refs.every((r) => Boolean(r.id.trim()))).toBe(true);
+    expect(refs.map((r) => r.trigger_tag)).toEqual(["tone_default", "happy", "happy_2"]);
   });
 });

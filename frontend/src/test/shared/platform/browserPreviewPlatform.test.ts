@@ -1144,3 +1144,28 @@ it("synthesizes AI chat theme schemes in browser preview mode", async () => {
   expect(generated.manifest.tokens.global?.themeColor).toBe("#f472b6");
   expect("logs" in generated.manifest.tokens).toBe(false);
 });
+
+it("manages multi-tone voice references in browser preview mode", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const [firstChar] = await platform.characters.list();
+  const uploaded = await platform.characters.uploadVoiceReferences({
+    name: firstChar.name,
+    paths: ["D:/clips/cheerful.wav"],
+  });
+  const refId = uploaded.voice_references![0].id;
+  const annotated = await platform.characters.annotateVoiceReferences({ name: firstChar.name });
+  expect(annotated.annotatedCount).toBe(1);
+  const updated = await platform.characters.updateVoiceReferences({
+    name: firstChar.name,
+    items: [{ id: refId, emotion: "cheerful", trigger_tag: "happy", lang: "en", text: "Hello!" }],
+  });
+  expect(updated.voice_references![0].trigger_tag).toBe("happy");
+  const picked = await platform.characters.smartPickVoiceReferences({
+    name: firstChar.name,
+    folderPath: "D:/bank",
+    maxCount: 2,
+  });
+  expect(picked.pickedCount).toBe(2);
+  const deleted = await platform.characters.deleteVoiceReferences({ name: firstChar.name, ids: [refId] });
+  expect(deleted.voice_references!.some((item) => item.id === refId)).toBe(false);
+});

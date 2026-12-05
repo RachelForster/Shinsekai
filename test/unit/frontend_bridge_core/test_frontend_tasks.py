@@ -141,3 +141,43 @@ def test_task_cancel_and_bridge_shutdown_invoke_registered_callbacks_and_join_wo
     assert terminated.is_set()
     assert not thread.is_alive()
     assert _get_task(state, task["id"])["status"] == "cancelled"
+
+
+def test_task_i18n_keys_clear_stale_message_key_on_raw_updates_and_cancel():
+    state = _state()
+    task = _create_task(
+        state,
+        kind="character-voice-annotate",
+        title="Annotate",
+        message="Queued",
+        title_key="character.voiceRefs.taskAnnotateTitle",
+        title_params={"name": "Mika"},
+        message_key="character.voiceRefs.taskAnnotateQueued",
+        message_params={"step": 1},
+    )
+    assert task["titleKey"] == "character.voiceRefs.taskAnnotateTitle"
+    assert task["titleParams"] == {"name": "Mika"}
+    assert task["messageKey"] == "character.voiceRefs.taskAnnotateQueued"
+    assert task["messageParams"] == {"step": 1}
+
+    updated = _update_task(state, task["id"], message="Raw progress update")
+    assert updated["message"] == "Raw progress update"
+    assert "messageKey" not in updated
+    assert "messageParams" not in updated
+    assert updated["titleKey"] == "character.voiceRefs.taskAnnotateTitle"
+    assert updated["titleParams"] == {"name": "Mika"}
+
+    rekeyed = _update_task(
+        state,
+        task["id"],
+        message="Queued again",
+        messageKey="character.voiceRefs.taskPickQueued",
+        messageParams={"count": 2},
+    )
+    assert rekeyed["messageKey"] == "character.voiceRefs.taskPickQueued"
+    assert rekeyed["messageParams"] == {"count": 2}
+
+    cancelled = _request_task_cancel(state, task["id"])
+    assert cancelled["phase"] == "cancelling"
+    assert "messageKey" not in cancelled
+    assert "messageParams" not in cancelled

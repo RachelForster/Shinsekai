@@ -26,6 +26,7 @@ import type {
   SpritePromptPair,
   SpriteTransitionAnalysis,
 } from "./characterTypes";
+import { createCharacterVoiceReferencesHttpPlatform } from "./characterVoiceReferencesHttp";
 import type { ImageAutoLabelResult, TaskSnapshot } from "./taskTypes";
 
 const VALID_CLARITY_TIERS = new Set<CharacterMemoryClarity>(["canon", "clear", "faded", "dormant"]);
@@ -504,5 +505,6 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
         body: JSON.stringify(input),
         method: "POST",
       }),
+    ...createCharacterVoiceReferencesHttpPlatform(transport),
   };
 }

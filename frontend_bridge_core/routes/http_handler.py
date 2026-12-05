@@ -8,7 +8,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 
 CORS_PREFLIGHT_MAX_AGE_SECONDS = 600
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 from urllib.parse import parse_qs, urlparse
 
 from sdk.logging import get_logger, log_context, new_log_id
@@ -278,9 +278,22 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
         worker: Callable[[str], Any],
         task_updates: dict[str, Any] | None = None,
         cleanup: Callable[[], None] | None = None,
+        title_key: str = "",
+        title_params: Mapping[str, Any] | None = None,
+        message_key: str = "",
+        message_params: Mapping[str, Any] | None = None,
     ) -> None:
         try:
-            task = _create_task(self.state, kind=kind, title=title, message=message)
+            task = _create_task(
+                self.state,
+                kind=kind,
+                title=title,
+                message=message,
+                title_key=title_key,
+                title_params=title_params,
+                message_key=message_key,
+                message_params=message_params,
+            )
             task_id = str(task["id"])
             if task_updates:
                 _update_task(self.state, task_id, **task_updates)
@@ -366,6 +379,15 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                         cleanup = (
                             uploads.transfer_cleanup() if uploads is not None else None
                         )
+                        extra_task_kwargs: dict[str, Any] = {}
+                        if response.title_key:
+                            extra_task_kwargs["title_key"] = response.title_key
+                        if response.title_params:
+                            extra_task_kwargs["title_params"] = response.title_params
+                        if response.message_key:
+                            extra_task_kwargs["message_key"] = response.message_key
+                        if response.message_params:
+                            extra_task_kwargs["message_params"] = response.message_params
                         self._enqueue_background_task(
                             kind=response.kind,
                             title=response.title,
@@ -377,6 +399,7 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                                 else None
                             ),
                             cleanup=cleanup,
+                            **extra_task_kwargs,
                         )
             else:
                 self._send_json(response.data, response.status)

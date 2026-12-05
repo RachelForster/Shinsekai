@@ -8,6 +8,7 @@ import { CharacterPersonalityPanel } from "./sections/CharacterPersonalityPanel"
 import { CharacterRelationPanel } from "./sections/CharacterRelationPanel";
 import { CharacterSpritesPanel } from "./sections/CharacterSpritesPanel";
 import { CharacterVoicePanel } from "./sections/CharacterVoicePanel";
+import { CharacterVoiceReferencesPanel } from "./sections/CharacterVoiceReferencesPanel";
 
 const desktopOnlyVisible = () => !isDesktopOnlyFeaturesHidden();
 
@@ -32,6 +33,14 @@ export const CHARACTER_EDITOR_SECTIONS: readonly PageSectionDescriptor<Character
     isVisible: desktopOnlyVisible,
     navLabelKey: "character.section.voice",
     order: 30,
+    slot: "body",
+  },
+  {
+    Component: CharacterVoiceReferencesPanel,
+    id: "character-voice-references",
+    isVisible: desktopOnlyVisible,
+    navLabelKey: "character.voiceRefs.section",
+    order: 32,
     slot: "body",
   },
   {

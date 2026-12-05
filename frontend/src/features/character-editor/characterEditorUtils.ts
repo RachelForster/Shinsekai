@@ -39,6 +39,7 @@ export function createCharacter(existingPrefixes: Iterable<string> = []): Charac
     sprite_prefix: suggestUniqueSpritePrefix("", existingPrefixes, "char"),
     sprite_scale: 1,
     sprites: [],
+    voice_references: [],
   };
 }
 

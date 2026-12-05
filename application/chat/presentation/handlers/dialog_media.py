@@ -29,6 +29,7 @@ from application.chat.presentation.handlers.character_media import (
 from application.runtime.context import emit_presentation_message, get_app_runtime
 from core.media.asset_tags import tag_contents
 from core.messaging.dialog_tokens import (
+    NARR_ALIASES,
     match_bgm_name,
     match_cg_name,
     match_cot_dialog,
@@ -39,6 +40,7 @@ from core.messaging.dialog_tokens import (
 from core.messaging.stage_effects import normalize_scene_transition
 from i18n import tr as tr_i18n
 from sdk.handlers import MessageHandler
+from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.messages import LLMDialogMessage
 
 
@@ -113,10 +115,16 @@ class SystemDialogMediaHandler(MessageHandler):
         return match_system_dialog(_cc(), msg.name)
 
     def handle(self, msg: LLMDialogMessage) -> None:
-        disp_name = _cc().convert(normalize_character_name(msg.name))
+        normalized = normalize_character_name(msg.name)
+        disp_name = _cc().convert(normalized)
+        text = (
+            strip_voice_tone_tags(msg.text or "")
+            if normalized in NARR_ALIASES
+            else msg.text
+        )
         emit_presentation_message(
             disp_name,
-            msg.text,
+            text,
             str(msg.asset_id),
             "",
             is_system_message=True,

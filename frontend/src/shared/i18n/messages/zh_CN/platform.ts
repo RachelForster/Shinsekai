@@ -1,4 +1,5 @@
 export const platformZhCNMessages = {
+  "error.character_name_required": "角色名称不能为空。",
   "error.chat_already_running": "进程已经在运行中。",
   "error.chat_closing": "聊天会话正在关闭，请稍后再启动。",
   "error.chat_history_missing": "未找到聊天记录（*.json）。请先在主窗口进行过对话。",
@@ -23,6 +24,7 @@ export const platformZhCNMessages = {
   "error.vn_export_no_playable_entries": "所选内容中不包含可游玩的对话或旁白（不能仅选选项行）。",
   "error.vn_export_output_io_failed": "写入视觉小说导出文件失败，请检查目标目录权限或磁盘空间。",
   "error.vn_export_session_changed": "当前聊天会话已切换，请重新打开历史记录后再导出。",
+  "error.voice_folder_required": "请选择或输入语音目录路径。",
   "plat.http.taskCancelled": "任务已取消。",
   "plat.http.taskEmptyResult": "任务完成但没有返回结果。",
   "plat.http.taskFailed": "任务失败。",
@@ -238,6 +240,8 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.textLang": "合成文本语种",
   "plat.standalone.turnFailed": "对话请求失败：{error}",
   "plat.standalone.vfsMissingUpload": "未找到上传资源: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "离线网页模式暂不支持从本地文件夹智能挑选参考语音，请手动上传音频或使用桌面端/后端运行时。",
 } satisfies Record<string, string>;
 
 export type PlatformMessageKey = keyof typeof platformZhCNMessages;

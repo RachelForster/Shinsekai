@@ -10,9 +10,11 @@ from datetime import datetime
 from application.chat.presentation.user_display import sanitize_user_display_name
 from core.messaging.dialog_tokens import (
     SYSTEM_HISTORY_NAMES,
+    SYSTEM_UI_SKIP,
     is_option_history_name,
     normalize_character_name,
 )
+from sdk.host.voice_tags import strip_voice_tone_tags
 from core.chat_history.models import (
     is_compact_summary_message,
     is_synthetic_internal_message,
@@ -122,6 +124,12 @@ def _serialize_history_entries_from_messages(
             dialog_id = identities.next(item)
             speaker = str(item.get("character_name") or "").strip()
             speech = str(item.get("speech") or "").strip()
+            if (
+                speech
+                and normalize_character_name(speaker) not in SYSTEM_UI_SKIP
+                and not is_option_history_name(speaker)
+            ):
+                speech = strip_voice_tone_tags(speech)
             if not speech:
                 continue
             plain = f"{speaker}: {speech}" if speaker else speech

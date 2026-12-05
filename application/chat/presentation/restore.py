@@ -18,6 +18,7 @@ from core.messaging.dialog_tokens import (
     normalize_character_name,
 )
 from application.chat.history.state import extract_valid_dialog_from_messages
+from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.messages import PresentationMessage
 
 
@@ -84,11 +85,18 @@ def restore_session_presentation(
             trailing_system.append(dialog.pop())
 
         for item in reversed(trailing_system):
+            item_name = str(item.get("character_name", "") or "")
+            item_speech = item.get("speech")
+            if (
+                isinstance(item_speech, str)
+                and normalize_character_name(item_name) in NARR_ALIASES
+            ):
+                item_speech = strip_voice_tone_tags(item_speech)
             presentation_queue.put(
                 PresentationMessage(
                     audio_path="",
-                    character_name=item.get("character_name", ""),
-                    speech=item.get("speech"),
+                    character_name=item_name,
+                    speech=item_speech,
                     sprite="-1",
                     is_system_message=True,
                 )
@@ -101,7 +109,7 @@ def restore_session_presentation(
                 PresentationMessage(
                     audio_path="",
                     character_name=last.get("character_name", ""),
-                    speech=last.get("speech", ""),
+                    speech=strip_voice_tone_tags(last.get("speech", "")),
                     sprite=(None if replay_media is not None else last.get("sprite", "-1")),
                     is_system_message=False,
                     timeout=0,

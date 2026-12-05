@@ -7,7 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from application.chat.stage_events.snapshot import PRESENTATION_KEYS
 from config.config_manager import character_name_key
+from core.messaging.dialog_tokens import SYSTEM_UI_SKIP, normalize_character_name
 from core.paths import resource_path
+from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.messages import PresentationMessage
 
 
@@ -96,6 +98,13 @@ class ReplayPresentation:
                     }).model_dump(exclude={"voice_id"})
                 except ValueError:
                     pass
+            speaker_name = str(payload.get("name") or "")
+            if (
+                role != "user"
+                and not entry.get("options")
+                and normalize_character_name(speaker_name) not in SYSTEM_UI_SKIP
+            ):
+                payload["text"] = strip_voice_tone_tags(payload.get("text") or "")
             self.worker.presentation_queue.put(ReplayPresentationMessage(
                 **payload,
                 dialog_id=entry.get("dialogId", ""),

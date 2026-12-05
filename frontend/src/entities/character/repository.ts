@@ -249,3 +249,38 @@ export function saveSpriteVoiceType(name: string, spriteIndex: number, voiceType
 export function deleteSpriteVoice(name: string, spriteIndex: number) {
   return getPlatform().characters.deleteSpriteVoice(name, spriteIndex);
 }
+
+export function uploadCharacterVoiceReferences(
+  ...args: Parameters<ShinsekaiPlatform["characters"]["uploadVoiceReferences"]>
+) {
+  return getPlatform().characters.uploadVoiceReferences(...args);
+}
+
+export function updateCharacterVoiceReferences(
+  ...args: Parameters<ShinsekaiPlatform["characters"]["updateVoiceReferences"]>
+) {
+  return getPlatform().characters.updateVoiceReferences(...args);
+}
+
+export function deleteCharacterVoiceReferences(
+  ...args: Parameters<ShinsekaiPlatform["characters"]["deleteVoiceReferences"]>
+) {
+  return getPlatform().characters.deleteVoiceReferences(...args);
+}
+
+export function annotateCharacterVoiceReferences(
+  ...args: Parameters<ShinsekaiPlatform["characters"]["annotateVoiceReferences"]>
+) {
+  return getPlatform().characters.annotateVoiceReferences(...args);
+}
+
+export function smartPickCharacterVoiceReferences(
+  ...args: Parameters<ShinsekaiPlatform["characters"]["smartPickVoiceReferences"]>
+) {
+  return getPlatform().characters.smartPickVoiceReferences(...args);
+}
+
+export function cancelCharacterVoiceReferenceTask(taskId: string) {
+  const cancel = getPlatform().characters.cancelVoiceReferenceTask;
+  return cancel ? cancel(taskId) : Promise.resolve(undefined);
+}

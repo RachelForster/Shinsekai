@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { I18nProvider } from "../../../shared/i18n";
 import { TaskProgress } from "../../../shared/ui";
 
 describe("TaskProgress", () => {
@@ -149,5 +150,72 @@ describe("TaskProgress", () => {
     expect(status).toHaveTextContent("官方包体");
     expect(status).toHaveTextContent("包体已校验 / R2");
     expect(status).toHaveTextContent("依赖完成");
+  });
+
+  it("translates task.messageKey with params and falls back when key is unknown or labels.message is set", () => {
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <TaskProgress
+          task={{
+            message: "Fallback raw message",
+            messageKey: "character.voiceRefs.taskAnnotateQueued",
+            phase: "queued",
+            progress: 0,
+            status: "queued",
+          }}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("Voice reference annotation task queued.")).toBeInTheDocument();
+    expect(screen.queryByText("Fallback raw message")).not.toBeInTheDocument();
+
+    rerender(
+      <I18nProvider language="zh_CN">
+        <TaskProgress
+          task={{
+            message: "Fallback raw message",
+            messageKey: "character.voiceRefs.toastPicked",
+            messageParams: { buckets: "happy, calm", count: 3 },
+            phase: "completed",
+            progress: 1,
+            status: "succeeded",
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("已挑选 3 条参考语音（语气：happy, calm）")).toBeInTheDocument();
+
+    rerender(
+      <I18nProvider language="en">
+        <TaskProgress
+          task={{
+            message: "Fallback raw message",
+            messageKey: "unknown.plugin.message_key",
+            phase: "running",
+            progress: 0.5,
+            status: "running",
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("Fallback raw message")).toBeInTheDocument();
+
+    rerender(
+      <I18nProvider language="en">
+        <TaskProgress
+          labels={{ message: "Explicit override message" }}
+          task={{
+            message: "Fallback raw message",
+            messageKey: "character.voiceRefs.taskAnnotateQueued",
+            phase: "queued",
+            progress: 0,
+            status: "queued",
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("Explicit override message")).toBeInTheDocument();
+    expect(screen.queryByText("Voice reference annotation task queued.")).not.toBeInTheDocument();
   });
 });

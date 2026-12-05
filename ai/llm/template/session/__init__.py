@@ -74,6 +74,15 @@ from ai.llm.template.session.tts_style import (
     TtsStyleContextPromptContext,
     build_tts_style_context_section,
 )
+from ai.llm.template.session.voice_references import (
+    ALL_VOICE_REFERENCE_CONTEXT_MARKERS,
+    VOICE_REFERENCE_CONTEXT_MARKER,
+    VOICE_REFERENCE_CONTEXT_SPEC,
+    VoiceReferenceCharacterEntry,
+    VoiceReferenceContextPromptContext,
+    VoiceReferenceTagEntry,
+    build_voice_reference_context_section,
+)
 
 __all__ = [
     "ALL_KNOWLEDGE_CONTEXT_MARKERS",
@@ -81,6 +90,7 @@ __all__ = [
     "ALL_OUTFIT_CONTEXT_MARKERS",
     "ALL_RELATION_CONTEXT_MARKERS",
     "ALL_TTS_STYLE_CONTEXT_MARKERS",
+    "ALL_VOICE_REFERENCE_CONTEXT_MARKERS",
     "COMPACT_PROMPT_SPEC",
     "CompactPromptContext",
     "CompactTranscriptTurn",
@@ -116,6 +126,11 @@ __all__ = [
     "TTS_STYLE_CONTEXT_MARKER",
     "TTS_STYLE_CONTEXT_SPEC",
     "TtsStyleContextPromptContext",
+    "VOICE_REFERENCE_CONTEXT_MARKER",
+    "VOICE_REFERENCE_CONTEXT_SPEC",
+    "VoiceReferenceCharacterEntry",
+    "VoiceReferenceContextPromptContext",
+    "VoiceReferenceTagEntry",
     "build_compact_system_section",
     "build_compact_user_section",
     "build_dialog_repair_user_section",
@@ -130,6 +145,7 @@ __all__ = [
     "build_reminder_system_section",
     "build_reminder_user_section",
     "build_tts_style_context_section",
+    "build_voice_reference_context_section",
     "contains_any_context_marker",
     "render_compact_failure_fallback",
     "render_novel_chunk_feed_prompt",

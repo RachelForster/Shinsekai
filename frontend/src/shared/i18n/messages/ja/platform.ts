@@ -1,6 +1,7 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformJaMessages: Record<PlatformMessageKey, string> = {
+  "error.character_name_required": "キャラクター名は必須です。",
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
@@ -33,6 +34,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
     "ビジュアルノベルの出力ファイルの書き込みに失敗しました。権限と空き容量を確認してください。",
   "error.vn_export_session_changed":
     "アクティブなチャットセッションが切り替わりました。履歴を開き直して再試行してください。",
+  "error.voice_folder_required": "音声フォルダのパスを選択または入力してください。",
   "plat.http.taskCancelled": "タスクがキャンセルされました。",
   "plat.http.taskEmptyResult": "タスクは完了しましたが結果が返されませんでした。",
   "plat.http.taskFailed": "タスクが失敗しました。",
@@ -262,4 +264,6 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.textLang": "合成テキストの言語",
   "plat.standalone.turnFailed": "会話リクエスト失敗：{error}",
   "plat.standalone.vfsMissingUpload": "アップロードされたアセットが見つかりません: {path}",
+  "plat.standalone.voiceSmartPickUnsupported":
+    "スタンドアロンモードではローカルフォルダからの音声スマート選定に対応していません。音声ファイルを手動アップロードするかデスクトップ/バックエンド版をご利用ください。",
 };

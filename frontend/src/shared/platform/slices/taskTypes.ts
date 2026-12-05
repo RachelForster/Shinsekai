@@ -32,6 +32,7 @@ export interface TaskSnapshot<TResult = unknown> {
   error?: string;
   errorCode?: string;
   errorDetail?: string;
+  errorParams?: Record<string, string | number>;
   errorUserMessage?: string;
   fallbackAllowed?: boolean;
   httpStatus?: number;
@@ -43,6 +44,8 @@ export interface TaskSnapshot<TResult = unknown> {
   kind: string;
   logs: string[];
   message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   notice?: string;
   noticeKind?: "error" | "info" | "warning";
   packageSha256?: string;
@@ -54,6 +57,8 @@ export interface TaskSnapshot<TResult = unknown> {
   result?: TResult | null;
   status: TaskStatus;
   title: string;
+  titleKey?: string;
+  titleParams?: Record<string, string | number>;
   totalItems?: number;
   updatedAt: number;
 }

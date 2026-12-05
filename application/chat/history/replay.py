@@ -4,11 +4,8 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import os
 import re
-import shutil
 import threading
-import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -17,6 +14,11 @@ from typing import Any
 from application.chat.history.paths import resolve_history_path_for_project
 from application.chat.history.state import canonical_user_turn_payload
 from application.chat.history.replay_store import ReplayStore, replay_dialog_inputs, replay_history_messages
+from application.chat.history.replay_voice import (
+    cached_replay_voice_paths,
+    persist_replay_voice_files,
+    synthesize_replay_voice,
+)
 from application.chat.voice_archive import VoiceArchive
 from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.storage import chat_history_active_path, chat_history_db_path, legacy_active_history_branch
@@ -156,7 +158,13 @@ class ChatReplayService:
             voice_instruct = str(instruct_by_id.get(dialog_id) or instruct_by_text.get((speaker, body)) or recorded_instruct or "").strip()
             speech_key = _replay_speech_key(speech, voice_instruct)
             character = copy.deepcopy(config.get_character_by_name(speaker)) if raw.get("role") == "assistant" else None
-            has_ref_audio = bool(str(getattr(character, "refer_audio_path", "") or "").strip())
+            has_ref_audio = bool(
+                str(getattr(character, "refer_audio_path", "") or "").strip()
+                or any(
+                    str(getattr(ref, "path", "") or "").strip()
+                    for ref in (getattr(character, "voice_references", None) or ())
+                )
+            )
             can_generate = bool(
                 character
                 and provider
@@ -173,11 +181,14 @@ class ChatReplayService:
                 except (ValueError, OSError):
                     paths = []
             saved = store.read(key, "voice.json")
-            if (not paths and saved and saved.get("speechKey", digest(body)) == speech_key
-                    and re.fullmatch(r"[0-9a-f]{64}", str(saved.get("fileKey", "")))):
-                audio = store.path(saved["fileKey"], "wav")
-                if audio.is_file() and audio.stat().st_size:
-                    paths, origin, voice_label = [audio], "generated", saved.get("label", "")
+            if not paths:
+                cached = cached_replay_voice_paths(
+                    store,
+                    saved,
+                    expected_speech_key=speech_key,
+                )
+                if cached:
+                    paths, origin, voice_label = cached, "generated", (saved or {}).get("label", "")
             entry = {**raw, "key": key, "position": len(plan["entries"]) + 1,
                      "speaker": speaker, "body": body,
                      **({"text": f"{speaker}: {body}" if speaker else body} if user_input else {}),
@@ -390,92 +401,84 @@ class ChatReplayService:
             store = plan["store"]
             character = private["character"]
             voice_instruct = str(private.get("voice_instruct") or "").strip()
+            speech_key = _replay_speech_key(private["speech"], voice_instruct)
             file_key = (
                 digest([key, private["speech"], voice_instruct, plan["settings"], vars(character)])
                 if voice_instruct
                 else digest([key, private["speech"], plan["settings"], vars(character)])
             )
-            target = store.path(file_key, "wav")
-            if not target.is_file():
+            saved = store.read(key, "voice.json")
+            targets = cached_replay_voice_paths(
+                store,
+                saved,
+                expected_speech_key=speech_key,
+                expected_base_key=file_key,
+            )
+            if not targets:
+                single_target = store.path(file_key, "wav")
+                if single_target.is_file() and single_target.stat().st_size:
+                    store.write(
+                        key,
+                        "voice.json",
+                        {
+                            "fileKey": file_key,
+                            "baseFileKey": file_key,
+                            "speechKey": speech_key,
+                            "label": entry["voiceLabel"],
+                            "source": "generated",
+                            **({"voiceInstruct": voice_instruct} if voice_instruct else {}),
+                        },
+                    )
+                    targets = [single_target]
+            if not targets:
                 generated = self._synthesize(plan, entry, character)
+                generated_list = (
+                    [Path(p) for p in generated]
+                    if isinstance(generated, (list, tuple))
+                    else [Path(generated)]
+                )
                 try:
                     # Cancellation prevents playback, but a completed result can
                     # be retained. A replaced/deleted conversation cannot be revived.
                     self._plan(plan_id, allow_cancelled=True)
-                    store.directory.mkdir(parents=True, exist_ok=True)
-                    temporary = None
-                    try:
-                        with tempfile.NamedTemporaryFile(dir=store.directory, prefix=".replay-", suffix=".tmp", delete=False) as stream:
-                            temporary = Path(stream.name)
-                        shutil.copyfile(generated, temporary)
-                        os.replace(temporary, target)
-                    finally:
-                        if temporary:
-                            temporary.unlink(missing_ok=True)
+                    targets = persist_replay_voice_files(
+                        store,
+                        key=key,
+                        base_file_key=file_key,
+                        speech_key=speech_key,
+                        label=entry["voiceLabel"],
+                        voice_instruct=voice_instruct,
+                        generated_paths=generated_list,
+                    )
                 finally:
-                    generated.unlink(missing_ok=True)
-            store.write(
-                key,
-                "voice.json",
-                {
-                    "fileKey": file_key,
-                    "speechKey": _replay_speech_key(private["speech"], voice_instruct),
-                    "label": entry["voiceLabel"],
-                    "source": "generated",
-                    **({"voiceInstruct": voice_instruct} if voice_instruct else {}),
-                },
-            )
-            private["paths"] = [target]
-            entry.update(voiceUrls=self._urls(plan_id, key, [target]), voiceSource="generated")
+                    for item in generated_list:
+                        item.unlink(missing_ok=True)
+            else:
+                store.write(
+                    key,
+                    "voice.json",
+                    {
+                        "fileKey": (saved or {}).get("fileKey", file_key),
+                        "baseFileKey": file_key,
+                        "speechKey": speech_key,
+                        "label": entry["voiceLabel"],
+                        "source": "generated",
+                        **({"fileKeys": saved["fileKeys"]} if isinstance((saved or {}).get("fileKeys"), list) else {}),
+                        **({"voiceInstruct": voice_instruct} if voice_instruct else {}),
+                    },
+                )
+            private["paths"] = targets
+            entry.update(voiceUrls=self._urls(plan_id, key, targets), voiceSource="generated")
             return {k: entry[k] for k in ("voiceUrls", "voiceSource", "voiceLabel")}
 
     def _synthesize(self, plan, entry, character):
-        from ai.llm.text_processor import TextProcessor
-        from ai.tts.model_session import tts_model_session
-        from ai.tts.tts_manager import TTSAdapterFactory, TTSManager
-        from ai.tts.voice_tags import strip_inline_voice_tags
-        settings = plan["settings"]
-        manager = TTSManager(audio_cache_dir=Path(self.state.project_root_dir) / "cache" / "audio", unique_cache_files=True)
-        adapter = None
-        try:
-            adapter = TTSAdapterFactory.create_adapter(settings["provider"], **settings["kwargs"])
-            manager.set_tts_adapter(adapter)
-            adapter.wait_until_ready(timeout_seconds=30)
-            processor = TextProcessor(pronunciation_map={})
-            private = plan["private"][entry["key"]]
-            source = private["speech"]
-            speech = processor.html_to_plain_qt(processor.remove_parentheses(source)).strip()
-            if not speech:
-                raise ValueError("此句只有动作描述，没有可合成的台词")
-            # Read the saved line in its own language. Replay never asks a
-            # translation service to rewrite the historical dialogue.
-            manager.set_language(processor.decide_language(strip_inline_voice_tags(speech) or speech))
-            def absolute(value):
-                if not value or str(value).startswith("/kaggle/"):
-                    return value or ""
-                p = Path(value)
-                return str(p if p.is_absolute() else Path(self.state.project_root_dir) / p)
-            voice_instruct = str(private.get("voice_instruct") or "").strip()
-            extra_tts_kwargs = {"voice_instruct": voice_instruct} if voice_instruct else {}
-            with tts_model_session(adapter, settings["url"]):
-                self._plan(plan["id"])
-                manager.switch_model({"character_name": entry["speaker"],
-                                      "gpt_model_path": absolute(character.gpt_model_path),
-                                      "sovits_model_path": absolute(character.sovits_model_path)})
-                path = manager.generate_tts(speech, ref_audio_path=absolute(character.refer_audio_path),
-                                            prompt_text=character.prompt_text, prompt_lang=character.prompt_lang,
-                                            character_name=entry["speaker"], speed_factor=character.speech_speed,
-                                            **extra_tts_kwargs)
-            if not path or not Path(path).is_file():
-                raise ValueError("语音生成失败，可重试或跳过本句语音")
-            return Path(path)
-        finally:
-            owns_server = getattr(adapter, "owns_server_process", None) is True
-            manager.shutdown(stop_server=owns_server)
-            if owns_server and getattr(manager, "tts_adapter", None) is not adapter:
-                stop_fn = getattr(adapter, "stop_server", None)
-                if callable(stop_fn):
-                    stop_fn()
+        return synthesize_replay_voice(
+            self.state,
+            plan,
+            entry,
+            character,
+            check_plan=lambda pid: self._plan(pid),
+        )
 
 
 _service_lock = threading.Lock()
