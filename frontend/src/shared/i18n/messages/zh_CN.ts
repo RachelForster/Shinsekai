@@ -13,6 +13,7 @@ import { shellZhCNMessages } from "./zh_CN/shell";
 import { spritesZhCNMessages } from "./zh_CN/sprites";
 import { novelZhCNMessages } from "./zh_CN/novel";
 import { storyZhCNMessages } from "./zh_CN/story";
+import { remoteZhCNMessages } from "./zh_CN/remote";
 import { workspaceZhCNMessages } from "./zh_CN/workspace";
 
 export const zhCNMessageSlices = {
@@ -32,6 +33,7 @@ export const zhCNMessageSlices = {
   onboarding: onboardingZhCNMessages,
   operations: operationsZhCNMessages,
   platform: platformZhCNMessages,
+  remote: remoteZhCNMessages,
 };
 
 type DuplicateSliceKeys<Slices extends Record<string, Record<string, string>>> = {
@@ -63,4 +65,5 @@ export const zhCNMessages = {
   ...onboardingZhCNMessages,
   ...operationsZhCNMessages,
   ...platformZhCNMessages,
+  ...remoteZhCNMessages,
 };
