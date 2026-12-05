@@ -254,7 +254,7 @@ Portable 整合包已预置 **Qwen3-TTS 0.6B GGUF** 本地语音克隆并默认�
 | **绿色整合包仓库（Portable）** | [魔搭 ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) · [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) |
 | **手机版（Android 社区移植）** | [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **English README（默认主页）** | [README.md](../README.md) |
-| **更新日志与最新版本说明** | [CHANGELOG.md](../CHANGELOG.md) · [2.7.0 Release notes](releases/2.7.0.md) |
+| **更新日志与最新版本说明** | [CHANGELOG.md](../CHANGELOG.md) · [2.8.0 Release notes](releases/2.8.0.md) |
 | **图形界面使用指南（新手）** | [GUI_USER_GUIDE_zh-CN.md](GUI_USER_GUIDE_zh-CN.md) |
 | 立绘智能生成与 MiniMax H3 接入 | [CHARACTER_SPRITE_GENERATION_zh-CN.md](CHARACTER_SPRITE_GENERATION_zh-CN.md) |
 | ComfyUI 连接指南 | [COMFYUI_SETUP_zh-CN.md](COMFYUI_SETUP_zh-CN.md) |

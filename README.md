@@ -226,7 +226,7 @@ Independent of the plugin system: wire external capabilities through YAML alone 
 | **Portable Bundles (Global / China)** | [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) · [ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) |
 | **Mobile Version (Android, Community Port)** | [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **简体中文 README** | [docs/README_zh-CN.md](docs/README_zh-CN.md) |
-| **Changelog & Latest Release Notes** | [CHANGELOG.md](CHANGELOG.md) · [2.7.0 Release notes](docs/releases/2.7.0.md) |
+| **Changelog & Latest Release Notes** | [CHANGELOG.md](CHANGELOG.md) · [2.8.0 Release notes](docs/releases/2.8.0.md) |
 | **Plugin Developer Guide** | [docs/PLUGIN_DEVELOPER_GUIDE.md](docs/PLUGIN_DEVELOPER_GUIDE.md) |
 | **GUI User Guide (Chinese)** | [docs/GUI_USER_GUIDE_zh-CN.md](docs/GUI_USER_GUIDE_zh-CN.md) |
 | **AI Sprite & MiniMax H3 Guide (Chinese)** | [docs/CHARACTER_SPRITE_GENERATION_zh-CN.md](docs/CHARACTER_SPRITE_GENERATION_zh-CN.md) |
