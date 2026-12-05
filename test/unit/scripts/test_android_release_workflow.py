@@ -324,6 +324,19 @@ def test_http_read_and_chaquopy_target_redact_url_credentials_in_logs_and_errors
         assert secret not in mirror_stderr
 
 
+def test_verify_build_python_modules_checks_installed_and_missing_modules() -> None:
+    build_android_wheels._verify_build_python_modules(Path(sys.executable), ("json",))
+    with pytest.raises(RuntimeError) as exc_info:
+        build_android_wheels._verify_build_python_modules(
+            Path(sys.executable),
+            ("json", "_nonexistent_shinsekai_mod_xyz"),
+        )
+    message = str(exc_info.value)
+    assert "_nonexistent_shinsekai_mod_xyz" in message
+    assert f'"{Path(sys.executable)}" -m pip install' in message
+    assert "typing-extensions" in message
+
+
 @pytest.mark.parametrize(
     "bad_so",
     [
@@ -426,6 +439,8 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert str(py_step["with"]["python-version"]) == "3.13"
 
     assert "--split-per-abi" in workflow_text
+    assert "maturin>=1.9.4,<2" in workflow_text
+    assert "typing-extensions>=4.6.0,!=4.7.0" in workflow_text
     assert '--target "${TARGET_SHA}"' in workflow_text
     assert "${GITHUB_SHA}" not in workflow_text
     assert "actions/cache@" not in workflow_text

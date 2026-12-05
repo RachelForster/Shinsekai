@@ -217,7 +217,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           python3 -m pip install --upgrade pip -q
-          python3 -m pip install "maturin>=1.7,<2" -q
+          python3 -m pip install "maturin>=1.9.4,<2" "typing-extensions>=4.6.0,!=4.7.0" -q
           python3 scripts/build_android_wheels.py \
             --build-python "$CHAQUOPY_BUILD_PYTHON" \
             --maturin "$(command -v maturin)" \

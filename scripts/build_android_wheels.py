@@ -46,6 +46,35 @@ ANDROID_API_LEVEL = "24"
 ANDROID_PLATFORM_TAG = "android_24_arm64_v8a"
 GOOD_EXT_SUFFIX = ".cpython-313-aarch64-linux-android.so"
 EXT_SUFFIX_RE = re.compile(r"\.cpython-313-[^/]+\.so$")
+REQUIRED_BUILD_PYTHON_MODULES = ("typing_extensions",)
+
+
+def _verify_build_python_modules(
+    build_python: Path,
+    modules: tuple[str, ...] = REQUIRED_BUILD_PYTHON_MODULES,
+) -> None:
+    """Ensure the interpreter running build.rs scripts has required wheel build dependencies."""
+    check_code = (
+        "import importlib.util, sys; "
+        "missing = [m for m in sys.argv[1:] if importlib.util.find_spec(m) is None]; "
+        "print(','.join(missing)); "
+        "raise SystemExit(1 if missing else 0)"
+    )
+    proc = subprocess.run(
+        [str(build_python), "-c", check_code, *modules],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        missing_text = (proc.stdout or "").strip() or ", ".join(modules)
+        detail = (proc.stderr or "").strip()
+        suffix = f" ({detail})" if detail else ""
+        raise RuntimeError(
+            f"Build Python interpreter {build_python} is missing required modules "
+            f"({missing_text}) needed by native wheel build scripts{suffix}. "
+            f'Install them with: "{build_python}" -m pip install "maturin>=1.9.4,<2" "typing-extensions>=4.6.0,!=4.7.0"'
+        )
 
 
 def _host_ndk_toolchain_paths(
@@ -354,6 +383,7 @@ def main() -> int:
         args.build_python,
         args.maturin,
     )
+    _verify_build_python_modules(build_python)
     ndk_dir = _find_ndk_dir(args.ndk_dir)
     toolchain_bin, clang_cmd, llvm_ar = _host_ndk_toolchain_paths(ndk_dir)
     if not clang_cmd.is_file():
