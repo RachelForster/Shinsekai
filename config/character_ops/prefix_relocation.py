@@ -1,30 +1,83 @@
-"""Relocate character asset directories and stored paths on ``sprite_prefix`` changes."""
+"""Crash-recoverable directory relocation primitives on ``sprite_prefix`` changes."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 import logging
 import os
 from pathlib import Path
-from typing import Any
+from typing import Protocol, runtime_checkable
 from uuid import uuid4
 
+from config.character_ops.prefix_path_rewrite import (
+    resolve_prefix_dir,
+    rewrite_character_prefix_paths,
+)
 from config.character_ops.target import CharacterProfileError
 from i18n import tr
-from sdk.host.path_utils import safe_child_path
+from sdk.host.file_io import sync_directory
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
 class CompletedDirRename:
-    """Record of one filesystem directory rename for rollback on failure."""
+    """Record of one filesystem directory rename for in-process rollback."""
 
     old_dir: Path
     new_dir: Path
     case_only: bool = False
     removed_empty_target: bool = False
+    temp_dir: Path | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedDirRename:
+    """Planned filesystem directory rename recorded in the relocation journal."""
+
+    category: str
+    base_dir: Path
+    old_dir: Path
+    new_dir: Path
+    temp_dir: Path | None = None
+    case_only: bool = False
+    removed_empty_target: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PrefixRelocationPlan:
+    """Atomic relocation plan across all managed character asset roots."""
+
+    tx_id: str
+    character_id: str
+    old_prefix: str
+    new_prefix: str
+    entries: tuple[PlannedDirRename, ...]
+
+
+@runtime_checkable
+class PrefixRelocationLease(Protocol):
+    """Lifecycle handle for a persisted prefix-relocation journal entry."""
+
+    def finish(self) -> None: ...
+
+    def preserve(self) -> None: ...
+
+
+@runtime_checkable
+class PrefixRelocationJournalPort(Protocol):
+    """Port persisting prefix relocation plans across crashes."""
+
+    def begin(self, plan: PrefixRelocationPlan) -> PrefixRelocationLease: ...
+
+
+class PrefixRelocationError(CharacterProfileError):
+    """Raised when renaming directories fails, recording whether rollback succeeded."""
+
+    def __init__(self, message: str, *, rollback_complete: bool = True) -> None:
+        super().__init__(message)
+        self.rollback_complete = rollback_complete
 
 
 def _is_same_entry(first: Path, second: Path) -> bool:
@@ -34,105 +87,65 @@ def _is_same_entry(first: Path, second: Path) -> bool:
         return False
 
 
-def _resolve_prefix_dir(base_dir: str | Path, prefix: str) -> Path:
-    base_resolved = Path(base_dir).resolve(strict=False)
-    # Validate containment against path traversal, drive letters, and control chars.
-    safe_child_path(base_resolved, prefix)
-    raw_parts = [
-        part
-        for part in str(prefix).replace("\\", "/").split("/")
-        if part and part != "."
-    ]
-    if not raw_parts or any(part == ".." for part in raw_parts):
-        raise ValueError(f"Invalid sprite_prefix path: {prefix!r}")
-    candidate = base_resolved.joinpath(*raw_parts)
-    if _relative_to_dir(candidate, base_resolved) == Path("."):
-        raise ValueError(f"Invalid sprite_prefix path: {prefix!r}")
-    return candidate
-
-
-def _relative_to_dir(candidate: Path, root: Path) -> Path | None:
-    cand_parts = candidate.parts
-    root_parts = root.parts
-    if len(cand_parts) < len(root_parts):
-        return None
-    if os.name == "nt":
-        matched = [p.casefold() for p in cand_parts[: len(root_parts)]] == [
-            p.casefold() for p in root_parts
-        ]
-    else:
-        matched = cand_parts[: len(root_parts)] == root_parts
-    if not matched:
-        return None
-    tail = cand_parts[len(root_parts) :]
-    return Path(*tail) if tail else Path(".")
-
-
-def _case_rename_via_temp(src: Path, dst: Path, *, tag: str) -> None:
-    temp_dir = src.parent / f".{src.name}.{tag}-{uuid4().hex[:8]}"
-    os.rename(src, temp_dir)
+def _scan_dir_names(base_dir: Path) -> set[str]:
+    if not base_dir.is_dir():
+        return set()
     try:
-        os.rename(temp_dir, dst)
+        return {entry.name for entry in os.scandir(base_dir)}
+    except OSError:
+        return set()
+
+
+def _has_entry(names: set[str], target_name: str, *, exact: bool) -> bool:
+    if exact or os.name != "nt":
+        return target_name in names
+    target_cf = target_name.casefold()
+    return any(name.casefold() == target_cf for name in names)
+
+
+def _case_rename_via_temp(
+    src: Path,
+    dst: Path,
+    *,
+    temp_dir: Path | None = None,
+    tag: str = "reloc",
+) -> None:
+    staging = temp_dir or (src.parent / f".{src.name}.{tag}-{uuid4().hex[:8]}")
+    os.rename(src, staging)
+    sync_directory(src.parent)
+    try:
+        os.rename(staging, dst)
+        sync_directory(dst.parent)
     except BaseException:
-        try:
-            if temp_dir.exists() and not src.exists():
-                os.rename(temp_dir, src)
-        except OSError:
-            pass
+        # Leave staging on abrupt termination (KeyboardInterrupt/SystemExit) for crash recovery.
         raise
 
 
-def rollback_prefix_directory_renames(
-    completed: Sequence[CompletedDirRename],
-) -> None:
-    """Undo previously completed directory renames in reverse order."""
-    for entry in reversed(completed):
-        try:
-            if not entry.new_dir.exists():
-                continue
-            if entry.case_only:
-                _case_rename_via_temp(entry.new_dir, entry.old_dir, tag="rollback")
-            else:
-                if entry.old_dir.exists():
-                    logger.warning(
-                        "Cannot rollback %s -> %s because source path already exists",
-                        entry.new_dir,
-                        entry.old_dir,
-                    )
-                    continue
-                os.rename(entry.new_dir, entry.old_dir)
-                if entry.removed_empty_target and not entry.new_dir.exists():
-                    entry.new_dir.mkdir(exist_ok=True)
-        except OSError as exc:
-            logger.warning(
-                "Failed to rollback character directory rename %s -> %s: %s",
-                entry.new_dir,
-                entry.old_dir,
-                exc,
-            )
-
-
-def relocate_prefix_directories(
+def plan_prefix_relocation(
     old_prefix: str,
     new_prefix: str,
     *,
+    character_id: str = "",
     upload_dir: str | Path | None = None,
     voice_dir: str | Path | None = None,
     model_dir: str | Path | None = None,
-) -> list[CompletedDirRename]:
-    """Rename managed character asset folders from ``old_prefix`` to ``new_prefix`` atomically."""
-    completed: list[CompletedDirRename] = []
-    for base_dir in (upload_dir, voice_dir, model_dir):
+) -> PrefixRelocationPlan:
+    """Pre-flight validate roots and build a deterministic directory relocation plan."""
+    tx_id = uuid4().hex
+    planned: list[PlannedDirRename] = []
+    roots = (("sprite", upload_dir), ("speech", voice_dir), ("models", model_dir))
+
+    for category, base_dir in roots:
         if base_dir is None:
             continue
+        base_resolved = Path(base_dir).resolve(strict=False)
         try:
-            old_dir = _resolve_prefix_dir(base_dir, old_prefix)
+            old_dir = resolve_prefix_dir(base_resolved, old_prefix)
         except (ValueError, PermissionError):
             continue
         try:
-            new_dir = _resolve_prefix_dir(base_dir, new_prefix)
+            new_dir = resolve_prefix_dir(base_resolved, new_prefix)
         except (ValueError, PermissionError) as exc:
-            rollback_prefix_directory_renames(completed)
             raise CharacterProfileError(
                 tr(
                     "crud.char.prefix_dir_rename_failed",
@@ -145,288 +158,262 @@ def relocate_prefix_directories(
         if not old_dir.exists():
             continue
 
+        case_only = False
+        removed_empty_target = False
+        temp_dir: Path | None = None
+        if new_dir.exists():
+            if _is_same_entry(old_dir, new_dir):
+                case_only = True
+                temp_dir = base_resolved / f".{old_dir.name}.reloc-{tx_id[:8]}"
+            elif new_dir.is_dir() and not any(new_dir.iterdir()):
+                removed_empty_target = True
+            else:
+                raise CharacterProfileError(
+                    tr(
+                        "crud.char.prefix_dir_exists",
+                        prefix=new_prefix,
+                        path=new_dir.as_posix(),
+                    )
+                )
+
+        planned.append(
+            PlannedDirRename(
+                category=category,
+                base_dir=base_resolved,
+                old_dir=old_dir,
+                new_dir=new_dir,
+                temp_dir=temp_dir,
+                case_only=case_only,
+                removed_empty_target=removed_empty_target,
+            )
+        )
+
+    return PrefixRelocationPlan(
+        tx_id=tx_id,
+        character_id=str(character_id or ""),
+        old_prefix=old_prefix,
+        new_prefix=new_prefix,
+        entries=tuple(planned),
+    )
+
+
+def rollback_prefix_directory_renames(
+    completed: Sequence[CompletedDirRename],
+) -> bool:
+    """Undo completed renames in reverse order. Return True iff all converged."""
+    all_ok = True
+    for entry in reversed(completed):
         try:
-            if new_dir.exists():
-                if _is_same_entry(old_dir, new_dir):
-                    _case_rename_via_temp(old_dir, new_dir, tag="rename")
-                    completed.append(
-                        CompletedDirRename(old_dir=old_dir, new_dir=new_dir, case_only=True)
-                    )
-                elif new_dir.is_dir() and not any(new_dir.iterdir()):
-                    new_dir.rmdir()
-                    os.rename(old_dir, new_dir)
-                    completed.append(
-                        CompletedDirRename(
-                            old_dir=old_dir,
-                            new_dir=new_dir,
-                            removed_empty_target=True,
-                        )
-                    )
-                else:
-                    rollback_prefix_directory_renames(completed)
-                    raise CharacterProfileError(
-                        tr(
-                            "crud.char.prefix_dir_exists",
-                            prefix=new_prefix,
-                            path=new_dir.as_posix(),
-                        )
+            if not entry.new_dir.exists():
+                continue
+            if entry.case_only:
+                names = _scan_dir_names(entry.new_dir.parent)
+                if not _has_entry(names, entry.old_dir.name, exact=True):
+                    _case_rename_via_temp(
+                        entry.new_dir,
+                        entry.old_dir,
+                        temp_dir=entry.temp_dir,
+                        tag="rollback",
                     )
             else:
-                os.rename(old_dir, new_dir)
-                completed.append(CompletedDirRename(old_dir=old_dir, new_dir=new_dir))
-        except CharacterProfileError:
-            raise
+                if entry.old_dir.exists():
+                    logger.warning(
+                        "Cannot rollback %s -> %s because source path already exists",
+                        entry.new_dir,
+                        entry.old_dir,
+                    )
+                    all_ok = False
+                    continue
+                os.rename(entry.new_dir, entry.old_dir)
+                if entry.removed_empty_target and not entry.new_dir.exists():
+                    entry.new_dir.mkdir(exist_ok=True)
+                sync_directory(entry.old_dir.parent)
         except OSError as exc:
-            rollback_prefix_directory_renames(completed)
-            raise CharacterProfileError(
+            all_ok = False
+            logger.warning(
+                "Failed to rollback character directory rename %s -> %s: %s",
+                entry.new_dir,
+                entry.old_dir,
+                exc,
+            )
+    return all_ok
+
+
+def execute_planned_relocation(plan: PrefixRelocationPlan) -> list[CompletedDirRename]:
+    """Execute a pre-validated ``PrefixRelocationPlan``, rolling back cleanly on OS error."""
+    completed: list[CompletedDirRename] = []
+    for entry in plan.entries:
+        try:
+            if entry.case_only:
+                _case_rename_via_temp(
+                    entry.old_dir, entry.new_dir, temp_dir=entry.temp_dir, tag="reloc"
+                )
+            else:
+                if (
+                    entry.removed_empty_target
+                    and entry.new_dir.exists()
+                    and entry.new_dir.is_dir()
+                    and not any(entry.new_dir.iterdir())
+                ):
+                    entry.new_dir.rmdir()
+                os.rename(entry.old_dir, entry.new_dir)
+                sync_directory(entry.base_dir)
+            completed.append(
+                CompletedDirRename(
+                    old_dir=entry.old_dir,
+                    new_dir=entry.new_dir,
+                    case_only=entry.case_only,
+                    removed_empty_target=entry.removed_empty_target,
+                    temp_dir=entry.temp_dir,
+                )
+            )
+        except OSError as exc:
+            rolled_back = rollback_prefix_directory_renames(completed)
+            # Also recover temp_dir from an interrupted case-only step or removed empty target.
+            if entry.case_only and entry.temp_dir is not None and entry.temp_dir.exists():
+                try:
+                    os.rename(entry.temp_dir, entry.old_dir)
+                    sync_directory(entry.base_dir)
+                except OSError:
+                    rolled_back = False
+            elif entry.removed_empty_target and not entry.new_dir.exists():
+                try:
+                    entry.new_dir.mkdir(exist_ok=True)
+                except OSError:
+                    rolled_back = False
+            raise PrefixRelocationError(
                 tr(
                     "crud.char.prefix_dir_rename_failed",
-                    old_path=old_dir.as_posix(),
-                    new_path=new_dir.as_posix(),
+                    old_path=entry.old_dir.as_posix(),
+                    new_path=entry.new_dir.as_posix(),
                     error=exc,
-                )
+                ),
+                rollback_complete=rolled_back,
             ) from exc
-
     return completed
 
 
-def _build_dir_pairs(
-    old_prefix: str,
-    new_prefix: str,
-    *,
-    upload_dir: str | Path | None,
-    voice_dir: str | Path | None,
-    model_dir: str | Path | None,
-    project_root: Path | None,
-) -> tuple[dict[str, tuple[Path, Path]], list[Path]]:
-    pairs: dict[str, tuple[Path, Path]] = {}
-    rel_bases: list[Path] = []
-    seen_bases: set[str] = set()
+def _converge_case_only_entry(entry: PlannedDirRename, *, forward: bool) -> bool:
+    names = _scan_dir_names(entry.base_dir)
+    temp_present = entry.temp_dir is not None and entry.temp_dir.name in names
+    old_exact = _has_entry(names, entry.old_dir.name, exact=True)
+    new_exact = _has_entry(names, entry.new_dir.name, exact=True)
+    target = entry.new_dir if forward else entry.old_dir
+    source = entry.old_dir if forward else entry.new_dir
+    source_exact = old_exact if forward else new_exact
+    target_exact = new_exact if forward else old_exact
 
-    def _add_rel_base(candidate: Path | None) -> None:
-        if candidate is None:
-            return
-        resolved = candidate.resolve(strict=False)
-        key = resolved.as_posix().casefold() if os.name == "nt" else resolved.as_posix()
-        if key not in seen_bases:
-            seen_bases.add(key)
-            rel_bases.append(resolved)
+    try:
+        if temp_present and entry.temp_dir is not None:
+            if source.exists() and not _is_same_entry(source, entry.temp_dir):
+                return False
+            os.rename(entry.temp_dir, target)
+            sync_directory(entry.base_dir)
+        elif source_exact and not target_exact:
+            _case_rename_via_temp(source, target, temp_dir=entry.temp_dir, tag="recover")
+        after = _scan_dir_names(entry.base_dir)
+        if entry.temp_dir is not None and entry.temp_dir.name in after:
+            return False
+        if (temp_present or old_exact or new_exact) and not _has_entry(
+            after, target.name, exact=True
+        ):
+            return False
+        return True
+    except OSError as exc:
+        logger.warning("Failed case-only recovery for %s: %s", entry.base_dir, exc)
+        return False
 
-    _add_rel_base(project_root)
 
-    for category, base_dir in (
-        ("sprite", upload_dir),
-        ("speech", voice_dir),
-        ("models", model_dir),
-    ):
-        if base_dir is None:
+def rollback_relocation_plan(plan: PrefixRelocationPlan) -> bool:
+    """Idempotently roll back any moved or temp-staged directories back to ``old_prefix``."""
+    all_ok = True
+    for entry in reversed(plan.entries):
+        if entry.case_only:
+            if not _converge_case_only_entry(entry, forward=False):
+                all_ok = False
             continue
-        base_resolved = Path(base_dir).resolve(strict=False)
-        _add_rel_base(base_resolved.parent.parent if base_resolved.parent.name == "data" else base_resolved.parent)
-        _add_rel_base(base_resolved.parent)
         try:
-            old_dir = _resolve_prefix_dir(base_resolved, old_prefix)
-            new_dir = _resolve_prefix_dir(base_resolved, new_prefix)
-        except (ValueError, PermissionError):
+            names = _scan_dir_names(entry.base_dir)
+            old_exists = _has_entry(names, entry.old_dir.name, exact=False)
+            new_exists = _has_entry(names, entry.new_dir.name, exact=False)
+            if new_exists and not old_exists:
+                os.rename(entry.new_dir, entry.old_dir)
+                if entry.removed_empty_target and not entry.new_dir.exists():
+                    entry.new_dir.mkdir(exist_ok=True)
+                sync_directory(entry.base_dir)
+            elif old_exists and new_exists:
+                all_ok = False
+            elif old_exists and entry.removed_empty_target and not new_exists:
+                entry.new_dir.mkdir(exist_ok=True)
+        except OSError as exc:
+            logger.warning("Failed rollback recovery for %s: %s", entry.old_dir, exc)
+            all_ok = False
+    return all_ok
+
+
+def complete_relocation_plan(plan: PrefixRelocationPlan) -> bool:
+    """Idempotently roll forward any remaining directories to ``new_prefix``."""
+    all_ok = True
+    for entry in plan.entries:
+        if entry.case_only:
+            if not _converge_case_only_entry(entry, forward=True):
+                all_ok = False
             continue
-        pairs[category] = (old_dir, new_dir)
-
-    _add_rel_base(Path.cwd())
-    return pairs, rel_bases
-
-
-def _rewrite_path(
-    raw: Any,
-    pairs: Sequence[tuple[Path, Path]],
-    *,
-    rel_bases: Sequence[Path],
-) -> Any:
-    if not isinstance(raw, str) or not pairs:
-        return raw
-    text = raw.strip()
-    if not text or text.lower().startswith(("http://", "https://")):
-        return raw
-
-    candidate = Path(text)
-    if candidate.is_absolute():
-        resolved = candidate.resolve(strict=False)
-        for old_dir, new_dir in pairs:
-            rel = _relative_to_dir(resolved, old_dir)
-            if rel is not None:
-                target = new_dir if rel == Path(".") else new_dir / rel
-                return target.as_posix()
-        return raw
-
-    for base in rel_bases:
-        resolved = (base / candidate).resolve(strict=False)
-        for old_dir, new_dir in pairs:
-            rel = _relative_to_dir(resolved, old_dir)
-            if rel is not None:
-                target = new_dir if rel == Path(".") else new_dir / rel
-                rel_out = _relative_to_dir(target, base)
-                return rel_out.as_posix() if rel_out is not None else target.as_posix()
-    return raw
+        try:
+            names = _scan_dir_names(entry.base_dir)
+            old_exists = _has_entry(names, entry.old_dir.name, exact=False)
+            new_exists = _has_entry(names, entry.new_dir.name, exact=False)
+            if old_exists and not new_exists:
+                os.rename(entry.old_dir, entry.new_dir)
+                sync_directory(entry.base_dir)
+            elif old_exists and new_exists:
+                if (
+                    entry.removed_empty_target
+                    and entry.new_dir.is_dir()
+                    and not any(entry.new_dir.iterdir())
+                ):
+                    entry.new_dir.rmdir()
+                    os.rename(entry.old_dir, entry.new_dir)
+                    sync_directory(entry.base_dir)
+                else:
+                    all_ok = False
+        except OSError as exc:
+            logger.warning("Failed rollforward recovery for %s: %s", entry.new_dir, exc)
+            all_ok = False
+    return all_ok
 
 
-def _rewrite_entry_fields(
-    entry: Any,
-    field_pairs: Mapping[str, Sequence[tuple[Path, Path]]],
-    *,
-    rel_bases: Sequence[Path],
-) -> Any:
-    if isinstance(entry, Mapping):
-        updated = dict(entry)
-        changed = False
-        for field_name, pairs in field_pairs.items():
-            if field_name in updated and updated[field_name]:
-                rewritten = _rewrite_path(updated[field_name], pairs, rel_bases=rel_bases)
-                if rewritten != updated[field_name]:
-                    updated[field_name] = rewritten
-                    changed = True
-        return updated if changed else entry
-
-    updates: dict[str, Any] = {}
-    for field_name, pairs in field_pairs.items():
-        if hasattr(entry, field_name):
-            val = getattr(entry, field_name)
-            if val:
-                rewritten = _rewrite_path(val, pairs, rel_bases=rel_bases)
-                if rewritten != val:
-                    updates[field_name] = rewritten
-    if updates and hasattr(entry, "model_copy"):
-        return entry.model_copy(update=updates)
-    return entry
-
-
-def rewrite_character_prefix_paths(
-    merged: dict[str, Any],
+def relocate_prefix_directories(
     old_prefix: str,
     new_prefix: str,
     *,
     upload_dir: str | Path | None = None,
     voice_dir: str | Path | None = None,
     model_dir: str | Path | None = None,
-    project_root: Path | None = None,
-) -> None:
-    """Rewrite all character asset paths inside ``merged`` from ``old_prefix`` to ``new_prefix``."""
-    pairs_by_cat, rel_bases = _build_dir_pairs(
+) -> list[CompletedDirRename]:
+    """Rename managed character asset folders from ``old_prefix`` to ``new_prefix`` atomically."""
+    plan = plan_prefix_relocation(
         old_prefix,
         new_prefix,
         upload_dir=upload_dir,
         voice_dir=voice_dir,
         model_dir=model_dir,
-        project_root=project_root,
     )
-    if not pairs_by_cat:
-        return
-
-    sprite_pairs = [pairs_by_cat["sprite"]] if "sprite" in pairs_by_cat else []
-    voice_pairs = [pairs_by_cat["speech"]] if "speech" in pairs_by_cat else []
-    model_pairs = [pairs_by_cat["models"]] if "models" in pairs_by_cat else []
-    voice_or_sprite = [*voice_pairs, *sprite_pairs]
-    model_or_voice = [*model_pairs, *voice_pairs]
-
-    if isinstance(merged.get("sprites"), list):
-        merged["sprites"] = [
-            _rewrite_entry_fields(
-                item,
-                {
-                    "path": sprite_pairs,
-                    "voice_path": voice_or_sprite,
-                    "mouth_sync": sprite_pairs,
-                },
-                rel_bases=rel_bases,
-            )
-            for item in merged["sprites"]
-        ]
-
-    if isinstance(merged.get("sprite_transitions"), list):
-        merged["sprite_transitions"] = [
-            _rewrite_entry_fields(
-                edge,
-                {
-                    "path": sprite_pairs,
-                    "from_path": sprite_pairs,
-                    "to_path": sprite_pairs,
-                },
-                rel_bases=rel_bases,
-            )
-            for edge in merged["sprite_transitions"]
-        ]
-
-    if isinstance(merged.get("avatars"), Mapping):
-        rewritten_avatars: dict[str, Any] = {}
-        for kind, bank in merged["avatars"].items():
-            if isinstance(bank, Mapping):
-                bank_copy = dict(bank)
-                if bank_copy.get("model_path"):
-                    bank_copy["model_path"] = _rewrite_path(
-                        bank_copy["model_path"], sprite_pairs, rel_bases=rel_bases
-                    )
-                if isinstance(bank_copy.get("sprites"), list):
-                    bank_copy["sprites"] = [
-                        _rewrite_entry_fields(
-                            sp,
-                            {"path": sprite_pairs, "voice_path": voice_or_sprite},
-                            rel_bases=rel_bases,
-                        )
-                        for sp in bank_copy["sprites"]
-                    ]
-                rewritten_avatars[kind] = bank_copy
-            elif hasattr(bank, "model_copy"):
-                updates: dict[str, Any] = {}
-                if getattr(bank, "model_path", ""):
-                    updates["model_path"] = _rewrite_path(
-                        bank.model_path, sprite_pairs, rel_bases=rel_bases
-                    )
-                if isinstance(getattr(bank, "sprites", None), list):
-                    updates["sprites"] = [
-                        _rewrite_entry_fields(
-                            sp,
-                            {"path": sprite_pairs, "voice_path": voice_or_sprite},
-                            rel_bases=rel_bases,
-                        )
-                        for sp in bank.sprites
-                    ]
-                rewritten_avatars[kind] = bank.model_copy(update=updates) if updates else bank
-            else:
-                rewritten_avatars[kind] = bank
-        merged["avatars"] = rewritten_avatars
-
-    if isinstance(merged.get("avatar_state_history"), Mapping):
-        next_history: dict[str, list[str]] = {}
-        for raw_key, states in merged["avatar_state_history"].items():
-            new_key = str(_rewrite_path(raw_key, sprite_pairs, rel_bases=rel_bases))
-            bucket = next_history.setdefault(new_key, [])
-            for item in states or ():
-                if item not in bucket:
-                    bucket.append(item)
-        merged["avatar_state_history"] = next_history
-
-    if isinstance(merged.get("voice_references"), list):
-        merged["voice_references"] = [
-            _rewrite_entry_fields(
-                ref,
-                {"path": voice_pairs},
-                rel_bases=rel_bases,
-            )
-            for ref in merged["voice_references"]
-        ]
-
-    for field_name, pairs in (
-        ("gpt_model_path", model_pairs),
-        ("sovits_model_path", model_pairs),
-        ("refer_audio_path", model_or_voice),
-    ):
-        if merged.get(field_name):
-            merged[field_name] = _rewrite_path(
-                merged[field_name], pairs, rel_bases=rel_bases
-            )
+    return execute_planned_relocation(plan)
 
 
 __all__ = [
     "CompletedDirRename",
+    "PlannedDirRename",
+    "PrefixRelocationError",
+    "PrefixRelocationJournalPort",
+    "PrefixRelocationLease",
+    "PrefixRelocationPlan",
+    "complete_relocation_plan",
+    "execute_planned_relocation",
+    "plan_prefix_relocation",
     "relocate_prefix_directories",
     "rewrite_character_prefix_paths",
     "rollback_prefix_directory_renames",
+    "rollback_relocation_plan",
 ]
