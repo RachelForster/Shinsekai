@@ -12,24 +12,13 @@ import {
   QueryErrorState,
   useVisibleSectionNavItems,
 } from "../../shared/ui";
-import { RuntimeModeDialog } from "../runtime-mode/RuntimeModeDialog";
 import { useSystemSettingsController } from "./controllers/useSystemSettingsController";
 import { SYSTEM_SETTINGS_SECTIONS } from "./systemSections";
 import type { SystemSettingsPageContext } from "./systemSettingsContext";
 // Shared page layout classes (.page, .section, .form-grid, .field-row) come from shared/theme/settings-base.css
 import "./SystemSettingsPage.css";
 
-function SystemSettingsReadyView({
-  closeRuntimeModeDialog,
-  ctx,
-  handleSave,
-  runtimeModeOpen,
-}: {
-  closeRuntimeModeDialog: () => void;
-  ctx: SystemSettingsPageContext;
-  handleSave: () => void;
-  runtimeModeOpen: boolean;
-}) {
+function SystemSettingsReadyView({ ctx, handleSave }: { ctx: SystemSettingsPageContext; handleSave: () => void }) {
   const { t } = useI18n();
   const pluginSections = usePluginPageSectionDescriptors<SystemSettingsPageContext>(
     { page: "system" },
@@ -59,15 +48,13 @@ function SystemSettingsReadyView({
       </header>
 
       <PageSectionHost ctx={ctx} sections={allSections} />
-      <RuntimeModeDialog onClose={closeRuntimeModeDialog} open={runtimeModeOpen} />
     </div>
   );
 }
 
 export function SystemSettingsPage() {
   const { t } = useI18n();
-  const { closeRuntimeModeDialog, configQuery, ctx, handleSave, isLoading, runtimeModeOpen } =
-    useSystemSettingsController();
+  const { configQuery, ctx, handleSave, isLoading } = useSystemSettingsController();
 
   if (configQuery.isError) {
     return (
@@ -85,12 +72,5 @@ export function SystemSettingsPage() {
     return <EmptyState title={t("system.loading")} />;
   }
 
-  return (
-    <SystemSettingsReadyView
-      closeRuntimeModeDialog={closeRuntimeModeDialog}
-      ctx={ctx}
-      handleSave={handleSave}
-      runtimeModeOpen={runtimeModeOpen}
-    />
-  );
+  return <SystemSettingsReadyView ctx={ctx} handleSave={handleSave} />;
 }

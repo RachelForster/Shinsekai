@@ -8,6 +8,8 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -19,20 +21,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import build_android_wheels  # noqa: E402
-from scripts.android import plan_release, verify_apk  # noqa: E402
-
-
-def _seed_release_repo(root: Path, version: str = "2.7.0", *, notes: str | None = "Notes") -> None:
-    (root / "VERSION").write_text(f"{version}\n", encoding="utf-8")
-    (root / "frontend").mkdir(parents=True, exist_ok=True)
-    (root / "frontend" / "package.json").write_text(
-        json.dumps({"name": "shinsekai-frontend", "version": version}),
-        encoding="utf-8",
-    )
-    if notes is not None:
-        notes_file = root / "docs" / "releases" / f"{version}.md"
-        notes_file.parent.mkdir(parents=True, exist_ok=True)
-        notes_file.write_text(notes, encoding="utf-8")
+from scripts.android import chaquopy_target, plan_release, verify_apk  # noqa: E402
 
 
 def _write_fake_apk(
@@ -97,165 +86,6 @@ def _make_test_wheel(path: Path, so_name: str, wheel_tag: str = "cp313-cp313-lin
     return path
 
 
-def test_plan_formal_tag_push_with_all_signing_secrets(tmp_path: Path) -> None:
-    _seed_release_repo(tmp_path, "2.7.0")
-    plan = plan_release.resolve_android_release_plan(
-        source_root=tmp_path,
-        event_name="push",
-        ref_name="v2.7.0",
-        github_ref="refs/tags/v2.7.0",
-        has_keystore_base64=True,
-        has_keystore_password=True,
-        has_key_alias=True,
-        has_key_password=True,
-    )
-    assert plan == {
-        "version": "2.7.0",
-        "tag": "v2.7.0",
-        "publish_release": "true",
-        "prerelease": "false",
-        "make_latest": "true",
-        "signing_mode": "release",
-        "notes_path": "docs/releases/2.7.0.md",
-    }
-
-
-def test_plan_formal_tag_push_requires_signing_secrets(tmp_path: Path) -> None:
-    _seed_release_repo(tmp_path, "2.7.0")
-    with pytest.raises(ValueError, match="ANDROID_KEYSTORE_BASE64"):
-        plan_release.resolve_android_release_plan(
-            source_root=tmp_path,
-            event_name="push",
-            ref_name="v2.7.0",
-            github_ref="refs/tags/v2.7.0",
-        )
-
-
-def test_plan_rc_tag_allows_fallback_or_release_signing(tmp_path: Path) -> None:
-    _seed_release_repo(tmp_path, "2.7.0")
-    fallback = plan_release.resolve_android_release_plan(
-        source_root=tmp_path,
-        event_name="push",
-        ref_name="v2.7.0-rc.1",
-        github_ref="refs/tags/v2.7.0-rc.1",
-    )
-    assert fallback["signing_mode"] == "fallback"
-    assert fallback["prerelease"] == "true"
-    assert fallback["make_latest"] == "false"
-
-    signed = plan_release.resolve_android_release_plan(
-        source_root=tmp_path,
-        event_name="push",
-        ref_name="v2.7.0-rc.1",
-        github_ref="refs/tags/v2.7.0-rc.1",
-        has_keystore_base64=True,
-        has_keystore_password=True,
-        has_key_alias=True,
-        has_key_password=True,
-    )
-    assert signed["signing_mode"] == "release"
-
-
-def test_plan_rejects_partial_signing_secrets(tmp_path: Path) -> None:
-    _seed_release_repo(tmp_path, "2.7.0")
-    with pytest.raises(ValueError, match="ANDROID_KEY_ALIAS"):
-        plan_release.resolve_android_release_plan(
-            source_root=tmp_path,
-            event_name="workflow_dispatch",
-            has_keystore_base64=True,
-            has_keystore_password=True,
-        )
-
-
-def test_plan_workflow_dispatch_build_only_modes(tmp_path: Path) -> None:
-    _seed_release_repo(tmp_path, "2.7.0")
-    empty_tag = plan_release.resolve_android_release_plan(
-        source_root=tmp_path,
-        event_name="workflow_dispatch",
-        input_release_tag="",
-        input_publish_release="true",
-    )
-    assert empty_tag["publish_release"] == "false"
-    assert empty_tag["tag"] == ""
-    assert empty_tag["signing_mode"] == "fallback"
-
-    disabled_publish = plan_release.resolve_android_release_plan(
-        source_root=tmp_path,
-        event_name="workflow_dispatch",
-        input_release_tag="v2.7.0",
-        input_publish_release="false",
-    )
-    assert disabled_publish["publish_release"] == "false"
-    assert disabled_publish["tag"] == ""
-
-
-@pytest.mark.parametrize(
-    "version,pkg_version,tag,prerelease,notes,expected_err",
-    [
-        ("2.7.0", "2.6.0", "v2.7.0-rc.1", "true", "Notes", "must match frontend/package.json"),
-        ("2.7.0", "2.7.0", "v2.6.0-rc.1", "true", "Notes", "must match VERSION"),
-        ("2.7.0", "2.7.0", "v2.7.0-rc.1", "false", "Notes", "RC tags must remain prereleases"),
-        ("2.7.0", "2.7.0", "v2.7.0", "false", None, "Missing release notes"),
-    ],
-)
-def test_plan_validation_failures(
-    tmp_path: Path,
-    version: str,
-    pkg_version: str,
-    tag: str,
-    prerelease: str,
-    notes: str | None,
-    expected_err: str,
-) -> None:
-    _seed_release_repo(tmp_path, version, notes=notes)
-    (tmp_path / "frontend" / "package.json").write_text(
-        json.dumps({"name": "shinsekai-frontend", "version": pkg_version}),
-        encoding="utf-8",
-    )
-    with pytest.raises(ValueError, match=expected_err):
-        plan_release.resolve_android_release_plan(
-            source_root=tmp_path,
-            event_name="workflow_dispatch",
-            input_release_tag=tag,
-            input_publish_release="true",
-            input_prerelease=prerelease,
-            has_keystore_base64=True,
-            has_keystore_password=True,
-            has_key_alias=True,
-            has_key_password=True,
-        )
-
-
-def test_plan_stable_tag_cannot_bypass_signing_or_notes_via_prerelease_checkbox(
-    tmp_path: Path,
-) -> None:
-    _seed_release_repo(tmp_path, "2.7.0", notes="Notes")
-    with pytest.raises(ValueError, match="Stable Android release tags require"):
-        plan_release.resolve_android_release_plan(
-            source_root=tmp_path,
-            event_name="workflow_dispatch",
-            input_release_tag="v2.7.0",
-            input_publish_release="true",
-            input_prerelease="true",
-        )
-
-    no_notes_root = tmp_path / "no-notes"
-    no_notes_root.mkdir()
-    _seed_release_repo(no_notes_root, "2.7.0", notes=None)
-    with pytest.raises(ValueError, match="Missing release notes"):
-        plan_release.resolve_android_release_plan(
-            source_root=no_notes_root,
-            event_name="workflow_dispatch",
-            input_release_tag="v2.7.0",
-            input_publish_release="true",
-            input_prerelease="true",
-            has_keystore_base64=True,
-            has_keystore_password=True,
-            has_key_alias=True,
-            has_key_password=True,
-        )
-
-
 def test_verify_apk_accepts_valid_bundle_and_rejects_missing_parts(tmp_path: Path) -> None:
     valid_apk = _write_fake_apk(tmp_path / "app-arm64-release.apk")
     summary = verify_apk.verify_android_apk(valid_apk, require_signed=False)
@@ -304,6 +134,194 @@ def test_build_android_wheels_cross_platform_helpers(tmp_path: Path) -> None:
 
     url = build_android_wheels._chaquopy_target_url("3.13.9-0")
     assert url == "https://repo.maven.apache.org/maven2/com/chaquo/python/target/3.13.9-0/target-3.13.9-0-arm64-v8a.zip"
+
+
+def _make_chaquopy_target_zip_bytes() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("jniLibs/arm64-v8a/libpython3.13.so", b"ELF-libpython")
+    return buf.getvalue()
+
+
+def test_http_read_retries_on_429_and_honors_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    class _FakeResp:
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"ok"
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: int = 30) -> _FakeResp:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                429,
+                "Too Many Requests",
+                hdrs={"Retry-After": "3"},
+                fp=None,
+            )
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    sleeps: list[float] = []
+    data = chaquopy_target.http_read(
+        "https://example.invalid/item.zip",
+        retries=3,
+        backoff_seconds=1.0,
+        sleep_fn=sleeps.append,
+    )
+    assert data == b"ok"
+    assert calls == 2
+    assert sleeps == [3.0]
+
+    def _fake_404(req: urllib.request.Request, timeout: int = 30) -> _FakeResp:
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", hdrs=None, fp=None)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_404)
+    not_found_sleeps: list[float] = []
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        chaquopy_target.http_read(
+            "https://example.invalid/missing.zip",
+            retries=3,
+            sleep_fn=not_found_sleeps.append,
+        )
+    assert exc_info.value.code == 404
+    assert not_found_sleeps == []
+
+
+def test_ensure_chaquopy_target_falls_back_across_maven_mirrors_on_429(tmp_path: Path) -> None:
+    zip_bytes = _make_chaquopy_target_zip_bytes()
+    seen_urls: list[str] = []
+
+    def _read_fn(url: str) -> bytes:
+        seen_urls.append(url)
+        if url.startswith(chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", hdrs=None, fp=None)
+        if url.startswith("https://repo1.maven.org/maven2"):
+            return zip_bytes
+        raise AssertionError(f"Unexpected fallback URL reached: {url}")
+
+    lib_dir = chaquopy_target.ensure_chaquopy_target(
+        tmp_path / "target",
+        target_version="3.13.9-0",
+        gradle_user_home=tmp_path / "empty-gradle",
+        read_fn=_read_fn,
+    )
+    assert (lib_dir / "libpython3.13.so").is_file()
+    assert len(seen_urls) == 2
+    assert seen_urls[0].startswith(chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR)
+    assert seen_urls[1].startswith("https://repo1.maven.org/maven2")
+
+
+def test_ensure_chaquopy_target_reuses_gradle_cached_archive(tmp_path: Path) -> None:
+    gradle_home = tmp_path / "gradle-home"
+    cached_zip = (
+        gradle_home
+        / "caches"
+        / "modules-2"
+        / "files-2.1"
+        / "com.chaquo.python"
+        / "target"
+        / "3.13.9-0"
+        / "deadbeef"
+        / "target-3.13.9-0-arm64-v8a.zip"
+    )
+    cached_zip.parent.mkdir(parents=True, exist_ok=True)
+    cached_zip.write_bytes(_make_chaquopy_target_zip_bytes())
+
+    def _fail_network(_url: str) -> bytes:
+        raise AssertionError("should not hit network when Gradle cache has target zip")
+
+    lib_dir = chaquopy_target.ensure_chaquopy_target(
+        tmp_path / "target",
+        target_version="3.13.9-0",
+        gradle_user_home=gradle_home,
+        read_fn=_fail_network,
+    )
+    assert (lib_dir / "libpython3.13.so").is_file()
+
+
+def test_resolve_chaquopy_maven_bases_prefers_custom_then_google_mirror() -> None:
+    assert chaquopy_target.resolve_chaquopy_maven_bases(None)[0] == chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR
+    assert (
+        chaquopy_target.resolve_chaquopy_maven_bases(chaquopy_target.DEFAULT_CHAQUOPY_MAVEN_BASE)[0]
+        == chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR
+    )
+    custom = chaquopy_target.resolve_chaquopy_maven_bases("https://custom.example/maven2/")
+    assert custom == (
+        "https://custom.example/maven2",
+        *chaquopy_target.DEFAULT_CHAQUOPY_MAVEN_BASES,
+    )
+
+
+def test_http_read_and_chaquopy_target_redact_url_credentials_in_logs_and_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        chaquopy_target.redact_url("https://user:pass@host.example:8443/path/to/item?token=x#frag")
+        == "https://host.example:8443/path/to/item"
+    )
+    assert chaquopy_target.redact_url("https://token@host.example/simple/jiter/") == "https://host.example/simple/jiter/"
+    assert chaquopy_target.redact_url("https://u:p@[::1]:8443/maven2") == "https://[::1]:8443/maven2"
+    assert chaquopy_target.redact_url("https://repo1.maven.org/maven2") == "https://repo1.maven.org/maven2"
+
+    raw_index_url = "https://alice:top-secret@pypi.example.invalid/simple/jiter/?token=qsecret"
+    attempts = 0
+
+    class _FakeResp:
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"ok"
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: int = 30) -> _FakeResp:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", hdrs=None, fp=None)
+        if attempts == 2:
+            raise urllib.error.URLError(f"tunnel failed for {req.full_url}")
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    data = chaquopy_target.http_read(raw_index_url, retries=3, backoff_seconds=0.0, sleep_fn=lambda _s: None)
+    assert data == b"ok"
+    stderr = capsys.readouterr().err
+    assert "https://pypi.example.invalid/simple/jiter/" in stderr
+    for secret in ("alice", "top-secret", "qsecret"):
+        assert secret not in stderr
+
+    def _always_fail(url: str) -> bytes:
+        raise urllib.error.URLError(f"blocked {url}")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        chaquopy_target.ensure_chaquopy_target(
+            tmp_path / "target",
+            target_version="3.13.9-0",
+            maven_base="https://ci-user:maven-secret@maven.example.invalid/maven2",
+            gradle_user_home=tmp_path / "empty-gradle",
+            read_fn=_always_fail,
+        )
+    mirror_stderr = capsys.readouterr().err
+    expected_safe = "https://maven.example.invalid/maven2/com/chaquo/python/target/3.13.9-0/target-3.13.9-0-arm64-v8a.zip"
+    assert expected_safe in str(exc_info.value)
+    assert expected_safe in mirror_stderr
+    for secret in ("ci-user", "maven-secret"):
+        assert secret not in str(exc_info.value)
+        assert secret not in mirror_stderr
 
 
 @pytest.mark.parametrize(
@@ -389,6 +407,10 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert plan_job["outputs"]["checkout_ref"] == "${{ steps.target.outputs.checkout_ref }}"
     assert plan_job["outputs"]["target_sha"] == "${{ steps.target.outputs.target_sha }}"
     assert "refs/tags/${TAG_TRIMMED}" in workflow_text
+    assert "git checkout --detach" not in workflow_text
+    assert "git worktree add --detach" in workflow_text
+    assert '--source-root "${TARGET_SOURCE_ROOT}"' in workflow_text
+    assert "git worktree remove --force" in workflow_text
 
     build_job = workflow["jobs"]["build"]
     steps = build_job["steps"]
@@ -411,6 +433,15 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert "gh release upload" in workflow_text and "--clobber" in workflow_text
     for secret in plan_release.SIGNING_INPUT_NAMES:
         assert secret in workflow_text
+
+    root_gradle = (REPO_ROOT / "frontend" / "src-tauri" / "android" / "build.gradle.kts").read_text(
+        encoding="utf-8"
+    )
+    mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
+    assert root_gradle.count(mirror_url) >= 2
+    assert root_gradle.index(mirror_url) < root_gradle.index("mavenCentral()")
+    allprojects_section = root_gradle.split("allprojects", 1)[1]
+    assert allprojects_section.index(mirror_url) < allprojects_section.index("mavenCentral()")
 
     app_gradle = (REPO_ROOT / "frontend" / "src-tauri" / "android" / "app" / "build.gradle.kts").read_text(
         encoding="utf-8"

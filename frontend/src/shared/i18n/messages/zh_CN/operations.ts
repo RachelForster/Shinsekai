@@ -187,8 +187,7 @@ export const operationsZhCNMessages = {
   "ops.runtime.pcConnectFailed": "无法连接电脑端",
   "ops.runtime.pcConnected": "电脑端连接正常",
   "ops.runtime.pcHintActive": "当前已连接电脑端满血后端，正直接使用电脑的本地 GPT-SoVITS、记忆库与全部角色。",
-  "ops.runtime.pcHintIdle":
-    "连接局域网或异地组网中运行的新世界电脑端，可一键热切换至满血后端或将电脑角色离线缓存到手机。",
+  "ops.runtime.pcHintIdle": "连接同一局域网或异地组网中运行的新世界电脑端，一键切换至电脑端满血后端。",
   "ops.runtime.pcTokenLabel": "Bridge 访问 Token（如电脑端已开启认证则填写）",
   "ops.runtime.pcTokenPlaceholder": "留空表示无 Token",
   "ops.runtime.reuseLlmKey": "与对话复用同一个硅基流动 / LLM API Key",
@@ -207,7 +206,7 @@ export const operationsZhCNMessages = {
   "ops.runtime.tabKeys": "配 Key / 语音",
   "ops.runtime.tabRemoteActive": "已连电脑端",
   "ops.runtime.tabRemoteIdle": "连接电脑端",
-  "ops.runtime.testAndFetchChars": "测试并拉取角色清单",
+  "ops.runtime.testAndFetchChars": "测试连接",
   "ops.runtime.testFailed": "测试连接失败",
   "ops.runtime.testLlm": "测试对话连通",
   "ops.runtime.testPassed": "测试连接成功",
@@ -220,11 +219,9 @@ export const operationsZhCNMessages = {
   "ops.runtime.ttsVoiceIdLabel": "音色 Voice ID",
   "ops.system.chatThemeHelp": "这是 React Stage 的聊天主题。",
   "ops.system.crossPlatformButton": "配置 API Key / 角色包 / 电脑连接",
-  "ops.system.crossPlatformMobile":
-    "当前运行模式：手机独立模式（无 Python 依赖，支持随时接入电脑端满血后端或同步 .char 角色）。",
+  "ops.system.crossPlatformMobile": "当前为手机独立模式，可通过 P2P 远程连接或局域网直连切换至电脑端满血后端。",
   "ops.system.crossPlatformRemote": "当前运行模式：已连接电脑端满血 Python 后端（可随时切回本机独立模式）。",
-  "ops.system.crossPlatformStandalone":
-    "当前运行模式：纯前端独立模式（支持快速配置 API Key、导入 .char 角色包及连接桌面端）。",
+  "ops.system.crossPlatformStandalone": "当前为独立模式，可通过 P2P 远程连接或局域网直连切换至电脑端后端。",
   "ops.system.crossPlatformTitle": "运行模式与跨端连接",
   "ops.system.crossPlatformToy":
     "当前运行模式：Bilibili Toy 浏览器独立模式（本地 IndexedDB 持久化 + 自填 LLM / TTS API Key）。",

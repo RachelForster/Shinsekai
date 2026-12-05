@@ -20,6 +20,7 @@ import {
   createMusicCoverPreviewPlatform,
   createRuntimePreviewPlatform,
 } from "../slices/configPreviewPlatform";
+import { createRemotePreviewPlatform } from "../slices/remotePreviewPlatform";
 import {
   createBackgroundsPreviewPlatform,
   createEffectsPreviewPlatform,
@@ -1437,6 +1438,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     ),
     tasks: createTasksPreviewPlatform(),
     tools: createToolsPreviewPlatform(),
+    remote: createRemotePreviewPlatform(),
     files: {
       ...baseFiles,
       stageUploads: (files) => stageUploadedFiles(files, "uploads"),

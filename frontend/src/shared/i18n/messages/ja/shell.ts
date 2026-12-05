@@ -264,7 +264,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "task.detail.ariaLabel": "インストール詳細",
   "task.detail.retryLaterSuffix": " しばらくしてから再試行してください。",
   "nav.onboarding": "ガイド",
-  "nav.runtimeMode": "AI・クロスデバイス設定",
+  "nav.runtimeMode": "PC 接続",
   "nav.mobileBottom": "モバイル下部ナビゲーション",
   "nav.mobile.chatManage": "チャット管理",
   "nav.mobile.characters": "キャラ",

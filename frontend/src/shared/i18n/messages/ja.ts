@@ -9,6 +9,7 @@ import { perceptionJaMessages } from "./ja/perception";
 import { platformJaMessages } from "./ja/platform";
 import { pluginsJaMessages } from "./ja/plugins";
 import { relationJaMessages } from "./ja/relation";
+import { remoteJaMessages } from "./ja/remote";
 import { settingsJaMessages } from "./ja/settings";
 import { shellJaMessages } from "./ja/shell";
 import { spritesJaMessages } from "./ja/sprites";
@@ -33,6 +34,7 @@ export const jaMessageSlices = {
   onboarding: onboardingJaMessages,
   operations: operationsJaMessages,
   platform: platformJaMessages,
+  remote: remoteJaMessages,
 };
 
 export const jaMessages: Record<MessageKey, string> = {
@@ -52,4 +54,5 @@ export const jaMessages: Record<MessageKey, string> = {
   ...onboardingJaMessages,
   ...operationsJaMessages,
   ...platformJaMessages,
+  ...remoteJaMessages,
 };

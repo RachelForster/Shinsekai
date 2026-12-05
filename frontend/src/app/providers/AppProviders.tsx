@@ -8,6 +8,7 @@ import { queryClient } from "../../shared/async/queryClient";
 import { AppStateProvider, useAppState } from "../../shared/app-state/AppState";
 import { I18nProvider } from "../../shared/i18n";
 import { onPlatformModeChange } from "../../shared/platform/platform";
+import { p2pConnectionManager } from "../../shared/platform/p2pConnectionManager";
 import { applyThemeColor } from "../../shared/theme/appTheme";
 import { ToastProvider } from "../../shared/ui";
 
@@ -30,6 +31,10 @@ export function AppRuntimeProviders({ children }: { children: ReactNode }) {
       queryClient.clear();
       void queryClient.invalidateQueries();
     });
+  }, []);
+
+  useEffect(() => {
+    void p2pConnectionManager.initAutoConnect();
   }, []);
 
   return (

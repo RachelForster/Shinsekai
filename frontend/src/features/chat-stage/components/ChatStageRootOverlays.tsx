@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { useI18n } from "../../../shared/i18n";
 import { AlertDialog } from "../../../shared/ui";
+import { P2pConnectionBanner } from "../../runtime-mode/P2pConnectionBanner";
 import { RuntimeModeDialog } from "../../runtime-mode/RuntimeModeDialog";
 import { CHAT_IMAGE_EXTENSIONS } from "../attachments";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
@@ -71,6 +72,7 @@ export function ChatStageRootOverlays({ controller }: ChatStageRootOverlaysProps
         open={historyReplay.confirmRevertUserIndex != null}
         title={t("chat.history.revertConfirmTitle")}
       />
+      <P2pConnectionBanner variant="stage" />
       {modals.runtimeModeOpen ? (
         <RuntimeModeDialog onClose={() => modals.setRuntimeModeOpen(false)} open={modals.runtimeModeOpen} />
       ) : null}
