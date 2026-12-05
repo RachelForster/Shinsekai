@@ -1,15 +1,21 @@
-use std::{str::FromStr, time::Duration};
+use std::{
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    str::FromStr,
+    time::Duration,
+};
 
 use iroh::{endpoint::presets, Endpoint, EndpointAddr, RelayMode, RelayUrl, Watcher};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     time::timeout,
 };
 
 use super::{
     bootstrap::{resolve_relay_config, RelayOverride},
-    http_codec::ParsedHttpHead,
+    client::P2pClient,
+    host::{HostConfig, P2pHost},
+    http_codec::{read_http_head, ParsedHttpHead},
     http_rewrite::{
         is_blocked_remote_route, replace_token_with_sentinel, rewrite_mobile_payload_text,
         rewrite_pc_inbound_http, PcInboundHttpResult,
@@ -17,9 +23,10 @@ use super::{
     identity::load_or_create_secret_key,
     pairing::{now_unix_secs, PairingSessionStore},
     protocol::{
-        read_control_frame, write_control_frame, ControlMessage, PairingUri, ERR_PAIR_CODE_EXPIRED,
-        ERR_PAIR_CODE_INVALID, ERR_PROTOCOL_MISMATCH,
+        read_control_frame, write_control_frame, ControlMessage, PairingUri, ERR_DEVICE_REVOKED,
+        ERR_PAIR_CODE_EXPIRED, ERR_PAIR_CODE_INVALID, ERR_PROTOCOL_MISMATCH,
     },
+    ws_frame::{read_ws_frame, write_ws_frame, WsFrame},
     ALPN, DEFAULT_RELAY_URL, P2P_TOKEN_SENTINEL, PROTOCOL_VERSION, STREAM_TAG_CONTROL,
 };
 
@@ -195,6 +202,205 @@ async fn bootstrap_defaults_and_protocol_mismatch() {
     assert_eq!(err.error_code, ERR_PROTOCOL_MISMATCH);
     let _ = srv.await;
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn in_process_p2p_pair_http_ws_and_revoke_e2e() {
+    let pc_dir = make_temp_dir("e2e-pc");
+    let mob_dir = make_temp_dir("e2e-mob");
+    let pc_token = "pc_secret_master_token_abc";
+
+    // Mock local HTTP bridge
+    let http_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let http_port = http_listener.local_addr().unwrap().port();
+    // Mock local WS chat stream
+    let ws_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let ws_port = ws_listener.local_addr().unwrap().port();
+
+    let pc_tok_http = pc_token.to_string();
+    let http_task = tokio::spawn(async move {
+        loop {
+            let Ok((mut sock, _)) = http_listener.accept().await else {
+                break;
+            };
+            let tok = pc_tok_http.clone();
+            tokio::spawn(async move {
+                let Ok(Some((head, _))) = read_http_head(&mut sock).await else {
+                    return;
+                };
+                if head.header("x-shinsekai-bridge-token") != Some(tok.as_str()) {
+                    let body = r#"{"error":"unauthorized"}"#;
+                    let r = format!(
+                        "HTTP/1.1 401 Unauthorized\r\nContent-Length: {}\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = sock.write_all(r.as_bytes()).await;
+                    return;
+                }
+                let json = format!(
+                    r#"{{"ok":true,"wsUrl":"ws://127.0.0.1:{ws_port}/ws?shinsekai_bridge_token={tok}","mediaUrl":"http://127.0.0.1:{http_port}/api/media/a.png?shinsekai_bridge_token={tok}"}}"#
+                );
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: shinsekai_bridge_token={tok}; Path=/\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    json.len(),
+                    json
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+            });
+        }
+    });
+
+    let pc_tok_ws = pc_token.to_string();
+    let ws_task = tokio::spawn(async move {
+        while let Ok((mut sock, _)) = ws_listener.accept().await {
+            let tok = pc_tok_ws.clone();
+            tokio::spawn(async move {
+                let Ok(Some((head, _))) = read_http_head(&mut sock).await else {
+                    return;
+                };
+                assert!(head
+                    .first_line
+                    .contains(&format!("shinsekai_bridge_token={tok}")));
+                assert!(!head.first_line.contains("client_spoof"));
+                let resp = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
+                let _ = sock.write_all(resp.as_bytes()).await;
+                let msg = format!(
+                    r#"{{"type":"event","url":"http://127.0.0.1:{http_port}/img.png?shinsekai_bridge_token={tok}"}}"#
+                );
+                let frame = WsFrame {
+                    fin: true,
+                    rsv: 0,
+                    opcode: 0x1,
+                    masked: false,
+                    mask_key: [0; 4],
+                    payload: msg.into_bytes(),
+                };
+                let _ = write_ws_frame(&mut sock, &frame).await;
+                tokio::time::sleep(Duration::from_millis(150)).await;
+            });
+        }
+    });
+
+    let host = P2pHost::start(HostConfig {
+        data_dir: pc_dir.clone(),
+        bridge_port: http_port,
+        ws_port,
+        bridge_token: pc_token.to_string(),
+        pc_name: "Test PC".to_string(),
+        relay_override: RelayOverride::default(),
+        initial_allowed_endpoints: Vec::new(),
+        sync_with_python_bridge: false,
+        use_relay: false,
+    })
+    .await
+    .unwrap();
+
+    let qr = host.create_pairing_qr(Some(120)).unwrap();
+    let direct_addrs: Vec<SocketAddr> = host
+        .endpoint_addr()
+        .ip_addrs()
+        .map(|addr| {
+            if addr.ip().is_unspecified() {
+                SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), addr.port())
+            } else {
+                *addr
+            }
+        })
+        .collect();
+    assert!(!direct_addrs.is_empty());
+
+    let client = P2pClient::new(mob_dir.clone(), None);
+    let status = client
+        .pair(&qr.uri, "Pixel Phone", RelayOverride::default())
+        .await
+        .unwrap();
+    assert_eq!(status.state, "connected");
+    let local_base = status.local_base_url.unwrap();
+    let local_tok = status.local_token.unwrap();
+    let local_port: u16 = local_base.rsplit(':').next().unwrap().parse().unwrap();
+
+    // 1. Authorized HTTP proxy call verifies token isolation & URL rewrite
+    let http_client = reqwest::Client::new();
+    let res = http_client
+        .get(format!("{local_base}/api/chat/session"))
+        .header("X-Shinsekai-Bridge-Token", &local_tok)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), reqwest::StatusCode::OK);
+    assert!(res.headers().get("set-cookie").is_none());
+    let text = res.text().await.unwrap();
+    assert!(!text.contains(pc_token));
+    assert!(!text.contains(P2P_TOKEN_SENTINEL));
+    assert!(text.contains(&format!(
+        "ws://127.0.0.1:{local_port}/ws?shinsekai_bridge_token={local_tok}"
+    )));
+    assert!(text.contains(&format!(
+        "http://127.0.0.1:{local_port}/api/media/a.png?shinsekai_bridge_token={local_tok}"
+    )));
+
+    // 2. /api/remote/* blocked by PC host
+    let blocked = http_client
+        .post(format!("{local_base}/api/remote/devices/revoke"))
+        .header("X-Shinsekai-Bridge-Token", &local_tok)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(blocked.status(), reqwest::StatusCode::FORBIDDEN);
+    assert!(blocked
+        .text()
+        .await
+        .unwrap()
+        .contains("remote_desktop_only"));
+
+    // 3. WebSocket proxy text frame sanitization
+    let mut ws_sock = TcpStream::connect(("127.0.0.1", local_port)).await.unwrap();
+    let ws_req = format!(
+        "GET /ws?sessionId=s1&shinsekai_bridge_token={local_tok}&token=client_spoof HTTP/1.1\r\nHost: 127.0.0.1:{local_port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    );
+    ws_sock.write_all(ws_req.as_bytes()).await.unwrap();
+    let (_ws_resp_head, leftover) = read_http_head(&mut ws_sock).await.unwrap().unwrap();
+    let mut carry = leftover;
+    let frame = read_ws_frame(&mut ws_sock, &mut carry)
+        .await
+        .unwrap()
+        .unwrap();
+    let ws_payload = String::from_utf8(frame.payload).unwrap();
+    assert!(!ws_payload.contains(pc_token));
+    assert!(ws_payload.contains(&format!(
+        "http://127.0.0.1:{local_port}/img.png?shinsekai_bridge_token={local_tok}"
+    )));
+    drop(ws_sock);
+
+    // 4. Revoke mobile device -> drops connection and rejects AuthHello with DEVICE_REVOKED
+    let mob_eid = load_or_create_secret_key(&mob_dir)
+        .unwrap()
+        .public()
+        .to_string();
+    host.revoke_device(&mob_eid, Some("test revoke".to_string()))
+        .await;
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert_eq!(client.status().state, "auth_revoked");
+
+    let reconnect_err = client
+        .connect_internal(
+            &qr.endpoint_id,
+            &qr.relay_url,
+            "Pixel Phone",
+            RelayOverride::default(),
+            &direct_addrs,
+            false,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(reconnect_err.error_code, ERR_DEVICE_REVOKED);
+
+    host.shutdown().await;
+    http_task.abort();
+    ws_task.abort();
+    let _ = std::fs::remove_dir_all(pc_dir);
+    let _ = std::fs::remove_dir_all(mob_dir);
 }
 
 #[tokio::test]

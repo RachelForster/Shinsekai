@@ -10,6 +10,8 @@ use std::{
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 mod atomic_file;
+mod p2p;
+
 #[cfg(desktop)]
 mod autostart;
 #[cfg(desktop)]
@@ -24,7 +26,6 @@ mod desktop_files;
 mod frontend_protocol;
 #[cfg(desktop)]
 mod paths;
-pub mod p2p;
 #[cfg(desktop)]
 mod process_guard;
 #[cfg(desktop)]
@@ -54,17 +55,11 @@ pub(crate) use state::{restart_debug_log, show_backend_console, DesktopResult, D
 #[cfg(desktop)]
 use bridge::{choose_bridge_port, request_bridge_chat_close};
 #[cfg(desktop)]
-use frontend_protocol::{
-    app_window_url, serve_live_frontend_protocol, LIVE_FRONTEND_SCHEME,
-};
+use frontend_protocol::{app_window_url, serve_live_frontend_protocol, LIVE_FRONTEND_SCHEME};
 #[cfg(desktop)]
-use paths::{
-    resolve_app_root, resolve_frontend_dist, resolve_project_root, resolve_source_root,
-};
+use paths::{resolve_app_root, resolve_frontend_dist, resolve_project_root, resolve_source_root};
 #[cfg(desktop)]
-use runtime_commands::{
-    bootstrap_runtime, project_root_setup_log_event, should_bootstrap_runtime,
-};
+use runtime_commands::{bootstrap_runtime, project_root_setup_log_event, should_bootstrap_runtime};
 #[cfg(desktop)]
 use state::{generate_bridge_auth_token, plugin_chat_wake_argument, PluginChatWake};
 #[cfg(desktop)]
@@ -114,6 +109,7 @@ pub fn run() {
     let protocol_frontend_dist = Arc::new(Mutex::new(None::<PathBuf>));
     let protocol_frontend_dist_for_handler = Arc::clone(&protocol_frontend_dist);
     tauri::Builder::default()
+        .manage(p2p::P2pManager::new())
         .manage(PluginChatWake(Mutex::new(plugin_chat_wake_argument(
             env::args().skip(1),
         ))))
@@ -175,7 +171,24 @@ pub fn run() {
             #[cfg(desktop)]
             updater::desktop_update_check,
             #[cfg(desktop)]
-            updater::desktop_update_install
+            updater::desktop_update_install,
+            #[cfg(desktop)]
+            p2p::commands::p2p_host_start,
+            #[cfg(desktop)]
+            p2p::commands::p2p_host_stop,
+            #[cfg(desktop)]
+            p2p::commands::p2p_host_status,
+            #[cfg(desktop)]
+            p2p::commands::p2p_host_create_pairing_qr,
+            #[cfg(desktop)]
+            p2p::commands::p2p_host_revoke_device,
+            #[cfg(desktop)]
+            p2p::commands::p2p_host_sync_config,
+            p2p::commands::p2p_mobile_pair,
+            p2p::commands::p2p_mobile_connect,
+            p2p::commands::p2p_mobile_disconnect,
+            p2p::commands::p2p_mobile_status,
+            p2p::commands::p2p_mobile_identity
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Resized(_)) && window.label() == "main" {
@@ -256,6 +269,8 @@ pub fn run() {
             if let Ok(mut dist) = protocol_frontend_dist.lock() {
                 *dist = Some(frontend_dist.clone());
             }
+            let p2p_data_dir = project_root.join("data");
+            app.state::<p2p::P2pManager>().set_data_dir(p2p_data_dir);
             app.manage(DesktopState::new(
                 source_root,
                 project_root,
@@ -314,7 +329,8 @@ pub fn run() {
 fn percent_encode_query_component(raw: &str) -> String {
     let mut encoded = String::with_capacity(raw.len());
     for byte in raw.as_bytes() {
-        let is_unreserved = byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~');
+        let is_unreserved =
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~');
         if is_unreserved {
             encoded.push(*byte as char);
         } else {
@@ -344,11 +360,25 @@ fn resolve_mobile_initial_url() -> String {
 #[cfg(mobile)]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri::Manager;
     let initial_url = resolve_mobile_initial_url();
     tauri::Builder::default()
+        .manage(p2p::P2pManager::new())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_barcode_scanner::init())
+        .invoke_handler(tauri::generate_handler![
+            p2p::commands::p2p_mobile_pair,
+            p2p::commands::p2p_mobile_connect,
+            p2p::commands::p2p_mobile_disconnect,
+            p2p::commands::p2p_mobile_status,
+            p2p::commands::p2p_mobile_identity,
+        ])
         .setup(move |app| {
+            if let Ok(app_data_dir) = app.path().app_data_dir() {
+                app.state::<p2p::P2pManager>()
+                    .set_data_dir(app_data_dir.join("p2p"));
+            }
             tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
