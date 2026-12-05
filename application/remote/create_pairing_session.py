@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import ipaddress
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -10,6 +11,45 @@ from sdk.exception import AppError
 from sdk.host.path_utils import reject_control_chars
 
 _MAX_PAIRING_URI_LENGTH = 1024
+
+
+def _is_valid_http_relay_url(raw_relay: str) -> bool:
+    try:
+        parsed = urlsplit(raw_relay)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() in {"http", "https"}
+        and bool(parsed.netloc)
+        and bool(parsed.hostname)
+        and (port is None or 1 <= port <= 65535)
+    )
+
+
+def _is_valid_socket_addr(raw_addr: str) -> bool:
+    text = raw_addr.strip()
+    if not text:
+        return False
+    if text.startswith("["):
+        host, sep, port_str = text[1:].partition("]:")
+        if not sep:
+            return False
+        try:
+            ipaddress.IPv6Address(host)
+            port = int(port_str)
+        except ValueError:
+            return False
+        return 1 <= port <= 65535
+    host, sep, port_str = text.rpartition(":")
+    if not sep or ":" in host:
+        return False
+    try:
+        ipaddress.IPv4Address(host)
+        port = int(port_str)
+    except ValueError:
+        return False
+    return 1 <= port <= 65535
 
 
 def validate_pairing_uri(uri: str) -> str:
@@ -30,7 +70,15 @@ def validate_pairing_uri(uri: str) -> str:
             fallback_message="Invalid pairing URI",
         )
 
-    parsed = urlsplit(cleaned)
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError as exc:
+        raise AppError(
+            "remote_pairing_uri_invalid",
+            http_status=400,
+            fallback_message="Invalid pairing URI",
+        ) from exc
+
     if parsed.scheme.lower() != "shinsekai" or parsed.netloc.lower() != "pair":
         raise AppError(
             "remote_pairing_uri_invalid",
@@ -42,20 +90,37 @@ def validate_pairing_uri(uri: str) -> str:
     version = (query.get("v") or [""])[0].strip()
     eid = (query.get("eid") or [""])[0].strip()
     relay = (query.get("relay") or [""])[0].strip()
+    rqp_raw = (query.get("rqp") or [""])[0].strip()
+    addrs = [item.strip() for item in (query.get("addr") or []) if item.strip()]
     code = (query.get("code") or [""])[0].strip()
     exp_raw = (query.get("exp") or [""])[0].strip()
 
-    relay_scheme = urlsplit(relay).scheme.lower() if relay else ""
     try:
         exp_val = int(exp_raw)
     except ValueError:
         exp_val = 0
 
+    rqp_valid = True
+    if rqp_raw:
+        if not relay:
+            rqp_valid = False
+        else:
+            try:
+                rqp_val = int(rqp_raw)
+                rqp_valid = 0 <= rqp_val <= 65535
+            except ValueError:
+                rqp_valid = False
+
+    addrs_valid = all(_is_valid_socket_addr(addr) for addr in addrs)
+    reachability_valid = _is_valid_http_relay_url(relay) if relay else bool(addrs)
+
     if (
         version != "1"
         or len(eid) < 8
         or len(eid) > 128
-        or relay_scheme not in {"http", "https"}
+        or not rqp_valid
+        or not addrs_valid
+        or not reachability_valid
         or len(code) < 8
         or len(code) > 256
         or exp_val <= 0

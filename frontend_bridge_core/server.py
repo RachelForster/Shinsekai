@@ -91,6 +91,7 @@ def run(
             FrontendBridgeHandler,
         )
         mobile_server.state = state  # type: ignore[attr-defined]
+        mobile_server.is_mobile_access_server = True  # type: ignore[attr-defined]
         return mobile_server
 
     state.mobile_access_service = MobileAccessTransport(

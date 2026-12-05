@@ -66,8 +66,8 @@ class YamlPairedDeviceStore:
         self._synced_revision = self._store.revision
         self._initialized = True
 
-    def _flush_locked(self) -> None:
-        ordered = sorted(self._table.values(), key=_sort_key)
+    def _flush_table_locked(self, table: dict[str, PairedDeviceRecord]) -> None:
+        ordered = sorted(table.values(), key=_sort_key)
         self._synced_revision = self._store.save(PairedDevicesDocument(devices=ordered))
         self._initialized = True
 
@@ -149,8 +149,10 @@ class YamlPairedDeviceStore:
                 last_seen_at=ts,
                 revoked=False,
             )
-            self._table[cleaned_id] = record
-            self._flush_locked()
+            next_table = dict(self._table)
+            next_table[cleaned_id] = record
+            self._flush_table_locked(next_table)
+            self._table = next_table
             return record
 
     def touch_last_seen(self, endpoint_id: str, *, now: int | None = None) -> bool:
@@ -163,23 +165,29 @@ class YamlPairedDeviceStore:
             existing = self._table.get(cleaned_id)
             if existing is None or existing.revoked:
                 return False
-            self._table[cleaned_id] = existing.model_copy(update={"last_seen_at": ts})
-            self._flush_locked()
+            next_table = dict(self._table)
+            next_table[cleaned_id] = existing.model_copy(update={"last_seen_at": ts})
+            self._flush_table_locked(next_table)
+            self._table = next_table
             return True
 
-    def revoke(self, endpoint_id: str) -> bool:
+    def revoke(self, endpoint_id: str) -> PairedDeviceRecord | None:
         cleaned_id = str(endpoint_id or "").strip()
         if not cleaned_id:
-            return False
+            return None
         with self._lock:
             self._sync_locked()
             existing = self._table.get(cleaned_id)
             if existing is None:
-                return False
-            if not existing.revoked:
-                self._table[cleaned_id] = existing.model_copy(update={"revoked": True})
-                self._flush_locked()
-            return True
+                return None
+            if existing.revoked:
+                return existing
+            updated = existing.model_copy(update={"revoked": True})
+            next_table = dict(self._table)
+            next_table[cleaned_id] = updated
+            self._flush_table_locked(next_table)
+            self._table = next_table
+            return updated
 
     def delete(self, endpoint_id: str) -> bool:
         cleaned_id = str(endpoint_id or "").strip()
@@ -187,10 +195,12 @@ class YamlPairedDeviceStore:
             return False
         with self._lock:
             self._sync_locked()
-            removed = self._table.pop(cleaned_id, None)
-            if removed is None:
+            if cleaned_id not in self._table:
                 return False
-            self._flush_locked()
+            next_table = dict(self._table)
+            next_table.pop(cleaned_id, None)
+            self._flush_table_locked(next_table)
+            self._table = next_table
             return True
 
 

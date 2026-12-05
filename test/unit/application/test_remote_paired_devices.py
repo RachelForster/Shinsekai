@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -22,6 +23,7 @@ from config.models.remote_access import (
     DEFAULT_IROH_RELAY_QUIC_PORT,
     DEFAULT_IROH_RELAY_URL,
 )
+from config.models.system_settings import SystemConfig
 from sdk.exception import AppError
 
 
@@ -110,8 +112,122 @@ def test_validate_pairing_uri_and_qr_payload() -> None:
         "shinsekai://pair?v=2&eid=abcdef1234567890&relay=https://r.example/&code=12345678&exp=12345",
         "shinsekai://pair?v=1&eid=short&relay=https://r.example/&code=12345678&exp=12345",
         "shinsekai://pair?v=1&eid=abcdef1234567890&relay=ws://r.example/&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&relay=https://&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&relay=https%3A%2F%2F%5B&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&relay=https://:443/&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&relay=https://r.example:99999/&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&addr=192.168.1.25:51234&rqp=7842&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&relay=https://r.example/&rqp=notint&code=12345678&exp=12345",
+        "shinsekai://pair?v=1&eid=abcdef1234567890&addr=not-an-ip&code=12345678&exp=12345",
         "shinsekai://pair?v=1&eid=abcdef1234567890&relay=https://r.example/&code=12345678&exp=notint",
     ):
         with pytest.raises(AppError) as exc_info:
             validate_pairing_uri(bad_uri)
         assert exc_info.value.error_code == "remote_pairing_uri_invalid"
+
+    relay_with_quic = (
+        "shinsekai://pair?v=1&eid=abcdef1234567890"
+        f"&relay={DEFAULT_IROH_RELAY_URL}&rqp=9000"
+        "&code=secret_pair_code_123&exp=1999999999"
+    )
+    assert validate_pairing_uri(relay_with_quic) == relay_with_quic
+
+    relay_disabled_direct = (
+        "shinsekai://pair?v=1&eid=abcdef1234567890"
+        "&addr=192.168.1.25:51234&code=secret_pair_code_123&exp=1999999999"
+    )
+    assert validate_pairing_uri(relay_disabled_direct) == relay_disabled_direct
+
+
+def test_remote_config_concurrent_patches_and_write_failure_atomicity(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stores = build_app_stores(tmp_path, bind_globals=False)
+    try:
+        cfg_mgr = SimpleNamespace(
+            config=SimpleNamespace(system_config=SystemConfig()),
+            active_backend=None,
+            save_system_config=lambda: None,
+        )
+        state = SimpleNamespace(stores=stores, config_manager=cfg_mgr)
+
+        barrier = threading.Barrier(2)
+        errors: list[Exception] = []
+
+        def _worker(patch: dict[str, object]) -> None:
+            try:
+                barrier.wait(timeout=5)
+                save_remote_access_config(state, patch)
+            except Exception as exc:  # pragma: no cover
+                errors.append(exc)
+
+        t1 = threading.Thread(target=_worker, args=({"enabled": True},))
+        t2 = threading.Thread(target=_worker, args=({"deviceName": "Studio PC"},))
+        t1.start()
+        t2.start()
+        t1.join(timeout=5)
+        t2.join(timeout=5)
+        assert errors == []
+
+        persisted = get_remote_access_config(state)
+        assert persisted.enabled is True
+        assert persisted.device_name == "Studio PC"
+        assert cfg_mgr.config.system_config.remote_access == persisted
+
+        # Failed store write must leave memory and disk unchanged.
+        def _boom(*_args, **_kwargs) -> None:
+            raise OSError("disk full")
+
+        monkeypatch.setattr("core.storage.file_store.durable_rename", _boom)
+        with pytest.raises(OSError):
+            save_remote_access_config(state, {"deviceName": "Should Not Commit"})
+        assert cfg_mgr.config.system_config.remote_access.device_name == "Studio PC"
+        assert get_remote_access_config(state).device_name == "Studio PC"
+
+        # ConfigManager-only fallback must roll back in-memory state if save_system_config fails.
+        fallback_mgr = SimpleNamespace(
+            config=SimpleNamespace(system_config=SystemConfig()),
+            active_backend=None,
+            save_system_config=lambda: (_ for _ in ()).throw(OSError("fallback failed")),
+        )
+        fallback_state = SimpleNamespace(stores=None, config_manager=fallback_mgr)
+        with pytest.raises(OSError):
+            save_remote_access_config(fallback_state, {"enabled": True})
+        assert fallback_mgr.config.system_config.remote_access.enabled is False
+    finally:
+        stores.close()
+
+
+def test_revoke_paired_device_handles_concurrent_delete_without_second_read(
+    tmp_path: Path,
+) -> None:
+    stores = build_app_stores(tmp_path, bind_globals=False)
+    try:
+        register_paired_device(
+            SimpleNamespace(stores=stores, config_manager=None),
+            endpoint_id="endpoint-concurrent-1",
+            device_name="Phone A",
+        )
+        backing = stores.paired_devices
+
+        class _RacyDeleteStore:
+            def __getattr__(self, item: str):
+                return getattr(backing, item)
+
+            def revoke(self, endpoint_id: str):
+                return backing.revoke(endpoint_id)
+
+            def get(self, _endpoint_id: str):
+                return None
+
+        racy_state = SimpleNamespace(
+            stores=SimpleNamespace(paired_devices=_RacyDeleteStore()),
+            config_manager=None,
+        )
+        payload = revoke_paired_device(racy_state, endpoint_id="endpoint-concurrent-1")
+        assert payload["endpointId"] == "endpoint-concurrent-1"
+        assert payload["revoked"] is True
+    finally:
+        stores.close()

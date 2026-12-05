@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import re
+import threading
 from typing import Any, Protocol
 
 from pydantic import ValidationError
@@ -35,6 +36,9 @@ _PATCH_FIELD_ALIASES: dict[str, str] = {
 }
 
 
+_REMOTE_CONFIG_LOCK = threading.RLock()
+
+
 class PairedDeviceCatalogPort(Protocol):
     """Narrow storage port for authorized P2P client devices."""
 
@@ -54,7 +58,7 @@ class PairedDeviceCatalogPort(Protocol):
 
     def touch_last_seen(self, endpoint_id: str, *, now: int | None = None) -> bool: ...
 
-    def revoke(self, endpoint_id: str) -> bool: ...
+    def revoke(self, endpoint_id: str) -> PairedDeviceRecord | None: ...
 
     def delete(self, endpoint_id: str) -> bool: ...
 
@@ -71,45 +75,23 @@ def _paired_device_store(state: Any) -> PairedDeviceCatalogPort:
     return store
 
 
-def _current_system_config(state: Any) -> SystemConfig:
+def _system_settings_store(state: Any) -> Any:
     stores = getattr(state, "stores", None)
-    system_store = getattr(stores, "system_settings", None)
-    cfg_mgr = getattr(state, "config_manager", None)
-    if cfg_mgr is not None and getattr(cfg_mgr, "config", None) is not None:
-        return cfg_mgr.config.system_config
-    if system_store is not None:
-        return system_store.get()
-    return SystemConfig()
+    return getattr(stores, "system_settings", None)
 
 
-def _persist_system_config(state: Any, updated: SystemConfig) -> None:
-    cfg_mgr = getattr(state, "config_manager", None)
-    if cfg_mgr is not None and getattr(cfg_mgr, "config", None) is not None:
-        cfg_mgr.config.system_config = updated
-        cfg_mgr.save_system_config()
-        return
-    stores = getattr(state, "stores", None)
-    system_store = getattr(stores, "system_settings", None)
-    if system_store is not None:
-        system_store.save(updated)
-
-
-def get_remote_access_config(state: Any) -> RemoteAccessConfig:
-    """Return the persisted desktop P2P remote-access configuration."""
-    system_cfg = _current_system_config(state)
+def _extract_remote_access(system_cfg: SystemConfig) -> RemoteAccessConfig:
     remote = getattr(system_cfg, "remote_access", None)
     if isinstance(remote, RemoteAccessConfig):
         return remote
     return RemoteAccessConfig.model_validate(remote or {})
 
 
-def save_remote_access_config(
-    state: Any,
+def _merge_remote_access(
+    current_sys: SystemConfig,
     patch: Mapping[str, Any],
-) -> RemoteAccessConfig:
-    """Validate, merge, and persist updates to ``SystemConfig.remote_access``."""
-    current_sys = _current_system_config(state)
-    current_remote = get_remote_access_config(state)
+) -> tuple[SystemConfig, RemoteAccessConfig]:
+    current_remote = _extract_remote_access(current_sys)
     merged = current_remote.model_dump(mode="python")
     for raw_key, value in dict(patch or {}).items():
         canonical = _PATCH_FIELD_ALIASES.get(str(raw_key))
@@ -125,8 +107,77 @@ def save_remote_access_config(
             http_status=400,
         ) from exc
     next_sys = current_sys.model_copy(update={"remote_access": validated})
-    _persist_system_config(state, next_sys)
-    return validated
+    return next_sys, validated
+
+
+def _publish_config_manager_system_config(cfg_mgr: Any, persisted_sys: SystemConfig) -> None:
+    if cfg_mgr is None or getattr(cfg_mgr, "config", None) is None:
+        return
+    published = persisted_sys
+    existing = getattr(cfg_mgr.config, "system_config", None)
+    geometry = str(getattr(existing, "chat_window_geometry_b64", "") or "")
+    if geometry and not persisted_sys.chat_window_geometry_b64:
+        published = persisted_sys.model_copy(
+            update={"chat_window_geometry_b64": geometry}
+        )
+    cfg_mgr.config.system_config = published
+
+
+def _current_system_config(state: Any) -> SystemConfig:
+    system_store = _system_settings_store(state)
+    if system_store is not None:
+        return system_store.get()
+    cfg_mgr = getattr(state, "config_manager", None)
+    with _REMOTE_CONFIG_LOCK:
+        if cfg_mgr is not None and getattr(cfg_mgr, "config", None) is not None:
+            return cfg_mgr.config.system_config
+    return SystemConfig()
+
+
+def get_remote_access_config(state: Any) -> RemoteAccessConfig:
+    """Return the persisted desktop P2P remote-access configuration."""
+    return _extract_remote_access(_current_system_config(state))
+
+
+def save_remote_access_config(
+    state: Any,
+    patch: Mapping[str, Any],
+) -> RemoteAccessConfig:
+    """Validate, merge, and atomically persist updates to ``SystemConfig.remote_access``."""
+    system_store = _system_settings_store(state)
+    cfg_mgr = getattr(state, "config_manager", None)
+    with _REMOTE_CONFIG_LOCK:
+        if system_store is not None:
+            validated_box: list[RemoteAccessConfig] = []
+
+            def _mutator(current_sys: SystemConfig) -> SystemConfig:
+                next_sys, validated = _merge_remote_access(current_sys, patch)
+                validated_box.clear()
+                validated_box.append(validated)
+                return next_sys
+
+            persisted_sys = system_store.update(_mutator)
+            _publish_config_manager_system_config(cfg_mgr, persisted_sys)
+            return validated_box[0]
+
+        if cfg_mgr is not None and getattr(cfg_mgr, "config", None) is not None:
+            previous_sys = cfg_mgr.config.system_config
+            next_sys, validated = _merge_remote_access(previous_sys, patch)
+            backend = getattr(cfg_mgr, "active_backend", None)
+            if backend is not None:
+                backend.save_system_config(next_sys)
+                cfg_mgr.config.system_config = next_sys
+                return validated
+            cfg_mgr.config.system_config = next_sys
+            try:
+                cfg_mgr.save_system_config()
+            except Exception:
+                cfg_mgr.config.system_config = previous_sys
+                raise
+            return validated
+
+        _, validated = _merge_remote_access(SystemConfig(), patch)
+        return validated
 
 
 def remote_access_config_to_payload(
@@ -220,21 +271,19 @@ def touch_paired_device_seen(state: Any, *, endpoint_id: str) -> bool:
 def revoke_paired_device(state: Any, *, endpoint_id: str) -> dict[str, Any]:
     """Mark a paired mobile endpoint revoked so subsequent reconnects fail closed."""
     cleaned_id = _validate_endpoint_id(endpoint_id)
-    store = _paired_device_store(state)
-    if not store.revoke(cleaned_id):
+    revoked = _paired_device_store(state).revoke(cleaned_id)
+    if revoked is None:
         raise AppError(
             "remote_device_not_found",
             {"endpointId": cleaned_id},
             fallback_message="Paired device not found",
             http_status=404,
         )
-    updated = store.get(cleaned_id)
-    assert updated is not None
-    return paired_device_to_payload(updated)
+    return paired_device_to_payload(revoked)
 
 
 def delete_paired_device(state: Any, *, endpoint_id: str) -> bool:
-    """Permanently delete a paired device row from SQLite."""
+    """Permanently delete a paired device record from the YAML store."""
     cleaned_id = _validate_endpoint_id(endpoint_id)
     deleted = _paired_device_store(state).delete(cleaned_id)
     if not deleted:

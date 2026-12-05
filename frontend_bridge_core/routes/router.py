@@ -53,6 +53,7 @@ class ApiRequest:
     body: dict[str, Any]
     uploads: UploadedFiles | None = None
     auth_plugin_id: str | None = None
+    is_local_desktop: bool = True
 
 
 RouteResponse = JsonResponse | TaskResponse

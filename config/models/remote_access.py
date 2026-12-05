@@ -25,9 +25,18 @@ def _normalize_http_url(
         return ""
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
         raise ValueError(f"{field_name} contains control characters")
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be a valid http or https URL") from exc
     scheme = parsed.scheme.lower()
-    if scheme not in {"http", "https"} or not parsed.netloc:
+    if (
+        scheme not in {"http", "https"}
+        or not parsed.netloc
+        or not parsed.hostname
+        or (port is not None and not (1 <= port <= 65535))
+    ):
         raise ValueError(f"{field_name} must be a valid http or https URL")
     path = parsed.path or "/"
     if ensure_trailing_slash and not parsed.query and not path.endswith("/"):

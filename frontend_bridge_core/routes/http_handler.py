@@ -350,6 +350,11 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                 if hasattr(self, "_authenticated_plugin_id")
                 else None
             )
+            is_local_desktop = (
+                self._is_desktop_local_request()
+                if hasattr(self, "_is_desktop_local_request")
+                else True
+            )
             request = ApiRequest(
                 state=self.state,
                 method=method,
@@ -359,6 +364,7 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                 body=body,
                 uploads=uploads,
                 auth_plugin_id=auth_plugin_id,
+                is_local_desktop=is_local_desktop,
             )
             response = matched.route.handler(request)
             if isinstance(response, TaskResponse):

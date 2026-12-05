@@ -26,11 +26,16 @@ from frontend_bridge_core.transport.mobile_access import (
     discover_lan_ipv4,
     generate_qr_data_url,
 )
+from sdk.exception import AppError
 
 
-def _require_master_auth(request: ApiRequest) -> None:
-    if request.auth_plugin_id is not None:
-        raise PermissionError("Remote management routes require master authorization")
+def _require_desktop_local_master_auth(request: ApiRequest) -> None:
+    if request.auth_plugin_id is not None or not request.is_local_desktop:
+        raise AppError(
+            "remote_desktop_only",
+            http_status=403,
+            fallback_message="Remote management routes require desktop-local master authorization",
+        )
 
 
 def _best_effort_lan_hint(state: Any) -> str:
@@ -46,7 +51,7 @@ def _best_effort_lan_hint(state: Any) -> str:
 
 
 def _get_remote_config(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     cfg = get_remote_access_config(request.state)
     return JsonResponse(
         remote_access_config_to_payload(
@@ -57,7 +62,7 @@ def _get_remote_config(request: ApiRequest) -> JsonResponse:
 
 
 def _put_remote_config(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     cfg = save_remote_access_config(request.state, request.body)
     return JsonResponse(
         remote_access_config_to_payload(
@@ -68,7 +73,7 @@ def _put_remote_config(request: ApiRequest) -> JsonResponse:
 
 
 def _list_devices(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     return JsonResponse(
         {
             "devices": list_paired_devices(request.state, include_revoked=True),
@@ -78,7 +83,7 @@ def _list_devices(request: ApiRequest) -> JsonResponse:
 
 
 def _register_device(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     device = register_paired_device(
         request.state,
         endpoint_id=str(request.body.get("endpointId") or ""),
@@ -88,7 +93,7 @@ def _register_device(request: ApiRequest) -> JsonResponse:
 
 
 def _touch_device_seen(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     updated = touch_paired_device_seen(
         request.state,
         endpoint_id=request.params["endpoint_id"],
@@ -97,7 +102,7 @@ def _touch_device_seen(request: ApiRequest) -> JsonResponse:
 
 
 def _revoke_device(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     device = revoke_paired_device(
         request.state,
         endpoint_id=request.params["endpoint_id"],
@@ -106,7 +111,7 @@ def _revoke_device(request: ApiRequest) -> JsonResponse:
 
 
 def _delete_device(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     deleted = delete_paired_device(
         request.state,
         endpoint_id=request.params["endpoint_id"],
@@ -115,7 +120,7 @@ def _delete_device(request: ApiRequest) -> JsonResponse:
 
 
 def _render_pairing_qr(request: ApiRequest) -> JsonResponse:
-    _require_master_auth(request)
+    _require_desktop_local_master_auth(request)
     payload = build_pairing_qr_payload(
         str(request.body.get("uri") or ""),
         qr_generator=generate_qr_data_url,

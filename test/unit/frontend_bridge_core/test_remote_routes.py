@@ -16,6 +16,9 @@ from application.runtime.state import BridgeState
 from application.runtime.stores import build_app_stores
 from frontend_bridge_core.plugin_auth import is_plugin_route_allowed, issue_plugin_token
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
+from frontend_bridge_core.routes.remote_routes import _get_remote_config
+from frontend_bridge_core.routes.router import ApiRequest
+from sdk.exception import AppError
 
 
 def _http(
@@ -156,4 +159,98 @@ def test_remote_routes_require_master_token_and_block_plugin_tokens(
     finally:
         server.shutdown()
         server.server_close()
+        stores.close()
+
+
+def test_remote_routes_reject_mobile_access_server_and_non_loopback_clients(
+    tmp_path: Path,
+) -> None:
+    master = "master-remote-secret"
+    stores = build_app_stores(tmp_path, bind_globals=False)
+    state = BridgeState(
+        background_manager=None,
+        character_manager=None,
+        config_manager=None,
+        template_generator=None,
+        stores=stores,
+        auth_token=master,
+        chat_stream=SimpleNamespace(bridge_port=8787),
+    )
+
+    mobile_server = ThreadingHTTPServer(("127.0.0.1", 0), FrontendBridgeHandler)
+    mobile_server.state = state  # type: ignore[attr-defined]
+    mobile_server.is_mobile_access_server = True  # type: ignore[attr-defined]
+    mobile_thread = threading.Thread(target=mobile_server.serve_forever, daemon=True)
+    mobile_thread.start()
+    mobile_base = f"http://127.0.0.1:{mobile_server.server_address[1]}"
+
+    class _NonLoopbackHandler(FrontendBridgeHandler):
+        def _is_loopback_client(self) -> bool:
+            return False
+
+    lan_server = ThreadingHTTPServer(("127.0.0.1", 0), _NonLoopbackHandler)
+    lan_server.state = state  # type: ignore[attr-defined]
+    lan_thread = threading.Thread(target=lan_server.serve_forever, daemon=True)
+    lan_thread.start()
+    lan_base = f"http://127.0.0.1:{lan_server.server_address[1]}"
+
+    master_headers = {"X-Shinsekai-Bridge-Token": master}
+    pair_uri = (
+        "shinsekai://pair?v=1&eid=pc_endpoint_1234"
+        "&relay=https%3A%2F%2Fwww.dreemurr.com.cn%2Fshinsekai%2Fservice%2F"
+        "&code=one_time_code_123&exp=1999999999"
+    )
+    try:
+        for method, path, body in (
+            ("GET", "/api/remote/config", None),
+            ("PUT", "/api/remote/config", {"enabled": True}),
+            ("GET", "/api/remote/devices", None),
+            ("POST", "/api/remote/devices/register", {"endpointId": "mobile_peer_0001", "deviceName": "Phone"}),
+            ("POST", "/api/remote/devices/mobile_peer_0001/seen", {}),
+            ("POST", "/api/remote/devices/mobile_peer_0001/revoke", {}),
+            ("DELETE", "/api/remote/devices/mobile_peer_0001", None),
+            ("POST", "/api/remote/pairing/qr", {"uri": pair_uri}),
+        ):
+            with pytest.raises(HTTPError) as exc_info:
+                _http(
+                    f"{mobile_base}{path}",
+                    method=method,
+                    headers=master_headers,
+                    body=body,
+                )
+            assert exc_info.value.code == HTTPStatus.FORBIDDEN
+
+        for method, path, body in (
+            ("GET", "/api/remote/config", None),
+            ("POST", "/api/remote/devices/register", {"endpointId": "mobile_peer_0001", "deviceName": "Phone"}),
+        ):
+            with pytest.raises(HTTPError) as exc_info:
+                _http(
+                    f"{lan_base}{path}",
+                    method=method,
+                    headers=master_headers,
+                    body=body,
+                )
+            assert exc_info.value.code == HTTPStatus.FORBIDDEN
+
+        with pytest.raises(AppError) as app_exc:
+            _get_remote_config(
+                ApiRequest(
+                    state=state,
+                    method="GET",
+                    path="/api/remote/config",
+                    query={},
+                    params={},
+                    body={},
+                    auth_plugin_id=None,
+                    is_local_desktop=False,
+                )
+            )
+        assert app_exc.value.error_code == "remote_desktop_only"
+        assert app_exc.value.http_status == HTTPStatus.FORBIDDEN
+    finally:
+        mobile_server.shutdown()
+        mobile_server.server_close()
+        lan_server.shutdown()
+        lan_server.server_close()
         stores.close()

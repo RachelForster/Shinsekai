@@ -48,10 +48,12 @@ def test_paired_device_store_crud_revoke_and_reauthorize(tmp_path: Path) -> None
 
         assert store.list_active_endpoint_ids() == ["peer-alpha-001"]
 
-        assert store.revoke("peer-alpha-001") is True
-        assert store.list_active_endpoint_ids() == []
-        revoked = store.get("peer-alpha-001")
+        revoked = store.revoke("peer-alpha-001")
         assert revoked is not None and revoked.revoked is True
+        assert store.revoke("missing-peer") is None
+        assert store.list_active_endpoint_ids() == []
+        fetched_revoked = store.get("peer-alpha-001")
+        assert fetched_revoked is not None and fetched_revoked.revoked is True
 
         # Revoked devices cannot have last_seen updated until re-paired.
         assert store.touch_last_seen("peer-alpha-001", now=1300) is False
@@ -99,3 +101,28 @@ def test_paired_device_store_works_with_in_memory_document_store() -> None:
     assert store.status().kind == "memory"
     assert store.list_active_endpoint_ids() == ["peer-mem-1"]
     store.close()
+
+
+def test_paired_device_store_does_not_mutate_memory_if_flush_fails(tmp_path: Path) -> None:
+    doc_store = FileDocumentStore(
+        "settings.paired_devices",
+        tmp_path / "paired_devices.yaml",
+        PydanticYamlCodec(PairedDevicesDocument),
+    )
+    store = YamlPairedDeviceStore(doc_store)
+    store.register_or_update("peer-safe-1", "Phone Safe", now=500)
+
+    def _boom(_doc: PairedDevicesDocument) -> str:
+        raise OSError("disk full")
+
+    doc_store.save = _boom  # type: ignore[method-assign]
+    try:
+        try:
+            store.revoke("peer-safe-1")
+            raise AssertionError("expected OSError")
+        except OSError:
+            pass
+        assert store.get("peer-safe-1") is not None
+        assert store.get("peer-safe-1").revoked is False
+    finally:
+        store.close()
