@@ -9,7 +9,6 @@ use std::{
 #[cfg(desktop)]
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-#[cfg(desktop)]
 mod atomic_file;
 #[cfg(desktop)]
 mod autostart;
@@ -25,6 +24,7 @@ mod desktop_files;
 mod frontend_protocol;
 #[cfg(desktop)]
 mod paths;
+pub mod p2p;
 #[cfg(desktop)]
 mod process_guard;
 #[cfg(desktop)]
