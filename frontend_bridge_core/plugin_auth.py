@@ -280,6 +280,8 @@ def is_sensitive_master_only_read(path: str) -> bool:
         or normalized.startswith("/data/config/")
         or normalized == "/api/agent"
         or normalized.startswith("/api/agent/")
+        or normalized == "/api/remote"
+        or normalized.startswith("/api/remote/")
     )
 
 
