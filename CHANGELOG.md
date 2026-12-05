@@ -2,6 +2,20 @@
 
 本文档记录 Shinsekai 的主要用户可见变更。完整提交记录请参阅对应版本的 GitHub Compare 页面。
 
+## [2.8.0] - 2026-12-05
+
+本版本汇总自 `v2.7.0` 以来的更新。
+
+- 新增多平台 Portable 绿色整合包流水线（`windows-x64` / `windows-arm64` / `macos-arm64` / `linux-x64` / `linux-arm64`），预置独立 Python 运行时、**Qwen3-TTS 0.6B GGUF** 本地语音克隆（`auto` 语种自适应）、**Sherpa-ONNX** 默认双阶段流式语音识别、**Qwen3-VL-2B GGUF + RapidOCR** 与 Pi Agent。
+- 新增 **Fish Audio S2 Pro** TTS 适配器（支持云端与本地 `llama.cpp` GGUF 后端）、内联语气标签与声音指令能力，以及角色多音色/情绪语音参考管理与行内音色切换。
+- 新增 **Android arm64** Tauri + Chaquopy 内嵌 Python 构建工作流与无 NumPy 轻量移动端运行时，以及基于 **Iroh P2P** 的跨网加密手机远程配对、设备管理与断线重连伴聊体系。
+- 新增 **小说剧场（Novel Theater）** 模式与共享文档子系统（含 PDF 章节分块与资源回收）、统一可插拔对话格式（`json_v1`、`xml_v1`、内置 **Ren'Py DSL** `renpy_v1`），以及 **离线可游玩视觉小说（HTML / CSS / JS）导出**。
+- 新增 **VRM 3D 形象**（含 VRMA 动作队列播放与预设删除保护）、**聊天舞台样式工坊**（取色器与 AI 主题设计器）、可组合舞台插槽层与全屏 VN 对话框自适应，以及持久化环境音（Ambience）与素材级去重。
+- 新增 OpenAI / Gemini / 硅基流动 / 豆包 / MiniMax **云端文生图适配器（Cloud T2I）**；重构 5 步新手引导、Material 3 全端界面与原生文件选择器；编辑器支持防抖自动保存与角色重命名同步替换，聊天模板支持提示词预设，插件生态新增 `SessionBehavior` / 工作区与舞台扩展钩子并升级 `mcp 2.x` `streamable_http_client`。
+- 落地统一 `data/shinsekai.db` 存储引擎与 `StorageHub` 生命周期管理（含自动迁移），完成内置 YAML Prompt 与全栈简中 / EN / JA 三语国际化改造，并将项目许可更新为 PolyForm Strict 1.0.0 附带附加条款。
+
+完整更新说明、默认行为与升级提示见 [2.8.0 Release notes](docs/releases/2.8.0.md)。
+
 ## [2.7.0] - 2026-11-17
 
 本版本汇总自 `v2.6.0` 以来的更新。
@@ -108,6 +122,7 @@
 - Git hooks 迁移到 Husky，并扩充聊天、记忆、插件、模板、下载和安全路径的自动化测试。
 - 同步桌面端、前端和运行时清单版本至 `2.3.1`。
 
+[2.8.0]: https://github.com/RachelForster/Shinsekai/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/RachelForster/Shinsekai/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/RachelForster/Shinsekai/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/RachelForster/Shinsekai/compare/v2.5.0...v2.5.1
