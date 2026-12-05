@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, FolderSearch, Save, Sparkles, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleHelp, FolderSearch, Save, Sparkles, Trash2, Upload } from "lucide-react";
 
 import { baseName } from "../../shared/assets/assetText";
 import { useI18n } from "../../shared/i18n";
@@ -90,6 +90,18 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
           <span className="character-voice-refs__count">
             {t("character.voiceRefs.count", { count: ctrl.voiceReferences.length })}
           </span>
+          <span className="field-row__tooltip">
+            <span aria-describedby="voice-refs-usage-tooltip" className="field-row__tooltip-trigger" tabIndex={0}>
+              <CircleHelp aria-hidden className="field-row__tooltip-icon" />
+            </span>
+            <span className="field-row__tooltip-bubble" id="voice-refs-usage-tooltip" role="tooltip">
+              {t("character.voiceRefs.usageHint", {
+                exampleTag: "{happy}",
+                resetSyntax: "{}",
+                tagSyntax: "{trigger_tag}",
+              })}
+            </span>
+          </span>
           {ctrl.voiceReferences.length > 0 ? (
             <Button
               aria-expanded={!collapsed}
@@ -142,16 +154,6 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
           </AsyncButton>
         </div>
       </div>
-
-      {!collapsed ? (
-        <p className="character-voice-refs__hint">
-          {t("character.voiceRefs.usageHint", {
-            exampleTag: "{happy}",
-            resetSyntax: "{}",
-            tagSyntax: "{trigger_tag}",
-          })}
-        </p>
-      ) : null}
 
       {readOnly ? (
         <p className="character-voice-section__locked-note">{t("character.voiceRefs.kaggleLockedNote")}</p>
@@ -259,12 +261,7 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
           </div>
         )
       ) : (
-        <div className="character-voice-refs__empty">
-          <strong className="character-voice-refs__empty-title">{t("character.voiceRefs.emptyTitle")}</strong>
-          <span className="character-voice-refs__empty-body">
-            {t("character.voiceRefs.emptyBody", { tagSyntax: "{tag}" })}
-          </span>
-        </div>
+        <div className="character-voice-refs__empty">{t("character.voiceRefs.emptyTitle")}</div>
       )}
 
       <PathPickerDialog

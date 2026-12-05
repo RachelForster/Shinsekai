@@ -31,16 +31,11 @@
   color: var(--color-text-muted);
 }
 
-.character-voice-refs__hint,
 .character-voice-refs__unsaved-note {
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
+  color: var(--color-warning, var(--color-text-muted));
   font-size: 12px;
   line-height: 1.4;
-}
-
-.character-voice-refs__unsaved-note {
-  color: var(--color-warning, var(--color-text-muted));
 }
 
 .character-voice-refs__task {
@@ -64,23 +59,10 @@
 /* ── Compact empty state ── */
 
 .character-voice-refs__empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px var(--space-3);
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface-raised);
-}
-
-.character-voice-refs__empty-title {
-  flex: 0 0 auto;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.character-voice-refs__empty-body {
   color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.4;

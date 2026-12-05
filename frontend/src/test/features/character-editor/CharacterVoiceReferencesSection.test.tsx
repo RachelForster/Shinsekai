@@ -231,8 +231,8 @@ describe("CharacterVoiceReferencesSection", () => {
     const ctx = makeCtx(emptyChar);
     renderSection(ctx);
 
-    expect(screen.getByText(/Prefix a sentence with \{trigger_tag\}/)).toBeInTheDocument();
-    expect(screen.getByText("No multi-tone voice references yet")).toBeInTheDocument();
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/Use \{trigger_tag\}/);
+    expect(screen.getByText("No voice references")).toBeInTheDocument();
 
     // Upload flow
     fireEvent.click(screen.getAllByRole("button", { name: "Upload audio" })[0]);
@@ -328,9 +328,9 @@ describe("CharacterVoiceReferencesSection", () => {
     expect(screen.getAllByText('Duplicate trigger tag "happy".')).toHaveLength(2);
 
     fireEvent.change(tagInputs[1], { target: { value: "gentle" } });
-    const emotionInputs = screen.getAllByPlaceholderText("e.g. happy, gentle, sorrowful");
+    const emotionInputs = screen.getAllByPlaceholderText("happy, gentle");
     fireEvent.change(emotionInputs[1], { target: { value: "gentle" } });
-    const textInputs = screen.getAllByPlaceholderText("Spoken transcript matching the reference audio");
+    const textInputs = screen.getAllByPlaceholderText("Reference transcript");
     fireEvent.change(textInputs[1], { target: { value: "Good night." } });
     const langSelects = screen.getAllByLabelText("Language");
     fireEvent.change(langSelects[1], { target: { value: "en" } });
