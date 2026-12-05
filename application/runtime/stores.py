@@ -37,6 +37,7 @@ from core.storage.file_store import FileDocumentStore
 from core.storage.hub import StorageHub
 from core.storage.layout import StorageLayout
 from core.storage.migrations import LegacyDataMigrator, MAIN_DB_MIGRATIONS
+from core.storage.prefix_relocation_journal import recover_pending_prefix_relocations
 from core.storage.sqlite_engine import SqliteEngine
 from core.storage.stores import (
     SqliteBackgroundCatalog,
@@ -149,6 +150,13 @@ class AppStoresConfigBackend:
 
     def put_character(self, character: Character) -> None:
         self._stores.characters.put(character.id, character)
+
+    def put_characters(self, characters: Sequence[Character]) -> None:
+        if not characters:
+            return
+        with self._stores.main_db.atomic():
+            for character in characters:
+                self._stores.characters.put(character.id, character)
 
     def delete_character(self, char_id: str) -> bool:
         return bool(self._stores.characters.delete(char_id))
@@ -279,6 +287,17 @@ def build_app_stores(
 
     try:
         hub.migrate_all()
+        recover_pending_prefix_relocations(
+            layout.state_dir,
+            allowed_roots={
+                "sprite": layout.media_dir("sprite"),
+                "speech": layout.media_dir("speech"),
+                "models": layout.media_dir("models"),
+            },
+            get_character_prefix=lambda char_id: getattr(
+                characters.get(char_id), "sprite_prefix", None
+            ),
+        )
     except BaseException:
         hub.close_all()
         raise
