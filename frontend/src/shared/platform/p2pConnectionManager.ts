@@ -1,14 +1,13 @@
 import { parseP2pCommandError, scanNativeQrCode, type P2pMobileConnectionStatus } from "../desktop/p2pApi";
 import {
-  BACKOFF_SCHEDULE_MS,
   BACKGROUND_PAUSE_AFTER_MS,
   DEFAULT_P2P_MANAGER_DEPS,
-  MAX_FAST_RETRIES,
   P2P_ERROR_CODE_I18N,
-  PEER_OFFLINE_PROBE_MS,
   bindP2pWindowListeners,
   buildRelayOverrideParams,
+  computeP2pRetryTiming,
   defaultDeviceLabel,
+  isPersistedRevokedConfig,
   mapP2pErrorI18nKey,
   parsePairingUriMeta,
   type P2pConnectionSnapshot,
@@ -40,16 +39,17 @@ export class P2pConnectionManager {
   constructor(deps: Partial<P2pManagerDeps> = {}) {
     this.deps = { ...DEFAULT_P2P_MANAGER_DEPS, ...deps };
     const cfg = this.deps.getConfig();
+    const isRevoked = isPersistedRevokedConfig(cfg);
     this.snapshot = {
-      state: "idle",
+      state: isRevoked ? "auth_revoked" : "idle",
       pathType: "unknown",
       rttMs: null,
       pcEndpointId: cfg.pcEndpointId ?? "",
       pcName: cfg.pcName ?? "",
       relayUrl: cfg.relayUrl ?? "",
       localBaseUrl: "",
-      errorCode: null,
-      errorI18nKey: null,
+      errorCode: isRevoked ? "DEVICE_REVOKED" : null,
+      errorI18nKey: isRevoked ? "remoteP2p.error.deviceRevoked" : null,
       errorMessage: null,
       retryAttempt: 0,
       nextRetryAt: null,
@@ -109,13 +109,18 @@ export class P2pConnectionManager {
     }
 
     const cfg = this.deps.getConfig();
+    if (isPersistedRevokedConfig(cfg)) {
+      this.handleDeviceRevoked("DEVICE_REVOKED", this.snapshot.errorMessage);
+      return;
+    }
     if (
       this.deps.getTarget() === "mobile" &&
       cfg.mode === "remote-pc" &&
       cfg.transportType === "iroh" &&
       Boolean(cfg.pcEndpointId?.trim()) &&
       cfg.autoConnect !== false &&
-      !cfg.userDisconnected
+      !cfg.userDisconnected &&
+      !cfg.revoked
     ) {
       void this.connectNow();
     }
@@ -172,14 +177,17 @@ export class P2pConnectionManager {
         lanHint: meta.lanHint ?? "",
         autoConnect: true,
         userDisconnected: false,
+        revoked: false,
       });
       return this.applyConnectedStatus(status);
     } catch (error) {
       const parsed = parseP2pCommandError(error);
       const code = parsed.errorCode ?? "PAIR_CODE_INVALID";
-      const revoked = code === "DEVICE_REVOKED";
+      if (code === "DEVICE_REVOKED") {
+        return this.handleDeviceRevoked(code, parsed.message);
+      }
       return this.emitSnapshot({
-        state: revoked ? "auth_revoked" : "idle",
+        state: "idle",
         errorCode: code,
         errorI18nKey: mapP2pErrorI18nKey(code),
         errorMessage: parsed.message,
@@ -241,6 +249,7 @@ export class P2pConnectionManager {
       relayUrl: "",
       lanHint: "",
       userDisconnected: false,
+      revoked: false,
     });
     this.deps.resetPlatform();
     return this.emitSnapshot({
@@ -300,16 +309,7 @@ export class P2pConnectionManager {
       const parsed = parseP2pCommandError(error);
       const code = parsed.errorCode ?? "PEER_OFFLINE";
       if (code === "DEVICE_REVOKED") {
-        this.clearTimers();
-        this.deps.clearActiveEndpoint();
-        return this.emitSnapshot({
-          state: "auth_revoked",
-          localBaseUrl: "",
-          errorCode: code,
-          errorI18nKey: mapP2pErrorI18nKey(code),
-          errorMessage: parsed.message,
-          nextRetryAt: null,
-        });
+        return this.handleDeviceRevoked(code, parsed.message);
       }
       return this.scheduleReconnect(code, parsed.message);
     }
@@ -352,21 +352,7 @@ export class P2pConnectionManager {
       return;
     }
     if (status.state === "auth_revoked" || status.errorCode === "DEVICE_REVOKED") {
-      this.clearTimers();
-      const hadActive = Boolean(this.deps.getActiveEndpoint());
-      this.deps.clearActiveEndpoint();
-      if (hadActive) {
-        this.deps.resetPlatform();
-      }
-      this.emitSnapshot({
-        state: "auth_revoked",
-        localBaseUrl: "",
-        rttMs: null,
-        errorCode: status.errorCode ?? "DEVICE_REVOKED",
-        errorI18nKey: "remoteP2p.error.deviceRevoked",
-        errorMessage: status.errorMessage,
-        nextRetryAt: null,
-      });
+      this.handleDeviceRevoked(status.errorCode ?? "DEVICE_REVOKED", status.errorMessage);
       return;
     }
     if (status.state === "disconnected") {
@@ -380,12 +366,13 @@ export class P2pConnectionManager {
         cfg.mode === "remote-pc" &&
         cfg.transportType === "iroh" &&
         cfg.autoConnect !== false &&
-        !cfg.userDisconnected
+        !cfg.userDisconnected &&
+        !cfg.revoked
       ) {
         void this.scheduleReconnect(status.errorCode ?? "PEER_OFFLINE", status.errorMessage);
       } else {
         this.emitSnapshot({
-          state: "idle",
+          state: cfg.revoked ? "auth_revoked" : "idle",
           localBaseUrl: "",
           rttMs: null,
           errorCode: status.errorCode,
@@ -400,11 +387,31 @@ export class P2pConnectionManager {
     }
   }
 
+  private handleDeviceRevoked(errorCode: string, errorMessage: string | null): P2pConnectionSnapshot {
+    this.clearTimers();
+    this.pausedByBackground = false;
+    const hadActive = Boolean(this.deps.getActiveEndpoint());
+    this.deps.clearActiveEndpoint();
+    this.deps.saveConfig({ autoConnect: false, revoked: true });
+    if (hadActive) {
+      this.deps.resetPlatform();
+    }
+    return this.emitSnapshot({
+      state: "auth_revoked",
+      localBaseUrl: "",
+      rttMs: null,
+      errorCode,
+      errorI18nKey: mapP2pErrorI18nKey(errorCode) ?? "remoteP2p.error.deviceRevoked",
+      errorMessage,
+      nextRetryAt: null,
+    });
+  }
+
   private scheduleReconnect(errorCode: string, errorMessage: string | null): P2pConnectionSnapshot {
     const cfg = this.deps.getConfig();
-    if (cfg.userDisconnected || cfg.autoConnect === false || cfg.mode !== "remote-pc") {
+    if (cfg.userDisconnected || cfg.revoked || cfg.autoConnect === false || cfg.mode !== "remote-pc") {
       return this.emitSnapshot({
-        state: "idle",
+        state: cfg.revoked ? "auth_revoked" : "idle",
         localBaseUrl: "",
         errorCode,
         errorI18nKey: mapP2pErrorI18nKey(errorCode),
@@ -413,14 +420,11 @@ export class P2pConnectionManager {
       });
     }
 
-    const attempt = this.snapshot.retryAttempt + 1;
-    const isOfflineMode = attempt > MAX_FAST_RETRIES;
-    const baseDelay = isOfflineMode
-      ? PEER_OFFLINE_PROBE_MS
-      : BACKOFF_SCHEDULE_MS[Math.min(attempt - 1, BACKOFF_SCHEDULE_MS.length - 1)];
-    const jitterFactor = isOfflineMode ? 1 : 0.75 + this.deps.random() * 0.5;
-    const delayMs = Math.max(250, Math.round(baseDelay * jitterFactor));
-    const nextRetryAt = this.deps.now() + delayMs;
+    const { attempt, isOfflineMode, delayMs, nextRetryAt } = computeP2pRetryTiming(
+      this.snapshot.retryAttempt,
+      this.deps.now(),
+      this.deps.random(),
+    );
 
     this.clearRetryTimer();
     this.retryTimer = globalThis.setTimeout(() => {

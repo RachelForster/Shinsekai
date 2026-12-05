@@ -7,6 +7,8 @@ import { getActiveRemoteEndpoint } from "../runtimeTarget";
 import type { StorySuggestion } from "../storyEditorTypes";
 import {
   bindChatCommandQueueTransport,
+  isActiveP2pTransport,
+  isQueueableChatCommand,
   isTransientP2pCommandError,
   normalizeChatWebSocketUrl,
   sharedChatCommandQueue,
@@ -70,12 +72,14 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
   bindChatCommandQueueTransport({
     reconcileSnapshot: async () => {
       latestSnapshot = await requestJson<ChatSnapshot>(chatSnapshotPath(false));
+      return latestSnapshot;
     },
     sendCommand: async (queued) => {
       latestSnapshot = await requestJson<ChatCommandResult>("/api/chat/command", {
         body: JSON.stringify(queued),
         method: "POST",
       });
+      return latestSnapshot;
     },
   });
 
@@ -106,20 +110,16 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         });
       } catch (error) {
         if (
-          isRealtimeChatCommand(payload) &&
-          isTransientP2pCommandError(error, p2pConnectionManager.getSnapshot().state)
+          isQueueableChatCommand(payload) &&
+          latestSnapshot?.sessionId &&
+          isTransientP2pCommandError(error, p2pConnectionManager.getSnapshot().state, isActiveP2pTransport())
         ) {
-          sharedChatCommandQueue.enqueue(payload);
-          return {
-            ...(latestSnapshot ?? {
-              dialogText: "",
-              inputDraft: "",
-              options: [],
-              sprites: [],
-              status: "listening",
-            }),
-            queued: true,
-          };
+          sharedChatCommandQueue.enqueue(payload, {
+            sessionId: latestSnapshot.sessionId,
+            baseEventSeq: latestSnapshot.eventSeq,
+            baseStoryRevision: latestSnapshot.story?.revision,
+          });
+          return { ...latestSnapshot, queued: true };
         }
         throw error;
       }
@@ -362,6 +362,18 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
             const parsed = JSON.parse(String(message.data ?? ""));
             if (!parsed || typeof parsed !== "object" || typeof parsed.type !== "string") {
               return;
+            }
+            if (parsed.type === "cmd.ack" && typeof parsed.cmdId === "string" && parsed.ok !== false) {
+              sharedChatCommandQueue.markConfirmed(parsed.cmdId);
+            }
+            if (parsed.type === "snapshot" && parsed.snapshot && typeof parsed.snapshot === "object") {
+              latestSnapshot = parsed.snapshot as ChatSnapshot;
+            } else if (
+              latestSnapshot &&
+              typeof parsed.seq === "number" &&
+              parsed.seq > (latestSnapshot.eventSeq ?? 0)
+            ) {
+              latestSnapshot = { ...latestSnapshot, eventSeq: parsed.seq };
             }
             if (typeof parsed.seq === "number") {
               if (lastEventSeq > 0 && parsed.seq > lastEventSeq + 1) {

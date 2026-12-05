@@ -18,6 +18,7 @@ import {
   getRuntimeTarget,
   saveRemoteBridgeConfig,
   setActiveRemoteEndpoint,
+  type RemoteBridgeConfig,
 } from "./runtimeTarget";
 
 export type P2pConnectionState =
@@ -195,5 +196,37 @@ export function bindP2pWindowListeners(
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", handleVisibility);
     }
+  };
+}
+
+export function isPersistedRevokedConfig(cfg: RemoteBridgeConfig): boolean {
+  return (
+    Boolean(cfg.revoked) &&
+    cfg.mode === "remote-pc" &&
+    cfg.transportType === "iroh" &&
+    Boolean(cfg.pcEndpointId?.trim())
+  );
+}
+
+export interface P2pRetryTiming {
+  attempt: number;
+  isOfflineMode: boolean;
+  delayMs: number;
+  nextRetryAt: number;
+}
+
+export function computeP2pRetryTiming(previousAttempt: number, nowMs: number, randomValue: number): P2pRetryTiming {
+  const attempt = previousAttempt + 1;
+  const isOfflineMode = attempt > MAX_FAST_RETRIES;
+  const baseDelay = isOfflineMode
+    ? PEER_OFFLINE_PROBE_MS
+    : BACKOFF_SCHEDULE_MS[Math.min(attempt - 1, BACKOFF_SCHEDULE_MS.length - 1)];
+  const jitterFactor = isOfflineMode ? 1 : 0.75 + randomValue * 0.5;
+  const delayMs = Math.max(250, Math.round(baseDelay * jitterFactor));
+  return {
+    attempt,
+    isOfflineMode,
+    delayMs,
+    nextRetryAt: nowMs + delayMs,
   };
 }

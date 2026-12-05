@@ -63,17 +63,17 @@ export function useChatStageCommands({
         if (!snapshot.queued && command.type !== "copy-history" && !commandAppliedByEventStream) {
           dispatch({ snapshot, type: "hydrate", receivedAt: performance.now() });
         }
-        if (command.type === "copy-history") {
+        if (!snapshot.queued && command.type === "copy-history") {
           showToast({ kind: "success", title: t("chat.toast.historyCopied") });
         }
-        if (command.type === "open-history") {
+        if (!snapshot.queued && command.type === "open-history") {
           showToast({
             kind: "success",
             message: snapshot.openedPath || snapshot.historyPath,
             title: t("chat.toast.historyOpened"),
           });
         }
-        if (command.type === "clear-history") {
+        if (!snapshot.queued && command.type === "clear-history") {
           setConfirmClearHistory(false);
           showToast({ kind: "success", title: t("chat.toast.historyCleared") });
         }

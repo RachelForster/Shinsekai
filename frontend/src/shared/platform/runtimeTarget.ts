@@ -17,6 +17,7 @@ export interface RemoteBridgeConfig {
   lanHint?: string;
   autoConnect?: boolean;
   userDisconnected?: boolean;
+  revoked?: boolean;
 }
 
 export interface ActiveRemoteEndpoint {
@@ -42,6 +43,7 @@ const DEFAULT_REMOTE_BRIDGE_CONFIG: RemoteBridgeConfig = {
   lanHint: "",
   autoConnect: true,
   userDisconnected: false,
+  revoked: false,
 };
 
 let activeRemoteEndpoint: ActiveRemoteEndpoint | null = null;
@@ -150,6 +152,7 @@ export function getRemoteBridgeConfig(): RemoteBridgeConfig {
       lanHint: strOrEmpty(parsed.lanHint),
       autoConnect: parsed.autoConnect !== false,
       userDisconnected: Boolean(parsed.userDisconnected),
+      revoked: Boolean(parsed.revoked),
     };
   } catch {
     return { ...DEFAULT_REMOTE_BRIDGE_CONFIG };
@@ -176,6 +179,7 @@ export function saveRemoteBridgeConfig(patch: Partial<RemoteBridgeConfig>): Remo
     lanHint: patch.lanHint !== undefined ? patch.lanHint.trim() : current.lanHint,
     autoConnect: patch.autoConnect ?? current.autoConnect ?? true,
     userDisconnected: patch.userDisconnected ?? current.userDisconnected ?? false,
+    revoked: patch.revoked ?? current.revoked ?? false,
   };
   if (typeof window !== "undefined") {
     try {

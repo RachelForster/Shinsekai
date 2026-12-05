@@ -274,7 +274,48 @@ describe("P2pConnectionManager", () => {
     expect(mgr.getSnapshot().state).toBe("auth_revoked");
     expect(mgr.getSnapshot().errorI18nKey).toBe("remoteP2p.error.deviceRevoked");
     expect(harness.getActiveEndpoint()).toBeNull();
+    expect(harness.getConfig().revoked).toBe(true);
+    expect(harness.getConfig().autoConnect).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+    mgr.dispose();
+
+    // Restarting with persisted config must stay auth_revoked and avoid reconnecting until re-paired.
+    harness.connectMobile.mockClear();
+    const restarted = new P2pConnectionManager(harness.deps);
+    await restarted.initAutoConnect();
+    expect(restarted.getSnapshot().state).toBe("auth_revoked");
+    expect(harness.connectMobile).not.toHaveBeenCalled();
+
+    harness.pairMobile.mockResolvedValueOnce({
+      state: "connected",
+      pathType: "direct",
+      rttMs: 8,
+      localBaseUrl: "http://127.0.0.1:50009",
+      localToken: "new-tok",
+      pcEndpointId: "pc-endpoint-002",
+      pcName: "Studio PC",
+      relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+      errorCode: null,
+      errorMessage: null,
+    });
+    const rePaired = await restarted.pairWithUri(
+      "shinsekai://pair?v=1&eid=pc-endpoint-002&relay=https%3A%2F%2Fwww.dreemurr.com.cn%2Fshinsekai%2Fservice%2F&code=12345678&exp=1999999999",
+    );
+    expect(rePaired.state).toBe("connected");
+    expect(harness.getConfig().revoked).toBe(false);
+    expect(harness.getConfig().autoConnect).toBe(true);
+    restarted.dispose();
+  });
+
+  it("persists revocation when connectNow rejects with DEVICE_REVOKED", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    harness.connectMobile.mockRejectedValue("[DEVICE_REVOKED] Not authorized");
+    const mgr = new P2pConnectionManager(harness.deps);
+
+    const snap = await mgr.connectNow();
+    expect(snap.state).toBe("auth_revoked");
+    expect(harness.getConfig().revoked).toBe(true);
+    expect(harness.getConfig().autoConnect).toBe(false);
     mgr.dispose();
   });
 
