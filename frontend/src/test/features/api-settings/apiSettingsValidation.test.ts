@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+
+import type { ApiConfig } from "../../../entities/config/types";
+import { apiSchemaWithAdapterOptions } from "../../../features/api-settings/apiSettingsUtils";
+import { validateAndBuildApiSettingsPayload } from "../../../features/api-settings/controllers/apiSettingsValidation";
+import { translateMessage, type MessageKey, type MessageValues } from "../../../shared/i18n";
+import { sampleConfig } from "../../../shared/platform/sampleData";
+
+const t = (key: MessageKey, values?: MessageValues) => translateMessage("en", key, values);
+
+function validBaseDraft(overrides: Partial<ApiConfig> = {}): ApiConfig {
+  return {
+    ...structuredClone(sampleConfig.api_config),
+    llm_model: { Deepseek: "deepseek-chat" },
+    tts_provider: "none",
+    ...overrides,
+  };
+}
+
+function validate(draft: ApiConfig) {
+  return validateAndBuildApiSettingsPayload({
+    apiSchema: apiSchemaWithAdapterOptions(sampleConfig.adapter_catalog, draft, t),
+    draft,
+    systemDraft: structuredClone(sampleConfig.system_config),
+    t,
+  });
+}
+
+describe("validateAndBuildApiSettingsPayload cloud T2I validation", () => {
+  it("blocks saving cloud T2I without an explicit or reusable LLM API key", () => {
+    const draft = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      t2i_extra_configs: { openai: { api_key: "", reuse_llm_key: true } },
+      t2i_provider: "openai",
+    });
+
+    const result = validate(draft);
+    expect(result.payload).toBeUndefined();
+    expect(result.errorMessage).toBe(t("api.t2i.cloud.required"));
+  });
+
+  it("allows saving cloud T2I when reusing a matching LLM API key or providing an explicit key", () => {
+    const reused = validBaseDraft({
+      llm_api_key: { ChatGPT: "sk-openai-shared", Deepseek: "sk-deepseek" },
+      t2i_extra_configs: { openai: { api_key: "", reuse_llm_key: true } },
+      t2i_provider: "openai",
+    });
+    expect(validate(reused).payload?.api.t2i_provider).toBe("openai");
+
+    const explicit = validBaseDraft({
+      llm_api_key: { ChatGPT: "sk-openai-shared", Deepseek: "sk-deepseek" },
+      t2i_extra_configs: {
+        minimax: { api_key: "sk-minimax-explicit", base_url: "https://api.minimaxi.com/v1" },
+      },
+      t2i_provider: "minimax",
+    });
+    expect(validate(explicit).payload?.api.t2i_provider).toBe("minimax");
+  });
+
+  it("blocks saving cloud T2I when base_url is malformed or contains quotes", () => {
+    const quotedUrl = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      t2i_extra_configs: {
+        minimax: { api_key: "sk-minimax", base_url: '"https://api.minimaxi.com/v1"' },
+      },
+      t2i_provider: "minimax",
+    });
+    expect(validate(quotedUrl).errorMessage).toBe(t("api.t2i.cloud.invalidBaseUrl"));
+
+    const nonHttpUrl = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      t2i_extra_configs: {
+        siliconflow: { api_key: "sk-sf", base_url: "ftp://api.siliconflow.cn/v1" },
+      },
+      t2i_provider: "siliconflow",
+    });
+    expect(validate(nonHttpUrl).errorMessage).toBe(t("api.t2i.cloud.invalidBaseUrl"));
+  });
+});

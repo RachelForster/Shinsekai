@@ -19,10 +19,23 @@ _TTS_LABEL_PREFS: tuple[tuple[str, str], ...] = (
     ("index-tts", "IndexTTS"),
     ("cosyvoice", "CosyVoice"),
 )
-_PREFERRED_T2I_KEYS_LOWER: tuple[str, ...] = ("comfyui", "stable diffusion")
+_PREFERRED_T2I_KEYS_LOWER: tuple[str, ...] = (
+    "comfyui",
+    "stable diffusion",
+    "openai",
+    "gemini",
+    "siliconflow",
+    "doubao",
+    "minimax",
+)
 _FIXED_T2I_LABELS: dict[str, str] = {
     "comfyui": "ComfyUI",
     "stable diffusion": "Stable Diffusion",
+    "openai": "OpenAI (Compatible)",
+    "gemini": "Google Gemini",
+    "siliconflow": "SiliconFlow",
+    "doubao": "Doubao Seedream",
+    "minimax": "MiniMax Image",
 }
 _ASR_FALLBACK_LABELS: dict[str, str] = {
     "faster_whisper": "faster-whisper",

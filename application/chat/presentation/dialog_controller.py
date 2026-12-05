@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import html
+import math
 import re
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, MutableSequence
 
 from application.chat.history.state import (
@@ -13,8 +14,28 @@ from application.chat.history.state import (
     serialize_chat_history_entries,
 )
 from core.messaging.dialog_tokens import NARR_ALIASES, normalize_character_name
+from sdk.logging.redaction import redact_text
 
 from .formatting import _format_dialog_html
+
+
+def _sanitize_dialog_params(raw: Mapping[str, Any] | None) -> dict[str, str | int | float | bool]:
+    if not isinstance(raw, Mapping):
+        return {}
+    safe: dict[str, str | int | float | bool] = {}
+    for key, value in raw.items():
+        clean_key = str(key or "").strip()[:120]
+        if not clean_key:
+            continue
+        if isinstance(value, str):
+            safe[clean_key] = redact_text(value)[:1000]
+        elif isinstance(value, bool):
+            safe[clean_key] = value
+        elif isinstance(value, int):
+            safe[clean_key] = value
+        elif isinstance(value, float) and math.isfinite(value):
+            safe[clean_key] = value
+    return safe
 
 
 class StageDialogController:
@@ -97,6 +118,11 @@ class StageDialogController:
         dialog_id: str = "",
         *,
         animate: bool | None = None,
+        message_key: str = "",
+        message_params: Mapping[str, Any] | None = None,
+        error_code: str = "",
+        error_params: Mapping[str, Any] | None = None,
+        record_history: bool = True,
     ) -> None:
         if animate is None:
             self.apply_player_portrait_for_dialog(name, speech)
@@ -105,19 +131,31 @@ class StageDialogController:
             formatted = formatted.replace("<p ", f"<p data-dialog-id='{dialog_id}' ", 1)
         if re.fullmatch(r"[0-9a-f]{32}", voice_id):
             formatted = formatted.replace("<p ", f"<p data-voice-id='{voice_id}' ", 1)
-        if animate is None and (str(speech or "").strip() or str(name or "").strip()):
+        if animate is None and record_history and (str(speech or "").strip() or str(name or "").strip()):
             self._chat_history_getter().append(formatted)
-        self._emit(
-            {
-                "type": "dialog.end",
-                "speaker": name or "",
-                "color": color or "",
-                "isSystem": bool(is_system),
-                "fullHtml": formatted,
-                **({"animate": animate} if animate is not None else {}),
-            }
-        )
-        if animate is None:
+        payload: dict[str, Any] = {
+            "type": "dialog.end",
+            "speaker": name or "",
+            "color": color or "",
+            "isSystem": bool(is_system),
+            "fullHtml": formatted,
+        }
+        if animate is not None:
+            payload["animate"] = animate
+        clean_message_key = str(message_key or "").strip()
+        if clean_message_key:
+            payload["messageKey"] = clean_message_key
+            cleaned_msg_params = _sanitize_dialog_params(message_params)
+            if cleaned_msg_params:
+                payload["messageParams"] = cleaned_msg_params
+        clean_error_code = str(error_code or "").strip()
+        if clean_error_code:
+            payload["errorCode"] = clean_error_code
+            cleaned_err_params = _sanitize_dialog_params(error_params)
+            if cleaned_err_params:
+                payload["errorParams"] = cleaned_err_params
+        self._emit(payload)
+        if animate is None and record_history:
             self.sync_history_entries()
 
     def record_user_message(self, text: str) -> None:

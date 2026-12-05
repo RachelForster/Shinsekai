@@ -6,7 +6,9 @@ import time
 import uuid
 from typing import Any
 
+from sdk.exception.types import AppError
 from sdk.logging import get_logger, log_context
+from sdk.logging.redaction import redact_text
 
 from application.runtime.state import BridgeState
 
@@ -272,6 +274,21 @@ def _append_task_log(state: BridgeState, task_id: str, line: str, *, limit: int 
         task["updatedAt"] = _now_ms()
 
 
+def _safe_error_params(raw: Any) -> dict[str, str | int | float | bool]:
+    if not isinstance(raw, Mapping):
+        return {}
+    safe: dict[str, str | int | float | bool] = {}
+    for key, value in raw.items():
+        name = str(key or "").strip()
+        if not name:
+            continue
+        if isinstance(value, str):
+            safe[name] = redact_text(value)
+        elif isinstance(value, (bool, int, float)):
+            safe[name] = value
+    return safe
+
+
 def _run_background_task(state: BridgeState, task_id: str, worker: Any) -> None:
     with log_context(task_id=task_id):
         _run_background_task_with_context(state, task_id, worker)
@@ -321,23 +338,54 @@ def _run_background_task_with_context(state: BridgeState, task_id: str, worker: 
             extra={"event": "task.cancelled", "task_id": task_id, "task_kind": task_kind},
         )
     except Exception as exc:
-        logger.exception(
-            "Background task failed",
-            extra={
-                "event": "task.failed",
-                "task_id": task_id,
-                "task_kind": task_kind,
-                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
-            },
-        )
-        _update_task(
-            state,
-            task_id,
-            error=str(exc),
-            message=str(exc) or exc.__class__.__name__,
-            phase="failed",
-            status="failed",
-        )
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        error_code = str(getattr(exc, "error_code", "") or "").strip()
+        error_params = _safe_error_params(getattr(exc, "error_params", None))
+        if error_code:
+            logger.warning(
+                "Background task failed",
+                extra={
+                    "event": "task.failed",
+                    "task_id": task_id,
+                    "task_kind": task_kind,
+                    "error_code": error_code,
+                    "duration_ms": duration_ms,
+                },
+            )
+            safe_error = redact_text(str(exc))
+            failure_changes: dict[str, Any] = {
+                "error": safe_error,
+                "message": safe_error or exc.__class__.__name__,
+                "errorCode": error_code,
+                "messageKey": f"error.{error_code}",
+                "phase": "failed",
+                "status": "failed",
+            }
+            if error_params:
+                failure_changes["errorParams"] = error_params
+                failure_changes["messageParams"] = error_params
+            if isinstance(exc, AppError):
+                failure_changes["httpStatus"] = exc.http_status
+            _update_task(state, task_id, **failure_changes)
+        else:
+            logger.exception(
+                "Background task failed",
+                extra={
+                    "event": "task.failed",
+                    "task_id": task_id,
+                    "task_kind": task_kind,
+                    "duration_ms": duration_ms,
+                },
+            )
+            safe_error = redact_text(str(exc))
+            _update_task(
+                state,
+                task_id,
+                error=safe_error,
+                message=safe_error or exc.__class__.__name__,
+                phase="failed",
+                status="failed",
+            )
     finally:
         with state.task_lock:
             _task_threads_dict(state).pop(task_id, None)

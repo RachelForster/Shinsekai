@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Monitor, Settings2, Sparkles, Wand2, Wifi, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Cloud, Monitor, Settings2, Sparkles, Wand2, Wifi, type LucideIcon } from "lucide-react";
 
 import { testComfyuiConnection } from "../../entities/config/repository";
 import type { AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import type { SchemaErrorMap } from "../../entities/config/schema";
-import { useI18n } from "../../shared/i18n";
+import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
 import type { ComfyUIConnectionTestResult } from "../../shared/platform/types";
 import { AsyncButton, Button, ComfyUIConnectionGuide, FilePicker, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
-import { applyT2iSetupMode, hasAdapterSchema, inferT2iSetupMode, type T2iSetupMode } from "./apiSettingsUtils";
+import {
+  applyT2iSetupMode,
+  effectiveCloudT2iApiKey,
+  hasAdapterSchema,
+  inferT2iSetupMode,
+  isCloudT2iProvider,
+  splitCloudT2iSchema,
+  t2iInheritedLlmProvider,
+  type T2iSetupMode,
+} from "./apiSettingsUtils";
+import "./T2iSetupSection.css";
 
 interface T2iSetupSectionProps {
   disabled: boolean;
@@ -23,6 +33,7 @@ interface T2iSetupSectionProps {
 }
 
 const modeIcons = {
+  cloud: Cloud,
   custom: Settings2,
   local: Monitor,
   skip: CheckCircle2,
@@ -46,7 +57,9 @@ export function T2iSetupSection({
   const { t } = useI18n();
   const inferredMode = inferT2iSetupMode(draft);
   const [mode, setSelectedMode] = useState<T2iSetupMode>(inferredMode);
+  const prevInferredModeRef = useRef<T2iSetupMode>(inferredMode);
   const active = mode !== "skip";
+  const isCloud = isCloudT2iProvider(draft.t2i_provider);
   const isComfy = draft.t2i_provider.trim().toLowerCase() === "comfyui";
   const [checking, setChecking] = useState(false);
   const [connection, setConnection] = useState<ComfyUIConnectionTestResult | null>(null);
@@ -54,12 +67,38 @@ export function T2iSetupSection({
   const connectionRequest = useRef(0);
   const autoStart =
     typeof extraValues.auto_start === "boolean" ? extraValues.auto_start : Boolean(draft.t2i_work_path.trim());
-  const advancedSchema = Object.fromEntries(
+  const localAdvancedSchema = Object.fromEntries(
     Object.entries(extraSchema).filter(
       ([key]) => !isComfy || (key !== "auto_start" && (autoStart || key !== "startup_args")),
     ),
   );
-  const showAdvanced = active || hasAdapterSchema(advancedSchema);
+  const { primarySchema: cloudPrimarySchema, advancedSchema: cloudAdvancedSchema } = splitCloudT2iSchema(extraSchema);
+  const showAdvanced = isCloud
+    ? active && hasAdapterSchema(cloudAdvancedSchema)
+    : (active && isComfy) || hasAdapterSchema(localAdvancedSchema);
+
+  const cloudProviderOptions = providerOptions.filter((option) => isCloudT2iProvider(option.value));
+  const visibleProviderOptions =
+    mode === "cloud" && cloudProviderOptions.length > 0 ? cloudProviderOptions : providerOptions;
+
+  const inheritedLlmProvider = t2iInheritedLlmProvider(draft.t2i_provider);
+  const inheritedLlmDisplay = inheritedLlmProvider ? formatLlmProviderLabel(inheritedLlmProvider, t) : "";
+  const explicitCloudKey = typeof extraValues.api_key === "string" ? extraValues.api_key.trim() : "";
+  const reuseLlmKey = extraValues.reuse_llm_key !== false;
+  const effectiveCloudKey = isCloud
+    ? effectiveCloudT2iApiKey(
+        {
+          llm_api_key: draft.llm_api_key,
+          t2i_extra_configs: {
+            ...(draft.t2i_extra_configs ?? {}),
+            [draft.t2i_provider]: extraValues,
+          },
+        },
+        draft.t2i_provider,
+      )
+    : "";
+  const reusingLlm = Boolean(isCloud && !explicitCloudKey && reuseLlmKey && inheritedLlmProvider && effectiveCloudKey);
+  const missingCloudKey = Boolean(isCloud && !effectiveCloudKey);
 
   useEffect(() => {
     connectionRequest.current += 1;
@@ -70,6 +109,13 @@ export function T2iSetupSection({
       connectionRequest.current += 1;
     };
   }, [active, isComfy, draft.t2i_api_url]);
+
+  useEffect(() => {
+    if (prevInferredModeRef.current !== inferredMode) {
+      prevInferredModeRef.current = inferredMode;
+      setSelectedMode(inferredMode);
+    }
+  }, [inferredMode]);
 
   const checkConnection = async () => {
     const requestId = ++connectionRequest.current;
@@ -86,12 +132,6 @@ export function T2iSetupSection({
     }
   };
 
-  useEffect(() => {
-    if (inferredMode !== "skip" || mode === "skip") {
-      setSelectedMode(inferredMode);
-    }
-  }, [inferredMode, mode]);
-
   const setMode = (nextMode: T2iSetupMode) => {
     setSelectedMode(nextMode);
     onChange(applyT2iSetupMode(draft, nextMode));
@@ -99,6 +139,7 @@ export function T2iSetupSection({
 
   const modeChoices: Array<{ description: string; label: string; mode: T2iSetupMode }> = [
     { description: t("api.t2i.modeSkipHint"), label: t("api.t2i.modeSkip"), mode: "skip" },
+    { description: t("api.t2i.modeCloudHint"), label: t("api.t2i.modeCloud"), mode: "cloud" },
     { description: t("api.t2i.modeLocalHint"), label: t("api.t2i.modeLocal"), mode: "local" },
     { description: t("api.t2i.modeCustomHint"), label: t("api.t2i.modeCustom"), mode: "custom" },
   ];
@@ -137,6 +178,23 @@ export function T2iSetupSection({
       </div>
       {active ? (
         <>
+          {isCloud ? (
+            <div className="t2i-setup__connection" role="status">
+              {reusingLlm ? (
+                <p className="t2i-setup__cloud-status" data-status="ok">
+                  {t("api.t2i.cloud.reusingLlmKey", { provider: inheritedLlmDisplay })}
+                </p>
+              ) : null}
+              {missingCloudKey ? (
+                <p className="t2i-setup__cloud-status" data-status="warn">
+                  {inheritedLlmProvider
+                    ? t("api.t2i.cloud.needApiKeyWithLlm", { provider: inheritedLlmDisplay })
+                    : t("api.t2i.cloud.needApiKey")}
+                </p>
+              ) : null}
+              <p className="t2i-setup__hint">{t("api.t2i.cloud.staticOnlyHint")}</p>
+            </div>
+          ) : null}
           {isComfy ? (
             <div className="t2i-setup__connection">
               <Switch
@@ -163,7 +221,7 @@ export function T2iSetupSection({
                   onChange={(event) => onChange(patchT2i(draft, { t2i_provider: event.target.value }))}
                   value={draft.t2i_provider}
                 >
-                  {providerOptions.map((option) => (
+                  {visibleProviderOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -171,65 +229,69 @@ export function T2iSetupSection({
                 </Select>
               </span>
             </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("api.t2i.apiUrl")}</span>
-              <span className="field-row__control">
-                <div className="t2i-setup__url-control">
-                  <TextInput
-                    aria-label={t("api.t2i.apiUrl")}
-                    disabled={disabled}
-                    onChange={(event) => onChange(patchT2i(draft, { t2i_api_url: event.target.value }))}
-                    placeholder="http://127.0.0.1:8188"
-                    type="url"
-                    value={draft.t2i_api_url}
-                  />
-                  {isComfy ? (
-                    <AsyncButton
-                      disabled={disabled || !draft.t2i_api_url.trim()}
-                      icon={<Wifi aria-hidden className="button__icon" />}
-                      loading={checking}
-                      onClick={() => void checkConnection()}
-                      tooltip={t("api.t2i.connectionHint")}
-                    >
-                      {t(checking ? "api.t2i.testingConnection" : "api.t2i.testConnection")}
-                    </AsyncButton>
-                  ) : null}
-                </div>
-                {errors.t2i_api_url ? <span className="field-error">{errors.t2i_api_url}</span> : null}
-                {isComfy ? <span className="t2i-setup__hint">{t("api.t2i.apiUrlHint")}</span> : null}
-                {connection && isComfy ? (
-                  <div className="t2i-setup__connection-result" data-ok={connection.ok} role="status">
-                    <p>
-                      {t(`api.t2i.connection.${connection.code}`)}
-                      {connection.httpStatus ? ` (HTTP ${connection.httpStatus})` : ""}
-                      {connection.ok && connection.serverVersion ? ` (ComfyUI ${connection.serverVersion})` : ""}
-                    </p>
-                    {connection.ok ? <p className="t2i-setup__hint">{t("api.t2i.connectionScope")}</p> : null}
+            {!isCloud ? (
+              <label className="field-row">
+                <span className="field-row__label">{t(isComfy ? "api.t2i.apiUrl" : "api.t2i.genericApiUrl")}</span>
+                <span className="field-row__control">
+                  <div className="t2i-setup__url-control">
+                    <TextInput
+                      aria-label={t(isComfy ? "api.t2i.apiUrl" : "api.t2i.genericApiUrl")}
+                      disabled={disabled}
+                      onChange={(event) => onChange(patchT2i(draft, { t2i_api_url: event.target.value }))}
+                      placeholder={isComfy ? "http://127.0.0.1:8188" : "http://127.0.0.1:7860/sdapi/v1/txt2img"}
+                      type="url"
+                      value={draft.t2i_api_url}
+                    />
+                    {isComfy ? (
+                      <AsyncButton
+                        disabled={disabled || !draft.t2i_api_url.trim()}
+                        icon={<Wifi aria-hidden className="button__icon" />}
+                        loading={checking}
+                        onClick={() => void checkConnection()}
+                        tooltip={t("api.t2i.connectionHint")}
+                      >
+                        {t(checking ? "api.t2i.testingConnection" : "api.t2i.testConnection")}
+                      </AsyncButton>
+                    ) : null}
                   </div>
-                ) : null}
-                {connectionError && isComfy ? (
-                  <p className="field-error" role="alert">
-                    {t("api.t2i.connectionRequestFailed")}
-                  </p>
-                ) : null}
-              </span>
-            </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("api.t2i.workflow")}</span>
-              <span className="field-row__control">
-                <FilePicker
-                  aria-label={t("api.t2i.workflow")}
-                  acceptedExtensions={[".json"]}
-                  disabled={disabled}
-                  onChange={(event) => onChange(patchT2i(draft, { t2i_default_workflow_path: event.target.value }))}
-                  onPathChange={(path) => onChange(patchT2i(draft, { t2i_default_workflow_path: path }))}
-                  pickLabel={t("common.chooseFile")}
-                  pickerTitle={t("api.t2i.workflowPick")}
-                  value={draft.t2i_default_workflow_path}
-                />
-                {isComfy ? <span className="t2i-setup__hint">{t("api.t2i.workflowHint")}</span> : null}
-              </span>
-            </label>
+                  {errors.t2i_api_url ? <span className="field-error">{errors.t2i_api_url}</span> : null}
+                  {isComfy ? <span className="t2i-setup__hint">{t("api.t2i.apiUrlHint")}</span> : null}
+                  {connection && isComfy ? (
+                    <div className="t2i-setup__connection-result" data-ok={connection.ok} role="status">
+                      <p>
+                        {t(`api.t2i.connection.${connection.code}`)}
+                        {connection.httpStatus ? ` (HTTP ${connection.httpStatus})` : ""}
+                        {connection.ok && connection.serverVersion ? ` (ComfyUI ${connection.serverVersion})` : ""}
+                      </p>
+                      {connection.ok ? <p className="t2i-setup__hint">{t("api.t2i.connectionScope")}</p> : null}
+                    </div>
+                  ) : null}
+                  {connectionError && isComfy ? (
+                    <p className="field-error" role="alert">
+                      {t("api.t2i.connectionRequestFailed")}
+                    </p>
+                  ) : null}
+                </span>
+              </label>
+            ) : null}
+            {isComfy ? (
+              <label className="field-row">
+                <span className="field-row__label">{t("api.t2i.workflow")}</span>
+                <span className="field-row__control">
+                  <FilePicker
+                    aria-label={t("api.t2i.workflow")}
+                    acceptedExtensions={[".json"]}
+                    disabled={disabled}
+                    onChange={(event) => onChange(patchT2i(draft, { t2i_default_workflow_path: event.target.value }))}
+                    onPathChange={(path) => onChange(patchT2i(draft, { t2i_default_workflow_path: path }))}
+                    pickLabel={t("common.chooseFile")}
+                    pickerTitle={t("api.t2i.workflowPick")}
+                    value={draft.t2i_default_workflow_path}
+                  />
+                  <span className="t2i-setup__hint">{t("api.t2i.workflowHint")}</span>
+                </span>
+              </label>
+            ) : null}
             {isComfy && autoStart ? (
               <label className="field-row">
                 <span className="field-row__label">{t("api.t2i.comfyDir")}</span>
@@ -248,25 +310,35 @@ export function T2iSetupSection({
               </label>
             ) : null}
           </div>
-          <div className="t2i-setup__actions">
-            <Button
+          {isCloud && hasAdapterSchema(cloudPrimarySchema) ? (
+            <AdapterExtraForm
               disabled={disabled}
-              icon={<Wand2 aria-hidden className="button__icon" />}
-              onClick={() => onChange(applyT2iSetupMode(draft, mode))}
-              variant="ghost"
-            >
-              {t("api.t2i.quickDefaults")}
-            </Button>
-          </div>
+              onChange={onAdapterExtraChange}
+              schema={cloudPrimarySchema}
+              values={extraValues}
+            />
+          ) : null}
+          {isComfy ? (
+            <div className="t2i-setup__actions">
+              <Button
+                disabled={disabled}
+                icon={<Wand2 aria-hidden className="button__icon" />}
+                onClick={() => onChange(applyT2iSetupMode(draft, mode))}
+                variant="ghost"
+              >
+                {t("api.t2i.quickDefaults")}
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : null}
       {showAdvanced ? (
         <details className="t2i-setup__advanced">
           <summary className="t2i-setup__advanced-summary">
             <Sparkles aria-hidden className="t2i-setup__advanced-icon" />
-            {t("api.t2i.advanced")}
+            {t(isCloud ? "api.t2i.cloudAdvanced" : "api.t2i.advanced")}
           </summary>
-          {active ? (
+          {active && isComfy ? (
             <div className="form-grid form-grid--two api-extra-grid">
               <label className="field-row">
                 <span className="field-row__label">{t("api.t2i.promptNode")}</span>
@@ -290,11 +362,11 @@ export function T2iSetupSection({
               </label>
             </div>
           ) : null}
-          {hasAdapterSchema(advancedSchema) ? (
+          {hasAdapterSchema(isCloud ? cloudAdvancedSchema : localAdvancedSchema) ? (
             <AdapterExtraForm
               disabled={disabled}
               onChange={onAdapterExtraChange}
-              schema={advancedSchema}
+              schema={isCloud ? cloudAdvancedSchema : localAdvancedSchema}
               values={extraValues}
             />
           ) : null}

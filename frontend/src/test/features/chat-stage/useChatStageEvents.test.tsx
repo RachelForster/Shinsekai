@@ -118,3 +118,48 @@ it("rebinds chat snapshot and event subscription when runtime platform mode swit
   expect(result.current.state.notificationText).toBe("remote-pc-ready");
   expect(result.current.state.eventSeq).toBe(3);
 });
+
+it("shows structured dialog.end notices immediately without typewriter animation", async () => {
+  mocks.snapshot.mockReset();
+  mocks.subscribe.mockReset();
+  mocks.snapshot.mockResolvedValue({ ...emptyChatState, effectImage: null, sessionId: "cg-session", eventSeq: 1 });
+  const listeners: Array<(event: ChatStageEvent) => void> = [];
+  mocks.subscribe.mockImplementation((callback) => {
+    listeners.push(callback);
+    return vi.fn();
+  });
+
+  const queue = vi.fn();
+  const showImmediately = vi.fn();
+  const { result } = renderHook(() => {
+    const [state, dispatch] = useReducer(chatStageReducer, emptyChatState);
+    return useChatStageEvents({
+      dispatch,
+      eventSeq: state.eventSeq,
+      sessionId: state.sessionId,
+      loadFallbackMessage: "failed",
+      queueAnimatedDialog: queue,
+      showDialogImmediately: showImmediately,
+    });
+  });
+
+  await waitFor(() => expect(listeners).toHaveLength(2));
+  const activeListener = listeners[listeners.length - 1];
+  act(() =>
+    activeListener({
+      type: "dialog.end",
+      seq: 2,
+      ts: 1,
+      v: 1,
+      speaker: "SYSTEM",
+      color: "#84C2D5",
+      isSystem: true,
+      fullHtml: "<p><b>SYSTEM</b>：Failed to generate CG.</p>",
+      messageKey: "chat.cg.unavailable",
+    }),
+  );
+
+  expect(result.current).toBeDefined();
+  expect(showImmediately).toHaveBeenCalledTimes(1);
+  expect(queue).not.toHaveBeenCalled();
+});

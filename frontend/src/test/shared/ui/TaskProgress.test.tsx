@@ -218,4 +218,25 @@ describe("TaskProgress", () => {
     expect(screen.getByText("Explicit override message")).toBeInTheDocument();
     expect(screen.queryByText("Voice reference annotation task queued.")).not.toBeInTheDocument();
   });
+
+  it("translates failed tasks via errorCode and errorParams when messageKey is absent", () => {
+    render(
+      <I18nProvider language="en">
+        <TaskProgress
+          task={{
+            errorCode: "t2i_auth_failed",
+            errorParams: { provider: "OpenAI", status: 401 },
+            message: "Fallback raw message",
+            phase: "failed",
+            status: "failed",
+          }}
+        />
+      </I18nProvider>,
+    );
+
+    expect(
+      screen.getByText("OpenAI image generation authentication failed (HTTP 401). Check your API key."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Fallback raw message")).not.toBeInTheDocument();
+  });
 });

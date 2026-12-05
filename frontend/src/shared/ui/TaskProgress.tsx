@@ -4,6 +4,8 @@ import "./TaskProgress.css";
 interface TaskProgressSnapshot {
   completedItems?: number;
   dependencyInstallStatus?: string;
+  errorCode?: string;
+  errorParams?: Record<string, string | number>;
   errorUserMessage?: string;
   fallbackAllowed?: boolean;
   installSource?: string;
@@ -164,7 +166,12 @@ export function TaskProgress({ compact = false, labels, logLimit = 6, task }: Ta
   const noticeKind = task.noticeKind || (task.status === "failed" ? "error" : "info");
   const phaseKey = phaseLabelKeys[task.phase];
   const displayPhase = labels?.phase ?? (phaseKey ? t(phaseKey) : task.phase);
-  const resolvedMessage = resolveTaskMessage(task.messageKey, task.messageParams, task.message, t);
+  const resolvedMessage =
+    resolveTaskMessage(task.messageKey, task.messageParams, undefined, t) ??
+    (task.status === "failed" && task.errorCode
+      ? resolveTaskMessage(`error.${task.errorCode}`, task.errorParams, undefined, t)
+      : undefined) ??
+    task.message;
   const message = labels?.message ?? resolvedMessage ?? labels?.status ?? task.status;
   const showMessage = message !== notice && message !== displayPhase;
   const sourceLabel = task.installSourceLabel || statusLabel(task.installSource, installSourceLabelKeys, t);

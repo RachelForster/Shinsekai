@@ -317,7 +317,16 @@ async function waitForTask<TResult>(
   }
 
   if (task.status === "failed") {
-    throw new Error(task.error || task.message || translateRuntimeMessage("plat.http.taskFailed"));
+    const fallbackMessage = task.error || task.message || translateRuntimeMessage("plat.http.taskFailed");
+    if (task.errorCode) {
+      throw new PlatformRequestError(
+        fallbackMessage,
+        task.httpStatus ?? 500,
+        task.errorCode,
+        parseErrorParams(task.errorParams),
+      );
+    }
+    throw new Error(fallbackMessage);
   }
   if (task.status === "cancelled") {
     const error = new Error(task.message || translateRuntimeMessage("plat.http.taskCancelled"));

@@ -288,3 +288,37 @@ def test_chat_history_presence_requires_a_json_list(tmp_path, monkeypatch) -> No
 
     history_path.write_text("invalid", encoding="utf-8")
     assert startup.chat_history_is_present("history.json") is False
+
+
+def test_cloud_t2i_missing_api_key_skips_construction_and_reports() -> None:
+    calls = []
+    reports = []
+
+    class CloudConfig(_Config):
+        def __init__(self) -> None:
+            super().__init__()
+            self.config.api_config.t2i_provider = "openai"
+
+        def merged_t2i_factory_kwargs(self, adapter_name: str, base_kwargs: dict):
+            return {"api_key": "", "base_url": "https://api.openai.com/v1"}
+
+    runtime = SimpleNamespace(
+        T2IAdapterFactory=_AdapterFactory("t2i", calls),
+        T2IManager=_T2iManager,
+    )
+    service = SimpleNamespace(report=lambda **kwargs: reports.append(kwargs))
+
+    result = startup._initialize_t2i(
+        _args(t2i="comfyui"),
+        CloudConfig(),
+        service,
+        runtime,
+        phase=lambda _name: nullcontext(),
+    )
+
+    assert result is None
+    assert calls == []
+    assert len(reports) == 1
+    assert reports[0]["phase"] == "t2i.init"
+    assert reports[0]["message_key"] == "error.t2i_cloud_api_key_required"
+    assert reports[0]["message"]

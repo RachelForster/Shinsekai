@@ -1,3 +1,4 @@
+import { resolveStructuredMessage, type TranslateFn } from "../../../shared/i18n";
 import { isBehaviorFreeTextBlocked, resolveBehaviorOptions } from "./behaviorCommands";
 import {
   normalizeDialogView,
@@ -21,17 +22,36 @@ function thinkingCharacterName(state: ChatStageState): string | undefined {
   return names.length === 1 ? names[0] : undefined;
 }
 
-export function buildChatStageViewModel(state: ChatStageState): ChatStageViewModel {
+export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn): ChatStageViewModel {
   const pendingBatchText = (state.turnState.pendingMessages ?? []).filter((message) => message.trim()).join("\n");
+  const hasStructuredDialog = Boolean(
+    !state.error && !pendingBatchText && (state.dialogMessageKey || state.dialogErrorCode),
+  );
+  const resolvedStructuredDialog = hasStructuredDialog
+    ? resolveStructuredMessage(
+        {
+          errorCode: state.dialogErrorCode,
+          errorParams: state.dialogErrorParams,
+          fallback: state.systemMessageText?.trim() || state.dialogText,
+          messageKey: state.dialogMessageKey,
+          messageParams: state.dialogMessageParams,
+        },
+        t,
+      )
+    : undefined;
   const dialog = normalizeDialogView(
     state.error ? undefined : pendingBatchText ? normalizedUserDisplayName(state.userDisplayName) : state.characterName,
-    state.error ?? (pendingBatchText || state.dialogText),
-    state.error || pendingBatchText ? undefined : state.dialogHtml,
+    state.error ?? (pendingBatchText || (resolvedStructuredDialog ?? state.dialogText)),
+    state.error || pendingBatchText || hasStructuredDialog ? undefined : state.dialogHtml,
     state.userDisplayName,
   );
   const tokenUsageText = normalizeTokenUsageText(state.numericInfo, state.status);
   const systemPromptText = pendingBatchText ? undefined : systemPromptTextFromState(state, dialog.dialogText);
-  const systemMessageText = pendingBatchText ? undefined : state.systemMessageText?.trim();
+  const systemMessageText = pendingBatchText
+    ? undefined
+    : state.systemMessageText?.trim()
+      ? (resolvedStructuredDialog ?? state.systemMessageText.trim())
+      : undefined;
   const notificationText = pendingBatchText
     ? undefined
     : state.notificationText || systemMessageText || systemPromptText;

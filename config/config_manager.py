@@ -36,6 +36,7 @@ from config.schema import (
     is_self_persona_name,
 )
 from config.sprite_voice import normalize_sprite_voice_types
+from config.t2i_defaults import merge_t2i_factory_kwargs
 from config.tts_provider_config import (
     default_tts_work_path,
     normalize_tts_provider,
@@ -609,10 +610,9 @@ class ConfigManager:
         return out
 
     def merged_t2i_factory_kwargs(self, adapter_name: str, base_kwargs: Dict[str, Any]) -> Dict[str, Any]:
-        name = (adapter_name or "").strip().lower()
-        out = dict(base_kwargs)
-        out.update(self.get_adapter_extra_config("t2i", name))
-        return out
+        if self._config is None:
+            return dict(base_kwargs)
+        return merge_t2i_factory_kwargs(self.config.api_config, adapter_name, base_kwargs)
 
     def get_base_font_size(self) -> int:
         return self.config.system_config.base_font_size_px

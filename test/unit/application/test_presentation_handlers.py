@@ -376,3 +376,47 @@ class TestHandlerChainAssembly:
             )
         )
         assert seen == ["builtin_can_handle", "builtin_handle:Alice:Hi"]
+
+
+def test_system_misc_handler_streams_structured_i18n_fields_without_polluting_history():
+    from application.chat.presentation.handlers.presentation import SystemMiscUiHandler
+    from application.chat.presentation.updates import StreamingUIUpdateManager
+    from application.media.resource_urls import UnconfiguredResourceUrls
+
+    events: list[dict] = []
+    history: list[str] = []
+    sink = SimpleNamespace(emit=events.append)
+    presenter = StreamingUIUpdateManager(
+        sink=sink,
+        chat_history=history,
+        resource_urls=UnconfiguredResourceUrls(),
+    )
+    playback = SimpleNamespace(
+        task_done_requested=SimpleNamespace(is_set=lambda: True, wait=lambda timeout=None: True)
+    )
+    runtime = SimpleNamespace(ui_update_manager=presenter, ui_playback=playback)
+    out = PresentationMessage(
+        audio_path="",
+        name="SYSTEM",
+        text="Failed to generate CG: OpenAI T2I authentication failed (HTTP 401).",
+        asset_id="-1",
+        is_system_message=True,
+        message_key="chat.cg.generateFailedDetail",
+        error_code="t2i_auth_failed",
+        error_params={"provider": "OpenAI", "status": 401},
+        record_history=False,
+    )
+
+    with patch(
+        "application.chat.presentation.handlers.presentation.get_app_runtime",
+        return_value=runtime,
+    ):
+        SystemMiscUiHandler().handle(out)
+
+    assert history == []
+    dialog_events = [event for event in events if event.get("type") == "dialog.end"]
+    assert len(dialog_events) == 1
+    assert dialog_events[0]["messageKey"] == "chat.cg.generateFailedDetail"
+    assert dialog_events[0]["errorCode"] == "t2i_auth_failed"
+    assert dialog_events[0]["errorParams"] == {"provider": "OpenAI", "status": 401}
+    assert all(event.get("type") != "history.replace" for event in events)

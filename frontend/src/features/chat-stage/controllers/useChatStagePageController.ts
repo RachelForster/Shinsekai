@@ -42,7 +42,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const { showToast } = useToast();
   const { t } = useI18n();
   const [state, dispatch] = useReducer(chatStageReducer, location.state, initialChatStageState);
-  const viewModel = useMemo(() => buildChatStageViewModel(state), [state]);
+  const viewModel = useMemo(() => buildChatStageViewModel(state, t), [state, t]);
 
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [conversationEditorOpen, setConversationEditorOpen] = useState(false);
