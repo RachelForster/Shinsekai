@@ -84,21 +84,15 @@ pub(crate) fn stop_bridge_child_process(mut child: Child, bridge_port: u16, auth
         }
         Ok(None) => {}
         Err(error) => {
-            restart_debug_log(format!(
-                "bridge stop initial status failed error={error}"
-            ));
+            restart_debug_log(format!("bridge stop initial status failed error={error}"));
         }
     }
     match send_bridge_agent_close(bridge_port, auth_token) {
         Ok(()) => restart_debug_log("bridge stop closed Agent runtime"),
-        Err(error) => {
-            restart_debug_log(format!("bridge stop Agent close failed error={error}"))
-        }
+        Err(error) => restart_debug_log(format!("bridge stop Agent close failed error={error}")),
     }
     match send_bridge_chat_close(bridge_port, auth_token) {
-        Ok(()) => restart_debug_log(format!(
-            "bridge stop closed active chat port={bridge_port}"
-        )),
+        Ok(()) => restart_debug_log(format!("bridge stop closed active chat port={bridge_port}")),
         Err(error) => restart_debug_log(format!(
             "bridge stop chat close failed port={bridge_port} error={error}"
         )),
@@ -218,6 +212,10 @@ pub(crate) fn restart_desktop_app(app: &AppHandle, state: &DesktopState) -> Resu
         let _ = window.hide();
         let _ = window.destroy();
     }
+    if let Some(p2p) = app.try_state::<crate::p2p::P2pManager>() {
+        restart_debug_log("restart stopping p2p host");
+        p2p.stop_host_blocking();
+    }
     if let Some(bridge) = state.take_bridge() {
         restart_debug_log("restart stopping bridge before app exit");
         bridge.stop();
@@ -229,6 +227,10 @@ pub(crate) fn restart_desktop_app(app: &AppHandle, state: &DesktopState) -> Resu
 
 pub(crate) fn shutdown_desktop_app(app: &AppHandle, state: &DesktopState, reason: &str) {
     restart_debug_log(format!("shutdown requested reason={reason}"));
+    if let Some(p2p) = app.try_state::<crate::p2p::P2pManager>() {
+        restart_debug_log("shutdown stopping p2p host");
+        p2p.stop_host_blocking();
+    }
     if let Some(bridge) = state.take_bridge() {
         restart_debug_log("shutdown stopping bridge");
         bridge.stop();
