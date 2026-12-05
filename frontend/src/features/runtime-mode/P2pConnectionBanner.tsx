@@ -33,7 +33,7 @@ export function P2pConnectionBanner() {
 
   if (getRuntimeTarget() !== "mobile" || snapshot.state === "idle") {
     return dialogOpen ? (
-      <RuntimeModeDialog initialTab="remote" onClose={() => setDialogOpen(false)} open={dialogOpen} />
+      <RuntimeModeDialog initialTransport="p2p" onClose={() => setDialogOpen(false)} open={dialogOpen} />
     ) : null;
   }
 
@@ -95,7 +95,7 @@ export function P2pConnectionBanner() {
         </div>
       </div>
       {dialogOpen ? (
-        <RuntimeModeDialog initialTab="remote" onClose={() => setDialogOpen(false)} open={dialogOpen} />
+        <RuntimeModeDialog initialTransport="p2p" onClose={() => setDialogOpen(false)} open={dialogOpen} />
       ) : null}
     </>
   );

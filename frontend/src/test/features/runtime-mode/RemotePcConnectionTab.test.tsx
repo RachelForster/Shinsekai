@@ -3,48 +3,58 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RemotePcConnectionTab } from "../../../features/runtime-mode/RemotePcConnectionTab";
+import { RuntimeModeDialog } from "../../../features/runtime-mode/RuntimeModeDialog";
 import { I18nProvider } from "../../../shared/i18n";
 import type { P2pConnectionSnapshot } from "../../../shared/platform/p2pConnectionManager";
 import type { RemoteBridgeConfig } from "../../../shared/platform/runtimeTarget";
 import { ToastProvider } from "../../../shared/ui";
 
-const { mockPairWithUri, mockConnectNow, mockDisconnectManual, mockUnbind, mockSaveRemoteConfig, state } = vi.hoisted(
-  () => ({
-    mockPairWithUri: vi.fn(),
-    mockConnectNow: vi.fn(),
-    mockDisconnectManual: vi.fn(),
-    mockUnbind: vi.fn(),
-    mockSaveRemoteConfig: vi.fn(),
-    state: {
-      snapshot: {
-        state: "idle",
-        pathType: "unknown",
-        rttMs: null,
-        pcEndpointId: "pc-1234567890",
-        pcName: "Desk PC",
-        relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
-        localBaseUrl: "",
-        errorCode: null,
-        errorI18nKey: null,
-        errorMessage: null,
-        retryAttempt: 0,
-        nextRetryAt: null,
-        relayDataSaver: false,
-      } as P2pConnectionSnapshot,
-      config: {
-        mode: "remote-pc",
-        url: "",
-        token: "",
-        transportType: "iroh",
-        pcEndpointId: "pc-1234567890",
-        pcName: "Desk PC",
-        relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
-        autoConnect: true,
-      } as RemoteBridgeConfig,
-      listener: null as ((snap: P2pConnectionSnapshot) => void) | null,
-    },
-  }),
-);
+const {
+  mockPairWithUri,
+  mockConnectNow,
+  mockDisconnectManual,
+  mockUnbind,
+  mockSaveRemoteConfig,
+  mockTestRemotePcBridge,
+  mockResetPlatformForModeSwitch,
+  state,
+} = vi.hoisted(() => ({
+  mockPairWithUri: vi.fn(),
+  mockConnectNow: vi.fn(),
+  mockDisconnectManual: vi.fn(),
+  mockUnbind: vi.fn(),
+  mockSaveRemoteConfig: vi.fn(),
+  mockTestRemotePcBridge: vi.fn(),
+  mockResetPlatformForModeSwitch: vi.fn(),
+  state: {
+    snapshot: {
+      state: "idle",
+      pathType: "unknown",
+      rttMs: null,
+      pcEndpointId: "pc-1234567890",
+      pcName: "Desk PC",
+      relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+      localBaseUrl: "",
+      errorCode: null,
+      errorI18nKey: null,
+      errorMessage: null,
+      retryAttempt: 0,
+      nextRetryAt: null,
+      relayDataSaver: false,
+    } as P2pConnectionSnapshot,
+    config: {
+      mode: "remote-pc",
+      url: "",
+      token: "",
+      transportType: "iroh",
+      pcEndpointId: "pc-1234567890",
+      pcName: "Desk PC",
+      relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+      autoConnect: true,
+    } as RemoteBridgeConfig,
+    listener: null as ((snap: P2pConnectionSnapshot) => void) | null,
+  },
+}));
 
 vi.mock("../../../shared/desktop/p2pApi", () => ({
   isTauriP2pAvailable: () => false,
@@ -68,23 +78,25 @@ vi.mock("../../../shared/platform/p2pConnectionManager", () => ({
 }));
 
 vi.mock("../../../shared/platform/runtimeTarget", () => ({
+  RUNTIME_MODE_CHANGE_EVENT: "shinsekai:runtime-mode-change",
   getRemoteBridgeConfig: () => state.config,
   saveRemoteBridgeConfig: (patch: Partial<RemoteBridgeConfig>) => {
     state.config = { ...state.config, ...patch };
     mockSaveRemoteConfig(patch);
     return state.config;
   },
+  isRemotePcActive: () =>
+    state.config.mode === "remote-pc" &&
+    Boolean(state.config.transportType === "iroh" ? state.config.pcEndpointId : state.config.url),
   getActiveRemoteEndpoint: () => null,
 }));
 
 vi.mock("../../../shared/platform/standalone", () => ({
-  listRemotePcCharacters: vi.fn().mockResolvedValue([]),
-  syncCharacterFromRemotePc: vi.fn().mockResolvedValue([]),
-  testRemotePcBridge: vi.fn().mockResolvedValue({ message: "OK" }),
+  testRemotePcBridge: (input: { bridgeUrl: string; token?: string }) => mockTestRemotePcBridge(input),
 }));
 
 vi.mock("../../../shared/platform/platform", () => ({
-  resetPlatformForModeSwitch: vi.fn(),
+  resetPlatformForModeSwitch: () => mockResetPlatformForModeSwitch(),
 }));
 
 function renderTab() {
@@ -100,9 +112,34 @@ function renderTab() {
   );
 }
 
+function renderDialog(initialTransport?: "p2p" | "lan") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const onClose = vi.fn();
+  const result = render(
+    <QueryClientProvider client={client}>
+      <I18nProvider language="en">
+        <ToastProvider>
+          <RuntimeModeDialog initialTransport={initialTransport} onClose={onClose} open />
+        </ToastProvider>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return { ...result, onClose };
+}
+
 describe("RemotePcConnectionTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    state.config = {
+      mode: "remote-pc",
+      url: "",
+      token: "",
+      transportType: "iroh",
+      pcEndpointId: "pc-1234567890",
+      pcName: "Desk PC",
+      relayUrl: "https://www.dreemurr.com.cn/shinsekai/service/",
+      autoConnect: true,
+    };
     state.snapshot = {
       state: "connected",
       pathType: "relay",
@@ -122,6 +159,7 @@ describe("RemotePcConnectionTab", () => {
     mockConnectNow.mockResolvedValue(state.snapshot);
     mockDisconnectManual.mockResolvedValue({ ...state.snapshot, state: "idle", relayDataSaver: false });
     mockUnbind.mockResolvedValue({ ...state.snapshot, state: "idle", pcEndpointId: "", pcName: "" });
+    mockTestRemotePcBridge.mockResolvedValue({ ok: true, characterCount: 2, message: "OK (2 characters)" });
   });
 
   it("displays connected status, relay data saver notice, validates URI, and switches to LAN tab", async () => {
@@ -151,5 +189,67 @@ describe("RemotePcConnectionTab", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "LAN Direct" }));
     expect(screen.getByPlaceholderText("http://192.168.1.100:8787")).toBeInTheDocument();
+  });
+
+  it("renders RuntimeModeDialog with only P2P Remote and LAN Direct tabs and no duplicate settings", () => {
+    renderDialog();
+
+    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent?.trim());
+    expect(tabs).toEqual(["P2P Remote", "LAN Direct"]);
+    expect(screen.queryByRole("tab", { name: /API Keys/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Characters/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Full settings/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("supports testing LAN connection, connecting to desktop backend, and switching back to standalone", async () => {
+    state.config = {
+      mode: "standalone",
+      url: "",
+      token: "",
+      transportType: "lan",
+      pcEndpointId: "",
+      pcName: "",
+      relayUrl: "",
+      autoConnect: true,
+    };
+
+    renderDialog("lan");
+
+    const urlInput = screen.getByPlaceholderText("http://192.168.1.100:8787");
+    const tokenInput = screen.getByPlaceholderText("Leave empty if none");
+    fireEvent.change(urlInput, { target: { value: "http://192.168.1.42:8787/" } });
+    fireEvent.change(tokenInput, { target: { value: "secret-token" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    await waitFor(() =>
+      expect(mockTestRemotePcBridge).toHaveBeenCalledWith({
+        bridgeUrl: "http://192.168.1.42:8787/",
+        token: "secret-token",
+      }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("OK (2 characters)");
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect to desktop backend" }));
+    await waitFor(() =>
+      expect(mockSaveRemoteConfig).toHaveBeenCalledWith({
+        mode: "remote-pc",
+        transportType: "lan",
+        url: "http://192.168.1.42:8787",
+        token: "secret-token",
+      }),
+    );
+    expect(mockResetPlatformForModeSwitch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch back to standalone mode" }));
+    await waitFor(() =>
+      expect(mockSaveRemoteConfig).toHaveBeenCalledWith({
+        mode: "standalone",
+        transportType: "lan",
+        url: "http://192.168.1.42:8787",
+        token: "secret-token",
+      }),
+    );
+    expect(mockResetPlatformForModeSwitch).toHaveBeenCalledTimes(2);
   });
 });

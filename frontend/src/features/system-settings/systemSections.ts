@@ -61,6 +61,7 @@ export const SYSTEM_SETTINGS_SECTIONS: readonly PageSectionDescriptor<SystemSett
     Component: SystemCrossPlatformSection,
     id: "system-cross-platform",
     isVisible: (ctx) => ctx.showCrossPlatformCard,
+    navLabelKey: "ops.runtime.tabRemoteIdle",
     order: 30,
   },
   ...systemGeneralGroups.map((group, index) => createSchemaGroupDescriptor(group, 40 + index)),

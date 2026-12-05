@@ -1,9 +1,8 @@
-import { Download, PlugZap } from "lucide-react";
+import { PlugZap } from "lucide-react";
 
-import type { Character } from "../../entities/config/types";
 import { useOptionalI18n } from "../../shared/i18n";
 import type { MobileConnectionMode } from "../../shared/platform/runtimeTarget";
-import { Button, TextInput } from "../../shared/ui";
+import { Button, Switch, TextInput } from "../../shared/ui";
 
 interface LanBridgePanelProps {
   connectionMode: MobileConnectionMode;
@@ -12,6 +11,7 @@ interface LanBridgePanelProps {
   onChangeToken: (value: string) => void;
   onChangeUrl: (value: string) => void;
   onTestRemoteBridge: () => Promise<void>;
+  remoteStatusKind: "ok" | "error" | null;
   remoteStatusMsg: string;
   remoteToken: string;
   remoteUrl: string;
@@ -25,6 +25,7 @@ export function LanBridgePanel({
   onChangeToken,
   onChangeUrl,
   onTestRemoteBridge,
+  remoteStatusKind,
   remoteStatusMsg,
   remoteToken,
   remoteUrl,
@@ -33,88 +34,71 @@ export function LanBridgePanel({
   const { t } = useOptionalI18n();
 
   return (
-    <>
-      <p className="runtime-mode-dialog__hint">
-        {lanActive ? t("ops.runtime.pcHintActive") : t("ops.runtime.pcHintIdle")}
-      </p>
-
-      <div className="runtime-mode-dialog__grid">
-        <label className="runtime-mode-dialog__field runtime-mode-dialog__field--full">
-          <span>{t("ops.runtime.pcAddressLabel")}</span>
-          <TextInput
-            onChange={(e) => onChangeUrl(e.target.value)}
-            placeholder="http://192.168.1.100:8787"
-            value={remoteUrl}
-          />
-        </label>
-        <label className="runtime-mode-dialog__field runtime-mode-dialog__field--full">
-          <span>{t("ops.runtime.pcTokenLabel")}</span>
-          <TextInput
-            autoComplete="off"
-            onChange={(e) => onChangeToken(e.target.value)}
-            placeholder={t("ops.runtime.pcTokenPlaceholder")}
-            type="password"
-            value={remoteToken}
-          />
-        </label>
-      </div>
-
-      {remoteStatusMsg ? <p className="runtime-mode-dialog__hint">{remoteStatusMsg}</p> : null}
-
-      <div className="runtime-mode-dialog__actions">
-        <Button
-          disabled={testingRemote}
-          icon={<PlugZap aria-hidden className="button__icon" />}
-          onClick={() => void onTestRemoteBridge()}
-          type="button"
-        >
-          {testingRemote ? t("ops.runtime.testing") : t("ops.runtime.testAndFetchChars")}
-        </Button>
-        {connectionMode === "remote-pc" || lanActive ? (
-          <Button onClick={() => void onApplyConnectionMode("standalone")} type="button">
-            {t("ops.runtime.switchToMobile")}
-          </Button>
-        ) : null}
-        <Button onClick={() => void onApplyConnectionMode("remote-pc")} type="button" variant="primary">
-          {t("ops.runtime.connectPcFull")}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-interface RemoteCharactersListProps {
-  characters: Character[];
-  onSyncCharacter: (name: string) => Promise<void>;
-  syncingCharName: string | null;
-}
-
-export function RemoteCharactersList({ characters, onSyncCharacter, syncingCharName }: RemoteCharactersListProps) {
-  const { t } = useOptionalI18n();
-  if (characters.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="runtime-mode-dialog__char-list">
-      {characters.map((char) => (
-        <div className="runtime-mode-dialog__char-item" key={char.name}>
-          <div>
-            <strong>{char.name}</strong>
-            <span className="runtime-mode-dialog__char-meta">
-              {t("ops.runtime.charSpriteCount", { count: char.sprites?.length ?? 0 })}
-            </span>
+    <div className="pc-connect__stack">
+      <div className="pc-connect__card">
+        <div className="pc-connect__card-head">
+          <div className="pc-connect__title-wrap">
+            <span aria-hidden className="pc-connect__dot" data-state={lanActive ? "connected" : "idle"} />
+            <strong>{t("remoteP2p.tab.lan")}</strong>
           </div>
+          <span className="pc-connect__badge" data-state={lanActive ? "connected" : "idle"}>
+            {lanActive ? t("remoteP2p.mobile.state.connected") : t("remoteP2p.mobile.state.idle")}
+          </span>
+        </div>
+        <p className="pc-connect__hint">{lanActive ? t("ops.runtime.pcHintActive") : t("ops.runtime.pcHintIdle")}</p>
+      </div>
+
+      <div className="pc-connect__card">
+        <div className="pc-connect__grid">
+          <label className="pc-connect__field">
+            <span>{t("ops.runtime.pcAddressLabel")}</span>
+            <TextInput
+              onChange={(e) => onChangeUrl(e.target.value)}
+              placeholder="http://192.168.1.100:8787"
+              value={remoteUrl}
+            />
+          </label>
+          <label className="pc-connect__field">
+            <span>{t("ops.runtime.pcTokenLabel")}</span>
+            <TextInput
+              autoComplete="off"
+              onChange={(e) => onChangeToken(e.target.value)}
+              placeholder={t("ops.runtime.pcTokenPlaceholder")}
+              type="password"
+              value={remoteToken}
+            />
+          </label>
+        </div>
+
+        {remoteStatusMsg ? (
+          <p
+            className="pc-connect__callout"
+            data-tone={remoteStatusKind ?? "ok"}
+            role={remoteStatusKind === "error" ? "alert" : "status"}
+          >
+            {remoteStatusMsg}
+          </p>
+        ) : null}
+
+        <div className="pc-connect__actions">
           <Button
-            disabled={syncingCharName === char.name}
-            icon={<Download aria-hidden className="button__icon" />}
-            onClick={() => void onSyncCharacter(char.name)}
+            disabled={testingRemote}
+            icon={<PlugZap aria-hidden className="button__icon" />}
+            onClick={() => void onTestRemoteBridge()}
             type="button"
           >
-            {syncingCharName === char.name ? t("ops.runtime.cachingCharacter") : t("ops.runtime.cacheCharacter")}
+            {testingRemote ? t("ops.runtime.testing") : t("ops.runtime.testAndFetchChars")}
+          </Button>
+          {connectionMode === "remote-pc" || lanActive ? (
+            <Button onClick={() => void onApplyConnectionMode("standalone")} type="button">
+              {t("ops.runtime.switchToMobile")}
+            </Button>
+          ) : null}
+          <Button onClick={() => void onApplyConnectionMode("remote-pc")} type="button" variant="primary">
+            {t("ops.runtime.connectPcFull")}
           </Button>
         </div>
-      ))}
+      </div>
     </div>
   );
 }
@@ -145,10 +129,10 @@ export function RemoteRelayOverrideDetails({
   const { t } = useOptionalI18n();
 
   return (
-    <details className="runtime-mode-dialog__details">
-      <summary>{t("remoteP2p.mobile.customRelaySummary")}</summary>
-      <div className="runtime-mode-dialog__grid">
-        <label className="runtime-mode-dialog__field runtime-mode-dialog__field--full">
+    <details className="pc-connect__details">
+      <summary className="pc-connect__details-summary">{t("remoteP2p.mobile.customRelaySummary")}</summary>
+      <div className="pc-connect__details-body">
+        <label className="pc-connect__field">
           <span>{t("remoteP2p.desktop.bootstrapUrlLabel")}</span>
           <TextInput
             onChange={(e) => onChangeBootstrapUrl(e.target.value)}
@@ -156,17 +140,12 @@ export function RemoteRelayOverrideDetails({
             value={bootstrapUrl}
           />
         </label>
-        <label className="runtime-mode-dialog__checkbox runtime-mode-dialog__field--full">
-          <input
-            checked={customRelayEnabled}
-            onChange={(e) => onChangeCustomRelayEnabled(e.target.checked)}
-            type="checkbox"
-          />
-          <span>{t("remoteP2p.desktop.customRelayEnabledLabel")}</span>
-        </label>
+        <Switch checked={customRelayEnabled} onChange={(e) => onChangeCustomRelayEnabled(e.target.checked)}>
+          {t("remoteP2p.desktop.customRelayEnabledLabel")}
+        </Switch>
         {customRelayEnabled ? (
-          <>
-            <label className="runtime-mode-dialog__field">
+          <div className="pc-connect__grid pc-connect__grid--two">
+            <label className="pc-connect__field">
               <span>{t("remoteP2p.desktop.customRelayUrlLabel")}</span>
               <TextInput
                 onChange={(e) => onChangeCustomRelayUrl(e.target.value)}
@@ -174,7 +153,7 @@ export function RemoteRelayOverrideDetails({
                 value={customRelayUrl}
               />
             </label>
-            <label className="runtime-mode-dialog__field">
+            <label className="pc-connect__field">
               <span>{t("remoteP2p.desktop.customRelayQuicPortLabel")}</span>
               <TextInput
                 onChange={(e) => onChangeCustomRelayQuicPort(e.target.value)}
@@ -182,9 +161,9 @@ export function RemoteRelayOverrideDetails({
                 value={customRelayQuicPort}
               />
             </label>
-          </>
+          </div>
         ) : null}
-        <div className="runtime-mode-dialog__field--full">
+        <div className="pc-connect__actions">
           <Button onClick={onSave} type="button">
             {t("remoteP2p.mobile.saveCustomRelay")}
           </Button>

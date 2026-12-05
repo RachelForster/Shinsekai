@@ -17,13 +17,8 @@ import {
 } from "../../../entities/config/schema";
 import type { SystemConfig } from "../../../entities/config/types";
 import { useAppState } from "../../../shared/app-state/AppState";
-import { isTauriDesktop } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
-import {
-  canConnectRemotePc,
-  isRemotePcActive,
-  isStandaloneRuntimeActive,
-} from "../../../shared/platform/runtimeTarget";
+import { canConnectRemotePc } from "../../../shared/platform/runtimeTarget";
 import { applyThemeColor } from "../../../shared/theme/appTheme";
 import { DEFAULT_CHAT_THEME_ID, chatThemeDisplayName } from "../../../shared/theme/chatTheme";
 import { useToast } from "../../../shared/ui";
@@ -46,10 +41,8 @@ export function useSystemSettingsController() {
   const { data, isLoading } = configQuery;
   const [draft, setDraft] = useState<SystemConfig | null>(null);
   const [errors, setErrors] = useState<SchemaErrorMap<SystemConfig>>({});
-  const [runtimeModeOpen, setRuntimeModeOpen] = useState(false);
 
-  const showCrossPlatformCard =
-    !isTauriDesktop() || isStandaloneRuntimeActive() || isRemotePcActive() || canConnectRemotePc();
+  const showCrossPlatformCard = canConnectRemotePc();
 
   const themeOptions = useMemo(
     () =>
@@ -187,7 +180,6 @@ export function useSystemSettingsController() {
         draft,
         errors,
         openChatThemes: () => navigate("/settings/system/chat-themes"),
-        openRuntimeModeDialog: () => setRuntimeModeOpen(true),
         runDetectNetworkProxy: () => detectNetworkProxyMutation.mutate(),
         savePending: saveMutation.isPending,
         selectedThemeId,
@@ -198,11 +190,9 @@ export function useSystemSettingsController() {
     : null;
 
   return {
-    closeRuntimeModeDialog: () => setRuntimeModeOpen(false),
     configQuery,
     ctx,
     handleSave,
     isLoading,
-    runtimeModeOpen,
   };
 }

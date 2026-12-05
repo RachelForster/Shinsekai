@@ -259,7 +259,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "task.detail.ariaLabel": "Installation details",
   "task.detail.retryLaterSuffix": " Try again later.",
   "nav.onboarding": "Guide",
-  "nav.runtimeMode": "AI & Cross-device",
+  "nav.runtimeMode": "Connect PC",
   "nav.mobileBottom": "Mobile bottom navigation",
   "nav.mobile.chatManage": "Chats",
   "nav.mobile.characters": "Characters",

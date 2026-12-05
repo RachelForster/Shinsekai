@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { TranslateFn } from "../../../shared/i18n";
+import { canConnectRemotePc } from "../../../shared/platform/runtimeTarget";
 import {
   AmbientLayer,
   BackgroundLayer,
@@ -234,7 +235,9 @@ export function buildBuiltinSceneLayers(
           onEnterMiniAvatar={stage.remoteMobileAccess ? undefined : desktop.enterMiniAvatarMode}
           onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
           onOpenPluginPage={pluginOverlay.openPluginPage}
-          onOpenRuntimeMode={!desktop.desktopApp ? () => modals.setRuntimeModeOpen(true) : undefined}
+          onOpenRuntimeMode={
+            !desktop.desktopApp && canConnectRemotePc() ? () => modals.setRuntimeModeOpen(true) : undefined
+          }
           onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
           onThemePickerOpenChange={modals.setThemePickerOpen}
           onTokenUsageOpenChange={modals.setTokenUsageOpen}

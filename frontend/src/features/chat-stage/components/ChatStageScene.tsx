@@ -1,4 +1,5 @@
 import { useI18n } from "../../../shared/i18n";
+import { canConnectRemotePc } from "../../../shared/platform/runtimeTarget";
 import { ChatSoundPlayer } from "../audio/ChatSoundPlayer";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { runtimeSpriteFraming, runtimeSpriteScale } from "../runtimeConfig";
@@ -49,7 +50,9 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         onEnterMiniAvatar={stage.remoteMobileAccess || stage.standalone ? undefined : desktop.enterMiniAvatarMode}
         onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
         onOpenPluginPage={pluginOverlay.openPluginPage}
-        onOpenRuntimeMode={!desktop.desktopApp ? () => modals.setRuntimeModeOpen(true) : undefined}
+        onOpenRuntimeMode={
+          !desktop.desktopApp && canConnectRemotePc() ? () => modals.setRuntimeModeOpen(true) : undefined
+        }
         onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
         onThemePickerOpenChange={modals.setThemePickerOpen}
         onTokenUsageOpenChange={modals.setTokenUsageOpen}

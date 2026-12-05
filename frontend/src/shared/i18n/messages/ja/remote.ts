@@ -104,5 +104,5 @@ export const remoteJaMessages = {
   "remoteP2p.section.subtitle": "暗号化 P2P ホスト設定、QR ペアリング認証、および許可済みモバイル端末を管理します。",
   "remoteP2p.section.title": "P2P リモート接続と端末管理",
   "remoteP2p.tab.lan": "LAN 直接接続",
-  "remoteP2p.tab.p2p": "P2P QR 接続",
+  "remoteP2p.tab.p2p": "P2P リモート接続",
 } as const;
