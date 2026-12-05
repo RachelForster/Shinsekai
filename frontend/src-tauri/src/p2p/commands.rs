@@ -1,5 +1,7 @@
 //! Tauri IPC commands for desktop P2P host and mobile P2P client control.
 
+#[cfg(any(desktop, test))]
+use std::time::Duration;
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -12,18 +14,108 @@ use super::{
     P2pManager,
 };
 
+#[cfg(any(desktop, test))]
+use super::host_bridge::BridgeRemoteConfig;
 #[cfg(desktop)]
 use super::{
     host::{HostConfig, HostStatus, P2pHost, PairingQrInfo},
-    host_bridge::{fetch_bridge_remote_config, revoke_bridge_device},
+    host_bridge::revoke_bridge_device,
 };
 
 const MOBILE_STATE_EVENT: &str = "p2p:mobile-state";
+#[cfg(any(desktop, test))]
+const BRIDGE_BOOTSTRAP_TIMEOUT: Duration = Duration::from_secs(3);
+
+#[cfg(any(desktop, test))]
+#[derive(Debug)]
+pub(super) enum BridgeBootstrapResult {
+    Ready {
+        remote_cfg: BridgeRemoteConfig,
+        ws_port: u16,
+    },
+    RemoteRouteUnavailable,
+}
+
+#[cfg(any(desktop, test))]
+fn parse_ws_port_from_url(raw: &str) -> Option<u16> {
+    url::Url::parse(raw.trim()).ok()?.port().filter(|&p| p > 0)
+}
+
+#[cfg(any(desktop, test))]
+async fn fetch_snapshot_ws_port(
+    client: &reqwest::Client,
+    bridge_port: u16,
+    bridge_token: &str,
+) -> Option<u16> {
+    let url = format!("http://127.0.0.1:{bridge_port}/api/chat/snapshot");
+    let resp = client
+        .get(&url)
+        .header("X-Shinsekai-Bridge-Token", bridge_token)
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let json = resp.json::<serde_json::Value>().await.ok()?;
+    json.get("wsUrl")
+        .and_then(|v| v.as_str())
+        .and_then(parse_ws_port_from_url)
+}
+
+#[cfg(any(desktop, test))]
+pub(super) async fn fetch_desktop_bridge_bootstrap(
+    bridge_port: u16,
+    bridge_token: &str,
+) -> Result<BridgeBootstrapResult, String> {
+    let client = reqwest::Client::builder()
+        .timeout(BRIDGE_BOOTSTRAP_TIMEOUT)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let url = format!("http://127.0.0.1:{bridge_port}/api/remote/config");
+    let resp = client
+        .get(&url)
+        .header("X-Shinsekai-Bridge-Token", bridge_token)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(BridgeBootstrapResult::RemoteRouteUnavailable);
+    }
+    if !resp.status().is_success() {
+        return Err(format!(
+            "bridge /api/remote/config returned {}",
+            resp.status()
+        ));
+    }
+    let json = resp
+        .json::<serde_json::Value>()
+        .await
+        .map_err(|e| e.to_string())?;
+    let remote_cfg: BridgeRemoteConfig =
+        serde_json::from_value(json.clone()).map_err(|e| e.to_string())?;
+    let explicit_ws_port = json
+        .get("wsPort")
+        .and_then(|v| v.as_u64())
+        .and_then(|p| u16::try_from(p).ok())
+        .filter(|&p| p > 0);
+    let ws_port = match explicit_ws_port {
+        Some(port) => port,
+        None => fetch_snapshot_ws_port(&client, bridge_port, bridge_token)
+            .await
+            .unwrap_or_else(|| bridge_port.saturating_add(1)),
+    };
+    Ok(BridgeBootstrapResult::Ready {
+        remote_cfg,
+        ws_port,
+    })
+}
 
 #[cfg(desktop)]
 async fn start_or_restart_host_inner(
     app: &AppHandle,
     replace_existing: bool,
+    allow_missing_route: bool,
 ) -> Result<HostStatus, String> {
     let state = app.state::<crate::DesktopState>();
     let p2p = app.state::<P2pManager>();
@@ -31,8 +123,48 @@ async fn start_or_restart_host_inner(
         return Err("Python bridge is not running".to_string());
     }
 
-    let remote_cfg =
-        fetch_bridge_remote_config(state.bridge_port, &state.bridge_auth_token).await?;
+    let (remote_cfg, ws_port) = match fetch_desktop_bridge_bootstrap(
+        state.bridge_port,
+        &state.bridge_auth_token,
+    )
+    .await?
+    {
+        BridgeBootstrapResult::Ready {
+            remote_cfg,
+            ws_port,
+        } => (remote_cfg, ws_port),
+        BridgeBootstrapResult::RemoteRouteUnavailable => {
+            if replace_existing {
+                let old = p2p.host_handle().lock().await.take();
+                if let Some(h) = old {
+                    h.shutdown().await;
+                }
+            }
+            if allow_missing_route {
+                crate::restart_debug_log(
+                    "p2p host auto-start skipped: bridge /api/remote/config not registered",
+                );
+                let eid = p2p
+                    .data_dir()
+                    .ok()
+                    .and_then(|d| load_or_create_endpoint_id(&d).ok())
+                    .map(|id| id.to_string());
+                return Ok(HostStatus {
+                    running: false,
+                    endpoint_id: eid,
+                    relay_url: None,
+                    relay_source: None,
+                    connected_peers: 0,
+                    allowed_device_count: 0,
+                    pc_name: String::new(),
+                });
+            }
+            return Err(
+                    "Python bridge does not expose /api/remote/config (merge backend remote-access PR #542 first)"
+                        .to_string(),
+                );
+        }
+    };
     let (enabled, pc_name, relay_override) = remote_cfg.into_relay_override();
 
     let host_arc = p2p.host_handle();
@@ -69,7 +201,7 @@ async fn start_or_restart_host_inner(
     let config = HostConfig {
         data_dir,
         bridge_port: state.bridge_port,
-        ws_port: state.bridge_port.saturating_add(1),
+        ws_port,
         bridge_token: state.bridge_auth_token.clone(),
         pc_name,
         relay_override,
@@ -93,7 +225,7 @@ async fn start_or_restart_host_inner(
 
 #[cfg(desktop)]
 pub async fn auto_start_host_if_enabled(app: AppHandle) {
-    match start_or_restart_host_inner(&app, false).await {
+    match start_or_restart_host_inner(&app, false, true).await {
         Ok(status) => {
             crate::restart_debug_log(format!(
                 "p2p host auto-start complete running={} endpoint_id={}",
@@ -110,7 +242,7 @@ pub async fn auto_start_host_if_enabled(app: AppHandle) {
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn p2p_host_start(app: AppHandle) -> Result<HostStatus, String> {
-    start_or_restart_host_inner(&app, false).await
+    start_or_restart_host_inner(&app, false, false).await
 }
 
 #[cfg(desktop)]
@@ -194,7 +326,7 @@ pub async fn p2p_host_revoke_device(
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn p2p_host_sync_config(app: AppHandle) -> Result<HostStatus, String> {
-    start_or_restart_host_inner(&app, true).await
+    start_or_restart_host_inner(&app, true, false).await
 }
 
 fn mobile_emitter(app: &AppHandle) -> MobileStateEmitter {

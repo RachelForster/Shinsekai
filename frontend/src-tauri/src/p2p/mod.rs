@@ -25,6 +25,8 @@ pub mod ws_frame;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_commands;
+#[cfg(test)]
 mod tests_host_security;
 #[cfg(test)]
 mod tests_plugin_proxy;
