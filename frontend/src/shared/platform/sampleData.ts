@@ -2,6 +2,7 @@ import type { ChatThemePayload } from "../theme/chatChromeTheme";
 import { builtinChatThemeManifests } from "../theme/builtinChatThemes";
 import { DEFAULT_CHAT_THEME_ID, type ChatThemeSummary } from "../theme/chatTheme";
 import { DEFAULT_CHARACTER_COLOR } from "../constants";
+import { sampleCloudT2iOptions } from "./sampleT2iCatalog";
 import type {
   AppConfig,
   ChatLaunchPayload,
@@ -58,6 +59,7 @@ export const sampleConfig: AppConfig = {
     t2i: [
       { label: "ComfyUI", schema: {}, value: "comfyui" },
       { label: "Stable Diffusion", schema: {}, value: "stable diffusion" },
+      ...sampleCloudT2iOptions,
     ],
     tts: [
       { label: "不使用", schema: {}, value: "none" },
