@@ -52,6 +52,8 @@ fn pairing_uri_roundtrip_and_validation() {
         version: PROTOCOL_VERSION,
         endpoint_id: eid.clone(),
         relay_url: DEFAULT_RELAY_URL.to_string(),
+        relay_quic_port: None,
+        direct_addrs: Vec::new(),
         pair_code: "AbCdEf123456".to_string(),
         expires_at: 1_900_000_000,
         lan_hint: Some("192.168.1.25:8787".to_string()),

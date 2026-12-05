@@ -127,6 +127,15 @@ pub async fn resolve_relay_config(
     override_cfg: &RelayOverride,
     uri_relay_hint: Option<&str>,
 ) -> Result<ResolvedRelays, ResolveRelayError> {
+    resolve_relay_config_with_quic_port(cache_dir, override_cfg, uri_relay_hint, None).await
+}
+
+pub async fn resolve_relay_config_with_quic_port(
+    cache_dir: &Path,
+    override_cfg: &RelayOverride,
+    uri_relay_hint: Option<&str>,
+    uri_relay_quic_port: Option<u16>,
+) -> Result<ResolvedRelays, ResolveRelayError> {
     if override_cfg.custom_relay_enabled {
         let trimmed = override_cfg.custom_relay_url.trim();
         if !trimmed.is_empty() {
@@ -173,7 +182,7 @@ pub async fn resolve_relay_config(
 
     let entry = RelayEndpointEntry {
         url: fallback_url.clone(),
-        quic_port: Some(DEFAULT_RELAY_QUIC_PORT),
+        quic_port: uri_relay_quic_port.or(Some(DEFAULT_RELAY_QUIC_PORT)),
         region: None,
         auth_mode: None,
         token_endpoint: None,
@@ -320,7 +329,7 @@ pub async fn build_relay_map(
             error_code: ERR_RELAY_UNREACHABLE,
             message: format!("invalid relay URL '{normalized}': {err}"),
         })?;
-        let quic = entry.quic_port.map(RelayQuicConfig::new);
+        let quic = entry.quic_port.filter(|&p| p > 0).map(RelayQuicConfig::new);
         let mut cfg = RelayConfig::new(relay_url, quic);
         if entry.auth_mode.as_deref() == Some("token") {
             if let (Some(token_ep), Some(client)) = (entry.token_endpoint.as_deref(), http_client) {

@@ -12,6 +12,7 @@ use iroh::{
 };
 use tokio::{
     sync::{mpsc, Mutex},
+    task::JoinSet,
     time::timeout,
 };
 
@@ -21,8 +22,8 @@ use super::{
     host_proxy::{handle_http_proxy_stream, handle_ws_proxy_stream},
     pairing::PairingSessionStore,
     protocol::{
-        read_control_frame, write_control_frame, ControlMessage, ERR_DEVICE_REVOKED,
-        ERR_PAIR_CODE_INVALID, ERR_PROTOCOL_MISMATCH,
+        read_control_frame, write_control_frame, ControlMessage, ERR_BRIDGE_UNAVAILABLE,
+        ERR_DEVICE_REVOKED, ERR_PAIR_CODE_INVALID, ERR_PROTOCOL_MISMATCH,
     },
     PROTOCOL_VERSION, STREAM_TAG_CONTROL, STREAM_TAG_HTTP, STREAM_TAG_WS,
 };
@@ -120,6 +121,7 @@ async fn handle_peer_connection(
         });
     }
 
+    let mut data_tasks: JoinSet<()> = JoinSet::new();
     let ctrl_loop = async {
         loop {
             tokio::select! {
@@ -127,11 +129,11 @@ async fn handle_peer_connection(
                     match incoming_msg {
                         Ok(ControlMessage::Ping { ts_ms }) => {
                             if write_control_frame(&mut ctrl_send, &ControlMessage::Pong { ts_ms }).await.is_err() {
-                                break;
+                                return false;
                             }
                         }
                         Ok(_) => {}
-                        Err(_) => break,
+                        Err(_) => return false,
                     }
                 }
                 maybe_reason = revoke_rx.recv() => {
@@ -140,38 +142,57 @@ async fn handle_peer_connection(
                         error_code: ERR_DEVICE_REVOKED.to_string(),
                         reason: Some(reason),
                     }).await;
-                    break;
+                    let _ = ctrl_send.finish();
+                    return true;
                 }
             }
         }
     };
 
     let data_loop = async {
-        while let Ok((send, mut recv)) = conn.accept_bi().await {
-            let bport = config.bridge_port;
-            let wport = config.ws_port;
-            let btok = config.bridge_token.clone();
-            tokio::spawn(async move {
-                let Ok((tag, leftover)) = read_stream_tag(&mut recv).await else {
-                    return;
-                };
-                match tag {
-                    STREAM_TAG_HTTP => {
-                        handle_http_proxy_stream(send, recv, leftover, bport, wport, btok).await
-                    }
-                    STREAM_TAG_WS => {
-                        handle_ws_proxy_stream(send, recv, leftover, bport, wport, btok).await
-                    }
-                    _ => {}
+        loop {
+            tokio::select! {
+                accepted = conn.accept_bi() => {
+                    while data_tasks.try_join_next().is_some() {}
+                    let Ok((send, mut recv)) = accepted else {
+                        break;
+                    };
+                    let bport = config.bridge_port;
+                    let wport = config.ws_port;
+                    let btok = config.bridge_token.clone();
+                    data_tasks.spawn(async move {
+                        let Ok((tag, leftover)) = read_stream_tag(&mut recv).await else {
+                            return;
+                        };
+                        match tag {
+                            STREAM_TAG_HTTP => {
+                                handle_http_proxy_stream(send, recv, leftover, bport, wport, btok).await
+                            }
+                            STREAM_TAG_WS => {
+                                handle_ws_proxy_stream(send, recv, leftover, bport, wport, btok).await
+                            }
+                            _ => {}
+                        }
+                    });
                 }
-            });
+                Some(_) = data_tasks.join_next(), if !data_tasks.is_empty() => {}
+            }
         }
     };
 
-    tokio::select! {
-        _ = ctrl_loop => {}
-        _ = data_loop => {}
+    let revoked = tokio::select! {
+        was_revoked = ctrl_loop => was_revoked,
+        _ = data_loop => false,
+    };
+
+    data_tasks.abort_all();
+    if revoked {
+        let _ = timeout(Duration::from_millis(120), conn.closed()).await;
+        conn.close(VarInt::from_u32(4003), b"device_revoked");
+    } else {
+        conn.close(VarInt::from_u32(4002), b"control_stream_closed");
     }
+    while data_tasks.join_next().await.is_some() {}
 
     let mut peers = active_peers.lock().await;
     if let Some(list) = peers.get_mut(&peer_id) {
@@ -205,25 +226,40 @@ async fn authenticate_first_message(
                 .await;
                 return false;
             }
-            if let Err(code) = pairing.consume(&pair_code) {
-                let _ = write_control_frame(
-                    ctrl_send,
-                    &pair_err(code, "Invalid or expired pairing code"),
-                )
-                .await;
-                return false;
-            }
-            if let Ok(mut guard) = allowed.write() {
-                guard.insert(peer_id.to_string());
-            }
+            let consumed_session = match pairing.take_if_valid(&pair_code) {
+                Ok(session) => session,
+                Err(code) => {
+                    let _ = write_control_frame(
+                        ctrl_send,
+                        &pair_err(code, "Invalid or expired pairing code"),
+                    )
+                    .await;
+                    return false;
+                }
+            };
             if config.sync_with_python_bridge {
-                let _ = register_bridge_device(
+                if let Err(err) = register_bridge_device(
                     config.bridge_port,
                     &config.bridge_token,
                     peer_id,
                     &device_name,
                 )
-                .await;
+                .await
+                {
+                    pairing.restore_if_empty(consumed_session);
+                    let _ = write_control_frame(
+                        ctrl_send,
+                        &pair_err(
+                            ERR_BRIDGE_UNAVAILABLE,
+                            &format!("Failed to persist paired device: {err}"),
+                        ),
+                    )
+                    .await;
+                    return false;
+                }
+            }
+            if let Ok(mut guard) = allowed.write() {
+                guard.insert(peer_id.to_string());
             }
             write_control_frame(
                 ctrl_send,

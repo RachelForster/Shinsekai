@@ -2,6 +2,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     path::PathBuf,
     sync::{Arc, RwLock},
     time::Duration,
@@ -58,6 +59,10 @@ pub struct PairingQrInfo {
     pub pair_code: String,
     pub endpoint_id: String,
     pub relay_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relay_quic_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub direct_addrs: Vec<String>,
     pub expires_at: u64,
     pub lan_hint: Option<String>,
     pub pc_name: String,
@@ -66,7 +71,8 @@ pub struct PairingQrInfo {
 pub struct P2pHost {
     endpoint: Endpoint,
     endpoint_id: String,
-    relay_url: String,
+    relay_url: Option<String>,
+    relay_quic_port: Option<u16>,
     relay_source: &'static str,
     config: HostConfig,
     pairing: Arc<PairingSessionStore>,
@@ -79,7 +85,7 @@ impl P2pHost {
     pub async fn start(config: HostConfig) -> Result<Self, String> {
         let secret_key = load_or_create_secret_key(&config.data_dir)?;
         let endpoint_id = secret_key.public().to_string();
-        let (relay_url, relay_source, endpoint) = if config.use_relay {
+        let (relay_url, relay_quic_port, relay_source, endpoint) = if config.use_relay {
             let resolved = resolve_relay_config(&config.data_dir, &config.relay_override, None)
                 .await
                 .map_err(|err| err.to_string())?;
@@ -91,7 +97,12 @@ impl P2pHost {
                 .await
                 .map_err(|err| format!("failed to bind iroh host endpoint: {err}"))?;
             let _ = timeout(ONLINE_WAIT_TIMEOUT, ep.online()).await;
-            (resolved.primary_url, resolved.source, ep)
+            (
+                Some(resolved.primary_url),
+                resolved.primary_quic_port,
+                resolved.source,
+                ep,
+            )
         } else {
             let ep = Endpoint::builder(presets::Minimal)
                 .secret_key(secret_key)
@@ -100,7 +111,7 @@ impl P2pHost {
                 .bind()
                 .await
                 .map_err(|err| format!("failed to bind iroh host endpoint: {err}"))?;
-            (super::DEFAULT_RELAY_URL.to_string(), "disabled", ep)
+            (None, None, "disabled", ep)
         };
 
         let mut initial_set: HashSet<String> = config
@@ -133,6 +144,7 @@ impl P2pHost {
             endpoint,
             endpoint_id,
             relay_url,
+            relay_quic_port,
             relay_source,
             config,
             pairing,
@@ -153,7 +165,7 @@ impl P2pHost {
         HostStatus {
             running: true,
             endpoint_id: Some(self.endpoint_id.clone()),
-            relay_url: Some(self.relay_url.clone()),
+            relay_url: self.relay_url.clone(),
             relay_source: Some(self.relay_source.to_string()),
             connected_peers,
             allowed_device_count,
@@ -162,13 +174,23 @@ impl P2pHost {
     }
 
     pub fn create_pairing_qr(&self, ttl_secs: Option<u64>) -> Result<PairingQrInfo, String> {
+        let direct_addrs = collect_direct_endpoint_addrs(&self.endpoint, !self.config.use_relay);
+        if self.relay_url.is_none() && direct_addrs.is_empty() {
+            return Err(
+                "Cannot generate pairing QR when relay is disabled and no direct endpoint address is available"
+                    .to_string(),
+            );
+        }
         let ttl = ttl_secs.unwrap_or(DEFAULT_PAIR_CODE_TTL_SECS);
         let session = self.pairing.create(ttl)?;
         let lan_hint = detect_lan_ipv4().map(|ip| format!("{ip}:{}", self.config.bridge_port));
+        let relay_url = self.relay_url.clone().unwrap_or_default();
         let uri_obj = PairingUri {
             version: PROTOCOL_VERSION,
             endpoint_id: self.endpoint_id.clone(),
-            relay_url: self.relay_url.clone(),
+            relay_url: relay_url.clone(),
+            relay_quic_port: self.relay_quic_port,
+            direct_addrs: direct_addrs.clone(),
             pair_code: session.pair_code.clone(),
             expires_at: session.expires_at,
             lan_hint: lan_hint.clone(),
@@ -179,7 +201,9 @@ impl P2pHost {
             uri,
             pair_code: session.pair_code,
             endpoint_id: self.endpoint_id.clone(),
-            relay_url: self.relay_url.clone(),
+            relay_url,
+            relay_quic_port: self.relay_quic_port,
+            direct_addrs: direct_addrs.into_iter().map(|a| a.to_string()).collect(),
             expires_at: session.expires_at,
             lan_hint,
             pc_name: self.config.pc_name.clone(),
@@ -246,4 +270,58 @@ impl P2pHost {
         }
         self.endpoint.close().await;
     }
+}
+
+fn collect_direct_endpoint_addrs(endpoint: &Endpoint, include_loopback: bool) -> Vec<SocketAddr> {
+    let mut preferred: Vec<SocketAddr> = Vec::new();
+    let mut loopback: Vec<SocketAddr> = Vec::new();
+    let lan_ip = detect_lan_ipv4().and_then(|s| s.parse::<IpAddr>().ok());
+
+    let push_unique = |out: &mut Vec<SocketAddr>, candidate: SocketAddr| {
+        if !out.contains(&candidate) {
+            out.push(candidate);
+        }
+    };
+
+    for addr in endpoint.addr().ip_addrs() {
+        let ip = addr.ip();
+        if ip.is_multicast() {
+            continue;
+        }
+        if let IpAddr::V4(v4) = ip {
+            if v4.is_link_local() {
+                continue;
+            }
+        }
+        if ip.is_unspecified() {
+            if let Some(lan) = lan_ip {
+                if lan.is_ipv4() == ip.is_ipv4() {
+                    push_unique(&mut preferred, SocketAddr::new(lan, addr.port()));
+                }
+            }
+            if include_loopback {
+                let lo = match ip {
+                    IpAddr::V4(_) => IpAddr::V4(Ipv4Addr::LOCALHOST),
+                    IpAddr::V6(_) => IpAddr::V6(Ipv6Addr::LOCALHOST),
+                };
+                push_unique(&mut loopback, SocketAddr::new(lo, addr.port()));
+            }
+            continue;
+        }
+        if ip.is_loopback() {
+            if include_loopback {
+                push_unique(&mut loopback, *addr);
+            }
+            continue;
+        }
+        push_unique(&mut preferred, *addr);
+    }
+
+    if include_loopback {
+        for addr in loopback {
+            push_unique(&mut preferred, addr);
+        }
+    }
+    preferred.truncate(4);
+    preferred
 }

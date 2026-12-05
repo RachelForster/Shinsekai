@@ -1,6 +1,6 @@
 //! Wire protocol types, error codes, length-prefixed framing, and pairing URIs.
 
-use std::str::FromStr;
+use std::{net::SocketAddr, str::FromStr};
 
 use iroh::{EndpointId, RelayUrl};
 use serde::{Deserialize, Serialize};
@@ -112,6 +112,10 @@ pub struct PairingUri {
     pub version: u32,
     pub endpoint_id: String,
     pub relay_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay_quic_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub direct_addrs: Vec<SocketAddr>,
     pub pair_code: String,
     pub expires_at: u64,
     pub lan_hint: Option<String>,
@@ -120,13 +124,31 @@ pub struct PairingUri {
 
 impl PairingUri {
     pub fn to_uri_string(&self) -> Result<String, String> {
+        let relay = self.relay_url.trim();
+        if relay.is_empty() && self.direct_addrs.is_empty() {
+            return Err(
+                "pairing URI requires a relay URL or at least one direct endpoint address"
+                    .to_string(),
+            );
+        }
+        if relay.is_empty() && self.relay_quic_port.is_some() {
+            return Err("relay QUIC port requires a relay URL".to_string());
+        }
         let mut url = Url::parse("shinsekai://pair")
             .map_err(|err| format!("failed to construct base pairing URI: {err}"))?;
         {
             let mut pairs = url.query_pairs_mut();
             pairs.append_pair("v", &self.version.to_string());
             pairs.append_pair("eid", self.endpoint_id.trim());
-            pairs.append_pair("relay", self.relay_url.trim());
+            if !relay.is_empty() {
+                pairs.append_pair("relay", relay);
+                if let Some(port) = self.relay_quic_port {
+                    pairs.append_pair("rqp", &port.to_string());
+                }
+            }
+            for addr in &self.direct_addrs {
+                pairs.append_pair("addr", &addr.to_string());
+            }
             pairs.append_pair("code", self.pair_code.trim());
             pairs.append_pair("exp", &self.expires_at.to_string());
             if let Some(lan) = self
@@ -167,6 +189,8 @@ impl PairingUri {
         let mut version: Option<u32> = None;
         let mut endpoint_id: Option<String> = None;
         let mut relay_url: Option<String> = None;
+        let mut relay_quic_port_raw: Option<String> = None;
+        let mut direct_addrs_raw: Vec<String> = Vec::new();
         let mut pair_code: Option<String> = None;
         let mut expires_at: Option<u64> = None;
         let mut lan_hint: Option<String> = None;
@@ -178,6 +202,8 @@ impl PairingUri {
                 "v" => version = val.parse::<u32>().ok(),
                 "eid" => endpoint_id = (!val.is_empty()).then_some(val),
                 "relay" => relay_url = (!val.is_empty()).then_some(val),
+                "rqp" if !val.is_empty() => relay_quic_port_raw = Some(val),
+                "addr" if !val.is_empty() => direct_addrs_raw.push(val),
                 "code" => pair_code = (!val.is_empty()).then_some(val),
                 "exp" => expires_at = val.parse::<u64>().ok(),
                 "lan" => lan_hint = (!val.is_empty()).then_some(val),
@@ -207,18 +233,66 @@ impl PairingUri {
             )
         })?;
 
-        let relay_url_raw = relay_url.ok_or_else(|| {
-            (
-                Some(ERR_PAIR_CODE_INVALID),
-                "pairing URI missing relay URL".to_string(),
-            )
-        })?;
-        let parsed_relay = RelayUrl::from_str(&relay_url_raw).map_err(|err| {
-            (
-                Some(ERR_PAIR_CODE_INVALID),
-                format!("invalid relay URL in pairing URI: {err}"),
-            )
-        })?;
+        let relay_quic_port = relay_quic_port_raw
+            .map(|raw_port| {
+                raw_port.parse::<u16>().map_err(|err| {
+                    (
+                        Some(ERR_PAIR_CODE_INVALID),
+                        format!("invalid relay QUIC port in pairing URI: {err}"),
+                    )
+                })
+            })
+            .transpose()?;
+
+        let mut direct_addrs = Vec::with_capacity(direct_addrs_raw.len());
+        for raw_addr in direct_addrs_raw {
+            let parsed_addr = SocketAddr::from_str(&raw_addr).map_err(|err| {
+                (
+                    Some(ERR_PAIR_CODE_INVALID),
+                    format!("invalid direct endpoint address '{raw_addr}': {err}"),
+                )
+            })?;
+            if !direct_addrs.contains(&parsed_addr) {
+                direct_addrs.push(parsed_addr);
+            }
+        }
+
+        let resolved_relay = if let Some(relay_url_raw) = relay_url {
+            let parsed_url = Url::parse(&relay_url_raw).map_err(|err| {
+                (
+                    Some(ERR_PAIR_CODE_INVALID),
+                    format!("invalid relay URL in pairing URI: {err}"),
+                )
+            })?;
+            if !matches!(parsed_url.scheme(), "http" | "https") || parsed_url.host_str().is_none() {
+                return Err((
+                    Some(ERR_PAIR_CODE_INVALID),
+                    "relay URL in pairing URI must use http or https with a valid host".to_string(),
+                ));
+            }
+            RelayUrl::from_str(&relay_url_raw)
+                .map_err(|err| {
+                    (
+                        Some(ERR_PAIR_CODE_INVALID),
+                        format!("invalid relay URL in pairing URI: {err}"),
+                    )
+                })?
+                .to_string()
+        } else {
+            if relay_quic_port.is_some() {
+                return Err((
+                    Some(ERR_PAIR_CODE_INVALID),
+                    "pairing URI cannot specify relay QUIC port without a relay URL".to_string(),
+                ));
+            }
+            if direct_addrs.is_empty() {
+                return Err((
+                    Some(ERR_PAIR_CODE_INVALID),
+                    "pairing URI missing relay URL or direct endpoint addresses".to_string(),
+                ));
+            }
+            String::new()
+        };
 
         let pair_code = pair_code.ok_or_else(|| {
             (
@@ -237,7 +311,9 @@ impl PairingUri {
         Ok(Self {
             version,
             endpoint_id,
-            relay_url: parsed_relay.to_string(),
+            relay_url: resolved_relay,
+            relay_quic_port,
+            direct_addrs,
             pair_code,
             expires_at,
             lan_hint,

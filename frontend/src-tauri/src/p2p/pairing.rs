@@ -65,10 +65,22 @@ impl PairingSessionStore {
     }
 
     pub fn consume(&self, candidate_code: &str) -> Result<(), &'static str> {
-        self.consume_at(candidate_code, now_unix_secs())
+        self.take_if_valid(candidate_code).map(|_| ())
     }
 
     pub fn consume_at(&self, candidate_code: &str, now_secs: u64) -> Result<(), &'static str> {
+        self.take_if_valid_at(candidate_code, now_secs).map(|_| ())
+    }
+
+    pub fn take_if_valid(&self, candidate_code: &str) -> Result<ActivePairing, &'static str> {
+        self.take_if_valid_at(candidate_code, now_unix_secs())
+    }
+
+    pub fn take_if_valid_at(
+        &self,
+        candidate_code: &str,
+        now_secs: u64,
+    ) -> Result<ActivePairing, &'static str> {
         let trimmed = candidate_code.trim();
         if trimmed.is_empty() {
             return Err(ERR_PAIR_CODE_INVALID);
@@ -84,9 +96,22 @@ impl PairingSessionStore {
             *guard = None;
             return Err(ERR_PAIR_CODE_EXPIRED);
         }
-        // Single-use: clear immediately upon successful consumption.
-        *guard = None;
-        Ok(())
+        guard.take().ok_or(ERR_PAIR_CODE_INVALID)
+    }
+
+    pub fn restore_if_empty(&self, session: ActivePairing) {
+        self.restore_if_empty_at(session, now_unix_secs());
+    }
+
+    pub fn restore_if_empty_at(&self, session: ActivePairing, now_secs: u64) {
+        if now_secs > session.expires_at {
+            return;
+        }
+        if let Ok(mut guard) = self.active.lock() {
+            if guard.is_none() {
+                *guard = Some(session);
+            }
+        }
     }
 
     #[allow(dead_code)]

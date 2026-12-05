@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use url::form_urlencoded;
+use url::{form_urlencoded, Url};
 
 use super::{
     http_codec::{extract_request_target, ParsedHttpHead},
@@ -26,8 +26,18 @@ pub enum PcInboundHttpResult {
 
 /// Checks if a normalized URL path points to `/api/remote` or `/api/remote/*`.
 pub fn is_blocked_remote_route(target: &str) -> bool {
-    let raw_path = target.split(['?', '#']).next().unwrap_or("").trim();
-    let decoded = percent_decode_utf8(raw_path);
+    let trimmed = target.trim();
+    let raw_path = if let Ok(parsed) = Url::parse(trimmed) {
+        parsed.path().to_string()
+    } else if trimmed.starts_with("//") {
+        let synthetic = format!("http:{trimmed}");
+        Url::parse(&synthetic)
+            .map(|parsed| parsed.path().to_string())
+            .unwrap_or_else(|_| trimmed.split(['?', '#']).next().unwrap_or("").to_string())
+    } else {
+        trimmed.split(['?', '#']).next().unwrap_or("").to_string()
+    };
+    let decoded = percent_decode_utf8(&raw_path);
     let mut stack: Vec<String> = Vec::new();
     for seg in decoded.split(['/', '\\']) {
         if seg.is_empty() || seg == "." {
@@ -40,6 +50,18 @@ pub fn is_blocked_remote_route(target: &str) -> bool {
         stack.push(seg.to_ascii_lowercase());
     }
     stack.len() >= 2 && stack[0] == "api" && stack[1] == "remote"
+}
+
+pub fn validate_origin_form_target(target: &str) -> Result<(), String> {
+    if target.is_empty()
+        || !target.starts_with('/')
+        || target.starts_with("//")
+        || target.starts_with("/\\")
+        || target.chars().any(char::is_control)
+    {
+        return Err("invalid HTTP request target".to_string());
+    }
+    Ok(())
 }
 
 pub fn strip_token_from_target(target: &str) -> String {
@@ -145,6 +167,7 @@ fn resolve_inbound_auth(
         .filter(|v| !v.is_empty())
         .map(str::to_string);
     let query_token = extract_query_token(target);
+    let cookie_token = extract_cookie_value(head, PLUGIN_AUTH_COOKIE).map(str::to_string);
 
     let is_plugin_scope = match scope {
         Some(s) if s.eq_ignore_ascii_case(P2P_SCOPE_PUBLIC) => {
@@ -165,6 +188,9 @@ fn resolve_inbound_auth(
                 || query_token
                     .as_deref()
                     .is_some_and(|t| t.starts_with(PLUGIN_TOKEN_PREFIX))
+                || cookie_token
+                    .as_deref()
+                    .is_some_and(|t| t.starts_with(PLUGIN_TOKEN_PREFIX))
         }
     };
 
@@ -174,7 +200,6 @@ fn resolve_inbound_auth(
         });
     }
 
-    let cookie_token = extract_cookie_value(head, PLUGIN_AUTH_COOKIE).map(str::to_string);
     let plugin_token = header_token
         .or(query_token)
         .or(cookie_token)
@@ -200,6 +225,9 @@ pub fn rewrite_pc_inbound_http(
     };
     if is_blocked_remote_route(target) {
         return PcInboundHttpResult::BlockedRemoteRoute;
+    }
+    if let Err(msg) = validate_origin_form_target(target) {
+        return PcInboundHttpResult::BadRequest(msg);
     }
 
     let resolved = match resolve_inbound_auth(head, method, target) {
@@ -276,8 +304,16 @@ pub fn rewrite_pc_inbound_ws_upgrade(
     if is_blocked_remote_route(target) {
         return Err("blocked route".to_string());
     }
+    validate_origin_form_target(target)?;
 
-    let authed_target = append_query_token(target, pc_token);
+    let cleaned_target = match resolve_inbound_auth(head, method, target)? {
+        ResolvedInboundAuth::Master { target } => target,
+        ResolvedInboundAuth::Plugin { .. } | ResolvedInboundAuth::Public { .. } => {
+            return Err("WebSocket upgrade requires master scope".to_string());
+        }
+    };
+
+    let authed_target = append_query_token(&cleaned_target, pc_token);
     let mut out = format!("{method} {authed_target} {version}\r\n");
     for (name, value) in &head.headers {
         let lower = name.to_ascii_lowercase();
@@ -287,6 +323,7 @@ pub fn rewrite_pc_inbound_ws_upgrade(
                 | "origin"
                 | "cookie"
                 | "x-shinsekai-bridge-token"
+                | "x-shinsekai-p2p-auth-scope"
                 | "authorization"
                 | "sec-websocket-extensions"
         ) {
