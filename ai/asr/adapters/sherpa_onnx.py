@@ -11,181 +11,42 @@ from __future__ import annotations
 __desktop_only__ = True
 
 from collections import deque
-from pathlib import Path
-import threading
-import time
 from typing import Any, Optional
 
-from core.adapters import builtin_adapter
-from core.model_assets.service import (
-    ModelAssetSpec,
-    download_model_asset,
-    find_cached_huggingface_snapshot,
+from ai.asr.adapters._sherpa_onnx_assets import (
+    SENSEVOICE_MODEL,
+    SENSEVOICE_TOKENS,
+    SHERPA_SENSEVOICE_ASSET,
+    SHERPA_SENSEVOICE_REPO,
+    SHERPA_ZIPFORMER_ASSET,
+    SHERPA_ZIPFORMER_REPO,
+    ZIPFORMER_DECODER,
+    ZIPFORMER_ENCODER,
+    ZIPFORMER_JOINER,
+    ZIPFORMER_TOKENS,
+    _download_snapshot_via_direct_http,
+    _resolve_or_download_asset,
+    normalize_sensevoice_language,
 )
-from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
+from core.adapters import builtin_adapter
+from sdk.adapters.asr import SyncPcmASRAdapter, TranscriptionCallback
 from sdk.logging import get_logger
 
 _log = get_logger(__name__)
 
-SHERPA_ZIPFORMER_REPO = "csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20"
-SHERPA_SENSEVOICE_REPO = "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
-
-ZIPFORMER_ENCODER = "encoder-epoch-99-avg-1.int8.onnx"
-ZIPFORMER_DECODER = "decoder-epoch-99-avg-1.onnx"
-ZIPFORMER_JOINER = "joiner-epoch-99-avg-1.int8.onnx"
-ZIPFORMER_TOKENS = "tokens.txt"
-
-SENSEVOICE_MODEL = "model.int8.onnx"
-SENSEVOICE_TOKENS = "tokens.txt"
-
-SHERPA_ZIPFORMER_ASSET = ModelAssetSpec(
-    asset_id="asr.sherpa-zipformer",
-    title="Sherpa-ONNX Streaming Zipformer (zh-en int8)",
-    variant="streaming-zipformer-bilingual-zh-en",
-    repo_id=SHERPA_ZIPFORMER_REPO,
-    allow_patterns=(
-        ZIPFORMER_ENCODER,
-        ZIPFORMER_DECODER,
-        ZIPFORMER_JOINER,
-        ZIPFORMER_TOKENS,
-    ),
-    required_file_groups=(
-        (ZIPFORMER_ENCODER,),
-        (ZIPFORMER_DECODER,),
-        (ZIPFORMER_JOINER,),
-        (ZIPFORMER_TOKENS,),
-    ),
-    enforce_allow_patterns=False,
-)
-
-SHERPA_SENSEVOICE_ASSET = ModelAssetSpec(
-    asset_id="asr.sherpa-sensevoice",
-    title="Sherpa-ONNX SenseVoiceSmall (zh/en/ja/ko/yue int8)",
-    variant="sense-voice-zh-en-ja-ko-yue-int8",
-    repo_id=SHERPA_SENSEVOICE_REPO,
-    allow_patterns=(
-        SENSEVOICE_MODEL,
-        SENSEVOICE_TOKENS,
-    ),
-    required_file_groups=(
-        (SENSEVOICE_MODEL,),
-        (SENSEVOICE_TOKENS,),
-    ),
-    enforce_allow_patterns=False,
-)
-
-_SUPPORTED_SENSEVOICE_LANGS = frozenset({"zh", "en", "ja", "yue", "ko"})
-
-
-def normalize_sensevoice_language(explicit_language: str) -> str:
-    """Map an explicit UI/config language code to SenseVoice code, or '' for auto-detect."""
-    raw = str(explicit_language or "").strip().lower().replace("-", "_")
-    if not raw or raw == "auto":
-        return ""
-    if raw.startswith("zh_yue") or raw in {"yue", "cantonese"}:
-        return "yue"
-    if raw.startswith("zh"):
-        return "zh"
-    if raw in {"ja", "jp"}:
-        return "ja"
-    if raw.startswith("en"):
-        return "en"
-    if raw.startswith("ko"):
-        return "ko"
-    return raw if raw in _SUPPORTED_SENSEVOICE_LANGS else ""
-
-
-def _download_snapshot_via_direct_http(spec: ModelAssetSpec) -> Path:
-    """Fallback downloader using direct HTTP GET when HF mirrors redirect HEAD to huggingface.co."""
-    import os
-    from core.downloads import download_archive
-    from core.model_assets.service import _huggingface_cache_roots
-    from huggingface_hub import HfApi
-
-    endpoint = (
-        os.environ.get("HF_ENDPOINT", "").strip()
-        or os.environ.get("HUGGINGFACE_HUB_ENDPOINT", "").strip()
-        or "https://hf-mirror.com"
-    ).rstrip("/")
-    api = HfApi(endpoint=endpoint)
-    info = api.model_info(spec.repo_id, revision=spec.revision or None, timeout=15.0)
-    revision = str(getattr(info, "sha", "") or "").strip()
-    if not revision or len(revision) != 40:
-        raise RuntimeError(f"Could not resolve commit hash for {spec.repo_id}")
-
-    hub_root = _huggingface_cache_roots()[0]
-    repo_dir = hub_root / ("models--" + spec.repo_id.replace("/", "--"))
-    snapshot_dir = repo_dir / "snapshots" / revision
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-
-    for group in spec.required_file_groups:
-        rel_path = group[0]
-        target = snapshot_dir / rel_path
-        if target.is_file() and target.stat().st_size > 0:
-            continue
-        url = f"{endpoint}/{spec.repo_id}/resolve/{revision}/{rel_path}"
-        _log.info("Direct HTTP GET %s -> %s", url, target)
-        download_archive(url, target, {"User-Agent": "Shinsekai-Sherpa-ASR"})
-
-    refs_dir = repo_dir / "refs"
-    refs_dir.mkdir(parents=True, exist_ok=True)
-    (refs_dir / (spec.revision or "main")).write_text(revision, encoding="utf-8")
-    return snapshot_dir
-
-
-def _resolve_or_download_asset(
-    spec: ModelAssetSpec,
-    explicit_dir: str = "",
-    *,
-    auto_download: bool = True,
-) -> Path:
-    clean_dir = str(explicit_dir or "").strip()
-    if clean_dir:
-        local = Path(clean_dir).expanduser().resolve(strict=False)
-        if local.is_dir():
-            return local
-        raise FileNotFoundError(f"{spec.title} local directory not found: {local}")
-
-    cached = find_cached_huggingface_snapshot(spec)
-    if cached is not None:
-        return cached
-    if not auto_download:
-        raise FileNotFoundError(
-            f"{spec.title} is not cached locally ({spec.repo_id})."
-        )
-
-    _log.info("Downloading missing ASR asset %s (%s)...", spec.asset_id, spec.repo_id)
-    try:
-        download_model_asset(
-            spec,
-            update_task=lambda **kw: _log.info(
-                "ASR download [%s]: %s", spec.asset_id, kw.get("message", "")
-            ),
-        )
-    except Exception:
-        _log.warning(
-            "Standard HF snapshot download failed for %s; falling back to direct HTTP GET",
-            spec.repo_id,
-            exc_info=True,
-        )
-        _download_snapshot_via_direct_http(spec)
-
-    resolved = find_cached_huggingface_snapshot(spec)
-    if resolved is None:
-        raise RuntimeError(f"Failed to resolve {spec.title} after download.")
-    return resolved
-
 
 @builtin_adapter("sherpa_onnx", label="Sherpa-ONNX", order=10)
-class SherpaOnnxAdapter(ASRAdapter):
-    """Dual-stage real-time streaming ASR: Streaming Zipformer preview + SenseVoiceSmall final."""
+class SherpaOnnxAdapter(SyncPcmASRAdapter):
+    """Dual-stage synchronous PCM decoder: Streaming Zipformer preview + SenseVoiceSmall final."""
 
     SAMPLERATE = 16000
     CHUNK = 1600  # 100ms @ 16kHz
     PREROLL_CHUNKS = 4  # 400ms pre-roll before speech onset
     MIN_RMS_SPEECH_CHUNKS = 3  # 300ms minimum speech for RMS-only fallback endpoint
-    RMS_TRAILING_SILENCE_CHUNKS = 8  # 800ms silence after RMS speech when transducer stays blank
-    MAX_UTTERANCE_CHUNKS = 250  # 25s max single segment before forced polish
+    DEFAULT_ENDPOINT_SILENCE_SECONDS = 2.2  # natural pause tolerance before auto-sending
+    RMS_TRAILING_SILENCE_CHUNKS = 22  # 2.2s silence after RMS speech when transducer stays blank
+    NOISE_DISCARD_SILENCE_CHUNKS = 8  # 800ms silence to discard brief non-speech noise spikes
+    MAX_UTTERANCE_CHUNKS = 300  # 30s max single segment before forced polish
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict]:
@@ -197,6 +58,14 @@ class SherpaOnnxAdapter(ASRAdapter):
                 "min": 0.002,
                 "max": 0.2,
                 "step": 0.002,
+            },
+            "endpoint_silence_seconds": {
+                "type": "float",
+                "label": "Endpoint silence (s)",
+                "default": cls.DEFAULT_ENDPOINT_SILENCE_SECONDS,
+                "min": 0.8,
+                "max": 5.0,
+                "step": 0.1,
             },
             "num_threads": {
                 "type": "int",
@@ -219,6 +88,7 @@ class SherpaOnnxAdapter(ASRAdapter):
         *,
         explicit_language: str = "",
         rms_threshold: float = 0.012,
+        endpoint_silence_seconds: float = DEFAULT_ENDPOINT_SILENCE_SECONDS,
         num_threads: int = 2,
         use_itn: bool = True,
         zipformer_model_dir: str = "",
@@ -227,27 +97,26 @@ class SherpaOnnxAdapter(ASRAdapter):
     ):
         super().__init__(language, callback)
         import numpy as np
-        import pyaudio
         import sherpa_onnx
 
         self._np = np
-        self._pyaudio = pyaudio
         self._sherpa_onnx = sherpa_onnx
 
         self._sensevoice_lang = normalize_sensevoice_language(explicit_language)
         self._rms_threshold = max(0.001, float(rms_threshold))
+        self._endpoint_silence_seconds = max(0.8, min(5.0, float(endpoint_silence_seconds)))
+        self._rms_trailing_silence_chunks = max(
+            self.NOISE_DISCARD_SILENCE_CHUNKS,
+            int(round(self._endpoint_silence_seconds * self.SAMPLERATE / self.CHUNK)),
+        )
         self._num_threads = max(1, int(num_threads))
         self._use_itn = bool(use_itn)
 
         zipformer_dir = _resolve_or_download_asset(
-            SHERPA_ZIPFORMER_ASSET,
-            zipformer_model_dir,
-            auto_download=auto_download,
+            SHERPA_ZIPFORMER_ASSET, zipformer_model_dir, auto_download=auto_download
         )
         sensevoice_dir = _resolve_or_download_asset(
-            SHERPA_SENSEVOICE_ASSET,
-            sensevoice_model_dir,
-            auto_download=auto_download,
+            SHERPA_SENSEVOICE_ASSET, sensevoice_model_dir, auto_download=auto_download
         )
 
         self._online_recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
@@ -259,9 +128,9 @@ class SherpaOnnxAdapter(ASRAdapter):
             sample_rate=self.SAMPLERATE,
             feature_dim=80,
             enable_endpoint_detection=True,
-            rule1_min_trailing_silence=1.8,
-            rule2_min_trailing_silence=0.75,
-            rule3_min_utterance_length=20.0,
+            rule1_min_trailing_silence=max(3.0, self._endpoint_silence_seconds + 0.8),
+            rule2_min_trailing_silence=self._endpoint_silence_seconds,
+            rule3_min_utterance_length=float(self.MAX_UTTERANCE_CHUNKS * self.CHUNK / self.SAMPLERATE),
             decoding_method="greedy_search",
             provider="cpu",
         )
@@ -275,22 +144,48 @@ class SherpaOnnxAdapter(ASRAdapter):
             provider="cpu",
         )
 
-        self._decode_lock = threading.Lock()
         self._online_stream: Any = None
         self._preroll: deque[Any] = deque(maxlen=self.PREROLL_CHUNKS)
         self._utterance_chunks: list[Any] = []
         self._speech_chunks = 0
         self._silent_chunks = 0
         self._last_partial = ""
+        self._pcm_buffer = bytearray()
 
-        self._is_running = False
-        self._finalize_on_stop = False
-        self._capture_error: Optional[BaseException] = None
-        self._pause_event = threading.Event()
-        self._pause_event.set()
-        self._thread: Optional[threading.Thread] = None
+    def keep_warm_on_hold(self) -> bool:
+        return True
 
-    def _reset_segment_state_locked(self) -> None:
+    def _pcm_buffer_ref(self) -> bytearray:
+        buf = getattr(self, "_pcm_buffer", None)
+        if buf is None:
+            buf = bytearray()
+            self._pcm_buffer = buf
+        return buf
+
+    def _slice_pcm_frames(self, data: bytes, *, flush_partial: bool = False) -> list[bytes]:
+        buf = self._pcm_buffer_ref()
+        frame_bytes = self.CHUNK * 2
+        if data:
+            buf.extend(data)
+        frames: list[bytes] = []
+        while len(buf) >= frame_bytes:
+            frames.append(bytes(buf[:frame_bytes]))
+            del buf[:frame_bytes]
+        if flush_partial and len(buf) >= 2:
+            even_len = len(buf) - (len(buf) % 2)
+            tail = bytes(buf[:even_len])
+            buf.clear()
+            if tail:
+                frames.append(tail)
+        return frames
+
+    def _consume_pcm_bytes(self, data: bytes, *, flush_partial: bool = False) -> None:
+        np = self._np
+        for frame in self._slice_pcm_frames(data, flush_partial=flush_partial):
+            samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
+            self._process_audio_chunk(samples)
+
+    def _reset_segment_state(self) -> None:
         if self._online_stream is not None:
             self._online_recognizer.reset(self._online_stream)
         self._preroll.clear()
@@ -299,7 +194,7 @@ class SherpaOnnxAdapter(ASRAdapter):
         self._silent_chunks = 0
         self._last_partial = ""
 
-    def _polish_utterance_locked(self) -> str:
+    def _polish_utterance(self) -> str:
         np = self._np
         partial_fallback = self._last_partial.strip()
         if not self._utterance_chunks:
@@ -321,12 +216,9 @@ class SherpaOnnxAdapter(ASRAdapter):
         return partial_fallback
 
     def _flush_segment(self, *, emit: bool) -> None:
-        final_text = ""
-        with self._decode_lock:
-            has_content = bool(self._last_partial.strip()) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
-            if emit and has_content:
-                final_text = self._polish_utterance_locked()
-            self._reset_segment_state_locked()
+        has_content = bool(self._last_partial.strip()) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
+        final_text = self._polish_utterance() if emit and has_content else ""
+        self._reset_segment_state()
         if emit and final_text:
             self.callback(final_text, False)
 
@@ -338,154 +230,127 @@ class SherpaOnnxAdapter(ASRAdapter):
         rms = float(np.sqrt(np.mean(samples * samples))) if samples.size else 0.0
         voiced = rms >= self._rms_threshold
 
-        with self._decode_lock:
-            if self._online_stream is None:
-                self._online_stream = self._online_recognizer.create_stream()
+        if self._online_stream is None:
+            self._online_stream = self._online_recognizer.create_stream()
 
-            self._online_stream.accept_waveform(self.SAMPLERATE, samples)
-            while self._online_recognizer.is_ready(self._online_stream):
-                self._online_recognizer.decode_stream(self._online_stream)
+        self._online_stream.accept_waveform(self.SAMPLERATE, samples)
+        while self._online_recognizer.is_ready(self._online_stream):
+            self._online_recognizer.decode_stream(self._online_stream)
 
-            partial = str(self._online_recognizer.get_result(self._online_stream) or "").strip()
-            active = bool(self._utterance_chunks) or voiced or bool(partial)
+        partial = str(self._online_recognizer.get_result(self._online_stream) or "").strip()
+        active = bool(self._utterance_chunks) or voiced or bool(partial)
 
-            if not active:
-                self._preroll.append(samples)
-                return
+        if not active:
+            self._preroll.append(samples)
+            if self._online_recognizer.is_endpoint(self._online_stream):
+                # Reset idle endpoint timers so pre-speech silence cannot trip rule1/rule3 later.
+                self._online_recognizer.reset(self._online_stream)
+            return
 
-            if not self._utterance_chunks and self._preroll:
+        if not self._utterance_chunks:
+            if not partial:
+                # Start the online transducer cleanly from preroll + onset rather
+                # than carrying accumulated pre-speech silence into endpoint timers.
+                self._online_recognizer.reset(self._online_stream)
+                for chunk in self._preroll:
+                    self._online_stream.accept_waveform(self.SAMPLERATE, chunk)
+                self._online_stream.accept_waveform(self.SAMPLERATE, samples)
+                while self._online_recognizer.is_ready(self._online_stream):
+                    self._online_recognizer.decode_stream(self._online_stream)
+                partial = str(
+                    self._online_recognizer.get_result(self._online_stream) or ""
+                ).strip()
+            if self._preroll:
                 self._utterance_chunks.extend(self._preroll)
                 self._preroll.clear()
-            self._utterance_chunks.append(samples)
+        self._utterance_chunks.append(samples)
 
-            partial_changed = bool(partial) and partial != self._last_partial
-            if voiced or partial_changed:
-                if voiced:
-                    self._speech_chunks += 1
-                self._silent_chunks = 0
-            else:
-                self._silent_chunks += 1
+        partial_changed = bool(partial) and partial != self._last_partial
+        if voiced or partial_changed:
+            if voiced:
+                self._speech_chunks += 1
+            self._silent_chunks = 0
+        else:
+            self._silent_chunks += 1
 
-            if partial_changed:
-                self._last_partial = partial
-                partial_to_emit = partial
+        if partial_changed:
+            self._last_partial = partial
+            partial_to_emit = partial
 
-            has_speech = bool(self._last_partial) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
-            transducer_endpoint = bool(
-                self._online_recognizer.is_endpoint(self._online_stream)
-                and (bool(partial) or has_speech)
-            )
-            rms_endpoint = (
-                not partial
-                and has_speech
-                and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS
-            )
-            length_cap = len(self._utterance_chunks) >= self.MAX_UTTERANCE_CHUNKS
+        has_speech = bool(self._last_partial) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
+        rms_silence_chunks = getattr(
+            self, "_rms_trailing_silence_chunks", self.RMS_TRAILING_SILENCE_CHUNKS
+        )
+        transducer_endpoint = bool(
+            bool(partial)
+            and self._online_recognizer.is_endpoint(self._online_stream)
+        )
+        rms_endpoint = (
+            not partial
+            and has_speech
+            and self._silent_chunks >= rms_silence_chunks
+        )
+        length_cap = len(self._utterance_chunks) >= self.MAX_UTTERANCE_CHUNKS
 
-            if transducer_endpoint or rms_endpoint or length_cap:
-                final_to_emit = self._polish_utterance_locked()
-                self._reset_segment_state_locked()
-                partial_to_emit = None
-            elif not partial and not has_speech and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS:
-                # Brief ambient noise spike that never became speech: discard buffer.
-                self._reset_segment_state_locked()
+        if transducer_endpoint or rms_endpoint or length_cap:
+            final_to_emit = self._polish_utterance()
+            self._reset_segment_state()
+            partial_to_emit = None
+        elif (
+            not partial
+            and not has_speech
+            and self._silent_chunks >= self.NOISE_DISCARD_SILENCE_CHUNKS
+        ):
+            # Brief ambient noise spike that never became speech: discard buffer.
+            self._reset_segment_state()
 
         if partial_to_emit:
             self.callback(partial_to_emit, True)
         if final_to_emit:
             self.callback(final_to_emit, False)
 
-    def _recognition_loop(self) -> None:
-        np = self._np
-        pyaudio = self._pyaudio
-        pa = pyaudio.PyAudio()
-        stream = pa.open(
-            format=pyaudio.paInt16,
-            channels=1,
-            rate=self.SAMPLERATE,
-            input=True,
-            frames_per_buffer=self.CHUNK,
+    def open_stream(self) -> None:
+        _log.info(
+            "Sherpa-ONNX starting (sensevoice_lang=%r)...",
+            getattr(self, "_sensevoice_lang", "") or "auto",
         )
-        stream.start_stream()
+        self._online_stream = self._online_recognizer.create_stream()
+        self._pcm_buffer_ref().clear()
+        self._reset_segment_state()
 
-        try:
-            while self._is_running:
-                if not self._pause_event.is_set():
-                    time.sleep(0.05)
-                    continue
-                data = stream.read(self.CHUNK, exception_on_overflow=False)
-                if not self._pause_event.is_set():
-                    continue
-                samples = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
-                self._process_audio_chunk(samples)
+    def decode_pcm(self, pcm_int16_16k: bytes) -> None:
+        self._consume_pcm_bytes(pcm_int16_16k)
 
-            if self._finalize_on_stop:
-                self._flush_segment(emit=True)
-        except Exception as exc:
-            self._capture_error = exc
-            _log.exception("Sherpa-ONNX capture failed")
-        finally:
-            self._is_running = False
-            try:
-                stream.stop_stream()
-                stream.close()
-            finally:
-                pa.terminate()
-        _log.info("Sherpa-ONNX recognition loop ended")
+    def flush_stream(self, *, emit: bool = True) -> None:
+        if emit:
+            self._consume_pcm_bytes(b"", flush_partial=True)
+        else:
+            self._pcm_buffer_ref().clear()
+        self._flush_segment(emit=emit)
 
-    def start(self) -> None:
-        if self._is_running:
-            _log.warning("Sherpa-ONNX start: already running")
-            return
-        _log.info("Sherpa-ONNX starting (sensevoice_lang=%r)...", self._sensevoice_lang or "auto")
-        with self._decode_lock:
-            self._online_stream = self._online_recognizer.create_stream()
-            self._reset_segment_state_locked()
-        self._finalize_on_stop = False
-        self._capture_error = None
-        self._pause_event.set()
-        self._is_running = True
-        self._thread = threading.Thread(
-            target=self._recognition_loop,
-            name="sherpa_onnx_asr",
-            daemon=True,
-        )
-        self._thread.start()
-        _log.info("Sherpa-ONNX started")
+    def reset_stream(self) -> None:
+        self._pcm_buffer_ref().clear()
+        self._reset_segment_state()
 
-    def stop(self) -> None:
-        _log.info("Sherpa-ONNX stopping...")
-        self._is_running = False
-        if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():
-            self._thread.join(timeout=5.0)
-        self._thread = None
+    def close_stream(self) -> None:
+        self._pcm_buffer_ref().clear()
+        self._reset_segment_state()
         _log.info("Sherpa-ONNX stopped")
 
-    def finish(self) -> None:
-        self._finalize_on_stop = True
-        self.stop()
-        if self._capture_error is not None:
-            raise RuntimeError("Sherpa-ONNX could not finalize voice input") from self._capture_error
 
-    def finish_hold(self, *, cancel: bool = False) -> bool:
-        if not self._is_running:
-            return False
-        self._pause_event.clear()
-        self._flush_segment(emit=not cancel)
-        return self._is_running
-
-    def get_status(self) -> str:
-        return "Running" if self._is_running else "Stopped"
-
-    def pause(self) -> None:
-        if self._is_running:
-            _log.info("Sherpa-ONNX pause")
-            self._pause_event.clear()
-            self._flush_segment(emit=False)
-
-    def resume(self) -> None:
-        if self._is_running:
-            _log.info("Sherpa-ONNX resume")
-            with self._decode_lock:
-                self._reset_segment_state_locked()
-            self._pause_event.set()
+__all__ = [
+    "SENSEVOICE_MODEL",
+    "SENSEVOICE_TOKENS",
+    "SHERPA_SENSEVOICE_ASSET",
+    "SHERPA_SENSEVOICE_REPO",
+    "SHERPA_ZIPFORMER_ASSET",
+    "SHERPA_ZIPFORMER_REPO",
+    "ZIPFORMER_DECODER",
+    "ZIPFORMER_ENCODER",
+    "ZIPFORMER_JOINER",
+    "ZIPFORMER_TOKENS",
+    "SherpaOnnxAdapter",
+    "_download_snapshot_via_direct_http",
+    "_resolve_or_download_asset",
+    "normalize_sensevoice_language",
+]

@@ -4,6 +4,7 @@ from sdk.adapters.asr import (
     ASRAdapter,
     OfflineASRAdapter,
     OfflineASRResult,
+    SyncPcmASRAdapter,
     TranscriptionCallback,
     VoiceProsody,
 )
@@ -69,6 +70,7 @@ from sdk.adapters.vision import (
 
 __all__ = [
     "ASRAdapter",
+    "SyncPcmASRAdapter",
     "AvatarFormatContribution",
     "BackendKind",
     "BackendStatus",

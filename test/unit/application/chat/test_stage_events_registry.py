@@ -234,3 +234,52 @@ def test_plugin_page_present_folds_slot_layer_fields_and_caps_per_plugin() -> No
         "pres-3",
         "pres-4",
     ]
+
+
+def test_asr_state_folds_client_audio_source_and_clears_on_pause_or_local() -> None:
+    snapshot = make_empty_chat_snapshot()
+    client_running = fold_event_into_snapshot(
+        snapshot,
+        {
+            "type": "asr.state",
+            "enabled": True,
+            "loading": False,
+            "running": True,
+            "audioSource": "client",
+            "ownerRendererId": "renderer-mobile-1",
+            "seq": 1,
+        },
+    )
+    assert client_running["asrEnabled"] is True
+    assert client_running["asrRunning"] is True
+    assert client_running["asrAudioSource"] == "client"
+    assert client_running["asrOwnerRendererId"] == "renderer-mobile-1"
+
+    local_default = fold_event_into_snapshot(
+        client_running,
+        {
+            "type": "asr.state",
+            "enabled": True,
+            "loading": False,
+            "running": True,
+            "seq": 2,
+        },
+    )
+    assert "asrAudioSource" not in local_default
+    assert "asrOwnerRendererId" not in local_default
+
+    disabled = fold_event_into_snapshot(
+        client_running,
+        {
+            "type": "asr.state",
+            "enabled": False,
+            "loading": False,
+            "running": False,
+            "audioSource": "client",
+            "ownerRendererId": "renderer-mobile-1",
+            "seq": 3,
+        },
+    )
+    assert disabled["asrEnabled"] is False
+    assert "asrAudioSource" not in disabled
+    assert "asrOwnerRendererId" not in disabled
