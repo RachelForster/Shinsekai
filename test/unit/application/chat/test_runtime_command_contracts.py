@@ -384,12 +384,61 @@ def test_asr_client_audio_payload_is_validated_and_normalized(state) -> None:
         "rendererId": "renderer-2",
     }
 
+    resumed_local = chat._handle_chat_command(
+        state,
+        {
+            "type": "resume-asr",
+            "payload": {"audioSource": "local"},
+        },
+    )
+    assert resumed_local["status"] == "listening"
+    assert state.chat_stream.commands[-1][1]["payload"] == {
+        "audioSource": "local",
+    }
+
+    paused_client = chat._handle_chat_command(
+        state,
+        {
+            "type": "pause-asr",
+            "payload": {"rendererId": " renderer-1 "},
+        },
+    )
+    assert paused_client["status"] == "paused"
+    assert state.chat_stream.commands[-1][1]["payload"] == {
+        "rendererId": "renderer-1",
+    }
+
+    paused_disconnected = chat._handle_chat_command(
+        state,
+        {
+            "type": "pause-asr",
+            "payload": {"reason": "client_disconnected", "rendererId": "renderer-1"},
+        },
+    )
+    assert paused_disconnected["status"] == "paused"
+    assert state.chat_stream.commands[-1][1]["payload"] == {
+        "reason": "client_disconnected",
+        "rendererId": "renderer-1",
+    }
+
+    paused_empty = chat._handle_chat_command(
+        state,
+        {
+            "type": "pause-asr",
+            "payload": {},
+        },
+    )
+    assert paused_empty["status"] == "paused"
+    assert state.chat_stream.commands[-1][1]["payload"] == {}
+
     for invalid_cmd in (
         {"type": "resume-asr", "payload": "invalid"},
         {"type": "resume-asr", "payload": {"audioSource": "bluetooth", "rendererId": "r1"}},
         {"type": "resume-asr", "payload": {"audioSource": "client", "rendererId": ""}},
         {"type": "begin-asr-hold", "payload": {"audioSource": "client"}},
         {"type": "pause-asr", "payload": {"reason": "unknown"}},
+        {"type": "pause-asr", "payload": {"rendererId": "bad\x00id"}},
+        {"type": "pause-asr", "payload": {"reason": "client_\x00disconnected"}},
     ):
         with pytest.raises(ValueError):
             chat._handle_chat_command(state, invalid_cmd)

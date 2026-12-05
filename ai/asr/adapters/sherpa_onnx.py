@@ -43,8 +43,10 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
     CHUNK = 1600  # 100ms @ 16kHz
     PREROLL_CHUNKS = 4  # 400ms pre-roll before speech onset
     MIN_RMS_SPEECH_CHUNKS = 3  # 300ms minimum speech for RMS-only fallback endpoint
-    RMS_TRAILING_SILENCE_CHUNKS = 8  # 800ms silence after RMS speech when transducer stays blank
-    MAX_UTTERANCE_CHUNKS = 250  # 25s max single segment before forced polish
+    DEFAULT_ENDPOINT_SILENCE_SECONDS = 2.2  # natural pause tolerance before auto-sending
+    RMS_TRAILING_SILENCE_CHUNKS = 22  # 2.2s silence after RMS speech when transducer stays blank
+    NOISE_DISCARD_SILENCE_CHUNKS = 8  # 800ms silence to discard brief non-speech noise spikes
+    MAX_UTTERANCE_CHUNKS = 300  # 30s max single segment before forced polish
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict]:
@@ -56,6 +58,14 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
                 "min": 0.002,
                 "max": 0.2,
                 "step": 0.002,
+            },
+            "endpoint_silence_seconds": {
+                "type": "float",
+                "label": "Endpoint silence (s)",
+                "default": cls.DEFAULT_ENDPOINT_SILENCE_SECONDS,
+                "min": 0.8,
+                "max": 5.0,
+                "step": 0.1,
             },
             "num_threads": {
                 "type": "int",
@@ -78,6 +88,7 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
         *,
         explicit_language: str = "",
         rms_threshold: float = 0.012,
+        endpoint_silence_seconds: float = DEFAULT_ENDPOINT_SILENCE_SECONDS,
         num_threads: int = 2,
         use_itn: bool = True,
         zipformer_model_dir: str = "",
@@ -93,6 +104,11 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
 
         self._sensevoice_lang = normalize_sensevoice_language(explicit_language)
         self._rms_threshold = max(0.001, float(rms_threshold))
+        self._endpoint_silence_seconds = max(0.8, min(5.0, float(endpoint_silence_seconds)))
+        self._rms_trailing_silence_chunks = max(
+            self.NOISE_DISCARD_SILENCE_CHUNKS,
+            int(round(self._endpoint_silence_seconds * self.SAMPLERATE / self.CHUNK)),
+        )
         self._num_threads = max(1, int(num_threads))
         self._use_itn = bool(use_itn)
 
@@ -112,9 +128,9 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
             sample_rate=self.SAMPLERATE,
             feature_dim=80,
             enable_endpoint_detection=True,
-            rule1_min_trailing_silence=1.8,
-            rule2_min_trailing_silence=0.75,
-            rule3_min_utterance_length=20.0,
+            rule1_min_trailing_silence=max(3.0, self._endpoint_silence_seconds + 0.8),
+            rule2_min_trailing_silence=self._endpoint_silence_seconds,
+            rule3_min_utterance_length=float(self.MAX_UTTERANCE_CHUNKS * self.CHUNK / self.SAMPLERATE),
             decoding_method="greedy_search",
             provider="cpu",
         )
@@ -226,11 +242,27 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
 
         if not active:
             self._preroll.append(samples)
+            if self._online_recognizer.is_endpoint(self._online_stream):
+                # Reset idle endpoint timers so pre-speech silence cannot trip rule1/rule3 later.
+                self._online_recognizer.reset(self._online_stream)
             return
 
-        if not self._utterance_chunks and self._preroll:
-            self._utterance_chunks.extend(self._preroll)
-            self._preroll.clear()
+        if not self._utterance_chunks:
+            if not partial:
+                # Start the online transducer cleanly from preroll + onset rather
+                # than carrying accumulated pre-speech silence into endpoint timers.
+                self._online_recognizer.reset(self._online_stream)
+                for chunk in self._preroll:
+                    self._online_stream.accept_waveform(self.SAMPLERATE, chunk)
+                self._online_stream.accept_waveform(self.SAMPLERATE, samples)
+                while self._online_recognizer.is_ready(self._online_stream):
+                    self._online_recognizer.decode_stream(self._online_stream)
+                partial = str(
+                    self._online_recognizer.get_result(self._online_stream) or ""
+                ).strip()
+            if self._preroll:
+                self._utterance_chunks.extend(self._preroll)
+                self._preroll.clear()
         self._utterance_chunks.append(samples)
 
         partial_changed = bool(partial) and partial != self._last_partial
@@ -246,14 +278,17 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
             partial_to_emit = partial
 
         has_speech = bool(self._last_partial) or self._speech_chunks >= self.MIN_RMS_SPEECH_CHUNKS
+        rms_silence_chunks = getattr(
+            self, "_rms_trailing_silence_chunks", self.RMS_TRAILING_SILENCE_CHUNKS
+        )
         transducer_endpoint = bool(
-            self._online_recognizer.is_endpoint(self._online_stream)
-            and (bool(partial) or has_speech)
+            bool(partial)
+            and self._online_recognizer.is_endpoint(self._online_stream)
         )
         rms_endpoint = (
             not partial
             and has_speech
-            and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS
+            and self._silent_chunks >= rms_silence_chunks
         )
         length_cap = len(self._utterance_chunks) >= self.MAX_UTTERANCE_CHUNKS
 
@@ -261,7 +296,11 @@ class SherpaOnnxAdapter(SyncPcmASRAdapter):
             final_to_emit = self._polish_utterance()
             self._reset_segment_state()
             partial_to_emit = None
-        elif not partial and not has_speech and self._silent_chunks >= self.RMS_TRAILING_SILENCE_CHUNKS:
+        elif (
+            not partial
+            and not has_speech
+            and self._silent_chunks >= self.NOISE_DISCARD_SILENCE_CHUNKS
+        ):
             # Brief ambient noise spike that never became speech: discard buffer.
             self._reset_segment_state()
 

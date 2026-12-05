@@ -10,6 +10,13 @@ if TYPE_CHECKING:
     from application.chat.host.commands import CommandContext
 
 
+def _optional_clean_text(value: object, *, field: str, max_len: int) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    return reject_control_chars(raw, field=field)[:max_len]
+
+
 def _normalize_asr_start_payload(payload: object) -> dict[str, Any] | None:
     if payload is None:
         return None
@@ -18,9 +25,9 @@ def _normalize_asr_start_payload(payload: object) -> dict[str, Any] | None:
     raw_source = str(payload.get("audioSource") or "local").strip().lower()
     if raw_source not in {"client", "local"}:
         raise ValueError("Unsupported ASR audioSource.")
-    renderer_id = reject_control_chars(
-        str(payload.get("rendererId") or "").strip(), field="rendererId"
-    )[:128]
+    renderer_id = _optional_clean_text(
+        payload.get("rendererId"), field="rendererId", max_len=128
+    )
     if raw_source == "client" and not renderer_id:
         raise ValueError("Client ASR audioSource requires rendererId.")
     normalized: dict[str, Any] = {"audioSource": raw_source}
@@ -34,12 +41,10 @@ def _normalize_asr_pause_payload(payload: object) -> dict[str, Any] | None:
         return None
     if not isinstance(payload, dict):
         raise ValueError("ASR pause payload must be an object.")
-    reason = reject_control_chars(
-        str(payload.get("reason") or "").strip(), field="reason"
-    )[:64]
-    renderer_id = reject_control_chars(
-        str(payload.get("rendererId") or "").strip(), field="rendererId"
-    )[:128]
+    reason = _optional_clean_text(payload.get("reason"), field="reason", max_len=64)
+    renderer_id = _optional_clean_text(
+        payload.get("rendererId"), field="rendererId", max_len=128
+    )
     if reason and reason != "client_disconnected":
         raise ValueError("Unsupported ASR pause reason.")
     normalized: dict[str, Any] = {}
