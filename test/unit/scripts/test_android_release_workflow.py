@@ -429,6 +429,8 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
         REPO_ROOT / "frontend" / "src-tauri" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
     ).read_text(encoding="utf-8")
     assert '@xml/network_security_config' in manifest
+    assert 'android.permission.RECORD_AUDIO' in manifest
+    assert 'android.permission.MODIFY_AUDIO_SETTINGS' in manifest
 
     tauri_android_conf = json.loads(
         (REPO_ROOT / "frontend" / "src-tauri" / "tauri.android.conf.json").read_text(encoding="utf-8")
