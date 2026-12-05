@@ -21,6 +21,7 @@ import {
   QueryErrorState,
   SchemaDrivenForm,
   SegmentedTabs,
+  SkeletonLoader,
   useToast,
 } from "../../shared/ui";
 import {
@@ -191,9 +192,15 @@ interface PluginDetailPanelProps {
   detailPlugin: PluginManifest;
   initialPageId?: string;
   onBack: () => void;
+  returnToPathname?: string;
 }
 
-export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: PluginDetailPanelProps) {
+export function PluginDetailPanel({
+  detailPlugin,
+  initialPageId = "",
+  onBack,
+  returnToPathname,
+}: PluginDetailPanelProps) {
   const { language, t } = useI18n();
   const detailLookupId = pluginActionId(detailPlugin);
   const [activeDetailPageId, setActiveDetailPageId] = useState("");
@@ -251,7 +258,9 @@ export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: 
             onClick={onBack}
             variant="ghost"
           >
-            {t("plugin.detail.back")}
+            {returnToPathname === "/settings/onboarding"
+              ? t("plugin.detail.backToOnboarding")
+              : t("plugin.detail.back")}
           </Button>
           <h1 className="page__title">{t("plugin.detail.title", { title: detailPluginRow.title })}</h1>
         </div>
@@ -267,7 +276,9 @@ export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: 
       ) : null}
 
       {pluginDetailQuery.isLoading && !pluginDetailQuery.data ? (
-        <EmptyState title={t("plugin.detail.loading")} />
+        <section className="section plugin-frontend-frame-section">
+          <SkeletonLoader label={t("plugin.detail.loading")} minHeight={320} variant="page" />
+        </section>
       ) : null}
       {pluginDetailQuery.isError ? (
         <QueryErrorState

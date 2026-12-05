@@ -31,6 +31,7 @@ export function ModelCapabilityBadge({ ghost = false, tag }: { ghost?: boolean; 
 export function EditableModelSelect({
   disabled,
   id,
+  onBlur,
   onChange,
   options,
   placeholder,
@@ -38,6 +39,7 @@ export function EditableModelSelect({
 }: {
   disabled: boolean;
   id: string;
+  onBlur?: () => void;
   onChange: (value: string) => void;
   options: LlmModelOption[];
   placeholder: string;
@@ -91,6 +93,7 @@ export function EditableModelSelect({
           aria-expanded={open}
           aria-haspopup="listbox"
           disabled={disabled}
+          onBlur={onBlur}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => {
             if (options.length) {

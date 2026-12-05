@@ -19,6 +19,7 @@ export interface SegmentedRadioProps<T extends string> {
   options: ReadonlyArray<SegmentedRadioOption<T>>;
   size?: "sm" | "md";
   value: T | null | undefined;
+  wrap?: boolean;
 }
 
 export function SegmentedRadio<T extends string>({
@@ -31,12 +32,14 @@ export function SegmentedRadio<T extends string>({
   options,
   size = "md",
   value,
+  wrap = false,
 }: SegmentedRadioProps<T>) {
   const generatedName = useId();
   const groupName = name || generatedName;
   const classes = [
     "segmented-radio",
     `segmented-radio--${size}`,
+    wrap ? "segmented-radio--wrap" : "",
     disabled ? "segmented-radio--disabled" : "",
     className,
   ]

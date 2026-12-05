@@ -153,6 +153,15 @@ def _ui_voice_same_lang(
     return ui_main == target
 
 
+def is_explicit_voice_language(config_manager: Any) -> bool:
+    """Return True when system voice_language is explicitly set to a non-auto target."""
+    try:
+        raw = config_manager.config.system_config.voice_language
+    except Exception:
+        raw = "ja"
+    return normalize_voice_language(raw or "ja") != VOICE_LANG_AUTO
+
+
 def _target_voice_display_name(
     config_manager,
     translate,

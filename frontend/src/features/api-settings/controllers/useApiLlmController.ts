@@ -6,6 +6,7 @@ import type { ApiConfig } from "../../../entities/config/types";
 import { formatLlmProviderLabel, useI18n } from "../../../shared/i18n";
 import type { LlmModelOption } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
+import { llmProviderRequiresApiKey } from "./apiSettingsValidation";
 import {
   activeMapValue,
   adapterSchema,
@@ -203,7 +204,7 @@ export function useApiLlmController(ctx: ApiSettingsPageContext) {
   );
 
   const handleFetchModels = useCallback(() => {
-    if (!ctx.draft.llm_base_url.trim() || !activeApiKey.trim()) {
+    if (!ctx.draft.llm_base_url.trim() || (llmProviderRequiresApiKey(ctx.draft.llm_provider) && !activeApiKey.trim())) {
       showToast({ kind: "error", message: t("api.llm.fetchMissing"), title: t("api.llm.fetchTitle") });
       return;
     }
@@ -216,7 +217,7 @@ export function useApiLlmController(ctx: ApiSettingsPageContext) {
   }, [activeApiKey, ctx.draft, modelFetchMutation, showToast, t]);
 
   const handleTestLlmConnection = useCallback(() => {
-    if (!ctx.draft.llm_base_url.trim() || !activeApiKey.trim()) {
+    if (!ctx.draft.llm_base_url.trim() || (llmProviderRequiresApiKey(ctx.draft.llm_provider) && !activeApiKey.trim())) {
       setLlmConnectionOk(false);
       setLlmConnectionDialog({ kind: "error", message: t("api.llm.fetchMissing") });
       return;

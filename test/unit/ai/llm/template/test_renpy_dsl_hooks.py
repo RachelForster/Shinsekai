@@ -274,3 +274,41 @@ def test_renpy_catalog_sections_isolate_untrusted_braces_across_locales(
         )
     )
     assert reminder and outfit_hint.rule_text and "summer{0}" in outfit_hint.example_line
+
+
+def test_renpy_explicit_non_auto_voice_language_marks_translation_mandatory(monkeypatch) -> None:
+    _configure_fake_assets(monkeypatch, "zh_CN", voice_language="ja")
+    gen = legacy.TemplateGenerator(output_contract_patches=[])
+    explicit_text, _ = gen.generate_chat_template(
+        selected_characters=["Alice"],
+        bg_name="透明场景",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+        output_format=RENPY_DIALOG_FORMAT_ID,
+    )
+    assert PROMPT_CATALOG.translate("dialog.renpy_line_trans_mandatory", locale="zh_CN", target_voice_name="日语") in explicit_text
+    assert PROMPT_CATALOG.translate("dialog.renpy_r_translate_mandatory", locale="zh_CN", target_voice_name="日语") in explicit_text
+    assert PROMPT_CATALOG.translate("dialog.renpy_closing_translate_mandatory", locale="zh_CN", target_voice_name="日语") in explicit_text
+
+    _configure_fake_assets(monkeypatch, "zh_CN", voice_language="auto")
+    auto_text, _ = gen.generate_chat_template(
+        selected_characters=["Alice"],
+        bg_name="透明场景",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+        output_format=RENPY_DIALOG_FORMAT_ID,
+    )
+    assert "绝对不可省略" not in auto_text
+
+    _configure_fake_assets(monkeypatch, "zh_CN", voice_language="zh")
+    same_lang_text, _ = gen.generate_chat_template(
+        selected_characters=["Alice"],
+        bg_name="透明场景",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+        output_format=RENPY_DIALOG_FORMAT_ID,
+    )
+    assert "| tr " not in same_lang_text

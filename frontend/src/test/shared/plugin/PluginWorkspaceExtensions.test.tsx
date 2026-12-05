@@ -198,7 +198,39 @@ describe("workspace plugin SDK UI extensions", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Open Board" }));
     expect(await screen.findByRole("heading", { name: "Werewolf Lobby" })).toBeInTheDocument();
-    expect(screen.getByTitle("Werewolf Lobby").tagName).toBe("IFRAME");
+    const standaloneFrame = screen.getByTitle("Werewolf Lobby");
+    expect(standaloneFrame.tagName).toBe("IFRAME");
+    expect(screen.getByRole("status", { name: "Loading plugin page…" })).toHaveAttribute(
+      "data-skeleton-loader",
+      "page",
+    );
+    fireEvent.load(standaloneFrame);
+    expect(screen.queryByRole("status", { name: "Loading plugin page…" })).not.toBeInTheDocument();
+  });
+
+  it("shows a page skeleton on standalone page while fetching plugin metadata", () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    repoMocks.getPluginUiDetail.mockImplementationOnce(() => new Promise(() => undefined));
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider language="en">
+          <MemoryRouter
+            future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+            initialEntries={["/settings/plugins/demo.game/lobby"]}
+          >
+            <Routes>
+              <Route element={<PluginStandalonePage />} path="/settings/plugins/:pluginId/:pageId" />
+            </Routes>
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("status", { name: "Loading plugin page…" })).toHaveAttribute(
+      "data-skeleton-loader",
+      "page",
+    );
   });
 
   it("renders sidebar plugin pages and splits schema/iframe sections into 2-column slots", async () => {
@@ -303,7 +335,14 @@ describe("workspace plugin SDK UI extensions", () => {
     const navLink = await screen.findByRole("link", { name: "Werewolf Arena" });
     expect(navLink).toHaveAttribute("href", "/settings/plugins/werewolf/board");
 
-    expect(screen.getByTitle("Stage Preview").closest("[data-testid='main-col']")).not.toBeNull();
+    const previewFrame = screen.getByTitle("Stage Preview");
+    expect(previewFrame.closest("[data-testid='main-col']")).not.toBeNull();
+    expect(screen.getByRole("status", { name: "Loading plugin section..." })).toHaveAttribute(
+      "data-skeleton-loader",
+      "section",
+    );
+    fireEvent.load(previewFrame);
+    expect(screen.queryByRole("status", { name: "Loading plugin section..." })).not.toBeInTheDocument();
     expect(screen.getByText("Role Counts").closest("[data-testid='sidebar-col']")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Save section" }));

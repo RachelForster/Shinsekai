@@ -1,6 +1,7 @@
 import { useI18n } from "../../shared/i18n";
 import type { PluginSessionBehaviorContribution } from "../../shared/platform/types";
-import { EmptyState } from "../../shared/ui";
+import { useIframeLoadingState } from "../../shared/plugin/useIframeLoadingState";
+import { EmptyState, SkeletonLoader } from "../../shared/ui";
 import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDialog";
 import { MobileAccessDialog } from "../mobile-access/MobileAccessDialog";
 import { CharacterConfigDialog } from "./CharacterConfigDialog";
@@ -30,14 +31,21 @@ export function PluginSessionSetupHost({ behavior, ...editorProps }: PluginSessi
     ctx,
     frontendUrl,
   });
+  const { isLoaded, markLoaded } = useIframeLoadingState(bridge.src, bridge.iframeRef);
 
   return (
     <div className="page template-page plugin-setup-page">
       {frontendUrl && bridge.src ? (
-        <section className="plugin-setup-page__frame-wrap">
+        <section className="plugin-setup-page__frame-wrap" data-iframe-loaded={isLoaded ? "true" : "false"}>
+          {!isLoaded ? (
+            <SkeletonLoader className="plugin-setup-page__skeleton" label={t("plugin.page.loading")} variant="page" />
+          ) : null}
           <iframe
-            className="plugin-setup-page__frame"
-            onLoad={bridge.onFrameLoad}
+            className={`plugin-setup-page__frame${!isLoaded ? " plugin-setup-page__frame--loading" : ""}`}
+            onLoad={() => {
+              markLoaded();
+              bridge.onFrameLoad();
+            }}
             ref={bridge.iframeRef}
             sandbox="allow-forms allow-same-origin allow-scripts"
             src={bridge.src}

@@ -21,6 +21,9 @@ from ai.tts.voice_tags import strip_inline_voice_tags
 from sdk.desktop_only import desktop_only
 from sdk.host.voice_lang import resolve_character_voice_language
 from sdk.host.voice_tags import strip_voice_tone_tags
+from sdk.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class TTSAdapterFactory:
@@ -116,9 +119,29 @@ class TTSManager:
                 fallback=language or "ja",
             )
             if language != effective_voice_lang:
-                text = text_processor.libre_translate(
-                    text, source=language, target=effective_voice_lang
-                )
+                try:
+                    translated = text_processor.libre_translate(
+                        text, source=language, target=effective_voice_lang
+                    )
+                    if isinstance(translated, str) and translated.strip():
+                        text = translated
+                    else:
+                        logger.warning(
+                            "External TTS translation returned empty text (%s -> %s); falling back to source language",
+                            language,
+                            effective_voice_lang,
+                            extra={"event": "tts.translation.fallback"},
+                        )
+                        effective_voice_lang = language or effective_voice_lang
+                except Exception as exc:
+                    logger.warning(
+                        "External TTS translation failed (%s -> %s); falling back to original text: %s",
+                        language,
+                        effective_voice_lang,
+                        exc,
+                        extra={"event": "tts.translation.fallback"},
+                    )
+                    effective_voice_lang = language or effective_voice_lang
             if effective_voice_lang == "ja" and character_name in {
                 "狛枝凪斗",
                 "仆役",

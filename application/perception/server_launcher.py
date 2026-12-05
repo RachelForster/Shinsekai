@@ -6,6 +6,7 @@ import atexit
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+import logging
 import os
 from pathlib import Path
 import subprocess
@@ -29,7 +30,12 @@ from application.runtime.dependencies import (
     perception_dependency_issues,
     perception_gguf_dependency_issues,
 )
-from config.perception import DEFAULT_PERCEPTION_MODEL, default_perception_python_path
+from config.perception import (
+    DEFAULT_PERCEPTION_MODEL,
+    default_perception_python_path,
+    find_bundled_runtime_python,
+    is_bundled_runtime_python_path,
+)
 from core.model_assets.service import (
     ModelAssetSpec,
     _snapshot_is_complete,
@@ -42,6 +48,7 @@ from core.storage.layout import StorageLayout
 from sdk.host.process_guard import get_process_registry, subprocess_isolation_kwargs
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "0.0.0.0", "::1"}
+logger = logging.getLogger(__name__)
 
 
 def _python_in_env_dir(env_dir: Path) -> Path | None:
@@ -195,6 +202,22 @@ def discover_perception_python(
             raise ValueError(f"指定的环境目录中未找到 Python 可执行文件：{p}")
         if p.is_file():
             return str(p)
+        if is_bundled_runtime_python_path(
+            raw,
+            project_root=project_root,
+            app_root=app_root,
+        ):
+            fallback = find_bundled_runtime_python(
+                project_root=project_root,
+                app_root=app_root,
+            )
+            if fallback is not None and fallback.is_file():
+                logger.warning(
+                    "Configured bundled perception Python path %s is missing; falling back to %s",
+                    p,
+                    fallback,
+                )
+                return str(fallback)
         raise ValueError(f"指定的 Python 路径不存在：{p}")
 
     shinsekai_py = default_perception_python_path(

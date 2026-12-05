@@ -37,8 +37,8 @@ def _base_fields(context: DialogTemplateContext) -> dict[str, OutputFieldSpec]:
         ("effect", "r_effect", False, context.use_effect, {}),
         (
             "translate",
-            "r_translate",
-            False,
+            "r_translate_mandatory" if context.translation_mandatory else "r_translate",
+            bool(context.translation_mandatory),
             context.use_llm_translation,
             {"target_voice_name": context.target_voice_name},
         ),
@@ -55,15 +55,29 @@ def _base_fields(context: DialogTemplateContext) -> dict[str, OutputFieldSpec]:
     return fields
 
 
+def _protected_fields(context: DialogTemplateContext) -> frozenset[str]:
+    selection_field = "vibe" if context.uses_vibe else "sprite"
+    protected = {"character_name", "speech", selection_field}
+    if context.translation_mandatory and context.use_llm_translation:
+        protected.add("translate")
+    return frozenset(protected)
+
+
+def _mandatory_fields(context: DialogTemplateContext) -> frozenset[str]:
+    if context.translation_mandatory and context.use_llm_translation:
+        return frozenset({"translate"})
+    return frozenset()
+
+
 def _patched_fields(
     context: DialogTemplateContext,
     fields: dict[str, OutputFieldSpec],
 ) -> dict[str, OutputFieldSpec]:
-    selection_field = "vibe" if context.uses_vibe else "sprite"
     return apply_field_patches(
         fields,
         context.output_contract_patches,
-        protected_fields=frozenset({"character_name", "speech", selection_field}),
+        protected_fields=_protected_fields(context),
+        mandatory_fields=_mandatory_fields(context),
     )
 
 
