@@ -9,6 +9,11 @@ import shutil
 from typing import Any
 from uuid import uuid4
 
+from config.character_ops.prefix_relocation import (
+    relocate_prefix_directories,
+    rewrite_character_prefix_paths,
+    rollback_prefix_directory_renames,
+)
 from config.character_ops.relations import (
     parse_relation_graph,
     rename_references_in_other_graphs,
@@ -181,6 +186,10 @@ def save_character_patch(
     target_id: str | None = None,
     sprite_portrait_crops: Mapping[int, Any] | None = None,
     sprite_group_map: Mapping[int, str | None] | None = None,
+    upload_dir: str | Path | None = None,
+    voice_dir: str | Path | None = None,
+    model_dir: str | Path | None = None,
+    project_root: Path | None = None,
 ) -> tuple[Character, str | None, bool]:
     """Create or update a character via model-merge without fixed per-field parameter lists."""
     raw_name = str(patch.get("name") or "").strip()
@@ -274,6 +283,24 @@ def save_character_patch(
             merged["portrait_sprite_index"] = clamp_portrait_sprite_index(
                 patch["portrait_sprite_index"], len(merged_sprites)
             )
+        old_prefix = str(existing.sprite_prefix or "").strip()
+        should_relocate = bool(
+            old_prefix
+            and prefix
+            and old_prefix != prefix
+            and not existing_is_self
+            and any(root is not None for root in (upload_dir, voice_dir, model_dir))
+        )
+        if should_relocate:
+            rewrite_character_prefix_paths(
+                merged,
+                old_prefix,
+                prefix,
+                upload_dir=upload_dir,
+                voice_dir=voice_dir,
+                model_dir=model_dir,
+                project_root=project_root,
+            )
         validated = Character.model_validate(merged)
         renamed_from = existing.name if existing.name != validated.name else None
         renamed_others = []
@@ -282,9 +309,24 @@ def save_character_patch(
                 target.list_all(), renamed_id=existing.id,
                 old_name=renamed_from, new_name=validated.name,
             )
-        target.save_character(validated)
-        for other in renamed_others:
-            target.save_character(other)
+        completed_renames = (
+            relocate_prefix_directories(
+                old_prefix,
+                prefix,
+                upload_dir=upload_dir,
+                voice_dir=voice_dir,
+                model_dir=model_dir,
+            )
+            if should_relocate
+            else []
+        )
+        try:
+            target.save_character(validated)
+            for other in renamed_others:
+                target.save_character(other)
+        except BaseException:
+            rollback_prefix_directory_renames(completed_renames)
+            raise
         return validated, renamed_from, False
 
     merged = {

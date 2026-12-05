@@ -1,6 +1,11 @@
 """Cohesive character domain operations decoupled from persistence backends."""
 
 from config.character_ops.groups import save_character_sprite_groups
+from config.character_ops.prefix_relocation import (
+    relocate_prefix_directories,
+    rewrite_character_prefix_paths,
+    rollback_prefix_directory_renames,
+)
 from config.character_ops.profile import (
     clamp_portrait_sprite_index,
     delete_character_and_assets,
@@ -62,8 +67,11 @@ __all__ = [
     "get_character_sprite_voice",
     "parse_relation_graph",
     "publish_character_voice_references",
+    "relocate_prefix_directories",
     "rename_relation_graph_owner",
     "resolve_mutable_character",
+    "rewrite_character_prefix_paths",
+    "rollback_prefix_directory_renames",
     "save_character_avatar_bank",
     "save_character_emotion_tags_op",
     "save_character_patch",

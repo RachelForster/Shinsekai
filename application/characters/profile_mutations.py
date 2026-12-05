@@ -128,6 +128,10 @@ def save_character_profile(
             patch_body,
             original_name=explicit_original_name or None,
             target_id=target_id or None,
+            upload_dir=use_case._media_dir("sprite"),
+            voice_dir=use_case._media_dir("speech"),
+            model_dir=use_case._media_dir("models"),
+            project_root=use_case._resource_paths.project_root,
         )
     except CharacterProfileError as exc:
         raise RuntimeError(str(exc)) from exc
