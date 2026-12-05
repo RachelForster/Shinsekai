@@ -45,16 +45,6 @@ export function resolvePlatformHttpUrl(pathOrUrl: string): string {
   if (!pathOrUrl.startsWith("/api/") || typeof window === "undefined") {
     return pathOrUrl;
   }
-  const desktopBridge = bridgeBaseFromUrl();
-  const httpBase = import.meta.env.VITE_SHINSEKAI_API_BASE?.trim();
-  const explicitBase = desktopBridge || httpBase;
-  if (explicitBase) {
-    try {
-      return new URL(pathOrUrl, explicitBase).toString();
-    } catch {
-      return pathOrUrl;
-    }
-  }
   if (isRemotePcActive()) {
     const remote = getRemoteBridgeConfig();
     if (remote.url) {
@@ -63,6 +53,16 @@ export function resolvePlatformHttpUrl(pathOrUrl: string): string {
       } catch {
         return pathOrUrl;
       }
+    }
+  }
+  const desktopBridge = bridgeBaseFromUrl();
+  const httpBase = import.meta.env.VITE_SHINSEKAI_API_BASE?.trim();
+  const explicitBase = desktopBridge || httpBase;
+  if (explicitBase) {
+    try {
+      return new URL(pathOrUrl, explicitBase).toString();
+    } catch {
+      return pathOrUrl;
     }
   }
   if (isStandaloneRuntimeActive()) {
@@ -93,14 +93,14 @@ export function getPlatform(): ShinsekaiPlatform {
 
     if (window.__SHINSEKAI_IPC__) {
       platform = window.__SHINSEKAI_IPC__;
+    } else if (isRemotePcActive() && remote.url) {
+      platform = createBridgeHttpPlatform(remote.url, remote.token);
     } else if (desktopBridge) {
       platform = createBridgeHttpPlatform(desktopBridge, desktopBridgeToken);
     } else if (httpBase) {
       platform = createBridgeHttpPlatform(httpBase, httpToken);
     } else if (target === "toy") {
       platform = createStandalonePlatform({ target: "toy" });
-    } else if (isRemotePcActive() && remote.url) {
-      platform = createBridgeHttpPlatform(remote.url, remote.token);
     } else if (isStandaloneRuntimeActive()) {
       platform = createStandalonePlatform({ target });
     } else if (sameOriginBridge) {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   isDesktopOnlyFeaturesHidden,
+  isRemotePcActive,
   isStandaloneRuntimeActive,
   saveRemoteBridgeConfig,
 } from "../../../../shared/platform/runtimeTarget";
@@ -114,5 +115,84 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
 
     vi.stubEnv("VITE_SHINSEKAI_TARGET", "toy");
     expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+  });
+
+  it("lets saved mobile Remote PC config override the embedded loopback bridge query param", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    vi.stubEnv("VITE_SHINSEKAI_STANDALONE", "true");
+    window.history.replaceState(
+      {},
+      "",
+      "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261&shinsekai_bridge_token=local-secret#/",
+    );
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+
+    try {
+      const mod = await import("../../../../shared/platform/platform");
+      expect(isRemotePcActive()).toBe(false);
+      expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+      expect(mod.resolvePlatformHttpUrl("/api/config")).toBe("http://127.0.0.1:41261/api/config");
+
+      await mod.getPlatform().config.get();
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        "http://127.0.0.1:41261/api/config",
+        expect.objectContaining({
+          headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "local-secret" }),
+        }),
+      );
+
+      saveRemoteBridgeConfig({
+        mode: "remote-pc",
+        url: "http://192.168.1.88:8787",
+        token: "pc-secret",
+      });
+      mod.resetPlatformForModeSwitch();
+
+      expect(isRemotePcActive()).toBe(true);
+      expect(isDesktopOnlyFeaturesHidden()).toBe(false);
+      expect(mod.resolvePlatformHttpUrl("/api/config")).toBe("http://192.168.1.88:8787/api/config");
+
+      await mod.getPlatform().config.get();
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        "http://192.168.1.88:8787/api/config",
+        expect.objectContaining({
+          headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "pc-secret" }),
+        }),
+      );
+
+      saveRemoteBridgeConfig({ mode: "standalone" });
+      mod.resetPlatformForModeSwitch();
+
+      expect(isRemotePcActive()).toBe(false);
+      expect(isDesktopOnlyFeaturesHidden()).toBe(true);
+      expect(mod.resolvePlatformHttpUrl("/api/config")).toBe("http://127.0.0.1:41261/api/config");
+
+      await mod.getPlatform().config.get();
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        "http://127.0.0.1:41261/api/config",
+        expect.objectContaining({
+          headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "local-secret" }),
+        }),
+      );
+
+      window.history.replaceState(
+        {},
+        "",
+        "/?shinsekai_bridge=http%3A%2F%2F192.168.1.99%3A8787&shinsekai_bridge_token=lan-secret#/",
+      );
+      saveRemoteBridgeConfig({
+        mode: "remote-pc",
+        url: "http://192.168.1.88:8787",
+        token: "pc-secret",
+      });
+      mod.resetPlatformForModeSwitch();
+      expect(isRemotePcActive()).toBe(false);
+      expect(mod.resolvePlatformHttpUrl("/api/config")).toBe("http://192.168.1.99:8787/api/config");
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

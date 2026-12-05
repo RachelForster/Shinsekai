@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permit cleartext HTTP traffic for the embedded loopback bridge (http://127.0.0.1:<port>)
+     and optional LAN Remote PC / local HTTP TTS endpoints. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
