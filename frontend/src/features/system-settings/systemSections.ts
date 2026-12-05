@@ -10,6 +10,7 @@ import {
   SystemDesktopBackgroundSection,
   SystemDesktopRuntimeSection,
 } from "./sections/SystemRuntimeSections";
+import { DesktopRemoteAccessSection } from "./sections/DesktopRemoteAccessSection";
 import { createSystemGroupComponent } from "./sections/SystemSchemaSections";
 import {
   systemGeneralGroups,
@@ -48,6 +49,13 @@ export const SYSTEM_SETTINGS_SECTIONS: readonly PageSectionDescriptor<SystemSett
     isVisible: () => isTauriDesktop(),
     navLabelKey: "desktop.background.title",
     order: 20,
+  },
+  {
+    Component: DesktopRemoteAccessSection,
+    id: "system-remote-access",
+    isVisible: () => isTauriDesktop(),
+    navLabelKey: "remoteP2p.section.navTitle",
+    order: 25,
   },
   {
     Component: SystemCrossPlatformSection,
