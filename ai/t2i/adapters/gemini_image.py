@@ -12,12 +12,16 @@ from ai.t2i.cloud_http import (
     encode_reference_image,
     merge_negative_prompt,
     normalize_base_url,
-    parse_api_json_response,
+    post_api_json,
+    safe_log_token,
     save_image_bytes,
 )
 from core.adapters import builtin_adapter
 from sdk.adapters.t2i import T2IAdapter
+from sdk.exception.types import AppError
+from sdk.logging import get_logger
 
+logger = get_logger(__name__)
 _DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com"
 
 
@@ -116,25 +120,30 @@ class GeminiImageT2IAdapter(T2IAdapter):
         ref_paths: list[str],
     ) -> bytes:
         if ref_paths:
-            raise ValueError(
-                "Imagen models do not support reference images; switch to a Gemini image model."
+            raise AppError(
+                "t2i_imagen_no_reference",
+                fallback_message=(
+                    "Imagen models do not support reference images; switch to a Gemini image model."
+                ),
+                http_status=400,
             )
         parameters: dict[str, Any] = {"sampleCount": 1}
         if aspect_ratio != "auto":
             parameters["aspectRatio"] = aspect_ratio
-        response = requests.post(
+        data = post_api_json(
             f"{self.base_url}/models/{model}:predict",
+            provider="Google Imagen",
             headers={
                 "x-goog-api-key": self.api_key,
                 "Content-Type": "application/json",
             },
-            json={
+            json_payload={
                 "instances": [{"prompt": prompt}],
                 "parameters": parameters,
             },
             timeout=self.request_timeout,
+            post_fn=requests.post,
         )
-        data = parse_api_json_response(response, "Google Imagen")
         predictions = data.get("predictions")
         if (
             not isinstance(predictions, list)
@@ -142,8 +151,15 @@ class GeminiImageT2IAdapter(T2IAdapter):
             or not isinstance(predictions[0], Mapping)
             or not predictions[0].get("bytesBase64Encoded")
         ):
-            raise RuntimeError("Google Imagen response did not contain image bytes.")
-        return decode_base64_image(str(predictions[0]["bytesBase64Encoded"]))
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "Google Imagen"},
+                fallback_message="Google Imagen did not return an image.",
+                http_status=502,
+            )
+        return decode_base64_image(
+            str(predictions[0]["bytesBase64Encoded"]), provider="Google Imagen"
+        )
 
     def _generate_gemini(
         self,
@@ -167,29 +183,34 @@ class GeminiImageT2IAdapter(T2IAdapter):
         if image_config:
             generation_config["imageConfig"] = image_config
 
-        response = requests.post(
+        data = post_api_json(
             f"{self.base_url}/models/{model}:generateContent",
+            provider="Google Gemini",
             headers={
                 "x-goog-api-key": self.api_key,
                 "Content-Type": "application/json",
             },
-            json={
+            json_payload={
                 "contents": [{"parts": parts}],
                 "generationConfig": generation_config,
             },
             timeout=self.request_timeout,
+            post_fn=requests.post,
         )
-        data = parse_api_json_response(response, "Google Gemini")
         candidates = data.get("candidates")
         if not isinstance(candidates, list):
-            raise RuntimeError("Google Gemini response did not contain candidates.")
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "Google Gemini"},
+                fallback_message="Google Gemini did not return an image.",
+                http_status=502,
+            )
 
-        text_notes: list[str] = []
         finish_reasons: list[str] = []
         for candidate in candidates:
             if not isinstance(candidate, Mapping):
                 continue
-            reason = str(candidate.get("finishReason") or "").strip()
+            reason = safe_log_token(candidate.get("finishReason"))
             if reason:
                 finish_reasons.append(reason)
             content = candidate.get("content")
@@ -203,18 +224,25 @@ class GeminiImageT2IAdapter(T2IAdapter):
                     continue
                 inline = part.get("inlineData") or part.get("inline_data")
                 if isinstance(inline, Mapping) and inline.get("data"):
-                    return decode_base64_image(str(inline["data"]))
-                text = str(part.get("text") or "").strip()
-                if text:
-                    text_notes.append(text)
+                    return decode_base64_image(
+                        str(inline["data"]), provider="Google Gemini"
+                    )
 
-        details = []
-        if finish_reasons:
-            details.append(f"finishReason={','.join(finish_reasons)}")
-        if text_notes:
-            details.append(" ".join(text_notes)[:200])
-        suffix = f" ({'; '.join(details)})" if details else ""
-        raise RuntimeError(f"Google Gemini response did not contain an image{suffix}.")
+        logger.warning(
+            "Google Gemini response did not contain an image (finishReasons=%s)",
+            ",".join(finish_reasons) or "-",
+            extra={
+                "event": "t2i.cloud.no_image_returned",
+                "provider": "Google Gemini",
+                "finish_reasons": finish_reasons,
+            },
+        )
+        raise AppError(
+            "t2i_no_image_returned",
+            params={"provider": "Google Gemini"},
+            fallback_message="Google Gemini did not return an image.",
+            http_status=502,
+        )
 
     def generate_image(
         self,
@@ -223,7 +251,12 @@ class GeminiImageT2IAdapter(T2IAdapter):
         **kwargs: Any,
     ) -> Optional[str]:
         if not self.api_key:
-            raise ValueError("Google Gemini T2I API Key cannot be empty.")
+            raise AppError(
+                "t2i_api_key_required",
+                params={"provider": "Google Gemini"},
+                fallback_message="Google Gemini T2I API Key is not configured.",
+                http_status=400,
+            )
 
         model = str(kwargs.get("model") or self.model).strip() or self.model
         aspect_ratio = (
@@ -253,7 +286,10 @@ class GeminiImageT2IAdapter(T2IAdapter):
             )
 
         return save_image_bytes(
-            image_bytes, file_path, default_name="temp_t2i_gemini.png"
+            image_bytes,
+            file_path,
+            default_name="temp_t2i_gemini.png",
+            provider="Google Gemini",
         )
 
     def switch_model(self, model_info: dict[str, Any]) -> None:

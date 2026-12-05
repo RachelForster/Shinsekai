@@ -166,6 +166,9 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.t2i.cloud.needApiKey": "画像を生成する前に下の API キーを入力してください。",
   "api.t2i.cloud.needApiKeyWithLlm":
     "下の API キーを入力するか、上の「{provider}」LLM 設定で API キーを設定してください。",
+  "api.t2i.cloud.required": "クラウド画像生成には API キー（または対応する LLM の API キー）が必要です。",
+  "api.t2i.cloud.invalidBaseUrl":
+    "クラウド画像生成のベース URL は引用符を含まない有効な http(s) URL である必要があります。",
   "api.t2i.cloud.staticOnlyHint":
     "クラウド T2I はチャット CG と静止立ち絵（参照画像編集含む）に対応します。動画立ち絵にはローカル ComfyUI H3 が必要です。",
   "api.t2i.extra.apiKey": "API キー",

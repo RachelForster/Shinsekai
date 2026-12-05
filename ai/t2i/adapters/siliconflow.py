@@ -13,11 +13,12 @@ from ai.t2i.cloud_http import (
     download_image_bytes,
     encode_reference_data_uri,
     normalize_base_url,
-    parse_api_json_response,
+    post_api_json,
     save_image_bytes,
 )
 from core.adapters import builtin_adapter
 from sdk.adapters.t2i import T2IAdapter
+from sdk.exception.types import AppError
 
 _DEFAULT_SILICONFLOW_URL = "https://api.siliconflow.cn/v1"
 
@@ -139,7 +140,12 @@ class SiliconFlowT2IAdapter(T2IAdapter):
         **kwargs: Any,
     ) -> Optional[str]:
         if not self.api_key:
-            raise ValueError("SiliconFlow T2I API Key cannot be empty.")
+            raise AppError(
+                "t2i_api_key_required",
+                params={"provider": "SiliconFlow"},
+                fallback_message="SiliconFlow T2I API Key is not configured.",
+                http_status=400,
+            )
 
         ref_path = kwargs.get("reference_image_path")
         last_ref_path = kwargs.get("last_reference_image_path")
@@ -178,36 +184,51 @@ class SiliconFlowT2IAdapter(T2IAdapter):
         if last_ref_path:
             payload["image2"] = encode_reference_data_uri(last_ref_path)
 
-        response = requests.post(
+        data = post_api_json(
             f"{self.base_url}/images/generations",
+            provider="SiliconFlow",
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
             },
-            json=payload,
+            json_payload=payload,
             timeout=self.request_timeout,
+            post_fn=requests.post,
         )
-        data = parse_api_json_response(response, "SiliconFlow")
         items = data.get("images") or data.get("data")
         if not isinstance(items, list) or not items or not isinstance(items[0], Mapping):
-            raise RuntimeError("SiliconFlow T2I response did not contain image entries.")
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "SiliconFlow"},
+                fallback_message="SiliconFlow T2I did not return an image.",
+                http_status=502,
+            )
 
         first = items[0]
         if first.get("b64_json"):
-            image_bytes = decode_base64_image(str(first["b64_json"]))
+            image_bytes = decode_base64_image(
+                str(first["b64_json"]), provider="SiliconFlow"
+            )
         elif first.get("url"):
             image_bytes = download_image_bytes(
                 str(first["url"]),
+                provider="SiliconFlow",
                 timeout=self.request_timeout,
                 get_fn=requests.get,
             )
         else:
-            raise RuntimeError(
-                "SiliconFlow T2I response did not contain image data or URL."
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "SiliconFlow"},
+                fallback_message="SiliconFlow T2I did not return an image.",
+                http_status=502,
             )
 
         return save_image_bytes(
-            image_bytes, file_path, default_name="temp_t2i_siliconflow.png"
+            image_bytes,
+            file_path,
+            default_name="temp_t2i_siliconflow.png",
+            provider="SiliconFlow",
         )
 
     def switch_model(self, model_info: dict[str, Any]) -> None:

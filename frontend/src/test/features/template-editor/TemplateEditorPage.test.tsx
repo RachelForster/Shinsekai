@@ -595,6 +595,7 @@ describe("TemplateEditorPage", () => {
     renderPage();
 
     expect(await screen.findByDisplayValue("Opening")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("User prompt")).toHaveValue("Morning scene"));
     fireEvent.change(screen.getByLabelText("User prompt"), { target: { value: "Updated scene" } });
 
     await clickButton(screen.getByRole("button", { name: "Save" }));
@@ -851,6 +852,7 @@ describe("TemplateEditorPage", () => {
     renderPage();
 
     expect(await screen.findByDisplayValue("Opening")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("User prompt")).toHaveValue("Morning scene"));
     fireEvent.change(screen.getByLabelText("User prompt"), { target: { value: "" } });
 
     const charDialog = await openCharactersDialog();

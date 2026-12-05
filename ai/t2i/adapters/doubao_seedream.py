@@ -14,11 +14,12 @@ from ai.t2i.cloud_http import (
     encode_reference_data_uri,
     merge_negative_prompt,
     normalize_base_url,
-    parse_api_json_response,
+    post_api_json,
     save_image_bytes,
 )
 from core.adapters import builtin_adapter
 from sdk.adapters.t2i import T2IAdapter
+from sdk.exception.types import AppError
 
 _DEFAULT_ARK_URL = "https://ark.cn-beijing.volces.com/api/v3"
 
@@ -134,7 +135,12 @@ class DoubaoSeedreamT2IAdapter(T2IAdapter):
         **kwargs: Any,
     ) -> Optional[str]:
         if not self.api_key:
-            raise ValueError("Doubao Seedream T2I API Key cannot be empty.")
+            raise AppError(
+                "t2i_api_key_required",
+                params={"provider": "Doubao Seedream"},
+                fallback_message="Doubao Seedream T2I API Key is not configured.",
+                http_status=400,
+            )
 
         model = str(kwargs.get("model") or self.model).strip() or self.model
         size = str(kwargs.get("size") or self.size).strip() or self.size
@@ -162,38 +168,51 @@ class DoubaoSeedreamT2IAdapter(T2IAdapter):
         if ref_paths:
             payload["image"] = [encode_reference_data_uri(ref) for ref in ref_paths]
 
-        response = requests.post(
+        data = post_api_json(
             f"{self.base_url}/images/generations",
+            provider="Doubao Seedream",
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
             },
-            json=payload,
+            json_payload=payload,
             timeout=self.request_timeout,
+            post_fn=requests.post,
         )
-        data = parse_api_json_response(response, "Doubao Seedream")
         items = data.get("data")
         if not isinstance(items, list) or not items or not isinstance(items[0], Mapping):
-            raise RuntimeError(
-                "Doubao Seedream T2I response did not contain image entries."
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "Doubao Seedream"},
+                fallback_message="Doubao Seedream T2I did not return an image.",
+                http_status=502,
             )
 
         first = items[0]
         if first.get("b64_json"):
-            image_bytes = decode_base64_image(str(first["b64_json"]))
+            image_bytes = decode_base64_image(
+                str(first["b64_json"]), provider="Doubao Seedream"
+            )
         elif first.get("url"):
             image_bytes = download_image_bytes(
                 str(first["url"]),
+                provider="Doubao Seedream",
                 timeout=self.request_timeout,
                 get_fn=requests.get,
             )
         else:
-            raise RuntimeError(
-                "Doubao Seedream T2I response did not contain image data or URL."
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "Doubao Seedream"},
+                fallback_message="Doubao Seedream T2I did not return an image.",
+                http_status=502,
             )
 
         return save_image_bytes(
-            image_bytes, file_path, default_name="temp_t2i_doubao.png"
+            image_bytes,
+            file_path,
+            default_name="temp_t2i_doubao.png",
+            provider="Doubao Seedream",
         )
 
     def switch_model(self, model_info: dict[str, Any]) -> None:

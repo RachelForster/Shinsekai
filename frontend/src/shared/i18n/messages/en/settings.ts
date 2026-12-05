@@ -167,6 +167,8 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.t2i.cloud.needApiKey": "Enter an API key below before generating images.",
   "api.t2i.cloud.needApiKeyWithLlm":
     "Enter an API key below, or configure one under the {provider} LLM settings above.",
+  "api.t2i.cloud.required": "Cloud image generation requires an API key (or a matching configured LLM API key).",
+  "api.t2i.cloud.invalidBaseUrl": "Cloud image generation base URL must be a valid http(s) URL without quotes.",
   "api.t2i.cloud.staticOnlyHint":
     "Cloud T2I supports chat CGs and static sprites (including reference edits); animated H3 sprites still require local ComfyUI.",
   "api.t2i.extra.apiKey": "API Key",

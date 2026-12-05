@@ -152,6 +152,8 @@ export const settingsZhCNMessages = {
   "api.t2i.cloud.reusingLlmKey": "未单独填写 API Key，将自动复用已配置的「{provider}」API Key。",
   "api.t2i.cloud.needApiKey": "请先在下方填写 API Key 后再保存。",
   "api.t2i.cloud.needApiKeyWithLlm": "请填写下方 API Key，或先在上方「{provider}」LLM 配置中填入 API Key。",
+  "api.t2i.cloud.required": "云端图像生成需要填写有效的 API Key（或配置对应的 LLM API Key）。",
+  "api.t2i.cloud.invalidBaseUrl": "云端图像生成 API 地址必须是有效且不含引号的 http(s) URL。",
   "api.t2i.cloud.staticOnlyHint":
     "云端生图支持对话 CG 与静态立绘（含参考图换装/换表情）；动态视频立绘仍需本机 ComfyUI H3 工作流。",
   "api.t2i.extra.apiKey": "API Key",

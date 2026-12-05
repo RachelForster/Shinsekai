@@ -422,4 +422,54 @@ def test_ollama_allows_empty_api_key_for_save_while_remote_providers_require_key
         )
 
 
+def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
+    with pytest.raises(ValueError) as missing_exc:
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="cosyvoice",
+                t2i_provider="openai",
+                t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": True}},
+            )
+        )
+    assert getattr(missing_exc.value, "error_code", "") == "t2i_cloud_api_key_required"
+
+    # Reusing a configured LLM API key satisfies cloud T2I save validation.
+    _validate_api_config_for_save(
+        _valid_config(
+            tts_provider="cosyvoice",
+            llm_api_key={"Deepseek": "sk-test", "ChatGPT": "sk-openai-shared"},
+            t2i_provider="openai",
+            t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": True}},
+        )
+    )
+
+    # Disabling reuse requires an explicit T2I API key.
+    with pytest.raises(ValueError) as reuse_disabled_exc:
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="cosyvoice",
+                llm_api_key={"Deepseek": "sk-test", "ChatGPT": "sk-openai-shared"},
+                t2i_provider="openai",
+                t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": False}},
+            )
+        )
+    assert getattr(reuse_disabled_exc.value, "error_code", "") == "t2i_cloud_api_key_required"
+
+    # Quoted or non-http(s) base_url is rejected cleanly.
+    with pytest.raises(ValueError) as bad_url_exc:
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="cosyvoice",
+                t2i_provider="minimax",
+                t2i_extra_configs={
+                    "minimax": {
+                        "api_key": "sk-minimax",
+                        "base_url": '"https://api.minimaxi.com/v1"',
+                    }
+                },
+            )
+        )
+    assert getattr(bad_url_exc.value, "error_code", "") == "t2i_cloud_base_url_invalid"
+
+
 

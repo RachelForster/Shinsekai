@@ -113,6 +113,43 @@ def _resolve_t2i_extra(api_config: Any, slug: str) -> Mapping[str, Any]:
     return {}
 
 
+def _reuse_llm_key_enabled(extra: Mapping[str, Any]) -> bool:
+    raw_reuse = extra.get("reuse_llm_key")
+    return True if raw_reuse is None else bool(raw_reuse)
+
+
+def resolve_cloud_t2i_api_key(api_config: Any, provider: str) -> str:
+    """Resolve the effective API key for a cloud T2I provider (explicit or inherited)."""
+    slug = str(provider or "").strip().lower()
+    if not is_cloud_t2i_provider(slug):
+        return ""
+    extra = _resolve_t2i_extra(api_config, slug)
+    explicit_key = str(extra.get("api_key") or "").strip()
+    if explicit_key:
+        return explicit_key
+    if not _reuse_llm_key_enabled(extra):
+        return ""
+    return resolve_t2i_llm_api_key(api_config, slug)
+
+
+def resolve_cloud_t2i_base_url(api_config: Any, provider: str) -> str:
+    """Resolve the effective base URL for a cloud T2I provider (explicit, inherited, or default)."""
+    slug = str(provider or "").strip().lower()
+    if not is_cloud_t2i_provider(slug):
+        return ""
+    extra = _resolve_t2i_extra(api_config, slug)
+    explicit_url = str(extra.get("base_url") or "").strip()
+    if explicit_url:
+        return explicit_url
+    inherited_url = (
+        resolve_t2i_llm_base_url(api_config, slug)
+        if _reuse_llm_key_enabled(extra)
+        else ""
+    )
+    default_url = T2I_CLOUD_DEFAULT_BASE_URLS.get(slug, "")
+    return inherited_url or default_url
+
+
 def merge_t2i_factory_kwargs(
     api_config: Any,
     adapter_name: str,
@@ -128,9 +165,7 @@ def merge_t2i_factory_kwargs(
     if not is_cloud_t2i_provider(slug):
         return out
 
-    raw_reuse = out.get("reuse_llm_key")
-    reuse_llm_key = True if raw_reuse is None else bool(raw_reuse)
-
+    reuse_llm_key = _reuse_llm_key_enabled(out)
     if not str(out.get("api_key") or "").strip() and reuse_llm_key:
         inherited_key = resolve_t2i_llm_api_key(api_config, slug)
         if inherited_key:
@@ -156,6 +191,8 @@ __all__ = [
     "T2I_PROVIDER_LLM_ALIASES",
     "is_cloud_t2i_provider",
     "merge_t2i_factory_kwargs",
+    "resolve_cloud_t2i_api_key",
+    "resolve_cloud_t2i_base_url",
     "resolve_t2i_llm_api_key",
     "resolve_t2i_llm_base_url",
 ]

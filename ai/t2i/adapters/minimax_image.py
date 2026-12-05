@@ -12,13 +12,16 @@ from ai.t2i.cloud_http import (
     decode_base64_image,
     download_image_bytes,
     encode_reference_data_uri,
+    log_provider_error,
     merge_negative_prompt,
     normalize_base_url,
-    parse_api_json_response,
+    post_api_json,
+    safe_log_token,
     save_image_bytes,
 )
 from core.adapters import builtin_adapter
 from sdk.adapters.t2i import T2IAdapter
+from sdk.exception.types import AppError
 
 _DEFAULT_MINIMAX_URL = "https://api.minimaxi.com/v1"
 
@@ -113,7 +116,12 @@ class MiniMaxImageT2IAdapter(T2IAdapter):
         **kwargs: Any,
     ) -> Optional[str]:
         if not self.api_key:
-            raise ValueError("MiniMax T2I API Key cannot be empty.")
+            raise AppError(
+                "t2i_api_key_required",
+                params={"provider": "MiniMax"},
+                fallback_message="MiniMax T2I API Key is not configured.",
+                http_status=400,
+            )
 
         model = str(kwargs.get("model") or self.model).strip() or self.model
         aspect_ratio = (
@@ -143,47 +151,75 @@ class MiniMaxImageT2IAdapter(T2IAdapter):
                 }
             ]
 
-        response = requests.post(
+        data = post_api_json(
             f"{self.base_url}/image_generation",
+            provider="MiniMax",
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
             },
-            json=payload,
+            json_payload=payload,
             timeout=self.request_timeout,
+            post_fn=requests.post,
         )
-        data = parse_api_json_response(response, "MiniMax")
 
         base_resp = data.get("base_resp")
         if isinstance(base_resp, Mapping):
-            status_code = base_resp.get("status_code")
-            if status_code not in (None, 0):
-                status_msg = str(base_resp.get("status_msg") or "Unknown error").strip()
-                raise RuntimeError(
-                    f"MiniMax T2I request failed (status {status_code}): {status_msg}"
+            raw_status = base_resp.get("status_code")
+            if raw_status not in (None, 0):
+                safe_status = (
+                    raw_status
+                    if (isinstance(raw_status, int) and not isinstance(raw_status, bool))
+                    else 0
+                )
+                log_provider_error(
+                    "MiniMax",
+                    event="t2i.cloud.provider_status_error",
+                    provider_code=safe_log_token(raw_status),
+                    status_code=safe_status,
+                )
+                raise AppError(
+                    "t2i_request_failed",
+                    params={"provider": "MiniMax", "status": safe_status},
+                    fallback_message=f"MiniMax T2I request failed (status {safe_status}).",
+                    http_status=502,
                 )
 
         inner = data.get("data")
         if not isinstance(inner, Mapping):
-            raise RuntimeError("MiniMax T2I response did not contain data payload.")
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "MiniMax"},
+                fallback_message="MiniMax T2I did not return an image.",
+                http_status=502,
+            )
 
         image_b64_list = inner.get("image_base64") or []
         image_urls = inner.get("image_urls") or []
         if isinstance(image_b64_list, list) and image_b64_list and image_b64_list[0]:
-            image_bytes = decode_base64_image(str(image_b64_list[0]))
+            image_bytes = decode_base64_image(
+                str(image_b64_list[0]), provider="MiniMax"
+            )
         elif isinstance(image_urls, list) and image_urls and image_urls[0]:
             image_bytes = download_image_bytes(
                 str(image_urls[0]),
+                provider="MiniMax",
                 timeout=self.request_timeout,
                 get_fn=requests.get,
             )
         else:
-            raise RuntimeError(
-                "MiniMax T2I response did not contain image data or URL."
+            raise AppError(
+                "t2i_no_image_returned",
+                params={"provider": "MiniMax"},
+                fallback_message="MiniMax T2I did not return an image.",
+                http_status=502,
             )
 
         return save_image_bytes(
-            image_bytes, file_path, default_name="temp_t2i_minimax.png"
+            image_bytes,
+            file_path,
+            default_name="temp_t2i_minimax.png",
+            provider="MiniMax",
         )
 
     def switch_model(self, model_info: dict[str, Any]) -> None:

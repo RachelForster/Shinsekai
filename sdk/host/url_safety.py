@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 import contextlib
 import ipaddress
 import socket
@@ -17,6 +17,9 @@ from sdk.host.path_utils import reject_control_chars
 
 REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
 DEFAULT_MAX_REDIRECTS = 5
+_SENSITIVE_REDIRECT_HEADERS = frozenset(
+    {"authorization", "cookie", "proxy-authorization", "x-goog-api-key"}
+)
 
 _DNS_PIN_LOCK = threading.RLock()
 _PINNED_HOST_ADDRINFOS: dict[int, tuple[str, list[Any]]] = {}
@@ -80,17 +83,30 @@ def _extract_ip_from_addrinfo(entry: Any) -> str:
     return ip_text
 
 
+def _origin_key(raw_url: str) -> tuple[str, str, int]:
+    parsed = urlsplit(raw_url)
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").strip().rstrip(".").lower()
+    port = parsed.port or (443 if scheme == "https" else 80)
+    return (scheme, host, port)
+
+
 def validate_public_http_url(
     raw_url: str,
     *,
     resolve_dns: bool = True,
     resolver: DnsResolver | None = None,
+    allowed_schemes: Collection[str] = ("http", "https"),
 ) -> tuple[str, list[Any]]:
     """Validate an HTTP(S) URL and verify all literal or DNS-resolved IPs are public."""
     cleaned = reject_control_chars(str(raw_url or ""), field="url")
     parsed = urlsplit(cleaned)
     scheme = parsed.scheme.lower()
-    if scheme not in {"http", "https"} or not parsed.hostname:
+    schemes = (
+        frozenset(str(s).strip().lower() for s in allowed_schemes if str(s).strip())
+        or frozenset({"http", "https"})
+    )
+    if scheme not in schemes or not parsed.hostname:
         raise ValueError(f"不支持的音频/视频链接协议：{cleaned}")
     if parsed.username or parsed.password:
         raise ValueError(f"禁止在音频/视频链接中携带凭据：{cleaned}")
@@ -195,28 +211,51 @@ def open_public_http_stream(
     timeout: float = 45.0,
     max_redirects: int = DEFAULT_MAX_REDIRECTS,
     resolver: DnsResolver | None = None,
+    allowed_schemes: Collection[str] = ("http", "https"),
+    headers: Mapping[str, str] | None = None,
 ) -> Iterator[tuple[str, Any]]:
     """Open a streaming HTTP GET while validating DNS/IP safety on every redirect hop before connecting."""
     current_url = url
     resp: Any = None
+    initial_origin: tuple[str, str, int] | None = None
     for hop in range(max_redirects + 1):
         validated_url, addr_records = validate_public_http_url(
             current_url,
             resolve_dns=True,
             resolver=resolver,
+            allowed_schemes=allowed_schemes,
         )
-        host = (urlsplit(validated_url).hostname or "").strip().rstrip(".").lower()
+        current_origin = _origin_key(validated_url)
+        if initial_origin is None:
+            initial_origin = current_origin
+        req_kwargs: dict[str, Any] = {
+            "stream": True,
+            "timeout": timeout,
+            "allow_redirects": False,
+        }
+        if headers is not None:
+            if current_origin == initial_origin:
+                hop_headers = {str(k): str(v) for k, v in headers.items()}
+            else:
+                hop_headers = {
+                    str(k): str(v)
+                    for k, v in headers.items()
+                    if str(k).lower() not in _SENSITIVE_REDIRECT_HEADERS
+                }
+            if hop_headers:
+                req_kwargs["headers"] = hop_headers
+        host = current_origin[1]
         with _pin_validated_dns(host, addr_records):
-            resp = session.get(
-                validated_url,
-                stream=True,
-                timeout=timeout,
-                allow_redirects=False,
-            )
+            resp = session.get(validated_url, **req_kwargs)
 
         status_code = int(getattr(resp, "status_code", 200) or 200)
-        headers = getattr(resp, "headers", None) or {}
-        location = str(headers.get("Location") or headers.get("location") or "").strip()
+        resp_headers = getattr(resp, "headers", None)
+        raw_location = (
+            resp_headers.get("Location") or resp_headers.get("location")
+            if isinstance(resp_headers, Mapping)
+            else None
+        )
+        location = raw_location.strip() if isinstance(raw_location, str) else ""
         if status_code in REDIRECT_STATUS_CODES and location:
             _close_response(resp)
             resp = None

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
 from io import BytesIO
 from pathlib import Path
+import socket
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -25,6 +27,11 @@ from application.model_providers.catalog import adapter_catalog
 from config.config_manager import ConfigManager
 from config.models.api_settings import ApiConfig
 from config.t2i_defaults import merge_t2i_factory_kwargs
+from sdk.exception.types import AppError
+
+
+def _public_addrinfo(_host, port, *_args, **_kwargs):
+    return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
 
 
 def _png_bytes(color: tuple[int, int, int] = (12, 34, 56)) -> bytes:
@@ -45,12 +52,18 @@ def _mock_response(
     json_data: object = None,
     content: bytes = b"",
     text: str = "",
+    headers: Mapping[str, str] | None = None,
 ) -> Mock:
     resp = Mock()
     resp.status_code = status_code
     resp.ok = status_code < 400
     resp.content = content
     resp.text = text
+    resp.headers = dict(headers or {})
+    resp.close = Mock()
+    resp.iter_content = Mock(
+        side_effect=lambda chunk_size=65536: iter([content]) if content else iter(())
+    )
     if json_data is not None:
         resp.json.return_value = json_data
     else:
@@ -116,6 +129,7 @@ def test_openai_t2i_generations_edits_and_url_transcode(
         return _mock_response(json_data={"data": [{"url": "https://cdn.example/img.jpg"}]})
 
     monkeypatch.setattr("ai.t2i.adapters.openai_images.requests.post", fake_post_url)
+    monkeypatch.setattr("sdk.host.url_safety.socket.getaddrinfo", _public_addrinfo)
     monkeypatch.setattr(
         "ai.t2i.adapters.openai_images.requests.get",
         lambda *_args, **_kwargs: _mock_response(content=_jpeg_bytes()),
@@ -127,8 +141,9 @@ def test_openai_t2i_generations_edits_and_url_transcode(
 
 
 def test_openai_t2i_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(ValueError, match="API Key"):
+    with pytest.raises(AppError) as missing_key_exc:
         OpenAIImageT2IAdapter(api_key="").generate_image("cat")
+    assert missing_key_exc.value.error_code == "t2i_api_key_required"
 
     monkeypatch.setattr(
         "ai.t2i.adapters.openai_images.requests.post",
@@ -136,8 +151,11 @@ def test_openai_t2i_errors(monkeypatch: pytest.MonkeyPatch) -> None:
             status_code=400, json_data={"error": {"message": "bad size"}}
         ),
     )
-    with pytest.raises(RuntimeError, match="HTTP 400.*bad size"):
+    with pytest.raises(AppError) as request_exc:
         OpenAIImageT2IAdapter(api_key="sk-secret-key").generate_image("cat")
+    assert request_exc.value.error_code == "t2i_request_failed"
+    assert request_exc.value.error_params == {"provider": "OpenAI", "status": 400}
+    assert "bad size" not in str(request_exc.value)
 
 
 def test_gemini_t2i_native_and_imagen(
@@ -189,8 +207,9 @@ def test_gemini_t2i_native_and_imagen(
     assert len(req_kwargs["json"]["contents"][0]["parts"]) == 2
 
     adapter.switch_model({"model": "imagen-3.0-generate-002"})
-    with pytest.raises(ValueError, match="Imagen"):
+    with pytest.raises(AppError) as imagen_exc:
         adapter.generate_image("portrait", reference_image_path=str(ref))
+    assert imagen_exc.value.error_code == "t2i_imagen_no_reference"
 
     monkeypatch.setattr(
         "ai.t2i.adapters.gemini_image.requests.post",
@@ -215,8 +234,10 @@ def test_gemini_t2i_native_and_imagen(
         ),
     )
     adapter.switch_model({"model": "gemini-2.5-flash-image"})
-    with pytest.raises(RuntimeError, match="SAFETY.*blocked"):
+    with pytest.raises(AppError) as no_img_exc:
         adapter.generate_image("portrait")
+    assert no_img_exc.value.error_code == "t2i_no_image_returned"
+    assert "blocked" not in str(no_img_exc.value)
 
 
 def test_siliconflow_t2i_and_edit_model_routing(
@@ -231,6 +252,7 @@ def test_siliconflow_t2i_and_edit_model_routing(
         )
 
     monkeypatch.setattr("ai.t2i.adapters.siliconflow.requests.post", fake_post)
+    monkeypatch.setattr("sdk.host.url_safety.socket.getaddrinfo", _public_addrinfo)
     monkeypatch.setattr(
         "ai.t2i.adapters.siliconflow.requests.get",
         lambda *_a, **_kw: _mock_response(content=_png_bytes()),
@@ -341,8 +363,11 @@ def test_doubao_and_minimax_t2i_adapters(
             json_data={"base_resp": {"status_code": 1004, "status_msg": "invalid key"}}
         ),
     )
-    with pytest.raises(RuntimeError, match="1004.*invalid key"):
+    with pytest.raises(AppError) as mm_exc:
         minimax.generate_image("wizard")
+    assert mm_exc.value.error_code == "t2i_request_failed"
+    assert mm_exc.value.error_params == {"provider": "MiniMax", "status": 1004}
+    assert "invalid key" not in str(mm_exc.value)
 
 
 def test_cloud_t2i_credential_reuse_catalog_and_safe_temp_save() -> None:
