@@ -85,8 +85,11 @@ export function createCharacterVoiceReferencesPreviewPlatform(
         let nextTag = ref.trigger_tag;
         if (patch.trigger_tag !== undefined) {
           const candidate = unwrapTriggerTag(patch.trigger_tag);
-          if (candidate && (!STRICT_TRIGGER_TAG_RE.test(candidate) || RESERVED_VOICE_TRIGGER_TAGS.has(candidate))) {
-            throw new Error(`Invalid or reserved English trigger tag: ${patch.trigger_tag}`);
+          if (candidate && !STRICT_TRIGGER_TAG_RE.test(candidate)) {
+            throw new Error(tr("character.voiceRefs.triggerTagInvalid"));
+          }
+          if (candidate && RESERVED_VOICE_TRIGGER_TAGS.has(candidate)) {
+            throw new Error(tr("character.voiceRefs.triggerTagReserved", { tag: candidate }));
           }
           nextTag = candidate;
         }
@@ -103,7 +106,7 @@ export function createCharacterVoiceReferencesPreviewPlatform(
         const tag = ref.trigger_tag.trim().toLowerCase();
         if (!tag) continue;
         if (seenTags.has(tag)) {
-          throw new Error(`Duplicate trigger_tag: ${tag}`);
+          throw new Error(tr("character.voiceRefs.triggerTagDuplicate", { tag }));
         }
         seenTags.add(tag);
       }
@@ -170,7 +173,7 @@ export function createCharacterVoiceReferencesPreviewPlatform(
           progress: 1,
           result,
           status: "succeeded",
-          title: "Voice Annotation",
+          title: tr("character.voiceRefs.taskAnnotateTitle"),
           totalItems: 1,
         },
         options,
@@ -219,7 +222,7 @@ export function createCharacterVoiceReferencesPreviewPlatform(
           progress: 1,
           result,
           status: "succeeded",
-          title: "Smart Voice Pick",
+          title: tr("character.voiceRefs.taskPickTitle"),
           totalItems: 1,
         },
         options,

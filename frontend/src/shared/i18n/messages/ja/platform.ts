@@ -33,6 +33,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
     "ビジュアルノベルの出力ファイルの書き込みに失敗しました。権限と空き容量を確認してください。",
   "error.vn_export_session_changed":
     "アクティブなチャットセッションが切り替わりました。履歴を開き直して再試行してください。",
+  "error.voice_folder_required": "音声フォルダのパスを選択または入力してください。",
   "plat.http.taskCancelled": "タスクがキャンセルされました。",
   "plat.http.taskEmptyResult": "タスクは完了しましたが結果が返されませんでした。",
   "plat.http.taskFailed": "タスクが失敗しました。",

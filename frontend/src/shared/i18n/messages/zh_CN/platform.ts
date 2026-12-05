@@ -23,6 +23,7 @@ export const platformZhCNMessages = {
   "error.vn_export_no_playable_entries": "所选内容中不包含可游玩的对话或旁白（不能仅选选项行）。",
   "error.vn_export_output_io_failed": "写入视觉小说导出文件失败，请检查目标目录权限或磁盘空间。",
   "error.vn_export_session_changed": "当前聊天会话已切换，请重新打开历史记录后再导出。",
+  "error.voice_folder_required": "请选择或输入语音目录路径。",
   "plat.http.taskCancelled": "任务已取消。",
   "plat.http.taskEmptyResult": "任务完成但没有返回结果。",
   "plat.http.taskFailed": "任务失败。",

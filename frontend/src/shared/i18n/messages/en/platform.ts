@@ -28,6 +28,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.vn_export_output_io_failed":
     "Failed to write visual novel export files. Check directory permissions and disk space.",
   "error.vn_export_session_changed": "The active chat session changed. Reopen history and try again.",
+  "error.voice_folder_required": "Please select or enter a voice folder path.",
   "plat.http.taskCancelled": "Task was cancelled.",
   "plat.http.taskEmptyResult": "Task completed without returning a result.",
   "plat.http.taskFailed": "Task failed.",
