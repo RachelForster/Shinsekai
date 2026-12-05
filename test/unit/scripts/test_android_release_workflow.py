@@ -261,6 +261,69 @@ def test_resolve_chaquopy_maven_bases_prefers_custom_then_google_mirror() -> Non
     )
 
 
+def test_http_read_and_chaquopy_target_redact_url_credentials_in_logs_and_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        chaquopy_target.redact_url("https://user:pass@host.example:8443/path/to/item?token=x#frag")
+        == "https://host.example:8443/path/to/item"
+    )
+    assert chaquopy_target.redact_url("https://token@host.example/simple/jiter/") == "https://host.example/simple/jiter/"
+    assert chaquopy_target.redact_url("https://u:p@[::1]:8443/maven2") == "https://[::1]:8443/maven2"
+    assert chaquopy_target.redact_url("https://repo1.maven.org/maven2") == "https://repo1.maven.org/maven2"
+
+    raw_index_url = "https://alice:top-secret@pypi.example.invalid/simple/jiter/?token=qsecret"
+    attempts = 0
+
+    class _FakeResp:
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"ok"
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: int = 30) -> _FakeResp:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", hdrs=None, fp=None)
+        if attempts == 2:
+            raise urllib.error.URLError(f"tunnel failed for {req.full_url}")
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    data = chaquopy_target.http_read(raw_index_url, retries=3, backoff_seconds=0.0, sleep_fn=lambda _s: None)
+    assert data == b"ok"
+    stderr = capsys.readouterr().err
+    assert "https://pypi.example.invalid/simple/jiter/" in stderr
+    for secret in ("alice", "top-secret", "qsecret"):
+        assert secret not in stderr
+
+    def _always_fail(url: str) -> bytes:
+        raise urllib.error.URLError(f"blocked {url}")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        chaquopy_target.ensure_chaquopy_target(
+            tmp_path / "target",
+            target_version="3.13.9-0",
+            maven_base="https://ci-user:maven-secret@maven.example.invalid/maven2",
+            gradle_user_home=tmp_path / "empty-gradle",
+            read_fn=_always_fail,
+        )
+    mirror_stderr = capsys.readouterr().err
+    expected_safe = "https://maven.example.invalid/maven2/com/chaquo/python/target/3.13.9-0/target-3.13.9-0-arm64-v8a.zip"
+    assert expected_safe in str(exc_info.value)
+    assert expected_safe in mirror_stderr
+    for secret in ("ci-user", "maven-secret"):
+        assert secret not in str(exc_info.value)
+        assert secret not in mirror_stderr
+
+
 @pytest.mark.parametrize(
     "bad_so",
     [

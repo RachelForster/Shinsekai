@@ -33,6 +33,7 @@ from scripts.android.chaquopy_target import (  # noqa: E402
     ensure_chaquopy_target as _ensure_chaquopy_target,
     find_libpython_dir as _find_libpython_dir,
     http_read as _http_read,
+    redact_url as _redact_url,
     safe_extract_zip as _safe_extract_zip,
 )
 
@@ -188,7 +189,7 @@ def _download_sdist(
     )
     match = pattern.search(html)
     if not match:
-        raise FileNotFoundError(f"Sdist not found for {package_spec} at {page_url}")
+        raise FileNotFoundError(f"Sdist not found for {package_spec} at {_redact_url(page_url)}")
     file_url = urllib.parse.urljoin(page_url, match.group(1))
     filename = file_url.rsplit("/", 1)[-1].split("#", 1)[0]
     dest = sdist_dir / filename

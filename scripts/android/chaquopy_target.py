@@ -5,10 +5,12 @@ from __future__ import annotations
 import email.utils
 import math
 import os
+import re
 import shutil
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from collections.abc import Callable, Mapping
@@ -25,6 +27,36 @@ DEFAULT_CHAQUOPY_MAVEN_BASES = (
 )
 RETRYABLE_HTTP_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRY_AFTER_SECONDS = 30.0
+_URL_RE = re.compile(r"https?://[^\s'\"<>]+")
+_FALLBACK_CRED_RE = re.compile(r"^(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)[^/@?#]+@")
+
+
+def redact_url(url: str) -> str:
+    """Strip userinfo, query parameters, and fragments from a URL before logging."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        if not parts.scheme or not parts.netloc:
+            return url.split("?", 1)[0].split("#", 1)[0]
+        host = parts.hostname or ""
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        port = parts.port
+        if host:
+            safe_netloc = f"{host}:{port}" if port is not None else host
+        else:
+            safe_netloc = parts.netloc.rsplit("@", 1)[-1]
+        return urllib.parse.urlunsplit((parts.scheme, safe_netloc, parts.path, "", ""))
+    except ValueError:
+        stripped = _FALLBACK_CRED_RE.sub(r"\g<scheme>", url)
+        return stripped.split("?", 1)[0].split("#", 1)[0]
+
+
+def _sanitize_error_text(exc: BaseException, *, raw_url: str, safe_url: str) -> str:
+    """Redact raw URLs, credentials, and query strings inside exception text."""
+    text = str(exc)
+    if raw_url:
+        text = text.replace(raw_url, safe_url)
+    return _URL_RE.sub(lambda match: redact_url(match.group(0)), text)
 
 
 def _parse_retry_after(headers: object) -> float | None:
@@ -73,19 +105,22 @@ def http_read(
 ) -> bytes:
     """Fetch URL bytes with retry/backoff for transient rate-limit and server errors."""
     attempts = max(1, retries)
+    safe_url = redact_url(url)
     for attempt in range(attempts):
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(request, timeout=timeout) as resp:
                 return resp.read()
         except urllib.error.HTTPError as exc:
+            if safe_url != url:
+                exc.filename = safe_url
             if exc.code not in RETRYABLE_HTTP_STATUS_CODES or attempt >= attempts - 1:
                 raise
             delay = _parse_retry_after(exc.headers)
             if delay is None:
                 delay = min(backoff_seconds * (2**attempt), MAX_RETRY_AFTER_SECONDS)
             print(
-                f"HTTP {exc.code} fetching {url}; retrying in {delay:.1f}s "
+                f"HTTP {exc.code} fetching {safe_url}; retrying in {delay:.1f}s "
                 f"(attempt {attempt + 1}/{attempts})...",
                 file=sys.stderr,
             )
@@ -94,14 +129,15 @@ def http_read(
             if attempt >= attempts - 1:
                 raise
             delay = min(backoff_seconds * (2**attempt), MAX_RETRY_AFTER_SECONDS)
+            detail = _sanitize_error_text(exc, raw_url=url, safe_url=safe_url)
             print(
-                f"Network error fetching {url} ({exc}); retrying in {delay:.1f}s "
+                f"Network error fetching {safe_url} ({detail}); retrying in {delay:.1f}s "
                 f"(attempt {attempt + 1}/{attempts})...",
                 file=sys.stderr,
             )
             sleep_fn(delay)
 
-    raise RuntimeError(f"Unreachable retry loop termination for {url}")
+    raise RuntimeError(f"Unreachable retry loop termination for {safe_url}")
 
 
 def chaquopy_target_url(
@@ -217,6 +253,7 @@ def ensure_chaquopy_target(
             last_exc: Exception | None = None
             for base in resolve_chaquopy_maven_bases(maven_base):
                 url = chaquopy_target_url(target_version, base)
+                safe_url = redact_url(url)
                 try:
                     if read_fn is None:
                         payload = http_read(url, timeout=120, retries=2, backoff_seconds=2.0)
@@ -224,15 +261,16 @@ def ensure_chaquopy_target(
                         payload = read_fn(url)
                     tmp_path.write_bytes(payload)
                     if not zipfile.is_zipfile(tmp_path):
-                        raise ValueError(f"Downloaded archive from {url} is not a valid zip")
+                        raise ValueError(f"Downloaded archive from {safe_url} is not a valid zip")
                     tmp_path.replace(zip_path)
                     break
                 except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError) as exc:
                     tmp_path.unlink(missing_ok=True)
                     last_exc = exc
-                    errors.append(f"{url}: {exc}")
+                    detail = _sanitize_error_text(exc, raw_url=url, safe_url=safe_url)
+                    errors.append(f"{safe_url}: {detail}")
                     print(
-                        f"Warning: failed to download Chaquopy target from {url}: {exc}",
+                        f"Warning: failed to download Chaquopy target from {safe_url}: {detail}",
                         file=sys.stderr,
                     )
             else:
