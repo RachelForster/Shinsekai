@@ -33,7 +33,7 @@ from application.runtime.dependencies import (
 from config.perception import (
     DEFAULT_PERCEPTION_MODEL,
     default_perception_python_path,
-    find_bundled_runtime_python,
+    find_trusted_bundled_runtime_python,
     is_bundled_runtime_python_path,
 )
 from core.model_assets.service import (
@@ -202,15 +202,8 @@ def discover_perception_python(
             raise ValueError(f"指定的环境目录中未找到 Python 可执行文件：{p}")
         if p.is_file():
             return str(p)
-        if is_bundled_runtime_python_path(
-            raw,
-            project_root=project_root,
-            app_root=app_root,
-        ):
-            fallback = find_bundled_runtime_python(
-                project_root=project_root,
-                app_root=app_root,
-            )
+        if is_bundled_runtime_python_path(raw, app_root=app_root):
+            fallback = find_trusted_bundled_runtime_python(app_root=app_root)
             if fallback is not None and fallback.is_file():
                 logger.warning(
                     "Configured bundled perception Python path %s is missing; falling back to %s",
