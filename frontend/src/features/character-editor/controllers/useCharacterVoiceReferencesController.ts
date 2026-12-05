@@ -87,6 +87,7 @@ export function useCharacterVoiceReferencesController(ctx: CharacterPageContext)
   const { annotateMutation, deleteMutation, smartPickMutation, updateMutation, uploadMutation } =
     useCharacterVoiceReferenceMutations(ctx, {
       setActiveTask,
+      setActiveTaskKind,
       setDraftEdits,
       setPendingDeleteIds,
       setSelectedIds,

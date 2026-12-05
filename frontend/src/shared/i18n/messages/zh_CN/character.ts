@@ -285,6 +285,9 @@ export const characterZhCNMessages = {
   "character.renameText.replaceAndSave": "同步替换并保存",
   "character.voiceRefs.section": "多语气参考语音库",
   "character.voiceRefs.count": "{count} 条",
+  "character.voiceRefs.collapse": "收起",
+  "character.voiceRefs.expand": "展开",
+  "character.voiceRefs.colAudio": "试听",
   "character.voiceRefs.usageHint":
     "在对话台词句首添加 {tagSyntax}（例如 {exampleTag} 太棒了！）即可为后续句子切换参考语音；未标注标签或使用 {resetSyntax} 重置时，自动回退到当前立绘参考语音或角色默认参考语音。",
   "character.voiceRefs.saveCharacterFirst": "请先填写并保存角色名称后再管理多语气参考语音。",

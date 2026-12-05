@@ -296,6 +296,9 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.renameText.replaceAndSave": "Replace & rename",
   "character.voiceRefs.section": "Multi-tone Voice References",
   "character.voiceRefs.count": "{count} clips",
+  "character.voiceRefs.collapse": "Collapse",
+  "character.voiceRefs.expand": "Expand",
+  "character.voiceRefs.colAudio": "Audio",
   "character.voiceRefs.usageHint":
     "Prefix a sentence with {tagSyntax} (e.g. {exampleTag} Great news!) to switch TTS reference voice mid-response; omitting a tag or using {resetSyntax} resets to the sprite or character default reference.",
   "character.voiceRefs.saveCharacterFirst": "Enter and save a character name before managing voice references.",

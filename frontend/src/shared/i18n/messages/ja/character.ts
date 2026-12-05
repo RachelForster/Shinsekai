@@ -298,6 +298,9 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.renameText.replaceAndSave": "置換して改名",
   "character.voiceRefs.section": "マルチトーン参照音声",
   "character.voiceRefs.count": "{count} 件",
+  "character.voiceRefs.collapse": "折りたたむ",
+  "character.voiceRefs.expand": "展開",
+  "character.voiceRefs.colAudio": "試聴",
   "character.voiceRefs.usageHint":
     "セリフ文頭に {tagSyntax}（例: {exampleTag} やったね！）を付けると以降の文の参照音声を切り替えます。タグなし、または {resetSyntax} の場合は立ち絵・キャラクター既定の参照音声へ戻ります。",
   "character.voiceRefs.saveCharacterFirst": "参照音声を管理する前にキャラクター名を入力して保存してください。",

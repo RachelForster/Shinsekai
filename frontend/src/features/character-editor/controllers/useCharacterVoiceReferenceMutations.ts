@@ -63,12 +63,14 @@ export function useCharacterVoiceReferenceMutations(
   ctx: CharacterPageContext,
   {
     setActiveTask,
+    setActiveTaskKind,
     setDraftEdits,
     setPendingDeleteIds,
     setSelectedIds,
     setSmartPickDialogOpen,
   }: {
     setActiveTask: Dispatch<SetStateAction<TaskSnapshot<unknown> | null>>;
+    setActiveTaskKind: Dispatch<SetStateAction<"annotate" | "smart-pick" | null>>;
     setDraftEdits: Dispatch<SetStateAction<Record<string, VoiceRefRowDraft>>>;
     setPendingDeleteIds: Dispatch<SetStateAction<string[] | null>>;
     setSelectedIds: Dispatch<SetStateAction<Set<string>>>;
@@ -193,6 +195,7 @@ export function useCharacterVoiceReferenceMutations(
           {
             onTaskUpdate: (task) => {
               if (ctx.isSelectionActive(sourceKey, wasCreating)) {
+                setActiveTaskKind("annotate");
                 setActiveTask(task as TaskSnapshot<unknown>);
               }
             },
@@ -236,6 +239,7 @@ export function useCharacterVoiceReferenceMutations(
           {
             onTaskUpdate: (task) => {
               if (ctx.isSelectionActive(sourceKey, wasCreating)) {
+                setActiveTaskKind("smart-pick");
                 setActiveTask(task as TaskSnapshot<unknown>);
               }
             },
