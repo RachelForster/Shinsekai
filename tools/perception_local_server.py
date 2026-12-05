@@ -18,7 +18,7 @@ import _thread
 import argparse
 import base64
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import io
 import json
 import os
@@ -42,6 +42,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core.perception.models import ScreenOcrScope
+from tools.perception_server_io import PerceptionThreadingHTTPServer, start_stdin_eof_watchdog
 from tools.perception_subtitles import select_cursor_text, select_screen_text, select_subtitles
 
 torch: Any = None
@@ -712,29 +713,32 @@ def main() -> None:
 
     signal.signal(signal.SIGTERM, stop)
     holder = None
-    server_ref: list[ThreadingHTTPServer] = []
+    server_ref: list[PerceptionThreadingHTTPServer] = []
+    watchdog_stop = threading.Event()
     try:
         if args.stop_on_stdin_eof:
-            def watch_launcher() -> None:
-                # Only the bridge owns the write end. It closes even if the bridge is terminated.
-                while os.read(sys.stdin.fileno(), 1):
-                    pass
+            def on_launcher_eof() -> None:
+                if watchdog_stop.is_set():
+                    return
+                has_server = bool(server_ref)
                 for srv in list(server_ref):
                     try:
                         srv.shutdown()
                     except Exception:
                         pass
-                _thread.interrupt_main()
+                if not has_server and not watchdog_stop.is_set():
+                    _thread.interrupt_main()
 
-            threading.Thread(target=watch_launcher, name="perception-launcher-watch", daemon=True).start()
+            start_stdin_eof_watchdog(on_launcher_eof, stop_event=watchdog_stop)
         holder = _GgufRuntime(args.model, args.gguf) if args.gguf else _RuntimeHolder(args.model, args.device)
-        with ThreadingHTTPServer((args.host, args.port), _make_handler(holder)) as server:
+        with PerceptionThreadingHTTPServer((args.host, args.port), _make_handler(holder)) as server:
             server_ref.append(server)
             print(f"[perception-server] Listening on http://{args.host}:{args.port}/v1")
             server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        watchdog_stop.set()
         if isinstance(holder, _GgufRuntime):
             holder.close()
 

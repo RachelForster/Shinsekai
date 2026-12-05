@@ -11,21 +11,10 @@ export function applyStageEvent(state: ChatStageState, event: ChatStageEvent, re
       transportState: event.state,
     });
   }
-  if (event.type === "cmd.ack") {
-    if (event.seq > 0 && event.seq <= state.eventSeq) {
-      return state;
-    }
-    const pending = state.pendingBehaviorCommand;
-    if (event.commandType === "behavior-command" && pending && pending.cmdId === event.cmdId && !event.ok) {
-      return withResolvedLayers({
-        ...state,
-        eventSeq: Math.max(state.eventSeq, event.seq),
-        pendingBehaviorCommand: undefined,
-      });
-    }
+  if (event.type !== "snapshot" && event.seq <= state.eventSeq) {
     return state;
   }
-  if (event.type !== "snapshot" && event.seq <= state.eventSeq) {
+  if (event.type === "cmd.ack") {
     return state;
   }
   return dispatchFoldedStageEvent(state, event, {

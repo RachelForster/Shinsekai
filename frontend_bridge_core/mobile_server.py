@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass
-from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path
 import secrets
@@ -19,6 +18,7 @@ from application.runtime.bridge_lifecycle import (
 )
 from application.runtime.state import set_plugin_load_status
 from frontend_bridge_core.chat_stream import ChatStreamService
+from frontend_bridge_core.http_server import BridgeThreadingHTTPServer
 from frontend_bridge_core.lifecycle import set_bridge_state, shutdown_bridge_runtime
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.runtime_context import (
@@ -39,7 +39,7 @@ class _EmbeddedBridge:
     port: int
     token: str
     url: str
-    server: ThreadingHTTPServer
+    server: BridgeThreadingHTTPServer
     thread: threading.Thread
     state: Any
 
@@ -116,7 +116,7 @@ def start_embedded_bridge(
             or secrets.token_urlsafe(32)
         )
 
-        server: ThreadingHTTPServer | None = None
+        server: BridgeThreadingHTTPServer | None = None
         state: Any | None = None
         try:
             configure_chat_launcher(
@@ -141,8 +141,7 @@ def start_embedded_bridge(
 
             # Bind the HTTP server before instantiating ChatStreamService so
             # resource URLs and http_base know the real ephemeral loopback port.
-            server = ThreadingHTTPServer((host, int(port)), FrontendBridgeHandler)
-            server.daemon_threads = True
+            server = BridgeThreadingHTTPServer((host, int(port)), FrontendBridgeHandler)
             actual_port = int(server.server_address[1])
 
             state.chat_stream = ChatStreamService(

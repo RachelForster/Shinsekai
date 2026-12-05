@@ -171,14 +171,13 @@ export function useTemplateLaunchController({
         throw new Error(t("launch.runtimeBusy"));
       }
       return runChatInitialization(async (progressOptions) => {
-        onLaunchStarted?.();
         const savedSession = conversationId ? session : await saveTemplateSession(session);
         if (!conversationId) queryClient.setQueryData([...templatesQueryKey, "session"], savedSession);
         const apply = conversationId
           ? (payload: Parameters<typeof launchChat>[0], options: Parameters<typeof launchChat>[1]) =>
               reconfigureConversation(conversationId, payload, options)
           : launchChat;
-        const snapshot = await apply(
+        const applyPromise = apply(
           {
             ...synchronizeChatLaunchPayloadWithSession(
               buildChatLaunchPayload({
@@ -202,6 +201,8 @@ export function useTemplateLaunchController({
           },
           progressOptions,
         );
+        onLaunchStarted?.();
+        const snapshot = await applyPromise;
         const confirmedSession = synchronizeTemplateLaunchSessionWithSnapshot(savedSession, snapshot);
         if (confirmedSession !== savedSession) {
           queryClient.setQueryData(

@@ -153,6 +153,7 @@ export const pluginsJaMessages: Record<PluginsMessageKey, string> = {
   "plugin.package.updatedAt": "更新日",
   "plugin.directory": "場所",
   "plugin.detail.back": "プラグイン一覧へ戻る",
+  "plugin.detail.backToOnboarding": "初回セットアップに戻る",
   "plugin.detail.errorBody": "プラグインページのメタデータを読み込めませんでした。",
   "plugin.detail.errorTitle": "プラグイン設定を読み込めません",
   "plugin.detail.kindSettings": "設定ページ",

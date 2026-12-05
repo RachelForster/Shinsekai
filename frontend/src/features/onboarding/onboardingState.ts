@@ -39,9 +39,12 @@ export function getInitialSettingsPath() {
     return TEMPLATE_PATH;
   }
 
-  writeStorage(localStorage, ONBOARDING_SEEN_KEY, "true");
   writeStorage(localStorage, FIRST_INSTALL_BASELINE_PENDING_KEY, "true");
   return ONBOARDING_PATH;
+}
+
+export function markOnboardingSeen() {
+  writeStorage(getLocalStorage(), ONBOARDING_SEEN_KEY, "true");
 }
 
 export function hasSeenOnboarding() {

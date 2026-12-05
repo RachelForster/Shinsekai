@@ -400,3 +400,26 @@ def test_installed_tts_bundle_paths_verifies_qwen3_tts_gguf_assets(tmp_path, mon
     assert default_tts_work_path("qwen3-tts-gguf", "", tmp_path) == ""
 
 
+def test_ollama_allows_empty_api_key_for_save_while_remote_providers_require_key():
+    _validate_api_config_for_save(
+        _valid_config(
+            llm_provider="Ollama",
+            llm_base_url="http://127.0.0.1:11434/v1",
+            llm_base_urls={"Ollama": "http://127.0.0.1:11434/v1"},
+            llm_api_key={"Ollama": ""},
+            llm_model={"Ollama": "qwen2.5:7b"},
+            tts_provider="cosyvoice",
+        )
+    )
+
+    with pytest.raises(ValueError):
+        _validate_api_config_for_save(
+            _valid_config(
+                llm_provider="Deepseek",
+                llm_api_key={"Deepseek": ""},
+                tts_provider="cosyvoice",
+            )
+        )
+
+
+
