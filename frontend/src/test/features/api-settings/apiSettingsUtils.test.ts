@@ -3,14 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   applyT2iSetupMode,
   containsPathQuotes,
+  DEFAULT_CLOUD_T2I_PROVIDER,
   DEFAULT_T2I_API_URL,
   DEFAULT_T2I_OUTPUT_NODE_ID,
   DEFAULT_T2I_PROMPT_NODE_ID,
+  effectiveCloudT2iApiKey,
   effectiveVisionApiKey,
   effectiveVisionBaseUrl,
   effectiveVisionModel,
   resolveVisionProvider,
   inferT2iSetupMode,
+  isCloudT2iProvider,
   isT2iReadyForSprites,
   isTaskRunning,
   mergeModelOptions,
@@ -190,6 +193,37 @@ describe("API settings utilities", () => {
     expect(isT2iReadyForSprites(emptyComfy)).toBe(false);
     expect(isT2iReadyForSprites({ ...emptyComfy, t2i_default_workflow_path: "D:/workflows/sprite.json" })).toBe(true);
     expect(isT2iReadyForSprites(stableDiffusion)).toBe(true);
+
+    const cloudOpenAi = apiConfig({
+      llm_api_key: { ChatGPT: "sk-chat" },
+      t2i_provider: "openai",
+      t2i_extra_configs: {},
+    });
+    expect(isCloudT2iProvider("openai")).toBe(true);
+    expect(isCloudT2iProvider("comfyui")).toBe(false);
+    expect(inferT2iSetupMode(cloudOpenAi)).toBe("cloud");
+    expect(applyT2iSetupMode(emptyComfy, "cloud").t2i_provider).toBe(DEFAULT_CLOUD_T2I_PROVIDER);
+    expect(effectiveCloudT2iApiKey(cloudOpenAi, "openai")).toBe("sk-chat");
+    expect(
+      effectiveCloudT2iApiKey(
+        {
+          ...cloudOpenAi,
+          t2i_extra_configs: { openai: { reuse_llm_key: false } },
+        },
+        "openai",
+      ),
+    ).toBe("");
+    expect(
+      effectiveCloudT2iApiKey(
+        {
+          ...cloudOpenAi,
+          t2i_extra_configs: { openai: { api_key: "sk-explicit", reuse_llm_key: false } },
+        },
+        "openai",
+      ),
+    ).toBe("sk-explicit");
+    expect(isT2iReadyForSprites(cloudOpenAi)).toBe(true);
+    expect(isT2iReadyForSprites({ ...cloudOpenAi, t2i_provider: "minimax" })).toBe(false);
   });
 
   it("preserves a configured local ComfyUI port and workflow node IDs when filling defaults", () => {

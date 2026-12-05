@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
 from typing import Any, Dict, List, MutableSequence, Optional
 
@@ -118,12 +119,20 @@ class HeadlessUIUpdateManager:
         color: str,
         is_system: bool = True,
         voice_id: str = "",
+        *,
+        message_key: str = "",
+        message_params: Mapping[str, Any] | None = None,
+        error_code: str = "",
+        error_params: Mapping[str, Any] | None = None,
+        record_history: bool = True,
     ) -> None:
+        del message_key, message_params, error_code, error_params
         formatted = _format_dialog_html(name, speech, color, is_system)
         if re.fullmatch(r"[0-9a-f]{32}", voice_id):
             formatted = formatted.replace("<p ", f"<p data-voice-id='{voice_id}' ", 1)
         if str(speech or "").strip() or str(name or "").strip():
-            self.chat_history.append(formatted)
+            if record_history:
+                self.chat_history.append(formatted)
             print(f"{name}: {speech}" if name else str(speech or ""))
 
     def record_user_message(self, text: str) -> None:

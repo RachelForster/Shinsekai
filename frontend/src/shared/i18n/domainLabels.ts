@@ -23,6 +23,24 @@ export function formatLlmProviderLabel(value: string, t: TranslateFn, fallbackLa
   }
 }
 
+export function formatT2iProviderLabel(value: string, t: TranslateFn, fallbackLabel?: string): string {
+  const clean = (value ?? "").trim();
+  switch (clean.toLowerCase()) {
+    case "openai":
+      return t("domain.t2iProvider.openai");
+    case "gemini":
+      return t("domain.t2iProvider.gemini");
+    case "siliconflow":
+      return t("domain.t2iProvider.siliconflow");
+    case "doubao":
+      return t("domain.t2iProvider.doubao");
+    case "minimax":
+      return t("domain.t2iProvider.minimax");
+    default:
+      return fallbackLabel?.trim() || clean;
+  }
+}
+
 export function formatBackgroundName(value: string, t: TranslateFn): string {
   const clean = (value ?? "").trim();
   if (clean === TRANSPARENT_BACKGROUND_NAME) {

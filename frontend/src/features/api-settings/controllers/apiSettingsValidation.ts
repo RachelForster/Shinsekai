@@ -22,6 +22,7 @@ import {
   visionProviderLlmProviders,
   visionProviderRequiresApiKey,
 } from "../apiSettingsUtils";
+import { effectiveCloudT2iApiKey, isCloudT2iProvider, resolveT2iExtraConfig } from "../t2iSetupUtils";
 
 export type ApiSettingsTranslate = ReturnType<typeof useI18n>["t"];
 
@@ -104,6 +105,21 @@ export function validateAndBuildApiSettingsPayload({
     containsPathQuotes(draft.perception_base_url)
   ) {
     return { errors: nextErrors, errorMessage: t("api.perception.invalidBaseUrl") };
+  }
+
+  const t2iProvider = String(draft.t2i_provider || "")
+    .trim()
+    .toLowerCase();
+  if (isCloudT2iProvider(t2iProvider)) {
+    const cloudApiKey = effectiveCloudT2iApiKey(draft, t2iProvider);
+    if (!cloudApiKey) {
+      return { errors: nextErrors, errorMessage: t("api.t2i.cloud.required") };
+    }
+    const cloudExtra = resolveT2iExtraConfig(draft, t2iProvider);
+    const rawCloudBaseUrl = typeof cloudExtra.base_url === "string" ? cloudExtra.base_url.trim() : "";
+    if (rawCloudBaseUrl && (containsPathQuotes(rawCloudBaseUrl) || !/^https?:\/\/\S+$/i.test(rawCloudBaseUrl))) {
+      return { errors: nextErrors, errorMessage: t("api.t2i.cloud.invalidBaseUrl") };
+    }
   }
 
   const ttsProvider = normalizeTtsProvider(draft.tts_provider);

@@ -1,11 +1,14 @@
+import { useI18n } from "../../../shared/i18n";
 import type { PageSectionProps } from "../../../shared/ui";
 import { T2iSetupSection } from "../T2iSetupSection";
-import { adapterSchema, t2iProviderSelectOptions } from "../apiSettingsUtils";
+import { adapterSchema, resolveT2iExtraConfig, t2iProviderSelectOptions } from "../apiSettingsUtils";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 
 export function ApiT2iPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext>) {
-  const t2iProviderOptions = t2iProviderSelectOptions(ctx.adapterCatalog, ctx.draft.t2i_provider);
+  const { t } = useI18n();
+  const t2iProviderOptions = t2iProviderSelectOptions(ctx.adapterCatalog, ctx.draft.t2i_provider, t);
   const t2iExtraSchema = adapterSchema(ctx.adapterCatalog?.t2i, ctx.draft.t2i_provider);
+  const providerKey = ctx.draft.t2i_provider.trim().toLowerCase() || ctx.draft.t2i_provider;
 
   return (
     <T2iSetupSection
@@ -13,11 +16,9 @@ export function ApiT2iPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
       draft={ctx.draft}
       errors={ctx.errors}
       extraSchema={t2iExtraSchema}
-      extraValues={ctx.draft.t2i_extra_configs?.[ctx.draft.t2i_provider] ?? {}}
+      extraValues={resolveT2iExtraConfig(ctx.draft, ctx.draft.t2i_provider)}
       id={id}
-      onAdapterExtraChange={(key, value) =>
-        ctx.updateAdapterExtra("t2i_extra_configs", ctx.draft.t2i_provider, key, value)
-      }
+      onAdapterExtraChange={(key, value) => ctx.updateAdapterExtra("t2i_extra_configs", providerKey, key, value)}
       onChange={ctx.updateDraftSynced}
       providerOptions={t2iProviderOptions}
     />

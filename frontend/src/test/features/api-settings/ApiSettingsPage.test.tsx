@@ -9,6 +9,7 @@ import { setMobileAccessPreference } from "../../../features/mobile-access/useMo
 import { reloadPluginService } from "../../../features/plugin-manager/pluginReload";
 import { AppStateProvider } from "../../../shared/app-state/AppState";
 import { I18nProvider } from "../../../shared/i18n";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import { ToastProvider } from "../../../shared/ui";
 
@@ -803,5 +804,18 @@ describe("ApiSettingsPage", () => {
 
     expect(screen.getByRole("checkbox", { name: "使用 Q4 GGUF" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "本地 OCR" })).toBeChecked();
+  });
+
+  it("translates structured PlatformRequestError codes in save error toasts", async () => {
+    mocks.getAppConfig.mockResolvedValue(validAppConfig());
+    mocks.saveApiConfig.mockRejectedValueOnce(new PlatformRequestError("fallback", 400, "t2i_cloud_api_key_required"));
+
+    renderPage(<ApiSettingsPage />, "ja");
+
+    await screen.findByRole("heading", { name: "API 設定" });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(
+      await screen.findByText("クラウド画像生成には API キー（または対応する LLM の API キー）が必要です。"),
+    ).toBeInTheDocument();
   });
 });

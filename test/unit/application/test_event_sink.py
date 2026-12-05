@@ -307,6 +307,85 @@ class EventSinkSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(cancelled_snapshot["initTask"]["status"], "cancelled")
 
+    def test_chat_init_progress_preserves_and_clears_structured_localization_fields(self):
+        snapshot = fold_event_into_snapshot(
+            make_empty_chat_snapshot(),
+            {
+                "seq": 1,
+                "ts": 1,
+                "type": "chat.init.progress",
+                "task": {
+                    "message": "Missing key",
+                    "messageKey": "error.t2i_cloud_api_key_required",
+                    "messageParams": {"provider": "OpenAI"},
+                    "phase": "t2i.init",
+                    "progress": 0.3,
+                    "titleKey": "chat.init.title",
+                    "titleParams": {"count": 1},
+                },
+                "v": 1,
+            },
+        )
+        self.assertEqual(snapshot["initTask"]["messageKey"], "error.t2i_cloud_api_key_required")
+        self.assertEqual(snapshot["initTask"]["messageParams"], {"provider": "OpenAI"})
+        self.assertEqual(snapshot["initTask"]["titleKey"], "chat.init.title")
+        self.assertEqual(snapshot["initTask"]["titleParams"], {"count": 1})
+
+        next_snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 2,
+                "ts": 2,
+                "type": "chat.init.progress",
+                "task": {"message": "Starting TTS", "phase": "tts", "progress": 0.5},
+                "v": 1,
+            },
+        )
+        self.assertNotIn("messageKey", next_snapshot["initTask"])
+        self.assertNotIn("messageParams", next_snapshot["initTask"])
+        self.assertEqual(next_snapshot["initTask"]["titleKey"], "chat.init.title")
+
+    def test_dialog_end_folds_and_clears_structured_localization_fields(self):
+        snapshot = fold_event_into_snapshot(
+            make_empty_chat_snapshot(),
+            {
+                "seq": 1,
+                "ts": 1,
+                "type": "dialog.end",
+                "speaker": "SYSTEM",
+                "color": "#84C2D5",
+                "isSystem": True,
+                "fullHtml": "<p><b>SYSTEM</b>：Failed to generate CG.</p>",
+                "messageKey": "chat.cg.generateFailedDetail",
+                "messageParams": {"extra": "value"},
+                "errorCode": "t2i_auth_failed",
+                "errorParams": {"provider": "OpenAI", "status": 401},
+                "v": 1,
+            },
+        )
+        self.assertEqual(snapshot["dialogMessageKey"], "chat.cg.generateFailedDetail")
+        self.assertEqual(snapshot["dialogMessageParams"], {"extra": "value"})
+        self.assertEqual(snapshot["dialogErrorCode"], "t2i_auth_failed")
+        self.assertEqual(snapshot["dialogErrorParams"], {"provider": "OpenAI", "status": 401})
+
+        cleared_snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 2,
+                "ts": 2,
+                "type": "dialog.end",
+                "speaker": "Alice",
+                "color": "#ffffff",
+                "isSystem": False,
+                "fullHtml": "<p><b>Alice</b>：Hello</p>",
+                "v": 1,
+            },
+        )
+        self.assertNotIn("dialogMessageKey", cleared_snapshot)
+        self.assertNotIn("dialogMessageParams", cleared_snapshot)
+        self.assertNotIn("dialogErrorCode", cleared_snapshot)
+        self.assertNotIn("dialogErrorParams", cleared_snapshot)
+
     def test_named_system_dialog_end_preserves_speaker_name(self):
         snapshot = make_empty_chat_snapshot()
         snapshot["characterName"] = "Nanami"

@@ -10,6 +10,7 @@ import {
 } from "../../entities/character/repository";
 import { DEFAULT_SPRITE_TAGGING } from "../../shared/constants";
 import { useOptionalI18n } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type {
   Character,
   CharacterSpriteAnimationInput,
@@ -53,7 +54,7 @@ export function useSpriteGeneration(
   const stopRequested = useRef(false);
   const update = (id: string, patch: Partial<SpriteCandidate>) =>
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  const message = (error: unknown) => formatPlatformError(error, t);
   const originalFor = (reference: string) => {
     if (!reference) return undefined;
     const matches = sprites.flatMap((sprite, index) => (sprite.path === reference ? [{ index, path: reference }] : []));

@@ -101,6 +101,28 @@ class PresentationMessage(BaseModel):
     is_system_message: bool = Field(False, description="是否是系统通知或非对话消息")
     is_final_segment: bool = Field(True, description="是否是多段TTS中的最后一段")
     timeout: Optional[float] = Field(None, description="可选的等待时间（秒）")
+    message_key: str = Field(
+        "",
+        description="Optional frontend i18n message key for localized system notices",
+    )
+    message_params: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional interpolation parameters for message_key",
+    )
+    error_code: str = Field(
+        "",
+        description="Optional structured error code for localized system notices",
+    )
+    error_params: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional interpolation parameters for error_code",
+    )
+    record_history: bool = Field(
+        True,
+        exclude=True,
+        repr=False,
+        description="Whether to append this message to persistent chat history",
+    )
 
 
 # Public compatibility alias for plugins built against releases before the

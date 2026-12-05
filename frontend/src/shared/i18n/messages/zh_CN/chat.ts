@@ -394,6 +394,9 @@ export const chatZhCNMessages = {
   "chat.cg.saveFailed": "保存 CG 失败",
   "chat.cg.exit": "退出",
   "chat.cg.exitLabel": "退出 CG",
+  "chat.cg.generateFailed": "CG 生成失败，请检查图像生成设置或网络状态后重试。",
+  "chat.cg.generateFailedDetail": "CG 生成失败：{detail}",
+  "chat.cg.unavailable": "图像生成（T2I）未就绪，已跳过本次 CG 生成，请检查 API 设置。",
   ...chatThemeCustomizerZhCNMessages,
   ...chatVnExportZhCNMessages,
 } satisfies Record<string, string>;

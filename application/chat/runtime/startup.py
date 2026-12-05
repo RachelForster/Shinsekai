@@ -17,6 +17,7 @@ from application.chat.capabilities import (
     StartupCapabilityContext,
     build_default_session_capabilities,
 )
+from config.t2i_defaults import is_cloud_t2i_provider
 from core.chat_history.storage import chat_history_active_path, chat_history_db_path
 
 if TYPE_CHECKING:
@@ -468,18 +469,39 @@ def _initialize_t2i(
             else raw
         )
         try:
+            factory_kwargs = config.merged_t2i_factory_kwargs(
+                adapter_name,
+                {
+                    "work_path": config.config.api_config.t2i_work_path,
+                    "api_url": config.config.api_config.t2i_api_url,
+                    "workflow_path": config.config.api_config.t2i_default_workflow_path,
+                    "prompt_node_id": config.config.api_config.t2i_prompt_node_id,
+                    "output_node_id": config.config.api_config.t2i_output_node_id,
+                },
+            )
+            if is_cloud_t2i_provider(adapter_name) and not str(
+                factory_kwargs.get("api_key") or ""
+            ).strip():
+                init_service.report(
+                    phase="t2i.init",
+                    message=(
+                        "Cloud image generation requires an API key "
+                        "(or a matching configured LLM API key)."
+                    ),
+                    message_key="error.t2i_cloud_api_key_required",
+                    log="Cloud T2I initialization skipped: API key is not configured.",
+                )
+                logger.warning(
+                    "Cloud T2I initialization skipped: missing API key",
+                    extra={
+                        "event": "t2i.init.missing_api_key",
+                        "provider": adapter_name,
+                    },
+                )
+                return None
             adapter = runtime.T2IAdapterFactory.create_adapter(
                 adapter_name=adapter_name,
-                **config.merged_t2i_factory_kwargs(
-                    adapter_name,
-                    {
-                        "work_path": config.config.api_config.t2i_work_path,
-                        "api_url": config.config.api_config.t2i_api_url,
-                        "workflow_path": config.config.api_config.t2i_default_workflow_path,
-                        "prompt_node_id": config.config.api_config.t2i_prompt_node_id,
-                        "output_node_id": config.config.api_config.t2i_output_node_id,
-                    },
-                ),
+                **factory_kwargs,
             )
             return runtime.T2IManager(adapter)
         except Exception:
