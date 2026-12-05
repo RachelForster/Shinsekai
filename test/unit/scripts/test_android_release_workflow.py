@@ -333,6 +333,7 @@ def test_verify_build_python_modules_checks_installed_and_missing_modules() -> N
         )
     message = str(exc_info.value)
     assert "_nonexistent_shinsekai_mod_xyz" in message
+    assert f'"{Path(sys.executable)}" -m pip install' in message
     assert "typing-extensions" in message
 
 

@@ -73,7 +73,7 @@ def _verify_build_python_modules(
         raise RuntimeError(
             f"Build Python interpreter {build_python} is missing required modules "
             f"({missing_text}) needed by native wheel build scripts{suffix}. "
-            'Install them with: pip install "maturin>=1.9.4,<2" "typing-extensions>=4.6.0,!=4.7.0"'
+            f'Install them with: "{build_python}" -m pip install "maturin>=1.9.4,<2" "typing-extensions>=4.6.0,!=4.7.0"'
         )
 
 
