@@ -175,7 +175,9 @@ export function useChatStageEvents({
         showDialogImmediately?.();
       }
       if (event.type === "dialog.end" && event.animate !== false && event.seq > eventSeqRef.current) {
-        if (!event.isSystem || event.speaker.trim()) {
+        if (event.messageKey || event.errorCode) {
+          showDialogImmediately?.();
+        } else if (!event.isSystem || event.speaker.trim()) {
           queueAnimatedDialog({
             characterName: event.speaker,
             html: event.fullHtml,

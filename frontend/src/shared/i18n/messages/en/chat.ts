@@ -404,6 +404,9 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.cg.saveFailed": "Failed to save CG",
   "chat.cg.exit": "Exit",
   "chat.cg.exitLabel": "Exit CG",
+  "chat.cg.generateFailed": "Failed to generate CG. Check your T2I settings and network connection.",
+  "chat.cg.generateFailedDetail": "Failed to generate CG: {detail}",
+  "chat.cg.unavailable": "Image generation (T2I) is unavailable. Check your API settings; skipped CG generation.",
   ...chatThemeCustomizerEnMessages,
   ...chatVnExportEnMessages,
 };

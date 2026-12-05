@@ -390,3 +390,28 @@ def test_native_chat_init_deletes_hidden_progress_session_after_success(monkeypa
     assert finished["result"]["chatProcessRunning"] is True
     assert state.chat_stream.deleted_sessions == ["init-session-1"]
     assert not state.chat_session.get("sessionId")
+
+
+def test_safe_task_changes_forwards_structured_i18n_fields_and_params():
+    from application.chat.start_chat import _safe_task_changes
+
+    changes = _safe_task_changes(
+        {
+            "phase": "t2i.init",
+            "message": "Fallback message",
+            "messageKey": "error.t2i_cloud_api_key_required",
+            "messageParams": {"provider": "OpenAI", "attempt": 2, "bad": {"nested": 1}},
+            "title": "Starting",
+            "titleKey": "chat.init.title",
+            "titleParams": {"step": 1},
+            "errorCode": "t2i_auth_failed",
+            "errorParams": {"provider": "OpenAI", "status": 401, "nanVal": float("nan")},
+        }
+    )
+
+    assert changes["messageKey"] == "error.t2i_cloud_api_key_required"
+    assert changes["messageParams"] == {"provider": "OpenAI", "attempt": 2}
+    assert changes["titleKey"] == "chat.init.title"
+    assert changes["titleParams"] == {"step": 1}
+    assert changes["errorCode"] == "t2i_auth_failed"
+    assert changes["errorParams"] == {"provider": "OpenAI", "status": 401}

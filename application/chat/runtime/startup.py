@@ -19,7 +19,6 @@ from application.chat.capabilities import (
 )
 from config.t2i_defaults import is_cloud_t2i_provider
 from core.chat_history.storage import chat_history_active_path, chat_history_db_path
-from i18n import tr_in_bundle
 
 if TYPE_CHECKING:
     from ai.llm.llm_manager import LLMManager
@@ -485,10 +484,11 @@ def _initialize_t2i(
             ).strip():
                 init_service.report(
                     phase="t2i.init",
-                    message=tr_in_bundle(
-                        "bridge.err.t2i_cloud_api_key_required",
-                        resolve_template_locale(config),
+                    message=(
+                        "Cloud image generation requires an API key "
+                        "(or a matching configured LLM API key)."
                     ),
+                    message_key="error.t2i_cloud_api_key_required",
                     log="Cloud T2I initialization skipped: API key is not configured.",
                 )
                 logger.warning(

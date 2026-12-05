@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+import math
 from typing import Any
 
 from .snapshot import (
@@ -14,7 +16,6 @@ from .snapshot import (
 
 _CHAT_INIT_TASK_TEXT_FIELDS = (
     "error",
-    "errorCode",
     "errorDetail",
     "errorUserMessage",
     "id",
@@ -26,12 +27,37 @@ _CHAT_INIT_TASK_TEXT_FIELDS = (
     "title",
 )
 
+_CHAT_INIT_LOCALIZED_PAIRS = (
+    ("error", "errorCode", "errorParams"),
+    ("message", "messageKey", "messageParams"),
+    ("title", "titleKey", "titleParams"),
+)
+
 _CHAT_INIT_STATUS_BY_EVENT = {
     "chat.init.progress": "running",
     "chat.init.completed": "succeeded",
     "chat.init.failed": "failed",
     "chat.init.cancelled": "cancelled",
 }
+
+
+def _sanitize_task_params(raw: Any) -> dict[str, str | int | float | bool]:
+    if not isinstance(raw, Mapping):
+        return {}
+    safe: dict[str, str | int | float | bool] = {}
+    for key, value in raw.items():
+        clean_key = str(key or "").strip()[:120]
+        if not clean_key:
+            continue
+        if isinstance(value, str):
+            safe[clean_key] = value[:1000]
+        elif isinstance(value, bool):
+            safe[clean_key] = value
+        elif isinstance(value, int):
+            safe[clean_key] = value
+        elif isinstance(value, float) and math.isfinite(value):
+            safe[clean_key] = value
+    return safe
 
 
 def fold_chat_init_task(
@@ -46,6 +72,22 @@ def fold_chat_init_task(
     for field in _CHAT_INIT_TASK_TEXT_FIELDS:
         if field in payload:
             task[field] = str(payload.get(field) or "")[:4000]
+    for value_field, key_field, params_field in _CHAT_INIT_LOCALIZED_PAIRS:
+        if key_field in payload:
+            resolved_key = str(payload.get(key_field) or "").strip()[:200]
+            if resolved_key:
+                task[key_field] = resolved_key
+                cleaned_params = _sanitize_task_params(payload.get(params_field))
+                if cleaned_params:
+                    task[params_field] = cleaned_params
+                else:
+                    task.pop(params_field, None)
+            else:
+                task.pop(key_field, None)
+                task.pop(params_field, None)
+        elif value_field in payload:
+            task.pop(key_field, None)
+            task.pop(params_field, None)
     for field in ("createdAt", "httpStatus", "updatedAt"):
         value = payload.get(field)
         if isinstance(value, (int, float)) and not isinstance(value, bool):

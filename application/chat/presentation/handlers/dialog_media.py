@@ -202,10 +202,12 @@ class CgMediaHandler(MessageHandler):
                 )
                 emit_presentation_message(
                     "SYSTEM",
-                    tr_i18n("desktop.cg_unavailable"),
+                    "Image generation (T2I) is unavailable. Check your API settings; skipped CG generation.",
                     "-1",
                     "",
                     is_system_message=True,
+                    message_key="chat.cg.unavailable",
+                    record_history=False,
                 )
                 return
             cg_path = t2i_manager.t2i(prompt=msg.text, prompt_processor=None)
@@ -216,10 +218,12 @@ class CgMediaHandler(MessageHandler):
                 )
                 emit_presentation_message(
                     "SYSTEM",
-                    tr_i18n("desktop.cg_generate_failed"),
+                    "Failed to generate CG. Check your T2I settings and network connection.",
                     "-1",
                     "",
                     is_system_message=True,
+                    message_key="chat.cg.generateFailed",
+                    record_history=False,
                 )
                 return
             emit_presentation_message(
@@ -234,12 +238,22 @@ class CgMediaHandler(MessageHandler):
                         "error_code": exc.error_code,
                     },
                 )
-                err_key = f"bridge.err.{exc.error_code}"
-                translated = tr_i18n(err_key, **exc.error_params)
-                notice = (
-                    tr_i18n("desktop.cg_generate_failed_detail", detail=translated)
-                    if translated != err_key
-                    else tr_i18n("desktop.cg_generate_failed")
+                fallback_detail = redact_text(str(exc)).strip()
+                fallback_text = (
+                    f"Failed to generate CG: {fallback_detail}"
+                    if fallback_detail and fallback_detail != exc.error_code
+                    else "Failed to generate CG. Check your T2I settings and network connection."
+                )
+                emit_presentation_message(
+                    "SYSTEM",
+                    fallback_text,
+                    "-1",
+                    "",
+                    is_system_message=True,
+                    message_key="chat.cg.generateFailedDetail",
+                    error_code=exc.error_code,
+                    error_params=dict(exc.error_params),
+                    record_history=False,
                 )
             else:
                 logger.warning(
@@ -250,14 +264,15 @@ class CgMediaHandler(MessageHandler):
                         "detail": redact_text(str(exc))[:160],
                     },
                 )
-                notice = tr_i18n("desktop.cg_generate_failed")
-            emit_presentation_message(
-                "SYSTEM",
-                notice,
-                "-1",
-                "",
-                is_system_message=True,
-            )
+                emit_presentation_message(
+                    "SYSTEM",
+                    "Failed to generate CG. Check your T2I settings and network connection.",
+                    "-1",
+                    "",
+                    is_system_message=True,
+                    message_key="chat.cg.generateFailed",
+                    record_history=False,
+                )
         finally:
             _hide_media_busy()
 

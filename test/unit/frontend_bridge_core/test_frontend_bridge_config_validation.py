@@ -12,6 +12,7 @@ from frontend_bridge_core.config import (
 )
 from application.runtime.state import BridgeState
 from core.perception.models import DEFAULT_PERCEPTION_MODEL, GGUF_MODEL_ID, PerceptionConfig
+from sdk.exception.types import AppError
 
 
 def _valid_config(**overrides):
@@ -423,7 +424,7 @@ def test_ollama_allows_empty_api_key_for_save_while_remote_providers_require_key
 
 
 def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
-    with pytest.raises(ValueError) as missing_exc:
+    with pytest.raises(AppError) as missing_exc:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="cosyvoice",
@@ -431,7 +432,8 @@ def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
                 t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": True}},
             )
         )
-    assert getattr(missing_exc.value, "error_code", "") == "t2i_cloud_api_key_required"
+    assert missing_exc.value.error_code == "t2i_cloud_api_key_required"
+    assert missing_exc.value.http_status == 400
 
     # Reusing a configured LLM API key satisfies cloud T2I save validation.
     _validate_api_config_for_save(
@@ -444,7 +446,7 @@ def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
     )
 
     # Disabling reuse requires an explicit T2I API key.
-    with pytest.raises(ValueError) as reuse_disabled_exc:
+    with pytest.raises(AppError) as reuse_disabled_exc:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="cosyvoice",
@@ -453,10 +455,11 @@ def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
                 t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": False}},
             )
         )
-    assert getattr(reuse_disabled_exc.value, "error_code", "") == "t2i_cloud_api_key_required"
+    assert reuse_disabled_exc.value.error_code == "t2i_cloud_api_key_required"
+    assert reuse_disabled_exc.value.http_status == 400
 
     # Quoted or non-http(s) base_url is rejected cleanly.
-    with pytest.raises(ValueError) as bad_url_exc:
+    with pytest.raises(AppError) as bad_url_exc:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="cosyvoice",
@@ -469,7 +472,8 @@ def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
                 },
             )
         )
-    assert getattr(bad_url_exc.value, "error_code", "") == "t2i_cloud_base_url_invalid"
+    assert bad_url_exc.value.error_code == "t2i_cloud_base_url_invalid"
+    assert bad_url_exc.value.http_status == 400
 
 
 

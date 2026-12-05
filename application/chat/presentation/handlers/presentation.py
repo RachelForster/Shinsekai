@@ -158,11 +158,28 @@ class SystemMiscUiHandler(UIOutputMessageHandler):
     def handle(self, out: PresentationMessage) -> None:
         _ui().hide_busy_bar()
         replay = out if isinstance(out, ReplayPresentationMessage) else None
+        extra_kwargs: dict[str, Any] = {}
+        if replay is not None:
+            extra_kwargs["animate"] = replay.animate
+        message_key = str(getattr(out, "message_key", "") or "").strip()
+        if message_key:
+            extra_kwargs["message_key"] = message_key
+        message_params = getattr(out, "message_params", None)
+        if message_params:
+            extra_kwargs["message_params"] = dict(message_params)
+        error_code = str(getattr(out, "error_code", "") or "").strip()
+        if error_code:
+            extra_kwargs["error_code"] = error_code
+        error_params = getattr(out, "error_params", None)
+        if error_params:
+            extra_kwargs["error_params"] = dict(error_params)
+        if getattr(out, "record_history", True) is False:
+            extra_kwargs["record_history"] = False
         _ui().update_dialog(
             out.name,
             out.text or "",
             "#84C2D5",
-            **({"animate": replay.animate} if replay is not None else {}),
+            **extra_kwargs,
         )
         if replay is not None:
             return

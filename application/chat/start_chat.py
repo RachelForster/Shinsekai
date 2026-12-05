@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
+import math
 import threading
 import time
-from collections.abc import Callable
 from typing import Any
 
 from application.chat.composition import (
@@ -41,14 +42,42 @@ _TASK_TEXT_FIELDS = (
     "errorDetail",
     "errorUserMessage",
     "message",
+    "messageKey",
     "notice",
     "noticeKind",
     "phase",
+    "title",
+    "titleKey",
+)
+
+_TASK_PARAM_FIELDS = (
+    "errorParams",
+    "messageParams",
+    "titleParams",
 )
 
 
 class ChatInitFailed(RuntimeError):
     pass
+
+
+def _sanitize_task_params(raw: Any) -> dict[str, str | int | float | bool]:
+    if not isinstance(raw, Mapping):
+        return {}
+    safe: dict[str, str | int | float | bool] = {}
+    for key, value in raw.items():
+        clean_key = str(key or "").strip()[:120]
+        if not clean_key:
+            continue
+        if isinstance(value, str):
+            safe[clean_key] = value[:1000]
+        elif isinstance(value, bool):
+            safe[clean_key] = value
+        elif isinstance(value, int):
+            safe[clean_key] = value
+        elif isinstance(value, float) and math.isfinite(value):
+            safe[clean_key] = value
+    return safe
 
 
 def _chat_init_lock(state: BridgeState) -> threading.Lock:
@@ -64,6 +93,12 @@ def _safe_task_changes(raw_task: dict[str, Any]) -> dict[str, Any]:
     for field in _TASK_TEXT_FIELDS:
         if field in raw_task:
             changes[field] = str(raw_task.get(field) or "")[:4000]
+
+    for field in _TASK_PARAM_FIELDS:
+        if field in raw_task:
+            cleaned = _sanitize_task_params(raw_task.get(field))
+            if cleaned:
+                changes[field] = cleaned
 
     if "httpStatus" in raw_task:
         value = raw_task.get("httpStatus")

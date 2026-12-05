@@ -320,4 +320,5 @@ def test_cloud_t2i_missing_api_key_skips_construction_and_reports() -> None:
     assert calls == []
     assert len(reports) == 1
     assert reports[0]["phase"] == "t2i.init"
+    assert reports[0]["message_key"] == "error.t2i_cloud_api_key_required"
     assert reports[0]["message"]

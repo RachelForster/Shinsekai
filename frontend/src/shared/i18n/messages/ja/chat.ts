@@ -400,6 +400,9 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.cg.saveFailed": "CG の保存に失敗しました",
   "chat.cg.exit": "閉じる",
   "chat.cg.exitLabel": "CG を閉じる",
+  "chat.cg.generateFailed": "CG の生成に失敗しました。画像生成設定とネットワーク接続を確認してください。",
+  "chat.cg.generateFailedDetail": "CG の生成に失敗しました：{detail}",
+  "chat.cg.unavailable": "画像生成（T2I）が利用できないため、CG の生成をスキップしました。API 設定を確認してください。",
   ...chatThemeCustomizerJaMessages,
   ...chatVnExportJaMessages,
 };
