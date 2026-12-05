@@ -274,8 +274,8 @@ Android 端基于 Tauri v2 + Chaquopy（Python 3.13）构建内嵌 Python 桥接
 
 - **Tag 自动触发（`push: tags: ["v*"]`）**：与桌面版 `release.yml` 并行触发，编译并校验 `arm64-v8a` APK 后自动上传到同一 `v*` GitHub Release（`gh release upload --clobber`；若对应 Release 尚未创建则会先行创建）。
 - **手动触发（`workflow_dispatch`）**：
-  - 留空 `release_tag` 或关闭 `publish_release`：仅构建并上传到 GitHub Actions Artifacts（`shinsekai-android-arm64`），不改动 GitHub Release；
-  - 填写 `release_tag`（如 `v2.7.0-rc.1` 或 `v2.7.0`）且开启 `publish_release`：工作流会直接 fetch 并 checkout 远端对应的 `refs/tags/<release_tag>` 提交进行构建，在校验版本一致性后同步上传到同一 tag 的 GitHub Release（`--target` 同样绑定到该 tag commit）。
+  - 留空 `release_tag` 或关闭 `publish_release`：仅基于当前分支构建并上传到 GitHub Actions Artifacts（`shinsekai-android-arm64`），不改动 GitHub Release；若只是从分支测试构建 APK，请使用此方式。
+  - 填写 `release_tag`（如 `v2.8.0-rc.1` 或 `v2.8.0`）且开启 `publish_release`：`plan` 阶段会在独立临时 worktree 中检出远端 `refs/tags/<release_tag>`（避免覆盖工作区内的工作流与规划脚本）并校验该 tag Commit 包含 Android 构建支持及一致的版本信息（尚未包含 Android 构建的历史旧 tag 如 `v2.7.0` 会直接给出明确报错），随后 `build` 阶段直接检出该 tag Commit 进行构建并上传到对应 tag 的 GitHub Release（`--target` 同样绑定到该 tag commit）。
 
 ### 产物命名与架构说明
 
@@ -294,7 +294,7 @@ Android 端基于 Tauri v2 + Chaquopy（Python 3.13）构建内嵌 Python 桥接
 | Secret | `ANDROID_KEY_ALIAS` | 签名密钥别名（Alias） |
 | Secret | `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
 
-- **正式版强制校验**：不带 `-rc.` 的稳定 release tag（如 `v2.7.0`，无论手动触发时 `prerelease` 复选框是否勾选）必须完整配置以上 4 个 Secret，否则 `plan` 阶段直接失败拦截；若只配置了部分 Secret 也会立即报错。
+- **正式版强制校验**：不带 `-rc.` 的稳定 release tag（如 `v2.8.0`，无论手动触发时 `prerelease` 复选框是否勾选）必须完整配置以上 4 个 Secret，否则 `plan` 阶段直接失败拦截；若只配置了部分 Secret 也会立即报错。
 - **RC / 手动测试兜底**：当 4 个 Secret 均未配置且当前为 `-rc.` 预发布或纯产物构建（未发布 tag）时，CI 会自动通过 `keytool` 生成临时 testkey 签名（并在产物名中标注 `-testkey.apk`），确保测试 APK 可直接安装验证。
 
 生成并编码发布 Keystore 的示例命令：
