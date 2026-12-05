@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -16,6 +17,43 @@ SIGNING_INPUT_NAMES = (
     "ANDROID_KEY_ALIAS",
     "ANDROID_KEY_PASSWORD",
 )
+REQUIRED_ANDROID_BUILD_FILES = (
+    "mobile_bridge.py",
+    "requirements-runtime-mobile-ai.txt",
+    "scripts/build_android_wheels.py",
+    "scripts/android/verify_apk.py",
+    "frontend/scripts/prepare-android-project.mjs",
+    "frontend/src-tauri/android/build.gradle.kts",
+    "frontend/src-tauri/android/app/build.gradle.kts",
+    "frontend/src-tauri/tauri.android.conf.json",
+)
+
+
+def _verify_android_build_support(
+    source_root: Path,
+    *,
+    tag: str = "",
+    target_sha: str = "",
+) -> None:
+    """Verify the target source tree contains the files needed to build Android APKs."""
+    if not source_root.is_dir():
+        raise ValueError(f"Target source root does not exist: {source_root}")
+
+    missing = [
+        rel for rel in REQUIRED_ANDROID_BUILD_FILES if not (source_root / rel).is_file()
+    ]
+    if not missing:
+        return
+
+    target_label = f"tag {tag}" if tag else "selected ref"
+    trimmed_sha = target_sha.strip()
+    sha_suffix = f" ({trimmed_sha[:12]})" if trimmed_sha else ""
+    raise ValueError(
+        f"Target {target_label}{sha_suffix} does not support Android APK builds "
+        f"(missing: {', '.join(missing)}). "
+        "Publish Android releases from a tag cut after Android build support was added, "
+        "or leave release_tag empty / set publish_release=false for a build-only branch APK artifact."
+    )
 
 
 def _read_and_verify_version(source_root: Path) -> str:
@@ -43,6 +81,7 @@ def _parse_bool_flag(raw: str, *, name: str) -> bool:
 def resolve_android_release_plan(
     *,
     source_root: Path = REPO_ROOT,
+    target_sha: str = "",
     event_name: str,
     ref_name: str = "",
     github_ref: str = "",
@@ -55,7 +94,6 @@ def resolve_android_release_plan(
     has_key_password: bool = False,
 ) -> dict[str, str]:
     """Compute validated Android release workflow outputs and signing mode."""
-    clean_version = _read_and_verify_version(source_root)
     is_dispatch = event_name == "workflow_dispatch"
 
     if is_dispatch:
@@ -78,6 +116,9 @@ def resolve_android_release_plan(
             raise ValueError("Release tag is required for non-dispatch events.")
         publish_release = True
         prerelease = "-rc." in tag
+
+    _verify_android_build_support(source_root, tag=tag, target_sha=target_sha)
+    clean_version = _read_and_verify_version(source_root)
 
     notes_path = ""
     if publish_release:
@@ -146,10 +187,30 @@ def _env_flag(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() == "true"
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for resolving Android release plan outputs."""
+    env_source_root = os.environ.get("TARGET_SOURCE_ROOT", "").strip()
+    default_source_root = Path(env_source_root) if env_source_root else REPO_ROOT
+    default_target_sha = os.environ.get("TARGET_SHA", "").strip()
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--source-root",
+        type=Path,
+        default=default_source_root,
+        help="Target repository worktree to validate and read release metadata from.",
+    )
+    parser.add_argument(
+        "--target-sha",
+        default=default_target_sha,
+        help="Resolved git commit SHA of the target source tree.",
+    )
+    args = parser.parse_args(argv)
+
     try:
         outputs = resolve_android_release_plan(
-            source_root=REPO_ROOT,
+            source_root=args.source_root.resolve(),
+            target_sha=args.target_sha.strip(),
             event_name=os.environ.get("EVENT_NAME", "workflow_dispatch"),
             ref_name=os.environ.get("REF_NAME", ""),
             github_ref=os.environ.get("GITHUB_REF", ""),
