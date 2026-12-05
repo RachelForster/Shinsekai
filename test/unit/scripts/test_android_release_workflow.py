@@ -8,6 +8,8 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -19,7 +21,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import build_android_wheels  # noqa: E402
-from scripts.android import plan_release, verify_apk  # noqa: E402
+from scripts.android import chaquopy_target, plan_release, verify_apk  # noqa: E402
 
 
 def _write_fake_apk(
@@ -134,6 +136,131 @@ def test_build_android_wheels_cross_platform_helpers(tmp_path: Path) -> None:
     assert url == "https://repo.maven.apache.org/maven2/com/chaquo/python/target/3.13.9-0/target-3.13.9-0-arm64-v8a.zip"
 
 
+def _make_chaquopy_target_zip_bytes() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("jniLibs/arm64-v8a/libpython3.13.so", b"ELF-libpython")
+    return buf.getvalue()
+
+
+def test_http_read_retries_on_429_and_honors_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    class _FakeResp:
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"ok"
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: int = 30) -> _FakeResp:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                429,
+                "Too Many Requests",
+                hdrs={"Retry-After": "3"},
+                fp=None,
+            )
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    sleeps: list[float] = []
+    data = chaquopy_target.http_read(
+        "https://example.invalid/item.zip",
+        retries=3,
+        backoff_seconds=1.0,
+        sleep_fn=sleeps.append,
+    )
+    assert data == b"ok"
+    assert calls == 2
+    assert sleeps == [3.0]
+
+    def _fake_404(req: urllib.request.Request, timeout: int = 30) -> _FakeResp:
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", hdrs=None, fp=None)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_404)
+    not_found_sleeps: list[float] = []
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        chaquopy_target.http_read(
+            "https://example.invalid/missing.zip",
+            retries=3,
+            sleep_fn=not_found_sleeps.append,
+        )
+    assert exc_info.value.code == 404
+    assert not_found_sleeps == []
+
+
+def test_ensure_chaquopy_target_falls_back_across_maven_mirrors_on_429(tmp_path: Path) -> None:
+    zip_bytes = _make_chaquopy_target_zip_bytes()
+    seen_urls: list[str] = []
+
+    def _read_fn(url: str) -> bytes:
+        seen_urls.append(url)
+        if url.startswith(chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", hdrs=None, fp=None)
+        if url.startswith("https://repo1.maven.org/maven2"):
+            return zip_bytes
+        raise AssertionError(f"Unexpected fallback URL reached: {url}")
+
+    lib_dir = chaquopy_target.ensure_chaquopy_target(
+        tmp_path / "target",
+        target_version="3.13.9-0",
+        gradle_user_home=tmp_path / "empty-gradle",
+        read_fn=_read_fn,
+    )
+    assert (lib_dir / "libpython3.13.so").is_file()
+    assert len(seen_urls) == 2
+    assert seen_urls[0].startswith(chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR)
+    assert seen_urls[1].startswith("https://repo1.maven.org/maven2")
+
+
+def test_ensure_chaquopy_target_reuses_gradle_cached_archive(tmp_path: Path) -> None:
+    gradle_home = tmp_path / "gradle-home"
+    cached_zip = (
+        gradle_home
+        / "caches"
+        / "modules-2"
+        / "files-2.1"
+        / "com.chaquo.python"
+        / "target"
+        / "3.13.9-0"
+        / "deadbeef"
+        / "target-3.13.9-0-arm64-v8a.zip"
+    )
+    cached_zip.parent.mkdir(parents=True, exist_ok=True)
+    cached_zip.write_bytes(_make_chaquopy_target_zip_bytes())
+
+    def _fail_network(_url: str) -> bytes:
+        raise AssertionError("should not hit network when Gradle cache has target zip")
+
+    lib_dir = chaquopy_target.ensure_chaquopy_target(
+        tmp_path / "target",
+        target_version="3.13.9-0",
+        gradle_user_home=gradle_home,
+        read_fn=_fail_network,
+    )
+    assert (lib_dir / "libpython3.13.so").is_file()
+
+
+def test_resolve_chaquopy_maven_bases_prefers_custom_then_google_mirror() -> None:
+    assert chaquopy_target.resolve_chaquopy_maven_bases(None)[0] == chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR
+    assert (
+        chaquopy_target.resolve_chaquopy_maven_bases(chaquopy_target.DEFAULT_CHAQUOPY_MAVEN_BASE)[0]
+        == chaquopy_target.GOOGLE_MAVEN_CENTRAL_MIRROR
+    )
+    custom = chaquopy_target.resolve_chaquopy_maven_bases("https://custom.example/maven2/")
+    assert custom == (
+        "https://custom.example/maven2",
+        *chaquopy_target.DEFAULT_CHAQUOPY_MAVEN_BASES,
+    )
+
+
 @pytest.mark.parametrize(
     "bad_so",
     [
@@ -243,6 +370,15 @@ def test_android_release_workflow_and_overlay_contracts() -> None:
     assert "gh release upload" in workflow_text and "--clobber" in workflow_text
     for secret in plan_release.SIGNING_INPUT_NAMES:
         assert secret in workflow_text
+
+    root_gradle = (REPO_ROOT / "frontend" / "src-tauri" / "android" / "build.gradle.kts").read_text(
+        encoding="utf-8"
+    )
+    mirror_url = "https://maven-central.storage-download.googleapis.com/maven2/"
+    assert root_gradle.count(mirror_url) >= 2
+    assert root_gradle.index(mirror_url) < root_gradle.index("mavenCentral()")
+    allprojects_section = root_gradle.split("allprojects", 1)[1]
+    assert allprojects_section.index(mirror_url) < allprojects_section.index("mavenCentral()")
 
     app_gradle = (REPO_ROOT / "frontend" / "src-tauri" / "android" / "app" / "build.gradle.kts").read_text(
         encoding="utf-8"
