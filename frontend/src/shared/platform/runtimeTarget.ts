@@ -143,7 +143,8 @@ export function isRemotePcActive(): boolean {
   if (target === "toy" || target === "desktop") {
     return false;
   }
-  if (hasExplicitBridgeOverride()) {
+  const explicitBridge = getExplicitBridgeUrl();
+  if (explicitBridge && !(target === "mobile" && isLoopbackBridgeUrl(explicitBridge))) {
     return false;
   }
   const config = getRemoteBridgeConfig();
