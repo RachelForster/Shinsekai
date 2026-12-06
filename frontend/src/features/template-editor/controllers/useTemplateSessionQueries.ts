@@ -56,6 +56,7 @@ export function useTemplateSessionQueries({ conversationId, language }: { conver
   return {
     appConfig: configQuery.data,
     backgrounds: backgroundsQuery.data ?? [],
+    backgroundsLoaded: backgroundsQuery.isSuccess,
     characters: charactersQuery.data ?? [],
     dialogFormats,
     dialogFormatsLoaded,

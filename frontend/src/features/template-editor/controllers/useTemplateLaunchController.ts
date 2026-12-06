@@ -289,18 +289,14 @@ export function useTemplateLaunchController({
       state.setPrimaryCharacterDialogOpen(true);
       return;
     }
-    // A new chat may reuse a semantic or background-bound session draft while
-    // defaulting to indexed selection and a transparent background. Regenerate
-    // its instructions before starting that chat.
+    // A new chat may reuse a semantic session draft while defaulting to indexed
+    // selection. Regenerate its instructions before starting that chat.
     if (
       !overrides &&
       state.setup.hasSystemPromptBlock &&
       !state.systemManuallyEdited &&
-      (state.draft.mediaSelectionMode !== state.mediaSelectionMode ||
-        (state.restoredSessionBackgroundRef.current !== null &&
-          state.restoredSessionBackgroundRef.current !== state.selectedBackground))
+      state.draft.mediaSelectionMode !== state.mediaSelectionMode
     ) {
-      state.restoredSessionBackgroundRef.current = null;
       state.deferredLaunchRef.current = resetHistory;
       const nextBase = state.scenarioForSelectedCharacters();
       generation.generateMutation.mutate({

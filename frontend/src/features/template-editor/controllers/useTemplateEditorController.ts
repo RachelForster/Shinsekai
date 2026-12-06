@@ -114,7 +114,6 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
       if (!nextId) {
         return;
       }
-      state.restoredSessionBackgroundRef.current = null;
       state.setSessionDraftActive(false);
       state.setIsCreating(false);
       state.setSelectedId(nextId);

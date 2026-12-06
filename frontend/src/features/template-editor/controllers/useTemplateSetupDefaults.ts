@@ -20,7 +20,6 @@ export function applySetupPatchToState(
   if (patch.templateId !== undefined) {
     const matched = state.templates.find((item) => item.id === patch.templateId);
     if (matched) {
-      state.restoredSessionBackgroundRef.current = null;
       state.setIsCreating(false);
       state.setSelectedId(matched.id);
       if (!markDraftActive) {
@@ -61,7 +60,10 @@ export function applySetupPatchToState(
   if (patch.memoryMode !== undefined) {
     state.setMemoryMode(patch.memoryMode);
   }
-  if (patch.background !== undefined && state.backgroundOptions.includes(patch.background)) {
+  if (
+    patch.background !== undefined &&
+    (!state.backgroundsLoaded || state.backgroundOptions.includes(patch.background))
+  ) {
     state.setSelectedBackground(patch.background);
   }
   if (patch.useCg !== undefined) {

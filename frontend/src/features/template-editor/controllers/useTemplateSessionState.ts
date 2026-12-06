@@ -35,6 +35,7 @@ export function useTemplateSessionState({
   const {
     appConfig,
     backgrounds,
+    backgroundsLoaded,
     characters,
     dialogFormats,
     dialogFormatsLoaded,
@@ -111,7 +112,6 @@ export function useTemplateSessionState({
   const lastAutoScenarioRef = useRef("");
   const suppressNextAutoGenerateRef = useRef(false);
   const deferredLaunchRef = useRef<boolean | null>(null);
-  const restoredSessionBackgroundRef = useRef<string | null>(null);
 
   // Keep mem0 validation active on restore even before opening SystemPromptDialog.
   useSemanticMediaController({
@@ -129,8 +129,14 @@ export function useTemplateSessionState({
   );
   const backgroundOptions = useMemo(() => {
     const names = backgrounds.map((background) => background.name);
-    return names.includes(TRANSPARENT_BACKGROUND_NAME) ? names : [...names, TRANSPARENT_BACKGROUND_NAME];
-  }, [backgrounds]);
+    const withTransparent = names.includes(TRANSPARENT_BACKGROUND_NAME)
+      ? names
+      : [...names, TRANSPARENT_BACKGROUND_NAME];
+    if (!backgroundsLoaded && selectedBackground && !withTransparent.includes(selectedBackground)) {
+      return [selectedBackground, ...withTransparent];
+    }
+    return withTransparent;
+  }, [backgrounds, backgroundsLoaded, selectedBackground]);
   const selectedCharacterNames = useMemo(() => new Set(selectedCharacters), [selectedCharacters]);
   const selectedCharacterRecords = useMemo(
     () => characters.filter((character) => selectedCharacterNames.has(character.name)),
@@ -188,6 +194,7 @@ export function useTemplateSessionState({
   useTemplateRestoreEffects({
     appConfig,
     backgroundOptions,
+    backgroundsLoaded,
     characterPromptMode,
     characters,
     conversationId,
@@ -203,7 +210,6 @@ export function useTemplateSessionState({
     maxSpeechChars,
     outputFormat,
     primaryCharacters,
-    restoredSessionBackgroundRef,
     selected,
     selectedBackground,
     selectedCharacters,
@@ -259,9 +265,6 @@ export function useTemplateSessionState({
   });
 
   const updateDraft = (patch: Partial<TemplateSummary>) => {
-    if (patch.system !== undefined) {
-      restoredSessionBackgroundRef.current = null;
-    }
     setDraft((current) => {
       const next = { ...current, ...patch };
       const nextBase = String(next.baseScenario ?? next.scenario ?? "");
@@ -333,6 +336,7 @@ export function useTemplateSessionState({
     autoGenerateReadyRef,
     autoOutfitSwitch,
     backgroundOptions,
+    backgroundsLoaded,
     baseScenario,
     behaviorConfig: sessionBehavior.behaviorConfig,
     behaviorId: sessionBehavior.behaviorId,
@@ -381,7 +385,6 @@ export function useTemplateSessionState({
     primaryCharacters,
     readPlayerSpeech,
     resolvedSelectedPresets,
-    restoredSessionBackgroundRef,
     runtimeOptionsState,
     scenarioForSelectedCharacters,
     selectBehaviorId: sessionBehavior.selectBehaviorId,
