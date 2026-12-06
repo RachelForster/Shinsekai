@@ -1,171 +1,49 @@
 import type { ApiConfig } from "../../entities/config/types";
 import {
-  LOCAL_SERVER_TTS_PROVIDERS as LOCAL_SERVER_TTS_PROVIDER_LIST,
-  OPTIONAL_PATH_TTS_PROVIDERS as OPTIONAL_PATH_TTS_PROVIDER_LIST,
-  REMOTE_SERVER_TTS_PROVIDERS as REMOTE_SERVER_TTS_PROVIDER_LIST,
-  SERVER_CONFIG_TTS_PROVIDERS as SERVER_CONFIG_TTS_PROVIDER_LIST,
-} from "../../entities/config/providerOptions";
-import { LEGACY_TTS_NONE_LABEL } from "../../shared/constants";
+  BUILTIN_TTS_SERVER_URLS,
+  TTS_PROVIDER_SPECS,
+  getTtsProviderSpec,
+  isServerConfigTtsSlug,
+  normalizeTtsProviderSlug,
+  requiresTtsWorkPathSlug,
+  supportsTtsWorkPathSlug,
+  type TtsServerCopyPrefix,
+} from "../../shared/config/providerSpecs";
 import { translateRuntimeMessage, type TranslateFn } from "../../shared/i18n";
 
-export const LEGACY_DEFAULT_TTS_SERVER_URL = "http://127.0.0.1:9880";
+function serverUrlOrFallback(id: string, fallback: string): string {
+  return getTtsProviderSpec(id)?.defaultServerUrl || fallback;
+}
+
+export const LEGACY_DEFAULT_TTS_SERVER_URL = serverUrlOrFallback("gpt-sovits", "http://127.0.0.1:9880");
 export const HTTPS_DEFAULT_TTS_SERVER_URL = "https://127.0.0.1:9880";
 export const DEFAULT_TTS_SERVER_URL = LEGACY_DEFAULT_TTS_SERVER_URL;
-export const QWEN3_TTS_GGUF_DEFAULT_URL = "http://127.0.0.1:9882";
-export const FISH_AUDIO_GGUF_DEFAULT_URL = "http://127.0.0.1:9882";
-export const FISH_AUDIO_LOCAL_DEFAULT_URL = "http://127.0.0.1:8080";
+export const QWEN3_TTS_GGUF_DEFAULT_URL = serverUrlOrFallback("qwen3-tts-gguf", "http://127.0.0.1:9882");
+export const FISH_AUDIO_GGUF_DEFAULT_URL = serverUrlOrFallback("fish-audio-gguf", "http://127.0.0.1:9882");
+export const FISH_AUDIO_LOCAL_DEFAULT_URL = serverUrlOrFallback("fish-audio-local", "http://127.0.0.1:8080");
 
-const LOCAL_SERVER_TTS_PROVIDERS = new Set<string>(LOCAL_SERVER_TTS_PROVIDER_LIST);
-const REMOTE_SERVER_TTS_PROVIDERS = new Set<string>(REMOTE_SERVER_TTS_PROVIDER_LIST);
-const OPTIONAL_PATH_TTS_PROVIDERS = new Set<string>(OPTIONAL_PATH_TTS_PROVIDER_LIST);
-const SERVER_CONFIG_TTS_PROVIDERS = new Set<string>(SERVER_CONFIG_TTS_PROVIDER_LIST);
-const TTS_PROVIDER_DEFAULT_URLS: Record<string, string> = {
-  "fish-audio-gguf": FISH_AUDIO_GGUF_DEFAULT_URL,
-  "fish-audio-local": FISH_AUDIO_LOCAL_DEFAULT_URL,
-  "genie-tts": DEFAULT_TTS_SERVER_URL,
-  "gpt-sovits": DEFAULT_TTS_SERVER_URL,
-  "index-tts": LEGACY_DEFAULT_TTS_SERVER_URL,
-  "qwen3-tts-gguf": QWEN3_TTS_GGUF_DEFAULT_URL,
-};
-const BUILTIN_TTS_SERVER_URLS = new Set([
-  LEGACY_DEFAULT_TTS_SERVER_URL,
-  HTTPS_DEFAULT_TTS_SERVER_URL,
-  DEFAULT_TTS_SERVER_URL,
-  QWEN3_TTS_GGUF_DEFAULT_URL,
-  FISH_AUDIO_GGUF_DEFAULT_URL,
-  FISH_AUDIO_LOCAL_DEFAULT_URL,
-]);
-const TTS_PROVIDER_ALIASES: Record<string, string> = {
-  elevenlabs: "elevenlabs-tts",
-  "elevenlabs-tts": "elevenlabs-tts",
-  "fish-audio": "fish-audio-cloud",
-  "fish-audio-cloud": "fish-audio-cloud",
-  "fish-audio-gguf": "fish-audio-gguf",
-  "fish-audio-local": "fish-audio-local",
-  "fish-audio-s2-pro": "fish-audio-cloud",
-  "fish-audio-s2-pro-gguf": "fish-audio-gguf",
-  "fish-audio-s2-pro-local": "fish-audio-local",
-  "genie tts": "genie-tts",
-  "gpt sovits": "gpt-sovits",
-  "gpt-sovits": "gpt-sovits",
-  kaggle: "kaggle-gpt-sovits",
-  "kaggle gpt sovits": "kaggle-gpt-sovits",
-  "kaggle gpt-sovits": "kaggle-gpt-sovits",
-  "kaggle-gpt-sovits": "kaggle-gpt-sovits",
-  "llama-tts": "qwen3-tts-gguf",
-  minimax: "minimax-tts",
-  "minimax-tts": "minimax-tts",
-  openai: "openai-tts",
-  "openai-speech": "siliconflow-tts",
-  "openai-tts": "openai-tts",
-  qwen: "qwen-tts",
-  "qwen-tts": "qwen-tts",
-  "qwen3 tts": "qwen3-tts-gguf",
-  "qwen3 tts gguf": "qwen3-tts-gguf",
-  "qwen3-tts": "qwen3-tts-gguf",
-  "qwen3-tts-gguf": "qwen3-tts-gguf",
-  siliconflow: "siliconflow-tts",
-  "siliconflow-tts": "siliconflow-tts",
-};
+const TTS_PROVIDER_DEFAULT_URLS: Record<string, string> = Object.fromEntries(
+  TTS_PROVIDER_SPECS.filter((spec) => spec.defaultServerUrl).map((spec) => [spec.id, spec.defaultServerUrl]),
+);
 
 const defaultTtsTranslator: TranslateFn = (key, values) => translateRuntimeMessage(key, values);
 
 export function normalizeTtsProvider(provider: string) {
-  const normalized = String(provider || "")
-    .trim()
-    .toLowerCase();
-  if (!normalized) {
-    return "gpt-sovits";
-  }
-  if (["none", "off", "disable", "disabled", LEGACY_TTS_NONE_LABEL].includes(normalized)) {
-    return "none";
-  }
-  return TTS_PROVIDER_ALIASES[normalized] ?? normalized;
+  return normalizeTtsProviderSlug(provider, "gpt-sovits");
 }
 
 export function ttsSharedServerFieldCopy(provider: string, t: TranslateFn = defaultTtsTranslator) {
-  switch (normalizeTtsProvider(provider)) {
-    case "genie-tts":
-      return {
-        pathDescription: t("ops.api.tts.genie.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.genie.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.genie.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.genie.urlDesc"),
-        urlLabel: t("ops.api.tts.genie.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.genie.urlPlaceholder"),
-      };
-    case "index-tts":
-      return {
-        pathDescription: t("ops.api.tts.indexTts.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.indexTts.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.indexTts.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.indexTts.urlDesc"),
-        urlLabel: t("ops.api.tts.indexTts.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.indexTts.urlPlaceholder"),
-      };
-    case "kaggle-gpt-sovits":
-      return {
-        pathDescription: t("ops.api.tts.kaggle.pathDesc"),
-        pathDisabledReason: t("ops.api.tts.kaggle.pathDisabledReason"),
-        pathLabel: t("ops.api.tts.kaggle.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.kaggle.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.kaggle.urlDesc"),
-        urlLabel: t("ops.api.tts.kaggle.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.kaggle.urlPlaceholder"),
-      };
-    case "gpt-sovits":
-      return {
-        pathDescription: t("ops.api.tts.gptSovits.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.gptSovits.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.gptSovits.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.gptSovits.urlDesc"),
-        urlLabel: t("ops.api.tts.gptSovits.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.gptSovits.urlPlaceholder"),
-      };
-    case "fish-audio-gguf":
-      return {
-        pathDescription: t("ops.api.tts.fishAudioGguf.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.fishAudioGguf.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.fishAudioGguf.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.fishAudioGguf.urlDesc"),
-        urlLabel: t("ops.api.tts.fishAudioGguf.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.fishAudioGguf.urlPlaceholder"),
-      };
-    case "fish-audio-local":
-      return {
-        pathDescription: t("ops.api.tts.fishAudioLocal.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.fishAudioLocal.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.fishAudioLocal.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.fishAudioLocal.urlDesc"),
-        urlLabel: t("ops.api.tts.fishAudioLocal.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.fishAudioLocal.urlPlaceholder"),
-      };
-    case "qwen3-tts-gguf":
-      return {
-        pathDescription: t("ops.api.tts.qwen3Gguf.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.qwen3Gguf.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.qwen3Gguf.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.qwen3Gguf.urlDesc"),
-        urlLabel: t("ops.api.tts.qwen3Gguf.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.qwen3Gguf.urlPlaceholder"),
-      };
-    default:
-      return {
-        pathDescription: t("ops.api.tts.default.pathDesc"),
-        pathDisabledReason: undefined,
-        pathLabel: t("ops.api.tts.default.pathLabel"),
-        pathPlaceholder: t("ops.api.tts.default.pathPlaceholder"),
-        urlDescription: t("ops.api.tts.default.urlDesc"),
-        urlLabel: t("ops.api.tts.default.urlLabel"),
-        urlPlaceholder: t("ops.api.tts.default.urlPlaceholder"),
-      };
-  }
+  const spec = getTtsProviderSpec(normalizeTtsProvider(provider));
+  const prefix: TtsServerCopyPrefix = spec?.serverCopyPrefix ?? "default";
+  return {
+    pathDescription: t(`ops.api.tts.${prefix}.pathDesc`),
+    pathDisabledReason: spec?.pathDisabledReasonKey ? t(spec.pathDisabledReasonKey) : undefined,
+    pathLabel: t(`ops.api.tts.${prefix}.pathLabel`),
+    pathPlaceholder: t(`ops.api.tts.${prefix}.pathPlaceholder`),
+    urlDescription: t(`ops.api.tts.${prefix}.urlDesc`),
+    urlLabel: t(`ops.api.tts.${prefix}.urlLabel`),
+    urlPlaceholder: t(`ops.api.tts.${prefix}.urlPlaceholder`),
+  };
 }
 
 export function defaultTtsServerUrl(provider: string) {
@@ -182,16 +60,15 @@ export function ttsServerUrlOrDefault(provider: string, currentUrl: string) {
 }
 
 export function requiresTtsServerConfig(provider: string) {
-  return SERVER_CONFIG_TTS_PROVIDERS.has(normalizeTtsProvider(provider));
+  return isServerConfigTtsSlug(normalizeTtsProvider(provider));
 }
 
 export function requiresTtsWorkPath(provider: string) {
-  return LOCAL_SERVER_TTS_PROVIDERS.has(normalizeTtsProvider(provider));
+  return requiresTtsWorkPathSlug(normalizeTtsProvider(provider));
 }
 
 export function supportsTtsWorkPath(provider: string) {
-  const slug = normalizeTtsProvider(provider);
-  return LOCAL_SERVER_TTS_PROVIDERS.has(slug) || OPTIONAL_PATH_TTS_PROVIDERS.has(slug);
+  return supportsTtsWorkPathSlug(normalizeTtsProvider(provider));
 }
 
 export function normalizeTtsServerUrlMap(raw: Record<string, string> | undefined): Record<string, string> {
@@ -213,7 +90,7 @@ export function normalizeTtsWorkPathMap(raw: Record<string, string> | undefined)
   const result: Record<string, string> = {};
   for (const [rawKey, rawValue] of Object.entries(raw ?? {})) {
     const key = normalizeTtsProvider(rawKey);
-    if (!key || key === "none" || key === "kaggle-gpt-sovits" || !supportsTtsWorkPath(key)) {
+    if (!key || key === "none" || !supportsTtsWorkPath(key)) {
       continue;
     }
     const cleanValue = String(rawValue || "").trim();
@@ -247,7 +124,8 @@ export function updateLocalTtsWorkPath(config: ApiConfig, workPath: string, prov
   const slug = normalizeTtsProvider(provider);
   const nextPaths = normalizeTtsWorkPathMap(config.tts_work_paths);
   const nextValue = String(workPath ?? "");
-  if (slug && slug !== "none" && slug !== "kaggle-gpt-sovits" && supportsTtsWorkPath(slug)) {
+  const workPathSupported = supportsTtsWorkPath(slug);
+  if (slug && slug !== "none" && workPathSupported) {
     const trimmed = nextValue.trim();
     if (trimmed) {
       nextPaths[slug] = trimmed;
@@ -257,7 +135,7 @@ export function updateLocalTtsWorkPath(config: ApiConfig, workPath: string, prov
   }
   return {
     ...config,
-    gpt_sovits_api_path: slug === "kaggle-gpt-sovits" ? "" : nextValue,
+    gpt_sovits_api_path: workPathSupported ? nextValue : "",
     tts_work_paths: nextPaths,
   };
 }
@@ -274,7 +152,7 @@ export function switchTtsProvider(config: ApiConfig, nextProviderRaw: string, in
     if (outgoingUrl) {
       nextUrls[prevSlug] = outgoingUrl;
     }
-    if (prevSlug !== "kaggle-gpt-sovits" && supportsTtsWorkPath(prevSlug)) {
+    if (supportsTtsWorkPath(prevSlug)) {
       const outgoingPath = String(config.gpt_sovits_api_path || "").trim();
       if (outgoingPath) {
         nextPaths[prevSlug] = outgoingPath;
@@ -297,18 +175,18 @@ export function switchTtsProvider(config: ApiConfig, nextProviderRaw: string, in
 
   const targetUrl = ttsServerUrlOrDefault(nextSlug, nextUrls[nextSlug] ?? "");
   const fallbackPath = String(installedTtsBundlePath || "").trim();
-  const savedPath = nextSlug === "kaggle-gpt-sovits" ? "" : (nextPaths[nextSlug] ?? "");
-  const targetPath =
-    nextSlug === "kaggle-gpt-sovits"
-      ? ""
-      : requiresTtsWorkPath(nextSlug) && !savedPath && fallbackPath
-        ? fallbackPath
-        : savedPath;
+  const nextSupportsPath = supportsTtsWorkPath(nextSlug);
+  const savedPath = nextSupportsPath ? (nextPaths[nextSlug] ?? "") : "";
+  const targetPath = !nextSupportsPath
+    ? ""
+    : requiresTtsWorkPath(nextSlug) && !savedPath && fallbackPath
+      ? fallbackPath
+      : savedPath;
 
   if (targetUrl) {
     nextUrls[nextSlug] = targetUrl;
   }
-  if (nextSlug !== "kaggle-gpt-sovits" && supportsTtsWorkPath(nextSlug) && targetPath) {
+  if (nextSupportsPath && targetPath) {
     nextPaths[nextSlug] = targetPath;
   }
 
@@ -326,23 +204,22 @@ export function applyTtsProviderDefaults(config: ApiConfig, installedTtsBundlePa
   const ttsProvider = normalizeTtsProvider(config.tts_provider);
   const nextUrls = normalizeTtsServerUrlMap(config.tts_server_urls);
   const nextPaths = normalizeTtsWorkPathMap(config.tts_work_paths);
-  const cleanPath =
-    ttsProvider === "kaggle-gpt-sovits"
-      ? ""
-      : String(config.gpt_sovits_api_path || "").trim() || nextPaths[ttsProvider] || "";
+  const workPathSupported = supportsTtsWorkPath(ttsProvider);
+  const cleanPath = workPathSupported
+    ? String(config.gpt_sovits_api_path || "").trim() || nextPaths[ttsProvider] || ""
+    : "";
   const defaultPath = String(installedTtsBundlePath || "").trim();
-  const resolvedPath =
-    ttsProvider === "kaggle-gpt-sovits"
-      ? ""
-      : requiresTtsWorkPath(ttsProvider) && !cleanPath && defaultPath
-        ? defaultPath
-        : cleanPath;
+  const resolvedPath = !workPathSupported
+    ? ""
+    : requiresTtsWorkPath(ttsProvider) && !cleanPath && defaultPath
+      ? defaultPath
+      : cleanPath;
   const resolvedUrl = ttsServerUrlOrDefault(ttsProvider, nextUrls[ttsProvider] || config.gpt_sovits_url);
   if (requiresTtsServerConfig(ttsProvider)) {
     if (resolvedUrl) {
       nextUrls[ttsProvider] = resolvedUrl;
     }
-    if (ttsProvider !== "kaggle-gpt-sovits" && supportsTtsWorkPath(ttsProvider) && resolvedPath) {
+    if (workPathSupported && resolvedPath) {
       nextPaths[ttsProvider] = resolvedPath;
     }
   }

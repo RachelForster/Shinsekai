@@ -3,48 +3,29 @@
 from collections.abc import Mapping
 from typing import Any
 
+from config.specs import LLM_PROVIDER_SPECS, get_llm_provider_spec
 from sdk.adapters.storage import ReadableDocument
 
-# Add a dictionary to map LLM providers to their default base URLs
+# Map built-in LLM providers to their default base URLs and suggested models.
 LLM_BASE_URLS = {
-    "Deepseek": "https://api.deepseek.com/v1",
-    "ChatGPT": "https://api.openai.com/v1",
-    "Gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "Claude": "https://api.anthropic.com/v1",
-    "豆包": "https://ark.cn-beijing.volces.com/api/v3",
-    "通义千问": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    "Ollama": "http://127.0.0.1:11434/v1",
-    "硅基流动": "https://api.siliconflow.cn/v1",
-    "智谱": "https://open.bigmodel.cn/api/paas/v4",
-    "ModelScope": "https://api-inference.modelscope.cn/v1",
-    "Moonshot": "https://api.moonshot.cn/v1",
-    "OpenRouter": "https://openrouter.ai/api/v1",
-    "Groq": "https://api.groq.com/openai/v1",
+    spec.id: spec.default_base_url for spec in LLM_PROVIDER_SPECS
 }
 
-# Add a dictionary to map LLM providers to their available models
 LLM_MODELS = {
-    "Deepseek": ["deepseek-chat", "deepseek-reasoner"],
-    "ChatGPT": ["gpt-4o", "gpt-4", "gpt-3.5-turbo"],
-    "Gemini": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
-    "Claude": ["claude-3-opus-20240229", "claude-3-sonnet-20240229", "claude-3-haiku-20240307"],
-    "豆包": ["doubao-seed-1.6", "doubao-seed-1.6-flash", "doubao-seed-1.6-thinking"],
-    "通义千问": ["qwen-max", "qwen-plus"],
-    "Ollama": [],
-    "硅基流动": ["Qwen/Qwen2.5-7B-Instruct", "deepseek-ai/DeepSeek-V3"],
-    "智谱": ["glm-4-flash", "glm-4-air"],
-    "ModelScope": ["Qwen/Qwen2.5-72B-Instruct", "deepseek-ai/DeepSeek-V3"],
-    "Moonshot": ["moonshot-v1-8k", "moonshot-v1-32k"],
-    "OpenRouter": ["openrouter/free", "openai/gpt-4o-mini"],
-    "Groq": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+    spec.id: list(spec.default_models) for spec in LLM_PROVIDER_SPECS
 }
 
 DASHSCOPE_PROVIDER_KEYWORDS = ("通义", "qwen", "dashscope")
-LLM_PROVIDERS_WITHOUT_API_KEY = frozenset({"ollama"})
+LLM_PROVIDERS_WITHOUT_API_KEY = frozenset(
+    spec.id.lower() for spec in LLM_PROVIDER_SPECS if not spec.requires_api_key
+)
 
 
 def llm_provider_requires_api_key(provider: str) -> bool:
     """Return True unless the active provider can operate without an API key."""
+    spec = get_llm_provider_spec(provider)
+    if spec is not None:
+        return spec.requires_api_key
     provider_key = str(provider or "").strip().lower()
     return provider_key not in LLM_PROVIDERS_WITHOUT_API_KEY
 

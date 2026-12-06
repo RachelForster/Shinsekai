@@ -7,38 +7,42 @@ import shutil
 from typing import Any
 from urllib.parse import urlparse
 
-LEGACY_DEFAULT_TTS_SERVER_URL = "http://127.0.0.1:9880"
-HTTPS_DEFAULT_TTS_SERVER_URL = "https://127.0.0.1:9880"
-DEFAULT_TTS_SERVER_URL = LEGACY_DEFAULT_TTS_SERVER_URL
-QWEN3_TTS_GGUF_DEFAULT_URL = "http://127.0.0.1:9882"
-FISH_AUDIO_GGUF_DEFAULT_URL = "http://127.0.0.1:9882"
-FISH_AUDIO_LOCAL_DEFAULT_URL = "http://127.0.0.1:8080"
-TTS_PROVIDER_DEFAULT_URLS = {
-    "genie-tts": DEFAULT_TTS_SERVER_URL,
-    "gpt-sovits": DEFAULT_TTS_SERVER_URL,
-    "index-tts": LEGACY_DEFAULT_TTS_SERVER_URL,
-    "qwen3-tts-gguf": QWEN3_TTS_GGUF_DEFAULT_URL,
-    "fish-audio-gguf": FISH_AUDIO_GGUF_DEFAULT_URL,
-    "fish-audio-local": FISH_AUDIO_LOCAL_DEFAULT_URL,
-}
-BUILTIN_TTS_SERVER_URLS = {
-    LEGACY_DEFAULT_TTS_SERVER_URL,
-    HTTPS_DEFAULT_TTS_SERVER_URL,
+from config.specs import (
+    BUILTIN_TTS_SERVER_URLS as _BUILTIN_TTS_SERVER_URLS,
     DEFAULT_TTS_SERVER_URL,
-    QWEN3_TTS_GGUF_DEFAULT_URL,
     FISH_AUDIO_GGUF_DEFAULT_URL,
     FISH_AUDIO_LOCAL_DEFAULT_URL,
-}
-INSTALLED_TTS_BUNDLES_PATH = Path("data/tts_bundles/installed")
-REMOTE_TTS_PROVIDERS = {"kaggle-gpt-sovits"}
-LOCAL_SERVER_TTS_PROVIDERS = {"gpt-sovits", "genie-tts", "index-tts"}
-OPTIONAL_PATH_TTS_PROVIDERS = {"qwen3-tts-gguf", "fish-audio-gguf", "fish-audio-local"}
-SERVER_CONFIG_TTS_PROVIDERS = (
-    LOCAL_SERVER_TTS_PROVIDERS | REMOTE_TTS_PROVIDERS | OPTIONAL_PATH_TTS_PROVIDERS
+    HTTPS_DEFAULT_TTS_SERVER_URL,
+    LEGACY_DEFAULT_TTS_SERVER_URL,
+    QWEN3_TTS_GGUF_DEFAULT_URL,
+    TTS_PROVIDER_SPECS,
+    normalize_tts_provider_slug,
+    tts_provider_supports_work_path,
 )
+
+TTS_PROVIDER_DEFAULT_URLS = {
+    spec.id: spec.default_server_url
+    for spec in TTS_PROVIDER_SPECS
+    if spec.default_server_url
+}
+BUILTIN_TTS_SERVER_URLS = set(_BUILTIN_TTS_SERVER_URLS)
+INSTALLED_TTS_BUNDLES_PATH = Path("data/tts_bundles/installed")
+REMOTE_TTS_PROVIDERS = {
+    spec.id for spec in TTS_PROVIDER_SPECS if spec.transport_kind == "remote_server"
+}
+LOCAL_SERVER_TTS_PROVIDERS = {
+    spec.id for spec in TTS_PROVIDER_SPECS if spec.transport_kind == "local_server"
+}
+OPTIONAL_PATH_TTS_PROVIDERS = {
+    spec.id
+    for spec in TTS_PROVIDER_SPECS
+    if spec.transport_kind == "optional_path_server"
+}
+SERVER_CONFIG_TTS_PROVIDERS = {
+    spec.id for spec in TTS_PROVIDER_SPECS if spec.uses_shared_server
+}
 TTS_PROVIDER_BUNDLE_KEYS: dict[str, tuple[str, ...]] = {
-    "genie-tts": ("genie_tts_server",),
-    "gpt-sovits": ("gpt_sovits_v2pro", "gpt_sovits_nvidia50"),
+    spec.id: spec.bundle_keys for spec in TTS_PROVIDER_SPECS if spec.bundle_keys
 }
 
 _LOCAL_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "0.0.0.0", "::1"})
@@ -121,39 +125,7 @@ def resolve_legacy_openai_speech_provider(extra: Mapping[str, Any] | None = None
 
 
 def normalize_tts_provider(value: str | None) -> str:
-    raw = str(value or "").strip()
-    low = raw.lower()
-    if low in {"none", "off", "disable", "disabled", "不使用"}:
-        return "none"
-    legacy = {
-        "genie tts": "genie-tts",
-        "gpt sovits": "gpt-sovits",
-        "gpt-sovits": "gpt-sovits",
-        "kaggle": "kaggle-gpt-sovits",
-        "kaggle gpt sovits": "kaggle-gpt-sovits",
-        "kaggle gpt-sovits": "kaggle-gpt-sovits",
-        "kaggle-gpt-sovits": "kaggle-gpt-sovits",
-        "qwen3-tts": "qwen3-tts-gguf",
-        "qwen3 tts": "qwen3-tts-gguf",
-        "qwen3-tts-gguf": "qwen3-tts-gguf",
-        "qwen3 tts gguf": "qwen3-tts-gguf",
-        "llama-tts": "qwen3-tts-gguf",
-        "openai": "openai-tts",
-        "siliconflow": "siliconflow-tts",
-        "openai-speech": "siliconflow-tts",
-        "minimax": "minimax-tts",
-        "qwen": "qwen-tts",
-        "elevenlabs": "elevenlabs-tts",
-        "fish-audio": "fish-audio-cloud",
-        "fish-audio-s2-pro": "fish-audio-cloud",
-        "fish-audio-s2-pro-gguf": "fish-audio-gguf",
-        "fish-audio-s2-pro-local": "fish-audio-local",
-    }
-    if low in legacy:
-        return legacy[low]
-    if not low:
-        return "none"
-    return low
+    return normalize_tts_provider_slug(value, default_if_empty="none")
 
 
 def is_http_url(value: str) -> bool:
@@ -167,6 +139,10 @@ def uses_shared_tts_server_config(provider: str | None) -> bool:
 
 def requires_tts_work_path(provider: str | None) -> bool:
     return normalize_tts_provider(provider) in LOCAL_SERVER_TTS_PROVIDERS
+
+
+def supports_tts_work_path(provider: str | None) -> bool:
+    return tts_provider_supports_work_path(provider)
 
 
 def default_tts_server_url(provider: str | None) -> str:
@@ -290,7 +266,7 @@ def default_tts_work_path(
     project_root: str | Path | None = None,
 ) -> str:
     provider_key = normalize_tts_provider(provider)
-    if provider_key == "kaggle-gpt-sovits":
+    if not supports_tts_work_path(provider_key):
         return ""
     clean_path = str(current_path or "").strip()
     if clean_path or not requires_tts_work_path(provider_key):
@@ -318,7 +294,7 @@ def normalize_tts_provider_map(
         key = normalize_tts_provider(str(raw_key or ""))
         if not key or key == "none" or not uses_shared_tts_server_config(key):
             continue
-        if not kaggle_allowed and key == "kaggle-gpt-sovits":
+        if not kaggle_allowed and not supports_tts_work_path(key):
             continue
         value = str(raw_value or "").strip() if raw_value is not None else ""
         if value:
@@ -351,7 +327,7 @@ def resolve_tts_work_path_for_config(
 ) -> str:
     active_provider = normalize_tts_provider(str(_cfg_value(api_config, "tts_provider", "") or ""))
     target_provider = normalize_tts_provider(provider) if provider is not None else active_provider
-    if not uses_shared_tts_server_config(target_provider) or target_provider == "kaggle-gpt-sovits":
+    if not uses_shared_tts_server_config(target_provider) or not supports_tts_work_path(target_provider):
         return ""
     path_map = normalize_tts_provider_map(
         _cfg_value(api_config, "tts_work_paths", None),

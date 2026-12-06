@@ -12,6 +12,7 @@ import { TtsCharacterVoiceMapField } from "./TtsCharacterVoiceMapField";
 import { buildCharacterVoiceOptions, splitCharacterVoiceMapSchema } from "./ttsCharacterVoiceMap";
 import {
   normalizeTtsProvider,
+  supportsTtsWorkPath,
   switchTtsProvider,
   ttsSharedServerFieldCopy,
   updateLocalTtsUrl,
@@ -94,6 +95,7 @@ export function TtsSetupSection({
   const isCloud = mode === "cloud";
   const isLocal = mode === "local";
   const isKaggle = normalizedProvider === "kaggle-gpt-sovits";
+  const workPathSupported = supportsTtsWorkPath(normalizedProvider);
 
   const cloudProviderOptions = ttsProviderSelectOptionsForMode(catalog, "cloud", normalizedProvider, t);
   const localProviderOptions = ttsProviderSelectOptionsForMode(catalog, "local", normalizedProvider, t);
@@ -277,7 +279,7 @@ export function TtsSetupSection({
                 </span>
               </div>
 
-              {!isKaggle ? (
+              {workPathSupported ? (
                 <div className="field-row">
                   <span className="field-row__label">
                     <label className="field-row__label-text" htmlFor="tts-work-path">

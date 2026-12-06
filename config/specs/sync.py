@@ -1,0 +1,137 @@
+"""Synchronize Python built-in provider specifications to Frontend JSON."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Sequence
+import json
+from pathlib import Path
+from typing import Any
+
+from config.specs import (
+    BUILTIN_TTS_SERVER_URLS,
+    LLM_PROVIDER_SPECS,
+    T2I_PROVIDER_SPECS,
+    TTS_NONE_ALIASES,
+    TTS_PROVIDER_ALIASES,
+    TTS_PROVIDER_SPECS,
+    VISION_PROVIDER_SPECS,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FRONTEND_SPECS_PATH = (
+    REPO_ROOT
+    / "frontend"
+    / "src"
+    / "shared"
+    / "config"
+    / "generatedProviderSpecs.json"
+)
+
+
+def build_frontend_provider_specs_payload() -> dict[str, Any]:
+    return {
+        "llm": [
+            {
+                "id": spec.id,
+                "defaultBaseUrl": spec.default_base_url,
+                "defaultModels": list(spec.default_models),
+                "requiresApiKey": spec.requires_api_key,
+                "label": spec.label,
+                "labelKey": spec.label_key,
+            }
+            for spec in LLM_PROVIDER_SPECS
+        ],
+        "vision": [
+            {
+                "id": spec.id,
+                "llmProvider": spec.llm_provider,
+                "defaultModel": spec.default_model,
+                "requiresApiKey": spec.requires_api_key,
+            }
+            for spec in VISION_PROVIDER_SPECS
+        ],
+        "t2i": [
+            {
+                "id": spec.id,
+                "kind": spec.kind,
+                "catalogLabel": spec.catalog_label,
+                "label": spec.label,
+                "labelKey": spec.label_key,
+                "defaultBaseUrl": spec.default_base_url,
+                "defaultModel": spec.default_model,
+                "llmProvider": spec.llm_provider,
+                "llmKeyAliases": list(spec.llm_key_aliases),
+                "inheritsLlmBaseUrl": spec.inherits_llm_base_url,
+            }
+            for spec in T2I_PROVIDER_SPECS
+        ],
+        "tts": [
+            {
+                "id": spec.id,
+                "transportKind": spec.transport_kind,
+                "workPathMode": spec.work_path_mode,
+                "labelKey": spec.label_key,
+                "inSelectOptions": spec.in_select_options,
+                "aliases": list(spec.aliases),
+                "defaultServerUrl": spec.default_server_url,
+                "defaultCloudBaseUrl": spec.default_cloud_base_url,
+                "defaultModel": spec.default_model,
+                "llmProvider": spec.llm_provider,
+                "llmKeyAliases": list(spec.llm_key_aliases),
+                "inheritsLlmBaseUrl": spec.inherits_llm_base_url,
+                "allowLoopbackWithoutApiKey": spec.allow_loopback_without_api_key,
+                "serverCopyPrefix": spec.server_copy_prefix,
+                "pathDisabledReasonKey": spec.path_disabled_reason_key,
+            }
+            for spec in TTS_PROVIDER_SPECS
+        ],
+        "ttsNoneAliases": list(TTS_NONE_ALIASES),
+        "ttsAliases": dict(sorted(TTS_PROVIDER_ALIASES.items())),
+        "ttsBuiltinServerUrls": sorted(BUILTIN_TTS_SERVER_URLS),
+    }
+
+
+def render_provider_specs_json() -> str:
+    payload = build_frontend_provider_specs_payload()
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+def sync_provider_specs(
+    *,
+    check: bool = False,
+    output_path: Path | None = None,
+) -> bool:
+    target = output_path or FRONTEND_SPECS_PATH
+    rendered = render_provider_specs_json()
+    if check:
+        if not target.is_file():
+            return False
+        current = target.read_text(encoding="utf-8").replace("\r\n", "\n")
+        return current == rendered
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(rendered.replace("\r\n", "\n").encode("utf-8"))
+    return True
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Generate or verify frontend provider specs JSON from Python specs.",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit non-zero if generatedProviderSpecs.json is out of sync with config/specs.",
+    )
+    args = parser.parse_args(argv)
+    ok = sync_provider_specs(check=args.check)
+    if not ok:
+        raise SystemExit(
+            f"{FRONTEND_SPECS_PATH} is out of sync with config/specs; "
+            "run: python -m config.specs.sync"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

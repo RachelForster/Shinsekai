@@ -20,6 +20,7 @@ from config.tts_provider_config import (
     normalize_tts_provider_map,
     resolve_legacy_fish_audio_provider,
     resolve_legacy_openai_speech_provider,
+    supports_tts_work_path,
     uses_shared_tts_server_config,
 )
 
@@ -179,7 +180,7 @@ def normalize_api_config_dict(value: Any) -> Any:
         if flat_url and active_tts not in url_map:
             url_map[active_tts] = flat_url
         flat_path = str(migrated.get("gpt_sovits_api_path") or "").strip()
-        if flat_path and active_tts != "kaggle-gpt-sovits" and active_tts not in path_map:
+        if flat_path and supports_tts_work_path(active_tts) and active_tts not in path_map:
             path_map[active_tts] = flat_path
     migrated["tts_server_urls"] = url_map
     migrated["tts_work_paths"] = path_map

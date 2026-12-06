@@ -5,38 +5,34 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-CLOUD_T2I_PROVIDERS: frozenset[str] = frozenset(
-    {"openai", "gemini", "siliconflow", "doubao", "minimax"}
-)
+from config.specs import T2I_PROVIDER_SPECS
+
+_CLOUD_T2I_SPECS = tuple(spec for spec in T2I_PROVIDER_SPECS if spec.kind == "cloud")
+
+CLOUD_T2I_PROVIDERS: frozenset[str] = frozenset(spec.id for spec in _CLOUD_T2I_SPECS)
 
 T2I_PROVIDER_LLM_ALIASES: dict[str, tuple[str, ...]] = {
-    "openai": ("ChatGPT", "OpenAI"),
-    "gemini": ("Gemini",),
-    "siliconflow": ("硅基流动", "SiliconFlow"),
-    "doubao": ("豆包", "Doubao"),
-    "minimax": ("MiniMax",),
+    spec.id: spec.llm_key_aliases
+    for spec in _CLOUD_T2I_SPECS
+    if spec.llm_key_aliases
 }
 
 # Gemini's LLM base URL defaults to /v1beta/openai for Chat Completions, whereas
 # native Gemini image generation/editing calls /v1beta/models/* directly.
 T2I_CLOUD_BASE_URL_INHERITABLE: frozenset[str] = frozenset(
-    {"openai", "siliconflow", "doubao"}
+    spec.id for spec in _CLOUD_T2I_SPECS if spec.inherits_llm_base_url
 )
 
 T2I_CLOUD_DEFAULT_BASE_URLS: dict[str, str] = {
-    "openai": "https://api.openai.com/v1",
-    "gemini": "https://generativelanguage.googleapis.com",
-    "siliconflow": "https://api.siliconflow.cn/v1",
-    "doubao": "https://ark.cn-beijing.volces.com/api/v3",
-    "minimax": "https://api.minimaxi.com/v1",
+    spec.id: spec.default_base_url
+    for spec in _CLOUD_T2I_SPECS
+    if spec.default_base_url
 }
 
 T2I_CLOUD_DEFAULT_MODELS: dict[str, str] = {
-    "openai": "gpt-image-1",
-    "gemini": "gemini-2.5-flash-image",
-    "siliconflow": "Qwen/Qwen-Image",
-    "doubao": "doubao-seedream-4-5-251128",
-    "minimax": "image-01",
+    spec.id: spec.default_model
+    for spec in _CLOUD_T2I_SPECS
+    if spec.default_model
 }
 
 

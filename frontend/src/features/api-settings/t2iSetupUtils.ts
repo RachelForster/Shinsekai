@@ -5,7 +5,7 @@ import {
   withCurrentOption,
 } from "../../entities/config/providerOptions";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
-import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
+import { getT2iProviderSpec } from "../../shared/config/providerSpecs";
 import { resolveFormOptionLabel } from "../../shared/form-schema";
 import { formatT2iProviderLabel, translateRuntimeMessage, type TranslateFn } from "../../shared/i18n";
 
@@ -25,14 +25,6 @@ const PRIMARY_CLOUD_T2I_KEYS = new Set([
   "aspect_ratio",
   "image_size",
 ]);
-
-const CLOUD_T2I_KEY_ALIASES: Record<string, string[]> = {
-  doubao: [LLM_PROVIDER_DOUBAO, "Doubao"],
-  gemini: ["Gemini"],
-  minimax: ["MiniMax"],
-  openai: ["ChatGPT", "OpenAI"],
-  siliconflow: [LLM_PROVIDER_SILICONFLOW, "SiliconFlow"],
-};
 
 const defaultT2iTranslator: TranslateFn = (key, values) => translateRuntimeMessage(key, values);
 
@@ -92,7 +84,7 @@ export function effectiveCloudT2iApiKey(
   }
 
   const keys = config.llm_api_key ?? {};
-  const aliases = CLOUD_T2I_KEY_ALIASES[slug] ?? [];
+  const aliases = getT2iProviderSpec(slug)?.llmKeyAliases ?? [];
   for (const alias of aliases) {
     const candidate = typeof keys[alias] === "string" ? keys[alias].trim() : "";
     if (candidate) {

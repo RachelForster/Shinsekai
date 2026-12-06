@@ -7,7 +7,7 @@ import {
   withCurrentOption,
 } from "../../entities/config/providerOptions";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
-import { LEGACY_TTS_NONE_LABEL, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
+import { getTtsProviderSpec } from "../../shared/config/providerSpecs";
 import { resolveFormOptionLabel } from "../../shared/form-schema";
 import { formatTtsProviderLabel, translateRuntimeMessage, type TranslateFn } from "../../shared/i18n";
 import { normalizeTtsProvider, switchTtsProvider } from "./ttsProviderUtils";
@@ -50,23 +50,6 @@ const ADVANCED_LOCAL_TTS_KEYS = new Set([
   "normalize",
 ]);
 
-const CLOUD_TTS_KEY_ALIASES: Record<string, string[]> = {
-  cosyvoice: [LLM_PROVIDER_QWEN, "Qwen"],
-  "minimax-tts": ["MiniMax"],
-  "openai-tts": ["ChatGPT", "OpenAI"],
-  "qwen-tts": [LLM_PROVIDER_QWEN, "Qwen"],
-  "siliconflow-tts": [LLM_PROVIDER_SILICONFLOW, "SiliconFlow"],
-};
-
-const CLOUD_TTS_DEFAULT_BASE_URLS: Record<string, string> = {
-  "openai-tts": "https://api.openai.com/v1",
-  "siliconflow-tts": "https://api.siliconflow.cn/v1",
-  "qwen-tts": "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
-  "minimax-tts": "https://api.minimaxi.com/v1",
-  "fish-audio-cloud": "https://api.fish.audio",
-  "elevenlabs-tts": "https://api.elevenlabs.io/v1",
-};
-
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "0.0.0.0", "::1", "[::1]"]);
 
 export function isLoopbackHttpUrl(rawUrl: string): boolean {
@@ -85,6 +68,26 @@ const defaultTtsTranslator: TranslateFn = (key, values) => translateRuntimeMessa
 
 export type TtsSetupMode = "off" | "cloud" | "local";
 
+function lookupByAliases(map: Record<string, string> | undefined, aliases: readonly string[]): string {
+  const source = map ?? {};
+  for (const alias of aliases) {
+    const candidate = typeof source[alias] === "string" ? source[alias].trim() : "";
+    if (candidate) {
+      return candidate;
+    }
+  }
+  const loweredAliases = new Set(aliases.map((alias) => alias.toLowerCase()));
+  for (const [key, value] of Object.entries(source)) {
+    if (loweredAliases.has(key.trim().toLowerCase())) {
+      const candidate = typeof value === "string" ? value.trim() : "";
+      if (candidate) {
+        return candidate;
+      }
+    }
+  }
+  return "";
+}
+
 export function isCloudTtsProvider(provider: string): boolean {
   return isCloudTtsProviderSlug(normalizeTtsProvider(provider));
 }
@@ -94,13 +97,7 @@ export function isManagedCloudTtsProvider(provider: string): boolean {
 }
 
 export function isLocalTtsProvider(provider: string): boolean {
-  const clean = String(provider || "")
-    .trim()
-    .toLowerCase();
-  if (!clean || ["none", "off", "disable", "disabled", LEGACY_TTS_NONE_LABEL].includes(clean)) {
-    return false;
-  }
-  const normalized = normalizeTtsProvider(clean);
+  const normalized = normalizeTtsProvider(provider);
   if (normalized === "none" || isCloudTtsProviderSlug(normalized)) {
     return false;
   }
@@ -145,24 +142,8 @@ export function effectiveCloudTtsApiKey(
     return "";
   }
 
-  const keys = config.llm_api_key ?? {};
-  const aliases = CLOUD_TTS_KEY_ALIASES[slug] ?? [];
-  for (const alias of aliases) {
-    const candidate = typeof keys[alias] === "string" ? keys[alias].trim() : "";
-    if (candidate) {
-      return candidate;
-    }
-  }
-  const loweredAliases = new Set(aliases.map((alias) => alias.toLowerCase()));
-  for (const [key, value] of Object.entries(keys)) {
-    if (loweredAliases.has(key.trim().toLowerCase())) {
-      const candidate = typeof value === "string" ? value.trim() : "";
-      if (candidate) {
-        return candidate;
-      }
-    }
-  }
-  return "";
+  const aliases = getTtsProviderSpec(slug)?.llmKeyAliases ?? [];
+  return lookupByAliases(config.llm_api_key, aliases);
 }
 
 export function effectiveCloudTtsBaseUrl(
@@ -175,6 +156,7 @@ export function effectiveCloudTtsBaseUrl(
   provider: string,
 ): string {
   const slug = normalizeTtsProvider(provider);
+  const spec = getTtsProviderSpec(slug);
   const extra = resolveTtsExtraConfig(config, slug);
   const explicitUrl =
     typeof extra.base_url === "string"
@@ -186,26 +168,19 @@ export function effectiveCloudTtsBaseUrl(
     return explicitUrl;
   }
   const reuseLlmKey = extra.reuse_llm_key !== false;
-  if (reuseLlmKey && (slug === "openai-tts" || slug === "siliconflow-tts")) {
-    const aliases = CLOUD_TTS_KEY_ALIASES[slug] ?? [];
-    const urls = config.llm_base_urls ?? {};
+  if (reuseLlmKey && spec?.inheritsLlmBaseUrl) {
+    const aliases = spec.llmKeyAliases;
+    const mappedUrl = lookupByAliases(config.llm_base_urls, aliases);
+    if (mappedUrl) {
+      return mappedUrl;
+    }
     const loweredAliases = new Set(aliases.map((alias) => alias.toLowerCase()));
-    for (const alias of aliases) {
-      const candidate = typeof urls[alias] === "string" ? urls[alias].trim() : "";
-      if (candidate) return candidate;
-    }
-    for (const [key, value] of Object.entries(urls)) {
-      if (loweredAliases.has(key.trim().toLowerCase())) {
-        const candidate = typeof value === "string" ? value.trim() : "";
-        if (candidate) return candidate;
-      }
-    }
     const activeLlm = String(config.llm_provider || "").trim();
     if (activeLlm && loweredAliases.has(activeLlm.toLowerCase()) && config.llm_base_url?.trim()) {
       return config.llm_base_url.trim();
     }
   }
-  return CLOUD_TTS_DEFAULT_BASE_URLS[slug] ?? "";
+  return spec?.defaultCloudBaseUrl ?? "";
 }
 
 export function cloudTtsRequiresApiKey(
@@ -218,10 +193,11 @@ export function cloudTtsRequiresApiKey(
   provider: string,
 ): boolean {
   const slug = normalizeTtsProvider(provider);
-  if (!isManagedCloudTtsProviderSlug(slug)) {
+  const spec = getTtsProviderSpec(slug);
+  if (!spec || spec.transportKind !== "managed_cloud") {
     return false;
   }
-  if (slug === "openai-tts") {
+  if (spec.allowLoopbackWithoutApiKey) {
     return !isLoopbackHttpUrl(effectiveCloudTtsBaseUrl(config, slug));
   }
   return true;
@@ -283,13 +259,11 @@ export function ttsProviderSelectOptionsForMode(
 }
 
 export function inferTtsSetupMode(config: Pick<ApiConfig, "tts_provider">): TtsSetupMode {
-  const clean = String(config.tts_provider || "")
-    .trim()
-    .toLowerCase();
-  if (!clean || ["none", "off", "disable", "disabled", LEGACY_TTS_NONE_LABEL].includes(clean)) {
+  const normalized = normalizeTtsProvider(config.tts_provider);
+  if (normalized === "none") {
     return "off";
   }
-  return isCloudTtsProvider(clean) ? "cloud" : "local";
+  return isCloudTtsProviderSlug(normalized) ? "cloud" : "local";
 }
 
 export function applyTtsSetupMode(

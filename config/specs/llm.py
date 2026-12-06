@@ -1,0 +1,123 @@
+"""Single source of truth for built-in LLM provider specifications."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class LlmProviderSpec:
+    id: str
+    default_base_url: str
+    default_models: tuple[str, ...]
+    requires_api_key: bool = True
+    label: str | None = None
+    label_key: str | None = None
+
+
+LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
+    LlmProviderSpec(
+        id="Deepseek",
+        default_base_url="https://api.deepseek.com/v1",
+        default_models=("deepseek-chat", "deepseek-reasoner"),
+        label="Deepseek",
+    ),
+    LlmProviderSpec(
+        id="ChatGPT",
+        default_base_url="https://api.openai.com/v1",
+        default_models=("gpt-4o", "gpt-4", "gpt-3.5-turbo"),
+        label="ChatGPT",
+    ),
+    LlmProviderSpec(
+        id="Gemini",
+        default_base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        default_models=("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"),
+        label="Gemini",
+    ),
+    LlmProviderSpec(
+        id="Claude",
+        default_base_url="https://api.anthropic.com/v1",
+        default_models=(
+            "claude-3-opus-20240229",
+            "claude-3-sonnet-20240229",
+            "claude-3-haiku-20240307",
+        ),
+        label="Claude",
+    ),
+    LlmProviderSpec(
+        id="豆包",
+        default_base_url="https://ark.cn-beijing.volces.com/api/v3",
+        default_models=(
+            "doubao-seed-1.6",
+            "doubao-seed-1.6-flash",
+            "doubao-seed-1.6-thinking",
+        ),
+        label_key="domain.llmProvider.doubao",
+    ),
+    LlmProviderSpec(
+        id="通义千问",
+        default_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        default_models=("qwen-max", "qwen-plus"),
+        label_key="domain.llmProvider.qwen",
+    ),
+    LlmProviderSpec(
+        id="硅基流动",
+        default_base_url="https://api.siliconflow.cn/v1",
+        default_models=("Qwen/Qwen2.5-7B-Instruct", "deepseek-ai/DeepSeek-V3"),
+        label_key="domain.llmProvider.siliconflow",
+    ),
+    LlmProviderSpec(
+        id="智谱",
+        default_base_url="https://open.bigmodel.cn/api/paas/v4",
+        default_models=("glm-4-flash", "glm-4-air"),
+        label_key="domain.llmProvider.zhipu",
+    ),
+    LlmProviderSpec(
+        id="ModelScope",
+        default_base_url="https://api-inference.modelscope.cn/v1",
+        default_models=("Qwen/Qwen2.5-72B-Instruct", "deepseek-ai/DeepSeek-V3"),
+        label_key="domain.llmProvider.modelscope",
+    ),
+    LlmProviderSpec(
+        id="Moonshot",
+        default_base_url="https://api.moonshot.cn/v1",
+        default_models=("moonshot-v1-8k", "moonshot-v1-32k"),
+        label="Moonshot",
+    ),
+    LlmProviderSpec(
+        id="OpenRouter",
+        default_base_url="https://openrouter.ai/api/v1",
+        default_models=("openrouter/free", "openai/gpt-4o-mini"),
+        label="OpenRouter",
+    ),
+    LlmProviderSpec(
+        id="Groq",
+        default_base_url="https://api.groq.com/openai/v1",
+        default_models=("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
+        label_key="domain.llmProvider.groq",
+    ),
+    LlmProviderSpec(
+        id="Ollama",
+        default_base_url="http://127.0.0.1:11434/v1",
+        default_models=(),
+        requires_api_key=False,
+        label="Ollama",
+    ),
+)
+
+_LLM_BY_ID = {spec.id: spec for spec in LLM_PROVIDER_SPECS}
+_LLM_BY_LOWER = {spec.id.casefold(): spec for spec in LLM_PROVIDER_SPECS}
+
+
+def get_llm_provider_spec(provider: str | None) -> LlmProviderSpec | None:
+    clean = str(provider or "").strip()
+    if not clean:
+        return None
+    return _LLM_BY_ID.get(clean) or _LLM_BY_LOWER.get(clean.casefold())
+
+
+__all__ = [
+    "LLM_PROVIDER_SPECS",
+    "LlmProviderSpec",
+    "get_llm_provider_spec",
+]
