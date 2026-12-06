@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 
+import type { RuntimeTarget } from "../../shared/platform/runtimeTarget";
 import type { ChatStageRuntimeConfig } from "./runtimeConfig";
+import { CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT, CHAT_STAGE_SPRITE_SLOT_COUNT } from "./state/sprites";
 
 export interface StageViewportState {
   width: number;
@@ -8,11 +10,33 @@ export interface StageViewportState {
   expanded: boolean;
 }
 
+export const MOBILE_STAGE_MAX_WIDTH = 760;
 export const VN_STAGE_BASE_WIDTH = 1280;
 export const VN_STAGE_BASE_HEIGHT = 820;
 export const VN_STAGE_MAX_ASPECT = 1.9;
 export const VN_SCALE_MAX = 1.85;
 export const VN_RESPONSIVE_MIN_WIDTH = 861;
+
+export function isMobileStageViewport(viewport?: StageViewportState | null): boolean {
+  return Boolean(
+    viewport && Number.isFinite(viewport.width) && viewport.width > 0 && viewport.width <= MOBILE_STAGE_MAX_WIDTH,
+  );
+}
+
+export function resolveChatStageSpriteSlotCount({
+  remoteMobileAccess,
+  runtimeTarget,
+  viewport,
+}: {
+  remoteMobileAccess: boolean;
+  runtimeTarget: RuntimeTarget;
+  viewport?: StageViewportState | null;
+}): number {
+  if (remoteMobileAccess || runtimeTarget === "mobile" || isMobileStageViewport(viewport)) {
+    return CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT;
+  }
+  return CHAT_STAGE_SPRITE_SLOT_COUNT;
+}
 
 function clamp(value: number, min: number, max: number): number {
   const safeMax = Math.max(min, max);

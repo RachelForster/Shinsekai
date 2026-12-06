@@ -13,12 +13,16 @@ import { useToast } from "../../../shared/ui";
 import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
-import { shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
+import { resolveChatStageSpriteSlotCount, shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
-import { limitChatStageSpritesToSlots } from "../state/sprites";
+import {
+  CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT,
+  CHAT_STAGE_SPRITE_SLOT_COUNT,
+  limitChatStageSpritesToSlots,
+} from "../state/sprites";
 import { initialChatStageState } from "./chatStageRouteState";
 import { useChatStageAttachmentsController } from "./useChatStageAttachmentsController";
 import { useChatStageComposerController } from "./useChatStageComposerController";
@@ -54,6 +58,8 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const [tokenUsageOpen, setTokenUsageOpen] = useState(false);
   const [toolbarConfigOpen, setToolbarConfigOpen] = useState(false);
   const dialogToolbarLayerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const stageViewport = useStageViewport(stageRef);
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
@@ -67,10 +73,6 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     };
   }, []);
 
-  const stageSprites = useMemo(
-    () => (remoteMobileAccess ? limitChatStageSpritesToSlots(viewModel.sprites, 1) : viewModel.sprites),
-    [remoteMobileAccess, viewModel.sprites],
-  );
   const desktopApp = isTauriDesktop();
   const standaloneDesktopWindow = desktopApp && location.pathname === "/chat-stage";
 
@@ -126,6 +128,20 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
 
   const miniAvatarActive =
     runtime.runtimeConfig.miniAvatarMode && !historyReplay.activeReplay && !state.replay && !remoteMobileAccess;
+  const activeStageViewport = miniAvatarActive ? null : stageViewport;
+  const spriteSlotCount = resolveChatStageSpriteSlotCount({
+    remoteMobileAccess,
+    runtimeTarget: getRuntimeTarget(),
+    viewport: activeStageViewport,
+  });
+  const mobileStageActive = !miniAvatarActive && spriteSlotCount === CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT;
+  const stageSprites = useMemo(
+    () =>
+      spriteSlotCount < CHAT_STAGE_SPRITE_SLOT_COUNT
+        ? limitChatStageSpritesToSlots(viewModel.sprites, spriteSlotCount, viewModel.dialogCharacterName)
+        : viewModel.sprites,
+    [spriteSlotCount, viewModel.dialogCharacterName, viewModel.sprites],
+  );
   const {
     handleLayerError,
     layerManagerOpen,
@@ -221,6 +237,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     sendCommand: micStream.sendCommand,
     showDialogImmediately: dialogPlayback.showDialogImmediately,
     showToast,
+    stageRef,
     state,
     t,
     typingDialog: dialogPlayback.typingDialog,
@@ -257,8 +274,6 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     transparentBackground,
   });
 
-  const stageViewport = useStageViewport(composer.stageRef);
-  const activeStageViewport = miniAvatarActive ? null : stageViewport;
   const vnDialogActive = shouldApplyVnDialogAdaptation(activeStageViewport);
   const stageStyle = useMemo(
     () => chatStageRuntimeStyle(runtime.runtimeConfig, runtime.themeStyle, runtime.mainThemeColor, activeStageViewport),
@@ -381,11 +396,13 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       dialogSurfaceVisible,
       dialogToolbarLayerRef,
       miniAvatarActive,
+      mobileStageActive,
       modalOpen,
       openWorkspace,
       pluginStageEmbedded,
       remoteMobileAccess,
       replayDisabled,
+      spriteSlotCount,
       stageSprites,
       stageStyle,
       standalone,

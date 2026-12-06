@@ -85,9 +85,11 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
           data-background={stage.transparentBackground ? "transparent" : "media"}
           data-click-through={desktop.clickThroughEnabled ? "true" : "false"}
           data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
+          data-mobile-stage={stage.mobileStageActive ? "true" : "false"}
           data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
           data-replay-recording={historyReplay.capturingReplay ? "true" : undefined}
           data-replaying={historyReplay.replaying ? "true" : undefined}
+          data-sprite-slots={stage.spriteSlotCount}
           data-stage-layered="true"
           data-standalone={stage.standalone ? "true" : "false"}
           data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}

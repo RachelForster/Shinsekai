@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch } from "react";
+import { useCallback, type Dispatch, type RefObject } from "react";
 
 import { sendChatCommand } from "../../../entities/chat/repository";
 import type { MessageKey } from "../../../shared/i18n";
@@ -23,6 +23,7 @@ export interface UseChatStageComposerControllerOptions {
   sendCommand: (command: ChatCommand) => Promise<void>;
   showDialogImmediately: () => void;
   showToast: (options: ToastPayload) => void;
+  stageRef?: RefObject<HTMLElement>;
   state: ChatStageState;
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
   typingDialog: boolean;
@@ -37,6 +38,7 @@ export function useChatStageComposerController({
   sendCommand,
   showDialogImmediately,
   showToast,
+  stageRef: externalStageRef,
   state,
   t,
   typingDialog,
@@ -52,6 +54,7 @@ export function useChatStageComposerController({
       ["generating", "streaming", "speaking"].includes(viewModel.status) ||
       (typingDialog && viewModel.layers.dialog && !viewModel.layers.options),
     sessionId: state.sessionId,
+    stageRef: externalStageRef,
   });
 
   const setDraft = useCallback(

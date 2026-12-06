@@ -38,6 +38,7 @@
   --mobile-stage-dialog-font: 15.5px;
   --mobile-stage-name-font: 14px;
   --mobile-stage-option-font: 17px;
+  --mobile-stage-sprite-height-ratio: 86%;
 
   /* Desktop typography sizes (preserves exact desktop sizing) */
   --desktop-text-xs: 11px;

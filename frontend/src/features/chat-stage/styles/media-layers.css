@@ -239,6 +239,16 @@
   filter: brightness(1.06) saturate(1.04);
 }
 
+.chat-stage[data-mobile-stage="true"]:not([data-mini-avatar="true"]) .sprite-layer__image {
+  width: auto;
+  height: min(
+    var(--mobile-stage-sprite-height-ratio, 86%),
+    calc(100% - var(--mobile-stage-sprite-top-clearance, calc(var(--stage-safe-top) + 40px)))
+  );
+  max-width: none;
+  max-height: 100%;
+}
+
 /* Persistent full-screen ambience sits between the background and sprites,
    or above sprites when the characters are exposed to the environment. */
 .ambient-layer {

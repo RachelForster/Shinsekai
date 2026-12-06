@@ -15,6 +15,9 @@
     --chat-input-textarea-min-height: 48px !important;
     --chat-input-textarea-font-size: 15.5px !important;
     --chat-option-icon-size: 24px !important;
+    --mobile-stage-sprite-top-clearance: calc(
+      var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + var(--mobile-stage-hud-gap)
+    );
   }
 
   .chat-stage:not([data-mini-avatar="true"]):has(.input-layer[data-layout="pill"][data-has-attachments="true"]) {
@@ -39,10 +42,12 @@
     );
   }
 
-  /* Zone 4: Frame portrait character sprites cleanly between top HUD and bottom stack */
+  /* Zone 4: Size mobile character sprites proportionally to stage height rather than clamping to portrait width */
   .chat-stage:not([data-mini-avatar="true"]) .sprite-layer__image {
-    height: min(74dvh, 80%);
-    max-width: 100%;
+    width: auto;
+    height: min(var(--mobile-stage-sprite-height-ratio, 86%), calc(100% - var(--mobile-stage-sprite-top-clearance)));
+    max-width: none;
+    max-height: 100%;
   }
 
   /* Zone 1: Full-width >= 48x48 touch-accessible top status & utility bar */

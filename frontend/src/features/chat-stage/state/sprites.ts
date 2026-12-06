@@ -2,6 +2,7 @@ import type { ChatStageSprite } from "./types";
 
 /** Matches the legacy Qt SpritePanel default. */
 export const CHAT_STAGE_SPRITE_SLOT_COUNT = 3;
+export const CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT = 1;
 
 export function chatStageSpriteCharacterName(sprite: ChatStageSprite) {
   return (sprite.characterName ?? sprite.label ?? sprite.id).trim();
@@ -85,9 +86,24 @@ export function normalizeChatStageSprites(sprites: readonly ChatStageSprite[]) {
 }
 
 /** Keep the most recently shown sprites and remap them into a smaller client-side slot set. */
-export function limitChatStageSpritesToSlots(sprites: readonly ChatStageSprite[], slotCount: number) {
+export function limitChatStageSpritesToSlots(
+  sprites: readonly ChatStageSprite[],
+  slotCount: number,
+  preferredSpeaker?: string,
+) {
   const normalizedSlotCount = Math.max(1, Math.floor(slotCount));
-  return sprites.slice(-normalizedSlotCount).map((sprite, slot) => ({ ...sprite, slot }));
+  let selected = sprites.slice(-normalizedSlotCount);
+  const speaker = preferredSpeaker?.trim();
+  if (speaker && !selected.some((sprite) => chatStageSpriteCharacterName(sprite) === speaker)) {
+    const speakerSprite = sprites.find((sprite) => chatStageSpriteCharacterName(sprite) === speaker);
+    if (speakerSprite) {
+      selected =
+        normalizedSlotCount === 1
+          ? [speakerSprite]
+          : [...sprites.filter((sprite) => sprite !== speakerSprite).slice(-(normalizedSlotCount - 1)), speakerSprite];
+    }
+  }
+  return selected.map((sprite, slot) => ({ ...sprite, slot }));
 }
 
 /** Reproduces the legacy Qt axis centers and whole-group centering compensation. */
