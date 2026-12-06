@@ -30,7 +30,6 @@ export const onboardingZhCNMessages = {
   "onboarding.actions.testConnection": "连通检测",
   "onboarding.api.apiKey": "API Key",
   "onboarding.api.apiKeyOptionalOllama": "本地 Ollama 模型无需 API Key，留空即可。",
-  "onboarding.api.apiKeyOptionalLocal": "本地轻量模型无需 API Key，留空即可。",
   "onboarding.api.baseUrl": "基础地址",
   "onboarding.api.bundleButton": "一键下载语音包",
   "onboarding.api.bundleDone": "语音包已准备好并已保存语音配置。",
@@ -191,7 +190,7 @@ export const onboardingZhCNMessages = {
   "onboarding.preview.line.observatory":
     "呼呼～这片玻璃穹顶下保存着旅人们的星图回忆呢。下一步你可以保留它作视觉小说舞台，或者一键切到透明背景当桌面伙伴！",
   "onboarding.preview.line.calibration":
-    "观测台内置了国内免付费额度模型与国际免费层预设，桌面整合包还支持本地轻量 GGUF 免 Key 启动——只要选一个，我们就能开始真正的自由对话啦。",
+    "观测台内置了国内免付费额度模型与国际免费层预设——只要选一个并填入免费 Key，我们就能开始真正的自由对话啦。",
   "onboarding.preview.line.finaleWink": "桌宠模式最擅长边伴读屏幕边小声吐槽啦～点下方按钮接入模型，我们马上出发！",
   "onboarding.preview.line.finaleGentle":
     "无论是长篇物语还是温柔陪伴，星奈都会一直在观测台等你。点下方按钮配置模型后就能正式聊起来啦！",

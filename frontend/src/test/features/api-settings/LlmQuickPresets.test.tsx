@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CN_FREE_LLM_PRESETS, GLOBAL_FREE_LLM_PRESETS } from "../../../entities/config/llmQuickPresets";
 import { LlmQuickPresets } from "../../../features/api-settings/LlmQuickPresets";
-import type { LocalGgufLlmPresetState } from "../../../features/api-settings/hooks/useLocalGgufLlmPreset";
 import { I18nProvider } from "../../../shared/i18n";
 
 const openExternalMock = vi.fn();
@@ -17,14 +16,12 @@ function renderPresets({
   activeModel = "",
   activeProvider = "",
   language = "zh_CN",
-  localGguf,
   onApplyPreset = vi.fn(),
 }: {
   activeBaseUrl?: string;
   activeModel?: string;
   activeProvider?: string;
   language?: "zh_CN" | "en" | "ja";
-  localGguf?: LocalGgufLlmPresetState;
   onApplyPreset?: ReturnType<typeof vi.fn>;
 } = {}) {
   return {
@@ -35,7 +32,6 @@ function renderPresets({
           activeBaseUrl={activeBaseUrl}
           activeModel={activeModel}
           activeProvider={activeProvider}
-          localGguf={localGguf}
           onApplyPreset={onApplyPreset}
         />
       </I18nProvider>,
@@ -77,56 +73,5 @@ describe("LlmQuickPresets", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "China Direct (Free Tier)" }));
     expect(screen.getByText("Zhipu GLM Flash")).toBeInTheDocument();
-  });
-
-  it("renders local GGUF card when visible and disables start until weights are cached", () => {
-    const enableMock = vi.fn();
-    const { rerender } = render(
-      <I18nProvider language="en">
-        <LlmQuickPresets
-          activeBaseUrl=""
-          activeModel=""
-          activeProvider=""
-          localGguf={{
-            active: false,
-            enable: enableMock,
-            loading: false,
-            modelReady: false,
-            running: false,
-            starting: false,
-            visible: true,
-          }}
-          onApplyPreset={vi.fn()}
-        />
-      </I18nProvider>,
-    );
-
-    const disabledBtn = screen.getByRole("button", { name: "Use Local GGUF" });
-    expect(disabledBtn).toBeDisabled();
-
-    rerender(
-      <I18nProvider language="en">
-        <LlmQuickPresets
-          activeBaseUrl=""
-          activeModel=""
-          activeProvider=""
-          localGguf={{
-            active: false,
-            enable: enableMock,
-            loading: false,
-            modelReady: true,
-            running: false,
-            starting: false,
-            visible: true,
-          }}
-          onApplyPreset={vi.fn()}
-        />
-      </I18nProvider>,
-    );
-
-    const enabledBtn = screen.getByRole("button", { name: "Use Local GGUF" });
-    expect(enabledBtn).toBeEnabled();
-    fireEvent.click(enabledBtn);
-    expect(enableMock).toHaveBeenCalledTimes(1);
   });
 });

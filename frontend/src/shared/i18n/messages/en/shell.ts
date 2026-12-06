@@ -190,7 +190,6 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "domain.llmProvider.zhipu": "Zhipu GLM",
   "domain.llmProvider.modelscope": "ModelScope",
   "domain.llmProvider.groq": "Groq",
-  "domain.llmProvider.localGguf": "Local GGUF (llama.cpp)",
   "domain.t2iProvider.openai": "OpenAI (Compatible)",
   "domain.t2iProvider.gemini": "Google Gemini",
   "domain.t2iProvider.siliconflow": "SiliconFlow",

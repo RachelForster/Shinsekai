@@ -9,7 +9,6 @@ export const LLM_PROVIDER_SILICONFLOW = "硅基流动";
 export const LLM_PROVIDER_ZHIPU = "智谱";
 export const LLM_PROVIDER_MODELSCOPE = "ModelScope";
 export const LLM_PROVIDER_GROQ = "Groq";
-export const LLM_PROVIDER_LOCAL_GGUF = "llama.cpp";
 
 export const TAG_PREFIX_SPRITE = "立绘";
 export const TAG_PREFIX_SCENE = "场景";

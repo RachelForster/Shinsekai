@@ -4,7 +4,6 @@ import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/ty
 import {
   LLM_PROVIDER_DOUBAO,
   LLM_PROVIDER_GROQ,
-  LLM_PROVIDER_LOCAL_GGUF,
   LLM_PROVIDER_MODELSCOPE,
   LLM_PROVIDER_QWEN,
   LLM_PROVIDER_SILICONFLOW,
@@ -39,14 +38,12 @@ const DEFAULT_MODEL_PLACEHOLDERS: Record<string, string> = {
   [LLM_PROVIDER_ZHIPU]: "glm-4-flash",
   [LLM_PROVIDER_MODELSCOPE]: "Qwen/Qwen2.5-72B-Instruct",
   [LLM_PROVIDER_GROQ]: "llama-3.3-70b-versatile",
-  [LLM_PROVIDER_LOCAL_GGUF]: "Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M",
   [LLM_PROVIDER_DOUBAO]: "doubao-1-5-pro-32k",
   [LLM_PROVIDER_QWEN]: "qwen-plus",
 };
 
 export function providerRequiresApiKey(provider: string): boolean {
-  const clean = provider.trim().toLowerCase();
-  return clean !== "ollama" && clean !== LLM_PROVIDER_LOCAL_GGUF;
+  return provider.trim().toLowerCase() !== "ollama";
 }
 
 export function defaultModelPlaceholder(provider: string): string {

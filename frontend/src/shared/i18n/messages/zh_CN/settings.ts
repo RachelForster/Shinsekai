@@ -80,7 +80,7 @@ export const settingsZhCNMessages = {
   "api.llm.testingConnection": "正在检测",
   "api.llm.thinkingEnabled": "思考模式",
   "api.llm.thinkingUnsupported": "该模型不支持思考模式。",
-  "api.llm.quickPresets.title": "免费额度与本地轻量快速预设",
+  "api.llm.quickPresets.title": "免费额度模型快速预设",
   "api.llm.quickPresets.subtitle":
     "不知道选哪个？点一下即可自动填入服务商、地址和推荐模型；云端平台提供免费额度，注册复制 Key 即可开始对话。",
   "api.llm.quickPresets.regionAria": "按网络环境切换推荐预设",
@@ -105,19 +105,6 @@ export const settingsZhCNMessages = {
   "api.llm.quickPresets.openrouterDesc": "一个 Key 聚合适配主流开源免费模型，openrouter/free 自动挑选可用节点。",
   "api.llm.quickPresets.groqTitle": "Groq 极速免费推理",
   "api.llm.quickPresets.groqDesc": "超低延迟免费推理层，运行 Llama 3.3 70B 对话流畅。",
-  "api.llm.localGguf.title": "本地轻量模型体验（llama.cpp GGUF）",
-  "api.llm.localGguf.badge": "免 Key · 离线体验",
-  "api.llm.localGguf.desc":
-    "直接复用桌面端内置或已缓存的 Qwen3-VL-2B-Instruct Q4_K_M 本地权重与 llama.cpp 运行时进行轻量对话体验。",
-  "api.llm.localGguf.statusChecking": "正在检查本机 GGUF 权重与 llama.cpp 状态...",
-  "api.llm.localGguf.statusRunning": "本地 llama.cpp 服务已在运行（http://127.0.0.1:8091/v1）。",
-  "api.llm.localGguf.statusReady": "已检测到本机 GGUF 权重，无需 API Key，点击即可自动启动并填入。",
-  "api.llm.localGguf.statusMissing": "未检测到已缓存的本地 GGUF 权重或 llama-server 运行时（整合包默认内置）。",
-  "api.llm.localGguf.useAction": "启用本地体验",
-  "api.llm.localGguf.startingAction": "正在启动本地服务...",
-  "api.llm.localGguf.activeAction": "当前已启用",
-  "api.llm.localGguf.appliedToast": "本地 llama.cpp 模型已启动并填入连接配置，无需填写 API Key。",
-  "api.llm.localGguf.startErrorTitle": "本地轻量模型启动失败",
   "api.vision.apiKey": "服务商 API Key",
   "api.vision.auto": "跟随 LLM（默认）",
   "api.vision.autoHelp":

@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
-import { Check, Cpu, ExternalLink, Sparkles } from "lucide-react";
+import { Check, ExternalLink, Sparkles } from "lucide-react";
 
 import {
   getOrderedLlmQuickPresetGroups,
-  LOCAL_GGUF_PRESET,
   matchesLlmQuickPreset,
   type LlmQuickPreset,
   type LlmQuickPresetRegion,
 } from "../../entities/config/llmQuickPresets";
 import { openExternal } from "../../entities/files/repository";
 import { useI18n } from "../../shared/i18n";
-import { AsyncButton, Button } from "../../shared/ui";
-import type { LocalGgufLlmPresetState } from "./hooks/useLocalGgufLlmPreset";
+import { Button } from "../../shared/ui";
 import "./LlmQuickPresets.css";
 
 interface LlmQuickPresetsProps {
@@ -19,7 +17,6 @@ interface LlmQuickPresetsProps {
   activeModel: string;
   activeProvider: string;
   disabled?: boolean;
-  localGguf?: LocalGgufLlmPresetState;
   onApplyPreset: (preset: LlmQuickPreset) => void;
 }
 
@@ -28,7 +25,6 @@ export function LlmQuickPresets({
   activeModel,
   activeProvider,
   disabled = false,
-  localGguf,
   onApplyPreset,
 }: LlmQuickPresetsProps) {
   const { language, t } = useI18n();
@@ -41,20 +37,6 @@ export function LlmQuickPresets({
   }, [defaultRegion]);
 
   const activeGroup = orderedGroups.find((group) => group.id === region) ?? orderedGroups[0];
-
-  const localStatusKey = localGguf?.loading
-    ? "api.llm.localGguf.statusChecking"
-    : localGguf?.running
-      ? "api.llm.localGguf.statusRunning"
-      : localGguf?.modelReady
-        ? "api.llm.localGguf.statusReady"
-        : "api.llm.localGguf.statusMissing";
-
-  const localActionKey = localGguf?.starting
-    ? "api.llm.localGguf.startingAction"
-    : localGguf?.active && localGguf.running
-      ? "api.llm.localGguf.activeAction"
-      : "api.llm.localGguf.useAction";
 
   return (
     <div className="llm-quick-presets" data-testid="llm-quick-presets">
@@ -124,34 +106,6 @@ export function LlmQuickPresets({
           );
         })}
       </div>
-
-      {localGguf?.visible ? (
-        <div
-          className="llm-local-gguf-card"
-          data-selected={localGguf.active ? "true" : undefined}
-          data-testid="llm-local-gguf-card"
-        >
-          <div className="llm-local-gguf-card__info">
-            <div className="llm-local-gguf-card__title-row">
-              <Cpu aria-hidden size={15} />
-              <span className="llm-quick-preset-card__title">{t(LOCAL_GGUF_PRESET.titleKey)}</span>
-              <span className="llm-quick-preset-card__badge">{t(LOCAL_GGUF_PRESET.badgeKey)}</span>
-            </div>
-            <p className="llm-quick-preset-card__desc">{t(LOCAL_GGUF_PRESET.descKey)}</p>
-            <p className="llm-local-gguf-card__status">{t(localStatusKey)}</p>
-          </div>
-
-          <AsyncButton
-            disabled={disabled || localGguf.starting || (!localGguf.modelReady && !localGguf.running)}
-            icon={localGguf.active && localGguf.running ? <Check aria-hidden size={14} /> : undefined}
-            loading={localGguf.starting}
-            onClick={localGguf.enable}
-            variant={localGguf.active ? "primary" : "default"}
-          >
-            {t(localActionKey)}
-          </AsyncButton>
-        </div>
-      ) : null}
     </div>
   );
 }

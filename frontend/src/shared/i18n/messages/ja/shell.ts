@@ -190,7 +190,6 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "domain.llmProvider.zhipu": "Zhipu GLM（智譜）",
   "domain.llmProvider.modelscope": "ModelScope",
   "domain.llmProvider.groq": "Groq",
-  "domain.llmProvider.localGguf": "ローカル GGUF (llama.cpp)",
   "domain.t2iProvider.openai": "OpenAI（互換 API）",
   "domain.t2iProvider.gemini": "Google Gemini",
   "domain.t2iProvider.siliconflow": "SiliconFlow（硅基流動）",

@@ -1,7 +1,6 @@
 import {
   LLM_PROVIDER_DOUBAO,
   LLM_PROVIDER_GROQ,
-  LLM_PROVIDER_LOCAL_GGUF,
   LLM_PROVIDER_MODELSCOPE,
   LLM_PROVIDER_QWEN,
   LLM_PROVIDER_SILICONFLOW,
@@ -23,7 +22,6 @@ export const llmProviderOptions: readonly FormOption[] = [
   { label: "OpenRouter", value: "OpenRouter" },
   { labelKey: "domain.llmProvider.groq", value: LLM_PROVIDER_GROQ },
   { label: "Ollama", value: "Ollama" },
-  { labelKey: "domain.llmProvider.localGguf", value: LLM_PROVIDER_LOCAL_GGUF },
 ] as const;
 
 export const llmDefaultBaseUrls: Record<string, string> = {
@@ -40,7 +38,6 @@ export const llmDefaultBaseUrls: Record<string, string> = {
   OpenRouter: "https://openrouter.ai/api/v1",
   [LLM_PROVIDER_GROQ]: "https://api.groq.com/openai/v1",
   Ollama: "http://127.0.0.1:11434/v1",
-  [LLM_PROVIDER_LOCAL_GGUF]: "http://127.0.0.1:8091/v1",
 };
 
 export const CLOUD_T2I_PROVIDERS = ["openai", "gemini", "siliconflow", "doubao", "minimax"] as const;

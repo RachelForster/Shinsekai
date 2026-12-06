@@ -97,7 +97,6 @@ def test_builtin_llm_registry_binds_gemini_capabilities_and_preserves_provider_k
         "Moonshot",
         "OpenRouter",
         "Groq",
-        "llama.cpp",
     )
 
     gemini = create_llm_adapter(
@@ -205,20 +204,3 @@ def test_plugin_can_override_builtin_llm_and_restore_on_clear() -> None:
         configure_registered_llm_adapters({})
 
     assert get_llm_adapter_registry().get("ChatGPT") is OpenAIAdapter
-
-
-def test_openai_adapter_allows_empty_api_key_for_llama_cpp(monkeypatch) -> None:
-    created = _install_fake_openai(monkeypatch)
-    adapter = OpenAIAdapter(
-        api_key="",
-        base_url="http://127.0.0.1:8091/v1",
-        model="Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M",
-        llm_provider="llama.cpp",
-    )
-    assert adapter.provider == "llama.cpp"
-    assert created == [
-        {
-            "api_key": "local",
-            "base_url": "http://127.0.0.1:8091/v1",
-        }
-    ]

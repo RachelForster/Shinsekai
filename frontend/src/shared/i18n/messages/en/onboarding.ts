@@ -32,7 +32,6 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.testConnection": "Test connection",
   "onboarding.api.apiKey": "API key",
   "onboarding.api.apiKeyOptionalOllama": "Local Ollama models do not require an API key; you can leave this blank.",
-  "onboarding.api.apiKeyOptionalLocal": "Local lightweight models do not require an API key; you can leave this blank.",
   "onboarding.api.baseUrl": "Base URL",
   "onboarding.api.bundleButton": "One-click download voice bundle",
   "onboarding.api.bundleDone": "Voice bundle is ready and voice settings were saved.",
@@ -207,7 +206,7 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.preview.line.observatory":
     "Hehe~ Star maps and memories from countless journeys gather beneath this glass dome. Keep it as a visual novel backdrop, or flip on Transparent mode for a floating desktop companion!",
   "onboarding.preview.line.calibration":
-    "The Observatory comes with China-direct and global free-tier presets, plus Desktop Local GGUF mode with zero API key needed—just pick one and we can talk freely right away.",
+    "The Observatory comes with China-direct and global free-tier LLM presets—just pick one and add a free key so we can talk freely right away.",
   "onboarding.preview.line.finaleWink":
     "Desktop Pet mode is the best for watching your screen and teasing along with you~ Click below to hook up a model and let's start!",
   "onboarding.preview.line.finaleGentle":

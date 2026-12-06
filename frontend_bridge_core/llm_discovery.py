@@ -200,37 +200,6 @@ def _request_json(endpoint: str, headers: dict[str, str], payload: dict[str, Any
         raise RuntimeError(f"Invalid JSON response: {exc}") from exc
 
 
-def _ensure_local_gguf_if_needed(
-    provider: str,
-    base_url: str,
-    model: str,
-    state: BridgeState | None,
-) -> None:
-    from application.model_providers.ensure_local_gguf_llm import (
-        ensure_local_gguf_llm_ready,
-        is_local_gguf_llm_provider,
-    )
-
-    if not is_local_gguf_llm_provider(provider):
-        return
-    active_state = state
-    if active_state is None:
-        from frontend_bridge_core.lifecycle import get_bridge_state
-
-        active_state = get_bridge_state()
-    api_config = getattr(
-        getattr(getattr(active_state, "config_manager", None), "config", None),
-        "api_config",
-        None,
-    )
-    ensure_local_gguf_llm_ready(
-        api_config,
-        provider=provider,
-        base_url=base_url,
-        model=model,
-    )
-
-
 def _test_llm_connection(
     payload: dict[str, Any],
     state: BridgeState | None = None,
@@ -243,7 +212,6 @@ def _test_llm_connection(
         raise bridge_error(ValueError, state, "llm_base_and_key_required")
     if not model:
         raise bridge_error(ValueError, state, "llm_model_required")
-    _ensure_local_gguf_if_needed(provider, base_url, model, state)
 
     kind = _llm_model_provider_kind(provider, base_url)
     if kind == "anthropic":
@@ -384,7 +352,6 @@ def _fetch_llm_models(
     api_key = str(payload.get("apiKey") or "").strip()
     if not base_url or (llm_provider_requires_api_key(provider) and not api_key):
         raise bridge_error(ValueError, state, "llm_base_and_key_required")
-    _ensure_local_gguf_if_needed(provider, base_url, "", state)
     endpoint = _llm_models_endpoint(provider, base_url, api_key, state)
     headers = _llm_model_request_headers(provider, base_url, api_key, state)
     request = urllib.request.Request(endpoint, headers=headers, method="GET")

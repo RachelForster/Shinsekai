@@ -176,7 +176,6 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "Moonshot",
         "OpenRouter",
         "Groq",
-        "llama.cpp",
     )
     assert tts_reg.keys() == (
         "genie-tts",

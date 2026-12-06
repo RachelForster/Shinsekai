@@ -1,19 +1,17 @@
 import {
   LLM_PROVIDER_GROQ,
-  LLM_PROVIDER_LOCAL_GGUF,
   LLM_PROVIDER_MODELSCOPE,
   LLM_PROVIDER_SILICONFLOW,
   LLM_PROVIDER_ZHIPU,
 } from "../../shared/constants";
 import type { FrontendLanguage, MessageKey } from "../../shared/i18n/messages";
-import { GGUF_PERCEPTION_MODEL } from "../../shared/platform/perceptionModel";
 import { llmDefaultBaseUrls } from "./providerOptions";
 
 export type LlmQuickPresetRegion = "cn" | "global";
 
 export interface LlmQuickPreset {
   id: string;
-  region: LlmQuickPresetRegion | "local";
+  region: LlmQuickPresetRegion;
   provider: string;
   baseUrl: string;
   model: string;
@@ -29,18 +27,6 @@ export interface LlmQuickPresetGroup {
   labelKey: MessageKey;
   presets: readonly LlmQuickPreset[];
 }
-
-export const LOCAL_GGUF_PRESET: LlmQuickPreset = {
-  badgeKey: "api.llm.localGguf.badge",
-  baseUrl: llmDefaultBaseUrls[LLM_PROVIDER_LOCAL_GGUF],
-  descKey: "api.llm.localGguf.desc",
-  id: "local-gguf",
-  model: GGUF_PERCEPTION_MODEL,
-  provider: LLM_PROVIDER_LOCAL_GGUF,
-  region: "local",
-  requiresApiKey: false,
-  titleKey: "api.llm.localGguf.title",
-};
 
 export const CN_FREE_LLM_PRESETS: readonly LlmQuickPreset[] = [
   {

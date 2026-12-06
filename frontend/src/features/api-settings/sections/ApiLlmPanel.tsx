@@ -3,15 +3,10 @@ import { Button, Dialog, SchemaDrivenForm, type PageSectionProps } from "../../.
 import { LlmConnectionSection } from "../LlmConnectionSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { useApiLlmController } from "../controllers/useApiLlmController";
-import { useLocalGgufLlmPreset } from "../hooks/useLocalGgufLlmPreset";
 
 export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext>) {
   const { t } = useI18n();
   const llm = useApiLlmController(ctx);
-  const localGguf = useLocalGgufLlmPreset({
-    activeProvider: ctx.draft.llm_provider,
-    onApplyPreset: llm.applyQuickPreset,
-  });
 
   return (
     <>
@@ -27,7 +22,6 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
         id={id}
         llmExtraSchema={llm.llmExtraSchema}
         llmProviderSelectOptions={llm.llmProviderSelectOptions}
-        localGguf={localGguf}
         modelCandidateListId={llm.modelCandidateListId}
         modelUnsupportedThinking={llm.modelUnsupportedThinking}
         onAdapterExtraChange={(key, value) =>

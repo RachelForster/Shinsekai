@@ -42,7 +42,7 @@ describe("StarterStagePreviewModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /How can I connect an AI model/i }));
     expect(screen.getByText("Affinity 30")).toBeInTheDocument();
     expect(screen.getByText("Sync 52%")).toBeInTheDocument();
-    expect(screen.getByText(/free-tier presets/i)).toBeInTheDocument();
+    expect(screen.getByText(/free-tier LLM presets/i)).toBeInTheDocument();
 
     const stage = screen.getByTestId("starter-preview-stage");
     fireEvent.click(screen.getByRole("button", { name: "Transparent Pet View" }));

@@ -20,9 +20,6 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.llm_config_incomplete":
     "LLM 設定が不完全です。先に API 設定でプロバイダー・モデル・API キーを設定してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",
-  "error.local_gguf_not_ready":
-    "ローカル軽量 GGUF モデルまたは llama-server ランタイムの準備がまだできていません。先に画面認識設定でモデルの準備状況を確認してください。",
-  "error.local_gguf_start_failed": "ローカル軽量 GGUF サーバーの起動に失敗しました：{detail}",
   "error.no_valid_characters": "有効なキャラクターを少なくとも 1 人選択してください。",
   "error.plugin_slot_display_only": "このプラグインスロットは状態表示専用で、実行可能なアクションはありません。",
   "error.plugin_slot_invalid_insert_text": "プラグインから無効な入力欄テキスト挿入データが返されました。",

@@ -7,7 +7,6 @@ import type { LlmModelOption } from "../../../shared/platform/types";
 import { AsyncButton, AutoSaveStatus, Select, TextInput } from "../../../shared/ui";
 import { LlmQuickPresets } from "../../api-settings/LlmQuickPresets";
 import { llmDefaultBaseUrls } from "../../api-settings/apiSettingsUtils";
-import { useLocalGgufLlmPreset } from "../../api-settings/hooks/useLocalGgufLlmPreset";
 import { EditableModelSelect } from "../../api-settings/EditableModelSelect";
 import { FieldBlock } from "../OnboardingPanelLayout";
 import { defaultModelPlaceholder, type ModelFieldHelp } from "../onboardingUtils";
@@ -78,17 +77,6 @@ export function LlmConnectionCard({
 }: LlmConnectionCardProps) {
   const { t } = useI18n();
   const showAutoSaveBadge = autoSavePhase === "pending" || autoSavePhase === "saving" || autoSavePhase === "error";
-  const localGguf = useLocalGgufLlmPreset({
-    activeProvider: provider,
-    onApplyPreset: onApplyQuickPreset,
-  });
-  const apiKeyHelp = !requiresApiKey
-    ? t(
-        provider.trim().toLowerCase() === "ollama"
-          ? "onboarding.api.apiKeyOptionalOllama"
-          : "onboarding.api.apiKeyOptionalLocal",
-      )
-    : undefined;
 
   return (
     <section className="onboarding-section-card">
@@ -118,7 +106,6 @@ export function LlmConnectionCard({
           activeModel={model}
           activeProvider={provider}
           disabled={testing}
-          localGguf={localGguf}
           onApplyPreset={onApplyQuickPreset}
         />
       ) : null}
@@ -144,7 +131,10 @@ export function LlmConnectionCard({
           />
         </FieldBlock>
 
-        <FieldBlock help={apiKeyHelp} label={t("onboarding.api.apiKey")}>
+        <FieldBlock
+          help={!requiresApiKey ? t("onboarding.api.apiKeyOptionalOllama") : undefined}
+          label={t("onboarding.api.apiKey")}
+        >
           <TextInput
             disabled={testing}
             onBlur={onApiKeyBlur}

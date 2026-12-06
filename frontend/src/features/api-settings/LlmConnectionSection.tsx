@@ -7,7 +7,6 @@ import type { LlmModelOption } from "../../shared/platform/types";
 import { AsyncButton, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { EditableModelSelect, ModelCapabilityBadge } from "./EditableModelSelect";
-import type { LocalGgufLlmPresetState } from "./hooks/useLocalGgufLlmPreset";
 import { LlmQuickPresets } from "./LlmQuickPresets";
 
 interface LlmConnectionSectionProps {
@@ -22,7 +21,6 @@ interface LlmConnectionSectionProps {
   id?: string;
   llmExtraSchema: Record<string, AdapterExtraFieldSchema>;
   llmProviderSelectOptions: Array<{ label: string; value: string }>;
-  localGguf?: LocalGgufLlmPresetState;
   modelCandidateListId: string;
   modelUnsupportedThinking: boolean;
   onAdapterExtraChange: (key: string, value: unknown) => void;
@@ -47,7 +45,6 @@ export function LlmConnectionSection({
   id,
   llmExtraSchema,
   llmProviderSelectOptions,
-  localGguf,
   modelCandidateListId,
   modelUnsupportedThinking,
   onAdapterExtraChange,
@@ -97,7 +94,6 @@ export function LlmConnectionSection({
           activeModel={activeModel}
           activeProvider={draft.llm_provider}
           disabled={disabled}
-          localGguf={localGguf}
           onApplyPreset={onApplyQuickPreset}
         />
       ) : null}

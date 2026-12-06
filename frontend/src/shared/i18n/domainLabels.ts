@@ -2,7 +2,6 @@ import {
   DEFAULT_SPRITE_GROUP,
   LLM_PROVIDER_DOUBAO,
   LLM_PROVIDER_GROQ,
-  LLM_PROVIDER_LOCAL_GGUF,
   LLM_PROVIDER_MODELSCOPE,
   LLM_PROVIDER_QWEN,
   LLM_PROVIDER_SILICONFLOW,
@@ -28,8 +27,6 @@ export function formatLlmProviderLabel(value: string, t: TranslateFn, fallbackLa
       return t("domain.llmProvider.modelscope");
     case LLM_PROVIDER_GROQ:
       return t("domain.llmProvider.groq");
-    case LLM_PROVIDER_LOCAL_GGUF:
-      return t("domain.llmProvider.localGguf");
     default:
       return fallbackLabel?.trim() || clean;
   }

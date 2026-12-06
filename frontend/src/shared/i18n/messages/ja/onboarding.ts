@@ -32,7 +32,6 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.actions.testConnection": "接続テスト",
   "onboarding.api.apiKey": "API Key",
   "onboarding.api.apiKeyOptionalOllama": "ローカルの Ollama モデルには API Key は不要です（空欄のままで可）。",
-  "onboarding.api.apiKeyOptionalLocal": "ローカル軽量モデルには API Key は不要です（空欄のままで可）。",
   "onboarding.api.baseUrl": "Base URL",
   "onboarding.api.bundleButton": "音声パックを一括ダウンロード",
   "onboarding.api.bundleDone": "音声パックの準備が完了し、音声設定を保存しました。",
@@ -209,7 +208,7 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.preview.line.observatory":
     "ふふっ、このガラスドームには旅人たちの記憶が集まっています。ビジュアルノベル背景のままでも、透過モードでデスクトップに常駐させても素敵です！",
   "onboarding.preview.line.calibration":
-    "無料枠向けのプリセットや、デスクトップ版なら API Key 不要のローカル軽量 GGUF モードも選べます。ひとつ選ぶだけで自由会話が始まりますよ。",
+    "観測台には地域別の無料枠クイックプリセットが用意されています。無料 Key を取得して設定するだけで、すぐ自由会話が始まりますよ。",
   "onboarding.preview.line.finaleWink":
     "デスクトップ相棒モードは作業を見守りながら反応するのにぴったり♪ 下のボタンからモデルを設定して始めましょう！",
   "onboarding.preview.line.finaleGentle":

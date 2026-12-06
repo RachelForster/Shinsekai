@@ -86,7 +86,7 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.llm.testingConnection": "Testing connection",
   "api.llm.thinkingEnabled": "Thinking mode",
   "api.llm.thinkingUnsupported": "This model does not support thinking mode.",
-  "api.llm.quickPresets.title": "Free-Tier & Lightweight Quick Presets",
+  "api.llm.quickPresets.title": "Free-Tier LLM Quick Presets",
   "api.llm.quickPresets.subtitle":
     "Not sure which API to use? Click a preset to fill the provider, URL, and starter model—then grab a free key.",
   "api.llm.quickPresets.regionAria": "Switch preset region",
@@ -116,20 +116,6 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
     "One key across community free models—openrouter/free auto-routes to available endpoints.",
   "api.llm.quickPresets.groqTitle": "Groq Fast Free Tier",
   "api.llm.quickPresets.groqDesc": "Ultra-fast free inference tier powered by Llama 3.3 70B Versatile.",
-  "api.llm.localGguf.title": "Local Lightweight GGUF Mode (llama.cpp)",
-  "api.llm.localGguf.badge": "Zero API Key · Offline",
-  "api.llm.localGguf.desc":
-    "Reuses the desktop app's bundled/cached Qwen3-VL-2B-Instruct Q4_K_M GGUF weights and llama.cpp server for zero-cost offline chat.",
-  "api.llm.localGguf.statusChecking": "Checking local GGUF weights and llama.cpp runtime...",
-  "api.llm.localGguf.statusRunning": "Local llama.cpp server is running (http://127.0.0.1:8091/v1).",
-  "api.llm.localGguf.statusReady": "Local GGUF weights detected. No API key needed—click to start and apply.",
-  "api.llm.localGguf.statusMissing":
-    "Cached local GGUF weights or llama-server runtime were not found (pre-bundled in Portable builds).",
-  "api.llm.localGguf.useAction": "Use Local GGUF",
-  "api.llm.localGguf.startingAction": "Starting local server...",
-  "api.llm.localGguf.activeAction": "Active",
-  "api.llm.localGguf.appliedToast": "Local llama.cpp model is ready and applied—no API key required.",
-  "api.llm.localGguf.startErrorTitle": "Failed to start local GGUF model",
   "api.vision.apiKey": "Provider API key",
   "api.vision.auto": "Follow LLM (default)",
   "api.vision.autoHelp":

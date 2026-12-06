@@ -20,7 +20,6 @@ LLM_BASE_URLS = {
     "Moonshot": "https://api.moonshot.cn/v1",
     "OpenRouter": "https://openrouter.ai/api/v1",
     "Groq": "https://api.groq.com/openai/v1",
-    "llama.cpp": "http://127.0.0.1:8091/v1",
 }
 
 # Add a dictionary to map LLM providers to their available models
@@ -38,11 +37,10 @@ LLM_MODELS = {
     "Moonshot": ["moonshot-v1-8k", "moonshot-v1-32k"],
     "OpenRouter": ["openrouter/free", "openai/gpt-4o-mini"],
     "Groq": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-    "llama.cpp": ["Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M"],
 }
 
 DASHSCOPE_PROVIDER_KEYWORDS = ("通义", "qwen", "dashscope")
-LLM_PROVIDERS_WITHOUT_API_KEY = frozenset({"ollama", "llama.cpp"})
+LLM_PROVIDERS_WITHOUT_API_KEY = frozenset({"ollama"})
 
 
 def llm_provider_requires_api_key(provider: str) -> bool:

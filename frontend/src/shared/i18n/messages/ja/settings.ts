@@ -85,7 +85,7 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.llm.testingConnection": "接続を確認中",
   "api.llm.thinkingEnabled": "思考モード",
   "api.llm.thinkingUnsupported": "このモデルは思考モードに対応していません。",
-  "api.llm.quickPresets.title": "無料枠・ローカル軽量クイックプリセット",
+  "api.llm.quickPresets.title": "無料枠モデル クイックプリセット",
   "api.llm.quickPresets.subtitle":
     "迷ったらワンクリックでプロバイダー・URL・おすすめモデルを自動入力できます。無料枠の API Key を取得するだけで試せます。",
   "api.llm.quickPresets.regionAria": "地域別プリセットの切り替え",
@@ -112,20 +112,6 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
     "1 つの Key で公開無料モデルを利用可能。openrouter/free が空きノードを自動選択します。",
   "api.llm.quickPresets.groqTitle": "Groq 高速無料枠",
   "api.llm.quickPresets.groqDesc": "Llama 3.3 70B Versatile による超低遅延の無料推論に対応しています。",
-  "api.llm.localGguf.title": "ローカル軽量 GGUF 体験 (llama.cpp)",
-  "api.llm.localGguf.badge": "Key 不要 · オフライン",
-  "api.llm.localGguf.desc":
-    "デスクトップ版の Qwen3-VL-2B-Instruct Q4_K_M 重みと内蔵 llama.cpp サーバーを再利用して API Key なしで会話できます。",
-  "api.llm.localGguf.statusChecking": "ローカル GGUF 重みと llama.cpp の状態を確認中...",
-  "api.llm.localGguf.statusRunning": "ローカル llama.cpp サーバーが稼働中です（http://127.0.0.1:8091/v1）。",
-  "api.llm.localGguf.statusReady": "ローカル GGUF 重みを検出しました。API Key 不要で起動・設定できます。",
-  "api.llm.localGguf.statusMissing":
-    "キャッシュ済みのローカル GGUF 重みまたは llama-server が見つかりません（ポータブル版に同梱）。",
-  "api.llm.localGguf.useAction": "ローカル体験を使う",
-  "api.llm.localGguf.startingAction": "ローカルサーバー起動中...",
-  "api.llm.localGguf.activeAction": "使用中",
-  "api.llm.localGguf.appliedToast": "ローカル llama.cpp モデルを起動して接続設定に反映しました（API Key 不要）。",
-  "api.llm.localGguf.startErrorTitle": "ローカル軽量モデルの起動に失敗しました",
   "api.vision.apiKey": "プロバイダー API キー",
   "api.vision.auto": "LLM に合わせる（既定）",
   "api.vision.autoHelp":

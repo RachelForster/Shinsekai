@@ -6,7 +6,6 @@ import {
 } from "../../../entities/config/schema";
 import type { ApiConfig, SystemConfig } from "../../../entities/config/types";
 import type { FormGroupSchema } from "../../../shared/form-schema";
-import { LLM_PROVIDER_LOCAL_GGUF } from "../../../shared/constants";
 import type { useI18n } from "../../../shared/i18n";
 import {
   activeMapValue,
@@ -47,8 +46,7 @@ export function formatTtsBundleFailure(error: unknown, t: ApiSettingsTranslate) 
 }
 
 export function llmProviderRequiresApiKey(provider: string) {
-  const clean = provider.trim().toLowerCase();
-  return clean !== "ollama" && clean !== LLM_PROVIDER_LOCAL_GGUF;
+  return provider.trim().toLowerCase() !== "ollama";
 }
 
 export interface ApiSettingsValidationResult {
