@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, type RefObject } from "react";
 
 import { getRuntimeTarget } from "../../../shared/platform/runtimeTarget";
 import type { ChatOption } from "../../../shared/platform/types";
@@ -34,6 +34,7 @@ export function useChatSubmissionFocus({
   options,
   replying,
   sessionId,
+  stageRef: externalStageRef,
 }: {
   avoidInputAutofocus?: boolean;
   blocked: boolean;
@@ -41,8 +42,10 @@ export function useChatSubmissionFocus({
   options: ChatOption[];
   replying: boolean;
   sessionId?: string;
+  stageRef?: RefObject<HTMLElement>;
 }) {
-  const stageRef = useRef<HTMLElement>(null);
+  const internalStageRef = useRef<HTMLElement>(null);
+  const stageRef = externalStageRef ?? internalStageRef;
   const preferred = useRef<SubmissionTarget | null>(null);
   const pending = useRef(false);
   const initializedOptions = useRef(false);
@@ -108,7 +111,7 @@ export function useChatSubmissionFocus({
       stage?.removeEventListener("pointerdown", interact, true);
       stage?.removeEventListener("input", interact, true);
     };
-  }, []);
+  }, [stageRef]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -161,7 +164,7 @@ export function useChatSubmissionFocus({
     if (target instanceof HTMLButtonElement) target.scrollIntoView?.({ block: "nearest" });
     fallbackInput.current = fallback ? target : null;
     pending.current = fallback || (goal?.kind === "input" && !input);
-  }, [avoidInputAutofocus, blocked, inputDisabled, options, replying, revision, sessionId]);
+  }, [avoidInputAutofocus, blocked, inputDisabled, options, replying, revision, sessionId, stageRef]);
 
   return { stageRef, rememberSubmission };
 }

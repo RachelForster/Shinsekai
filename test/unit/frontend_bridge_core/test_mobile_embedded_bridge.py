@@ -463,6 +463,10 @@ def test_mobile_bridge_defaults_agent_off_and_serializes_stop_with_start(
         mobile_server.stop_embedded_bridge("teardown")
         mobile_server.stop_embedded_bridge("noop second stop")
         assert len(shutdown_calls) == 1
+
+        from sdk.logging import configure as logging_configure
+
+        assert logging_configure._listener is None
     finally:
         mobile_bridge.stop_bridge_server("test cleanup")
         monkeypatch.undo()

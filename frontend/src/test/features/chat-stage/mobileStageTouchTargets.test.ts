@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const mainTsx: string = readFileSync("src/main.tsx", "utf8");
 const tokensCss: string = readFileSync("src/shared/theme/tokens.css", "utf8");
+const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/media-layers.css", "utf8");
 const mobileStageCss: string = readFileSync("src/app/shell/mobile-chat-stage.css", "utf8");
 const mobileStageControlsCss: string = readFileSync("src/app/shell/mobile-chat-stage-controls.css", "utf8");
 const mobileStageInputCss: string = readFileSync("src/app/shell/mobile-chat-stage-input.css", "utf8");
@@ -113,6 +114,18 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     );
     expect(mobilePagesCss).toMatch(
       /\.app-shell:has\(\.mobile-bottom-nav\[data-keyboard-open="true"\]\)\s+\.template-page__footer\s*\{[^}]*bottom:\s*0;/s,
+    );
+  });
+
+  it("sizes mobile stage sprites proportionally to stage height instead of capping width", () => {
+    expect(tokensCss).toContain("--mobile-stage-sprite-height-ratio: 86%;");
+    expect(mobileStageCss).toContain("--mobile-stage-sprite-top-clearance:");
+    expect(mobileStageCss).toMatch(
+      /\.chat-stage:not\(\[data-mini-avatar="true"\]\) \.sprite-layer__image\s*\{[^}]*width:\s*auto;[^}]*var\(--mobile-stage-sprite-height-ratio,\s*86%\)[^}]*var\(--mobile-stage-sprite-top-clearance\)[^}]*max-width:\s*none;/s,
+    );
+    expect(mobileStageCss).not.toContain("height: min(74dvh, 80%);");
+    expect(mediaLayersCss).toMatch(
+      /\.chat-stage\[data-mobile-stage="true"\]:not\(\[data-mini-avatar="true"\]\) \.sprite-layer__image\s*\{[^}]*width:\s*auto;[^}]*var\(--mobile-stage-sprite-height-ratio,\s*86%\)[^}]*max-width:\s*none;/s,
     );
   });
 });

@@ -30,7 +30,7 @@ from frontend_bridge_core.transport.in_process_chat import (
     spawn_in_process_chat,
     stop_in_process_chat,
 )
-from sdk.logging import configure_logging, get_logger
+from sdk.logging import configure_logging, get_logger, shutdown_logging
 
 
 @dataclass
@@ -107,7 +107,9 @@ def start_embedded_bridge(
             app_root=None,
         )
         resolved_project_root = os.environ["EASYAI_PROJECT_ROOT"]
+        logging_configured = False
         configure_logging("frontend-bridge", project_root=Path(resolved_project_root))
+        logging_configured = True
         logger = get_logger(__name__)
 
         bridge_auth_token = (
@@ -201,6 +203,9 @@ def start_embedded_bridge(
             set_bridge_state(None)
             reset_chat_launcher()
             _active_bridge = None
+            if logging_configured:
+                with contextlib.suppress(Exception):
+                    shutdown_logging()
             raise
 
 
@@ -232,6 +237,8 @@ def stop_embedded_bridge(reason: str = "mobile shutdown") -> None:
             shutdown_bridge_runtime(reason)
         set_bridge_state(None)
         reset_chat_launcher()
+        with contextlib.suppress(Exception):
+            shutdown_logging()
 
 
 __all__ = [
