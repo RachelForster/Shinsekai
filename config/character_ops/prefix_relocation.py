@@ -96,13 +96,6 @@ def _scan_dir_names(base_dir: Path) -> set[str]:
         return set()
 
 
-def _has_entry(names: set[str], target_name: str, *, exact: bool) -> bool:
-    if exact or os.name != "nt":
-        return target_name in names
-    target_cf = target_name.casefold()
-    return any(name.casefold() == target_cf for name in names)
-
-
 def _case_rename_via_temp(
     src: Path,
     dst: Path,
@@ -161,11 +154,11 @@ def plan_prefix_relocation(
         case_only = False
         removed_empty_target = False
         temp_dir: Path | None = None
-        if new_dir.exists():
-            if _is_same_entry(old_dir, new_dir):
-                case_only = True
-                temp_dir = base_resolved / f".{old_dir.name}.reloc-{tx_id[:8]}"
-            elif new_dir.is_dir() and not any(new_dir.iterdir()):
+        if _is_same_entry(old_dir, new_dir):
+            case_only = True
+            temp_dir = base_resolved / f".{old_dir.name}.reloc-{tx_id[:8]}"
+        elif new_dir.exists():
+            if new_dir.is_dir() and not any(new_dir.iterdir()):
                 removed_empty_target = True
             else:
                 raise CharacterProfileError(
@@ -208,7 +201,7 @@ def rollback_prefix_directory_renames(
                 continue
             if entry.case_only:
                 names = _scan_dir_names(entry.new_dir.parent)
-                if not _has_entry(names, entry.old_dir.name, exact=True):
+                if entry.old_dir.name not in names:
                     _case_rename_via_temp(
                         entry.new_dir,
                         entry.old_dir,
@@ -296,8 +289,8 @@ def execute_planned_relocation(plan: PrefixRelocationPlan) -> list[CompletedDirR
 def _converge_case_only_entry(entry: PlannedDirRename, *, forward: bool) -> bool:
     names = _scan_dir_names(entry.base_dir)
     temp_present = entry.temp_dir is not None and entry.temp_dir.name in names
-    old_exact = _has_entry(names, entry.old_dir.name, exact=True)
-    new_exact = _has_entry(names, entry.new_dir.name, exact=True)
+    old_exact = entry.old_dir.name in names
+    new_exact = entry.new_dir.name in names
     target = entry.new_dir if forward else entry.old_dir
     source = entry.old_dir if forward else entry.new_dir
     source_exact = old_exact if forward else new_exact
@@ -305,7 +298,9 @@ def _converge_case_only_entry(entry: PlannedDirRename, *, forward: bool) -> bool
 
     try:
         if temp_present and entry.temp_dir is not None:
-            if source.exists() and not _is_same_entry(source, entry.temp_dir):
+            if (source.exists() and not _is_same_entry(source, entry.temp_dir)) or (
+                target.exists() and not _is_same_entry(target, entry.temp_dir)
+            ):
                 return False
             os.rename(entry.temp_dir, target)
             sync_directory(entry.base_dir)
@@ -314,9 +309,7 @@ def _converge_case_only_entry(entry: PlannedDirRename, *, forward: bool) -> bool
         after = _scan_dir_names(entry.base_dir)
         if entry.temp_dir is not None and entry.temp_dir.name in after:
             return False
-        if (temp_present or old_exact or new_exact) and not _has_entry(
-            after, target.name, exact=True
-        ):
+        if (temp_present or old_exact or new_exact) and target.name not in after:
             return False
         return True
     except OSError as exc:
@@ -333,9 +326,8 @@ def rollback_relocation_plan(plan: PrefixRelocationPlan) -> bool:
                 all_ok = False
             continue
         try:
-            names = _scan_dir_names(entry.base_dir)
-            old_exists = _has_entry(names, entry.old_dir.name, exact=False)
-            new_exists = _has_entry(names, entry.new_dir.name, exact=False)
+            old_exists = entry.old_dir.exists()
+            new_exists = entry.new_dir.exists()
             if new_exists and not old_exists:
                 os.rename(entry.new_dir, entry.old_dir)
                 if entry.removed_empty_target and not entry.new_dir.exists():
@@ -360,9 +352,8 @@ def complete_relocation_plan(plan: PrefixRelocationPlan) -> bool:
                 all_ok = False
             continue
         try:
-            names = _scan_dir_names(entry.base_dir)
-            old_exists = _has_entry(names, entry.old_dir.name, exact=False)
-            new_exists = _has_entry(names, entry.new_dir.name, exact=False)
+            old_exists = entry.old_dir.exists()
+            new_exists = entry.new_dir.exists()
             if old_exists and not new_exists:
                 os.rename(entry.old_dir, entry.new_dir)
                 sync_directory(entry.base_dir)

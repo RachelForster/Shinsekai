@@ -190,21 +190,30 @@ def test_crash_mid_case_only_rename_restores_exact_casing_on_startup(
                 raise KeyboardInterrupt("crash between temp rename steps")
             return real_rename(src, dst)
 
-        monkeypatch.setattr(
-            "config.character_ops.prefix_relocation.os.rename",
-            crash_between_temp_steps,
-        )
-        with pytest.raises(KeyboardInterrupt):
-            save_character_patch(
-                target,
-                {"id": char.id, "name": "Ciel", "sprite_prefix": "Ciel"},
-                target_id=char.id,
-                upload_dir=stores.layout.media_dir("sprite"),
-                voice_dir=stores.layout.media_dir("speech"),
-                model_dir=stores.layout.media_dir("models"),
-                project_root=tmp_path,
-                relocation_journal=journal,
+        with monkeypatch.context() as mp:
+            mp.setattr(
+                "config.character_ops.prefix_relocation._is_same_entry",
+                lambda first, second: (
+                    first.parent == second.parent
+                    and first.name.casefold() == second.name.casefold()
+                    and (first.exists() or second.exists())
+                ),
             )
+            mp.setattr(
+                "config.character_ops.prefix_relocation.os.rename",
+                crash_between_temp_steps,
+            )
+            with pytest.raises(KeyboardInterrupt):
+                save_character_patch(
+                    target,
+                    {"id": char.id, "name": "Ciel", "sprite_prefix": "Ciel"},
+                    target_id=char.id,
+                    upload_dir=stores.layout.media_dir("sprite"),
+                    voice_dir=stores.layout.media_dir("speech"),
+                    model_dir=stores.layout.media_dir("models"),
+                    project_root=tmp_path,
+                    relocation_journal=journal,
+                )
 
         entries = [entry.name for entry in sprite_dir.iterdir()]
         assert any(".reloc-" in name for name in entries)
