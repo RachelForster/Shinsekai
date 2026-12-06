@@ -16,7 +16,6 @@ export const onboardingZhCNMessages = {
   "onboarding.actions.openCharactersPage": "打开角色管理创建",
   "onboarding.actions.plugins": "插件市场",
   "onboarding.actions.previous": "上一步",
-  "onboarding.actions.previewStage": "免 API 体验舞台演出",
   "onboarding.actions.resume": "恢复上次聊天",
   "onboarding.actions.retry": "重试",
   "onboarding.actions.save": "保存",
@@ -97,8 +96,6 @@ export const onboardingZhCNMessages = {
   "onboarding.characters.selfPersonaHint":
     "系统自带的「自设」代表你自己在对话中的身份，不是 AI 角色。如果想自己创建新角色，可前往「角色管理」。",
   "onboarding.characters.setting": "人物设定",
-  "onboarding.characters.starterReadyHint":
-    "已内置示例角色「星奈」与背景「星海观测台」（首次空库启动自动写入），可随时免 API 预览舞台演出。",
   "onboarding.characters.tags": "情绪标签",
   "onboarding.characters.title": "人物",
   "onboarding.common.done": "已完成",
@@ -164,40 +161,6 @@ export const onboardingZhCNMessages = {
   "onboarding.title": "新手引导",
   "onboarding.toastFailed": "操作失败",
   "onboarding.toastSuccess": "操作完成",
-  "onboarding.preview.title": "星海观测台 · 免 API 开箱舞台预览",
-  "onboarding.preview.noApiKeyBadge": "免 API Key 互动演示",
-  "onboarding.preview.statAffinity": "好感度 {value}",
-  "onboarding.preview.statSync": "同步率 {value}%",
-  "onboarding.preview.useTransparentPet": "透明桌宠视角",
-  "onboarding.preview.useObservatoryBg": "星海观测台场景",
-  "onboarding.preview.speaker": "星奈",
-  "onboarding.preview.replay": "重播序章",
-  "onboarding.preview.configureApi": "去接入 AI 模型",
-  "onboarding.preview.configureApiNext": "太好了！去配置 AI 模型开启自由对话",
-  "onboarding.preview.expressionsLabel": "点击实时切换星奈 10 种表情立绘",
-  "onboarding.preview.expr.greeting": "微笑问候",
-  "onboarding.preview.expr.happy": "开心欢笑",
-  "onboarding.preview.expr.shy": "害羞脸红",
-  "onboarding.preview.expr.curious": "好奇倾听",
-  "onboarding.preview.expr.thoughtful": "若有所思",
-  "onboarding.preview.expr.surprised": "惊讶睁眼",
-  "onboarding.preview.expr.gentle": "温柔安慰",
-  "onboarding.preview.expr.wink": "得意眨眼",
-  "onboarding.preview.expr.pout": "小委屈鼓脸",
-  "onboarding.preview.expr.serious": "认真讲解",
-  "onboarding.preview.line.welcome":
-    "欢迎来到「星海观测台」呀，旅人！我是向导星奈～就算还没有配置云端 API，也能先在这里切换背景、点选立绘表情并体验互动选项哦。",
-  "onboarding.preview.line.observatory":
-    "呼呼～这片玻璃穹顶下保存着旅人们的星图回忆呢。下一步你可以保留它作视觉小说舞台，或者一键切到透明背景当桌面伙伴！",
-  "onboarding.preview.line.calibration":
-    "观测台内置了国内免付费额度模型与国际免费层预设——只要选一个并填入免费 Key，我们就能开始真正的自由对话啦。",
-  "onboarding.preview.line.finaleWink": "桌宠模式最擅长边伴读屏幕边小声吐槽啦～点下方按钮接入模型，我们马上出发！",
-  "onboarding.preview.line.finaleGentle":
-    "无论是长篇物语还是温柔陪伴，星奈都会一直在观测台等你。点下方按钮配置模型后就能正式聊起来啦！",
-  "onboarding.preview.choice.admire": "「星海穹顶和星奈都很耀眼」",
-  "onboarding.preview.choice.curious": "「好奇怎么免折腾接入 AI 模型？」",
-  "onboarding.preview.choice.petMode": "「切换看看透明桌宠陪伴模式」",
-  "onboarding.preview.choice.storyMode": "「我想进入多角色视觉小说长对话」",
 } satisfies Record<string, string>;
 
 export type OnboardingMessageKey = keyof typeof onboardingZhCNMessages;

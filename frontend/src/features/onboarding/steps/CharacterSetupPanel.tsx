@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, ExternalLink, FileUp, Info, Play, Sparkles } from "lucide-react";
+import { ArrowUpRight, ExternalLink, FileUp, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { openExternal } from "../../../entities/files/repository";
@@ -10,11 +10,7 @@ import { CHARACTER_RESOURCES_URL } from "../../character-editor/characterEditorU
 import { ExistingList, OnboardingPanelLayout } from "../OnboardingPanelLayout";
 import { getAiCharacters } from "../onboardingUtils";
 
-interface CharacterSetupPanelProps {
-  onOpenStagePreview?: () => void;
-}
-
-export function CharacterSetupPanel({ onOpenStagePreview }: CharacterSetupPanelProps = {}) {
+export function CharacterSetupPanel() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -112,21 +108,6 @@ export function CharacterSetupPanel({ onOpenStagePreview }: CharacterSetupPanelP
           </Button>
         </section>
       </div>
-
-      {onOpenStagePreview ? (
-        <div className="onboarding-resource-note onboarding-resource-note--with-action">
-          <Sparkles aria-hidden size={18} />
-          <span>{t("onboarding.characters.starterReadyHint")}</span>
-          <Button
-            className="onboarding-compact-button"
-            icon={<Play aria-hidden size={14} />}
-            onClick={onOpenStagePreview}
-            variant="primary"
-          >
-            {t("onboarding.actions.previewStage")}
-          </Button>
-        </div>
-      ) : null}
 
       <div className="onboarding-resource-note onboarding-resource-note--with-action">
         <Info aria-hidden size={18} />

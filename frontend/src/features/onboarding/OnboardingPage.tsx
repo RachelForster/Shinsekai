@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileImage, Gamepad2, Globe, Plug, Settings, Sparkles } from "lucide-react";
+import { CheckCircle2, FileImage, Gamepad2, Globe, Plug, Settings } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { backgroundsQueryKey, listBackgrounds } from "../../entities/background/repository";
@@ -27,7 +27,6 @@ import { BackgroundSetupPanel } from "./steps/BackgroundSetupPanel";
 import { CharacterSetupPanel } from "./steps/CharacterSetupPanel";
 import { CompletionSetupPanel } from "./steps/CompletionSetupPanel";
 import { PluginSetupPanel } from "./steps/PluginSetupPanel";
-import { StarterStagePreviewModal } from "./preview/StarterStagePreviewModal";
 import "./OnboardingPage.css";
 
 export type { OnboardingStepId } from "./onboardingUtils";
@@ -55,7 +54,6 @@ export function OnboardingPage() {
   const [pluginsBusy, setPluginsBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmBody, setConfirmBody] = useState("");
-  const [previewOpen, setPreviewOpen] = useState(false);
   const confirmResolver = useRef<((ok: boolean) => void) | null>(null);
   const flushLlmSaveRef = useRef<(() => Promise<boolean>) | null>(null);
 
@@ -190,14 +188,6 @@ export function OnboardingPage() {
           ))}
         </Select>
       </div>
-      <Button
-        className="onboarding-compact-button"
-        icon={<Sparkles aria-hidden size={14} />}
-        onClick={() => setPreviewOpen(true)}
-        variant="default"
-      >
-        {t("onboarding.actions.previewStage")}
-      </Button>
       <Button className="onboarding-compact-button" onClick={() => void handleSkipGuide()} variant="ghost">
         {t("onboarding.actions.skipGuide")}
       </Button>
@@ -228,7 +218,7 @@ export function OnboardingPage() {
       {
         accent: "success" as const,
         badge: "required" as const,
-        content: <CharacterSetupPanel onOpenStagePreview={() => setPreviewOpen(true)} />,
+        content: <CharacterSetupPanel />,
         icon: <Gamepad2 aria-hidden size={18} />,
         id: "characters",
         status: charactersReady ? ("complete" as const) : ("pending" as const),
@@ -254,7 +244,6 @@ export function OnboardingPage() {
             installedPluginCount={installedRecommendedCount}
             llmSummary={llmSummary}
             onJumpToStep={setActiveStep}
-            onOpenStagePreview={() => setPreviewOpen(true)}
           />
         ),
         icon: <CheckCircle2 aria-hidden size={18} />,
@@ -331,14 +320,6 @@ export function OnboardingPage() {
         onConfirm={() => resolveConfirm(true)}
         open={confirmOpen}
         title={t("common.confirm")}
-      />
-      <StarterStagePreviewModal
-        onClose={() => setPreviewOpen(false)}
-        onConfigureApi={() => {
-          setPreviewOpen(false);
-          setActiveStep("api");
-        }}
-        open={previewOpen}
       />
     </>
   );
