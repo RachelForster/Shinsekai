@@ -138,9 +138,13 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const stageSprites = useMemo(
     () =>
       spriteSlotCount < CHAT_STAGE_SPRITE_SLOT_COUNT
-        ? limitChatStageSpritesToSlots(viewModel.sprites, spriteSlotCount, viewModel.dialogCharacterName)
+        ? limitChatStageSpritesToSlots(
+            viewModel.sprites,
+            spriteSlotCount,
+            viewModel.thinkingCharacterName ?? viewModel.dialogCharacterName,
+          )
         : viewModel.sprites,
-    [spriteSlotCount, viewModel.dialogCharacterName, viewModel.sprites],
+    [spriteSlotCount, viewModel.dialogCharacterName, viewModel.sprites, viewModel.thinkingCharacterName],
   );
   const {
     handleLayerError,

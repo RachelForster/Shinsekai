@@ -229,6 +229,16 @@ def sample_user_input():
     return make_user_input()
 
 
+@pytest.fixture(autouse=True)
+def _ensure_sdk_logging_listener_stopped():
+    """Stop any leaked sdk.logging QueueListener before pytest captures subsequent tests."""
+    yield
+    from sdk.logging import configure as _logging_configure
+
+    if _logging_configure._listener is not None:
+        _logging_configure.shutdown_logging()
+
+
 # =========================================================================
 # AppRuntime fixture — for tests that need the global singleton
 # =========================================================================

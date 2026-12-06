@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,13 +15,14 @@ import {
 } from "../../../features/chat-stage/state/sprites";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import type { RuntimeTarget } from "../../../shared/platform/runtimeTarget";
-import type { ChatSnapshot } from "../../../shared/platform/types";
+import type { ChatCommand, ChatSnapshot } from "../../../shared/platform/types";
 import { ToastProvider } from "../../../shared/ui";
 
 const repoMocks = vi.hoisted(() => ({
   getChatHistory: vi.fn(),
   getChatSnapshot: vi.fn(),
   getChatTheme: vi.fn(),
+  sendChatCommand: vi.fn(),
   subscribeChatEvents: vi.fn(),
 }));
 
@@ -36,7 +37,7 @@ vi.mock("../../../entities/chat/repository", () => ({
   getChatReplay: () => new Promise(() => {}),
   getChatSnapshot: () => repoMocks.getChatSnapshot(),
   getChatTheme: () => repoMocks.getChatTheme(),
-  sendChatCommand: vi.fn().mockResolvedValue({}),
+  sendChatCommand: (command: ChatCommand) => repoMocks.sendChatCommand(command),
   subscribeChatEvents: (listener: () => void) => repoMocks.subscribeChatEvents(listener),
   uploadChatAttachments: vi.fn().mockResolvedValue({ attachments: [] }),
 }));
@@ -122,6 +123,7 @@ describe("mobile stage single sprite slot", () => {
     repoMocks.getChatSnapshot.mockResolvedValue(makeSnapshot());
     repoMocks.getChatHistory.mockResolvedValue([]);
     repoMocks.getChatTheme.mockResolvedValue({});
+    repoMocks.sendChatCommand.mockResolvedValue({});
     repoMocks.subscribeChatEvents.mockReturnValue(vi.fn());
   });
 
@@ -230,5 +232,39 @@ describe("mobile stage single sprite slot", () => {
     await waitFor(() => expect(stage.dataset.spriteSlots).toBe("1"));
     expect(stage.dataset.mobileStage).toBe("true");
     expect(document.querySelectorAll(".sprite-layer__figure")).toHaveLength(1);
+  });
+
+  it("retains the thinking character in the single mobile slot during optimistic submission", async () => {
+    setWindowSize(390, 844);
+    repoMocks.getChatSnapshot.mockResolvedValue(
+      makeSnapshot({
+        turnOptions: { batchEnabled: false, batchIdleSeconds: 5, interruptEnabled: false },
+      }),
+    );
+    repoMocks.sendChatCommand.mockImplementation(() => new Promise(() => {}));
+    renderStage();
+
+    const stage = await waitFor(() => document.querySelector<HTMLElement>(".chat-stage")!);
+    await waitFor(() => expect(stage.dataset.spriteSlots).toBe("1"));
+
+    const input = await screen.findByRole("textbox");
+    fireEvent.change(input, { target: { value: "Hi Mio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(repoMocks.sendChatCommand).toHaveBeenCalledWith({
+        payload: "Hi Mio",
+        type: "send-message",
+      }),
+    );
+    expect(await screen.findByText("Hi Mio")).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
+
+    const mobileFigures = document.querySelectorAll<HTMLElement>(".sprite-layer__figure");
+    expect(mobileFigures).toHaveLength(1);
+    expect(mobileFigures[0]?.dataset.slot).toBe("0");
+    expect(mobileFigures[0]?.dataset.axisCenter).toBe("50");
+    expect(mobileFigures[0]?.querySelector("img")).toHaveAttribute("alt", "Mio");
+    expect(document.querySelector('img[alt="Aoi"]')).toBeNull();
   });
 });

@@ -19,7 +19,7 @@ from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.static import _schedule_browser_open
 from frontend_bridge_core.transport.agent_http_tools import build_bridge_http_tools
 from frontend_bridge_core.transport.mobile_access import MobileAccessTransport
-from sdk.logging import configure_logging, get_logger
+from sdk.logging import configure_logging, get_logger, shutdown_logging
 
 from .lifecycle import (
     install_bridge_signal_handlers,
@@ -151,3 +151,5 @@ def run(
             server.server_close()
         shutdown_app("server exit")
         set_bridge_state(None)
+        with contextlib.suppress(Exception):
+            shutdown_logging()
