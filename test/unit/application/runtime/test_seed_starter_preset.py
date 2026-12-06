@@ -1,59 +1,51 @@
-"""Unit tests for first-run seeding of Hoshina & Starlight Observatory starter presets."""
+"""Unit tests for one-time starter .char / .bg package seeding."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from application.characters.validation import validate_character_payload
 from application.characters.voice.pipeline.wav_acoustics import analyze_wav_acoustics
 from application.runtime.seed_starter_preset import (
     STARTER_BACKGROUND_ID,
-    STARTER_BG_FILENAME,
+    STARTER_BACKGROUND_NAME,
+    STARTER_BACKGROUND_PREFIX,
+    STARTER_BG_PACKAGE_FILENAME,
     STARTER_CHARACTER_ID,
-    STARTER_REF_AUDIO_FILENAME,
+    STARTER_CHARACTER_NAME,
+    STARTER_CHARACTER_PREFIX,
+    STARTER_CHAR_PACKAGE_FILENAME,
     STARTER_REF_AUDIO_PROMPT_LANG,
     STARTER_REF_AUDIO_PROMPT_TEXT,
-    STARTER_SPRITE_FILENAMES,
     seed_starter_presets_once,
 )
 from application.runtime.stores import build_app_stores
 from config.models import Background, Character, SELF_PERSONA_ID, Sprite, is_self_persona
 
 
-def _populate_starter_assets(asset_root: Path) -> Path:
-    starter_dir = asset_root / "assets" / "starter" / "hoshina"
-    starter_dir.mkdir(parents=True, exist_ok=True)
-    for filename in STARTER_SPRITE_FILENAMES:
-        (starter_dir / filename).write_bytes(f"sprite:{filename}".encode("utf-8"))
-    (starter_dir / STARTER_BG_FILENAME).write_bytes(b"bg:observatory")
-    (starter_dir / STARTER_REF_AUDIO_FILENAME).write_bytes(b"wav:hoshina_ref")
-    return asset_root
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[4]
 
 
-@pytest.mark.parametrize(
-    ("locale", "expected_char_name", "expected_bg_name"),
-    [
-        ("zh_CN", "星奈", "星海观测台"),
-        ("en", "Hoshina", "Starlight Observatory"),
-        ("ja", "星奈", "星海観測台"),
-    ],
-)
-def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_items(
+def _resolve_sprite_file(project_root: Path, raw_path: str) -> Path:
+    candidate = Path(raw_path)
+    return candidate if candidate.is_absolute() else project_root / candidate
+
+
+def test_seed_starter_presets_imports_packages_on_empty_catalog_and_never_revives_deleted_items(
     tmp_path: Path,
-    locale: str,
-    expected_char_name: str,
-    expected_bg_name: str,
 ) -> None:
-    asset_root = _populate_starter_assets(tmp_path / "bundled")
+    repo_root = _repo_root()
+    package_dir = repo_root / "assets" / "starter" / "hoshina"
+    assert (package_dir / STARTER_CHAR_PACKAGE_FILENAME).is_file()
+    assert (package_dir / STARTER_BG_PACKAGE_FILENAME).is_file()
+
     project_root = tmp_path / "project"
     stores = build_app_stores(project_root, bind_globals=False)
     try:
         result = seed_starter_presets_once(
             stores,
-            source_roots=(asset_root,),
-            ui_language=locale,
+            source_roots=(repo_root,),
         )
 
         assert result.seeded is True
@@ -66,41 +58,43 @@ def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_item
         assert any(c.id == SELF_PERSONA_ID for c in chars)
         ai_chars = [c for c in chars if not is_self_persona(c)]
         assert len(ai_chars) == 1
+
         starter_char = ai_chars[0]
         assert starter_char.id == STARTER_CHARACTER_ID
-        assert starter_char.name == expected_char_name
-        assert len(starter_char.sprites) == len(STARTER_SPRITE_FILENAMES)
-        for filename in STARTER_SPRITE_FILENAMES:
-            dst = stores.layout.media_dir("sprite", "starter_hoshina") / filename
-            assert dst.is_file()
-            assert dst.read_bytes() == f"sprite:{filename}".encode("utf-8")
+        assert starter_char.name == STARTER_CHARACTER_NAME
+        assert starter_char.sprite_prefix == STARTER_CHARACTER_PREFIX
+        assert len(starter_char.sprites) == 10
+        for sprite in starter_char.sprites:
+            assert _resolve_sprite_file(project_root, sprite.path).is_file()
 
-        ref_dst = stores.layout.media_dir("speech", "starter_hoshina") / STARTER_REF_AUDIO_FILENAME
-        assert ref_dst.is_file()
-        assert ref_dst.read_bytes() == b"wav:hoshina_ref"
-        assert starter_char.refer_audio_path == ref_dst.resolve().as_posix()
         assert starter_char.prompt_text == STARTER_REF_AUDIO_PROMPT_TEXT
         assert starter_char.prompt_lang == STARTER_REF_AUDIO_PROMPT_LANG
+        ref_path = _resolve_sprite_file(project_root, starter_char.refer_audio_path or "")
+        assert ref_path.is_file()
+        acoustics = analyze_wav_acoustics(ref_path)
+        assert acoustics is not None
+        assert acoustics.sample_rate == 32000
+        assert 3.0 <= acoustics.duration_seconds <= 10.0
+        assert acoustics.clip_ratio == 0.0
+        assert acoustics.edge_rms_dbfs < -50.0
+        validate_character_payload(starter_char.model_dump())
 
         bgs = stores.backgrounds.list_all()
         assert len(bgs) == 1
-        assert bgs[0].id == STARTER_BACKGROUND_ID
-        assert bgs[0].name == expected_bg_name
-        bg_dst = (
-            stores.layout.media_dir("backgrounds", "starter_observatory")
-            / STARTER_BG_FILENAME
-        )
-        assert bg_dst.is_file()
-        assert bg_dst.read_bytes() == b"bg:observatory"
+        starter_bg = bgs[0]
+        assert starter_bg.id == STARTER_BACKGROUND_ID
+        assert starter_bg.name == STARTER_BACKGROUND_NAME
+        assert starter_bg.sprite_prefix == STARTER_BACKGROUND_PREFIX
+        assert len(starter_bg.sprites) == 1
+        assert _resolve_sprite_file(project_root, starter_bg.sprites[0].path).is_file()
 
-        # Simulate user deleting both seeded items; rerun must NOT revive them
+        # Deleting seeded items must persist deletion across restarts
         stores.characters.delete(STARTER_CHARACTER_ID)
         stores.backgrounds.delete(STARTER_BACKGROUND_ID)
 
         second = seed_starter_presets_once(
             stores,
-            source_roots=(asset_root,),
-            ui_language=locale,
+            source_roots=(repo_root,),
         )
         assert second.seeded is False
         assert second.reason == "already_seeded"
@@ -113,8 +107,8 @@ def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_item
 def test_seed_starter_presets_seeds_once_for_existing_user_catalog_without_reviving_after_delete(
     tmp_path: Path,
 ) -> None:
-    asset_root = _populate_starter_assets(tmp_path / "bundled")
-    project_root = tmp_path / "project"
+    repo_root = _repo_root()
+    project_root = tmp_path / "project_existing"
     stores = build_app_stores(project_root, bind_globals=False)
     try:
         custom = Character(
@@ -137,8 +131,7 @@ def test_seed_starter_presets_seeds_once_for_existing_user_catalog_without_reviv
 
         result = seed_starter_presets_once(
             stores,
-            source_roots=(asset_root,),
-            ui_language="zh_CN",
+            source_roots=(repo_root,),
         )
         assert result.seeded is True
         assert result.reason == "seeded"
@@ -150,18 +143,12 @@ def test_seed_starter_presets_seeds_once_for_existing_user_catalog_without_reviv
         assert ai_ids == {"existing_char", STARTER_CHARACTER_ID}
         bg_ids = {b.id for b in stores.backgrounds.list_all()}
         assert bg_ids == {"bg_1", STARTER_BACKGROUND_ID}
-        seeded_char = stores.characters.get(STARTER_CHARACTER_ID)
-        assert seeded_char is not None
-        assert len(seeded_char.sprites) == len(STARTER_SPRITE_FILENAMES)
-        assert seeded_char.prompt_lang == STARTER_REF_AUDIO_PROMPT_LANG
 
-        # Deleting seeded starter items must leave custom items intact and never revive starters
         stores.characters.delete(STARTER_CHARACTER_ID)
         stores.backgrounds.delete(STARTER_BACKGROUND_ID)
         second = seed_starter_presets_once(
             stores,
-            source_roots=(asset_root,),
-            ui_language="zh_CN",
+            source_roots=(repo_root,),
         )
         assert second.seeded is False
         assert second.reason == "already_seeded"
@@ -176,13 +163,13 @@ def test_seed_starter_presets_seeds_once_for_existing_user_catalog_without_reviv
 def test_seed_starter_presets_skips_colliding_names_or_prefixes_without_overwriting(
     tmp_path: Path,
 ) -> None:
-    asset_root = _populate_starter_assets(tmp_path / "bundled")
-    project_root_partial = tmp_path / "project_partial"
-    stores_partial = build_app_stores(project_root_partial, bind_globals=False)
+    repo_root = _repo_root()
+    project_partial = tmp_path / "project_partial"
+    stores_partial = build_app_stores(project_partial, bind_globals=False)
     try:
         user_hoshina = Character(
             id="user_hoshina_id",
-            name="hoshina",  # case-insensitive name collision in en locale
+            name="hoshina",
             color="#112233",
             sprite_prefix="user_hoshina_custom",
             sprites=[Sprite(path="data/sprite/user_hoshina_custom/01.png")],
@@ -191,53 +178,53 @@ def test_seed_starter_presets_skips_colliding_names_or_prefixes_without_overwrit
 
         partial_result = seed_starter_presets_once(
             stores_partial,
-            source_roots=(asset_root,),
-            ui_language="en",
+            source_roots=(repo_root,),
         )
         assert partial_result.seeded is True
         assert partial_result.reason == "seeded"
         assert partial_result.character_id == ""
         assert partial_result.background_id == STARTER_BACKGROUND_ID
         assert stores_partial.ui_state.get().starter_preset_seeded is True
+
         kept_char = stores_partial.characters.get("user_hoshina_id")
         assert kept_char is not None and kept_char.color == "#112233"
         assert stores_partial.characters.get(STARTER_CHARACTER_ID) is None
+        assert len([c for c in stores_partial.characters.list_all() if not is_self_persona(c)]) == 1
         seeded_bg = stores_partial.backgrounds.get(STARTER_BACKGROUND_ID)
-        assert seeded_bg is not None and seeded_bg.name == "Starlight Observatory"
+        assert seeded_bg is not None and seeded_bg.name == STARTER_BACKGROUND_NAME
     finally:
         stores_partial.hub.close_all()
 
-    project_root_both = tmp_path / "project_both"
-    stores_both = build_app_stores(project_root_both, bind_globals=False)
+    project_both = tmp_path / "project_both"
+    stores_both = build_app_stores(project_both, bind_globals=False)
     try:
         stores_both.characters.put(
-            "custom_zh_char",
+            "custom_char",
             Character(
-                id="custom_zh_char",
-                name="星奈",
+                id="custom_char",
+                name=STARTER_CHARACTER_NAME,
                 color="#445566",
-                sprite_prefix="custom_zh_prefix",
-                sprites=[Sprite(path="data/sprite/custom_zh_prefix/01.png")],
+                sprite_prefix="custom_prefix",
+                sprites=[Sprite(path="data/sprite/custom_prefix/01.png")],
             ),
         )
         stores_both.backgrounds.put(
-            "custom_zh_bg",
+            "custom_bg",
             Background(
-                id="custom_zh_bg",
-                name="星海观测台",
-                sprite_prefix="custom_zh_bg_prefix",
-                sprites=[Sprite(path="data/backgrounds/custom_zh_bg_prefix/01.png")],
+                id="custom_bg",
+                name=STARTER_BACKGROUND_NAME,
+                sprite_prefix="custom_bg_prefix",
+                sprites=[Sprite(path="data/backgrounds/custom_bg_prefix/01.png")],
             ),
         )
         both_result = seed_starter_presets_once(
             stores_both,
-            source_roots=(asset_root,),
-            ui_language="zh_CN",
+            source_roots=(repo_root,),
         )
         assert both_result.seeded is False
         assert both_result.reason == "already_present"
         assert stores_both.ui_state.get().starter_preset_seeded is True
-        kept = stores_both.characters.get("custom_zh_char")
+        kept = stores_both.characters.get("custom_char")
         assert kept is not None and kept.color == "#445566"
     finally:
         stores_both.hub.close_all()
@@ -254,46 +241,11 @@ def test_seed_starter_presets_returns_assets_missing_without_partial_writes(
         result = seed_starter_presets_once(
             stores,
             source_roots=(empty_asset_root,),
-            ui_language="zh_CN",
         )
         assert result.seeded is False
         assert result.reason == "assets_missing"
         assert stores.ui_state.get().starter_preset_seeded is False
         assert [c for c in stores.characters.list_all() if not is_self_persona(c)] == []
         assert list(stores.backgrounds.list_all()) == []
-    finally:
-        stores.hub.close_all()
-
-
-def test_bundled_starter_hoshina_ref_audio_passes_validation_and_acoustics(
-    tmp_path: Path,
-) -> None:
-    repo_root = Path(__file__).resolve().parents[4]
-    bundled_ref = (
-        repo_root / "assets" / "starter" / "hoshina" / STARTER_REF_AUDIO_FILENAME
-    )
-    assert bundled_ref.is_file()
-
-    acoustics = analyze_wav_acoustics(bundled_ref)
-    assert acoustics is not None
-    assert acoustics.sample_rate == 32000
-    assert 3.0 <= acoustics.duration_seconds <= 10.0
-    assert acoustics.clip_ratio == 0.0
-    assert acoustics.edge_rms_dbfs < -50.0
-
-    project_root = tmp_path / "project_real"
-    stores = build_app_stores(project_root, bind_globals=False)
-    try:
-        result = seed_starter_presets_once(
-            stores,
-            source_roots=(repo_root,),
-            ui_language="zh_CN",
-        )
-        assert result.seeded is True
-        seeded = stores.characters.get(STARTER_CHARACTER_ID)
-        assert seeded is not None
-        assert seeded.prompt_text == STARTER_REF_AUDIO_PROMPT_TEXT
-        assert seeded.prompt_lang == STARTER_REF_AUDIO_PROMPT_LANG
-        validate_character_payload(seeded.model_dump())
     finally:
         stores.hub.close_all()

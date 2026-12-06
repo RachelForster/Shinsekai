@@ -2,66 +2,26 @@ import type { Character } from "../../slices/characterTypes";
 import type { ChatStat } from "../../slices/chatTypes";
 import type { Background } from "../../slices/workspaceTypes";
 import { isVfsPath } from "../storage/vfsBlobRegistry";
+import { importBgPackage } from "./bgPackageImport";
 import { importCharPackage } from "./charPackageCodec";
 
-// Bundled via Vite static URL imports so paths resolve cleanly under relative subpaths (e.g. /toy/<slug>/)
-export const BUNDLED_HOSHINA_SPRITES = [
-  {
-    key: "hoshina_01_greeting",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_01_greeting.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_02_happy",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_02_happy.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_03_shy",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_03_shy.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_04_curious",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_04_curious.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_05_thoughtful",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_05_thoughtful.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_06_surprised",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_06_surprised.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_07_gentle",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_07_gentle.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_08_wink",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_08_wink.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_09_pout",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_09_pout.webp", import.meta.url).href,
-  },
-  {
-    key: "hoshina_10_serious",
-    url: new URL("../../../../../../assets/starter/hoshina/hoshina_10_serious.webp", import.meta.url).href,
-  },
-] as const;
-
-export const BUNDLED_STARTER_SPRITE_URL = BUNDLED_HOSHINA_SPRITES[0].url;
-
-export const BUNDLED_STARTER_BG_URL = new URL(
-  "../../../../../../assets/starter/hoshina/observatory_bg.webp",
+export const BUNDLED_STARTER_CHAR_PACKAGE_URL = new URL(
+  "../../../../../../assets/starter/hoshina/hoshina.char",
   import.meta.url,
 ).href;
 
-export const BUNDLED_STARTER_REF_AUDIO_URL = new URL(
-  "../../../../../../assets/starter/hoshina/hoshina_ref.wav",
+export const BUNDLED_STARTER_BG_PACKAGE_URL = new URL(
+  "../../../../../../assets/starter/hoshina/observatory.bg",
   import.meta.url,
 ).href;
+
+export const BUNDLED_STARTER_SPRITE_URL = new URL(
+  "../../../../../../assets/starter/hoshina/hoshina_01_greeting.webp",
+  import.meta.url,
+).href;
+
 export const STARTER_REF_AUDIO_PROMPT_TEXT = "大家好，欢迎来到新世界程序。希望大家在这里玩得开心哦。";
 export const STARTER_REF_AUDIO_PROMPT_LANG = "zh";
-
 export const STARTER_HOSHINA_PORTRAIT_CROP = { x: 0.5, y: 0.27, zoom: 1.65 } as const;
 
 const bundledPresetCharUrls = import.meta.glob<string>("../../../../../presets/*.char", {
@@ -70,8 +30,21 @@ const bundledPresetCharUrls = import.meta.glob<string>("../../../../../presets/*
   query: "?url",
 });
 
-export const STARTER_CHARACTER_NAME = "星奈";
-export const STARTER_BACKGROUND_NAME = "星海观测台";
+export const STARTER_CHARACTER_NAME = "Hoshina";
+export const STARTER_BACKGROUND_NAME = "Starlight Observatory";
+
+const STARTER_EMOTION_TAGS = [
+  "Sprite 1: Warm welcoming smile, raising her right hand in a gentle wave",
+  "Sprite 2: Bright joyful laugh, eyes curved happily with cheerful energy",
+  "Sprite 3: Shy blush, glancing slightly aside with a soft bashful smile",
+  "Sprite 4: Curious listening, sparkling eyes full of attentive anticipation",
+  "Sprite 5: Thoughtful pause, resting a finger near her chin in quiet reflection",
+  "Sprite 6: Surprised widen, eyes opened wide in pleasant astonishment",
+  "Sprite 7: Gentle comfort, hands lightly clasped while listening warmly",
+  "Sprite 8: Playful wink, lively and confident mischievous smile",
+  "Sprite 9: Mild pout, puffed cheeks in affectionate mock protest",
+  "Sprite 10: Earnest explanation, index finger raised while guiding carefully",
+].join("\n");
 
 export function resolveBundledStarterAssetUrl(rawPath: string): string | null {
   if (!rawPath) return null;
@@ -83,23 +56,11 @@ export function resolveBundledStarterAssetUrl(rawPath: string): string | null {
   const fileName = clean.split(/[?#]/)[0].split("/").pop() ?? "";
   if (!fileName) return null;
 
-  if (/^present_example(?:-[a-z0-9_-]{6,16})?\.[a-z]+$/i.test(fileName)) {
-    return BUNDLED_STARTER_SPRITE_URL;
-  }
   if (
-    (!/banner|icon/i.test(fileName) && /^shinsekai(?:-[a-z0-9_-]{6,12})?\.png$/i.test(fileName)) ||
-    /^observatory_bg(?:-[a-z0-9_-]{6,12})?\.[a-z]+$/i.test(fileName)
+    /^present_example(?:-[a-z0-9_-]{6,16})?\.[a-z]+$/i.test(fileName) ||
+    /^hoshina_01_greeting(?:-[a-z0-9_-]{6,12})?\.(?:webp|png|jpe?g)$/i.test(fileName)
   ) {
-    return BUNDLED_STARTER_BG_URL;
-  }
-  if (/^hoshina_ref(?:-[a-z0-9_-]{6,12})?\.wav$/i.test(fileName)) {
-    return BUNDLED_STARTER_REF_AUDIO_URL;
-  }
-  for (const item of BUNDLED_HOSHINA_SPRITES) {
-    const pattern = new RegExp(`^${item.key}(?:-[a-z0-9_-]{6,12})?\\.(?:webp|png|jpe?g)$`, "i");
-    if (pattern.test(fileName)) {
-      return item.url;
-    }
+    return BUNDLED_STARTER_SPRITE_URL;
   }
   return null;
 }
@@ -112,39 +73,31 @@ export function createStarterCharacter(): Character {
     avatar_type: "static",
     avatars: {},
     portrait_crop: { ...STARTER_HOSHINA_PORTRAIT_CROP },
-    sprites: BUNDLED_HOSHINA_SPRITES.map((item) => ({
-      path: item.url,
-      group: "常服",
-      portrait_crop: { ...STARTER_HOSHINA_PORTRAIT_CROP },
-    })),
-    sprite_groups: ["常服"],
-    default_sprite_group: "常服",
+    sprites: [
+      {
+        path: BUNDLED_STARTER_SPRITE_URL,
+        group: "Casual",
+        portrait_crop: { ...STARTER_HOSHINA_PORTRAIT_CROP },
+      },
+    ],
+    sprite_groups: ["Casual"],
+    default_sprite_group: "Casual",
     fallback_to_default_group: true,
     sprite_scale: 1,
-    emotion_tags: [
-      "立绘 1：微笑问候，轻抬右手挥手打招呼",
-      "立绘 2：开心欢笑，眉眼弯弯元气喜悦",
-      "立绘 3：害羞脸红，眼神微偏含蓄浅笑",
-      "立绘 4：好奇倾听，眼睛发亮专注期待",
-      "立绘 5：若有所思，轻点下巴安静思索",
-      "立绘 6：惊讶睁眼，意外惊喜睁大双眸",
-      "立绘 7：温柔安慰，双手轻合暖心倾听",
-      "立绘 8：得意眨眼，俏皮灵动自信微笑",
-      "立绘 9：小委屈鼓脸，脸颊微鼓撒娇嘟嘴",
-      "立绘 10：认真讲解，竖起食指专注引导说明",
-    ].join("\n"),
-    character_brief: "新世界观测站的引导员，性格温柔灵动，善于倾听旅人的故事。",
+    emotion_tags: STARTER_EMOTION_TAGS,
+    character_brief:
+      "Guide of the Shinsekai Observatory—warm, observant, and eager to listen to every traveler's story.",
     character_setting: [
-      "姓名：星奈",
-      "身份：新世界观测站的向导少女，负责迎接刚抵达此地的旅人，并帮忙校准「星海之声（AI 与语音）」。",
-      "外貌特征：粉色及腰长发扎着左右双半丸子头，丸子头下方各垂一条带小金星发圈的细编发，点缀金色星星发饰，右手腕戴着金色双链星星手环，身穿纯白蝴蝶结领薄纱连衣裙。",
-      "性格：温柔、细致又带有一点小调皮，喜欢收集旅人在不同世界见过的风景与记忆。",
-      "说话风格：轻快自然，富有互动感；会在合适时机给出贴心的舞台演出与选项互动。",
+      "Name: Hoshina",
+      "Role: Attendant guide at the Shinsekai Observatory, welcoming newly arrived travelers and helping tune voices and stage settings.",
+      "Appearance: Waist-length pastel pink hair styled in twin half-buns with slender braids, golden star hairclips, a double-chain star bracelet on her right wrist, and a sheer white bow-collar dress.",
+      "Personality: Gentle, attentive, and lightly playful; loves collecting memories and scenery from the worlds travelers have visited.",
+      "Speaking style: Light, natural, and interactive, cueing thoughtful stage expressions and story choices at fitting moments.",
     ].join("\n"),
     relation_graph: { nodes: [{ key: STARTER_CHARACTER_NAME }], edges: [] },
     gpt_model_path: "",
     sovits_model_path: "",
-    refer_audio_path: BUNDLED_STARTER_REF_AUDIO_URL,
+    refer_audio_path: "",
     prompt_text: STARTER_REF_AUDIO_PROMPT_TEXT,
     prompt_lang: STARTER_REF_AUDIO_PROMPT_LANG,
     speech_speed: 1,
@@ -157,8 +110,9 @@ export function createStarterBackground(): Background {
   return {
     name: STARTER_BACKGROUND_NAME,
     sprite_prefix: "starter_observatory",
-    sprites: [{ path: BUNDLED_STARTER_BG_URL }],
-    bg_tags: "场景 1：新世界星海观测台，玻璃穹顶下的璀璨星河与星盘露台\n",
+    sprites: [],
+    bg_tags:
+      "Scene 1: Shinsekai Starlight Observatory, glass dome overlooking a luminous starry sky and astrolabe terrace\n",
     bgm_list: [],
     bgm_tags: "",
   };
@@ -167,121 +121,116 @@ export function createStarterBackground(): Background {
 export function upgradeStarterPresetsInPlace(characters: Character[], backgrounds: Background[]): boolean {
   let mutated = false;
   const starterChar = createStarterCharacter();
-  const starterBg = createStarterBackground();
 
   const hoshina = characters.find((c) => c.sprite_prefix === "starter_hoshina");
   if (hoshina) {
-    const baseCount = starterChar.sprites.length;
-    const spritesMismatch =
-      hoshina.sprites.length < baseCount ||
-      starterChar.sprites.some((target, idx) => {
-        const current = hoshina.sprites[idx];
-        return !current || (!isVfsPath(current.path) && current.path !== target.path);
-      });
-    const needsUpgrade = spritesMismatch || hoshina.color === "#7dd3fc";
-
-    if (needsUpgrade) {
-      const previousSprites = hoshina.sprites ?? [];
-      const upgradedBase = starterChar.sprites.map((target, idx) => {
-        const prev = previousSprites[idx];
-        return {
-          ...target,
-          ...(prev && isVfsPath(prev.path) ? { path: prev.path } : {}),
-          ...(prev?.group !== undefined ? { group: prev.group } : {}),
-          ...(prev?.voice_path ? { voice_path: prev.voice_path } : {}),
-          ...(prev?.voice_text ? { voice_text: prev.voice_text } : {}),
-          ...(prev?.voice_type ? { voice_type: prev.voice_type } : {}),
-        };
-      });
-      const customAppended = previousSprites.slice(baseCount);
-      hoshina.sprites = [...upgradedBase, ...customAppended];
-      const existingExtraTags = (hoshina.emotion_tags || "").split(/\r?\n/).filter(Boolean).slice(baseCount);
-      const baseTagLines = starterChar.emotion_tags.split(/\r?\n/).filter(Boolean);
-      hoshina.emotion_tags = existingExtraTags.length
-        ? [...baseTagLines, ...existingExtraTags].join("\n")
-        : starterChar.emotion_tags;
+    const previousSprites = hoshina.sprites ?? [];
+    const needsFallbackRepair =
+      !previousSprites.length ||
+      previousSprites.some((sp) => !sp.path || (!isVfsPath(sp.path) && sp.path !== BUNDLED_STARTER_SPRITE_URL));
+    if (needsFallbackRepair || hoshina.color === "#7dd3fc") {
+      if (needsFallbackRepair) {
+        hoshina.sprites = previousSprites.length
+          ? previousSprites.map((prev) => ({
+              ...prev,
+              path: isVfsPath(prev.path) ? prev.path : BUNDLED_STARTER_SPRITE_URL,
+              group: prev.group || "Casual",
+              portrait_crop: prev.portrait_crop ?? { ...STARTER_HOSHINA_PORTRAIT_CROP },
+            }))
+          : starterChar.sprites.map((sp) => ({ ...sp }));
+      }
       hoshina.color = starterChar.color;
-      hoshina.portrait_crop = { ...STARTER_HOSHINA_PORTRAIT_CROP };
-      hoshina.character_setting = starterChar.character_setting;
-      if (!hoshina.sprite_groups?.length) {
-        hoshina.sprite_groups = [...(starterChar.sprite_groups ?? [])];
-      }
-      if (!hoshina.default_sprite_group) {
-        hoshina.default_sprite_group = starterChar.default_sprite_group;
-      }
+      hoshina.portrait_crop = hoshina.portrait_crop ?? { ...STARTER_HOSHINA_PORTRAIT_CROP };
       mutated = true;
     }
 
     const rawRef = hoshina.refer_audio_path?.trim() ?? "";
-    const isStaleBundledRef =
-      Boolean(rawRef) &&
-      !isVfsPath(rawRef) &&
-      resolveBundledStarterAssetUrl(rawRef) === BUNDLED_STARTER_REF_AUDIO_URL &&
-      rawRef !== BUNDLED_STARTER_REF_AUDIO_URL;
-    if (!rawRef || isStaleBundledRef) {
-      hoshina.refer_audio_path = BUNDLED_STARTER_REF_AUDIO_URL;
-      if (!hoshina.prompt_text?.trim()) {
-        hoshina.prompt_text = STARTER_REF_AUDIO_PROMPT_TEXT;
-      }
-      if (!hoshina.prompt_lang?.trim()) {
-        hoshina.prompt_lang = STARTER_REF_AUDIO_PROMPT_LANG;
-      }
+    if (rawRef && !isVfsPath(rawRef) && !/^(?:https?:|data:|blob:|\/|\.\/)/i.test(rawRef)) {
+      hoshina.refer_audio_path = "";
       mutated = true;
     }
   }
 
   const observatory = backgrounds.find((b) => b.sprite_prefix === "starter_observatory");
   if (!observatory) {
-    backgrounds.push(starterBg);
+    backgrounds.push(createStarterBackground());
     mutated = true;
-  } else {
-    const firstPath = observatory.sprites?.[0]?.path ?? "";
-    if (!isVfsPath(firstPath) && firstPath !== BUNDLED_STARTER_BG_URL) {
-      const extraSprites = (observatory.sprites ?? []).slice(1);
-      const extraBgTags = (observatory.bg_tags || "").split(/\r?\n/).filter(Boolean).slice(1);
-      observatory.sprites = [...starterBg.sprites.map((item) => ({ ...item })), ...extraSprites];
-      observatory.bg_tags = extraBgTags.length
-        ? `${starterBg.bg_tags.trimEnd()}\n${extraBgTags.join("\n")}\n`
-        : starterBg.bg_tags;
-      mutated = true;
-    }
   }
 
   return mutated;
 }
 
-export async function loadBundledPresets(existingCharacters: Character[]): Promise<{
+async function fetchArchiveBytes(url: string): Promise<Uint8Array | null> {
+  if (typeof fetch !== "function" || !url) {
+    return null;
+  }
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+export async function loadBundledPresets(
+  existingCharacters: Character[],
+  existingBackgrounds: Background[] = [],
+): Promise<{
   characters: Character[];
   backgrounds: Background[];
 }> {
   const characters: Character[] = [];
   const usedNames = new Set(existingCharacters.map((c) => c.name));
+  const usedPrefixes = new Set(existingCharacters.map((c) => c.sprite_prefix));
 
   for (const [, assetUrl] of Object.entries(bundledPresetCharUrls).sort(([a], [b]) => a.localeCompare(b))) {
-    if (typeof fetch === "undefined") break;
+    const bytes = await fetchArchiveBytes(assetUrl);
+    if (!bytes) continue;
     try {
-      const response = await fetch(assetUrl);
-      if (!response.ok) continue;
-      const bytes = new Uint8Array(await response.arrayBuffer());
       const imported = await importCharPackage(bytes, [...existingCharacters, ...characters]);
       for (const item of imported) {
         if (!usedNames.has(item.name)) {
           characters.push(item);
           usedNames.add(item.name);
+          usedPrefixes.add(item.sprite_prefix);
         }
       }
     } catch {
-      // Skip invalid optional build-time .char asset and fall back to starter character
+      // Skip invalid optional build-time .char asset
     }
   }
 
-  if (!characters.length && !usedNames.has(STARTER_CHARACTER_NAME)) {
-    characters.push(createStarterCharacter());
+  if (!characters.length && !usedNames.has(STARTER_CHARACTER_NAME) && !usedPrefixes.has("starter_hoshina")) {
+    const charBytes = await fetchArchiveBytes(BUNDLED_STARTER_CHAR_PACKAGE_URL);
+    if (charBytes) {
+      try {
+        const imported = await importCharPackage(charBytes, [...existingCharacters, ...characters]);
+        characters.push(...imported);
+      } catch {
+        characters.push(createStarterCharacter());
+      }
+    } else {
+      characters.push(createStarterCharacter());
+    }
+  }
+
+  let backgrounds: Background[] = [];
+  const bgBytes = await fetchArchiveBytes(BUNDLED_STARTER_BG_PACKAGE_URL);
+  if (bgBytes) {
+    try {
+      backgrounds = await importBgPackage(bgBytes, existingBackgrounds);
+    } catch {
+      backgrounds = [createStarterBackground()];
+    }
+  }
+  if (!backgrounds.length) {
+    backgrounds = [createStarterBackground()];
   }
 
   return {
     characters,
-    backgrounds: [createStarterBackground()],
+    backgrounds,
   };
 }
 

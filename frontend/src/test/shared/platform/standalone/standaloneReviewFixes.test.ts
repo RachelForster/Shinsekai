@@ -187,7 +187,7 @@ describe("standalone PR #435 review fixes", () => {
     expect(staged[0]).toMatch(/^vfs:\/\/uploads\//);
 
     const updated = await platform.characters.uploadSprites({
-      name: "星奈",
+      name: "Hoshina",
       paths: staged,
       emotionTags: "",
     });
@@ -199,7 +199,7 @@ describe("standalone PR #435 review fixes", () => {
 
     const reloadedPlatform = createStandalonePlatform({ target: "web" });
     const reloadedChars = await reloadedPlatform.characters.list();
-    const reloadedChar = reloadedChars.find((c) => c.name === "星奈")!;
+    const reloadedChar = reloadedChars.find((c) => c.name === "Hoshina")!;
     expect(reloadedChar.sprites.some((sp) => sp.path === lastSprite.path)).toBe(true);
   });
 
