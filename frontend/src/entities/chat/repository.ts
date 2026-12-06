@@ -50,7 +50,7 @@ export const deleteConversation = (id: string) => getPlatform().chat.deleteConve
 export async function getConversationSession(id: string): Promise<TemplateLaunchSession> {
   const payload = await prepareConversation(id);
   const options = { ...payload, ...payload.editorSession };
-  const outputFormat = payload.editorSession?.outputFormat || payload.outputFormat;
+  const outputFormat = payload.outputFormat || payload.editorSession?.outputFormat;
   return {
     maxDialogItems: options.maxDialogItems ?? 0,
     maxSpeechChars: options.maxSpeechChars ?? 0,

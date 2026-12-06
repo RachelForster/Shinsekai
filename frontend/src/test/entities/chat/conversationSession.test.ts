@@ -67,9 +67,18 @@ it("restores outputFormat from payload or editorSession and omits it for legacy 
     backgroundName: "Observatory",
     historyPath: "/saved",
     outputFormat: "json_v1",
+    editorSession: { outputFormat: "removed_plugin_fmt" },
+  });
+  expect((await getConversationSession("top-level-wins")).outputFormat).toBe("json_v1");
+
+  prepare.mockResolvedValueOnce({
+    characters: ["Alice"],
+    templateId: "",
+    backgroundName: "Observatory",
+    historyPath: "/saved",
     editorSession: { outputFormat: "xml_v1" },
   });
-  expect((await getConversationSession("editor-override")).outputFormat).toBe("xml_v1");
+  expect((await getConversationSession("editor-fallback")).outputFormat).toBe("xml_v1");
 
   prepare.mockResolvedValueOnce({
     characters: [],

@@ -270,6 +270,9 @@ export function useTemplateLaunchController({
   }, [state.launchReadyAfterRoleGeneration]);
 
   const handleLaunch = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
+    if (state.backgroundsPending || state.dialogFormatsPending) {
+      return;
+    }
     const selectedChars = overrides?.selectedCharacters ?? state.selectedCharacters;
     const countError = validateCharacterCount(selectedChars.length, state.setup.characterConstraints);
     if (countError) {

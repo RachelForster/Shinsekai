@@ -37,6 +37,7 @@ function buildMockCtx(overrides: Partial<TemplateEditorContext> = {}): TemplateE
     baseScenario: "Opening",
     behaviorConfig: {},
     behaviorId: "",
+    catalogsPending: false,
     characterByName: new Map([["Nanami", mockNanami]]),
     characterDialogError: "",
     characterDialogOpen: false,
