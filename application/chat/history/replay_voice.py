@@ -11,15 +11,12 @@ import shutil
 import tempfile
 from typing import Any
 
-from application.chat.dialog_media.voice_routing import (
-    build_voice_tone_tts_calls,
-    is_remote_gpt_sovits,
-    resolve_voice_references_by_tag,
+from application.chat.dialog_media.tts_plan import (
+    execute_tts_plan,
+    plan_character_tts,
 )
-from sdk.host.voice_tags import (
-    extract_leading_voice_tone_tag,
-    strip_voice_tone_tags,
-)
+from application.chat.dialog_media.voice_routing import is_remote_gpt_sovits
+from sdk.host.voice_tags import extract_leading_voice_tone_tag
 
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
 
@@ -121,27 +118,39 @@ def synthesize_replay_voice(
     character: Any,
     *,
     check_plan: Any,
+    tts_adapter_factory: Any = None,
+    tts_manager_factory: Any = None,
+    text_processor_factory: Any = None,
 ) -> Path | list[Path]:
-    """Synthesize replay speech audio, routing inline ``{tag}`` segments cleanly."""
-    from ai.llm.text_processor import TextProcessor
-    from ai.tts.model_session import tts_model_session
-    from ai.tts.tts_manager import TTSAdapterFactory, TTSManager
-    from ai.tts.voice_tags import strip_inline_voice_tags
+    """Synthesize replay speech audio using the shared TTS planning and execution pipeline."""
+    adapter_factory = tts_adapter_factory
+    manager_factory = tts_manager_factory
+    if adapter_factory is None or manager_factory is None:
+        from ai.tts.tts_manager import TTSAdapterFactory, TTSManager
+
+        adapter_factory = adapter_factory or TTSAdapterFactory
+        manager_factory = manager_factory or TTSManager
+
+    processor_cls = text_processor_factory
+    if processor_cls is None:
+        from ai.llm.text_processor import TextProcessor
+
+        processor_cls = TextProcessor
 
     settings = plan["settings"]
-    manager = TTSManager(
+    manager = manager_factory(
         audio_cache_dir=Path(state.project_root_dir) / "cache" / "audio",
         unique_cache_files=True,
     )
     adapter = None
     generated_paths: list[Path] = []
     try:
-        adapter = TTSAdapterFactory.create_adapter(
+        adapter = adapter_factory.create_adapter(
             settings["provider"], **settings["kwargs"]
         )
         manager.set_tts_adapter(adapter)
         adapter.wait_until_ready(timeout_seconds=30)
-        processor = TextProcessor(pronunciation_map={})
+        processor = processor_cls(pronunciation_map={})
         private = plan["private"][entry["key"]]
         source = str(private["speech"] or "")
 
@@ -154,103 +163,44 @@ def synthesize_replay_voice(
             )
 
         voice_instruct = str(private.get("voice_instruct") or "").strip()
-        extra_tts_kwargs = {"voice_instruct": voice_instruct} if voice_instruct else {}
-        default_ref = absolute(getattr(character, "refer_audio_path", ""))
-        default_prompt_text = getattr(character, "prompt_text", "")
-        default_prompt_lang = getattr(character, "prompt_lang", "")
-
-        voice_ref_by_tag = resolve_voice_references_by_tag(
-            character,
-            default_prompt_text=default_prompt_text,
-            default_prompt_lang=default_prompt_lang,
-            is_remote=is_remote_gpt_sovits(settings["provider"], settings.get("url", "")),
-            path_resolver=absolute,
+        plain_source = processor.html_to_plain_qt(source).strip()
+        recorded_message = private.get("message")
+        recorded_raw = (
+            str(recorded_message.get("text") or "")
+            if isinstance(recorded_message, dict)
+            else ""
         )
-        has_voice_refs = bool(getattr(character, "voice_references", None))
-
-        if has_voice_refs or voice_ref_by_tag:
-            plain_source = processor.html_to_plain_qt(source).strip()
-            recorded_message = private.get("message")
-            recorded_raw = (
-                str(recorded_message.get("text") or "")
-                if isinstance(recorded_message, dict)
-                else ""
-            )
-            fallback_tag = (
-                extract_leading_voice_tone_tag(recorded_raw)
-                if recorded_raw and recorded_raw != source
-                else None
-            )
-            calls = build_voice_tone_tts_calls(
-                plain_source,
-                voice_ref_by_tag=voice_ref_by_tag,
-                default_ref_audio=default_ref,
-                default_prompt_text=default_prompt_text,
-                default_prompt_lang=default_prompt_lang,
-                remove_parentheses=processor.remove_parentheses,
-                fallback_leading_tag=fallback_tag,
-            )
-            if not calls:
-                raise ValueError("此句只有动作描述，没有可合成的台词")
-
-            with tts_model_session(adapter, settings["url"]):
-                check_plan(plan["id"])
-                manager.switch_model(
-                    {
-                        "character_name": entry["speaker"],
-                        "gpt_model_path": absolute(character.gpt_model_path),
-                        "sovits_model_path": absolute(character.sovits_model_path),
-                    }
-                )
-                for idx, (seg_text, seg_ref, seg_prompt, seg_lang) in enumerate(calls):
-                    if idx > 0:
-                        check_plan(plan["id"])
-                    lang_probe = strip_inline_voice_tags(seg_text) or seg_text
-                    manager.set_language(processor.decide_language(lang_probe))
-                    path = manager.generate_tts(
-                        seg_text,
-                        ref_audio_path=seg_ref,
-                        prompt_text=seg_prompt,
-                        prompt_lang=seg_lang,
-                        character_name=entry["speaker"],
-                        speed_factor=character.speech_speed,
-                        **extra_tts_kwargs,
-                    )
-                    if not path or not Path(path).is_file():
-                        raise ValueError("语音生成失败，可重试或跳过本句语音")
-                    generated_paths.append(Path(path))
-            return generated_paths[0] if len(generated_paths) == 1 else generated_paths
-
-        speech = strip_voice_tone_tags(
-            processor.html_to_plain_qt(processor.remove_parentheses(source))
-        ).strip()
-        if not speech:
+        fallback_tag = (
+            extract_leading_voice_tone_tag(recorded_raw)
+            if recorded_raw and recorded_raw != source
+            else None
+        )
+        synthesis_plan = plan_character_tts(
+            character=character,
+            character_name=entry["speaker"],
+            speech_text=plain_source,
+            path_resolver=absolute,
+            is_remote=is_remote_gpt_sovits(settings["provider"], settings.get("url", "")),
+            voice_instruct=voice_instruct,
+            fallback_leading_tag=fallback_tag,
+            remove_parentheses=processor.remove_parentheses,
+        )
+        if not synthesis_plan.segments:
             raise ValueError("此句只有动作描述，没有可合成的台词")
-        # Read the saved line in its own language. Replay never asks a
-        # translation service to rewrite the historical dialogue.
-        lang_probe = strip_inline_voice_tags(speech) or speech
-        manager.set_language(processor.decide_language(lang_probe))
-        with tts_model_session(adapter, settings["url"]):
-            check_plan(plan["id"])
-            manager.switch_model(
-                {
-                    "character_name": entry["speaker"],
-                    "gpt_model_path": absolute(character.gpt_model_path),
-                    "sovits_model_path": absolute(character.sovits_model_path),
-                }
-            )
-            path = manager.generate_tts(
-                speech,
-                ref_audio_path=default_ref,
-                prompt_text=default_prompt_text,
-                prompt_lang=default_prompt_lang,
-                character_name=entry["speaker"],
-                speed_factor=character.speech_speed,
-                **extra_tts_kwargs,
-            )
-        if not path or not Path(path).is_file():
-            raise ValueError("语音生成失败，可重试或跳过本句语音")
-        return Path(path)
+
+        for path in execute_tts_plan(
+            synthesis_plan,
+            manager=manager,
+            endpoint=settings["url"],
+            decide_language=processor.decide_language,
+            before_switch=lambda: check_plan(plan["id"]),
+            before_segment=lambda idx, _seg: check_plan(plan["id"]) if idx > 0 else None,
+        ):
+            if not path or not Path(path).is_file():
+                raise ValueError("语音生成失败，可重试或跳过本句语音")
+            generated_paths.append(Path(path))
+
+        return generated_paths[0] if len(generated_paths) == 1 else generated_paths
     except BaseException:
         for partial in generated_paths:
             try:

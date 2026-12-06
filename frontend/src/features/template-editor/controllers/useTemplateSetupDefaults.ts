@@ -1,9 +1,18 @@
 import { useEffect, useRef } from "react";
 
 import type { TemplateSummary } from "../../../entities/template/repository";
+import { TRANSPARENT_BACKGROUND_NAME } from "../../../shared/constants";
 import type { InitialOutfitValue, PluginSetupDefaults, TemplateLaunchSession } from "../../../shared/platform/types";
 import { characterOutfitGroups, type SetupDraftPatch } from "../templateContext";
-import { buildTemplateLaunchSession, buildTemplateSummary, normalizeTemplateSummary } from "../templateFlow";
+import {
+  buildTemplateLaunchSession,
+  buildTemplateSummary,
+  DEFAULT_NEW_OUTPUT_FORMAT,
+  FALLBACK_DIALOG_FORMATS,
+  LEGACY_OUTPUT_FORMAT,
+  normalizeTemplateSummary,
+  resolveSupportedOutputFormat,
+} from "../templateFlow";
 import { composeScenarioWithPresets, resolveSelectedPresets, toAppliedPresets } from "../userPromptPresets";
 import type { TemplateSessionState } from "./useTemplateSessionState";
 
@@ -20,7 +29,6 @@ export function applySetupPatchToState(
   if (patch.templateId !== undefined) {
     const matched = state.templates.find((item) => item.id === patch.templateId);
     if (matched) {
-      state.restoredSessionBackgroundRef.current = null;
       state.setIsCreating(false);
       state.setSelectedId(matched.id);
       if (!markDraftActive) {
@@ -61,7 +69,10 @@ export function applySetupPatchToState(
   if (patch.memoryMode !== undefined) {
     state.setMemoryMode(patch.memoryMode);
   }
-  if (patch.background !== undefined && state.backgroundOptions.includes(patch.background)) {
+  if (
+    patch.background !== undefined &&
+    (!state.backgroundsLoaded || state.backgroundOptions.includes(patch.background))
+  ) {
     state.setSelectedBackground(patch.background);
   }
   if (patch.useCg !== undefined) {
@@ -232,8 +243,20 @@ export function resolveLaunchInputsWithOverrides(
       ? toAppliedPresets(resolvedPresets)
       : state.appliedPresetsSnapshot;
   const composedScenario = composeScenarioWithPresets(baseScenario, resolvedPresets);
-  const outputFormat =
+  const rawOutputFormat =
     overrides?.outputFormat ?? (matchedTemplate ? matchedTemplate.outputFormat : undefined) ?? state.outputFormat;
+  const outputFormatFallback =
+    state.sessionDraftActive || !state.selected ? DEFAULT_NEW_OUTPUT_FORMAT : LEGACY_OUTPUT_FORMAT;
+  const outputFormat = resolveSupportedOutputFormat(
+    rawOutputFormat,
+    state.dialogFormatsLoaded ? state.dialogFormats : FALLBACK_DIALOG_FORMATS,
+    outputFormatFallback,
+  );
+  const rawBackground = overrides?.background ?? state.selectedBackground;
+  const backgroundName =
+    state.backgroundsLoaded && state.backgroundOptions.includes(rawBackground)
+      ? rawBackground
+      : TRANSPARENT_BACKGROUND_NAME;
   const mediaSelectionMode =
     overrides?.mediaSelectionMode ??
     (matchedTemplate ? matchedTemplate.mediaSelectionMode : undefined) ??
@@ -274,7 +297,7 @@ export function resolveLaunchInputsWithOverrides(
   const session = buildTemplateLaunchSession({
     appliedPresets,
     autoOutfitSwitch: overrides?.autoOutfitSwitch ?? state.autoOutfitSwitch,
-    backgroundName: overrides?.background ?? state.selectedBackground,
+    backgroundName,
     baseScenario,
     behaviorConfig: overrides?.behaviorConfig ? { ...overrides.behaviorConfig } : state.behaviorConfig,
     behaviorId: state.behaviorId,

@@ -80,19 +80,9 @@ def verify_bridge_application_state(project_root: str | Path) -> None:
 
 def configure_bridge_builtin_adapters() -> None:
     """Register all built-in AI providers and avatar/dialog formats cleanly."""
-    from ai.asr.registry import configure_builtin_asr_adapters
-    from ai.llm.formats import configure_builtin_dialog_formats
-    from ai.llm.registry import configure_builtin_llm_adapters
-    from ai.t2i.registry import configure_builtin_t2i_adapters
-    from ai.tts.registry import configure_builtin_tts_adapters
-    from core.media.avatar.registry import configure_builtin_formats
+    from application.runtime.provider_bindings import configure_builtin_runtime_adapters
 
-    configure_builtin_llm_adapters()
-    configure_builtin_tts_adapters()
-    configure_builtin_asr_adapters()
-    configure_builtin_t2i_adapters()
-    configure_builtin_formats()
-    configure_builtin_dialog_formats()
+    configure_builtin_runtime_adapters()
 
 
 def load_bridge_plugins(
@@ -105,63 +95,26 @@ def load_bridge_plugins(
     on_ui_event: Callable[[dict[str, Any]], None],
 ) -> None:
     """Configure builtin adapters/formats, load plugins, and bind bridge host runtimes."""
-    from ai.asr.registry import configure_registered_asr_adapters
-    from ai.llm.formats import configure_registered_dialog_formats
-    from ai.llm.registry import configure_registered_llm_adapters
-    from ai.t2i.registry import configure_registered_t2i_adapters
-    from ai.tools.tool_manager import ToolManager
-    from ai.tts.registry import configure_registered_tts_adapters
-    from ai.vision.fallback_registry import configure_registered_fallbacks
-    from application.model_assets.download_model import (
-        configure_registered_model_assets,
-        create_plugin_model_assets_dispatcher,
-    )
-    from core.media.avatar.registry import configure_registered_formats
+    from application.runtime.provider_bindings import load_host_plugins
     from sdk.desktop_only import is_mobile
 
-    configure_bridge_builtin_adapters()
+    load_host_plugins(
+        config_manager,
+        get_hf_token=get_hf_token,
+        get_configured_models=get_configured_models,
+    )
 
     if is_mobile():
         return
     try:
         from plugin_system.host import (
-            PluginRuntimeBindings,
             bind_frontend_ui_runtime,
             bind_frontend_user_input_runtime,
-            bind_model_assets_runtime,
             bind_perception_runtime,
-            ensure_plugins_loaded,
         )
     except ModuleNotFoundError:
         return
 
-    def register_mcp_tools(tool_manager) -> None:
-        from ai.tools.mcp_tool_setup import register_mcp_tools_from_config
-
-        register_mcp_tools_from_config(tool_manager)
-
-    bind_model_assets_runtime(
-        create_plugin_model_assets_dispatcher(
-            get_token=get_hf_token,
-            get_configured_values=get_configured_models,
-        )
-    )
-
-    ensure_plugins_loaded(
-        config_manager,
-        runtime_bindings=PluginRuntimeBindings(
-            configure_llm_adapters=configure_registered_llm_adapters,
-            configure_tts_adapters=configure_registered_tts_adapters,
-            configure_asr_adapters=configure_registered_asr_adapters,
-            configure_t2i_adapters=configure_registered_t2i_adapters,
-            create_tool_manager=ToolManager,
-            configure_vision_fallbacks=configure_registered_fallbacks,
-            configure_avatar_formats=configure_registered_formats,
-            configure_dialog_formats=configure_registered_dialog_formats,
-            register_mcp_tools=register_mcp_tools,
-            configure_model_assets=configure_registered_model_assets,
-        ),
-    )
     bind_frontend_user_input_runtime(on_user_input)
     bind_perception_runtime(on_perception)
     bind_frontend_ui_runtime(on_ui_event)

@@ -92,6 +92,12 @@ def remember_conversation(state: Any, history_path: Path, payload: dict) -> None
         pass
     conv_id = _id(path)
     store = _conversation_store(state)
+    launch = {**payload, "historyPath": path.as_posix(), "resetHistory": False}
+    if isinstance(launch.get("editorSession"), dict) and launch.get("outputFormat"):
+        launch["editorSession"] = {
+            **launch["editorSession"],
+            "outputFormat": launch["outputFormat"],
+        }
     with _metadata_lock:
         if store is not None:
             from core.storage.stores.conversation_store import ConversationRecord
@@ -106,7 +112,6 @@ def remember_conversation(state: Any, history_path: Path, payload: dict) -> None
                 if existing_rec is not None and existing_rec.created_at
                 else datetime.now(timezone.utc).isoformat()
             )
-            launch = {**payload, "historyPath": path.as_posix(), "resetHistory": False}
             store.put(
                 conv_id,
                 ConversationRecord(
@@ -122,7 +127,6 @@ def remember_conversation(state: Any, history_path: Path, payload: dict) -> None
             target = _directory(state) / f"{conv_id}.json"
             previous = _read(target)
             previous = previous if isinstance(previous, dict) else {}
-            launch = {**payload, "historyPath": path.as_posix(), "resetHistory": False}
             _write(
                 target,
                 {

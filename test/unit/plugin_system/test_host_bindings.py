@@ -225,13 +225,11 @@ def test_frontend_bridge_wires_registry_adapter_bindings() -> None:
     import ast
     from pathlib import Path
 
-    source = (
-        Path(__file__).resolve().parents[3]
-        / "application"
-        / "runtime"
-        / "bridge_bootstrap.py"
+    repo_root = Path(__file__).resolve().parents[3]
+    bindings_source = (
+        repo_root / "application" / "runtime" / "provider_bindings.py"
     ).read_text(encoding="utf-8")
-    tree = ast.parse(source)
+    tree = ast.parse(bindings_source)
     called_names = {
         node.func.id
         for node in ast.walk(tree)
@@ -251,55 +249,60 @@ def test_frontend_bridge_wires_registry_adapter_bindings() -> None:
         "configure_asr_adapters": "configure_registered_asr_adapters",
         "configure_t2i_adapters": "configure_registered_t2i_adapters",
     }
-    has_runtime_binding = any(
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "PluginRuntimeBindings"
-        and all(
-            any(
-                kw.arg == arg_name
-                and isinstance(kw.value, ast.Name)
-                and kw.value.id == fn_name
-                for kw in node.keywords
-            )
-            for arg_name, fn_name in expected_kw.items()
-        )
+    dict_pairs = {
+        key.value: val.id
         for node in ast.walk(tree)
-    )
-    assert has_runtime_binding
+        if isinstance(node, ast.Dict)
+        for key, val in zip(node.keys, node.values)
+        if isinstance(key, ast.Constant)
+        and isinstance(key.value, str)
+        and isinstance(val, ast.Name)
+    }
+    for arg_name, fn_name in expected_kw.items():
+        assert dict_pairs.get(arg_name) == fn_name
+
+    bootstrap_source = (
+        repo_root / "application" / "runtime" / "bridge_bootstrap.py"
+    ).read_text(encoding="utf-8")
+    assert "application.runtime.provider_bindings" in bootstrap_source
+    assert "configure_builtin_runtime_adapters" in bootstrap_source
+    assert "load_host_plugins" in bootstrap_source
+
+    factories_source = (
+        repo_root / "application" / "chat" / "runtime" / "provider_factories.py"
+    ).read_text(encoding="utf-8")
+    assert "application.runtime.provider_bindings" in factories_source
+    assert "configure_builtin_runtime_adapters" in factories_source
+    assert "load_host_plugins" in factories_source
 
 
 def test_frontend_bridge_wires_dialog_format_bindings() -> None:
     import ast
     from pathlib import Path
 
-    source = (
+    bindings_source = (
         Path(__file__).resolve().parents[3]
         / "application"
         / "runtime"
-        / "bridge_bootstrap.py"
+        / "provider_bindings.py"
     ).read_text(encoding="utf-8")
-    tree = ast.parse(source)
+    tree = ast.parse(bindings_source)
     called_names = {
         node.func.id
         for node in ast.walk(tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     }
-    has_builtin_call = "configure_builtin_dialog_formats" in called_names
-    has_runtime_binding = any(
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "PluginRuntimeBindings"
-        and any(
-            kw.arg == "configure_dialog_formats"
-            and isinstance(kw.value, ast.Name)
-            and kw.value.id == "configure_registered_dialog_formats"
-            for kw in node.keywords
-        )
+    assert "configure_builtin_dialog_formats" in called_names
+    dict_pairs = {
+        key.value: val.id
         for node in ast.walk(tree)
-    )
-    assert has_builtin_call
-    assert has_runtime_binding
+        if isinstance(node, ast.Dict)
+        for key, val in zip(node.keys, node.values)
+        if isinstance(key, ast.Constant)
+        and isinstance(key.value, str)
+        and isinstance(val, ast.Name)
+    }
+    assert dict_pairs.get("configure_dialog_formats") == "configure_registered_dialog_formats"
 
 
 def test_bind_model_assets_runtime_wires_and_unwires_sdk_dispatcher() -> None:
