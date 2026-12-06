@@ -179,6 +179,23 @@ export function getVfsBlob(rawPath: string): Blob | undefined {
 export async function getVfsBlobAsync(rawPath: string): Promise<Blob | undefined> {
   const cached = getVfsBlob(rawPath);
   if (cached) return cached;
+  const trimmed = rawPath.trim();
+  if (
+    trimmed &&
+    !isVfsPath(trimmed) &&
+    /^(?:https?:|data:|blob:|\/|\.\/)/i.test(trimmed) &&
+    typeof fetch === "function"
+  ) {
+    try {
+      const resp = await fetch(trimmed);
+      if (!resp.ok) return undefined;
+      const blob = await resp.blob();
+      const mimeType = resp.headers?.get("content-type") || blob.type || guessMimeTypeFromPath(trimmed);
+      return toSafeBlob(blob, mimeType);
+    } catch {
+      return undefined;
+    }
+  }
   try {
     const path = normalizeVfsPath(rawPath);
     const record = await idbGet<VfsBlobRecord>("vfs_blobs", path);

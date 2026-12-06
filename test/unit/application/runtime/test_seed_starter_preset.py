@@ -6,10 +6,15 @@ from pathlib import Path
 
 import pytest
 
+from application.characters.validation import validate_character_payload
+from application.characters.voice.pipeline.wav_acoustics import analyze_wav_acoustics
 from application.runtime.seed_starter_preset import (
     STARTER_BACKGROUND_ID,
     STARTER_BG_FILENAME,
     STARTER_CHARACTER_ID,
+    STARTER_REF_AUDIO_FILENAME,
+    STARTER_REF_AUDIO_PROMPT_LANG,
+    STARTER_REF_AUDIO_PROMPT_TEXT,
     STARTER_SPRITE_FILENAMES,
     seed_starter_presets_if_empty,
 )
@@ -23,6 +28,7 @@ def _populate_starter_assets(asset_root: Path) -> Path:
     for filename in STARTER_SPRITE_FILENAMES:
         (starter_dir / filename).write_bytes(f"sprite:{filename}".encode("utf-8"))
     (starter_dir / STARTER_BG_FILENAME).write_bytes(b"bg:observatory")
+    (starter_dir / STARTER_REF_AUDIO_FILENAME).write_bytes(b"wav:hoshina_ref")
     return asset_root
 
 
@@ -68,6 +74,13 @@ def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_item
             dst = stores.layout.media_dir("sprite", "starter_hoshina") / filename
             assert dst.is_file()
             assert dst.read_bytes() == f"sprite:{filename}".encode("utf-8")
+
+        ref_dst = stores.layout.media_dir("speech", "starter_hoshina") / STARTER_REF_AUDIO_FILENAME
+        assert ref_dst.is_file()
+        assert ref_dst.read_bytes() == b"wav:hoshina_ref"
+        assert starter_char.refer_audio_path == ref_dst.resolve().as_posix()
+        assert starter_char.prompt_text == STARTER_REF_AUDIO_PROMPT_TEXT
+        assert starter_char.prompt_lang == STARTER_REF_AUDIO_PROMPT_LANG
 
         bgs = stores.backgrounds.list_all()
         assert len(bgs) == 1
@@ -170,5 +183,39 @@ def test_seed_starter_presets_returns_assets_missing_without_partial_writes(
         assert stores.ui_state.get().starter_preset_seeded is False
         assert [c for c in stores.characters.list_all() if not is_self_persona(c)] == []
         assert list(stores.backgrounds.list_all()) == []
+    finally:
+        stores.hub.close_all()
+
+
+def test_bundled_starter_hoshina_ref_audio_passes_validation_and_acoustics(
+    tmp_path: Path,
+) -> None:
+    repo_root = Path(__file__).resolve().parents[4]
+    bundled_ref = (
+        repo_root / "assets" / "starter" / "hoshina" / STARTER_REF_AUDIO_FILENAME
+    )
+    assert bundled_ref.is_file()
+
+    acoustics = analyze_wav_acoustics(bundled_ref)
+    assert acoustics is not None
+    assert acoustics.sample_rate == 32000
+    assert 3.0 <= acoustics.duration_seconds <= 10.0
+    assert acoustics.clip_ratio == 0.0
+    assert acoustics.edge_rms_dbfs < -50.0
+
+    project_root = tmp_path / "project_real"
+    stores = build_app_stores(project_root, bind_globals=False)
+    try:
+        result = seed_starter_presets_if_empty(
+            stores,
+            source_roots=(repo_root,),
+            ui_language="zh_CN",
+        )
+        assert result.seeded is True
+        seeded = stores.characters.get(STARTER_CHARACTER_ID)
+        assert seeded is not None
+        assert seeded.prompt_text == STARTER_REF_AUDIO_PROMPT_TEXT
+        assert seeded.prompt_lang == STARTER_REF_AUDIO_PROMPT_LANG
+        validate_character_payload(seeded.model_dump())
     finally:
         stores.hub.close_all()

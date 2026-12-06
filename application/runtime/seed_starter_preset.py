@@ -48,6 +48,9 @@ STARTER_SPRITE_FILENAMES: tuple[str, ...] = (
     "hoshina_10_serious.webp",
 )
 STARTER_BG_FILENAME = "observatory_bg.webp"
+STARTER_REF_AUDIO_FILENAME = "hoshina_ref.wav"
+STARTER_REF_AUDIO_PROMPT_TEXT = "大家好，欢迎来到新世界程序。希望大家在这里玩得开心哦。"
+STARTER_REF_AUDIO_PROMPT_LANG = "zh"
 STARTER_CHARACTER_COLOR = "#f472b6"
 STARTER_HOSHINA_PORTRAIT_CROP = PortraitCrop(x=0.5, y=0.27, zoom=1.65)
 
@@ -229,9 +232,24 @@ def _atomic_copy_file(src: Path, dst: Path) -> None:
         raise
 
 
-def build_starter_character(locale: str | None = None) -> Character:
+def build_starter_character(
+    locale: str | None = None,
+    *,
+    refer_audio_path: str | None = None,
+) -> Character:
     """Build the editable starter Character model for ``locale``."""
     profile = _STARTER_PROFILES[normalize_lang(locale)]
+    resolved_ref_audio = (
+        f"data/speech/{STARTER_CHARACTER_PREFIX}/{STARTER_REF_AUDIO_FILENAME}"
+        if refer_audio_path is None
+        else refer_audio_path
+    )
+    resolved_prompt_text = (
+        STARTER_REF_AUDIO_PROMPT_TEXT if resolved_ref_audio else ""
+    )
+    resolved_prompt_lang = (
+        STARTER_REF_AUDIO_PROMPT_LANG if resolved_ref_audio else ""
+    )
     sprites = [
         Sprite(
             path=f"data/sprite/{STARTER_CHARACTER_PREFIX}/{filename}",
@@ -261,6 +279,9 @@ def build_starter_character(locale: str | None = None) -> Character:
             nodes=[RelationNode(key=profile.character_name)],
             edges=[],
         ),
+        refer_audio_path=resolved_ref_audio,
+        prompt_text=resolved_prompt_text,
+        prompt_lang=resolved_prompt_lang,
         is_builtin=False,
         undeletable=False,
     )
@@ -308,7 +329,18 @@ def seed_starter_presets_if_empty(
         return StarterSeedResult(seeded=False, reason="assets_missing")
 
     locale = ui_language or stores.system_settings.get().ui_language
-    starter_char = build_starter_character(locale)
+    ref_audio_src = asset_dir / STARTER_REF_AUDIO_FILENAME
+    seeded_ref_audio_path = ""
+    if ref_audio_src.is_file():
+        speech_dst_dir = stores.layout.media_dir("speech", STARTER_CHARACTER_PREFIX)
+        ref_audio_dst = safe_child_path(speech_dst_dir, STARTER_REF_AUDIO_FILENAME)
+        _atomic_copy_file(ref_audio_src, ref_audio_dst)
+        seeded_ref_audio_path = ref_audio_dst.resolve().as_posix()
+
+    starter_char = build_starter_character(
+        locale,
+        refer_audio_path=seeded_ref_audio_path,
+    )
     starter_bg = build_starter_background(locale)
 
     sprite_dst_dir = stores.layout.media_dir("sprite", STARTER_CHARACTER_PREFIX)
@@ -376,6 +408,9 @@ __all__ = [
     "STARTER_BG_FILENAME",
     "STARTER_CHARACTER_ID",
     "STARTER_CHARACTER_PREFIX",
+    "STARTER_REF_AUDIO_FILENAME",
+    "STARTER_REF_AUDIO_PROMPT_LANG",
+    "STARTER_REF_AUDIO_PROMPT_TEXT",
     "STARTER_SPRITE_FILENAMES",
     "StarterSeedResult",
     "build_starter_background",

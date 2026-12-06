@@ -55,6 +55,13 @@ export const BUNDLED_STARTER_BG_URL = new URL(
   import.meta.url,
 ).href;
 
+export const BUNDLED_STARTER_REF_AUDIO_URL = new URL(
+  "../../../../../../assets/starter/hoshina/hoshina_ref.wav",
+  import.meta.url,
+).href;
+export const STARTER_REF_AUDIO_PROMPT_TEXT = "大家好，欢迎来到新世界程序。希望大家在这里玩得开心哦。";
+export const STARTER_REF_AUDIO_PROMPT_LANG = "zh";
+
 export const STARTER_HOSHINA_PORTRAIT_CROP = { x: 0.5, y: 0.27, zoom: 1.65 } as const;
 
 const bundledPresetCharUrls = import.meta.glob<string>("../../../../../presets/*.char", {
@@ -84,6 +91,9 @@ export function resolveBundledStarterAssetUrl(rawPath: string): string | null {
     /^observatory_bg(?:-[a-z0-9_-]{6,12})?\.[a-z]+$/i.test(fileName)
   ) {
     return BUNDLED_STARTER_BG_URL;
+  }
+  if (/^hoshina_ref(?:-[a-z0-9_-]{6,12})?\.wav$/i.test(fileName)) {
+    return BUNDLED_STARTER_REF_AUDIO_URL;
   }
   for (const item of BUNDLED_HOSHINA_SPRITES) {
     const pattern = new RegExp(`^${item.key}(?:-[a-z0-9_-]{6,12})?\\.(?:webp|png|jpe?g)$`, "i");
@@ -134,9 +144,9 @@ export function createStarterCharacter(): Character {
     relation_graph: { nodes: [{ key: STARTER_CHARACTER_NAME }], edges: [] },
     gpt_model_path: "",
     sovits_model_path: "",
-    refer_audio_path: "",
-    prompt_text: "",
-    prompt_lang: "",
+    refer_audio_path: BUNDLED_STARTER_REF_AUDIO_URL,
+    prompt_text: STARTER_REF_AUDIO_PROMPT_TEXT,
+    prompt_lang: STARTER_REF_AUDIO_PROMPT_LANG,
     speech_speed: 1,
     speech_volume: 1,
     pronunciation_map: {},
@@ -198,6 +208,23 @@ export function upgradeStarterPresetsInPlace(characters: Character[], background
       }
       if (!hoshina.default_sprite_group) {
         hoshina.default_sprite_group = starterChar.default_sprite_group;
+      }
+      mutated = true;
+    }
+
+    const rawRef = hoshina.refer_audio_path?.trim() ?? "";
+    const isStaleBundledRef =
+      Boolean(rawRef) &&
+      !isVfsPath(rawRef) &&
+      resolveBundledStarterAssetUrl(rawRef) === BUNDLED_STARTER_REF_AUDIO_URL &&
+      rawRef !== BUNDLED_STARTER_REF_AUDIO_URL;
+    if (!rawRef || isStaleBundledRef) {
+      hoshina.refer_audio_path = BUNDLED_STARTER_REF_AUDIO_URL;
+      if (!hoshina.prompt_text?.trim()) {
+        hoshina.prompt_text = STARTER_REF_AUDIO_PROMPT_TEXT;
+      }
+      if (!hoshina.prompt_lang?.trim()) {
+        hoshina.prompt_lang = STARTER_REF_AUDIO_PROMPT_LANG;
       }
       mutated = true;
     }

@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
 import type { Background } from "../../../../shared/platform/slices/workspaceTypes";
 import {
   BUNDLED_HOSHINA_SPRITES,
   BUNDLED_STARTER_BG_URL,
+  BUNDLED_STARTER_REF_AUDIO_URL,
   BUNDLED_STARTER_SPRITE_URL,
   STARTER_HOSHINA_PORTRAIT_CROP,
+  STARTER_REF_AUDIO_PROMPT_LANG,
+  STARTER_REF_AUDIO_PROMPT_TEXT,
   advancePrologueStep,
   createInitialPrologueState,
   createStarterBackground,
@@ -14,6 +17,7 @@ import {
   resolveBundledStarterAssetUrl,
   upgradeStarterPresetsInPlace,
 } from "../../../../shared/platform/standalone/packages/presetLoader";
+import { getVfsBlobAsync } from "../../../../shared/platform/standalone/storage/vfsBlobRegistry";
 
 describe("bundled starter Hoshina & Observatory presetLoader", () => {
   it("builds starter character 星奈 with 10 distinct .webp sprites, 10 emotion tags, pink theme color, and head portrait crop", () => {
@@ -36,6 +40,9 @@ describe("bundled starter Hoshina & Observatory presetLoader", () => {
     expect(tagLines).toHaveLength(10);
     expect(hoshina.character_setting).toContain("双半丸子头");
     expect(hoshina.character_setting).toContain("星星手环");
+    expect(hoshina.refer_audio_path).toBe(BUNDLED_STARTER_REF_AUDIO_URL);
+    expect(hoshina.prompt_text).toBe(STARTER_REF_AUDIO_PROMPT_TEXT);
+    expect(hoshina.prompt_lang).toBe(STARTER_REF_AUDIO_PROMPT_LANG);
   });
 
   it("builds starter background 星海观测台 using observatory_bg.webp rather than shinsekai.png", () => {
@@ -113,6 +120,7 @@ describe("bundled starter Hoshina & Observatory presetLoader", () => {
     expect(resolveBundledStarterAssetUrl("./web-assets/hoshina_08_wink-cafe5678.webp")).toBe(
       BUNDLED_HOSHINA_SPRITES[7].url,
     );
+    expect(resolveBundledStarterAssetUrl("./web-assets/hoshina_ref-12ab34cd.wav")).toBe(BUNDLED_STARTER_REF_AUDIO_URL);
     expect(resolveBundledStarterAssetUrl("./web-assets/shinsekai-github-banner-1234.png")).toBeNull();
     expect(resolveBundledStarterAssetUrl("vfs://characters/custom/sprite.png")).toBeNull();
     expect(resolveBundledStarterAssetUrl("blob:http://localhost/123")).toBeNull();
@@ -140,6 +148,49 @@ describe("bundled starter Hoshina & Observatory presetLoader", () => {
     for (const idx of allIndices) {
       expect(idx).toBeGreaterThanOrEqual(0);
       expect(idx).toBeLessThan(10);
+    }
+  });
+
+  it("backfills empty or stale bundled reference voice on existing starter_hoshina while staying idempotent", () => {
+    const existingWithoutVoice: Character = {
+      ...createStarterCharacter(),
+      refer_audio_path: "",
+      prompt_text: "",
+      prompt_lang: "",
+    };
+    const observatory = createStarterBackground();
+
+    expect(upgradeStarterPresetsInPlace([existingWithoutVoice], [observatory])).toBe(true);
+    expect(existingWithoutVoice.refer_audio_path).toBe(BUNDLED_STARTER_REF_AUDIO_URL);
+    expect(existingWithoutVoice.prompt_text).toBe(STARTER_REF_AUDIO_PROMPT_TEXT);
+    expect(existingWithoutVoice.prompt_lang).toBe(STARTER_REF_AUDIO_PROMPT_LANG);
+    expect(upgradeStarterPresetsInPlace([existingWithoutVoice], [observatory])).toBe(false);
+
+    existingWithoutVoice.refer_audio_path = "./web-assets/hoshina_ref-old123.wav";
+    expect(upgradeStarterPresetsInPlace([existingWithoutVoice], [observatory])).toBe(true);
+    expect(existingWithoutVoice.refer_audio_path).toBe(BUNDLED_STARTER_REF_AUDIO_URL);
+    expect(upgradeStarterPresetsInPlace([existingWithoutVoice], [observatory])).toBe(false);
+  });
+
+  it("loads bundled wav URLs via getVfsBlobAsync and returns undefined for missing vfs paths", async () => {
+    const wavBytes = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => "audio/wav" },
+      blob: async () => new Blob([wavBytes], { type: "audio/wav" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const blob = await getVfsBlobAsync("./web-assets/hoshina_ref-1234.wav");
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob?.type).toBe("audio/wav");
+      expect(blob?.size).toBe(4);
+      expect(fetchMock).toHaveBeenCalledWith("./web-assets/hoshina_ref-1234.wav");
+
+      const missing = await getVfsBlobAsync("vfs://characters/starter_hoshina/missing.wav");
+      expect(missing).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });
