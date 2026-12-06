@@ -13,7 +13,7 @@ import type {
   ApiConfig,
   SystemConfig,
 } from "../../entities/config/types";
-import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN } from "../../shared/constants";
+import { VISION_PROVIDER_SPECS, visionProviderRequiresApiKeyFromSpec } from "../../shared/config/providerSpecs";
 import { resolveFormOptionLabel, type FormGroupSchema, type FormOption } from "../../shared/form-schema";
 import {
   formatLlmProviderLabel,
@@ -51,6 +51,7 @@ import {
   normalizeTtsProvider,
   requiresTtsServerConfig,
   requiresTtsWorkPath,
+  supportsTtsWorkPath,
   ttsServerUrlOrDefault,
   ttsSharedServerFieldCopy,
 } from "./ttsProviderUtils";
@@ -230,7 +231,7 @@ export function apiSchemaWithAdapterOptions(
               descriptionKey: undefined,
               disabledReason: ttsFieldCopy.pathDisabledReason,
               disabledReasonKey: undefined,
-              disabledWhen: (value: ApiConfig) => normalizeTtsProvider(value.tts_provider) === "kaggle-gpt-sovits",
+              disabledWhen: (value: ApiConfig) => !supportsTtsWorkPath(value.tts_provider),
               label: ttsFieldCopy.pathLabel,
               labelKey: undefined,
               placeholder: ttsFieldCopy.pathPlaceholder,
@@ -367,25 +368,13 @@ export function llmModelFetchKey(config: ApiConfig) {
   ]);
 }
 
-export const visionProviderLlmProviders: Record<string, string> = {
-  chatgpt: "ChatGPT",
-  claude: "Claude",
-  deepseek: "Deepseek",
-  doubao: LLM_PROVIDER_DOUBAO,
-  gemini: "Gemini",
-  ollama: "Ollama",
-  qwen: LLM_PROVIDER_QWEN,
-};
+export const visionProviderLlmProviders: Record<string, string> = Object.fromEntries(
+  VISION_PROVIDER_SPECS.map((spec) => [spec.id, spec.llmProvider]),
+);
 
-export const visionDefaultModels: Record<string, string> = {
-  chatgpt: "gpt-4o-mini",
-  claude: "claude-3-5-sonnet-latest",
-  deepseek: "deepseek-flash",
-  doubao: "",
-  gemini: "gemini-2.5-flash",
-  ollama: "llava",
-  qwen: "qwen-vl-max",
-};
+export const visionDefaultModels: Record<string, string> = Object.fromEntries(
+  VISION_PROVIDER_SPECS.map((spec) => [spec.id, spec.defaultModel]),
+);
 
 export function providerBaseUrl(config: ApiConfig, provider: string) {
   return (
@@ -428,7 +417,7 @@ export function effectiveVisionBaseUrl(config: ApiConfig, provider = resolveVisi
 }
 
 export function visionProviderRequiresApiKey(provider: string) {
-  return provider.trim().toLowerCase() !== "ollama";
+  return visionProviderRequiresApiKeyFromSpec(provider);
 }
 
 export function visionModelFetchKey(config: ApiConfig) {

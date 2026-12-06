@@ -184,8 +184,12 @@ def spawn_in_process_chat(
         _active_session_handle = handle
 
     def _run_session() -> None:
+        global _active_session_handle
         exit_code = 0
         transport = None
+        options = None
+        session = None
+        session_started = False
         try:
             endpoints = ChatBootstrapEndpoints(
                 stream_endpoint=str(launch_config.get("stream_endpoint") or "").strip(),
@@ -209,10 +213,8 @@ def spawn_in_process_chat(
             session = create_chat_session(options, transport)
             if not handle.bind_session(session):
                 cancel_chat_initialization()
-                shutdown_fn = getattr(session, "_shutdown", None)
-                if callable(shutdown_fn) and session.runtime is not None:
-                    shutdown_fn()
                 return
+            session_started = True
             session.run()
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
@@ -230,6 +232,18 @@ def spawn_in_process_chat(
                 fail_chat_initialization(exc)
             _append_log_line(log_path, traceback.format_exc())
         finally:
+            if options is not None:
+                with contextlib.suppress(Exception):
+                    options.close()
+            if session is not None and not session_started:
+                with contextlib.suppress(Exception):
+                    close_fn = getattr(session, "close", None)
+                    if callable(close_fn):
+                        close_fn()
+                    else:
+                        shutdown_fn = getattr(session, "_shutdown", None)
+                        if callable(shutdown_fn) and session.runtime is not None:
+                            shutdown_fn()
             if exit_code != 0 and transport is not None:
                 with contextlib.suppress(Exception):
                     transport.close_initialization()

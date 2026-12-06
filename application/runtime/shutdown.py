@@ -36,8 +36,14 @@ def shutdown_chat_runtime(
         steps.append(("emit_session_closed", emit_session_closed))
     if workflow is not None and hasattr(workflow, "stop"):
         steps.append(("workflow_stop", workflow.stop))
+    close_runtimes = (
+        getattr(services, "close_runtimes", None) if services is not None else None
+    )
     if services is not None:
-        steps.append(("application_services_close", services.close))
+        if callable(close_runtimes):
+            steps.append(("application_services_close_runtimes", close_runtimes))
+        else:
+            steps.append(("application_services_close", services.close))
     # Persist the conversation before plugin and memory shutdown hooks. Those
     # hooks may perform network work, and the parent process may enforce an
     # overall shutdown deadline.
@@ -51,6 +57,8 @@ def shutdown_chat_runtime(
     if save_background is not None:
         steps.append(("save_background", save_background))
     steps.append(("close_session_stores", close_all_session_stores))
+    if services is not None and callable(close_runtimes):
+        steps.append(("application_services_close", services.close))
     if close_stream_sink is not None:
         steps.append(("close_stream_sink", close_stream_sink))
 

@@ -672,6 +672,15 @@
               </svg>
               <span data-i18n="dl_linux">下载 Linux 版</span>
             </a>
+            <a id="dl-android" class="btn btn-alt" href="#">
+              <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M7.75 2A2.75 2.75 0 0 0 5 4.75v14.5A2.75 2.75 0 0 0 7.75 22h8.5A2.75 2.75 0 0 0 19 19.25V4.75A2.75 2.75 0 0 0 16.25 2h-8.5Zm0 1.5h8.5c.69 0 1.25.56 1.25 1.25v14.5c0 .69-.56 1.25-1.25 1.25h-8.5c-.69 0-1.25-.56-1.25-1.25V4.75c0-.69.56-1.25 1.25-1.25ZM10.5 17.75a.75.75 0 0 0 0 1.5h3a.75.75 0 0 0 0-1.5h-3Z"
+                />
+              </svg>
+              <span data-i18n="dl_android">下载 Android 版</span>
+            </a>
           </div>
           <p class="download-note" data-i18n="download_note">
             按你的系统选择发行包；若按钮未匹配到文件，会跳转到 Releases 页面。
@@ -803,7 +812,7 @@
             解压或安装并运行：Portable 版请在纯英文路径启动
             <code>shinsekai.exe</code>（Windows）、<code>Shinsekai.app</code>（macOS）或
             <code>./shinsekai</code>（Linux）；标准安装包对应 <code>.msi</code> /
-            <code>.exe</code>、<code>.dmg</code>、<code>.AppImage</code> / <code>.deb</code>
+            <code>.exe</code>、<code>.dmg</code>、<code>.AppImage</code> / <code>.deb</code>、<code>.apk</code>（Android）
           </li>
           <li data-i18n_html="qs_step3">
             启动 <strong>Shinsekai</strong> 后，在
@@ -891,6 +900,7 @@ cd ..</code></pre>
           <li>屏幕感知与长期记忆 — Qwen3-VL-2B GGUF + RapidOCR 7 场景感知，SQLite + FTS5 + ONNX 混合记忆与 RAG 资料库</li>
           <li>剧情画布、回放与导出 — AI 分支节点画布、原舞台回放、PNG 长图、MP4/WebM 录制与离线可游玩 VN 包导出</li>
           <li>桌面助手与扩展生态 — Pi Agent 运行时、托盘日程语音提醒、ComfyUI / MiniMax H3、5 套皮肤、插件 SDK 与 MCP</li>
+          <li>Android 与跨端互联 — 官方 Android arm64 APK（内置独立运行时），支持 Iroh P2P 加密跨网远程伴聊与局域网扫码连接</li>
         </ul>
       </section>
 
@@ -988,6 +998,7 @@ cd ..</code></pre>
           dl_windows: "下载 Windows 版",
           dl_macos: "下载 macOS 版",
           dl_linux: "下载 Linux 版",
+          dl_android: "下载 Android 版",
           download_note:
             "按你的系统选择发行包；若按钮未匹配到文件，会跳转到 Releases 页面。",
           or_browse: "或浏览",
@@ -1054,6 +1065,9 @@ cd ..</code></pre>
             codeText(".AppImage"),
             " / ",
             codeText(".deb"),
+            "、",
+            codeText(".apk"),
+            "（Android）",
           ],
           qs_step3: [
             "启动 ",
@@ -1137,6 +1151,7 @@ cd ..</code></pre>
             "屏幕感知与长期记忆 — Qwen3-VL-2B GGUF + RapidOCR 7 场景感知，SQLite + FTS5 + ONNX 混合记忆与 RAG 资料库",
             "剧情画布、回放与导出 — AI 分支节点画布、原舞台回放、PNG 长图、MP4/WebM 录制与离线可游玩 VN 包导出",
             "桌面助手与扩展生态 — Pi Agent 运行时、托盘日程语音提醒、ComfyUI / MiniMax H3、5 套皮肤、插件 SDK 与 MCP",
+            "Android 与跨端互联 — 官方 Android arm64 APK（内置独立运行时），支持 Iroh P2P 加密跨网远程伴聊与局域网扫码连接",
           ],
           docs_title: "文档与资源",
           docs: [
@@ -1207,6 +1222,7 @@ cd ..</code></pre>
           dl_windows: "Download for Windows",
           dl_macos: "Download for macOS",
           dl_linux: "Download for Linux",
+          dl_android: "Download for Android",
           download_note:
             "Choose the release package for your system. If a file is not matched, the button opens Releases.",
           all_versions: "View more release versions",
@@ -1271,6 +1287,9 @@ cd ..</code></pre>
             codeText(".AppImage"),
             " / ",
             codeText(".deb"),
+            ", or ",
+            codeText(".apk"),
+            " (Android)",
           ],
           qs_step3: [
             "Launch ",
@@ -1353,6 +1372,7 @@ cd ..</code></pre>
             "Perception & Long-Term Memory — Qwen3-VL-2B GGUF + RapidOCR across 7 adaptive scenes; SQLite + FTS5 + ONNX memory & RAG worldbooks",
             "Story Canvas, Replay & Export — AI branching node graph, stage replay, PNG screenshots, MP4/WebM recording & offline playable VN export",
             "Desktop Agent & Extensions — Pi Agent runtime, tray voice reminders, ComfyUI / MiniMax H3, 5 themes, Plugin SDK & MCP",
+            "Android & Cross-Device Companion — Official Android arm64 APK (standalone embedded runtime) with Iroh P2P encrypted remote companion & LAN QR connect",
           ],
           docs_title: "Docs & Links",
           docs: [
@@ -1572,6 +1592,12 @@ cd ..</code></pre>
           [".deb"],
           [".rpm"],
         ],
+        android: [
+          ["android-arm64.apk"],
+          ["android", "arm64", ".apk"],
+          ["android", ".apk"],
+          [".apk"],
+        ],
       };
 
       function findPlatformAsset(assets, platform) {
@@ -1605,7 +1631,7 @@ cd ..</code></pre>
       }
 
       function bindPlatformDownloads(assets) {
-        ["windows", "macos", "linux"].forEach(function (platform) {
+        ["windows", "macos", "linux", "android"].forEach(function (platform) {
           setPlatformDownload(platform, findPlatformAsset(assets, platform));
         });
       }

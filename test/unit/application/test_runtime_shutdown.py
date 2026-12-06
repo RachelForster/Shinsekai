@@ -156,6 +156,42 @@ class RuntimeShutdownTests(unittest.TestCase):
 
         self.assertEqual(calls, ["kept"])
 
+    def test_shutdown_closes_runtimes_early_and_stores_after_saves(self):
+        calls = []
+        workflow = _WorkflowStub(calls)
+        register_shutdown_hook(
+            lambda: calls.append("memory_shutdown"), label="memory_shutdown"
+        )
+        services = SimpleNamespace(
+            close_runtimes=lambda: calls.append("close_runtimes"),
+            close=lambda: calls.append("close_stores"),
+        )
+
+        shutdown_chat_runtime(
+            workflow=workflow,
+            services=services,
+            plugin_shutdown=lambda: calls.append("plugin_shutdown"),
+            tts_shutdown=lambda: calls.append("tts_shutdown"),
+            save_history=lambda: calls.append("save_history"),
+            save_background=lambda: calls.append("save_background"),
+            close_stream_sink=lambda: calls.append("close_stream_sink"),
+        )
+
+        self.assertEqual(
+            calls,
+            [
+                "workflow_stop",
+                "close_runtimes",
+                "save_history",
+                "memory_shutdown",
+                "plugin_shutdown",
+                "tts_shutdown",
+                "save_background",
+                "close_stores",
+                "close_stream_sink",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,11 +1,14 @@
 import { useMemo } from "react";
-import { Save } from "lucide-react";
+import { Save, Smartphone } from "lucide-react";
 
+import { openExternal } from "../../entities/files/repository";
 import { useI18n } from "../../shared/i18n";
+import { getRuntimeTarget } from "../../shared/platform/runtimeTarget";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { PluginSlot } from "../../shared/plugin/PluginSlot";
 import {
   AsyncButton,
+  Button,
   EmptyState,
   PageSectionHost,
   PageSectionNav,
@@ -18,8 +21,11 @@ import type { SystemSettingsPageContext } from "./systemSettingsContext";
 // Shared page layout classes (.page, .section, .form-grid, .field-row) come from shared/theme/settings-base.css
 import "./SystemSettingsPage.css";
 
+const ANDROID_DOWNLOAD_URL = "https://rachelforster.github.io/Shinsekai/";
+
 function SystemSettingsReadyView({ ctx, handleSave }: { ctx: SystemSettingsPageContext; handleSave: () => void }) {
   const { t } = useI18n();
+  const showAndroidDownload = getRuntimeTarget() !== "mobile";
   const pluginSections = usePluginPageSectionDescriptors<SystemSettingsPageContext>(
     { page: "system" },
     { context: { page: "system" }, defaultSlot: "body", orderBase: 1000 },
@@ -35,6 +41,15 @@ function SystemSettingsReadyView({ ctx, handleSave }: { ctx: SystemSettingsPageC
         </div>
         <div className="page__actions">
           <PluginSlot context={{ page: "system" }} maxInline={2} slot="system-header-actions" />
+          {showAndroidDownload ? (
+            <Button
+              icon={<Smartphone aria-hidden className="button__icon" />}
+              onClick={() => void openExternal(ANDROID_DOWNLOAD_URL)}
+              variant="ghost"
+            >
+              {t("system.action.downloadAndroid")}
+            </Button>
+          ) : null}
           <AsyncButton
             icon={<Save aria-hidden className="button__icon" />}
             loading={ctx.savePending}

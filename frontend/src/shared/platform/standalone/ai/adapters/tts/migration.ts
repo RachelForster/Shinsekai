@@ -1,14 +1,5 @@
+import { TTS_PROVIDER_ALIASES } from "../../../../../config/providerSpecs";
 import type { ApiConfig } from "../../../../slices/configTypes";
-
-const ALIAS_MAP: Record<string, string> = {
-  openai: "openai-tts",
-  siliconflow: "siliconflow-tts",
-  minimax: "minimax-tts",
-  qwen: "qwen-tts",
-  elevenlabs: "elevenlabs-tts",
-  "fish-audio": "fish-audio-cloud",
-  "fish-audio-s2-pro": "fish-audio-cloud",
-};
 
 function migrateExtraFields(raw: Record<string, unknown>): Record<string, unknown> {
   const next = { ...raw };
@@ -70,7 +61,7 @@ export function resolveStandaloneTtsProviderSlug(
     const url = String(legacy.base_url ?? legacy.base_api_url ?? "").trim();
     return isSiliconFlowUrl(url) ? "siliconflow-tts" : "openai-tts";
   }
-  return ALIAS_MAP[clean] ?? clean;
+  return TTS_PROVIDER_ALIASES[clean] ?? clean;
 }
 
 export function migrateStandaloneTtsConfig(apiConfig: ApiConfig): ApiConfig {

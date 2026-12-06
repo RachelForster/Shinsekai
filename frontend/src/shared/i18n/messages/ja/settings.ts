@@ -389,6 +389,7 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "system.runtime.noCandidates": "インストール先 runtime 実行環境が見つかりません。",
   "system.runtime.repairCoreDeps": "コア依存関係を修復",
   "system.runtime.title": "デスクトップ実行環境",
+  "system.action.downloadAndroid": "Android 版をダウンロード",
   "system.title": "システム",
   "system.toast.saved": "システム設定を保存しました",
   "api.nav.llm": "LLM",
