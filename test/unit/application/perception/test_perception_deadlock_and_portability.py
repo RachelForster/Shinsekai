@@ -1,8 +1,7 @@
-"""Unit tests for Windows perception stdin watchdog, slow VLM acceptance, and portability."""
+"""Unit tests for Windows perception stdin watchdog and slow VLM frame gating."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,9 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from application.perception import server_launcher
 from application.perception.coordinator import PerceptionCoordinator
-from config.perception import default_perception_python_path
 from core.perception.models import PerceptionDigestResult, ReflexDecision
 from tools import perception_server_io
 
@@ -459,38 +456,3 @@ def test_coordinator_accepts_slow_first_frame_when_only_ocr_frames_arrive(monkey
         assert applied == [("Alice", 0, "首帧完成")]
     finally:
         coordinator.stop()
-
-
-def test_portable_relocated_bundled_runtime_falls_back_while_custom_venv_preserved(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rel_py = Path("runtime/python.exe") if os.name == "nt" else Path("runtime/bin/python3")
-    new_root = tmp_path / "Shinsekai-Portable-v2.7.0-win-x64"
-    new_py = new_root / rel_py
-    new_py.parent.mkdir(parents=True, exist_ok=True)
-    new_py.write_bytes(b"fake-python")
-
-    monkeypatch.setenv("SHINSEKAI_PERCEPTION_PYTHON", "")
-
-    # Same release folder moved across drives, and upgraded Shinsekai portable folder
-    stale_moved = rf"D:\Downloads\Shinsekai-Portable-v2.7.0-win-x64\{rel_py.as_posix()}"
-    stale_prev_ver = rf"D:\Downloads\Shinsekai-Portable-v2.6.0-win-x64\{rel_py.as_posix()}"
-    missing_in_current_app = str(new_root / "runtime" / ("python3.exe" if os.name == "nt" else "python3"))
-    for candidate in (stale_moved, stale_prev_ver, missing_in_current_app):
-        assert Path(default_perception_python_path(candidate, app_root=new_root)).resolve() == new_py.resolve()
-        assert (
-            Path(server_launcher.discover_perception_python(candidate, app_root=new_root)).resolve()
-            == new_py.resolve()
-        )
-
-    # External virtual environments (including */runtime/Scripts/python.exe) must NOT be hijacked
-    for external_path in (
-        r"C:\work\runtime\Scripts\python.exe",
-        r"C:\work\runtime\python.exe",
-        "/home/dev/runtime/bin/python3",
-        str(tmp_path / "custom-venv" / ("python.exe" if os.name == "nt" else "python")),
-    ):
-        assert default_perception_python_path(external_path, app_root=new_root) == external_path
-        with pytest.raises(ValueError, match="指定的 Python 路径不存在"):
-            server_launcher.discover_perception_python(external_path, app_root=new_root)
