@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -71,15 +71,17 @@ function renderPage(children: ReactNode = <ApiSettingsPage />) {
   );
 }
 
-function configWithFishTts(provider = "fish-audio-s2-pro") {
+function configWithFishCloudTts(provider = "fish-audio-cloud") {
   return {
     ...sampleConfig,
     adapter_catalog: {
       ...sampleConfig.adapter_catalog!,
       tts: [
-        ...sampleConfig.adapter_catalog!.tts,
+        ...sampleConfig.adapter_catalog!.tts.filter(
+          (item) => item.value !== "fish-audio-cloud" && item.value !== "fish-audio-gguf",
+        ),
         {
-          label: "Fish Audio S2 Pro",
+          label: "Fish Audio Cloud",
           schema: {
             api_key: {
               default: "",
@@ -88,14 +90,38 @@ function configWithFishTts(provider = "fish-audio-s2-pro") {
               secret: true,
               type: "str",
             },
+            reference_id: {
+              default: "",
+              label: "Default Reference Voice ID",
+              labelKey: "ops.api.tts.fishAudio.extra.referenceId",
+              type: "str",
+            },
             base_url: {
               default: "https://api.fish.audio",
-              label: "Fish Audio API / Local Server URL",
-              labelKey: "ops.api.tts.fishAudio.extra.baseUrl",
+              label: "API Base URL",
+              labelKey: "api.tts.cloud.extra.baseUrl",
               type: "str",
             },
           },
-          value: "fish-audio-s2-pro",
+          value: "fish-audio-cloud",
+        },
+        {
+          label: "Fish Audio S2 Pro (Local GGUF)",
+          schema: {
+            model_path: {
+              default: "",
+              label: "Backbone GGUF Model Path",
+              labelKey: "ops.api.tts.fishAudio.extra.modelPath",
+              type: "str",
+            },
+            n_gpu_layers: {
+              default: -1,
+              label: "GPU Offload Layers (-ngl)",
+              labelKey: "ops.api.tts.fishAudio.extra.nGpuLayers",
+              type: "int",
+            },
+          },
+          value: "fish-audio-gguf",
         },
       ],
     },
@@ -143,35 +169,38 @@ describe("ApiTtsPanel", () => {
     cleanup();
   });
 
-  it("renders collapsible TTS extra options inside the TTS section before vision and links", async () => {
-    mocks.getAppConfig.mockResolvedValue(configWithFishTts("fish-audio-s2-pro"));
+  it("shows primary cloud TTS options immediately and collapses advanced controls in the TTS section", async () => {
+    mocks.getAppConfig.mockResolvedValue(configWithFishCloudTts("fish-audio-cloud"));
     renderPage();
 
-    const summary = await screen.findByText("Fish Audio S2 Pro 扩展参数");
-    const details = summary.closest("details")!;
-    const ttsSettingsHeading = screen.getByRole("heading", { name: "TTS" });
-    const ttsSection = ttsSettingsHeading.closest("section")!;
+    const ttsHeading = await screen.findByRole("heading", { name: "语音合成（TTS）" });
+    const ttsSection = document.getElementById("api-tts")!;
+    expect(ttsHeading.closest("section")).toBe(ttsSection);
+    expect(document.getElementById("api-tts-extra")).toBeNull();
+
     const visionSection = document.getElementById("api-vision")!;
     const linksSection = document.getElementById("api-links")!;
-
-    expect(details.closest("section")).toBe(ttsSection);
-    expect(document.getElementById("api-tts-extra")).toBeNull();
     expect(ttsSection.compareDocumentPosition(visionSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(visionSection.compareDocumentPosition(linksSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(details.open).toBe(false);
 
-    fireEvent.click(summary);
-    expect(details.open).toBe(true);
-
+    // Primary fields (api_key, reference_id) are immediately reachable; base_url is in collapsed Advanced.
     const apiKeyInput = screen.getByLabelText("Fish Audio API Key");
+    const advancedSummary = screen.getByText("高级语音与分句设置");
+    const advancedDetails = advancedSummary.closest("details")!;
+    expect(advancedDetails.open).toBe(false);
+    fireEvent.click(advancedSummary);
+    expect(advancedDetails.open).toBe(true);
+    expect(screen.getByLabelText("API Base URL")).toBeInTheDocument();
+
     fireEvent.change(apiKeyInput, { target: { value: "sk-fish-updated" } });
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     await waitFor(() =>
       expect(mocks.saveApiConfig).toHaveBeenCalledWith(
         expect.objectContaining({
+          tts_provider: "fish-audio-cloud",
           tts_extra_configs: expect.objectContaining({
-            "fish-audio-s2-pro": expect.objectContaining({
+            "fish-audio-cloud": expect.objectContaining({
               api_key: "sk-fish-updated",
             }),
           }),
@@ -180,11 +209,61 @@ describe("ApiTtsPanel", () => {
     );
   });
 
-  it("omits collapsible extra options when the active TTS provider has no schema", async () => {
-    mocks.getAppConfig.mockResolvedValue(configWithFishTts("none"));
+  it("separates local Fish Audio GGUF mode cleanly from cloud parameters", async () => {
+    mocks.getAppConfig.mockResolvedValue(configWithFishCloudTts("fish-audio-gguf"));
     renderPage();
 
-    await screen.findByRole("heading", { name: "TTS" });
-    expect(document.querySelector(".api-tts-panel__extra")).toBeNull();
+    await screen.findByRole("heading", { name: "语音合成（TTS）" });
+    expect(screen.getByRole("radio", { name: /本地 \/ 自建服务/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByLabelText("Fish Audio GGUF 服务 URL")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Fish Audio API Key")).not.toBeInTheDocument();
+  });
+
+  it("hides provider and advanced fields when TTS mode is off", async () => {
+    mocks.getAppConfig.mockResolvedValue(configWithFishCloudTts("none"));
+    renderPage();
+
+    await screen.findByRole("heading", { name: "语音合成（TTS）" });
+    expect(screen.getByRole("radio", { name: /关闭语音/ })).toHaveAttribute("aria-checked", "true");
+    expect(document.querySelector(".tts-setup__advanced")).toBeNull();
+  });
+
+  it("passes workspace characters through ApiTtsPanel and saves character voice mappings", async () => {
+    mocks.getAppConfig.mockResolvedValue({
+      ...sampleConfig,
+      api_config: {
+        ...sampleConfig.api_config,
+        llm_api_key: { Deepseek: "sk-test", 硅基流动: "sk-sf" },
+        llm_model: { Deepseek: "deepseek-chat" },
+        tts_provider: "siliconflow-tts",
+      },
+    });
+    renderPage();
+
+    await screen.findByRole("heading", { name: "语音合成（TTS）" });
+    const voiceMapGroup = screen.getByRole("group", { name: "按角色音色映射" });
+    fireEvent.click(within(voiceMapGroup).getByRole("button", { name: "编辑" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "角色 1" }));
+    fireEvent.click(screen.getByRole("option", { name: "Nanami" }));
+    fireEvent.change(screen.getByLabelText("音色 ID 1"), {
+      target: { value: "FunAudioLLM/CosyVoice2-0.5B:claire" },
+    });
+
+    const dialog = screen.getByRole("dialog", { name: "按角色音色映射" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() =>
+      expect(mocks.saveApiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tts_provider: "siliconflow-tts",
+          tts_extra_configs: expect.objectContaining({
+            "siliconflow-tts": expect.objectContaining({
+              character_voices: "Nanami=FunAudioLLM/CosyVoice2-0.5B:claire",
+            }),
+          }),
+        }),
+      ),
+    );
   });
 });

@@ -23,6 +23,12 @@ import {
   visionProviderRequiresApiKey,
 } from "../apiSettingsUtils";
 import { effectiveCloudT2iApiKey, isCloudT2iProvider, resolveT2iExtraConfig } from "../t2iSetupUtils";
+import {
+  cloudTtsRequiresApiKey,
+  effectiveCloudTtsApiKey,
+  isManagedCloudTtsProvider,
+  resolveTtsExtraConfig,
+} from "../ttsSetupUtils";
 
 export type ApiSettingsTranslate = ReturnType<typeof useI18n>["t"];
 
@@ -123,6 +129,22 @@ export function validateAndBuildApiSettingsPayload({
   }
 
   const ttsProvider = normalizeTtsProvider(draft.tts_provider);
+  if (isManagedCloudTtsProvider(ttsProvider)) {
+    if (cloudTtsRequiresApiKey(draft, ttsProvider) && !effectiveCloudTtsApiKey(draft, ttsProvider)) {
+      return { errors: nextErrors, errorMessage: t("api.tts.cloud.required") };
+    }
+    const ttsExtra = resolveTtsExtraConfig(draft, ttsProvider);
+    const rawTtsBaseUrl =
+      typeof ttsExtra.base_url === "string"
+        ? ttsExtra.base_url.trim()
+        : typeof ttsExtra.base_api_url === "string"
+          ? ttsExtra.base_api_url.trim()
+          : "";
+    if (rawTtsBaseUrl && (containsPathQuotes(rawTtsBaseUrl) || !/^https?:\/\/\S+$/i.test(rawTtsBaseUrl))) {
+      return { errors: nextErrors, errorMessage: t("api.tts.cloud.invalidBaseUrl") };
+    }
+  }
+
   const isKaggleTts = ttsProvider === "kaggle-gpt-sovits";
   if (requiresTtsServerConfig(draft.tts_provider)) {
     if (!draft.gpt_sovits_url.trim()) {

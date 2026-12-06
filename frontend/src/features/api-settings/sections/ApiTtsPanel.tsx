@@ -1,78 +1,62 @@
-import { SlidersHorizontal } from "lucide-react";
-
-import { resolveFormGroupTitle } from "../../../shared/form-schema";
-import { useI18n } from "../../../shared/i18n";
-import { SchemaFieldGrid, type PageSectionProps } from "../../../shared/ui";
-import { AdapterExtraForm } from "../AdapterExtraForm";
+import type { PageSectionProps } from "../../../shared/ui";
 import { TtsBundleSection } from "../TtsBundleSection";
+import { TtsSetupSection } from "../TtsSetupSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
-import { adapterSchema, hasAdapterSchema } from "../apiSettingsUtils";
+import { adapterSchema } from "../apiSettingsUtils";
 import { useApiTtsController } from "../controllers/useApiTtsController";
-import "./ApiTtsPanel.css";
+import { normalizeTtsProvider } from "../ttsProviderUtils";
+import { resolveTtsExtraConfig } from "../ttsSetupUtils";
 
 export function ApiTtsPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext>) {
-  const { t } = useI18n();
   const tts = useApiTtsController(ctx);
-  const ttsGroup = ctx.apiSchema.find((group) => group.id === "tts");
-  const ttsExtraSchema = adapterSchema(ctx.adapterCatalog?.tts, ctx.draft.tts_provider);
-  const hasExtra = hasAdapterSchema(ttsExtraSchema);
-  const normalizedProvider = ctx.draft.tts_provider.trim().toLowerCase();
-  const activeTtsOption = (ctx.adapterCatalog?.tts ?? []).find(
-    (option) => option.value.trim().toLowerCase() === normalizedProvider,
-  );
-  const ttsProviderLabel = activeTtsOption?.label || ctx.draft.tts_provider;
+  const rawProvider = ctx.draft.tts_provider;
+  const canonicalProvider = normalizeTtsProvider(rawProvider);
+  const rawSchema = adapterSchema(ctx.adapterCatalog?.tts, rawProvider);
+  const ttsExtraSchema =
+    Object.keys(rawSchema).length > 0 ? rawSchema : adapterSchema(ctx.adapterCatalog?.tts, canonicalProvider);
+  const extraValues = resolveTtsExtraConfig(ctx.draft, rawProvider);
+  const targetExtraKey =
+    canonicalProvider && canonicalProvider !== "none" ? canonicalProvider : rawProvider.trim() || canonicalProvider;
 
   return (
     <>
-      <TtsBundleSection
-        canCancelDownload={tts.canCancelDownload}
-        cancelPending={tts.cancelPending}
-        dialogOpen={tts.dialogOpen}
-        downloadPending={tts.downloadPending}
-        error={tts.error}
+      <TtsSetupSection
+        bundleDownloadPending={tts.downloadPending}
+        catalog={ctx.adapterCatalog}
+        characters={ctx.data.characters}
+        desktopOnlyHidden={tts.desktopOnlyHidden}
+        disabled={ctx.savePending}
+        draft={ctx.draft}
+        errors={ctx.errors}
+        extraSchema={ttsExtraSchema}
+        extraValues={extraValues}
         id={id}
-        kind={tts.kind}
-        onCancelDownload={tts.onCancelDownload}
-        onCloseDialog={tts.closeDialog}
-        onKindChange={tts.onKindChange}
-        onOpenDialog={tts.openTtsBundleDialog}
-        onStartDownload={tts.onStartDownload}
-        recommendation={tts.recommendation}
-        recommendationError={tts.recommendationError}
-        recommendationLoading={tts.recommendationLoading}
-        savePending={ctx.savePending}
-        task={tts.task}
+        installedTtsBundlePath={ctx.installedTtsBundlePathForProvider(targetExtraKey)}
+        onAdapterExtraChange={(key, value) => ctx.updateAdapterExtra("tts_extra_configs", targetExtraKey, key, value)}
+        onChange={tts.updateTtsDraftFromSchema}
+        onOpenBundleDialog={tts.desktopOnlyHidden ? undefined : tts.openTtsBundleDialog}
       />
-      {ttsGroup ? (
-        <section className="section schema-section api-tts-panel">
-          <div className="section__header">
-            <h2 className="section__title">{resolveFormGroupTitle(ttsGroup, t)}</h2>
-          </div>
-          <SchemaFieldGrid
-            disabled={ctx.savePending}
-            errors={ctx.errors}
-            group={ttsGroup}
-            onChange={tts.updateTtsDraftFromSchema}
-            value={ctx.draft}
-          />
-          {hasExtra ? (
-            <details className="api-tts-panel__extra" key={ctx.draft.tts_provider}>
-              <summary className="api-tts-panel__extra-summary">
-                <SlidersHorizontal aria-hidden className="api-tts-panel__extra-icon" />
-                <span>{t("ops.api.extra.providerTitle", { provider: ttsProviderLabel })}</span>
-              </summary>
-              <AdapterExtraForm
-                disabled={ctx.savePending}
-                onChange={(key, value) =>
-                  ctx.updateAdapterExtra("tts_extra_configs", ctx.draft.tts_provider, key, value)
-                }
-                schema={ttsExtraSchema}
-                values={ctx.draft.tts_extra_configs?.[ctx.draft.tts_provider] ?? {}}
-              />
-            </details>
-          ) : null}
-        </section>
-      ) : null}
+      {tts.desktopOnlyHidden ? null : (
+        <TtsBundleSection
+          canCancelDownload={tts.canCancelDownload}
+          cancelPending={tts.cancelPending}
+          dialogOpen={tts.dialogOpen}
+          downloadPending={tts.downloadPending}
+          error={tts.error}
+          hideTriggerCard
+          kind={tts.kind}
+          onCancelDownload={tts.onCancelDownload}
+          onCloseDialog={tts.closeDialog}
+          onKindChange={tts.onKindChange}
+          onOpenDialog={tts.openTtsBundleDialog}
+          onStartDownload={tts.onStartDownload}
+          recommendation={tts.recommendation}
+          recommendationError={tts.recommendationError}
+          recommendationLoading={tts.recommendationLoading}
+          savePending={ctx.savePending}
+          task={tts.task}
+        />
+      )}
     </>
   );
 }

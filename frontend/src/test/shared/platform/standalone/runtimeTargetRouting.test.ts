@@ -51,7 +51,8 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     const plat = getPlatform();
     const config = await plat.config.get();
     expect(config.characters.length).toBeGreaterThan(0);
-    expect(config.adapter_catalog?.tts.some((opt) => opt.value === "openai-speech")).toBe(true);
+    expect(config.adapter_catalog?.tts.some((opt) => opt.value === "siliconflow-tts")).toBe(true);
+    expect(config.adapter_catalog?.tts.some((opt) => opt.value === "openai-tts")).toBe(true);
   });
 
   it("switches mobile runtime between StandalonePlatform and remote-pc HttpPlatform dynamically", async () => {

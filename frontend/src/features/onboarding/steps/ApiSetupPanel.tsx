@@ -14,6 +14,7 @@ import {
 import type { ApiConfig } from "../../../entities/config/types";
 import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
 import { useI18n } from "../../../shared/i18n";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
 import type { LlmModelOption, TtsBundleDownloadResult } from "../../../shared/platform/types";
 import { EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
 import {
@@ -52,10 +53,12 @@ interface ApiSetupPanelProps {
 
 export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: ApiSetupPanelProps) {
   const { t } = useI18n();
+  const desktopOnlyHidden = isDesktopOnlyFeaturesHidden();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
   const recommendationQuery = useQuery({
+    enabled: !desktopOnlyHidden,
     queryFn: getTtsBundleRecommendation,
     queryKey: ttsBundleRecommendationQueryKey,
     staleTime: 300_000,
@@ -466,17 +469,19 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
         testing={testMutation.isPending}
       />
 
-      <VoiceBundleCard
-        baseApiConfig={persistedApiConfig}
-        defaultOpen={!isBundledQwen3TtsReady}
-        isBundledQwen3TtsReady={isBundledQwen3TtsReady}
-        onBusyChange={setTtsBusy}
-        onRetryRecommendation={() => void recommendationQuery.refetch()}
-        onSaveTtsBundle={handleSaveTtsBundle}
-        recommendation={recommendationQuery.data}
-        recommendationError={recommendationQuery.isError}
-        recommendationLoading={recommendationQuery.isLoading || recommendationQuery.isFetching}
-      />
+      {desktopOnlyHidden ? null : (
+        <VoiceBundleCard
+          baseApiConfig={persistedApiConfig}
+          defaultOpen={!isBundledQwen3TtsReady}
+          isBundledQwen3TtsReady={isBundledQwen3TtsReady}
+          onBusyChange={setTtsBusy}
+          onRetryRecommendation={() => void recommendationQuery.refetch()}
+          onSaveTtsBundle={handleSaveTtsBundle}
+          recommendation={recommendationQuery.data}
+          recommendationError={recommendationQuery.isError}
+          recommendationLoading={recommendationQuery.isLoading || recommendationQuery.isFetching}
+        />
+      )}
     </OnboardingPanelLayout>
   );
 }

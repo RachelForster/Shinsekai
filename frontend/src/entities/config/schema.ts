@@ -2,9 +2,15 @@ import type { ApiConfig, SystemConfig } from "./types";
 import type { FormFieldSchema, FormGroupSchema } from "../../shared/form-schema";
 import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { translateMessage, type TranslateFn } from "../../shared/i18n/I18nProvider";
-import { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions } from "./providerOptions";
+import {
+  isServerConfigTtsProviderSlug,
+  llmDefaultBaseUrls,
+  llmProviderOptions,
+  t2iProviderOptions,
+  ttsProviderOptions,
+} from "./providerOptions";
 
-export { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions };
+export { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions, ttsProviderOptions };
 
 export function compactTargetRatioMax(draft: Pick<ApiConfig, "compact_threshold">) {
   const threshold = Number(draft.compact_threshold ?? 0.4);
@@ -107,19 +113,23 @@ export const apiConfigFormSchema: Array<FormGroupSchema<ApiConfig>> = [
       {
         labelKey: "api.schema.tts.provider",
         name: "tts_provider",
-        options: [
-          { labelKey: "api.schema.tts.providerNone", value: "none" },
-          { label: "Genie TTS", value: "genie-tts" },
-          { label: "GPT SoVITS", value: "gpt-sovits" },
-          { label: "Qwen3-TTS (llama.cpp GGUF)", value: "qwen3-tts-gguf" },
-          { label: "IndexTTS", value: "index-tts" },
-          { label: "CosyVoice", value: "cosyvoice" },
-        ],
+        options: [{ labelKey: "api.schema.tts.providerNone", value: "none" }, ...ttsProviderOptions],
         required: true,
         type: "select",
       },
-      { labelKey: "api.schema.tts.apiPath", name: "gpt_sovits_api_path", pathKind: "directory", type: "file" },
-      { labelKey: "api.schema.tts.url", name: "gpt_sovits_url", type: "url" },
+      {
+        labelKey: "api.schema.tts.apiPath",
+        name: "gpt_sovits_api_path",
+        pathKind: "directory",
+        type: "file",
+        visibleWhen: (draft) => isServerConfigTtsProviderSlug(draft.tts_provider),
+      },
+      {
+        labelKey: "api.schema.tts.url",
+        name: "gpt_sovits_url",
+        type: "url",
+        visibleWhen: (draft) => isServerConfigTtsProviderSlug(draft.tts_provider),
+      },
       { labelKey: "api.schema.tts.splitEnabled", name: "tts_split_enabled", type: "checkbox" },
       {
         labelKey: "api.schema.tts.maxSentenceLength",

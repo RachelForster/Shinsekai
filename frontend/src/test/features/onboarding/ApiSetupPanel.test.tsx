@@ -423,4 +423,18 @@ describe("ApiSetupPanel", () => {
     expect(screen.getByLabelText("基础地址")).toHaveValue("https://open.bigmodel.cn/api/paas/v4");
     expect(screen.getByLabelText("模型 ID")).toHaveValue("glm-4-flash");
   });
+
+  it("hides the desktop local VoiceBundleCard on pure mobile runtime", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261#/");
+    try {
+      renderPanel();
+      expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "一键下载语音包" })).not.toBeInTheDocument();
+      expect(mocks.getTtsBundleRecommendation).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      window.history.replaceState({}, "", "/");
+    }
+  });
 });

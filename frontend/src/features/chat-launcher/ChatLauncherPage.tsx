@@ -37,6 +37,7 @@ import {
   AsyncButton,
   Button,
   EmptyState,
+  FieldHelpTooltip,
   FilePicker,
   QueryErrorState,
   Select,
@@ -378,10 +379,17 @@ export function ChatLauncherPage() {
                 </Select>
               </span>
             </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("launch.character")}</span>
+            <div className="field-row">
+              <span className="field-row__label">
+                <label className="field-row__label-text" htmlFor="launch-characters">
+                  {t("launch.character")}
+                </label>
+                <FieldHelpTooltip id="launch-characters-help" text={t("launch.historyHelp")} />
+              </span>
               <span className="field-row__control">
                 <Select
+                  aria-describedby="launch-characters-help"
+                  id="launch-characters"
                   multiple
                   onChange={(event) =>
                     updateSelectedCharacters(Array.from(event.currentTarget.selectedOptions).map((item) => item.value))
@@ -394,9 +402,8 @@ export function ChatLauncherPage() {
                     </option>
                   ))}
                 </Select>
-                <span className="field-row__help">{t("launch.historyHelp")}</span>
               </span>
-            </label>
+            </div>
             {effects.length > 0 ? (
               <label className="field-row">
                 <span className="field-row__label">{t("template.field.effectName")}</span>

@@ -41,16 +41,14 @@ from ai.tts.adapters.fish_audio_protocol import (
 )
 from ai.tts.adapters.local_http import LocalHttpTTSAdapter, is_local_server_url
 from ai.tts.server_process import stop_server_process
-from core.adapters import builtin_adapter
 from core.storage.layout import StorageLayout
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-@builtin_adapter("fish-audio-s2-pro", label="Fish Audio S2 Pro", order=70)
 class FishAudioS2ProAdapter(LocalHttpTTSAdapter):
-    """Text-to-speech adapter for Fish Audio S2 Pro cloud and self-hosted HTTP endpoints."""
+    """Legacy combined Fish Audio S2 Pro adapter kept for direct-import compatibility."""
 
     SERVICE_NAME = "Fish Audio S2 Pro"
     STARTUP_TIMEOUT_SECONDS = 300.0

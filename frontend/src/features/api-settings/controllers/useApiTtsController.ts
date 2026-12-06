@@ -9,23 +9,26 @@ import {
 } from "../../../entities/config/repository";
 import type { ApiConfig } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
 import type { TaskSnapshot, TtsBundleDownloadResult, TtsBundleKind } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
 import {
   applyDownloadedTtsBundle,
-  applyTtsProviderDefaults,
   isTaskCancelledError,
   isTaskRunning,
   normalizeTtsProvider,
   syncCompactRatioDraft,
 } from "../apiSettingsUtils";
+import { switchTtsProvider } from "../ttsProviderUtils";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { formatTtsBundleFailure } from "./apiSettingsValidation";
 
 export function useApiTtsController(ctx: ApiSettingsPageContext) {
   const { showToast } = useToast();
   const { t } = useI18n();
+  const desktopOnlyHidden = isDesktopOnlyFeaturesHidden();
   const ttsBundleRecommendationQuery = useQuery({
+    enabled: !desktopOnlyHidden,
     queryFn: getTtsBundleRecommendation,
     queryKey: ttsBundleRecommendationQueryKey,
     staleTime: 300_000,
@@ -110,20 +113,47 @@ export function useApiTtsController(ctx: ApiSettingsPageContext) {
     (nextDraft: ApiConfig) => {
       const syncedDraft = syncCompactRatioDraft(nextDraft);
       if (normalizeTtsProvider(nextDraft.tts_provider) !== normalizeTtsProvider(ctx.draft.tts_provider)) {
+        const baseDraft: ApiConfig = {
+          ...syncedDraft,
+          gpt_sovits_api_path: ctx.draft.gpt_sovits_api_path,
+          gpt_sovits_url: ctx.draft.gpt_sovits_url,
+          tts_provider: ctx.draft.tts_provider,
+          tts_server_urls: {
+            ...(ctx.draft.tts_server_urls ?? {}),
+            ...(syncedDraft.tts_server_urls ?? {}),
+          },
+          tts_work_paths: {
+            ...(ctx.draft.tts_work_paths ?? {}),
+            ...(syncedDraft.tts_work_paths ?? {}),
+          },
+        };
         ctx.setDraft(
-          applyTtsProviderDefaults(syncedDraft, ctx.installedTtsBundlePathForProvider(nextDraft.tts_provider)),
+          switchTtsProvider(
+            baseDraft,
+            nextDraft.tts_provider,
+            ctx.installedTtsBundlePathForProvider(nextDraft.tts_provider),
+          ),
         );
         return;
       }
       ctx.setDraft(syncedDraft);
     },
-    [ctx.draft.tts_provider, ctx.installedTtsBundlePathForProvider, ctx.setDraft],
+    [
+      ctx.draft.gpt_sovits_api_path,
+      ctx.draft.gpt_sovits_url,
+      ctx.draft.tts_provider,
+      ctx.draft.tts_server_urls,
+      ctx.draft.tts_work_paths,
+      ctx.installedTtsBundlePathForProvider,
+      ctx.setDraft,
+    ],
   );
 
   return {
     cancelPending: ttsBundleCancelMutation.isPending,
     canCancelDownload,
     closeDialog: () => setTtsBundleDialogOpen(false),
+    desktopOnlyHidden,
     dialogOpen: ttsBundleDialogOpen,
     downloadPending: ttsBundleMutation.isPending,
     error: ttsBundleError,

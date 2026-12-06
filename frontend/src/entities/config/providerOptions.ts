@@ -59,6 +59,79 @@ export const t2iProviderOptions: readonly FormOption[] = [
   { labelKey: "domain.t2iProvider.minimax", value: "minimax" },
 ] as const;
 
+export const MANAGED_CLOUD_TTS_PROVIDERS = [
+  "openai-tts",
+  "siliconflow-tts",
+  "qwen-tts",
+  "minimax-tts",
+  "fish-audio-cloud",
+  "elevenlabs-tts",
+] as const;
+
+export const CLOUD_TTS_PROVIDERS = [...MANAGED_CLOUD_TTS_PROVIDERS, "cosyvoice", "browser-speech"] as const;
+
+export const CLOUD_TTS_LLM_PROVIDER_MAP: Record<string, string> = {
+  cosyvoice: LLM_PROVIDER_QWEN,
+  "minimax-tts": "MiniMax",
+  "openai-tts": "ChatGPT",
+  "qwen-tts": LLM_PROVIDER_QWEN,
+  "siliconflow-tts": LLM_PROVIDER_SILICONFLOW,
+};
+
+export const LOCAL_SERVER_TTS_PROVIDERS = ["gpt-sovits", "genie-tts", "index-tts"] as const;
+export const REMOTE_SERVER_TTS_PROVIDERS = ["kaggle-gpt-sovits"] as const;
+export const OPTIONAL_PATH_TTS_PROVIDERS = ["qwen3-tts-gguf", "fish-audio-gguf", "fish-audio-local"] as const;
+
+export const SERVER_CONFIG_TTS_PROVIDERS = [
+  ...LOCAL_SERVER_TTS_PROVIDERS,
+  ...REMOTE_SERVER_TTS_PROVIDERS,
+  ...OPTIONAL_PATH_TTS_PROVIDERS,
+] as const;
+
+export const LOCAL_TTS_PROVIDERS = [...SERVER_CONFIG_TTS_PROVIDERS, "gpt-sovits-api"] as const;
+
+const CLOUD_TTS_PROVIDER_SET = new Set<string>(CLOUD_TTS_PROVIDERS);
+const MANAGED_CLOUD_TTS_PROVIDER_SET = new Set<string>(MANAGED_CLOUD_TTS_PROVIDERS);
+const SERVER_CONFIG_TTS_PROVIDER_SET = new Set<string>(SERVER_CONFIG_TTS_PROVIDERS);
+
+export function isCloudTtsProviderSlug(provider: string | undefined | null): boolean {
+  const clean = String(provider || "")
+    .trim()
+    .toLowerCase();
+  return CLOUD_TTS_PROVIDER_SET.has(clean);
+}
+
+export function isManagedCloudTtsProviderSlug(provider: string | undefined | null): boolean {
+  const clean = String(provider || "")
+    .trim()
+    .toLowerCase();
+  return MANAGED_CLOUD_TTS_PROVIDER_SET.has(clean);
+}
+
+export function isServerConfigTtsProviderSlug(provider: string | undefined | null): boolean {
+  const clean = String(provider || "")
+    .trim()
+    .toLowerCase();
+  return SERVER_CONFIG_TTS_PROVIDER_SET.has(clean);
+}
+
+export const ttsProviderOptions: readonly FormOption[] = [
+  { labelKey: "domain.ttsProvider.siliconflow-tts", value: "siliconflow-tts" },
+  { labelKey: "domain.ttsProvider.openai-tts", value: "openai-tts" },
+  { labelKey: "domain.ttsProvider.qwen-tts", value: "qwen-tts" },
+  { labelKey: "domain.ttsProvider.minimax-tts", value: "minimax-tts" },
+  { labelKey: "domain.ttsProvider.fish-audio-cloud", value: "fish-audio-cloud" },
+  { labelKey: "domain.ttsProvider.elevenlabs-tts", value: "elevenlabs-tts" },
+  { labelKey: "domain.ttsProvider.cosyvoice", value: "cosyvoice" },
+  { labelKey: "domain.ttsProvider.genie-tts", value: "genie-tts" },
+  { labelKey: "domain.ttsProvider.gpt-sovits", value: "gpt-sovits" },
+  { labelKey: "domain.ttsProvider.qwen3-tts-gguf", value: "qwen3-tts-gguf" },
+  { labelKey: "domain.ttsProvider.fish-audio-gguf", value: "fish-audio-gguf" },
+  { labelKey: "domain.ttsProvider.fish-audio-local", value: "fish-audio-local" },
+  { labelKey: "domain.ttsProvider.index-tts", value: "index-tts" },
+  { labelKey: "domain.ttsProvider.kaggle-gpt-sovits", value: "kaggle-gpt-sovits" },
+] as const;
+
 export function withCurrentOption(options: Array<{ label: string; value: string }>, currentValue: string) {
   const cleanValue = String(currentValue || "").trim();
   if (!cleanValue || options.some((option) => option.value === cleanValue)) {

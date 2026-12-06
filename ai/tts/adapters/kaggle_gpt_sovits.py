@@ -68,41 +68,49 @@ class KaggleGPTSoVitsAdapter(GPTSoVitsAdapter):
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict[str, Any]]:
+        p = "ops.api.tts.kaggle.extra"
         return {
             "remote_ref_audio_path": {
-                "label": "Kaggle 参考音频路径",
+                "label": "Kaggle Reference Audio Path",
+                "labelKey": f"{p}.remoteRefAudioPath",
                 "type": "str",
                 "default": "/kaggle/working/shinsekai_ref_clean.wav",
             },
             "switch_weights": {
-                "label": "每次角色切换时请求 Kaggle 切权重",
+                "label": "Request Kaggle Weight Switch on Character Change",
+                "labelKey": f"{p}.switchWeights",
                 "type": "bool",
                 "default": False,
             },
             "remote_gpt_model_path": {
-                "label": "Kaggle GPT 模型路径",
+                "label": "Kaggle GPT Model Path",
+                "labelKey": f"{p}.remoteGptModelPath",
                 "type": "str",
                 "default": "",
             },
             "remote_sovits_model_path": {
-                "label": "Kaggle SoVITS 模型路径",
+                "label": "Kaggle SoVITS Model Path",
+                "labelKey": f"{p}.remoteSovitsModelPath",
                 "type": "str",
                 "default": "",
             },
             "text_split_method": {
-                "label": "GPT-SoVITS 分句方式",
+                "label": "GPT-SoVITS Text Split Method",
+                "labelKey": f"{p}.textSplitMethod",
                 "type": "str",
                 "default": "cut5",
             },
             "batch_size": {
-                "label": "推理 batch_size（长文本可提速，OOM 降到 1）",
+                "label": "Inference Batch Size (reduce to 1 on OOM)",
+                "labelKey": f"{p}.batchSize",
                 "type": "int",
                 "default": 4,
                 "min": 1,
                 "max": 16,
             },
             "speed_factor": {
-                "label": "固定语速倍率（1.0 最快且最稳）",
+                "label": "Fixed Speed Multiplier (1.0 recommended)",
+                "labelKey": f"{p}.speedFactor",
                 "type": "float",
                 "default": 1.0,
                 "min": 0.5,
@@ -110,22 +118,26 @@ class KaggleGPTSoVitsAdapter(GPTSoVitsAdapter):
                 "step": 0.05,
             },
             "use_character_speed": {
-                "label": "使用角色 speech_speed（可能降低推理速度）",
+                "label": "Use Character speech_speed",
+                "labelKey": f"{p}.useCharacterSpeed",
                 "type": "bool",
                 "default": False,
             },
             "parallel_infer": {
-                "label": "开启 parallel_infer",
+                "label": "Enable parallel_infer",
+                "labelKey": f"{p}.parallelInfer",
                 "type": "bool",
                 "default": True,
             },
             "split_bucket": {
-                "label": "开启 split_bucket",
+                "label": "Enable split_bucket",
+                "labelKey": f"{p}.splitBucket",
                 "type": "bool",
                 "default": True,
             },
             "batch_threshold": {
                 "label": "batch_threshold",
+                "labelKey": f"{p}.batchThreshold",
                 "type": "float",
                 "default": 0.75,
                 "min": 0.1,
@@ -133,7 +145,8 @@ class KaggleGPTSoVitsAdapter(GPTSoVitsAdapter):
                 "step": 0.05,
             },
             "super_sampling": {
-                "label": "开启 super_sampling（更慢）",
+                "label": "Enable super_sampling (slower)",
+                "labelKey": f"{p}.superSampling",
                 "type": "bool",
                 "default": False,
             },

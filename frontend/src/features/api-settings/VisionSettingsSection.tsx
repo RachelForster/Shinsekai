@@ -5,7 +5,7 @@ import type { AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/t
 import { downloadModelAsset, getModelAssetStatus } from "../../entities/model-assets/repository";
 import { useI18n } from "../../shared/i18n";
 import type { LlmModelOption, ModelAssetStatus, TaskSnapshot } from "../../shared/platform/types";
-import { AsyncButton, Select, TaskProgress, TextInput, useToast } from "../../shared/ui";
+import { AsyncButton, FieldHelpTooltip, Select, TaskProgress, TextInput, useToast } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { EditableModelSelect } from "./EditableModelSelect";
 import { resolveVisionProvider } from "./apiSettingsUtils";
@@ -132,21 +132,28 @@ export function VisionSettingsSection({
       ) : null}
       {remoteProvider && sharedLlmProvider ? (
         <>
-          <label className="field-row">
-            <span className="field-row__label">{t("api.vision.baseUrl")}</span>
+          <div className="field-row">
+            <span className="field-row__label">
+              <label className="field-row__label-text" htmlFor="vision-base-url">
+                {t("api.vision.baseUrl")}
+              </label>
+              <FieldHelpTooltip
+                id="vision-base-url-help"
+                text={t("api.vision.sharedCredentialsHelp", { provider: sharedLlmProvider })}
+              />
+            </span>
             <span className="field-row__control">
               <TextInput
+                aria-describedby="vision-base-url-help"
                 disabled={disabled}
+                id="vision-base-url"
                 onChange={(event) => onSharedCredentialChange("llm_base_urls", event.target.value)}
                 placeholder="https://api.example.com/v1"
                 type="url"
                 value={activeBaseUrl}
               />
-              <span className="field-row__help">
-                {t("api.vision.sharedCredentialsHelp", { provider: sharedLlmProvider })}
-              </span>
             </span>
-          </label>
+          </div>
           {apiKeyRequired ? (
             <label className="field-row">
               <span className="field-row__label">{t("api.vision.apiKey")}</span>

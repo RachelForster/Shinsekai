@@ -20,7 +20,16 @@ import type {
   PerceptionSetupStatus,
   TaskSnapshot,
 } from "../../shared/platform/types";
-import { AsyncButton, Button, NumberInput, Switch, TaskProgress, TextInput, useToast } from "../../shared/ui";
+import {
+  AsyncButton,
+  Button,
+  FieldHelpTooltip,
+  NumberInput,
+  Switch,
+  TaskProgress,
+  TextInput,
+  useToast,
+} from "../../shared/ui";
 import { clampFloat, clampInt, DEFAULT_PERCEPTION_API_KEY, DEFAULT_PERCEPTION_BASE_URL } from "./apiSettingsUtils";
 
 interface PerceptionSettingsSectionProps {
@@ -674,15 +683,18 @@ export function PerceptionSettingsSection({
 
             <h3 className="perception-settings__group-title">{t("api.perception.captureAndReactions")}</h3>
             <div className="field-row">
-              <Switch
-                checked={draft.perception_ocr_enabled}
-                disabled={disabled}
-                id="perception-ocr-enabled"
-                onChange={(event) => patch({ perception_ocr_enabled: event.currentTarget.checked })}
-              >
-                {t("api.perception.ocrEnabled")}
-              </Switch>
-              <span className="field-row__help">{t("api.perception.ocrEnabledHelp")}</span>
+              <div className="field-inline-help">
+                <Switch
+                  aria-describedby="perception-ocr-enabled-help"
+                  checked={draft.perception_ocr_enabled}
+                  disabled={disabled}
+                  id="perception-ocr-enabled"
+                  onChange={(event) => patch({ perception_ocr_enabled: event.currentTarget.checked })}
+                >
+                  {t("api.perception.ocrEnabled")}
+                </Switch>
+                <FieldHelpTooltip id="perception-ocr-enabled-help" text={t("api.perception.ocrEnabledHelp")} />
+              </div>
             </div>
             <div className="form-grid perception-settings__fields">
               <label className="field-row">
@@ -749,11 +761,18 @@ export function PerceptionSettingsSection({
                 </span>
               </label>
 
-              <label className="field-row">
-                <span className="field-row__label">{t("api.perception.diffThreshold")}</span>
+              <div className="field-row">
+                <span className="field-row__label">
+                  <label className="field-row__label-text" htmlFor="perception-diff-threshold">
+                    {t("api.perception.diffThreshold")}
+                  </label>
+                  <FieldHelpTooltip id="perception-diff-threshold-help" text={t("api.perception.diffThresholdHelp")} />
+                </span>
                 <span className="field-row__control">
                   <NumberInput
+                    aria-describedby="perception-diff-threshold-help"
                     disabled={disabled}
+                    id="perception-diff-threshold"
                     max={0.5}
                     min={0}
                     onChange={(event) =>
@@ -762,9 +781,8 @@ export function PerceptionSettingsSection({
                     step={0.005}
                     value={draft.perception_diff_threshold}
                   />
-                  <span className="field-row__help">{t("api.perception.diffThresholdHelp")}</span>
                 </span>
-              </label>
+              </div>
 
               <label className="field-row">
                 <span className="field-row__label">{t("api.perception.reflexCooldownSec")}</span>
@@ -782,11 +800,21 @@ export function PerceptionSettingsSection({
                 </span>
               </label>
 
-              <label className="field-row">
-                <span className="field-row__label">{t("api.perception.salienceThreshold")}</span>
+              <div className="field-row">
+                <span className="field-row__label">
+                  <label className="field-row__label-text" htmlFor="perception-salience-threshold">
+                    {t("api.perception.salienceThreshold")}
+                  </label>
+                  <FieldHelpTooltip
+                    id="perception-salience-threshold-help"
+                    text={t("api.perception.salienceThresholdHelp")}
+                  />
+                </span>
                 <span className="field-row__control">
                   <NumberInput
+                    aria-describedby="perception-salience-threshold-help"
                     disabled={disabled || !draft.perception_proactive_enabled}
+                    id="perception-salience-threshold"
                     max={1}
                     min={0}
                     onChange={(event) =>
@@ -795,15 +823,24 @@ export function PerceptionSettingsSection({
                     step={0.02}
                     value={draft.perception_salience_threshold}
                   />
-                  <span className="field-row__help">{t("api.perception.salienceThresholdHelp")}</span>
                 </span>
-              </label>
+              </div>
 
-              <label className="field-row">
-                <span className="field-row__label">{t("api.perception.proactiveCooldownSec")}</span>
+              <div className="field-row">
+                <span className="field-row__label">
+                  <label className="field-row__label-text" htmlFor="perception-proactive-cooldown">
+                    {t("api.perception.proactiveCooldownSec")}
+                  </label>
+                  <FieldHelpTooltip
+                    id="perception-proactive-cooldown-help"
+                    text={t("api.perception.proactiveCooldownHelp")}
+                  />
+                </span>
                 <span className="field-row__control">
                   <NumberInput
+                    aria-describedby="perception-proactive-cooldown-help"
                     disabled={disabled || !draft.perception_proactive_enabled}
+                    id="perception-proactive-cooldown"
                     max={300}
                     min={5}
                     onChange={(event) =>
@@ -812,9 +849,8 @@ export function PerceptionSettingsSection({
                     step={1}
                     value={draft.perception_proactive_cooldown_sec}
                   />
-                  <span className="field-row__help">{t("api.perception.proactiveCooldownHelp")}</span>
                 </span>
-              </label>
+              </div>
             </div>
 
             <div className="field-row">

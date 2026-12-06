@@ -6,7 +6,7 @@ import { openExternal } from "../../entities/files/repository";
 import { downloadModelAsset, getModelAssetStatus } from "../../entities/model-assets/repository";
 import { useI18n } from "../../shared/i18n";
 import type { ModelAssetStatus, TaskSnapshot } from "../../shared/platform/types";
-import { Button, FilePicker, ModelDownloadDialog, Select, TextInput } from "../../shared/ui";
+import { Button, FieldHelpTooltip, FilePicker, ModelDownloadDialog, Select, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import {
   asrWhisperModelPresets,
@@ -312,19 +312,22 @@ export function AsrSettingsSection({
       ) : null}
       {showWhisperFields && supportsWhisperDownload ? (
         <div className="asr-model-download">
-          <Button
-            disabled={disabled || !whisperModel}
-            icon={<Download aria-hidden className="button__icon" />}
-            loading={modelBusy && modelDialogOpen}
-            onClick={() => (modelBusy ? setModelDialogOpen(true) : void checkWhisperModel())}
-          >
-            {modelBusy
-              ? modelDialogOpen
-                ? t(modelDialogState === "downloading" ? "system.asr.modelDownloading" : "system.asr.modelChecking")
-                : t("system.asr.modelViewProgress")
-              : t("system.asr.modelDownload")}
-          </Button>
-          <span className="field-row__help">{t("system.asr.modelDownloadHint")}</span>
+          <div className="field-inline-help">
+            <Button
+              aria-describedby="asr-model-download-help"
+              disabled={disabled || !whisperModel}
+              icon={<Download aria-hidden className="button__icon" />}
+              loading={modelBusy && modelDialogOpen}
+              onClick={() => (modelBusy ? setModelDialogOpen(true) : void checkWhisperModel())}
+            >
+              {modelBusy
+                ? modelDialogOpen
+                  ? t(modelDialogState === "downloading" ? "system.asr.modelDownloading" : "system.asr.modelChecking")
+                  : t("system.asr.modelViewProgress")
+                : t("system.asr.modelDownload")}
+            </Button>
+            <FieldHelpTooltip id="asr-model-download-help" text={t("system.asr.modelDownloadHint")} />
+          </div>
         </div>
       ) : null}
       {activeAsrProvider !== "vosk" && hasAdapterSchema(activeAsrSchema) ? (

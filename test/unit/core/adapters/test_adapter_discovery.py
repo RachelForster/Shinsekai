@@ -182,9 +182,16 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "kaggle-gpt-sovits",
         "gpt-sovits",
         "qwen3-tts-gguf",
+        "fish-audio-gguf",
+        "fish-audio-local",
         "index-tts",
+        "openai-tts",
+        "siliconflow-tts",
+        "qwen-tts",
+        "minimax-tts",
+        "fish-audio-cloud",
+        "elevenlabs-tts",
         "cosyvoice",
-        "fish-audio-s2-pro",
     )
     assert t2i_reg.keys() == (
         "comfyui",

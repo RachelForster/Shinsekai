@@ -88,35 +88,42 @@ class Qwen3TTSLlamaAdapter(TTSAdapter):
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict[str, Any]]:
+        p = "ops.api.tts.qwen3Gguf.extra"
         return {
             "model_path": {
                 "type": "str",
                 "label": "Backbone GGUF model path (optional)",
+                "labelKey": f"{p}.modelPath",
                 "default": "",
             },
             "mmproj_path": {
                 "type": "str",
                 "label": "Multimodal mmproj GGUF path (optional)",
+                "labelKey": f"{p}.mmprojPath",
                 "default": "",
             },
             "llama_server_path": {
                 "type": "str",
                 "label": "llama-server executable path (optional)",
+                "labelKey": f"{p}.llamaServerPath",
                 "default": "",
             },
             "voice": {
                 "type": "str",
                 "label": "Preset speaker voice (leave blank for reference audio cloning)",
+                "labelKey": f"{p}.voice",
                 "default": "",
             },
             "default_lang": {
                 "type": "str",
                 "label": "Default TTS language override (optional)",
+                "labelKey": f"{p}.defaultLang",
                 "default": "",
             },
             "n_gpu_layers": {
                 "type": "int",
                 "label": "GPU offload layers (-ngl)",
+                "labelKey": f"{p}.nGpuLayers",
                 "default": 99,
                 "min": 0,
                 "max": 200,
@@ -124,6 +131,7 @@ class Qwen3TTSLlamaAdapter(TTSAdapter):
             "ctx_size": {
                 "type": "int",
                 "label": "Context window size (--ctx-size)",
+                "labelKey": f"{p}.ctxSize",
                 "default": 4096,
                 "min": 512,
                 "max": 32768,
@@ -131,6 +139,7 @@ class Qwen3TTSLlamaAdapter(TTSAdapter):
             "threads": {
                 "type": "int",
                 "label": "CPU threads (0 = auto)",
+                "labelKey": f"{p}.threads",
                 "default": 0,
                 "min": 0,
                 "max": 128,
@@ -138,6 +147,7 @@ class Qwen3TTSLlamaAdapter(TTSAdapter):
             "request_timeout": {
                 "type": "float",
                 "label": "Synthesis HTTP timeout (seconds)",
+                "labelKey": f"{p}.requestTimeout",
                 "default": 180.0,
                 "min": 5.0,
                 "max": 1200.0,
@@ -146,12 +156,13 @@ class Qwen3TTSLlamaAdapter(TTSAdapter):
             "enable_voice_instruction": {
                 "type": "bool",
                 "label": "Enable Natural-Language Voice Instruction (requires server support)",
-                "labelKey": "ops.api.tts.qwen3Gguf.extra.enableVoiceInstruction",
+                "labelKey": f"{p}.enableVoiceInstruction",
                 "default": False,
             },
             "extra_args": {
                 "type": "str",
                 "label": "Extra llama-server CLI arguments",
+                "labelKey": f"{p}.extraArgs",
                 "default": "",
             },
         }

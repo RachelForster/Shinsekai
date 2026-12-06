@@ -12,12 +12,20 @@ from application.runtime.state import _jsonify
 from config.llm_defaults import LLM_BASE_URLS
 
 _TTS_LABEL_PREFS: tuple[tuple[str, str], ...] = (
-    ("genie-tts", "Genie TTS"),
-    ("kaggle-gpt-sovits", "Kaggle GPT-SoVITS"),
-    ("gpt-sovits", "GPT SoVITS"),
     ("qwen3-tts-gguf", "Qwen3-TTS (llama.cpp GGUF)"),
+    ("genie-tts", "Genie TTS"),
+    ("gpt-sovits", "GPT SoVITS"),
+    ("fish-audio-gguf", "Fish Audio S2 Pro (Local GGUF)"),
+    ("fish-audio-local", "Fish Audio S2 Pro (Local Server)"),
     ("index-tts", "IndexTTS"),
-    ("cosyvoice", "CosyVoice"),
+    ("kaggle-gpt-sovits", "Kaggle GPT-SoVITS"),
+    ("siliconflow-tts", "SiliconFlow Speech"),
+    ("openai-tts", "OpenAI Speech (Compatible)"),
+    ("qwen-tts", "Qwen TTS (DashScope)"),
+    ("minimax-tts", "MiniMax Speech"),
+    ("fish-audio-cloud", "Fish Audio Cloud"),
+    ("elevenlabs-tts", "ElevenLabs"),
+    ("cosyvoice", "CosyVoice (Legacy)"),
 )
 _PREFERRED_T2I_KEYS_LOWER: tuple[str, ...] = (
     "comfyui",

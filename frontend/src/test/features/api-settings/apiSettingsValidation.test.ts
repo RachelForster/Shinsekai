@@ -77,3 +77,74 @@ describe("validateAndBuildApiSettingsPayload cloud T2I validation", () => {
     expect(validate(nonHttpUrl).errorMessage).toBe(t("api.t2i.cloud.invalidBaseUrl"));
   });
 });
+
+describe("validateAndBuildApiSettingsPayload cloud TTS validation", () => {
+  it("blocks saving managed cloud TTS without an explicit or reusable LLM API key", () => {
+    const draft = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: { "siliconflow-tts": { api_key: "", reuse_llm_key: true } },
+      tts_provider: "siliconflow-tts",
+    });
+
+    const result = validate(draft);
+    expect(result.payload).toBeUndefined();
+    expect(result.errorMessage).toBe(t("api.tts.cloud.required"));
+  });
+
+  it("allows saving managed cloud TTS when reusing matching LLM key or providing explicit key", () => {
+    const reused = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek", 硅基流动: "sk-sf-shared" },
+      tts_extra_configs: { "siliconflow-tts": { api_key: "", reuse_llm_key: true } },
+      tts_provider: "siliconflow-tts",
+    });
+    expect(validate(reused).payload?.api.tts_provider).toBe("siliconflow-tts");
+
+    const explicit = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {
+        "fish-audio-cloud": { api_key: "sk-fish-explicit", base_url: "https://api.fish.audio" },
+      },
+      tts_provider: "fish-audio-cloud",
+    });
+    expect(validate(explicit).payload?.api.tts_provider).toBe("fish-audio-cloud");
+  });
+
+  it("blocks saving managed cloud TTS when base_url is invalid and keeps legacy cosyvoice exempt", () => {
+    const quotedUrl = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {
+        "elevenlabs-tts": { api_key: "sk-el", base_url: '"https://api.elevenlabs.io/v1"' },
+      },
+      tts_provider: "elevenlabs-tts",
+    });
+    expect(validate(quotedUrl).errorMessage).toBe(t("api.tts.cloud.invalidBaseUrl"));
+
+    const cosyvoiceDraft = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {},
+      tts_provider: "cosyvoice",
+    });
+    expect(validate(cosyvoiceDraft).payload?.api.tts_provider).toBe("cosyvoice");
+  });
+
+  it("allows keyless loopback endpoints for openai-tts while rejecting keyless remote URLs", () => {
+    const loopbackOpenAi = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {
+        "openai-tts": { api_key: "", base_url: "http://127.0.0.1:8880/v1", reuse_llm_key: false },
+      },
+      tts_provider: "openai-tts",
+    });
+    expect(validate(loopbackOpenAi).payload?.api.tts_provider).toBe("openai-tts");
+
+    const remoteOpenAi = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {
+        "openai-tts": { api_key: "", base_url: "https://api.openai.com/v1", reuse_llm_key: false },
+      },
+      tts_provider: "openai-tts",
+    });
+    expect(validate(remoteOpenAi).payload).toBeUndefined();
+    expect(validate(remoteOpenAi).errorMessage).toBe(t("api.tts.cloud.required"));
+  });
+});
