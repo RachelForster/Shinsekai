@@ -56,10 +56,7 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.language.darkMode": "Dark mode",
   "api.language.field": "Interface language",
   "api.language.hint": "Takes effect immediately. Standalone desktop chat windows apply it after the next launch.",
-  "api.language.en": "English",
-  "api.language.ja": "Japanese",
   "api.language.title": "Interface language",
-  "api.language.zh": "Simplified Chinese",
   "api.llm.apiKey": "LLM API Key",
   "api.llm.baseUrl": "LLM base URL",
   "api.llm.connected": "Connected",
@@ -86,6 +83,37 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.llm.testingConnection": "Testing connection",
   "api.llm.thinkingEnabled": "Thinking mode",
   "api.llm.thinkingUnsupported": "This model does not support thinking mode.",
+  "api.llm.quickPresets.trigger": "Want free API?",
+  "api.llm.quickPresets.title": "Free-Tier LLM Quick Presets",
+  "api.llm.quickPresets.subtitle":
+    "Not sure which API to use? Click a preset to fill the provider, URL, and starter model—then grab a free key.",
+  "api.llm.quickPresets.regionAria": "Switch preset region",
+  "api.llm.quickPresets.regionCn": "China Direct (Free Tier)",
+  "api.llm.quickPresets.regionGlobal": "Global (Free Tier)",
+  "api.llm.quickPresets.apply": "Use preset",
+  "api.llm.quickPresets.applied": "Selected",
+  "api.llm.quickPresets.getKey": "Get free key",
+  "api.llm.quickPresets.freeBadge": "Free tier",
+  "api.llm.quickPresets.freeQuotaBadge": "Free quota",
+  "api.llm.quickPresets.freeModelBadge": "Free model",
+  "api.llm.quickPresets.freeRouterBadge": "Free router",
+  "api.llm.quickPresets.zhipuTitle": "Zhipu GLM Flash",
+  "api.llm.quickPresets.zhipuDesc":
+    "Mainland China direct access with free GLM-4-Flash quota for immediate starter chats.",
+  "api.llm.quickPresets.modelscopeTitle": "ModelScope",
+  "api.llm.quickPresets.modelscopeDesc":
+    "Daily free inference quota in China for open models such as Qwen2.5-72B-Instruct.",
+  "api.llm.quickPresets.siliconflowTitle": "SiliconFlow",
+  "api.llm.quickPresets.siliconflowDesc":
+    "Fast China endpoints offering always-free 7B chat models like Qwen2.5-7B-Instruct.",
+  "api.llm.quickPresets.geminiTitle": "Google Gemini Flash",
+  "api.llm.quickPresets.geminiDesc":
+    "Generous free developer tier via Google AI Studio with long context for roleplay.",
+  "api.llm.quickPresets.openrouterTitle": "OpenRouter Free Router",
+  "api.llm.quickPresets.openrouterDesc":
+    "One key across community free models—openrouter/free auto-routes to available endpoints.",
+  "api.llm.quickPresets.groqTitle": "Groq Fast Free Tier",
+  "api.llm.quickPresets.groqDesc": "Ultra-fast free inference tier powered by Llama 3.3 70B Versatile.",
   "api.vision.apiKey": "Provider API key",
   "api.vision.auto": "Follow LLM (default)",
   "api.vision.autoHelp":

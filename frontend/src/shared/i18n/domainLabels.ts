@@ -1,8 +1,11 @@
 import {
   DEFAULT_SPRITE_GROUP,
   LLM_PROVIDER_DOUBAO,
+  LLM_PROVIDER_GROQ,
+  LLM_PROVIDER_MODELSCOPE,
   LLM_PROVIDER_QWEN,
   LLM_PROVIDER_SILICONFLOW,
+  LLM_PROVIDER_ZHIPU,
   TRANSPARENT_BACKGROUND_NAME,
 } from "../constants";
 import type { Character } from "../platform/types";
@@ -18,6 +21,12 @@ export function formatLlmProviderLabel(value: string, t: TranslateFn, fallbackLa
       return t("domain.llmProvider.qwen");
     case LLM_PROVIDER_SILICONFLOW:
       return t("domain.llmProvider.siliconflow");
+    case LLM_PROVIDER_ZHIPU:
+      return t("domain.llmProvider.zhipu");
+    case LLM_PROVIDER_MODELSCOPE:
+      return t("domain.llmProvider.modelscope");
+    case LLM_PROVIDER_GROQ:
+      return t("domain.llmProvider.groq");
     default:
       return fallbackLabel?.trim() || clean;
   }

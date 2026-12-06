@@ -62,7 +62,7 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     const mod = await import("../../../../shared/platform/platform");
     const standalonePlat = mod.getPlatform();
     const standaloneConfig = await standalonePlat.config.get();
-    expect(standaloneConfig.characters.some((c) => c.name === "星奈")).toBe(true);
+    expect(standaloneConfig.characters.some((c) => c.name === "Hoshina")).toBe(true);
 
     let modeChangeCalls = 0;
     const unsub = mod.onPlatformModeChange(() => {

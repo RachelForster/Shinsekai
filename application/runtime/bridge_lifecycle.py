@@ -26,6 +26,7 @@ def prepare_bridge_application(
         activate_bridge_process_registry,
         create_bridge_state,
     )
+    from application.runtime.seed_starter_preset import seed_bridge_starter_presets
     from config.mirror_env import apply_mirror_environment_from_system_config
     from config.network_proxy import apply_network_proxy_environment_from_system_config
 
@@ -42,6 +43,7 @@ def prepare_bridge_application(
     )
     recover_prefix_relocations(state)
     recover_model_imports(state)
+    seed_bridge_starter_presets(state, project_root=project_root, app_dir=app_root)
     return state
 
 

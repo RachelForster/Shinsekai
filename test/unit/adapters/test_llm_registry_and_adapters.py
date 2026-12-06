@@ -91,6 +91,12 @@ def test_builtin_llm_registry_binds_gemini_capabilities_and_preserves_provider_k
         "豆包",
         "通义千问",
         "Ollama",
+        "硅基流动",
+        "智谱",
+        "ModelScope",
+        "Moonshot",
+        "OpenRouter",
+        "Groq",
     )
 
     gemini = create_llm_adapter(

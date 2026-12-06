@@ -39,11 +39,13 @@ describe("ApiLanguageSection", () => {
     });
   });
 
-  it("normalizes language selection before notifying the parent draft", () => {
+  it("normalizes language selection and displays native language names", () => {
     const { props } = renderSection();
 
     fireEvent.click(screen.getByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "Japanese" }));
+    expect(screen.getByRole("option", { name: "简体中文" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "English" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "日本語" }));
 
     expect(props.onChange).toHaveBeenCalledWith("ja");
   });

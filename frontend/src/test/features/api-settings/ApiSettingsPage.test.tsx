@@ -457,7 +457,7 @@ describe("ApiSettingsPage", () => {
     const languageField = screen.getByText("Interface language", { selector: ".field-row__label" }).closest("label");
     expect(languageField).not.toBeNull();
     fireEvent.click(within(languageField!).getByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "Japanese" }));
+    fireEvent.click(screen.getByRole("option", { name: "日本語" }));
 
     await waitFor(() => expect(mocks.saveSystemConfig).toHaveBeenCalledTimes(2));
     expect(mocks.saveSystemConfig.mock.calls[1]?.[0]).toEqual(

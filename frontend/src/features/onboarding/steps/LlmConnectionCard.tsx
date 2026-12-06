@@ -1,18 +1,17 @@
 import { CheckCircle2, PlugZap } from "lucide-react";
 
+import type { LlmQuickPreset } from "../../../entities/config/llmQuickPresets";
 import type { AutoSavePhase } from "../../../shared/hooks/useDebouncedAutoSave";
 import { formatLlmProviderLabel, useI18n } from "../../../shared/i18n";
 import type { LlmModelOption } from "../../../shared/platform/types";
 import { AsyncButton, AutoSaveStatus, Select, TextInput } from "../../../shared/ui";
+import { LlmQuickPresets } from "../../api-settings/LlmQuickPresets";
 import { llmDefaultBaseUrls } from "../../api-settings/apiSettingsUtils";
 import { EditableModelSelect } from "../../api-settings/EditableModelSelect";
 import { FieldBlock } from "../OnboardingPanelLayout";
-import { defaultModelPlaceholder } from "../onboardingUtils";
+import { defaultModelPlaceholder, type ModelFieldHelp } from "../onboardingUtils";
 
-export interface ModelFieldHelp {
-  text: string;
-  tone: "info" | "muted" | "error";
-}
+export type { ModelFieldHelp };
 
 interface ProviderChoice {
   label: string;
@@ -34,6 +33,7 @@ interface LlmConnectionCardProps {
   modelFieldHelp: ModelFieldHelp | null;
   onApiKeyBlur: () => void;
   onApiKeyChange: (value: string) => void;
+  onApplyQuickPreset?: (preset: LlmQuickPreset) => void;
   onAutoSaveRetry: () => void;
   onBaseUrlBlur: () => void;
   onBaseUrlChange: (value: string) => void;
@@ -62,6 +62,7 @@ export function LlmConnectionCard({
   modelFieldHelp,
   onApiKeyBlur,
   onApiKeyChange,
+  onApplyQuickPreset,
   onAutoSaveRetry,
   onBaseUrlBlur,
   onBaseUrlChange,
@@ -81,7 +82,18 @@ export function LlmConnectionCard({
     <section className="onboarding-section-card">
       <div className="onboarding-section-card__header">
         <div>
-          <h3>{t("onboarding.api.llmSectionTitle")}</h3>
+          <div className="llm-quick-presets-title-row">
+            <h3>{t("onboarding.api.llmSectionTitle")}</h3>
+            {onApplyQuickPreset ? (
+              <LlmQuickPresets
+                activeBaseUrl={baseUrl}
+                activeModel={model}
+                activeProvider={provider}
+                disabled={testing}
+                onApplyPreset={onApplyQuickPreset}
+              />
+            ) : null}
+          </div>
           <p>{t("onboarding.api.llmSectionDesc")}</p>
         </div>
         <div className="onboarding-llm-status-group">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
+import type { LlmQuickPreset } from "../../../entities/config/llmQuickPresets";
 import { fetchLlmModels, testLlmConnection } from "../../../entities/config/repository";
 import type { ApiConfig } from "../../../entities/config/types";
 import { formatLlmProviderLabel, useI18n } from "../../../shared/i18n";
@@ -203,6 +204,37 @@ export function useApiLlmController(ctx: ApiSettingsPageContext) {
     [ctx.setDraft],
   );
 
+  const applyQuickPreset = useCallback(
+    (preset: LlmQuickPreset) => {
+      activeModelFetchKey.current = null;
+      setModelOptions([]);
+      setLlmConnectionOk(false);
+      ctx.setDraft((current) => {
+        if (!current) return current;
+        const nextExtra = thinkingUnsupported(preset.model)
+          ? {
+              llm_extra_configs: {
+                ...current.llm_extra_configs,
+                [preset.provider]: {
+                  ...(current.llm_extra_configs?.[preset.provider] ?? {}),
+                  thinking_enabled: false,
+                },
+              },
+            }
+          : {};
+        return {
+          ...current,
+          llm_base_url: preset.baseUrl,
+          llm_base_urls: { ...current.llm_base_urls, [preset.provider]: preset.baseUrl },
+          llm_model: { ...current.llm_model, [preset.provider]: preset.model },
+          llm_provider: preset.provider,
+          ...nextExtra,
+        };
+      });
+    },
+    [ctx.setDraft],
+  );
+
   const handleFetchModels = useCallback(() => {
     if (!ctx.draft.llm_base_url.trim() || (llmProviderRequiresApiKey(ctx.draft.llm_provider) && !activeApiKey.trim())) {
       showToast({ kind: "error", message: t("api.llm.fetchMissing"), title: t("api.llm.fetchTitle") });
@@ -251,6 +283,7 @@ export function useApiLlmController(ctx: ApiSettingsPageContext) {
   return {
     activeApiKey,
     activeModel,
+    applyQuickPreset,
     availableModelOptions,
     closeConnectionDialog: () => setLlmConnectionDialog(null),
     connectionOk: llmConnectionOk,
