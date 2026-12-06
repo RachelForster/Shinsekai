@@ -23,7 +23,7 @@ class UiRuntimeState(BaseModel):
     )
     starter_preset_seeded: DefaultIfNone[bool] = Field(
         default=False,
-        description="首次空库初始化是否已写入内置示例预设（防止用户删除后重复写入）",
+        description="是否已完成一次性内置示例预设（星奈与星海观测台）初始化（防止用户删除后重复写入）",
     )
 
 

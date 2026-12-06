@@ -18,7 +18,6 @@ from config.models import (
     RelationGraph,
     RelationNode,
     Sprite,
-    is_self_persona,
 )
 from core.paths import app_root, source_root
 from sdk.host.file_io import durable_mkdir, durable_rename
@@ -57,7 +56,7 @@ STARTER_HOSHINA_PORTRAIT_CROP = PortraitCrop(x=0.5, y=0.27, zoom=1.65)
 
 @dataclass(frozen=True, slots=True)
 class StarterSeedResult:
-    """Outcome summary returned by ``seed_starter_presets_if_empty``."""
+    """Outcome summary returned by ``seed_starter_presets_once``."""
 
     seeded: bool
     reason: str
@@ -301,25 +300,38 @@ def build_starter_background(locale: str | None = None) -> Background:
     )
 
 
-def seed_starter_presets_if_empty(
+def seed_starter_presets_once(
     stores: AppStores,
     *,
     source_roots: Sequence[Path] | None = None,
     ui_language: str | None = None,
 ) -> StarterSeedResult:
-    """Seed Hoshina & Starlight Observatory once on an empty catalog without reviving deleted items."""
+    """Seed Hoshina & Starlight Observatory once without overwriting or reviving deleted items."""
     if stores.ui_state.get().starter_preset_seeded:
         return StarterSeedResult(seeded=False, reason="already_seeded")
 
-    existing_ai = [
-        char for char in stores.characters.list_all() if not is_self_persona(char)
-    ]
+    locale = ui_language or stores.system_settings.get().ui_language
+    profile = _STARTER_PROFILES[normalize_lang(locale)]
+    existing_chars = list(stores.characters.list_all())
     existing_bgs = list(stores.backgrounds.list_all())
-    if existing_ai or existing_bgs:
+
+    has_starter_char = any(
+        char.id == STARTER_CHARACTER_ID
+        or char.sprite_prefix.casefold() == STARTER_CHARACTER_PREFIX.casefold()
+        or char.name.casefold() == profile.character_name.casefold()
+        for char in existing_chars
+    )
+    has_starter_bg = any(
+        bg.id == STARTER_BACKGROUND_ID
+        or bg.sprite_prefix.casefold() == STARTER_BACKGROUND_PREFIX.casefold()
+        or bg.name.casefold() == profile.background_name.casefold()
+        for bg in existing_bgs
+    )
+    if has_starter_char and has_starter_bg:
         stores.ui_state.update(
             lambda state: state.model_copy(update={"starter_preset_seeded": True})
         )
-        return StarterSeedResult(seeded=False, reason="existing_catalog")
+        return StarterSeedResult(seeded=False, reason="already_present")
 
     asset_dir = _find_starter_asset_dir(stores.layout.project_root, source_roots)
     if asset_dir is None:
@@ -328,38 +340,42 @@ def seed_starter_presets_if_empty(
         )
         return StarterSeedResult(seeded=False, reason="assets_missing")
 
-    locale = ui_language or stores.system_settings.get().ui_language
-    ref_audio_src = asset_dir / STARTER_REF_AUDIO_FILENAME
-    seeded_ref_audio_path = ""
-    if ref_audio_src.is_file():
-        speech_dst_dir = stores.layout.media_dir("speech", STARTER_CHARACTER_PREFIX)
-        ref_audio_dst = safe_child_path(speech_dst_dir, STARTER_REF_AUDIO_FILENAME)
-        _atomic_copy_file(ref_audio_src, ref_audio_dst)
-        seeded_ref_audio_path = ref_audio_dst.resolve().as_posix()
+    starter_char: Character | None = None
+    if not has_starter_char:
+        ref_audio_src = asset_dir / STARTER_REF_AUDIO_FILENAME
+        seeded_ref_audio_path = ""
+        if ref_audio_src.is_file():
+            speech_dst_dir = stores.layout.media_dir("speech", STARTER_CHARACTER_PREFIX)
+            ref_audio_dst = safe_child_path(speech_dst_dir, STARTER_REF_AUDIO_FILENAME)
+            _atomic_copy_file(ref_audio_src, ref_audio_dst)
+            seeded_ref_audio_path = ref_audio_dst.resolve().as_posix()
 
-    starter_char = build_starter_character(
-        locale,
-        refer_audio_path=seeded_ref_audio_path,
-    )
-    starter_bg = build_starter_background(locale)
-
-    sprite_dst_dir = stores.layout.media_dir("sprite", STARTER_CHARACTER_PREFIX)
-    for filename in STARTER_SPRITE_FILENAMES:
-        _atomic_copy_file(
-            asset_dir / filename,
-            safe_child_path(sprite_dst_dir, filename),
+        starter_char = build_starter_character(
+            locale,
+            refer_audio_path=seeded_ref_audio_path,
         )
+        sprite_dst_dir = stores.layout.media_dir("sprite", STARTER_CHARACTER_PREFIX)
+        for filename in STARTER_SPRITE_FILENAMES:
+            _atomic_copy_file(
+                asset_dir / filename,
+                safe_child_path(sprite_dst_dir, filename),
+            )
 
-    bg_dst_dir = stores.layout.media_dir("backgrounds", STARTER_BACKGROUND_PREFIX)
-    _atomic_copy_file(
-        asset_dir / STARTER_BG_FILENAME,
-        safe_child_path(bg_dst_dir, STARTER_BG_FILENAME),
-    )
+    starter_bg: Background | None = None
+    if not has_starter_bg:
+        starter_bg = build_starter_background(locale)
+        bg_dst_dir = stores.layout.media_dir("backgrounds", STARTER_BACKGROUND_PREFIX)
+        _atomic_copy_file(
+            asset_dir / STARTER_BG_FILENAME,
+            safe_child_path(bg_dst_dir, STARTER_BG_FILENAME),
+        )
 
     with stores.main_db.atomic():
         stores.characters.ensure_self_persona()
-        stores.characters.put(starter_char.id, starter_char)
-        stores.backgrounds.put(starter_bg.id, starter_bg)
+        if starter_char is not None:
+            stores.characters.put(starter_char.id, starter_char)
+        if starter_bg is not None:
+            stores.backgrounds.put(starter_bg.id, starter_bg)
 
     stores.ui_state.update(
         lambda state: state.model_copy(update={"starter_preset_seeded": True})
@@ -367,8 +383,8 @@ def seed_starter_presets_if_empty(
     return StarterSeedResult(
         seeded=True,
         reason="seeded",
-        character_id=starter_char.id,
-        background_id=starter_bg.id,
+        character_id=starter_char.id if starter_char is not None else "",
+        background_id=starter_bg.id if starter_bg is not None else "",
     )
 
 
@@ -389,7 +405,7 @@ def seed_bridge_starter_presets(
             ),
             app_root(),
         ]
-        seed_result = seed_starter_presets_if_empty(
+        seed_result = seed_starter_presets_once(
             state.stores,
             source_roots=candidate_roots,
             ui_language=state.config_manager.config.system_config.ui_language,
@@ -416,5 +432,5 @@ __all__ = [
     "build_starter_background",
     "build_starter_character",
     "seed_bridge_starter_presets",
-    "seed_starter_presets_if_empty",
+    "seed_starter_presets_once",
 ]

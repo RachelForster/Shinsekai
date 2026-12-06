@@ -16,7 +16,7 @@ from application.runtime.seed_starter_preset import (
     STARTER_REF_AUDIO_PROMPT_LANG,
     STARTER_REF_AUDIO_PROMPT_TEXT,
     STARTER_SPRITE_FILENAMES,
-    seed_starter_presets_if_empty,
+    seed_starter_presets_once,
 )
 from application.runtime.stores import build_app_stores
 from config.models import Background, Character, SELF_PERSONA_ID, Sprite, is_self_persona
@@ -50,7 +50,7 @@ def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_item
     project_root = tmp_path / "project"
     stores = build_app_stores(project_root, bind_globals=False)
     try:
-        result = seed_starter_presets_if_empty(
+        result = seed_starter_presets_once(
             stores,
             source_roots=(asset_root,),
             ui_language=locale,
@@ -97,7 +97,7 @@ def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_item
         stores.characters.delete(STARTER_CHARACTER_ID)
         stores.backgrounds.delete(STARTER_BACKGROUND_ID)
 
-        second = seed_starter_presets_if_empty(
+        second = seed_starter_presets_once(
             stores,
             source_roots=(asset_root,),
             ui_language=locale,
@@ -110,7 +110,7 @@ def test_seed_starter_presets_seeds_empty_catalog_and_never_revives_deleted_item
         stores.hub.close_all()
 
 
-def test_seed_starter_presets_skips_preexisting_catalog_and_marks_seeded(
+def test_seed_starter_presets_seeds_once_for_existing_user_catalog_without_reviving_after_delete(
     tmp_path: Path,
 ) -> None:
     asset_root = _populate_starter_assets(tmp_path / "bundled")
@@ -125,44 +125,122 @@ def test_seed_starter_presets_skips_preexisting_catalog_and_marks_seeded(
             sprites=[Sprite(path="data/sprite/existing/01.png")],
         )
         stores.characters.put(custom.id, custom)
+        stores.backgrounds.put(
+            "bg_1",
+            Background(
+                id="bg_1",
+                name="Room",
+                sprite_prefix="room",
+                sprites=[Sprite(path="data/backgrounds/room/bg.png")],
+            ),
+        )
 
-        result = seed_starter_presets_if_empty(
+        result = seed_starter_presets_once(
             stores,
             source_roots=(asset_root,),
-            ui_language="en",
+            ui_language="zh_CN",
         )
-        assert result.seeded is False
-        assert result.reason == "existing_catalog"
+        assert result.seeded is True
+        assert result.reason == "seeded"
+        assert result.character_id == STARTER_CHARACTER_ID
+        assert result.background_id == STARTER_BACKGROUND_ID
         assert stores.ui_state.get().starter_preset_seeded is True
+
+        ai_ids = {c.id for c in stores.characters.list_all() if not is_self_persona(c)}
+        assert ai_ids == {"existing_char", STARTER_CHARACTER_ID}
+        bg_ids = {b.id for b in stores.backgrounds.list_all()}
+        assert bg_ids == {"bg_1", STARTER_BACKGROUND_ID}
+        seeded_char = stores.characters.get(STARTER_CHARACTER_ID)
+        assert seeded_char is not None
+        assert len(seeded_char.sprites) == len(STARTER_SPRITE_FILENAMES)
+        assert seeded_char.prompt_lang == STARTER_REF_AUDIO_PROMPT_LANG
+
+        # Deleting seeded starter items must leave custom items intact and never revive starters
+        stores.characters.delete(STARTER_CHARACTER_ID)
+        stores.backgrounds.delete(STARTER_BACKGROUND_ID)
+        second = seed_starter_presets_once(
+            stores,
+            source_roots=(asset_root,),
+            ui_language="zh_CN",
+        )
+        assert second.seeded is False
+        assert second.reason == "already_seeded"
         assert [c.id for c in stores.characters.list_all() if not is_self_persona(c)] == [
             "existing_char"
         ]
-
-        # Even if only a background exists, skip without adding starter items
-        project_root_bg = tmp_path / "project_bg"
-        stores_bg = build_app_stores(project_root_bg, bind_globals=False)
-        try:
-            stores_bg.backgrounds.put(
-                "bg_1",
-                Background(
-                    id="bg_1",
-                    name="Room",
-                    sprite_prefix="room",
-                    sprites=[Sprite(path="data/backgrounds/room/bg.png")],
-                ),
-            )
-            bg_result = seed_starter_presets_if_empty(
-                stores_bg,
-                source_roots=(asset_root,),
-                ui_language="en",
-            )
-            assert bg_result.seeded is False
-            assert bg_result.reason == "existing_catalog"
-            assert stores_bg.ui_state.get().starter_preset_seeded is True
-        finally:
-            stores_bg.hub.close_all()
+        assert [b.id for b in stores.backgrounds.list_all()] == ["bg_1"]
     finally:
         stores.hub.close_all()
+
+
+def test_seed_starter_presets_skips_colliding_names_or_prefixes_without_overwriting(
+    tmp_path: Path,
+) -> None:
+    asset_root = _populate_starter_assets(tmp_path / "bundled")
+    project_root_partial = tmp_path / "project_partial"
+    stores_partial = build_app_stores(project_root_partial, bind_globals=False)
+    try:
+        user_hoshina = Character(
+            id="user_hoshina_id",
+            name="hoshina",  # case-insensitive name collision in en locale
+            color="#112233",
+            sprite_prefix="user_hoshina_custom",
+            sprites=[Sprite(path="data/sprite/user_hoshina_custom/01.png")],
+        )
+        stores_partial.characters.put(user_hoshina.id, user_hoshina)
+
+        partial_result = seed_starter_presets_once(
+            stores_partial,
+            source_roots=(asset_root,),
+            ui_language="en",
+        )
+        assert partial_result.seeded is True
+        assert partial_result.reason == "seeded"
+        assert partial_result.character_id == ""
+        assert partial_result.background_id == STARTER_BACKGROUND_ID
+        assert stores_partial.ui_state.get().starter_preset_seeded is True
+        kept_char = stores_partial.characters.get("user_hoshina_id")
+        assert kept_char is not None and kept_char.color == "#112233"
+        assert stores_partial.characters.get(STARTER_CHARACTER_ID) is None
+        seeded_bg = stores_partial.backgrounds.get(STARTER_BACKGROUND_ID)
+        assert seeded_bg is not None and seeded_bg.name == "Starlight Observatory"
+    finally:
+        stores_partial.hub.close_all()
+
+    project_root_both = tmp_path / "project_both"
+    stores_both = build_app_stores(project_root_both, bind_globals=False)
+    try:
+        stores_both.characters.put(
+            "custom_zh_char",
+            Character(
+                id="custom_zh_char",
+                name="星奈",
+                color="#445566",
+                sprite_prefix="custom_zh_prefix",
+                sprites=[Sprite(path="data/sprite/custom_zh_prefix/01.png")],
+            ),
+        )
+        stores_both.backgrounds.put(
+            "custom_zh_bg",
+            Background(
+                id="custom_zh_bg",
+                name="星海观测台",
+                sprite_prefix="custom_zh_bg_prefix",
+                sprites=[Sprite(path="data/backgrounds/custom_zh_bg_prefix/01.png")],
+            ),
+        )
+        both_result = seed_starter_presets_once(
+            stores_both,
+            source_roots=(asset_root,),
+            ui_language="zh_CN",
+        )
+        assert both_result.seeded is False
+        assert both_result.reason == "already_present"
+        assert stores_both.ui_state.get().starter_preset_seeded is True
+        kept = stores_both.characters.get("custom_zh_char")
+        assert kept is not None and kept.color == "#445566"
+    finally:
+        stores_both.hub.close_all()
 
 
 def test_seed_starter_presets_returns_assets_missing_without_partial_writes(
@@ -173,7 +251,7 @@ def test_seed_starter_presets_returns_assets_missing_without_partial_writes(
     project_root = tmp_path / "project_missing"
     stores = build_app_stores(project_root, bind_globals=False)
     try:
-        result = seed_starter_presets_if_empty(
+        result = seed_starter_presets_once(
             stores,
             source_roots=(empty_asset_root,),
             ui_language="zh_CN",
@@ -206,7 +284,7 @@ def test_bundled_starter_hoshina_ref_audio_passes_validation_and_acoustics(
     project_root = tmp_path / "project_real"
     stores = build_app_stores(project_root, bind_globals=False)
     try:
-        result = seed_starter_presets_if_empty(
+        result = seed_starter_presets_once(
             stores,
             source_roots=(repo_root,),
             ui_language="zh_CN",
