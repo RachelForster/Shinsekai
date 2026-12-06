@@ -174,10 +174,10 @@ Want to use Shinsekai directly on Android? Check out the community port **[Asrie
 
 ### First Conversation
 
-1. Open **API Settings**, configure your LLM provider, model ID, API key, and Base URL (e.g. DeepSeek, OpenAI, Claude, Gemini, or any OpenAI-compatible endpoint), test connectivity, and save.
-2. Under **Character Management**, import a character pack (example: [nanami.char](https://github.com/RachelForster/Shinsekai/releases/download/v1.0.4/nanami.char); more community packs at [Community Resources](https://rachelforster.github.io/Shinsekai/resources.html)), or open the **Assistant** in the bottom-left sidebar and describe a character to create one automatically.
-3. Open **Chat Templates**, pick your characters (plus optional self-persona / player character and initial outfits), and generate a template.
-4. Click **Start Chat** to enter the stage and experience live dialogue, sprite/model motion, and voiced performance.
+1. On first launch or upgrade (Desktop, Android embedded bridge, and Standalone), Shinsekai automatically imports the bundled starter packages (`hoshina.char` & `observatory.bg`) — **Hoshina** (10 sprites + denoised reference voice) and **Starlight Observatory** — once, without overwriting colliding user entries or reviving them if deleted.
+2. In **Onboarding** or **API Settings**, either pick one of the region-grouped **free-tier LLM quick presets** (China direct: Zhipu GLM Flash, ModelScope, SiliconFlow; Global: Google Gemini Flash, OpenRouter `:free`, Groq) and paste a free key, or configure any custom OpenAI/Anthropic/Ollama endpoint and test connectivity.
+3. Under **Character Management**, edit **Hoshina**, import more `.char` / `.cha` character packs (more community packs at [Community Resources](https://rachelforster.github.io/Shinsekai/resources.html)), or open the **Assistant** in the bottom-left sidebar to create one automatically.
+4. Open **Chat Templates**, pick your characters (plus optional self-persona / player character and initial outfits), and click **Start Chat** to enter the stage with live dialogue, sprite/model motion, and voiced performance.
 
 ### Optional: Extra Voice Engines
 
@@ -187,8 +187,8 @@ Portable bundles already ship with **Qwen3-TTS 0.6B GGUF** local voice cloning e
 
 ## Configure LLM (Quick Reference)
 
-1. Navigate to **API Settings**.
-2. Choose a provider and fill in **Model ID**, **API Key**, and **Base URL** (default URLs are auto-filled for built-in providers).
+1. Navigate to **Onboarding** or **API Settings → LLM API**.
+2. Use a one-click **free-tier preset** (Zhipu GLM Flash, ModelScope, SiliconFlow, Gemini Flash, OpenRouter `:free`, Groq), or choose a provider manually and fill in **Model ID**, **API Key** (not required for Ollama), and **Base URL**.
 3. Save and return to chat; **Vision** defaults to your active LLM provider and can also be overridden independently.
 
 ---

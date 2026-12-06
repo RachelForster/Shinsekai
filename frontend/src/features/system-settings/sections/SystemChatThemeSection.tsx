@@ -2,7 +2,7 @@ import { Palette } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import { chatThemeDisplayName } from "../../../shared/theme/chatTheme";
-import { Button, Select, type PageSectionProps } from "../../../shared/ui";
+import { Button, FieldHelpTooltip, Select, type PageSectionProps } from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
 export function SystemChatThemeSection({ ctx }: PageSectionProps<SystemSettingsPageContext>) {
@@ -24,6 +24,7 @@ export function SystemChatThemeSection({ ctx }: PageSectionProps<SystemSettingsP
           <label className="field-row__label-text" htmlFor="chat_ui_theme_id">
             {t("chat.theme.title")}
           </label>
+          <FieldHelpTooltip id="chat_ui_theme_id-help" text={t("ops.system.chatThemeHelp")} />
         </span>
         <span className="field-row__control">
           <Select
@@ -42,9 +43,6 @@ export function SystemChatThemeSection({ ctx }: PageSectionProps<SystemSettingsP
               </option>
             ))}
           </Select>
-          <span className="field-row__help" id="chat_ui_theme_id-help">
-            {t("ops.system.chatThemeHelp")}
-          </span>
           {ctx.chatThemesLoading ? <span className="field-row__help">{t("system.loading")}</span> : null}
           {!ctx.chatThemesLoading && ctx.themeOptions.length === 0 ? (
             <span className="field-row__help">{t("chat.theme.empty")}</span>

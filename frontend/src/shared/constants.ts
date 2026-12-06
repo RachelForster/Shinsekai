@@ -6,6 +6,9 @@ export const LEGACY_TRANSPARENT_BACKGROUND_ALIAS = "透明背景";
 export const LLM_PROVIDER_DOUBAO = "豆包";
 export const LLM_PROVIDER_QWEN = "通义千问";
 export const LLM_PROVIDER_SILICONFLOW = "硅基流动";
+export const LLM_PROVIDER_ZHIPU = "智谱";
+export const LLM_PROVIDER_MODELSCOPE = "ModelScope";
+export const LLM_PROVIDER_GROQ = "Groq";
 
 export const TAG_PREFIX_SPRITE = "立绘";
 export const TAG_PREFIX_SCENE = "场景";
@@ -33,3 +36,9 @@ export const LANG_ALIAS_ENGLISH_ZH = "英语";
 export const LANG_ALIAS_CHINESE_ZH = "中文";
 export const LANG_ALIAS_KOREAN_TOKENS = ["韩语", "韩文"] as const;
 export const LANG_ALIAS_AUTO_TOKENS = ["auto", "自动", "自動"] as const;
+
+export const UI_LANGUAGE_OPTIONS = [
+  { label: "简体中文", value: "zh_CN" },
+  { label: "English", value: "en" },
+  { label: "日本語", value: "ja" },
+] as const;

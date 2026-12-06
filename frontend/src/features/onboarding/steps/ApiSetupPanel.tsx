@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { LlmQuickPreset } from "../../../entities/config/llmQuickPresets";
 import {
   configQueryKey,
   fetchLlmModels,
@@ -13,6 +14,7 @@ import {
 import type { ApiConfig } from "../../../entities/config/types";
 import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
 import { useI18n } from "../../../shared/i18n";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
 import type { LlmModelOption, TtsBundleDownloadResult } from "../../../shared/platform/types";
 import { EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
 import {
@@ -21,10 +23,12 @@ import {
   mergeModelOptions,
   normalizeProviderBaseUrls,
   normalizeTtsProvider,
+  withCurrentOption,
 } from "../../api-settings/apiSettingsUtils";
 import { OnboardingPanelLayout } from "../OnboardingPanelLayout";
 import {
   activeProviderValue,
+  applyLlmQuickPresetToConfig,
   formatPersistedLlmSummary,
   isLlmDraftComplete,
   isPersistedLlmConfigured,
@@ -32,19 +36,14 @@ import {
   llmConfigKey,
   mergeLlmFieldsIntoConfig,
   providerRequiresApiKey,
+  resolveModelFieldHelp,
   updateProviderValue,
+  type ModelFetchStatus,
 } from "../onboardingUtils";
-import { LlmConnectionCard, type ModelFieldHelp } from "./LlmConnectionCard";
+import { LlmConnectionCard } from "./LlmConnectionCard";
 import { VoiceBundleCard } from "./VoiceBundleCard";
 
 type AppConfigResult = Awaited<ReturnType<typeof getAppConfig>>;
-
-type ModelFetchStatus =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { count: number; kind: "fetched" }
-  | { kind: "empty" }
-  | { detail: string; kind: "error" };
 
 interface ApiSetupPanelProps {
   flushSaveRef?: MutableRefObject<(() => Promise<boolean>) | null>;
@@ -54,10 +53,12 @@ interface ApiSetupPanelProps {
 
 export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: ApiSetupPanelProps) {
   const { t } = useI18n();
+  const desktopOnlyHidden = isDesktopOnlyFeaturesHidden();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
   const recommendationQuery = useQuery({
+    enabled: !desktopOnlyHidden,
     queryFn: getTtsBundleRecommendation,
     queryKey: ttsBundleRecommendationQueryKey,
     staleTime: 300_000,
@@ -326,10 +327,8 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
   });
 
   const providerChoices = useMemo(() => {
-    if (providerOptions.length) {
-      return providerOptions;
-    }
-    return provider ? [{ label: provider, value: provider }] : [];
+    const base = providerOptions.length ? providerOptions : provider ? [{ label: provider, value: provider }] : [];
+    return withCurrentOption(base, provider);
   }, [provider, providerOptions]);
 
   const availableModelOptions = useMemo(
@@ -346,25 +345,7 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const modelFieldHelp = useMemo<ModelFieldHelp | null>(() => {
-    switch (modelFetchStatus.kind) {
-      case "loading":
-        return { text: t("onboarding.api.fetchingModels"), tone: "info" };
-      case "fetched":
-        return { text: t("onboarding.api.modelsFetched", { count: modelFetchStatus.count }), tone: "info" };
-      case "empty":
-        return { text: t("onboarding.api.modelsEmpty"), tone: "muted" };
-      case "error":
-        return {
-          text: modelFetchStatus.detail
-            ? t("onboarding.api.modelsFetchFailed", { detail: modelFetchStatus.detail })
-            : t("onboarding.api.modelsFetchFailedNoDetail"),
-          tone: "error",
-        };
-      default:
-        return null;
-    }
-  }, [modelFetchStatus, t]);
+  const modelFieldHelp = useMemo(() => resolveModelFieldHelp(modelFetchStatus, t), [modelFetchStatus, t]);
 
   const handleProviderChange = useCallback(
     (nextProvider: string) => {
@@ -380,6 +361,24 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
         llm_base_urls: updateProviderValue(current.llm_base_urls, nextProvider, nextBaseUrl),
         llm_provider: nextProvider,
       };
+      modelFetchSeqRef.current += 1;
+      currentFetchKeyRef.current = llmAutoFetchKey(nextDraft);
+      setModelOptions([]);
+      setModelFetchStatus({ kind: "idle" });
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
+      void requestModelList(nextDraft);
+    },
+    [requestModelList],
+  );
+
+  const handleApplyQuickPreset = useCallback(
+    (preset: LlmQuickPreset) => {
+      const current = draftRef.current;
+      if (!current) {
+        return;
+      }
+      const nextDraft = applyLlmQuickPresetToConfig(current, preset);
       modelFetchSeqRef.current += 1;
       currentFetchKeyRef.current = llmAutoFetchKey(nextDraft);
       setModelOptions([]);
@@ -442,6 +441,7 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
             llm_api_key: updateProviderValue(current.llm_api_key, provider, nextApiKey),
           }));
         }}
+        onApplyQuickPreset={handleApplyQuickPreset}
         onAutoSaveRetry={autoSave.retry}
         onBaseUrlBlur={handleFieldBlurWithModelFetch}
         onBaseUrlChange={(nextBaseUrl) => {
@@ -469,17 +469,19 @@ export function ApiSetupPanel({ flushSaveRef, onBusyChange, onDirtyChange }: Api
         testing={testMutation.isPending}
       />
 
-      <VoiceBundleCard
-        baseApiConfig={persistedApiConfig}
-        defaultOpen={!isBundledQwen3TtsReady}
-        isBundledQwen3TtsReady={isBundledQwen3TtsReady}
-        onBusyChange={setTtsBusy}
-        onRetryRecommendation={() => void recommendationQuery.refetch()}
-        onSaveTtsBundle={handleSaveTtsBundle}
-        recommendation={recommendationQuery.data}
-        recommendationError={recommendationQuery.isError}
-        recommendationLoading={recommendationQuery.isLoading || recommendationQuery.isFetching}
-      />
+      {desktopOnlyHidden ? null : (
+        <VoiceBundleCard
+          baseApiConfig={persistedApiConfig}
+          defaultOpen={!isBundledQwen3TtsReady}
+          isBundledQwen3TtsReady={isBundledQwen3TtsReady}
+          onBusyChange={setTtsBusy}
+          onRetryRecommendation={() => void recommendationQuery.refetch()}
+          onSaveTtsBundle={handleSaveTtsBundle}
+          recommendation={recommendationQuery.data}
+          recommendationError={recommendationQuery.isError}
+          recommendationLoading={recommendationQuery.isLoading || recommendationQuery.isFetching}
+        />
+      )}
     </OnboardingPanelLayout>
   );
 }

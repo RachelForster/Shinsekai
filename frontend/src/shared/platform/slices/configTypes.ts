@@ -6,6 +6,8 @@ export interface ApiConfig {
   gpt_sovits_api_path: string;
   gpt_sovits_url: string;
   tts_provider: string;
+  tts_server_urls?: Record<string, string>;
+  tts_work_paths?: Record<string, string>;
   tts_speed: number;
   tts_split_enabled: boolean;
   tts_max_sentence_length: number;
@@ -126,10 +128,14 @@ export interface NetworkProxyDetectionResult {
 export interface AdapterExtraFieldSchema {
   choices?: string[];
   default?: unknown;
+  description?: string;
+  descriptionKey?: string;
   label?: string;
   labelKey?: string;
   max?: number;
   min?: number;
+  placeholder?: string;
+  placeholderKey?: string;
   secret?: boolean;
   step?: number;
   type?: "bool" | "float" | "int" | "str" | string;

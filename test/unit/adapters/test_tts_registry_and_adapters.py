@@ -8,14 +8,21 @@ import pytest
 
 from ai.tts.adapters import (
     CosyVoiceAdapter,
+    ElevenLabsTtsAdapter,
+    FishAudioCloudAdapter,
+    FishAudioGgufAdapter,
+    FishAudioLocalAdapter,
     GenieTTSAdapter,
     GPTSoVitsAdapter,
     IndexTTSAdapter,
     KaggleGPTSoVitsAdapter,
     LocalHttpTTSAdapter,
+    MiniMaxTtsAdapter,
+    OpenAITtsAdapter,
     Qwen3TTSLlamaAdapter,
+    QwenTtsAdapter,
+    SiliconFlowTtsAdapter,
 )
-from ai.tts.adapters.fish_audio_s2_pro import FishAudioS2ProAdapter
 from ai.tts.registry import (
     configure_registered_tts_adapters,
     create_tts_adapter,
@@ -33,17 +40,31 @@ def test_isolated_tts_registry_builtins_and_cleanup_on_wait_failure() -> None:
         "kaggle-gpt-sovits",
         "gpt-sovits",
         "qwen3-tts-gguf",
+        "fish-audio-gguf",
+        "fish-audio-local",
         "index-tts",
+        "openai-tts",
+        "siliconflow-tts",
+        "qwen-tts",
+        "minimax-tts",
+        "fish-audio-cloud",
+        "elevenlabs-tts",
         "cosyvoice",
-        "fish-audio-s2-pro",
     )
     assert isolated.get("gpt-sovits") is GPTSoVitsAdapter
     assert isolated.get("kaggle-gpt-sovits") is KaggleGPTSoVitsAdapter
     assert isolated.get("genie-tts") is GenieTTSAdapter
     assert isolated.get("qwen3-tts-gguf") is Qwen3TTSLlamaAdapter
+    assert isolated.get("fish-audio-gguf") is FishAudioGgufAdapter
+    assert isolated.get("fish-audio-local") is FishAudioLocalAdapter
     assert isolated.get("index-tts") is IndexTTSAdapter
+    assert isolated.get("openai-tts") is OpenAITtsAdapter
+    assert isolated.get("siliconflow-tts") is SiliconFlowTtsAdapter
+    assert isolated.get("qwen-tts") is QwenTtsAdapter
+    assert isolated.get("minimax-tts") is MiniMaxTtsAdapter
+    assert isolated.get("fish-audio-cloud") is FishAudioCloudAdapter
+    assert isolated.get("elevenlabs-tts") is ElevenLabsTtsAdapter
     assert isolated.get("cosyvoice") is CosyVoiceAdapter
-    assert isolated.get("fish-audio-s2-pro") is FishAudioS2ProAdapter
 
     stopped: list[str] = []
 

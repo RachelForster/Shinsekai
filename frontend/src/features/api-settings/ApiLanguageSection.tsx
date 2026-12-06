@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SystemConfig } from "../../entities/config/types";
+import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { useI18n } from "../../shared/i18n";
 import { Select, Switch } from "../../shared/ui";
 import { normalizeUiLanguage, type UiLanguage } from "./apiSettingsUtils";
@@ -30,11 +31,6 @@ export function ApiLanguageSection({ disabled, id, onChange, systemDraft }: ApiL
     applyColorScheme(darkMode ? "dark" : "light");
   }, [darkMode]);
 
-  const uiLanguageOptions: Array<{ label: string; value: UiLanguage }> = [
-    { label: t("api.language.zh"), value: "zh_CN" },
-    { label: t("api.language.en"), value: "en" },
-    { label: t("api.language.ja"), value: "ja" },
-  ];
   return (
     <details className="section schema-section page-section-anchor" id={id} open>
       <summary className="schema-section__summary">{t("api.language.title")}</summary>
@@ -47,7 +43,7 @@ export function ApiLanguageSection({ disabled, id, onChange, systemDraft }: ApiL
               onChange={(e) => onChange(normalizeUiLanguage(e.target.value as UiLanguage))}
               value={systemDraft.ui_language}
             >
-              {uiLanguageOptions.map((opt) => (
+              {UI_LANGUAGE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

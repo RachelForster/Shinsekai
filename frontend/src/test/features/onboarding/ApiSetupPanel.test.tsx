@@ -404,4 +404,37 @@ describe("ApiSetupPanel", () => {
     expect(detailsEl?.open).toBe(true);
     await waitFor(() => expect(downloadButton).toBeEnabled());
   });
+
+  it("opens quick free-tier LLM presets modal on trigger click and applies preset", async () => {
+    mocks.getAppConfig.mockResolvedValue(appConfigForOnboarding({ llm_api_key: {}, llm_model: {} }));
+
+    renderPanel();
+    const providerSelect = await screen.findByLabelText("服务商");
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "想免费获取？" }));
+    const trigger = screen.getByRole("button", { name: "想免费获取？" });
+    expect(trigger.closest(".llm-quick-presets-title-row")?.querySelector("h3")).not.toBeNull();
+    expect(screen.getByTestId("llm-quick-presets")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "一键填入" })[0]);
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
+    expect(providerSelect).toHaveValue("智谱");
+    expect(screen.getByLabelText("基础地址")).toHaveValue("https://open.bigmodel.cn/api/paas/v4");
+    expect(screen.getByLabelText("模型 ID")).toHaveValue("glm-4-flash");
+  });
+
+  it("hides the desktop local VoiceBundleCard on pure mobile runtime", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261#/");
+    try {
+      renderPanel();
+      expect(await screen.findByLabelText("基础地址")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "一键下载语音包" })).not.toBeInTheDocument();
+      expect(mocks.getTtsBundleRecommendation).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      window.history.replaceState({}, "", "/");
+    }
+  });
 });

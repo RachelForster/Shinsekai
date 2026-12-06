@@ -30,7 +30,6 @@ export const API_SETTINGS_SECTIONS: readonly PageSectionDescriptor<ApiSettingsPa
   {
     Component: ApiTtsPanel,
     id: "api-tts",
-    isVisible: desktopOnlyVisible,
     navLabelKey: "api.nav.tts",
     order: 30,
   },

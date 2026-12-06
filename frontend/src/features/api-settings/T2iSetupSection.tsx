@@ -6,7 +6,16 @@ import type { AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/t
 import type { SchemaErrorMap } from "../../entities/config/schema";
 import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
 import type { ComfyUIConnectionTestResult } from "../../shared/platform/types";
-import { AsyncButton, Button, ComfyUIConnectionGuide, FilePicker, Select, Switch, TextInput } from "../../shared/ui";
+import {
+  AsyncButton,
+  Button,
+  ComfyUIConnectionGuide,
+  FieldHelpTooltip,
+  FilePicker,
+  Select,
+  Switch,
+  TextInput,
+} from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import {
   applyT2iSetupMode,
@@ -197,14 +206,20 @@ export function T2iSetupSection({
           ) : null}
           {isComfy ? (
             <div className="t2i-setup__connection">
-              <Switch
-                checked={autoStart}
-                disabled={disabled}
-                onChange={(event) => onAdapterExtraChange("auto_start", event.target.checked)}
-              >
-                {t("api.t2i.autoStart")}
-              </Switch>
-              <p className="t2i-setup__hint">{t(autoStart ? "api.t2i.autoStartHint" : "api.t2i.manualStartHint")}</p>
+              <div className="field-inline-help">
+                <Switch
+                  aria-describedby="t2i-autostart-help"
+                  checked={autoStart}
+                  disabled={disabled}
+                  onChange={(event) => onAdapterExtraChange("auto_start", event.target.checked)}
+                >
+                  {t("api.t2i.autoStart")}
+                </Switch>
+                <FieldHelpTooltip
+                  id="t2i-autostart-help"
+                  text={t(autoStart ? "api.t2i.autoStartHint" : "api.t2i.manualStartHint")}
+                />
+              </div>
               <details className="t2i-setup__guide">
                 <summary>{t("comfyGuide.title")}</summary>
                 <ComfyUIConnectionGuide />
@@ -230,13 +245,20 @@ export function T2iSetupSection({
               </span>
             </label>
             {!isCloud ? (
-              <label className="field-row">
-                <span className="field-row__label">{t(isComfy ? "api.t2i.apiUrl" : "api.t2i.genericApiUrl")}</span>
+              <div className="field-row">
+                <span className="field-row__label">
+                  <label className="field-row__label-text" htmlFor="t2i-api-url">
+                    {t(isComfy ? "api.t2i.apiUrl" : "api.t2i.genericApiUrl")}
+                  </label>
+                  {isComfy ? <FieldHelpTooltip id="t2i-api-url-help" text={t("api.t2i.apiUrlHint")} /> : null}
+                </span>
                 <span className="field-row__control">
                   <div className="t2i-setup__url-control">
                     <TextInput
+                      aria-describedby={isComfy ? "t2i-api-url-help" : undefined}
                       aria-label={t(isComfy ? "api.t2i.apiUrl" : "api.t2i.genericApiUrl")}
                       disabled={disabled}
+                      id="t2i-api-url"
                       onChange={(event) => onChange(patchT2i(draft, { t2i_api_url: event.target.value }))}
                       placeholder={isComfy ? "http://127.0.0.1:8188" : "http://127.0.0.1:7860/sdapi/v1/txt2img"}
                       type="url"
@@ -255,7 +277,6 @@ export function T2iSetupSection({
                     ) : null}
                   </div>
                   {errors.t2i_api_url ? <span className="field-error">{errors.t2i_api_url}</span> : null}
-                  {isComfy ? <span className="t2i-setup__hint">{t("api.t2i.apiUrlHint")}</span> : null}
                   {connection && isComfy ? (
                     <div className="t2i-setup__connection-result" data-ok={connection.ok} role="status">
                       <p>
@@ -272,25 +293,31 @@ export function T2iSetupSection({
                     </p>
                   ) : null}
                 </span>
-              </label>
+              </div>
             ) : null}
             {isComfy ? (
-              <label className="field-row">
-                <span className="field-row__label">{t("api.t2i.workflow")}</span>
+              <div className="field-row">
+                <span className="field-row__label">
+                  <label className="field-row__label-text" htmlFor="t2i-default-workflow">
+                    {t("api.t2i.workflow")}
+                  </label>
+                  <FieldHelpTooltip id="t2i-default-workflow-help" text={t("api.t2i.workflowHint")} />
+                </span>
                 <span className="field-row__control">
                   <FilePicker
+                    aria-describedby="t2i-default-workflow-help"
                     aria-label={t("api.t2i.workflow")}
                     acceptedExtensions={[".json"]}
                     disabled={disabled}
+                    id="t2i-default-workflow"
                     onChange={(event) => onChange(patchT2i(draft, { t2i_default_workflow_path: event.target.value }))}
                     onPathChange={(path) => onChange(patchT2i(draft, { t2i_default_workflow_path: path }))}
                     pickLabel={t("common.chooseFile")}
                     pickerTitle={t("api.t2i.workflowPick")}
                     value={draft.t2i_default_workflow_path}
                   />
-                  <span className="t2i-setup__hint">{t("api.t2i.workflowHint")}</span>
                 </span>
-              </label>
+              </div>
             ) : null}
             {isComfy && autoStart ? (
               <label className="field-row">

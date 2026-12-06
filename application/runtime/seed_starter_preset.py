@@ -1,0 +1,215 @@
+"""One-time seeding of built-in starter character and background packages."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+import logging
+import os
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from config.models import Background, Character
+from core.packaging import (
+    rollback_staged_assets,
+    stage_background_package_import,
+    stage_character_package_import,
+)
+from core.paths import app_root, source_root
+
+if TYPE_CHECKING:
+    from application.runtime.stores import AppStores
+
+logger = logging.getLogger(__name__)
+
+STARTER_CHARACTER_ID = "starter_hoshina"
+STARTER_CHARACTER_PREFIX = "starter_hoshina"
+STARTER_CHARACTER_NAME = "Hoshina"
+STARTER_BACKGROUND_ID = "starter_observatory"
+STARTER_BACKGROUND_PREFIX = "starter_observatory"
+STARTER_BACKGROUND_NAME = "Starlight Observatory"
+
+STARTER_CHAR_PACKAGE_FILENAME = "hoshina.char"
+STARTER_BG_PACKAGE_FILENAME = "observatory.bg"
+STARTER_REF_AUDIO_PROMPT_TEXT = "大家好，欢迎来到新世界程序。希望大家在这里玩得开心哦。"
+STARTER_REF_AUDIO_PROMPT_LANG = "zh"
+
+
+@dataclass(frozen=True, slots=True)
+class StarterSeedResult:
+    """Outcome summary returned by ``seed_starter_presets_once``."""
+
+    seeded: bool
+    reason: str
+    character_id: str = ""
+    background_id: str = ""
+
+
+def _dedupe_roots(roots: Sequence[Path]) -> tuple[Path, ...]:
+    out: list[Path] = []
+    seen: set[str] = set()
+    for root in roots:
+        try:
+            resolved = root.expanduser().resolve(strict=False)
+        except (OSError, RuntimeError, ValueError):
+            resolved = root
+        key = os.path.normcase(str(resolved))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(resolved)
+    return tuple(out)
+
+
+def _find_starter_package_dir(
+    project_root: Path,
+    source_roots: Sequence[Path] | None = None,
+) -> Path | None:
+    candidates = (
+        _dedupe_roots(source_roots)
+        if source_roots is not None
+        else _dedupe_roots((source_root(), app_root(), project_root))
+    )
+    required = (STARTER_CHAR_PACKAGE_FILENAME, STARTER_BG_PACKAGE_FILENAME)
+    for root in candidates:
+        starter_dir = root / "assets" / "starter" / "hoshina"
+        if starter_dir.is_dir() and all((starter_dir / name).is_file() for name in required):
+            return starter_dir
+    return None
+
+
+def seed_starter_presets_once(
+    stores: AppStores,
+    *,
+    source_roots: Sequence[Path] | None = None,
+    ui_language: str | None = None,
+) -> StarterSeedResult:
+    """Import starter .char/.bg packages once without overwriting or reviving deleted items."""
+    del ui_language
+    if stores.ui_state.get().starter_preset_seeded:
+        return StarterSeedResult(seeded=False, reason="already_seeded")
+
+    existing_chars = list(stores.characters.list_all())
+    existing_bgs = list(stores.backgrounds.list_all())
+
+    has_starter_char = any(
+        char.id == STARTER_CHARACTER_ID
+        or char.sprite_prefix.casefold() == STARTER_CHARACTER_PREFIX.casefold()
+        or char.name.casefold() == STARTER_CHARACTER_NAME.casefold()
+        for char in existing_chars
+    )
+    has_starter_bg = any(
+        bg.id == STARTER_BACKGROUND_ID
+        or bg.sprite_prefix.casefold() == STARTER_BACKGROUND_PREFIX.casefold()
+        or bg.name.casefold() == STARTER_BACKGROUND_NAME.casefold()
+        for bg in existing_bgs
+    )
+    if has_starter_char and has_starter_bg:
+        stores.ui_state.update(
+            lambda state: state.model_copy(update={"starter_preset_seeded": True})
+        )
+        return StarterSeedResult(seeded=False, reason="already_present")
+
+    package_dir = _find_starter_package_dir(stores.layout.project_root, source_roots)
+    if package_dir is None:
+        logger.warning(
+            "Starter asset directory assets/starter/hoshina not found; skipping starter preset seed."
+        )
+        return StarterSeedResult(seeded=False, reason="assets_missing")
+
+    created_dirs: list[Path] = []
+    starter_char: Character | None = None
+    starter_bg: Background | None = None
+    try:
+        if not has_starter_char:
+            staged_char = stage_character_package_import(
+                package_dir / STARTER_CHAR_PACKAGE_FILENAME,
+                existing_names=[char.name for char in existing_chars],
+                existing_prefixes=[char.sprite_prefix for char in existing_chars],
+                sprite_dir=stores.layout.media_dir("sprite"),
+                speech_dir=stores.layout.media_dir("speech"),
+                model_dir=stores.layout.models_dir,
+                cwd_base=stores.layout.project_root,
+            )
+            created_dirs.extend(staged_char.created_dirs)
+            starter_char = staged_char.characters[0].model_copy(
+                update={"id": STARTER_CHARACTER_ID}
+            )
+
+        if not has_starter_bg:
+            staged_bg = stage_background_package_import(
+                package_dir / STARTER_BG_PACKAGE_FILENAME,
+                existing_configs=existing_bgs,
+                background_upload_dir=stores.layout.media_dir("backgrounds"),
+                bgm_upload_dir=stores.layout.media_dir("bgm"),
+            )
+            created_dirs.extend(staged_bg.created_dirs)
+            starter_bg = staged_bg.backgrounds[0].model_copy(
+                update={"id": STARTER_BACKGROUND_ID}
+            )
+
+        with stores.main_db.atomic():
+            stores.characters.ensure_self_persona()
+            if starter_char is not None:
+                stores.characters.put(starter_char.id, starter_char)
+            if starter_bg is not None:
+                stores.backgrounds.put(starter_bg.id, starter_bg)
+    except BaseException:
+        rollback_staged_assets(created_dirs)
+        raise
+
+    stores.ui_state.update(
+        lambda state: state.model_copy(update={"starter_preset_seeded": True})
+    )
+    return StarterSeedResult(
+        seeded=True,
+        reason="seeded",
+        character_id=starter_char.id if starter_char is not None else "",
+        background_id=starter_bg.id if starter_bg is not None else "",
+    )
+
+
+def seed_bridge_starter_presets(
+    state: Any,
+    *,
+    project_root: str | Path,
+    app_dir: str = "",
+) -> StarterSeedResult | None:
+    """Seed starter presets for a newly prepared BridgeState and reload config on change."""
+    try:
+        candidate_roots = [
+            source_root(),
+            *(
+                Path(candidate)
+                for candidate in (app_dir, str(project_root))
+                if str(candidate or "").strip()
+            ),
+            app_root(),
+        ]
+        seed_result = seed_starter_presets_once(
+            state.stores,
+            source_roots=candidate_roots,
+        )
+        if seed_result.seeded:
+            state.config_manager.reload()
+        return seed_result
+    except Exception as exc:
+        logger.warning("Failed to seed starter presets: %s", exc)
+        return None
+
+
+__all__ = [
+    "STARTER_BACKGROUND_ID",
+    "STARTER_BACKGROUND_NAME",
+    "STARTER_BACKGROUND_PREFIX",
+    "STARTER_BG_PACKAGE_FILENAME",
+    "STARTER_CHARACTER_ID",
+    "STARTER_CHARACTER_NAME",
+    "STARTER_CHARACTER_PREFIX",
+    "STARTER_CHAR_PACKAGE_FILENAME",
+    "STARTER_REF_AUDIO_PROMPT_LANG",
+    "STARTER_REF_AUDIO_PROMPT_TEXT",
+    "StarterSeedResult",
+    "seed_bridge_starter_presets",
+    "seed_starter_presets_once",
+]

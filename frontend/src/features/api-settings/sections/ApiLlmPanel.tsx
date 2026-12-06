@@ -27,6 +27,7 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
         onAdapterExtraChange={(key, value) =>
           ctx.updateAdapterExtra("llm_extra_configs", ctx.draft.llm_provider, key, value)
         }
+        onApplyQuickPreset={llm.applyQuickPreset}
         onDraftPatch={llm.updateDraftAndResetModelFetch}
         onFetchModels={llm.handleFetchModels}
         onProviderChange={llm.updateProvider}

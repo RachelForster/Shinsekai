@@ -1,8 +1,22 @@
+import type { LlmQuickPreset } from "../../entities/config/llmQuickPresets";
 import type { ApiConfig, Character } from "../../entities/config/types";
 import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/types";
-import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
+import {
+  LLM_PROVIDER_DOUBAO,
+  LLM_PROVIDER_GROQ,
+  LLM_PROVIDER_MODELSCOPE,
+  LLM_PROVIDER_QWEN,
+  LLM_PROVIDER_SILICONFLOW,
+  LLM_PROVIDER_ZHIPU,
+} from "../../shared/constants";
+import type { TranslateFn } from "../../shared/i18n";
 import { isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import { normalizeProviderBaseUrls, normalizeTtsProvider } from "../api-settings/apiSettingsUtils";
+import {
+  cloudTtsRequiresApiKey,
+  effectiveCloudTtsApiKey,
+  isManagedCloudTtsProvider,
+} from "../api-settings/ttsSetupUtils";
 
 export type OnboardingStepId = "api" | "plugins" | "characters" | "backgrounds" | "complete";
 export type PluginPresetId = "heartbeat" | "browser";
@@ -26,6 +40,9 @@ const DEFAULT_MODEL_PLACEHOLDERS: Record<string, string> = {
   Moonshot: "moonshot-v1-8k",
   OpenRouter: "openai/gpt-4o-mini",
   [LLM_PROVIDER_SILICONFLOW]: "deepseek-ai/DeepSeek-V3",
+  [LLM_PROVIDER_ZHIPU]: "glm-4-flash",
+  [LLM_PROVIDER_MODELSCOPE]: "Qwen/Qwen2.5-72B-Instruct",
+  [LLM_PROVIDER_GROQ]: "llama-3.3-70b-versatile",
   [LLM_PROVIDER_DOUBAO]: "doubao-1-5-pro-32k",
   [LLM_PROVIDER_QWEN]: "qwen-plus",
 };
@@ -125,6 +142,17 @@ export function mergeLlmFieldsIntoConfig(base: ApiConfig, draft: ApiConfig): Api
   };
 }
 
+const CLOUD_TTS_DISPLAY_NAMES: Record<string, string> = {
+  "browser-speech": "Browser Speech",
+  cosyvoice: "CosyVoice",
+  "elevenlabs-tts": "ElevenLabs",
+  "fish-audio-cloud": "Fish Audio Cloud",
+  "minimax-tts": "MiniMax Speech",
+  "openai-tts": "OpenAI Speech",
+  "qwen-tts": "Qwen TTS",
+  "siliconflow-tts": "SiliconFlow Speech",
+};
+
 export function formatConfiguredTtsProviderLabel(apiConfig: ApiConfig | null | undefined): string | null {
   const rawProvider = String(apiConfig?.tts_provider ?? "").trim();
   if (!rawProvider) {
@@ -134,16 +162,50 @@ export function formatConfiguredTtsProviderLabel(apiConfig: ApiConfig | null | u
   if (normalized === "none" || normalized === "qwen3-tts-gguf") {
     return null;
   }
+  if (isManagedCloudTtsProvider(normalized)) {
+    return apiConfig &&
+      (!cloudTtsRequiresApiKey(apiConfig, normalized) || effectiveCloudTtsApiKey(apiConfig, normalized))
+      ? (CLOUD_TTS_DISPLAY_NAMES[normalized] ?? normalized)
+      : null;
+  }
+  if (normalized === "cosyvoice") {
+    const key = String(apiConfig?.tts_extra_configs?.cosyvoice?.api_key ?? "").trim();
+    return key ? "CosyVoice" : null;
+  }
+  if (normalized === "browser-speech") {
+    return "Browser Speech";
+  }
   if (normalized === "genie-tts" || normalized === "gpt-sovits" || normalized === "index-tts") {
-    if (!String(apiConfig?.gpt_sovits_api_path ?? "").trim()) {
+    const workPath =
+      String(apiConfig?.tts_work_paths?.[normalized] ?? "").trim() ||
+      String(apiConfig?.gpt_sovits_api_path ?? "").trim();
+    if (!workPath) {
       return null;
     }
     if (normalized === "genie-tts") return "Genie TTS";
     if (normalized === "gpt-sovits") return "GPT-SoVITS";
     return "IndexTTS";
   }
+  if (normalized === "fish-audio-gguf") {
+    const url =
+      String(apiConfig?.tts_server_urls?.[normalized] ?? "").trim() || String(apiConfig?.gpt_sovits_url ?? "").trim();
+    const workPath =
+      String(apiConfig?.tts_work_paths?.[normalized] ?? "").trim() ||
+      String(apiConfig?.gpt_sovits_api_path ?? "").trim();
+    return url || workPath ? "Fish Audio (Local GGUF)" : null;
+  }
+  if (normalized === "fish-audio-local") {
+    const url =
+      String(apiConfig?.tts_server_urls?.[normalized] ?? "").trim() || String(apiConfig?.gpt_sovits_url ?? "").trim();
+    const workPath =
+      String(apiConfig?.tts_work_paths?.[normalized] ?? "").trim() ||
+      String(apiConfig?.gpt_sovits_api_path ?? "").trim();
+    return url || workPath ? "Fish Audio (Local Server)" : null;
+  }
   if (normalized === "kaggle-gpt-sovits") {
-    return String(apiConfig?.gpt_sovits_url ?? "").trim() ? "Kaggle GPT-SoVITS" : null;
+    const url =
+      String(apiConfig?.tts_server_urls?.[normalized] ?? "").trim() || String(apiConfig?.gpt_sovits_url ?? "").trim();
+    return url ? "Kaggle GPT-SoVITS" : null;
   }
   return null;
 }
@@ -273,4 +335,46 @@ export function findInstalledPresetPlugin(plugins: PluginManifest[], preset: Plu
     }
   }
   return best?.plugin;
+}
+
+export type ModelFetchStatus =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { count: number; kind: "fetched" }
+  | { kind: "empty" }
+  | { detail: string; kind: "error" };
+
+export interface ModelFieldHelp {
+  text: string;
+  tone: "info" | "muted" | "error";
+}
+
+export function resolveModelFieldHelp(status: ModelFetchStatus, t: TranslateFn): ModelFieldHelp | null {
+  switch (status.kind) {
+    case "loading":
+      return { text: t("onboarding.api.fetchingModels"), tone: "info" };
+    case "fetched":
+      return { text: t("onboarding.api.modelsFetched", { count: status.count }), tone: "info" };
+    case "empty":
+      return { text: t("onboarding.api.modelsEmpty"), tone: "muted" };
+    case "error":
+      return {
+        text: status.detail
+          ? t("onboarding.api.modelsFetchFailed", { detail: status.detail })
+          : t("onboarding.api.modelsFetchFailedNoDetail"),
+        tone: "error",
+      };
+    default:
+      return null;
+  }
+}
+
+export function applyLlmQuickPresetToConfig(current: ApiConfig, preset: LlmQuickPreset): ApiConfig {
+  return {
+    ...current,
+    llm_base_url: preset.baseUrl,
+    llm_base_urls: updateProviderValue(current.llm_base_urls, preset.provider, preset.baseUrl),
+    llm_model: updateProviderValue(current.llm_model, preset.provider, preset.model),
+    llm_provider: preset.provider,
+  };
 }

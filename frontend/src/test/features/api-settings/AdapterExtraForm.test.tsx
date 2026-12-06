@@ -73,7 +73,7 @@ describe("AdapterExtraForm", () => {
       </I18nProvider>,
     );
     expect(screen.getByLabelText("Fish Audio API / 本地服务地址")).toBeInTheDocument();
-    expect(screen.getByLabelText("启用行内语音标签（如 [laugh]、[soft whisper]）")).toBeInTheDocument();
+    expect(screen.getByLabelText("启用行内语音标签")).toBeInTheDocument();
     expect(screen.getByLabelText("启用自然语言语音指导（需服务端支持）")).toBeInTheDocument();
     expect(screen.getByLabelText("Plugin Custom Option")).toBeInTheDocument();
 
@@ -83,7 +83,7 @@ describe("AdapterExtraForm", () => {
       </I18nProvider>,
     );
     expect(screen.getByLabelText("Fish Audio API / ローカルサーバー URL")).toBeInTheDocument();
-    expect(screen.getByLabelText("インライン音声タグを有効化（例: [laugh]、[soft whisper]）")).toBeInTheDocument();
+    expect(screen.getByLabelText("インライン音声タグを有効化")).toBeInTheDocument();
     expect(screen.getByLabelText("自然言語による発話指示を有効化（サーバー対応が必要）")).toBeInTheDocument();
     expect(screen.getByLabelText("Plugin Custom Option")).toBeInTheDocument();
   });

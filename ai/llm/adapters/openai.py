@@ -41,6 +41,12 @@ _NATIVE_VISION_MODEL_PREFIXES: tuple[str, ...] = (
 @builtin_adapter("豆包", label="豆包", order=50)
 @builtin_adapter("通义千问", label="通义千问", order=60)
 @builtin_adapter("Ollama", label="Ollama", order=70)
+@builtin_adapter("硅基流动", label="硅基流动", order=71)
+@builtin_adapter("智谱", label="智谱", order=72)
+@builtin_adapter("ModelScope", label="ModelScope", order=73)
+@builtin_adapter("Moonshot", label="Moonshot", order=74)
+@builtin_adapter("OpenRouter", label="OpenRouter", order=75)
+@builtin_adapter("Groq", label="Groq", order=76)
 class OpenAIAdapter(LLMAdapter):
     """Chat Completions adapter supporting configurable provider capability overrides."""
 

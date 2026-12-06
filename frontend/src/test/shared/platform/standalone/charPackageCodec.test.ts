@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
 import { exportCharPackage, importCharPackage } from "../../../../shared/platform/standalone/packages/charPackageCodec";
 import { readBlobBytes, textEncoder } from "../../../../shared/platform/standalone/packages/charPackageAssets";
-import { stringifyCharacterYaml } from "../../../../shared/platform/standalone/packages/characterYamlCodec";
+import { parseYaml, stringifyCharacterYaml } from "../../../../shared/platform/standalone/packages/characterYamlCodec";
 import { zipEntries } from "../../../../shared/platform/standalone/packages/zipCodec";
 import { clearAllStandaloneStorage } from "../../../../shared/platform/standalone/storage/indexedDbStore";
 import {
@@ -299,5 +299,49 @@ describe("charPackageCodec", () => {
     expect(reImported.sprite_transitions?.[0].to_path).toBe("vfs://characters/sub/sprites/formal/smile.png");
     expect(await readBlobBytes(getVfsBlob(reImported.sprites[0].path)!)).toEqual(casualPng);
     expect(await readBlobBytes(getVfsBlob(reImported.sprites[1].path)!)).toEqual(formalPng);
+  });
+
+  it("parses PyYAML multi-line plain, single-quoted, and double-quoted scalars without truncating sibling keys", () => {
+    const pyYamlDoc = [
+      "- name: Hoshina",
+      "  character_brief: Guide of the Shinsekai Observatory—warm, observant, and eager to",
+      "    listen to every traveler's story.",
+      "  character_setting: 'Name: Hoshina #keep-hash",
+      "",
+      "    Role: Attendant guide welcoming traveler''s arrivals",
+      "    across the glass dome terrace.'",
+      "  bg_tags: 'Scene 1: Observatory dome overlooking a luminous",
+      "    starry sky and astrolabe terrace",
+      "",
+      "    '",
+      '  double_wrapped: "hello \\',
+      "    world\\n\\",
+      "    next \\\\",
+      "",
+      '    para"',
+      "  portrait_crop:",
+      "    x: 0.5",
+      "    y: 0.27",
+      "    zoom: 1.65",
+      '  refer_audio_path: "trailing\\\\"',
+      "  prompt_lang: zh",
+      "",
+    ].join("\n");
+
+    const parsed = parseYaml(pyYamlDoc) as Array<Record<string, unknown>>;
+    expect(parsed).toHaveLength(1);
+    const entry = parsed[0];
+    expect(entry.name).toBe("Hoshina");
+    expect(entry.character_brief).toBe(
+      "Guide of the Shinsekai Observatory—warm, observant, and eager to listen to every traveler's story.",
+    );
+    expect(entry.character_setting).toBe(
+      "Name: Hoshina #keep-hash\nRole: Attendant guide welcoming traveler's arrivals across the glass dome terrace.",
+    );
+    expect(entry.bg_tags).toBe("Scene 1: Observatory dome overlooking a luminous starry sky and astrolabe terrace\n");
+    expect(entry.double_wrapped).toBe("hello world\nnext \\\npara");
+    expect(entry.portrait_crop).toEqual({ x: 0.5, y: 0.27, zoom: 1.65 });
+    expect(entry.refer_audio_path).toBe("trailing\\");
+    expect(entry.prompt_lang).toBe("zh");
   });
 });

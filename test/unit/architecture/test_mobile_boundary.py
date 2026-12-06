@@ -299,8 +299,27 @@ def test_mobile_tts_registry_registers_only_http_adapters(monkeypatch) -> None:
 
     registry = create_tts_adapter_registry(include_builtins=True)
     keys = set(registry.keys())
-    assert {"cosyvoice", "kaggle-gpt-sovits"}.issubset(keys)
-    assert keys.isdisjoint({"gpt-sovits", "genie-tts", "index-tts", "qwen3-tts-gguf", "fish-audio-s2-pro"})
+    assert {
+        "openai-tts",
+        "siliconflow-tts",
+        "qwen-tts",
+        "minimax-tts",
+        "fish-audio-cloud",
+        "elevenlabs-tts",
+        "cosyvoice",
+        "kaggle-gpt-sovits",
+    }.issubset(keys)
+    assert keys.isdisjoint(
+        {
+            "gpt-sovits",
+            "genie-tts",
+            "index-tts",
+            "qwen3-tts-gguf",
+            "fish-audio-gguf",
+            "fish-audio-local",
+            "fish-audio-s2-pro",
+        }
+    )
 
 
 def test_prepare_text_chat_input_matches_chat_vision_service() -> None:

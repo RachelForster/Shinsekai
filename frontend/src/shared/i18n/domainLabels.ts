@@ -1,8 +1,11 @@
 import {
   DEFAULT_SPRITE_GROUP,
   LLM_PROVIDER_DOUBAO,
+  LLM_PROVIDER_GROQ,
+  LLM_PROVIDER_MODELSCOPE,
   LLM_PROVIDER_QWEN,
   LLM_PROVIDER_SILICONFLOW,
+  LLM_PROVIDER_ZHIPU,
   TRANSPARENT_BACKGROUND_NAME,
 } from "../constants";
 import type { Character } from "../platform/types";
@@ -18,6 +21,12 @@ export function formatLlmProviderLabel(value: string, t: TranslateFn, fallbackLa
       return t("domain.llmProvider.qwen");
     case LLM_PROVIDER_SILICONFLOW:
       return t("domain.llmProvider.siliconflow");
+    case LLM_PROVIDER_ZHIPU:
+      return t("domain.llmProvider.zhipu");
+    case LLM_PROVIDER_MODELSCOPE:
+      return t("domain.llmProvider.modelscope");
+    case LLM_PROVIDER_GROQ:
+      return t("domain.llmProvider.groq");
     default:
       return fallbackLabel?.trim() || clean;
   }
@@ -36,6 +45,46 @@ export function formatT2iProviderLabel(value: string, t: TranslateFn, fallbackLa
       return t("domain.t2iProvider.doubao");
     case "minimax":
       return t("domain.t2iProvider.minimax");
+    default:
+      return fallbackLabel?.trim() || clean;
+  }
+}
+
+export function formatTtsProviderLabel(value: string, t: TranslateFn, fallbackLabel?: string): string {
+  const clean = (value ?? "").trim();
+  switch (clean.toLowerCase()) {
+    case "openai-tts":
+      return t("domain.ttsProvider.openai-tts");
+    case "siliconflow-tts":
+      return t("domain.ttsProvider.siliconflow-tts");
+    case "qwen-tts":
+      return t("domain.ttsProvider.qwen-tts");
+    case "minimax-tts":
+      return t("domain.ttsProvider.minimax-tts");
+    case "fish-audio-cloud":
+      return t("domain.ttsProvider.fish-audio-cloud");
+    case "elevenlabs-tts":
+      return t("domain.ttsProvider.elevenlabs-tts");
+    case "cosyvoice":
+      return t("domain.ttsProvider.cosyvoice");
+    case "qwen3-tts-gguf":
+      return t("domain.ttsProvider.qwen3-tts-gguf");
+    case "genie-tts":
+      return t("domain.ttsProvider.genie-tts");
+    case "gpt-sovits":
+      return t("domain.ttsProvider.gpt-sovits");
+    case "fish-audio-gguf":
+      return t("domain.ttsProvider.fish-audio-gguf");
+    case "fish-audio-local":
+      return t("domain.ttsProvider.fish-audio-local");
+    case "index-tts":
+      return t("domain.ttsProvider.index-tts");
+    case "kaggle-gpt-sovits":
+      return t("domain.ttsProvider.kaggle-gpt-sovits");
+    case "gpt-sovits-api":
+      return t("domain.ttsProvider.gpt-sovits-api");
+    case "browser-speech":
+      return t("domain.ttsProvider.browser-speech");
     default:
       return fallbackLabel?.trim() || clean;
   }

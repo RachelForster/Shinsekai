@@ -51,7 +51,8 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     const plat = getPlatform();
     const config = await plat.config.get();
     expect(config.characters.length).toBeGreaterThan(0);
-    expect(config.adapter_catalog?.tts.some((opt) => opt.value === "openai-speech")).toBe(true);
+    expect(config.adapter_catalog?.tts.some((opt) => opt.value === "siliconflow-tts")).toBe(true);
+    expect(config.adapter_catalog?.tts.some((opt) => opt.value === "openai-tts")).toBe(true);
   });
 
   it("switches mobile runtime between StandalonePlatform and remote-pc HttpPlatform dynamically", async () => {
@@ -61,7 +62,7 @@ describe("Standalone RuntimeTarget & Dual-Mode Platform Routing", () => {
     const mod = await import("../../../../shared/platform/platform");
     const standalonePlat = mod.getPlatform();
     const standaloneConfig = await standalonePlat.config.get();
-    expect(standaloneConfig.characters.some((c) => c.name === "星奈")).toBe(true);
+    expect(standaloneConfig.characters.some((c) => c.name === "Hoshina")).toBe(true);
 
     let modeChangeCalls = 0;
     const unsub = mod.onPlatformModeChange(() => {

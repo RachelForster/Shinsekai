@@ -457,7 +457,7 @@ describe("ApiSettingsPage", () => {
     const languageField = screen.getByText("Interface language", { selector: ".field-row__label" }).closest("label");
     expect(languageField).not.toBeNull();
     fireEvent.click(within(languageField!).getByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "Japanese" }));
+    fireEvent.click(screen.getByRole("option", { name: "日本語" }));
 
     await waitFor(() => expect(mocks.saveSystemConfig).toHaveBeenCalledTimes(2));
     expect(mocks.saveSystemConfig.mock.calls[1]?.[0]).toEqual(
@@ -719,6 +719,7 @@ describe("ApiSettingsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
 
     const dialog = await screen.findByRole("dialog", { name: "下载 TTS 整合包" });
@@ -741,6 +742,7 @@ describe("ApiSettingsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
     fireEvent.click(await screen.findByRole("button", { name: "开始下载" }));
 
@@ -785,6 +787,7 @@ describe("ApiSettingsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
     fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
     fireEvent.click(await screen.findByRole("button", { name: "开始下载" }));
 

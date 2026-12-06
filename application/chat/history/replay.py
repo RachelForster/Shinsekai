@@ -60,9 +60,11 @@ def _provider_requires_ref_audio(provider: str, kwargs: dict[str, Any]) -> bool:
     if not clean_provider or clean_provider.lower() == "none":
         return True
     try:
-        from ai.tts.registry import get_tts_adapter_registry
+        from ai.tts.registry import get_tts_adapter_registry, resolve_tts_adapter_name
 
-        registration = get_tts_adapter_registry().get_registration(clean_provider)
+        registry = get_tts_adapter_registry()
+        resolved = resolve_tts_adapter_name(clean_provider, kwargs=kwargs, registry=registry)
+        registration = registry.get_registration(resolved)
         adapter_cls = registration.resolve_class() if registration is not None else None
     except Exception:
         return True

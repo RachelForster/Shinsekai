@@ -5,18 +5,25 @@ import { claudeLlmAdapter } from "./llm/claudeAdapter";
 import { openaiCompatibleLlmAdapter } from "./llm/openaiCompatibleAdapter";
 import { LLM_PROVIDER_PRESETS } from "./llm/presets";
 import { browserSpeechTtsAdapter } from "./tts/browserSpeechAdapter";
+import { elevenlabsTtsAdapter } from "./tts/elevenlabsTtsAdapter";
+import { fishAudioCloudAdapter } from "./tts/fishAudioCloudAdapter";
 import { gptSovitsCloudAdapter } from "./tts/gptSovitsCloudAdapter";
+import { resolveStandaloneTtsProviderSlug } from "./tts/migration";
 import { minimaxTtsAdapter } from "./tts/minimaxTtsAdapter";
 import { openaiSpeechTtsAdapter } from "./tts/openaiSpeechAdapter";
 import { qwenTtsAdapter } from "./tts/qwenTtsAdapter";
+import { siliconflowTtsAdapter } from "./tts/siliconflowTtsAdapter";
 import type { StandaloneLlmAdapter, StandaloneTtsAdapter } from "./types";
 
 export const STANDALONE_LLM_ADAPTERS: StandaloneLlmAdapter[] = [claudeLlmAdapter, openaiCompatibleLlmAdapter];
 
 export const STANDALONE_TTS_ADAPTERS: StandaloneTtsAdapter[] = [
+  siliconflowTtsAdapter,
   openaiSpeechTtsAdapter,
-  minimaxTtsAdapter,
   qwenTtsAdapter,
+  minimaxTtsAdapter,
+  fishAudioCloudAdapter,
+  elevenlabsTtsAdapter,
   gptSovitsCloudAdapter,
   browserSpeechTtsAdapter,
 ];
@@ -30,8 +37,11 @@ export function resolveLlmAdapter(provider: string): StandaloneLlmAdapter {
   return openaiCompatibleLlmAdapter;
 }
 
-export function resolveTtsAdapter(ttsProvider: string): StandaloneTtsAdapter | null {
-  const normalized = ttsProvider.trim();
+export function resolveTtsAdapter(
+  ttsProvider: string,
+  extraConfigs?: Record<string, Record<string, unknown>>,
+): StandaloneTtsAdapter | null {
+  const normalized = resolveStandaloneTtsProviderSlug(ttsProvider, extraConfigs);
   if (!normalized || normalized === "none") {
     return null;
   }

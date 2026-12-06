@@ -3,6 +3,7 @@ import {
   compactTargetRatioMax,
   llmDefaultBaseUrls,
   llmProviderOptions,
+  ttsProviderOptions,
 } from "../../entities/config/schema";
 import { withCurrentOption } from "../../entities/config/providerOptions";
 import type {
@@ -14,7 +15,12 @@ import type {
 } from "../../entities/config/types";
 import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN } from "../../shared/constants";
 import { resolveFormOptionLabel, type FormGroupSchema, type FormOption } from "../../shared/form-schema";
-import { formatLlmProviderLabel, translateRuntimeMessage, type TranslateFn } from "../../shared/i18n";
+import {
+  formatLlmProviderLabel,
+  formatTtsProviderLabel,
+  translateRuntimeMessage,
+  type TranslateFn,
+} from "../../shared/i18n";
 import { perceptionModelSettings } from "../../shared/platform/perceptionModel";
 import type { LlmModelOption, TaskSnapshot } from "../../shared/platform/types";
 import {
@@ -195,19 +201,15 @@ export function apiSchemaWithAdapterOptions(
 ): Array<FormGroupSchema<ApiConfig>> {
   const ttsFieldCopy = ttsSharedServerFieldCopy(draft?.tts_provider ?? "", t);
   const ttsOptions = withCurrentOption(
-    catalogOptions(
-      catalog?.tts,
-      [
-        { labelKey: "ops.api.tts.noneOption", value: "none" },
-        { label: "Genie TTS", value: "genie-tts" },
-        { label: "Kaggle GPT-SoVITS", value: "kaggle-gpt-sovits" },
-        { label: "GPT SoVITS", value: "gpt-sovits" },
-        { label: "Qwen3-TTS (llama.cpp GGUF)", value: "qwen3-tts-gguf" },
-        { label: "IndexTTS", value: "index-tts" },
-        { label: "CosyVoice", value: "cosyvoice" },
-      ],
-      t,
-    ),
+    catalog?.tts?.length
+      ? catalog.tts.map((option) => ({
+          label: formatTtsProviderLabel(option.value, t, option.label || option.value),
+          value: option.value,
+        }))
+      : [{ labelKey: "ops.api.tts.noneOption" as const, value: "none" }, ...ttsProviderOptions].map((option) => ({
+          label: resolveFormOptionLabel(option, t),
+          value: option.value,
+        })),
     draft?.tts_provider ?? "",
   );
   const t2iOptions = t2iProviderSelectOptions(catalog, draft?.t2i_provider ?? "", t);

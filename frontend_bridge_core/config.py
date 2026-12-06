@@ -18,13 +18,20 @@ from config.t2i_defaults import (
     resolve_cloud_t2i_api_key,
     resolve_cloud_t2i_base_url,
 )
+from config.tts_cloud_defaults import (
+    cloud_tts_requires_api_key,
+    is_managed_cloud_tts_provider,
+    resolve_cloud_tts_api_key,
+    resolve_cloud_tts_base_url,
+)
 from config.tts_provider_config import (
-    default_tts_work_path,
     installed_tts_bundle_paths,
     is_http_url,
     normalize_tts_provider,
+    normalize_tts_provider_map,
     requires_tts_work_path,
-    tts_server_url_or_default,
+    resolve_tts_server_url_for_config,
+    resolve_tts_work_path_for_config,
     uses_shared_tts_server_config,
 )
 from config.vision_defaults import (
@@ -125,15 +132,32 @@ def _app_config_response(
             api_config["llm_model"] = llm_model
         tts_provider = normalize_tts_provider(str(api_config.get("tts_provider") or ""))
         api_config["tts_provider"] = tts_provider
-        api_config["gpt_sovits_url"] = tts_server_url_or_default(
-            tts_provider,
-            str(api_config.get("gpt_sovits_url") or ""),
+        url_map = normalize_tts_provider_map(api_config.get("tts_server_urls"), kaggle_allowed=True)
+        path_map = normalize_tts_provider_map(api_config.get("tts_work_paths"), kaggle_allowed=False)
+        resolved_url = resolve_tts_server_url_for_config(
+            {
+                "gpt_sovits_url": api_config.get("gpt_sovits_url", ""),
+                "tts_provider": tts_provider,
+                "tts_server_urls": url_map,
+            }
         )
-        api_config["gpt_sovits_api_path"] = default_tts_work_path(
-            tts_provider,
-            str(api_config.get("gpt_sovits_api_path") or ""),
-            project_root,
+        resolved_path = resolve_tts_work_path_for_config(
+            {
+                "gpt_sovits_api_path": api_config.get("gpt_sovits_api_path", ""),
+                "tts_provider": tts_provider,
+                "tts_work_paths": path_map,
+            },
+            project_root=project_root,
         )
+        if uses_shared_tts_server_config(tts_provider):
+            if resolved_url:
+                url_map[tts_provider] = resolved_url
+            if tts_provider != "kaggle-gpt-sovits" and resolved_path:
+                path_map[tts_provider] = resolved_path
+        api_config["tts_server_urls"] = url_map
+        api_config["tts_work_paths"] = path_map
+        api_config["gpt_sovits_url"] = resolved_url
+        api_config["gpt_sovits_api_path"] = resolved_path
         api_config["perception_python_path"] = default_perception_python_path(
             str(api_config.get("perception_python_path") or ""),
             project_root=project_root,
@@ -214,6 +238,30 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
             )
 
     tts_provider = normalize_tts_provider(config.tts_provider)
+    if is_managed_cloud_tts_provider(tts_provider):
+        tts_api_key = resolve_cloud_tts_api_key(config, tts_provider)
+        tts_base_url = resolve_cloud_tts_base_url(config, tts_provider)
+        if cloud_tts_requires_api_key(config, tts_provider, base_url=tts_base_url) and not tts_api_key:
+            raise AppError(
+                "tts_cloud_api_key_required",
+                fallback_message=(
+                    "Cloud voice synthesis requires an API key "
+                    "(or a matching configured LLM API key)."
+                ),
+                http_status=400,
+            )
+        if tts_base_url and (
+            _contains_quotes(tts_base_url) or not is_http_url(tts_base_url)
+        ):
+            raise AppError(
+                "tts_cloud_base_url_invalid",
+                fallback_message=(
+                    "Cloud voice synthesis base URL must be a valid http(s) URL without quotes."
+                ),
+                http_status=400,
+            )
+        return
+
     if not uses_shared_tts_server_config(tts_provider):
         return
 
@@ -244,22 +292,75 @@ def _save_api_config(state: BridgeState, payload: dict[str, Any]) -> Any:
     config.llm_base_urls[config.llm_provider] = active_base_url
     config.tts_provider = normalize_tts_provider(config.tts_provider)
     config.t2i_provider = _normalize_t2i_provider(config.t2i_provider)
-    config.gpt_sovits_url = tts_server_url_or_default(config.tts_provider, config.gpt_sovits_url)
-    if config.tts_provider == "kaggle-gpt-sovits":
-        config.gpt_sovits_api_path = ""
-    else:
-        config.gpt_sovits_api_path = default_tts_work_path(
-            config.tts_provider,
-            config.gpt_sovits_api_path,
-            _state_project_root(state),
+    previous = state.config_manager.config.api_config
+    project_root = _state_project_root(state)
+
+    url_map = normalize_tts_provider_map(getattr(previous, "tts_server_urls", None), kaggle_allowed=True)
+    path_map = normalize_tts_provider_map(getattr(previous, "tts_work_paths", None), kaggle_allowed=False)
+    prev_tts = normalize_tts_provider(str(getattr(previous, "tts_provider", "") or ""))
+    if uses_shared_tts_server_config(prev_tts):
+        prev_url = str(getattr(previous, "gpt_sovits_url", "") or "").strip()
+        if prev_url and prev_tts not in url_map:
+            url_map[prev_tts] = prev_url
+        prev_path = str(getattr(previous, "gpt_sovits_api_path", "") or "").strip()
+        if prev_path and prev_tts != "kaggle-gpt-sovits" and prev_tts not in path_map:
+            path_map[prev_tts] = prev_path
+
+    incoming_urls = normalize_tts_provider_map(
+        payload.get("tts_server_urls") if "tts_server_urls" in payload else config.tts_server_urls,
+        kaggle_allowed=True,
+    )
+    incoming_paths = normalize_tts_provider_map(
+        payload.get("tts_work_paths") if "tts_work_paths" in payload else config.tts_work_paths,
+        kaggle_allowed=False,
+    )
+    url_map.update(incoming_urls)
+    path_map.update(incoming_paths)
+
+    if uses_shared_tts_server_config(config.tts_provider):
+        incoming_url = str(config.gpt_sovits_url or "").strip()
+        if incoming_url:
+            url_map[config.tts_provider] = incoming_url
+        config.gpt_sovits_url = resolve_tts_server_url_for_config(
+            {
+                "gpt_sovits_url": incoming_url,
+                "tts_provider": config.tts_provider,
+                "tts_server_urls": url_map,
+            }
         )
+        if config.gpt_sovits_url:
+            url_map[config.tts_provider] = config.gpt_sovits_url
+
+        if config.tts_provider == "kaggle-gpt-sovits":
+            config.gpt_sovits_api_path = ""
+        else:
+            incoming_path = str(config.gpt_sovits_api_path or "").strip()
+            if incoming_path:
+                path_map[config.tts_provider] = incoming_path
+            elif "tts_work_paths" in payload and config.tts_provider not in incoming_paths:
+                path_map.pop(config.tts_provider, None)
+            config.gpt_sovits_api_path = resolve_tts_work_path_for_config(
+                {
+                    "gpt_sovits_api_path": incoming_path,
+                    "tts_provider": config.tts_provider,
+                    "tts_work_paths": path_map,
+                },
+                project_root=project_root,
+            )
+            if config.gpt_sovits_api_path:
+                path_map[config.tts_provider] = config.gpt_sovits_api_path
+    else:
+        config.gpt_sovits_url = ""
+        config.gpt_sovits_api_path = ""
+
+    config.tts_server_urls = url_map
+    config.tts_work_paths = path_map
     config.perception_python_path = default_perception_python_path(
         config.perception_python_path,
-        project_root=_state_project_root(state),
+        project_root=project_root,
         app_root=getattr(state, "app_root_dir", ""),
     )
     _validate_api_config_for_save(config, state)
-    previous = state.config_manager.config.api_config
     switch_running_perception_model(previous, config)
     state.config_manager.config.api_config = config
     try:

@@ -1,11 +1,13 @@
 import { CheckCircle2, RefreshCw, Wifi } from "lucide-react";
 
+import type { LlmQuickPreset } from "../../entities/config/llmQuickPresets";
 import type { AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import type { LlmModelOption } from "../../shared/platform/types";
 import { AsyncButton, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { EditableModelSelect, ModelCapabilityBadge } from "./EditableModelSelect";
+import { LlmQuickPresets } from "./LlmQuickPresets";
 
 interface LlmConnectionSectionProps {
   activeApiKey: string;
@@ -22,6 +24,7 @@ interface LlmConnectionSectionProps {
   modelCandidateListId: string;
   modelUnsupportedThinking: boolean;
   onAdapterExtraChange: (key: string, value: unknown) => void;
+  onApplyQuickPreset?: (preset: LlmQuickPreset) => void;
   onDraftPatch: (patch: Partial<ApiConfig>) => void;
   onFetchModels: () => void;
   onTestConnection: () => void;
@@ -45,6 +48,7 @@ export function LlmConnectionSection({
   modelCandidateListId,
   modelUnsupportedThinking,
   onAdapterExtraChange,
+  onApplyQuickPreset,
   onDraftPatch,
   onFetchModels,
   onTestConnection,
@@ -57,7 +61,18 @@ export function LlmConnectionSection({
   return (
     <section className="section page-section-anchor" id={id}>
       <div className="section__header api-page__llm-header">
-        <h2 className="section__title">{t("api.llm.connectionTitle")}</h2>
+        <div className="llm-quick-presets-title-row">
+          <h2 className="section__title">{t("api.llm.connectionTitle")}</h2>
+          {onApplyQuickPreset ? (
+            <LlmQuickPresets
+              activeBaseUrl={draft.llm_base_url}
+              activeModel={activeModel}
+              activeProvider={draft.llm_provider}
+              disabled={disabled}
+              onApplyPreset={onApplyQuickPreset}
+            />
+          ) : null}
+        </div>
         <AsyncButton
           className={[
             "api-page__llm-test-button",

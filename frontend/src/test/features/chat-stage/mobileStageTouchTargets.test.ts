@@ -95,4 +95,24 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(templateSummaryBarsCss).toContain("user-select: text;");
     expect(templateSummaryBarsCss).not.toContain("user-select: none;");
   });
+
+  it("pins template editor launch footer to the bottom on mobile with keyboard and scroll clearance", () => {
+    const footerMatch = mobilePagesCss.match(/\.app-shell \.template-page__footer\s*\{([^}]+)\}/);
+    expect(footerMatch).not.toBeNull();
+    const footerBlock = footerMatch?.[1] ?? "";
+    expect(footerBlock).toContain("position: fixed;");
+    expect(footerBlock).toContain("bottom: calc(74px + env(safe-area-inset-bottom, 0px));");
+    expect(footerBlock).toContain("z-index: 35;");
+    expect(footerBlock).not.toContain("position: static;");
+
+    expect(mobilePagesCss).toMatch(
+      /\.app-shell \.template-page__footer\.template-page__footer--single\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s,
+    );
+    expect(mobilePagesCss).toMatch(
+      /\.app-shell \.template-page:has\(\.template-page__footer\)\s*\{[^}]*padding-bottom:/s,
+    );
+    expect(mobilePagesCss).toMatch(
+      /\.app-shell:has\(\.mobile-bottom-nav\[data-keyboard-open="true"\]\)\s+\.template-page__footer\s*\{[^}]*bottom:\s*0;/s,
+    );
+  });
 });
