@@ -46,13 +46,11 @@ export function LlmQuickPresets({
 
   return (
     <>
-      <div className="llm-quick-presets-trigger-row">
-        <button className="llm-quick-presets-trigger" disabled={disabled} onClick={() => setOpen(true)} type="button">
-          <Sparkles aria-hidden size={14} />
-          <span>{t("api.llm.quickPresets.trigger")}</span>
-          <ChevronRight aria-hidden size={14} />
-        </button>
-      </div>
+      <button className="llm-quick-presets-trigger" disabled={disabled} onClick={() => setOpen(true)} type="button">
+        <Sparkles aria-hidden size={14} />
+        <span>{t("api.llm.quickPresets.trigger")}</span>
+        <ChevronRight aria-hidden size={14} />
+      </button>
 
       <Dialog
         className="llm-quick-presets-dialog"

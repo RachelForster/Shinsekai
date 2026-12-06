@@ -82,7 +82,18 @@ export function LlmConnectionCard({
     <section className="onboarding-section-card">
       <div className="onboarding-section-card__header">
         <div>
-          <h3>{t("onboarding.api.llmSectionTitle")}</h3>
+          <div className="llm-quick-presets-title-row">
+            <h3>{t("onboarding.api.llmSectionTitle")}</h3>
+            {onApplyQuickPreset ? (
+              <LlmQuickPresets
+                activeBaseUrl={baseUrl}
+                activeModel={model}
+                activeProvider={provider}
+                disabled={testing}
+                onApplyPreset={onApplyQuickPreset}
+              />
+            ) : null}
+          </div>
           <p>{t("onboarding.api.llmSectionDesc")}</p>
         </div>
         <div className="onboarding-llm-status-group">
@@ -99,16 +110,6 @@ export function LlmConnectionCard({
           ) : null}
         </div>
       </div>
-
-      {onApplyQuickPreset ? (
-        <LlmQuickPresets
-          activeBaseUrl={baseUrl}
-          activeModel={model}
-          activeProvider={provider}
-          disabled={testing}
-          onApplyPreset={onApplyQuickPreset}
-        />
-      ) : null}
 
       <div className="onboarding-form-grid">
         <FieldBlock label={t("onboarding.api.provider")}>

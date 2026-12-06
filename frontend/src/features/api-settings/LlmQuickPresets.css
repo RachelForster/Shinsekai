@@ -1,21 +1,25 @@
-.llm-quick-presets-trigger-row {
+.llm-quick-presets-title-row {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
-  margin-bottom: var(--space-3);
+  gap: var(--space-2);
 }
 
 .llm-quick-presets-trigger {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
+  gap: 4px;
+  padding: 3px 10px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-accent-bg-hover);
   color: var(--color-accent-primary);
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 160ms ease,

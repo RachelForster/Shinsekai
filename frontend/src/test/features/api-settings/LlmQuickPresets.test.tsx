@@ -2,8 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CN_FREE_LLM_PRESETS, GLOBAL_FREE_LLM_PRESETS } from "../../../entities/config/llmQuickPresets";
+import { LlmConnectionSection } from "../../../features/api-settings/LlmConnectionSection";
 import { LlmQuickPresets } from "../../../features/api-settings/LlmQuickPresets";
 import { I18nProvider } from "../../../shared/i18n";
+import { sampleConfig } from "../../../shared/platform/sampleData";
 
 const openExternalMock = vi.fn();
 
@@ -81,5 +83,43 @@ describe("LlmQuickPresets", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Use preset" })[1]);
     expect(onApplyPreset).toHaveBeenCalledWith(GLOBAL_FREE_LLM_PRESETS[1]);
     expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
+  });
+
+  it("renders inline trigger without block wrapper and places it inside LlmConnectionSection heading row", () => {
+    const { container: standaloneContainer, unmount } = renderPresets({ language: "zh_CN" });
+    expect(standaloneContainer.querySelector(".llm-quick-presets-trigger-row")).toBeNull();
+    unmount();
+
+    const { container } = render(
+      <I18nProvider language="zh_CN">
+        <LlmConnectionSection
+          activeApiKey=""
+          activeModel="deepseek-chat"
+          availableModelOptions={[]}
+          connectionOk={false}
+          connectionTestPending={false}
+          disabled={false}
+          draft={sampleConfig.api_config}
+          fetchModelsPending={false}
+          llmExtraSchema={{}}
+          llmProviderSelectOptions={[{ label: "DeepSeek", value: "Deepseek" }]}
+          modelCandidateListId="test-models"
+          modelUnsupportedThinking={false}
+          onAdapterExtraChange={vi.fn()}
+          onApplyQuickPreset={vi.fn()}
+          onDraftPatch={vi.fn()}
+          onFetchModels={vi.fn()}
+          onProviderChange={vi.fn()}
+          onProviderMapChange={vi.fn()}
+          onTestConnection={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "想免费获取？" });
+    const titleRow = trigger.closest(".api-page__llm-header .llm-quick-presets-title-row");
+    expect(titleRow).not.toBeNull();
+    expect(titleRow?.querySelector("h2.section__title")).not.toBeNull();
+    expect(container.querySelector(".api-page__llm-header .api-page__llm-test-button")).not.toBeNull();
   });
 });

@@ -61,7 +61,18 @@ export function LlmConnectionSection({
   return (
     <section className="section page-section-anchor" id={id}>
       <div className="section__header api-page__llm-header">
-        <h2 className="section__title">{t("api.llm.connectionTitle")}</h2>
+        <div className="llm-quick-presets-title-row">
+          <h2 className="section__title">{t("api.llm.connectionTitle")}</h2>
+          {onApplyQuickPreset ? (
+            <LlmQuickPresets
+              activeBaseUrl={draft.llm_base_url}
+              activeModel={activeModel}
+              activeProvider={draft.llm_provider}
+              disabled={disabled}
+              onApplyPreset={onApplyQuickPreset}
+            />
+          ) : null}
+        </div>
         <AsyncButton
           className={[
             "api-page__llm-test-button",
@@ -88,15 +99,6 @@ export function LlmConnectionSection({
               : t("api.llm.testConnection")}
         </AsyncButton>
       </div>
-      {onApplyQuickPreset ? (
-        <LlmQuickPresets
-          activeBaseUrl={draft.llm_base_url}
-          activeModel={activeModel}
-          activeProvider={draft.llm_provider}
-          disabled={disabled}
-          onApplyPreset={onApplyQuickPreset}
-        />
-      ) : null}
       <label className="field-row">
         <span className="field-row__label">{t("api.llm.provider")}</span>
         <span className="field-row__control">

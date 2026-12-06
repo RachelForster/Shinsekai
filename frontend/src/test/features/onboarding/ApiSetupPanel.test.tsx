@@ -413,6 +413,8 @@ describe("ApiSetupPanel", () => {
     expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "想免费获取？" }));
+    const trigger = screen.getByRole("button", { name: "想免费获取？" });
+    expect(trigger.closest(".llm-quick-presets-title-row")?.querySelector("h3")).not.toBeNull();
     expect(screen.getByTestId("llm-quick-presets")).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: "一键填入" })[0]);
