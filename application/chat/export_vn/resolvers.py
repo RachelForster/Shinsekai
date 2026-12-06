@@ -11,18 +11,14 @@ import re
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from application.chat.export_vn.sprite_layout import extract_dialog_sprite_hints
 from application.chat.history.replay_store import ReplayStore
 from application.chat.voice_archive import VoiceArchive
 from config.character_assets import get_character_assets, get_character_avatar_type
 from config.config_manager import character_name_key
-from core.chat_history.identity import CHAT_TURN_ID, DialogIdentities
-from core.chat_history.models import is_compact_summary_message
-from core.chat_history.text import parse_assistant_dialog_content
-from core.messaging.dialog_tokens import match_scene_name
 from core.packaging.vn_export_media import is_static_sprite
 from core.paths import app_root, resource_path, source_root
 from core.sprite.selection import sprite_entry_path
-from sdk.messages import LLMDialogMessage
 from sdk.host.path_utils import reject_control_chars, safe_project_path
 
 _LOCAL_BRIDGE_HOSTS = frozenset({"", "127.0.0.1", "localhost", "::1"})
@@ -150,63 +146,6 @@ def make_vn_asset_resolver(state: Any, project_root: Path) -> Callable[[str], Pa
         return None
 
     return resolve_asset
-
-
-def extract_dialog_sprite_hints(
-    raw_messages: list[Any],
-) -> tuple[dict[str, dict[str, str]], dict[tuple[str, str], dict[str, str]]]:
-    """Index per-line sprite/effect hints (supporting zero-padded sprite IDs like ``01``)."""
-    by_id: dict[str, dict[str, str]] = {}
-    by_text: dict[tuple[str, str], dict[str, str] | None] = {}
-    active_sprites: dict[str, str] = {}
-    identities = DialogIdentities()
-
-    for message in raw_messages:
-        if not isinstance(message, dict):
-            continue
-        role = str(message.get("role") or "").strip()
-        if role == "user":
-            if is_compact_summary_message(message):
-                continue
-            identities = DialogIdentities(str(message.get(CHAT_TURN_ID) or ""))
-            continue
-        if role != "assistant":
-            continue
-        explicit_turn_id = str(message.get(CHAT_TURN_ID) or "")
-        if explicit_turn_id and explicit_turn_id != identities.turn_id:
-            identities = DialogIdentities(explicit_turn_id)
-        for item in parse_assistant_dialog_content(message.get("content", "")):
-            try:
-                dialog = LLMDialogMessage.model_validate(item)
-            except (TypeError, ValueError):
-                continue
-            identity = identities.next(item)
-            speaker = dialog.name.strip()
-            text = (dialog.text or "").strip()
-            if match_scene_name(speaker):
-                active_sprites.clear()
-                continue
-            speaker_key = character_name_key(speaker) if speaker else ""
-            explicit_id = normalize_sprite_index(dialog.asset_id)
-            if explicit_id and speaker_key:
-                active_sprites[speaker_key] = explicit_id
-            effective_id = explicit_id or active_sprites.get(speaker_key, "")
-            effect = str(dialog.effect or "").strip()
-            if effect.upper() == "LEAVE" and speaker_key:
-                active_sprites.pop(speaker_key, None)
-            if not effective_id and not effect:
-                continue
-            payload = {"asset_id": effective_id, "effect": effect}
-            if identity:
-                by_id[identity] = payload
-            if speaker_key and text:
-                key = (speaker_key, text)
-                if key not in by_text:
-                    by_text[key] = payload
-                elif by_text[key] != payload:
-                    by_text[key] = None
-
-    return by_id, {k: v for k, v in by_text.items() if v is not None}
 
 
 def resolve_character_fallback_sprite(

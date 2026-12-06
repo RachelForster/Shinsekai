@@ -219,6 +219,18 @@ export interface ChatVnExportAnchor {
   text: string;
 }
 
+export interface ChatVnExportSpriteFraming {
+  heightRatio: number;
+  verticalPosition: number;
+}
+
+export interface ChatVnExportSpriteLayout {
+  spriteScales?: Record<string, number>;
+  spriteFramings?: Record<string, ChatVnExportSpriteFraming>;
+  spriteOffsetX?: number;
+  spriteOffsetY?: number;
+}
+
 export interface ChatVnExportInput {
   conversationId?: string;
   startEntryId?: string;
@@ -236,6 +248,7 @@ export interface ChatVnExportInput {
   includeAmbient?: boolean;
   userDisplayName?: string;
   openFolder?: boolean;
+  spriteLayout?: ChatVnExportSpriteLayout;
 }
 
 export interface ChatVnExportResult {

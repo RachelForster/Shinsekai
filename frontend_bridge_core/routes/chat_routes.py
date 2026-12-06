@@ -240,6 +240,7 @@ def _export_playable_vn(request: ApiRequest) -> JsonResponse:
         if isinstance(raw_anchors, list)
         else ()
     )
+    raw_sprite_layout = body.get("spriteLayout")
     export_req = PlayableVnExportRequest(
         conversation_id=str(body.get("conversationId") or ""),
         start_entry_id=str(body.get("startEntryId") or ""),
@@ -256,6 +257,7 @@ def _export_playable_vn(request: ApiRequest) -> JsonResponse:
         include_bgm=bool(body.get("includeBgm", True)),
         include_ambient=bool(body.get("includeAmbient", True)),
         user_display_name=str(body.get("userDisplayName") or ""),
+        sprite_layout=dict(raw_sprite_layout) if isinstance(raw_sprite_layout, dict) else None,
     )
     outcome = export_playable_vn(request.state, export_req)
     payload: dict[str, Any] = {

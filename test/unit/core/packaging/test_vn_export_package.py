@@ -265,7 +265,7 @@ def test_export_preserves_sparse_slots_and_player_sorts_slots(
     player_files = list(out_dir.glob("player.*.js"))
     assert len(player_files) == 1
     player_js = player_files[0].read_text(encoding="utf-8")
-    assert "spriteAxisCenter(rank, valid.length)" in player_js
+    assert "spriteAxisCenter(valid, sp, rank)" in player_js
     assert "valid.sort(" in player_js
 
 
@@ -309,3 +309,70 @@ def test_vn_export_media_annotations_resolve_at_runtime() -> None:
 
     hints = typing.get_type_hints(vn_export_media.is_static_sprite)
     assert "sprite" in hints
+
+
+def test_export_package_bundles_framing_motions_stage_offsets_and_effect_assets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _create_sample_assets(tmp_path / "src")
+    monkeypatch.setattr("core.packaging.vn_export_package.find_ffmpeg", lambda _roots=(): None)
+
+    out_dir = tmp_path / "dir_out"
+    export_playable_vn_package(
+        [
+            VnRawEntry(
+                id="e1",
+                role="assistant",
+                speaker="Nanami",
+                text="Move!",
+                background="bg.png",
+                sprites=(
+                    {
+                        "id": "s1",
+                        "characterName": "Nanami",
+                        "path": "sprite_static.png",
+                        "avatarType": "static",
+                        "slot": 0,
+                        "scale": 0.0,
+                        "x": 12.0,
+                        "y": -6.0,
+                        "framing": {"heightRatio": 0.65, "verticalPosition": -0.3},
+                    },
+                ),
+                sprite_motions=({"characterName": "Nanami", "motion": "jump", "durationMs": 550},),
+            )
+        ],
+        VnExportOptions(
+            title="Effects Test",
+            subtitle="Sub",
+            locale="en",
+            story_id="fx-1",
+            output_format="directory",
+            output_path=out_dir,
+            include_voices=False,
+            include_bgm=False,
+            include_ambient=False,
+            sprite_offset_x=18.5,
+            sprite_offset_y=-14.0,
+        ),
+        resolve_asset=lambda ref: src.get(ref),
+    )
+
+    assert len(list(out_dir.glob("effects.*.css"))) == 1
+    assert len(list(out_dir.glob("effects.*.js"))) == 1
+    assert len(list(out_dir.glob("modals.*.js"))) == 1
+    index_html = (out_dir / "index.html").read_text(encoding="utf-8")
+    assert "effects." in index_html
+    assert "modals." in index_html
+
+    data_files = list(out_dir.glob("story-data.*.js"))
+    assert len(data_files) == 1
+    payload = _extract_story_payload(data_files[0].read_text(encoding="utf-8"))
+    assert payload["stage"] == {"spriteOffsetX": 18.5, "spriteOffsetY": -14.0}
+    sp = payload["entries"][0]["sprites"][0]
+    assert sp["scale"] == 0.0
+    assert sp["x"] == 12.0 and sp["y"] == -6.0
+    assert sp["framing"] == {"heightRatio": 0.65, "verticalPosition": -0.3}
+    assert payload["entries"][0]["motions"] == [
+        {"characterName": "Nanami", "motion": "jump", "durationMs": 550}
+    ]
