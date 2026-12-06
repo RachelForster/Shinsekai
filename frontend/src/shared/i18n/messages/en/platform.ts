@@ -16,6 +16,9 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.files_stage_upload_invalid": "The uploaded files are invalid or missing. Please select them again.",
   "error.llm_config_incomplete": "LLM settings are incomplete. Configure your provider, model, and API key first.",
   "error.local_app_required": "This feature requires connecting to the local Shinsekai desktop app.",
+  "error.local_gguf_not_ready":
+    "Local lightweight GGUF weights or the llama-server runtime are not ready yet. Check local model readiness under Perception settings first.",
+  "error.local_gguf_start_failed": "Failed to start local lightweight GGUF server: {detail}",
   "error.no_valid_characters": "Please select at least one valid character.",
   "error.plugin_slot_display_only": "This plugin slot is display-only and has no executable action.",
   "error.plugin_slot_invalid_insert_text": "The plugin returned invalid input insertion data.",

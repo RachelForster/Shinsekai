@@ -179,6 +179,27 @@ def _run_chat_init(
             if _chat_process_running():
                 return _chat_snapshot(state)
 
+            api_config = getattr(
+                getattr(getattr(state, "config_manager", None), "config", None),
+                "api_config",
+                None,
+            )
+            if api_config is not None:
+                from application.model_providers.ensure_local_gguf_llm import (
+                    ensure_local_gguf_llm_ready,
+                    is_local_gguf_llm_provider,
+                )
+
+                if is_local_gguf_llm_provider(
+                    str(getattr(api_config, "llm_provider", "") or "")
+                ):
+                    ensure_local_gguf_llm_ready(
+                        api_config,
+                        is_cancelled=lambda: _is_task_cancel_requested(state, task_id),
+                    )
+                    if _is_task_cancel_requested(state, task_id):
+                        raise TaskCancelled()
+
             chat_stream = getattr(state, "chat_stream", None)
             if chat_stream is None:
                 raise RuntimeError("chat stream service is unavailable")

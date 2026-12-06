@@ -1,18 +1,18 @@
 import { CheckCircle2, PlugZap } from "lucide-react";
 
+import type { LlmQuickPreset } from "../../../entities/config/llmQuickPresets";
 import type { AutoSavePhase } from "../../../shared/hooks/useDebouncedAutoSave";
 import { formatLlmProviderLabel, useI18n } from "../../../shared/i18n";
 import type { LlmModelOption } from "../../../shared/platform/types";
 import { AsyncButton, AutoSaveStatus, Select, TextInput } from "../../../shared/ui";
+import { LlmQuickPresets } from "../../api-settings/LlmQuickPresets";
 import { llmDefaultBaseUrls } from "../../api-settings/apiSettingsUtils";
+import { useLocalGgufLlmPreset } from "../../api-settings/hooks/useLocalGgufLlmPreset";
 import { EditableModelSelect } from "../../api-settings/EditableModelSelect";
 import { FieldBlock } from "../OnboardingPanelLayout";
-import { defaultModelPlaceholder } from "../onboardingUtils";
+import { defaultModelPlaceholder, type ModelFieldHelp } from "../onboardingUtils";
 
-export interface ModelFieldHelp {
-  text: string;
-  tone: "info" | "muted" | "error";
-}
+export type { ModelFieldHelp };
 
 interface ProviderChoice {
   label: string;
@@ -34,6 +34,7 @@ interface LlmConnectionCardProps {
   modelFieldHelp: ModelFieldHelp | null;
   onApiKeyBlur: () => void;
   onApiKeyChange: (value: string) => void;
+  onApplyQuickPreset?: (preset: LlmQuickPreset) => void;
   onAutoSaveRetry: () => void;
   onBaseUrlBlur: () => void;
   onBaseUrlChange: (value: string) => void;
@@ -62,6 +63,7 @@ export function LlmConnectionCard({
   modelFieldHelp,
   onApiKeyBlur,
   onApiKeyChange,
+  onApplyQuickPreset,
   onAutoSaveRetry,
   onBaseUrlBlur,
   onBaseUrlChange,
@@ -76,6 +78,17 @@ export function LlmConnectionCard({
 }: LlmConnectionCardProps) {
   const { t } = useI18n();
   const showAutoSaveBadge = autoSavePhase === "pending" || autoSavePhase === "saving" || autoSavePhase === "error";
+  const localGguf = useLocalGgufLlmPreset({
+    activeProvider: provider,
+    onApplyPreset: onApplyQuickPreset,
+  });
+  const apiKeyHelp = !requiresApiKey
+    ? t(
+        provider.trim().toLowerCase() === "ollama"
+          ? "onboarding.api.apiKeyOptionalOllama"
+          : "onboarding.api.apiKeyOptionalLocal",
+      )
+    : undefined;
 
   return (
     <section className="onboarding-section-card">
@@ -99,6 +112,17 @@ export function LlmConnectionCard({
         </div>
       </div>
 
+      {onApplyQuickPreset ? (
+        <LlmQuickPresets
+          activeBaseUrl={baseUrl}
+          activeModel={model}
+          activeProvider={provider}
+          disabled={testing}
+          localGguf={localGguf}
+          onApplyPreset={onApplyQuickPreset}
+        />
+      ) : null}
+
       <div className="onboarding-form-grid">
         <FieldBlock label={t("onboarding.api.provider")}>
           <Select disabled={testing} onChange={(event) => onProviderChange(event.target.value)} value={provider}>
@@ -120,10 +144,7 @@ export function LlmConnectionCard({
           />
         </FieldBlock>
 
-        <FieldBlock
-          help={!requiresApiKey ? t("onboarding.api.apiKeyOptionalOllama") : undefined}
-          label={t("onboarding.api.apiKey")}
-        >
+        <FieldBlock help={apiKeyHelp} label={t("onboarding.api.apiKey")}>
           <TextInput
             disabled={testing}
             onBlur={onApiKeyBlur}

@@ -21,6 +21,10 @@ class UiRuntimeState(BaseModel):
         default=None,
         description="上次启动聊天时的模板与角色选项快照",
     )
+    starter_preset_seeded: DefaultIfNone[bool] = Field(
+        default=False,
+        description="首次空库初始化是否已写入内置示例预设（防止用户删除后重复写入）",
+    )
 
 
 __all__ = ["UiRuntimeState"]

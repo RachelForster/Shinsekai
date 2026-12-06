@@ -170,6 +170,13 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "豆包",
         "通义千问",
         "Ollama",
+        "硅基流动",
+        "智谱",
+        "ModelScope",
+        "Moonshot",
+        "OpenRouter",
+        "Groq",
+        "llama.cpp",
     )
     assert tts_reg.keys() == (
         "genie-tts",

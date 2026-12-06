@@ -1,6 +1,16 @@
+import type { LlmQuickPreset } from "../../entities/config/llmQuickPresets";
 import type { ApiConfig, Character } from "../../entities/config/types";
 import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/types";
-import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
+import {
+  LLM_PROVIDER_DOUBAO,
+  LLM_PROVIDER_GROQ,
+  LLM_PROVIDER_LOCAL_GGUF,
+  LLM_PROVIDER_MODELSCOPE,
+  LLM_PROVIDER_QWEN,
+  LLM_PROVIDER_SILICONFLOW,
+  LLM_PROVIDER_ZHIPU,
+} from "../../shared/constants";
+import type { TranslateFn } from "../../shared/i18n";
 import { isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import { normalizeProviderBaseUrls, normalizeTtsProvider } from "../api-settings/apiSettingsUtils";
 
@@ -26,12 +36,17 @@ const DEFAULT_MODEL_PLACEHOLDERS: Record<string, string> = {
   Moonshot: "moonshot-v1-8k",
   OpenRouter: "openai/gpt-4o-mini",
   [LLM_PROVIDER_SILICONFLOW]: "deepseek-ai/DeepSeek-V3",
+  [LLM_PROVIDER_ZHIPU]: "glm-4-flash",
+  [LLM_PROVIDER_MODELSCOPE]: "Qwen/Qwen2.5-72B-Instruct",
+  [LLM_PROVIDER_GROQ]: "llama-3.3-70b-versatile",
+  [LLM_PROVIDER_LOCAL_GGUF]: "Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M",
   [LLM_PROVIDER_DOUBAO]: "doubao-1-5-pro-32k",
   [LLM_PROVIDER_QWEN]: "qwen-plus",
 };
 
 export function providerRequiresApiKey(provider: string): boolean {
-  return provider.trim().toLowerCase() !== "ollama";
+  const clean = provider.trim().toLowerCase();
+  return clean !== "ollama" && clean !== LLM_PROVIDER_LOCAL_GGUF;
 }
 
 export function defaultModelPlaceholder(provider: string): string {
@@ -273,4 +288,46 @@ export function findInstalledPresetPlugin(plugins: PluginManifest[], preset: Plu
     }
   }
   return best?.plugin;
+}
+
+export type ModelFetchStatus =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { count: number; kind: "fetched" }
+  | { kind: "empty" }
+  | { detail: string; kind: "error" };
+
+export interface ModelFieldHelp {
+  text: string;
+  tone: "info" | "muted" | "error";
+}
+
+export function resolveModelFieldHelp(status: ModelFetchStatus, t: TranslateFn): ModelFieldHelp | null {
+  switch (status.kind) {
+    case "loading":
+      return { text: t("onboarding.api.fetchingModels"), tone: "info" };
+    case "fetched":
+      return { text: t("onboarding.api.modelsFetched", { count: status.count }), tone: "info" };
+    case "empty":
+      return { text: t("onboarding.api.modelsEmpty"), tone: "muted" };
+    case "error":
+      return {
+        text: status.detail
+          ? t("onboarding.api.modelsFetchFailed", { detail: status.detail })
+          : t("onboarding.api.modelsFetchFailedNoDetail"),
+        tone: "error",
+      };
+    default:
+      return null;
+  }
+}
+
+export function applyLlmQuickPresetToConfig(current: ApiConfig, preset: LlmQuickPreset): ApiConfig {
+  return {
+    ...current,
+    llm_base_url: preset.baseUrl,
+    llm_base_urls: updateProviderValue(current.llm_base_urls, preset.provider, preset.baseUrl),
+    llm_model: updateProviderValue(current.llm_model, preset.provider, preset.model),
+    llm_provider: preset.provider,
+  };
 }

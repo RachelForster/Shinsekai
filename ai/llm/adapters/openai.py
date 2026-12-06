@@ -12,6 +12,7 @@ from ai.llm.adapters.common import (
     raise_if_http_client_error,
 )
 from ai.vision.message_content import normalize_openai_messages
+from config.llm_defaults import llm_provider_requires_api_key
 from core.adapters import builtin_adapter
 from sdk.adapters import LLMAdapter
 from sdk.logging import get_logger
@@ -41,6 +42,13 @@ _NATIVE_VISION_MODEL_PREFIXES: tuple[str, ...] = (
 @builtin_adapter("豆包", label="豆包", order=50)
 @builtin_adapter("通义千问", label="通义千问", order=60)
 @builtin_adapter("Ollama", label="Ollama", order=70)
+@builtin_adapter("硅基流动", label="硅基流动", order=71)
+@builtin_adapter("智谱", label="智谱", order=72)
+@builtin_adapter("ModelScope", label="ModelScope", order=73)
+@builtin_adapter("Moonshot", label="Moonshot", order=74)
+@builtin_adapter("OpenRouter", label="OpenRouter", order=75)
+@builtin_adapter("Groq", label="Groq", order=76)
+@builtin_adapter("llama.cpp", label="llama.cpp", order=77)
 class OpenAIAdapter(LLMAdapter):
     """Chat Completions adapter supporting configurable provider capability overrides."""
 
@@ -61,11 +69,15 @@ class OpenAIAdapter(LLMAdapter):
         super().__init__(**kwargs)
         from openai import OpenAI
 
-        effective_api_key = (
-            api_key
-            if str(api_key or "").strip()
-            else ("ollama" if str(getattr(self, "provider", "") or "").strip().casefold() == "ollama" else api_key)
-        )
+        provider_name = str(getattr(self, "provider", "") or "").strip()
+        if str(api_key or "").strip():
+            effective_api_key = api_key
+        elif not llm_provider_requires_api_key(provider_name):
+            effective_api_key = (
+                "ollama" if provider_name.casefold() == "ollama" else "local"
+            )
+        else:
+            effective_api_key = api_key
         if base_url:
             self.client = OpenAI(api_key=effective_api_key, base_url=base_url)
         else:

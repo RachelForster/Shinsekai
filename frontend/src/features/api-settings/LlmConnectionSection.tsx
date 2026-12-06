@@ -1,11 +1,14 @@
 import { CheckCircle2, RefreshCw, Wifi } from "lucide-react";
 
+import type { LlmQuickPreset } from "../../entities/config/llmQuickPresets";
 import type { AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import type { LlmModelOption } from "../../shared/platform/types";
 import { AsyncButton, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { EditableModelSelect, ModelCapabilityBadge } from "./EditableModelSelect";
+import type { LocalGgufLlmPresetState } from "./hooks/useLocalGgufLlmPreset";
+import { LlmQuickPresets } from "./LlmQuickPresets";
 
 interface LlmConnectionSectionProps {
   activeApiKey: string;
@@ -19,9 +22,11 @@ interface LlmConnectionSectionProps {
   id?: string;
   llmExtraSchema: Record<string, AdapterExtraFieldSchema>;
   llmProviderSelectOptions: Array<{ label: string; value: string }>;
+  localGguf?: LocalGgufLlmPresetState;
   modelCandidateListId: string;
   modelUnsupportedThinking: boolean;
   onAdapterExtraChange: (key: string, value: unknown) => void;
+  onApplyQuickPreset?: (preset: LlmQuickPreset) => void;
   onDraftPatch: (patch: Partial<ApiConfig>) => void;
   onFetchModels: () => void;
   onTestConnection: () => void;
@@ -42,9 +47,11 @@ export function LlmConnectionSection({
   id,
   llmExtraSchema,
   llmProviderSelectOptions,
+  localGguf,
   modelCandidateListId,
   modelUnsupportedThinking,
   onAdapterExtraChange,
+  onApplyQuickPreset,
   onDraftPatch,
   onFetchModels,
   onTestConnection,
@@ -84,6 +91,16 @@ export function LlmConnectionSection({
               : t("api.llm.testConnection")}
         </AsyncButton>
       </div>
+      {onApplyQuickPreset ? (
+        <LlmQuickPresets
+          activeBaseUrl={draft.llm_base_url}
+          activeModel={activeModel}
+          activeProvider={draft.llm_provider}
+          disabled={disabled}
+          localGguf={localGguf}
+          onApplyPreset={onApplyQuickPreset}
+        />
+      ) : null}
       <label className="field-row">
         <span className="field-row__label">{t("api.llm.provider")}</span>
         <span className="field-row__control">

@@ -479,16 +479,18 @@ def _make_handler(holder: _RuntimeHolder | _GgufRuntime):
             self._send_json({"error": "not found"}, status=HTTPStatus.NOT_FOUND)
 
         def _proxy_completion(self, runtime: _GgufRuntime, body: dict[str, Any]) -> None:
-            if self.headers.get("X-Shinsekai-Perception-Decision") == "1":
+            decision_request = self.headers.get("X-Shinsekai-Perception-Decision") == "1"
+            if decision_request:
                 body.setdefault("response_format", {"type": "json_object"})
                 body["temperature"] = 0
+            proxy_timeout = 15.0 if decision_request else 90.0
             request = urllib.request.Request(
                 f"{runtime.base_url}/v1/chat/completions",
                 data=json.dumps(body).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
             )
             try:
-                response = runtime.opener.open(request, timeout=15.0)
+                response = runtime.opener.open(request, timeout=proxy_timeout)
             except urllib.error.HTTPError as exc:
                 with exc:
                     try:

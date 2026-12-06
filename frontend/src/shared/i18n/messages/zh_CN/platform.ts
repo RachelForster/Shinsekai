@@ -13,6 +13,9 @@ export const platformZhCNMessages = {
   "error.files_stage_upload_invalid": "上传的文件无效或不存在，请重新选择后再试。",
   "error.llm_config_incomplete": "LLM 配置不完整，请先在 API 设置中配置供应商、模型与 API Key。",
   "error.local_app_required": "该功能需要连接本机新世界应用。",
+  "error.local_gguf_not_ready":
+    "本地轻量 GGUF 模型或 llama-server 运行时尚未就绪，请先前往「屏幕感知」确认本地模型已准备完成。",
+  "error.local_gguf_start_failed": "本地轻量 GGUF 服务启动失败：{detail}",
   "error.no_valid_characters": "请至少选择一个有效角色。",
   "error.plugin_slot_display_only": "该插件插槽只提供状态展示，没有可执行动作。",
   "error.plugin_slot_invalid_insert_text": "插件返回的输入框插词参数无效。",

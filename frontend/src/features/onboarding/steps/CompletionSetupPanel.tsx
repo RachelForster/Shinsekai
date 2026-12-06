@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import { Button } from "../../../shared/ui";
@@ -12,6 +12,7 @@ interface CompletionSetupPanelProps {
   installedPluginCount: number;
   llmSummary: string;
   onJumpToStep: (step: OnboardingStepId) => void;
+  onOpenStagePreview?: () => void;
 }
 
 type ChecklistStatus = "done" | "pending" | "optional";
@@ -30,6 +31,7 @@ export function CompletionSetupPanel({
   installedPluginCount,
   llmSummary,
   onJumpToStep,
+  onOpenStagePreview,
 }: CompletionSetupPanelProps) {
   const { t } = useI18n();
 
@@ -90,6 +92,18 @@ export function CompletionSetupPanel({
             {t(allRequiredReady ? "onboarding.complete.bannerTitle" : "onboarding.complete.bannerIncompleteTitle")}
           </h2>
           <p>{t(allRequiredReady ? "onboarding.complete.bannerBody" : "onboarding.complete.bannerIncompleteBody")}</p>
+          {onOpenStagePreview ? (
+            <div className="onboarding-panel-inline-actions" style={{ marginTop: "var(--space-2)" }}>
+              <Button
+                className="onboarding-compact-button"
+                icon={<Sparkles aria-hidden size={14} />}
+                onClick={onOpenStagePreview}
+                variant="primary"
+              >
+                {t("onboarding.actions.previewStage")}
+              </Button>
+            </div>
+          ) : null}
         </div>
         <div className="onboarding-complete-banner__mascot" aria-hidden>
           <img alt="" src="/onboarding-catgirl-complete.png" />

@@ -404,4 +404,40 @@ describe("ApiSetupPanel", () => {
     expect(detailsEl?.open).toBe(true);
     await waitFor(() => expect(downloadButton).toBeEnabled());
   });
+
+  it("applies a quick free-tier LLM preset and supports llama.cpp without an API key", async () => {
+    const baseConfig = appConfigForOnboarding({ llm_api_key: {}, llm_model: {} });
+    mocks.getAppConfig.mockResolvedValue({
+      ...baseConfig,
+      adapter_catalog: {
+        ...baseConfig.adapter_catalog,
+        llm: [...(baseConfig.adapter_catalog?.llm ?? []), { label: "llama.cpp", schema: {}, value: "llama.cpp" }],
+      },
+    });
+    mocks.fetchLlmModels.mockResolvedValue([{ id: "Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M", tags: ["text"] }]);
+
+    renderPanel();
+    const providerSelect = await screen.findByLabelText("服务商");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "一键填入" })[0]);
+    expect(providerSelect).toHaveValue("智谱");
+    expect(screen.getByLabelText("基础地址")).toHaveValue("https://open.bigmodel.cn/api/paas/v4");
+    expect(screen.getByLabelText("模型 ID")).toHaveValue("glm-4-flash");
+
+    fireEvent.change(providerSelect, { target: { value: "llama.cpp" } });
+    expect(screen.getByText("本地轻量模型无需 API Key，留空即可。")).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByLabelText("模型 ID")).toHaveValue("Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M"));
+    expect(mocks.fetchLlmModels).toHaveBeenCalledWith({
+      apiKey: "",
+      baseUrl: "http://127.0.0.1:8091/v1",
+      provider: "llama.cpp",
+    });
+
+    const testConnection = screen.getByRole("button", { name: "连通检测" });
+    expect(testConnection).toBeEnabled();
+    fireEvent.click(testConnection);
+
+    await waitFor(() => expect(mocks.testLlmConnection).toHaveBeenCalled());
+  });
 });
