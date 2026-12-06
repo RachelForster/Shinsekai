@@ -85,6 +85,7 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.llm.testingConnection": "接続を確認中",
   "api.llm.thinkingEnabled": "思考モード",
   "api.llm.thinkingUnsupported": "このモデルは思考モードに対応していません。",
+  "api.llm.quickPresets.trigger": "無料で取得したい？",
   "api.llm.quickPresets.title": "無料枠モデル クイックプリセット",
   "api.llm.quickPresets.subtitle":
     "迷ったらワンクリックでプロバイダー・URL・おすすめモデルを自動入力できます。無料枠の API Key を取得するだけで試せます。",

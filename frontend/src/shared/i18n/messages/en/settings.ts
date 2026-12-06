@@ -86,6 +86,7 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.llm.testingConnection": "Testing connection",
   "api.llm.thinkingEnabled": "Thinking mode",
   "api.llm.thinkingUnsupported": "This model does not support thinking mode.",
+  "api.llm.quickPresets.trigger": "Want free API?",
   "api.llm.quickPresets.title": "Free-Tier LLM Quick Presets",
   "api.llm.quickPresets.subtitle":
     "Not sure which API to use? Click a preset to fill the provider, URL, and starter model—then grab a free key.",

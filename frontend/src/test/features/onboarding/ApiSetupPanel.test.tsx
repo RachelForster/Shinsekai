@@ -405,14 +405,18 @@ describe("ApiSetupPanel", () => {
     await waitFor(() => expect(downloadButton).toBeEnabled());
   });
 
-  it("applies a quick free-tier LLM preset without exposing llama.cpp", async () => {
+  it("opens quick free-tier LLM presets modal on trigger click and applies preset", async () => {
     mocks.getAppConfig.mockResolvedValue(appConfigForOnboarding({ llm_api_key: {}, llm_model: {} }));
 
     renderPanel();
     const providerSelect = await screen.findByLabelText("服务商");
-    expect(screen.queryByTestId("llm-local-gguf-card")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "想免费获取？" }));
+    expect(screen.getByTestId("llm-quick-presets")).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: "一键填入" })[0]);
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
     expect(providerSelect).toHaveValue("智谱");
     expect(screen.getByLabelText("基础地址")).toHaveValue("https://open.bigmodel.cn/api/paas/v4");
     expect(screen.getByLabelText("模型 ID")).toHaveValue("glm-4-flash");

@@ -45,33 +45,41 @@ describe("LlmQuickPresets", () => {
     openExternalMock.mockResolvedValue(undefined);
   });
 
-  it("defaults to CN free presets for zh_CN and applies preset & opens docs link", () => {
+  it("stays collapsed behind the trigger button until clicked, then applies CN preset and closes", () => {
     const { onApplyPreset } = renderPresets({ language: "zh_CN" });
+
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "想免费获取？" }));
 
     expect(screen.getByText("智谱 GLM Flash")).toBeInTheDocument();
     expect(screen.getByText("魔搭 ModelScope")).toBeInTheDocument();
     expect(screen.getByText("硅基流动 SiliconFlow")).toBeInTheDocument();
 
-    const applyButtons = screen.getAllByRole("button", { name: "一键填入" });
-    fireEvent.click(applyButtons[0]);
-    expect(onApplyPreset).toHaveBeenCalledWith(CN_FREE_LLM_PRESETS[0]);
-
-    const keyButtons = screen.getAllByRole("button", { name: "免费获取 Key" });
-    fireEvent.click(keyButtons[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "免费获取 Key" })[0]);
     expect(openExternalMock).toHaveBeenCalledWith(CN_FREE_LLM_PRESETS[0].docsUrl);
+    expect(screen.getByTestId("llm-quick-presets")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "一键填入" })[0]);
+    expect(onApplyPreset).toHaveBeenCalledWith(CN_FREE_LLM_PRESETS[0]);
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
   });
 
-  it("defaults to Global free presets for en and lets users switch regions", () => {
+  it("defaults to Global free presets in en modal and lets users switch regions", () => {
     const { onApplyPreset } = renderPresets({ language: "en" });
+
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Want free API?" }));
 
     expect(screen.getByText("Google Gemini Flash")).toBeInTheDocument();
     expect(screen.getByText("OpenRouter Free Router")).toBeInTheDocument();
     expect(screen.getByText("Groq Fast Free Tier")).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Use preset" })[1]);
-    expect(onApplyPreset).toHaveBeenCalledWith(GLOBAL_FREE_LLM_PRESETS[1]);
-
     fireEvent.click(screen.getByRole("button", { name: "China Direct (Free Tier)" }));
     expect(screen.getByText("Zhipu GLM Flash")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Global (Free Tier)" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Use preset" })[1]);
+    expect(onApplyPreset).toHaveBeenCalledWith(GLOBAL_FREE_LLM_PRESETS[1]);
+    expect(screen.queryByTestId("llm-quick-presets")).not.toBeInTheDocument();
   });
 });

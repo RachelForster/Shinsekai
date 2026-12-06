@@ -80,6 +80,7 @@ export const settingsZhCNMessages = {
   "api.llm.testingConnection": "正在检测",
   "api.llm.thinkingEnabled": "思考模式",
   "api.llm.thinkingUnsupported": "该模型不支持思考模式。",
+  "api.llm.quickPresets.trigger": "想免费获取？",
   "api.llm.quickPresets.title": "免费额度模型快速预设",
   "api.llm.quickPresets.subtitle":
     "不知道选哪个？点一下即可自动填入服务商、地址和推荐模型；云端平台提供免费额度，注册复制 Key 即可开始对话。",
