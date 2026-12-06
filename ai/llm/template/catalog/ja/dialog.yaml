@@ -250,7 +250,7 @@ xml_r_cot: '思考ログ：本編タグの前に 1 つだけ <cot>（{cot}、非
 xml_r_scene_transition: '場面転換効果（任意）：<scene> 切替時に transition="..." を指定可能（fade、fade_black、fade_white、slide_left、slide_right、zoom、cut のみ）。重要な切替時に控えめに使ってください。'
 xml_r_character_motion: 'キャラクター動効果（任意）：驚愕・震え・跳躍・頷きなど強い感情や動きの瞬間にのみ、<say> に motion="..."（shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in のみ）を指定してください。通常の会話では省略します。'
 closing_xml_reminder: |
-  必ず上記で規定された XML/HTML 舞台タグ（<say> 等）のみで応答してください。JSON や Markdown コードブロックは禁止です。
+  必ず上記で規定された XML/HTML 舞台タグのみで応答してください。キャラクターの発言には <say> タグを使い（<speak> 等の別タグは禁止）、JSON や Markdown コードブロックは出力しないでください。
 xml_closing_translate_mandatory: '台詞があるすべての <say> の末尾に必ず <tr>{target_voice_name}訳</tr> を付けてください（省略禁止）。'
 closing_xml_tool_protocol: ツール規約：ツールが必要な場合はモデルの実際の function/tool 呼び出し機能を使用してください。上記の XML/HTML 舞台タグはユーザー向けの最終応答にのみ適用され、ツール呼び出しの代替にはなりません。台詞やタグ内でツール呼び出しや結果を捏造しないでください。
 xml_tools_intro: 上記の XML/HTML 舞台タグ形式を守る範囲で、必要に応じて利用中の LLM プロバイダの規約に従いツールを呼び出してよい。

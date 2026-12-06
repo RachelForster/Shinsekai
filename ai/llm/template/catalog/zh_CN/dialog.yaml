@@ -246,7 +246,7 @@ xml_r_cot: '思维链：正式舞台输出前先输出 1 个 <cot> 标签（对�
 xml_r_scene_transition: '切场效果（可选）：切换 <scene> 时可加 transition="..."，仅限以下值之一：fade（柔和淡入淡出）、fade_black（黑场渐变转场）、fade_white（白屏闪白转场）、slide_left（向左滑动切场）、slide_right（向右滑动切场）、zoom（推镜放大转场）、cut（瞬间硬切）。普通微调无需每轮滥用。'
 xml_r_character_motion: '人物动效（可选）：角色受惊、颤抖、跳跃、点头、受击等强烈情绪或肢体瞬间，可在 <say> 上加 motion="..."，仅限以下值之一：shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）。普通平稳对话省略该属性。'
 closing_xml_reminder: |
-  必须严格使用上文规定的 XML/HTML 舞台标签（<say> 等）回复，禁止输出 JSON 或 Markdown 代码块。
+  必须严格使用上文规定的 XML/HTML 舞台标签回复：标签 <say> 才是角色说话（不要用 <speak> 等其他标签），禁止输出 JSON 或 Markdown 代码块。
 xml_closing_translate_mandatory: '每句包含台词的 <say> 末尾都必须附带 <tr>{target_voice_name}译文</tr>，绝对不可省略。'
 closing_xml_tool_protocol: 工具协议：需要调用工具时，必须通过模型的真实 function/tool 调用接口执行；上述 XML/HTML 舞台标签仅约束面向用户的最终回复，不替代工具调用协议。禁止在台词、旁白或标签正文中假装调用工具、伪造工具回执或编造查询结果。未收到工具真实成功回执前，不得声称操作已完成或结果已获取。
 xml_tools_intro: 在遵守上文 XML/HTML 舞台标签输出格式的前提下，可在适当时机调用工具获取信息或执行操作；调用方式以当前 LLM 提供商的工具协议为准。

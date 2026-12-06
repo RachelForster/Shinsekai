@@ -86,6 +86,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     baseScenario: state.baseScenario,
     behaviorConfig: state.behaviorConfig,
     behaviorId: state.behaviorId,
+    catalogsPending: state.backgroundsPending || state.dialogFormatsPending,
     characterByName: state.characterByName,
     characterDialogError: state.characterDialogError,
     characterDialogOpen: state.characterDialogOpen,
@@ -114,7 +115,6 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
       if (!nextId) {
         return;
       }
-      state.restoredSessionBackgroundRef.current = null;
       state.setSessionDraftActive(false);
       state.setIsCreating(false);
       state.setSelectedId(nextId);
