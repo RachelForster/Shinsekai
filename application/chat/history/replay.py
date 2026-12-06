@@ -79,11 +79,13 @@ def _provider_requires_ref_audio(provider: str, kwargs: dict[str, Any]) -> bool:
 
 
 class ChatReplayService:
-    def __init__(self, state):
+    def __init__(self, state, *, tts_adapter_factory=None, tts_manager_factory=None):
         self.state = state
         self.plans = {}
         self.lock = threading.RLock()
         self.synthesis_lock = threading.Lock()
+        self._tts_adapter_factory = tts_adapter_factory
+        self._tts_manager_factory = tts_manager_factory
 
     def _context(self):
         session = self.state.chat_session
@@ -478,6 +480,8 @@ class ChatReplayService:
             entry,
             character,
             check_plan=lambda pid: self._plan(pid),
+            tts_adapter_factory=self._tts_adapter_factory,
+            tts_manager_factory=self._tts_manager_factory,
         )
 
 
