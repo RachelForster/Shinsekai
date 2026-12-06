@@ -163,7 +163,8 @@
 }
 
 .tts-setup__advanced .api-extra-grid,
-.tts-setup__advanced .tts-setup__split-grid {
+.tts-setup__advanced .tts-setup__split-grid,
+.tts-setup__advanced .tts-setup__voice-map-grid {
   margin-top: var(--space-3);
 }
 

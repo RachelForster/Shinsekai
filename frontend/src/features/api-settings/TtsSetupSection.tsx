@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Cloud, DownloadCloud, Monitor, Sparkles, VolumeX, type LucideIcon } from "lucide-react";
 
 import type { SchemaErrorMap } from "../../entities/config/schema";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
+import type { Character } from "../../shared/platform/types";
 import { Button, FieldHelpTooltip, FilePicker, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { hasAdapterSchema } from "./apiSettingsUtils";
+import { TtsCharacterVoiceMapField } from "./TtsCharacterVoiceMapField";
+import { buildCharacterVoiceOptions, splitCharacterVoiceMapSchema } from "./ttsCharacterVoiceMap";
 import {
   normalizeTtsProvider,
   switchTtsProvider,
@@ -31,6 +34,7 @@ import "./TtsSetupSection.css";
 interface TtsSetupSectionProps {
   bundleDownloadPending?: boolean;
   catalog: AdapterCatalog | undefined;
+  characters?: Character[];
   desktopOnlyHidden: boolean;
   disabled: boolean;
   draft: ApiConfig;
@@ -57,6 +61,7 @@ function patchTts(draft: ApiConfig, patch: Partial<ApiConfig>): ApiConfig {
 export function TtsSetupSection({
   bundleDownloadPending = false,
   catalog,
+  characters = [],
   desktopOnlyHidden,
   disabled,
   draft,
@@ -98,6 +103,15 @@ export function TtsSetupSection({
   const { primarySchema: localPrimarySchema, advancedSchema: localAdvancedSchema } = splitLocalTtsSchema(extraSchema);
   const primaryExtraSchema = isCloud ? cloudPrimarySchema : localPrimarySchema;
   const advancedExtraSchema = isCloud ? cloudAdvancedSchema : localAdvancedSchema;
+  const characterOptions = useMemo(() => buildCharacterVoiceOptions(characters), [characters]);
+  const { regularSchema: regularPrimarySchema, voiceMapFields: primaryVoiceMapFields } = useMemo(
+    () => splitCharacterVoiceMapSchema(primaryExtraSchema),
+    [primaryExtraSchema],
+  );
+  const { regularSchema: regularAdvancedSchema, voiceMapFields: advancedVoiceMapFields } = useMemo(
+    () => splitCharacterVoiceMapSchema(advancedExtraSchema),
+    [advancedExtraSchema],
+  );
 
   const isManagedCloud = isManagedCloudTtsProvider(normalizedProvider);
   const inheritedLlmProvider = ttsInheritedLlmProvider(normalizedProvider);
@@ -298,13 +312,29 @@ export function TtsSetupSection({
         </div>
       ) : null}
 
-      {(isCloud || (isLocal && !desktopOnlyHidden)) && hasAdapterSchema(primaryExtraSchema) ? (
+      {(isCloud || (isLocal && !desktopOnlyHidden)) && hasAdapterSchema(regularPrimarySchema) ? (
         <AdapterExtraForm
           disabled={disabled}
           onChange={onAdapterExtraChange}
-          schema={primaryExtraSchema}
+          schema={regularPrimarySchema}
           values={extraValues}
         />
+      ) : null}
+
+      {(isCloud || (isLocal && !desktopOnlyHidden)) && primaryVoiceMapFields.length > 0 ? (
+        <div className="form-grid form-grid--two">
+          {primaryVoiceMapFields.map(({ key, schema: fieldSchema }) => (
+            <TtsCharacterVoiceMapField
+              characterOptions={characterOptions}
+              disabled={disabled}
+              fieldKey={key}
+              key={`${normalizedProvider}-${key}`}
+              onChange={(next) => onAdapterExtraChange(key, next)}
+              schema={fieldSchema}
+              value={extraValues[key] ?? fieldSchema.default}
+            />
+          ))}
+        </div>
       ) : null}
 
       {showSentenceSplitControls ? (
@@ -354,13 +384,29 @@ export function TtsSetupSection({
             ) : null}
           </div>
 
-          {hasAdapterSchema(advancedExtraSchema) ? (
+          {hasAdapterSchema(regularAdvancedSchema) ? (
             <AdapterExtraForm
               disabled={disabled}
               onChange={onAdapterExtraChange}
-              schema={advancedExtraSchema}
+              schema={regularAdvancedSchema}
               values={extraValues}
             />
+          ) : null}
+
+          {advancedVoiceMapFields.length > 0 ? (
+            <div className="form-grid form-grid--two tts-setup__voice-map-grid">
+              {advancedVoiceMapFields.map(({ key, schema: fieldSchema }) => (
+                <TtsCharacterVoiceMapField
+                  characterOptions={characterOptions}
+                  disabled={disabled}
+                  fieldKey={key}
+                  key={`${normalizedProvider}-${key}`}
+                  onChange={(next) => onAdapterExtraChange(key, next)}
+                  schema={fieldSchema}
+                  value={extraValues[key] ?? fieldSchema.default}
+                />
+              ))}
+            </div>
           ) : null}
         </details>
       ) : null}

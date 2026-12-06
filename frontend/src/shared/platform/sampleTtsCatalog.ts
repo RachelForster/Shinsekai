@@ -427,6 +427,13 @@ export const sampleLocalFishTtsOptions: AdapterOption[] = [
         labelKey: "ops.api.tts.fishAudio.extra.referenceId",
         type: "str",
       },
+      character_reference_ids: {
+        default: "",
+        descriptionKey: "ops.api.tts.fishAudio.extra.characterReferenceIdsDesc",
+        label: "Per-character Reference IDs",
+        labelKey: "ops.api.tts.fishAudio.extra.characterReferenceIds",
+        type: "str",
+      },
       compile_model: {
         default: false,
         label: "Enable torch.compile",

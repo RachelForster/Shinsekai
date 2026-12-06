@@ -91,6 +91,7 @@ describe("TtsSetupSection", () => {
   });
 
   it("renders Fish Audio Cloud labels without parentheses and puts explanations inside tooltips", () => {
+    const onAdapterExtraChange = vi.fn();
     const draft = makeDraft({
       tts_provider: "fish-audio-cloud",
       tts_extra_configs: { "fish-audio-cloud": { api_key: "sk-fish", model: "s2-pro" } },
@@ -101,13 +102,14 @@ describe("TtsSetupSection", () => {
       <I18nProvider language="zh_CN">
         <TtsSetupSection
           catalog={sampleConfig.adapter_catalog}
+          characters={sampleConfig.characters}
           desktopOnlyHidden={false}
           disabled={false}
           draft={draft}
           errors={{}}
           extraSchema={schema}
           extraValues={draft.tts_extra_configs["fish-audio-cloud"] ?? {}}
-          onAdapterExtraChange={vi.fn()}
+          onAdapterExtraChange={onAdapterExtraChange}
           onChange={vi.fn()}
         />
       </I18nProvider>,
@@ -115,12 +117,19 @@ describe("TtsSetupSection", () => {
 
     expect(screen.getByLabelText("Fish Audio 模型")).toBeInTheDocument();
     expect(screen.getByLabelText("默认参考音色 ID")).toBeInTheDocument();
-    expect(screen.getByLabelText("按角色映射的参考音色 ID")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "按角色映射的参考音色 ID" })).toBeInTheDocument();
 
     const tooltips = Array.from(container.querySelectorAll('[role="tooltip"]')).map((node) => node.textContent ?? "");
     expect(tooltips.some((text) => text.includes("s2-pro"))).toBe(true);
     expect(tooltips.some((text) => text.includes("参考音频"))).toBe(true);
-    expect(tooltips.some((text) => text.includes("角色名=音色ID"))).toBe(true);
+    expect(tooltips.some((text) => text.includes("表格弹窗"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "角色 1" }));
+    fireEvent.click(screen.getByRole("option", { name: "Nanami" }));
+    fireEvent.change(screen.getByLabelText("参考音色 ID 1"), { target: { value: "fish-nanami-id" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(onAdapterExtraChange).toHaveBeenCalledWith("character_reference_ids", "Nanami=fish-nanami-id");
 
     const advancedDetails = screen.getByText("高级语音与分句设置").closest("details")!;
     fireEvent.click(screen.getByText("高级语音与分句设置"));
@@ -252,5 +261,93 @@ describe("TtsSetupSection", () => {
     );
 
     expect(screen.queryByText(/未配置 API Key|请先填写|requires an API key/i)).not.toBeInTheDocument();
+  });
+
+  it("opens table modal editor for character_voices and displays summary chips", () => {
+    const extraCharacters = [
+      ...sampleConfig.characters,
+      { ...structuredClone(sampleConfig.characters[0]), name: "Hoshino" },
+    ];
+    const schema = sampleConfig.adapter_catalog?.tts.find((item) => item.value === "siliconflow-tts")?.schema ?? {};
+
+    function VoiceMapHarness() {
+      const [extraValues, setExtraValues] = useState<Record<string, unknown>>({
+        character_voices: "Nanami=FunAudioLLM/CosyVoice2-0.5B:claire",
+      });
+      const draft = makeDraft({
+        tts_extra_configs: { "siliconflow-tts": extraValues },
+        tts_provider: "siliconflow-tts",
+      });
+      return (
+        <I18nProvider language="zh_CN">
+          <TtsSetupSection
+            catalog={sampleConfig.adapter_catalog}
+            characters={extraCharacters}
+            desktopOnlyHidden={false}
+            disabled={false}
+            draft={draft}
+            errors={{}}
+            extraSchema={schema}
+            extraValues={extraValues}
+            onAdapterExtraChange={(key, value) => setExtraValues((prev) => ({ ...prev, [key]: value }))}
+            onChange={vi.fn()}
+          />
+        </I18nProvider>
+      );
+    }
+
+    render(<VoiceMapHarness />);
+
+    expect(screen.getByText("已配置 1 个角色")).toBeInTheDocument();
+    expect(screen.getByText("Nanami")).toBeInTheDocument();
+    expect(screen.getByText("FunAudioLLM/CosyVoice2-0.5B:claire")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(screen.getByRole("button", { name: "新增一行" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "角色 2" }));
+    fireEvent.click(screen.getByRole("option", { name: "Hoshino" }));
+    fireEvent.change(screen.getByLabelText("音色 ID 2"), { target: { value: "speech:hoshino" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(screen.getByText("已配置 2 个角色")).toBeInTheDocument();
+    expect(screen.getByText("Hoshino")).toBeInTheDocument();
+    expect(screen.getByText("speech:hoshino")).toBeInTheDocument();
+  });
+
+  it("renders table modal editor for fish-audio-local character_reference_ids too", () => {
+    const onAdapterExtraChange = vi.fn();
+    const schema = sampleConfig.adapter_catalog?.tts.find((item) => item.value === "fish-audio-local")?.schema ?? {};
+    const draft = makeDraft({
+      gpt_sovits_url: "http://127.0.0.1:8080",
+      tts_provider: "fish-audio-local",
+    });
+
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={sampleConfig.adapter_catalog}
+          characters={sampleConfig.characters}
+          desktopOnlyHidden={false}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={schema}
+          extraValues={{}}
+          onAdapterExtraChange={onAdapterExtraChange}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("group", { name: "按角色映射的参考音色 ID" })).toBeInTheDocument();
+    expect(screen.getByText("未配置（默认使用上方默认音色）")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "角色 1" }));
+    fireEvent.click(screen.getByRole("option", { name: "Nanami" }));
+    fireEvent.change(screen.getByLabelText("参考音色 ID 1"), { target: { value: "local-ref-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(onAdapterExtraChange).toHaveBeenCalledWith("character_reference_ids", "Nanami=local-ref-1");
   });
 });

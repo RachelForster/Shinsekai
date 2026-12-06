@@ -16,7 +16,7 @@ export const operationsJaMessages: Record<OperationsMessageKey, string> = {
   "ops.api.tts.fishAudio.extra.baseUrl": "Fish Audio API / ローカルサーバー URL",
   "ops.api.tts.fishAudio.extra.characterReferenceIds": "キャラクター別参照ボイス ID",
   "ops.api.tts.fishAudio.extra.characterReferenceIdsDesc":
-    "任意のキャラクター別ボイス ID マップ。JSON オブジェクトまたは「名前=ID」の行形式で指定できます。",
+    "キャラクターごとに Fish Audio の参照ボイス ID を割り当てます。編集からテーブル形式で設定できます。",
   "ops.api.tts.fishAudio.extra.chunkLength": "チャンク長",
   "ops.api.tts.fishAudio.extra.chunkLengthDesc":
     "1 チャンクあたりの目標文字数（100-300 文字）。小さいほど応答開始が速くなります。",

@@ -23,6 +23,7 @@ export function ApiTtsPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
       <TtsSetupSection
         bundleDownloadPending={tts.downloadPending}
         catalog={ctx.adapterCatalog}
+        characters={ctx.data.characters}
         desktopOnlyHidden={tts.desktopOnlyHidden}
         disabled={ctx.savePending}
         draft={ctx.draft}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -226,5 +226,44 @@ describe("ApiTtsPanel", () => {
     await screen.findByRole("heading", { name: "语音合成（TTS）" });
     expect(screen.getByRole("radio", { name: /关闭语音/ })).toHaveAttribute("aria-checked", "true");
     expect(document.querySelector(".tts-setup__advanced")).toBeNull();
+  });
+
+  it("passes workspace characters through ApiTtsPanel and saves character voice mappings", async () => {
+    mocks.getAppConfig.mockResolvedValue({
+      ...sampleConfig,
+      api_config: {
+        ...sampleConfig.api_config,
+        llm_api_key: { Deepseek: "sk-test", 硅基流动: "sk-sf" },
+        llm_model: { Deepseek: "deepseek-chat" },
+        tts_provider: "siliconflow-tts",
+      },
+    });
+    renderPage();
+
+    await screen.findByRole("heading", { name: "语音合成（TTS）" });
+    const voiceMapGroup = screen.getByRole("group", { name: "按角色音色映射" });
+    fireEvent.click(within(voiceMapGroup).getByRole("button", { name: "编辑" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "角色 1" }));
+    fireEvent.click(screen.getByRole("option", { name: "Nanami" }));
+    fireEvent.change(screen.getByLabelText("音色 ID 1"), {
+      target: { value: "FunAudioLLM/CosyVoice2-0.5B:claire" },
+    });
+
+    const dialog = screen.getByRole("dialog", { name: "按角色音色映射" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() =>
+      expect(mocks.saveApiConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tts_provider: "siliconflow-tts",
+          tts_extra_configs: expect.objectContaining({
+            "siliconflow-tts": expect.objectContaining({
+              character_voices: "Nanami=FunAudioLLM/CosyVoice2-0.5B:claire",
+            }),
+          }),
+        }),
+      ),
+    );
   });
 });

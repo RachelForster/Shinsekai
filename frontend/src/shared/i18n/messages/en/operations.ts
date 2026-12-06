@@ -17,7 +17,7 @@ export const operationsEnMessages: Record<OperationsMessageKey, string> = {
   "ops.api.tts.fishAudio.extra.baseUrl": "Fish Audio API / Local Server URL",
   "ops.api.tts.fishAudio.extra.characterReferenceIds": "Per-character Reference IDs",
   "ops.api.tts.fishAudio.extra.characterReferenceIdsDesc":
-    "Optional per-character voice ID map in JSON object format or Name=ID lines.",
+    "Assign Fish Audio reference voice IDs per character; click Edit to configure them in a table dialog.",
   "ops.api.tts.fishAudio.extra.chunkLength": "Chunk Length",
   "ops.api.tts.fishAudio.extra.chunkLengthDesc":
     "Target text length per synthesis chunk (100-300 characters); smaller chunks typically start faster.",

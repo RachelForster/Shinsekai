@@ -14,7 +14,7 @@ export const operationsZhCNMessages = {
   "ops.api.tts.fishAudio.extra.baseUrl": "Fish Audio API / 本地服务地址",
   "ops.api.tts.fishAudio.extra.characterReferenceIds": "按角色映射的参考音色 ID",
   "ops.api.tts.fishAudio.extra.characterReferenceIdsDesc":
-    "可选的按角色音色映射，支持 JSON 对象或逐行填写「角色名=音色ID」。",
+    "为不同角色分配 Fish Audio 参考音色 ID；点击编辑可在表格弹窗中按角色配置。",
   "ops.api.tts.fishAudio.extra.chunkLength": "分块长度",
   "ops.api.tts.fishAudio.extra.chunkLengthDesc": "单次分段合成的目标文本长度（100-300 字符），较小值通常响应更快。",
   "ops.api.tts.fishAudio.extra.ctxSize": "上下文长度 (--ctx-size)",
