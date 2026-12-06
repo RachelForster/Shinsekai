@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from pathlib import Path
 import shutil
 from typing import Any
 from uuid import uuid4
 
+from config.character_ops.prefix_relocation import (
+    PrefixRelocationError,
+    PrefixRelocationJournalPort,
+    PrefixRelocationLease,
+    execute_planned_relocation,
+    plan_prefix_relocation,
+    rewrite_character_prefix_paths,
+    rollback_prefix_directory_renames,
+)
 from config.character_ops.relations import (
     parse_relation_graph,
     rename_references_in_other_graphs,
@@ -172,6 +181,18 @@ def _validate_prefix_uniqueness(
             )
 
 
+def _persist_records(target: CharacterPersistenceTarget, records: Sequence[Character]) -> None:
+    if len(records) == 1:
+        target.save_character(records[0])
+        return
+    save_batch = getattr(target, "save_characters", None)
+    if callable(save_batch):
+        save_batch(records)
+        return
+    for item in records:
+        target.save_character(item)
+
+
 @_with_character_lock
 def save_character_patch(
     target: CharacterPersistenceTarget,
@@ -181,6 +202,11 @@ def save_character_patch(
     target_id: str | None = None,
     sprite_portrait_crops: Mapping[int, Any] | None = None,
     sprite_group_map: Mapping[int, str | None] | None = None,
+    upload_dir: str | Path | None = None,
+    voice_dir: str | Path | None = None,
+    model_dir: str | Path | None = None,
+    project_root: Path | None = None,
+    relocation_journal: PrefixRelocationJournalPort | None = None,
 ) -> tuple[Character, str | None, bool]:
     """Create or update a character via model-merge without fixed per-field parameter lists."""
     raw_name = str(patch.get("name") or "").strip()
@@ -274,6 +300,24 @@ def save_character_patch(
             merged["portrait_sprite_index"] = clamp_portrait_sprite_index(
                 patch["portrait_sprite_index"], len(merged_sprites)
             )
+        old_prefix = str(existing.sprite_prefix or "").strip()
+        should_relocate = bool(
+            old_prefix
+            and prefix
+            and old_prefix != prefix
+            and not existing_is_self
+            and any(root is not None for root in (upload_dir, voice_dir, model_dir))
+        )
+        if should_relocate:
+            rewrite_character_prefix_paths(
+                merged,
+                old_prefix,
+                prefix,
+                upload_dir=upload_dir,
+                voice_dir=voice_dir,
+                model_dir=model_dir,
+                project_root=project_root,
+            )
         validated = Character.model_validate(merged)
         renamed_from = existing.name if existing.name != validated.name else None
         renamed_others = []
@@ -282,9 +326,52 @@ def save_character_patch(
                 target.list_all(), renamed_id=existing.id,
                 old_name=renamed_from, new_name=validated.name,
             )
-        target.save_character(validated)
-        for other in renamed_others:
-            target.save_character(other)
+        lease: PrefixRelocationLease | None = None
+        completed_renames = []
+        if should_relocate:
+            plan = plan_prefix_relocation(
+                old_prefix,
+                prefix,
+                character_id=validated.id,
+                upload_dir=upload_dir,
+                voice_dir=voice_dir,
+                model_dir=model_dir,
+            )
+            if plan.entries and relocation_journal is not None:
+                lease = relocation_journal.begin(plan)
+            try:
+                completed_renames = (
+                    execute_planned_relocation(plan) if plan.entries else []
+                )
+            except PrefixRelocationError as exc:
+                if lease is not None:
+                    if exc.rollback_complete:
+                        lease.finish()
+                    else:
+                        lease.preserve()
+                raise
+            except BaseException:
+                if lease is not None:
+                    lease.preserve()
+                raise
+
+        records = [validated, *renamed_others]
+        try:
+            _persist_records(target, records)
+        except Exception:
+            rolled_back = rollback_prefix_directory_renames(completed_renames)
+            if lease is not None:
+                if rolled_back:
+                    lease.finish()
+                else:
+                    lease.preserve()
+            raise
+        except BaseException:
+            if lease is not None:
+                lease.preserve()
+            raise
+        if lease is not None:
+            lease.finish()
         return validated, renamed_from, False
 
     merged = {

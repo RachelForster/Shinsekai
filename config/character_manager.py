@@ -93,6 +93,7 @@ class CharacterManager:
         return save_character_patch(
             self._target(), patch, original_name=original_name, target_id=target_id,
             sprite_portrait_crops=sprite_portrait_crops, sprite_group_map=sprite_group_map,
+            upload_dir=UPLOAD_DIR, voice_dir=VOICE_DIR, model_dir=MODEL_DIR,
         )
 
     def add_character(

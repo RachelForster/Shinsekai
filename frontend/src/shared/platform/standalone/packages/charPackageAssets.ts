@@ -50,6 +50,51 @@ export function joinPosix(...parts: string[]): string {
     .join("/");
 }
 
+const WINDOWS_DRIVE_RE = /^[A-Za-z]:/;
+const URL_SCHEME_RE = /^(https?|vfs|blob|data):/i;
+
+export function normalizeSafePackageRelPath(rawPath: string): string | null {
+  let clean = rawPath.replace(/\\/g, "/").trim();
+  while (clean.startsWith("./")) {
+    clean = clean.slice(2);
+  }
+  if (
+    !clean ||
+    clean.includes("\0") ||
+    clean.startsWith("/") ||
+    WINDOWS_DRIVE_RE.test(clean) ||
+    URL_SCHEME_RE.test(clean)
+  ) {
+    return null;
+  }
+  const parts = clean.split("/");
+  if (parts.some((seg) => !seg || seg === "." || seg === "..")) {
+    return null;
+  }
+  return parts.join("/");
+}
+
+export function extractArchiveRelativePath(entryPath: string, rootPrefix: string): string | null {
+  const entryNorm = normalizeSafePackageRelPath(entryPath);
+  const rootNorm = joinPosix(rootPrefix);
+  if (!entryNorm) return null;
+  if (!rootNorm) return entryNorm;
+  if (!entryNorm.toLowerCase().startsWith(`${rootNorm.toLowerCase()}/`)) {
+    return null;
+  }
+  return normalizeSafePackageRelPath(entryNorm.slice(rootNorm.length + 1));
+}
+
+export function vfsRelativePathUnder(vfsPath: string, category: "sprites" | "speech" | "transitions"): string | null {
+  const clean = String(vfsPath ?? "").trim();
+  if (!clean) return null;
+  const match = /^vfs:\/\/characters\/[^/]+\/([^/]+)\/(.+)$/.exec(clean);
+  if (!match || match[1] !== category) {
+    return null;
+  }
+  return normalizeSafePackageRelPath(match[2]);
+}
+
 export function resolveNameConflict(rawName: string, existingNames: Set<string>): string {
   const base = rawName.trim() || translateRuntimeMessage("plat.standalone.importedCharDefault");
   if (!existingNames.has(base)) {
@@ -145,6 +190,54 @@ export function findEntryByBasenameUnderPrefix(
     }
   }
   return undefined;
+}
+
+export function resolveArchiveMediaEntry(
+  entries: Map<string, Uint8Array>,
+  category: "sprites" | "speech",
+  originalPrefix: string,
+  rawPath: string,
+  altCategory?: "sprites" | "speech",
+): { path: string; bytes: Uint8Array; relPath: string } | undefined {
+  const safeRel = normalizeSafePackageRelPath(rawPath);
+  const fallbackBase = baseName(rawPath);
+  const candidateSet = new Set<string>();
+  const addCandidate = (value: string) => {
+    if (value) candidateSet.add(value);
+  };
+
+  if (safeRel) {
+    addCandidate(joinPosix(category, originalPrefix, safeRel));
+    if (altCategory) addCandidate(joinPosix(altCategory, originalPrefix, safeRel));
+  }
+  if (fallbackBase) {
+    addCandidate(joinPosix(category, originalPrefix, fallbackBase));
+    if (altCategory) addCandidate(joinPosix(altCategory, originalPrefix, fallbackBase));
+  }
+  if (safeRel) {
+    addCandidate(safeRel);
+  }
+
+  const found =
+    findEntryBytes(entries, Array.from(candidateSet)) ??
+    (fallbackBase ? findEntryByBasenameUnderPrefix(entries, category, fallbackBase) : undefined);
+  if (!found) {
+    return undefined;
+  }
+
+  const relPath =
+    extractArchiveRelativePath(found.path, joinPosix(category, originalPrefix)) ??
+    (altCategory ? extractArchiveRelativePath(found.path, joinPosix(altCategory, originalPrefix)) : null) ??
+    extractArchiveRelativePath(found.path, category) ??
+    (altCategory ? extractArchiveRelativePath(found.path, altCategory) : null) ??
+    normalizeSafePackageRelPath(found.path) ??
+    safeRel ??
+    normalizeSafePackageRelPath(fallbackBase);
+
+  if (!relPath) {
+    return undefined;
+  }
+  return { ...found, relPath };
 }
 
 function buildPortableMouthManifestPath(prefix: string, mouthSyncRelative: string): string {

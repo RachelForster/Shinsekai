@@ -18,7 +18,10 @@ def prepare_bridge_application(
     auth_token: str,
 ) -> Any:
     """Initialize bridge process registry, env policy, stores, state, and pending imports."""
-    from application.characters.import_recovery import recover_model_imports
+    from application.characters.import_recovery import (
+        recover_model_imports,
+        recover_prefix_relocations,
+    )
     from application.runtime.bridge_bootstrap import (
         activate_bridge_process_registry,
         create_bridge_state,
@@ -37,6 +40,7 @@ def prepare_bridge_application(
         app_root=app_root,
         auth_token=auth_token,
     )
+    recover_prefix_relocations(state)
     recover_model_imports(state)
     return state
 

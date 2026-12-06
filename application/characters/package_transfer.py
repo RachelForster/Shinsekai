@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import inspect
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,7 @@ class CharacterExportResult:
     path: str
 
 
-def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[dict[str, Any]]:
-    files = use_case._files(payload.get("paths") or [])
-    from core.packaging.character_package import stage_character_package_import
-    from core.packaging.zip_io import rollback_staged_assets
+def _resolve_package_media_dirs(use_case: Any) -> tuple[Path, Path, Path]:
     from tools import file_util
 
     stores = getattr(use_case._state, "stores", None)
@@ -40,6 +38,16 @@ def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[di
         if file_util.MODEL_DIR != default_data / "models"
         else (stores.layout.media_dir("models") if stores is not None else project_root / "data" / "models")
     )
+    return sprite_dir, speech_dir, model_dir
+
+
+def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    files = use_case._files(payload.get("paths") or [])
+    from core.packaging.character_package import stage_character_package_import
+    from core.packaging.zip_io import rollback_staged_assets
+
+    stores = getattr(use_case._state, "stores", None)
+    sprite_dir, speech_dir, model_dir = _resolve_package_media_dirs(use_case)
 
     existing_source = (
         stores.characters.list_all()
@@ -94,8 +102,26 @@ def export_character_package_asset(
 ) -> CharacterExportResult:
     name = str(payload.get("name") or "")
     character = use_case._character(name)
-    from tools.file_util import export_character
+    from tools import file_util
 
     output, relative = use_case._resource_paths.export_target(name, ".char")
-    export_character([character], output.as_posix(), open_folder=False)
+    export_fn = file_util.export_character
+    params = inspect.signature(export_fn).parameters
+    if {"sprite_dir", "speech_dir", "model_dir"}.issubset(params):
+        sprite_dir, speech_dir, model_dir = _resolve_package_media_dirs(use_case)
+        extra_kwargs: dict[str, Any] = {
+            "sprite_dir": sprite_dir,
+            "speech_dir": speech_dir,
+            "model_dir": model_dir,
+        }
+        if "project_root" in params:
+            extra_kwargs["project_root"] = use_case._resource_paths.project_root
+        export_fn(
+            [character],
+            output.as_posix(),
+            open_folder=False,
+            **extra_kwargs,
+        )
+    else:
+        export_fn([character], output.as_posix(), open_folder=False)
     return CharacterExportResult(path=relative)
