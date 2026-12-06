@@ -29,6 +29,7 @@ def prepare_voice_references_for_export(
     speech_dir: Path,
     prefix: str,
     temp_dir: Path,
+    project_root: Path | None = None,
 ) -> None:
     """Normalize and bundle ``voice_references`` audio files into ``speech/<prefix>/``."""
     raw_refs = char_data.get("voice_references")
@@ -48,9 +49,19 @@ def prepare_voice_references_for_export(
         if not isinstance(entry, dict):
             continue
         raw_path = str(entry.get("path") or "").strip()
-        if not raw_path or not os.path.isfile(raw_path) or not prefix or export_speech_root is None:
+        if not raw_path or not prefix or export_speech_root is None:
             continue
-        src = Path(raw_path).resolve(strict=False)
+        candidate = Path(raw_path)
+        if candidate.is_file():
+            src = candidate.resolve(strict=False)
+        elif (
+            project_root is not None
+            and not candidate.is_absolute()
+            and (project_root / candidate).is_file()
+        ):
+            src = (project_root / candidate).resolve(strict=False)
+        else:
+            continue
         rel_path: str
         if speech_root is not None:
             try:

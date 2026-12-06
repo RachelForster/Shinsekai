@@ -10,6 +10,7 @@ import {
   readBlobBytes,
   textDecoder,
   textEncoder,
+  vfsRelativePathUnder,
 } from "./charPackageAssets";
 import { stringifyCharacterYaml } from "./characterYamlCodec";
 import { zipEntries } from "./zipCodec";
@@ -24,18 +25,19 @@ export async function exportCharPackage(
 
   for (let i = 0; i < (character.sprites ?? []).length; i += 1) {
     const sprite = character.sprites[i];
-    const spriteName = baseName(sprite.path) || `sprite_${i + 1}.png`;
+    const spriteRel = vfsRelativePathUnder(sprite.path, "sprites") ?? (baseName(sprite.path) || `sprite_${i + 1}.png`);
     const spriteBytes = await readAssetBytes(sprite.path);
     if (spriteBytes) {
-      archiveEntries[`sprites/${prefix}/${spriteName}`] = spriteBytes;
+      archiveEntries[`sprites/${prefix}/${spriteRel}`] = spriteBytes;
     }
 
-    let voiceFilename = "";
+    let voiceRel = "";
     if (sprite.voice_path) {
-      voiceFilename = baseName(sprite.voice_path) || `voice_${i + 1}.wav`;
+      voiceRel =
+        vfsRelativePathUnder(sprite.voice_path, "speech") ?? (baseName(sprite.voice_path) || `voice_${i + 1}.wav`);
       const voiceBytes = await readAssetBytes(sprite.voice_path);
       if (voiceBytes) {
-        archiveEntries[`speech/${prefix}/${voiceFilename}`] = voiceBytes;
+        archiveEntries[`speech/${prefix}/${voiceRel}`] = voiceBytes;
       }
     }
 
@@ -67,11 +69,11 @@ export async function exportCharPackage(
     }
 
     const spriteObj: Record<string, unknown> = {
-      path: spriteName,
+      path: spriteRel,
     };
     if (sprite.group) spriteObj.group = sprite.group;
     if (sprite.portrait_crop !== undefined) spriteObj.portrait_crop = sprite.portrait_crop;
-    if (voiceFilename) spriteObj.voice_path = voiceFilename;
+    if (voiceRel) spriteObj.voice_path = voiceRel;
     if (sprite.voice_text) spriteObj.voice_text = sprite.voice_text;
     if (sprite.voice_type) spriteObj.voice_type = sprite.voice_type;
     if (mouthRel) spriteObj.mouth_sync = mouthRel;
@@ -81,16 +83,16 @@ export async function exportCharPackage(
   const exportedTransitions: Array<Record<string, unknown>> = [];
   for (let i = 0; i < (character.sprite_transitions ?? []).length; i += 1) {
     const tr = character.sprite_transitions![i];
-    const clipName = baseName(tr.path) || `transition_${i + 1}.webm`;
+    const clipRel = vfsRelativePathUnder(tr.path, "transitions") ?? (baseName(tr.path) || `transition_${i + 1}.webm`);
     const clipBytes = await readAssetBytes(tr.path);
     if (!clipBytes) continue;
-    archiveEntries[`sprites/${prefix}/transitions/${clipName}`] = clipBytes;
+    archiveEntries[`sprites/${prefix}/transitions/${clipRel}`] = clipBytes;
     exportedTransitions.push({
       ...(tr.frame_count !== undefined ? { frame_count: tr.frame_count } : {}),
       ...(tr.h3_resolution ? { h3_resolution: tr.h3_resolution } : {}),
-      from_path: baseName(tr.from_path),
-      to_path: baseName(tr.to_path),
-      path: `transitions/${clipName}`,
+      from_path: vfsRelativePathUnder(tr.from_path, "sprites") ?? baseName(tr.from_path),
+      to_path: vfsRelativePathUnder(tr.to_path, "sprites") ?? baseName(tr.to_path),
+      path: `transitions/${clipRel}`,
       from_fingerprint: tr.from_fingerprint,
       to_fingerprint: tr.to_fingerprint,
     });

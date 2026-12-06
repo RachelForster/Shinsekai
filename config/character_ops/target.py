@@ -192,6 +192,61 @@ class ConfigManagerCharacterTarget:
                     pass
             raise
 
+    def save_characters(self, characters: Sequence[Character]) -> None:
+        items = list(characters)
+        if not items:
+            return
+        backend = self._row_backend()
+        if backend is not None and hasattr(backend, "put_characters"):
+            chars = self._characters_list()
+            backend.put_characters(items)
+            if chars is not None:
+                for character in items:
+                    mem_entry = self._find_list_entry(chars, character)
+                    if mem_entry is not None:
+                        _sync_pydantic_model_in_place(mem_entry, character)
+            refresh = getattr(self._cm, "refresh_characters", None)
+            if callable(refresh):
+                refresh()
+            return
+
+        chars = self._characters_list()
+        if chars is None:
+            for character in items:
+                self.save_character(character)
+            return
+
+        snapshots: list[tuple[Character, dict[str, Any], set[str] | None]] = []
+        appended: list[Character] = []
+        for character in items:
+            existing = self._find_list_entry(chars, character)
+            if existing is not None:
+                prev_fields = (
+                    set(existing.__pydantic_fields_set__)
+                    if hasattr(existing, "__pydantic_fields_set__")
+                    else None
+                )
+                snapshots.append((existing, dict(existing.__dict__), prev_fields))
+                _sync_pydantic_model_in_place(existing, character)
+            else:
+                chars.append(character)
+                appended.append(character)
+        try:
+            self._save_fn()
+        except Exception as exc:
+            if not getattr(exc, "published", False):
+                for existing, prev_dict, prev_fields in reversed(snapshots):
+                    existing.__dict__.clear()
+                    existing.__dict__.update(prev_dict)
+                    if prev_fields is not None:
+                        object.__setattr__(existing, "__pydantic_fields_set__", prev_fields)
+                for added in appended:
+                    try:
+                        chars.remove(added)
+                    except ValueError:
+                        pass
+            raise
+
     def delete_character_record(self, character: Character) -> bool:
         backend = self._row_backend()
         if backend is not None:

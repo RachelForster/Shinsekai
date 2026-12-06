@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 import sqlite3
 from collections.abc import Callable
 from typing import Any
@@ -13,6 +14,7 @@ from config.character_ops import (
     delete_character_and_assets,
     save_character_patch,
 )
+from core.storage.prefix_relocation_journal import FilePrefixRelocationJournal
 from i18n import tr
 
 logger = logging.getLogger(__name__)
@@ -122,12 +124,25 @@ def save_character_profile(
     elif "color" in patch_body and not str(patch_body.get("color") or "").strip():
         patch_body["color"] = "#d07d7d"
 
+    stores = getattr(use_case._state, "stores", None)
+    layout = getattr(stores, "layout", None) if stores is not None else None
+    state_dir = (
+        Path(layout.state_dir)
+        if layout is not None
+        else (use_case._resource_paths.project_root / "data" / "state")
+    )
+
     try:
         saved_obj, renamed_from, _created = save_character_patch(
             target,
             patch_body,
             original_name=explicit_original_name or None,
             target_id=target_id or None,
+            upload_dir=use_case._media_dir("sprite"),
+            voice_dir=use_case._media_dir("speech"),
+            model_dir=use_case._media_dir("models"),
+            project_root=use_case._resource_paths.project_root,
+            relocation_journal=FilePrefixRelocationJournal(state_dir),
         )
     except CharacterProfileError as exc:
         raise RuntimeError(str(exc)) from exc

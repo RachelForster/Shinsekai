@@ -33,9 +33,15 @@ def test_wiring_composes_plugins_asr_and_command_dispatcher(
     monkeypatch,
 ) -> None:
     emit_user_text = Mock(return_value=True)
-    runtime_asr = SimpleNamespace()
+    runtime_asr = SimpleNamespace(feed_audio=Mock())
     dispatcher = SimpleNamespace()
-    instance = _create_wiring()
+    instance = _create_wiring(
+        transport=SimpleNamespace(
+            emit=Mock(),
+            bind_command_dispatcher=Mock(),
+            bind_audio_chunk_handler=Mock(),
+        )
+    )
     bind_asr = Mock()
     monkeypatch.setattr(
         "plugin_system.host.wire_user_input_plugins",
@@ -65,6 +71,7 @@ def test_wiring_composes_plugins_asr_and_command_dispatcher(
     assert instance.emit_user_text is emit_user_text
     bind_asr.assert_called_once_with()
     instance.transport.bind_command_dispatcher.assert_called_once_with(dispatcher)
+    instance.transport.bind_audio_chunk_handler.assert_called_once_with(runtime_asr.feed_audio)
 
 
 def test_submit_runtime_text_resolves_attachments_and_tracks_last_message(

@@ -35,8 +35,10 @@ export const inputPerceptionHandlers: Pick<StageEventHandlerMap, InputPerception
     const replyInProgress = ["generating", "streaming", "speaking"].includes(state.status);
     return withResolvedLayers({
       ...clearTransientNotificationState(state),
+      asrAudioSource: asrEnabled ? event.audioSource : undefined,
       asrEnabled,
       asrLoading: Boolean(event.loading) && asrEnabled,
+      asrOwnerRendererId: asrEnabled && event.audioSource === "client" ? event.ownerRendererId : undefined,
       asrRunning: event.running && asrEnabled,
       eventSeq: ctx.eventSeq,
       status: event.running ? "listening" : replyInProgress ? state.status : "paused",
