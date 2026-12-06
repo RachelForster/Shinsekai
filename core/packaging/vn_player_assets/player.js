@@ -78,6 +78,7 @@
     settings: settings,
     mk: mk,
     createMediaElement: createMediaElement,
+    isVideoUrl: function (url) { return VIDEO_RE.test(url); },
   });
 
   function applyBackground(url) {
@@ -348,7 +349,7 @@
   }
 
   function returnToTitle() {
-    setAuto(false); setSkip(false); stopVoice(); syncBgm(""); syncAmbientEffects([]); clearSprites();
+    setAuto(false); setSkip(false); stopVoice(); syncBgm(""); fx.syncAmbientEffects([]); clearSprites();
     state.started = false; dom.stage.hidden = dom.endOverlay.hidden = true;
     refreshTitleScreen(); dom.titleScreen.hidden = false;
   }

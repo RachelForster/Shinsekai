@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from application.chat.history.replay import ChatReplayService
-from application.chat.history.replay_store import ReplayStore
+from application.chat.history.replay_store import ReplayRecorder, ReplayStore
 from application.chat.presentation.handlers.dialog_media import SystemDialogMediaHandler
 from application.chat.presentation.handlers.presentation import SystemMiscUiHandler
 from sdk.messages import LLMDialogMessage, PresentationMessage
@@ -124,3 +124,61 @@ def test_dialog_and_misc_presentation_handlers_propagate_dialog_id(monkeypatch) 
     )
     assert len(updated_dialogs) == 1
     assert updated_dialogs[0][1]["dialog_id"] == dialog_id
+
+
+def test_replay_respects_explicit_empty_background_clear_after_scene(tmp_path: Path, monkeypatch) -> None:
+    history_path = tmp_path / "chat" / "active.json"
+    history_path.parent.mkdir()
+    history_path.write_text("[]", encoding="utf-8")
+
+    bg_config = SimpleNamespace(sprites=[{"path": "./data/backgrounds/Hall/evening.png"}])
+    config = SimpleNamespace(
+        config=SimpleNamespace(system_config=SimpleNamespace(voice_language="en")),
+        get_gpt_sovits_config=lambda: ("http://localhost:9880", "", "gpt-sovits"),
+        merged_tts_factory_kwargs=lambda provider, kwargs: kwargs,
+        get_character_by_name=lambda _name: None,
+        get_background_by_name=lambda name: bg_config if name == "Hall" else None,
+    )
+    d1, d2, d3 = "1" * 64, "2" * 64, "3" * 64
+    source = [
+        {"id": "history-0", "role": "assistant", "text": "Mio: Still in hall.", "dialogId": d1},
+        {"id": "history-1", "role": "assistant", "text": "Mio: Now transparent.", "dialogId": d2},
+        {"id": "history-2", "role": "user", "text": "You: Follow-up"},
+        {"id": "history-3", "role": "assistant", "text": "Mio: Still transparent.", "dialogId": d3},
+    ]
+    snapshot = {"status": "idle", "conversationTree": {"activeBranchId": "main", "branches": []}}
+    state = SimpleNamespace(
+        chat_session={"sessionId": "session", "historyPath": str(history_path), "backgroundName": "Hall"},
+        project_root_dir=str(tmp_path),
+        config_manager=config,
+        chat_stream=SimpleNamespace(get_snapshot=lambda _sid: snapshot, send_command=Mock(return_value=True)),
+    )
+    monkeypatch.setattr("application.chat.history.replay.resolve_history_path_for_project", lambda _st, raw: Path(raw))
+    monkeypatch.setattr("application.chat.composition._chat_history", lambda _st: list(source))
+
+    store = ReplayStore(history_path)
+    recorder = ReplayRecorder(store)
+    # Turn 1: recorder never observed background.change -> seeded Hall background remains active.
+    recorder.observe({"type": "dialog.end", "fullHtml": f"<p data-dialog-id='{d1}'>1</p>"})
+    # Turn 2: explicit scene clear via background.change(url="") clears background and suppresses old Hall fallback.
+    recorder.observe({"type": "background.change", "url": ""})
+    recorder.observe({"type": "dialog.end", "fullHtml": f"<p data-dialog-id='{d2}'>2</p>"})
+    # Turn 3 (no background.change since clear): remains cleared.
+    recorder.observe({"type": "dialog.end", "fullHtml": f"<p data-dialog-id='{d3}'>3</p>"})
+
+    service = ChatReplayService(state)
+    monkeypatch.setattr(service, "_prefetch", lambda _plan: None)
+    prepared = service.prepare()
+    service.start(
+        prepared["id"],
+        {
+            "startKey": prepared["entries"][0]["key"],
+            "endKey": prepared["entries"][-1]["key"],
+            "generate": False,
+        },
+    )
+    selected = service.plans[prepared["id"]]["selected"]
+    assert selected[0]["frame"]["backgroundPath"] == "/api/media?path=./data/backgrounds/Hall/evening.png"
+    assert selected[1]["frame"]["backgroundPath"] == ""
+    assert selected[2]["frame"]["backgroundPath"] == ""
+    assert selected[3]["frame"]["backgroundPath"] == ""

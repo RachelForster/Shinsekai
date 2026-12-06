@@ -359,8 +359,17 @@ def test_export_package_bundles_framing_motions_stage_offsets_and_effect_assets(
     )
 
     assert len(list(out_dir.glob("effects.*.css"))) == 1
-    assert len(list(out_dir.glob("effects.*.js"))) == 1
+    effect_js_files = list(out_dir.glob("effects.*.js"))
+    assert len(effect_js_files) == 1
     assert len(list(out_dir.glob("modals.*.js"))) == 1
+    player_files = list(out_dir.glob("player.*.js"))
+    assert len(player_files) == 1
+    player_js = player_files[0].read_text(encoding="utf-8")
+    effects_js = effect_js_files[0].read_text(encoding="utf-8")
+    assert "fx.syncAmbientEffects([])" in player_js
+    assert not re.search(r"(?<!fx\.)syncAmbientEffects\(", player_js)
+    assert "isVideoUrl(" in effects_js
+    assert "m4v|mov|mp4|webm" in player_js
     index_html = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "effects." in index_html
     assert "modals." in index_html

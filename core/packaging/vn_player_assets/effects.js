@@ -1,14 +1,13 @@
 (function () {
   "use strict";
 
-  var VIDEO_RE = /\.(mp4|webm)(\?.*)?$/i;
-
   window.__SHINSEKAI_VN_EFFECTS__ = function (ctx) {
     var dom = ctx.dom;
     var state = ctx.state;
     var settings = ctx.settings;
     var mk = ctx.mk;
     var createMediaElement = ctx.createMediaElement;
+    var isVideoUrl = ctx.isVideoUrl;
 
     function normalizedFraming(framing) {
       if (!framing || typeof framing !== "object") return null;
@@ -29,7 +28,7 @@
       var media = createMediaElement(sp.url);
       if (!framing) {
         media.className = "vn-sprite-content" + enterCls;
-        return { contentEl: media, mediaEl: media, isVideo: VIDEO_RE.test(sp.url), framed: false };
+        return { contentEl: media, mediaEl: media, isVideo: isVideoUrl(sp.url), framed: false };
       }
       var frameEl = mk("div", "vn-sprite-content vn-sprite-frame vn-sprite--framed" + enterCls);
       frameEl.style.aspectRatio = "1";
@@ -48,7 +47,7 @@
       surface.style.transformOrigin = "top center";
       surface.appendChild(media);
       frameEl.appendChild(surface);
-      return { contentEl: frameEl, mediaEl: media, isVideo: VIDEO_RE.test(sp.url), framed: true };
+      return { contentEl: frameEl, mediaEl: media, isVideo: isVideoUrl(sp.url), framed: true };
     }
 
     function triggerSpriteMotion(rec, motionItem) {

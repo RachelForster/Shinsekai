@@ -92,9 +92,14 @@ class ReplayFrameTracker:
                 if dialog_id and isinstance(raw_frame.get("message"), dict)
                 else None
             )
-            bg_path = str(raw_frame.get("backgroundPath") or "") or str(
-                self.rolling["backgroundPath"] or ""
-            )
+            if "backgroundPath" not in raw_frame:
+                bg_path = str(self.rolling["backgroundPath"] or "")
+            elif raw_frame.get("backgroundCleared"):
+                bg_path = ""
+            else:
+                bg_path = str(raw_frame.get("backgroundPath") or "") or str(
+                    self.rolling["backgroundPath"] or ""
+                )
             self.rolling = {
                 "backgroundPath": bg_path,
                 "bgmPath": str(raw_frame.get("bgmPath") or ""),
@@ -108,10 +113,12 @@ class ReplayFrameTracker:
             frame_out = {
                 k: copy.deepcopy(v)
                 for k, v in raw_frame.items()
-                if k != "message"
+                if k not in {"message", "backgroundCleared"}
             }
             if bg_path:
                 frame_out["backgroundPath"] = bg_path
+            elif raw_frame.get("backgroundCleared"):
+                frame_out["backgroundPath"] = ""
             return frame_out, recorded_message
 
         if not self.has_state:
