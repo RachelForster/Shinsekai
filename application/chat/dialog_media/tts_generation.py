@@ -10,10 +10,10 @@ from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import split_tts_sentences_preserving_tags
 from sdk.host.voice_tags import extract_leading_voice_tone_tag
 from .models import TtsGenerationRequest
-from .tts_synthesis import (
+from .tts_plan import (
     build_character_model_payload,
-    execute_tts_synthesis_plan,
-    plan_character_tts_synthesis,
+    execute_tts_plan,
+    plan_character_tts,
 )
 from .voice_routing import is_remote_gpt_sovits
 
@@ -83,7 +83,7 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             if request.message.translate
             else None
         )
-        plan = plan_character_tts_synthesis(
+        plan = plan_character_tts(
             character=character,
             character_name=request.character_name,
             speech_text=speech_text,
@@ -104,7 +104,7 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             yield ""
             return
 
-        segment_paths = execute_tts_synthesis_plan(
+        segment_paths = execute_tts_plan(
             plan,
             manager=manager,
             manage_session=False,

@@ -1,4 +1,4 @@
-"""Tests for the unified live + replay character TTS synthesis planner."""
+"""Tests for the unified live + replay character TTS planner."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from application.chat.dialog_media import (
     DefaultTtsGenerationStrategy,
     ResolvedSpriteAsset,
     TtsGenerationRequest,
-    plan_character_tts_synthesis,
+    plan_character_tts,
 )
 from application.chat.history.replay import ChatReplayService
 from application.chat.history.replay_store import ReplayStore
@@ -50,10 +50,10 @@ def _make_character(tmp_path: Path, *, with_voice_refs: bool) -> tuple[Character
     return character, default_wav, happy_wav
 
 
-def test_plan_character_tts_synthesis_plain_parentheses_and_split(tmp_path: Path) -> None:
+def test_plan_character_tts_plain_parentheses_and_split(tmp_path: Path) -> None:
     character, default_wav, _ = _make_character(tmp_path, with_voice_refs=False)
 
-    empty_plan = plan_character_tts_synthesis(
+    empty_plan = plan_character_tts(
         character=character,
         character_name="Mika",
         speech_text="{happy}(sighs softly)",
@@ -63,7 +63,7 @@ def test_plan_character_tts_synthesis_plain_parentheses_and_split(tmp_path: Path
     )
     assert empty_plan.segments == ()
 
-    split_plan = plan_character_tts_synthesis(
+    split_plan = plan_character_tts(
         character=character,
         character_name="Mika",
         speech_text="{happy}First sentence! Second sentence.",
@@ -80,12 +80,12 @@ def test_plan_character_tts_synthesis_plain_parentheses_and_split(tmp_path: Path
     ]
 
 
-def test_plan_character_tts_synthesis_routes_tags_and_fallback_leading_tag(
+def test_plan_character_tts_routes_tags_and_fallback_leading_tag(
     tmp_path: Path,
 ) -> None:
     character, default_wav, happy_wav = _make_character(tmp_path, with_voice_refs=True)
 
-    plan = plan_character_tts_synthesis(
+    plan = plan_character_tts(
         character=character,
         character_name="Mika",
         speech_text="Plain translated line",
@@ -97,7 +97,7 @@ def test_plan_character_tts_synthesis_routes_tags_and_fallback_leading_tag(
         ("Plain translated line", happy_wav.name, "Yay!", "en")
     ]
 
-    mixed_plan = plan_character_tts_synthesis(
+    mixed_plan = plan_character_tts(
         character=character,
         character_name="Mika",
         speech_text="{happy}Hi! {}Bye.",

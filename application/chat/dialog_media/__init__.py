@@ -22,12 +22,12 @@ from .resolver import (
 )
 from .catalogs import build_session_asset_catalogs
 from .tts_generation import DefaultTtsGenerationStrategy, TtsGenerationStrategy
-from .tts_synthesis import (
+from .tts_plan import (
     PlannedTtsSegment,
-    TtsSynthesisPlan,
+    TtsPlan,
     build_character_model_payload,
-    execute_tts_synthesis_plan,
-    plan_character_tts_synthesis,
+    execute_tts_plan,
+    plan_character_tts,
 )
 
 __all__ = [
@@ -44,15 +44,15 @@ __all__ = [
     "CompositeAssetLookupStrategy",
     "create_asset_lookup_strategy",
     "DefaultTtsGenerationStrategy",
-    "execute_tts_synthesis_plan",
+    "execute_tts_plan",
     "MessageAssetIdLookupStrategy",
     "PlannedTtsSegment",
-    "plan_character_tts_synthesis",
+    "plan_character_tts",
     "ResolvedAsset",
     "ResolvedSpriteAsset",
     "SpriteAssetResolver",
     "TtsGenerationRequest",
     "TtsGenerationStrategy",
-    "TtsSynthesisPlan",
+    "TtsPlan",
     "VectorDatabaseAssetLookupStrategy",
 ]

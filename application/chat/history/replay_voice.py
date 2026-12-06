@@ -11,9 +11,9 @@ import shutil
 import tempfile
 from typing import Any
 
-from application.chat.dialog_media.tts_synthesis import (
-    execute_tts_synthesis_plan,
-    plan_character_tts_synthesis,
+from application.chat.dialog_media.tts_plan import (
+    execute_tts_plan,
+    plan_character_tts,
 )
 from application.chat.dialog_media.voice_routing import is_remote_gpt_sovits
 from sdk.host.voice_tags import extract_leading_voice_tone_tag
@@ -175,7 +175,7 @@ def synthesize_replay_voice(
             if recorded_raw and recorded_raw != source
             else None
         )
-        synthesis_plan = plan_character_tts_synthesis(
+        synthesis_plan = plan_character_tts(
             character=character,
             character_name=entry["speaker"],
             speech_text=plain_source,
@@ -188,7 +188,7 @@ def synthesize_replay_voice(
         if not synthesis_plan.segments:
             raise ValueError("此句只有动作描述，没有可合成的台词")
 
-        for path in execute_tts_synthesis_plan(
+        for path in execute_tts_plan(
             synthesis_plan,
             manager=manager,
             endpoint=settings["url"],

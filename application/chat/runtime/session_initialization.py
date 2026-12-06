@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import logging
 import signal
 import threading
@@ -60,7 +60,7 @@ class ChatSessionTransport(Protocol):
     def close(self) -> None: ...
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class ChatLaunchOptions:
     """Parsed process options and adapters required to create a chat session."""
 
@@ -72,6 +72,23 @@ class ChatLaunchOptions:
     asr_language: Callable[[Any], str]
     started_at: float
     stores: Any = None
+    _stores_lock: threading.Lock = field(
+        default_factory=threading.Lock,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+
+    def take_stores(self) -> Any | None:
+        """Transfer ownership of unowned ``AppStores`` once."""
+        with self._stores_lock:
+            stores = self.stores
+            self.stores = None
+            return stores
+
+    def close(self) -> None:
+        """Close unowned ``AppStores`` if not yet transferred to a session."""
+        close_stores_quietly(self.take_stores())
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,6 +315,45 @@ def close_stores_quietly(stores: Any | None) -> None:
             pass
 
 
+def take_launch_stores(options: Any) -> Any | None:
+    """Consume any unowned ``AppStores`` held on ``options``."""
+    take_fn = getattr(options, "take_stores", None)
+    if callable(take_fn):
+        return take_fn()
+    return getattr(options, "stores", None)
+
+
+def claim_session_stores(
+    options: Any,
+    startup: Any,
+    *,
+    stores: Any = None,
+) -> Any | None:
+    """Transfer pre-session store ownership from ``options``/``startup`` to a session."""
+    option_stores = take_launch_stores(options)
+    if stores is not None:
+        return stores
+    startup_stores = getattr(startup, "stores", None)
+    if startup_stores is not None:
+        return startup_stores
+    return option_stores
+
+
+def peek_launch_endpoints(argv: Sequence[str]) -> ChatBootstrapEndpoints:
+    """Read early producer endpoints without consuming bridge launch config."""
+    from application.chat.runtime.launch_args import peek_chat_launch_endpoints
+
+    launch_config = peek_chat_launch_endpoints()
+    return ChatBootstrapEndpoints(
+        stream_endpoint=early_launch_option(
+            argv, "--stream-endpoint", "stream_endpoint", launch_config
+        ),
+        init_stream_endpoint=early_launch_option(
+            argv, "--init-stream-endpoint", "init_stream_endpoint", launch_config
+        ),
+    )
+
+
 def parse_i18n_and_launch_args(
     initialization: _ChatInitialization,
     config: Any,
@@ -370,13 +426,16 @@ __all__ = [
     "_ChatInitialization",
     "apply_environment_from_system_config",
     "bind_session_plugin_runtime",
+    "claim_session_stores",
     "close_stores_quietly",
     "early_launch_option",
     "import_builtin_tools",
     "install_interrupt_handlers",
     "log_shutdown_error",
     "parse_i18n_and_launch_args",
+    "peek_launch_endpoints",
     "resolve_effective_media_selection_mode",
     "resolve_initial_welcome_copy",
     "save_runtime_chat_history",
+    "take_launch_stores",
 ]

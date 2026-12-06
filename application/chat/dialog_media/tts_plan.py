@@ -1,4 +1,4 @@
-"""Shared, runtime-independent character TTS planning and execution helpers."""
+"""Shared, runtime-independent character TTS segment planning and execution."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class PlannedTtsSegment:
 
 
 @dataclass(frozen=True, slots=True)
-class TtsSynthesisPlan:
+class TtsPlan:
     """Complete synthesis plan for a character line, independent of ``AppRuntime``."""
 
     character_name: str
@@ -52,7 +52,7 @@ def build_character_model_payload(
     }
 
 
-def plan_character_tts_synthesis(
+def plan_character_tts(
     *,
     character: Any,
     character_name: str,
@@ -66,7 +66,7 @@ def plan_character_tts_synthesis(
     fallback_leading_tag: str | None = None,
     remove_parentheses: Callable[[str], str] | None = None,
     split_sentences: Callable[[str], list[str]] | None = None,
-) -> TtsSynthesisPlan:
+) -> TtsPlan:
     """Plan ordered TTS segments, handling tone-tag routing and text normalization."""
     resolved_ref = (
         path_resolver(getattr(character, "refer_audio_path", ""))
@@ -139,7 +139,7 @@ def plan_character_tts_synthesis(
                 for sentence in sentences
             ]
 
-    return TtsSynthesisPlan(
+    return TtsPlan(
         character_name=character_name,
         model_switch_payload=model_payload,
         segments=tuple(segments),
@@ -148,8 +148,8 @@ def plan_character_tts_synthesis(
     )
 
 
-def execute_tts_synthesis_plan(
-    plan: TtsSynthesisPlan,
+def execute_tts_plan(
+    plan: TtsPlan,
     *,
     manager: Any,
     endpoint: str = "",
@@ -160,7 +160,7 @@ def execute_tts_synthesis_plan(
     before_switch: Callable[[], None] | None = None,
     before_segment: Callable[[int, PlannedTtsSegment], None] | None = None,
 ) -> Iterator[str]:
-    """Execute a ``TtsSynthesisPlan`` against ``manager`` and yield generated paths."""
+    """Execute a ``TtsPlan`` against ``manager`` and yield generated paths."""
     adapter = getattr(manager, "tts_adapter", None)
     session_ctx = (
         tts_model_session(adapter, endpoint)
@@ -196,8 +196,8 @@ def execute_tts_synthesis_plan(
 
 __all__ = [
     "PlannedTtsSegment",
-    "TtsSynthesisPlan",
+    "TtsPlan",
     "build_character_model_payload",
-    "execute_tts_synthesis_plan",
-    "plan_character_tts_synthesis",
+    "execute_tts_plan",
+    "plan_character_tts",
 ]

@@ -391,6 +391,7 @@ def test_create_context_accepts_injected_providers_without_monkeypatching() -> N
 
 def test_load_chat_config_with_stores_leaves_cleanup_to_caller(tmp_path, monkeypatch) -> None:
     import atexit
+    import application.runtime.stores as app_stores
     from core.storage.layout import StorageLayout
 
     layout = StorageLayout(tmp_path)
@@ -409,7 +410,7 @@ def test_load_chat_config_with_stores_leaves_cleanup_to_caller(tmp_path, monkeyp
 
     monkeypatch.setattr(StorageLayout, "from_env", staticmethod(lambda: layout))
     monkeypatch.setattr("config.config_manager.ConfigManager", _FakeConfigManager)
-    monkeypatch.setattr("application.runtime.stores.build_app_stores", lambda root: fake_stores)
+    monkeypatch.setattr(app_stores, "build_app_stores", lambda root: fake_stores)
     monkeypatch.setattr(atexit, "register", lambda fn: registered.append(fn))
 
     cfg, stores = startup.load_chat_config_with_stores()

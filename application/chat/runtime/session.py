@@ -43,18 +43,7 @@ _active_initialization: _ChatInitialization | None = None
 
 def peek_launch_endpoints() -> ChatBootstrapEndpoints:
     """Read early producer endpoints without consuming bridge launch config."""
-    from application.chat.runtime.launch_args import peek_chat_launch_endpoints
-
-    launch_config = peek_chat_launch_endpoints()
-    argv = sys.argv[1:]
-    return ChatBootstrapEndpoints(
-        stream_endpoint=_si.early_launch_option(
-            argv, "--stream-endpoint", "stream_endpoint", launch_config
-        ),
-        init_stream_endpoint=_si.early_launch_option(
-            argv, "--init-stream-endpoint", "init_stream_endpoint", launch_config
-        ),
-    )
+    return _si.peek_launch_endpoints(sys.argv[1:])
 
 
 def parse_launch_options(
@@ -111,61 +100,69 @@ def create_chat_session(
     providers: ChatStartupProviders | None = None,
 ) -> StreamingChatSession | HeadlessChatSession:
     """Create the selected session after assembling provider dependencies."""
-    options.args.media_selection_mode = _si.resolve_effective_media_selection_mode(
-        getattr(options.args, "media_selection_mode", "indexed")
-    )
-    initialization = _initialization_for(transport)
-    active_capabilities = (
-        capabilities if capabilities is not None else build_default_session_capabilities()
-    )
-    stores = getattr(options, "stores", None)
-
-    def configure_plugin_runtime(plugin_manager: Any | None) -> None:
-        _si.bind_session_plugin_runtime(
-            plugin_manager,
-            transport=transport,
-            capabilities=active_capabilities,
-            args=options.args,
-            config=options.config,
+    stores = _si.take_launch_stores(options)
+    initialization: _ChatInitialization | None = None
+    try:
+        options.args.media_selection_mode = _si.resolve_effective_media_selection_mode(
+            getattr(options.args, "media_selection_mode", "indexed")
+        )
+        initialization = _initialization_for(transport)
+        active_capabilities = (
+            capabilities
+            if capabilities is not None
+            else build_default_session_capabilities()
         )
 
-    startup_kwargs: dict[str, Any] = {
-        "config": options.config,
-        "init_service": initialization.service,
-        "translate": options.translate,
-        "phase": initialization.phase,
-        "on_plugins_loaded": configure_plugin_runtime,
-        "capabilities": active_capabilities,
-    }
-    if providers is not None:
-        startup_kwargs["providers"] = providers
-    if stores is not None:
-        startup_kwargs["stores"] = stores
+        def configure_plugin_runtime(plugin_manager: Any | None) -> None:
+            _si.bind_session_plugin_runtime(
+                plugin_manager,
+                transport=transport,
+                capabilities=active_capabilities,
+                args=options.args,
+                config=options.config,
+            )
 
-    try:
+        startup_kwargs: dict[str, Any] = {
+            "config": options.config,
+            "init_service": initialization.service,
+            "translate": options.translate,
+            "phase": initialization.phase,
+            "on_plugins_loaded": configure_plugin_runtime,
+            "capabilities": active_capabilities,
+        }
+        if providers is not None:
+            startup_kwargs["providers"] = providers
+        if stores is not None:
+            startup_kwargs["stores"] = stores
+
         startup = create_chat_startup_context(options.args, **startup_kwargs)
+        session_cls: type[StreamingChatSession] | type[HeadlessChatSession] | None = (
+            StreamingChatSession
+            if options.args.stream_endpoint
+            else HeadlessChatSession if options.args.headless else None
+        )
+        if session_cls is not None:
+            return session_cls(
+                options,
+                startup,
+                transport,
+                initialization,
+                capabilities=active_capabilities,
+                stores=stores,
+            )
+        raise SystemExit(
+            "The Qt chat window has been retired; launch chat through React/Tauri "
+            "or pass --headless."
+        )
     except MissingLlmProviderError as exc:
         _si.close_stores_quietly(stores)
-        initialization.fail(exc)
+        if initialization is not None:
+            initialization.fail(exc)
         print(options.translate("main.err_select_llm"))
         raise
     except BaseException:
         _si.close_stores_quietly(stores)
         raise
-
-    if options.args.stream_endpoint:
-        return StreamingChatSession(
-            options, startup, transport, initialization, capabilities=active_capabilities
-        )
-    if options.args.headless:
-        return HeadlessChatSession(
-            options, startup, transport, initialization, capabilities=active_capabilities
-        )
-    _si.close_stores_quietly(stores)
-    raise SystemExit(
-        "The Qt chat window has been retired; launch chat through React/Tauri "
-        "or pass --headless."
-    )
 
 
 def cancel_chat_initialization() -> None:
@@ -201,6 +198,7 @@ class _BaseChatSession:
         initialization: _ChatInitialization,
         *,
         capabilities: SessionCapabilitySet | None = None,
+        stores: Any = None,
     ) -> None:
         self.options = options
         self.args = options.args
@@ -216,6 +214,9 @@ class _BaseChatSession:
         self.ui_updates: Any | None = None
         self.chat_turn_service: Any | None = None
         self.application_services: Any | None = None
+        self._owned_stores: Any | None = _si.claim_session_stores(
+            options, startup, stores=stores
+        )
         self._shutdown_requested = threading.Event()
 
     @property
@@ -256,10 +257,7 @@ class _BaseChatSession:
         from application.runtime.context import set_app_runtime
 
         runtime = self._require_runtime()
-        stores = getattr(self.startup, "stores", None)
-        if stores is None:
-            stores = getattr(self.options, "stores", None)
-        self.application_services, app_runtime = _rb.build_app_runtime(
+        services, app_runtime = _rb.build_app_runtime(
             config=self.config,
             args=self.args,
             startup=self.startup,
@@ -267,8 +265,10 @@ class _BaseChatSession:
             ui_updates=self.ui_updates,
             chat_turn_service=self.chat_turn_service,
             capabilities=self.capabilities,
-            stores=stores,
+            stores=self._owned_stores,
         )
+        self.application_services = services
+        self._owned_stores = None
         set_app_runtime(app_runtime)
 
     def _configure_capabilities_runtime(self) -> Any:
@@ -318,27 +318,30 @@ class _BaseChatSession:
         return _rb.build_media_shutdown_callback(self.startup)
 
     def _close_unowned_stores(self) -> None:
-        if self.application_services is not None:
-            return
-        stores = getattr(self.startup, "stores", None)
-        if stores is None:
-            stores = getattr(self.options, "stores", None)
-        _si.close_stores_quietly(stores)
+        stores = self._owned_stores
+        self._owned_stores = None
+        if self.application_services is None:
+            _si.close_stores_quietly(stores)
+
+    def close(self) -> None:
+        """Release any runtime or pre-session stores owned by this session."""
+        try:
+            if self.runtime is not None:
+                self._shutdown()
+        finally:
+            self._close_unowned_stores()
 
     def _run_session_lifecycle(self, setup_fn: Callable[[], None]) -> None:
         try:
             setup_fn()
         except BaseException:
-            if self.runtime is not None:
-                with contextlib.suppress(Exception):
-                    self._shutdown()
-            else:
-                self._close_unowned_stores()
+            with contextlib.suppress(Exception):
+                self.close()
             raise
         try:
             self._wait_for_shutdown()
         finally:
-            self._shutdown()
+            self.close()
 
     def _shutdown(self) -> None:
         raise NotImplementedError
