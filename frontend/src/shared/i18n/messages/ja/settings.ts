@@ -243,6 +243,55 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.bundleStart": "ダウンロード開始",
   "api.tts.bundleTitle": "TTS 統合パッケージ",
   "api.tts.bundleUnknownGpu": "不明な GPU",
+  "api.tts.title": "音声合成 (TTS)",
+  "api.tts.description":
+    "ローカル導入不要のクラウド API（PC・モバイル共通）またはローカル／セルフホスト音声エンジンを設定します。",
+  "api.tts.provider": "TTS プロバイダー",
+  "api.tts.modeOff": "オフ",
+  "api.tts.modeOffHint": "音声を生成せず、テキストのみで会話を表示します。",
+  "api.tts.modeCloud": "クラウド API",
+  "api.tts.modeCloudHint": "SiliconFlow・OpenAI・Qwen・MiniMax・Fish Audio・ElevenLabs をすぐ利用できます。",
+  "api.tts.modeLocal": "ローカル / セルフホスト",
+  "api.tts.modeLocalHint": "PC 上の GPT-SoVITS・Genie TTS・Fish Audio・Qwen3-TTS や Kaggle に接続します。",
+  "api.tts.localUnavailableOnMobile":
+    "モバイル／スタンドアロン環境ではローカル TTS を実行できません。「クラウド API」または「オフ」を選択してください。",
+  "api.tts.cloud.reusingLlmKey": "専用キーが未入力のため、設定済みの「{provider}」LLM API キーを再利用します。",
+  "api.tts.cloud.needApiKey": "下に有効な TTS API キーを入力してください。",
+  "api.tts.cloud.needApiKeyWithLlm":
+    "下の TTS API キーを入力するか、上の「{provider}」LLM 設定で API キーを設定してください。",
+  "api.tts.cloud.required": "クラウド音声合成には API キー（または対応する LLM API キー）が必要です。",
+  "api.tts.cloud.invalidBaseUrl":
+    "クラウド音声合成のベース URL は引用符を含まない有効な http(s) URL である必要があります。",
+  "api.tts.cloud.mobileReadyHint":
+    "クラウド TTS はローカルモデルのダウンロード不要で、PC・モバイルの両方で利用できます。",
+  "api.tts.cloud.advanced": "高度な音声・文分割設定",
+  "api.tts.local.advanced": "高度な推論・文分割設定",
+  "api.tts.local.bundleSummary":
+    "ローカル環境を自動構築する場合は、公式 GPT-SoVITS / Genie TTS パッケージをダウンロードできます。",
+  "api.tts.local.kaggleHint": "Kaggle モードはリモート Notebook URL を使用するため、ローカルディレクトリは不要です。",
+  "api.tts.cloud.extra.reuseLlmKey": "対応する LLM の API キーを再利用",
+  "api.tts.cloud.extra.apiKey": "TTS API キー",
+  "api.tts.cloud.extra.baseUrl": "API Base URL",
+  "api.tts.cloud.extra.model": "音声モデル",
+  "api.tts.cloud.extra.voice": "デフォルト音色",
+  "api.tts.cloud.extra.voiceDesc":
+    "既定のボイス名または ID。キャラクター別マッピングが一致する場合はそちらが優先されます。",
+  "api.tts.cloud.extra.characterVoices": "キャラクター別音色マップ",
+  "api.tts.cloud.extra.characterVoicesDesc":
+    "任意設定。JSON または「キャラ名=音色ID」行形式でキャラクターごとの音色を指定します。",
+  "api.tts.cloud.extra.groupId": "Group ID",
+  "api.tts.cloud.extra.groupIdDesc": "旧式 MiniMax API キー用の Group ID（通常は空欄のままで問題ありません）。",
+  "api.tts.cloud.extra.responseFormat": "出力音声フォーマット",
+  "api.tts.cloud.extra.enableZeroShot": "参照音声がある場合はゼロショット音色クローンを試行",
+  "api.tts.cloud.extra.enableVoiceInstruction": "感情タグを発話スタイル指示として送信",
+  "api.tts.cloud.extra.stability": "音声の安定性",
+  "api.tts.cloud.extra.stabilityDesc":
+    "ElevenLabs 音声の安定性（0.0-1.0）を制御します。高いほど落ち着いた一貫した発話になります。",
+  "api.tts.cloud.extra.similarityBoost": "声質の類似度ブースト",
+  "api.tts.cloud.extra.similarityBoostDesc":
+    "ElevenLabs の出力がターゲット話者の声質にどれだけ近づくか（0.0-1.0）を制御します。",
+  "api.tts.cloud.extra.requestTimeout": "リクエストタイムアウト",
+  "api.tts.cloud.extra.requestTimeoutDesc": "クラウド音声合成の 1 リクエストあたりの最大待機時間（秒）。",
   "api.title": "API 設定",
   "api.toast.saved": "API 設定を保存しました",
   "system.asr.computeAuto": "自動（デバイスに合わせる）",

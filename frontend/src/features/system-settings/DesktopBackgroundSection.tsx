@@ -10,7 +10,7 @@ import { getAutostart, setAutostart } from "../../shared/desktop/autostartApi";
 import { isTauriDesktop } from "../../shared/desktop/desktopApi";
 import { reminderWindow } from "../../shared/desktop/remindersApi";
 import { useI18n } from "../../shared/i18n";
-import { AsyncButton, Button, Select, Switch } from "../../shared/ui";
+import { AsyncButton, Button, FieldHelpTooltip, Select, Switch } from "../../shared/ui";
 import { closePreferenceChangedEvent } from "../../shared/desktop/windowCloseApi";
 
 export function DesktopBackgroundSection() {
@@ -160,14 +160,17 @@ function BackgroundSettings() {
           </AsyncButton>
         </div>
       </div>
-      <Switch
-        checked={autostart ?? false}
-        disabled={autostart === null || busy !== null}
-        onChange={(event) => void toggleAutostart(event.target.checked)}
-      >
-        {t("desktop.background.autostart")}
-      </Switch>
-      <p className="field-row__help">{t("desktop.background.autostartHint")}</p>
+      <div className="field-inline-help">
+        <Switch
+          aria-describedby="desktop-autostart-help"
+          checked={autostart ?? false}
+          disabled={autostart === null || busy !== null}
+          onChange={(event) => void toggleAutostart(event.target.checked)}
+        >
+          {t("desktop.background.autostart")}
+        </Switch>
+        <FieldHelpTooltip id="desktop-autostart-help" text={t("desktop.background.autostartHint")} />
+      </div>
       {autoError && (
         <div role="alert" className="field-error">
           {autoError}

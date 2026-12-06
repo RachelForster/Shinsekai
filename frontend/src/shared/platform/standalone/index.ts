@@ -54,6 +54,7 @@ import { PlatformRequestError } from "../errors";
 import { isStandaloneRuntimeActive, type RuntimeTarget } from "../runtimeTarget";
 import { sampleConfig } from "../sampleData";
 import { buildStandaloneAdapterCatalog, resolveLlmAdapter } from "./ai/adapters/registry";
+import { migrateStandaloneTtsConfig } from "./ai/adapters/tts/migration";
 import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
@@ -214,7 +215,7 @@ function defaultStandaloneApiConfig(base: ApiConfig): ApiConfig {
   return {
     ...clone(base),
     llm_provider: LLM_PROVIDER_SILICONFLOW,
-    tts_provider: "openai-speech",
+    tts_provider: "siliconflow-tts",
     llm_base_url: "https://api.siliconflow.cn/v1",
     llm_base_urls: {
       ...base.llm_base_urls,
@@ -235,12 +236,12 @@ function defaultStandaloneApiConfig(base: ApiConfig): ApiConfig {
     history_recent_messages: base.history_recent_messages || 20,
     tts_extra_configs: {
       ...base.tts_extra_configs,
-      "openai-speech": {
+      "siliconflow-tts": {
         reuse_llm_key: true,
         api_key: "",
-        base_api_url: "https://api.siliconflow.cn/v1",
+        base_url: "https://api.siliconflow.cn/v1",
         model: "FunAudioLLM/CosyVoice2-0.5B",
-        default_voice_id: "FunAudioLLM/CosyVoice2-0.5B:claire",
+        voice: "FunAudioLLM/CosyVoice2-0.5B:claire",
         enable_zero_shot: true,
         response_format: "mp3",
       },
@@ -503,7 +504,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         ]);
 
       if (savedConfig) {
-        const mergedApi: ApiConfig = {
+        const mergedApi: ApiConfig = migrateStandaloneTtsConfig({
           ...defaultStandaloneApiConfig(ctx.config.api_config),
           ...savedConfig.api_config,
           llm_api_key: { ...(savedConfig.api_config?.llm_api_key ?? {}) },
@@ -519,7 +520,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
             ...defaultStandaloneApiConfig(ctx.config.api_config).tts_extra_configs,
             ...(savedConfig.api_config?.tts_extra_configs ?? {}),
           },
-        };
+        });
         ctx.config.api_config = mergedApi;
         ctx.config.system_config = { ...ctx.config.system_config, ...savedConfig.system_config };
         setActiveFrontendLanguage(ctx.config.system_config.ui_language);

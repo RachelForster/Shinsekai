@@ -1,0 +1,224 @@
+import { useState } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { ApiConfig } from "../../../entities/config/types";
+import { TtsSetupSection } from "../../../features/api-settings/TtsSetupSection";
+import { I18nProvider } from "../../../shared/i18n";
+import { sampleConfig } from "../../../shared/platform/sampleData";
+
+function makeDraft(overrides: Partial<ApiConfig> = {}): ApiConfig {
+  return {
+    ...structuredClone(sampleConfig.api_config),
+    llm_api_key: { Deepseek: "sk-ds", 硅基流动: "sk-sf-llm" },
+    llm_model: { Deepseek: "deepseek-chat" },
+    tts_provider: "siliconflow-tts",
+    ...overrides,
+  };
+}
+
+describe("TtsSetupSection", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders three mode choices on desktop and triggers local bundle dialog only in local mode", () => {
+    const onChange = vi.fn();
+    const onOpenBundleDialog = vi.fn();
+    const draft = makeDraft({ tts_provider: "genie-tts", gpt_sovits_url: "http://127.0.0.1:9880" });
+
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={sampleConfig.adapter_catalog}
+          desktopOnlyHidden={false}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={{}}
+          extraValues={{}}
+          onAdapterExtraChange={vi.fn()}
+          onChange={onChange}
+          onOpenBundleDialog={onOpenBundleDialog}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getByRole("radio", { name: /云端 API/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /本地 \/ 自建服务/ })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: "选择整合包" }));
+    expect(onOpenBundleDialog).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("radio", { name: /关闭语音/ }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tts_provider: "none" }));
+  });
+
+  it("hides local deployment card on mobile and displays LLM key reuse + collapsed advanced cloud controls", () => {
+    const draft = makeDraft({
+      tts_provider: "siliconflow-tts",
+      tts_extra_configs: { "siliconflow-tts": { api_key: "", reuse_llm_key: true } },
+    });
+    const schema = sampleConfig.adapter_catalog?.tts.find((item) => item.value === "siliconflow-tts")?.schema ?? {};
+
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={sampleConfig.adapter_catalog}
+          desktopOnlyHidden={true}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={schema}
+          extraValues={draft.tts_extra_configs["siliconflow-tts"] ?? {}}
+          onAdapterExtraChange={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByRole("radio", { name: /本地 \/ 自建服务/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/自动复用已配置的「硅基流动」API Key/)).toBeInTheDocument();
+
+    // Primary voice/model visible right away; base_url stays inside collapsed advanced section.
+    expect(screen.getByLabelText("默认音色")).toBeInTheDocument();
+    const advancedDetails = screen.getByText("高级语音与分句设置").closest("details")!;
+    expect(advancedDetails.open).toBe(false);
+    fireEvent.click(screen.getByText("高级语音与分句设置"));
+    expect(advancedDetails.open).toBe(true);
+    expect(screen.getByLabelText("API Base URL")).toBeInTheDocument();
+  });
+
+  it("renders Fish Audio Cloud labels without parentheses and puts explanations inside tooltips", () => {
+    const draft = makeDraft({
+      tts_provider: "fish-audio-cloud",
+      tts_extra_configs: { "fish-audio-cloud": { api_key: "sk-fish", model: "s2-pro" } },
+    });
+    const schema = sampleConfig.adapter_catalog?.tts.find((item) => item.value === "fish-audio-cloud")?.schema ?? {};
+
+    const { container } = render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={sampleConfig.adapter_catalog}
+          desktopOnlyHidden={false}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={schema}
+          extraValues={draft.tts_extra_configs["fish-audio-cloud"] ?? {}}
+          onAdapterExtraChange={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByLabelText("Fish Audio 模型")).toBeInTheDocument();
+    expect(screen.getByLabelText("默认参考音色 ID")).toBeInTheDocument();
+    expect(screen.getByLabelText("按角色映射的参考音色 ID")).toBeInTheDocument();
+
+    const tooltips = Array.from(container.querySelectorAll('[role="tooltip"]')).map((node) => node.textContent ?? "");
+    expect(tooltips.some((text) => text.includes("s2-pro"))).toBe(true);
+    expect(tooltips.some((text) => text.includes("参考音频"))).toBe(true);
+    expect(tooltips.some((text) => text.includes("角色名=音色ID"))).toBe(true);
+
+    const advancedDetails = screen.getByText("高级语音与分句设置").closest("details")!;
+    fireEvent.click(screen.getByText("高级语音与分句设置"));
+    expect(advancedDetails.open).toBe(true);
+    expect(screen.getByLabelText("请求超时")).toBeInTheDocument();
+    const advancedTooltips = Array.from(advancedDetails.querySelectorAll('[role="tooltip"]')).map(
+      (node) => node.textContent ?? "",
+    );
+    expect(advancedTooltips.some((text) => text.includes("normal"))).toBe(true);
+    expect(advancedTooltips.some((text) => text.includes("超时"))).toBe(true);
+  });
+
+  it("renders local URL and work path hints as tooltips and isolates settings per local adapter", () => {
+    function Harness() {
+      const [draft, setDraft] = useState<ApiConfig>(() =>
+        makeDraft({
+          gpt_sovits_api_path: "D:/GPT-SoVITS",
+          gpt_sovits_url: "http://127.0.0.1:19880",
+          tts_provider: "gpt-sovits",
+          tts_server_urls: { "gpt-sovits": "http://127.0.0.1:19880" },
+          tts_work_paths: { "gpt-sovits": "D:/GPT-SoVITS" },
+        }),
+      );
+      return (
+        <I18nProvider language="zh_CN">
+          <TtsSetupSection
+            catalog={sampleConfig.adapter_catalog}
+            desktopOnlyHidden={false}
+            disabled={false}
+            draft={draft}
+            errors={{}}
+            extraSchema={{}}
+            extraValues={{}}
+            onAdapterExtraChange={vi.fn()}
+            onChange={setDraft}
+          />
+        </I18nProvider>
+      );
+    }
+
+    render(<Harness />);
+
+    const urlInput = screen.getByLabelText("GPT-SoVITS 服务 URL");
+    const pathInput = screen.getByLabelText("GPT-SoVITS 服务启动路径");
+    expect(urlInput).toHaveAttribute("aria-describedby", "tts-server-url-help");
+    expect(pathInput).toHaveAttribute("aria-describedby", "tts-work-path-help");
+    expect(document.getElementById("tts-server-url-help")).toHaveAttribute("role", "tooltip");
+    expect(document.getElementById("tts-work-path-help")).toHaveAttribute("role", "tooltip");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
+    fireEvent.click(screen.getByRole("option", { name: /Genie TTS/ }));
+    expect(screen.getByLabelText("Genie TTS 服务 URL")).toHaveValue("http://127.0.0.1:9880");
+    expect(screen.getByLabelText("Genie TTS 服务启动路径")).toHaveValue("");
+
+    fireEvent.change(screen.getByLabelText("Genie TTS 服务 URL"), {
+      target: { value: "http://127.0.0.1:29880" },
+    });
+    fireEvent.change(screen.getByLabelText("Genie TTS 服务启动路径"), {
+      target: { value: "D:/GenieTTS" },
+    });
+
+    // Switch to Cloud and back to Local: last selected local adapter and its settings are restored.
+    fireEvent.click(screen.getByRole("radio", { name: /云端 API/ }));
+    expect(screen.queryByLabelText("Genie TTS 服务 URL")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /本地 \/ 自建服务/ }));
+    expect(screen.getByLabelText("Genie TTS 服务 URL")).toHaveValue("http://127.0.0.1:29880");
+    expect(screen.getByLabelText("Genie TTS 服务启动路径")).toHaveValue("D:/GenieTTS");
+
+    // Switch back to GPT-SoVITS: original URL and directory are preserved intact.
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
+    fireEvent.click(screen.getByRole("option", { name: /^GPT[- ]?SoVITS/i }));
+    expect(screen.getByLabelText("GPT-SoVITS 服务 URL")).toHaveValue("http://127.0.0.1:19880");
+    expect(screen.getByLabelText("GPT-SoVITS 服务启动路径")).toHaveValue("D:/GPT-SoVITS");
+  });
+
+  it("omits local directory picker for kaggle-gpt-sovits while keeping URL input visible", () => {
+    const draft = makeDraft({
+      tts_provider: "kaggle-gpt-sovits",
+      gpt_sovits_url: "https://kaggle.example",
+    });
+
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={sampleConfig.adapter_catalog}
+          desktopOnlyHidden={false}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={{}}
+          extraValues={{}}
+          onAdapterExtraChange={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByLabelText("Kaggle Notebook 服务 URL")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Kaggle GPT-SoVITS 本地路径")).not.toBeInTheDocument();
+  });
+});

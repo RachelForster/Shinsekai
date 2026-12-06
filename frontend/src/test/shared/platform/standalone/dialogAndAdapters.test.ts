@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildStandaloneAdapterCatalog } from "../../../../shared/platform/standalone/ai/adapters/registry";
+import {
+  buildStandaloneAdapterCatalog,
+  resolveTtsAdapter,
+} from "../../../../shared/platform/standalone/ai/adapters/registry";
 import { parseStandaloneDialogOutput } from "../../../../shared/platform/standalone/ai/dialogOutputParser";
 import {
   ToyCloudCheckpointBridge,
@@ -59,14 +62,22 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
     const toyCatalog = buildStandaloneAdapterCatalog("toy");
     const mobileCatalog = buildStandaloneAdapterCatalog("mobile");
 
-    expect(toyCatalog.tts.some((item) => item.value === "openai-speech" && item.schema?.reuse_llm_key)).toBe(true);
+    expect(toyCatalog.tts.some((item) => item.value === "siliconflow-tts" && item.schema?.reuse_llm_key)).toBe(true);
+    expect(toyCatalog.tts.some((item) => item.value === "openai-tts" && item.schema?.reuse_llm_key)).toBe(true);
     expect(toyCatalog.tts.some((item) => item.value === "minimax-tts")).toBe(true);
+    expect(toyCatalog.tts.some((item) => item.value === "fish-audio-cloud")).toBe(true);
+    expect(toyCatalog.tts.some((item) => item.value === "elevenlabs-tts")).toBe(true);
     expect(toyCatalog.tts.some((item) => item.value === "qwen-tts" && item.label.includes("[网页端需支持跨域]"))).toBe(
       true,
     );
     expect(
       mobileCatalog.tts.some((item) => item.value === "qwen-tts" && !item.label.includes("[网页端需支持跨域]")),
     ).toBe(true);
+    expect(resolveTtsAdapter("openai-speech")?.id).toBe("siliconflow-tts");
+    expect(resolveTtsAdapter("openai-speech", { "openai-speech": { base_url: "https://api.openai.com/v1" } })?.id).toBe(
+      "openai-tts",
+    );
+    expect(resolveTtsAdapter("fish-audio-s2-pro")?.id).toBe("fish-audio-cloud");
   });
 
   it("detects Bilibili Toy 307044 rate-limit errors and applies exponential backoff", () => {

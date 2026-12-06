@@ -18,6 +18,7 @@ from application.chat.capabilities import (
     build_default_session_capabilities,
 )
 from config.t2i_defaults import is_cloud_t2i_provider
+from config.tts_cloud_defaults import is_managed_cloud_tts_provider
 from core.chat_history.storage import chat_history_active_path, chat_history_db_path
 
 if TYPE_CHECKING:
@@ -531,16 +532,37 @@ def _initialize_tts(
         return None, adapter_name
     with phase("tts.init"):
         try:
+            factory_kwargs = config.merged_tts_factory_kwargs(
+                adapter_name,
+                {
+                    "gpt_sovits_work_path": gsv_api_path,
+                    "tts_server_url": gsv_url,
+                },
+            )
+            if is_managed_cloud_tts_provider(adapter_name) and not str(
+                factory_kwargs.get("api_key") or ""
+            ).strip():
+                init_service.report(
+                    phase="tts.init",
+                    message=(
+                        "Cloud voice synthesis requires an API key "
+                        "(or a matching configured LLM API key)."
+                    ),
+                    message_key="error.tts_cloud_api_key_required",
+                    log="Cloud TTS initialization skipped: API key is not configured.",
+                )
+                logger.warning(
+                    "Cloud TTS initialization skipped: missing API key",
+                    extra={
+                        "event": "tts.init.missing_api_key",
+                        "provider": adapter_name,
+                    },
+                )
+                return None, adapter_name
             adapter = runtime.TTSAdapterFactory.create_adapter(
                 adapter_name=adapter_name,
                 wait_until_ready=True,
-                **config.merged_tts_factory_kwargs(
-                    adapter_name,
-                    {
-                        "gpt_sovits_work_path": gsv_api_path,
-                        "tts_server_url": gsv_url,
-                    },
-                ),
+                **factory_kwargs,
             )
             manager = runtime.TTSManager(tts_server_url=gsv_url)
             manager.set_tts_adapter(adapter=adapter)
@@ -553,6 +575,7 @@ def _initialize_tts(
             init_service.report(
                 phase="tts.init",
                 message="Voice service is unavailable; continuing with text chat.",
+                message_key="error.tts_init_unavailable",
                 log="Voice service initialization failed and was skipped.",
             )
             logger.exception(

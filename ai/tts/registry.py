@@ -11,7 +11,9 @@ from sdk.desktop_only import is_mobile
 
 _DESKTOP_ONLY_TTS_ADAPTER_MODULES = frozenset(
     {
+        "fish_audio_gguf",
         "fish_audio_llama",
+        "fish_audio_local",
         "fish_audio_protocol",
         "fish_audio_s2_pro",
         "genie_tts",
@@ -102,6 +104,34 @@ def list_tts_adapters(
     return target.entries()
 
 
+def resolve_tts_adapter_name(
+    adapter_name: str,
+    *,
+    kwargs: Mapping[str, Any] | None = None,
+    registry: AdapterRegistry[TTSAdapter] | None = None,
+) -> str:
+    """Resolve legacy or alias TTS provider names to a registered slug when possible."""
+    target = registry if registry is not None else _DEFAULT_REGISTRY
+    resolved_name = adapter_name
+    normalized = _normalize_tts_key(adapter_name)
+    if normalized not in target:
+        from config.tts_provider_config import (
+            normalize_tts_provider,
+            resolve_legacy_fish_audio_provider,
+            resolve_legacy_openai_speech_provider,
+        )
+
+        if normalized == "fish-audio-s2-pro":
+            resolved_name = resolve_legacy_fish_audio_provider(kwargs)
+        elif normalized == "openai-speech":
+            resolved_name = resolve_legacy_openai_speech_provider(kwargs)
+        else:
+            mapped = normalize_tts_provider(normalized)
+            if mapped in target:
+                resolved_name = mapped
+    return resolved_name
+
+
 def create_tts_adapter(
     adapter_name: str,
     *,
@@ -111,7 +141,9 @@ def create_tts_adapter(
 ) -> TTSAdapter:
     """Construct a ``TTSAdapter`` and optionally wait until its server is ready."""
     target = registry if registry is not None else _DEFAULT_REGISTRY
-    adapter = target.create(adapter_name, **kwargs)
+    resolved_name = resolve_tts_adapter_name(adapter_name, kwargs=kwargs, registry=target)
+
+    adapter = target.create(resolved_name, **kwargs)
     if wait_until_ready:
         try:
             adapter.wait_until_ready()

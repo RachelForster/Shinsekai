@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
-import { CircleHelp } from "lucide-react";
 
 import { useI18n } from "../i18n";
 import {
@@ -15,6 +14,7 @@ import {
   type FormGroupSchema,
 } from "../form-schema";
 import { normalizeThemeColor } from "../theme/appTheme";
+import { FieldHelpTooltip } from "./FieldHelpTooltip";
 import { ColorInput, FilePicker, NumberInput, Select, TextArea, TextInput } from "./FormControls";
 import { Switch } from "./Switch";
 
@@ -221,16 +221,7 @@ export function SchemaFieldGrid<T extends object>({
                 <label className="field-row__label-text" htmlFor={fieldId}>
                   {fieldLabel}
                 </label>
-                {fieldDescription ? (
-                  <span className="field-row__tooltip">
-                    <span aria-describedby={descriptionId} className="field-row__tooltip-trigger" tabIndex={0}>
-                      <CircleHelp aria-hidden className="field-row__tooltip-icon" />
-                    </span>
-                    <span className="field-row__tooltip-bubble" id={descriptionId} role="tooltip">
-                      {fieldDescription}
-                    </span>
-                  </span>
-                ) : null}
+                <FieldHelpTooltip id={descriptionId} text={fieldDescription} />
               </span>
               <span className="field-row__control">
                 {renderField(field, fieldLabel, describedBy)}

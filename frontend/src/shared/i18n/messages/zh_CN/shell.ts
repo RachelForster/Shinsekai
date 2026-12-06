@@ -269,6 +269,22 @@ export const shellZhCNMessages = {
   "nav.subnav.systemSettings": "系统设置",
   "nav.subnav.chatThemes": "对话主题",
   "nav.subnav.logs": "运行日志",
+  "domain.ttsProvider.openai-tts": "OpenAI Speech (兼容接口)",
+  "domain.ttsProvider.siliconflow-tts": "硅基流动语音 (CosyVoice2 / MOSS-TTSD)",
+  "domain.ttsProvider.qwen-tts": "通义千问 Qwen TTS (百炼 DashScope)",
+  "domain.ttsProvider.minimax-tts": "MiniMax 云端语音 (T2A v2)",
+  "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
+  "domain.ttsProvider.elevenlabs-tts": "ElevenLabs",
+  "domain.ttsProvider.cosyvoice": "CosyVoice (兼容旧版)",
+  "domain.ttsProvider.qwen3-tts-gguf": "Qwen3-TTS (本机 llama.cpp GGUF)",
+  "domain.ttsProvider.genie-tts": "Genie TTS",
+  "domain.ttsProvider.gpt-sovits": "GPT-SoVITS",
+  "domain.ttsProvider.fish-audio-gguf": "Fish Audio S2 Pro (本机 GGUF)",
+  "domain.ttsProvider.fish-audio-local": "Fish Audio S2 Pro (本机服务)",
+  "domain.ttsProvider.index-tts": "IndexTTS",
+  "domain.ttsProvider.kaggle-gpt-sovits": "Kaggle GPT-SoVITS (远程服务)",
+  "domain.ttsProvider.gpt-sovits-api": "GPT-SoVITS API",
+  "domain.ttsProvider.browser-speech": "浏览器系统朗读 (免 Key)",
 } satisfies Record<string, string>;
 
 export type ShellMessageKey = keyof typeof shellZhCNMessages;

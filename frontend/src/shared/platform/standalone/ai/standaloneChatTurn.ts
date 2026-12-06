@@ -18,6 +18,7 @@ import { getVfsBlobAsync, resolveVfsUrl } from "../storage/vfsBlobRegistry";
 import { autoCompactIfNeeded, getCompactionLimits, trimMessagesToBudget } from "./compactManager";
 import { resolveLlmAdapter, resolveTtsAdapter } from "./adapters/registry";
 import { stopBrowserSpeechSynthesis } from "./adapters/tts/browserSpeechAdapter";
+import { migrateStandaloneTtsConfig } from "./adapters/tts/migration";
 import { getLlmProviderPreset } from "./adapters/llm/presets";
 import { parseStandaloneDialogOutput } from "./dialogOutputParser";
 import { buildStandaloneDialogSystemPrompt } from "./dialogPromptBuilder";
@@ -409,8 +410,9 @@ export class StandaloneChatTurnDriver {
     signal: AbortSignal,
     configuredVoiceLanguage?: string,
   ): Promise<string | null> {
-    const ttsProvider = (apiConfig.tts_provider || "none").trim();
-    const adapter = resolveTtsAdapter(ttsProvider);
+    const normalizedApiConfig = migrateStandaloneTtsConfig(apiConfig);
+    const ttsProvider = (normalizedApiConfig.tts_provider || "none").trim();
+    const adapter = resolveTtsAdapter(ttsProvider, normalizedApiConfig.tts_extra_configs);
     if (!adapter || !speech.trim()) {
       return null;
     }
@@ -437,15 +439,17 @@ export class StandaloneChatTurnDriver {
           characterName:
             character?.name ?? translateRuntimeMessage("plat.preview.char.defaultName", undefined, uiLanguage),
           voiceLanguage,
-          speed: character?.speech_speed ?? apiConfig.tts_speed ?? 1.0,
+          speed: character?.speech_speed ?? normalizedApiConfig.tts_speed ?? 1.0,
           volume: character?.speech_volume ?? 1.0,
           referAudioBlob,
           referAudioText: character?.prompt_text,
           referAudioLang: character?.prompt_lang,
-          apiConfig,
+          apiConfig: normalizedApiConfig,
           signal,
         },
-        (apiConfig.tts_extra_configs?.[ttsProvider] ?? {}) as Record<string, unknown>,
+        (normalizedApiConfig.tts_extra_configs?.[adapter.id] ??
+          normalizedApiConfig.tts_extra_configs?.[ttsProvider] ??
+          {}) as Record<string, unknown>,
         this.ctx.httpClient,
       );
 
