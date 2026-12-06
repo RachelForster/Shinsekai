@@ -336,42 +336,43 @@ class ChatCommandDispatcher:
         renderer_id = str(payload.get("rendererId") or "").strip()
         playback_state = str(payload.get("state") or "").strip()
         error = str(payload.get("error") or "")
-        if (
-            not playback_id
-            or not renderer_id
-            or playback_state
-            not in {
-                "started",
-                "finished",
-                "interrupted",
-                "failed",
-            }
-        ):
+        if not playback_id or not renderer_id or playback_state not in {
+            "started", "finished", "interrupted", "failed",
+        }:
             raise ValueError("Audio playback signal is invalid.")
         if self.bindings.ui.handle_playback_signal is None:
             raise RuntimeError("Audio playback controller is unavailable.")
-        self.bindings.ui.handle_playback_signal(
-            playback_id,
-            playback_state,
-            error,
-            renderer_id,
-        )
+        self.bindings.ui.handle_playback_signal(playback_id, playback_state, error, renderer_id)
 
     def _skip_speech(self, _payload: object) -> None:
         if self.bindings.ui.skip_speech is not None:
             self.bindings.ui.skip_speech()
 
-    def _pause_asr(self, _payload: object) -> None:
+    @staticmethod
+    def _asr_start_kwargs(payload: object) -> dict[str, str]:
+        if isinstance(payload, Mapping) and str(
+            payload.get("audioSource") or ""
+        ).strip().lower() in {"client", "external"}:
+            return {
+                "audio_source": "external",
+                "owner_renderer_id": str(payload.get("rendererId") or "").strip(),
+            }
+        return {}
+
+    def _pause_asr(self, payload: object) -> None:
+        if isinstance(payload, Mapping) and payload.get("reason") == "client_disconnected":
+            self.runtime_asr.user_pause(expected_owner=str(payload.get("rendererId") or "").strip())
+            return
         self.runtime_asr.user_pause()
 
-    def _resume_asr(self, _payload: object) -> None:
-        self.runtime_asr.user_resume()
+    def _resume_asr(self, payload: object) -> None:
+        self.runtime_asr.user_resume(**self._asr_start_kwargs(payload))
 
-    def _begin_asr_hold(self, _payload: object) -> None:
+    def _begin_asr_hold(self, payload: object) -> None:
         self._ensure_free_text_allowed()
         if not self.bindings.can_submit_text():
             raise ValueError("当前无法开始语音输入。")
-        self.runtime_asr.begin_hold()
+        self.runtime_asr.begin_hold(**self._asr_start_kwargs(payload))
 
     def _finish_asr_hold(self, _payload: object) -> None:
         self.runtime_asr.finish_hold()

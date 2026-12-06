@@ -17,6 +17,20 @@ from core.media.chat_attachments import (
 )
 from core.story import SelectChoice
 from sdk.host.path_utils import reject_control_chars
+from application.chat.host.media_asr_commands import (  # noqa: F401
+    advance,
+    audio_playback,
+    begin_asr_hold,
+    dismiss_cg,
+    dismiss_plugin_page,
+    forward_current,
+    pause_asr,
+    reroll,
+    resume_asr,
+    skip_speech,
+    voice_archive_command,
+    voice_language,
+)
 from application.chat.host.ports import HistoryPort, StorySelectionPort
 
 
@@ -201,54 +215,6 @@ class HistoryCommands:
         )
 
 
-def dismiss_plugin_page(ctx: CommandContext) -> dict[str, Any]:
-    state = ctx.state
-    body = ctx.body
-    session_id = ctx.session_id
-    chat_stream = ctx.chat_stream
-    payload = body.get("payload")
-    if not isinstance(payload, dict):
-        raise ValueError("Plugin page dismissal must be an object.")
-    plugin_id = reject_control_chars(
-        str(payload.get("pluginId") or "").strip(), field="pluginId"
-    )
-    presentation_id = reject_control_chars(
-        str(payload.get("presentationId") or "").strip(), field="presentationId"
-    )
-    if not plugin_id or not presentation_id:
-        raise ValueError("Plugin page dismissal requires pluginId and presentationId.")
-    if len(plugin_id) > 128 or len(presentation_id) > 128:
-        raise ValueError("Plugin page dismissal identifiers are too long.")
-    body["payload"] = {"pluginId": plugin_id, "presentationId": presentation_id}
-    if not session_id or chat_stream is None:
-        raise RuntimeError("当前聊天会话未连接到实时流。")
-    if not chat_stream.publish_event(
-        session_id,
-        {
-            "type": "plugin.page.dismiss",
-            "pluginId": plugin_id,
-            "presentationId": presentation_id,
-        },
-    ):
-        raise RuntimeError("无法关闭插件页面展示。")
-    return ctx.snapshot(state, ctx.current_status())
-
-
-def dismiss_cg(ctx: CommandContext) -> dict[str, Any]:
-    state = ctx.state
-    session_id = ctx.session_id
-    chat_stream = ctx.chat_stream
-    if session_id and chat_stream is not None:
-        if chat_stream.publish_event(
-            session_id,
-            {
-                "type": "cg.hide",
-            },
-        ):
-            return ctx.snapshot(state, ctx.current_status())
-    return ctx.snapshot(state, ctx.current_status(), extra={"cgPath": ""})
-
-
 class TurnOptionsCommands:
     def __init__(self, turn_options: Callable[[Any], dict]) -> None:
         self.turn_options = turn_options
@@ -420,79 +386,6 @@ class SelectionCommands:
             "kind": "tool-confirmation",
         }
         return ctx.forward(ctx.current_status())
-
-
-def forward_current(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward(ctx.current_status())
-
-
-def voice_archive_command(ctx: CommandContext) -> dict[str, Any]:
-    payload = ctx.body.get("payload")
-    if ctx.command == "set-voice-archive":
-        if not isinstance(payload, bool):
-            raise ValueError("语音存档设置无效")
-    elif not isinstance(payload, str):
-        raise ValueError("语音记录无效")
-    return ctx.forward(ctx.current_status())
-
-
-def audio_playback(ctx: CommandContext) -> dict[str, Any]:
-    body = ctx.body
-    payload = body.get("payload")
-    if not isinstance(payload, dict):
-        raise ValueError("Audio playback signal must be an object.")
-    playback_id = reject_control_chars(
-        str(payload.get("playbackId") or "").strip(), field="playbackId"
-    )
-    renderer_id = reject_control_chars(
-        str(payload.get("rendererId") or "").strip(), field="rendererId"
-    )
-    playback_state = str(payload.get("state") or "").strip()
-    if (
-        not playback_id
-        or not renderer_id
-        or playback_state not in {"started", "finished", "interrupted", "failed"}
-    ):
-        raise ValueError("Audio playback signal is invalid.")
-    body["payload"] = {
-        "playbackId": playback_id,
-        "rendererId": renderer_id[:128],
-        "state": playback_state,
-        "error": str(payload.get("error") or "")[:500],
-    }
-    return ctx.forward(ctx.current_status())
-
-
-def skip_speech(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("idle", "已跳过当前语音。")
-
-
-def advance(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("idle")
-
-
-def voice_language(ctx: CommandContext) -> dict[str, Any]:
-    body = ctx.body
-    voice_language = str(body.get("payload") or "").strip().lower()
-    if not voice_language:
-        raise ValueError("语音语言不能为空。")
-    return ctx.forward(
-        "idle",
-        session_patch={"voiceLanguage": voice_language},
-        snapshot_patch={"voiceLanguage": voice_language},
-    )
-
-
-def pause_asr(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("paused", "语音识别已暂停。")
-
-
-def resume_asr(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("listening", "语音识别已恢复。")
-
-
-def reroll(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("generating", "正在请求重新生成。")
 
 
 class HistoryRevertCommand:
