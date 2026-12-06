@@ -7,7 +7,7 @@ import shutil
 from typing import Any
 from urllib.parse import urlparse
 
-from config.provider_specs import (
+from config.specs import (
     BUILTIN_TTS_SERVER_URLS as _BUILTIN_TTS_SERVER_URLS,
     DEFAULT_TTS_SERVER_URL,
     FISH_AUDIO_GGUF_DEFAULT_URL,

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from config.llm_defaults import llm_provider_requires_api_key
-from config.provider_specs import (
+from config.specs import (
     LLM_PROVIDER_SPECS,
     T2I_PROVIDER_SPECS,
     TTS_NONE_ALIASES,
@@ -19,7 +19,7 @@ from config.provider_specs import (
     get_vision_provider_spec,
     normalize_tts_provider_slug,
 )
-from config.sync_provider_specs import (
+from config.specs.sync import (
     FRONTEND_SPECS_PATH,
     build_frontend_provider_specs_payload,
     sync_provider_specs,

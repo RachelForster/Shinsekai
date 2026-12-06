@@ -10,7 +10,7 @@ from ai.llm.claude_url import (
 )
 from application.runtime.state import _jsonify
 from config.llm_defaults import LLM_BASE_URLS
-from config.provider_specs import T2I_PROVIDER_SPECS, TTS_PROVIDER_SPECS
+from config.specs import T2I_PROVIDER_SPECS, TTS_PROVIDER_SPECS
 
 _TTS_LABEL_PREFS: tuple[tuple[str, str], ...] = tuple(
     (spec.id, spec.catalog_label)

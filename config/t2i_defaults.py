@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from config.provider_specs import T2I_PROVIDER_SPECS
+from config.specs import T2I_PROVIDER_SPECS
 
 _CLOUD_T2I_SPECS = tuple(spec for spec in T2I_PROVIDER_SPECS if spec.kind == "cloud")
 

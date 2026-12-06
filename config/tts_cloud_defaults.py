@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from config.provider_specs import TTS_PROVIDER_SPECS, get_tts_provider_spec
+from config.specs import TTS_PROVIDER_SPECS, get_tts_provider_spec
 from config.tts_provider_config import (
     is_loopback_tts_url,
     normalize_tts_provider,

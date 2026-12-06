@@ -260,3 +260,68 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         in_select_options=False,
     ),
 )
+
+BUILTIN_TTS_SERVER_URLS: frozenset[str] = frozenset(
+    {
+        HTTPS_DEFAULT_TTS_SERVER_URL,
+        *(spec.default_server_url for spec in TTS_PROVIDER_SPECS if spec.default_server_url),
+    }
+)
+
+
+def _build_tts_aliases() -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    for spec in TTS_PROVIDER_SPECS:
+        for token in (spec.id, *spec.aliases):
+            normalized = token.strip().lower()
+            existing = aliases.get(normalized)
+            if existing is not None and existing != spec.id:
+                raise ValueError(f"Conflicting TTS alias {normalized!r}: {existing!r} vs {spec.id!r}")
+            aliases[normalized] = spec.id
+    return aliases
+
+
+TTS_PROVIDER_ALIASES: dict[str, str] = _build_tts_aliases()
+_TTS_NONE_SET = frozenset(TTS_NONE_ALIASES)
+_TTS_BY_ID = {spec.id: spec for spec in TTS_PROVIDER_SPECS}
+
+
+def normalize_tts_provider_slug(value: str | None, *, default_if_empty: str = "none") -> str:
+    low = str(value or "").strip().lower()
+    if not low:
+        return default_if_empty
+    if low in _TTS_NONE_SET:
+        return "none"
+    return TTS_PROVIDER_ALIASES.get(low, low)
+
+
+def get_tts_provider_spec(provider: str | None) -> TtsProviderSpec | None:
+    slug = normalize_tts_provider_slug(provider, default_if_empty="")
+    if not slug or slug == "none":
+        return None
+    return _TTS_BY_ID.get(slug)
+
+
+def tts_provider_supports_work_path(provider: str | None) -> bool:
+    spec = get_tts_provider_spec(provider)
+    return bool(spec is not None and spec.supports_work_path)
+
+
+__all__ = [
+    "BUILTIN_TTS_SERVER_URLS",
+    "DEFAULT_TTS_SERVER_URL",
+    "FISH_AUDIO_GGUF_DEFAULT_URL",
+    "FISH_AUDIO_LOCAL_DEFAULT_URL",
+    "HTTPS_DEFAULT_TTS_SERVER_URL",
+    "LEGACY_DEFAULT_TTS_SERVER_URL",
+    "QWEN3_TTS_GGUF_DEFAULT_URL",
+    "TTS_NONE_ALIASES",
+    "TTS_PROVIDER_ALIASES",
+    "TTS_PROVIDER_SPECS",
+    "TtsProviderSpec",
+    "TtsTransportKind",
+    "TtsWorkPathMode",
+    "get_tts_provider_spec",
+    "normalize_tts_provider_slug",
+    "tts_provider_supports_work_path",
+]

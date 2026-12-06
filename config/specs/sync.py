@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from config.provider_specs import (
+from config.specs import (
     BUILTIN_TTS_SERVER_URLS,
     LLM_PROVIDER_SPECS,
     T2I_PROVIDER_SPECS,
@@ -18,7 +18,7 @@ from config.provider_specs import (
     VISION_PROVIDER_SPECS,
 )
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_SPECS_PATH = (
     REPO_ROOT
     / "frontend"
@@ -121,14 +121,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Exit non-zero if generatedProviderSpecs.json is out of sync with config/provider_specs.py.",
+        help="Exit non-zero if generatedProviderSpecs.json is out of sync with config/specs.",
     )
     args = parser.parse_args(argv)
     ok = sync_provider_specs(check=args.check)
     if not ok:
         raise SystemExit(
-            f"{FRONTEND_SPECS_PATH} is out of sync with config/provider_specs.py; "
-            "run: python -m config.sync_provider_specs"
+            f"{FRONTEND_SPECS_PATH} is out of sync with config/specs; "
+            "run: python -m config.specs.sync"
         )
     return 0
 

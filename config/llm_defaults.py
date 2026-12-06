@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
-from config.provider_specs import LLM_PROVIDER_SPECS, get_llm_provider_spec
+from config.specs import LLM_PROVIDER_SPECS, get_llm_provider_spec
 from sdk.adapters.storage import ReadableDocument
 
 # Map built-in LLM providers to their default base URLs and suggested models.
