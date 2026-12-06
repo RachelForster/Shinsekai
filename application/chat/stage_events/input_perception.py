@@ -32,6 +32,14 @@ def _fold_asr_state(next_snapshot: SnapshotDict, event: EventDict) -> None:
     next_snapshot["asrEnabled"] = enabled
     next_snapshot["asrLoading"] = bool(event.get("loading")) and enabled
     next_snapshot["asrRunning"] = running and enabled
+    if enabled and str(event.get("audioSource") or "").strip() == "client":
+        next_snapshot["asrAudioSource"] = "client"
+        next_snapshot["asrOwnerRendererId"] = str(
+            event.get("ownerRendererId") or ""
+        ).strip()
+    else:
+        next_snapshot.pop("asrAudioSource", None)
+        next_snapshot.pop("asrOwnerRendererId", None)
     current_status = str(next_snapshot.get("status") or "idle")
     if running:
         next_snapshot["status"] = "listening"

@@ -454,3 +454,32 @@ def test_submit_option_runs_user_input_interceptors_and_skips_submit_text(
     assert intercepted == [("开始", [])]
     runtime.runtime_asr.pause_for_turn.assert_called_once_with()
     assert runtime.submitted == []
+
+
+def test_dispatches_client_audio_source_and_disconnect_pause_commands(command_runtime) -> None:
+    runtime = command_runtime
+    runtime.runtime_asr.begin_hold = Mock()
+
+    assert _execute(
+        runtime,
+        "resume-asr",
+        {"audioSource": "client", "rendererId": "renderer-mobile"},
+    ).ok
+    assert _execute(
+        runtime,
+        "begin-asr-hold",
+        {"audioSource": "client", "rendererId": "renderer-mobile"},
+    ).ok
+    assert _execute(
+        runtime,
+        "pause-asr",
+        {"reason": "client_disconnected", "rendererId": "renderer-mobile"},
+    ).ok
+
+    runtime.runtime_asr.user_resume.assert_called_once_with(
+        audio_source="external", owner_renderer_id="renderer-mobile"
+    )
+    runtime.runtime_asr.begin_hold.assert_called_once_with(
+        audio_source="external", owner_renderer_id="renderer-mobile"
+    )
+    runtime.runtime_asr.user_pause.assert_called_once_with(expected_owner="renderer-mobile")

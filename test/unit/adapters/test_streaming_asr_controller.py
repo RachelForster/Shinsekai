@@ -648,3 +648,246 @@ def test_user_can_cancel_and_restart_lazy_adapter_loading() -> None:
     controller.user_resume()
     _wait_until(lambda: "start" in adapters[0].calls)
     controller.close()
+
+
+class _StreamASRAdapter(_FakeASRAdapter):
+    def __init__(self, callback, *, language: str = "en") -> None:
+        super().__init__(callback, language=language)
+        self.fed_chunks: list[bytes] = []
+
+    def accepts_audio_stream(self) -> bool:
+        return True
+
+    def feed_audio(self, pcm_int16_16k: bytes) -> None:
+        self.fed_chunks.append(pcm_int16_16k)
+
+
+class _FakeLocalMic:
+    def __init__(self, on_chunk, on_error) -> None:
+        self.on_chunk = on_chunk
+        self.on_error = on_error
+        self.calls: list[str] = []
+        self.is_running = False
+        self.paused = False
+
+    def start(self) -> None:
+        self.is_running = True
+        self.paused = False
+        self.calls.append("start")
+
+    def pause(self) -> None:
+        self.paused = True
+        self.calls.append("pause")
+
+    def resume(self) -> None:
+        self.paused = False
+        self.calls.append("resume")
+
+    def stop(self) -> None:
+        self.is_running = False
+        self.calls.append("stop")
+
+
+def test_stream_adapter_routes_client_and_local_mic_sources_transparently() -> None:
+    adapters: list[_StreamASRAdapter] = []
+    mics: list[_FakeLocalMic] = []
+    events: list[dict] = []
+
+    def factory(callback):
+        adapter = _StreamASRAdapter(callback)
+        adapters.append(adapter)
+        return adapter
+
+    def mic_factory(on_chunk, on_error):
+        mic = _FakeLocalMic(on_chunk, on_error)
+        mics.append(mic)
+        return mic
+
+    controller = StreamingASRController(
+        adapter_factory=factory,
+        emit_event=events.append,
+        submit_final=lambda _text: True,
+        local_mic_factory=mic_factory,
+        resume_delay_seconds=0.01,
+    )
+    try:
+        # External client mode never opens the host local mic.
+        controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
+        _wait_until(lambda: controller._active)
+        adapter = adapters[0]
+        assert mics == []
+        assert events[-1] == {
+            "type": "asr.state",
+            "enabled": True,
+            "loading": False,
+            "running": True,
+            "audioSource": "client",
+            "ownerRendererId": "renderer-mobile",
+        }
+
+        controller.feed_audio(b"\x01\x02\x03\x04")
+        assert adapter.fed_chunks == [b"\x01\x02\x03\x04"]
+
+        # Mismatched owner disconnect must not stop active streaming.
+        controller.user_pause(expected_owner="renderer-other")
+        assert controller.enabled is True
+
+        # Switching to local mode starts host LocalMicAudioInput and feeds the same adapter.
+        controller.user_resume(audio_source="local")
+        _wait_until(lambda: adapter.calls == ["start", "stop", "start"] and len(mics) == 1)
+        mic = mics[0]
+        assert mic.calls == ["start"]
+        assert events[-1] == {
+            "type": "asr.state",
+            "enabled": True,
+            "loading": False,
+            "running": True,
+        }
+
+        mic.on_chunk(b"\x07\x08")
+        controller.feed_audio(b"\x05\x06")  # Ignored while active source is local.
+        assert adapter.fed_chunks == [b"\x01\x02\x03\x04", b"\x07\x08"]
+
+        # Turn pause/reply resume pauses and resumes host mic along with adapter.
+        assert controller.pause_for_turn() is True
+        assert mic.calls == ["start", "pause"]
+        controller.reply_finished()
+        _wait_until(lambda: mic.calls == ["start", "pause", "resume"])
+
+        # Switching back to external stops the host local mic cleanly.
+        controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
+        _wait_until(
+            lambda: adapter.calls == ["start", "stop", "start", "pause", "resume", "stop", "start"]
+        )
+        assert mic.calls[-1] == "stop"
+        controller.user_pause(expected_owner="renderer-mobile")
+        assert controller.enabled is False
+        assert adapter.calls[-1] == "stop"
+
+        # Hold-to-talk in local mode stops host mic before finishing adapter hold.
+        controller.begin_hold(audio_source="local")
+        _wait_until(lambda: controller._active and len(mics) == 2)
+        hold_mic = mics[1]
+        assert hold_mic.calls == ["start"]
+        controller.finish_hold()
+        assert hold_mic.calls == ["start", "stop"]
+    finally:
+        controller.close()
+
+
+def test_local_mic_error_reports_and_pauses_controller() -> None:
+    mics: list[_FakeLocalMic] = []
+    errors: list[tuple[str, str]] = []
+
+    controller = StreamingASRController(
+        adapter_factory=lambda callback: _StreamASRAdapter(callback),
+        emit_event=lambda _e: None,
+        submit_final=lambda _text: True,
+        on_error=lambda operation, exc: errors.append((operation, str(exc))),
+        local_mic_factory=lambda on_chunk, on_error: mics.append(
+            _FakeLocalMic(on_chunk, on_error)
+        )
+        or mics[-1],
+    )
+    try:
+        controller.user_resume(audio_source="local")
+        _wait_until(lambda: controller._active and len(mics) == 1)
+        mics[0].on_error(RuntimeError("mic unplugged"))
+        _wait_until(lambda: not controller.enabled)
+        assert errors == [("capture", "mic unplugged")]
+        assert mics[0].calls[-1] == "stop"
+    finally:
+        controller.close()
+
+
+def test_external_audio_rejects_legacy_adapter_without_stream_support() -> None:
+    events: list[dict] = []
+    errors: list[tuple[str, str]] = []
+    controller = StreamingASRController(
+        adapter_factory=lambda callback: _FakeASRAdapter(callback),
+        emit_event=events.append,
+        submit_final=lambda _text: True,
+        on_error=lambda operation, exc: errors.append((operation, str(exc))),
+    )
+    try:
+        controller.user_resume(audio_source="external", owner_renderer_id="renderer-mobile")
+        _wait_until(lambda: bool(errors))
+        assert errors[0][0] == "start"
+        assert "does not support client microphone streaming" in errors[0][1]
+        assert controller.enabled is False
+        assert events[-1] == {
+            "type": "asr.state",
+            "enabled": False,
+            "loading": False,
+            "running": False,
+        }
+    finally:
+        controller.close()
+
+
+def test_sync_pcm_adapter_runs_on_single_decode_worker_and_turn_pause_does_not_deadlock() -> None:
+    import threading
+    from sdk.adapters.asr import SyncPcmASRAdapter
+
+    class _SyncRecordingAdapter(SyncPcmASRAdapter):
+        def __init__(self, language: str, callback) -> None:
+            super().__init__(language, callback)
+            self.thread_ids: list[int] = []
+            self.decoded: list[bytes] = []
+
+        def keep_warm_on_hold(self) -> bool:
+            return True
+
+        def open_stream(self) -> None:
+            self.thread_ids.append(threading.get_ident())
+
+        def decode_pcm(self, pcm_int16_16k: bytes) -> None:
+            self.thread_ids.append(threading.get_ident())
+            self.decoded.append(pcm_int16_16k)
+            if pcm_int16_16k == b"\xee\xee":
+                self.callback("turn final", False)
+
+        def flush_stream(self, *, emit: bool = True) -> None:
+            self.thread_ids.append(threading.get_ident())
+            if emit and self.decoded:
+                self.callback("hold final", False)
+
+        def reset_stream(self) -> None:
+            self.thread_ids.append(threading.get_ident())
+
+        def close_stream(self) -> None:
+            self.thread_ids.append(threading.get_ident())
+
+    adapters: list[_SyncRecordingAdapter] = []
+    submitted: list[str] = []
+    events: list[dict] = []
+    controller = StreamingASRController(
+        adapter_factory=lambda cb: adapters.append(_SyncRecordingAdapter("en", cb)) or adapters[-1],
+        emit_event=events.append,
+        submit_final=lambda text: submitted.append(text) or True,
+    )
+    caller_tid = threading.get_ident()
+    try:
+        controller.user_resume(audio_source="external", owner_renderer_id="r-1")
+        _wait_until(lambda: controller._active)
+        assert controller._decode_worker is not None
+
+        # Chunk triggering callback("turn final", False) invokes re-entrant turn pause on worker thread.
+        controller.feed_audio(b"\xee\xee")
+        _wait_until(lambda: submitted == ["turn final"] and not controller._active)
+        controller.user_pause()
+
+        # Hold-to-talk drains queued chunks before flush_stream(emit=True) and submitting.
+        controller.begin_hold(audio_source="external", owner_renderer_id="r-1")
+        _wait_until(lambda: controller._active)
+        controller.feed_audio(b"\x01\x02")
+        controller.feed_audio(b"\x03\x04")
+        controller.finish_hold()
+        assert submitted == ["turn final", "hold final"]
+        assert adapters[0].decoded == [b"\xee\xee", b"\x01\x02", b"\x03\x04"]
+        assert len(set(adapters[0].thread_ids)) == 1
+        assert adapters[0].thread_ids[0] != caller_tid
+    finally:
+        controller.close()
+
+    assert controller._decode_worker is None
