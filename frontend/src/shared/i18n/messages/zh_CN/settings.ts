@@ -355,6 +355,7 @@ export const settingsZhCNMessages = {
   "system.runtime.noCandidates": "未找到安装目录 runtime 运行环境。",
   "system.runtime.repairCoreDeps": "修复核心依赖",
   "system.runtime.title": "桌面运行环境",
+  "system.action.downloadAndroid": "下载安卓版",
   "system.title": "程序设置",
   "system.toast.saved": "系统设置已保存",
   "api.nav.llm": "LLM",

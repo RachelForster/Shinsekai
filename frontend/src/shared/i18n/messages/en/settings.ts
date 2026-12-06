@@ -387,6 +387,7 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "system.runtime.noCandidates": "The install-directory runtime was not found.",
   "system.runtime.repairCoreDeps": "Repair core dependencies",
   "system.runtime.title": "Desktop runtime",
+  "system.action.downloadAndroid": "Download Android",
   "system.title": "System",
   "system.toast.saved": "System settings saved",
   "api.nav.llm": "LLM",
