@@ -8,6 +8,7 @@ import { charactersQueryKey, listCharacters } from "../../entities/character/rep
 import { configQueryKey, getAppConfig, saveSystemConfig } from "../../entities/config/repository";
 import { listPlugins, pluginsQueryKey } from "../../entities/plugin/repository";
 import { useOptionalAppState } from "../../shared/app-state/AppState";
+import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { formatCharacterDisplayName, useI18n } from "../../shared/i18n";
 import { AlertDialog, Button, GuidedFlow, Select, useToast } from "../../shared/ui";
 import { normalizeUiLanguage, type UiLanguage } from "../api-settings/apiSettingsUtils";
@@ -182,9 +183,11 @@ export function OnboardingPage() {
           onChange={(event) => languageMutation.mutate(normalizeUiLanguage(event.target.value))}
           value={currentLanguage}
         >
-          <option value="zh_CN">{t("api.language.zh")}</option>
-          <option value="en">{t("api.language.en")}</option>
-          <option value="ja">{t("api.language.ja")}</option>
+          {UI_LANGUAGE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </Select>
       </div>
       <Button

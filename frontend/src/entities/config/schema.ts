@@ -1,5 +1,6 @@
 import type { ApiConfig, SystemConfig } from "./types";
 import type { FormFieldSchema, FormGroupSchema } from "../../shared/form-schema";
+import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { translateMessage, type TranslateFn } from "../../shared/i18n/I18nProvider";
 import { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions } from "./providerOptions";
 
@@ -160,11 +161,7 @@ export const systemConfigFormSchema: Array<FormGroupSchema<SystemConfig>> = [
       {
         labelKey: "system.schema.ui.language",
         name: "ui_language",
-        options: [
-          { labelKey: "api.language.zh", value: "zh_CN" },
-          { labelKey: "api.language.en", value: "en" },
-          { labelKey: "api.language.ja", value: "ja" },
-        ],
+        options: [...UI_LANGUAGE_OPTIONS],
         required: true,
         type: "select",
       },
