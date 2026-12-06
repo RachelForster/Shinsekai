@@ -390,3 +390,37 @@ def test_pure_core_registry_raises_lookup_error_when_empty() -> None:
         configure_builtin_dialog_formats()
 
 
+def test_xml_speak_alias_and_format_reminder() -> None:
+    fmt = XmlTagsDialogFormat()
+    sample = '<speak char="Alice" sprite="01">Hello<tr>こんにちは</tr></speak>'
+    assert fmt.validate(sample)
+    assert fmt.can_parse(sample)
+    parsed = fmt.parse_complete(sample)
+    assert len(parsed) == 1
+    assert parsed[0].name == "Alice"
+    assert str(parsed[0].asset_id) == "01"
+    assert parsed[0].text == "Hello"
+    assert parsed[0].translate == "こんにちは"
+
+    parser = XmlTagsStreamParser()
+    streamed: list[LLMDialogMessage] = []
+    for ch in '<speak char="Alice" sprite="01">Partial':
+        streamed.extend(parser.feed(ch))
+    streamed.extend(parser.flush())
+    assert not parser.has_errors
+    assert len(streamed) == 1
+    assert streamed[0].name == "Alice" and streamed[0].text == "Partial"
+
+    missing_char_parser = XmlTagsStreamParser()
+    list(missing_char_parser.feed("<speak>no-char</speak>"))
+    list(missing_char_parser.flush())
+    assert missing_char_parser.parse_failures == 1
+    assert missing_char_parser.last_error == "XML tag <speak> missing 'char' attribute"
+    assert not fmt.validate("<speak>no-char</speak>")
+
+    for locale in ("zh_CN", "en", "ja"):
+        reminder = fmt.render_format_reminder(locale=locale) or ""
+        assert "<say>" in reminder
+        assert "<speak>" in reminder
+
+

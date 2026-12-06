@@ -324,4 +324,142 @@ describe("TemplateEditorPage outputFormat selector", () => {
       expect(screen.getByText(/Format: Ren'Py Script DSL \(transitions & motions\)/)).toBeInTheDocument(),
     );
   });
+
+  it("keeps xml_v1 when restoring a conversation even if legacy templates exist", async () => {
+    mockListTemplates.mockResolvedValue([
+      {
+        content: "Legacy scenario\n\nLegacy system",
+        id: "legacy.txt",
+        name: "Legacy",
+        path: "/templates/legacy.txt",
+        scenario: "Legacy scenario",
+        system: "Legacy system",
+        updatedAt: "2025-01-01",
+      },
+    ]);
+    mockGetConversationSession.mockResolvedValue({
+      background: "Room",
+      historyPath: "/chat/conv-1",
+      outputFormat: "xml_v1",
+      scenario: "Saved scenario",
+      selectedCharacters: ["Nanami"],
+      system: "Saved rules",
+      templateFileDropdown: "legacy.txt",
+    });
+    mockReconfigureConversation.mockResolvedValue({ dialogText: "updated" });
+
+    renderEditor({ conversationId: "conv-1" });
+
+    const applyBtn = await screen.findByRole("button", { name: "Apply and continue" });
+    await waitFor(() => expect(applyBtn).toBeEnabled());
+    expect(screen.getByText(/Format: XML \/ HTML Tags/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Background")).toHaveValue("Room");
+
+    await act(async () => {
+      fireEvent.click(applyBtn);
+    });
+    await waitFor(() =>
+      expect(mockReconfigureConversation).toHaveBeenCalledWith(
+        "conv-1",
+        expect.objectContaining({
+          backgroundName: "Room",
+          outputFormat: "xml_v1",
+        }),
+      ),
+    );
+  });
+
+  it("keeps restored background while backgrounds load asynchronously and falls back only if missing", async () => {
+    let resolveBackgrounds!: (items: Array<{ name: string }>) => void;
+    mockListBackgrounds.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBackgrounds = resolve;
+        }),
+    );
+    mockGetConversationSession.mockResolvedValue({
+      background: "Starlight Observatory",
+      historyPath: "/chat/conv-bg",
+      outputFormat: "xml_v1",
+      selectedCharacters: ["Nanami"],
+      system: "Saved rules",
+    });
+
+    renderEditor({ conversationId: "conv-bg" });
+
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Starlight Observatory"));
+    expect(await screen.findByText(/Format: XML \/ HTML Tags/)).toBeInTheDocument();
+
+    await act(async () => {
+      resolveBackgrounds([{ name: "Room" }, { name: "Starlight Observatory" }]);
+    });
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Starlight Observatory"));
+  });
+
+  it("falls back to transparent background only after loaded backgrounds omit the saved one", async () => {
+    let resolveBackgrounds!: (items: Array<{ name: string }>) => void;
+    mockListBackgrounds.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBackgrounds = resolve;
+        }),
+    );
+    mockGetConversationSession.mockResolvedValue({
+      background: "Deleted Observatory",
+      historyPath: "/chat/conv-missing-bg",
+      outputFormat: "xml_v1",
+      selectedCharacters: ["Nanami"],
+      system: "Saved rules",
+    });
+
+    renderEditor({ conversationId: "conv-missing-bg" });
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("Deleted Observatory"));
+
+    await act(async () => {
+      resolveBackgrounds([{ name: "Room" }]);
+    });
+    await waitFor(() => expect(screen.getByLabelText("Background")).toHaveValue("透明场景"));
+  });
+
+  it("preserves remembered xml_v1 format and background in createOnly mode", async () => {
+    mockListTemplates.mockResolvedValue([
+      {
+        content: "Legacy scenario\n\nLegacy system",
+        id: "legacy.txt",
+        name: "Legacy",
+        path: "/templates/legacy.txt",
+        scenario: "Legacy scenario",
+        system: "Legacy system",
+        updatedAt: "2025-01-01",
+      },
+    ]);
+    mockGetTemplateSession.mockResolvedValue({
+      background: "Room",
+      mediaSelectionMode: "indexed",
+      outputFormat: "xml_v1",
+      scenario: "Remembered scenario",
+      selectedCharacters: ["Nanami"],
+      system: "Remembered XML rules",
+      templateFileDropdown: "legacy.txt",
+    });
+
+    renderEditor({ createOnly: true });
+
+    const launchBtn = await screen.findByRole("button", { name: "Create and start" });
+    await waitFor(() => expect(launchBtn).toBeEnabled());
+    expect(screen.getByText(/Format: XML \/ HTML Tags/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Background")).toHaveValue("Room");
+
+    await act(async () => {
+      fireEvent.click(launchBtn);
+    });
+    await waitFor(() =>
+      expect(mockLaunchChat).toHaveBeenCalledWith(
+        expect.objectContaining({
+          backgroundName: "Room",
+          outputFormat: "xml_v1",
+        }),
+      ),
+    );
+  });
 });

@@ -423,3 +423,24 @@ def test_conversation_details_includes_launch_behavior_id(state):
     assert entries[werewolf_path.as_posix()]["behaviorId"] == "werewolf"
     assert entries[novel_path.as_posix()]["behaviorId"] == "novel_theater"
     assert entries[plain_path.as_posix()]["behaviorId"] == ""
+
+
+def test_remember_conversation_syncs_nested_editor_session_output_format(state):
+    path = history(state)
+    remember_conversation(
+        state,
+        path,
+        {
+            "characters": ["Alice"],
+            "outputFormat": "json_v1",
+            "editorSession": {
+                "outputFormat": "removed_plugin_fmt",
+                "selectedCharacters": ["Alice"],
+            },
+        },
+    )
+
+    conv_id = list_conversations(state)[0]["id"]
+    payload = conversation_launch_payload(state, conv_id)
+    assert payload["outputFormat"] == "json_v1"
+    assert payload["editorSession"]["outputFormat"] == "json_v1"

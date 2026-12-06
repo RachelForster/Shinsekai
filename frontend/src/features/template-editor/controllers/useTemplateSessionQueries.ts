@@ -56,9 +56,12 @@ export function useTemplateSessionQueries({ conversationId, language }: { conver
   return {
     appConfig: configQuery.data,
     backgrounds: backgroundsQuery.data ?? [],
+    backgroundsLoaded: backgroundsQuery.isSuccess,
+    backgroundsPending: backgroundsQuery.isPending,
     characters: charactersQuery.data ?? [],
     dialogFormats,
     dialogFormatsLoaded,
+    dialogFormatsPending: dialogFormatsQuery.isPending,
     effects: Array.isArray(effectsQuery.data) ? effectsQuery.data : [],
     failedQuery,
     isLoading: templatesQuery.isLoading,

@@ -19,6 +19,7 @@ export function TemplatePageFooter({ ctx }: TemplatePageFooterProps) {
         <AsyncButton
           disabled={
             !ctx.sessionRestored ||
+            ctx.catalogsPending ||
             ctx.runtimeClosing ||
             (!ctx.conversationId && ctx.runtimeLaunchDisabled) ||
             ctx.initializationPending
@@ -38,7 +39,9 @@ export function TemplatePageFooter({ ctx }: TemplatePageFooterProps) {
         </AsyncButton>
         {!ctx.createOnly && !ctx.conversationId && (
           <Button
-            disabled={!ctx.sessionRestored || ctx.runtimeLaunchDisabled || ctx.initializationPending}
+            disabled={
+              !ctx.sessionRestored || ctx.catalogsPending || ctx.runtimeLaunchDisabled || ctx.initializationPending
+            }
             icon={<RotateCw aria-hidden className="button__icon" />}
             onClick={() => ctx.setQuickRestartOpen(true)}
             variant="ghost"

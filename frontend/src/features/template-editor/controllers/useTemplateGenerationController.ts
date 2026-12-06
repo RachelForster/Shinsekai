@@ -154,7 +154,6 @@ export function useTemplateGenerationController(state: TemplateSessionState) {
         scenario: template.scenario || options.input.scenario || "",
         selectedPresetIds: options.meta?.selectedPresetIds ?? [],
       });
-      state.restoredSessionBackgroundRef.current = null;
       state.setIsCreating(true);
       state.setSessionDraftActive(true);
       state.setDraft(normalized);
