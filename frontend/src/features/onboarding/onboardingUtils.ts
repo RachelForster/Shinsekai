@@ -3,6 +3,11 @@ import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/ty
 import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
 import { isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import { normalizeProviderBaseUrls, normalizeTtsProvider } from "../api-settings/apiSettingsUtils";
+import {
+  cloudTtsRequiresApiKey,
+  effectiveCloudTtsApiKey,
+  isManagedCloudTtsProvider,
+} from "../api-settings/ttsSetupUtils";
 
 export type OnboardingStepId = "api" | "plugins" | "characters" | "backgrounds" | "complete";
 export type PluginPresetId = "heartbeat" | "browser";
@@ -125,6 +130,17 @@ export function mergeLlmFieldsIntoConfig(base: ApiConfig, draft: ApiConfig): Api
   };
 }
 
+const CLOUD_TTS_DISPLAY_NAMES: Record<string, string> = {
+  "browser-speech": "Browser Speech",
+  cosyvoice: "CosyVoice",
+  "elevenlabs-tts": "ElevenLabs",
+  "fish-audio-cloud": "Fish Audio Cloud",
+  "minimax-tts": "MiniMax Speech",
+  "openai-tts": "OpenAI Speech",
+  "qwen-tts": "Qwen TTS",
+  "siliconflow-tts": "SiliconFlow Speech",
+};
+
 export function formatConfiguredTtsProviderLabel(apiConfig: ApiConfig | null | undefined): string | null {
   const rawProvider = String(apiConfig?.tts_provider ?? "").trim();
   if (!rawProvider) {
@@ -134,16 +150,50 @@ export function formatConfiguredTtsProviderLabel(apiConfig: ApiConfig | null | u
   if (normalized === "none" || normalized === "qwen3-tts-gguf") {
     return null;
   }
+  if (isManagedCloudTtsProvider(normalized)) {
+    return apiConfig &&
+      (!cloudTtsRequiresApiKey(apiConfig, normalized) || effectiveCloudTtsApiKey(apiConfig, normalized))
+      ? (CLOUD_TTS_DISPLAY_NAMES[normalized] ?? normalized)
+      : null;
+  }
+  if (normalized === "cosyvoice") {
+    const key = String(apiConfig?.tts_extra_configs?.cosyvoice?.api_key ?? "").trim();
+    return key ? "CosyVoice" : null;
+  }
+  if (normalized === "browser-speech") {
+    return "Browser Speech";
+  }
   if (normalized === "genie-tts" || normalized === "gpt-sovits" || normalized === "index-tts") {
-    if (!String(apiConfig?.gpt_sovits_api_path ?? "").trim()) {
+    const workPath =
+      String(apiConfig?.tts_work_paths?.[normalized] ?? "").trim() ||
+      String(apiConfig?.gpt_sovits_api_path ?? "").trim();
+    if (!workPath) {
       return null;
     }
     if (normalized === "genie-tts") return "Genie TTS";
     if (normalized === "gpt-sovits") return "GPT-SoVITS";
     return "IndexTTS";
   }
+  if (normalized === "fish-audio-gguf") {
+    const url =
+      String(apiConfig?.tts_server_urls?.[normalized] ?? "").trim() || String(apiConfig?.gpt_sovits_url ?? "").trim();
+    const workPath =
+      String(apiConfig?.tts_work_paths?.[normalized] ?? "").trim() ||
+      String(apiConfig?.gpt_sovits_api_path ?? "").trim();
+    return url || workPath ? "Fish Audio (Local GGUF)" : null;
+  }
+  if (normalized === "fish-audio-local") {
+    const url =
+      String(apiConfig?.tts_server_urls?.[normalized] ?? "").trim() || String(apiConfig?.gpt_sovits_url ?? "").trim();
+    const workPath =
+      String(apiConfig?.tts_work_paths?.[normalized] ?? "").trim() ||
+      String(apiConfig?.gpt_sovits_api_path ?? "").trim();
+    return url || workPath ? "Fish Audio (Local Server)" : null;
+  }
   if (normalized === "kaggle-gpt-sovits") {
-    return String(apiConfig?.gpt_sovits_url ?? "").trim() ? "Kaggle GPT-SoVITS" : null;
+    const url =
+      String(apiConfig?.tts_server_urls?.[normalized] ?? "").trim() || String(apiConfig?.gpt_sovits_url ?? "").trim();
+    return url ? "Kaggle GPT-SoVITS" : null;
   }
   return null;
 }

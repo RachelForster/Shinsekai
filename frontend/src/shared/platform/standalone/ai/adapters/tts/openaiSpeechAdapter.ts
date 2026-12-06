@@ -1,54 +1,14 @@
-import { LLM_PROVIDER_SILICONFLOW } from "../../../../../constants";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
-import { bytesToBase64, type StandaloneHttpClient } from "../../httpClient";
+import type { StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
+import { resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
 
-async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === "function") {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  if (typeof FileReader !== "undefined") {
-    return new Promise<Uint8Array>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-      reader.onerror = () => reject(reader.error ?? new Error("Failed to read Blob"));
-      reader.readAsArrayBuffer(blob);
-    });
-  }
-  if (typeof Response !== "undefined") {
-    return new Uint8Array(await new Response(blob).arrayBuffer());
-  }
-  throw new Error("Failed to read audio reference Blob");
-}
-
-async function blobToDataUri(blob: Blob): Promise<string> {
-  const bytes = await readBlobBytes(blob);
-  const mime = blob.type || "audio/wav";
-  return `data:${mime};base64,${bytesToBase64(bytes)}`;
-}
-
-function toSafeBlob(bytes: Uint8Array, mimeType: string): Blob {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return new Blob([copy], { type: mimeType });
-}
-
-function resolveApiKey(input: StandaloneTtsInput, extra: Record<string, unknown>): string {
-  const explicitKey = typeof extra.api_key === "string" ? extra.api_key.trim() : "";
-  if (explicitKey) return explicitKey;
-
-  const reuseLlmKey = extra.reuse_llm_key !== false;
-  if (!reuseLlmKey) return "";
-
-  const keys = input.apiConfig.llm_api_key ?? {};
-  const siliconKey = typeof keys[LLM_PROVIDER_SILICONFLOW] === "string" ? keys[LLM_PROVIDER_SILICONFLOW].trim() : "";
-  const activeKey =
-    typeof keys[input.apiConfig.llm_provider] === "string" ? keys[input.apiConfig.llm_provider].trim() : "";
-  return siliconKey || activeKey;
-}
+const DEFAULT_BASE_URL = "https://api.openai.com/v1";
+const DEFAULT_MODEL = "gpt-4o-mini-tts";
+const DEFAULT_VOICE = "alloy";
 
 export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
-  id: "openai-speech",
+  id: "openai-tts",
   get label() {
     return translateRuntimeMessage("plat.standalone.tts.openaiLabel");
   },
@@ -61,6 +21,7 @@ export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.openaiReuseKey");
       },
+      labelKey: "api.tts.cloud.extra.reuseLlmKey",
       type: "bool",
       default: true,
     },
@@ -68,42 +29,48 @@ export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.openaiApiKey");
       },
+      labelKey: "api.tts.cloud.extra.apiKey",
       type: "str",
       secret: true,
       default: "",
-    },
-    base_api_url: {
-      label: "Speech Base URL",
-      type: "str",
-      default: "https://api.siliconflow.cn/v1",
     },
     model: {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.openaiModelId");
       },
+      labelKey: "api.tts.cloud.extra.model",
       type: "str",
-      default: "FunAudioLLM/CosyVoice2-0.5B",
+      default: DEFAULT_MODEL,
     },
-    default_voice_id: {
+    voice: {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.defaultVoice");
       },
+      labelKey: "api.tts.cloud.extra.voice",
+      descriptionKey: "api.tts.cloud.extra.voiceDesc",
       type: "str",
-      default: "FunAudioLLM/CosyVoice2-0.5B:claire",
+      default: DEFAULT_VOICE,
     },
-    enable_zero_shot: {
-      get label() {
-        return translateRuntimeMessage("plat.standalone.tts.openaiZeroShot");
-      },
-      type: "bool",
-      default: true,
+    base_url: {
+      label: "API Base URL",
+      labelKey: "api.tts.cloud.extra.baseUrl",
+      type: "str",
+      default: DEFAULT_BASE_URL,
+    },
+    character_voices: {
+      label: "Per-character Voice IDs",
+      labelKey: "api.tts.cloud.extra.characterVoices",
+      descriptionKey: "api.tts.cloud.extra.characterVoicesDesc",
+      type: "str",
+      default: "",
     },
     response_format: {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.audioFormat");
       },
+      labelKey: "api.tts.cloud.extra.responseFormat",
       type: "str",
-      choices: ["mp3", "wav", "opus"],
+      choices: ["mp3", "wav", "opus", "flac"],
       default: "mp3",
     },
   },
@@ -115,80 +82,63 @@ export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
     const text = input.text.trim();
     if (!text) return null;
 
-    const apiKey = resolveApiKey(input, extra);
-    if (!apiKey) {
-      return null;
-    }
-
-    const baseUrl = (
-      typeof extra.base_api_url === "string" && extra.base_api_url.trim()
-        ? extra.base_api_url.trim()
-        : "https://api.siliconflow.cn/v1"
-    )
+    const baseUrl = (strField(extra, "base_url", "base_api_url") || DEFAULT_BASE_URL)
       .replace(/\/+$/, "")
       .replace(/\/audio\/speech$/i, "");
+    const isLoopback = (() => {
+      try {
+        const parsed = new URL(baseUrl);
+        const host = parsed.hostname.toLowerCase();
+        return (
+          (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+          (host === "127.0.0.1" || host === "localhost" || host === "0.0.0.0" || host === "::1" || host === "[::1]")
+        );
+      } catch {
+        return false;
+      }
+    })();
+    const apiKey = resolveCloudTtsApiKey(input, extra, ["ChatGPT", "OpenAI"]);
+    if (!apiKey && !isLoopback) return null;
 
-    const model =
-      typeof extra.model === "string" && extra.model.trim() ? extra.model.trim() : "FunAudioLLM/CosyVoice2-0.5B";
-    const voice =
-      typeof extra.default_voice_id === "string" && extra.default_voice_id.trim()
-        ? extra.default_voice_id.trim()
-        : "FunAudioLLM/CosyVoice2-0.5B:claire";
-    const responseFormat =
-      typeof extra.response_format === "string" && extra.response_format.trim() ? extra.response_format.trim() : "mp3";
+    const model = strField(extra, "model") || DEFAULT_MODEL;
+    const voice = resolveCharacterVoice(input, extra, DEFAULT_VOICE, "voice", "default_voice_id");
+    const responseFormat = strField(extra, "response_format") || "mp3";
     const speed =
-      typeof input.speed === "number" && Number.isFinite(input.speed) ? Math.min(2, Math.max(0.5, input.speed)) : 1.0;
+      typeof input.speed === "number" && Number.isFinite(input.speed) ? Math.min(4, Math.max(0.25, input.speed)) : 1.0;
 
-    const enableZeroShot = extra.enable_zero_shot !== false;
-    const isSiliconFlow = baseUrl.toLowerCase().includes("siliconflow");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
 
-    const buildBody = async (withZeroShot: boolean): Promise<Record<string, unknown>> => {
-      const payload: Record<string, unknown> = {
+    const resp = await http({
+      url: `${baseUrl}/audio/speech`,
+      method: "POST",
+      headers,
+      body: JSON.stringify({
         model,
         input: text,
         voice,
         response_format: responseFormat,
         speed,
-      };
-      if (withZeroShot && isSiliconFlow && input.referAudioBlob && input.referAudioText?.trim()) {
-        const dataUri = await blobToDataUri(input.referAudioBlob);
-        payload.references = [
-          {
-            audio: dataUri,
-            text: input.referAudioText.trim(),
-          },
-        ];
-        delete payload.voice;
-      }
-      return payload;
-    };
+      }),
+      timeoutMs: 45_000,
+      signal: input.signal,
+    });
 
-    const sendRequest = async (payload: Record<string, unknown>) =>
-      http({
-        url: `${baseUrl}/audio/speech`,
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(payload),
-        timeoutMs: 45_000,
-        signal: input.signal,
-      });
-
-    let resp = await sendRequest(await buildBody(enableZeroShot));
-    if (!resp.ok && enableZeroShot && isSiliconFlow && input.referAudioBlob) {
-      // Retry with preset voice when zero-shot cloning fails on endpoint validation
-      resp = await sendRequest(await buildBody(false));
-    }
-
-    if (!resp.ok || resp.body.byteLength < 64) {
-      return null;
-    }
+    if (!resp.ok || resp.body.byteLength < 64) return null;
 
     const mime =
       resp.headers["content-type"]?.split(";")[0]?.trim() ||
-      (responseFormat === "wav" ? "audio/wav" : responseFormat === "opus" ? "audio/ogg" : "audio/mpeg");
+      (responseFormat === "wav"
+        ? "audio/wav"
+        : responseFormat === "opus"
+          ? "audio/ogg"
+          : responseFormat === "flac"
+            ? "audio/flac"
+            : "audio/mpeg");
     return toSafeBlob(resp.body, mime);
   },
 };

@@ -1,6 +1,11 @@
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import { standaloneHttpJson, type StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
+import { resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
+
+const DEFAULT_BASE_URL = "https://api.minimaxi.com/v1";
+const DEFAULT_MODEL = "speech-02-hd";
+const DEFAULT_VOICE = "female-shaonv";
 
 interface MinimaxTtsResponse {
   data?: {
@@ -33,57 +38,84 @@ export const minimaxTtsAdapter: StandaloneTtsAdapter = {
     return translateRuntimeMessage("plat.standalone.tts.minimaxDesc");
   },
   schema: {
+    reuse_llm_key: {
+      get label() {
+        return translateRuntimeMessage("plat.standalone.tts.openaiReuseKey");
+      },
+      labelKey: "api.tts.cloud.extra.reuseLlmKey",
+      type: "bool",
+      default: true,
+    },
     api_key: {
       label: "MiniMax API Key",
+      labelKey: "api.tts.cloud.extra.apiKey",
       type: "str",
       secret: true,
       default: "",
-    },
-    group_id: {
-      label: "Group ID",
-      type: "str",
-      default: "",
-    },
-    base_api_url: {
-      label: "API Base URL",
-      type: "str",
-      default: "https://api.minimax.chat/v1",
     },
     model: {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.model");
       },
+      labelKey: "api.tts.cloud.extra.model",
       type: "str",
-      default: "speech-01-turbo",
+      default: DEFAULT_MODEL,
     },
-    default_voice_id: {
+    voice: {
       get label() {
         return translateRuntimeMessage("plat.standalone.tts.defaultVoice");
       },
+      labelKey: "api.tts.cloud.extra.voice",
+      descriptionKey: "api.tts.cloud.extra.voiceDesc",
       type: "str",
-      default: "female-shaonv",
+      default: DEFAULT_VOICE,
+    },
+    group_id: {
+      label: "Group ID (optional)",
+      labelKey: "api.tts.cloud.extra.groupId",
+      descriptionKey: "api.tts.cloud.extra.groupIdDesc",
+      type: "str",
+      default: "",
+    },
+    base_url: {
+      label: "API Base URL",
+      labelKey: "api.tts.cloud.extra.baseUrl",
+      type: "str",
+      default: DEFAULT_BASE_URL,
+    },
+    character_voices: {
+      label: "Per-character Voice IDs",
+      labelKey: "api.tts.cloud.extra.characterVoices",
+      descriptionKey: "api.tts.cloud.extra.characterVoicesDesc",
+      type: "str",
+      default: "",
+    },
+    response_format: {
+      get label() {
+        return translateRuntimeMessage("plat.standalone.tts.audioFormat");
+      },
+      labelKey: "api.tts.cloud.extra.responseFormat",
+      type: "str",
+      choices: ["mp3", "wav", "flac"],
+      default: "mp3",
     },
   },
   async synthesize(
     input: StandaloneTtsInput,
     extra: Record<string, unknown>,
-    http: StandaloneHttpClient,
+    _http: StandaloneHttpClient,
   ): Promise<Blob | null> {
-    const apiKey = typeof extra.api_key === "string" ? extra.api_key.trim() : "";
+    const apiKey = resolveCloudTtsApiKey(input, extra, ["MiniMax"]);
     const text = input.text.trim();
     if (!apiKey || !text) return null;
 
-    const groupId = typeof extra.group_id === "string" ? extra.group_id.trim() : "";
-    const baseUrl = (
-      typeof extra.base_api_url === "string" && extra.base_api_url.trim()
-        ? extra.base_api_url.trim()
-        : "https://api.minimax.chat/v1"
-    ).replace(/\/+$/, "");
-    const model = typeof extra.model === "string" && extra.model.trim() ? extra.model.trim() : "speech-01-turbo";
-    const voiceId =
-      typeof extra.default_voice_id === "string" && extra.default_voice_id.trim()
-        ? extra.default_voice_id.trim()
-        : "female-shaonv";
+    const groupId = strField(extra, "group_id");
+    const baseUrl = (strField(extra, "base_url", "base_api_url") || DEFAULT_BASE_URL)
+      .replace(/\/+$/, "")
+      .replace(/\/t2a_v2$/i, "");
+    const model = strField(extra, "model") || DEFAULT_MODEL;
+    const voiceId = resolveCharacterVoice(input, extra, DEFAULT_VOICE, "voice", "default_voice_id");
+    const format = strField(extra, "response_format") || "mp3";
 
     const query = groupId ? `?GroupId=${encodeURIComponent(groupId)}` : "";
     const { data } = await standaloneHttpJson<MinimaxTtsResponse>({
@@ -106,7 +138,7 @@ export const minimaxTtsAdapter: StandaloneTtsAdapter = {
         audio_setting: {
           sample_rate: 32000,
           bitrate: 128000,
-          format: "mp3",
+          format,
           channel: 1,
         },
       }),
@@ -114,12 +146,14 @@ export const minimaxTtsAdapter: StandaloneTtsAdapter = {
       signal: input.signal,
     });
 
+    if (data.base_resp?.status_code && data.base_resp.status_code !== 0) {
+      return null;
+    }
     const hex = data.data?.audio;
     if (!hex) return null;
     const bytes = hexToBytes(hex);
     if (bytes.byteLength < 64) return null;
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(bytes);
-    return new Blob([copy], { type: "audio/mpeg" });
+    const mime = format === "wav" ? "audio/wav" : format === "flac" ? "audio/flac" : "audio/mpeg";
+    return toSafeBlob(bytes, mime);
   },
 };

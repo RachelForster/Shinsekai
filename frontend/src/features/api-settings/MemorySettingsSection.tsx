@@ -8,7 +8,7 @@ import { downloadModelAsset } from "../../entities/model-assets/repository";
 import { isTauriDesktop, restartDesktopBridge } from "../../shared/desktop/desktopApi";
 import { useI18n } from "../../shared/i18n";
 import type { Mem0Status, TaskSnapshot } from "../../shared/platform/types";
-import { AsyncButton, NumberInput, Switch, TaskProgress, useToast } from "../../shared/ui";
+import { AsyncButton, FieldHelpTooltip, NumberInput, Switch, TaskProgress, useToast } from "../../shared/ui";
 import { clampInt } from "./apiSettingsUtils";
 
 interface MemorySettingsSectionProps {
@@ -305,11 +305,18 @@ export function MemorySettingsSection({ disabled = false, draft, id, onChange }:
           />
         </span>
       </label>
-      <label className="field-row">
-        <span className="field-row__label">{t("api.memory.extractInterval")}</span>
+      <div className="field-row">
+        <span className="field-row__label">
+          <label className="field-row__label-text" htmlFor="memory-extract-interval">
+            {t("api.memory.extractInterval")}
+          </label>
+          <FieldHelpTooltip id="memory-extract-interval-help" text={t("api.memory.extractIntervalHelp")} />
+        </span>
         <span className="field-row__control">
           <NumberInput
+            aria-describedby="memory-extract-interval-help"
             disabled={disabled || !draft.memory_auto_enabled}
+            id="memory-extract-interval"
             max={50}
             min={1}
             onChange={(event) =>
@@ -318,28 +325,40 @@ export function MemorySettingsSection({ disabled = false, draft, id, onChange }:
             step={1}
             value={draft.memory_extract_interval_turns}
           />
-          <span className="field-row__help">{t("api.memory.extractIntervalHelp")}</span>
         </span>
-      </label>
-      <label className="field-row">
-        <span className="field-row__label">{t("api.memory.searchLimit")}</span>
+      </div>
+      <div className="field-row">
+        <span className="field-row__label">
+          <label className="field-row__label-text" htmlFor="memory-search-limit">
+            {t("api.memory.searchLimit")}
+          </label>
+          <FieldHelpTooltip id="memory-search-limit-help" text={t("api.memory.searchLimitHelp")} />
+        </span>
         <span className="field-row__control">
           <NumberInput
+            aria-describedby="memory-search-limit-help"
             disabled={disabled || !draft.memory_auto_enabled}
+            id="memory-search-limit"
             max={20}
             min={1}
             onChange={(event) => patch({ memory_search_limit: clampInt(event.currentTarget.value, 5, 1, 20) })}
             step={1}
             value={draft.memory_search_limit}
           />
-          <span className="field-row__help">{t("api.memory.searchLimitHelp")}</span>
         </span>
-      </label>
-      <label className="field-row">
-        <span className="field-row__label">{t("api.memory.recentBuffer")}</span>
+      </div>
+      <div className="field-row">
+        <span className="field-row__label">
+          <label className="field-row__label-text" htmlFor="memory-recent-buffer">
+            {t("api.memory.recentBuffer")}
+          </label>
+          <FieldHelpTooltip id="memory-recent-buffer-help" text={t("api.memory.recentBufferHelp")} />
+        </span>
         <span className="field-row__control">
           <NumberInput
+            aria-describedby="memory-recent-buffer-help"
             disabled={disabled || !draft.memory_auto_enabled}
+            id="memory-recent-buffer"
             max={64}
             min={2}
             onChange={(event) =>
@@ -348,9 +367,8 @@ export function MemorySettingsSection({ disabled = false, draft, id, onChange }:
             step={1}
             value={draft.memory_recent_buffer_messages}
           />
-          <span className="field-row__help">{t("api.memory.recentBufferHelp")}</span>
         </span>
-      </label>
+      </div>
       <div className="field-row" aria-live="polite">
         <span className="field-row__label">{t("api.memory.modelStatus")}</span>
         <span className="field-row__control">

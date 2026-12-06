@@ -60,8 +60,14 @@ export function adapterExtraSchemaToFormGroup({
     fields: Object.entries(schema).map(([key, field]) => {
       const type = adapterFieldType(field);
       const labelKey = field.labelKey && isMessageKey(field.labelKey) ? field.labelKey : undefined;
+      const descriptionKey =
+        field.descriptionKey && isMessageKey(field.descriptionKey) ? field.descriptionKey : undefined;
+      const placeholderKey =
+        field.placeholderKey && isMessageKey(field.placeholderKey) ? field.placeholderKey : undefined;
       return {
         defaultValue: defaultAdapterExtraValue(field),
+        description: field.description,
+        descriptionKey,
         disabledReason: disabledKeySet.has(key) ? disabledReason : undefined,
         disabledWhen: disabledKeySet.has(key) ? () => true : undefined,
         label: field.label || key,
@@ -70,6 +76,8 @@ export function adapterExtraSchemaToFormGroup({
         min: field.min,
         name: key,
         options: field.choices?.map((choice) => ({ label: choice, value: choice })),
+        placeholder: field.placeholder,
+        placeholderKey,
         step: field.step ?? (type === "int" ? 1 : type === "float" ? 0.01 : undefined),
         type: adapterFieldKind(field),
       };

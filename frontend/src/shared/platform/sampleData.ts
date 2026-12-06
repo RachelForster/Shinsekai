@@ -3,6 +3,7 @@ import { builtinChatThemeManifests } from "../theme/builtinChatThemes";
 import { DEFAULT_CHAT_THEME_ID, type ChatThemeSummary } from "../theme/chatTheme";
 import { DEFAULT_CHARACTER_COLOR } from "../constants";
 import { sampleCloudT2iOptions } from "./sampleT2iCatalog";
+import { sampleCloudTtsOptions, sampleLocalFishTtsOptions } from "./sampleTtsCatalog";
 import type {
   AppConfig,
   ChatLaunchPayload,
@@ -63,10 +64,11 @@ export const sampleConfig: AppConfig = {
     ],
     tts: [
       { label: "不使用", schema: {}, value: "none" },
+      ...sampleCloudTtsOptions,
       { label: "Genie TTS", schema: {}, value: "genie-tts" },
       { label: "GPT SoVITS", schema: {}, value: "gpt-sovits" },
+      ...sampleLocalFishTtsOptions,
       { label: "IndexTTS", schema: {}, value: "index-tts" },
-      { label: "CosyVoice", schema: {}, value: "cosyvoice" },
     ],
     vision: [
       { label: "自动选择", schema: {}, value: "auto" },
@@ -88,6 +90,8 @@ export const sampleConfig: AppConfig = {
     gpt_sovits_api_path: "",
     gpt_sovits_url: "http://127.0.0.1:9880",
     tts_provider: "gpt-sovits",
+    tts_server_urls: {},
+    tts_work_paths: {},
     tts_speed: 1,
     tts_split_enabled: false,
     tts_max_sentence_length: 15,

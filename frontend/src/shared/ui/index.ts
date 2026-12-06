@@ -8,6 +8,7 @@ export * from "./Dialog";
 export * from "./EmptyState";
 export * from "./ErrorBoundary";
 export * from "./ExpansionPanelFlow";
+export * from "./FieldHelpTooltip";
 export * from "./FormControls";
 export * from "./GuidedFlow";
 export * from "./IconButton";

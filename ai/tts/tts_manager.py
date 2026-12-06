@@ -25,6 +25,15 @@ from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
+_ALLOWED_AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".ogg", ".flac"})
+
+
+def _adapter_audio_extension(adapter: Any) -> str:
+    raw = str(getattr(adapter, "output_audio_extension", ".wav") or ".wav").strip().lower()
+    if not raw.startswith("."):
+        raw = f".{raw}"
+    return raw if raw in _ALLOWED_AUDIO_EXTENSIONS else ".wav"
+
 
 class TTSAdapterFactory:
     """Compatibility wrapper backed by the process-wide TTS ``AdapterRegistry``."""
@@ -172,7 +181,8 @@ class TTSManager:
             if self.unique_cache_files
             else str(self.index % self.cache_num)
         )
-        final_path = self.audio_cache_dir / f"{filename}.wav"
+        audio_ext = _adapter_audio_extension(self.tts_adapter)
+        final_path = self.audio_cache_dir / f"{filename}{audio_ext}"
         self.index += 1
         tmp_path = final_path.with_suffix(final_path.suffix + ".part")
 

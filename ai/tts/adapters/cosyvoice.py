@@ -14,9 +14,11 @@ from sdk.logging import get_logger
 logger = get_logger(__name__)
 
 
-@builtin_adapter("cosyvoice", label="CosyVoice", order=60)
+@builtin_adapter("cosyvoice", label="CosyVoice (Legacy)", order=170)
 class CosyVoiceAdapter(TTSAdapter):
-    """Adapter for the CosyVoice (Alibaba Cloud) TTS service."""
+    """Legacy adapter for the CosyVoice (Alibaba Cloud) TTS service."""
+
+    requires_ref_audio = False
 
     def __init__(
         self,
@@ -34,17 +36,20 @@ class CosyVoiceAdapter(TTSAdapter):
         return {
             "api_key": {
                 "label": "CosyVoice API Key",
+                "labelKey": "api.tts.cloud.extra.apiKey",
                 "default": "",
                 "secret": True,
                 "type": "str",
             },
             "model": {
-                "label": "CosyVoice 模型",
+                "label": "Model",
+                "labelKey": "api.tts.cloud.extra.model",
                 "type": "str",
                 "default": "cosyvoice-v2",
             },
             "voice": {
-                "label": "CosyVoice 音色",
+                "label": "Default Voice ID",
+                "labelKey": "api.tts.cloud.extra.voice",
                 "type": "str",
                 "default": "longxiaochun_v2",
             },
@@ -67,7 +72,7 @@ class CosyVoiceAdapter(TTSAdapter):
         }
 
         try:
-            response = requests.post(api_url, headers=headers, json=params)
+            response = requests.post(api_url, headers=headers, json=params, timeout=60.0)
             response.raise_for_status()
 
             target_path = file_path or "temp_cosyvoice.wav"

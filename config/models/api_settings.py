@@ -13,6 +13,140 @@ from config.perception import (
     DEFAULT_SALIENCE_THRESHOLD,
     GGUF_MODEL_ID,
 )
+from config.tts_provider_config import (
+    LEGACY_DEFAULT_TTS_SERVER_URL,
+    is_official_fish_audio_url,
+    normalize_tts_provider,
+    normalize_tts_provider_map,
+    resolve_legacy_fish_audio_provider,
+    resolve_legacy_openai_speech_provider,
+    uses_shared_tts_server_config,
+)
+
+_FISH_AUDIO_CLOUD_FIELDS = frozenset(
+    {
+        "api_key",
+        "base_url",
+        "model",
+        "reference_id",
+        "character_reference_ids",
+        "enable_inline_tags",
+        "latency",
+        "chunk_length",
+        "temperature",
+        "top_p",
+        "repetition_penalty",
+        "normalize",
+        "request_timeout",
+    }
+)
+_FISH_AUDIO_GGUF_FIELDS = frozenset(
+    {
+        "enable_inline_tags",
+        "model_path",
+        "mmproj_path",
+        "llama_server_path",
+        "n_gpu_layers",
+        "ctx_size",
+        "threads",
+        "request_timeout",
+        "extra_args",
+    }
+)
+_FISH_AUDIO_LOCAL_FIELDS = frozenset(
+    {
+        "api_key",
+        "model",
+        "reference_id",
+        "character_reference_ids",
+        "enable_inline_tags",
+        "latency",
+        "chunk_length",
+        "temperature",
+        "top_p",
+        "repetition_penalty",
+        "normalize",
+        "request_timeout",
+        "llama_checkpoint_path",
+        "decoder_checkpoint_path",
+        "decoder_config_name",
+        "python_path",
+        "compile_model",
+        "half_precision",
+        "extra_args",
+    }
+)
+
+
+def _pick_non_empty_bucket(extras: Mapping[str, Any], key: str) -> dict[str, Any]:
+    raw = extras.get(key)
+    return dict(raw) if isinstance(raw, Mapping) else {}
+
+
+def _migrate_legacy_tts_config(migrated: dict[str, Any]) -> None:
+    provider_raw = str(migrated.get("tts_provider") or "").strip().lower()
+    if provider_raw not in {"fish-audio-s2-pro", "openai-speech"}:
+        return
+
+    raw_extras = migrated.get("tts_extra_configs")
+    extras = dict(raw_extras) if isinstance(raw_extras, Mapping) else {}
+
+    if provider_raw == "fish-audio-s2-pro":
+        legacy_fish = _pick_non_empty_bucket(extras, "fish-audio-s2-pro")
+        target_slug = resolve_legacy_fish_audio_provider(legacy_fish)
+        migrated["tts_provider"] = target_slug
+
+        allowed_fields = (
+            _FISH_AUDIO_GGUF_FIELDS
+            if target_slug == "fish-audio-gguf"
+            else _FISH_AUDIO_LOCAL_FIELDS
+            if target_slug == "fish-audio-local"
+            else _FISH_AUDIO_CLOUD_FIELDS
+        )
+        target_bucket = _pick_non_empty_bucket(extras, target_slug)
+        for field in allowed_fields:
+            if field in legacy_fish and field not in target_bucket:
+                target_bucket[field] = legacy_fish[field]
+        if target_bucket:
+            extras[target_slug] = target_bucket
+            migrated["tts_extra_configs"] = extras
+
+        if target_slug in {"fish-audio-gguf", "fish-audio-local"}:
+            legacy_url = str(legacy_fish.get("base_url") or "").strip()
+            current_url = str(migrated.get("gpt_sovits_url") or "").strip()
+            if (
+                legacy_url
+                and not is_official_fish_audio_url(legacy_url)
+                and (not current_url or current_url.rstrip("/") == LEGACY_DEFAULT_TTS_SERVER_URL)
+            ):
+                migrated["gpt_sovits_url"] = legacy_url
+                url_map = dict(migrated.get("tts_server_urls") or {})
+                url_map.setdefault(target_slug, legacy_url)
+                migrated["tts_server_urls"] = url_map
+        if target_slug == "fish-audio-local":
+            fish_dir = str(legacy_fish.get("fish_speech_dir") or "").strip()
+            current_path = str(migrated.get("gpt_sovits_api_path") or "").strip()
+            if fish_dir and not current_path:
+                migrated["gpt_sovits_api_path"] = fish_dir
+                path_map = dict(migrated.get("tts_work_paths") or {})
+                path_map.setdefault(target_slug, fish_dir)
+                migrated["tts_work_paths"] = path_map
+        return
+
+    legacy_openai = _pick_non_empty_bucket(extras, "openai-speech")
+    target_slug = resolve_legacy_openai_speech_provider(legacy_openai)
+    migrated["tts_provider"] = target_slug
+    target_bucket = _pick_non_empty_bucket(extras, target_slug)
+    for key, val in legacy_openai.items():
+        if key == "base_api_url":
+            target_bucket.setdefault("base_url", val)
+        elif key == "default_voice_id":
+            target_bucket.setdefault("voice", val)
+        else:
+            target_bucket.setdefault(key, val)
+    if target_bucket:
+        extras[target_slug] = target_bucket
+        migrated["tts_extra_configs"] = extras
 
 
 def normalize_api_config_dict(value: Any) -> Any:
@@ -36,6 +170,19 @@ def normalize_api_config_dict(value: Any) -> Any:
     if str(migrated.get("perception_model") or "").strip() == GGUF_MODEL_ID:
         migrated["perception_model"] = DEFAULT_PERCEPTION_MODEL
         migrated["perception_use_gguf"] = True
+    _migrate_legacy_tts_config(migrated)
+    url_map = normalize_tts_provider_map(migrated.get("tts_server_urls"), kaggle_allowed=True)
+    path_map = normalize_tts_provider_map(migrated.get("tts_work_paths"), kaggle_allowed=False)
+    active_tts = normalize_tts_provider(str(migrated.get("tts_provider") or ""))
+    if uses_shared_tts_server_config(active_tts):
+        flat_url = str(migrated.get("gpt_sovits_url") or "").strip()
+        if flat_url and active_tts not in url_map:
+            url_map[active_tts] = flat_url
+        flat_path = str(migrated.get("gpt_sovits_api_path") or "").strip()
+        if flat_path and active_tts != "kaggle-gpt-sovits" and active_tts not in path_map:
+            path_map[active_tts] = flat_path
+    migrated["tts_server_urls"] = url_map
+    migrated["tts_work_paths"] = path_map
     return migrated
 
 
@@ -49,9 +196,18 @@ class ApiConfig(BaseModel):
     tts_provider: DefaultIfNone[str] = Field(
         default="gpt-sovits",
         description=(
-            "TTS 提供器: gpt-sovits / kaggle-gpt-sovits / genie-tts / index-tts / cosyvoice / "
-            "qwen3-tts-gguf / none（不使用语音合成）"
+            "TTS 提供器: openai-tts / siliconflow-tts / qwen-tts / minimax-tts / fish-audio-cloud / "
+            "elevenlabs-tts / qwen3-tts-gguf / genie-tts / gpt-sovits / fish-audio-gguf / "
+            "fish-audio-local / index-tts / kaggle-gpt-sovits / cosyvoice / none（不使用语音合成）"
         ),
+    )
+    tts_server_urls: DefaultIfNone[Dict[str, str]] = Field(
+        default_factory=dict,
+        description="按本地 TTS 服务商分别保存的服务地址映射",
+    )
+    tts_work_paths: DefaultIfNone[Dict[str, str]] = Field(
+        default_factory=dict,
+        description="按本地 TTS 服务商分别保存的工作目录/模型目录映射",
     )
     tts_speed: DefaultIfNone[float] = Field(default=1.0, description="TTS 语速 (默认值 1.0)")
 

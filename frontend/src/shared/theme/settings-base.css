@@ -415,6 +415,12 @@ details > .field-row + .field-row {
   line-height: 1.45;
 }
 
+.field-inline-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ── Radio / Check ── */
 
 .radio-pair {

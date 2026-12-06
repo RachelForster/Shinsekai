@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  switchTtsProvider,
+  updateLocalTtsUrl,
+  updateLocalTtsWorkPath,
+} from "../../../features/api-settings/ttsProviderUtils";
+import {
   activeMapValue,
   applyDownloadedTtsBundle,
   applyTtsProviderDefaults,
@@ -258,6 +263,45 @@ describe("API settings utilities", () => {
       gpt_sovits_url: DEFAULT_TTS_SERVER_URL,
       tts_provider: "gpt-sovits",
     });
+
+    // Isolates URLs and work paths per local adapter across switches and cloud/off detours.
+    const step1 = updateLocalTtsWorkPath(
+      updateLocalTtsUrl(
+        {
+          ...sampleConfig.api_config,
+          gpt_sovits_api_path: "",
+          gpt_sovits_url: "http://127.0.0.1:9880",
+          tts_provider: "gpt-sovits",
+        },
+        "http://127.0.0.1:19880",
+      ),
+      "D:/GPT-SoVITS",
+    );
+    const step2 = switchTtsProvider(step1, "fish-audio-local");
+    expect(step2.gpt_sovits_url).toBe("http://127.0.0.1:8080");
+    expect(step2.gpt_sovits_api_path).toBe("");
+    expect(step2.tts_server_urls?.["gpt-sovits"]).toBe("http://127.0.0.1:19880");
+    expect(step2.tts_work_paths?.["gpt-sovits"]).toBe("D:/GPT-SoVITS");
+
+    const step3 = updateLocalTtsWorkPath(updateLocalTtsUrl(step2, "http://127.0.0.1:28080"), "D:/fish-speech");
+    const stepCloud = switchTtsProvider(step3, "openai-tts");
+    expect(stepCloud.gpt_sovits_url).toBe("");
+    expect(stepCloud.gpt_sovits_api_path).toBe("");
+    expect(stepCloud.tts_server_urls).toEqual({
+      "fish-audio-local": "http://127.0.0.1:28080",
+      "gpt-sovits": "http://127.0.0.1:19880",
+    });
+    expect(stepCloud.tts_work_paths).toEqual({
+      "fish-audio-local": "D:/fish-speech",
+      "gpt-sovits": "D:/GPT-SoVITS",
+    });
+
+    const stepBackGpts = switchTtsProvider(stepCloud, "gpt-sovits");
+    expect(stepBackGpts.gpt_sovits_url).toBe("http://127.0.0.1:19880");
+    expect(stepBackGpts.gpt_sovits_api_path).toBe("D:/GPT-SoVITS");
+    const stepBackFish = switchTtsProvider(stepBackGpts, "fish-audio-local");
+    expect(stepBackFish.gpt_sovits_url).toBe("http://127.0.0.1:28080");
+    expect(stepBackFish.gpt_sovits_api_path).toBe("D:/fish-speech");
   });
 
   it("deduplicates model options and derives request keys", () => {

@@ -37,10 +37,10 @@ from config.schema import (
 )
 from config.sprite_voice import normalize_sprite_voice_types
 from config.t2i_defaults import merge_t2i_factory_kwargs
+from config.tts_cloud_defaults import merge_tts_factory_kwargs
 from config.tts_provider_config import (
-    default_tts_work_path,
     normalize_tts_provider,
-    tts_server_url_or_default,
+    resolve_active_tts_server_config,
 )
 from sdk.host.file_io import durable_mkdir, durable_rename
 
@@ -552,12 +552,7 @@ class ConfigManager:
         return extract_llm_api_credentials(self.config.api_config)
 
     def get_gpt_sovits_config(self):
-        provider = normalize_tts_provider(self.config.api_config.tts_provider)
-        return (
-            tts_server_url_or_default(provider, self.config.api_config.gpt_sovits_url),
-            default_tts_work_path(provider, self.config.api_config.gpt_sovits_api_path),
-            provider,
-        )
+        return resolve_active_tts_server_config(self.config.api_config)
 
     def get_adapter_extra_config(self, kind: str, provider_key: str) -> Dict[str, Any]:
         """读取某类适配器在指定 provider/slug 下的扩展配置（扁平 dict）。"""
@@ -604,10 +599,9 @@ class ConfigManager:
         return merge_llm_factory_kwargs(self.config.api_config, llm_provider, base_kwargs)
 
     def merged_tts_factory_kwargs(self, adapter_name: str, base_kwargs: Dict[str, Any]) -> Dict[str, Any]:
-        slug = (adapter_name or "").strip().lower()
-        out = dict(base_kwargs)
-        out.update(self.get_adapter_extra_config("tts", slug))
-        return out
+        if self._config is None:
+            return dict(base_kwargs)
+        return merge_tts_factory_kwargs(self.config.api_config, adapter_name, base_kwargs)
 
     def merged_t2i_factory_kwargs(self, adapter_name: str, base_kwargs: Dict[str, Any]) -> Dict[str, Any]:
         if self._config is None:
