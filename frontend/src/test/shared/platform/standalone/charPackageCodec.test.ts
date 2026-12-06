@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
 import { exportCharPackage, importCharPackage } from "../../../../shared/platform/standalone/packages/charPackageCodec";
+import { readBlobBytes, textEncoder } from "../../../../shared/platform/standalone/packages/charPackageAssets";
+import { stringifyCharacterYaml } from "../../../../shared/platform/standalone/packages/characterYamlCodec";
+import { zipEntries } from "../../../../shared/platform/standalone/packages/zipCodec";
 import { clearAllStandaloneStorage } from "../../../../shared/platform/standalone/storage/indexedDbStore";
 import {
   getVfsBlob,
@@ -203,5 +206,98 @@ describe("charPackageCodec", () => {
     expect(new Set(refs.map((r) => r.id)).size).toBe(3);
     expect(refs.every((r) => Boolean(r.id.trim()))).toBe(true);
     expect(refs.map((r) => r.trigger_tag)).toEqual(["tone_default", "happy", "happy_2"]);
+  });
+
+  it("preserves same-basename sprites, voices, and transitions across subdirectories without VFS collision", async () => {
+    const casualPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 1, 1, 1]);
+    const formalPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 2, 2, 2, 2]);
+    const casualWav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 10, 0, 0, 0, 0x57, 0x41, 0x56, 0x45]);
+    const formalWav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 20, 0, 0, 0, 0x57, 0x41, 0x56, 0x45]);
+    const clipBytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 9, 9]);
+    const legacyPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 3, 3, 3, 3]);
+
+    const yamlDoc = stringifyCharacterYaml([
+      {
+        name: "SubChar",
+        color: "#7dd3fc",
+        sprite_prefix: "sub",
+        sprites: [
+          { path: "casual/smile.png", voice_path: "casual/greet.wav", voice_type: "fallback" },
+          { path: "formal/smile.png", voice_path: "formal/greet.wav", voice_type: "fallback" },
+        ],
+        sprite_transitions: [
+          {
+            from_path: "casual/smile.png",
+            to_path: "formal/smile.png",
+            path: "transitions/casual_to_formal.webm",
+            from_fingerprint: "a".repeat(64),
+            to_fingerprint: "b".repeat(64),
+            frame_count: 5,
+          },
+        ],
+      },
+      {
+        name: "LegacyChar",
+        color: "#a5b4fc",
+        sprite_prefix: "legacy",
+        sprites: [{ path: "C:/old-host/only.png" }],
+        sprite_transitions: [
+          {
+            from_path: "C:/old-host/only.png",
+            to_path: "C:/old-host/only.png",
+            path: "transitions/self.webm",
+            from_fingerprint: "c".repeat(64),
+            to_fingerprint: "c".repeat(64),
+          },
+        ],
+      },
+    ]);
+
+    const archiveBytes = await zipEntries({
+      "character.yaml": textEncoder.encode(yamlDoc),
+      "sprites/sub/casual/smile.png": casualPng,
+      "sprites/sub/formal/smile.png": formalPng,
+      "speech/sub/casual/greet.wav": casualWav,
+      "speech/sub/formal/greet.wav": formalWav,
+      "sprites/sub/transitions/casual_to_formal.webm": clipBytes,
+      "sprites/legacy/only.png": legacyPng,
+      "sprites/legacy/transitions/self.webm": clipBytes,
+    });
+
+    const [subChar, legacyChar] = await importCharPackage(archiveBytes, []);
+    expect(subChar.sprites.map((s) => s.path)).toEqual([
+      "vfs://characters/sub/sprites/casual/smile.png",
+      "vfs://characters/sub/sprites/formal/smile.png",
+    ]);
+    expect(subChar.sprites.map((s) => s.voice_path)).toEqual([
+      "vfs://characters/sub/speech/casual/greet.wav",
+      "vfs://characters/sub/speech/formal/greet.wav",
+    ]);
+    expect(subChar.sprite_transitions?.[0].from_path).toBe("vfs://characters/sub/sprites/casual/smile.png");
+    expect(subChar.sprite_transitions?.[0].to_path).toBe("vfs://characters/sub/sprites/formal/smile.png");
+
+    expect(await readBlobBytes(getVfsBlob(subChar.sprites[0].path)!)).toEqual(casualPng);
+    expect(await readBlobBytes(getVfsBlob(subChar.sprites[1].path)!)).toEqual(formalPng);
+    expect(await readBlobBytes(getVfsBlob(subChar.sprites[0].voice_path!)!)).toEqual(casualWav);
+    expect(await readBlobBytes(getVfsBlob(subChar.sprites[1].voice_path!)!)).toEqual(formalWav);
+
+    expect(legacyChar.sprites[0].path).toBe("vfs://characters/legacy/sprites/only.png");
+    expect(legacyChar.sprite_transitions?.[0].from_path).toBe("vfs://characters/legacy/sprites/only.png");
+
+    const reExported = await exportCharPackage(subChar, { triggerDownload: false });
+    resetVfsRegistryForTests();
+    const [reImported] = await importCharPackage(reExported.blob, []);
+    expect(reImported.sprites.map((s) => s.path)).toEqual([
+      "vfs://characters/sub/sprites/casual/smile.png",
+      "vfs://characters/sub/sprites/formal/smile.png",
+    ]);
+    expect(reImported.sprites.map((s) => s.voice_path)).toEqual([
+      "vfs://characters/sub/speech/casual/greet.wav",
+      "vfs://characters/sub/speech/formal/greet.wav",
+    ]);
+    expect(reImported.sprite_transitions?.[0].from_path).toBe("vfs://characters/sub/sprites/casual/smile.png");
+    expect(reImported.sprite_transitions?.[0].to_path).toBe("vfs://characters/sub/sprites/formal/smile.png");
+    expect(await readBlobBytes(getVfsBlob(reImported.sprites[0].path)!)).toEqual(casualPng);
+    expect(await readBlobBytes(getVfsBlob(reImported.sprites[1].path)!)).toEqual(formalPng);
   });
 });

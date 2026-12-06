@@ -61,14 +61,20 @@ def export_character(
     character_configs: list[CharacterConfig | Character],
     output_path: str,
     open_folder: bool = True,
+    *,
+    sprite_dir: Path | None = None,
+    speech_dir: Path | None = None,
+    model_dir: Path | None = None,
+    project_root: Path | None = None,
 ) -> None:
     """Export character configs and media into a ``.cha`` / ``.char`` package."""
     export_character_package(
         character_configs,
         output_path,
-        sprite_dir=Path(SPRITE_DIR),
-        speech_dir=Path(SPEECH_DIR),
-        model_dir=Path(MODEL_DIR),
+        sprite_dir=Path(sprite_dir) if sprite_dir is not None else Path(SPRITE_DIR),
+        speech_dir=Path(speech_dir) if speech_dir is not None else Path(SPEECH_DIR),
+        model_dir=Path(model_dir) if model_dir is not None else Path(MODEL_DIR),
+        project_root=project_root,
     )
     if open_folder:
         _open_export_folder(output_path)

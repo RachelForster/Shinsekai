@@ -52,6 +52,10 @@ class ChatSessionTransport:
 
         self.stream_sink.set_command_handler(handle)
 
+    def bind_audio_chunk_handler(self, handler: Callable[[bytes], None] | None) -> None:
+        if self.stream_sink is not None:
+            self.stream_sink.set_audio_chunk_handler(handler)
+
     def close_initialization(self) -> None:
         if self.init_sink is None or self.init_sink is self.stream_sink:
             return

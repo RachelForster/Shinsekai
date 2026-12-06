@@ -4,7 +4,6 @@ import { currentChatRendererId } from "../chatRenderer";
 import type { HttpTransport } from "../httpTransport";
 import { p2pConnectionManager } from "../p2pConnectionManager";
 import { getActiveRemoteEndpoint } from "../runtimeTarget";
-import type { StorySuggestion } from "../storyEditorTypes";
 import {
   bindChatCommandQueueTransport,
   isActiveP2pTransport,
@@ -27,10 +26,10 @@ import type {
   ChatStageEvent,
   ChatUpstreamCommand,
   ChatVnExportResult,
-  StoryPlatform,
 } from "./chatTypes";
-import type { StoryGenerationTask } from "./storyTypes";
 import type { TaskSnapshot } from "./taskTypes";
+
+export { createStoryHttpPlatform } from "./storyHttpPlatform";
 
 const CHAT_WEBSOCKET_HANDSHAKE_TIMEOUT_MS = 1500;
 
@@ -68,6 +67,7 @@ function chatSnapshotPath(claimRenderer = true) {
 
 export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
   const { authToken, bridgeUrl, encodePath, openBridgeWindow, requestJson, uploadFiles, waitForTask } = transport;
+  let activeEventSocket: WebSocket | null = null;
   let latestSnapshot: ChatSnapshot | null = null;
   bindChatCommandQueueTransport({
     reconcileSnapshot: async () => {
@@ -258,6 +258,25 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
     ...createChatHttpThemeActions(transport),
     uploadAttachments: (files) =>
       uploadFiles<{ attachments: ChatAttachmentInput[] }>("/api/chat/attachments/upload", files),
+    sendAudioChunk(pcmInt16) {
+      const ws = activeEventSocket;
+      if (
+        !ws ||
+        ws.readyState !== WebSocket.OPEN ||
+        pcmInt16.byteLength <= 0 ||
+        pcmInt16.byteLength > 65536 ||
+        pcmInt16.byteLength % 2 !== 0 ||
+        ws.bufferedAmount > 65536
+      ) {
+        return false;
+      }
+      try {
+        ws.send(pcmInt16);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     subscribeEvents(listener) {
       let stopped = false;
       let timeoutId = 0;
@@ -318,6 +337,9 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         } catch {
           // ignore
         }
+        if (activeEventSocket === socket) {
+          activeEventSocket = null;
+        }
         socket = null;
       };
 
@@ -347,6 +369,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
             return;
           }
           websocketConnected = true;
+          activeEventSocket = ws;
           window.clearTimeout(connectTimeoutId);
           connectTimeoutId = 0;
           emitTransportState("connected", "websocket");
@@ -355,6 +378,7 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
           try {
             if (!websocketConnected) {
               websocketConnected = true;
+              activeEventSocket = ws;
               window.clearTimeout(connectTimeoutId);
               connectTimeoutId = 0;
               emitTransportState("connected", "websocket");
@@ -402,6 +426,9 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
           }
         };
         ws.onclose = () => {
+          if (activeEventSocket === ws) {
+            activeEventSocket = null;
+          }
           if (socket === ws) {
             socket = null;
           }
@@ -460,41 +487,5 @@ export function createChatHttpPlatform(transport: HttpTransport): ChatPlatform {
         closeSocket();
       };
     },
-  };
-}
-
-export function createStoryHttpPlatform(transport: HttpTransport): StoryPlatform {
-  const { encodePath, requestJson, waitForTask } = transport;
-  const postJson = <T>(path: string, body: unknown) =>
-    requestJson<T>(path, { body: JSON.stringify(body), method: "POST" });
-
-  return {
-    readDocument: (storyPath) => postJson("/api/story/editor/read", { storyPath }),
-    saveDocument: (input) => postJson("/api/story/editor/save", input),
-    suggestGraph: async (input) =>
-      waitForTask(await postJson<TaskSnapshot<StorySuggestion>>("/api/story/editor/suggest", input)),
-    list: () => requestJson("/api/story/library"),
-    delete: async (storyPath) => {
-      await postJson("/api/story/library/delete", { storyPath });
-    },
-    prepareLaunch: (storyPath, historyPath = "") => postJson("/api/story/launch-payload", { storyPath, historyPath }),
-    getPreview: (id) => requestJson(`/api/story/generation/${encodePath(id)}/preview`),
-    startSession: (storyPath) => postJson("/api/story/start", { storyPath }),
-    cancelGeneration: (id) => postJson<StoryGenerationTask>(`/api/story/generation/${encodePath(id)}/cancel`, {}),
-    getGeneration: (id) => requestJson<StoryGenerationTask>(`/api/story/generation/${encodePath(id)}`),
-    regenerateGeneration: async (id, stage, options) =>
-      waitForTask(
-        await postJson<TaskSnapshot<StoryGenerationTask>>(`/api/story/generation/${encodePath(id)}/regenerate`, {
-          stage,
-        }),
-        options,
-      ),
-    resumeGeneration: async (id, options) =>
-      waitForTask(
-        await postJson<TaskSnapshot<StoryGenerationTask>>(`/api/story/generation/${encodePath(id)}/resume`, {}),
-        options,
-      ),
-    startGeneration: async (input, options) =>
-      waitForTask(await postJson<TaskSnapshot<StoryGenerationTask>>("/api/story/generation/start", input), options),
   };
 }

@@ -6,11 +6,14 @@ import { guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
 import {
   DEFAULT_CHARACTER_COLOR,
   baseName,
+  extractArchiveRelativePath,
   findEntryByBasenameUnderPrefix,
   findEntryBytes,
   joinPosix,
   normalizeRelationGraph,
+  normalizeSafePackageRelPath,
   passthroughCharacterFields,
+  resolveArchiveMediaEntry,
   resolveNameConflict,
   resolvePrefixConflict,
   storeMouthSyncBundle,
@@ -69,7 +72,8 @@ export async function importCharPackage(
 
     const spritesRaw = Array.isArray(raw.sprites) ? raw.sprites : [];
     const nextSprites: Sprite[] = [];
-    const spriteBasenameToVfs = new Map<string, string>();
+    const spriteRelPathToVfs = new Map<string, string>();
+    const spriteBasenameToVfs = new Map<string, string | null>();
 
     for (const sItem of spritesRaw) {
       if (!sItem || typeof sItem !== "object") continue;
@@ -78,38 +82,45 @@ export async function importCharPackage(
       let vfsSpritePath = "";
 
       if (origSpritePath) {
-        const spriteName = baseName(origSpritePath);
-        const found =
-          findEntryBytes(entries, [
-            joinPosix("sprites", originalPrefix, spriteName),
-            joinPosix("sprites", originalPrefix, origSpritePath),
-            origSpritePath,
-          ]) ?? findEntryByBasenameUnderPrefix(entries, "sprites", spriteName);
-
-        if (found) {
-          vfsSpritePath = `vfs://characters/${newPrefix}/sprites/${spriteName}`;
-          await putVfsBlob(vfsSpritePath, found.bytes, {
-            mimeType: guessMimeTypeFromPath(spriteName),
+        const resolvedSprite = resolveArchiveMediaEntry(entries, "sprites", originalPrefix, origSpritePath);
+        if (resolvedSprite) {
+          vfsSpritePath = `vfs://characters/${newPrefix}/sprites/${resolvedSprite.relPath}`;
+          await putVfsBlob(vfsSpritePath, resolvedSprite.bytes, {
+            mimeType: guessMimeTypeFromPath(resolvedSprite.relPath),
             persist: true,
           });
-          spriteBasenameToVfs.set(spriteName.toLowerCase(), vfsSpritePath);
+          spriteRelPathToVfs.set(resolvedSprite.relPath.toLowerCase(), vfsSpritePath);
+          const safeOrigRel = normalizeSafePackageRelPath(origSpritePath);
+          if (safeOrigRel) {
+            spriteRelPathToVfs.set(safeOrigRel.toLowerCase(), vfsSpritePath);
+          }
+          const rawNormalized = origSpritePath
+            .replace(/\\/g, "/")
+            .replace(/^(\.\/)+/, "")
+            .toLowerCase();
+          if (rawNormalized) {
+            spriteRelPathToVfs.set(rawNormalized, vfsSpritePath);
+          }
+          const spriteBase = baseName(resolvedSprite.relPath || origSpritePath).toLowerCase();
+          if (spriteBase) {
+            const existing = spriteBasenameToVfs.get(spriteBase);
+            if (existing === undefined) {
+              spriteBasenameToVfs.set(spriteBase, vfsSpritePath);
+            } else if (existing !== vfsSpritePath) {
+              spriteBasenameToVfs.set(spriteBase, null);
+            }
+          }
         }
       }
 
       let vfsVoicePath = "";
       const origVoicePath = String(sObj.voice_path ?? "").trim();
       if (origVoicePath) {
-        const voiceName = baseName(origVoicePath);
-        const foundVoice =
-          findEntryBytes(entries, [
-            joinPosix("speech", originalPrefix, voiceName),
-            joinPosix("sprites", originalPrefix, voiceName),
-            origVoicePath,
-          ]) ?? findEntryByBasenameUnderPrefix(entries, "speech", voiceName);
-        if (foundVoice) {
-          vfsVoicePath = `vfs://characters/${newPrefix}/speech/${voiceName}`;
-          await putVfsBlob(vfsVoicePath, foundVoice.bytes, {
-            mimeType: guessMimeTypeFromPath(voiceName, "audio/wav"),
+        const resolvedVoice = resolveArchiveMediaEntry(entries, "speech", originalPrefix, origVoicePath, "sprites");
+        if (resolvedVoice) {
+          vfsVoicePath = `vfs://characters/${newPrefix}/speech/${resolvedVoice.relPath}`;
+          await putVfsBlob(vfsVoicePath, resolvedVoice.bytes, {
+            mimeType: guessMimeTypeFromPath(resolvedVoice.relPath, "audio/wav"),
             persist: true,
           });
         }
@@ -138,6 +149,25 @@ export async function importCharPackage(
     }
 
     // Store sprite transitions
+    const resolveTransitionEndpoint = (rawEndpoint: unknown): string => {
+      const rawText = String(rawEndpoint ?? "").trim();
+      if (!rawText) return "";
+      const safeRel = normalizeSafePackageRelPath(rawText);
+      if (safeRel) {
+        const bySafeRel = spriteRelPathToVfs.get(safeRel.toLowerCase());
+        if (bySafeRel) return bySafeRel;
+      }
+      const normalizedRaw = rawText
+        .replace(/\\/g, "/")
+        .replace(/^(\.\/)+/, "")
+        .toLowerCase();
+      const byRaw = spriteRelPathToVfs.get(normalizedRaw);
+      if (byRaw) return byRaw;
+      const byBase = spriteBasenameToVfs.get(baseName(rawText).toLowerCase());
+      if (byBase) return byBase;
+      return rawText;
+    };
+
     const nextTransitions: SpriteTransition[] = [];
     const transitionsRaw = Array.isArray(raw.sprite_transitions) ? raw.sprite_transitions : [];
     for (const trItem of transitionsRaw) {
@@ -146,6 +176,7 @@ export async function importCharPackage(
       const relClip = String(tr.path ?? "").trim();
       if (!relClip) continue;
       const clipName = baseName(relClip);
+      const safeClipRel = normalizeSafePackageRelPath(relClip);
       const foundClip =
         findEntryBytes(entries, [
           joinPosix("sprites", originalPrefix, relClip),
@@ -154,20 +185,24 @@ export async function importCharPackage(
         ]) ?? findEntryByBasenameUnderPrefix(entries, "sprites", clipName);
       if (!foundClip) continue;
 
-      const vfsClipPath = `vfs://characters/${newPrefix}/transitions/${clipName}`;
+      const clipSubPath =
+        extractArchiveRelativePath(foundClip.path, joinPosix("sprites", originalPrefix, "transitions")) ??
+        (safeClipRel && safeClipRel.toLowerCase().startsWith("transitions/")
+          ? safeClipRel.slice("transitions/".length)
+          : null) ??
+        clipName;
+      const vfsClipPath = `vfs://characters/${newPrefix}/transitions/${clipSubPath}`;
       await putVfsBlob(vfsClipPath, foundClip.bytes, {
-        mimeType: guessMimeTypeFromPath(clipName, "video/webm"),
+        mimeType: guessMimeTypeFromPath(clipSubPath, "video/webm"),
         persist: true,
       });
 
-      const fromKey = baseName(String(tr.from_path ?? "")).toLowerCase();
-      const toKey = baseName(String(tr.to_path ?? "")).toLowerCase();
       nextTransitions.push({
         frame_count: typeof tr.frame_count === "number" ? tr.frame_count : undefined,
         h3_resolution:
           typeof tr.h3_resolution === "string" ? (tr.h3_resolution as SpriteTransition["h3_resolution"]) : undefined,
-        from_path: spriteBasenameToVfs.get(fromKey) ?? String(tr.from_path ?? ""),
-        to_path: spriteBasenameToVfs.get(toKey) ?? String(tr.to_path ?? ""),
+        from_path: resolveTransitionEndpoint(tr.from_path),
+        to_path: resolveTransitionEndpoint(tr.to_path),
         path: vfsClipPath,
         from_fingerprint: String(tr.from_fingerprint ?? ""),
         to_fingerprint: String(tr.to_fingerprint ?? ""),

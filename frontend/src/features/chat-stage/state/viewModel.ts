@@ -67,8 +67,10 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
   };
   const effectiveOptions = state.options.length > 0 ? state.options : resolveBehaviorOptions(state);
   return {
+    asrAudioSource: state.asrAudioSource,
     asrEnabled: Boolean(state.asrEnabled),
     asrLoading: Boolean(state.asrLoading),
+    asrOwnerRendererId: state.asrOwnerRendererId,
     asrRunning: Boolean(state.asrRunning),
     backgroundPath: state.backgroundPath,
     backgroundTransition: state.backgroundTransition ?? null,

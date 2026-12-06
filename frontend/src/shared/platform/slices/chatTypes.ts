@@ -373,8 +373,10 @@ export interface ChatSnapshot {
     url: string;
     volume: number;
   } | null;
+  asrAudioSource?: "client" | "local";
   asrEnabled?: boolean;
   asrLoading?: boolean;
+  asrOwnerRendererId?: string;
   asrRunning?: boolean;
   backgroundPath?: string;
   backgroundTransition?: ChatBackgroundTransitionSnapshot | null;
@@ -649,7 +651,14 @@ export type ChatStageEvent =
   | (ChatEventBase & { type: "ambient.stop-all" })
   | (ChatEventBase & { type: "asr.partial"; text: string })
   | (ChatEventBase & { type: "asr.final"; text: string })
-  | (ChatEventBase & { type: "asr.state"; enabled?: boolean; loading?: boolean; running: boolean })
+  | (ChatEventBase & {
+      type: "asr.state";
+      audioSource?: "client" | "local";
+      enabled?: boolean;
+      loading?: boolean;
+      ownerRendererId?: string;
+      running: boolean;
+    })
   | (ChatEventBase & { type: "perception.state"; perception: PerceptionRuntimeState })
   | (ChatEventBase & { type: "memory.mode"; memoryMode: MemoryMode })
   | (ChatEventBase & {
@@ -717,6 +726,7 @@ export interface ChatPlatform {
   exportTheme: (id: string) => Promise<ChatThemeExportResult>;
   /** 调用已配置的 LLM 生成或微调聊天主题样式方案。 */
   generateTheme: (input: GenerateChatThemeInput) => Promise<GenerateChatThemeResult>;
+  sendAudioChunk?: (pcmInt16: ArrayBuffer) => boolean;
   subscribeEvents: (listener: (event: ChatStageEvent) => void) => () => void;
 }
 

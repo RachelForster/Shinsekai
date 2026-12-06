@@ -13,6 +13,8 @@ from plugin_system.host import ensure_plugins_loaded
 ensure_plugins_loaded(ConfigManager())
 
 from ai.asr.asr_adapter import create_default_asr_adapter
+from ai.asr.audio_input import LocalMicAudioInput
+from ai.asr.decode_worker import PcmDecodeWorker
 
 
 def asr_callback(text: str, is_partial: bool):
@@ -25,11 +27,24 @@ def asr_callback(text: str, is_partial: bool):
 
 def main():
     adapter = create_default_asr_adapter(asr_callback)
-    adapter.start()
+    runner = PcmDecodeWorker(adapter) if adapter.requires_decode_worker() else adapter
+    mic = (
+        LocalMicAudioInput(on_chunk=runner.feed_audio)
+        if runner.accepts_audio_stream()
+        else None
+    )
+    runner.start()
+    if mic is not None:
+        mic.start()
     try:
         input("按回车停止…\n")
     finally:
-        adapter.stop()
+        if mic is not None:
+            mic.stop()
+        if isinstance(runner, PcmDecodeWorker):
+            runner.close()
+        else:
+            runner.stop()
 
 
 if __name__ == "__main__":

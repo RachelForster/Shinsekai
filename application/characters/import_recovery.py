@@ -7,7 +7,46 @@ from config.sprite_files import sprite_field
 from core.media.asset_import import PENDING_MARKER, recover_asset_batches
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import indexed_state_files
+from core.storage.layout import StorageLayout
+from core.storage.prefix_relocation_journal import recover_pending_prefix_relocations
 from sdk.host.path_utils import safe_child_path, safe_existing_path
+
+
+def recover_prefix_relocations(state) -> int:
+    """Converge interrupted ``sprite_prefix`` directory relocations with committed storage."""
+    stores = getattr(state, "stores", None)
+    layout = (
+        getattr(stores, "layout", None)
+        if stores is not None
+        else None
+    )
+    if layout is None:
+        layout = StorageLayout(Path(state.project_root_dir))
+
+    with CharacterUseCase._mutation_lock:
+        if stores is not None:
+            def _lookup_prefix(char_id: str) -> str | None:
+                found = stores.characters.get(char_id)
+                return getattr(found, "sprite_prefix", None) if found is not None else None
+        else:
+            state.config_manager.reload()
+
+            def _lookup_prefix(char_id: str) -> str | None:
+                chars = getattr(getattr(state.config_manager, "config", None), "characters", None) or ()
+                for item in chars:
+                    if getattr(item, "id", None) == char_id:
+                        return getattr(item, "sprite_prefix", None)
+                return None
+
+        return recover_pending_prefix_relocations(
+            layout.state_dir,
+            allowed_roots={
+                "sprite": layout.media_dir("sprite"),
+                "speech": layout.media_dir("speech"),
+                "models": layout.media_dir("models"),
+            },
+            get_character_prefix=_lookup_prefix,
+        )
 
 
 def recover_model_imports(state) -> None:

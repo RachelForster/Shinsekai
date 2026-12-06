@@ -150,8 +150,10 @@ export interface ChatStageState extends Omit<
 }
 
 export interface ChatStageViewModel {
+  asrAudioSource?: "client" | "local";
   asrEnabled: boolean;
   asrLoading: boolean;
+  asrOwnerRendererId?: string;
   asrRunning: boolean;
   backgroundPath?: string;
   backgroundTransition?: ChatStageBackgroundTransition | null;
