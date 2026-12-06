@@ -177,16 +177,26 @@ export function useCharacterCatalogMutations({
           default_sprite_group: character.default_sprite_group,
           display_name: character.display_name,
           fallback_to_default_group: character.fallback_to_default_group,
+          ...((current.gpt_model_path?.trim() || "") === (variables.character.gpt_model_path?.trim() || "")
+            ? { gpt_model_path: character.gpt_model_path ?? "" }
+            : {}),
           is_builtin: character.is_builtin,
           name: variables.field === "name" ? character.name : current.name,
           pinned: character.pinned,
           portrait_crop: character.portrait_crop,
           portrait_sprite_index: character.portrait_sprite_index,
+          ...((current.refer_audio_path?.trim() || "") === (variables.character.refer_audio_path?.trim() || "")
+            ? { refer_audio_path: character.refer_audio_path ?? "" }
+            : {}),
+          ...((current.sovits_model_path?.trim() || "") === (variables.character.sovits_model_path?.trim() || "")
+            ? { sovits_model_path: character.sovits_model_path ?? "" }
+            : {}),
           sprite_groups: character.sprite_groups,
           sprite_prefix: variables.field === "sprite_prefix" ? character.sprite_prefix : current.sprite_prefix,
           sprite_transitions: character.sprite_transitions,
           sprites: mergeSprites(character.sprites, current),
           undeletable: character.undeletable,
+          voice_references: character.voice_references ?? [],
         }));
         if (variables.field === "name") {
           setNameError("");

@@ -461,7 +461,9 @@
       "rename_to_self_validation": "Cannot rename another character to \"自设\" (Self)",
       "self_display_name_invalid": "Invalid Self display name; please use 24 characters or fewer",
       "self_delete_validation": "Built-in Self character cannot be deleted",
-      "builtin_delete_validation": "Built-in character \"{name}\" cannot be deleted"
+      "builtin_delete_validation": "Built-in character \"{name}\" cannot be deleted",
+      "prefix_dir_exists": "Target asset directory \"{path}\" already exists and is not empty; cannot rename directory to \"{prefix}\"",
+      "prefix_dir_rename_failed": "Failed to rename asset directory \"{old_path}\" to \"{new_path}\": {error}"
     }
   }
 }

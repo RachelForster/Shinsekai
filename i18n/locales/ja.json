@@ -461,7 +461,9 @@
       "rename_to_self_validation": "他のキャラクターを「自设」にリネームすることはできません",
       "self_display_name_invalid": "Self の表示名が無効です。24 文字以内で入力してください",
       "self_delete_validation": "組み込みの「Self（ユーザー設定）」キャラクターは削除できません",
-      "builtin_delete_validation": "組み込みキャラクター「{name}」は削除できません"
+      "builtin_delete_validation": "組み込みキャラクター「{name}」は削除できません",
+      "prefix_dir_exists": "リソースの移動先ディレクトリ「{path}」がすでに存在し空ではないため、「{prefix}」に変更できません",
+      "prefix_dir_rename_failed": "リソースディレクトリ「{old_path}」から「{new_path}」へのリネームに失敗しました: {error}"
     }
   }
 }
