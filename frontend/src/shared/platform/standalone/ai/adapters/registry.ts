@@ -1,3 +1,4 @@
+import { isManagedCloudTtsSlug } from "../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../i18n/runtimeLanguage";
 import type { AdapterCatalog, AdapterOption } from "../../../slices/configTypes";
 import type { RuntimeTarget } from "../../../runtimeTarget";
@@ -54,10 +55,14 @@ export function listRegisteredTtsAdapters(): StandaloneTtsAdapter[] {
 
 export function buildStandaloneAdapterCatalog(target: RuntimeTarget): AdapterCatalog {
   const isToyBrowser = target === "toy" || target === "web";
+  const visibleTtsAdapters =
+    target === "mobile"
+      ? STANDALONE_TTS_ADAPTERS.filter((adapter) => isManagedCloudTtsSlug(adapter.id))
+      : STANDALONE_TTS_ADAPTERS;
 
   const ttsOptions: AdapterOption[] = [
     { value: "none", label: translateRuntimeMessage("plat.standalone.tts.noneLabel") },
-    ...STANDALONE_TTS_ADAPTERS.map<AdapterOption>((adapter) => ({
+    ...visibleTtsAdapters.map<AdapterOption>((adapter) => ({
       value: adapter.id,
       label:
         isToyBrowser && adapter.browserCors === "proxy-only"

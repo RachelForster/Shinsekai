@@ -79,7 +79,17 @@ describe("TtsSetupSection", () => {
 
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     expect(screen.queryByRole("radio", { name: /本地 \/ 自建服务/ })).not.toBeInTheDocument();
+    expect(screen.getByText("支持免部署云端语音接口，无需本地显卡或电脑本地语音服务。")).toBeInTheDocument();
+    expect(screen.queryByText(/以及电脑本地部署服务/)).not.toBeInTheDocument();
     expect(screen.getByText(/自动复用已配置的「硅基流动」API Key/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
+    const optionTexts = screen.getAllByRole("option").map((node) => node.textContent ?? "");
+    expect(optionTexts.some((text) => text.includes("SiliconFlow") || text.includes("硅基流动"))).toBe(true);
+    expect(
+      optionTexts.some((text) => /Genie|GPT[- ]?SoVITS|Kaggle|Index|Fish Audio.*(GGUF|Local)|Qwen3/i.test(text)),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
 
     // Primary voice/model visible right away; base_url stays inside collapsed advanced section.
     expect(screen.getByLabelText("默认音色")).toBeInTheDocument();

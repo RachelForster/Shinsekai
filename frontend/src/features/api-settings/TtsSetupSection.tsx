@@ -157,7 +157,9 @@ export function TtsSetupSection({
       <div className="section__header">
         <div>
           <h2 className="section__title">{t("api.tts.title")}</h2>
-          <p className="section__description">{t("api.tts.description")}</p>
+          <p className="section__description">
+            {t(desktopOnlyHidden ? "api.tts.mobileDescription" : "api.tts.description")}
+          </p>
         </div>
       </div>
 

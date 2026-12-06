@@ -275,6 +275,8 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.tts.title": "Speech synthesis (TTS)",
   "api.tts.description":
     "Use zero-setup cloud speech APIs (desktop and mobile) or connect a local self-hosted TTS engine.",
+  "api.tts.mobileDescription":
+    "Use zero-setup cloud speech APIs directly on mobile without local models or desktop servers.",
   "api.tts.provider": "TTS provider",
   "api.tts.modeOff": "Disabled",
   "api.tts.modeOffHint": "Show character dialogue text only without synthesizing voice audio.",

@@ -252,6 +252,7 @@ export const settingsZhCNMessages = {
   "api.tts.bundleUnknownGpu": "未知显卡",
   "api.tts.title": "语音合成（TTS）",
   "api.tts.description": "支持免部署云端语音（手机纯前端与桌面端通用）以及电脑本地部署服务。",
+  "api.tts.mobileDescription": "支持免部署云端语音接口，无需本地显卡或电脑本地语音服务。",
   "api.tts.provider": "TTS 服务商",
   "api.tts.modeOff": "关闭语音",
   "api.tts.modeOffHint": "仅显示角色文字对话，不生成语音。",

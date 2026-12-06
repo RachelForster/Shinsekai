@@ -271,6 +271,7 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.title": "音声合成 (TTS)",
   "api.tts.description":
     "ローカル導入不要のクラウド API（PC・モバイル共通）またはローカル／セルフホスト音声エンジンを設定します。",
+  "api.tts.mobileDescription": "ローカルモデルや PC 音声サーバー不要で、クラウド音声 API をそのまま利用できます。",
   "api.tts.provider": "TTS プロバイダー",
   "api.tts.modeOff": "オフ",
   "api.tts.modeOffHint": "音声を生成せず、テキストのみで会話を表示します。",

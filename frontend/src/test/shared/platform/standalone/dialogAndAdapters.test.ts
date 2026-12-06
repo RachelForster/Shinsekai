@@ -80,6 +80,17 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
     expect(
       mobileCatalog.tts.some((item) => item.value === "qwen-tts" && !item.label.includes("[网页端需支持跨域]")),
     ).toBe(true);
+    const mobileTtsIds = mobileCatalog.tts.map((item) => item.value);
+    expect(mobileTtsIds).toEqual([
+      "none",
+      "siliconflow-tts",
+      "openai-tts",
+      "qwen-tts",
+      "minimax-tts",
+      "fish-audio-cloud",
+      "elevenlabs-tts",
+    ]);
+    expect(toyCatalog.tts.some((item) => item.value === "browser-speech")).toBe(true);
     expect(resolveTtsAdapter("openai-speech")?.id).toBe("siliconflow-tts");
     expect(resolveTtsAdapter("openai-speech", { "openai-speech": { base_url: "https://api.openai.com/v1" } })?.id).toBe(
       "openai-tts",
