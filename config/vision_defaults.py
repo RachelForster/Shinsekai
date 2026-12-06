@@ -5,16 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from config.llm_defaults import LLM_BASE_URLS, resolve_llm_base_url
+from config.provider_specs import VISION_PROVIDER_SPECS, get_vision_provider_spec
 
 
 VISION_PROVIDER_LLM_PROVIDER = {
-    "deepseek": "Deepseek",
-    "chatgpt": "ChatGPT",
-    "gemini": "Gemini",
-    "claude": "Claude",
-    "doubao": "豆包",
-    "qwen": "通义千问",
-    "ollama": "Ollama",
+    spec.id: spec.llm_provider for spec in VISION_PROVIDER_SPECS
 }
 
 VISION_BASE_URLS = {
@@ -23,16 +18,12 @@ VISION_BASE_URLS = {
 }
 
 VISION_DEFAULT_MODELS = {
-    "deepseek": "deepseek-flash",
-    "chatgpt": "gpt-4o-mini",
-    "gemini": "gemini-2.5-flash",
-    "claude": "claude-3-5-sonnet-latest",
-    "doubao": "",
-    "qwen": "qwen-vl-max",
-    "ollama": "llava",
+    spec.id: spec.default_model for spec in VISION_PROVIDER_SPECS
 }
 
-VISION_PROVIDERS_WITHOUT_API_KEY = frozenset({"ollama"})
+VISION_PROVIDERS_WITHOUT_API_KEY = frozenset(
+    spec.id.lower() for spec in VISION_PROVIDER_SPECS if not spec.requires_api_key
+)
 
 
 def vision_llm_provider(provider: str) -> str:
@@ -93,6 +84,9 @@ def resolve_vision_base_url(api_config: Any, provider: str) -> str:
 
 
 def vision_provider_requires_api_key(provider: str) -> bool:
+    spec = get_vision_provider_spec(provider)
+    if spec is not None:
+        return spec.requires_api_key
     provider_key = str(provider or "").strip().lower()
     return provider_key not in VISION_PROVIDERS_WITHOUT_API_KEY
 

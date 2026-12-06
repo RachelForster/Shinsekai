@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from config.provider_specs import TTS_PROVIDER_SPECS, get_tts_provider_spec
 from config.tts_provider_config import (
     is_loopback_tts_url,
     normalize_tts_provider,
@@ -12,51 +13,38 @@ from config.tts_provider_config import (
     resolve_legacy_openai_speech_provider,
 )
 
-MANAGED_CLOUD_TTS_PROVIDERS: frozenset[str] = frozenset(
-    {
-        "openai-tts",
-        "siliconflow-tts",
-        "qwen-tts",
-        "minimax-tts",
-        "fish-audio-cloud",
-        "elevenlabs-tts",
-    }
+_BACKEND_CLOUD_TTS_SPECS = tuple(
+    spec for spec in TTS_PROVIDER_SPECS if spec.is_backend_cloud
 )
 
-CLOUD_TTS_PROVIDERS: frozenset[str] = MANAGED_CLOUD_TTS_PROVIDERS | frozenset({"cosyvoice"})
+MANAGED_CLOUD_TTS_PROVIDERS: frozenset[str] = frozenset(
+    spec.id for spec in _BACKEND_CLOUD_TTS_SPECS if spec.is_managed_cloud
+)
+
+CLOUD_TTS_PROVIDERS: frozenset[str] = frozenset(
+    spec.id for spec in _BACKEND_CLOUD_TTS_SPECS
+)
 
 TTS_PROVIDER_LLM_ALIASES: dict[str, tuple[str, ...]] = {
-    "openai-tts": ("ChatGPT", "OpenAI"),
-    "siliconflow-tts": ("硅基流动", "SiliconFlow"),
-    "qwen-tts": ("通义千问", "Qwen"),
-    "cosyvoice": ("通义千问", "Qwen"),
-    "minimax-tts": ("MiniMax",),
+    spec.id: spec.llm_key_aliases
+    for spec in _BACKEND_CLOUD_TTS_SPECS
+    if spec.llm_key_aliases
 }
 
 TTS_CLOUD_BASE_URL_INHERITABLE: frozenset[str] = frozenset(
-    {"openai-tts", "siliconflow-tts"}
+    spec.id for spec in _BACKEND_CLOUD_TTS_SPECS if spec.inherits_llm_base_url
 )
 
 TTS_CLOUD_DEFAULT_BASE_URLS: dict[str, str] = {
-    "openai-tts": "https://api.openai.com/v1",
-    "siliconflow-tts": "https://api.siliconflow.cn/v1",
-    "qwen-tts": (
-        "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
-    ),
-    "minimax-tts": "https://api.minimaxi.com/v1",
-    "fish-audio-cloud": "https://api.fish.audio",
-    "elevenlabs-tts": "https://api.elevenlabs.io/v1",
-    "cosyvoice": "https://dashscope.aliyuncs.com/api/v1/tts/cosyvoice",
+    spec.id: spec.default_cloud_base_url
+    for spec in _BACKEND_CLOUD_TTS_SPECS
+    if spec.default_cloud_base_url
 }
 
 TTS_CLOUD_DEFAULT_MODELS: dict[str, str] = {
-    "openai-tts": "gpt-4o-mini-tts",
-    "siliconflow-tts": "FunAudioLLM/CosyVoice2-0.5B",
-    "qwen-tts": "qwen3-tts-flash",
-    "minimax-tts": "speech-02-hd",
-    "fish-audio-cloud": "s2-pro",
-    "elevenlabs-tts": "eleven_multilingual_v2",
-    "cosyvoice": "cosyvoice-v2",
+    spec.id: spec.default_model
+    for spec in _BACKEND_CLOUD_TTS_SPECS
+    if spec.default_model
 }
 
 
@@ -78,15 +66,16 @@ def cloud_tts_requires_api_key(
 ) -> bool:
     """Return True when the managed cloud TTS provider requires an API key."""
     slug = normalize_tts_provider(provider)
-    if slug not in MANAGED_CLOUD_TTS_PROVIDERS:
+    spec = get_tts_provider_spec(slug)
+    if spec is None or not spec.is_managed_cloud:
         return False
-    if slug == "openai-tts":
+    if spec.allow_loopback_without_api_key:
         resolved_url = (
             str(base_url).strip()
             if base_url is not None
             else resolve_cloud_tts_base_url(api_config, slug)
         )
-        return not is_loopback_tts_url(resolved_url or TTS_CLOUD_DEFAULT_BASE_URLS[slug])
+        return not is_loopback_tts_url(resolved_url or spec.default_cloud_base_url)
     return True
 
 

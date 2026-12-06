@@ -32,6 +32,7 @@ from config.tts_provider_config import (
     requires_tts_work_path,
     resolve_tts_server_url_for_config,
     resolve_tts_work_path_for_config,
+    supports_tts_work_path,
     uses_shared_tts_server_config,
 )
 from config.vision_defaults import (
@@ -152,7 +153,7 @@ def _app_config_response(
         if uses_shared_tts_server_config(tts_provider):
             if resolved_url:
                 url_map[tts_provider] = resolved_url
-            if tts_provider != "kaggle-gpt-sovits" and resolved_path:
+            if supports_tts_work_path(tts_provider) and resolved_path:
                 path_map[tts_provider] = resolved_path
         api_config["tts_server_urls"] = url_map
         api_config["tts_work_paths"] = path_map
@@ -182,7 +183,7 @@ def _provider_map_value(mapping: dict[str, str], provider: str) -> str:
     return str((mapping or {}).get(provider, "") or "").strip()
 
 
-def _validate_api_config_for_save(config: Any, state: BridgeState | None = None) -> None:
+def _validate_llm_config(config: Any, state: BridgeState | None) -> None:
     provider = str(config.llm_provider or "").strip()
     base_url = resolve_llm_base_url(config, provider)
     api_key = _provider_map_value(config.llm_api_key, provider)
@@ -197,46 +198,50 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
     if _contains_quotes(base_url):
         raise bridge_error(ValueError, state, "llm_base_url_quotes")
 
+
+def _validate_vision_config(config: Any, state: BridgeState | None) -> None:
     vision_provider = str(getattr(config, "vision_provider", "auto") or "auto").strip().lower()
-    if vision_provider not in {"auto", "moondream"} and vision_llm_provider(
-        vision_provider
+    if vision_provider in {"auto", "moondream"} or not vision_llm_provider(vision_provider):
+        return
+    vision_api_key = resolve_vision_api_key(config, vision_provider)
+    vision_base_url = resolve_vision_base_url(config, vision_provider)
+    vision_model = resolve_vision_model(config, vision_provider)
+    if (
+        (vision_provider_requires_api_key(vision_provider) and not vision_api_key)
+        or not vision_base_url
+        or not vision_model
     ):
-        vision_api_key = resolve_vision_api_key(config, vision_provider)
-        vision_base_url = resolve_vision_base_url(config, vision_provider)
-        vision_model = resolve_vision_model(config, vision_provider)
-        if (
-            (vision_provider_requires_api_key(vision_provider) and not vision_api_key)
-            or not vision_base_url
-            or not vision_model
-        ):
-            raise bridge_error(ValueError, state, "vision_fields_required")
-        if _contains_quotes(vision_base_url) or not is_http_url(vision_base_url):
-            raise bridge_error(ValueError, state, "vision_base_url_invalid")
+        raise bridge_error(ValueError, state, "vision_fields_required")
+    if _contains_quotes(vision_base_url) or not is_http_url(vision_base_url):
+        raise bridge_error(ValueError, state, "vision_base_url_invalid")
 
+
+def _validate_t2i_config(config: Any, _state: BridgeState | None) -> None:
     t2i_provider = _normalize_t2i_provider(getattr(config, "t2i_provider", ""))
-    if is_cloud_t2i_provider(t2i_provider):
-        t2i_api_key = resolve_cloud_t2i_api_key(config, t2i_provider)
-        t2i_base_url = resolve_cloud_t2i_base_url(config, t2i_provider)
-        if not t2i_api_key:
-            raise AppError(
-                "t2i_cloud_api_key_required",
-                fallback_message=(
-                    "Cloud image generation requires an API key "
-                    "(or a matching configured LLM API key)."
-                ),
-                http_status=400,
-            )
-        if t2i_base_url and (
-            _contains_quotes(t2i_base_url) or not is_http_url(t2i_base_url)
-        ):
-            raise AppError(
-                "t2i_cloud_base_url_invalid",
-                fallback_message=(
-                    "Cloud image generation base URL must be a valid http(s) URL without quotes."
-                ),
-                http_status=400,
-            )
+    if not is_cloud_t2i_provider(t2i_provider):
+        return
+    t2i_api_key = resolve_cloud_t2i_api_key(config, t2i_provider)
+    t2i_base_url = resolve_cloud_t2i_base_url(config, t2i_provider)
+    if not t2i_api_key:
+        raise AppError(
+            "t2i_cloud_api_key_required",
+            fallback_message=(
+                "Cloud image generation requires an API key "
+                "(or a matching configured LLM API key)."
+            ),
+            http_status=400,
+        )
+    if t2i_base_url and (_contains_quotes(t2i_base_url) or not is_http_url(t2i_base_url)):
+        raise AppError(
+            "t2i_cloud_base_url_invalid",
+            fallback_message=(
+                "Cloud image generation base URL must be a valid http(s) URL without quotes."
+            ),
+            http_status=400,
+        )
 
+
+def _validate_tts_config(config: Any, state: BridgeState | None) -> None:
     tts_provider = normalize_tts_provider(config.tts_provider)
     if is_managed_cloud_tts_provider(tts_provider):
         tts_api_key = resolve_cloud_tts_api_key(config, tts_provider)
@@ -250,9 +255,7 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
                 ),
                 http_status=400,
             )
-        if tts_base_url and (
-            _contains_quotes(tts_base_url) or not is_http_url(tts_base_url)
-        ):
+        if tts_base_url and (_contains_quotes(tts_base_url) or not is_http_url(tts_base_url)):
             raise AppError(
                 "tts_cloud_base_url_invalid",
                 fallback_message=(
@@ -275,8 +278,21 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
         raise bridge_error(ValueError, state, "tts_url_invalid")
     if requires_tts_work_path(tts_provider) and not tts_path:
         raise bridge_error(ValueError, state, "tts_work_path_required")
-    if tts_path and tts_provider != "kaggle-gpt-sovits" and not Path(tts_path).expanduser().is_dir():
+    if tts_path and supports_tts_work_path(tts_provider) and not Path(tts_path).expanduser().is_dir():
         raise bridge_error(ValueError, state, "tts_work_path_not_dir")
+
+
+_API_CONFIG_VALIDATORS = (
+    _validate_llm_config,
+    _validate_vision_config,
+    _validate_t2i_config,
+    _validate_tts_config,
+)
+
+
+def _validate_api_config_for_save(config: Any, state: BridgeState | None = None) -> None:
+    for validator in _API_CONFIG_VALIDATORS:
+        validator(config, state)
 
 
 def _save_api_config(state: BridgeState, payload: dict[str, Any]) -> Any:
@@ -303,7 +319,7 @@ def _save_api_config(state: BridgeState, payload: dict[str, Any]) -> Any:
         if prev_url and prev_tts not in url_map:
             url_map[prev_tts] = prev_url
         prev_path = str(getattr(previous, "gpt_sovits_api_path", "") or "").strip()
-        if prev_path and prev_tts != "kaggle-gpt-sovits" and prev_tts not in path_map:
+        if prev_path and supports_tts_work_path(prev_tts) and prev_tts not in path_map:
             path_map[prev_tts] = prev_path
 
     incoming_urls = normalize_tts_provider_map(
@@ -331,7 +347,7 @@ def _save_api_config(state: BridgeState, payload: dict[str, Any]) -> Any:
         if config.gpt_sovits_url:
             url_map[config.tts_provider] = config.gpt_sovits_url
 
-        if config.tts_provider == "kaggle-gpt-sovits":
+        if not supports_tts_work_path(config.tts_provider):
             config.gpt_sovits_api_path = ""
         else:
             incoming_path = str(config.gpt_sovits_api_path or "").strip()

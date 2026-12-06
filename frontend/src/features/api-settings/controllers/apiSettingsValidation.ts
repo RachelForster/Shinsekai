@@ -5,6 +5,7 @@ import {
   validatePayloadFromSchema,
 } from "../../../entities/config/schema";
 import type { ApiConfig, SystemConfig } from "../../../entities/config/types";
+import { llmProviderRequiresApiKeyFromSpec } from "../../../shared/config/providerSpecs";
 import type { FormGroupSchema } from "../../../shared/form-schema";
 import type { useI18n } from "../../../shared/i18n";
 import {
@@ -15,7 +16,6 @@ import {
   effectiveVisionModel,
   normalizeApiAsrForSave,
   normalizeSystemAsrForSave,
-  normalizeTtsProvider,
   requiresTtsServerConfig,
   requiresTtsWorkPath,
   thinkingUnsupported,
@@ -23,6 +23,7 @@ import {
   visionProviderRequiresApiKey,
 } from "../apiSettingsUtils";
 import { effectiveCloudT2iApiKey, isCloudT2iProvider, resolveT2iExtraConfig } from "../t2iSetupUtils";
+import { supportsTtsWorkPath } from "../ttsProviderUtils";
 import {
   cloudTtsRequiresApiKey,
   effectiveCloudTtsApiKey,
@@ -52,7 +53,7 @@ export function formatTtsBundleFailure(error: unknown, t: ApiSettingsTranslate) 
 }
 
 export function llmProviderRequiresApiKey(provider: string) {
-  return provider.trim().toLowerCase() !== "ollama";
+  return llmProviderRequiresApiKeyFromSpec(provider);
 }
 
 export interface ApiSettingsValidationResult {
@@ -61,22 +62,21 @@ export interface ApiSettingsValidationResult {
   payload?: { api: ApiConfig; system: SystemConfig };
 }
 
-export function validateAndBuildApiSettingsPayload({
-  apiSchema,
-  draft,
-  systemDraft,
-  t,
-}: {
-  apiSchema: Array<FormGroupSchema<ApiConfig>>;
-  draft: ApiConfig;
-  systemDraft: SystemConfig;
-  t: ApiSettingsTranslate;
-}): ApiSettingsValidationResult {
-  const nextErrors = validatePayloadFromSchema(apiSchema, draft, t);
-  if (hasSchemaErrors(nextErrors)) {
-    return { errors: nextErrors, errorMessage: t("common.fixInvalidFields") };
-  }
+type SectionValidator = (
+  draft: ApiConfig,
+  nextErrors: SchemaErrorMap<ApiConfig>,
+  t: ApiSettingsTranslate,
+) => ApiSettingsValidationResult | null;
 
+function isValidOptionalHttpUrl(rawUrl: string): boolean {
+  return !rawUrl || (!containsPathQuotes(rawUrl) && /^https?:\/\/\S+$/i.test(rawUrl));
+}
+
+function validateLlmSection(
+  draft: ApiConfig,
+  nextErrors: SchemaErrorMap<ApiConfig>,
+  t: ApiSettingsTranslate,
+): ApiSettingsValidationResult | null {
   const activeApiKey = activeMapValue(draft.llm_api_key, draft.llm_provider);
   const activeModel = activeMapValue(draft.llm_model, draft.llm_provider);
   if (
@@ -90,7 +90,14 @@ export function validateAndBuildApiSettingsPayload({
   if (containsPathQuotes(draft.llm_base_url)) {
     return { errors: nextErrors, errorMessage: t("ops.api.llm.baseUrlNoQuotes") };
   }
+  return null;
+}
 
+function validateVisionAndPerceptionSection(
+  draft: ApiConfig,
+  nextErrors: SchemaErrorMap<ApiConfig>,
+  t: ApiSettingsTranslate,
+): ApiSettingsValidationResult | null {
   const activeVisionBaseUrl = effectiveVisionBaseUrl(draft);
   const activeVisionApiKey = effectiveVisionApiKey(draft);
   const activeVisionModel = effectiveVisionModel(draft);
@@ -112,50 +119,99 @@ export function validateAndBuildApiSettingsPayload({
   ) {
     return { errors: nextErrors, errorMessage: t("api.perception.invalidBaseUrl") };
   }
+  return null;
+}
 
+function validateT2iSection(
+  draft: ApiConfig,
+  nextErrors: SchemaErrorMap<ApiConfig>,
+  t: ApiSettingsTranslate,
+): ApiSettingsValidationResult | null {
   const t2iProvider = String(draft.t2i_provider || "")
     .trim()
     .toLowerCase();
-  if (isCloudT2iProvider(t2iProvider)) {
-    const cloudApiKey = effectiveCloudT2iApiKey(draft, t2iProvider);
-    if (!cloudApiKey) {
-      return { errors: nextErrors, errorMessage: t("api.t2i.cloud.required") };
-    }
-    const cloudExtra = resolveT2iExtraConfig(draft, t2iProvider);
-    const rawCloudBaseUrl = typeof cloudExtra.base_url === "string" ? cloudExtra.base_url.trim() : "";
-    if (rawCloudBaseUrl && (containsPathQuotes(rawCloudBaseUrl) || !/^https?:\/\/\S+$/i.test(rawCloudBaseUrl))) {
-      return { errors: nextErrors, errorMessage: t("api.t2i.cloud.invalidBaseUrl") };
-    }
+  if (!isCloudT2iProvider(t2iProvider)) {
+    return null;
   }
+  if (!effectiveCloudT2iApiKey(draft, t2iProvider)) {
+    return { errors: nextErrors, errorMessage: t("api.t2i.cloud.required") };
+  }
+  const cloudExtra = resolveT2iExtraConfig(draft, t2iProvider);
+  const rawCloudBaseUrl = typeof cloudExtra.base_url === "string" ? cloudExtra.base_url.trim() : "";
+  if (!isValidOptionalHttpUrl(rawCloudBaseUrl)) {
+    return { errors: nextErrors, errorMessage: t("api.t2i.cloud.invalidBaseUrl") };
+  }
+  return null;
+}
 
-  const ttsProvider = normalizeTtsProvider(draft.tts_provider);
-  if (isManagedCloudTtsProvider(ttsProvider)) {
-    if (cloudTtsRequiresApiKey(draft, ttsProvider) && !effectiveCloudTtsApiKey(draft, ttsProvider)) {
+function validateTtsSection(
+  draft: ApiConfig,
+  nextErrors: SchemaErrorMap<ApiConfig>,
+  t: ApiSettingsTranslate,
+): ApiSettingsValidationResult | null {
+  if (isManagedCloudTtsProvider(draft.tts_provider)) {
+    if (cloudTtsRequiresApiKey(draft, draft.tts_provider) && !effectiveCloudTtsApiKey(draft, draft.tts_provider)) {
       return { errors: nextErrors, errorMessage: t("api.tts.cloud.required") };
     }
-    const ttsExtra = resolveTtsExtraConfig(draft, ttsProvider);
+    const ttsExtra = resolveTtsExtraConfig(draft, draft.tts_provider);
     const rawTtsBaseUrl =
       typeof ttsExtra.base_url === "string"
         ? ttsExtra.base_url.trim()
         : typeof ttsExtra.base_api_url === "string"
           ? ttsExtra.base_api_url.trim()
           : "";
-    if (rawTtsBaseUrl && (containsPathQuotes(rawTtsBaseUrl) || !/^https?:\/\/\S+$/i.test(rawTtsBaseUrl))) {
+    if (!isValidOptionalHttpUrl(rawTtsBaseUrl)) {
       return { errors: nextErrors, errorMessage: t("api.tts.cloud.invalidBaseUrl") };
     }
   }
 
-  const isKaggleTts = ttsProvider === "kaggle-gpt-sovits";
-  if (requiresTtsServerConfig(draft.tts_provider)) {
-    if (!draft.gpt_sovits_url.trim()) {
-      return { errors: nextErrors, errorMessage: t("ops.api.tts.urlRequired") };
-    }
-    if (requiresTtsWorkPath(ttsProvider) && !draft.gpt_sovits_api_path.trim()) {
-      const message = t("ops.api.tts.pathRequired");
-      return { errors: { ...nextErrors, gpt_sovits_api_path: message }, errorMessage: message };
-    }
-    if (containsPathQuotes(draft.gpt_sovits_url) || (!isKaggleTts && containsPathQuotes(draft.gpt_sovits_api_path))) {
-      return { errors: nextErrors, errorMessage: t("ops.api.tts.noQuotes") };
+  if (!requiresTtsServerConfig(draft.tts_provider)) {
+    return null;
+  }
+  if (!draft.gpt_sovits_url.trim()) {
+    return { errors: nextErrors, errorMessage: t("ops.api.tts.urlRequired") };
+  }
+  if (requiresTtsWorkPath(draft.tts_provider) && !draft.gpt_sovits_api_path.trim()) {
+    const message = t("ops.api.tts.pathRequired");
+    return { errors: { ...nextErrors, gpt_sovits_api_path: message }, errorMessage: message };
+  }
+  const workPathSupported = supportsTtsWorkPath(draft.tts_provider);
+  if (
+    containsPathQuotes(draft.gpt_sovits_url) ||
+    (workPathSupported && containsPathQuotes(draft.gpt_sovits_api_path))
+  ) {
+    return { errors: nextErrors, errorMessage: t("ops.api.tts.noQuotes") };
+  }
+  return null;
+}
+
+const SECTION_VALIDATORS: readonly SectionValidator[] = [
+  validateLlmSection,
+  validateVisionAndPerceptionSection,
+  validateT2iSection,
+  validateTtsSection,
+];
+
+export function validateAndBuildApiSettingsPayload({
+  apiSchema,
+  draft,
+  systemDraft,
+  t,
+}: {
+  apiSchema: Array<FormGroupSchema<ApiConfig>>;
+  draft: ApiConfig;
+  systemDraft: SystemConfig;
+  t: ApiSettingsTranslate;
+}): ApiSettingsValidationResult {
+  const nextErrors = validatePayloadFromSchema(apiSchema, draft, t);
+  if (hasSchemaErrors(nextErrors)) {
+    return { errors: nextErrors, errorMessage: t("common.fixInvalidFields") };
+  }
+
+  for (const validateSection of SECTION_VALIDATORS) {
+    const failure = validateSection(draft, nextErrors, t);
+    if (failure) {
+      return failure;
     }
   }
 
@@ -163,7 +219,7 @@ export function validateAndBuildApiSettingsPayload({
     ...draft,
     ...buildPayloadFromSchema(apiSchema, draft),
   };
-  if (normalizeTtsProvider(nextConfig.tts_provider) === "kaggle-gpt-sovits") {
+  if (requiresTtsServerConfig(nextConfig.tts_provider) && !supportsTtsWorkPath(nextConfig.tts_provider)) {
     nextConfig = {
       ...nextConfig,
       gpt_sovits_api_path: "",
@@ -171,6 +227,7 @@ export function validateAndBuildApiSettingsPayload({
   }
   const nextSystem = normalizeSystemAsrForSave(systemDraft);
   nextConfig = normalizeApiAsrForSave(nextConfig, nextSystem);
+  const activeModel = activeMapValue(draft.llm_model, draft.llm_provider);
   if (thinkingUnsupported(activeModel)) {
     nextConfig.llm_extra_configs = {
       ...nextConfig.llm_extra_configs,

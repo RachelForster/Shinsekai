@@ -56,7 +56,7 @@ frontend_bridge_core
 
 - **禁止扩大例外基线**：`test/unit/architecture/test_import_boundaries.py` 中 `ALLOWED_VIOLATIONS` 已清零并永久锁定，任何提交不得新增或重新引入跨层依赖。
 - **禁止重建已退役路径**：不得在仓库根目录重新引入 `llm/`、`asr/`、`tts/`、`t2i/`、`ui/`，或 `core/plugins/`、`core/runtime/`；`main.py` 必须保持 `<= 150` 行纯装配入口。
-- **禁止手改构建/生成产物**：`frontend/src-tauri/resources/*`（由 `pnpm prepare:tauri-resources` 生成）、`frontend/dist/`、`frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`（由同步脚本生成）一律禁止手工编辑。
+- **禁止手改构建/生成产物**：`frontend/src-tauri/resources/*`（由 `pnpm prepare:tauri-resources` 生成）、`frontend/dist/`、`frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`（由同步脚本生成）、`frontend/src/shared/config/generatedProviderSpecs.json`（由 `python -m config.sync_provider_specs` 生成）一律禁止手工编辑。
 - **禁止随意新建顶层目录**：新能力必须按 `docs/PROJECT_STRUCTURE.md` 归位，未在设计文档确认前不得新增顶层业务目录。
 
 ---
@@ -190,6 +190,7 @@ frontend_bridge_core
   - 全量测试（与 `.husky/pre-push` 一致）：`python -m pytest -v --tb=short --strict-markers -p no:warnings`
   - 快速架构与 Prompt 守卫：`python -m pytest test/unit/architecture/ test/unit/ai/llm/template/`
   - Standalone Prompt 同步校验：`python -m ai.llm.template.sync_standalone --check`
+  - Provider 规格同步校验：`python -m config.sync_provider_specs --check`
   - 覆盖率门禁（`sdk`、`core/messaging`、`i18n` 综合覆盖率 `>= 85%`）：`python -m pytest --cov --cov-config=.coveragerc --cov-report=term-missing`
 - **Frontend（`frontend/` 目录执行）**：
   - Prettier 格式检查（`endOfLine: lf`、`printWidth: 120`、`trailingComma: all`）：`pnpm format:check`（自动修复：`pnpm format`）

@@ -10,40 +10,22 @@ from ai.llm.claude_url import (
 )
 from application.runtime.state import _jsonify
 from config.llm_defaults import LLM_BASE_URLS
+from config.provider_specs import T2I_PROVIDER_SPECS, TTS_PROVIDER_SPECS
 
-_TTS_LABEL_PREFS: tuple[tuple[str, str], ...] = (
-    ("qwen3-tts-gguf", "Qwen3-TTS (llama.cpp GGUF)"),
-    ("genie-tts", "Genie TTS"),
-    ("gpt-sovits", "GPT SoVITS"),
-    ("fish-audio-gguf", "Fish Audio S2 Pro (Local GGUF)"),
-    ("fish-audio-local", "Fish Audio S2 Pro (Local Server)"),
-    ("index-tts", "IndexTTS"),
-    ("kaggle-gpt-sovits", "Kaggle GPT-SoVITS"),
-    ("siliconflow-tts", "SiliconFlow Speech"),
-    ("openai-tts", "OpenAI Speech (Compatible)"),
-    ("qwen-tts", "Qwen TTS (DashScope)"),
-    ("minimax-tts", "MiniMax Speech"),
-    ("fish-audio-cloud", "Fish Audio Cloud"),
-    ("elevenlabs-tts", "ElevenLabs"),
-    ("cosyvoice", "CosyVoice (Legacy)"),
+_TTS_LABEL_PREFS: tuple[tuple[str, str], ...] = tuple(
+    (spec.id, spec.catalog_label)
+    for spec in sorted(
+        (spec for spec in TTS_PROVIDER_SPECS if spec.catalog_label),
+        key=lambda spec: spec.catalog_order,
+    )
 )
-_PREFERRED_T2I_KEYS_LOWER: tuple[str, ...] = (
-    "comfyui",
-    "stable diffusion",
-    "openai",
-    "gemini",
-    "siliconflow",
-    "doubao",
-    "minimax",
+_PREFERRED_T2I_KEYS_LOWER: tuple[str, ...] = tuple(
+    spec.id.lower() for spec in T2I_PROVIDER_SPECS
 )
 _FIXED_T2I_LABELS: dict[str, str] = {
-    "comfyui": "ComfyUI",
-    "stable diffusion": "Stable Diffusion",
-    "openai": "OpenAI (Compatible)",
-    "gemini": "Google Gemini",
-    "siliconflow": "SiliconFlow",
-    "doubao": "Doubao Seedream",
-    "minimax": "MiniMax Image",
+    spec.id.lower(): spec.catalog_label
+    for spec in T2I_PROVIDER_SPECS
+    if spec.catalog_label
 }
 _ASR_FALLBACK_LABELS: dict[str, str] = {
     "faster_whisper": "faster-whisper",

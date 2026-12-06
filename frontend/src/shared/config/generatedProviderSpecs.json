@@ -1,0 +1,660 @@
+{
+  "llm": [
+    {
+      "id": "Deepseek",
+      "defaultBaseUrl": "https://api.deepseek.com/v1",
+      "defaultModels": [
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ],
+      "requiresApiKey": true,
+      "label": "Deepseek",
+      "labelKey": null
+    },
+    {
+      "id": "ChatGPT",
+      "defaultBaseUrl": "https://api.openai.com/v1",
+      "defaultModels": [
+        "gpt-4o",
+        "gpt-4",
+        "gpt-3.5-turbo"
+      ],
+      "requiresApiKey": true,
+      "label": "ChatGPT",
+      "labelKey": null
+    },
+    {
+      "id": "Gemini",
+      "defaultBaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "defaultModels": [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro"
+      ],
+      "requiresApiKey": true,
+      "label": "Gemini",
+      "labelKey": null
+    },
+    {
+      "id": "Claude",
+      "defaultBaseUrl": "https://api.anthropic.com/v1",
+      "defaultModels": [
+        "claude-3-opus-20240229",
+        "claude-3-sonnet-20240229",
+        "claude-3-haiku-20240307"
+      ],
+      "requiresApiKey": true,
+      "label": "Claude",
+      "labelKey": null
+    },
+    {
+      "id": "豆包",
+      "defaultBaseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+      "defaultModels": [
+        "doubao-seed-1.6",
+        "doubao-seed-1.6-flash",
+        "doubao-seed-1.6-thinking"
+      ],
+      "requiresApiKey": true,
+      "label": null,
+      "labelKey": "domain.llmProvider.doubao"
+    },
+    {
+      "id": "通义千问",
+      "defaultBaseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "defaultModels": [
+        "qwen-max",
+        "qwen-plus"
+      ],
+      "requiresApiKey": true,
+      "label": null,
+      "labelKey": "domain.llmProvider.qwen"
+    },
+    {
+      "id": "硅基流动",
+      "defaultBaseUrl": "https://api.siliconflow.cn/v1",
+      "defaultModels": [
+        "Qwen/Qwen2.5-7B-Instruct",
+        "deepseek-ai/DeepSeek-V3"
+      ],
+      "requiresApiKey": true,
+      "label": null,
+      "labelKey": "domain.llmProvider.siliconflow"
+    },
+    {
+      "id": "智谱",
+      "defaultBaseUrl": "https://open.bigmodel.cn/api/paas/v4",
+      "defaultModels": [
+        "glm-4-flash",
+        "glm-4-air"
+      ],
+      "requiresApiKey": true,
+      "label": null,
+      "labelKey": "domain.llmProvider.zhipu"
+    },
+    {
+      "id": "ModelScope",
+      "defaultBaseUrl": "https://api-inference.modelscope.cn/v1",
+      "defaultModels": [
+        "Qwen/Qwen2.5-72B-Instruct",
+        "deepseek-ai/DeepSeek-V3"
+      ],
+      "requiresApiKey": true,
+      "label": null,
+      "labelKey": "domain.llmProvider.modelscope"
+    },
+    {
+      "id": "Moonshot",
+      "defaultBaseUrl": "https://api.moonshot.cn/v1",
+      "defaultModels": [
+        "moonshot-v1-8k",
+        "moonshot-v1-32k"
+      ],
+      "requiresApiKey": true,
+      "label": "Moonshot",
+      "labelKey": null
+    },
+    {
+      "id": "OpenRouter",
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "defaultModels": [
+        "openrouter/free",
+        "openai/gpt-4o-mini"
+      ],
+      "requiresApiKey": true,
+      "label": "OpenRouter",
+      "labelKey": null
+    },
+    {
+      "id": "Groq",
+      "defaultBaseUrl": "https://api.groq.com/openai/v1",
+      "defaultModels": [
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant"
+      ],
+      "requiresApiKey": true,
+      "label": null,
+      "labelKey": "domain.llmProvider.groq"
+    },
+    {
+      "id": "Ollama",
+      "defaultBaseUrl": "http://127.0.0.1:11434/v1",
+      "defaultModels": [],
+      "requiresApiKey": false,
+      "label": "Ollama",
+      "labelKey": null
+    }
+  ],
+  "vision": [
+    {
+      "id": "deepseek",
+      "llmProvider": "Deepseek",
+      "defaultModel": "deepseek-flash",
+      "requiresApiKey": true
+    },
+    {
+      "id": "chatgpt",
+      "llmProvider": "ChatGPT",
+      "defaultModel": "gpt-4o-mini",
+      "requiresApiKey": true
+    },
+    {
+      "id": "gemini",
+      "llmProvider": "Gemini",
+      "defaultModel": "gemini-2.5-flash",
+      "requiresApiKey": true
+    },
+    {
+      "id": "claude",
+      "llmProvider": "Claude",
+      "defaultModel": "claude-3-5-sonnet-latest",
+      "requiresApiKey": true
+    },
+    {
+      "id": "doubao",
+      "llmProvider": "豆包",
+      "defaultModel": "",
+      "requiresApiKey": true
+    },
+    {
+      "id": "qwen",
+      "llmProvider": "通义千问",
+      "defaultModel": "qwen-vl-max",
+      "requiresApiKey": true
+    },
+    {
+      "id": "ollama",
+      "llmProvider": "Ollama",
+      "defaultModel": "llava",
+      "requiresApiKey": false
+    }
+  ],
+  "t2i": [
+    {
+      "id": "comfyui",
+      "kind": "local",
+      "catalogLabel": "ComfyUI",
+      "label": "ComfyUI",
+      "labelKey": null,
+      "defaultBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false
+    },
+    {
+      "id": "stable diffusion",
+      "kind": "local",
+      "catalogLabel": "Stable Diffusion",
+      "label": "Stable Diffusion",
+      "labelKey": null,
+      "defaultBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false
+    },
+    {
+      "id": "openai",
+      "kind": "cloud",
+      "catalogLabel": "OpenAI (Compatible)",
+      "label": null,
+      "labelKey": "domain.t2iProvider.openai",
+      "defaultBaseUrl": "https://api.openai.com/v1",
+      "defaultModel": "gpt-image-1",
+      "llmProvider": "ChatGPT",
+      "llmKeyAliases": [
+        "ChatGPT",
+        "OpenAI"
+      ],
+      "inheritsLlmBaseUrl": true
+    },
+    {
+      "id": "gemini",
+      "kind": "cloud",
+      "catalogLabel": "Google Gemini",
+      "label": null,
+      "labelKey": "domain.t2iProvider.gemini",
+      "defaultBaseUrl": "https://generativelanguage.googleapis.com",
+      "defaultModel": "gemini-2.5-flash-image",
+      "llmProvider": "Gemini",
+      "llmKeyAliases": [
+        "Gemini"
+      ],
+      "inheritsLlmBaseUrl": false
+    },
+    {
+      "id": "siliconflow",
+      "kind": "cloud",
+      "catalogLabel": "SiliconFlow",
+      "label": null,
+      "labelKey": "domain.t2iProvider.siliconflow",
+      "defaultBaseUrl": "https://api.siliconflow.cn/v1",
+      "defaultModel": "Qwen/Qwen-Image",
+      "llmProvider": "硅基流动",
+      "llmKeyAliases": [
+        "硅基流动",
+        "SiliconFlow"
+      ],
+      "inheritsLlmBaseUrl": true
+    },
+    {
+      "id": "doubao",
+      "kind": "cloud",
+      "catalogLabel": "Doubao Seedream",
+      "label": null,
+      "labelKey": "domain.t2iProvider.doubao",
+      "defaultBaseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+      "defaultModel": "doubao-seedream-4-5-251128",
+      "llmProvider": "豆包",
+      "llmKeyAliases": [
+        "豆包",
+        "Doubao"
+      ],
+      "inheritsLlmBaseUrl": true
+    },
+    {
+      "id": "minimax",
+      "kind": "cloud",
+      "catalogLabel": "MiniMax Image",
+      "label": null,
+      "labelKey": "domain.t2iProvider.minimax",
+      "defaultBaseUrl": "https://api.minimaxi.com/v1",
+      "defaultModel": "image-01",
+      "llmProvider": "",
+      "llmKeyAliases": [
+        "MiniMax"
+      ],
+      "inheritsLlmBaseUrl": false
+    }
+  ],
+  "tts": [
+    {
+      "id": "siliconflow-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.siliconflow-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "siliconflow",
+        "openai-speech"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.siliconflow.cn/v1",
+      "defaultModel": "FunAudioLLM/CosyVoice2-0.5B",
+      "llmProvider": "硅基流动",
+      "llmKeyAliases": [
+        "硅基流动",
+        "SiliconFlow"
+      ],
+      "inheritsLlmBaseUrl": true,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "openai-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.openai-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "openai"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.openai.com/v1",
+      "defaultModel": "gpt-4o-mini-tts",
+      "llmProvider": "ChatGPT",
+      "llmKeyAliases": [
+        "ChatGPT",
+        "OpenAI"
+      ],
+      "inheritsLlmBaseUrl": true,
+      "allowLoopbackWithoutApiKey": true,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "qwen-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.qwen-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "qwen"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
+      "defaultModel": "qwen3-tts-flash",
+      "llmProvider": "通义千问",
+      "llmKeyAliases": [
+        "通义千问",
+        "Qwen"
+      ],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "minimax-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.minimax-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "minimax"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.minimaxi.com/v1",
+      "defaultModel": "speech-02-hd",
+      "llmProvider": "MiniMax",
+      "llmKeyAliases": [
+        "MiniMax"
+      ],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "fish-audio-cloud",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.fish-audio-cloud",
+      "inSelectOptions": true,
+      "aliases": [
+        "fish-audio",
+        "fish-audio-s2-pro"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.fish.audio",
+      "defaultModel": "s2-pro",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "elevenlabs-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.elevenlabs-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "elevenlabs"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://api.elevenlabs.io/v1",
+      "defaultModel": "eleven_multilingual_v2",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "cosyvoice",
+      "transportKind": "legacy_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.cosyvoice",
+      "inSelectOptions": true,
+      "aliases": [],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://dashscope.aliyuncs.com/api/v1/tts/cosyvoice",
+      "defaultModel": "cosyvoice-v2",
+      "llmProvider": "通义千问",
+      "llmKeyAliases": [
+        "通义千问",
+        "Qwen"
+      ],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "genie-tts",
+      "transportKind": "local_server",
+      "workPathMode": "required",
+      "labelKey": "domain.ttsProvider.genie-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "genie tts"
+      ],
+      "defaultServerUrl": "http://127.0.0.1:9880",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "genie",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "gpt-sovits",
+      "transportKind": "local_server",
+      "workPathMode": "required",
+      "labelKey": "domain.ttsProvider.gpt-sovits",
+      "inSelectOptions": true,
+      "aliases": [
+        "gpt sovits"
+      ],
+      "defaultServerUrl": "http://127.0.0.1:9880",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "gptSovits",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "qwen3-tts-gguf",
+      "transportKind": "optional_path_server",
+      "workPathMode": "optional",
+      "labelKey": "domain.ttsProvider.qwen3-tts-gguf",
+      "inSelectOptions": true,
+      "aliases": [
+        "qwen3-tts",
+        "qwen3 tts",
+        "qwen3 tts gguf",
+        "llama-tts"
+      ],
+      "defaultServerUrl": "http://127.0.0.1:9882",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "qwen3Gguf",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "fish-audio-gguf",
+      "transportKind": "optional_path_server",
+      "workPathMode": "optional",
+      "labelKey": "domain.ttsProvider.fish-audio-gguf",
+      "inSelectOptions": true,
+      "aliases": [
+        "fish-audio-s2-pro-gguf"
+      ],
+      "defaultServerUrl": "http://127.0.0.1:9882",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "fishAudioGguf",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "fish-audio-local",
+      "transportKind": "optional_path_server",
+      "workPathMode": "optional",
+      "labelKey": "domain.ttsProvider.fish-audio-local",
+      "inSelectOptions": true,
+      "aliases": [
+        "fish-audio-s2-pro-local"
+      ],
+      "defaultServerUrl": "http://127.0.0.1:8080",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "fishAudioLocal",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "index-tts",
+      "transportKind": "local_server",
+      "workPathMode": "required",
+      "labelKey": "domain.ttsProvider.index-tts",
+      "inSelectOptions": true,
+      "aliases": [],
+      "defaultServerUrl": "http://127.0.0.1:9880",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "indexTts",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "kaggle-gpt-sovits",
+      "transportKind": "remote_server",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.kaggle-gpt-sovits",
+      "inSelectOptions": true,
+      "aliases": [
+        "kaggle",
+        "kaggle gpt sovits",
+        "kaggle gpt-sovits"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "kaggle",
+      "pathDisabledReasonKey": "ops.api.tts.kaggle.pathDisabledReason"
+    },
+    {
+      "id": "gpt-sovits-api",
+      "transportKind": "local_legacy",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.gpt-sovits-api",
+      "inSelectOptions": false,
+      "aliases": [],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
+      "id": "browser-speech",
+      "transportKind": "browser_cloud",
+      "workPathMode": "unsupported",
+      "labelKey": "domain.ttsProvider.browser-speech",
+      "inSelectOptions": false,
+      "aliases": [],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "",
+      "defaultModel": "",
+      "llmProvider": "",
+      "llmKeyAliases": [],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    }
+  ],
+  "ttsNoneAliases": [
+    "none",
+    "off",
+    "disable",
+    "disabled",
+    "不使用"
+  ],
+  "ttsAliases": {
+    "browser-speech": "browser-speech",
+    "cosyvoice": "cosyvoice",
+    "elevenlabs": "elevenlabs-tts",
+    "elevenlabs-tts": "elevenlabs-tts",
+    "fish-audio": "fish-audio-cloud",
+    "fish-audio-cloud": "fish-audio-cloud",
+    "fish-audio-gguf": "fish-audio-gguf",
+    "fish-audio-local": "fish-audio-local",
+    "fish-audio-s2-pro": "fish-audio-cloud",
+    "fish-audio-s2-pro-gguf": "fish-audio-gguf",
+    "fish-audio-s2-pro-local": "fish-audio-local",
+    "genie tts": "genie-tts",
+    "genie-tts": "genie-tts",
+    "gpt sovits": "gpt-sovits",
+    "gpt-sovits": "gpt-sovits",
+    "gpt-sovits-api": "gpt-sovits-api",
+    "index-tts": "index-tts",
+    "kaggle": "kaggle-gpt-sovits",
+    "kaggle gpt sovits": "kaggle-gpt-sovits",
+    "kaggle gpt-sovits": "kaggle-gpt-sovits",
+    "kaggle-gpt-sovits": "kaggle-gpt-sovits",
+    "llama-tts": "qwen3-tts-gguf",
+    "minimax": "minimax-tts",
+    "minimax-tts": "minimax-tts",
+    "openai": "openai-tts",
+    "openai-speech": "siliconflow-tts",
+    "openai-tts": "openai-tts",
+    "qwen": "qwen-tts",
+    "qwen-tts": "qwen-tts",
+    "qwen3 tts": "qwen3-tts-gguf",
+    "qwen3 tts gguf": "qwen3-tts-gguf",
+    "qwen3-tts": "qwen3-tts-gguf",
+    "qwen3-tts-gguf": "qwen3-tts-gguf",
+    "siliconflow": "siliconflow-tts",
+    "siliconflow-tts": "siliconflow-tts"
+  },
+  "ttsBuiltinServerUrls": [
+    "http://127.0.0.1:8080",
+    "http://127.0.0.1:9880",
+    "http://127.0.0.1:9882",
+    "https://127.0.0.1:9880"
+  ]
+}
