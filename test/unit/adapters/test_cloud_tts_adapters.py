@@ -10,13 +10,13 @@ from typing import Any
 import pytest
 import requests
 
-from ai.tts.adapters.cloud_audio_io import write_audio_bytes
+from ai.tts.adapters.cloud_audio_io import encode_ref_audio_data_uri, write_audio_bytes
 from ai.tts.adapters.cloud_http import download_tts_audio_bytes, post_tts_audio
 from ai.tts.adapters.elevenlabs_tts import ElevenLabsTtsAdapter
 from ai.tts.adapters.fish_audio_cloud import FishAudioCloudAdapter
 from ai.tts.adapters.minimax_tts import MiniMaxTtsAdapter
 from ai.tts.adapters.openai_tts import OpenAITtsAdapter
-from ai.tts.adapters.qwen_tts import QwenTtsAdapter
+from ai.tts.adapters.qwen_tts import QwenTtsAdapter, _resolve_dashscope_endpoint
 from ai.tts.adapters.siliconflow_tts import SiliconFlowTtsAdapter
 from ai.tts.tts_manager import _adapter_audio_extension
 from config.models.api_settings import ApiConfig
@@ -439,3 +439,142 @@ def test_per_adapter_local_tts_config_isolation_in_bridge(tmp_path: Path, monkey
     assert resp["api_config"]["gpt_sovits_api_path"] == str(gpts_dir)
     assert resp["api_config"]["tts_server_urls"]["genie-tts"] == "http://127.0.0.1:29880"
     assert resp["api_config"]["tts_work_paths"]["genie-tts"] == str(genie_dir)
+
+
+def test_canonical_ref_mime_dashscope_host_and_streaming_cap(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import mimetypes
+
+    wav_file = tmp_path / "voice.wav"
+    wav_file.write_bytes(_fake_audio_bytes(b"RIFF", 96))
+    monkeypatch.setattr(mimetypes, "guess_type", lambda _name: ("audio/x-wav", None))
+    uri = encode_ref_audio_data_uri(str(wav_file), {})
+    assert uri is not None and uri.startswith("data:audio/wav;base64,")
+
+    assert _resolve_dashscope_endpoint("https://dashscope.aliyuncs.com").endswith(
+        "/api/v1/services/aigc/multimodal-generation/generation"
+    )
+    assert (
+        _resolve_dashscope_endpoint("https://evil.example/proxy?target=dashscope.aliyuncs.com")
+        == "https://evil.example/proxy?target=dashscope.aliyuncs.com"
+    )
+
+    closed = False
+    seen_post_kwargs: list[dict[str, Any]] = []
+
+    class _StreamingOverflowResp:
+        status_code = 200
+        ok = True
+        headers = {"Content-Length": "100"}
+
+        @property
+        def content(self) -> bytes:
+            raise AssertionError(".content must not be accessed when streaming via iter_content")
+
+        def iter_content(self, chunk_size: int = 65536):
+            yield b"a" * 600
+            yield b"b" * 600
+
+        def close(self) -> None:
+            nonlocal closed
+            closed = True
+
+    def _fake_stream_post(_url: str, **kwargs: Any):
+        seen_post_kwargs.append(kwargs)
+        return _StreamingOverflowResp()
+
+    with pytest.raises(AppError) as size_err:
+        post_tts_audio(
+            "https://example.com/tts",
+            provider="OpenAI",
+            headers={},
+            timeout=5.0,
+            json_payload={},
+            post_fn=_fake_stream_post,
+            max_bytes=1024,
+        )
+    assert size_err.value.error_code == "tts_audio_too_large"
+    assert seen_post_kwargs[0].get("stream") is True
+    assert closed is True
+
+
+def test_keyless_loopback_openai_tts_allowed_in_validation_and_startup() -> None:
+    from contextlib import nullcontext
+    from application.chat.runtime.startup import _initialize_tts
+    from config.tts_cloud_defaults import cloud_tts_requires_api_key
+
+    loopback_api = ApiConfig(
+        llm_provider="Deepseek",
+        llm_api_key={"Deepseek": "sk-ds"},
+        llm_model={"Deepseek": "deepseek-chat"},
+        tts_provider="openai-tts",
+        tts_extra_configs={
+            "openai-tts": {
+                "reuse_llm_key": False,
+                "api_key": "",
+                "base_url": "http://127.0.0.1:8880/v1",
+            }
+        },
+    )
+    assert cloud_tts_requires_api_key(loopback_api, "openai-tts") is False
+    _validate_api_config_for_save(loopback_api)
+
+    hosted_api = loopback_api.model_copy(
+        update={
+            "tts_extra_configs": {
+                "openai-tts": {
+                    "reuse_llm_key": False,
+                    "api_key": "",
+                    "base_url": "https://api.openai.com/v1",
+                }
+            }
+        }
+    )
+    assert cloud_tts_requires_api_key(hosted_api, "openai-tts") is True
+    with pytest.raises(AppError) as err:
+        _validate_api_config_for_save(hosted_api)
+    assert err.value.error_code == "tts_cloud_api_key_required"
+
+    created_adapters: list[dict[str, Any]] = []
+    reports: list[dict[str, Any]] = []
+    cfg = SimpleNamespace(
+        config=SimpleNamespace(
+            api_config=loopback_api,
+            system_config=SimpleNamespace(voice_language="zh"),
+        ),
+        get_gpt_sovits_config=lambda: ("", "", "openai-tts"),
+        merged_tts_factory_kwargs=lambda provider, base=None: merge_tts_factory_kwargs(
+            loopback_api, provider, base or {}
+        ),
+    )
+
+    class _FakeMgr:
+        def __init__(self, **_kw: Any) -> None:
+            self.adapter = None
+            self.lang = ""
+
+        def set_tts_adapter(self, adapter: Any) -> None:
+            self.adapter = adapter
+
+        def set_language(self, lang: str) -> None:
+            self.lang = lang
+
+    runtime = SimpleNamespace(
+        TTSAdapterFactory=SimpleNamespace(
+            create_adapter=lambda **kw: (created_adapters.append(kw), object())[1]
+        ),
+        TTSManager=_FakeMgr,
+    )
+    mgr, adapter_name = _initialize_tts(
+        SimpleNamespace(tts=""),
+        cfg,
+        SimpleNamespace(report=lambda **kw: reports.append(kw)),
+        runtime,
+        phase=lambda _name: nullcontext(),
+    )
+    assert mgr is not None
+    assert adapter_name == "openai-tts"
+    assert created_adapters[0]["base_url"] == "http://127.0.0.1:8880/v1"
+    assert not any(r.get("message_key") == "error.tts_cloud_api_key_required" for r in reports)

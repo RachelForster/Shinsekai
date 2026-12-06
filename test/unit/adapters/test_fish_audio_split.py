@@ -157,3 +157,21 @@ def test_fish_audio_local_and_gguf_configs_stay_isolated() -> None:
     assert api.tts_work_paths["fish-audio-local"] == "D:/fish-speech"
     assert resolve_tts_server_url_for_config(api, "fish-audio-gguf") == FISH_AUDIO_GGUF_DEFAULT_URL
     assert resolve_tts_work_path_for_config(api, "fish-audio-gguf") == ""
+
+
+def test_legacy_fish_audio_remote_lan_endpoint_migrates_to_local() -> None:
+    assert resolve_legacy_fish_audio_provider({"base_url": "http://192.168.1.20:8080"}) == "fish-audio-local"
+    assert resolve_legacy_fish_audio_provider({"base_url": "https://api.fish.audio"}) == "fish-audio-cloud"
+    assert (
+        resolve_legacy_fish_audio_provider({"base_url": "https://selfhosted.example/tts?ref=api.fish.audio"})
+        == "fish-audio-local"
+    )
+
+    migrated = ApiConfig.model_validate(
+        {
+            "tts_provider": "fish-audio-s2-pro",
+            "tts_extra_configs": {"fish-audio-s2-pro": {"base_url": "http://192.168.1.20:8080"}},
+        }
+    )
+    assert migrated.tts_provider == "fish-audio-local"
+    assert migrated.gpt_sovits_url == "http://192.168.1.20:8080"

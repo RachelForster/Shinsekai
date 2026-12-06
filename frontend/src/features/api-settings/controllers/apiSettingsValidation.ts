@@ -23,7 +23,12 @@ import {
   visionProviderRequiresApiKey,
 } from "../apiSettingsUtils";
 import { effectiveCloudT2iApiKey, isCloudT2iProvider, resolveT2iExtraConfig } from "../t2iSetupUtils";
-import { effectiveCloudTtsApiKey, isManagedCloudTtsProvider, resolveTtsExtraConfig } from "../ttsSetupUtils";
+import {
+  cloudTtsRequiresApiKey,
+  effectiveCloudTtsApiKey,
+  isManagedCloudTtsProvider,
+  resolveTtsExtraConfig,
+} from "../ttsSetupUtils";
 
 export type ApiSettingsTranslate = ReturnType<typeof useI18n>["t"];
 
@@ -125,7 +130,7 @@ export function validateAndBuildApiSettingsPayload({
 
   const ttsProvider = normalizeTtsProvider(draft.tts_provider);
   if (isManagedCloudTtsProvider(ttsProvider)) {
-    if (!effectiveCloudTtsApiKey(draft, ttsProvider)) {
+    if (cloudTtsRequiresApiKey(draft, ttsProvider) && !effectiveCloudTtsApiKey(draft, ttsProvider)) {
       return { errors: nextErrors, errorMessage: t("api.tts.cloud.required") };
     }
     const ttsExtra = resolveTtsExtraConfig(draft, ttsProvider);

@@ -15,6 +15,7 @@ from config.perception import (
 )
 from config.tts_provider_config import (
     LEGACY_DEFAULT_TTS_SERVER_URL,
+    is_official_fish_audio_url,
     normalize_tts_provider,
     normalize_tts_provider_map,
     resolve_legacy_fish_audio_provider,
@@ -115,7 +116,7 @@ def _migrate_legacy_tts_config(migrated: dict[str, Any]) -> None:
             current_url = str(migrated.get("gpt_sovits_url") or "").strip()
             if (
                 legacy_url
-                and "api.fish.audio" not in legacy_url.lower()
+                and not is_official_fish_audio_url(legacy_url)
                 and (not current_url or current_url.rstrip("/") == LEGACY_DEFAULT_TTS_SERVER_URL)
             ):
                 migrated["gpt_sovits_url"] = legacy_url

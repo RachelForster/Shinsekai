@@ -58,6 +58,29 @@ const CLOUD_TTS_KEY_ALIASES: Record<string, string[]> = {
   "siliconflow-tts": [LLM_PROVIDER_SILICONFLOW, "SiliconFlow"],
 };
 
+const CLOUD_TTS_DEFAULT_BASE_URLS: Record<string, string> = {
+  "openai-tts": "https://api.openai.com/v1",
+  "siliconflow-tts": "https://api.siliconflow.cn/v1",
+  "qwen-tts": "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
+  "minimax-tts": "https://api.minimaxi.com/v1",
+  "fish-audio-cloud": "https://api.fish.audio",
+  "elevenlabs-tts": "https://api.elevenlabs.io/v1",
+};
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "0.0.0.0", "::1", "[::1]"]);
+
+export function isLoopbackHttpUrl(rawUrl: string): boolean {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return false;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    return LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 const defaultTtsTranslator: TranslateFn = (key, values) => translateRuntimeMessage(key, values);
 
 export type TtsSetupMode = "off" | "cloud" | "local";
@@ -140,6 +163,68 @@ export function effectiveCloudTtsApiKey(
     }
   }
   return "";
+}
+
+export function effectiveCloudTtsBaseUrl(
+  config: {
+    llm_base_url?: string;
+    llm_base_urls?: Record<string, string>;
+    llm_provider?: string;
+    tts_extra_configs?: Record<string, Record<string, unknown>>;
+  },
+  provider: string,
+): string {
+  const slug = normalizeTtsProvider(provider);
+  const extra = resolveTtsExtraConfig(config, slug);
+  const explicitUrl =
+    typeof extra.base_url === "string"
+      ? extra.base_url.trim()
+      : typeof extra.base_api_url === "string"
+        ? extra.base_api_url.trim()
+        : "";
+  if (explicitUrl) {
+    return explicitUrl;
+  }
+  const reuseLlmKey = extra.reuse_llm_key !== false;
+  if (reuseLlmKey && (slug === "openai-tts" || slug === "siliconflow-tts")) {
+    const aliases = CLOUD_TTS_KEY_ALIASES[slug] ?? [];
+    const urls = config.llm_base_urls ?? {};
+    const loweredAliases = new Set(aliases.map((alias) => alias.toLowerCase()));
+    for (const alias of aliases) {
+      const candidate = typeof urls[alias] === "string" ? urls[alias].trim() : "";
+      if (candidate) return candidate;
+    }
+    for (const [key, value] of Object.entries(urls)) {
+      if (loweredAliases.has(key.trim().toLowerCase())) {
+        const candidate = typeof value === "string" ? value.trim() : "";
+        if (candidate) return candidate;
+      }
+    }
+    const activeLlm = String(config.llm_provider || "").trim();
+    if (activeLlm && loweredAliases.has(activeLlm.toLowerCase()) && config.llm_base_url?.trim()) {
+      return config.llm_base_url.trim();
+    }
+  }
+  return CLOUD_TTS_DEFAULT_BASE_URLS[slug] ?? "";
+}
+
+export function cloudTtsRequiresApiKey(
+  config: {
+    llm_base_url?: string;
+    llm_base_urls?: Record<string, string>;
+    llm_provider?: string;
+    tts_extra_configs?: Record<string, Record<string, unknown>>;
+  },
+  provider: string,
+): boolean {
+  const slug = normalizeTtsProvider(provider);
+  if (!isManagedCloudTtsProviderSlug(slug)) {
+    return false;
+  }
+  if (slug === "openai-tts") {
+    return !isLoopbackHttpUrl(effectiveCloudTtsBaseUrl(config, slug));
+  }
+  return true;
 }
 
 function splitSchemaByKeys(

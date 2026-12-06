@@ -3,7 +3,11 @@ import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/ty
 import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../shared/constants";
 import { isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import { normalizeProviderBaseUrls, normalizeTtsProvider } from "../api-settings/apiSettingsUtils";
-import { effectiveCloudTtsApiKey, isManagedCloudTtsProvider } from "../api-settings/ttsSetupUtils";
+import {
+  cloudTtsRequiresApiKey,
+  effectiveCloudTtsApiKey,
+  isManagedCloudTtsProvider,
+} from "../api-settings/ttsSetupUtils";
 
 export type OnboardingStepId = "api" | "plugins" | "characters" | "backgrounds" | "complete";
 export type PluginPresetId = "heartbeat" | "browser";
@@ -147,7 +151,8 @@ export function formatConfiguredTtsProviderLabel(apiConfig: ApiConfig | null | u
     return null;
   }
   if (isManagedCloudTtsProvider(normalized)) {
-    return apiConfig && effectiveCloudTtsApiKey(apiConfig, normalized)
+    return apiConfig &&
+      (!cloudTtsRequiresApiKey(apiConfig, normalized) || effectiveCloudTtsApiKey(apiConfig, normalized))
       ? (CLOUD_TTS_DISPLAY_NAMES[normalized] ?? normalized)
       : null;
   }

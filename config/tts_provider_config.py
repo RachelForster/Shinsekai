@@ -45,13 +45,41 @@ _LOCAL_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "0.0.0.0", "::1"})
 _LLAMA_BACKEND_ALIASES = frozenset({"llama", "llama-cpp", "llama.cpp", "llamacpp", "gguf"})
 
 
-def _looks_local_http_url(url: str | None) -> bool:
+def is_official_fish_audio_url(url: str | None) -> bool:
+    """Return True when ``url`` is empty or targets an official ``fish.audio`` host."""
+    raw = str(url or "").strip()
+    if not raw:
+        return True
+    parsed = urlparse(raw)
+    host = (parsed.hostname or "").strip().lower()
+    return host == "api.fish.audio" or host.endswith(".fish.audio")
+
+
+def is_loopback_tts_url(url: str | None) -> bool:
+    """Return True when ``url`` points to a local loopback HTTP(S) endpoint."""
     raw = str(url or "").strip()
     if not raw:
         return False
     parsed = urlparse(raw)
     host = (parsed.hostname or "").strip().lower()
-    return host in _LOCAL_HOSTNAMES
+    return parsed.scheme in {"http", "https"} and host in _LOCAL_HOSTNAMES
+
+
+def _is_siliconflow_url(url: str | None) -> bool:
+    raw = str(url or "").strip()
+    if not raw:
+        return True
+    host = (urlparse(raw).hostname or "").strip().lower()
+    return (
+        host == "siliconflow.cn"
+        or host.endswith(".siliconflow.cn")
+        or host == "siliconflow.com"
+        or host.endswith(".siliconflow.com")
+    )
+
+
+def _looks_local_http_url(url: str | None) -> bool:
+    return is_loopback_tts_url(url)
 
 
 def resolve_legacy_fish_audio_provider(extra: Mapping[str, Any] | None = None) -> str:
@@ -77,7 +105,7 @@ def resolve_legacy_fish_audio_provider(extra: Mapping[str, Any] | None = None) -
     ):
         return "fish-audio-local"
     base_url = str(extra.get("base_url") or extra.get("tts_server_url") or "").strip()
-    if base_url and _looks_local_http_url(base_url):
+    if base_url and not is_official_fish_audio_url(base_url):
         return "fish-audio-local"
     return "fish-audio-cloud"
 
@@ -86,8 +114,8 @@ def resolve_legacy_openai_speech_provider(extra: Mapping[str, Any] | None = None
     """Resolve legacy standalone ``openai-speech`` config into ``siliconflow-tts`` or ``openai-tts``."""
     if not isinstance(extra, Mapping):
         return "siliconflow-tts"
-    base_url = str(extra.get("base_url") or extra.get("base_api_url") or "").strip().lower()
-    if not base_url or "siliconflow" in base_url:
+    base_url = str(extra.get("base_url") or extra.get("base_api_url") or "").strip()
+    if _is_siliconflow_url(base_url):
         return "siliconflow-tts"
     return "openai-tts"
 

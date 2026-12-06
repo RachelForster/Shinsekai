@@ -221,4 +221,36 @@ describe("TtsSetupSection", () => {
     expect(screen.getByLabelText("Kaggle Notebook 服务 URL")).toBeInTheDocument();
     expect(screen.queryByLabelText("Kaggle GPT-SoVITS 本地路径")).not.toBeInTheDocument();
   });
+
+  it("omits missing API key warning banner for keyless loopback openai-tts endpoints", () => {
+    const draft = makeDraft({
+      tts_extra_configs: {
+        "openai-tts": {
+          api_key: "",
+          base_url: "http://127.0.0.1:8880/v1",
+          reuse_llm_key: false,
+        },
+      },
+      tts_provider: "openai-tts",
+    });
+    const schema = sampleConfig.adapter_catalog?.tts.find((item) => item.value === "openai-tts")?.schema ?? {};
+
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={sampleConfig.adapter_catalog}
+          desktopOnlyHidden={false}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={schema}
+          extraValues={draft.tts_extra_configs["openai-tts"] ?? {}}
+          onAdapterExtraChange={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.queryByText(/未配置 API Key|请先填写|requires an API key/i)).not.toBeInTheDocument();
+  });
 });

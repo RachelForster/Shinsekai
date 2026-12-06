@@ -32,8 +32,17 @@ function resolveDashscopeEndpoint(rawUrl: string): string {
   const low = clean.toLowerCase();
   if (low.endsWith("/services/aigc/multimodal-generation/generation")) return clean;
   if (low.endsWith("/api/v1")) return `${clean}/services/aigc/multimodal-generation/generation`;
-  if (low.includes("dashscope.aliyuncs.com") && !low.includes("/services/")) {
-    return `${clean}/api/v1/services/aigc/multimodal-generation/generation`;
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      (host === "dashscope.aliyuncs.com" || host.endsWith(".dashscope.aliyuncs.com")) &&
+      !parsed.pathname.toLowerCase().includes("/services/")
+    ) {
+      return `${clean}/api/v1/services/aigc/multimodal-generation/generation`;
+    }
+  } catch {
+    // Preserve non-URL custom values as-is.
   }
   return clean;
 }

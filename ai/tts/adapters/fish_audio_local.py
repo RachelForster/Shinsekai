@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
@@ -76,7 +77,8 @@ class FishAudioLocalAdapter(LocalHttpTTSAdapter):
         **_ignored: Any,
     ) -> None:
         raw_url = str(base_url or tts_server_url or DEFAULT_FISH_AUDIO_LOCAL_URL).strip()
-        if "api.fish.audio" in raw_url.lower():
+        host = (urlparse(raw_url).hostname or "").strip().lower()
+        if host == "api.fish.audio" or host.endswith(".fish.audio"):
             raw_url = DEFAULT_FISH_AUDIO_LOCAL_URL
         base_root, self._tts_endpoint, self._health_endpoint = resolve_fish_audio_endpoints(
             raw_url or DEFAULT_FISH_AUDIO_LOCAL_URL

@@ -21,6 +21,42 @@ function migrateExtraFields(raw: Record<string, unknown>): Record<string, unknow
   return next;
 }
 
+function isSiliconFlowUrl(rawUrl: string): boolean {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return true;
+  try {
+    const host = new URL(clean).hostname.toLowerCase();
+    return (
+      host === "siliconflow.cn" ||
+      host.endsWith(".siliconflow.cn") ||
+      host === "siliconflow.com" ||
+      host.endsWith(".siliconflow.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function mergeMigratedLegacyBucket(
+  legacy: Record<string, unknown>,
+  existing: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const migrated = migrateExtraFields(legacy);
+  if (!existing) {
+    return migrated;
+  }
+  if (String(existing.api_key ?? "").trim()) {
+    return existing;
+  }
+  const merged: Record<string, unknown> = { ...existing };
+  for (const [key, val] of Object.entries(migrated)) {
+    if (val !== undefined && val !== null && String(val).trim() !== "") {
+      merged[key] = val;
+    }
+  }
+  return merged;
+}
+
 export function resolveStandaloneTtsProviderSlug(
   provider: string,
   extraConfigs?: Record<string, Record<string, unknown>>,
@@ -31,10 +67,8 @@ export function resolveStandaloneTtsProviderSlug(
   if (!clean || clean === "none") return clean || "none";
   if (clean === "openai-speech") {
     const legacy = extraConfigs?.["openai-speech"] ?? {};
-    const url = String(legacy.base_url ?? legacy.base_api_url ?? "")
-      .trim()
-      .toLowerCase();
-    return !url || url.includes("siliconflow") ? "siliconflow-tts" : "openai-tts";
+    const url = String(legacy.base_url ?? legacy.base_api_url ?? "").trim();
+    return isSiliconFlowUrl(url) ? "siliconflow-tts" : "openai-tts";
   }
   return ALIAS_MAP[clean] ?? clean;
 }
@@ -46,12 +80,10 @@ export function migrateStandaloneTtsConfig(apiConfig: ApiConfig): ApiConfig {
 
   if (rawExtras["openai-speech"]) {
     const openSpeechSlug = resolveStandaloneTtsProviderSlug("openai-speech", rawExtras);
-    if (!extras[openSpeechSlug]) {
-      extras[openSpeechSlug] = migrateExtraFields(rawExtras["openai-speech"]);
-    }
+    extras[openSpeechSlug] = mergeMigratedLegacyBucket(rawExtras["openai-speech"], extras[openSpeechSlug]);
   }
-  if (rawExtras["fish-audio-s2-pro"] && !extras["fish-audio-cloud"]) {
-    extras["fish-audio-cloud"] = migrateExtraFields(rawExtras["fish-audio-s2-pro"]);
+  if (rawExtras["fish-audio-s2-pro"]) {
+    extras["fish-audio-cloud"] = mergeMigratedLegacyBucket(rawExtras["fish-audio-s2-pro"], extras["fish-audio-cloud"]);
   }
   if (extras[targetSlug]) {
     extras[targetSlug] = migrateExtraFields(extras[targetSlug]);

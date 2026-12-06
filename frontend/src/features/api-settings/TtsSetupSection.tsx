@@ -16,6 +16,7 @@ import {
 } from "./ttsProviderUtils";
 import {
   applyTtsSetupMode,
+  cloudTtsRequiresApiKey,
   effectiveCloudTtsApiKey,
   inferTtsSetupMode,
   isManagedCloudTtsProvider,
@@ -103,20 +104,20 @@ export function TtsSetupSection({
   const inheritedLlmDisplay = inheritedLlmProvider ? formatLlmProviderLabel(inheritedLlmProvider, t) : "";
   const explicitCloudKey = typeof extraValues.api_key === "string" ? extraValues.api_key.trim() : "";
   const reuseLlmKey = extraValues.reuse_llm_key !== false;
-  const effectiveCloudKey = isCloud
-    ? effectiveCloudTtsApiKey(
-        {
-          llm_api_key: draft.llm_api_key,
-          tts_extra_configs: {
-            ...(draft.tts_extra_configs ?? {}),
-            [normalizedProvider]: extraValues,
-          },
-        },
-        normalizedProvider,
-      )
-    : "";
+  const effectiveCloudConfig = {
+    llm_api_key: draft.llm_api_key,
+    llm_base_url: draft.llm_base_url,
+    llm_base_urls: draft.llm_base_urls,
+    llm_provider: draft.llm_provider,
+    tts_extra_configs: {
+      ...(draft.tts_extra_configs ?? {}),
+      [normalizedProvider]: extraValues,
+    },
+  };
+  const effectiveCloudKey = isCloud ? effectiveCloudTtsApiKey(effectiveCloudConfig, normalizedProvider) : "";
+  const requiresCloudKey = isCloud && cloudTtsRequiresApiKey(effectiveCloudConfig, normalizedProvider);
   const reusingLlm = Boolean(isCloud && !explicitCloudKey && reuseLlmKey && inheritedLlmProvider && effectiveCloudKey);
-  const missingCloudKey = Boolean(isCloud && isManagedCloud && !effectiveCloudKey);
+  const missingCloudKey = Boolean(requiresCloudKey && isManagedCloud && !effectiveCloudKey);
 
   const serverFieldCopy = ttsSharedServerFieldCopy(normalizedProvider, t);
 

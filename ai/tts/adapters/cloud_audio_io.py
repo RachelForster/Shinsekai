@@ -13,6 +13,15 @@ from typing import Any
 from sdk.host.file_io import durable_rename
 
 MAX_REF_AUDIO_BYTES = 10 * 1024 * 1024
+_EXT_TO_MIME = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+}
 _FORMAT_TO_EXT = {
     "wav": ".wav",
     "mp3": ".mp3",
@@ -87,7 +96,11 @@ def encode_ref_audio_data_uri(
     cached = cache.get(key)
     if cached is not None:
         return cached
-    mime_type = mimetypes.guess_type(resolved.name)[0] or "audio/wav"
+    mime_type = (
+        _EXT_TO_MIME.get(resolved.suffix.lower())
+        or mimetypes.guess_type(resolved.name)[0]
+        or "audio/wav"
+    )
     encoded = base64.b64encode(resolved.read_bytes()).decode("ascii")
     data_uri = f"data:{mime_type};base64,{encoded}"
     if len(cache) >= 16:

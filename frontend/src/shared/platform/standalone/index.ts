@@ -504,22 +504,31 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         ]);
 
       if (savedConfig) {
+        const migratedSaved = migrateStandaloneTtsConfig(savedConfig.api_config);
+        const defaults = defaultStandaloneApiConfig(ctx.config.api_config);
+        const mergedTtsExtras: Record<string, Record<string, unknown>> = {
+          ...defaults.tts_extra_configs,
+          ...(migratedSaved.tts_extra_configs ?? {}),
+        };
+        if (defaults.tts_extra_configs?.["siliconflow-tts"] && migratedSaved.tts_extra_configs?.["siliconflow-tts"]) {
+          mergedTtsExtras["siliconflow-tts"] = {
+            ...defaults.tts_extra_configs["siliconflow-tts"],
+            ...migratedSaved.tts_extra_configs["siliconflow-tts"],
+          };
+        }
         const mergedApi: ApiConfig = migrateStandaloneTtsConfig({
-          ...defaultStandaloneApiConfig(ctx.config.api_config),
-          ...savedConfig.api_config,
-          llm_api_key: { ...(savedConfig.api_config?.llm_api_key ?? {}) },
+          ...defaults,
+          ...migratedSaved,
+          llm_api_key: { ...(migratedSaved.llm_api_key ?? {}) },
           llm_base_urls: {
-            ...defaultStandaloneApiConfig(ctx.config.api_config).llm_base_urls,
-            ...(savedConfig.api_config?.llm_base_urls ?? {}),
+            ...defaults.llm_base_urls,
+            ...(migratedSaved.llm_base_urls ?? {}),
           },
           llm_model: {
-            ...defaultStandaloneApiConfig(ctx.config.api_config).llm_model,
-            ...(savedConfig.api_config?.llm_model ?? {}),
+            ...defaults.llm_model,
+            ...(migratedSaved.llm_model ?? {}),
           },
-          tts_extra_configs: {
-            ...defaultStandaloneApiConfig(ctx.config.api_config).tts_extra_configs,
-            ...(savedConfig.api_config?.tts_extra_configs ?? {}),
-          },
+          tts_extra_configs: mergedTtsExtras,
         });
         ctx.config.api_config = mergedApi;
         ctx.config.system_config = { ...ctx.config.system_config, ...savedConfig.system_config };

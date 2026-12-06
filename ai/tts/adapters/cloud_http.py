@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+import json
 import re
 from typing import Any
 from urllib.parse import urlparse, urlsplit
@@ -117,8 +118,31 @@ def normalize_cloud_tts_base_url(
 
 def is_loopback_http_url(url: str) -> bool:
     """Return True when ``url`` points to loopback/localhost."""
-    host = (urlparse(str(url or "")).hostname or "").strip().lower()
-    return host in {"", "127.0.0.1", "localhost", "0.0.0.0", "::1"}
+    parsed = urlparse(str(url or "").strip())
+    host = (parsed.hostname or "").strip().lower()
+    return parsed.scheme in {"http", "https"} and host in {
+        "127.0.0.1",
+        "localhost",
+        "0.0.0.0",
+        "::1",
+    }
+
+
+def _read_bounded_prefix(response: Any, max_bytes: int = 65536) -> bytes | None:
+    iter_content = getattr(response, "iter_content", None)
+    if not callable(iter_content):
+        return None
+    buf = bytearray()
+    for chunk in iter_content(chunk_size=16384):
+        if not chunk:
+            continue
+        remaining = max_bytes - len(buf)
+        if remaining <= 0:
+            break
+        buf.extend(chunk[:remaining])
+        if len(buf) >= max_bytes:
+            break
+    return bytes(buf)
 
 
 def _extract_safe_error_metadata(response: Any) -> tuple[str, str, int]:
@@ -132,24 +156,34 @@ def _extract_safe_error_metadata(response: Any) -> tuple[str, str, int]:
                 request_id = safe_log_token(lowered_headers[header_name])
                 if request_id:
                     break
-    try:
-        payload = response.json()
-    except Exception:
-        payload = None
+    streamed = _read_bounded_prefix(response)
+    payload: Any = None
+    body_chars = 0
+    if streamed is not None:
+        body_chars = len(streamed)
+        if streamed:
+            try:
+                payload = json.loads(streamed.decode("utf-8", errors="replace"))
+            except Exception:
+                payload = None
+    if payload is None:
+        try:
+            payload = response.json()
+        except Exception:
+            payload = None
+    if body_chars == 0 and streamed is None:
+        raw_text = getattr(response, "text", "")
+        body_chars = len(raw_text) if isinstance(raw_text, str) else 0
     if isinstance(payload, Mapping):
         error = payload.get("error")
         if isinstance(error, Mapping):
             provider_code = safe_log_token(error.get("code") or error.get("type"))
         if not provider_code:
             base_resp = payload.get("base_resp")
-            if isinstance(base_resp, Mapping):
-                status_val = base_resp.get("status_code")
-                if status_val is not None:
-                    provider_code = safe_log_token(status_val)
+            if isinstance(base_resp, Mapping) and base_resp.get("status_code") is not None:
+                provider_code = safe_log_token(base_resp.get("status_code"))
         if not provider_code:
             provider_code = safe_log_token(payload.get("code") or payload.get("type"))
-    raw_text = getattr(response, "text", "")
-    body_chars = len(raw_text) if isinstance(raw_text, str) else 0
     return provider_code, request_id, body_chars
 
 
@@ -227,14 +261,14 @@ def _perform_post(
     data: Any = None,
     session: Any = None,
     post_fn: Callable[..., Any] | None = None,
+    stream: bool = False,
 ) -> Any:
     label = _provider_label(provider)
     validate_http_url(url, provider=label)
     poster = post_fn or (session.post if session is not None else requests.post)
-    req_kwargs: dict[str, Any] = {
-        "headers": dict(headers),
-        "timeout": timeout,
-    }
+    req_kwargs: dict[str, Any] = {"headers": dict(headers), "timeout": timeout}
+    if stream:
+        req_kwargs["stream"] = True
     if json_payload is not None:
         req_kwargs["json"] = json_payload
     if data is not None:
@@ -254,15 +288,12 @@ def _perform_post(
             http_status=504,
         ) from exc
     except requests.RequestException as exc:
+        err_type = type(exc).__name__
         logger.warning(
             "Cloud TTS network request failed (provider=%s, error_type=%s)",
             label,
-            type(exc).__name__,
-            extra={
-                "event": "tts.cloud.network_error",
-                "provider": label,
-                "error_type": type(exc).__name__,
-            },
+            err_type,
+            extra={"event": "tts.cloud.network_error", "provider": label, "error_type": err_type},
         )
         raise AppError(
             "tts_network_error",
@@ -270,7 +301,13 @@ def _perform_post(
             fallback_message=f"{label} TTS network request failed.",
             http_status=502,
         ) from exc
-    _raise_for_http_error(response, label)
+    try:
+        _raise_for_http_error(response, label)
+    except BaseException:
+        close_fn = getattr(response, "close", None)
+        if callable(close_fn):
+            close_fn()
+        raise
     return response
 
 
@@ -282,6 +319,7 @@ def _read_bounded_audio_bytes(
 ) -> bytes:
     label = _provider_label(provider)
     max_mb = max(1, max_bytes // (1024 * 1024))
+    too_large_msg = f"{label} TTS audio exceeded the {max_mb} MB size limit."
     headers = getattr(response, "headers", None)
     if isinstance(headers, Mapping):
         for key, value in headers.items():
@@ -294,22 +332,10 @@ def _read_bounded_audio_bytes(
                     raise AppError(
                         "tts_audio_too_large",
                         params={"provider": label, "maxMb": max_mb},
-                        fallback_message=f"{label} TTS audio exceeded the {max_mb} MB size limit.",
+                        fallback_message=too_large_msg,
                         http_status=502,
                     )
                 break
-
-    content = getattr(response, "content", None)
-    if isinstance(content, (bytes, bytearray, memoryview)):
-        if len(content) > max_bytes:
-            raise AppError(
-                "tts_audio_too_large",
-                params={"provider": label, "maxMb": max_mb},
-                fallback_message=f"{label} TTS audio exceeded the {max_mb} MB size limit.",
-                http_status=502,
-            )
-        if content:
-            return bytes(content)
 
     iter_content = getattr(response, "iter_content", None)
     if callable(iter_content):
@@ -321,12 +347,30 @@ def _read_bounded_audio_bytes(
                 raise AppError(
                     "tts_audio_too_large",
                     params={"provider": label, "maxMb": max_mb},
-                    fallback_message=f"{label} TTS audio exceeded the {max_mb} MB size limit.",
+                    fallback_message=too_large_msg,
                     http_status=502,
                 )
             buf.extend(chunk)
         if buf:
             return bytes(buf)
+        raise AppError(
+            "tts_download_failed",
+            params={"provider": label},
+            fallback_message=f"{label} TTS returned empty audio.",
+            http_status=502,
+        )
+
+    content = getattr(response, "content", None)
+    if isinstance(content, (bytes, bytearray, memoryview)):
+        if len(content) > max_bytes:
+            raise AppError(
+                "tts_audio_too_large",
+                params={"provider": label, "maxMb": max_mb},
+                fallback_message=too_large_msg,
+                http_status=502,
+            )
+        if content:
+            return bytes(content)
 
     raise AppError(
         "tts_download_failed",
@@ -358,8 +402,14 @@ def post_tts_audio(
         data=data,
         session=session,
         post_fn=post_fn,
+        stream=True,
     )
-    return _read_bounded_audio_bytes(response, provider=provider, max_bytes=max_bytes)
+    try:
+        return _read_bounded_audio_bytes(response, provider=provider, max_bytes=max_bytes)
+    finally:
+        close_fn = getattr(response, "close", None)
+        if callable(close_fn):
+            close_fn()
 
 
 def post_tts_json(

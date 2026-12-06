@@ -18,7 +18,7 @@ from application.chat.capabilities import (
     build_default_session_capabilities,
 )
 from config.t2i_defaults import is_cloud_t2i_provider
-from config.tts_cloud_defaults import is_managed_cloud_tts_provider
+from config.tts_cloud_defaults import cloud_tts_requires_api_key
 from core.chat_history.storage import chat_history_active_path, chat_history_db_path
 
 if TYPE_CHECKING:
@@ -539,7 +539,12 @@ def _initialize_tts(
                     "tts_server_url": gsv_url,
                 },
             )
-            if is_managed_cloud_tts_provider(adapter_name) and not str(
+            api_cfg = getattr(getattr(config, "config", None), "api_config", None)
+            if cloud_tts_requires_api_key(
+                api_cfg,
+                adapter_name,
+                base_url=str(factory_kwargs.get("base_url") or ""),
+            ) and not str(
                 factory_kwargs.get("api_key") or ""
             ).strip():
                 init_service.report(

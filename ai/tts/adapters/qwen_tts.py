@@ -6,6 +6,7 @@ import base64
 from collections.abc import Mapping
 import os
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
@@ -50,7 +51,11 @@ def _resolve_dashscope_endpoint(base_url: str) -> str:
         return clean
     if low.endswith("/api/v1"):
         return f"{clean}/services/aigc/multimodal-generation/generation"
-    if "dashscope.aliyuncs.com" in low and "/services/" not in low:
+    parsed = urlparse(clean)
+    host = (parsed.hostname or "").strip().lower()
+    if (
+        host == "dashscope.aliyuncs.com" or host.endswith(".dashscope.aliyuncs.com")
+    ) and "/services/" not in parsed.path.lower():
         return f"{clean}/api/v1/services/aigc/multimodal-generation/generation"
     return clean
 

@@ -82,25 +82,41 @@ export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
     const text = input.text.trim();
     if (!text) return null;
 
-    const apiKey = resolveCloudTtsApiKey(input, extra, ["ChatGPT", "OpenAI"]);
-    if (!apiKey) return null;
-
     const baseUrl = (strField(extra, "base_url", "base_api_url") || DEFAULT_BASE_URL)
       .replace(/\/+$/, "")
       .replace(/\/audio\/speech$/i, "");
+    const isLoopback = (() => {
+      try {
+        const parsed = new URL(baseUrl);
+        const host = parsed.hostname.toLowerCase();
+        return (
+          (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+          (host === "127.0.0.1" || host === "localhost" || host === "0.0.0.0" || host === "::1" || host === "[::1]")
+        );
+      } catch {
+        return false;
+      }
+    })();
+    const apiKey = resolveCloudTtsApiKey(input, extra, ["ChatGPT", "OpenAI"]);
+    if (!apiKey && !isLoopback) return null;
+
     const model = strField(extra, "model") || DEFAULT_MODEL;
     const voice = resolveCharacterVoice(input, extra, DEFAULT_VOICE, "voice", "default_voice_id");
     const responseFormat = strField(extra, "response_format") || "mp3";
     const speed =
       typeof input.speed === "number" && Number.isFinite(input.speed) ? Math.min(4, Math.max(0.25, input.speed)) : 1.0;
 
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
     const resp = await http({
       url: `${baseUrl}/audio/speech`,
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
         model,
         input: text,

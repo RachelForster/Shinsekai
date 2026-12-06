@@ -126,4 +126,25 @@ describe("validateAndBuildApiSettingsPayload cloud TTS validation", () => {
     });
     expect(validate(cosyvoiceDraft).payload?.api.tts_provider).toBe("cosyvoice");
   });
+
+  it("allows keyless loopback endpoints for openai-tts while rejecting keyless remote URLs", () => {
+    const loopbackOpenAi = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {
+        "openai-tts": { api_key: "", base_url: "http://127.0.0.1:8880/v1", reuse_llm_key: false },
+      },
+      tts_provider: "openai-tts",
+    });
+    expect(validate(loopbackOpenAi).payload?.api.tts_provider).toBe("openai-tts");
+
+    const remoteOpenAi = validBaseDraft({
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {
+        "openai-tts": { api_key: "", base_url: "https://api.openai.com/v1", reuse_llm_key: false },
+      },
+      tts_provider: "openai-tts",
+    });
+    expect(validate(remoteOpenAi).payload).toBeUndefined();
+    expect(validate(remoteOpenAi).errorMessage).toBe(t("api.tts.cloud.required"));
+  });
 });

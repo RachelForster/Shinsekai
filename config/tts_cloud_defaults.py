@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from config.tts_provider_config import (
+    is_loopback_tts_url,
     normalize_tts_provider,
     resolve_legacy_fish_audio_provider,
     resolve_legacy_openai_speech_provider,
@@ -67,6 +68,26 @@ def is_cloud_tts_provider(provider: str | None) -> bool:
 def is_managed_cloud_tts_provider(provider: str | None) -> bool:
     """Return True for curated cloud TTS providers enforcing explicit API/URL validation."""
     return normalize_tts_provider(provider) in MANAGED_CLOUD_TTS_PROVIDERS
+
+
+def cloud_tts_requires_api_key(
+    api_config: Any,
+    provider: str | None,
+    *,
+    base_url: str | None = None,
+) -> bool:
+    """Return True when the managed cloud TTS provider requires an API key."""
+    slug = normalize_tts_provider(provider)
+    if slug not in MANAGED_CLOUD_TTS_PROVIDERS:
+        return False
+    if slug == "openai-tts":
+        resolved_url = (
+            str(base_url).strip()
+            if base_url is not None
+            else resolve_cloud_tts_base_url(api_config, slug)
+        )
+        return not is_loopback_tts_url(resolved_url or TTS_CLOUD_DEFAULT_BASE_URLS[slug])
+    return True
 
 
 def _lookup_alias_value(mapping: Any, aliases: tuple[str, ...]) -> str:
@@ -252,6 +273,7 @@ __all__ = [
     "TTS_CLOUD_DEFAULT_BASE_URLS",
     "TTS_CLOUD_DEFAULT_MODELS",
     "TTS_PROVIDER_LLM_ALIASES",
+    "cloud_tts_requires_api_key",
     "is_cloud_tts_provider",
     "is_managed_cloud_tts_provider",
     "merge_tts_factory_kwargs",

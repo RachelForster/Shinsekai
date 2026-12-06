@@ -19,6 +19,7 @@ from config.t2i_defaults import (
     resolve_cloud_t2i_base_url,
 )
 from config.tts_cloud_defaults import (
+    cloud_tts_requires_api_key,
     is_managed_cloud_tts_provider,
     resolve_cloud_tts_api_key,
     resolve_cloud_tts_base_url,
@@ -240,7 +241,7 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
     if is_managed_cloud_tts_provider(tts_provider):
         tts_api_key = resolve_cloud_tts_api_key(config, tts_provider)
         tts_base_url = resolve_cloud_tts_base_url(config, tts_provider)
-        if not tts_api_key:
+        if cloud_tts_requires_api_key(config, tts_provider, base_url=tts_base_url) and not tts_api_key:
             raise AppError(
                 "tts_cloud_api_key_required",
                 fallback_message=(
