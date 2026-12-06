@@ -9,7 +9,7 @@
 面向 **Galgame / 乙女 / 剧情向 RPG** 的公开源码桌面伙伴与交互演出平台：由大语言模型驱动角色对白与剧情演出，结合 **多形态形象（静态 / 动态立绘、MMD、Live2D）**、**服装分组与情绪联动**、**本地语音克隆、语音合成与口型同步**、**长期记忆与资料检索**、**实时屏幕感知**、**桌面智能助手** 与 **插件 / MCP 扩展**——全面支持 **简体中文 / English / 日本語** 全栈三语，在统一的 Material 3 React / Tauri 设置中心集中管理一切，让聊天舞台专注沉浸演出。
 
 > [!TIP]
-> **寻找手机版？** 欢迎关注社区开发者 [@Asriel-cute](https://github.com/Asriel-cute) 维护的 Android 移植版 **[Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)** —— 基于 **Kotlin 与 Jetpack Compose** 打造，支持 AI 角色对话与语音合成。手机版的最新进展、安装包与相关问题反馈请前往该仓库查看。
+> **现已支持 Android 版！** 前往 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 即可下载官方 **Android（`arm64-v8a` APK）** 安装包 —— 基于 **Tauri v2 + Chaquopy（内置 Python 3.13）** 构建，支持移动端独立 AI 对话、语音与演出舞台，以及 **Iroh P2P 加密跨网远程伴聊 / 局域网扫码连接桌面端**。同时也可关注社区开发者 [@Asriel-cute](https://github.com/Asriel-cute) 维护的 Kotlin 原生移植版 **[Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)**。
 
 ---
 
@@ -17,7 +17,7 @@
 
 - **开箱即用多平台 Portable 绿色整合包**：下载解压并填写大模型 API Key 即可启动，已预置内置 Python 运行环境、**Qwen3-TTS 0.6B GGUF** 本地语音克隆（默认开启且配音语种 `auto` 自适应）、**Sherpa-ONNX** 双阶段流式语音识别、**Qwen3-VL-2B GGUF + RapidOCR** 本地屏幕感知、ONNX 记忆模型与官方 **Pi Agent** 助手运行时（[魔搭 ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) · [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable)）。
 - **零门槛上手、全链路演出**：内置 **5 步新手引导** 快速配好模型与语音；通过可插拔 XML 对白与舞台演出协议，随对话自动切换 **背景与 BGM**、弹出 **分支选项与好感度实时变化**、触发 **独立音效与画面特效**、自适应 **全屏与宽屏视野**，接入 **ComfyUI** 后还可在剧情名场面 **现场绘制专属 CG**。
-- **实时陪玩、陪看与多形态桌面伙伴**：支持 **实时屏幕感知与本地 RapidOCR**，打游戏看懂战局、追番刷视频同步吐槽，并自适应视频通话、阅读、待机等 7 类场景节奏；支持 **局域网手机扫码伴聊**，也可一键切换为可拖动贴边的 **圆形小图标桌面挂件（小桌宠）**，支持全局快捷键唤起输入。
+- **实时陪玩、陪看与多形态桌面伙伴**：支持 **实时屏幕感知与本地 RapidOCR**，打游戏看懂战局、追番刷视频同步吐槽，并自适应视频通话、阅读、待机等 7 类场景节奏；支持 **官方 Android（`arm64-v8a`）移动端**、**Iroh P2P 跨网远程与局域网手机扫码伴聊**，也可一键切换为可拖动贴边的 **圆形小图标桌面挂件（小桌宠）**，支持全局快捷键唤起输入。
 - **静态、透明视频与 3D / 2D 动态形象**：除图片与 **MP4 / WebM** 透明动态立绘外，内置 **MMD（PMX）** 模型与自动呼吸、微风、视线及 VPD / VMD 动作支持，并提供实验性 **Live2D** 接入；支持 **口型同步与说话眨眼**、**多套服装分组与自动随剧情换装**。
 - **单图全套立绘与智能加工**：内置 LLM 提示词规划、T2I 生图、可选 **MiniMax H3** 图生视频（单图生成全套喜怒哀乐立绘、22 帧单向过渡与透明动态立绘）以及 **ToonOut / ISNet** 自动抠图。
 - **AI 一句话造角色 & 一键生成分支剧本**：通过 **桌面智能助手（Pi 运行时）** 一句话描述即可查资料、写人设、找图/生图并自动准备角色语音；内置 **AI 剧情模式**，给一句梗概即可铺出可视化 **分支节点画布**，支持多角色同台飙戏与切换视角。
@@ -89,9 +89,9 @@
 
 > 解压到纯英文路径并启动后，只需进入 **API 设定** 填写大模型 API Key 即可立即开始对话、体验本地配音克隆、实时屏幕感知与 Pi Agent 助手。
 
-#### 方式二：标准安装包
+#### 方式二：标准安装包与 Android APK
 
-也可从 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载对应系统的标准安装包（Windows `.msi` / `.exe`、macOS `.dmg`、Linux `.AppImage` / `.deb`）。
+也可从 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载对应系统的标准安装包（Windows `.msi` / `.exe`、macOS `.dmg`、Linux `.AppImage` / `.deb`、**Android `arm64-v8a` `.apk`**）。
 
 > **macOS 首次运行**：如果双击提示「无法验证开发者」，请右键（或 Ctrl+点击）文件 → **打开**，在弹出的对话框中再次点 **打开** 即可。或者前往 **系统设置 → 隐私与安全性** 中允许。
 
@@ -110,9 +110,12 @@ cd Shinsekai
 | macOS | 双击 `scripts/install.command` | 双击 `scripts/start.command` |
 | Linux | `./scripts/install-linux.sh` | `./scripts/start.sh` |
 
-#### 手机版（Android 社区移植）
+#### 手机版（Android）
 
-如需在 Android 手机上直接体验，可前往社区移植项目 **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)**（由 [@Asriel-cute](https://github.com/Asriel-cute) 维护，基于 Kotlin 与 Jetpack Compose，支持 AI 角色对话与语音合成）。若希望连接桌面端实时互动，也可使用桌面版内置的「局域网手机扫码伴聊」功能。
+新世界现已正式支持 **Android（`arm64-v8a`）**：
+
+- **官方 Android APK**：基于 **Tauri v2 + Chaquopy（内置 Python 3.13）** 构建，支持手机端独立运行角色对话、云端语音与视觉小说舞台，也可通过 **Iroh P2P 加密跨网远程伴聊** 或 **局域网扫码连接** 接入桌面端实例。可前往 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载 `Shinsekai-<version>_android-arm64.apk`（本地构建步骤见 [发布流程说明](RELEASE_PROCESS_zh-CN.md#10-android-apk-%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83android-releaseyml)）。
+- **社区移植版**：也可关注由 [@Asriel-cute](https://github.com/Asriel-cute) 维护的 Kotlin / Jetpack Compose 社区移植项目 **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)**。
 
 ### 2. 安装依赖（源码用户）
 
@@ -252,7 +255,7 @@ Portable 整合包已预置 **Qwen3-TTS 0.6B GGUF** 本地语音克隆并默认�
 |------|------|
 | **项目主页（GitHub Pages）** | [rachelforster.github.io/Shinsekai](https://rachelforster.github.io/Shinsekai/) |
 | **绿色整合包仓库（Portable）** | [魔搭 ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) · [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) |
-| **手机版（Android 社区移植）** | [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
+| **Android 手机版（官方 APK / 社区移植）** | [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) · [项目主页](https://rachelforster.github.io/Shinsekai/) · [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **English README（默认主页）** | [README.md](../README.md) |
 | **更新日志与最新版本说明** | [CHANGELOG.md](../CHANGELOG.md) · [2.8.0 Release notes](releases/2.8.0.md) |
 | **图形界面使用指南（新手）** | [GUI_USER_GUIDE_zh-CN.md](GUI_USER_GUIDE_zh-CN.md) |

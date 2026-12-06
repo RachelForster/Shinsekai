@@ -17,6 +17,8 @@ const mockDetectNetworkProxy = vi.fn();
 const mockListChatThemes = vi.fn();
 const mockSetActiveChatTheme = vi.fn();
 const mockSaveSystemConfig = vi.fn();
+const mockOpenExternal = vi.fn();
+const mockGetRuntimeTarget = vi.fn();
 const desktopApi = vi.hoisted(() => ({
   browseDesktopFiles: vi.fn(),
   getDesktopRuntimeState: vi.fn(),
@@ -39,6 +41,18 @@ vi.mock("../../../entities/chat/repository", () => ({
   listChatThemes: () => mockListChatThemes(),
   setActiveChatTheme: (id: string) => mockSetActiveChatTheme(id),
 }));
+
+vi.mock("../../../entities/files/repository", () => ({
+  openExternal: (url: string) => mockOpenExternal(url),
+}));
+
+vi.mock("../../../shared/platform/runtimeTarget", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../shared/platform/runtimeTarget")>();
+  return {
+    ...actual,
+    getRuntimeTarget: () => mockGetRuntimeTarget(),
+  };
+});
 
 vi.mock("../../../shared/desktop/desktopApi", () => desktopApi);
 
@@ -116,6 +130,8 @@ function mockSystemConfig(systemOverrides: Record<string, unknown> = {}) {
 describe("SystemSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetRuntimeTarget.mockReturnValue("web");
+    mockOpenExternal.mockResolvedValue(undefined);
     desktopApi.getDesktopRuntimeState.mockResolvedValue({ bridgeUrl: "", candidates: [], status: "needsAction" });
     desktopApi.installDesktopRuntimeProfile.mockResolvedValue({ bridgeUrl: "", candidates: [], status: "needsAction" });
     desktopApi.isDesktopBridgeConnectionError.mockReturnValue(false);
@@ -367,5 +383,24 @@ describe("SystemSettingsPage", () => {
     await waitFor(() => {
       expect(desktopApi.repairDesktopRuntime).toHaveBeenCalledWith("install-dir-runtime", "installRuntimeDeps");
     });
+  });
+
+  it("opens the official Android download link from the header on non-mobile targets", async () => {
+    mockGetAppConfig.mockResolvedValue(mockSystemConfig());
+    renderPage();
+
+    const androidButton = await screen.findByRole("button", { name: "下载安卓版" });
+    fireEvent.click(androidButton);
+
+    expect(mockOpenExternal).toHaveBeenCalledWith("https://rachelforster.github.io/Shinsekai/");
+  });
+
+  it("hides the Android download button from the header on mobile runtime", async () => {
+    mockGetRuntimeTarget.mockReturnValue("mobile");
+    mockGetAppConfig.mockResolvedValue(mockSystemConfig());
+    renderPage();
+
+    await screen.findByText("程序设置");
+    expect(screen.queryByRole("button", { name: "下载安卓版" })).not.toBeInTheDocument();
   });
 });

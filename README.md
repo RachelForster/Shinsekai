@@ -9,7 +9,7 @@
 A source-available **AI desktop companion & interactive visual-novel staging platform** for **Galgame / otome / story-driven RPG** play: let large language models drive character dialogue and full-stage performance with **multi-format avatars (static/animated sprites, MMD, Live2D)**, **outfit groups & emotion sync**, **local voice cloning, TTS & lip-sync**, **hybrid long-term memory & RAG worldbooks**, **real-time screen perception**, a **built-in desktop agent**, and **plugin / MCP extensions**—available in **English, Simplified Chinese, and Japanese**, all managed cleanly inside a Material 3 React / Tauri Settings Center.
 
 > [!TIP]
-> **Looking for the Mobile / Android Version?** Check out the community Android port **[Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)** by [@Asriel-cute](https://github.com/Asriel-cute) — built with **Kotlin & Jetpack Compose**, supporting AI character dialogue and voice synthesis (TTS). Visit the repository for Android updates, builds, and mobile-specific issues.
+> **Now Supporting Android!** Official **Android (`arm64-v8a` APK)** builds are available on [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) and the [Project Homepage](https://rachelforster.github.io/Shinsekai/) — powered by **Tauri v2 + Chaquopy (embedded Python 3.13)** with standalone mobile dialogue/TTS and **Iroh P2P / LAN** remote PC companion mode. You can also check out the community Kotlin/Compose port **[Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)** by [@Asriel-cute](https://github.com/Asriel-cute).
 
 ---
 
@@ -17,7 +17,7 @@ A source-available **AI desktop companion & interactive visual-novel staging pla
 
 - **Zero-Setup All-in-One Portable Bundles**: Download, extract, add your LLM API key, and launch—with an embedded Python runtime, **Qwen3-TTS 0.6B GGUF** local voice cloning (`auto` voice language), dual-stage **Sherpa-ONNX** streaming ASR, **Qwen3-VL-2B GGUF + RapidOCR** screen perception, local ONNX memory embeddings, and the official **Pi Agent** pre-installed ([Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) · [ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable)).
 - **Full Visual-Novel Stage & Adaptive Dialogs**: A **5-step onboarding wizard** gets LLM, voice, and characters running fast; pluggable XML/structured dialogue automatically switches **backgrounds & BGM**, pops **branching choices & live affinity/stat changes**, triggers **SFX & visual effects**, adapts to **fullscreen / expanded viewports**, and can generate **custom CGs on the fly** via **ComfyUI**.
-- **Screen-Aware Companion & Desktop Pet**: **Real-time screen sharing + local RapidOCR** lets characters watch anime/videos with you, read subtitles, and react to games across 7 adaptive pacing modes (gaming, co-watching, video calls, reading, idle, etc.); includes **LAN mobile QR companion** and a draggable, edge-docking **circular mini-avatar widget** with a global input shortcut.
+- **Screen-Aware Companion & Desktop Pet**: **Real-time screen sharing + local RapidOCR** lets characters watch anime/videos with you, read subtitles, and react to games across 7 adaptive pacing modes (gaming, co-watching, video calls, reading, idle, etc.); includes an **official Android (`arm64-v8a`) app**, **Iroh P2P & LAN mobile QR companion**, and a draggable, edge-docking **circular mini-avatar widget** with a global input shortcut.
 - **Static, Transparent Video & 3D / 2D Avatars**: Supports static images, **MP4 / WebM** transparent animated sprites, built-in **MMD (PMX)** models with auto breathing, breeze, gaze, and VPD / VMD motions, and experimental **Live2D** support—plus **lip-sync & speaking blinks** and **outfit groups with story-driven auto-switching**.
 - **Full Expression Sets & Matting Studio**: Built-in LLM prompt planning, T2I generation, optional **MiniMax H3** image-to-video (generate expressive sprite sets from a single reference, 22-frame directional transitions, and transparent animated sprites), and **ToonOut / ISNet** matting.
 - **One-Sentence Character Creation & AI Branching Story Canvas**: Ask the built-in **desktop agent (Pi runtime)** to research info, draft character bios, generate/import sprites, and prepare voices end-to-end; use **Story Mode** to turn a premise into an editable **branching node canvas** with **multi-character ensemble scenes**.
@@ -89,9 +89,9 @@ Want to try Shinsekai immediately without installing Python, Node, or downloadin
 
 ---
 
-### Option B — Standard Installers
+### Option B — Standard Installers & Android APK
 
-Download the desktop installer or archive for your OS from [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) (or use the auto-matched buttons on the [Project Homepage](https://rachelforster.github.io/Shinsekai/)).
+Download the desktop installer (`Windows`, `macOS`, `Linux`) or **Android (`arm64-v8a` `.apk`)** package for your device from [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) (or use the auto-matched buttons on the [Project Homepage](https://rachelforster.github.io/Shinsekai/)).
 
 > **macOS first launch**: if macOS reports an unverified developer, right-click (or Ctrl-click) the app → **Open**, then confirm **Open**, or allow it in **System Settings → Privacy & Security**.
 
@@ -166,9 +166,12 @@ Release updater builds require `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_P
 
 ---
 
-### Mobile — Android (Community Port)
+### Mobile — Android
 
-Want to use Shinsekai directly on Android? Check out the community port **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)** by [@Asriel-cute](https://github.com/Asriel-cute), built with **Kotlin & Jetpack Compose** with AI character dialogue and voice synthesis support. (To connect a phone to a running desktop instance instead, you can also use the desktop app's built-in **LAN mobile QR companion**.)
+Shinsekai officially supports **Android (`arm64-v8a`)**:
+
+- **Official Android APK**: Built with **Tauri v2 + Chaquopy (embedded Python 3.13)**, supporting standalone mobile AI character dialogue, cloud TTS, and visual-novel stage performance — plus **Iroh P2P encrypted remote PC companion** and **LAN mobile QR access** to connect to your desktop instance. Download `Shinsekai-<version>_android-arm64.apk` from [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) or the [Project Homepage](https://rachelforster.github.io/Shinsekai/) (see [Android APK Build & Release](docs/RELEASE_PROCESS_zh-CN.md) for local build steps).
+- **Community Port**: You can also explore the community-maintained Kotlin/Jetpack Compose port **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)** by [@Asriel-cute](https://github.com/Asriel-cute).
 
 ---
 
@@ -224,7 +227,7 @@ Independent of the plugin system: wire external capabilities through YAML alone 
 |-------|------|
 | **Project Homepage (GitHub Pages)** | [rachelforster.github.io/Shinsekai](https://rachelforster.github.io/Shinsekai/) |
 | **Portable Bundles (Global / China)** | [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) · [ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) |
-| **Mobile Version (Android, Community Port)** | [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
+| **Android Version (Official APK / Community Port)** | [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) · [Project Homepage](https://rachelforster.github.io/Shinsekai/) · [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **简体中文 README** | [docs/README_zh-CN.md](docs/README_zh-CN.md) |
 | **Changelog & Latest Release Notes** | [CHANGELOG.md](CHANGELOG.md) · [2.8.0 Release notes](docs/releases/2.8.0.md) |
 | **Plugin Developer Guide** | [docs/PLUGIN_DEVELOPER_GUIDE.md](docs/PLUGIN_DEVELOPER_GUIDE.md) |
