@@ -37,7 +37,6 @@ export interface RestoredSessionSnapshot {
   playerCharacter: string;
   primaryCharacters: string[];
   readPlayerSpeech: boolean;
-  restoredSessionBackground: string | null;
   roomId: string;
   selectedBackground: string;
   selectedCharacters: string[];
@@ -79,9 +78,7 @@ export function buildRestoredSessionSnapshot({
         : [];
   const restoredMediaSelectionMode = createOnly ? "indexed" : (launchSession.mediaSelectionMode ?? "indexed");
   const restoredPlayer = normalizePlayerOptions(launchSession);
-  const sessionBackground = launchSession.background || TRANSPARENT_BACKGROUND_NAME;
-  const restoredBackground = createOnly ? TRANSPARENT_BACKGROUND_NAME : sessionBackground;
-  const restoredSessionBackground = sessionBackground !== restoredBackground ? sessionBackground : null;
+  const restoredBackground = launchSession.background || TRANSPARENT_BACKGROUND_NAME;
   const restoredBehaviorId = createOnly
     ? String(initialBehaviorId ?? "").trim()
     : String(launchSession.behaviorId ?? "").trim();
@@ -186,7 +183,6 @@ export function buildRestoredSessionSnapshot({
     playerCharacter: restoredPlayer.playerCharacter,
     primaryCharacters: restoredPrimaryCharacters,
     readPlayerSpeech: restoredPlayer.readPlayerSpeech,
-    restoredSessionBackground,
     roomId: launchSession.roomId || "",
     selectedBackground: restoredBackground,
     selectedCharacters: restoredCharacters,

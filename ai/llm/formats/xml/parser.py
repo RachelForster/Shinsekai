@@ -13,13 +13,13 @@ from core.messaging.stage_effects import (
 from sdk.messages import LLMDialogMessage
 
 STAGE_TAGS: frozenset[str] = frozenset(
-    {"cot", "scene", "bgm", "say", "narr", "narration", "stat", "choice", "cg", "leave"}
+    {"cot", "scene", "bgm", "say", "speak", "narr", "narration", "stat", "choice", "cg", "leave"}
 )
 WRAPPER_TAGS: frozenset[str] = frozenset({"dialog", "script", "performance"})
 ALL_KNOWN_PREFIXES: tuple[str, ...] = tuple(sorted(STAGE_TAGS | WRAPPER_TAGS | {"think"}))
 
 NEXT_STAGE_OPEN_RE = re.compile(
-    r"<(?:cot|scene|bgm|say|narr|narration|stat|choice|cg|leave)(?=[\s/>]|$)",
+    r"<(?:cot|scene|bgm|say|speak|narr|narration|stat|choice|cg|leave)(?=[\s/>]|$)",
     re.IGNORECASE,
 )
 
@@ -197,12 +197,12 @@ def _build_dialog_message(
             ),
             "",
         )
-    if tag == "say":
+    if tag in ("say", "speak"):
         char_name = (
             attrs.get("char") or attrs.get("name") or attrs.get("character") or ""
         ).strip()
         if not char_name:
-            return None, "XML tag <say> missing 'char' attribute"
+            return None, f"XML tag <{tag}> missing 'char' attribute"
         speech, translate = _extract_speech_and_translate(raw_body, attrs)
         sprite = attrs.get("sprite", "-1").strip()
         effect = (attrs.get("effect") or "").strip()
@@ -234,7 +234,7 @@ def _build_dialog_message(
 
 
 def _can_flush_truncated(tag: str, attrs: dict[str, str], body: str) -> bool:
-    if tag == "say":
+    if tag in ("say", "speak"):
         char_name = (attrs.get("char") or attrs.get("name") or attrs.get("character") or "").strip()
         speech, _ = _extract_speech_and_translate(body, attrs)
         return bool(char_name and speech)

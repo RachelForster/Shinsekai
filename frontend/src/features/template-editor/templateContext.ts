@@ -129,6 +129,7 @@ export interface TemplateEditorContext {
   baseScenario: string;
   behaviorConfig: Record<string, unknown>;
   behaviorId: string;
+  catalogsPending: boolean;
   characterByName: Map<string, Character>;
   characterDialogError: string;
   characterDialogOpen: boolean;
