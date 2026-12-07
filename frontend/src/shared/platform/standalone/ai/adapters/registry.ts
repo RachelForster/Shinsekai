@@ -1,4 +1,4 @@
-import { isManagedCloudTtsSlug } from "../../../../config/providerSpecs";
+import { isMobileAllowedTtsSlug } from "../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../i18n/runtimeLanguage";
 import type { AdapterCatalog, AdapterOption } from "../../../slices/configTypes";
 import type { RuntimeTarget } from "../../../runtimeTarget";
@@ -41,9 +41,13 @@ export function resolveLlmAdapter(provider: string): StandaloneLlmAdapter {
 export function resolveTtsAdapter(
   ttsProvider: string,
   extraConfigs?: Record<string, Record<string, unknown>>,
+  target?: RuntimeTarget,
 ): StandaloneTtsAdapter | null {
   const normalized = resolveStandaloneTtsProviderSlug(ttsProvider, extraConfigs);
   if (!normalized || normalized === "none") {
+    return null;
+  }
+  if (target === "mobile" && !isMobileAllowedTtsSlug(normalized)) {
     return null;
   }
   return STANDALONE_TTS_ADAPTERS.find((item) => item.id === normalized) ?? null;
@@ -57,7 +61,7 @@ export function buildStandaloneAdapterCatalog(target: RuntimeTarget): AdapterCat
   const isToyBrowser = target === "toy" || target === "web";
   const visibleTtsAdapters =
     target === "mobile"
-      ? STANDALONE_TTS_ADAPTERS.filter((adapter) => isManagedCloudTtsSlug(adapter.id))
+      ? STANDALONE_TTS_ADAPTERS.filter((adapter) => isMobileAllowedTtsSlug(adapter.id))
       : STANDALONE_TTS_ADAPTERS;
 
   const ttsOptions: AdapterOption[] = [

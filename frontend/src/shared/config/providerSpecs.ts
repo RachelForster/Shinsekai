@@ -227,6 +227,11 @@ export function isManagedCloudTtsSlug(slug: string): boolean {
   return TTS_BY_ID.get(slug)?.transportKind === "managed_cloud";
 }
 
+export function isMobileAllowedTtsSlug(provider: string | undefined | null): boolean {
+  const slug = normalizeTtsProviderSlug(provider, "none");
+  return slug === "none" || isManagedCloudTtsSlug(slug);
+}
+
 export function isServerConfigTtsSlug(slug: string): boolean {
   const kind = TTS_BY_ID.get(slug)?.transportKind;
   return kind === "local_server" || kind === "optional_path_server" || kind === "remote_server";

@@ -12,6 +12,7 @@ import {
   getVisionProviderSpec,
   isCloudTtsSlug,
   isManagedCloudTtsSlug,
+  isMobileAllowedTtsSlug,
   isServerConfigTtsSlug,
   llmProviderRequiresApiKeyFromSpec,
   normalizeTtsProviderSlug,
@@ -52,6 +53,15 @@ describe("shared provider specs", () => {
     expect(isCloudTtsSlug("browser-speech")).toBe(true);
     expect(isManagedCloudTtsSlug("cosyvoice")).toBe(false);
     expect(isManagedCloudTtsSlug("openai-tts")).toBe(true);
+    expect(isMobileAllowedTtsSlug("none")).toBe(true);
+    expect(isMobileAllowedTtsSlug("")).toBe(true);
+    expect(isMobileAllowedTtsSlug("siliconflow-tts")).toBe(true);
+    expect(isMobileAllowedTtsSlug("elevenlabs-tts")).toBe(true);
+    expect(isMobileAllowedTtsSlug("cosyvoice")).toBe(false);
+    expect(isMobileAllowedTtsSlug("browser-speech")).toBe(false);
+    expect(isMobileAllowedTtsSlug("gpt-sovits-api")).toBe(false);
+    expect(isMobileAllowedTtsSlug("kaggle-gpt-sovits")).toBe(false);
+    expect(isMobileAllowedTtsSlug("gpt-sovits")).toBe(false);
 
     expect(isServerConfigTtsSlug("kaggle-gpt-sovits")).toBe(true);
     expect(requiresTtsWorkPathSlug("gpt-sovits")).toBe(true);

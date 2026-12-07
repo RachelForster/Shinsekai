@@ -79,8 +79,16 @@ def test_mobile_bridge_starts_loopback_http_and_serves_routes(
         _, cfg_payload = _http_get_json(f"{base}/api/config", token)
         assert cfg_payload["api_config"]["tts_provider"] == "none"
         tts_values = {item["value"] for item in cfg_payload["adapter_catalog"]["tts"]}
-        assert {"none", "siliconflow-tts", "openai-tts"}.issubset(tts_values)
-        assert tts_values.isdisjoint({"gpt-sovits", "genie-tts"})
+        assert tts_values == {
+            "none",
+            "siliconflow-tts",
+            "openai-tts",
+            "qwen-tts",
+            "minimax-tts",
+            "fish-audio-cloud",
+            "elevenlabs-tts",
+        }
+        assert tts_values.isdisjoint({"cosyvoice", "kaggle-gpt-sovits", "gpt-sovits", "genie-tts"})
     finally:
         mobile_bridge.stop_bridge_server("test teardown")
         monkeypatch.undo()

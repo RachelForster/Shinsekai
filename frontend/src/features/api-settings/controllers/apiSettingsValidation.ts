@@ -8,6 +8,7 @@ import type { ApiConfig, SystemConfig } from "../../../entities/config/types";
 import { llmProviderRequiresApiKeyFromSpec } from "../../../shared/config/providerSpecs";
 import type { FormGroupSchema } from "../../../shared/form-schema";
 import type { useI18n } from "../../../shared/i18n";
+import { getRuntimeTarget } from "../../../shared/platform/runtimeTarget";
 import {
   activeMapValue,
   containsPathQuotes,
@@ -27,7 +28,7 @@ import { supportsTtsWorkPath } from "../ttsProviderUtils";
 import {
   cloudTtsRequiresApiKey,
   effectiveCloudTtsApiKey,
-  isLocalTtsProvider,
+  isAllowedTtsProviderOnRestrictedRuntime,
   isManagedCloudTtsProvider,
   resolveTtsExtraConfig,
 } from "../ttsSetupUtils";
@@ -152,7 +153,12 @@ function validateTtsSection(
   t: ApiSettingsTranslate,
   desktopOnlyHidden = false,
 ): ApiSettingsValidationResult | null {
-  if (desktopOnlyHidden && isLocalTtsProvider(draft.tts_provider)) {
+  if (
+    desktopOnlyHidden &&
+    !isAllowedTtsProviderOnRestrictedRuntime(draft.tts_provider, {
+      allowBrowserSpeech: getRuntimeTarget() === "toy",
+    })
+  ) {
     return { errors: nextErrors, errorMessage: t("api.tts.localUnavailableOnMobile") };
   }
 

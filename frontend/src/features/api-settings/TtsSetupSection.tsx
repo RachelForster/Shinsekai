@@ -4,6 +4,7 @@ import { Cloud, DownloadCloud, Monitor, Sparkles, VolumeX, type LucideIcon } fro
 import type { SchemaErrorMap } from "../../entities/config/schema";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
+import { getRuntimeTarget } from "../../shared/platform/runtimeTarget";
 import type { Character } from "../../shared/platform/types";
 import { Button, FieldHelpTooltip, FilePicker, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
@@ -23,6 +24,7 @@ import {
   cloudTtsRequiresApiKey,
   effectiveCloudTtsApiKey,
   inferTtsSetupMode,
+  isAllowedTtsProviderOnRestrictedRuntime,
   isManagedCloudTtsProvider,
   splitCloudTtsSchema,
   splitLocalTtsSchema,
@@ -96,10 +98,28 @@ export function TtsSetupSection({
   const isLocal = mode === "local";
   const isKaggle = normalizedProvider === "kaggle-gpt-sovits";
   const workPathSupported = supportsTtsWorkPath(normalizedProvider);
+  const allowBrowserSpeech = getRuntimeTarget() === "toy";
+  const restrictedOptions = { allowBrowserSpeech, restrictedRuntime: desktopOnlyHidden };
+  const isUnavailableOnMobile =
+    desktopOnlyHidden && !isAllowedTtsProviderOnRestrictedRuntime(normalizedProvider, restrictedOptions);
+  const showCloudControls = isCloud && !isUnavailableOnMobile;
+  const showLocalControls = isLocal && !desktopOnlyHidden && !isUnavailableOnMobile;
 
-  const cloudProviderOptions = ttsProviderSelectOptionsForMode(catalog, "cloud", normalizedProvider, t);
-  const localProviderOptions = ttsProviderSelectOptionsForMode(catalog, "local", normalizedProvider, t);
-  const visibleProviderOptions = isCloud ? cloudProviderOptions : localProviderOptions;
+  const cloudProviderOptions = ttsProviderSelectOptionsForMode(
+    catalog,
+    "cloud",
+    normalizedProvider,
+    t,
+    restrictedOptions,
+  );
+  const localProviderOptions = ttsProviderSelectOptionsForMode(
+    catalog,
+    "local",
+    normalizedProvider,
+    t,
+    restrictedOptions,
+  );
+  const visibleProviderOptions = showCloudControls ? cloudProviderOptions : localProviderOptions;
 
   const { primarySchema: cloudPrimarySchema, advancedSchema: cloudAdvancedSchema } = splitCloudTtsSchema(extraSchema);
   const { primarySchema: localPrimarySchema, advancedSchema: localAdvancedSchema } = splitLocalTtsSchema(extraSchema);
@@ -139,7 +159,9 @@ export function TtsSetupSection({
 
   const setMode = (nextMode: TtsSetupMode) => {
     setSelectedMode(nextMode);
-    onChange(applyTtsSetupMode(draft, nextMode, installedTtsBundlePath, lastLocalProviderRef.current));
+    onChange(
+      applyTtsSetupMode(draft, nextMode, installedTtsBundlePath, lastLocalProviderRef.current, restrictedOptions),
+    );
   };
 
   const modeChoices: Array<{ description: string; label: string; mode: TtsSetupMode }> = [
@@ -150,7 +172,7 @@ export function TtsSetupSection({
       : [{ description: t("api.tts.modeLocalHint"), label: t("api.tts.modeLocal"), mode: "local" as const }]),
   ];
 
-  const showSentenceSplitControls = mode === "cloud" || (mode === "local" && !desktopOnlyHidden);
+  const showSentenceSplitControls = showCloudControls || showLocalControls;
 
   return (
     <section className="section tts-setup page-section-anchor" id={id}>
@@ -166,7 +188,7 @@ export function TtsSetupSection({
       <div className={`tts-setup__modes${desktopOnlyHidden ? " tts-setup__modes--compact" : ""}`} role="radiogroup">
         {modeChoices.map((choice) => {
           const Icon = modeIcons[choice.mode];
-          const selected = mode === choice.mode;
+          const selected = !isUnavailableOnMobile && mode === choice.mode;
           return (
             <button
               aria-checked={selected}
@@ -188,7 +210,7 @@ export function TtsSetupSection({
         })}
       </div>
 
-      {isLocal && desktopOnlyHidden ? (
+      {isUnavailableOnMobile ? (
         <div className="tts-setup__banner" role="status">
           <p className="tts-setup__status" data-status="warn">
             {t("api.tts.localUnavailableOnMobile")}
@@ -196,7 +218,7 @@ export function TtsSetupSection({
         </div>
       ) : null}
 
-      {isCloud ? (
+      {showCloudControls ? (
         <div className="tts-setup__banner" role="status">
           {reusingLlm ? (
             <p className="tts-setup__status" data-status="ok">
@@ -214,7 +236,7 @@ export function TtsSetupSection({
         </div>
       ) : null}
 
-      {isLocal && !desktopOnlyHidden ? (
+      {showLocalControls ? (
         <>
           {onOpenBundleDialog ? (
             <div className="tts-setup__bundle-bar">
@@ -237,7 +259,7 @@ export function TtsSetupSection({
         </>
       ) : null}
 
-      {isCloud || (isLocal && !desktopOnlyHidden) ? (
+      {showSentenceSplitControls ? (
         <div className="form-grid form-grid--two">
           <label className="field-row">
             <span className="field-row__label">{t("api.tts.provider")}</span>
@@ -257,7 +279,7 @@ export function TtsSetupSection({
             </span>
           </label>
 
-          {isLocal ? (
+          {showLocalControls ? (
             <>
               <div className="field-row">
                 <span className="field-row__label">
@@ -316,7 +338,7 @@ export function TtsSetupSection({
         </div>
       ) : null}
 
-      {(isCloud || (isLocal && !desktopOnlyHidden)) && hasAdapterSchema(regularPrimarySchema) ? (
+      {showSentenceSplitControls && hasAdapterSchema(regularPrimarySchema) ? (
         <AdapterExtraForm
           disabled={disabled}
           onChange={onAdapterExtraChange}
@@ -325,7 +347,7 @@ export function TtsSetupSection({
         />
       ) : null}
 
-      {(isCloud || (isLocal && !desktopOnlyHidden)) && primaryVoiceMapFields.length > 0 ? (
+      {showSentenceSplitControls && primaryVoiceMapFields.length > 0 ? (
         <div className="form-grid form-grid--two">
           {primaryVoiceMapFields.map(({ key, schema: fieldSchema }) => (
             <TtsCharacterVoiceMapField

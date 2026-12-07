@@ -240,7 +240,12 @@ def build_tts_manager(
     adapter_name = str(args.tts or "").strip() or str(config_provider or "")
     if not adapter_name or adapter_name.casefold() == "none":
         return None, adapter_name
-    from config.tts_cloud_defaults import cloud_tts_requires_api_key
+    from ai.tts.registry import resolve_tts_adapter_name
+    from config.tts_cloud_defaults import (
+        cloud_tts_requires_api_key,
+        is_mobile_allowed_tts_provider,
+    )
+    from sdk.desktop_only import is_mobile
 
     tts_factory = getattr(runtime, "TTSAdapterFactory", None)
     tts_manager_cls = getattr(runtime, "TTSManager", None)
@@ -259,6 +264,19 @@ def build_tts_manager(
                     "tts_server_url": gsv_url,
                 },
             )
+            effective_provider = resolve_tts_adapter_name(adapter_name, kwargs=factory_kwargs)
+            if is_mobile() and not is_mobile_allowed_tts_provider(effective_provider):
+                init_service.report(
+                    phase="tts.init",
+                    message="This TTS provider is not supported on mobile.",
+                    message_key="error.tts_mobile_provider_unavailable",
+                    log=f"Mobile TTS initialization skipped: unsupported provider '{effective_provider}'.",
+                )
+                logger.warning(
+                    "Mobile TTS initialization skipped: unsupported provider",
+                    extra={"event": "tts.init.mobile_unsupported", "provider": effective_provider},
+                )
+                return None, adapter_name
             api_cfg = getattr(getattr(config, "config", None), "api_config", None)
             if cloud_tts_requires_api_key(
                 api_cfg,

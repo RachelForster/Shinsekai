@@ -4,6 +4,7 @@ import {
   TTS_PROVIDER_SPECS,
   isCloudTtsSlug,
   isManagedCloudTtsSlug,
+  isMobileAllowedTtsSlug,
   isServerConfigTtsSlug,
 } from "../../shared/config/providerSpecs";
 import type { FormOption } from "../../shared/form-schema";
@@ -85,6 +86,10 @@ export function isManagedCloudTtsProviderSlug(provider: string | undefined | nul
     .trim()
     .toLowerCase();
   return isManagedCloudTtsSlug(clean);
+}
+
+export function isMobileAllowedTtsProviderSlug(provider: string | undefined | null): boolean {
+  return isMobileAllowedTtsSlug(provider);
 }
 
 export function isServerConfigTtsProviderSlug(provider: string | undefined | null): boolean {

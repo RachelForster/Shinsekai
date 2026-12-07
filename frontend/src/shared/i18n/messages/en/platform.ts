@@ -44,6 +44,8 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.tts_init_unavailable": "Voice synthesis service failed to initialize; continuing in text-only mode.",
   "error.tts_invalid_audio_url": "{provider} returned an unsafe or invalid audio download URL.",
   "error.tts_invalid_response": "{provider} TTS returned an invalid response.",
+  "error.tts_mobile_provider_unavailable":
+    "This TTS provider is not supported on mobile. Choose a supported Cloud API provider or Disabled.",
   "error.tts_network_error": "{provider} TTS network request failed. Check your network or proxy.",
   "error.tts_rate_limited": "{provider} TTS rate limit or quota exceeded. Please try again later.",
   "error.tts_request_failed": "{provider} TTS request failed (HTTP {status}).",

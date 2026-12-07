@@ -53,8 +53,9 @@ import { getPlatform } from "../platform";
 import { PlatformRequestError } from "../errors";
 import { isStandaloneRuntimeActive, type RuntimeTarget } from "../runtimeTarget";
 import { sampleConfig } from "../sampleData";
+import { isMobileAllowedTtsSlug } from "../../config/providerSpecs";
 import { buildStandaloneAdapterCatalog, resolveLlmAdapter } from "./ai/adapters/registry";
-import { migrateStandaloneTtsConfig } from "./ai/adapters/tts/migration";
+import { migrateStandaloneTtsConfig, resolveStandaloneTtsProviderSlug } from "./ai/adapters/tts/migration";
 import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
@@ -434,6 +435,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
   };
 
   const turnDriver = new StandaloneChatTurnDriver({
+    runtimeTarget: target,
     getApiConfig: () => ctx.config.api_config,
     getCharacters: () => ctx.config.characters,
     getBackgrounds: () => ctx.config.background_list,
@@ -504,7 +506,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         ]);
 
       if (savedConfig) {
-        const migratedSaved = migrateStandaloneTtsConfig(savedConfig.api_config);
+        const migratedSaved = migrateStandaloneTtsConfig(savedConfig.api_config, target);
         const defaults = defaultStandaloneApiConfig(ctx.config.api_config);
         const mergedTtsExtras: Record<string, Record<string, unknown>> = {
           ...defaults.tts_extra_configs,
@@ -516,20 +518,23 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
             ...migratedSaved.tts_extra_configs["siliconflow-tts"],
           };
         }
-        const mergedApi: ApiConfig = migrateStandaloneTtsConfig({
-          ...defaults,
-          ...migratedSaved,
-          llm_api_key: { ...(migratedSaved.llm_api_key ?? {}) },
-          llm_base_urls: {
-            ...defaults.llm_base_urls,
-            ...(migratedSaved.llm_base_urls ?? {}),
+        const mergedApi: ApiConfig = migrateStandaloneTtsConfig(
+          {
+            ...defaults,
+            ...migratedSaved,
+            llm_api_key: { ...(migratedSaved.llm_api_key ?? {}) },
+            llm_base_urls: {
+              ...defaults.llm_base_urls,
+              ...(migratedSaved.llm_base_urls ?? {}),
+            },
+            llm_model: {
+              ...defaults.llm_model,
+              ...(migratedSaved.llm_model ?? {}),
+            },
+            tts_extra_configs: mergedTtsExtras,
           },
-          llm_model: {
-            ...defaults.llm_model,
-            ...(migratedSaved.llm_model ?? {}),
-          },
-          tts_extra_configs: mergedTtsExtras,
-        });
+          target,
+        );
         ctx.config.api_config = mergedApi;
         ctx.config.system_config = { ...ctx.config.system_config, ...savedConfig.system_config };
         setActiveFrontendLanguage(ctx.config.system_config.ui_language);
@@ -573,7 +578,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (upgradedStarter || selfPersonaMigration.configChanged) {
+          const ttsProviderMigrated = ctx.config.api_config.tts_provider !== savedConfig.api_config?.tts_provider;
+          if (upgradedStarter || selfPersonaMigration.configChanged || ttsProviderMigrated) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -1466,6 +1472,14 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       },
       async saveApi(apiConfig: ApiConfig) {
         await ensureInitialized();
+        const resolvedSlug = resolveStandaloneTtsProviderSlug(apiConfig.tts_provider, apiConfig.tts_extra_configs);
+        if (target === "mobile" && !isMobileAllowedTtsSlug(resolvedSlug)) {
+          throw new PlatformRequestError(
+            tr("error.tts_mobile_provider_unavailable"),
+            400,
+            "tts_mobile_provider_unavailable",
+          );
+        }
         ctx.config.api_config = clone(apiConfig);
         await persistAppConfig();
         return clone(ctx.config.api_config);

@@ -476,4 +476,23 @@ def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
     assert bad_url_exc.value.http_status == 400
 
 
+def test_mobile_validation_rejects_disallowed_tts_providers(monkeypatch):
+    monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
+
+    for disallowed in ("cosyvoice", "kaggle-gpt-sovits", "browser-speech", "gpt-sovits-api", "gpt-sovits"):
+        with pytest.raises(AppError) as exc_info:
+            _validate_api_config_for_save(_valid_config(tts_provider=disallowed))
+        assert exc_info.value.error_code == "tts_mobile_provider_unavailable"
+        assert exc_info.value.http_status == 400
+
+    _validate_api_config_for_save(_valid_config(tts_provider="none"))
+    _validate_api_config_for_save(
+        _valid_config(
+            tts_provider="siliconflow-tts",
+            tts_extra_configs={"siliconflow-tts": {"api_key": "sk-sf", "reuse_llm_key": False}},
+        )
+    )
+
+
+
 

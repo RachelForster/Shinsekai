@@ -11,6 +11,7 @@ from sdk.desktop_only import is_mobile
 
 _DESKTOP_ONLY_TTS_ADAPTER_MODULES = frozenset(
     {
+        "cosyvoice",
         "fish_audio_gguf",
         "fish_audio_llama",
         "fish_audio_local",
@@ -19,6 +20,7 @@ _DESKTOP_ONLY_TTS_ADAPTER_MODULES = frozenset(
         "genie_tts",
         "gpt_sovits",
         "index_tts",
+        "kaggle_gpt_sovits",
         "qwen3_tts",
         "qwen3_tts_discovery",
     }
@@ -142,6 +144,11 @@ def create_tts_adapter(
     """Construct a ``TTSAdapter`` and optionally wait until its server is ready."""
     target = registry if registry is not None else _DEFAULT_REGISTRY
     resolved_name = resolve_tts_adapter_name(adapter_name, kwargs=kwargs, registry=target)
+    if is_mobile():
+        from config.tts_cloud_defaults import is_mobile_allowed_tts_provider
+
+        if not is_mobile_allowed_tts_provider(resolved_name):
+            raise ValueError(f"TTS adapter '{resolved_name}' is not supported on mobile.")
 
     adapter = target.create(resolved_name, **kwargs)
     if wait_until_ready:

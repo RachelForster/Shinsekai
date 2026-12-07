@@ -87,7 +87,11 @@ describe("TtsSetupSection", () => {
     const optionTexts = screen.getAllByRole("option").map((node) => node.textContent ?? "");
     expect(optionTexts.some((text) => text.includes("SiliconFlow") || text.includes("硅基流动"))).toBe(true);
     expect(
-      optionTexts.some((text) => /Genie|GPT[- ]?SoVITS|Kaggle|Index|Fish Audio.*(GGUF|Local)|Qwen3/i.test(text)),
+      optionTexts.some((text) =>
+        /Genie|GPT[- ]?SoVITS|Kaggle|Index|Fish Audio.*(GGUF|Local)|Qwen3|CosyVoice\s*\(兼容旧版|Legacy|レガシー\)|浏览器|Browser/i.test(
+          text,
+        ),
+      ),
     ).toBe(false);
     fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
 
@@ -359,5 +363,35 @@ describe("TtsSetupSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     expect(onAdapterExtraChange).toHaveBeenCalledWith("character_reference_ids", "Nanami=local-ref-1");
+  });
+
+  it("hides disallowed browser-speech and legacy cosyvoice providers on mobile without backfilling dropdown", () => {
+    for (const disallowedProvider of ["browser-speech", "cosyvoice"]) {
+      const onChange = vi.fn();
+      const draft = makeDraft({ tts_provider: disallowedProvider });
+      render(
+        <I18nProvider language="zh_CN">
+          <TtsSetupSection
+            catalog={sampleConfig.adapter_catalog}
+            desktopOnlyHidden={true}
+            disabled={false}
+            draft={draft}
+            errors={{}}
+            extraSchema={{}}
+            extraValues={{}}
+            onAdapterExtraChange={vi.fn()}
+            onChange={onChange}
+          />
+        </I18nProvider>,
+      );
+
+      expect(screen.getByText(/当前为移动端\/独立预览环境/)).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "TTS 服务商" })).not.toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: /云端 API/ })).toHaveAttribute("aria-checked", "false");
+
+      fireEvent.click(screen.getByRole("radio", { name: /云端 API/ }));
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tts_provider: "siliconflow-tts" }));
+      cleanup();
+    }
   });
 });
