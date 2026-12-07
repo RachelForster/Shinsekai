@@ -55,6 +55,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       locked={modals.dialogControlsLocked}
       longPressTalk={runtime.runtimeConfig.longPressTalk}
       memoryMode={state.memoryMode}
+      mobile={stage.mobileStageActive}
       onAutoChange={runtime.setAuto}
       onBgmVolumeChange={runtime.updateBgmVolume}
       onCancelBatch={() => void commands.sendCommand({ type: "cancel-input-batch" })}
