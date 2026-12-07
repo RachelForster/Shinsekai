@@ -48,6 +48,7 @@ class VnRawEntry:
     cg: str = ""
     ambient_effects: tuple[dict[str, Any], ...] = ()
     sprites: tuple[dict[str, Any], ...] = ()
+    sprite_motions: tuple[dict[str, Any], ...] = ()
     stats: tuple[dict[str, Any], ...] = ()
     player_portrait: dict[str, Any] | None = None
     voice_paths: tuple[Path, ...] = ()
@@ -72,6 +73,8 @@ class VnExportOptions:
     theme_vars: Mapping[str, str] = field(default_factory=dict)
     ui_labels: Mapping[str, str] = field(default_factory=dict)
     ffmpeg_search_roots: tuple[Path, ...] = ()
+    sprite_offset_x: float = 0.0
+    sprite_offset_y: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,18 +309,23 @@ def export_playable_vn_package(
                 )
                 if not sp_url:
                     continue
-                sprite_list.append(
-                    {
-                        "id": str(sp.get("id") or sp.get("characterName") or sp.get("label") or ""),
-                        "characterName": str(sp.get("characterName") or sp.get("label") or ""),
-                        "label": str(sp.get("label") or sp.get("characterName") or ""),
-                        "url": sp_url,
-                        "slot": sp.get("slot"),
-                        "x": float(sp.get("x") or 0),
-                        "y": float(sp.get("y") or 0),
-                        "scale": float(sp.get("scale") or 1.0),
+                sp_out: dict[str, Any] = {
+                    "id": str(sp.get("id") or sp.get("characterName") or sp.get("label") or ""),
+                    "characterName": str(sp.get("characterName") or sp.get("label") or ""),
+                    "label": str(sp.get("label") or sp.get("characterName") or ""),
+                    "url": sp_url,
+                    "slot": sp.get("slot"),
+                    "x": float(sp.get("x") or 0),
+                    "y": float(sp.get("y") or 0),
+                    "scale": 1.0 if sp.get("scale") is None else float(sp["scale"]),
+                }
+                framing = sp.get("framing")
+                if isinstance(framing, Mapping) and float(framing.get("heightRatio", 1.0)) < 1.0:
+                    sp_out["framing"] = {
+                        "heightRatio": float(framing["heightRatio"]),
+                        "verticalPosition": float(framing.get("verticalPosition") or 0.0),
                     }
-                )
+                sprite_list.append(sp_out)
 
             portrait_out: dict[str, Any] | None = None
             if entry.player_portrait and entry.player_portrait.get("url"):
@@ -356,6 +364,7 @@ def export_playable_vn_package(
                     "cg": cg_url,
                     "ambientEffects": ambient_list,
                     "sprites": sprite_list,
+                    "motions": [dict(m) for m in entry.sprite_motions if isinstance(m, Mapping)],
                     "stats": [dict(st) for st in entry.stats],
                     "playerPortrait": portrait_out,
                     "voices": voice_urls,
@@ -378,18 +387,31 @@ def export_playable_vn_package(
                 "exportedAt": datetime.now(timezone.utc).isoformat(),
             },
             "uiLabels": dict(options.ui_labels),
+            "stage": {
+                "spriteOffsetX": float(options.sprite_offset_x),
+                "spriteOffsetY": float(options.sprite_offset_y),
+            },
             "entries": serialized_entries,
         }
 
         style_bytes = (_TEMPLATE_DIR / "style.css").read_bytes()
+        effects_bytes = (_TEMPLATE_DIR / "effects.css").read_bytes()
+        effects_script_bytes = (_TEMPLATE_DIR / "effects.js").read_bytes()
+        modals_bytes = (_TEMPLATE_DIR / "modals.js").read_bytes()
         player_bytes = (_TEMPLATE_DIR / "player.js").read_bytes()
         data_bytes = _serialize_story_data_js(story_payload)
 
         style_file = f"style.{content_hash_bytes(style_bytes, 12)}.css"
+        effects_file = f"effects.{content_hash_bytes(effects_bytes, 12)}.css"
+        effects_script_file = f"effects.{content_hash_bytes(effects_script_bytes, 12)}.js"
+        modals_file = f"modals.{content_hash_bytes(modals_bytes, 12)}.js"
         player_file = f"player.{content_hash_bytes(player_bytes, 12)}.js"
         data_file = f"story-data.{content_hash_bytes(data_bytes, 12)}.js"
 
         (stage_dir / style_file).write_bytes(style_bytes)
+        (stage_dir / effects_file).write_bytes(effects_bytes)
+        (stage_dir / effects_script_file).write_bytes(effects_script_bytes)
+        (stage_dir / modals_file).write_bytes(modals_bytes)
         (stage_dir / player_file).write_bytes(player_bytes)
         (stage_dir / data_file).write_bytes(data_bytes)
 
@@ -398,7 +420,10 @@ def export_playable_vn_package(
             html_tpl.replace("__LANG__", _LANG_TAG_MAP.get(options.locale, "zh-CN"))
             .replace("__TITLE__", html.escape(options.title or "Shinsekai VN", quote=True))
             .replace("__STYLE_FILE__", style_file)
+            .replace("__EFFECTS_STYLE_FILE__", effects_file)
             .replace("__DATA_FILE__", data_file)
+            .replace("__EFFECTS_SCRIPT_FILE__", effects_script_file)
+            .replace("__MODALS_FILE__", modals_file)
             .replace("__PLAYER_FILE__", player_file)
             .replace("__THEME_STYLE_BLOCK__", _render_theme_style_block(options.theme_vars))
         )

@@ -47,6 +47,8 @@ def project_replay_frame(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         "sprites": sprites,
         "stats": copy.deepcopy(snapshot.get("stats") or []),
     }
+    if "backgroundPath" in snapshot and not frame["backgroundPath"]:
+        frame["backgroundCleared"] = True
     if snapshot.get("playerPortrait"):
         frame["playerPortrait"] = copy.deepcopy(snapshot["playerPortrait"])
     return frame

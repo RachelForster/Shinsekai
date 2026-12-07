@@ -259,4 +259,52 @@ describe("VnExportDialog", () => {
       );
     });
   });
+
+  it("includes live stage runtime sprite layout when scale, framing, or offsets differ from defaults", async () => {
+    window.localStorage.setItem(
+      "shinsekai-chat-stage-runtime-config",
+      JSON.stringify({
+        spriteScales: { Mio: 1.35 },
+        spriteFramings: { Mio: { heightRatio: 0.6, verticalPosition: 0.2 } },
+        spriteOffsetX: 28,
+        spriteOffsetY: -12,
+      }),
+    );
+    vi.mocked(chatRepo.exportPlayableVn).mockResolvedValue({
+      path: "output/vn_exports/layout.zip",
+      format: "zip",
+      entryCount: 2,
+      assetCount: 0,
+      voiceCount: 0,
+      transcodedVoiceCount: 0,
+      skippedNonStaticSprites: 0,
+      totalBytes: 1024,
+      indexHtmlBytes: 512,
+      warnings: [],
+    });
+
+    try {
+      render(
+        <I18nProvider language="en">
+          <VnExportDialog conversationId="conv-1" defaultTitle="Layout Test" onClose={vi.fn()} open rangeCount={2} />
+        </I18nProvider>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Export VN" }));
+      await waitFor(() => {
+        expect(chatRepo.exportPlayableVn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            spriteLayout: {
+              spriteScales: { Mio: 1.35 },
+              spriteFramings: { Mio: { heightRatio: 0.6, verticalPosition: 0.2 } },
+              spriteOffsetX: 28,
+              spriteOffsetY: -12,
+            },
+          }),
+        );
+      });
+    } finally {
+      window.localStorage.removeItem("shinsekai-chat-stage-runtime-config");
+    }
+  });
 });
