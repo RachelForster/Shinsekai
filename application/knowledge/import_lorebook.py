@@ -2,15 +2,79 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from ai.knowledge.extraction import KnowledgeEntry, deduplicate_knowledge_entries
 from ai.knowledge.operations import add_knowledge_entry
 from application.knowledge.runtime import check_mem0_status, get_mem0
 from core.knowledge.bindings import bind_character_knowledge, get_knowledge_binding_counts
-from core.knowledge.catalog import NAMESPACE_KNOWLEDGE, get_knowledge_entry_counts
+from core.knowledge.catalog import (
+    NAMESPACE_KNOWLEDGE,
+    collect_knowledge_entry_ids,
+    get_knowledge_entry_counts,
+    invalidate_catalog_after_write,
+    list_store_entries,
+)
 from core.knowledge.coordination import knowledge_operation_lock
 from core.knowledge.lorebook import ParsedLorebook, format_lorebook_entry
+
+logger = logging.getLogger(__name__)
+
+
+def _rollback_imported_lorebook_entries(
+    store: Any,
+    knowledge_id: str,
+    written_ids: list[str],
+) -> None:
+    """Best-effort cleanup of partially written lorebook entries for a newly created scope."""
+    try:
+        with knowledge_operation_lock, invalidate_catalog_after_write():
+            port = getattr(store, "port", None)
+            delete_scope = getattr(port, "delete_scope", None) if port is not None else None
+            if callable(delete_scope):
+                delete_scope(
+                    namespace=getattr(store, "namespace", NAMESPACE_KNOWLEDGE),
+                    scope_id=knowledge_id,
+                )
+                return
+
+            seen: set[str] = set()
+            ids: list[str] = []
+            for raw_id in written_ids:
+                text_id = str(raw_id or "").strip()
+                if text_id and text_id not in seen:
+                    seen.add(text_id)
+                    ids.append(text_id)
+
+            vs = getattr(store, "vector_store", None)
+            if vs is not None:
+                client = getattr(vs, "client", vs)
+                collection_name = getattr(vs, "collection_name", NAMESPACE_KNOWLEDGE)
+                try:
+                    for mid in collect_knowledge_entry_ids(client, collection_name, knowledge_id):
+                        if mid and mid not in seen:
+                            seen.add(mid)
+                            ids.append(mid)
+                except Exception:
+                    pass
+
+            if not ids and callable(getattr(store, "get_all", None)):
+                try:
+                    for row in list_store_entries(store.get_all, knowledge_id, 1000):
+                        mid = str(row.get("id") or "").strip()
+                        if mid and mid not in seen:
+                            seen.add(mid)
+                            ids.append(mid)
+                except Exception:
+                    pass
+
+            delete_entry = getattr(store, "delete", None)
+            if callable(delete_entry):
+                for mid in ids:
+                    delete_entry(mid)
+    except Exception:
+        logger.exception("Failed to roll back partial lorebook entries for %s", knowledge_id)
 
 
 def _resolve_unique_knowledge_id(
@@ -60,7 +124,7 @@ def import_embedded_lorebook(
     binding_store: Any = None,
     knowledge_store: Any = None,
 ) -> dict[str, Any]:
-    """Import an embedded ``character_book`` without blocking on remote model downloads."""
+    """Import an embedded ``character_book`` without blocking when the store is not ready."""
     formatted = [
         text
         for entry in lorebook.entries
@@ -78,7 +142,7 @@ def import_embedded_lorebook(
 
     if knowledge_store is None:
         status = check_mem0_status(start_loading=False)
-        if status.get("status") != "ready" and status.get("modelCached") is not True:
+        if status.get("status") != "ready":
             return {
                 "status": "skipped_unavailable",
                 "knowledgeId": None,
@@ -117,27 +181,38 @@ def import_embedded_lorebook(
 
     saved = 0
     stored_dups = 0
-    with knowledge_operation_lock:
-        for item in unique:
-            result = add_knowledge_entry(store, item["content"], item["knowledge_id"])
-            if not isinstance(result, dict) or result.get("ok") is not True:
-                detail = (
-                    (result.get("error") or result.get("message") or result.get("status"))
-                    if isinstance(result, dict)
-                    else result
-                )
-                raise RuntimeError(
-                    f"Failed to store embedded lorebook entry: {detail or 'unknown error'}"
-                )
-            if result.get("duplicate") is True:
-                stored_dups += 1
-                continue
-            saved += 1
+    attempted_writes = 0
+    written_ids: list[str] = []
+    try:
+        with knowledge_operation_lock:
+            for item in unique:
+                attempted_writes += 1
+                result = add_knowledge_entry(store, item["content"], item["knowledge_id"])
+                if not isinstance(result, dict) or result.get("ok") is not True:
+                    detail = (
+                        (result.get("error") or result.get("message") or result.get("status"))
+                        if isinstance(result, dict)
+                        else result
+                    )
+                    raise RuntimeError(
+                        f"Failed to store embedded lorebook entry: {detail or 'unknown error'}"
+                    )
+                if result.get("duplicate") is True:
+                    stored_dups += 1
+                    continue
+                mid = result.get("memory_id") or result.get("id")
+                if isinstance(mid, str) and mid.strip():
+                    written_ids.append(mid.strip())
+                saved += 1
 
-    if binding_store is not None:
-        binding_store.bind_character_knowledge(character_name, knowledge_id)
-    else:
-        bind_character_knowledge(character_name, knowledge_id)
+        if binding_store is not None:
+            binding_store.bind_character_knowledge(character_name, knowledge_id)
+        else:
+            bind_character_knowledge(character_name, knowledge_id)
+    except Exception:
+        if attempted_writes > 0:
+            _rollback_imported_lorebook_entries(store, knowledge_id, written_ids)
+        raise
 
     return {
         "status": "imported",

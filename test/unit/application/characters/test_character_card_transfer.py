@@ -103,14 +103,23 @@ def test_import_png_card_with_embedded_lorebook_binds_knowledge(tmp_path, monkey
         stores.hub.close_all()
 
 
-def test_import_card_nonblocking_when_knowledge_unavailable(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("status_payload", "expected_reason"),
+    [
+        ({"status": "not_started", "modelCached": False}, "not_started"),
+        ({"status": "not_started", "modelCached": True}, "not_started"),
+        ({"status": "loading", "modelCached": True}, "loading"),
+        ({"status": "error", "modelCached": True}, "error"),
+    ],
+)
+def test_import_card_nonblocking_when_knowledge_not_ready(tmp_path, monkeypatch, status_payload, expected_reason):
     stores = build_app_stores(tmp_path, bind_globals=False)
     try:
         card = {
             "spec": "chara_card_v2",
             "data": {
                 "name": "NoModelChar",
-                "description": "Works offline without HF downloads.",
+                "description": "Works offline without blocking on model initialization.",
                 "character_book": {"name": "OfflineBook", "entries": [{"key": ["A"], "content": "Lore A", "disable": False}]},
             },
         }
@@ -119,17 +128,65 @@ def test_import_card_nonblocking_when_knowledge_unavailable(tmp_path, monkeypatc
 
         monkeypatch.setattr(
             "application.knowledge.import_lorebook.check_mem0_status",
-            lambda **kwargs: {"status": "not_started", "modelCached": False},
+            lambda **kwargs: dict(status_payload),
         )
         monkeypatch.setattr(
             "application.knowledge.import_lorebook.get_mem0",
-            lambda: pytest.fail("Must not trigger get_mem0 when model is uncached"),
+            lambda: pytest.fail("Must not trigger get_mem0 when store status is not ready"),
         )
 
         uc = _make_use_case(tmp_path, stores)
         imported = uc.execute(parse_character_request(CharacterOperation.IMPORT, {"paths": [str(png_path)]}))
-        assert imported[0]["import_meta"]["lorebook"]["status"] == "skipped_unavailable"
+        lorebook = imported[0]["import_meta"]["lorebook"]
+        assert lorebook["status"] == "skipped_unavailable"
+        assert lorebook["reason"] == expected_reason
         assert stores.characters.get_by_name("NoModelChar") is not None
+    finally:
+        stores.hub.close_all()
+
+
+def test_import_card_sprite_paths_relative_when_cwd_differs_from_project_root(tmp_path, monkeypatch):
+    project_root = tmp_path / "project_root"
+    other_cwd = tmp_path / "other_cwd"
+    project_root.mkdir()
+    other_cwd.mkdir()
+    monkeypatch.chdir(other_cwd)
+
+    stores = build_app_stores(project_root, bind_globals=False)
+    try:
+        tiny_png = _make_card_png({"spec": "chara_card_v3", "data": {"name": "PngRootChar"}})
+        png_path = project_root / "png_root.png"
+        png_path.write_bytes(tiny_png)
+
+        charx_path = project_root / "charx_root.charx"
+        with zipfile.ZipFile(charx_path, "w") as zf:
+            zf.writestr(
+                "card.json",
+                json.dumps(
+                    {
+                        "spec": "chara_card_v3",
+                        "data": {
+                            "name": "CharxRootChar",
+                            "assets": [
+                                {"type": "icon", "name": "main", "uri": "embeded://assets/icon/main.png", "ext": "png"}
+                            ],
+                        },
+                    }
+                ),
+            )
+            zf.writestr("assets/icon/main.png", tiny_png)
+
+        uc = _make_use_case(project_root, stores)
+        imported = uc.execute(
+            parse_character_request(CharacterOperation.IMPORT, {"paths": [str(png_path), str(charx_path)]})
+        )
+        assert len(imported) == 2
+        for char in imported:
+            assert len(char["sprites"]) == 1
+            sprite_path = char["sprites"][0]["path"]
+            assert not Path(sprite_path).is_absolute()
+            assert Path(sprite_path).as_posix().startswith("data/sprite/")
+            assert (project_root / sprite_path).is_file()
     finally:
         stores.hub.close_all()
 
@@ -239,3 +296,148 @@ def test_import_embedded_lorebook_collision_duplicates_empty_and_fallback(monkey
     assert res["savedCount"] == 1
     assert res["duplicateCount"] == 1
     assert bound_calls == [("Mika", "Shared（2）")]
+
+
+def test_embedded_lorebook_partial_write_rolls_back_entries_and_invalidates_cache(tmp_path, monkeypatch):
+    from ai.knowledge import operations as knowledge_ops
+    from ai.knowledge.config import HybridKnowledgeStore
+    from application.knowledge.import_lorebook import import_embedded_lorebook
+    from core.knowledge.catalog import get_knowledge_entry_counts, reset_knowledge_catalog
+    from core.knowledge.lorebook import LorebookEntry, ParsedLorebook
+    from core.vector_store.sqlite_hybrid_store import SqliteHybridStore
+
+    reset_knowledge_catalog()
+    stores = build_app_stores(tmp_path, bind_globals=False)
+    hybrid = SqliteHybridStore(tmp_path / "knowledge.db", name="test.knowledge")
+    try:
+        dummy_embedder = SimpleNamespace(embed_query=lambda _text: [0.1, 0.2, 0.3, 0.4])
+        store = HybridKnowledgeStore(embedder=dummy_embedder, port=hybrid, store=hybrid)
+
+        card = {
+            "spec": "chara_card_v3",
+            "data": {
+                "name": "RollbackChar",
+                "character_book": {
+                    "name": "RollbackBook",
+                    "entries": [
+                        {"keys": ["First"], "content": "First persisted line", "enabled": True},
+                        {"keys": ["Second"], "content": "Second failing line", "enabled": True},
+                    ],
+                },
+            },
+        }
+        json_path = tmp_path / "rollback.json"
+        json_path.write_text(json.dumps(card), encoding="utf-8")
+
+        real_add = knowledge_ops.add_knowledge_entry
+        calls = {"count": 0}
+
+        def _fail_second(target_store, content, kid):
+            calls["count"] += 1
+            if calls["count"] == 2:
+                return {"ok": False, "error": "simulated failure"}
+            res = real_add(target_store, content, kid)
+            get_knowledge_entry_counts(hybrid, "knowledge", refresh=True)
+            return res
+
+        monkeypatch.setattr(
+            "application.knowledge.import_lorebook.check_mem0_status",
+            lambda **kwargs: {"status": "ready", "modelCached": True},
+        )
+        monkeypatch.setattr("application.knowledge.import_lorebook.get_mem0", lambda: store)
+        monkeypatch.setattr("application.knowledge.import_lorebook.add_knowledge_entry", _fail_second)
+
+        uc = _make_use_case(tmp_path, stores)
+        imported = uc.execute(parse_character_request(CharacterOperation.IMPORT, {"paths": [str(json_path)]}))
+        assert stores.characters.get_by_name("RollbackChar") is not None
+        assert imported[0]["import_meta"]["lorebook"]["status"] == "error"
+        assert hybrid.count_by_scope(namespace="knowledge") == {}
+        assert get_knowledge_entry_counts(hybrid, "knowledge", refresh=False) == {}
+        assert stores.knowledge_bindings.list_character_knowledge_bindings("RollbackChar")["bindings"] == []
+
+        monkeypatch.setattr("application.knowledge.import_lorebook.add_knowledge_entry", real_add)
+        retry = import_embedded_lorebook(
+            ParsedLorebook(
+                name="RollbackBook",
+                description="",
+                entries=(LorebookEntry(keys=("Retry",), secondary_keys=(), content="Clean retry line"),),
+            ),
+            character_name="RollbackChar",
+            binding_store=stores.knowledge_bindings,
+            knowledge_store=store,
+        )
+        assert retry["status"] == "imported"
+        assert retry["knowledgeId"] == "RollbackBook"
+        assert hybrid.count_by_scope(namespace="knowledge") == {"RollbackBook": 1}
+    finally:
+        reset_knowledge_catalog()
+        hybrid.close()
+        stores.hub.close_all()
+
+
+def test_embedded_lorebook_bind_failure_rolls_back_written_entries(monkeypatch):
+    from application.knowledge.import_lorebook import import_embedded_lorebook
+    from core.knowledge.lorebook import LorebookEntry, ParsedLorebook
+
+    deleted_ids: list[str] = []
+    fake_store = SimpleNamespace(
+        delete=lambda mid: deleted_ids.append(mid) or True,
+        vector_store=SimpleNamespace(
+            client=SimpleNamespace(scroll=lambda **_kw: ([SimpleNamespace(id="mem-1", payload={"user_id": "BindBook"})], None)),
+            collection_name="knowledge",
+        ),
+    )
+    monkeypatch.setattr("application.knowledge.import_lorebook.get_knowledge_binding_counts", lambda: {})
+    monkeypatch.setattr("application.knowledge.import_lorebook.get_knowledge_entry_counts", lambda *_a, **_kw: {})
+    monkeypatch.setattr(
+        "application.knowledge.import_lorebook.add_knowledge_entry",
+        lambda *_a: {"ok": True, "memory_id": "mem-1"},
+    )
+    monkeypatch.setattr(
+        "application.knowledge.import_lorebook.bind_character_knowledge",
+        lambda *_a: (_ for _ in ()).throw(RuntimeError("bind exploded")),
+    )
+
+    with pytest.raises(RuntimeError, match="bind exploded"):
+        import_embedded_lorebook(
+            ParsedLorebook(
+                name="BindBook",
+                description="",
+                entries=(LorebookEntry(keys=("A",), secondary_keys=(), content="Body"),),
+            ),
+            character_name="Mika",
+            knowledge_store=fake_store,
+        )
+    assert deleted_ids == ["mem-1"]
+
+    get_all_deleted: list[str] = []
+    get_all_store = SimpleNamespace(
+        get_all=lambda **_kw: {"results": [{"id": "mem-fallback", "memory": "Body"}]},
+        delete=lambda mid: get_all_deleted.append(mid) or True,
+    )
+    monkeypatch.setattr("application.knowledge.import_lorebook.add_knowledge_entry", lambda *_a: {"ok": True})
+    with pytest.raises(RuntimeError, match="bind exploded"):
+        import_embedded_lorebook(
+            ParsedLorebook(
+                name="BindBook2",
+                description="",
+                entries=(LorebookEntry(keys=("A",), secondary_keys=(), content="Body"),),
+            ),
+            character_name="Mika",
+            knowledge_store=get_all_store,
+        )
+    assert get_all_deleted == ["mem-fallback"]
+
+    broken_rollback_store = SimpleNamespace(
+        delete=lambda _mid: (_ for _ in ()).throw(OSError("cleanup failed")),
+    )
+    with pytest.raises(RuntimeError, match="bind exploded"):
+        import_embedded_lorebook(
+            ParsedLorebook(
+                name="BindBook3",
+                description="",
+                entries=(LorebookEntry(keys=("A",), secondary_keys=(), content="Body"),),
+            ),
+            character_name="Mika",
+            knowledge_store=broken_rollback_store,
+        )

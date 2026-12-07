@@ -10,6 +10,7 @@ from core.packaging.character_card_parser import (
     ExtractedCardImage,
     MAX_CHARX_ASSET_BYTES,
     MAX_CHARX_SPRITES,
+    MAX_CHARX_TOTAL_BYTES,
     ParsedCardSource,
     SUPPORTED_CARD_IMAGE_EXTENSIONS,
     is_ignored_external_uri,
@@ -23,6 +24,7 @@ from core.packaging.png_chunks import decode_data_image_uri, decode_text_file
 from core.packaging.zip_io import safe_package_relpath
 from sdk.exception import AppError
 
+MAX_CHARX_ARCHIVE_ENTRIES = 1024
 _EMBEDDED_URI_PREFIXES = ("embeded://", "embedded://", "__asset:")
 
 
@@ -34,16 +36,30 @@ def _strip_embedded_uri(uri: str) -> str | None:
     return None
 
 
-def _extract_charx_member_bytes(zf: zipfile.ZipFile, info: zipfile.ZipInfo, *, filename: str) -> bytes:
-    if info.file_size > MAX_CHARX_ASSET_BYTES:
+def _extract_charx_member_bytes(
+    zf: zipfile.ZipFile,
+    info: zipfile.ZipInfo,
+    *,
+    filename: str,
+    max_bytes: int = MAX_CHARX_ASSET_BYTES,
+) -> bytes:
+    limit = min(MAX_CHARX_ASSET_BYTES, max_bytes)
+    if limit <= 0 or info.file_size > limit:
         raise AppError(
             "character_card_charx_invalid",
             {"filename": filename},
             fallback_message=f"CHARX asset exceeds size limit in {filename}",
         )
-    with zf.open(info, "r") as handle:
-        data = handle.read(MAX_CHARX_ASSET_BYTES + 1)
-    if len(data) > MAX_CHARX_ASSET_BYTES:
+    try:
+        with zf.open(info, "r") as handle:
+            data = handle.read(limit + 1)
+    except (zipfile.BadZipFile, OSError, EOFError) as exc:
+        raise AppError(
+            "character_card_charx_invalid",
+            {"filename": filename},
+            fallback_message=f"Corrupt CHARX member in {filename}",
+        ) from exc
+    if len(data) > limit:
         raise AppError(
             "character_card_charx_invalid",
             {"filename": filename},
@@ -52,12 +68,37 @@ def _extract_charx_member_bytes(zf: zipfile.ZipFile, info: zipfile.ZipInfo, *, f
     return data
 
 
+def _try_extract_bounded_asset(
+    zf: zipfile.ZipFile,
+    info: zipfile.ZipInfo,
+    *,
+    filename: str,
+    remaining_bytes: int,
+) -> bytes | None:
+    if info.file_size > MAX_CHARX_ASSET_BYTES:
+        raise AppError(
+            "character_card_charx_invalid",
+            {"filename": filename},
+            fallback_message=f"CHARX asset exceeds size limit in {filename}",
+        )
+    if remaining_bytes <= 0 or info.file_size > remaining_bytes:
+        return None
+    return _extract_charx_member_bytes(zf, info, filename=filename, max_bytes=remaining_bytes)
+
+
 def _index_charx_members(
     zf: zipfile.ZipFile, *, filename: str
 ) -> tuple[dict[str, zipfile.ZipInfo], dict[str, zipfile.ZipInfo]]:
+    infos = zf.infolist()
+    if len(infos) > MAX_CHARX_ARCHIVE_ENTRIES:
+        raise AppError(
+            "character_card_charx_invalid",
+            {"filename": filename},
+            fallback_message=f"CHARX archive exceeds maximum member count in {filename}",
+        )
     exact_map: dict[str, zipfile.ZipInfo] = {}
     lower_map: dict[str, zipfile.ZipInfo] = {}
-    for info in zf.infolist():
+    for info in infos:
         raw_member = str(info.filename or "").replace("\\", "/").rstrip("/")
         if not raw_member:
             continue
@@ -101,13 +142,22 @@ def _collect_charx_fallback_images(
     images: list[ExtractedCardImage] = []
     total_bytes = 0
     for idx, (priority, rel_key, info) in enumerate(sorted(candidates, key=lambda item: (item[0], item[1]))):
-        if len(images) >= MAX_CHARX_SPRITES:
+        remaining_bytes = MAX_CHARX_TOTAL_BYTES - total_bytes
+        if len(images) >= MAX_CHARX_SPRITES or remaining_bytes <= 0:
             break
+        img_bytes = _try_extract_bounded_asset(
+            zf,
+            info,
+            filename=filename,
+            remaining_bytes=remaining_bytes,
+        )
+        if img_bytes is None:
+            continue
         stem = Path(rel_key).stem
         ext = Path(rel_key).suffix.lstrip(".").lower()
         total_bytes = try_append_image(
             images,
-            img_bytes=_extract_charx_member_bytes(zf, info, filename=filename),
+            img_bytes=img_bytes,
             ext=ext,
             name_stem=stem,
             tag=stem,
@@ -160,11 +210,16 @@ def parse_charx_character_card(path: Path) -> ParsedCardSource:
         seen_members: set[str] = set()
         total_bytes = 0
         for idx, asset in ordered_sprite_assets(card):
-            if len(images) >= MAX_CHARX_SPRITES or is_ignored_external_uri(asset.uri):
+            remaining_bytes = MAX_CHARX_TOTAL_BYTES - total_bytes
+            if len(images) >= MAX_CHARX_SPRITES or remaining_bytes <= 0:
+                break
+            if is_ignored_external_uri(asset.uri):
                 continue
             is_main = is_main_asset(asset, images)
             if asset.uri.startswith("data:"):
-                parsed_uri = decode_data_image_uri(asset.uri, max_bytes=MAX_CHARX_ASSET_BYTES)
+                parsed_uri = decode_data_image_uri(
+                    asset.uri, max_bytes=min(MAX_CHARX_ASSET_BYTES, remaining_bytes)
+                )
                 if parsed_uri is not None:
                     img_bytes, ext = parsed_uri
                     total_bytes = try_append_image(
@@ -190,10 +245,20 @@ def parse_charx_character_card(path: Path) -> ParsedCardSource:
             if info is None or info.filename.replace("\\", "/") in seen_members:
                 continue
             ext = asset.ext or Path(rel_key).suffix.lstrip(".")
+            if f".{ext.lstrip('.').lower()}" not in SUPPORTED_CARD_IMAGE_EXTENSIONS:
+                continue
+            img_bytes = _try_extract_bounded_asset(
+                zf,
+                info,
+                filename=path.name,
+                remaining_bytes=remaining_bytes,
+            )
+            if img_bytes is None:
+                continue
             before_count = len(images)
             total_bytes = try_append_image(
                 images,
-                img_bytes=_extract_charx_member_bytes(zf, info, filename=path.name),
+                img_bytes=img_bytes,
                 ext=ext,
                 name_stem=asset.name or Path(rel_key).stem,
                 tag=asset.name or Path(rel_key).stem,
@@ -210,4 +275,4 @@ def parse_charx_character_card(path: Path) -> ParsedCardSource:
     return ParsedCardSource(card=card, images=tuple(images))
 
 
-__all__ = ["parse_charx_character_card"]
+__all__ = ["MAX_CHARX_ARCHIVE_ENTRIES", "parse_charx_character_card"]

@@ -362,7 +362,10 @@ def parse_png_character_card(path: Path) -> ParsedCardSource:
     ]
     total_bytes = 0
     for idx, asset in ordered_sprite_assets(card):
-        if len(images) >= MAX_CHARX_SPRITES or is_ignored_external_uri(asset.uri):
+        remaining_bytes = MAX_CHARX_TOTAL_BYTES - total_bytes
+        if len(images) >= MAX_CHARX_SPRITES or remaining_bytes <= 0:
+            break
+        if is_ignored_external_uri(asset.uri):
             continue
         decoded_bytes: bytes | None = None
         ext = asset.ext
@@ -375,7 +378,9 @@ def parse_png_character_card(path: Path) -> ParsedCardSource:
                 decoded_bytes = decode_base64_bytes(chunk_raw)
                 ext = ext or Path(asset_key).suffix.lstrip(".").lower()
         elif asset.uri.startswith("data:"):
-            parsed_uri = decode_data_image_uri(asset.uri, max_bytes=MAX_CHARX_ASSET_BYTES)
+            parsed_uri = decode_data_image_uri(
+                asset.uri, max_bytes=min(MAX_CHARX_ASSET_BYTES, remaining_bytes)
+            )
             if parsed_uri is not None:
                 decoded_bytes, ext = parsed_uri
 
@@ -408,9 +413,14 @@ def parse_json_character_card(path: Path) -> ParsedCardSource:
     images: list[ExtractedCardImage] = []
     total_bytes = 0
     for idx, asset in ordered_sprite_assets(card):
-        if len(images) >= MAX_CHARX_SPRITES or not asset.uri.startswith("data:"):
+        remaining_bytes = MAX_CHARX_TOTAL_BYTES - total_bytes
+        if len(images) >= MAX_CHARX_SPRITES or remaining_bytes <= 0:
+            break
+        if not asset.uri.startswith("data:"):
             continue
-        parsed_uri = decode_data_image_uri(asset.uri, max_bytes=MAX_CHARX_ASSET_BYTES)
+        parsed_uri = decode_data_image_uri(
+            asset.uri, max_bytes=min(MAX_CHARX_ASSET_BYTES, remaining_bytes)
+        )
         if parsed_uri is None:
             continue
         decoded_bytes, ext = parsed_uri

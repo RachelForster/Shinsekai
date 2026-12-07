@@ -15,12 +15,15 @@ import {
 } from "./characterCardParser";
 import {
   MAX_CARD_ASSET_BYTES,
+  MAX_CARD_TOTAL_BYTES,
   SUPPORTED_IMAGE_EXTS,
   decodeBase64,
   decodeCardJson,
+  decodeCardTextBytes,
   decodeDataUri,
   extractPngTextChunks,
   isPngBytes,
+  looksLikeJsonObjectBytes,
 } from "./pngChunkReader";
 import { sanitizeZipMemberPath, unzipEntries } from "./zipCodec";
 
@@ -74,6 +77,7 @@ export async function importCharacterCardFromZipEntries(
   entries: Map<string, Uint8Array>,
   existingCharacters: Character[],
   filename = "card.charx",
+  maxTotalBytes = MAX_CARD_TOTAL_BYTES,
 ): Promise<ImportedCharacter[]> {
   let cardEntry: Uint8Array | undefined = entries.get("card.json");
   if (!cardEntry) {
@@ -94,8 +98,9 @@ export async function importCharacterCardFromZipEntries(
   }
   let payload: unknown;
   try {
-    payload = JSON.parse(textDecoder.decode(cardEntry).replace(/^\uFEFF/, ""));
-  } catch {
+    payload = JSON.parse(decodeCardTextBytes(cardEntry, filename));
+  } catch (err) {
+    if (err instanceof PlatformRequestError) throw err;
     throw new PlatformRequestError(`Invalid card.json in ${filename}`, 400, "character_card_invalid_payload", {
       filename,
     });
@@ -113,14 +118,17 @@ export async function importCharacterCardFromZipEntries(
       return ra - rb;
     });
   const seen = new Set<string>();
+  let totalBytes = 0;
   for (let idx = 0; idx < ordered.length && images.length < MAX_CHARX_SPRITES; idx += 1) {
+    const remaining = maxTotalBytes - totalBytes;
+    if (remaining <= 0) break;
     const asset = ordered[idx];
     const lowerUri = asset.uri.toLowerCase();
     if (lowerUri.startsWith("http://") || lowerUri.startsWith("https://") || lowerUri.startsWith("ccdefault:"))
       continue;
     const isMain = asset.type === "icon" && (asset.name.toLowerCase() === "main" || !images.some((i) => i.isMain));
     if (asset.uri.startsWith("data:")) {
-      const dec = decodeDataUri(asset.uri);
+      const dec = decodeDataUri(asset.uri, Math.min(MAX_CHARX_ASSET_BYTES, remaining));
       if (dec) {
         images.push({
           filename: `${isMain ? "main" : asset.name || `sprite_${idx + 1}`}.${dec.ext}`,
@@ -129,6 +137,7 @@ export async function importCharacterCardFromZipEntries(
           mimeType: mimeForExt(dec.ext),
           isMain,
         });
+        totalBytes += dec.bytes.byteLength;
       }
       continue;
     }
@@ -148,20 +157,19 @@ export async function importCharacterCardFromZipEntries(
     }
     if (!relPath || seen.has(relPath.toLowerCase())) continue;
     const member = entries.get(relPath) ?? lowerMap.get(relPath.toLowerCase());
-    if (!member || member.byteLength > MAX_CHARX_ASSET_BYTES) continue;
+    if (!member || member.byteLength === 0 || member.byteLength > Math.min(MAX_CHARX_ASSET_BYTES, remaining)) continue;
     const ext = asset.ext || relPath.split(".").pop()?.toLowerCase() || "png";
     if (!SUPPORTED_EXTS.has(ext)) continue;
     seen.add(relPath.toLowerCase());
     const base = relPath.split("/").pop() ?? "";
-    if (lenMatch(images)) {
-      images.push({
-        filename: `${isMain ? "main" : asset.name || stemName(base)}.${ext}`,
-        tag: isMain ? "default" : asset.name || stemName(base),
-        bytes: member,
-        mimeType: mimeForExt(ext),
-        isMain,
-      });
-    }
+    images.push({
+      filename: `${isMain ? "main" : asset.name || stemName(base)}.${ext}`,
+      tag: isMain ? "default" : asset.name || stemName(base),
+      bytes: member,
+      mimeType: mimeForExt(ext),
+      isMain,
+    });
+    totalBytes += member.byteLength;
   }
   if (images.length === 0) {
     const candidates: Array<{ priority: number; relKey: string; member: Uint8Array; ext: string }> = [];
@@ -171,13 +179,17 @@ export async function importCharacterCardFromZipEntries(
       const assetType = parts[1].toLowerCase();
       if (!SPRITE_ASSET_TYPES.has(assetType)) continue;
       const ext = relKey.split(".").pop()?.toLowerCase() ?? "";
-      if (!SUPPORTED_EXTS.has(ext) || member.byteLength > MAX_CHARX_ASSET_BYTES) continue;
+      if (!SUPPORTED_EXTS.has(ext) || member.byteLength === 0 || member.byteLength > MAX_CHARX_ASSET_BYTES) continue;
       const stem = stemName(parts[parts.length - 1]).toLowerCase();
       const priority = assetType === "icon" && stem === "main" ? 0 : assetType === "icon" ? 1 : 2;
       candidates.push({ priority, relKey, member, ext });
     }
     candidates.sort((a, b) => a.priority - b.priority || a.relKey.localeCompare(b.relKey));
-    for (const cand of candidates.slice(0, MAX_CHARX_SPRITES)) {
+    let fallbackBytes = 0;
+    for (const cand of candidates) {
+      const remaining = maxTotalBytes - fallbackBytes;
+      if (images.length >= MAX_CHARX_SPRITES || remaining <= 0) break;
+      if (cand.member.byteLength > remaining) continue;
       const base = stemName(cand.relKey.split("/").pop() ?? "sprite");
       const isMain = cand.priority === 0;
       images.push({
@@ -187,13 +199,24 @@ export async function importCharacterCardFromZipEntries(
         mimeType: mimeForExt(cand.ext),
         isMain,
       });
+      fallbackBytes += cand.member.byteLength;
     }
   }
   return finalizeImportedCard(card, images, existingCharacters);
 }
 
-function lenMatch(images: ExtractedImage[]): boolean {
-  return images.length < MAX_CHARX_SPRITES;
+function parseJsonCardOrThrow(bytes: Uint8Array, filename: string): unknown {
+  const trimmed = decodeCardTextBytes(bytes, filename).trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    throw new PlatformRequestError(
+      `Invalid JSON in character card: ${filename}`,
+      400,
+      "character_card_invalid_payload",
+      { filename },
+    );
+  }
 }
 
 async function finalizeImportedCard(
@@ -292,7 +315,10 @@ export async function importCharacterCard(
     const images: ExtractedImage[] = [
       { filename: "main.png", tag: "default", bytes, mimeType: "image/png", isMain: true },
     ];
+    let totalBytes = 0;
     for (let idx = 0; idx < card.assets.length && images.length < MAX_CHARX_SPRITES; idx += 1) {
+      const remaining = MAX_CARD_TOTAL_BYTES - totalBytes;
+      if (remaining <= 0) break;
       const asset = card.assets[idx];
       const lowerUri = asset.uri.toLowerCase();
       if (
@@ -303,7 +329,7 @@ export async function importCharacterCard(
       )
         continue;
       if (asset.uri.startsWith("data:")) {
-        const dec = decodeDataUri(asset.uri);
+        const dec = decodeDataUri(asset.uri, Math.min(MAX_CHARX_ASSET_BYTES, remaining));
         if (dec) {
           images.push({
             filename: `${asset.name || `sprite_${idx + 1}`}.${dec.ext}`,
@@ -312,6 +338,7 @@ export async function importCharacterCard(
             mimeType: mimeForExt(dec.ext),
             isMain: false,
           });
+          totalBytes += dec.bytes.byteLength;
         }
         continue;
       }
@@ -320,7 +347,8 @@ export async function importCharacterCard(
         const rawChunk = chunks.get(`chara-ext-asset_:${key}`) ?? chunks.get(`chara-ext-asset_:${key.toLowerCase()}`);
         if (!rawChunk) continue;
         const decoded = decodeBase64(textDecoder.decode(rawChunk));
-        if (!decoded || decoded.byteLength > MAX_CHARX_ASSET_BYTES) continue;
+        if (!decoded || decoded.byteLength === 0 || decoded.byteLength > Math.min(MAX_CHARX_ASSET_BYTES, remaining))
+          continue;
         const ext = asset.ext || key.split(".").pop()?.toLowerCase() || "png";
         if (!SUPPORTED_EXTS.has(ext)) continue;
         images.push({
@@ -330,41 +358,33 @@ export async function importCharacterCard(
           mimeType: mimeForExt(ext),
           isMain: false,
         });
+        totalBytes += decoded.byteLength;
       }
     }
     return finalizeImportedCard(card, images, existingCharacters);
   }
 
-  const trimmed = textDecoder
-    .decode(bytes)
-    .replace(/^\uFEFF/, "")
-    .trim();
-  if (lower.endsWith(".json") || trimmed.startsWith("{")) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      throw new PlatformRequestError(
-        `Invalid JSON in character card: ${filename}`,
-        400,
-        "character_card_invalid_payload",
-        { filename },
-      );
-    }
+  if (lower.endsWith(".json") || looksLikeJsonObjectBytes(bytes)) {
+    const parsed = parseJsonCardOrThrow(bytes, filename);
     const card = parseCardDict(parsed, stemName(filename), "json", filename);
     const images: ExtractedImage[] = [];
-    for (const asset of card.assets) {
+    let totalBytes = 0;
+    for (let idx = 0; idx < card.assets.length && images.length < MAX_CHARX_SPRITES; idx += 1) {
+      const remaining = MAX_CARD_TOTAL_BYTES - totalBytes;
+      if (remaining <= 0) break;
+      const asset = card.assets[idx];
       if (!SPRITE_ASSET_TYPES.has(asset.type) || !asset.uri.startsWith("data:")) continue;
-      const dec = decodeDataUri(asset.uri);
+      const dec = decodeDataUri(asset.uri, Math.min(MAX_CHARX_ASSET_BYTES, remaining));
       if (dec) {
         const isMain = asset.type === "icon" && (asset.name.toLowerCase() === "main" || !images.some((i) => i.isMain));
         images.push({
-          filename: `${isMain ? "main" : asset.name || "sprite"}.${dec.ext}`,
-          tag: isMain ? "default" : asset.name || "sprite",
+          filename: `${isMain ? "main" : asset.name || `sprite_${idx + 1}`}.${dec.ext}`,
+          tag: isMain ? "default" : asset.name || `sprite_${idx + 1}`,
           bytes: dec.bytes,
           mimeType: mimeForExt(dec.ext),
           isMain,
         });
+        totalBytes += dec.bytes.byteLength;
       }
     }
     return finalizeImportedCard(card, images, existingCharacters);

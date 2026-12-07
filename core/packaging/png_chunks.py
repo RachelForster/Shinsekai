@@ -15,6 +15,8 @@ from sdk.exception import AppError
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_PNG_TEXT_DECOMPRESSED_BYTES = 16 * 1024 * 1024
+MAX_PNG_TOTAL_TEXT_BYTES = 64 * 1024 * 1024
+MAX_PNG_TEXT_CHUNKS = 256
 MAX_DATA_IMAGE_BYTES = 32 * 1024 * 1024
 
 _DATA_IMAGE_URI_RE = re.compile(
@@ -24,11 +26,27 @@ _DATA_IMAGE_URI_RE = re.compile(
 _SUPPORTED_DATA_IMAGE_SUBTYPES = frozenset({"png", "jpg", "webp", "gif", "apng", "avif", "bmp"})
 
 
-def _safe_zlib_decompress(compressed: bytes, *, filename: str) -> bytes:
+def _is_card_text_keyword(keyword: str) -> bool:
+    lower = keyword.lower()
+    return lower in {"ccv3", "chara"} or lower.startswith("chara-ext-asset_:")
+
+
+def _safe_zlib_decompress(
+    compressed: bytes,
+    *,
+    filename: str,
+    max_bytes: int = MAX_PNG_TEXT_DECOMPRESSED_BYTES,
+) -> bytes:
+    if max_bytes <= 0:
+        raise AppError(
+            "character_card_invalid_png",
+            {"filename": filename},
+            fallback_message=f"PNG metadata exceeds maximum size in {filename}",
+        )
     decompressor = zlib.decompressobj()
     try:
-        output = decompressor.decompress(compressed, MAX_PNG_TEXT_DECOMPRESSED_BYTES + 1)
-        if len(output) > MAX_PNG_TEXT_DECOMPRESSED_BYTES:
+        output = decompressor.decompress(compressed, max_bytes + 1)
+        if len(output) > max_bytes or decompressor.unconsumed_tail:
             raise AppError(
                 "character_card_invalid_png",
                 {"filename": filename},
@@ -41,7 +59,7 @@ def _safe_zlib_decompress(compressed: bytes, *, filename: str) -> bytes:
             {"filename": filename},
             fallback_message=f"Invalid PNG metadata in {filename}",
         ) from exc
-    if len(output) + len(tail) > MAX_PNG_TEXT_DECOMPRESSED_BYTES:
+    if len(output) + len(tail) > max_bytes:
         raise AppError(
             "character_card_invalid_png",
             {"filename": filename},
@@ -58,12 +76,10 @@ def _store_png_chunk_value(chunks: dict[str, bytes], keyword: str, value: bytes)
         suffix = keyword[len("chara-ext-asset_:") :]
         chunks[f"chara-ext-asset_:{suffix}"] = value
         chunks[f"chara-ext-asset_:{suffix.lower()}"] = value
-    else:
-        chunks[keyword] = value
 
 
 def extract_png_text_chunks(png_bytes: bytes, *, filename: str = "") -> dict[str, bytes]:
-    """Parse ``tEXt``, ``zTXt``, and ``iTXt`` chunks from a PNG byte buffer."""
+    """Parse character card ``tEXt``, ``zTXt``, and ``iTXt`` chunks from a PNG byte buffer."""
     if len(png_bytes) < len(PNG_SIGNATURE) or png_bytes[:8] != PNG_SIGNATURE:
         raise AppError(
             "character_card_invalid_png",
@@ -75,6 +91,31 @@ def extract_png_text_chunks(png_bytes: bytes, *, filename: str = "") -> dict[str
     pos = 8
     total_len = len(png_bytes)
     saw_iend = False
+    card_chunk_count = 0
+    total_text_bytes = 0
+
+    def _next_budget() -> int:
+        nonlocal card_chunk_count
+        card_chunk_count += 1
+        if card_chunk_count > MAX_PNG_TEXT_CHUNKS:
+            raise AppError(
+                "character_card_invalid_png",
+                {"filename": filename},
+                fallback_message=f"Too many PNG metadata chunks in {filename}",
+            )
+        return min(MAX_PNG_TEXT_DECOMPRESSED_BYTES, MAX_PNG_TOTAL_TEXT_BYTES - total_text_bytes)
+
+    def _record_value(keyword: str, value: bytes, chunk_limit: int) -> None:
+        nonlocal total_text_bytes
+        if len(value) > chunk_limit:
+            raise AppError(
+                "character_card_invalid_png",
+                {"filename": filename},
+                fallback_message=f"PNG metadata exceeds maximum size in {filename}",
+            )
+        total_text_bytes += len(value)
+        _store_png_chunk_value(chunks, keyword, value)
+
     while pos < total_len:
         if pos + 12 > total_len:
             raise AppError(
@@ -101,19 +142,26 @@ def extract_png_text_chunks(png_bytes: bytes, *, filename: str = "") -> dict[str
             sep = data.find(b"\x00")
             if sep > 0:
                 keyword = data[:sep].decode("latin-1", errors="replace").strip()
-                _store_png_chunk_value(chunks, keyword, data[sep + 1 :])
+                if not _is_card_text_keyword(keyword):
+                    continue
+                chunk_limit = _next_budget()
+                _record_value(keyword, data[sep + 1 :], chunk_limit)
         elif ctype == b"zTXt":
             sep = data.find(b"\x00")
             if sep > 0 and sep + 2 <= len(data) and data[sep + 1] == 0:
                 keyword = data[:sep].decode("latin-1", errors="replace").strip()
-                _store_png_chunk_value(
-                    chunks, keyword, _safe_zlib_decompress(data[sep + 2 :], filename=filename)
-                )
+                if not _is_card_text_keyword(keyword):
+                    continue
+                chunk_limit = _next_budget()
+                value = _safe_zlib_decompress(data[sep + 2 :], filename=filename, max_bytes=chunk_limit)
+                _record_value(keyword, value, chunk_limit)
         elif ctype == b"iTXt":
             sep1 = data.find(b"\x00")
             if sep1 <= 0 or sep1 + 3 > len(data):
                 continue
             keyword = data[:sep1].decode("latin-1", errors="replace").strip()
+            if not _is_card_text_keyword(keyword):
+                continue
             comp_flag = data[sep1 + 1]
             comp_method = data[sep1 + 2]
             sep2 = data.find(b"\x00", sep1 + 3)
@@ -122,12 +170,13 @@ def extract_png_text_chunks(png_bytes: bytes, *, filename: str = "") -> dict[str
             sep3 = data.find(b"\x00", sep2 + 1)
             if sep3 < 0:
                 continue
+            if comp_flag == 1 and comp_method != 0:
+                continue
+            chunk_limit = _next_budget()
             raw_text = data[sep3 + 1 :]
             if comp_flag == 1:
-                if comp_method != 0:
-                    continue
-                raw_text = _safe_zlib_decompress(raw_text, filename=filename)
-            _store_png_chunk_value(chunks, keyword, raw_text)
+                raw_text = _safe_zlib_decompress(raw_text, filename=filename, max_bytes=chunk_limit)
+            _record_value(keyword, raw_text, chunk_limit)
 
     if not saw_iend:
         raise AppError(
@@ -227,7 +276,9 @@ def decode_data_image_uri(uri: str, *, max_bytes: int = MAX_DATA_IMAGE_BYTES) ->
 
 
 __all__ = [
+    "MAX_PNG_TEXT_CHUNKS",
     "MAX_PNG_TEXT_DECOMPRESSED_BYTES",
+    "MAX_PNG_TOTAL_TEXT_BYTES",
     "PNG_SIGNATURE",
     "decode_base64_bytes",
     "decode_card_json_payload",

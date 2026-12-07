@@ -6,6 +6,7 @@ import { PlatformRequestError } from "../../errors";
 import { normalizeImportedVoiceTag } from "../../slices/voiceReferenceTags";
 import { guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
 import { importCharacterCard, importCharacterCardFromZipEntries, isPngBytes } from "./characterCardImport";
+import { looksLikeJsonObjectBytes } from "./pngChunkReader";
 import {
   DEFAULT_CHARACTER_COLOR,
   baseName,
@@ -42,11 +43,7 @@ export async function importCharPackage(
   if (lower.endsWith(".json")) {
     return importCharacterCard(bytes, existingCharacters, filename);
   }
-  const headText = textDecoder
-    .decode(bytes.subarray(0, 64))
-    .replace(/^\uFEFF/, "")
-    .trimStart();
-  if (headText.startsWith("{")) {
+  if (looksLikeJsonObjectBytes(bytes)) {
     return importCharacterCard(bytes, existingCharacters, filename);
   }
 

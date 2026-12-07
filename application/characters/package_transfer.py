@@ -17,6 +17,14 @@ class CharacterExportResult:
     path: str
 
 
+def _resolve_package_base_dir(use_case: Any) -> Path:
+    stores = getattr(use_case._state, "stores", None)
+    layout = getattr(stores, "layout", None) if stores is not None else None
+    if layout is not None and getattr(layout, "project_root", None) is not None:
+        return Path(layout.project_root)
+    return Path(use_case._resource_paths.project_root)
+
+
 def _resolve_package_media_dirs(use_case: Any) -> tuple[Path, Path, Path]:
     from tools import file_util
 
@@ -51,6 +59,7 @@ def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[di
 
     files = use_case._files(payload.get("paths") or [])
     stores = getattr(use_case._state, "stores", None)
+    base_dir = _resolve_package_base_dir(use_case)
     sprite_dir, speech_dir, model_dir = _resolve_package_media_dirs(use_case)
 
     existing_source = (
@@ -85,7 +94,7 @@ def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[di
                     existing_names=existing_names,
                     existing_prefixes=existing_prefixes,
                     sprite_dir=sprite_dir,
-                    cwd_base=Path.cwd(),
+                    cwd_base=base_dir,
                 )
             created_dirs.extend(staged.created_dirs)
             imported.extend(staged.characters)
