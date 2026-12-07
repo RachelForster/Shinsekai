@@ -226,7 +226,10 @@ class PerceptionDecisionClient:
             config.use_local_ocr and snapshot.frame is not None and snapshot.frame.ocr_scope is not None
             and snapshot.frame.ocr_scope.mode != "full"
         )
-        if screen_text is not None and snapshot.frame is not None and snapshot.frame.source == "screen_share":
+        if snapshot.frame is not None and (
+            snapshot.frame.source == "video_call"
+            or (screen_text is not None and snapshot.frame.source == "screen_share")
+        ):
             from ai.perception.frames import prepare_screen_frame
 
             repeated_frame = (

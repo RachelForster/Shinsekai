@@ -20,6 +20,8 @@ import {
   Shirt,
   SlidersHorizontal,
   Unlock,
+  Video,
+  VideoOff,
   X,
 } from "lucide-react";
 
@@ -69,6 +71,7 @@ export function DialogStageControls({
   onOpenPluginPage,
   onOpenScreenSettings,
   onToggleScreenShare,
+  onToggleVideoCall,
   onTurnOptionsChange,
   outfitCatalog,
   outfits,
@@ -79,6 +82,8 @@ export function DialogStageControls({
   showAsrControl,
   turnOptions,
   turnState,
+  videoCallActive = false,
+  videoCallStarting = false,
 }: {
   asrEnabled: boolean;
   auto: boolean;
@@ -108,6 +113,7 @@ export function DialogStageControls({
   onOpenPluginPage: (target: PluginPageTarget) => void;
   onOpenScreenSettings?: () => void;
   onToggleScreenShare?: () => void;
+  onToggleVideoCall?: () => void;
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
   outfitCatalog?: Record<string, CharacterOutfitCatalogEntry>;
   outfits?: Record<string, CharacterOutfitState>;
@@ -118,6 +124,8 @@ export function DialogStageControls({
   showAsrControl: boolean;
   turnOptions: ChatTurnOptions;
   turnState: ChatTurnState;
+  videoCallActive?: boolean;
+  videoCallStarting?: boolean;
 }) {
   const { t } = useI18n();
   const [chatSettingsOpen, setChatSettingsOpen] = useState(false);
@@ -271,6 +279,26 @@ export function DialogStageControls({
               tooltip={t(screenSharing ? "chat.toolbar.stopShareScreen" : "chat.toolbar.shareScreen")}
             >
               {t(screenSharing ? "chat.actionBar.stopShareScreen" : "chat.actionBar.shareScreen")}
+            </ToolbarButton>
+          ) : null}
+          {onToggleVideoCall ? (
+            <ToolbarButton
+              aria-label={t(videoCallActive ? "chat.toolbar.stopVideoCall" : "chat.toolbar.videoCall")}
+              aria-pressed={videoCallActive}
+              className="dialog-stage-controls__button"
+              data-active={videoCallActive ? "true" : "false"}
+              disabled={videoCallStarting}
+              icon={
+                videoCallActive ? (
+                  <VideoOff aria-hidden className="button__icon" />
+                ) : (
+                  <Video aria-hidden className="button__icon" />
+                )
+              }
+              onClick={onToggleVideoCall}
+              tooltip={t(videoCallActive ? "chat.toolbar.stopVideoCall" : "chat.toolbar.videoCall")}
+            >
+              {t(videoCallActive ? "chat.actionBar.stopVideoCall" : "chat.actionBar.videoCall")}
             </ToolbarButton>
           ) : null}
           {screenSharing && onOpenScreenSettings ? (

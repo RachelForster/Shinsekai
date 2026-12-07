@@ -22,7 +22,10 @@ describe("desktop-only section visibility on mobile embedded Python", () => {
     window.history.replaceState({}, "", "/?shinsekai_bridge=http%3A%2F%2F127.0.0.1%3A41261#/");
 
     const apiIds = resolveVisibleSections(API_SETTINGS_SECTIONS, {} as ApiSettingsPageContext).map((s) => s.id);
-    expect(apiIds).toEqual(["api-language", "api-llm", "api-tts", "api-links"]);
+    expect(apiIds).toEqual(["api-language", "api-llm", "api-tts", "api-perception", "api-links"]);
+    expect(apiIds).not.toContain("api-asr");
+    expect(apiIds).not.toContain("api-memory");
+    expect(apiIds).not.toContain("api-t2i");
 
     const charIds = resolveVisibleSections(CHARACTER_EDITOR_SECTIONS, {
       draft: { avatar_type: "static" },

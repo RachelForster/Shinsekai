@@ -17,6 +17,7 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.scene.story_media": "ストーリー鑑賞",
   "chat.perception.scene.casual_media": "カジュアル動画",
   "chat.perception.scene.video_call": "ビデオ通話",
+  "chat.perception.scene.camera_call": "ビデオ通話（対面）",
   "chat.perception.scene.combat": "激しい操作・戦闘",
   "chat.perception.scene.exploration": "ゲーム探索",
   "chat.perception.scene.reading_work": "読書・作業",
@@ -28,9 +29,12 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.blackFrame": "共有画面が真っ黒です。選択したウィンドウを確認してください。",
   "chat.perception.shareUnsupported": "画面共有を利用できません。",
   "chat.perception.preflight.title": "リアルタイム反応サービスの準備",
+  "chat.perception.preflight.videoCallTitle": "ビデオ通話用ビジョンサービスの準備",
   "chat.perception.preflight.checking": "リアルタイム反応サービスの状態を確認しています…",
   "chat.perception.preflight.checkingDesc":
     "画面共有の前に視覚サービスの稼働を確認し、停止中の場合は自動で起動します。",
+  "chat.perception.preflight.checkingVideoDesc":
+    "ビデオ通話の前に視覚サービスの稼働を確認し、停止中の場合は自動で起動します。",
   "chat.perception.preflight.setupNeededDesc":
     "実行環境とモデルの準備が必要です。完了するとローカルサーバーを自動で起動します。",
   "chat.perception.preflight.startingDesc":
@@ -38,16 +42,30 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.preflight.readyTitle": "リアルタイム反応サービスの準備が完了しました",
   "chat.perception.preflight.readyDesc":
     "サービスが稼働しました。下のボタンから共有するウィンドウまたは画面を選択してください。",
+  "chat.perception.preflight.videoReadyDesc":
+    "視覚サービスの準備が完了しました。下のボタンからビデオ通話を開始できます。",
+  "chat.perception.preflight.remoteOnlyTitle": "リモート視覚 API の設定が必要です",
+  "chat.perception.preflight.remoteOnlyDesc":
+    "モバイル端末ではローカル視覚サーバーを起動できません。「API 設定 → リアルタイム認識」で利用可能なリモート視覚 API を設定するか、このままカメラのみで通話を開始してください。",
   "chat.perception.preflight.errorHint":
     "「API 設定 → リアルタイム反応」で設定を確認するか、このまま画面共有を開始できます。",
   "chat.perception.preflight.checkFailed": "リアルタイム反応サービスの確認に失敗しました",
   "chat.perception.preflight.checkTimeout": "リアルタイム反応サービスの確認がタイムアウトしました",
   "chat.perception.preflight.selectWindow": "共有ウィンドウを選択",
+  "chat.perception.preflight.startVideoCall": "ビデオ通話を開始",
   "chat.perception.preflight.shareWhileLoading": "先にウィンドウを選択",
+  "chat.perception.preflight.videoWhileLoading": "このまま通話を開始",
   "chat.perception.preflight.skipAndShare": "このまま画面を共有",
+  "chat.perception.preflight.skipAndVideoCall": "このまま通話を開始",
   "chat.perception.preflight.retry": "再確認",
   "api.perception.title": "リアルタイム認識・ゲーム反応",
-  "api.perception.shareHint": "画面共有中は自動で認識を有効にします。",
+  "api.perception.shareHint": "画面共有やビデオ通話中は自動で認識を有効にします。",
+  "api.perception.remoteOnlyHint":
+    "モバイル端末ではローカル視覚サーバーを実行できません。リモート OpenAI 互換マルチモーダル API を設定するか、PC ホストに接続してください。",
+  "api.perception.remoteOnlyStatus": "リモート API モード（クラウド／PC の視覚サービスを使用）",
+  "api.perception.testConnection": "接続テスト",
+  "error.perception_local_server_unsupported":
+    "この端末ではローカル視覚サーバーを起動できません。設定でリモートマルチモーダル API を指定してください。",
   "api.perception.enabled": "ゲーム・プラグイン連携",
   "api.perception.baseUrl": "サーバー URL",
   "api.perception.model": "画像認識モデル",

@@ -58,6 +58,9 @@ def build_perception_messages(
     locale: str | None = None,
 ) -> list[dict[str, Any]]:
     """Construct OpenAI-compatible multimodal chat messages for `Qwen3-VL-2B-Instruct`."""
+    video_call = (
+        snapshot.frame is not None and snapshot.frame.source == "video_call"
+    )
     shared_screen = (
         snapshot.frame is not None and snapshot.frame.source == "screen_share"
     )
@@ -68,6 +71,7 @@ def build_perception_messages(
         locale=locale or "zh_CN",  # type: ignore[arg-type]
         shared_screen=shared_screen,
         watching_screen=watching_screen,
+        video_call=video_call,
         has_frame=snapshot.frame is not None,
         previous_digest=previous_digest,
         character_name=character_name,
