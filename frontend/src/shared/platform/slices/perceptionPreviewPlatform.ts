@@ -34,16 +34,34 @@ export function createPerceptionPreviewPlatform(ctx: BrowserPreviewContext): Per
     },
     async ingest(input) {
       const current = getChat();
-      const nextShare =
-        typeof input.screenShareActive === "boolean"
-          ? input.screenShareActive
-          : input.source === "screen_share" && Boolean(input.imageBase64)
-            ? true
-            : Boolean(current.perception?.screenShareActive);
+      const prevShare = Boolean(current.perception?.screenShareActive);
+      const prevVideoCall = Boolean(current.perception?.videoCallActive);
+      let nextShare = prevShare;
+      let nextVideoCall = prevVideoCall;
+      if (typeof input.screenShareActive === "boolean") {
+        nextShare = input.screenShareActive;
+        if (nextShare) {
+          nextVideoCall = false;
+        }
+      }
+      if (typeof input.videoCallActive === "boolean") {
+        nextVideoCall = input.videoCallActive;
+        if (nextVideoCall) {
+          nextShare = false;
+        }
+      }
+      if (input.source === "screen_share" && input.imageBase64 && typeof input.screenShareActive !== "boolean") {
+        nextShare = true;
+        nextVideoCall = false;
+      }
+      if (input.source === "video_call" && input.imageBase64 && typeof input.videoCallActive !== "boolean") {
+        nextVideoCall = true;
+        nextShare = false;
+      }
       const next = {
         ...current,
         perception: {
-          active: nextShare || Boolean(config.api_config.perception_enabled),
+          active: nextShare || nextVideoCall || Boolean(config.api_config.perception_enabled),
           baseUrl: config.api_config.perception_base_url,
           diffThreshold: config.api_config.perception_diff_threshold,
           enabled: Boolean(config.api_config.perception_enabled),
@@ -58,6 +76,7 @@ export function createPerceptionPreviewPlatform(ctx: BrowserPreviewContext): Per
           reflexEnabled: Boolean(config.api_config.perception_reflex_enabled),
           salienceThreshold: config.api_config.perception_salience_threshold,
           screenShareActive: nextShare,
+          videoCallActive: nextVideoCall,
         },
       };
       setChat(next);
@@ -99,6 +118,7 @@ export function createPerceptionPreviewPlatform(ctx: BrowserPreviewContext): Per
           baseUrl: config.api_config.perception_base_url,
           detectedPythonPath: "runtime/python.exe",
           error: "",
+          localServerSupported: true,
           logs: [],
           managed: false,
           model: effectivePerceptionModel(config.api_config),
@@ -108,9 +128,11 @@ export function createPerceptionPreviewPlatform(ctx: BrowserPreviewContext): Per
           starting: false,
           state: "stopped",
         },
+        localServerSupported: true,
         runtime: current.perception ?? null,
         setup: {
           downloadable: !config.api_config.perception_use_gguf,
+          localServerSupported: true,
           modelCached: cachedModelAssets.has(
             `perception.vlm:${config.api_config.perception_model || "Qwen/Qwen3-VL-2B-Instruct"}`,
           ),

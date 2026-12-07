@@ -35,6 +35,7 @@ class SceneActivitySignals:
     scene_pace: str = "auto"
     mood: str = "unclear"
     player_busy: bool = False
+    camera_call: bool = False
     post_combat_breather_sec: float | None = None
     combat_peak_salience: float = 0.0
     active_game: str = ""
@@ -117,6 +118,9 @@ def resolve_effective_scene(signals: SceneActivitySignals) -> SceneType:
     explicit = normalize_scene_type(signals.explicit_scene)
     cloud = normalize_scene_type(signals.cloud_scene) or "auto"
     pace = str(signals.scene_pace or "auto").strip().lower()
+
+    if signals.camera_call:
+        return "camera_call"
 
     if signals.player_busy:
         return "combat"
@@ -253,6 +257,16 @@ def compute_adaptive_pacing(
         reflex_cd_mult = 1.35
         ambient_reflex_mult = 1.85
         allow_ambient = True
+    elif scene == "camera_call":
+        salience_delta = -0.14
+        proactive_cd_mult = 0.72
+        quiet_cd_mult = 0.35
+        event_max_age = 16.0
+        allow_without_audio = True
+        subtitle_lull_sec = 0.0
+        reflex_cd_mult = 0.75
+        ambient_reflex_mult = 1.45
+        allow_ambient = True
     elif scene in {"casual_media", "video_call"}:
         lively_mood = mood in {"joyful", "hyped"}
         salience_delta = -0.17 if lively_mood else -0.15
@@ -384,6 +398,7 @@ def compute_adaptive_pacing(
 
 _DEFAULT_DELIVERY_HINTS: dict[str, str] = {
     "perception.delivery_post_combat": "- 表达节奏：激烈操作刚告一段落，可顺势简短点评或关心一句刚才的交锋。",
+    "perception.delivery_camera_call": "- 表达节奏：你们正在一对一视频通话，像真正面对面看着对方一样自然亲近地回应一两句。",
     "perception.delivery_story_media": "- 表达节奏：当前处于剧情沉浸阶段，简短轻声回应一句即可，避免剧透或长篇大论。",
     "perception.delivery_casual_media": "- 表达节奏：当前内容轻松日常，可用自然口语简短吐槽或搭话一两句。",
     "perception.delivery_exploration": "- 表达节奏：当前正在探索或整备，自然随口聊一两句眼前的发现即可。",
@@ -401,6 +416,8 @@ def proactive_scene_delivery_hint(
     key = ""
     if profile.post_combat_breather:
         key = "perception.delivery_post_combat"
+    elif profile.scene == "camera_call":
+        key = "perception.delivery_camera_call"
     elif profile.scene == "story_media":
         key = "perception.delivery_story_media"
     elif profile.scene == "casual_media":

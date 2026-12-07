@@ -21,6 +21,7 @@ class PerceptionDecisionPromptContext(TemplateContext):
 
     shared_screen: bool = False
     watching_screen: bool = False
+    video_call: bool = False
     has_frame: bool = False
     previous_digest: str = ""
     character_name: str = ""
@@ -43,12 +44,17 @@ class PerceptionDecisionPromptContext(TemplateContext):
 
 class _PersonaSection(Section[PerceptionDecisionPromptContext]):
     def _render_self(self, context: PerceptionDecisionPromptContext) -> str:
-        if context.shared_screen:
+        if context.video_call or context.shared_screen:
             voice = (
                 str(context.voice_style or "").strip()
                 or context.tr("perception.voice_style_default")
             )
-            return context.tr("perception.decision_persona_screen_viewer", voice=voice)
+            key = (
+                "perception.decision_persona_video_call"
+                if context.video_call
+                else "perception.decision_persona_screen_viewer"
+            )
+            return context.tr(key, voice=voice)
         default_name = context.tr("perception.decision_default_character_name")
         clean_name = str(context.character_name or "").strip() or default_name
         brief = re.sub(r"\s+", " ", str(context.character_brief or "").strip())
@@ -74,6 +80,24 @@ class _SceneRuleSection(Section[PerceptionDecisionPromptContext]):
         self,
         context: PerceptionDecisionPromptContext,
     ) -> tuple[Section[PerceptionDecisionPromptContext], ...]:
+        if context.video_call:
+            return (
+                I18nSection(
+                    "video_call_intro",
+                    priority=10,
+                    key="perception.decision_video_call_intro",
+                ),
+                I18nSection(
+                    "mood_and_scene",
+                    priority=20,
+                    key="perception.decision_mood_and_scene_rule",
+                ),
+                I18nSection(
+                    "video_call_salience",
+                    priority=30,
+                    key="perception.decision_video_call_salience",
+                ),
+            )
         if context.watching_screen:
             return (
                 I18nSection(
@@ -130,11 +154,12 @@ class _ReflexRuleSection(Section[PerceptionDecisionPromptContext]):
                     key="perception.decision_reflex_disabled",
                 ),
             )
-        reaction_key = (
-            "perception.decision_reaction_watching_screen"
-            if context.watching_screen
-            else "perception.decision_reaction_game"
-        )
+        if context.video_call:
+            reaction_key = "perception.decision_reaction_video_call"
+        elif context.watching_screen:
+            reaction_key = "perception.decision_reaction_watching_screen"
+        else:
+            reaction_key = "perception.decision_reaction_game"
         return (
             I18nSection("reaction_rule", priority=10, key=reaction_key),
             TextSection(
@@ -299,6 +324,8 @@ class _GameTelemetrySection(Section[PerceptionDecisionPromptContext]):
 
 class _UserClosingSection(Section[PerceptionDecisionPromptContext]):
     def _render_self(self, context: PerceptionDecisionPromptContext) -> str:
+        if context.video_call:
+            return context.tr("perception.decision_user_closing_video_call")
         if context.watching_screen:
             return context.tr("perception.decision_user_closing_watching")
         if context.has_frame:

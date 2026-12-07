@@ -28,6 +28,7 @@ from .rp_context import (
     render_perception_turn_reply_suffix,
     render_proactive_collapsed_history,
     render_proactive_turn_instruction,
+    render_video_call_proactive_turn_instruction,
 )
 from .voice_style import (
     VOICE_STYLE_SPEC,
@@ -63,5 +64,6 @@ __all__ = [
     "render_perception_turn_reply_suffix",
     "render_proactive_collapsed_history",
     "render_proactive_turn_instruction",
+    "render_video_call_proactive_turn_instruction",
     "render_voice_style_messages",
 ]
