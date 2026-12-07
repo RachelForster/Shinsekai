@@ -49,6 +49,8 @@ describe("shared provider specs", () => {
     expect(BUILTIN_TTS_SERVER_URLS.has("http://127.0.0.1:9882")).toBe(true);
 
     expect(isCloudTtsSlug("siliconflow-tts")).toBe(true);
+    expect(isCloudTtsSlug("cosyvoice")).toBe(true);
+    expect(isCloudTtsSlug("kaggle-gpt-sovits")).toBe(true);
     expect(isCloudTtsSlug("browser-speech")).toBe(true);
     expect(isManagedCloudTtsSlug("cosyvoice")).toBe(false);
     expect(isManagedCloudTtsSlug("openai-tts")).toBe(true);
@@ -59,6 +61,14 @@ describe("shared provider specs", () => {
     expect(supportsTtsWorkPathSlug("qwen3-tts-gguf")).toBe(true);
     expect(supportsTtsWorkPathSlug("kaggle-gpt-sovits")).toBe(false);
     expect(supportsTtsWorkPathSlug("unknown-plugin")).toBe(false);
+
+    for (const spec of TTS_PROVIDER_SPECS) {
+      expect(isCloudTtsSlug(spec.id)).toBe(spec.isCloud);
+      expect(isManagedCloudTtsSlug(spec.id)).toBe(spec.isManagedCloud);
+      expect(isServerConfigTtsSlug(spec.id)).toBe(spec.usesSharedServer);
+      expect(requiresTtsWorkPathSlug(spec.id)).toBe(spec.requiresWorkPath);
+      expect(supportsTtsWorkPathSlug(spec.id)).toBe(spec.supportsWorkPath);
+    }
   });
 
   it("validates every i18n key referenced by generated provider specs", () => {

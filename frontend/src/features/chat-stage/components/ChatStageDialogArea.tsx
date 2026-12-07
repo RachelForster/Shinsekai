@@ -60,6 +60,7 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
       longPressTalk={runtime.runtimeConfig.longPressTalk}
       locked={modals.dialogControlsLocked}
       memoryMode={stage.standalone ? undefined : state.memoryMode}
+      mobile={stage.mobileStageActive}
       onAutoChange={runtime.setAuto}
       onBgmVolumeChange={runtime.updateBgmVolume}
       onEffectVolumeChange={runtime.updateEffectVolume}

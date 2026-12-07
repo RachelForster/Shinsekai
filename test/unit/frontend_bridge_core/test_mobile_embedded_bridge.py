@@ -45,6 +45,9 @@ def test_mobile_bridge_starts_loopback_http_and_serves_routes(
     monkeypatch.setitem(sys.modules, "plugin_system.host", None)
 
     import mobile_bridge
+    from ai.tts.registry import get_tts_adapter_registry
+
+    get_tts_adapter_registry().reset_for_tests(restore_builtins=False)
 
     try:
         info = mobile_bridge.start_bridge_server(
@@ -72,6 +75,12 @@ def test_mobile_bridge_starts_loopback_http_and_serves_routes(
             status, body = _http_get_json(f"{base}{route}", token)
             assert status == 200, route
             assert body is not None
+
+        _, cfg_payload = _http_get_json(f"{base}/api/config", token)
+        assert cfg_payload["api_config"]["tts_provider"] == "none"
+        tts_values = {item["value"] for item in cfg_payload["adapter_catalog"]["tts"]}
+        assert {"none", "siliconflow-tts", "openai-tts", "cosyvoice", "kaggle-gpt-sovits"}.issubset(tts_values)
+        assert tts_values.isdisjoint({"gpt-sovits", "genie-tts"})
     finally:
         mobile_bridge.stop_bridge_server("test teardown")
         monkeypatch.undo()
@@ -81,10 +90,9 @@ def test_mobile_bridge_starts_loopback_http_and_serves_routes(
         except OSError:
             pass
         from ai.memory.runtime import reset_memory_runtime_for_tests
-        from ai.tts.registry import configure_builtin_tts_adapters
 
         reset_memory_runtime_for_tests()
-        configure_builtin_tts_adapters()
+        get_tts_adapter_registry().reset_for_tests(restore_builtins=True)
 
 
 def test_mobile_bridge_starts_in_isolated_subprocess_without_desktop_packages(
@@ -476,8 +484,8 @@ def test_mobile_bridge_defaults_agent_off_and_serializes_stop_with_start(
         except OSError:
             pass
         from ai.memory.runtime import reset_memory_runtime_for_tests
-        from ai.tts.registry import configure_builtin_tts_adapters
+        from ai.tts.registry import get_tts_adapter_registry
 
         reset_memory_runtime_for_tests()
-        configure_builtin_tts_adapters()
+        get_tts_adapter_registry().reset_for_tests(restore_builtins=True)
 

@@ -4,10 +4,17 @@ import type { Character, Sprite } from "../../entities/config/types";
 import { numberedTags, tagContents } from "../../shared/assets/assetText";
 import { TAG_PREFIX_SPRITE } from "../../shared/constants";
 import type { AutoSavePhase } from "../../shared/hooks/useDebouncedAutoSave";
+import type { ImportedLorebookSummary } from "../../shared/platform/types";
 import type { SectionBusyLease } from "../../shared/ui";
 import type { CharacterRenameTextPreview } from "./characterRenameText";
 
 export type CharacterSectionSlot = "top-grid" | "body";
+
+export interface CharacterImportGuide {
+  characterName: string;
+  spriteCount: number;
+  lorebook: ImportedLorebookSummary | null;
+}
 
 export interface CharacterCreatePayload {
   character: Character;
@@ -89,6 +96,8 @@ export interface CharacterPageContext {
   exportCurrentCharacter: () => void;
   exportPending: boolean;
   handleSpriteGenerationImported: (character: Character, replacedIndex?: number | number[]) => void;
+  dismissImportGuide?: () => void;
+  importGuide?: CharacterImportGuide | null;
   identityPending: boolean;
   identitySavingField: "name" | "sprite_prefix" | null;
   importCharacters: (items: string[]) => void;

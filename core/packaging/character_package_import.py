@@ -50,6 +50,8 @@ class StagedCharacterImport:
     characters: list[Character] = field(default_factory=list)
     raw_dicts: list[dict[str, Any]] = field(default_factory=list)
     created_dirs: list[Path] = field(default_factory=list)
+    embedded_lorebooks: list[Any] = field(default_factory=list)
+    source_formats: dict[str, str] = field(default_factory=dict)
 
 
 def _rename_relation_graph_owner(

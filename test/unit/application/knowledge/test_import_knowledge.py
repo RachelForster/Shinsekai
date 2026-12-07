@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from ai.memory.token_estimator import estimate_message_tokens
@@ -121,3 +123,71 @@ def test_cancel_before_writes_does_not_acquire_store(tmp_path, monkeypatch):
             [source], knowledge_id="harbor", source_root=tmp_path, max_chunk_tokens=256,
             llm_adapter=MockLLMAdapter(responses=['[{"content":"雾港多雾。"}]']), cancel_callback=cancel,
         )
+
+
+def test_lorebook_json_direct_import_skips_llm_and_writes_entries(tmp_path, monkeypatch, supplied_store):
+    source = tmp_path / "eldoria.json"
+    source.write_text(
+        json.dumps(
+            {
+                "name": "Eldoria",
+                "entries": {
+                    "0": {"key": ["Crystal"], "comment": "Lore", "content": "Crystals glow warmly.", "disable": False},
+                    "1": {"key": ["Gate"], "content": "East gate leads to harbor.", "disable": False},
+                    "2": {"key": ["Skip"], "content": "Disabled entry", "disable": True},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    writes = []
+    monkeypatch.setattr(
+        "application.knowledge.import_knowledge.add_knowledge_entry",
+        lambda store, content, knowledge_id: writes.append((content, knowledge_id)) or {"ok": True},
+    )
+    preview = preview_knowledge_import([source], knowledge_id="eldoria", source_root=tmp_path, max_chunk_tokens=256)
+    assert preview["chunkCount"] == 0
+    assert preview["estimatedInputTokens"] == 0
+    assert preview["estimatedTotalTokens"] == 0
+    assert preview["dialogueLineCount"] == 2
+    assert preview["files"][0]["kind"] == "lorebook"
+
+    result = execute_knowledge_import(
+        [source],
+        knowledge_id="eldoria",
+        source_root=tmp_path,
+        llm_adapter=None,
+        llm_adapter_factory=lambda: pytest.fail("LLM factory should not run for pure Lorebook import"),
+        max_chunk_tokens=256,
+    )
+    assert result["chunkCount"] == 0
+    assert result["savedCount"] == 2
+    assert len(writes) == 2
+    assert all(kid == "eldoria" for _, kid in writes)
+
+
+def test_mixed_txt_and_lorebook_json_import(tmp_path, monkeypatch, supplied_store):
+    lorebook = tmp_path / "eldoria.json"
+    lorebook.write_text(
+        json.dumps({"entries": [{"keys": ["Tower"], "content": "Old bell tower.", "enabled": True}]}),
+        encoding="utf-8",
+    )
+    notes = tmp_path / "notes.txt"
+    notes.write_text("Mika visits the harbor daily.", encoding="utf-8")
+    writes = []
+    monkeypatch.setattr(
+        "application.knowledge.import_knowledge.add_knowledge_entry",
+        lambda store, content, knowledge_id: writes.append(content) or {"ok": True},
+    )
+    result = execute_knowledge_import(
+        [lorebook, notes],
+        knowledge_id="mixed",
+        source_root=tmp_path,
+        llm_adapter=MockLLMAdapter(responses=['[{"content":"Mika visits the harbor daily."}]']),
+        max_chunk_tokens=256,
+    )
+    assert result["fileCount"] == 2
+    assert result["chunkCount"] == 1
+    assert result["savedCount"] == 2
+    assert any("Old bell tower." in item for item in writes)
+    assert "Mika visits the harbor daily." in writes

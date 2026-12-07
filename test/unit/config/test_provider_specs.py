@@ -38,7 +38,17 @@ def test_frontend_provider_specs_json_is_in_sync_with_python_specs() -> None:
     assert FRONTEND_SPECS_PATH.is_file()
     assert sync_provider_specs(check=True) is True
     disk_payload = json.loads(FRONTEND_SPECS_PATH.read_text(encoding="utf-8"))
-    assert disk_payload == build_frontend_provider_specs_payload()
+    payload = build_frontend_provider_specs_payload()
+    assert disk_payload == payload
+    spec_by_id = {spec.id: spec for spec in TTS_PROVIDER_SPECS}
+    for item in payload["tts"]:
+        spec = spec_by_id[item["id"]]
+        assert item["isCloud"] is spec.is_cloud
+        assert item["isBackendCloud"] is spec.is_backend_cloud
+        assert item["isManagedCloud"] is spec.is_managed_cloud
+        assert item["usesSharedServer"] is spec.uses_shared_server
+        assert item["requiresWorkPath"] is spec.requires_work_path
+        assert item["supportsWorkPath"] is spec.supports_work_path
 
 
 def test_sync_provider_specs_writes_and_detects_drift(tmp_path: Path) -> None:
@@ -108,6 +118,10 @@ def test_capability_helpers_reflect_provider_specs() -> None:
     assert get_tts_provider_spec("openai") is not None
 
     assert uses_shared_tts_server_config("kaggle-gpt-sovits") is True
+    kaggle_spec = get_tts_provider_spec("kaggle-gpt-sovits")
+    cosyvoice_spec = get_tts_provider_spec("cosyvoice")
+    assert kaggle_spec is not None and kaggle_spec.is_cloud is True
+    assert cosyvoice_spec is not None and cosyvoice_spec.is_cloud is True
     assert supports_tts_work_path("kaggle-gpt-sovits") is False
     assert supports_tts_work_path("gpt-sovits") is True
     assert supports_tts_work_path("qwen3-tts-gguf") is True

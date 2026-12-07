@@ -131,6 +131,7 @@ class SystemDialogMediaHandler(MessageHandler):
             text,
             str(msg.asset_id),
             "",
+            dialog_id=msg.dialog_id,
             is_system_message=True,
             effect=msg.effect,
         )

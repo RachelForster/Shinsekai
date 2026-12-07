@@ -15,6 +15,7 @@ export function KnowledgeManagerPage({ embedded = false }: { embedded?: boolean 
   const controller = useKnowledgeController();
   const importer = useKnowledgeImportController({
     ensureReady: controller.ensureKnowledgeModelReady,
+    onImported: controller.selectImportedKnowledge,
     onSettled: controller.importSettled,
   });
 

@@ -185,30 +185,51 @@ html, body {
 }
 
 .vn-sprite {
+  --sprite-axis-center: 50%;
+  --sprite-layer-order: 1;
+  --sprite-offset-x: 0px;
+  --sprite-offset-y: 0px;
+  --sprite-scale: 1;
+  position: absolute;
+  inset: 0;
+  z-index: var(--sprite-layer-order);
+  margin: 0;
+  pointer-events: none;
+}
+
+.vn-sprite-content {
   position: absolute;
   bottom: 0;
   left: var(--sprite-axis-center, 50%);
-  margin: 0;
-  transform: translate(calc(-50% + var(--sprite-offset-x, 0px)), var(--sprite-offset-y, 0px)) scale(var(--sprite-scale, 1));
-  transform-origin: bottom center;
-  height: min(86vh, 920px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  transition: left 0.3s ease, filter 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
-}
-
-.vn-sprite[data-dim="true"] { filter: brightness(0.68) saturate(0.88); }
-.vn-sprite[data-speaking="true"] { filter: brightness(1.03); }
-
-.vn-sprite > img, .vn-sprite > video {
-  max-height: 100%;
-  max-width: min(56vw, 720px);
-  width: auto;
-  height: 100%;
-  object-fit: contain;
   display: block;
+  width: auto;
+  height: 90%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  transform-origin: bottom center;
+  translate: calc(-50% + var(--vn-sprite-runtime-offset-x, 0px) + var(--sprite-offset-x, 0px))
+    calc(var(--vn-sprite-runtime-offset-y, 0px) + var(--sprite-offset-y, 0px));
+  scale: var(--sprite-scale, 1);
+  transition:
+    left 0.3s ease,
+    translate 160ms ease,
+    scale 160ms ease,
+    filter 280ms ease,
+    opacity 280ms ease;
+  user-select: none;
 }
+
+.vn-sprite-content--enter {
+  animation:
+    vn-sprite-in 340ms ease-out,
+    vn-sprite-slide 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vn-sprite[data-dim="true"] .vn-sprite-content { filter: brightness(0.6) saturate(0.82); }
+.vn-sprite[data-speaking="true"] { z-index: 100 !important; }
+.vn-sprite[data-speaking="true"] .vn-sprite-content { filter: brightness(1.06) saturate(1.04); }
 
 .vn-pill {
   position: absolute;
@@ -461,6 +482,6 @@ html, body {
   .vn-dialog__text { font-size: clamp(16px, 4.2vw, 19px); line-height: 1.75; }
   .vn-nameplate { left: 16px; padding: 5px 18px; font-size: 15px; }
   .vn-player-portrait { display: none; }
-  .vn-sprite > img, .vn-sprite > video { max-width: 82vw; }
+  .vn-sprite-content { max-width: none; height: 86%; }
   .vn-toolbar { justify-content: center; }
 }

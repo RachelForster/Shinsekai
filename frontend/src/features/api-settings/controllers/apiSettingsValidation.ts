@@ -27,6 +27,7 @@ import { supportsTtsWorkPath } from "../ttsProviderUtils";
 import {
   cloudTtsRequiresApiKey,
   effectiveCloudTtsApiKey,
+  isLocalTtsProvider,
   isManagedCloudTtsProvider,
   resolveTtsExtraConfig,
 } from "../ttsSetupUtils";
@@ -66,6 +67,7 @@ type SectionValidator = (
   draft: ApiConfig,
   nextErrors: SchemaErrorMap<ApiConfig>,
   t: ApiSettingsTranslate,
+  desktopOnlyHidden?: boolean,
 ) => ApiSettingsValidationResult | null;
 
 function isValidOptionalHttpUrl(rawUrl: string): boolean {
@@ -148,7 +150,12 @@ function validateTtsSection(
   draft: ApiConfig,
   nextErrors: SchemaErrorMap<ApiConfig>,
   t: ApiSettingsTranslate,
+  desktopOnlyHidden = false,
 ): ApiSettingsValidationResult | null {
+  if (desktopOnlyHidden && isLocalTtsProvider(draft.tts_provider)) {
+    return { errors: nextErrors, errorMessage: t("api.tts.localUnavailableOnMobile") };
+  }
+
   if (isManagedCloudTtsProvider(draft.tts_provider)) {
     if (cloudTtsRequiresApiKey(draft, draft.tts_provider) && !effectiveCloudTtsApiKey(draft, draft.tts_provider)) {
       return { errors: nextErrors, errorMessage: t("api.tts.cloud.required") };
@@ -194,11 +201,13 @@ const SECTION_VALIDATORS: readonly SectionValidator[] = [
 
 export function validateAndBuildApiSettingsPayload({
   apiSchema,
+  desktopOnlyHidden = false,
   draft,
   systemDraft,
   t,
 }: {
   apiSchema: Array<FormGroupSchema<ApiConfig>>;
+  desktopOnlyHidden?: boolean;
   draft: ApiConfig;
   systemDraft: SystemConfig;
   t: ApiSettingsTranslate;
@@ -209,7 +218,7 @@ export function validateAndBuildApiSettingsPayload({
   }
 
   for (const validateSection of SECTION_VALIDATORS) {
-    const failure = validateSection(draft, nextErrors, t);
+    const failure = validateSection(draft, nextErrors, t, desktopOnlyHidden);
     if (failure) {
       return failure;
     }

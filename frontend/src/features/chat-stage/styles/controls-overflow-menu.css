@@ -1,0 +1,110 @@
+.dialog-stage-controls__button--menu {
+  position: relative;
+}
+
+.dialog-stage-controls__button--menu[data-has-active-overflow="true"]::after {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--stage-accent);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--stage-accent) 70%, transparent);
+  pointer-events: none;
+  content: "";
+}
+
+.dialog-stage-controls__overflow-menu {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 8px);
+  z-index: 6;
+  display: grid;
+  width: min(260px, calc(100vw - 28px));
+  max-height: min(60vh, 380px);
+  gap: 2px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in oklch, var(--stage-accent) 32%, rgba(255, 255, 255, 0.2));
+  border-radius: 14px;
+  color: var(--chat-toolbar-color, #fffaf0);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 52%),
+    color-mix(in oklch, var(--chat-dialog-actions-background) 92%, var(--stage-accent) 8%);
+  box-shadow:
+    0 18px 46px color-mix(in oklch, var(--stage-shadow-heavy) 82%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+
+.dialog-stage-controls__overflow-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.dialog-stage-controls__overflow-item:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--stage-accent) 22%, rgba(255, 255, 255, 0.12));
+}
+
+.dialog-stage-controls__overflow-item:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--stage-accent) 75%, #fff);
+  outline-offset: -2px;
+}
+
+.dialog-stage-controls__overflow-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dialog-stage-controls__overflow-item[data-active="true"] {
+  border-color: color-mix(in oklch, var(--stage-accent) 44%, rgba(255, 255, 255, 0.22));
+  background: color-mix(in oklch, var(--stage-accent) 26%, rgba(255, 255, 255, 0.08));
+}
+
+.dialog-stage-controls__overflow-item :is(.button__icon, svg) {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.dialog-stage-controls__overflow-item-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-stage-controls__overflow-state-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 999px;
+  background: var(--stage-accent);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--stage-accent) 70%, transparent);
+}
+
+.dialog-stage-controls__overflow-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: color-mix(in oklch, var(--stage-accent) 22%, rgba(255, 255, 255, 0.14));
+}
