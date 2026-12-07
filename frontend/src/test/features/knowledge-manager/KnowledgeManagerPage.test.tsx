@@ -252,3 +252,51 @@ it("allows importing into a new material ID after selecting an existing material
   fireEvent.click(within(dialog).getByRole("button", { name: "Next: preview import" }));
   await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith("new-knowledge", expect.any(Array)));
 });
+
+it("auto-selects and displays imported lorebook entries immediately after import", async () => {
+  mocks.preview.mockResolvedValueOnce({
+    fileCount: 1,
+    chunkCount: 0,
+    dialogueCharacters: 42,
+    dialogueLineCount: 2,
+    sourceTokens: 12,
+    estimatedInputTokens: 0,
+    estimatedOutputTokens: 0,
+    estimatedTotalTokens: 0,
+    files: [{ name: "Eldoria.json", kind: "lorebook", dialogueLineCount: 2, chunkCount: 0, sourceTokens: 12 }],
+    warnings: [],
+  });
+  mocks.execute.mockResolvedValueOnce({ knowledge_id: "Eldoria", savedCount: 2 });
+  mocks.entries.mockImplementation(async (knowledgeId: string) => ({
+    knowledge_id: knowledgeId,
+    count: 2,
+    memories: [
+      { id: "e1", memory: "[Spire] Crystal spire of Eldoria." },
+      { id: "e2", memory: "[Guild] Archivists guard the archive." },
+    ],
+  }));
+
+  renderPage(true);
+  fireEvent.click(screen.getByRole("button", { name: "Import from files" }));
+  const picker = screen.getByRole("dialog", { name: "Import material" });
+  const lorebookFile = new File(['{"name":"Eldoria","entries":{}}'], "Eldoria.json", { type: "application/json" });
+  fireEvent.change(within(picker).getByLabelText("Select TXT / JSON files"), { target: { files: [lorebookFile] } });
+  fireEvent.change(within(picker).getByRole("textbox", { name: "Material name" }), { target: { value: "Eldoria" } });
+  fireEvent.click(within(picker).getByRole("button", { name: "Next: preview import" }));
+
+  await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith("Eldoria", [lorebookFile]));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Material import preview" })).getByRole("button", { name: "Import" }),
+  );
+
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledWith("Eldoria", [lorebookFile], expect.any(Object)));
+  await waitFor(() => expect(mocks.entries).toHaveBeenCalledWith("Eldoria"));
+  const closeButtons = within(screen.getByRole("dialog", { name: "Import material" })).getAllByRole("button", {
+    name: "Close",
+  });
+  fireEvent.click(closeButtons[closeButtons.length - 1]);
+
+  expect(await screen.findByText("Eldoria")).toBeVisible();
+  expect(await screen.findByText("[Spire] Crystal spire of Eldoria.")).toBeVisible();
+  expect(await screen.findByRole("region", { name: "Bound characters" })).toBeVisible();
+});
