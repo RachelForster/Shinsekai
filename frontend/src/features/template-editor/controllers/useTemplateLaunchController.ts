@@ -33,6 +33,7 @@ import {
   synchronizeChatLaunchPayloadWithSession,
   synchronizeTemplateLaunchSessionWithSnapshot,
 } from "../templateFlow";
+import { useSmartSpriteRecommendation } from "./useSmartSpriteRecommendation";
 import type { useTemplateGenerationController } from "./useTemplateGenerationController";
 import type { TemplateSessionState } from "./useTemplateSessionState";
 import { applySetupPatchToState, resolveLaunchInputsWithOverrides } from "./useTemplateSetupDefaults";
@@ -260,16 +261,33 @@ export function useTemplateLaunchController({
     launchMutation.mutate({ resetHistory, ...prepareLaunchPayload(overrides) });
   };
 
+  const smartSprite = useSmartSpriteRecommendation({
+    conversationId,
+    generation,
+    launchCurrentDraft,
+    proceedLaunchWithoutSmartSpritePrompt: (resetHistory, overrides) => launchWithChecks(resetHistory, overrides, true),
+    state,
+  });
+
   useEffect(() => {
     if (state.launchReadyAfterRoleGeneration === null) {
       return;
     }
     const resetHistory = state.launchReadyAfterRoleGeneration;
     state.setLaunchReadyAfterRoleGeneration(null);
+    const skipPrompt = smartSprite.consumeSkipNextAfterRoleGeneration();
+    if (!skipPrompt && smartSprite.shouldPromptOnLaunch(state.selectedCharacters, state.mediaSelectionMode)) {
+      smartSprite.requestLaunchPrompt(resetHistory);
+      return;
+    }
     launchCurrentDraft(resetHistory);
   }, [state.launchReadyAfterRoleGeneration]);
 
-  const handleLaunch = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
+  const launchWithChecks = (
+    resetHistory: boolean,
+    overrides: SetupDraftPatch | undefined,
+    skipSmartSpritePrompt: boolean,
+  ) => {
     if (state.backgroundsPending || state.dialogFormatsPending) {
       return;
     }
@@ -290,6 +308,11 @@ export function useTemplateLaunchController({
     ) {
       state.deferredLaunchRef.current = resetHistory;
       state.setPrimaryCharacterDialogOpen(true);
+      return;
+    }
+    const effectiveMediaMode = overrides?.mediaSelectionMode ?? state.mediaSelectionMode;
+    if (!skipSmartSpritePrompt && smartSprite.shouldPromptOnLaunch(selectedChars, effectiveMediaMode)) {
+      smartSprite.requestLaunchPrompt(resetHistory, overrides);
       return;
     }
     // A new chat may reuse a semantic session draft while defaulting to indexed
@@ -314,6 +337,11 @@ export function useTemplateLaunchController({
       return;
     }
     launchCurrentDraft(resetHistory, overrides);
+  };
+
+  const handleLaunch = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
+    smartSprite.markSkipNextAfterRoleGeneration(false);
+    launchWithChecks(resetHistory, overrides, false);
   };
 
   const launchSetup = async (resetHistory: boolean, overrides?: SetupDraftPatch): Promise<ChatSnapshot> => {
@@ -422,9 +450,14 @@ export function useTemplateLaunchController({
   return {
     confirmCharacterConfig,
     confirmPrimaryCharacters,
+    continueWithoutSmartSprite: smartSprite.continueWithoutSmartSprite,
+    dismissSmartSpriteDialog: smartSprite.dismissSmartSpriteDialog,
+    enableSmartSpriteAndLaunch: smartSprite.enableSmartSpriteAndLaunch,
+    enableSmartSpriteFromBanner: smartSprite.enableSmartSpriteFromBanner,
     ensureBriefsMutation,
     handleLaunch,
     handleVoiceLanguageChange,
+    highSpriteCharacters: smartSprite.highSpriteCharacters,
     initialization,
     launchMutation,
     launchSetup,
@@ -435,6 +468,10 @@ export function useTemplateLaunchController({
     saveMutation,
     setMobileAccessInfo,
     setQuickRestartOpen,
+    showSmartSpriteBanner: smartSprite.showSmartSpriteBanner,
+    smartSpriteDialogCharacters: smartSprite.dialogCharacters,
+    smartSpriteDialogOpen: smartSprite.smartSpriteDialogOpen,
+    smartSpritePending: smartSprite.smartSpritePending,
     useAllCharactersAsPrimary,
   };
 }

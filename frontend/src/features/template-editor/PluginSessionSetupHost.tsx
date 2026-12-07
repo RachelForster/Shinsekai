@@ -6,6 +6,7 @@ import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDial
 import { MobileAccessDialog } from "../mobile-access/MobileAccessDialog";
 import { CharacterConfigDialog } from "./CharacterConfigDialog";
 import { PrimaryCharacterDialog } from "./PrimaryCharacterDialog";
+import { SmartSpriteRecommendDialog } from "./SmartSpriteRecommendDialog";
 import { TemplatePageFooter } from "./TemplatePageFooter";
 import { UserPromptPresetsDialog } from "./UserPromptPresetsDialog";
 import { usePluginSetupBridge } from "./controllers/usePluginSetupBridge";
@@ -96,6 +97,15 @@ export function PluginSessionSetupHost({ behavior, ...editorProps }: PluginSessi
         onUseAll={ctx.useAllCharactersAsPrimary}
         open={ctx.primaryCharacterDialogOpen}
         pending={ctx.ensureBriefsPending}
+      />
+      <SmartSpriteRecommendDialog
+        characters={ctx.smartSpriteDialogCharacters}
+        onContinueIndexed={ctx.continueWithoutSmartSprite}
+        onDismiss={ctx.dismissSmartSpriteDialog}
+        onEnableAndStart={() => void ctx.enableSmartSpriteAndLaunch()}
+        open={ctx.smartSpriteDialogOpen}
+        pending={ctx.smartSpritePending}
+        systemManuallyEdited={ctx.systemManuallyEdited}
       />
       <ChatInitializationDialog
         error={ctx.initializationError}

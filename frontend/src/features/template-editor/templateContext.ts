@@ -20,6 +20,7 @@ import { DEFAULT_SPRITE_GROUP } from "../../shared/constants";
 import type { ChatInitializationService } from "../chat-startup/useChatInitialization";
 import type { CharacterConfigCommit } from "./CharacterConfigDialog";
 import type { ResolvedTemplateSetup } from "./setupSpec";
+import type { HighSpriteCountCharacter } from "./smartSpriteRecommendation";
 import type { SystemPromptCommit, SystemPromptRulesDraft } from "./SystemPromptDialog";
 import type { UserPromptCommit } from "./UserPromptPresetsDialog";
 
@@ -139,12 +140,16 @@ export interface TemplateEditorContext {
   closeMobileAccess: () => void;
   confirmCharacterConfig: (next: CharacterConfigCommit) => Promise<void>;
   confirmPrimaryCharacters: (nextPrimaryCharacters: string[]) => Promise<void>;
+  continueWithoutSmartSprite: () => void;
   conversationId?: string;
   createOnly: boolean;
   dialogFormats: DialogFormatOption[];
+  dismissSmartSpriteDialog: () => void;
   draft: TemplateSummary;
   effectivePlayerCharacter: string;
   effects: Effect[];
+  enableSmartSpriteAndLaunch: () => Promise<void>;
+  enableSmartSpriteFromBanner: () => void;
   enabledRulesCount: number;
   ensureBriefsPending: boolean;
   failedQuery: { error: unknown; refetch: () => Promise<unknown> } | undefined;
@@ -157,6 +162,7 @@ export interface TemplateEditorContext {
   handleTemplateSelect: (nextId: string) => void;
   handleVoiceLanguageChange: (nextLanguage: string) => void;
   hiddenPresetCount: number;
+  highSpriteCharacters: HighSpriteCountCharacter[];
   historyPath: string;
   initializationError: string | null;
   initializationOpen: boolean;
@@ -225,6 +231,10 @@ export interface TemplateEditorContext {
   setup: ResolvedTemplateSetup;
   showInitialSprite: boolean;
   showRoleSummary: boolean;
+  showSmartSpriteBanner: boolean;
+  smartSpriteDialogCharacters: HighSpriteCountCharacter[];
+  smartSpriteDialogOpen: boolean;
+  smartSpritePending: boolean;
   systemConfigStale: boolean;
   systemManuallyEdited: boolean;
   systemPromptDialogOpen: boolean;

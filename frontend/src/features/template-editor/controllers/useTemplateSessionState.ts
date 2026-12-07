@@ -116,12 +116,14 @@ export function useTemplateSessionState({
   const deferredLaunchRef = useRef<boolean | null>(null);
 
   // Keep mem0 validation active on restore even before opening SystemPromptDialog.
-  useSemanticMediaController({
+  const semanticMedia = useSemanticMediaController({
     checked: mediaSelectionMode === "semantic",
     onChange: (enabled) => {
       const mode: MediaSelectionMode = enabled ? "semantic" : "indexed";
       setMediaSelectionMode(mode);
-      setDraft((current) => ({ ...current, mediaSelectionMode: mode }));
+      if (!enabled) {
+        setDraft((current) => ({ ...current, mediaSelectionMode: mode }));
+      }
     },
   });
 
@@ -358,6 +360,7 @@ export function useTemplateSessionState({
     effectiveSelectedPresetIds,
     effectiveSummaryDraft,
     effects,
+    enableSemanticMedia: semanticMedia.enable,
     failedQuery,
     fullSystemSyncKey,
     historyPath,
@@ -401,6 +404,7 @@ export function useTemplateSessionState({
     selectedEffectNames,
     selectedEffects,
     selectedId,
+    semanticMediaPending: semanticMedia.pending,
     sessionBehaviors: sessionBehavior.sessionBehaviors,
     sessionDraftActive,
     sessionRestored,
