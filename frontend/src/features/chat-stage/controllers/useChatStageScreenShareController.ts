@@ -9,6 +9,7 @@ import { useVideoCallCapture } from "../hooks/useVideoCallCapture";
 
 export interface UseChatStageScreenShareControllerOptions {
   characterAudioPlaying: boolean;
+  onBeforeStartVideoCall?: () => void;
   perception: ChatStageState["perception"];
   perceptionCaptureRequestSeq?: number;
   sessionClosed: boolean;
@@ -18,6 +19,7 @@ export interface UseChatStageScreenShareControllerOptions {
 
 export function useChatStageScreenShareController({
   characterAudioPlaying,
+  onBeforeStartVideoCall,
   perception,
   perceptionCaptureRequestSeq,
   sessionClosed,
@@ -102,6 +104,7 @@ export function useChatStageScreenShareController({
     async (requestedMode?: PerceptionPreflightMode) => {
       const targetMode = requestedMode ?? preflightMode;
       if (targetMode === "video_call") {
+        onBeforeStartVideoCall?.();
         if (screenSharing) {
           stopScreenShare();
         }
@@ -113,7 +116,7 @@ export function useChatStageScreenShareController({
       }
       await startScreenShare();
     },
-    [preflightMode, screenSharing, startScreenShare, stopScreenShare, videoCall],
+    [onBeforeStartVideoCall, preflightMode, screenSharing, startScreenShare, stopScreenShare, videoCall],
   );
 
   const screenSharePreflight = useScreenSharePreflight({
@@ -144,12 +147,13 @@ export function useChatStageScreenShareController({
       videoCall.stopCall();
       return;
     }
+    onBeforeStartVideoCall?.();
     if (screenSharing) {
       stopScreenShare();
     }
     setPreflightMode("video_call");
     void openScreenSharePreflight("video_call");
-  }, [openScreenSharePreflight, screenSharing, stopScreenShare, videoCall]);
+  }, [onBeforeStartVideoCall, openScreenSharePreflight, screenSharing, stopScreenShare, videoCall]);
 
   useEffect(() => {
     if (!screenSharing) setScreenSettingsOpen(false);

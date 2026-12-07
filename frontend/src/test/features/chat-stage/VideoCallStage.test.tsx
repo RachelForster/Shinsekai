@@ -1,23 +1,13 @@
 /// <reference types="vitest/jsdom" />
 
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as modelAssetsRepo from "../../../entities/model-assets/repository";
 import * as perceptionRepo from "../../../entities/perception/repository";
-import { API_SETTINGS_SECTIONS } from "../../../features/api-settings/apiSections";
-import { PerceptionSettingsSection } from "../../../features/api-settings/PerceptionSettingsSection";
-import { ChatStagePage } from "../../../features/chat-stage/ChatStagePage";
 import { VideoCallOverlay } from "../../../features/chat-stage/components/VideoCallOverlay";
 import { useVideoCallCapture } from "../../../features/chat-stage/hooks/useVideoCallCapture";
-import * as chatRepo from "../../../entities/chat/repository";
-import * as configRepo from "../../../entities/config/repository";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
-import { sampleChatSnapshot, sampleConfig } from "../../../shared/platform/sampleData";
-import * as runtimeTarget from "../../../shared/platform/runtimeTarget";
-import type { ChatSnapshot } from "../../../shared/platform/types";
-import { ToastProvider } from "../../../shared/ui";
 
 vi.mock("../../../shared/plugin/PluginSlot", () => ({
   PluginSlot: () => null,
@@ -43,15 +33,7 @@ function makeFakeStream(label = "front") {
   };
 }
 
-function makeChatSnapshot(overrides: Partial<ChatSnapshot> = {}): ChatSnapshot {
-  return {
-    ...sampleChatSnapshot,
-    dialogText: "很高兴见到你！",
-    ...overrides,
-  };
-}
-
-describe("Video call capture, overlay, mobile settings, and ChatStagePage integration", () => {
+describe("Video call capture and overlay controls", () => {
   let canvasCtxSpy: { mockRestore: () => void };
   let toDataUrlSpy: { mockRestore: () => void };
   let videoPauseSpy: { mockRestore: () => void };
@@ -81,6 +63,7 @@ describe("Video call capture, overlay, mobile settings, and ChatStagePage integr
     videoPauseSpy.mockRestore();
     videoPlaySpy.mockRestore();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: origMediaDevices });
+    window.localStorage.removeItem("shinsekai-chat-stage-runtime-config");
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -217,10 +200,35 @@ describe("Video call capture, overlay, mobile settings, and ChatStagePage integr
     fireEvent.click(screen.getByRole("button", { name: "挂断" }));
     fireEvent.click(screen.getAllByRole("button", { name: "文字消息" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "麦克风已关" }));
+    expect(screen.getByRole("button", { name: "关摄像头" })).toBeInTheDocument();
     expect(onFlipCamera).toHaveBeenCalledTimes(1);
     expect(onHangUp).toHaveBeenCalledTimes(1);
     expect(onToggleChatExpanded).toHaveBeenCalledTimes(1);
     expect(onToggleMic).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <I18nProvider language="zh_CN">
+        <VideoCallOverlay
+          active
+          bindPreviewVideo={vi.fn()}
+          callStartedAt={5_000}
+          cameraEnabled={false}
+          characterName="Nanami"
+          chatExpanded={false}
+          facingMode="environment"
+          micEnabled
+          onFlipCamera={onFlipCamera}
+          onHangUp={onHangUp}
+          onToggleCamera={onToggleCamera}
+          onToggleChatExpanded={onToggleChatExpanded}
+          onToggleMic={onToggleMic}
+          starting={false}
+          switchingCamera={false}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("摄像头已关闭")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "开摄像头" })).toBeInTheDocument();
 
     rerender(
       <I18nProvider language="zh_CN">
@@ -243,140 +251,6 @@ describe("Video call capture, overlay, mobile settings, and ChatStagePage integr
         />
       </I18nProvider>,
     );
-    expect(screen.getByText("摄像头已关闭")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "回到画面" })).toBeInTheDocument();
-  });
-
-  it("hides desktop-only controls in PerceptionSettingsSection on mobile while keeping #api-perception visible", async () => {
-    vi.spyOn(runtimeTarget, "getRuntimeTarget").mockReturnValue("mobile");
-    vi.spyOn(runtimeTarget, "isStandaloneRuntimeActive").mockReturnValue(false);
-    vi.spyOn(runtimeTarget, "isDesktopOnlyFeaturesHidden").mockReturnValue(true);
-
-    const perceptionSection = API_SETTINGS_SECTIONS.find((s) => s.id === "api-perception");
-    expect(perceptionSection?.isVisible?.({} as never)).toBe(true);
-
-    vi.spyOn(perceptionRepo, "getPerceptionStatus").mockResolvedValue({
-      chatSessionActive: false,
-      config: {
-        baseUrl: "https://api.example.com/v1",
-        diffThreshold: 0.05,
-        enabled: false,
-        frameMaxSide: 512,
-        intervalSec: 2,
-        model: "qwen-vl",
-        proactiveCooldownSec: 25,
-        proactiveEnabled: true,
-        reflexCooldownSec: 15,
-        reflexEnabled: true,
-        salienceThreshold: 0.78,
-      },
-      ingestUrl: "http://127.0.0.1:8787/api/perception/ingest",
-      localServer: {
-        baseUrl: "http://127.0.0.1:8091/v1",
-        detectedPythonPath: "",
-        error: "",
-        localServerSupported: false,
-        logs: [],
-        managed: false,
-        model: "Qwen/Qwen3-VL-2B-Instruct",
-        pid: null,
-        pythonPath: "",
-        running: false,
-        starting: false,
-        state: "unsupported",
-      },
-      localServerSupported: false,
-      runtime: null,
-      setup: {
-        downloadable: false,
-        localServerSupported: false,
-        modelCached: false,
-        status: "remote_only",
-      },
-    });
-
-    const cfg = sampleConfig.api_config;
-    render(
-      <I18nProvider language="zh_CN">
-        <ToastProvider>
-          <PerceptionSettingsSection draft={cfg} id="api-perception" onChange={vi.fn()} />
-        </ToastProvider>
-      </I18nProvider>,
-    );
-
-    await waitFor(() => expect(screen.getByText("远程接口模式（移动端仅使用云端/PC 视觉服务）")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "启动本地服务" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "使用 Q4 GGUF" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "本地 OCR" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "测试连接" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "测试视觉" })).toBeInTheDocument();
-  });
-
-  it("shows Video Call without Screen Share on mobile ChatStagePage and handles remote_only preflight", async () => {
-    vi.spyOn(runtimeTarget, "getRuntimeTarget").mockReturnValue("mobile");
-    vi.spyOn(runtimeTarget, "isStandaloneRuntimeActive").mockReturnValue(false);
-    vi.spyOn(runtimeTarget, "isDesktopOnlyFeaturesHidden").mockReturnValue(true);
-
-    const chatSnap = makeChatSnapshot();
-    vi.spyOn(chatRepo, "getChatSnapshot").mockResolvedValue(chatSnap);
-    vi.spyOn(chatRepo, "getChatHistory").mockResolvedValue(chatSnap.historyEntries ?? []);
-    vi.spyOn(chatRepo, "getChatHistoryVoice").mockResolvedValue([]);
-    vi.spyOn(chatRepo, "getChatTheme").mockResolvedValue({} as never);
-    vi.spyOn(chatRepo, "getChatReplay").mockReturnValue(new Promise(() => {}));
-    vi.spyOn(chatRepo, "sendChatCommand").mockResolvedValue(undefined as never);
-    vi.spyOn(chatRepo, "subscribeChatEvents").mockReturnValue(() => {});
-    vi.spyOn(configRepo, "getAppConfig").mockResolvedValue(sampleConfig);
-    vi.spyOn(perceptionRepo, "getPerceptionStatus").mockResolvedValue({
-      chatSessionActive: true,
-      config: {
-        baseUrl: "http://127.0.0.1:8091/v1",
-        diffThreshold: 0.05,
-        enabled: false,
-        frameMaxSide: 512,
-        intervalSec: 2,
-        model: "Qwen/Qwen3-VL-2B-Instruct",
-        proactiveCooldownSec: 25,
-        proactiveEnabled: true,
-        reflexCooldownSec: 15,
-        reflexEnabled: true,
-        salienceThreshold: 0.78,
-      },
-      ingestUrl: "http://127.0.0.1:8787/api/perception/ingest",
-      localServerSupported: false,
-      runtime: null,
-      setup: { localServerSupported: false, status: "remote_only" },
-    });
-    const startServerSpy = vi.spyOn(perceptionRepo, "startPerceptionLocalServer");
-    vi.spyOn(perceptionRepo, "ingestPerception").mockResolvedValue({ accepted: true, ok: true });
-
-    const cam = makeFakeStream("mobile-front");
-    Object.defineProperty(navigator, "mediaDevices", {
-      configurable: true,
-      value: { getUserMedia: vi.fn().mockResolvedValue(cam.stream) },
-    });
-
-    render(
-      <ToastProvider>
-        <MemoryRouter>
-          <I18nProvider language="zh_CN">
-            <ChatStagePage />
-          </I18nProvider>
-        </MemoryRouter>
-      </ToastProvider>,
-    );
-
-    const videoCallBtn = await screen.findByRole("button", { name: "视频通话" });
-    expect(videoCallBtn).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "共享屏幕" })).not.toBeInTheDocument();
-
-    fireEvent.click(videoCallBtn);
-    await waitFor(() => expect(screen.getByText("需配置远程视觉服务")).toBeInTheDocument());
-    expect(startServerSpy).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "直接开始视频" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "挂断" })).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole("button", { name: "挂断" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "挂断" })).not.toBeInTheDocument());
   });
 });

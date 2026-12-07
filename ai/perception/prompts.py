@@ -88,8 +88,8 @@ def build_perception_messages(
         previous_screen_text=previous_screen_text,
         screen_text_changed=screen_text_changed,
         limited_ocr=limited_ocr,
-        compact_states_json=format_compact_states_json(snapshot.states),
-        compact_events_json=format_compact_events_json(snapshot.events),
+        compact_states_json="" if video_call else format_compact_states_json(snapshot.states),
+        compact_events_json="" if video_call else format_compact_events_json(snapshot.events),
     )
     system_text, user_text = render_perception_decision_prompts(context)
 

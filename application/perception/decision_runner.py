@@ -218,7 +218,11 @@ def run_decision_loop(
                     focus_hint,
                     locale=resolve_dynamic_locale(coord._locale),
                 )
-            result: PerceptionDigestResult = coord.decision_client.decide(snapshot, cfg, **decide_kwargs)
+            decision_snapshot = snapshot
+            if live_video_call and frame is not None:
+                # Isolate live camera calls from retained plugin/game states and events.
+                decision_snapshot = replace(snapshot, states={}, events=(), frame=replace(frame, game=""))
+            result: PerceptionDigestResult = coord.decision_client.decide(decision_snapshot, cfg, **decide_kwargs)
         except Exception as exc:
             err_text = str(exc)
             with coord._lock:
@@ -257,7 +261,7 @@ def run_decision_loop(
                 extra={"event": "perception.reflex.decision"},
             )
             if live_video_call:
-                result = replace(result, scene="camera_call", player_busy=False)
+                result = replace(result, scene="camera_call", player_busy=False, game="")
             with coord._lock:
                 if epoch != coord._analysis_epoch or coord._stop_event.is_set() or (
                     live_visual and (
@@ -280,7 +284,7 @@ def run_decision_loop(
                         result = replace(result, digest=coord._screen_digest)
                     reflex = coord._reflex_policy.refine_for_context(
                         result,
-                        live_screen=True,
+                        live_screen=live_screen,
                         screen_text=screen_text,
                         screen_text_changed=screen_text_changed,
                         config=cfg,
@@ -292,9 +296,13 @@ def run_decision_loop(
                     if reflex.act:
                         on_reflex(
                             reflex,
-                            fallback_bark=observation_bark(
-                                result,
-                                fresh_screen_text=screen_text if (live_screen and screen_text_changed) else "",
+                            fallback_bark=(
+                                observation_bark(
+                                    result,
+                                    fresh_screen_text=screen_text if (live_screen and screen_text_changed) else "",
+                                )
+                                if live_screen
+                                else ""
                             ),
                             pacing=decision_pacing,
                         )

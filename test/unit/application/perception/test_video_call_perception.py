@@ -36,6 +36,22 @@ from sdk.exception.types import AppError
 _TINY_JPEG_B64 = base64.b64encode(b"\xff\xd8\xff\xd9").decode("ascii")
 
 
+def _make_valid_png_b64() -> str:
+    import struct
+    import zlib
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)
+    raw_scanlines = b"".join([b"\x00" + b"\xff\x00\x00\x00\xff\x00" for _ in range(2)])
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw_scanlines)) + chunk(b"IEND", b"")
+    return base64.b64encode(png).decode("ascii")
+
+
+_VALID_PNG_B64 = _make_valid_png_b64()
+
+
 class _VideoCallStubClient:
     def __init__(self, result: PerceptionDigestResult | None = None) -> None:
         self.calls: list[dict[str, object]] = []
@@ -321,3 +337,110 @@ def test_mobile_perception_server_unsupported_and_status_route(monkeypatch: pyte
     assert response.data["localServerSupported"] is False
     assert response.data["setup"]["status"] == "remote_only"
     assert response.data["localServer"]["state"] == "unsupported"
+
+
+def test_video_call_isolates_retained_game_telemetry_and_skips_screen_fallback() -> None:
+    frame = PerceptionFrame(
+        image_base64=_VALID_PNG_B64,
+        mime_type="image/png",
+        width=2,
+        height=2,
+        source="video_call",
+        game="StaleGame",
+        captured_at=time.time(),
+    )
+    polluted_snapshot = RawPerceptionSnapshot(
+        states={"plugin:StaleGame": {"hp": 12, "boss": "Dragon"}},
+        events=(),
+        frame=frame,
+        revision=4,
+    )
+    messages = build_perception_messages(
+        polluted_snapshot,
+        previous_digest="",
+        character_name="Alice",
+        voice_style="轻快",
+    )
+    user_prompt = messages[1]["content"][1]["text"]
+    assert "StaleGame" not in user_prompt
+    assert "Dragon" not in user_prompt
+
+    seen_payloads: list[dict[str, object]] = []
+
+    class _EmptyBarkResponse:
+        headers = {"Content-Type": "application/json"}
+
+        def __enter__(self) -> "_EmptyBarkResponse":
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            payload = json.dumps(
+                {
+                    "scene": "camera_call",
+                    "mood": "calm",
+                    "visual_change": "cut",
+                    "digest": "对方刚拿起了咖啡杯",
+                    "salience": 0.9,
+                    "player_busy": True,
+                    "reflex": {"sprite_id": None, "bark": ""},
+                }
+            )
+            return json.dumps({"choices": [{"message": {"content": payload}}]}).encode("utf-8")
+
+    def _capture_open(_self, req, timeout=0):
+        seen_payloads.append(json.loads(req.data.decode("utf-8")))
+        return _EmptyBarkResponse()
+
+    with patch.object(PerceptionDecisionClient, "_open", new=_capture_open):
+        direct_decision = PerceptionDecisionClient().decide(
+            polluted_snapshot,
+            PerceptionConfig(enabled=True, frame_max_side=512),
+        )
+    assert direct_decision.game == ""
+    assert "StaleGame" not in json.dumps(seen_payloads[0], ensure_ascii=False)
+    assert "Dragon" not in json.dumps(seen_payloads[0], ensure_ascii=False)
+
+    silent_stub = _VideoCallStubClient(
+        result=PerceptionDigestResult(
+            reflex=ReflexDecision(act=False, sprite_id=None, bark=""),
+            salience=0.92,
+            player_busy=True,
+            digest="对方举起手比了个耶",
+            scene="combat",
+            mood="joyful",
+            visual_change="cut",
+            game="StaleGame",
+        )
+    )
+    coordinator, applied, _proactive = _make_video_coordinator(client=silent_stub, proactive_enabled=False)
+    coordinator.start()
+    try:
+        coordinator.ingest(
+            {
+                "source": "plugin",
+                "game": "StaleGame",
+                "state": {"hp": 12, "boss": "Dragon"},
+            }
+        )
+        coordinator.ingest(
+            {
+                "source": "video_call",
+                "videoCallActive": True,
+                "game": "StaleGame",
+                "imageBase64": _TINY_JPEG_B64,
+                "capturedAtMs": int(time.time() * 1000),
+            }
+        )
+        coordinator.wait_for_buffered_context(timeout=3.0)
+        assert silent_stub.calls
+        sent_snapshot = silent_stub.calls[-1]["snapshot"]
+        assert isinstance(sent_snapshot, RawPerceptionSnapshot)
+        assert sent_snapshot.states == {}
+        assert sent_snapshot.events == ()
+        assert sent_snapshot.primary_game == ""
+        assert applied == []
+    finally:
+        coordinator.stop(timeout=2.0)

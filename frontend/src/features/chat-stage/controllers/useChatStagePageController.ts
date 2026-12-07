@@ -125,6 +125,9 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
 
   const screenShare = useChatStageScreenShareController({
     characterAudioPlaying: viewModel.status === "speaking" || viewModel.status === "replaying",
+    onBeforeStartVideoCall: () => {
+      runtime.setRuntimeConfig((current) => (current.miniAvatarMode ? { ...current, miniAvatarMode: false } : current));
+    },
     perception: state.perception,
     perceptionCaptureRequestSeq: state.perceptionCaptureRequestSeq,
     sessionClosed: Boolean(state.sessionClosedReason),

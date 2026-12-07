@@ -318,7 +318,7 @@ export function VideoCallOverlay({
 
             <div className="video-call-action">
               <button
-                aria-label={t(cameraEnabled ? "chat.videoCall.turnCameraOn" : "chat.videoCall.turnCameraOff")}
+                aria-label={t(cameraEnabled ? "chat.videoCall.turnCameraOff" : "chat.videoCall.turnCameraOn")}
                 aria-pressed={cameraEnabled}
                 className="video-call-action__btn"
                 data-active={cameraEnabled ? "true" : "false"}
@@ -329,7 +329,7 @@ export function VideoCallOverlay({
                 {cameraEnabled ? <Video aria-hidden size={21} /> : <VideoOff aria-hidden size={21} />}
               </button>
               <span className="video-call-action__label">
-                {t(cameraEnabled ? "chat.videoCall.turnCameraOn" : "chat.videoCall.turnCameraOff")}
+                {t(cameraEnabled ? "chat.videoCall.turnCameraOff" : "chat.videoCall.turnCameraOn")}
               </span>
             </div>
 

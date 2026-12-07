@@ -8,8 +8,14 @@ import {
   maxRegionLumaDiff,
   sampleLumaFromVideo,
 } from "./frameSampling";
+import {
+  acquireCameraStream,
+  mapCameraErrorToMessageKey,
+  stopMediaStream,
+  type VideoCallFacingMode,
+} from "./videoCallMedia";
 
-export type VideoCallFacingMode = "user" | "environment";
+export { mapCameraErrorToMessageKey, type VideoCallFacingMode } from "./videoCallMedia";
 
 export interface UseVideoCallCaptureOptions {
   captureIntervalSec?: number;
@@ -21,81 +27,6 @@ export interface UseVideoCallCaptureOptions {
   onStarted?: () => void;
   onStopped?: () => void;
   sessionClosed?: boolean;
-}
-
-class CameraUnsupportedError extends Error {
-  constructor() {
-    super("getUserMedia unavailable");
-  }
-}
-
-export function mapCameraErrorToMessageKey(error: unknown): MessageKey {
-  if (error instanceof CameraUnsupportedError) {
-    return "chat.videoCall.errorUnsupported";
-  }
-  const errName = error instanceof DOMException ? error.name : (error as { name?: string } | null)?.name;
-  if (errName === "NotAllowedError" || errName === "PermissionDeniedError" || errName === "SecurityError") {
-    return errName === "SecurityError" ? "chat.videoCall.errorUnsupported" : "chat.videoCall.errorPermissionDenied";
-  }
-  if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
-    return "chat.videoCall.errorNoCamera";
-  }
-  if (errName === "NotReadableError" || errName === "TrackStartError") {
-    return "chat.videoCall.errorCameraBusy";
-  }
-  return "chat.videoCall.errorCameraBusy";
-}
-
-function stopMediaStream(stream: MediaStream | null) {
-  if (!stream) {
-    return;
-  }
-  for (const track of stream.getTracks()) {
-    track.onended = null;
-    try {
-      track.stop();
-    } catch {
-      // ignore track stop error
-    }
-  }
-}
-
-async function acquireCameraStream(facingMode: VideoCallFacingMode, preferExactFacing: boolean): Promise<MediaStream> {
-  if (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function") {
-    throw new CameraUnsupportedError();
-  }
-  const attempts: MediaStreamConstraints[] = [];
-  if (preferExactFacing) {
-    attempts.push({
-      audio: false,
-      video: { facingMode: { exact: facingMode }, height: { ideal: 480 }, width: { ideal: 640 } },
-    });
-  }
-  attempts.push({
-    audio: false,
-    video: { facingMode: { ideal: facingMode }, height: { ideal: 480 }, width: { ideal: 640 } },
-  });
-  attempts.push({ audio: false, video: true });
-
-  let lastError: unknown;
-  for (const constraints of attempts) {
-    try {
-      return await navigator.mediaDevices.getUserMedia(constraints);
-    } catch (error) {
-      lastError = error;
-      const errName = error instanceof DOMException ? error.name : (error as { name?: string } | null)?.name;
-      if (
-        errName === "NotAllowedError" ||
-        errName === "PermissionDeniedError" ||
-        errName === "NotReadableError" ||
-        errName === "TrackStartError" ||
-        errName === "SecurityError"
-      ) {
-        throw error;
-      }
-    }
-  }
-  throw lastError;
 }
 
 export function useVideoCallCapture({
@@ -124,6 +55,7 @@ export function useVideoCallCapture({
   const uploadCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastFrameRef = useRef<{ luma: Uint8Array; sentAt: number } | null>(null);
   const pendingRequestRef = useRef<Promise<unknown> | null>(null);
+  const lifecycleQueueRef = useRef<Promise<void>>(Promise.resolve());
   const frameErrorReportedRef = useRef(false);
   const timerRef = useRef<number>(0);
   const activeRef = useRef(false);
@@ -138,6 +70,12 @@ export function useVideoCallCapture({
 
   const callbacksRef = useRef({ onError, onFrameError, onStarted, onStopped });
   callbacksRef.current = { onError, onFrameError, onStarted, onStopped };
+
+  const enqueueLifecycle = useCallback((task: () => Promise<void>): Promise<void> => {
+    const next = lifecycleQueueRef.current.then(task, task);
+    lifecycleQueueRef.current = next;
+    return next;
+  }, []);
 
   const detachVideoElements = useCallback(() => {
     if (previewVideoRef.current) {
@@ -211,11 +149,13 @@ export function useVideoCallCapture({
       cameraEnabledRef.current = true;
       setCameraEnabled(true);
       if (wasActive && notifyBackend) {
-        const pending = pendingRequestRef.current;
-        const stopRequest = Promise.resolve(pending)
-          .catch(() => {})
-          .then(() => ingestPerception({ source: "video_call", videoCallActive: false }))
-          .catch(() => {});
+        const stopRequest = enqueueLifecycle(async () => {
+          try {
+            await ingestPerception({ source: "video_call", videoCallActive: false });
+          } catch {
+            // Best-effort deactivation; backend expires stale frames automatically.
+          }
+        });
         pendingRequestRef.current = stopRequest;
         void stopRequest.then(() => {
           if (pendingRequestRef.current === stopRequest) {
@@ -227,66 +167,91 @@ export function useVideoCallCapture({
         callbacksRef.current.onStopped?.();
       }
     },
-    [detachVideoElements],
+    [detachVideoElements, enqueueLifecycle],
   );
 
-  const captureOnce = useCallback(async (force = false) => {
-    if (!activeRef.current || !cameraEnabledRef.current || pendingRequestRef.current || switchingRef.current) {
-      return;
-    }
-    const video = previewVideoRef.current ?? hiddenVideoRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
-      return;
-    }
+  const captureOnce = useCallback(
+    async (force = false) => {
+      if (!activeRef.current || !cameraEnabledRef.current || pendingRequestRef.current || switchingRef.current) {
+        return;
+      }
+      const video = previewVideoRef.current ?? hiddenVideoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
+        return;
+      }
 
-    const sampled = sampleLumaFromVideo(video, diffCanvasRef);
-    if (!sampled || sampled.isBlack) {
-      return;
-    }
-    const now = performance.now();
-    const lastFrame = lastFrameRef.current;
-    const { diffThreshold: rawDiffThreshold, frameMaxSide: maxSide } = configRef.current;
-    const threshold = Math.max(0, Math.min(0.5, Number(rawDiffThreshold) || 0));
-    const change = lastFrame ? maxRegionLumaDiff(lastFrame.luma, sampled.luma) : 1;
-    if (!force && lastFrame && now - lastFrame.sentAt < MAX_UNCHANGED_FRAME_INTERVAL_MS && change < threshold) {
-      return;
-    }
+      const sampled = sampleLumaFromVideo(video, diffCanvasRef);
+      if (!sampled || sampled.isBlack) {
+        return;
+      }
+      const now = performance.now();
+      const lastFrame = lastFrameRef.current;
+      const { diffThreshold: rawDiffThreshold, frameMaxSide: maxSide } = configRef.current;
+      const threshold = Math.max(0, Math.min(0.5, Number(rawDiffThreshold) || 0));
+      const change = lastFrame ? maxRegionLumaDiff(lastFrame.luma, sampled.luma) : 1;
+      if (!force && lastFrame && now - lastFrame.sentAt < MAX_UNCHANGED_FRAME_INTERVAL_MS && change < threshold) {
+        return;
+      }
 
-    const encoded = encodeVideoFrameJpeg(video, uploadCanvasRef, maxSide);
-    if (!encoded) {
-      return;
-    }
-    const capturedStream = streamRef.current;
-    const upload = ingestPerception({
-      capturedAtMs: Date.now(),
-      height: encoded.height,
-      imageBase64: encoded.imageBase64,
-      mimeType: "image/jpeg",
-      source: "video_call",
-      videoCallActive: true,
-      width: encoded.width,
-    });
-    pendingRequestRef.current = upload;
-    try {
-      const result = await upload;
-      if (!result.accepted) {
-        throw new Error(result.reason);
+      const encoded = encodeVideoFrameJpeg(video, uploadCanvasRef, maxSide);
+      if (!encoded) {
+        return;
       }
-      if (streamRef.current === capturedStream && activeRef.current) {
-        lastFrameRef.current = { luma: sampled.luma, sentAt: performance.now() };
-        frameErrorReportedRef.current = false;
+      const capturedStream = streamRef.current;
+      const generation = captureGenerationRef.current;
+      const upload = enqueueLifecycle(async () => {
+        if (
+          generation !== captureGenerationRef.current ||
+          !activeRef.current ||
+          !cameraEnabledRef.current ||
+          streamRef.current !== capturedStream
+        ) {
+          return;
+        }
+        try {
+          const result = await ingestPerception({
+            capturedAtMs: Date.now(),
+            height: encoded.height,
+            imageBase64: encoded.imageBase64,
+            mimeType: "image/jpeg",
+            source: "video_call",
+            videoCallActive: true,
+            width: encoded.width,
+          });
+          if (!result.accepted) {
+            throw new Error(result.reason);
+          }
+          if (
+            generation === captureGenerationRef.current &&
+            streamRef.current === capturedStream &&
+            activeRef.current
+          ) {
+            lastFrameRef.current = { luma: sampled.luma, sentAt: performance.now() };
+            frameErrorReportedRef.current = false;
+          }
+        } catch (error) {
+          if (
+            generation === captureGenerationRef.current &&
+            streamRef.current === capturedStream &&
+            activeRef.current &&
+            !frameErrorReportedRef.current
+          ) {
+            frameErrorReportedRef.current = true;
+            callbacksRef.current.onFrameError?.(error);
+          }
+        }
+      });
+      pendingRequestRef.current = upload;
+      try {
+        await upload;
+      } finally {
+        if (pendingRequestRef.current === upload) {
+          pendingRequestRef.current = null;
+        }
       }
-    } catch (error) {
-      if (streamRef.current === capturedStream && activeRef.current && !frameErrorReportedRef.current) {
-        frameErrorReportedRef.current = true;
-        callbacksRef.current.onFrameError?.(error);
-      }
-    } finally {
-      if (pendingRequestRef.current === upload) {
-        pendingRequestRef.current = null;
-      }
-    }
-  }, []);
+    },
+    [enqueueLifecycle],
+  );
 
   const stopCall = useCallback(() => {
     teardownLocalMedia(true, true);
@@ -328,7 +293,16 @@ export function useVideoCallCapture({
       };
 
       callbacksRef.current.onStarted?.();
-      void ingestPerception({ capturedAtMs: Date.now(), source: "video_call", videoCallActive: true }).catch(() => {});
+      void enqueueLifecycle(async () => {
+        if (generation !== captureGenerationRef.current || !activeRef.current) {
+          return;
+        }
+        try {
+          await ingestPerception({ capturedAtMs: Date.now(), source: "video_call", videoCallActive: true });
+        } catch {
+          // Best-effort initial activation; subsequent frames also carry videoCallActive: true.
+        }
+      });
       void captureOnce(true);
     } catch (error) {
       if (generation !== captureGenerationRef.current) {
@@ -337,7 +311,7 @@ export function useVideoCallCapture({
       teardownLocalMedia(false, false);
       callbacksRef.current.onError?.(mapCameraErrorToMessageKey(error));
     }
-  }, [attachStreamToVideoElement, captureOnce, sessionClosed, starting, teardownLocalMedia]);
+  }, [attachStreamToVideoElement, captureOnce, enqueueLifecycle, sessionClosed, starting, teardownLocalMedia]);
 
   const toggleCamera = useCallback(() => {
     const stream = streamRef.current;
@@ -399,16 +373,26 @@ export function useVideoCallCapture({
       callbacksRef.current.onError?.(mapCameraErrorToMessageKey(error));
       try {
         const restored = await acquireCameraStream(prevFacing, false);
-        if (generation === captureGenerationRef.current) {
-          const restoredTrack = restored.getVideoTracks()[0];
-          if (restoredTrack) {
-            restoredTrack.enabled = cameraEnabledRef.current;
-          }
+        const restoredTrack = restored.getVideoTracks()[0];
+        if (generation === captureGenerationRef.current && restoredTrack && restoredTrack.readyState !== "ended") {
+          restoredTrack.enabled = cameraEnabledRef.current;
           streamRef.current = restored;
+          facingModeRef.current = prevFacing;
+          setFacingMode(prevFacing);
           setPreviewStream(restored);
           attachStreamToVideoElement(restored);
+          restoredTrack.onended = () => {
+            if (!switchingRef.current) {
+              teardownLocalMedia(true, true);
+            }
+          };
+          lastFrameRef.current = null;
+          shouldCaptureAfterSwitch = true;
         } else {
           stopMediaStream(restored);
+          if (generation === captureGenerationRef.current) {
+            teardownLocalMedia(true, true);
+          }
         }
       } catch {
         teardownLocalMedia(true, true);

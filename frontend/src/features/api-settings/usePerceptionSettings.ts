@@ -12,6 +12,7 @@ import {
 import { useI18n } from "../../shared/i18n";
 import { DEFAULT_PERCEPTION_MODEL, effectivePerceptionModel } from "../../shared/platform/perceptionModel";
 import { resolvePlatformHttpUrl } from "../../shared/platform/platform";
+import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import type {
   ModelAssetRef,
   PerceptionHealthProbe,
@@ -43,7 +44,7 @@ export function usePerceptionSettings({ draft, onChange, savedModel, savedUseGgu
   const [serverActionPending, setServerActionPending] = useState(false);
   const [probeResult, setProbeResult] = useState<PerceptionHealthProbe | null>(null);
   const [localServer, setLocalServer] = useState<PerceptionLocalServerStatus | null>(null);
-  const [localServerSupported, setLocalServerSupported] = useState(true);
+  const [localServerSupported, setLocalServerSupported] = useState(() => !isDesktopOnlyFeaturesHidden());
   const [setupStatus, setSetupStatus] = useState<PerceptionSetupStatus | null>(null);
   const [setupTask, setSetupTask] = useState<TaskSnapshot | null>(null);
   const [preparing, setPreparing] = useState(false);
