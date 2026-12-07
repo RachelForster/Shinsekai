@@ -58,6 +58,10 @@
   };
   var bgmAudio = Object.assign(new Audio(), { loop: true, preload: "auto" });
   var voiceAudio = Object.assign(new Audio(), { preload: "auto" });
+  var spriteNodes = new Map();
+  var stageCfg = data.stage || {};
+  dom.stage.style.setProperty("--vn-sprite-runtime-offset-x", (Number(stageCfg.spriteOffsetX) || 0) + "px");
+  dom.stage.style.setProperty("--vn-sprite-runtime-offset-y", (Number(stageCfg.spriteOffsetY) || 0) + "px");
 
   function createMediaElement(url) {
     if (VIDEO_RE.test(url)) {
@@ -67,6 +71,15 @@
     }
     return mk("img", "", undefined, { src: url, alt: "" });
   }
+
+  var fx = window.__SHINSEKAI_VN_EFFECTS__({
+    dom: dom,
+    state: state,
+    settings: settings,
+    mk: mk,
+    createMediaElement: createMediaElement,
+    isVideoUrl: function (url) { return VIDEO_RE.test(url); },
+  });
 
   function applyBackground(url) {
     if (state.activeBgUrl === url) return;
@@ -83,46 +96,37 @@
     if (effective) dom.cgLayer.appendChild(createMediaElement(effective));
   }
 
-  function syncAmbientEffects(effects) {
-    var list = Array.isArray(effects) ? effects : [];
-    dom.ambientBack.innerHTML = "";
-    dom.ambientFront.innerHTML = "";
-    var activeKeys = {};
-    list.forEach(function (item) {
-      if (!item || !item.url) return;
-      (item.layer === "front" ? dom.ambientFront : dom.ambientBack).appendChild(createMediaElement(item.url));
-      if (!item.audioUrl) return;
-      var key = String(item.key || item.audioUrl);
-      activeKeys[key] = item.audioUrl;
-      var existing = state.ambientAudio.get(key);
-      if (!existing || existing.url !== item.audioUrl) {
-        if (existing) existing.audio.pause();
-        var aud = new Audio(item.audioUrl);
-        aud.loop = true;
-        aud.volume = settings.ambientVolume;
-        aud.play().catch(function () {});
-        state.ambientAudio.set(key, { url: item.audioUrl, audio: aud });
-      } else {
-        existing.audio.volume = settings.ambientVolume;
-      }
-    });
-    state.ambientAudio.forEach(function (entry, key) {
-      if (!activeKeys[key]) { entry.audio.pause(); state.ambientAudio.delete(key); }
-    });
+  function resolvedSpriteSlot(sp, fallbackIndex) {
+    var slot = sp && sp.slot;
+    if (typeof slot === "number" && Math.floor(slot) === slot && slot >= 0 && slot < 3) return slot;
+    return Math.min(Math.max(0, fallbackIndex), 2);
   }
 
-  function spriteAxisCenter(rank, count) {
-    if (count <= 1) return 50;
-    var span = count === 2 ? 44 : 68;
-    return 50 - span / 2 + rank * (span / Math.max(1, count - 1));
+  function spriteAxisCenter(sprites, sp, fallbackIndex) {
+    if (!sprites.length) return 50;
+    var slots = sprites.map(function (item, idx) { return resolvedSpriteSlot(item.sp || item, idx); });
+    var minSlot = Math.min.apply(null, slots);
+    var maxSlot = Math.max.apply(null, slots);
+    var slot = resolvedSpriteSlot(sp, fallbackIndex);
+    var compensation = 0.5 - (minSlot + maxSlot + 2) / 6;
+    return ((slot + 1) / 3 + compensation) * 100;
   }
 
-  function applySprites(sprites, activeSpeaker) {
+  function spriteIdentityKey(sp, rank) {
+    return String(sp.characterName || sp.label || sp.id || ("slot-" + rank)).trim();
+  }
+
+  function clearSprites() {
+    spriteNodes.forEach(function (rec) { window.clearTimeout(rec.motionTimer); });
+    spriteNodes.clear();
     dom.spriteLayer.innerHTML = "";
+  }
+
+  function applySprites(sprites, activeSpeaker, motions) {
     var valid = (Array.isArray(sprites) ? sprites : [])
       .map(function (sp, idx) { return { sp: sp, idx: idx }; })
       .filter(function (item) { return item.sp && item.sp.url; });
-    if (!valid.length) return;
+    if (!valid.length) return clearSprites();
     valid.sort(function (a, b) {
       var sa = typeof a.sp.slot === "number" ? a.sp.slot : a.idx;
       var sb = typeof b.sp.slot === "number" ? b.sp.slot : b.idx;
@@ -132,54 +136,64 @@
     var hasSpeaker = speaker.length > 0 && valid.some(function (item) {
       return String(item.sp.characterName || item.sp.label || "").trim() === speaker;
     });
+    var nextKeys = {};
     valid.forEach(function (item, rank) {
       var sp = item.sp;
+      var key = spriteIdentityKey(sp, rank);
+      nextKeys[key] = true;
       var speaking = hasSpeaker && String(sp.characterName || sp.label || "").trim() === speaker;
-      var fig = mk("figure", "vn-sprite");
-      fig.setAttribute("data-speaking", speaking ? "true" : "false");
-      fig.setAttribute("data-dim", hasSpeaker && !speaking ? "true" : "false");
-      fig.style.setProperty("--sprite-axis-center", spriteAxisCenter(rank, valid.length) + "%");
-      fig.style.setProperty("--sprite-offset-x", (sp.x || 0) + "px");
-      fig.style.setProperty("--sprite-offset-y", (sp.y || 0) + "px");
-      fig.style.setProperty("--sprite-scale", String(sp.scale || 1));
-      fig.style.zIndex = speaking ? "3" : "1";
-      fig.appendChild(createMediaElement(sp.url));
-      dom.spriteLayer.appendChild(fig);
-    });
-  }
-
-  function applyStats(stats) {
-    dom.statsLayer.innerHTML = "";
-    var list = Array.isArray(stats) ? stats : [];
-    dom.statsLayer.hidden = !list.length;
-    list.forEach(function (st) {
-      var card = mk("div", "vn-stat-item"), row = mk("div", "vn-stat-item__row");
-      var hasMax = typeof st.max === "number" && st.max > 0;
-      row.append(mk("span", "", String(st.label || "")), mk("strong", "", hasMax ? st.value + " / " + st.max : String(st.value)));
-      card.appendChild(row);
-      if (hasMax) {
-        var bar = mk("div", "vn-stat-item__bar"), fill = mk("div", "vn-stat-item__fill");
-        fill.style.width = Math.max(0, Math.min(100, (Number(st.value) / st.max) * 100)) + "%";
-        bar.appendChild(fill); card.appendChild(bar);
+      var framing = fx.normalizedFraming(sp.framing);
+      var fSig = fx.framingSignature(framing);
+      var scaleVal = typeof sp.scale === "number" ? sp.scale : (sp.scale != null ? Number(sp.scale) : 1);
+      var rec = spriteNodes.get(key);
+      if (!rec) {
+        var fig = mk("figure", "vn-sprite");
+        var motionBox = mk("div", "vn-sprite-motion");
+        var built = fx.buildSpriteContent(sp, framing, true);
+        motionBox.appendChild(built.contentEl);
+        motionBox.addEventListener("animationend", function (ev) {
+          if (ev.target === motionBox) motionBox.removeAttribute("data-motion");
+        });
+        fig.appendChild(motionBox);
+        dom.spriteLayer.appendChild(fig);
+        rec = {
+          fig: fig, motionBox: motionBox, contentEl: built.contentEl, mediaEl: built.mediaEl,
+          url: sp.url, isVideo: built.isVideo, framed: built.framed, framingSig: fSig, motionTimer: 0,
+        };
+        spriteNodes.set(key, rec);
+      } else {
+        var nextIsVideo = VIDEO_RE.test(sp.url);
+        if (rec.framingSig !== fSig || rec.isVideo !== nextIsVideo || rec.framed !== Boolean(framing)) {
+          var rebuilt = fx.buildSpriteContent(sp, framing, false);
+          rec.motionBox.replaceChild(rebuilt.contentEl, rec.contentEl);
+          rec.contentEl = rebuilt.contentEl;
+          rec.mediaEl = rebuilt.mediaEl;
+          rec.isVideo = rebuilt.isVideo;
+          rec.framingSig = fSig;
+          rec.framed = rebuilt.framed;
+          rec.url = sp.url;
+        } else if (rec.url !== sp.url) {
+          rec.mediaEl.src = sp.url;
+          if (rec.isVideo) rec.mediaEl.play().catch(function () {});
+          rec.url = sp.url;
+        }
       }
-      dom.statsLayer.appendChild(card);
+      rec.fig.setAttribute("data-speaking", speaking ? "true" : "false");
+      rec.fig.setAttribute("data-dim", hasSpeaker && !speaking ? "true" : "false");
+      rec.fig.style.setProperty("--sprite-axis-center", spriteAxisCenter(valid, sp, rank) + "%");
+      rec.fig.style.setProperty("--sprite-layer-order", String(rank + 1));
+      rec.fig.style.setProperty("--sprite-offset-x", (sp.x || 0) + "px");
+      rec.fig.style.setProperty("--sprite-offset-y", (sp.y || 0) + "px");
+      rec.fig.style.setProperty("--sprite-scale", String(isFinite(scaleVal) ? scaleVal : 1));
+      fx.triggerSpriteMotion(rec, fx.findSpriteMotion(motions, sp));
     });
-  }
-
-  function applyPortrait(portrait) {
-    dom.playerPortrait.innerHTML = "";
-    if (!portrait || !portrait.url) {
-      dom.playerPortrait.hidden = true;
-      dom.dialogBox.removeAttribute("data-has-portrait");
-      return;
-    }
-    var img = mk("img", "", undefined, { src: portrait.url, alt: portrait.characterName || "" });
-    if (portrait.crop && typeof portrait.crop.x === "number" && typeof portrait.crop.y === "number") {
-      img.style.objectPosition = Math.round(portrait.crop.x * 100) + "% " + Math.round(portrait.crop.y * 100) + "%";
-    }
-    dom.playerPortrait.appendChild(img);
-    dom.playerPortrait.hidden = false;
-    dom.dialogBox.setAttribute("data-has-portrait", "true");
+    spriteNodes.forEach(function (rec, key) {
+      if (!nextKeys[key]) {
+        window.clearTimeout(rec.motionTimer);
+        rec.fig.remove();
+        spriteNodes.delete(key);
+      }
+    });
   }
 
   function syncBgm(url) {
@@ -275,10 +289,10 @@
     var entry = data.entries[index];
     applyBackground(entry.background || "");
     applyCg(entry.cg || "");
-    syncAmbientEffects(entry.ambientEffects);
-    applySprites(entry.sprites, entry.speaker);
-    applyStats(entry.stats);
-    applyPortrait(entry.playerPortrait);
+    fx.syncAmbientEffects(entry.ambientEffects);
+    applySprites(entry.sprites, entry.speaker, entry.motions);
+    fx.applyStats(entry.stats);
+    fx.applyPortrait(entry.playerPortrait);
     syncBgm(entry.bgm || "");
     var rawSpeaker = String(entry.speaker || "").trim();
     var isNarration = entry.role !== "user" && Boolean(NARR_SPEAKERS[rawSpeaker.toLowerCase()]);
@@ -330,89 +344,46 @@
   }
 
   function startPlayback(startIndex) {
+    clearSprites();
     state.started = true; dom.titleScreen.hidden = true; dom.stage.hidden = false; renderEntry(startIndex || 0);
   }
 
   function returnToTitle() {
-    setAuto(false); setSkip(false); stopVoice(); syncBgm(""); syncAmbientEffects([]);
+    setAuto(false); setSkip(false); stopVoice(); syncBgm(""); fx.syncAmbientEffects([]); clearSprites();
     state.started = false; dom.stage.hidden = dom.endOverlay.hidden = true;
     refreshTitleScreen(); dom.titleScreen.hidden = false;
   }
 
-  function openModal(kind, titleText) {
-    setAuto(false); setSkip(false); state.modalKind = kind;
-    dom.modalTitle.textContent = titleText; dom.modalBody.innerHTML = "";
-    dom.modalBackdrop.hidden = false; dom.modalClose.focus();
-  }
-
-  function closeModal() {
-    state.modalKind = ""; dom.modalBackdrop.hidden = true; dom.modalBody.innerHTML = ""; scheduleAutoIfReady();
-  }
-
-  function openBacklog() {
-    openModal("backlog", label("backlogTitle", "History"));
-    for (var i = 0; i <= state.maxVisited && i < data.entries.length; i++) {
-      (function (idx) {
-        var entry = data.entries[idx], card = mk("article", "vn-backlog-item");
-        var head = mk("div", "vn-backlog-item__head"), actions = mk("div");
-        if (Array.isArray(entry.voices) && entry.voices.length) {
-          var vBtn = mk("button", "vn-tb-btn", label("replayVoice", "Voice"), { type: "button" });
-          vBtn.addEventListener("click", function () { playVoiceList(entry.voices, entry.voiceVolume); });
-          actions.appendChild(vBtn);
-        }
-        var jBtn = mk("button", "vn-tb-btn", label("jumpHere", "Jump"), { type: "button" });
-        jBtn.addEventListener("click", function () { closeModal(); renderEntry(idx); });
-        actions.appendChild(jBtn);
-        var backlogSpeaker = NARR_SPEAKERS[String(entry.speaker || "").trim().toLowerCase()]
-          ? label("narration", "Narration")
-          : entry.speaker;
-        head.append(mk("strong", "", backlogSpeaker), actions);
-        card.append(head, mk("p", "vn-backlog-item__text", entry.text || ""));
-        dom.modalBody.appendChild(card);
-      })(i);
-    }
-    dom.modalBody.scrollTop = dom.modalBody.scrollHeight;
-  }
-
-  function openSaveLoad(mode) {
-    openModal(mode, label(mode === "save" ? "saveTitle" : "loadTitle", mode));
-    var saves = readStorage(SAVES_KEY, {});
-    (mode === "load" ? ["auto"].concat(SLOT_IDS) : SLOT_IDS).forEach(function (k) {
-      var rec = saves[k], row = mk("article", "vn-slot-item"), head = mk("div", "vn-slot-item__head");
-      var slotTitle = k === "auto" ? label("autosaveSlot", "Autosave") : formatLabel("manualSlot", "Slot {slot}", { slot: k });
-      var btn = mk("button", "vn-tb-btn", label(mode === "save" ? "save" : "load", mode), { type: "button", disabled: mode === "load" && !rec });
-      btn.addEventListener("click", function () {
-        if (mode === "save") { saveSlot(k); openSaveLoad("save"); }
-        else if (rec) { closeModal(); startPlayback(Math.min(data.entries.length - 1, Math.max(0, Number(rec.index) || 0))); }
-      });
-      head.append(mk("strong", "", slotTitle), btn);
-      var summary = rec ? "#" + (Number(rec.index) + 1) + " · " + (rec.speaker ? rec.speaker + ": " : "") + rec.excerpt : label("emptySlot", "Empty");
-      row.append(head, mk("p", "vn-backlog-item__text", summary));
-      dom.modalBody.appendChild(row);
-    });
-  }
-
-  function openSettings() {
-    openModal("settings", label("settingsTitle", "Settings"));
-    [["typeSpeed", "Text speed", 10, 100, 2], ["autoDelay", "Auto delay (s)", 0.4, 5, 0.2],
-      ["bgmVolume", "BGM", 0, 1, 0.05], ["ambientVolume", "Ambient", 0, 1, 0.05], ["voiceVolume", "Voice", 0, 1, 0.05],
-    ].forEach(function (item) {
-      var key = item[0], row = mk("label", "vn-setting-row");
-      var input = mk("input", "", undefined, { type: "range", min: String(item[2]), max: String(item[3]), step: String(item[4]), value: String(settings[key]) });
-      input.addEventListener("input", function () {
-        settings[key] = Number(input.value);
-        bgmAudio.volume = settings.bgmVolume;
-        state.ambientAudio.forEach(function (a) { a.audio.volume = settings.ambientVolume; });
-        writeStorage(SETTINGS_KEY, settings);
-      });
-      row.append(mk("span", "", label(key, item[1])), input);
-      dom.modalBody.appendChild(row);
-    });
-    var tRow = mk("label", "vn-setting-row"), check = mk("input", "", undefined, { type: "checkbox", checked: Boolean(settings.autoVoice) });
-    check.addEventListener("change", function () { settings.autoVoice = check.checked; writeStorage(SETTINGS_KEY, settings); });
-    tRow.append(mk("span", "", label("autoPlayVoice", "Auto-play voice")), check);
-    dom.modalBody.appendChild(tRow);
-  }
+  var modals = window.__SHINSEKAI_VN_MODALS__({
+    data: data,
+    dom: dom,
+    state: state,
+    settings: settings,
+    mk: mk,
+    label: label,
+    formatLabel: formatLabel,
+    readStorage: readStorage,
+    writeStorage: writeStorage,
+    SAVES_KEY: SAVES_KEY,
+    SETTINGS_KEY: SETTINGS_KEY,
+    SLOT_IDS: SLOT_IDS,
+    NARR_SPEAKERS: NARR_SPEAKERS,
+    setAuto: setAuto,
+    setSkip: setSkip,
+    scheduleAutoIfReady: scheduleAutoIfReady,
+    playVoiceList: playVoiceList,
+    renderEntry: renderEntry,
+    saveSlot: saveSlot,
+    startPlayback: startPlayback,
+    applyAudioVolumes: function () {
+      bgmAudio.volume = settings.bgmVolume;
+      state.ambientAudio.forEach(function (a) { a.audio.volume = settings.ambientVolume; });
+    },
+  });
+  var closeModal = modals.closeModal;
+  var openBacklog = modals.openBacklog;
+  var openSaveLoad = modals.openSaveLoad;
+  var openSettings = modals.openSettings;
 
   function refreshTitleScreen() {
     var meta = data.meta || {};

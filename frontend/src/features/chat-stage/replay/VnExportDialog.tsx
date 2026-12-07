@@ -4,8 +4,14 @@ import { Download, FolderOpen } from "lucide-react";
 import { exportPlayableVn } from "../../../entities/chat/repository";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
-import type { ChatVnExportAnchor, ChatVnExportFormat, ChatVnExportResult } from "../../../shared/platform/types";
+import type {
+  ChatVnExportAnchor,
+  ChatVnExportFormat,
+  ChatVnExportResult,
+  ChatVnExportSpriteLayout,
+} from "../../../shared/platform/types";
 import { Button, Dialog, Switch, TextInput } from "../../../shared/ui";
+import { readChatStageRuntimeConfig } from "../runtimeConfig";
 import "./VnExportDialog.css";
 
 interface VnExportDialogProps {
@@ -20,6 +26,21 @@ interface VnExportDialogProps {
   rangeCount?: number;
   defaultTitle?: string;
   defaultUserDisplayName?: string;
+}
+
+function buildCurrentSpriteLayout(): ChatVnExportSpriteLayout | undefined {
+  const runtime = readChatStageRuntimeConfig();
+  const hasScales = Object.keys(runtime.spriteScales).length > 0;
+  const hasFramings = Object.keys(runtime.spriteFramings).length > 0;
+  const hasOffsetX = runtime.spriteOffsetX !== 0;
+  const hasOffsetY = runtime.spriteOffsetY !== 0;
+  if (!hasScales && !hasFramings && !hasOffsetX && !hasOffsetY) return undefined;
+  return {
+    ...(hasScales ? { spriteScales: runtime.spriteScales } : {}),
+    ...(hasFramings ? { spriteFramings: runtime.spriteFramings } : {}),
+    ...(hasOffsetX ? { spriteOffsetX: runtime.spriteOffsetX } : {}),
+    ...(hasOffsetY ? { spriteOffsetY: runtime.spriteOffsetY } : {}),
+  };
 }
 
 function formatBytes(bytes: number): string {
@@ -99,6 +120,7 @@ export function VnExportDialog({
     setError("");
     setResult(null);
     try {
+      const spriteLayout = buildCurrentSpriteLayout();
       const exported = await exportPlayableVn({
         ...(conversationId ? { conversationId } : {}),
         ...(expectedSessionId ? { expectedSessionId } : {}),
@@ -116,6 +138,7 @@ export function VnExportDialog({
         includeAmbient,
         userDisplayName: userDisplayName.trim(),
         openFolder,
+        ...(spriteLayout ? { spriteLayout } : {}),
       });
       setResult(exported);
     } catch (reason) {

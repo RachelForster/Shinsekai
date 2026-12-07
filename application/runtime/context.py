@@ -166,6 +166,7 @@ def emit_presentation_message(
     sprite: str | None,
     audio_path: str,
     *,
+    dialog_id: str = "",
     is_system_message: bool = False,
     effect: str = "",
     transition: str = "",
@@ -183,6 +184,7 @@ def emit_presentation_message(
     audio_path = audio_path or ""
     out = PresentationMessage(
         audio_path=audio_path,
+        dialog_id=str(dialog_id or ""),
         name=character_name,
         asset_id=sprite,
         text=speech,
