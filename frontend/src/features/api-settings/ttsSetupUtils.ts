@@ -194,7 +194,7 @@ export function cloudTtsRequiresApiKey(
 ): boolean {
   const slug = normalizeTtsProvider(provider);
   const spec = getTtsProviderSpec(slug);
-  if (!spec || spec.transportKind !== "managed_cloud") {
+  if (!spec || !spec.isManagedCloud) {
     return false;
   }
   if (spec.allowLoopbackWithoutApiKey) {

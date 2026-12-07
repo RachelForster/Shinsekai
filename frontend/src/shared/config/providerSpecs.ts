@@ -57,6 +57,12 @@ export interface TtsProviderSpec {
   id: string;
   transportKind: TtsTransportKind;
   workPathMode: TtsWorkPathMode;
+  isCloud: boolean;
+  isBackendCloud: boolean;
+  isManagedCloud: boolean;
+  usesSharedServer: boolean;
+  requiresWorkPath: boolean;
+  supportsWorkPath: boolean;
   labelKey: MessageKey;
   inSelectOptions: boolean;
   aliases: readonly string[];
@@ -147,12 +153,18 @@ export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.t
   id: item.id,
   inSelectOptions: item.inSelectOptions,
   inheritsLlmBaseUrl: item.inheritsLlmBaseUrl,
+  isBackendCloud: item.isBackendCloud,
+  isCloud: item.isCloud,
+  isManagedCloud: item.isManagedCloud,
   labelKey: toRequiredMessageKey(item.labelKey),
   llmKeyAliases: item.llmKeyAliases,
   llmProvider: item.llmProvider,
   pathDisabledReasonKey: toOptionalMessageKey(item.pathDisabledReasonKey),
+  requiresWorkPath: item.requiresWorkPath,
   serverCopyPrefix: toTtsServerCopyPrefix(item.serverCopyPrefix),
+  supportsWorkPath: item.supportsWorkPath,
   transportKind: item.transportKind as TtsTransportKind,
+  usesSharedServer: item.usesSharedServer,
   workPathMode: item.workPathMode as TtsWorkPathMode,
 }));
 
@@ -219,24 +231,21 @@ export function getTtsProviderSpec(provider: string | undefined | null): TtsProv
 }
 
 export function isCloudTtsSlug(slug: string): boolean {
-  const kind = TTS_BY_ID.get(slug)?.transportKind;
-  return kind === "managed_cloud" || kind === "legacy_cloud" || kind === "browser_cloud" || kind === "remote_server";
+  return TTS_BY_ID.get(slug)?.isCloud ?? false;
 }
 
 export function isManagedCloudTtsSlug(slug: string): boolean {
-  return TTS_BY_ID.get(slug)?.transportKind === "managed_cloud";
+  return TTS_BY_ID.get(slug)?.isManagedCloud ?? false;
 }
 
 export function isServerConfigTtsSlug(slug: string): boolean {
-  const kind = TTS_BY_ID.get(slug)?.transportKind;
-  return kind === "local_server" || kind === "optional_path_server" || kind === "remote_server";
+  return TTS_BY_ID.get(slug)?.usesSharedServer ?? false;
 }
 
 export function requiresTtsWorkPathSlug(slug: string): boolean {
-  return TTS_BY_ID.get(slug)?.workPathMode === "required";
+  return TTS_BY_ID.get(slug)?.requiresWorkPath ?? false;
 }
 
 export function supportsTtsWorkPathSlug(slug: string): boolean {
-  const mode = TTS_BY_ID.get(slug)?.workPathMode;
-  return mode === "required" || mode === "optional";
+  return TTS_BY_ID.get(slug)?.supportsWorkPath ?? false;
 }

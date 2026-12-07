@@ -38,7 +38,17 @@ def test_frontend_provider_specs_json_is_in_sync_with_python_specs() -> None:
     assert FRONTEND_SPECS_PATH.is_file()
     assert sync_provider_specs(check=True) is True
     disk_payload = json.loads(FRONTEND_SPECS_PATH.read_text(encoding="utf-8"))
-    assert disk_payload == build_frontend_provider_specs_payload()
+    payload = build_frontend_provider_specs_payload()
+    assert disk_payload == payload
+    spec_by_id = {spec.id: spec for spec in TTS_PROVIDER_SPECS}
+    for item in payload["tts"]:
+        spec = spec_by_id[item["id"]]
+        assert item["isCloud"] is spec.is_cloud
+        assert item["isBackendCloud"] is spec.is_backend_cloud
+        assert item["isManagedCloud"] is spec.is_managed_cloud
+        assert item["usesSharedServer"] is spec.uses_shared_server
+        assert item["requiresWorkPath"] is spec.requires_work_path
+        assert item["supportsWorkPath"] is spec.supports_work_path
 
 
 def test_sync_provider_specs_writes_and_detects_drift(tmp_path: Path) -> None:

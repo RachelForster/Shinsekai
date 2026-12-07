@@ -61,6 +61,14 @@ describe("shared provider specs", () => {
     expect(supportsTtsWorkPathSlug("qwen3-tts-gguf")).toBe(true);
     expect(supportsTtsWorkPathSlug("kaggle-gpt-sovits")).toBe(false);
     expect(supportsTtsWorkPathSlug("unknown-plugin")).toBe(false);
+
+    for (const spec of TTS_PROVIDER_SPECS) {
+      expect(isCloudTtsSlug(spec.id)).toBe(spec.isCloud);
+      expect(isManagedCloudTtsSlug(spec.id)).toBe(spec.isManagedCloud);
+      expect(isServerConfigTtsSlug(spec.id)).toBe(spec.usesSharedServer);
+      expect(requiresTtsWorkPathSlug(spec.id)).toBe(spec.requiresWorkPath);
+      expect(supportsTtsWorkPathSlug(spec.id)).toBe(spec.supportsWorkPath);
+    }
   });
 
   it("validates every i18n key referenced by generated provider specs", () => {
