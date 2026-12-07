@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 
 import { useI18n } from "../../shared/i18n";
+import { RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { PluginSlot } from "../../shared/plugin/PluginSlot";
 import {
@@ -25,11 +26,26 @@ interface ApiSettingsReadyViewProps {
 
 function ApiSettingsReadyView({ ctx, initialization }: ApiSettingsReadyViewProps) {
   const { t } = useI18n();
+  const [runtimeModeRevision, setRuntimeModeRevision] = useState(0);
+
+  useEffect(() => {
+    const syncRuntimeMode = () => setRuntimeModeRevision((value) => value + 1);
+    window.addEventListener(RUNTIME_MODE_CHANGE_EVENT, syncRuntimeMode);
+    window.addEventListener("storage", syncRuntimeMode);
+    return () => {
+      window.removeEventListener(RUNTIME_MODE_CHANGE_EVENT, syncRuntimeMode);
+      window.removeEventListener("storage", syncRuntimeMode);
+    };
+  }, []);
+
   const pluginSections = usePluginPageSectionDescriptors<ApiSettingsPageContext>(
     { page: "api" },
     { context: { page: "api" }, defaultSlot: "body", orderBase: 1000 },
   );
-  const allSections = useMemo(() => [...API_SETTINGS_SECTIONS, ...pluginSections], [pluginSections]);
+  const allSections = useMemo(() => {
+    void runtimeModeRevision;
+    return [...API_SETTINGS_SECTIONS, ...pluginSections];
+  }, [pluginSections, runtimeModeRevision]);
   const navItems = useVisibleSectionNavItems(allSections, ctx);
 
   return (

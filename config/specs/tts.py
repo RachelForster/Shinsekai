@@ -50,7 +50,12 @@ class TtsProviderSpec:
 
     @property
     def is_cloud(self) -> bool:
-        return self.transport_kind in {"managed_cloud", "legacy_cloud", "browser_cloud"}
+        return self.transport_kind in {
+            "managed_cloud",
+            "legacy_cloud",
+            "browser_cloud",
+            "remote_server",
+        }
 
     @property
     def is_backend_cloud(self) -> bool:

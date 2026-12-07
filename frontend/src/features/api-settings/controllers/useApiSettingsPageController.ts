@@ -9,6 +9,7 @@ import { useAppState } from "../../../shared/app-state/AppState";
 import { showChatSurface } from "../../../shared/desktop/chatWindow";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
 import { useToast } from "../../../shared/ui";
 import { useChatInitialization } from "../../chat-startup/useChatInitialization";
 import { useChatLaunchGuard } from "../../chat-startup/useChatLaunchGuard";
@@ -199,7 +200,13 @@ export function useApiSettingsPageController() {
 
   const handleSave = useCallback(() => {
     if (!draft || !systemDraft) return;
-    const result = validateAndBuildApiSettingsPayload({ apiSchema, draft, systemDraft, t });
+    const result = validateAndBuildApiSettingsPayload({
+      apiSchema,
+      desktopOnlyHidden: isDesktopOnlyFeaturesHidden(),
+      draft,
+      systemDraft,
+      t,
+    });
     setErrors(result.errors);
     if (!result.payload) {
       if (result.errorMessage) {

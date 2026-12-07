@@ -1,3 +1,5 @@
+// @ts-ignore -- Vitest runs in Node/jsdom; Node types may not be visible to app tsconfig.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { API_SETTINGS_SECTIONS } from "../../../features/api-settings/apiSections";
@@ -65,5 +67,27 @@ describe("desktop-only section visibility on mobile embedded Python", () => {
     } as SystemSettingsPageContext).map((s) => s.id);
     expect(sysIds).toContain("system-mirrors");
     expect(sysIds).toContain("system-network-proxy");
+  });
+
+  it("keeps #api-tts unhidden in mobile-shell-adapt.css standalone rule while hiding desktop-only panels", () => {
+    const mobileShellCss = readFileSync("src/app/shell/mobile-shell-adapt.css", "utf8");
+    const standaloneRule = mobileShellCss.match(/\.app-shell\[data-standalone="true"\]\s*:is\(([\s\S]*?)\)/)?.[1];
+    expect(standaloneRule).toBeTruthy();
+    expect(standaloneRule).not.toContain("#api-tts");
+    for (const selector of [
+      "#api-vision",
+      "#api-perception",
+      "#api-memory",
+      "#api-knowledge",
+      "#api-t2i",
+      "#api-asr",
+      "#character-voice",
+      "#character-memory",
+      "#background-knowledge",
+      "#system-network-proxy",
+      "#system-mirrors",
+    ]) {
+      expect(standaloneRule).toContain(selector);
+    }
   });
 });

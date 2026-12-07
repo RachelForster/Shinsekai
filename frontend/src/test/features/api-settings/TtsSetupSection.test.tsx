@@ -79,7 +79,17 @@ describe("TtsSetupSection", () => {
 
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     expect(screen.queryByRole("radio", { name: /本地 \/ 自建服务/ })).not.toBeInTheDocument();
+    expect(screen.getByText("支持免部署云端语音接口，无需本地显卡或电脑本地语音服务。")).toBeInTheDocument();
+    expect(screen.queryByText(/以及电脑本地部署服务/)).not.toBeInTheDocument();
     expect(screen.getByText(/自动复用已配置的「硅基流动」API Key/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
+    const optionTexts = screen.getAllByRole("option").map((node) => node.textContent ?? "");
+    expect(optionTexts.some((text) => text.includes("SiliconFlow") || text.includes("硅基流动"))).toBe(true);
+    expect(
+      optionTexts.some((text) => /Genie|GPT[- ]?SoVITS|Kaggle|Index|Fish Audio.*(GGUF|Local)|Qwen3/i.test(text)),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
 
     // Primary voice/model visible right away; base_url stays inside collapsed advanced section.
     expect(screen.getByLabelText("默认音色")).toBeInTheDocument();
@@ -349,5 +359,61 @@ describe("TtsSetupSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     expect(onAdapterExtraChange).toHaveBeenCalledWith("character_reference_ids", "Nanami=local-ref-1");
+  });
+
+  it("exposes cosyvoice and kaggle-gpt-sovits under mobile cloud mode with Kaggle URL and no local path", () => {
+    const kaggleExtraSchema = {
+      remote_ref_audio_path: {
+        default: "/kaggle/working/ref.wav",
+        label: "Kaggle Reference Audio Path",
+        labelKey: "ops.api.tts.kaggle.extra.remoteRefAudioPath",
+        type: "str" as const,
+      },
+    };
+    const baseCatalog = sampleConfig.adapter_catalog!;
+    const mobileCatalog = {
+      ...baseCatalog,
+      tts: [
+        ...baseCatalog.tts.filter((option) => option.value !== "kaggle-gpt-sovits"),
+        { label: "Kaggle GPT-SoVITS", schema: kaggleExtraSchema, value: "kaggle-gpt-sovits" },
+      ],
+    };
+    const draft = makeDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "https://kaggle.example",
+      tts_provider: "kaggle-gpt-sovits",
+    });
+
+    render(
+      <I18nProvider language="zh_CN">
+        <TtsSetupSection
+          catalog={mobileCatalog}
+          desktopOnlyHidden={true}
+          disabled={false}
+          draft={draft}
+          errors={{}}
+          extraSchema={kaggleExtraSchema}
+          extraValues={{}}
+          onAdapterExtraChange={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("radio", { name: /云端 API/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("radio", { name: /本地 \/ 自建服务/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
+    const optionTexts = screen.getAllByRole("option").map((node) => node.textContent ?? "");
+    expect(optionTexts).toContain("CosyVoice (兼容旧版)");
+    expect(optionTexts).toContain("Kaggle GPT-SoVITS (远程服务)");
+    expect(optionTexts).not.toContain("GPT-SoVITS");
+    expect(optionTexts).not.toContain("Genie TTS");
+    fireEvent.click(screen.getByRole("combobox", { name: "TTS 服务商" }));
+
+    expect(screen.getByText("Kaggle 模式通过远端 Notebook 暴露的地址提供语音，无需填写本机目录。")).toBeInTheDocument();
+    expect(screen.getByLabelText("Kaggle Notebook 服务 URL")).toHaveValue("https://kaggle.example");
+    expect(screen.getByLabelText("远端服务器参考音频路径（可选）")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Kaggle GPT-SoVITS 本地路径")).not.toBeInTheDocument();
   });
 });
