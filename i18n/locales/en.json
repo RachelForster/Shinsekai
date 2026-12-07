@@ -405,7 +405,9 @@
       "imported": "Imported {count} background group(s)!",
       "import_failed": "Failed to import background: {error}",
       "yaml_empty": "Background YAML configuration file is empty or malformed.",
-      "yaml_invalid": "Background YAML configuration format is invalid."
+      "yaml_invalid": "Background YAML configuration format is invalid.",
+      "prefix_dir_exists": "Target background asset directory \"{path}\" already exists and is not empty; cannot rename directory to \"{prefix}\"",
+      "prefix_dir_rename_failed": "Failed to rename background asset directory \"{old_path}\" to \"{new_path}\": {error}"
     },
     "effect": {
       "yaml_empty": "Effect YAML configuration file is empty or malformed."

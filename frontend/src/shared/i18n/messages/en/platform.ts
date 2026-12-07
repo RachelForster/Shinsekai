@@ -1,6 +1,12 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformEnMessages: Record<PlatformMessageKey, string> = {
+  "error.bg_export_asset_invalid": 'Background "{name}" asset #{index} has an invalid path: {path}',
+  "error.bg_export_asset_out_of_bounds": 'Background "{name}" asset #{index} path is outside allowed roots: {path}',
+  "error.bg_export_bgm_missing": 'Background "{name}" BGM #{index} source file is missing: {path}',
+  "error.bg_export_copy_failed": 'Failed to copy asset #{index} while exporting background "{name}": {path}',
+  "error.bg_export_image_missing": 'Background "{name}" image #{index} source file is missing: {path}',
+  "error.bg_export_invalid_prefix": 'Background "{name}" has an invalid resource directory prefix: {prefix}',
   "error.character_name_required": "Character name is required.",
   "error.chat_already_running": "Chat process is already running.",
   "error.chat_closing": "Chat session is closing. Please try again in a moment.",
@@ -213,6 +219,8 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.preview.tools.removingBg": "Batch removing sprite backgrounds.",
   "plat.preview.tools.rmbgDone": "Processed: 3, failed: 0, output directory: {dir}",
   "plat.standalone.attachmentFallback": "attachment",
+  "plat.standalone.bgImportSelectorOnly": "Please use the file picker to import a local .bg background package.",
+  "plat.standalone.bgPackageFileMissing": "Background package file not found: {path}",
   "plat.standalone.branchLabel": "Branch {index}",
   "plat.standalone.charBriefFallback": "Custom persona for {name}.",
   "plat.standalone.charImportSelectorOnly": "Import a local .char or .zip character package using the file picker.",

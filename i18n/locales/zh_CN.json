@@ -405,7 +405,9 @@
       "imported": "成功导入 {count} 个背景组！",
       "import_failed": "背景导入失败: {error}",
       "yaml_empty": "背景配置 YAML 文件为空或格式错误。",
-      "yaml_invalid": "背景配置 YAML 格式错误。"
+      "yaml_invalid": "背景配置 YAML 格式错误。",
+      "prefix_dir_exists": "背景资源目标目录「{path}」已存在且非空，无法将目录名改为「{prefix}」",
+      "prefix_dir_rename_failed": "重命名背景资源目录「{old_path}」到「{new_path}」失败：{error}"
     },
     "effect": {
       "yaml_empty": "特效配置 YAML 文件为空或格式错误。"

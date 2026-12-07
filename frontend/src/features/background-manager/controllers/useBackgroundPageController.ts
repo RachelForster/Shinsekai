@@ -37,6 +37,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
   const deletedBackgroundKeysRef = useRef<Set<string>>(new Set());
   const cancelAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
   const discardAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
+  const flushAutoSaveRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const previousSelectedNameRef = useRef("");
   const activeBackgroundKeyRef = useRef("");
 
@@ -123,6 +124,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
       data,
       deletedBackgroundKeysRef,
       discardAutoSaveRef,
+      flushAutoSaveRef,
       isCreatingRef,
       queryClient,
       setDraft,
@@ -213,6 +215,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     spritePrefixDirty,
     spritePrefixError,
   });
+  flushAutoSaveRef.current = autoSave.flush;
 
   const saveDraft = useCallback(() => {
     const input = buildBackgroundCreateInput();
@@ -285,7 +288,13 @@ export function useBackgroundPageController(): BackgroundPageContext {
     setSelectedName(targetName);
   }, [data]);
 
+  const exportDisabled =
+    busyCount > 0 || identitySavingField !== null || identityMutation.isPending || saveMutation.isPending;
+
   const exportCurrentBackground = useCallback(() => {
+    if (exportDisabled) {
+      return;
+    }
     if (!currentBackgroundName) {
       showToast({
         kind: "error",
@@ -295,7 +304,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
       return;
     }
     exportMutation.mutate(currentBackgroundName);
-  }, [currentBackgroundName, exportMutation, showToast, t]);
+  }, [currentBackgroundName, exportDisabled, exportMutation, showToast, t]);
 
   const requestDeleteBackground = useCallback(() => {
     if (!currentBackgroundName) {
@@ -336,6 +345,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     data,
     draftMatchesSelection,
     exportCurrentBackground,
+    exportDisabled,
     exportPending: exportMutation.isPending,
     identitySavingField,
     importBackgrounds: (paths: string[]) => importMutation.mutate(paths),

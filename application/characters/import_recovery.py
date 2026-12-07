@@ -28,6 +28,10 @@ def recover_prefix_relocations(state) -> int:
             def _lookup_prefix(char_id: str) -> str | None:
                 found = stores.characters.get(char_id)
                 return getattr(found, "sprite_prefix", None) if found is not None else None
+
+            def _lookup_bg_prefix(bg_id: str) -> str | None:
+                found = stores.backgrounds.get(bg_id)
+                return getattr(found, "sprite_prefix", None) if found is not None else None
         else:
             state.config_manager.reload()
 
@@ -38,14 +42,24 @@ def recover_prefix_relocations(state) -> int:
                         return getattr(item, "sprite_prefix", None)
                 return None
 
+            def _lookup_bg_prefix(bg_id: str) -> str | None:
+                bgs = getattr(getattr(state.config_manager, "config", None), "background_list", None) or ()
+                for item in bgs:
+                    if getattr(item, "id", None) == bg_id:
+                        return getattr(item, "sprite_prefix", None)
+                return None
+
         return recover_pending_prefix_relocations(
             layout.state_dir,
             allowed_roots={
                 "sprite": layout.media_dir("sprite"),
                 "speech": layout.media_dir("speech"),
                 "models": layout.media_dir("models"),
+                "backgrounds": layout.media_dir("backgrounds"),
+                "bgm": layout.media_dir("bgm"),
             },
             get_character_prefix=_lookup_prefix,
+            get_background_prefix=_lookup_bg_prefix,
         )
 
 

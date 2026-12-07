@@ -59,6 +59,7 @@ import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
 import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
+import { createStandaloneBackgroundsPlatform } from "./standaloneBackgrounds";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
 import { createStandaloneTemplateTranslator } from "./ai/standaloneTemplateLocales";
 import { generateStandaloneChatTheme } from "./ai/chatThemeGenerator";
@@ -1766,92 +1767,16 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         };
       },
     },
-    backgrounds: {
-      ...baseBackgrounds,
-      async list() {
-        await ensureInitialized();
-        return clone(ctx.config.background_list);
-      },
-      async save(bg, origName) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.save(bg, origName);
-        await persistAppConfig();
-        return res;
-      },
-      async delete(name) {
-        await ensureInitialized();
-        await baseBackgrounds.delete(name);
-        await persistAppConfig();
-      },
-      async import(items) {
-        await ensureInitialized();
-        const imported = await baseBackgrounds.import(items);
-        await persistAppConfig();
-        return imported;
-      },
-      async autoLabelImages(name) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.autoLabelImages(name);
-        await persistAppConfig();
-        return res;
-      },
-      async uploadImages(input) {
-        await ensureInitialized();
-        const bg = ctx.config.background_list.find((b) => b.name === input.name);
-        const prefix = sanitizeVfsFileName(bg?.sprite_prefix || input.name || "background");
-        const existing = (bg?.sprites ?? []).map((s) => s.path);
-        const relocated = await relocatePathsList(input.paths, `vfs://backgrounds/${prefix}/images`, existing);
-        const res = await baseBackgrounds.uploadImages({ ...input, paths: relocated });
-        await persistAppConfig();
-        return res;
-      },
-      async uploadBgm(input) {
-        await ensureInitialized();
-        const bg = ctx.config.background_list.find((b) => b.name === input.name);
-        const prefix = sanitizeVfsFileName(bg?.sprite_prefix || input.name || "background");
-        const existing = bg?.bgm_list ?? [];
-        const relocated = await relocatePathsList(input.paths, `vfs://backgrounds/${prefix}/bgm`, existing);
-        const res = await baseBackgrounds.uploadBgm({ ...input, paths: relocated });
-        await persistAppConfig();
-        return res;
-      },
-      async deleteImage(name, idx) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.deleteImage(name, idx);
-        await persistAppConfig();
-        return res;
-      },
-      async deleteAllImages(name) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.deleteAllImages(name);
-        await persistAppConfig();
-        return res;
-      },
-      async deleteBgm(name, idx) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.deleteBgm(name, idx);
-        await persistAppConfig();
-        return res;
-      },
-      async deleteAllBgm(name) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.deleteAllBgm(name);
-        await persistAppConfig();
-        return res;
-      },
-      async saveImageTags(input) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.saveImageTags(input);
-        await persistAppConfig();
-        return res;
-      },
-      async saveBgmTags(input) {
-        await ensureInitialized();
-        const res = await baseBackgrounds.saveBgmTags(input);
-        await persistAppConfig();
-        return res;
-      },
-    },
+    backgrounds: createStandaloneBackgroundsPlatform({
+      baseBackgrounds,
+      clone,
+      ensureInitialized,
+      getBackgrounds: () => ctx.config.background_list,
+      persistAppConfig,
+      relocatePathsList,
+      sanitizeVfsFileName,
+      tr,
+    }),
     templates: {
       ...baseTemplates,
       async listDialogFormats() {

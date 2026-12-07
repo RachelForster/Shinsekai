@@ -405,7 +405,9 @@
       "imported": "{count} 件の背景グループをインポートしました！",
       "import_failed": "背景のインポートに失敗しました: {error}",
       "yaml_empty": "背景 YAML 設定ファイルが空か形式が不正です。",
-      "yaml_invalid": "背景 YAML 設定の形式が不正です。"
+      "yaml_invalid": "背景 YAML 設定の形式が不正です。",
+      "prefix_dir_exists": "背景リソースの移動先ディレクトリ「{path}」がすでに存在し空ではないため、「{prefix}」に変更できません",
+      "prefix_dir_rename_failed": "背景リソースディレクトリ「{old_path}」から「{new_path}」へのリネームに失敗しました: {error}"
     },
     "effect": {
       "yaml_empty": "エフェクト YAML 設定ファイルが空か形式が不正です。"

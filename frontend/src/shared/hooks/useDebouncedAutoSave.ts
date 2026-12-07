@@ -213,14 +213,15 @@ export function useDebouncedAutoSave<TPayload>({
     [resolveSnapshotPayload],
   );
 
-  const flush = useCallback(() => {
+  const flush = useCallback((): Promise<void> => {
     clearTimer();
     const pending = pendingRef.current;
     if (!pending || cancelledKeysRef.current.has(pending.resetKey)) {
       pendingRef.current = null;
-      return;
+      const inFlight = inFlightByKeyRef.current.get(activeResetKeyRef.current);
+      return inFlight ? inFlight.catch(() => undefined) : Promise.resolve();
     }
-    void executePending(pending);
+    return executePending(pending).catch(() => undefined);
   }, [clearTimer, executePending]);
 
   const discardPending = useCallback(
