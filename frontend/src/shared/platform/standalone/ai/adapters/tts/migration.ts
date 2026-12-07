@@ -1,6 +1,5 @@
-import { isMobileAllowedTtsSlug, TTS_PROVIDER_ALIASES } from "../../../../../config/providerSpecs";
+import { TTS_PROVIDER_ALIASES } from "../../../../../config/providerSpecs";
 import type { ApiConfig } from "../../../../slices/configTypes";
-import type { RuntimeTarget } from "../../../../runtimeTarget";
 
 function migrateExtraFields(raw: Record<string, unknown>): Record<string, unknown> {
   const next = { ...raw };
@@ -65,11 +64,10 @@ export function resolveStandaloneTtsProviderSlug(
   return TTS_PROVIDER_ALIASES[clean] ?? clean;
 }
 
-export function migrateStandaloneTtsConfig(apiConfig: ApiConfig, target?: RuntimeTarget): ApiConfig {
+export function migrateStandaloneTtsConfig(apiConfig: ApiConfig): ApiConfig {
   const rawExtras = apiConfig.tts_extra_configs ?? {};
   const extras: Record<string, Record<string, unknown>> = { ...rawExtras };
   const targetSlug = resolveStandaloneTtsProviderSlug(apiConfig.tts_provider, rawExtras);
-  const effectiveTargetSlug = target === "mobile" && !isMobileAllowedTtsSlug(targetSlug) ? "none" : targetSlug;
 
   if (rawExtras["openai-speech"]) {
     const openSpeechSlug = resolveStandaloneTtsProviderSlug("openai-speech", rawExtras);
@@ -78,13 +76,16 @@ export function migrateStandaloneTtsConfig(apiConfig: ApiConfig, target?: Runtim
   if (rawExtras["fish-audio-s2-pro"]) {
     extras["fish-audio-cloud"] = mergeMigratedLegacyBucket(rawExtras["fish-audio-s2-pro"], extras["fish-audio-cloud"]);
   }
-  if (effectiveTargetSlug !== "none" && extras[effectiveTargetSlug]) {
-    extras[effectiveTargetSlug] = migrateExtraFields(extras[effectiveTargetSlug]);
+  if (extras[targetSlug]) {
+    extras[targetSlug] = migrateExtraFields(extras[targetSlug]);
   }
 
+  if (targetSlug === apiConfig.tts_provider && extras === rawExtras) {
+    return apiConfig;
+  }
   return {
     ...apiConfig,
-    tts_provider: effectiveTargetSlug,
+    tts_provider: targetSlug,
     tts_extra_configs: extras,
   };
 }

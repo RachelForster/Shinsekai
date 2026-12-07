@@ -24,11 +24,7 @@ from config.specs.sync import (
     build_frontend_provider_specs_payload,
     sync_provider_specs,
 )
-from config.tts_cloud_defaults import (
-    MOBILE_ALLOWED_TTS_PROVIDERS,
-    cloud_tts_requires_api_key,
-    is_mobile_allowed_tts_provider,
-)
+from config.tts_cloud_defaults import cloud_tts_requires_api_key
 from config.tts_provider_config import (
     normalize_tts_provider,
     requires_tts_work_path,
@@ -112,6 +108,10 @@ def test_capability_helpers_reflect_provider_specs() -> None:
     assert get_tts_provider_spec("openai") is not None
 
     assert uses_shared_tts_server_config("kaggle-gpt-sovits") is True
+    kaggle_spec = get_tts_provider_spec("kaggle-gpt-sovits")
+    cosyvoice_spec = get_tts_provider_spec("cosyvoice")
+    assert kaggle_spec is not None and kaggle_spec.is_cloud is True
+    assert cosyvoice_spec is not None and cosyvoice_spec.is_cloud is True
     assert supports_tts_work_path("kaggle-gpt-sovits") is False
     assert supports_tts_work_path("gpt-sovits") is True
     assert supports_tts_work_path("qwen3-tts-gguf") is True
@@ -130,22 +130,3 @@ def test_capability_helpers_reflect_provider_specs() -> None:
     assert cloud_tts_requires_api_key(remote_openai, "openai-tts") is True
     assert cloud_tts_requires_api_key(remote_openai, "cosyvoice") is False
     assert cloud_tts_requires_api_key(remote_openai, "siliconflow-tts") is True
-
-    assert MOBILE_ALLOWED_TTS_PROVIDERS == frozenset(
-        {
-            "none",
-            "siliconflow-tts",
-            "openai-tts",
-            "qwen-tts",
-            "minimax-tts",
-            "fish-audio-cloud",
-            "elevenlabs-tts",
-        }
-    )
-    assert is_mobile_allowed_tts_provider("") is True
-    assert is_mobile_allowed_tts_provider("none") is True
-    assert is_mobile_allowed_tts_provider("siliconflow-tts") is True
-    assert is_mobile_allowed_tts_provider("cosyvoice") is False
-    assert is_mobile_allowed_tts_provider("kaggle-gpt-sovits") is False
-    assert is_mobile_allowed_tts_provider("browser-speech") is False
-    assert is_mobile_allowed_tts_provider("gpt-sovits-api") is False

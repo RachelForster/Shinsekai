@@ -21,7 +21,6 @@ from config.t2i_defaults import (
 from config.tts_cloud_defaults import (
     cloud_tts_requires_api_key,
     is_managed_cloud_tts_provider,
-    is_mobile_allowed_tts_provider,
     resolve_cloud_tts_api_key,
     resolve_cloud_tts_base_url,
 )
@@ -44,7 +43,6 @@ from config.vision_defaults import (
     vision_provider_requires_api_key,
 )
 from .i18n_helpers import bridge_error
-from sdk.desktop_only import is_mobile
 from sdk.exception.types import AppError
 from .llm_discovery import (  # noqa: F401
     LlmModelDiscoveryConnectionError,
@@ -134,8 +132,6 @@ def _app_config_response(
             llm_model = {}
             api_config["llm_model"] = llm_model
         tts_provider = normalize_tts_provider(str(api_config.get("tts_provider") or ""))
-        if is_mobile() and not is_mobile_allowed_tts_provider(tts_provider):
-            tts_provider = "none"
         api_config["tts_provider"] = tts_provider
         url_map = normalize_tts_provider_map(api_config.get("tts_server_urls"), kaggle_allowed=True)
         path_map = normalize_tts_provider_map(api_config.get("tts_work_paths"), kaggle_allowed=False)
@@ -247,15 +243,6 @@ def _validate_t2i_config(config: Any, _state: BridgeState | None) -> None:
 
 def _validate_tts_config(config: Any, state: BridgeState | None) -> None:
     tts_provider = normalize_tts_provider(config.tts_provider)
-    if is_mobile() and not is_mobile_allowed_tts_provider(tts_provider):
-        raise AppError(
-            "tts_mobile_provider_unavailable",
-            fallback_message=(
-                "This TTS provider is not supported on mobile. "
-                "Choose a supported Cloud API provider or Disabled."
-            ),
-            http_status=400,
-        )
     if is_managed_cloud_tts_provider(tts_provider):
         tts_api_key = resolve_cloud_tts_api_key(config, tts_provider)
         tts_base_url = resolve_cloud_tts_base_url(config, tts_provider)

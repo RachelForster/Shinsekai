@@ -22,12 +22,10 @@ import { migrateStandaloneTtsConfig } from "./adapters/tts/migration";
 import { getLlmProviderPreset } from "./adapters/llm/presets";
 import { parseStandaloneDialogOutput } from "./dialogOutputParser";
 import { buildStandaloneDialogSystemPrompt } from "./dialogPromptBuilder";
-import type { RuntimeTarget } from "../../runtimeTarget";
 import type { StandaloneHttpClient } from "./httpClient";
 import { resolveCharacterVoiceLanguage } from "./voiceLanguage";
 
 export interface ChatTurnDriverContext {
-  runtimeTarget?: RuntimeTarget;
   getApiConfig: () => ApiConfig;
   getCharacters: () => Character[];
   getBackgrounds?: () => Background[];
@@ -412,9 +410,9 @@ export class StandaloneChatTurnDriver {
     signal: AbortSignal,
     configuredVoiceLanguage?: string,
   ): Promise<string | null> {
-    const normalizedApiConfig = migrateStandaloneTtsConfig(apiConfig, this.ctx.runtimeTarget);
+    const normalizedApiConfig = migrateStandaloneTtsConfig(apiConfig);
     const ttsProvider = (normalizedApiConfig.tts_provider || "none").trim();
-    const adapter = resolveTtsAdapter(ttsProvider, normalizedApiConfig.tts_extra_configs, this.ctx.runtimeTarget);
+    const adapter = resolveTtsAdapter(ttsProvider, normalizedApiConfig.tts_extra_configs);
     if (!adapter || !speech.trim()) {
       return null;
     }

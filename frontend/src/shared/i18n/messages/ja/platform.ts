@@ -50,8 +50,6 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.tts_init_unavailable": "音声合成サービスの初期化に失敗したため、テキスト会話のみを継続します。",
   "error.tts_invalid_audio_url": "{provider} から安全でない、または無効な音声ダウンロード URL が返されました。",
   "error.tts_invalid_response": "{provider} 音声合成から無効なレスポンスが返されました。",
-  "error.tts_mobile_provider_unavailable":
-    "この TTS プロバイダーはモバイル環境では利用できません。対応する「クラウド API」または「オフ」を選択してください。",
   "error.tts_network_error":
     "{provider} 音声合成のネットワーク接続に失敗しました。通信環境やプロキシを確認してください。",
   "error.tts_rate_limited":

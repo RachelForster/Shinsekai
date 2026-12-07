@@ -4,7 +4,6 @@ import {
   TTS_PROVIDER_SPECS,
   isCloudTtsSlug,
   isManagedCloudTtsSlug,
-  isMobileAllowedTtsSlug,
   isServerConfigTtsSlug,
 } from "../../shared/config/providerSpecs";
 import type { FormOption } from "../../shared/form-schema";
@@ -40,7 +39,8 @@ export const CLOUD_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter(
   (spec) =>
     spec.transportKind === "managed_cloud" ||
     spec.transportKind === "legacy_cloud" ||
-    spec.transportKind === "browser_cloud",
+    spec.transportKind === "browser_cloud" ||
+    spec.transportKind === "remote_server",
 ).map((spec) => spec.id);
 
 export const CLOUD_TTS_LLM_PROVIDER_MAP: Record<string, string> = Object.fromEntries(
@@ -70,7 +70,8 @@ export const SERVER_CONFIG_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS
 ).map((spec) => spec.id);
 
 export const LOCAL_TTS_PROVIDERS: readonly string[] = [
-  ...SERVER_CONFIG_TTS_PROVIDERS,
+  ...LOCAL_SERVER_TTS_PROVIDERS,
+  ...OPTIONAL_PATH_TTS_PROVIDERS,
   ...TTS_PROVIDER_SPECS.filter((spec) => spec.transportKind === "local_legacy").map((spec) => spec.id),
 ];
 
@@ -86,10 +87,6 @@ export function isManagedCloudTtsProviderSlug(provider: string | undefined | nul
     .trim()
     .toLowerCase();
   return isManagedCloudTtsSlug(clean);
-}
-
-export function isMobileAllowedTtsProviderSlug(provider: string | undefined | null): boolean {
-  return isMobileAllowedTtsSlug(provider);
 }
 
 export function isServerConfigTtsProviderSlug(provider: string | undefined | null): boolean {

@@ -276,9 +276,9 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.modeOff": "オフ",
   "api.tts.modeOffHint": "音声を生成せず、テキストのみで会話を表示します。",
   "api.tts.modeCloud": "クラウド API",
-  "api.tts.modeCloudHint": "SiliconFlow・OpenAI・Qwen・MiniMax・Fish Audio・ElevenLabs をすぐ利用できます。",
+  "api.tts.modeCloudHint": "SiliconFlow・OpenAI・Qwen・MiniMax・Fish Audio・ElevenLabs や Kaggle を利用できます。",
   "api.tts.modeLocal": "ローカル / セルフホスト",
-  "api.tts.modeLocalHint": "PC 上の GPT-SoVITS・Genie TTS・Fish Audio・Qwen3-TTS や Kaggle に接続します。",
+  "api.tts.modeLocalHint": "PC 上の GPT-SoVITS・Genie TTS・Fish Audio・Qwen3-TTS に接続します。",
   "api.tts.localUnavailableOnMobile":
     "モバイル／スタンドアロン環境ではローカル TTS を実行できません。「クラウド API」または「オフ」を選択してください。",
   "api.tts.cloud.reusingLlmKey": "専用キーが未入力のため、設定済みの「{provider}」LLM API キーを再利用します。",

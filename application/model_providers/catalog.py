@@ -11,8 +11,6 @@ from ai.llm.claude_url import (
 from application.runtime.state import _jsonify
 from config.llm_defaults import LLM_BASE_URLS
 from config.specs import T2I_PROVIDER_SPECS, TTS_PROVIDER_SPECS
-from config.tts_cloud_defaults import is_mobile_allowed_tts_provider
-from sdk.desktop_only import is_mobile
 
 _TTS_LABEL_PREFS: tuple[tuple[str, str], ...] = tuple(
     (spec.id, spec.catalog_label)
@@ -116,12 +114,6 @@ def adapter_catalog() -> dict[str, list[dict[str, Any]]]:
             )
 
     tts_entries = get_tts_adapter_registry().entries()
-    if is_mobile():
-        tts_entries = tuple(
-            entry
-            for entry in tts_entries
-            if is_mobile_allowed_tts_provider(entry.key)
-        )
     tts: list[dict[str, Any]] = [_adapter_option("none", "不使用")]
     tts_by_lower = {entry.key.lower(): entry for entry in tts_entries}
     seen_tts: set[str] = set()

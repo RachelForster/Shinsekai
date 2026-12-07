@@ -39,8 +39,6 @@ export const platformZhCNMessages = {
   "error.tts_init_unavailable": "语音合成服务初始化失败，已自动降级为纯文本对话。",
   "error.tts_invalid_audio_url": "{provider} 返回了无效或不安全的音频下载地址。",
   "error.tts_invalid_response": "{provider} 语音合成返回了无效响应。",
-  "error.tts_mobile_provider_unavailable":
-    "当前移动端不支持该 TTS 服务商，请切换为受支持的「云端 API」或「关闭语音」。",
   "error.tts_network_error": "{provider} 语音合成网络请求失败，请检查网络或代理设置。",
   "error.tts_rate_limited": "{provider} 语音合成请求过于频繁或额度不足，请稍后重试。",
   "error.tts_request_failed": "{provider} 语音合成请求失败（HTTP {status}）。",

@@ -2,7 +2,6 @@ import {
   CLOUD_TTS_LLM_PROVIDER_MAP,
   isCloudTtsProviderSlug,
   isManagedCloudTtsProviderSlug,
-  isMobileAllowedTtsProviderSlug,
   isServerConfigTtsProviderSlug,
   ttsProviderOptions,
   withCurrentOption,
@@ -95,17 +94,6 @@ export function isCloudTtsProvider(provider: string): boolean {
 
 export function isManagedCloudTtsProvider(provider: string): boolean {
   return isManagedCloudTtsProviderSlug(normalizeTtsProvider(provider));
-}
-
-export function isAllowedTtsProviderOnRestrictedRuntime(
-  provider: string,
-  options: { allowBrowserSpeech?: boolean } = {},
-): boolean {
-  const normalized = normalizeTtsProvider(provider);
-  if (isMobileAllowedTtsProviderSlug(normalized)) {
-    return true;
-  }
-  return Boolean(options.allowBrowserSpeech && normalized === "browser-speech");
 }
 
 export function isLocalTtsProvider(provider: string): boolean {
@@ -247,35 +235,24 @@ export function ttsProviderSelectOptionsForMode(
   mode: Exclude<TtsSetupMode, "off">,
   currentValue: string,
   t: TranslateFn = defaultTtsTranslator,
-  options?: { allowBrowserSpeech?: boolean; restrictedRuntime?: boolean },
 ) {
   const wantCloud = mode === "cloud";
-  const allowOption = (value: string) =>
-    !options?.restrictedRuntime || isAllowedTtsProviderOnRestrictedRuntime(value, options);
   const baseOptions = catalog?.tts?.length
     ? catalog.tts
-        .filter(
-          (option) =>
-            option.value !== "none" && isCloudTtsProvider(option.value) === wantCloud && allowOption(option.value),
-        )
+        .filter((option) => option.value !== "none" && isCloudTtsProvider(option.value) === wantCloud)
         .map((option) => ({
           label: formatTtsProviderLabel(option.value, t, option.label || option.value),
           value: option.value,
         }))
     : ttsProviderOptions
-        .filter((option) => isCloudTtsProvider(option.value) === wantCloud && allowOption(option.value))
+        .filter((option) => isCloudTtsProvider(option.value) === wantCloud)
         .map((option) => ({
           label: resolveFormOptionLabel(option, t),
           value: option.value,
         }));
 
   const normalizedCurrent = String(currentValue || "").trim();
-  if (
-    normalizedCurrent &&
-    normalizedCurrent !== "none" &&
-    isCloudTtsProvider(normalizedCurrent) === wantCloud &&
-    allowOption(normalizedCurrent)
-  ) {
+  if (normalizedCurrent && normalizedCurrent !== "none" && isCloudTtsProvider(normalizedCurrent) === wantCloud) {
     return withCurrentOption(baseOptions, normalizedCurrent);
   }
   return baseOptions;
@@ -294,17 +271,13 @@ export function applyTtsSetupMode(
   mode: TtsSetupMode,
   installedTtsBundlePath = "",
   preferredLocalProvider = "",
-  options?: { allowBrowserSpeech?: boolean; restrictedRuntime?: boolean },
 ): ApiConfig {
   if (mode === "off") {
     return switchTtsProvider(config, "none", installedTtsBundlePath);
   }
   if (mode === "cloud") {
     const normalized = normalizeTtsProvider(config.tts_provider);
-    const allowed =
-      isCloudTtsProviderSlug(normalized) &&
-      (!options?.restrictedRuntime || isAllowedTtsProviderOnRestrictedRuntime(normalized, options));
-    const nextProvider = allowed ? normalized : DEFAULT_CLOUD_TTS_PROVIDER;
+    const nextProvider = isCloudTtsProviderSlug(normalized) ? normalized : DEFAULT_CLOUD_TTS_PROVIDER;
     return switchTtsProvider(config, nextProvider, installedTtsBundlePath);
   }
   const raw = String(config.tts_provider || "").trim();

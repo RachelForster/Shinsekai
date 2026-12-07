@@ -257,9 +257,9 @@ export const settingsZhCNMessages = {
   "api.tts.modeOff": "关闭语音",
   "api.tts.modeOffHint": "仅显示角色文字对话，不生成语音。",
   "api.tts.modeCloud": "云端 API",
-  "api.tts.modeCloudHint": "使用 SiliconFlow、OpenAI、通义千问、MiniMax 等云端接口，开箱即用。",
+  "api.tts.modeCloudHint": "使用 SiliconFlow、OpenAI、通义千问、MiniMax、Kaggle 远端等云端语音服务，开箱即用。",
   "api.tts.modeLocal": "本地 / 自建服务",
-  "api.tts.modeLocalHint": "连接电脑本机的 GPT-SoVITS、Genie TTS、Fish Audio 等或 Kaggle 远端服务。",
+  "api.tts.modeLocalHint": "连接电脑本机的 GPT-SoVITS、Genie TTS、Fish Audio、Qwen3-TTS 等本地服务。",
   "api.tts.localUnavailableOnMobile":
     "当前为移动端/独立预览环境，暂不支持运行电脑本地 TTS；请切换为「云端 API」或「关闭语音」。",
   "api.tts.cloud.reusingLlmKey": "未单独填写 API Key，将自动复用已配置的「{provider}」API Key。",

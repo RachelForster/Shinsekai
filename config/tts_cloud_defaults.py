@@ -25,10 +25,6 @@ CLOUD_TTS_PROVIDERS: frozenset[str] = frozenset(
     spec.id for spec in _BACKEND_CLOUD_TTS_SPECS
 )
 
-MOBILE_ALLOWED_TTS_PROVIDERS: frozenset[str] = MANAGED_CLOUD_TTS_PROVIDERS | frozenset(
-    {"none"}
-)
-
 TTS_PROVIDER_LLM_ALIASES: dict[str, tuple[str, ...]] = {
     spec.id: spec.llm_key_aliases
     for spec in _BACKEND_CLOUD_TTS_SPECS
@@ -60,11 +56,6 @@ def is_cloud_tts_provider(provider: str | None) -> bool:
 def is_managed_cloud_tts_provider(provider: str | None) -> bool:
     """Return True for curated cloud TTS providers enforcing explicit API/URL validation."""
     return normalize_tts_provider(provider) in MANAGED_CLOUD_TTS_PROVIDERS
-
-
-def is_mobile_allowed_tts_provider(provider: str | None) -> bool:
-    """Return True when ``provider`` is allowed in mobile embedded/standalone runtimes."""
-    return normalize_tts_provider(provider) in MOBILE_ALLOWED_TTS_PROVIDERS
 
 
 def cloud_tts_requires_api_key(
@@ -267,7 +258,6 @@ def merge_tts_factory_kwargs(
 __all__ = [
     "CLOUD_TTS_PROVIDERS",
     "MANAGED_CLOUD_TTS_PROVIDERS",
-    "MOBILE_ALLOWED_TTS_PROVIDERS",
     "TTS_CLOUD_BASE_URL_INHERITABLE",
     "TTS_CLOUD_DEFAULT_BASE_URLS",
     "TTS_CLOUD_DEFAULT_MODELS",
@@ -275,7 +265,6 @@ __all__ = [
     "cloud_tts_requires_api_key",
     "is_cloud_tts_provider",
     "is_managed_cloud_tts_provider",
-    "is_mobile_allowed_tts_provider",
     "merge_tts_factory_kwargs",
     "resolve_cloud_tts_api_key",
     "resolve_cloud_tts_base_url",

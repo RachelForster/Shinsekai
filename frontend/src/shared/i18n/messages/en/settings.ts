@@ -281,9 +281,9 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
   "api.tts.modeOff": "Disabled",
   "api.tts.modeOffHint": "Show character dialogue text only without synthesizing voice audio.",
   "api.tts.modeCloud": "Cloud API",
-  "api.tts.modeCloudHint": "Use SiliconFlow, OpenAI, Qwen, MiniMax, Fish Audio, or ElevenLabs directly.",
+  "api.tts.modeCloudHint": "Use SiliconFlow, OpenAI, Qwen, MiniMax, Fish Audio, ElevenLabs, or remote Kaggle.",
   "api.tts.modeLocal": "Local / Self-hosted",
-  "api.tts.modeLocalHint": "Connect desktop GPT-SoVITS, Genie TTS, Fish Audio, Qwen3-TTS, or remote Kaggle.",
+  "api.tts.modeLocalHint": "Connect desktop GPT-SoVITS, Genie TTS, Fish Audio, IndexTTS, or Qwen3-TTS.",
   "api.tts.localUnavailableOnMobile":
     "Local TTS engines are unavailable on mobile/standalone runtime; choose Cloud API or Disabled.",
   "api.tts.cloud.reusingLlmKey": "No dedicated TTS key entered; reusing your configured {provider} LLM API key.",

@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PlatformRequestError } from "../../../../shared/platform/errors";
 import { sampleConfig } from "../../../../shared/platform/sampleData";
 import { createStandalonePlatform } from "../../../../shared/platform/standalone";
-import { StandaloneChatTurnDriver } from "../../../../shared/platform/standalone/ai/standaloneChatTurn";
 import { migrateStandaloneTtsConfig } from "../../../../shared/platform/standalone/ai/adapters/tts/migration";
 import { openaiSpeechTtsAdapter } from "../../../../shared/platform/standalone/ai/adapters/tts/openaiSpeechAdapter";
 import { qwenTtsAdapter } from "../../../../shared/platform/standalone/ai/adapters/tts/qwenTtsAdapter";
 import { setKvConfig } from "../../../../shared/platform/standalone/storage/indexedDbStore";
-import { StandaloneSessionStore } from "../../../../shared/platform/standalone/storage/sessionStore";
-import type { ChatSnapshot } from "../../../../shared/platform/slices/chatTypes";
 
 import {
   buildStandaloneAdapterCatalog,
@@ -100,6 +96,18 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
       "openai-tts",
     );
     expect(resolveTtsAdapter("fish-audio-s2-pro")?.id).toBe("fish-audio-cloud");
+    expect(resolveTtsAdapter("browser-speech", undefined, "mobile")).toBeNull();
+    expect(resolveTtsAdapter("gpt-sovits-api", undefined, "mobile")).toBeNull();
+    expect(resolveTtsAdapter("siliconflow-tts", undefined, "mobile")?.id).toBe("siliconflow-tts");
+
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    try {
+      expect(resolveTtsAdapter("browser-speech")).toBeNull();
+      expect(resolveTtsAdapter("gpt-sovits-api")).toBeNull();
+      expect(resolveTtsAdapter("siliconflow-tts")?.id).toBe("siliconflow-tts");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("detects Bilibili Toy 307044 rate-limit errors and applies exponential backoff", () => {
@@ -223,153 +231,5 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
     const lastCall = mockHttp.mock.calls.at(-1)?.[0];
     expect(lastCall?.url).toBe("http://127.0.0.1:8880/v1/audio/speech");
     expect(lastCall?.headers?.Authorization).toBeUndefined();
-  });
-
-  it("enforces the shared mobile TTS allowlist across migration, resolve, saveApi, and chat synthesis", async () => {
-    expect(resolveTtsAdapter("browser-speech", undefined, "mobile")).toBeNull();
-    expect(resolveTtsAdapter("gpt-sovits-api", undefined, "mobile")).toBeNull();
-    expect(resolveTtsAdapter("browser-speech", undefined, "toy")?.id).toBe("browser-speech");
-
-    for (const disallowed of ["browser-speech", "gpt-sovits-api", "cosyvoice", "gpt-sovits"]) {
-      expect(
-        migrateStandaloneTtsConfig(
-          {
-            ...sampleConfig.api_config,
-            tts_provider: disallowed,
-          },
-          "mobile",
-        ).tts_provider,
-      ).toBe("none");
-    }
-
-    await setKvConfig("app_config", {
-      ...sampleConfig,
-      api_config: {
-        ...sampleConfig.api_config,
-        tts_provider: "browser-speech",
-      },
-    });
-    const mobilePlatform = createStandalonePlatform({ target: "mobile" });
-    const migratedLoaded = await mobilePlatform.config.get();
-    expect(migratedLoaded.api_config.tts_provider).toBe("none");
-
-    for (const disallowed of ["browser-speech", "gpt-sovits-api", "cosyvoice"]) {
-      await expect(
-        mobilePlatform.config.saveApi({
-          ...migratedLoaded.api_config,
-          tts_provider: disallowed,
-        }),
-      ).rejects.toMatchObject({
-        errorCode: "tts_mobile_provider_unavailable",
-        name: PlatformRequestError.name,
-        status: 400,
-      });
-    }
-
-    const speakMock = vi.fn();
-    (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance = class {
-      lang = "";
-      rate = 1;
-      pitch = 1;
-      volume = 1;
-      onend: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor(public text: string) {}
-    };
-    Object.defineProperty(window, "speechSynthesis", {
-      configurable: true,
-      value: { cancel: vi.fn(), speak: speakMock },
-    });
-    const store = new StandaloneSessionStore();
-    await store.hydrate();
-    const session = await store.ensureSession({
-      historyPath: "./data/history/mobile-tts-guard.json",
-      payload: {
-        backgroundName: "",
-        characters: ["Nanami"],
-        historyPath: "./data/history/mobile-tts-guard.json",
-        templateId: "tpl-mobile-guard",
-        voiceLanguage: "ja",
-      },
-      title: "mobile-tts-guard",
-    });
-    let snapshot: ChatSnapshot = {
-      dialogText: "",
-      inputDraft: "",
-      options: [],
-      sprites: [],
-      stats: [],
-      status: "idle",
-      voiceLanguage: "ja",
-    };
-    const fetchUrls: string[] = [];
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      fetchUrls.push(url);
-      return new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  dialog: [{ character_name: "Nanami", speech: "Hello on mobile!", sprite: "01" }],
-                }),
-              },
-            },
-          ],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    });
-    const mockHttp = vi.fn(async () => ({
-      body: new Uint8Array(128),
-      headers: { "content-type": "audio/wav" } as Record<string, string>,
-      json: <T = unknown>() => ({}) as T,
-      ok: true,
-      status: 200,
-      text: () => "",
-    }));
-
-    try {
-      for (const disallowed of ["gpt-sovits-api", "browser-speech"]) {
-        const driver = new StandaloneChatTurnDriver({
-          emitChat: () => {},
-          emitStageEvent: () => {},
-          getApiConfig: () => ({
-            ...sampleConfig.api_config,
-            llm_api_key: { Deepseek: "sk-ds" },
-            llm_base_urls: { Deepseek: "https://api.deepseek.com/v1" },
-            llm_model: { Deepseek: "deepseek-chat" },
-            llm_provider: "Deepseek",
-            tts_extra_configs: { "gpt-sovits-api": { base_api_url: "http://127.0.0.1:9880" } },
-            tts_provider: disallowed,
-          }),
-          getBackgrounds: () => [],
-          getCharacters: () => sampleConfig.characters,
-          getChat: () => snapshot,
-          getEffects: () => [],
-          getSystemConfig: () => ({ ui_language: "en", voice_language: "ja" }),
-          httpClient: mockHttp,
-          resolveFileUrl: (p) => p,
-          runtimeTarget: "mobile",
-          sessionStore: store,
-          setChat: (next) => {
-            snapshot = next;
-          },
-        });
-
-        await driver.runTurn({ session, userText: "hi" });
-        expect(snapshot.dialogText).toBe("Hello on mobile!");
-      }
-    } finally {
-      fetchSpy.mockRestore();
-    }
-
-    expect(fetchUrls).toEqual([
-      "https://api.deepseek.com/v1/chat/completions",
-      "https://api.deepseek.com/v1/chat/completions",
-    ]);
-    expect(mockHttp).not.toHaveBeenCalled();
-    expect(speakMock).not.toHaveBeenCalled();
   });
 });

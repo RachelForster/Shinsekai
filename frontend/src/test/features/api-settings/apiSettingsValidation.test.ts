@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { ApiConfig } from "../../../entities/config/types";
 import { apiSchemaWithAdapterOptions } from "../../../features/api-settings/apiSettingsUtils";
@@ -149,23 +149,17 @@ describe("validateAndBuildApiSettingsPayload cloud TTS validation", () => {
     expect(validate(remoteOpenAi).errorMessage).toBe(t("api.tts.cloud.required"));
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+  it("blocks hidden local TTS providers on mobile instead of demanding local gpt_sovits_api_path", () => {
+    const mobileLocal = validBaseDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "http://127.0.0.1:9880",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "gpt-sovits",
+    });
 
-  it("blocks disallowed TTS providers on mobile instead of accepting non-managed or local providers", () => {
-    for (const disallowed of ["gpt-sovits", "cosyvoice", "browser-speech", "gpt-sovits-api", "kaggle-gpt-sovits"]) {
-      const mobileDisallowed = validBaseDraft({
-        gpt_sovits_api_path: "",
-        gpt_sovits_url: "http://127.0.0.1:9880",
-        llm_api_key: { Deepseek: "sk-deepseek" },
-        tts_provider: disallowed,
-      });
-
-      const rejected = validate(mobileDisallowed, true);
-      expect(rejected.payload).toBeUndefined();
-      expect(rejected.errorMessage).toBe(t("api.tts.localUnavailableOnMobile"));
-    }
+    const rejected = validate(mobileLocal, true);
+    expect(rejected.payload).toBeUndefined();
+    expect(rejected.errorMessage).toBe(t("api.tts.localUnavailableOnMobile"));
 
     const disabledMobile = validBaseDraft({
       gpt_sovits_api_path: "",
@@ -182,12 +176,28 @@ describe("validateAndBuildApiSettingsPayload cloud TTS validation", () => {
     });
     expect(validate(cloudMobile, true).payload?.api.tts_provider).toBe("siliconflow-tts");
 
-    vi.stubEnv("VITE_SHINSEKAI_TARGET", "toy");
-    const toyBrowserSpeech = validBaseDraft({
+    const cosyvoiceMobile = validBaseDraft({
       gpt_sovits_api_path: "",
       llm_api_key: { Deepseek: "sk-deepseek" },
-      tts_provider: "browser-speech",
+      tts_extra_configs: {},
+      tts_provider: "cosyvoice",
     });
-    expect(validate(toyBrowserSpeech, true).payload?.api.tts_provider).toBe("browser-speech");
+    expect(validate(cosyvoiceMobile, true).payload?.api.tts_provider).toBe("cosyvoice");
+
+    const kaggleMobileValid = validBaseDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "https://kaggle.example",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "kaggle-gpt-sovits",
+    });
+    expect(validate(kaggleMobileValid, true).payload?.api.tts_provider).toBe("kaggle-gpt-sovits");
+
+    const kaggleMobileMissingUrl = validBaseDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "kaggle-gpt-sovits",
+    });
+    expect(validate(kaggleMobileMissingUrl, true).errorMessage).toBe(t("ops.api.tts.urlRequired"));
   });
 });

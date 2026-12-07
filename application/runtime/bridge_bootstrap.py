@@ -41,20 +41,10 @@ def create_bridge_state(
     from sdk.desktop_only import is_mobile
 
     stores = build_app_stores(project_root)
-    if is_mobile():
-        from config.tts_cloud_defaults import is_mobile_allowed_tts_provider
-
-        current_api = stores.api_settings.get()
-        if not stores.api_settings.path.is_file() or not is_mobile_allowed_tts_provider(
-            current_api.tts_provider
-        ):
-            stores.api_settings.update(
-                lambda current: (
-                    current
-                    if is_mobile_allowed_tts_provider(current.tts_provider)
-                    else current.model_copy(update={"tts_provider": "none"})
-                )
-            )
+    if is_mobile() and not stores.api_settings.path.is_file():
+        stores.api_settings.update(
+            lambda current: current.model_copy(update={"tts_provider": "none"})
+        )
     config_manager = ConfigManager()
     init_i18n(config_manager.config.system_config.ui_language)
     configure_builtin_formats()
