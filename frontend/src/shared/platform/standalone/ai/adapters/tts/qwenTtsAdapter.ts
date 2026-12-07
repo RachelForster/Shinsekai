@@ -1,13 +1,16 @@
-import { LLM_PROVIDER_QWEN } from "../../../../../constants";
+import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import { base64ToBytes, standaloneHttpJson, type StandaloneHttpClient } from "../../httpClient";
 import { normalizeVoiceLanguageCode } from "../../voiceLanguage";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
 import { resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
 
-const DEFAULT_ENDPOINT = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
-const DEFAULT_MODEL = "qwen3-tts-flash";
+const SPEC = getTtsProviderSpec("qwen-tts");
+const DEFAULT_ENDPOINT =
+  SPEC?.defaultCloudBaseUrl || "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
+const DEFAULT_MODEL = SPEC?.defaultModel || "qwen3-tts-flash";
 const DEFAULT_VOICE = "Cherry";
+const LLM_KEY_ALIASES = SPEC?.llmKeyAliases ?? [];
 
 const QWEN_CLOUD_LANGUAGE_TYPES: Record<string, string> = {
   zh: "Chinese",
@@ -117,7 +120,7 @@ export const qwenTtsAdapter: StandaloneTtsAdapter = {
     extra: Record<string, unknown>,
     http: StandaloneHttpClient,
   ): Promise<Blob | null> {
-    const apiKey = resolveCloudTtsApiKey(input, extra, [LLM_PROVIDER_QWEN, "Qwen"]);
+    const apiKey = resolveCloudTtsApiKey(input, extra, LLM_KEY_ALIASES);
     const text = input.text.trim();
     if (!apiKey || !text) return null;
 

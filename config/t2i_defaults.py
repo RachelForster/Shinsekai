@@ -7,7 +7,7 @@ from typing import Any
 
 from config.specs import T2I_PROVIDER_SPECS
 
-_CLOUD_T2I_SPECS = tuple(spec for spec in T2I_PROVIDER_SPECS if spec.kind == "cloud")
+_CLOUD_T2I_SPECS = tuple(spec for spec in T2I_PROVIDER_SPECS if spec.is_cloud)
 
 CLOUD_T2I_PROVIDERS: frozenset[str] = frozenset(spec.id for spec in _CLOUD_T2I_SPECS)
 

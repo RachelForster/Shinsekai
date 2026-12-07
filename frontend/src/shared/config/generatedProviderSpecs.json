@@ -7,9 +7,14 @@
         "deepseek-chat",
         "deepseek-reasoner"
       ],
+      "placeholderModel": "deepseek-chat",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": true,
       "label": "Deepseek",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": null
     },
     {
       "id": "ChatGPT",
@@ -19,9 +24,14 @@
         "gpt-4",
         "gpt-3.5-turbo"
       ],
+      "placeholderModel": "gpt-4o-mini",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": true,
       "label": "ChatGPT",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": "plat.standalone.preset.chatgpt"
     },
     {
       "id": "Gemini",
@@ -31,9 +41,14 @@
         "gemini-2.5-flash-lite",
         "gemini-2.5-pro"
       ],
+      "placeholderModel": "gemini-2.5-flash",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": "Gemini",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": "plat.standalone.preset.gemini"
     },
     {
       "id": "Claude",
@@ -43,9 +58,14 @@
         "claude-3-sonnet-20240229",
         "claude-3-haiku-20240307"
       ],
+      "placeholderModel": "claude-sonnet-4-5",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": "Claude",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": null
     },
     {
       "id": "豆包",
@@ -55,9 +75,14 @@
         "doubao-seed-1.6-flash",
         "doubao-seed-1.6-thinking"
       ],
+      "placeholderModel": "doubao-seed-1.6",
       "requiresApiKey": true,
+      "browserCors": "proxy-only",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": null,
-      "labelKey": "domain.llmProvider.doubao"
+      "labelKey": "domain.llmProvider.doubao",
+      "standaloneLabelKey": "plat.standalone.preset.doubao"
     },
     {
       "id": "通义千问",
@@ -66,9 +91,14 @@
         "qwen-max",
         "qwen-plus"
       ],
+      "placeholderModel": "qwen-plus",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": null,
-      "labelKey": "domain.llmProvider.qwen"
+      "labelKey": "domain.llmProvider.qwen",
+      "standaloneLabelKey": "plat.standalone.preset.qwen"
     },
     {
       "id": "硅基流动",
@@ -77,9 +107,14 @@
         "Qwen/Qwen2.5-7B-Instruct",
         "deepseek-ai/DeepSeek-V3"
       ],
+      "placeholderModel": "Qwen/Qwen2.5-7B-Instruct",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": false,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": null,
-      "labelKey": "domain.llmProvider.siliconflow"
+      "labelKey": "domain.llmProvider.siliconflow",
+      "standaloneLabelKey": "plat.standalone.preset.siliconflow"
     },
     {
       "id": "智谱",
@@ -88,9 +123,14 @@
         "glm-4-flash",
         "glm-4-air"
       ],
+      "placeholderModel": "glm-4-flash",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": null,
-      "labelKey": "domain.llmProvider.zhipu"
+      "labelKey": "domain.llmProvider.zhipu",
+      "standaloneLabelKey": null
     },
     {
       "id": "ModelScope",
@@ -99,9 +139,14 @@
         "Qwen/Qwen2.5-72B-Instruct",
         "deepseek-ai/DeepSeek-V3"
       ],
+      "placeholderModel": "Qwen/Qwen2.5-72B-Instruct",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": null,
-      "labelKey": "domain.llmProvider.modelscope"
+      "labelKey": "domain.llmProvider.modelscope",
+      "standaloneLabelKey": null
     },
     {
       "id": "Moonshot",
@@ -110,9 +155,14 @@
         "moonshot-v1-8k",
         "moonshot-v1-32k"
       ],
+      "placeholderModel": "moonshot-v1-8k",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": "Moonshot",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": null
     },
     {
       "id": "OpenRouter",
@@ -121,9 +171,14 @@
         "openrouter/free",
         "openai/gpt-4o-mini"
       ],
+      "placeholderModel": "openai/gpt-4o-mini",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": "OpenRouter",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": null
     },
     {
       "id": "Groq",
@@ -132,17 +187,27 @@
         "llama-3.3-70b-versatile",
         "llama-3.1-8b-instant"
       ],
+      "placeholderModel": "llama-3.3-70b-versatile",
       "requiresApiKey": true,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": true,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": null,
-      "labelKey": "domain.llmProvider.groq"
+      "labelKey": "domain.llmProvider.groq",
+      "standaloneLabelKey": null
     },
     {
       "id": "Ollama",
       "defaultBaseUrl": "http://127.0.0.1:11434/v1",
       "defaultModels": [],
+      "placeholderModel": "qwen2.5:7b",
       "requiresApiKey": false,
+      "browserCors": "supported",
+      "dropRepetitionPenalty": false,
+      "dropFrequencyPresenceOnReasoning": false,
       "label": "Ollama",
-      "labelKey": null
+      "labelKey": null,
+      "standaloneLabelKey": "plat.standalone.preset.ollama"
     }
   ],
   "vision": [
@@ -189,10 +254,15 @@
       "requiresApiKey": false
     }
   ],
+  "visionNonRemoteProviders": [
+    "auto",
+    "moondream"
+  ],
   "t2i": [
     {
       "id": "comfyui",
       "kind": "local",
+      "isCloud": false,
       "catalogLabel": "ComfyUI",
       "label": "ComfyUI",
       "labelKey": null,
@@ -205,6 +275,7 @@
     {
       "id": "stable diffusion",
       "kind": "local",
+      "isCloud": false,
       "catalogLabel": "Stable Diffusion",
       "label": "Stable Diffusion",
       "labelKey": null,
@@ -217,6 +288,7 @@
     {
       "id": "openai",
       "kind": "cloud",
+      "isCloud": true,
       "catalogLabel": "OpenAI (Compatible)",
       "label": null,
       "labelKey": "domain.t2iProvider.openai",
@@ -232,6 +304,7 @@
     {
       "id": "gemini",
       "kind": "cloud",
+      "isCloud": true,
       "catalogLabel": "Google Gemini",
       "label": null,
       "labelKey": "domain.t2iProvider.gemini",
@@ -246,6 +319,7 @@
     {
       "id": "siliconflow",
       "kind": "cloud",
+      "isCloud": true,
       "catalogLabel": "SiliconFlow",
       "label": null,
       "labelKey": "domain.t2iProvider.siliconflow",
@@ -261,6 +335,7 @@
     {
       "id": "doubao",
       "kind": "cloud",
+      "isCloud": true,
       "catalogLabel": "Doubao Seedream",
       "label": null,
       "labelKey": "domain.t2iProvider.doubao",
@@ -276,6 +351,7 @@
     {
       "id": "minimax",
       "kind": "cloud",
+      "isCloud": true,
       "catalogLabel": "MiniMax Image",
       "label": null,
       "labelKey": "domain.t2iProvider.minimax",
@@ -288,6 +364,13 @@
       "inheritsLlmBaseUrl": false
     }
   ],
+  "t2iDefaults": {
+    "defaultProvider": "comfyui",
+    "defaultCloudProvider": "openai",
+    "defaultApiUrl": "http://127.0.0.1:8188",
+    "defaultPromptNodeId": "6",
+    "defaultOutputNodeId": "9"
+  },
   "tts": [
     {
       "id": "siliconflow-tts",
@@ -752,5 +835,73 @@
     "http://127.0.0.1:9880",
     "http://127.0.0.1:9882",
     "https://127.0.0.1:9880"
+  ],
+  "asr": [
+    {
+      "id": "sherpa_onnx",
+      "label": "Sherpa-ONNX",
+      "aliases": [
+        "sherpa",
+        "sherpaonnx"
+      ],
+      "supportsWhisperModel": false,
+      "defaultModelPath": ""
+    },
+    {
+      "id": "vosk",
+      "label": "Vosk",
+      "aliases": [],
+      "supportsWhisperModel": false,
+      "defaultModelPath": "./assets/system/models/vosk-model-small-cn-0.22"
+    },
+    {
+      "id": "faster_whisper",
+      "label": "faster-whisper",
+      "aliases": [
+        "fasterwhisper",
+        "whisper"
+      ],
+      "supportsWhisperModel": true,
+      "defaultModelPath": ""
+    },
+    {
+      "id": "realtime_stt",
+      "label": "RealtimeSTT",
+      "aliases": [
+        "realtimestt"
+      ],
+      "supportsWhisperModel": true,
+      "defaultModelPath": ""
+    }
+  ],
+  "asrDefaultProvider": "sherpa_onnx",
+  "asrAliases": {
+    "faster_whisper": "faster_whisper",
+    "fasterwhisper": "faster_whisper",
+    "realtime_stt": "realtime_stt",
+    "realtimestt": "realtime_stt",
+    "sherpa": "sherpa_onnx",
+    "sherpa_onnx": "sherpa_onnx",
+    "sherpaonnx": "sherpa_onnx",
+    "vosk": "vosk",
+    "whisper": "faster_whisper"
+  },
+  "asrWhisperModelPresets": [
+    "tiny",
+    "base",
+    "small",
+    "medium",
+    "large-v1",
+    "large-v2",
+    "large-v3",
+    "distil-large-v2",
+    "distil-large-v3"
+  ],
+  "asrComputeTypes": [
+    "int8",
+    "float16",
+    "int8_float16",
+    "int16",
+    "float32"
   ]
 }

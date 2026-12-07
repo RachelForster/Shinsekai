@@ -106,6 +106,13 @@ Shinsekai/
     localization/
 
   config/
+    specs/
+      llm.py
+      tts.py
+      asr.py
+      t2i.py
+      vision.py
+      sync.py
     config_manager.py
     schema.py
     character_manager.py
@@ -273,6 +280,7 @@ Knowledge HTTP 请求、认证和传输 DTO 留在 `frontend_bridge_core/`，由
 
 负责：
 
+- `config/specs/`：所有内置 AI Provider（`llm`、`tts`、`asr`、`t2i`、`vision`）的**单一事实源**及前端同步脚本 `python -m config.specs.sync`（新增或调整内置 Provider 规格只修改对应 `<domain>.py` 一处）；
 - `data/config/` 的读取和保存；
 - schema、默认值、校验与配置迁移；
 - 角色、背景和本地用户配置管理；
@@ -379,6 +387,7 @@ or when `--show-migration-helper` is requested.
 
 | 路径 | 类型 | 规则 |
 | --- | --- | --- |
+| `frontend/src/shared/config/generatedProviderSpecs.json` | Provider 规格同步产物 | 由 `python -m config.specs.sync` 从 `config/specs/` 生成，禁止手工修改 |
 | `frontend/src-tauri/resources/*` | Tauri 构建暂存物 | 由 `pnpm prepare:tauri-resources` 生成，禁止手工修改；根目录源码是唯一来源 |
 | `frontend/dist/`、`build/`、`build_exe/` | 构建产物 | 不作为源码评审对象 |
 | `data/` | 本地数据和默认资源 | 读写必须经过配置或领域服务 |
@@ -432,6 +441,7 @@ allowlist。O1 的锁定基线是永久上限；迁移完成后任何提交都�
 | 归档与下载来源安全 | `core/security/` |
 | 插件 host/install/update/registry | `plugin_system/` |
 | 本地配置 schema 和持久化 | `config/` |
+| 内置 AI Provider 规格（LLM/TTS/ASR/T2I/Vision） | `config/specs/<domain>.py` + `python -m config.specs.sync`（禁止在前端/Standalone/业务层重复硬编码） |
 | 插件公共契约 | `sdk/` |
 | React/Tauri UI | `frontend/` |
 

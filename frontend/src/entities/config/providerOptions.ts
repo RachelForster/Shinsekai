@@ -16,15 +16,12 @@ export const llmDefaultBaseUrls: Record<string, string> = Object.fromEntries(
   LLM_PROVIDER_SPECS.map((spec) => [spec.id, spec.defaultBaseUrl]),
 );
 
-export const CLOUD_T2I_PROVIDERS: readonly string[] = T2I_PROVIDER_SPECS.filter((spec) => spec.kind === "cloud").map(
+export const CLOUD_T2I_PROVIDERS: readonly string[] = T2I_PROVIDER_SPECS.filter((spec) => spec.isCloud).map(
   (spec) => spec.id,
 );
 
 export const CLOUD_T2I_LLM_PROVIDER_MAP: Record<string, string> = Object.fromEntries(
-  T2I_PROVIDER_SPECS.filter((spec) => spec.kind === "cloud" && spec.llmProvider).map((spec) => [
-    spec.id,
-    spec.llmProvider,
-  ]),
+  T2I_PROVIDER_SPECS.filter((spec) => spec.isCloud && spec.llmProvider).map((spec) => [spec.id, spec.llmProvider]),
 );
 
 export const t2iProviderOptions: readonly FormOption[] = T2I_PROVIDER_SPECS.map((spec) =>
