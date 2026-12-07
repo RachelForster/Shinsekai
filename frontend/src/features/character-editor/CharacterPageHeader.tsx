@@ -161,7 +161,7 @@ export function CharacterPageHeader({
       </div>
       {sectionNav}
       <PathPickerDialog
-        acceptedExtensions={[".char", ".cha"]}
+        acceptedExtensions={[".char", ".cha", ".png", ".json", ".charx"]}
         multiple
         onClose={() => setImportPickerOpen(false)}
         onSelect={(path) => onImport([path])}

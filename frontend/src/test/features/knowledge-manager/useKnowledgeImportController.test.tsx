@@ -26,14 +26,16 @@ describe("knowledge import browsing refresh", () => {
     mocks.preview.mockResolvedValue({ chunkCount: 1, fileCount: 1 });
   });
 
-  it.each([true, false])("refreshes after import settles, success=%s", async (success) => {
+  it.each([true, false])("refreshes after import settles and selects only on success, success=%s", async (success) => {
     if (success) mocks.execute.mockResolvedValue({ knowledge_id: "alpha", savedCount: 1 });
     else mocks.execute.mockRejectedValue(new Error("partial write failure"));
+    const onImported = vi.fn();
     const onSettled = vi.fn();
     const { result } = renderHook(
       () =>
         useKnowledgeImportController({
           ensureReady: async () => true,
+          onImported,
           onSettled,
         }),
       { wrapper: Wrapper },
@@ -41,6 +43,8 @@ describe("knowledge import browsing refresh", () => {
     act(() => result.current.setImportKnowledgeId("alpha"));
     await act(async () => result.current.previewFiles([new File(["knowledge"], "knowledge.txt")]));
     await act(async () => result.current.confirmImport());
+    if (success) expect(onImported).toHaveBeenCalledWith("alpha");
+    else expect(onImported).not.toHaveBeenCalled();
     expect(onSettled).toHaveBeenCalledWith("alpha");
   });
 

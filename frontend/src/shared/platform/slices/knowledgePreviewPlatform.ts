@@ -1,5 +1,13 @@
 import type { KnowledgeImportPreview, KnowledgeImportResult, KnowledgePlatform } from "./knowledgeTypes";
-import { type BrowserPreviewContext, clone, delay, previewMemoryImport, previewTask } from "./previewContext";
+import { extractLorebookFromPayload, formatLorebookEntry } from "./lorebookParser";
+import {
+  type BrowserPreviewContext,
+  clone,
+  delay,
+  previewMemoryImport,
+  previewTask,
+  readPreviewFileText,
+} from "./previewContext";
 
 export function createKnowledgePreviewPlatform(ctx: BrowserPreviewContext): KnowledgePlatform {
   const { knowledgeData } = ctx;
@@ -45,14 +53,30 @@ export function createKnowledgePreviewPlatform(ctx: BrowserPreviewContext): Know
         options,
       );
       await delay(undefined, 120);
+      const memories: string[] = [];
+      for (const item of items) {
+        if (item.name.toLowerCase().endsWith(".json")) {
+          try {
+            const parsed = JSON.parse((await readPreviewFileText(item)).replace(/^\uFEFF/, ""));
+            const book = extractLorebookFromPayload(parsed, item.name.replace(/\.json$/i, ""));
+            if (book) {
+              memories.push(...book.entries.map((entry) => formatLorebookEntry(entry)).filter(Boolean));
+              continue;
+            }
+          } catch {
+            // Fall through to standard preview sample
+          }
+        }
+        memories.push(`Knowledge imported from ${item.name}`);
+      }
       const result: KnowledgeImportResult = {
         chunkCount: preview.chunkCount,
         duplicateCount: 0,
         estimatedTotalTokens: preview.estimatedTotalTokens,
-        extractedCount: items.length,
+        extractedCount: memories.length,
         fileCount: preview.fileCount,
-        memories: items.map((item) => `Knowledge imported from ${item.name}`),
-        savedCount: items.length,
+        memories,
+        savedCount: memories.length,
         knowledge_id: knowledgeId,
       };
       const currentKnowledge = knowledgeData.get(knowledgeId) ?? { memories: [], characters: [] };

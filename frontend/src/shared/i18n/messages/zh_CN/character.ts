@@ -341,6 +341,18 @@ export const characterZhCNMessages = {
   "character.voiceRefs.llmFallbackNotice": "LLM 标注不可用，已回退至 ONNX 与 ASR 结果：{warning}",
   "character.voiceRefs.kaggleLockedNote": "当前使用 Kaggle 远程 GPT-SoVITS，本地参考语音已锁定为只读。",
   "character.voiceRefs.errorTitle": "参考语音操作失败",
+  "character.toast.importLorebookBound": "已为「{name}」自动导入并绑定 {count} 条世界书资料",
+  "character.cardImport.bannerTitle": "已导入角色卡「{name}」",
+  "character.cardImport.bannerBodySingle":
+    "已从角色卡提取设定并导入封面立绘。需要更多表情差分时，可直接前往 AI 立绘工坊扩展。",
+  "character.cardImport.bannerBodyMulti":
+    "已从角色卡提取设定并导入 {count} 张立绘。你还可以随时在 AI 立绘工坊继续补充表情差分。",
+  "character.cardImport.lorebookBound": "已同步创建并绑定资料库「{knowledgeId}」（{count} 条世界书词条）。",
+  "character.cardImport.lorebookSkipped":
+    "检测到 {count} 条内嵌世界书词条，但本地向量模型尚未就绪，已跳过资料库导入；准备就绪后可在资料管理中导入原文件。",
+  "character.cardImport.lorebookError": "角色已完成导入，但内嵌世界书未能写入资料库；可在资料管理中手动导入。",
+  "character.cardImport.openSpriteWorkshop": "打开 AI 立绘工坊扩展表情",
+  "character.cardImport.dismiss": "暂不处理",
 } satisfies Record<string, string>;
 
 export type CharacterMessageKey = keyof typeof characterZhCNMessages;
