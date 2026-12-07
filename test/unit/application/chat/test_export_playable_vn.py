@@ -406,3 +406,54 @@ def test_export_legacy_zero_padded_sprite_fallback_voice_and_chain_hashes(
     finally:
         remove_chat_history_storage(active_file)
 
+
+def test_export_applies_runtime_sprite_layout_scale_framing_and_motions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, active_file = _setup_history_fixture(tmp_path, monkeypatch)
+    raw = json.loads(active_file.read_text(encoding="utf-8"))
+    raw[1]["content"] = json.dumps(
+        {
+            "dialog": [
+                {"character_name": "Mio", "speech": "Welcome back!", "sprite": 1, "motion": "bounce"},
+                {"character_name": "CHOICE", "speech": "Go left / Go right"},
+            ]
+        },
+        ensure_ascii=False,
+    )
+    active_file.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+
+    # Configure current character sprite_scale=1.25 and zero-out cached frame scale override via runtime layout.
+    mio = SimpleNamespace(
+        name="Mio",
+        avatar_type="static",
+        sprite_scale=1.25,
+        speech_volume=1.0,
+        sprites=[{"path": "./data/sprites/Mio/smile.png"}],
+    )
+    state.config_manager.get_character_by_name = lambda n: mio if n == "Mio" else None
+
+    try:
+        outcome = export_playable_vn(
+            state,
+            PlayableVnExportRequest(
+                output_format="zip",
+                sprite_layout={
+                    "spriteScales": {"Mio": 0.0},
+                    "spriteFramings": {"Mio": {"heightRatio": 0.6, "verticalPosition": 0.25}},
+                    "spriteOffsetX": 24,
+                    "spriteOffsetY": -18,
+                },
+            ),
+        )
+        payload = _read_story_payload(tmp_path / outcome.path)
+        assert payload["stage"] == {"spriteOffsetX": 24.0, "spriteOffsetY": -18.0}
+        assistant_entry = next(e for e in payload["entries"] if e["speaker"] == "Mio")
+        assert assistant_entry["sprites"][0]["scale"] == 0.0
+        assert assistant_entry["sprites"][0]["framing"] == {"heightRatio": 0.6, "verticalPosition": 0.25}
+        assert assistant_entry["motions"] == [
+            {"characterName": "Mio", "motion": "bounce", "durationMs": 560}
+        ]
+    finally:
+        remove_chat_history_storage(active_file)
+

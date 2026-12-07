@@ -175,6 +175,8 @@ class SystemMiscUiHandler(UIOutputMessageHandler):
             extra_kwargs["error_params"] = dict(error_params)
         if getattr(out, "record_history", True) is False:
             extra_kwargs["record_history"] = False
+        if out.dialog_id:
+            extra_kwargs["dialog_id"] = out.dialog_id
         _ui().update_dialog(
             out.name,
             out.text or "",
