@@ -111,6 +111,27 @@
     overflow-y: auto;
   }
 
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__overflow-menu {
+    left: auto;
+    right: 0;
+    transform: none;
+    max-height: min(56dvh, 380px);
+    width: min(260px, calc(100vw - 2 * var(--mobile-stage-gutter)));
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__overflow-item {
+    min-height: 48px;
+    padding: 10px 14px;
+    font-size: 14.5px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stage-controls__overflow-item :is(.button__icon, svg) {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+
   .chat-stage:not([data-mini-avatar="true"])
     :is(.dialog-stage-controls__chat-settings-close.icon-button, .dialog-stage-controls__batch-actions .icon-button) {
     width: 48px;

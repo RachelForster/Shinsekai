@@ -4,6 +4,7 @@
 @import "./styles/options-layer.css";
 @import "./styles/input-layer.css";
 @import "./styles/controls.css";
+@import "./styles/controls-overflow-menu.css";
 @import "./styles/config-dialog.css";
 @import "./styles/status-overlays.css";
 @import "./styles/history-dialog.css";

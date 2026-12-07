@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const mainTsx: string = readFileSync("src/main.tsx", "utf8");
+const chatStageCss: string = readFileSync("src/features/chat-stage/chat-stage.css", "utf8");
 const tokensCss: string = readFileSync("src/shared/theme/tokens.css", "utf8");
 const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/media-layers.css", "utf8");
 const mobileStageCss: string = readFileSync("src/app/shell/mobile-chat-stage.css", "utf8");
@@ -67,6 +68,9 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
 
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__button.button");
     expect(mobileStageControlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
+    expect(mobileStageControlsCss).toContain(".dialog-stage-controls__overflow-menu");
+    expect(mobileStageControlsCss).toMatch(/\.dialog-stage-controls__overflow-item\s*\{[^}]*min-height:\s*48px;/s);
+    expect(chatStageCss).toContain('@import "./styles/controls-overflow-menu.css";');
     expect(mobileStageControlsCss).toContain("min-height: 48px;");
     expect(mobileStageControlsCss).toContain("padding: 4px 2px;");
     expect(mobileStageControlsCss).toContain("overflow-y: hidden;");
