@@ -169,7 +169,7 @@ it("imports without any character and keeps the browsing query independent", asy
   const next = within(picker).getByRole("button", { name: "Next: preview import" });
   expect(next).toBeDisabled();
   const file = new File(["knowledge knowledge"], "knowledge.txt", { type: "text/plain" });
-  fireEvent.change(within(picker).getByLabelText("Select TXT files"), { target: { files: [file] } });
+  fireEvent.change(within(picker).getByLabelText("Select TXT / JSON files"), { target: { files: [file] } });
   expect(next).toBeDisabled();
   fireEvent.change(within(picker).getByRole("textbox", { name: "Material name" }), {
     target: { value: " alpha " },
@@ -246,7 +246,7 @@ it("allows importing into a new material ID after selecting an existing material
   const target = within(dialog).getByRole("textbox", { name: "Material name" });
   expect(target).toHaveValue("alpha");
   fireEvent.change(target, { target: { value: "new-knowledge" } });
-  fireEvent.change(within(dialog).getByLabelText("Select TXT files"), {
+  fireEvent.change(within(dialog).getByLabelText("Select TXT / JSON files"), {
     target: { files: [new File(["knowledge"], "new.txt", { type: "text/plain" })] },
   });
   fireEvent.click(within(dialog).getByRole("button", { name: "Next: preview import" }));

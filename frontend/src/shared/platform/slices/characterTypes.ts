@@ -11,9 +11,11 @@ export type {
   SpriteMouthManifest,
 } from "../../assets/spriteMouth";
 import type { SpriteTransitionMedia as SpriteTransitionAsset } from "../../assets/spriteTransition";
+import type { ImportedCharacter } from "./characterImportTypes";
 import type { CharacterVoiceReferencesPlatform, VoiceReference } from "./characterVoiceTypes";
 import type { ImageAutoLabelResult, TaskProgressOptions, TaskSnapshot } from "./taskTypes";
 
+export type * from "./characterImportTypes";
 export type * from "./characterVoiceTypes";
 
 export interface RelationNode {
@@ -582,7 +584,7 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
   export: (name: string) => Promise<string>;
   generateBrief: (input: { name: string; setting: string }) => Promise<CharacterBriefResult>;
   generateSetting: (input: { name: string; setting: string }) => Promise<CharacterSettingResult>;
-  import: (items: File[] | string[]) => Promise<Character[]>;
+  import: (items: File[] | string[]) => Promise<ImportedCharacter[]>;
   list: () => Promise<Character[]>;
   revision: () => Promise<string>;
   getMem0Status: () => Promise<Mem0Status>;

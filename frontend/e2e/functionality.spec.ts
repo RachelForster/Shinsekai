@@ -446,7 +446,7 @@ test.describe.serial("live React functionality smoke", () => {
 
     await page.goto("/#/settings/characters");
     await expect(page.getByRole("heading", { name: "人物设定" })).toBeVisible();
-    await page.locator('input[type="file"][accept=".char,.cha"]').setInputFiles(characterPackage);
+    await page.locator('input[type="file"][accept*=".char,.cha"]').setInputFiles(characterPackage);
     await expect(page.getByText(path.basename(characterPackage))).toBeVisible();
     await page.getByRole("button", { name: /^导入$/ }).click();
     await expect

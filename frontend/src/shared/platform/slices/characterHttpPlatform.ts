@@ -21,6 +21,7 @@ import type {
   GeneratedCharacterSprite,
   GeneratedSpriteMouth,
   GeneratedSpriteTransition,
+  ImportedCharacter,
   Mem0Status,
   SpriteMouthSetup,
   SpritePromptPair,
@@ -375,9 +376,9 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
       }),
     import: (items) => {
       if (isFileList(items)) {
-        return uploadFiles<Character[]>("/api/characters/import-upload", items);
+        return uploadFiles<ImportedCharacter[]>("/api/characters/import-upload", items);
       }
-      return requestJson<Character[]>("/api/characters/import", {
+      return requestJson<ImportedCharacter[]>("/api/characters/import", {
         body: JSON.stringify({ paths: items }),
         method: "POST",
       });

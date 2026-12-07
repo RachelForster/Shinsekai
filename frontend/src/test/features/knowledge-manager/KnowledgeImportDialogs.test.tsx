@@ -57,4 +57,47 @@ describe("KnowledgeImportDialogs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
+
+  it("renders lorebook preview without LLM billing warning", () => {
+    render(
+      <I18nProvider language="en">
+        <KnowledgeImportDialogs
+          knowledgeId="eldoria"
+          importPending={false}
+          onClosePreview={vi.fn()}
+          onCloseTask={vi.fn()}
+          onConfirm={vi.fn()}
+          preview={{
+            chunkCount: 0,
+            dialogueCharacters: 640,
+            dialogueLineCount: 4,
+            estimatedInputTokens: 0,
+            estimatedOutputTokens: 0,
+            estimatedTotalTokens: 0,
+            fileCount: 1,
+            files: [
+              {
+                chunkCount: 0,
+                dialogueCharacters: 640,
+                dialogueLineCount: 4,
+                kind: "lorebook",
+                name: "Eldoria.json",
+                sourceTokens: 160,
+              },
+            ],
+            sourceTokens: 160,
+            warnings: [],
+          }}
+          previewOpen
+          result={null}
+          task={null}
+          taskOpen={false}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.queryByText(/Actual token usage and cost vary/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Detected SillyTavern Lorebook/)).toBeVisible();
+    expect(screen.getByText("LOREBOOK · 4 entries · ~160 tokens (direct import)")).toBeVisible();
+  });
 });

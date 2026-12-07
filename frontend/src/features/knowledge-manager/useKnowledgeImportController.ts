@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { importKnowledge, previewKnowledgeImport } from "../../entities/knowledge/repository";
 import { useI18n } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type { KnowledgeImportPreview, KnowledgeImportResult, TaskSnapshot } from "../../shared/platform/types";
 import { useToast } from "../../shared/ui";
 
@@ -45,7 +46,7 @@ export function useKnowledgeImportController(input: {
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("knowledge.importFailed"),
+        message: formatPlatformError(error, t),
         title: t("knowledge.importFailed"),
       });
       return false;
@@ -77,7 +78,7 @@ export function useKnowledgeImportController(input: {
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("knowledge.importFailed"),
+        message: formatPlatformError(error, t),
         title: t("knowledge.importFailed"),
       });
     } finally {

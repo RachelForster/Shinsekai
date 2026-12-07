@@ -6,6 +6,7 @@ import {
   type ChatThemeManifest,
   type ChatThemeSummary,
 } from "../../theme/chatTheme";
+import { PlatformRequestError } from "../errors";
 import {
   sampleChatSnapshot,
   sampleChatTheme,
@@ -17,6 +18,7 @@ import {
 import type { CharacterMemoryImportPreview } from "./characterTypes";
 import type { ChatLaunchPayload, ChatSnapshot, ChatStageEvent, ConversationSummary } from "./chatTypes";
 import type { AppConfig } from "./configTypes";
+import { extractLorebookFromPayload, formatLorebookEntry } from "./lorebookParser";
 import type { TaskProgressOptions, TaskSnapshot } from "./taskTypes";
 import type { TemplateLaunchSession, TemplateSummary, UserPromptPresetLibrary } from "./workspaceTypes";
 
@@ -65,15 +67,59 @@ export function previewTask<TResult>(
   });
 }
 
+export async function readPreviewFileText(file: Blob): Promise<string> {
+  if (typeof file.text === "function") {
+    return file.text();
+  }
+  if (typeof file.arrayBuffer === "function") {
+    return new TextDecoder("utf-8", { fatal: false }).decode(await file.arrayBuffer());
+  }
+  if (typeof FileReader !== "undefined") {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(reader.error ?? new Error("Failed to read file"));
+      reader.readAsText(file);
+    });
+  }
+  return "";
+}
+
 export async function previewMemoryImport(items: File[]): Promise<CharacterMemoryImportPreview> {
   const files = await Promise.all(
     items.map(async (item) => {
       const name = item.name;
       let content = "";
       try {
-        content = await item.text();
+        content = await readPreviewFileText(item);
       } catch {
         content = "";
+      }
+      if (name.toLowerCase().endsWith(".json") && content.trim()) {
+        try {
+          const parsed = JSON.parse(content.replace(/^\uFEFF/, ""));
+          const stem = name.replace(/\.json$/i, "");
+          const lorebook = extractLorebookFromPayload(parsed, stem);
+          if (lorebook) {
+            const formatted = lorebook.entries.map((entry) => formatLorebookEntry(entry)).filter(Boolean);
+            if (formatted.length === 0) {
+              throw new PlatformRequestError(`No active lorebook entries found in ${name}`, 400, "lorebook_empty", {
+                filename: name,
+              });
+            }
+            const joined = formatted.join("\n");
+            return {
+              chunkCount: 0,
+              dialogueCharacters: joined.length,
+              dialogueLineCount: formatted.length,
+              kind: "lorebook",
+              name,
+              sourceTokens: Math.max(1, Math.ceil(joined.length / 4)),
+            };
+          }
+        } catch (err) {
+          if (err instanceof PlatformRequestError) throw err;
+        }
       }
       const dialogueCharacters = content.length || 3_600;
       const dialogueLineCount = content ? Math.max(1, content.split(/\r?\n/).filter((line) => line.trim()).length) : 40;
@@ -89,8 +135,9 @@ export async function previewMemoryImport(items: File[]): Promise<CharacterMemor
     }),
   );
   const sourceTokens = files.reduce((sum, file) => sum + file.sourceTokens, 0);
+  const chunkedSourceTokens = files.reduce((sum, file) => sum + (file.chunkCount > 0 ? file.sourceTokens : 0), 0);
   const chunkCount = files.reduce((sum, file) => sum + file.chunkCount, 0);
-  const estimatedInputTokens = sourceTokens + chunkCount * 600;
+  const estimatedInputTokens = chunkedSourceTokens + chunkCount * 600;
   const estimatedOutputTokens = chunkCount * 350;
   return {
     chunkCount,

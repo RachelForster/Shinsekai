@@ -356,4 +356,17 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.voiceRefs.kaggleLockedNote":
     "Remote Kaggle GPT-SoVITS mode locks local multi-tone voice reference editing.",
   "character.voiceRefs.errorTitle": "Voice reference action failed",
+  "character.toast.importLorebookBound": 'Bound {count} embedded lorebook entries to "{name}"',
+  "character.cardImport.bannerTitle": 'Character card "{name}" imported',
+  "character.cardImport.bannerBodySingle":
+    "Profile details and card portrait were imported. Expand additional expressions anytime in AI Sprite Workshop.",
+  "character.cardImport.bannerBodyMulti":
+    "Profile details and {count} sprites were imported. You can add or refine expressions anytime in AI Sprite Workshop.",
+  "character.cardImport.lorebookBound": 'Created and bound material "{knowledgeId}" ({count} lorebook entries).',
+  "character.cardImport.lorebookSkipped":
+    "Found {count} embedded lorebook entries, skipped because the local embedding model is not ready yet. You can import the card JSON in Material Management later.",
+  "character.cardImport.lorebookError":
+    "Character was imported, but writing the embedded lorebook failed. You can import it manually in Material Management.",
+  "character.cardImport.openSpriteWorkshop": "Expand expressions in AI Sprite Workshop",
+  "character.cardImport.dismiss": "Dismiss",
 };
