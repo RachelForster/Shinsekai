@@ -209,6 +209,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     showRoleSummary,
     showSmartSpriteBanner: launch.showSmartSpriteBanner,
     smartSpriteDialogCharacters: launch.smartSpriteDialogCharacters,
+    smartSpriteDialogManualSystem: launch.smartSpriteDialogManualSystem,
     smartSpriteDialogOpen: launch.smartSpriteDialogOpen,
     smartSpritePending: launch.smartSpritePending,
     systemConfigStale,

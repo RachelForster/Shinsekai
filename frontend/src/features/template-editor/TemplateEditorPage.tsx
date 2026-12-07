@@ -89,7 +89,7 @@ export function TemplateEditorPage(props: TemplateEditorPageProps) {
         onEnableAndStart={() => void ctx.enableSmartSpriteAndLaunch()}
         open={ctx.smartSpriteDialogOpen}
         pending={ctx.smartSpritePending}
-        systemManuallyEdited={ctx.systemManuallyEdited}
+        systemManuallyEdited={ctx.smartSpriteDialogManualSystem}
       />
       <ChatInitializationDialog
         error={ctx.initializationError}

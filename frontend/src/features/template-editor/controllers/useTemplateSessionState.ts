@@ -114,6 +114,8 @@ export function useTemplateSessionState({
   const lastAutoScenarioRef = useRef("");
   const suppressNextAutoGenerateRef = useRef(false);
   const deferredLaunchRef = useRef<boolean | null>(null);
+  const systemManuallyEditedRef = useRef(systemManuallyEdited);
+  systemManuallyEditedRef.current = systemManuallyEdited;
 
   // Keep mem0 validation active on restore even before opening SystemPromptDialog.
   const semanticMedia = useSemanticMediaController({
@@ -121,7 +123,7 @@ export function useTemplateSessionState({
     onChange: (enabled) => {
       const mode: MediaSelectionMode = enabled ? "semantic" : "indexed";
       setMediaSelectionMode(mode);
-      if (!enabled) {
+      if (!enabled || systemManuallyEditedRef.current) {
         setDraft((current) => ({ ...current, mediaSelectionMode: mode }));
       }
     },
@@ -309,6 +311,7 @@ export function useTemplateSessionState({
     ...draft,
     appliedPresets: appliedPresetsSnapshot,
     baseScenario,
+    mediaSelectionMode,
     outputFormat,
     scenario: composedScenario,
     selectedPresetIds: effectiveSelectedPresetIds,

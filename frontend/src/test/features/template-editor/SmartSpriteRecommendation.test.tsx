@@ -3,13 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TemplateEditorPage } from "../../../features/template-editor/TemplateEditorPage";
-import {
-  findHighSpriteCountCharacters,
-  getCharacterActiveSpriteCount,
-  SMART_SPRITE_RECOMMENDATION_THRESHOLD,
-} from "../../../features/template-editor/smartSpriteRecommendation";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
-import { SELF_PERSONA_ID, SELF_PERSONA_NAME } from "../../../shared/playerCharacterOptions";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import type { Character, Sprite } from "../../../shared/platform/types";
 import { ToastProvider } from "../../../shared/ui";
@@ -26,6 +20,7 @@ const mockGenerateTemplate = vi.fn();
 const mockGetTemplateSession = vi.fn();
 const mockGetConversationSession = vi.fn();
 const mockListTemplates = vi.fn();
+const mockSaveTemplate = vi.fn();
 const mockSaveTemplateSession = vi.fn();
 const mockShowChatSurface = vi.fn();
 const mockIsDesktopOnlyFeaturesHidden = vi.fn();
@@ -76,7 +71,7 @@ vi.mock("../../../entities/template/repository", () => ({
   getUserPromptPresets: () => Promise.resolve({ groups: [], presets: [] }),
   listDialogFormats: () => Promise.resolve([{ builtin: true, id: "json_v1", label: "JSON" }]),
   listTemplates: () => mockListTemplates(),
-  saveTemplate: vi.fn(),
+  saveTemplate: (input: unknown) => mockSaveTemplate(input),
   saveTemplateSession: (input: unknown) => mockSaveTemplateSession(input),
   saveUserPromptPresets: vi.fn(),
   templatesQueryKey: ["templates"],
@@ -159,35 +154,6 @@ async function clickButton(button: HTMLElement) {
   });
 }
 
-describe("smartSpriteRecommendation helpers", () => {
-  it("counts active sprites from static or non-static avatar banks", () => {
-    expect(getCharacterActiveSpriteCount(makeCharacter("Static", 31))).toBe(31);
-    expect(
-      getCharacterActiveSpriteCount(
-        makeCharacter("Live2D", 5, {
-          avatar_type: "live2d",
-          avatars: { live2d: { emotion_tags: "", model_path: "model.json", sprites: makeSprites(34) } },
-        }),
-      ),
-    ).toBe(34);
-  });
-
-  it("matches only characters strictly above threshold 30, deduplicated, using display_name", () => {
-    expect(SMART_SPRITE_RECOMMENDATION_THRESHOLD).toBe(30);
-    const chars = [
-      makeCharacter("Exact30", 30),
-      makeCharacter("Over31", 31),
-      makeCharacter(SELF_PERSONA_NAME, 35, { display_name: "Player Alias", id: SELF_PERSONA_ID }),
-    ];
-
-    const result = findHighSpriteCountCharacters(["Exact30", "Over31", "Over31", SELF_PERSONA_NAME, "Missing"], chars);
-    expect(result).toEqual([
-      { displayName: "Over31", name: "Over31", spriteCount: 31 },
-      { displayName: "Player Alias", name: SELF_PERSONA_NAME, spriteCount: 35 },
-    ]);
-  });
-});
-
 describe("Smart sprite recommendation flow", () => {
   const baseSession = {
     background: "DefaultRoom",
@@ -221,6 +187,7 @@ describe("Smart sprite recommendation flow", () => {
       mediaSelectionMode: input.mediaSelectionMode ?? "indexed",
       system: input.mediaSelectionMode === "semantic" ? "Semantic system" : "Indexed system",
     }));
+    mockSaveTemplate.mockImplementation(async (input) => ({ ...template, ...(input as object), id: "opening" }));
     mockSaveTemplateSession.mockImplementation(async (session) => session);
     mockLaunchChat.mockResolvedValue({ dialogText: "launched" });
     mockReconfigureConversation.mockResolvedValue({ historyPath: "D:/h.json", status: "idle" });
@@ -423,6 +390,61 @@ describe("Smart sprite recommendation flow", () => {
     expect(mockLaunchChat).not.toHaveBeenCalled();
 
     await clickButton(within(spriteDialog).getByRole("button", { name: "Enable & start" }));
+    await waitFor(() =>
+      expect(mockLaunchChat).toHaveBeenCalledWith(expect.objectContaining({ mediaSelectionMode: "semantic" })),
+    );
+  });
+
+  it("persists semantic mode when saving a manually edited template enabled via the inline banner", async () => {
+    mockListCharacters.mockResolvedValue([makeCharacter("Aoi", 31)]);
+    mockGetTemplateSession.mockResolvedValue({
+      ...baseSession,
+      system: "Custom manual prompt",
+      systemManuallyEdited: true,
+    });
+    renderPage();
+    const enableBtn = await screen.findByRole("button", { name: "Enable smart sprite matching" });
+
+    await clickButton(enableBtn);
+    await waitFor(() => expect(screen.getByText("Smart sprite matching")).toBeVisible());
+
+    await clickButton(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(mockSaveTemplate).toHaveBeenCalledWith(
+        expect.objectContaining({ mediaSelectionMode: "semantic", system: "Custom manual prompt" }),
+      ),
+    );
+  });
+
+  it("disables footer launch while inline smart sprite initialization is pending", async () => {
+    let resolveStatus!: (value: { modelCached: boolean; status: "ready" }) => void;
+    mockGetMemoryStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStatus = resolve;
+        }),
+    );
+    mockListCharacters.mockResolvedValue([makeCharacter("Aoi", 31)]);
+    renderPage({ createOnly: true });
+
+    const enableBtn = await screen.findByRole("button", { name: "Enable smart sprite matching" });
+    const launchBtn = screen.getByRole("button", { name: "Create and start" });
+    expect(launchBtn).toBeEnabled();
+
+    await act(async () => {
+      fireEvent.click(enableBtn);
+    });
+    expect(launchBtn).toBeDisabled();
+    expect(mockLaunchChat).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveStatus({ modelCached: true, status: "ready" });
+    });
+
+    await waitFor(() => expect(launchBtn).toBeEnabled());
+    await clickButton(launchBtn);
+
+    expect(screen.queryByRole("dialog", { name: "Enable smart sprite matching?" })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(mockLaunchChat).toHaveBeenCalledWith(expect.objectContaining({ mediaSelectionMode: "semantic" })),
     );

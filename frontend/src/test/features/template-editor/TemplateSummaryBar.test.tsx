@@ -139,6 +139,7 @@ function buildMockCtx(overrides: Partial<TemplateEditorContext> = {}): TemplateE
     showRoleSummary: false,
     showSmartSpriteBanner: false,
     smartSpriteDialogCharacters: [],
+    smartSpriteDialogManualSystem: false,
     smartSpriteDialogOpen: false,
     smartSpritePending: false,
     systemConfigStale: false,

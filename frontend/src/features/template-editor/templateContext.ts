@@ -233,6 +233,7 @@ export interface TemplateEditorContext {
   showRoleSummary: boolean;
   showSmartSpriteBanner: boolean;
   smartSpriteDialogCharacters: HighSpriteCountCharacter[];
+  smartSpriteDialogManualSystem: boolean;
   smartSpriteDialogOpen: boolean;
   smartSpritePending: boolean;
   systemConfigStale: boolean;
