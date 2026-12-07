@@ -220,13 +220,25 @@ class PerceptionDecisionClient:
         on_early_reflex: Callable[[ReflexDecision], None] | None = None,
     ) -> PerceptionDigestResult:
         """Run streaming inference on `snapshot`, firing `on_early_reflex` mid-stream."""
+        if snapshot.frame is not None and snapshot.frame.source == "video_call":
+            # Video calls rely solely on the live camera feed and must not leak prior game telemetry.
+            snapshot = RawPerceptionSnapshot(
+                states={},
+                events=(),
+                frame=replace(snapshot.frame, game=""),
+                revision=snapshot.revision,
+                drained_at=snapshot.drained_at,
+            )
         compared_frames = False
         repeated_frame = False
         limited_ocr = (
             config.use_local_ocr and snapshot.frame is not None and snapshot.frame.ocr_scope is not None
             and snapshot.frame.ocr_scope.mode != "full"
         )
-        if screen_text is not None and snapshot.frame is not None and snapshot.frame.source == "screen_share":
+        if snapshot.frame is not None and (
+            snapshot.frame.source == "video_call"
+            or (screen_text is not None and snapshot.frame.source == "screen_share")
+        ):
             from ai.perception.frames import prepare_screen_frame
 
             repeated_frame = (

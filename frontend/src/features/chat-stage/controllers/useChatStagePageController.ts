@@ -6,6 +6,7 @@ import { useI18n } from "../../../shared/i18n";
 import {
   getRuntimeTarget,
   isDesktopOnlyFeaturesHidden,
+  isStandaloneRuntimeActive,
   RUNTIME_MODE_CHANGE_EVENT,
 } from "../../../shared/platform/runtimeTarget";
 import type { ChatWindowTopBarPolicy } from "../../../shared/platform/types";
@@ -63,8 +64,13 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
+  const [standaloneRuntime, setStandaloneRuntime] = useState(() => isStandaloneRuntimeActive());
+  const mobileTarget = getRuntimeTarget() === "mobile";
   useEffect(() => {
-    const updateStandalone = () => setStandalone(isDesktopOnlyFeaturesHidden());
+    const updateStandalone = () => {
+      setStandalone(isDesktopOnlyFeaturesHidden());
+      setStandaloneRuntime(isStandaloneRuntimeActive());
+    };
     window.addEventListener(RUNTIME_MODE_CHANGE_EVENT, updateStandalone);
     window.addEventListener("storage", updateStandalone);
     return () => {
@@ -119,6 +125,9 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
 
   const screenShare = useChatStageScreenShareController({
     characterAudioPlaying: viewModel.status === "speaking" || viewModel.status === "replaying",
+    onBeforeStartVideoCall: () => {
+      runtime.setRuntimeConfig((current) => (current.miniAvatarMode ? { ...current, miniAvatarMode: false } : current));
+    },
     perception: state.perception,
     perceptionCaptureRequestSeq: state.perceptionCaptureRequestSeq,
     sessionClosed: Boolean(state.sessionClosedReason),
@@ -401,6 +410,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       dialogToolbarLayerRef,
       miniAvatarActive,
       mobileStageActive,
+      mobileTarget,
       modalOpen,
       openWorkspace,
       pluginStageEmbedded,
@@ -410,6 +420,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       stageSprites,
       stageStyle,
       standalone,
+      standaloneRuntime,
       statsVisible,
       tokenUsageVisible,
       transparentBackground,

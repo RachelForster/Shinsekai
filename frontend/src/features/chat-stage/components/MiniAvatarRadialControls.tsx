@@ -1,24 +1,11 @@
 import type { RefObject } from "react";
-import {
-  Check,
-  FileText,
-  ImagePlus,
-  Keyboard,
-  LoaderCircle,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  MicOff,
-  MonitorOff,
-  MonitorUp,
-  Play,
-  Plus,
-} from "lucide-react";
+import { LoaderCircle, Maximize2, MessageSquare, Mic, MicOff, Plus } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type { ChatAttachmentInput } from "../../../shared/platform/types";
 import { IconButton } from "../../../shared/ui";
 import { classNames } from "../chatStageUtils";
+import { MiniAvatarPlusMenu } from "./MiniAvatarPlusMenu";
 
 interface MiniAvatarRadialControlsProps {
   asrEnabled: boolean;
@@ -42,9 +29,12 @@ interface MiniAvatarRadialControlsProps {
   onToggleInputPinned: () => void;
   onTogglePlusMenu: () => void;
   onToggleScreenShare?: () => void;
+  onToggleVideoCall?: () => void;
   plusMenuOpen: boolean;
   screenShareStarting: boolean;
   screenSharing: boolean;
+  videoCallActive?: boolean;
+  videoCallStarting?: boolean;
 }
 
 export function MiniAvatarRadialControls({
@@ -69,9 +59,12 @@ export function MiniAvatarRadialControls({
   onToggleInputPinned,
   onTogglePlusMenu,
   onToggleScreenShare,
+  onToggleVideoCall,
   plusMenuOpen,
   screenShareStarting,
   screenSharing,
+  videoCallActive = false,
+  videoCallStarting = false,
 }: MiniAvatarRadialControlsProps) {
   const { t } = useI18n();
   const asrLabel = t(asrEnabled ? "chat.toolbar.pauseAsr" : "chat.toolbar.resumeAsr");
@@ -169,83 +162,21 @@ export function MiniAvatarRadialControls({
       </div>
 
       {plusMenuOpen ? (
-        <div
-          aria-label={t("chat.input.moreActions")}
-          className="mini-avatar__plus-menu"
-          data-chat-stage-hitbox="true"
-          role="group"
-        >
-          <button
-            className="mini-avatar__plus-item"
-            disabled={inputDisabled}
-            onClick={() => onPickAttachment("image")}
-            type="button"
-          >
-            <ImagePlus aria-hidden className="mini-avatar__plus-icon" />
-            <span>{t("chat.input.attachImage")}</span>
-          </button>
-          <button
-            className="mini-avatar__plus-item"
-            disabled={inputDisabled}
-            onClick={() => onPickAttachment("file")}
-            type="button"
-          >
-            <FileText aria-hidden className="mini-avatar__plus-icon" />
-            <span>{t("chat.input.attachFile")}</span>
-          </button>
-          {onToggleScreenShare ? (
-            <button
-              className="mini-avatar__plus-item"
-              disabled={screenShareStarting}
-              onClick={() => {
-                onClosePlusMenu();
-                onToggleScreenShare();
-              }}
-              type="button"
-            >
-              {screenSharing ? (
-                <MonitorOff aria-hidden className="mini-avatar__plus-icon" />
-              ) : (
-                <MonitorUp aria-hidden className="mini-avatar__plus-icon" />
-              )}
-              <span className="mini-avatar__plus-item-label">
-                {t(screenSharing ? "chat.toolbar.stopShareScreen" : "chat.toolbar.shareScreen")}
-              </span>
-            </button>
-          ) : null}
-          {onAutoPlayChange ? (
-            <button
-              aria-checked={autoPlay}
-              className={classNames("mini-avatar__plus-item", autoPlay && "mini-avatar__plus-item--active")}
-              onClick={() => {
-                onClosePlusMenu();
-                onAutoPlayChange(!autoPlay);
-              }}
-              role="menuitemcheckbox"
-              type="button"
-            >
-              <Play aria-hidden className="mini-avatar__plus-icon" />
-              <span className="mini-avatar__plus-item-label">{t("chat.toolbar.autoPlay")}</span>
-              {autoPlay ? <Check aria-hidden className="mini-avatar__plus-check" /> : null}
-            </button>
-          ) : null}
-          {onLongPressTalkChange ? (
-            <button
-              aria-checked={longPressTalk}
-              className={classNames("mini-avatar__plus-item", longPressTalk && "mini-avatar__plus-item--active")}
-              onClick={() => {
-                onClosePlusMenu();
-                onLongPressTalkChange(!longPressTalk);
-              }}
-              role="menuitemcheckbox"
-              type="button"
-            >
-              <Keyboard aria-hidden className="mini-avatar__plus-icon" />
-              <span className="mini-avatar__plus-item-label">{t("chat.config.longPressTalk")}</span>
-              {longPressTalk ? <Check aria-hidden className="mini-avatar__plus-check" /> : null}
-            </button>
-          ) : null}
-        </div>
+        <MiniAvatarPlusMenu
+          autoPlay={autoPlay}
+          inputDisabled={inputDisabled}
+          longPressTalk={longPressTalk}
+          onAutoPlayChange={onAutoPlayChange}
+          onClosePlusMenu={onClosePlusMenu}
+          onLongPressTalkChange={onLongPressTalkChange}
+          onPickAttachment={onPickAttachment}
+          onToggleScreenShare={onToggleScreenShare}
+          onToggleVideoCall={onToggleVideoCall}
+          screenShareStarting={screenShareStarting}
+          screenSharing={screenSharing}
+          videoCallActive={videoCallActive}
+          videoCallStarting={videoCallStarting}
+        />
       ) : null}
     </>
   );

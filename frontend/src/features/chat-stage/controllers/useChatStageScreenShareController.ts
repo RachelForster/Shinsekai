@@ -4,10 +4,12 @@ import type { MessageKey } from "../../../shared/i18n";
 import type { ToastPayload } from "../../../shared/ui";
 import type { ChatStageState } from "../chatState";
 import { useScreenShareCapture } from "../hooks/useScreenShareCapture";
-import { useScreenSharePreflight } from "../hooks/useScreenSharePreflight";
+import { type PerceptionPreflightMode, useScreenSharePreflight } from "../hooks/useScreenSharePreflight";
+import { useVideoCallCapture } from "../hooks/useVideoCallCapture";
 
 export interface UseChatStageScreenShareControllerOptions {
   characterAudioPlaying: boolean;
+  onBeforeStartVideoCall?: () => void;
   perception: ChatStageState["perception"];
   perceptionCaptureRequestSeq?: number;
   sessionClosed: boolean;
@@ -17,6 +19,7 @@ export interface UseChatStageScreenShareControllerOptions {
 
 export function useChatStageScreenShareController({
   characterAudioPlaying,
+  onBeforeStartVideoCall,
   perception,
   perceptionCaptureRequestSeq,
   sessionClosed,
@@ -25,6 +28,8 @@ export function useChatStageScreenShareController({
 }: UseChatStageScreenShareControllerOptions) {
   const [screenSettingsOpen, setScreenSettingsOpen] = useState(false);
   const [screenSharePreflightOpen, setScreenSharePreflightOpen] = useState(false);
+  const [preflightMode, setPreflightMode] = useState<PerceptionPreflightMode>("screen_share");
+  const [videoCallChatExpanded, setVideoCallChatExpanded] = useState(false);
 
   const {
     changeOcrScope,
@@ -71,12 +76,56 @@ export function useChatStageScreenShareController({
     sessionClosed,
   });
 
+  const videoCall = useVideoCallCapture({
+    captureIntervalSec: perception?.captureIntervalSec ?? 0.8,
+    captureRequestSeq: perceptionCaptureRequestSeq,
+    diffThreshold: perception?.diffThreshold ?? 0.035,
+    frameMaxSide: perception?.frameMaxSide ?? 512,
+    onError: (messageKey) => {
+      showToast({
+        kind: "error",
+        message: t(messageKey),
+        title: t("chat.videoCall.failed"),
+      });
+    },
+    onFrameError: () => {
+      showToast({ kind: "error", title: t("chat.perception.frameUploadFailed") });
+    },
+    onStarted: () => {
+      showToast({ kind: "info", title: t("chat.videoCall.started") });
+    },
+    onStopped: () => {
+      showToast({ kind: "info", title: t("chat.videoCall.stopped") });
+    },
+    sessionClosed,
+  });
+
+  const handlePreflightProceed = useCallback(
+    async (requestedMode?: PerceptionPreflightMode) => {
+      const targetMode = requestedMode ?? preflightMode;
+      if (targetMode === "video_call") {
+        onBeforeStartVideoCall?.();
+        if (screenSharing) {
+          stopScreenShare();
+        }
+        await videoCall.startCall();
+        return;
+      }
+      if (videoCall.active) {
+        videoCall.stopCall();
+      }
+      await startScreenShare();
+    },
+    [onBeforeStartVideoCall, preflightMode, screenSharing, startScreenShare, stopScreenShare, videoCall],
+  );
+
   const screenSharePreflight = useScreenSharePreflight({
+    mode: preflightMode,
     open: screenSharePreflightOpen,
     onOpenChange: setScreenSharePreflightOpen,
-    onStartSharing: startScreenShare,
-    screenSharing,
-    screenShareStarting,
+    onStartSharing: handlePreflightProceed,
+    screenSharing: preflightMode === "video_call" ? videoCall.active : screenSharing,
+    screenShareStarting: preflightMode === "video_call" ? videoCall.starting : screenShareStarting,
     sessionClosed,
   });
 
@@ -86,18 +135,41 @@ export function useChatStageScreenShareController({
       stopScreenShare();
       return;
     }
-    void openScreenSharePreflight();
-  }, [openScreenSharePreflight, screenSharing, stopScreenShare]);
+    if (videoCall.active) {
+      videoCall.stopCall();
+    }
+    setPreflightMode("screen_share");
+    void openScreenSharePreflight("screen_share");
+  }, [openScreenSharePreflight, screenSharing, stopScreenShare, videoCall]);
+
+  const handleToggleVideoCall = useCallback(() => {
+    if (videoCall.active) {
+      videoCall.stopCall();
+      return;
+    }
+    onBeforeStartVideoCall?.();
+    if (screenSharing) {
+      stopScreenShare();
+    }
+    setPreflightMode("video_call");
+    void openScreenSharePreflight("video_call");
+  }, [onBeforeStartVideoCall, openScreenSharePreflight, screenSharing, stopScreenShare, videoCall]);
 
   useEffect(() => {
     if (!screenSharing) setScreenSettingsOpen(false);
   }, [screenSharing]);
 
+  useEffect(() => {
+    if (!videoCall.active) setVideoCallChatExpanded(false);
+  }, [videoCall.active]);
+
   return {
     changeOcrScope,
     handleToggleScreenShare,
+    handleToggleVideoCall,
     ocrScope,
     playbackAudio,
+    preflightMode,
     screenSettingsOpen,
     screenSharePreflight,
     screenSharePreflightOpen,
@@ -106,5 +178,8 @@ export function useChatStageScreenShareController({
     screenSharing,
     setScreenSettingsOpen,
     setScreenSharePreflightOpen,
+    setVideoCallChatExpanded,
+    videoCall,
+    videoCallChatExpanded,
   };
 }
