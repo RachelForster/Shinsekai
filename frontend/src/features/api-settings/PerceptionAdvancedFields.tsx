@@ -1,11 +1,16 @@
 import { Copy, SlidersHorizontal } from "lucide-react";
 
 import type { ApiConfig } from "../../entities/config/types";
+import {
+  PERCEPTION_BOUNDS,
+  PERCEPTION_DEFAULTS,
+  PERCEPTION_PROBE_FALLBACK_API_KEY,
+} from "../../shared/config/perceptionDefaults";
 import { useI18n } from "../../shared/i18n";
 import { DEFAULT_PERCEPTION_MODEL, effectivePerceptionModel } from "../../shared/platform/perceptionModel";
 import type { PerceptionLocalServerStatus } from "../../shared/platform/types";
 import { Button, FieldHelpTooltip, NumberInput, Switch, TextInput } from "../../shared/ui";
-import { clampFloat, clampInt, DEFAULT_PERCEPTION_API_KEY, DEFAULT_PERCEPTION_BASE_URL } from "./apiSettingsUtils";
+import { clampFloat, clampInt } from "./apiSettingsUtils";
 
 interface PerceptionAdvancedFieldsProps {
   disabled: boolean;
@@ -67,7 +72,7 @@ export function PerceptionAdvancedFields({
                   onResetProbe();
                   onPatch({ perception_base_url: event.currentTarget.value });
                 }}
-                placeholder={DEFAULT_PERCEPTION_BASE_URL}
+                placeholder={PERCEPTION_DEFAULTS.baseUrl}
                 type="url"
                 value={draft.perception_base_url}
               />
@@ -97,7 +102,7 @@ export function PerceptionAdvancedFields({
                   onResetProbe();
                   onPatch({ perception_api_key: event.currentTarget.value });
                 }}
-                placeholder={DEFAULT_PERCEPTION_API_KEY}
+                placeholder={PERCEPTION_PROBE_FALLBACK_API_KEY}
                 type="password"
                 value={draft.perception_api_key}
               />
@@ -129,10 +134,17 @@ export function PerceptionAdvancedFields({
             <span className="field-row__control">
               <NumberInput
                 disabled={disabled}
-                max={5}
-                min={0.2}
+                max={PERCEPTION_BOUNDS.captureIntervalSec.max}
+                min={PERCEPTION_BOUNDS.captureIntervalSec.min}
                 onChange={(event) =>
-                  onPatch({ perception_capture_interval_sec: clampFloat(event.currentTarget.value, 0.5, 0.2, 5) })
+                  onPatch({
+                    perception_capture_interval_sec: clampFloat(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.captureIntervalSec,
+                      PERCEPTION_BOUNDS.captureIntervalSec.min,
+                      PERCEPTION_BOUNDS.captureIntervalSec.max,
+                    ),
+                  })
                 }
                 step="any"
                 value={draft.perception_capture_interval_sec}
@@ -146,10 +158,17 @@ export function PerceptionAdvancedFields({
               <span className="field-row__control">
                 <NumberInput
                   disabled={disabled || !draft.perception_ocr_enabled}
-                  max={10}
-                  min={0.5}
+                  max={PERCEPTION_BOUNDS.ocrIntervalSec.max}
+                  min={PERCEPTION_BOUNDS.ocrIntervalSec.min}
                   onChange={(event) =>
-                    onPatch({ perception_ocr_interval_sec: clampFloat(event.currentTarget.value, 1, 0.5, 10) })
+                    onPatch({
+                      perception_ocr_interval_sec: clampFloat(
+                        event.currentTarget.value,
+                        PERCEPTION_DEFAULTS.ocrIntervalSec,
+                        PERCEPTION_BOUNDS.ocrIntervalSec.min,
+                        PERCEPTION_BOUNDS.ocrIntervalSec.max,
+                      ),
+                    })
                   }
                   step={0.5}
                   value={draft.perception_ocr_interval_sec}
@@ -163,10 +182,17 @@ export function PerceptionAdvancedFields({
             <span className="field-row__control">
               <NumberInput
                 disabled={disabled}
-                max={30}
-                min={0.5}
+                max={PERCEPTION_BOUNDS.intervalSec.max}
+                min={PERCEPTION_BOUNDS.intervalSec.min}
                 onChange={(event) =>
-                  onPatch({ perception_interval_sec: clampFloat(event.currentTarget.value, 2, 0.5, 30) })
+                  onPatch({
+                    perception_interval_sec: clampFloat(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.intervalSec,
+                      PERCEPTION_BOUNDS.intervalSec.min,
+                      PERCEPTION_BOUNDS.intervalSec.max,
+                    ),
+                  })
                 }
                 step={0.5}
                 value={draft.perception_interval_sec}
@@ -179,10 +205,17 @@ export function PerceptionAdvancedFields({
             <span className="field-row__control">
               <NumberInput
                 disabled={disabled}
-                max={1280}
-                min={256}
+                max={PERCEPTION_BOUNDS.frameMaxSide.max}
+                min={PERCEPTION_BOUNDS.frameMaxSide.min}
                 onChange={(event) =>
-                  onPatch({ perception_frame_max_side: clampInt(event.currentTarget.value, 512, 256, 1280) })
+                  onPatch({
+                    perception_frame_max_side: clampInt(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.frameMaxSide,
+                      PERCEPTION_BOUNDS.frameMaxSide.min,
+                      PERCEPTION_BOUNDS.frameMaxSide.max,
+                    ),
+                  })
                 }
                 step={64}
                 value={draft.perception_frame_max_side}
@@ -202,10 +235,17 @@ export function PerceptionAdvancedFields({
                 aria-describedby="perception-diff-threshold-help"
                 disabled={disabled}
                 id="perception-diff-threshold"
-                max={0.5}
-                min={0}
+                max={PERCEPTION_BOUNDS.diffThreshold.max}
+                min={PERCEPTION_BOUNDS.diffThreshold.min}
                 onChange={(event) =>
-                  onPatch({ perception_diff_threshold: clampFloat(event.currentTarget.value, 0.035, 0, 0.5) })
+                  onPatch({
+                    perception_diff_threshold: clampFloat(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.diffThreshold,
+                      PERCEPTION_BOUNDS.diffThreshold.min,
+                      PERCEPTION_BOUNDS.diffThreshold.max,
+                    ),
+                  })
                 }
                 step={0.005}
                 value={draft.perception_diff_threshold}
@@ -218,10 +258,17 @@ export function PerceptionAdvancedFields({
             <span className="field-row__control">
               <NumberInput
                 disabled={disabled || !draft.perception_reflex_enabled}
-                max={60}
-                min={1}
+                max={PERCEPTION_BOUNDS.reflexCooldownSec.max}
+                min={PERCEPTION_BOUNDS.reflexCooldownSec.min}
                 onChange={(event) =>
-                  onPatch({ perception_reflex_cooldown_sec: clampFloat(event.currentTarget.value, 15, 1, 60) })
+                  onPatch({
+                    perception_reflex_cooldown_sec: clampFloat(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.reflexCooldownSec,
+                      PERCEPTION_BOUNDS.reflexCooldownSec.min,
+                      PERCEPTION_BOUNDS.reflexCooldownSec.max,
+                    ),
+                  })
                 }
                 step={0.5}
                 value={draft.perception_reflex_cooldown_sec}
@@ -244,10 +291,17 @@ export function PerceptionAdvancedFields({
                 aria-describedby="perception-salience-threshold-help"
                 disabled={disabled || !draft.perception_proactive_enabled}
                 id="perception-salience-threshold"
-                max={1}
-                min={0}
+                max={PERCEPTION_BOUNDS.salienceThreshold.max}
+                min={PERCEPTION_BOUNDS.salienceThreshold.min}
                 onChange={(event) =>
-                  onPatch({ perception_salience_threshold: clampFloat(event.currentTarget.value, 0.78, 0, 1) })
+                  onPatch({
+                    perception_salience_threshold: clampFloat(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.salienceThreshold,
+                      PERCEPTION_BOUNDS.salienceThreshold.min,
+                      PERCEPTION_BOUNDS.salienceThreshold.max,
+                    ),
+                  })
                 }
                 step={0.02}
                 value={draft.perception_salience_threshold}
@@ -270,10 +324,17 @@ export function PerceptionAdvancedFields({
                 aria-describedby="perception-proactive-cooldown-help"
                 disabled={disabled || !draft.perception_proactive_enabled}
                 id="perception-proactive-cooldown"
-                max={300}
-                min={5}
+                max={PERCEPTION_BOUNDS.proactiveCooldownSec.max}
+                min={PERCEPTION_BOUNDS.proactiveCooldownSec.min}
                 onChange={(event) =>
-                  onPatch({ perception_proactive_cooldown_sec: clampFloat(event.currentTarget.value, 25, 5, 300) })
+                  onPatch({
+                    perception_proactive_cooldown_sec: clampFloat(
+                      event.currentTarget.value,
+                      PERCEPTION_DEFAULTS.proactiveCooldownSec,
+                      PERCEPTION_BOUNDS.proactiveCooldownSec.min,
+                      PERCEPTION_BOUNDS.proactiveCooldownSec.max,
+                    ),
+                  })
                 }
                 step={1}
                 value={draft.perception_proactive_cooldown_sec}
