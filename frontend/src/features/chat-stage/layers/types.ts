@@ -49,6 +49,7 @@ export type BuiltinStageLayerId =
   | "history-dialog"
   | "screen-share-settings"
   | "screen-share-preflight"
+  | "camera-capture"
   | "video-call";
 
 export type StageLayerPointerMode = "none" | "hitbox" | "auto";

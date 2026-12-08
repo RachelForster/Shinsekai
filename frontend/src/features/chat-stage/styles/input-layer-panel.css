@@ -1,0 +1,90 @@
+.input-layer__panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 50px);
+  z-index: 3;
+  display: var(--chat-input-panel-display);
+  width: min(238px, calc(100vw - 32px));
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid color-mix(in oklch, var(--stage-accent) 52%, rgba(255, 255, 255, 0.2));
+  border-radius: 18px;
+  color: var(--chat-input-color, #fff);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--stage-accent) 24%, rgba(44, 48, 58, 0.96)),
+    color-mix(in oklch, var(--stage-accent) 12%, rgba(22, 25, 34, 0.97))
+  );
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.34),
+    0 8px 28px color-mix(in oklch, var(--stage-accent) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px) scale(0.98);
+  transform-origin: bottom right;
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  backdrop-filter: blur(16px) saturate(1.08);
+}
+
+.input-layer__panel[data-open="true"] {
+  opacity: 1;
+  pointer-events: none;
+  transform: translateY(0) scale(1);
+}
+
+.input-layer__panel-button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklch, var(--stage-accent) 26%, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  color: inherit;
+  background: color-mix(in oklch, var(--stage-accent) 14%, rgba(255, 255, 255, 0.08));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: none;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.input-layer__panel[data-open="true"] .input-layer__panel-button {
+  pointer-events: auto;
+}
+
+.input-layer__panel-button:hover:not(:disabled) {
+  border-color: color-mix(in oklch, var(--stage-accent) 58%, rgba(255, 255, 255, 0.2));
+  background: color-mix(in oklch, var(--stage-accent) 28%, rgba(255, 255, 255, 0.12));
+  transform: translateY(-1px);
+}
+
+.input-layer__panel-button:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklch, var(--stage-accent) 72%, white);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--stage-accent) 24%, transparent);
+}
+
+.input-layer__panel-button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+
+.input-layer__panel-icon {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  color: color-mix(in oklch, var(--stage-accent) 78%, white);
+  stroke-width: 1.8;
+}

@@ -51,6 +51,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const viewModel = useMemo(() => buildChatStageViewModel(state, t), [state, t]);
 
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [cameraCaptureOpen, setCameraCaptureOpen] = useState(false);
   const [conversationEditorOpen, setConversationEditorOpen] = useState(false);
   const [novelDrawerOpen, setNovelDrawerOpen] = useState(false);
   const [runtimeModeOpen, setRuntimeModeOpen] = useState(false);
@@ -201,6 +202,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const modalOpen =
     historyReplay.activeReplay != null ||
     state.replay != null ||
+    cameraCaptureOpen ||
     conversationEditorOpen ||
     novelDrawerOpen ||
     modalBlocking ||
@@ -242,6 +244,32 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     t,
   });
 
+  const { ensureAttachmentSlotAvailable, handleDropFiles } = attachments;
+  const openCameraCapture = useCallback(() => {
+    if (!ensureAttachmentSlotAvailable()) {
+      return;
+    }
+    setCameraCaptureOpen(true);
+  }, [ensureAttachmentSlotAvailable]);
+
+  const closeCameraCapture = useCallback(() => {
+    setCameraCaptureOpen(false);
+  }, []);
+
+  const handleCapturedPhoto = useCallback(
+    (file: File) => {
+      setCameraCaptureOpen(false);
+      void handleDropFiles([file]);
+    },
+    [handleDropFiles],
+  );
+
+  useEffect(() => {
+    if (state.sessionClosedReason) {
+      setCameraCaptureOpen(false);
+    }
+  }, [state.sessionClosedReason]);
+
   const composer = useChatStageComposerController({
     activeReplay: historyReplay.activeReplay,
     dispatch,
@@ -267,6 +295,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     setHistoryDialogOpen(false);
     setScreenSettingsOpen(false);
     setScreenSharePreflightOpen(false);
+    setCameraCaptureOpen(false);
     setNovelDrawerOpen(false);
     setConversationEditorOpen(false);
   }, [setHistoryDialogOpen, setScreenSettingsOpen, setScreenSharePreflightOpen]);
@@ -385,10 +414,14 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       setLayerManagerOpen,
     },
     modals: {
+      cameraCaptureOpen,
+      closeCameraCapture,
       confirmClearHistory,
       conversationEditorOpen,
       dialogControlsLocked,
+      handleCapturedPhoto,
       novelDrawerOpen,
+      openCameraCapture,
       runtimeModeOpen,
       setConfirmClearHistory,
       setConversationEditorOpen,
