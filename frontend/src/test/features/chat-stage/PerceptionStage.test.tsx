@@ -379,6 +379,7 @@ describe("Perception chat-stage state & components", () => {
       (ocrEnabled) =>
         useScreenShareCapture({
           captureIntervalSec: 1,
+          diffThreshold: 0.035,
           ocrEnabled,
           ocrIntervalSec: 0.5,
           onBlackScreen,
