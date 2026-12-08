@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import ast
+import json
 import math
 from pathlib import Path
 import re
@@ -11,6 +11,9 @@ from config.models.api_settings import ApiConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PERCEPTION_DEFAULTS_TS = REPO_ROOT / "frontend" / "src" / "shared" / "config" / "perceptionDefaults.ts"
+GENERATED_CONFIG_DEFAULTS_JSON = (
+    REPO_ROOT / "frontend" / "src" / "shared" / "config" / "generatedConfigDefaults.json"
+)
 
 _DEFAULT_KEY_MAP: tuple[tuple[str, str], ...] = (
     ("perception_api_key", "apiKey"),
@@ -48,26 +51,21 @@ def _extract_ts_object_block(source: str, const_name: str) -> str:
     return match.group(1)
 
 
-def _parse_ts_defaults(source: str) -> dict[str, object]:
-    block = _extract_ts_object_block(source, "PERCEPTION_DEFAULTS")
-    parsed: dict[str, object] = {}
-    for line in block.splitlines():
-        m = re.match(r"^\s*([A-Za-z0-9_]+)\s*:\s*(.+?)\s*,?\s*$", line)
-        if not m:
-            continue
-        parsed[m.group(1)] = ast.literal_eval(m.group(2))
-    return parsed
-
-
-def _parse_ts_bounds(source: str) -> dict[str, tuple[float, float]]:
-    block = _extract_ts_object_block(source, "PERCEPTION_BOUNDS")
-    parsed: dict[str, tuple[float, float]] = {}
-    for m in re.finditer(
-        r"([A-Za-z0-9_]+)\s*:\s*\{\s*max\s*:\s*([^,\s}]+)\s*,\s*min\s*:\s*([^,\s}]+)\s*,?\s*\}",
+def _parse_ts_bound_references(
+    source: str, const_name: str, source_obj: str
+) -> dict[str, str]:
+    block = _extract_ts_object_block(source, const_name)
+    parsed: dict[str, str] = {}
+    for match in re.finditer(
+        rf"([A-Za-z0-9_]+)\s*:\s*{re.escape(source_obj)}\.([A-Za-z0-9_]+)",
         block,
     ):
-        parsed[m.group(1)] = (float(m.group(3)), float(m.group(2)))
+        parsed[match.group(1)] = match.group(2)
     return parsed
+
+
+def _load_generated_defaults() -> dict[str, object]:
+    return json.loads(GENERATED_CONFIG_DEFAULTS_JSON.read_text(encoding="utf-8"))
 
 
 def _field_bounds(field_name: str) -> tuple[float, float]:
@@ -80,31 +78,54 @@ def _field_bounds(field_name: str) -> tuple[float, float]:
 
 def test_frontend_perception_defaults_match_api_config() -> None:
     ts_source = PERCEPTION_DEFAULTS_TS.read_text(encoding="utf-8")
-    ts_defaults = _parse_ts_defaults(ts_source)
+    ts_refs = _parse_ts_bound_references(ts_source, "PERCEPTION_DEFAULTS", "DEFAULT_API_CONFIG")
+    generated_api_config = _load_generated_defaults()["apiConfig"]
+    assert isinstance(generated_api_config, dict)
+
     for py_field, ts_key in _DEFAULT_KEY_MAP:
-        assert ts_key in ts_defaults, f"Missing {ts_key!r} in PERCEPTION_DEFAULTS"
+        assert ts_refs.get(ts_key) == py_field, (
+            f"PERCEPTION_DEFAULTS.{ts_key} must reference DEFAULT_API_CONFIG.{py_field}, "
+            f"got {ts_refs.get(ts_key)!r}"
+        )
+        assert py_field in generated_api_config, (
+            f"Missing {py_field!r} in generatedConfigDefaults.json apiConfig"
+        )
         py_default = ApiConfig.model_fields[py_field].default
-        ts_default = ts_defaults[ts_key]
-        if isinstance(py_default, (int, float)) and isinstance(ts_default, (int, float)):
-            assert math.isclose(float(py_default), float(ts_default), rel_tol=0.0, abs_tol=1e-9), (
-                f"{py_field} default {py_default!r} != TS {ts_key} {ts_default!r}"
+        gen_default = generated_api_config[py_field]
+        if isinstance(py_default, (int, float)) and isinstance(gen_default, (int, float)):
+            assert math.isclose(float(py_default), float(gen_default), rel_tol=0.0, abs_tol=1e-9), (
+                f"{py_field} default {py_default!r} != generated {gen_default!r}"
             )
         else:
-            assert py_default == ts_default, f"{py_field} default {py_default!r} != TS {ts_key} {ts_default!r}"
+            assert py_default == gen_default, (
+                f"{py_field} default {py_default!r} != generated {gen_default!r}"
+            )
 
 
 def test_frontend_perception_bounds_match_api_config() -> None:
     ts_source = PERCEPTION_DEFAULTS_TS.read_text(encoding="utf-8")
-    ts_bounds = _parse_ts_bounds(ts_source)
+    ts_refs = _parse_ts_bound_references(ts_source, "PERCEPTION_BOUNDS", "API_CONFIG_BOUNDS")
+    generated_api_bounds = _load_generated_defaults()["apiBounds"]
+    assert isinstance(generated_api_bounds, dict)
+
     for py_field, ts_key in _BOUND_KEY_MAP:
-        assert ts_key in ts_bounds, f"Missing {ts_key!r} in PERCEPTION_BOUNDS"
-        py_min, py_max = _field_bounds(py_field)
-        ts_min, ts_max = ts_bounds[ts_key]
-        assert math.isclose(py_min, ts_min, rel_tol=0.0, abs_tol=1e-9), (
-            f"{py_field} min {py_min} != TS {ts_key}.min {ts_min}"
+        assert ts_refs.get(ts_key) == py_field, (
+            f"PERCEPTION_BOUNDS.{ts_key} must reference API_CONFIG_BOUNDS.{py_field}, "
+            f"got {ts_refs.get(ts_key)!r}"
         )
-        assert math.isclose(py_max, ts_max, rel_tol=0.0, abs_tol=1e-9), (
-            f"{py_field} max {py_max} != TS {ts_key}.max {ts_max}"
+        assert py_field in generated_api_bounds, (
+            f"Missing {py_field!r} in generatedConfigDefaults.json apiBounds"
+        )
+        py_min, py_max = _field_bounds(py_field)
+        gen_bounds = generated_api_bounds[py_field]
+        assert isinstance(gen_bounds, dict)
+        gen_min = float(gen_bounds["min"])
+        gen_max = float(gen_bounds["max"])
+        assert math.isclose(py_min, gen_min, rel_tol=0.0, abs_tol=1e-9), (
+            f"{py_field} min {py_min} != generated {ts_key}.min {gen_min}"
+        )
+        assert math.isclose(py_max, gen_max, rel_tol=0.0, abs_tol=1e-9), (
+            f"{py_field} max {py_max} != generated {ts_key}.max {gen_max}"
         )
 
 

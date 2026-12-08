@@ -1,28 +1,30 @@
-/** Canonical frontend defaults and numeric bounds aligned 1-to-1 with backend `ApiConfig`. */
+/** Canonical frontend defaults and numeric bounds derived from backend `ApiConfig`. */
+
+import { API_CONFIG_BOUNDS, DEFAULT_API_CONFIG } from "./configDefaults";
 
 export const PERCEPTION_PROBE_FALLBACK_API_KEY = "EMPTY";
 
 export const PERCEPTION_DEFAULTS = {
-  apiKey: "",
-  baseUrl: "http://127.0.0.1:8091/v1",
-  captureIntervalSec: 0.5,
-  diffThreshold: 0.06,
-  frameMaxSide: 512,
-  intervalSec: 2,
-  model: "Qwen/Qwen3-VL-2B-Instruct",
-  ocrIntervalSec: 1,
-  proactiveCooldownSec: 25,
-  reflexCooldownSec: 15,
-  salienceThreshold: 0.85,
+  apiKey: DEFAULT_API_CONFIG.perception_api_key,
+  baseUrl: DEFAULT_API_CONFIG.perception_base_url,
+  captureIntervalSec: DEFAULT_API_CONFIG.perception_capture_interval_sec,
+  diffThreshold: DEFAULT_API_CONFIG.perception_diff_threshold,
+  frameMaxSide: DEFAULT_API_CONFIG.perception_frame_max_side,
+  intervalSec: DEFAULT_API_CONFIG.perception_interval_sec,
+  model: DEFAULT_API_CONFIG.perception_model,
+  ocrIntervalSec: DEFAULT_API_CONFIG.perception_ocr_interval_sec,
+  proactiveCooldownSec: DEFAULT_API_CONFIG.perception_proactive_cooldown_sec,
+  reflexCooldownSec: DEFAULT_API_CONFIG.perception_reflex_cooldown_sec,
+  salienceThreshold: DEFAULT_API_CONFIG.perception_salience_threshold,
 } as const;
 
 export const PERCEPTION_BOUNDS = {
-  captureIntervalSec: { max: 5, min: 0.2 },
-  diffThreshold: { max: 0.5, min: 0 },
-  frameMaxSide: { max: 1280, min: 256 },
-  intervalSec: { max: 30, min: 0.5 },
-  ocrIntervalSec: { max: 10, min: 0.5 },
-  proactiveCooldownSec: { max: 600, min: 3 },
-  reflexCooldownSec: { max: 60, min: 0.5 },
-  salienceThreshold: { max: 1, min: 0.1 },
+  captureIntervalSec: API_CONFIG_BOUNDS.perception_capture_interval_sec,
+  diffThreshold: API_CONFIG_BOUNDS.perception_diff_threshold,
+  frameMaxSide: API_CONFIG_BOUNDS.perception_frame_max_side,
+  intervalSec: API_CONFIG_BOUNDS.perception_interval_sec,
+  ocrIntervalSec: API_CONFIG_BOUNDS.perception_ocr_interval_sec,
+  proactiveCooldownSec: API_CONFIG_BOUNDS.perception_proactive_cooldown_sec,
+  reflexCooldownSec: API_CONFIG_BOUNDS.perception_reflex_cooldown_sec,
+  salienceThreshold: API_CONFIG_BOUNDS.perception_salience_threshold,
 } as const;

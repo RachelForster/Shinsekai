@@ -1,0 +1,189 @@
+{
+  "apiConfig": {
+    "gpt_sovits_api_path": "",
+    "gpt_sovits_url": "http://127.0.0.1:9880",
+    "tts_provider": "gpt-sovits",
+    "tts_server_urls": {},
+    "tts_work_paths": {},
+    "tts_speed": 1.0,
+    "tts_split_enabled": false,
+    "tts_max_sentence_length": 15,
+    "t2i_provider": "comfyui",
+    "t2i_work_path": "",
+    "t2i_api_url": "http://127.0.0.1:8188",
+    "t2i_default_workflow_path": "",
+    "t2i_prompt_node_id": "6",
+    "t2i_output_node_id": "9",
+    "llm_api_key": {},
+    "llm_base_url": "",
+    "llm_base_urls": {},
+    "llm_model": {},
+    "llm_provider": "Deepseek",
+    "is_streaming": true,
+    "vision_provider": "auto",
+    "vision_model": {},
+    "vision_config_version": 1,
+    "interrupt_enabled": true,
+    "is_batch_input_enabled": false,
+    "batch_input_timeout": 5.0,
+    "batch_input_separator": "\n---\n",
+    "temperature": 0.7,
+    "repetition_penalty": 1.0,
+    "presence_penalty": 0.0,
+    "frequency_penalty": 0.0,
+    "max_context_tokens": 128000,
+    "compact_threshold": 0.4,
+    "compact_target_ratio": 0.3,
+    "history_recent_messages": 20,
+    "max_tool_result_chars": 6000,
+    "max_active_tool_groups": 3,
+    "knowledge_enabled": false,
+    "knowledge_search_limit": 5,
+    "memory_auto_enabled": false,
+    "memory_extract_interval_turns": 5,
+    "memory_search_limit": 5,
+    "memory_recent_buffer_messages": 16,
+    "perception_enabled": false,
+    "perception_base_url": "http://127.0.0.1:8091/v1",
+    "perception_api_key": "",
+    "perception_model": "Qwen/Qwen3-VL-2B-Instruct",
+    "perception_use_gguf": true,
+    "perception_python_path": "",
+    "perception_interval_sec": 2.0,
+    "perception_capture_interval_sec": 0.5,
+    "perception_ocr_interval_sec": 1.0,
+    "perception_frame_max_side": 512,
+    "perception_diff_threshold": 0.06,
+    "perception_ocr_enabled": true,
+    "perception_reflex_enabled": true,
+    "perception_reflex_cooldown_sec": 15.0,
+    "perception_proactive_enabled": true,
+    "perception_salience_threshold": 0.85,
+    "perception_proactive_cooldown_sec": 25.0,
+    "hugging_face_access_token": "",
+    "llm_extra_configs": {},
+    "tts_extra_configs": {},
+    "asr_extra_configs": {},
+    "t2i_extra_configs": {},
+    "vision_extra_configs": {}
+  },
+  "systemConfig": {
+    "base_font_size_px": 56,
+    "ui_language": "zh_CN",
+    "voice_language": "ja",
+    "asr_provider": "sherpa_onnx",
+    "asr_language": "",
+    "asr_whisper_model_size": "small",
+    "asr_whisper_device": "auto",
+    "asr_whisper_compute_type": "",
+    "music_volumn": 30,
+    "theme_color": "#d4788e",
+    "bgm_path": "",
+    "background_path": "",
+    "live_room_id": "",
+    "chat_window_geometry_b64": "",
+    "chat_ui_theme_path": "",
+    "chat_ui_theme_id": "windborne-adventure",
+    "chat_ui_runtime_mode": "react",
+    "story_system_enabled": false,
+    "mirror_auto_detect_china": true,
+    "mirror_region": "auto",
+    "huggingface_mirror_url": "",
+    "huggingface_cache_dir": "",
+    "github_mirror_url": "",
+    "pypi_mirror_url": "",
+    "network_proxy_enabled": false,
+    "http_proxy_url": "",
+    "https_proxy_url": "",
+    "socks5_proxy_url": "",
+    "music_cover_work_dir": "./data/music_cover",
+    "music_cover_yt_dlp_exe": "",
+    "music_cover_ffmpeg_exe": "",
+    "music_cover_uvr_cmd_template": "",
+    "music_cover_rvc_cmd_template": "",
+    "music_cover_rvc_model_path": "",
+    "music_cover_rvc_index_path": "",
+    "music_cover_rvc_device": "cuda:0",
+    "music_cover_rvc_model_version": "v2",
+    "music_cover_rvc_f0_method": "rmvpe",
+    "music_cover_rvc_pitch": 0.0,
+    "music_cover_rvc_index_rate": 0.75,
+    "music_cover_rvc_filter_radius": 3,
+    "music_cover_rvc_resample_sr": 0,
+    "music_cover_rvc_rms_mix_rate": 0.25,
+    "music_cover_rvc_protect": 0.33,
+    "remote_access": {
+      "enabled": false,
+      "device_name": "",
+      "bootstrap_url": "",
+      "custom_relay_enabled": false,
+      "custom_relay_url": "",
+      "custom_relay_quic_port": 7842
+    }
+  },
+  "remoteAccess": {
+    "enabled": false,
+    "device_name": "",
+    "bootstrap_url": "",
+    "custom_relay_enabled": false,
+    "custom_relay_url": "",
+    "custom_relay_quic_port": 7842
+  },
+  "apiBounds": {
+    "vision_config_version": {
+      "min": 1
+    },
+    "batch_input_timeout": {
+      "min": 0.3,
+      "max": 120.0
+    },
+    "knowledge_search_limit": {
+      "min": 1,
+      "max": 20
+    },
+    "memory_extract_interval_turns": {
+      "min": 1,
+      "max": 50
+    },
+    "memory_search_limit": {
+      "min": 1,
+      "max": 20
+    },
+    "memory_recent_buffer_messages": {
+      "min": 2,
+      "max": 64
+    },
+    "perception_interval_sec": {
+      "min": 0.5,
+      "max": 30.0
+    },
+    "perception_capture_interval_sec": {
+      "min": 0.2,
+      "max": 5.0
+    },
+    "perception_ocr_interval_sec": {
+      "min": 0.5,
+      "max": 10.0
+    },
+    "perception_frame_max_side": {
+      "min": 256,
+      "max": 1280
+    },
+    "perception_diff_threshold": {
+      "min": 0.0,
+      "max": 0.5
+    },
+    "perception_reflex_cooldown_sec": {
+      "min": 0.5,
+      "max": 60.0
+    },
+    "perception_salience_threshold": {
+      "min": 0.1,
+      "max": 1.0
+    },
+    "perception_proactive_cooldown_sec": {
+      "min": 3.0,
+      "max": 600.0
+    }
+  }
+}
