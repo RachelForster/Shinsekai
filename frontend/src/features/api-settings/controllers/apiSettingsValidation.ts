@@ -5,7 +5,7 @@ import {
   validatePayloadFromSchema,
 } from "../../../entities/config/schema";
 import type { ApiConfig, SystemConfig } from "../../../entities/config/types";
-import { llmProviderRequiresApiKeyFromSpec } from "../../../shared/config/providerSpecs";
+import { isRemoteVisionProviderSlug, llmProviderRequiresApiKeyFromSpec } from "../../../shared/config/providerSpecs";
 import type { FormGroupSchema } from "../../../shared/form-schema";
 import type { useI18n } from "../../../shared/i18n";
 import {
@@ -104,7 +104,7 @@ function validateVisionAndPerceptionSection(
   const activeVisionApiKey = effectiveVisionApiKey(draft);
   const activeVisionModel = effectiveVisionModel(draft);
   if (
-    !["auto", "moondream"].includes(draft.vision_provider.toLowerCase()) &&
+    isRemoteVisionProviderSlug(draft.vision_provider) &&
     visionProviderLlmProviders[draft.vision_provider] &&
     (!activeVisionBaseUrl.trim() ||
       (visionProviderRequiresApiKey(draft.vision_provider) && !activeVisionApiKey.trim()) ||

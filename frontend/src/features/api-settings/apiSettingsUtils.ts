@@ -13,7 +13,15 @@ import type {
   ApiConfig,
   SystemConfig,
 } from "../../entities/config/types";
-import { VISION_PROVIDER_SPECS, visionProviderRequiresApiKeyFromSpec } from "../../shared/config/providerSpecs";
+import {
+  ASR_COMPUTE_TYPES,
+  ASR_PROVIDER_SPECS,
+  ASR_WHISPER_MODEL_PRESETS,
+  VOSK_DEFAULT_MODEL_PATH,
+  VISION_PROVIDER_SPECS,
+  normalizeAsrProviderSlug,
+  visionProviderRequiresApiKeyFromSpec,
+} from "../../shared/config/providerSpecs";
 import { resolveFormOptionLabel, type FormGroupSchema, type FormOption } from "../../shared/form-schema";
 import {
   formatLlmProviderLabel,
@@ -75,38 +83,25 @@ export const resourceLinks = [
   ],
 ] as const;
 
-export const VOSK_MODEL_PATH = "./assets/system/models/vosk-model-small-cn-0.22";
+export const VOSK_MODEL_PATH = VOSK_DEFAULT_MODEL_PATH;
 export const VOSK_MODELS_URL = "https://alphacephei.com/vosk/models";
 export const DEFAULT_PERCEPTION_BASE_URL = "http://127.0.0.1:8091/v1";
 export const DEFAULT_PERCEPTION_API_KEY = "EMPTY";
 
-export const asrProviderOptions = [
-  { label: "Sherpa-ONNX", value: "sherpa_onnx" },
-  { label: "Vosk", value: "vosk" },
-  { label: "faster-whisper", value: "faster_whisper" },
-  { label: "RealtimeSTT", value: "realtime_stt" },
-] as const;
+export const asrProviderOptions: readonly { label: string; value: string }[] = ASR_PROVIDER_SPECS.map((spec) => ({
+  label: spec.label,
+  value: spec.id,
+}));
 
-export const asrWhisperModelPresets = [
-  "tiny",
-  "base",
-  "small",
-  "medium",
-  "large-v1",
-  "large-v2",
-  "large-v3",
-  "distil-large-v2",
-  "distil-large-v3",
-] as const;
+export const asrWhisperModelPresets: readonly string[] = ASR_WHISPER_MODEL_PRESETS;
 
-export const asrComputeOptions = [
+export const asrComputeOptions: readonly (
+  | { labelKey: "system.asr.computeAuto"; value: "" }
+  | { label: string; value: string }
+)[] = [
   { labelKey: "system.asr.computeAuto", value: "" },
-  { label: "int8", value: "int8" },
-  { label: "float16", value: "float16" },
-  { label: "int8_float16", value: "int8_float16" },
-  { label: "int16", value: "int16" },
-  { label: "float32", value: "float32" },
-] as const;
+  ...ASR_COMPUTE_TYPES.map((value) => ({ label: value, value })),
+];
 
 export { withCurrentOption };
 
@@ -115,17 +110,7 @@ export function normalizeUiLanguage(language: string): UiLanguage {
 }
 
 export function normalizeAsrProvider(provider: string) {
-  const normalized = (provider || "sherpa_onnx").trim().toLowerCase().replace(/-/g, "_");
-  if (normalized === "sherpa" || normalized === "sherpaonnx" || normalized === "sherpa_onnx") {
-    return "sherpa_onnx";
-  }
-  if (normalized === "fasterwhisper" || normalized === "whisper") {
-    return "faster_whisper";
-  }
-  if (normalized === "realtimestt") {
-    return "realtime_stt";
-  }
-  return normalized || "sherpa_onnx";
+  return normalizeAsrProviderSlug(provider);
 }
 
 export function resolveAsrWhisperPresetValue(model: string) {

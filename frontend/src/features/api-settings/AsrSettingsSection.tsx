@@ -4,6 +4,7 @@ import { Download, ExternalLink } from "lucide-react";
 import type { AdapterExtraFieldSchema, ApiConfig, SystemConfig } from "../../entities/config/types";
 import { openExternal } from "../../entities/files/repository";
 import { downloadModelAsset, getModelAssetStatus } from "../../entities/model-assets/repository";
+import { asrProviderSupportsWhisperModel } from "../../shared/config/providerSpecs";
 import { useI18n } from "../../shared/i18n";
 import type { ModelAssetStatus, TaskSnapshot } from "../../shared/platform/types";
 import { Button, FieldHelpTooltip, FilePicker, ModelDownloadDialog, Select, TextInput } from "../../shared/ui";
@@ -65,7 +66,7 @@ export function AsrSettingsSection({
   const modelOperationTokenRef = useRef(0);
   const configuredWhisperModel = String(systemDraft.asr_whisper_model_size || "").trim();
   const whisperModel = configuredWhisperModel || (customWhisperModel ? "" : "small");
-  const supportsWhisperDownload = activeAsrProvider === "faster_whisper" || activeAsrProvider === "realtime_stt";
+  const supportsWhisperDownload = asrProviderSupportsWhisperModel(activeAsrProvider);
   const modelBusy = modelDialogState === "checking" || modelDialogState === "downloading";
   const modelAssetRef = customWhisperModel
     ? ({ assetId: "asr.faster-whisper", configured: true } as const)
