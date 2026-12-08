@@ -31,6 +31,7 @@ from application.novel_theater.casting import casting_map_from_novel_state
 from application.session_behavior.prefetch import SpeculativePrefetchCoordinator
 from core.chat_history.behavior_state_models import BehaviorCommitResult
 from core.document import ChapterEntry, DocumentChunk
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,7 @@ class NovelTheaterTurnRunner:
         chat_turn_service: Any | None = None,
         history_path: str = "",
         media_selection_mode: str = "indexed",
+        output_format_id: str | None = None,
         locale_provider: Callable[[], str] | None = None,
         opencc_provider: Callable[[], Any | None] | None = None,
         commit_async: Callable[
@@ -77,6 +79,9 @@ class NovelTheaterTurnRunner:
             if str(media_selection_mode or "").strip().lower() == "semantic"
             else "indexed"
         )
+        self._default_output_format_id = (
+            str(output_format_id or "").strip() or DEFAULT_DIALOG_FORMAT_ID
+        )
         self._locale_provider = locale_provider or (lambda: "zh_CN")
         self._opencc_provider = opencc_provider or (lambda: None)
         self._commit_async = commit_async
@@ -99,6 +104,10 @@ class NovelTheaterTurnRunner:
             return str(self._locale_provider() or "zh_CN")
         except Exception:
             return "zh_CN"
+
+    def _output_format_id(self) -> str:
+        configured = str(getattr(self._llm_manager, "output_format", "") or "").strip()
+        return configured or self._default_output_format_id
 
     def build_chunk_prompt(self, chunk_index: int) -> str:
         chunk = self._chunks[chunk_index]
@@ -315,6 +324,7 @@ class NovelTheaterTurnRunner:
                 media_selection_mode=self._media_selection_mode,
                 speaker_requires_media=requires_media,
                 bound_speakers=bound_speakers,
+                output_format_id=self._output_format_id(),
             )
         except RuntimeError:
             pass
@@ -358,6 +368,7 @@ class NovelTheaterTurnRunner:
             cancel_event=cancel_event,
             media_selection_mode=self._media_selection_mode,
             locale_provider=self._locale,
+            output_format_id=self._output_format_id(),
         )
 
     def _run_async_beat(

@@ -17,13 +17,20 @@ from application.characters.voice.pipeline.bilibili_search import (
     DEFAULT_HTTP_UA,
     search_bilibili_voice_urls,
 )
-from application.characters.voice.pipeline.wav_acoustics import analyze_wav_acoustics
+from application.characters.voice.pipeline.wav_acoustics import (
+    SLICE_SAMPLE_RATE,
+    WavAcoustics,
+    analyze_wav_acoustics,
+)
 from application.characters.voice.pipeline.yt_dlp_extractor import (
     DIRECT_AUDIO_SUFFIXES,
+    LOCAL_SOURCE_SUFFIXES,
+    LOCAL_VIDEO_SOURCE_SUFFIXES,
     ensure_yt_dlp_binary,
     extract_audio_with_yt_dlp,
 )
 from application.media.resource_paths import MediaResourcePaths
+from core.packaging.vn_export_media import find_ffmpeg
 from sdk.host.path_utils import safe_existing_path
 from sdk.host.url_safety import open_public_http_stream, validate_public_http_url
 
@@ -37,6 +44,24 @@ class AcquiredVoiceSources:
     resolved_sources: tuple[str, ...]
     needs_uvr_by_default: bool
     yt_dlp_used: bool
+
+
+class VoiceSourceAcquisitionError(RuntimeError):
+    """Local voice-source extraction failed; `error_code` stays stable for callers."""
+
+    error_code = "AUDIO_EXTRACTION_FAILED"
+
+
+class FfmpegUnavailableError(VoiceSourceAcquisitionError):
+    """No ffmpeg executable could be located for local video extraction."""
+
+    error_code = "FFMPEG_NOT_FOUND"
+
+
+class MissingAudioTrackError(VoiceSourceAcquisitionError):
+    """ffmpeg confirmed the container carries no audio stream, or demuxed nothing."""
+
+    error_code = "NO_AUDIO_TRACK"
 
 
 def validate_external_http_url(url: str, *, resolve_dns: bool = True) -> str:
@@ -117,6 +142,111 @@ def _default_run_subprocess(label: str, command: Sequence[str]) -> None:
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout or "").strip()
         raise RuntimeError(f"{label}失败：{detail[:600] or completed.returncode}")
+
+
+def _can_map_streams(
+    ffmpeg_bin: str,
+    video_path: Path,
+    *,
+    streams: str,
+    run_subprocess: Callable[[str, Sequence[str]], None],
+) -> bool:
+    """Return True when ffmpeg can demux `streams` from the container without decoding."""
+    cmd = [
+        ffmpeg_bin,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(video_path),
+        "-map",
+        streams,
+        "-c",
+        "copy",
+        "-t",
+        "1",
+        "-f",
+        "null",
+        "-",
+    ]
+    try:
+        run_subprocess("ffmpeg 流探测", cmd)
+    except (RuntimeError, OSError):
+        return False
+    return True
+
+
+def _extract_audio_from_video(
+    video_path: Path,
+    target: Path,
+    *,
+    project_root: Path,
+    gsv_root: Path | None,
+    run_subprocess: Callable[[str, Sequence[str]], None],
+    max_seconds: int = 0,
+    on_log: Callable[[str], None] | None = None,
+) -> WavAcoustics:
+    """Demux a local video's audio track into mono WAV and measure it for UVR5/ASR."""
+    log = on_log or (lambda _msg: None)
+    search_roots = tuple(
+        root
+        for root in (project_root, gsv_root, gsv_root / "runtime" if gsv_root else None)
+        if root is not None
+    )
+    ffmpeg_bin = find_ffmpeg(search_roots)
+    if ffmpeg_bin is None:
+        raise FfmpegUnavailableError(
+            "未检测到 ffmpeg，无法从视频提取音轨。请安装 ffmpeg 并加入 PATH，"
+            "或将其放入 GPT-SoVITS 目录后重试。"
+        )
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        ffmpeg_bin,
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(video_path),
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        str(SLICE_SAMPLE_RATE),
+        "-acodec",
+        "pcm_s16le",
+    ]
+    if max_seconds > 0:
+        cmd.extend(["-t", str(max_seconds)])
+    cmd.append(str(target))
+    try:
+        run_subprocess("ffmpeg 音轨提取", cmd)
+    except (RuntimeError, OSError) as exc:
+        target.unlink(missing_ok=True)
+        # Decide by exit code instead of parsing ffmpeg's wording: the container is readable
+        # but has no mappable audio stream exactly when `-map 0` succeeds and `-map 0:a:0`
+        # does not. Anything else is a genuine extraction failure, not a silent video.
+        container_readable = _can_map_streams(
+            ffmpeg_bin, video_path, streams="0", run_subprocess=run_subprocess
+        )
+        if container_readable and not _can_map_streams(
+            ffmpeg_bin, video_path, streams="0:a:0", run_subprocess=run_subprocess
+        ):
+            raise MissingAudioTrackError(
+                f"提取音频总长度为0，请检查视频：{video_path.name}"
+            ) from None
+        raise VoiceSourceAcquisitionError(
+            f"ffmpeg 音轨提取失败（{video_path.name}）：{str(exc).strip()[:300] or '原因未知'}"
+        ) from None
+
+    acoustics = analyze_wav_acoustics(target)
+    if acoustics is None or acoustics.duration_seconds <= 0.0:
+        target.unlink(missing_ok=True)
+        raise MissingAudioTrackError(f"提取音频总长度为0，请检查视频：{video_path.name}")
+    if max_seconds > 0 and acoustics.duration_seconds >= max_seconds - 1.0:
+        log(f"视频超过 {max_seconds} 秒上限，仅提取前 {max_seconds} 秒音轨：{video_path.name}")
+    return acoustics
 
 
 def acquire_voice_sources(
@@ -226,27 +356,57 @@ def acquire_voice_sources(
                 (
                     p
                     for p in local_path.iterdir()
-                    if p.is_file() and p.suffix.lower() in DIRECT_AUDIO_SUFFIXES and p.stat().st_size > 44
+                    if p.is_file() and p.suffix.lower() in LOCAL_SOURCE_SUFFIXES and p.stat().st_size > 44
                 ),
                 key=lambda item: item.name,
             )
             if not local_audio:
-                raise ValueError(f"本地音频目录中未找到有效音频文件：{local_path}")
+                raise ValueError(f"本地音频/视频目录中未找到有效文件：{local_path}")
             for sub_idx, src_file in enumerate(local_audio, start=1):
-                dst = raw_dir / f"local_{idx:02d}_{sub_idx:03d}{src_file.suffix.lower()}"
-                shutil.copy2(src_file, dst)
+                suffix = src_file.suffix.lower()
+                if suffix in LOCAL_VIDEO_SOURCE_SUFFIXES:
+                    dst = raw_dir / f"local_{idx:02d}_{sub_idx:03d}.wav"
+                    log(f"正在从视频提取音轨：{src_file.name}")
+                    acoustics = _extract_audio_from_video(
+                        src_file,
+                        dst,
+                        project_root=project_root,
+                        gsv_root=gsv_root,
+                        run_subprocess=runner,
+                        max_seconds=max_download_seconds,
+                        on_log=log,
+                    )
+                    log(f"已提取 {src_file.name}：音频总长 {acoustics.duration_seconds:.1f} 秒")
+                else:
+                    dst = raw_dir / f"local_{idx:02d}_{sub_idx:03d}{src_file.suffix.lower()}"
+                    shutil.copy2(src_file, dst)
+                    acoustics = analyze_wav_acoustics(dst)
                 collected_files.append(dst)
-                acoustics = analyze_wav_acoustics(dst)
                 if acoustics is None or acoustics.duration_seconds > 25.0:
                     needs_uvr = True
             resolved_labels.append(str(local_path))
         elif local_path.is_file():
-            if local_path.suffix.lower() not in DIRECT_AUDIO_SUFFIXES:
-                raise ValueError(f"不支持的本地音频格式：{local_path.name}")
-            dst = raw_dir / f"local_{idx:03d}{local_path.suffix.lower()}"
-            shutil.copy2(local_path, dst)
+            suffix = local_path.suffix.lower()
+            if suffix not in LOCAL_SOURCE_SUFFIXES:
+                raise ValueError(f"不支持的本地音频/视频格式：{local_path.name}")
+            if suffix in LOCAL_VIDEO_SOURCE_SUFFIXES:
+                dst = raw_dir / f"local_{idx:03d}.wav"
+                log(f"正在从视频提取音轨：{local_path.name}")
+                acoustics = _extract_audio_from_video(
+                    local_path,
+                    dst,
+                    project_root=project_root,
+                    gsv_root=gsv_root,
+                    run_subprocess=runner,
+                    max_seconds=max_download_seconds,
+                    on_log=log,
+                )
+                log(f"已提取 {local_path.name}：音频总长 {acoustics.duration_seconds:.1f} 秒")
+            else:
+                dst = raw_dir / f"local_{idx:03d}{local_path.suffix.lower()}"
+                shutil.copy2(local_path, dst)
+                acoustics = analyze_wav_acoustics(dst)
             collected_files.append(dst)
-            acoustics = analyze_wav_acoustics(dst)
             if acoustics is None or acoustics.duration_seconds > 25.0:
                 needs_uvr = True
             resolved_labels.append(str(local_path))

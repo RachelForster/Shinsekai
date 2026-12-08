@@ -41,8 +41,27 @@ def parse_and_validate_dialog_output(
     *,
     media_selection_mode: str = "indexed",
     speaker_requires_media: Callable[[str], bool] | None = None,
+    format_id: str | None = None,
 ) -> tuple[bool, list[dict[str, Any]]]:
-    """Validate *content* against the runtime dialogue JSON contract and return items."""
+    """Validate *content* against the active dialogue output contract and return items."""
+    fmt_key = str(format_id or "").strip().lower()
+    if fmt_key and fmt_key != "json_v1":
+        if not isinstance(content, str):
+            return False, []
+        from core.messaging.formats.registry import resolve_dialog_format
+
+        fmt = resolve_dialog_format(fmt_key)
+        if not _validate_non_json_format(
+            fmt,
+            content,
+            media_selection_mode=media_selection_mode,
+            speaker_requires_media=speaker_requires_media,
+        ):
+            return False, []
+        parsed = fmt.parse_complete(content)
+        if not parsed:
+            return False, []
+        return True, [msg.model_dump(by_alias=True) for msg in parsed]
     if not isinstance(content, str) or not content.strip():
         return False, []
     try:
@@ -72,8 +91,13 @@ def parse_and_validate_dialog_output(
             media_required = True
             strict_non_empty = speaker_requires_media is not None
         elif speaker_requires_media is not None:
-            media_required = bool(speaker_requires_media(raw_speaker))
-            strict_non_empty = True
+            eff = str(item.get("effect") or "").strip().upper()
+            if eff == "LEAVE" and not str(item.get("speech") or "").strip():
+                media_required = False
+                strict_non_empty = False
+            else:
+                media_required = bool(speaker_requires_media(raw_speaker))
+                strict_non_empty = True
         else:
             media_required = True
             strict_non_empty = False
@@ -107,6 +131,28 @@ def has_valid_json_dialog_output(
     return valid
 
 
+def _validate_non_json_format(
+    fmt: Any,
+    content: str,
+    *,
+    media_selection_mode: str,
+    speaker_requires_media: Callable[[str], bool] | None,
+) -> bool:
+    try:
+        return bool(
+            fmt.validate(
+                content,
+                media_selection_mode=media_selection_mode,
+                speaker_requires_media=speaker_requires_media,
+            )
+        )
+    except TypeError:
+        try:
+            return bool(fmt.validate(content, media_selection_mode=media_selection_mode))
+        except TypeError:
+            return bool(fmt.validate(content))
+
+
 def has_valid_dialog_output(
     content: Any,
     *,
@@ -122,21 +168,12 @@ def has_valid_dialog_output(
         from core.messaging.formats.registry import resolve_dialog_format
 
         fmt = resolve_dialog_format(fmt_key)
-        try:
-            return bool(
-                fmt.validate(
-                    content,
-                    media_selection_mode=media_selection_mode,
-                    speaker_requires_media=speaker_requires_media,
-                )
-            )
-        except TypeError:
-            try:
-                return bool(
-                    fmt.validate(content, media_selection_mode=media_selection_mode)
-                )
-            except TypeError:
-                return bool(fmt.validate(content))
+        return _validate_non_json_format(
+            fmt,
+            content,
+            media_selection_mode=media_selection_mode,
+            speaker_requires_media=speaker_requires_media,
+        )
     return has_valid_json_dialog_output(
         content,
         media_selection_mode=media_selection_mode,

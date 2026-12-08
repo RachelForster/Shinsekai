@@ -11,11 +11,19 @@ import {
   type P2pHostStatus,
   type P2pPairingQrInfo,
 } from "../../shared/desktop/p2pApi";
+import { configQueryKey } from "../../entities/config/repository";
 import { useI18n } from "../../shared/i18n";
 import { mapP2pErrorI18nKey } from "../../shared/platform/p2pConnectionTypes";
 import { formatPlatformError, PlatformRequestError } from "../../shared/platform/errors";
 import { getPlatform } from "../../shared/platform/platform";
-import type { PairedDeviceDto, RemoteAccessConfigDto, RemoteAccessConfigPatch } from "../../shared/platform/types";
+import type {
+  AppConfig,
+  PairedDeviceDto,
+  RemoteAccessConfigDto,
+  RemoteAccessConfigPatch,
+  SystemRemoteAccessConfig,
+} from "../../shared/platform/types";
+import { useOptionalQueryClient } from "../../shared/plugin/optionalQueryClient";
 import { AsyncButton, Button, Switch, TextInput, useToast } from "../../shared/ui";
 import "./P2pPairingPanel.css";
 
@@ -30,9 +38,21 @@ function formatUnixTime(seconds: number): string {
   return new Date(seconds * 1000).toLocaleString();
 }
 
+function toSystemRemoteAccessConfig(cfg: RemoteAccessConfigDto): SystemRemoteAccessConfig {
+  return {
+    enabled: Boolean(cfg.enabled),
+    device_name: cfg.deviceName ?? "",
+    bootstrap_url: cfg.bootstrapUrl ?? "",
+    custom_relay_enabled: Boolean(cfg.customRelayEnabled),
+    custom_relay_url: cfg.customRelayUrl ?? "",
+    custom_relay_quic_port: Number.isFinite(cfg.customRelayQuicPort) ? cfg.customRelayQuicPort : 7842,
+  };
+}
+
 export function P2pPairingPanel() {
   const { t } = useI18n();
   const { showToast } = useToast();
+  const queryClient = useOptionalQueryClient();
   const tauriAvailable = isTauriP2pAvailable();
 
   const [config, setConfig] = useState<RemoteAccessConfigDto | null>(null);
@@ -143,6 +163,13 @@ export function P2pPairingPanel() {
     try {
       const updated = await getPlatform().remote.saveConfig(patch);
       applyConfigForm(updated);
+      const nextRemoteAccess = toSystemRemoteAccessConfig(updated);
+      queryClient?.setQueryData<AppConfig>(configQueryKey, (current) =>
+        current
+          ? { ...current, system_config: { ...current.system_config, remote_access: nextRemoteAccess } }
+          : current,
+      );
+      void queryClient?.invalidateQueries({ queryKey: configQueryKey });
       if (!updated.enabled) {
         setQrInfo(null);
         setQrDataUrl("");

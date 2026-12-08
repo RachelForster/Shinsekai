@@ -1,0 +1,32 @@
+{
+  "cases": [
+    {
+      "name": "unsatisfied_requirements_text",
+      "kind": "text",
+      "stdout": "pygame 2.6.1 (SDL 2.28.4)\nunsatisfied Python runtime requirements: pyyaml is not installed (requires PyYAML>=6.0); openai 0.28.0 does not satisfy >=1.0; google-genai>=0.3 is not installed\n",
+      "stderr": "",
+      "expected_missing": ["pyyaml", "openai", "google-genai"]
+    },
+    {
+      "name": "legacy_missing_distributions_text",
+      "kind": "text",
+      "stdout": "missing Python runtime distributions: httpx, pydantic\n",
+      "stderr": "",
+      "expected_missing": ["httpx", "pydantic"]
+    },
+    {
+      "name": "legacy_unsatisfied_distributions_text",
+      "kind": "text",
+      "stdout": "",
+      "stderr": "unsatisfied Python runtime distributions: tiktoken, opencc\n",
+      "expected_missing": ["tiktoken", "opencc"]
+    },
+    {
+      "name": "json_missing_distributions",
+      "kind": "json",
+      "stdout": "loading...\n{\"missingDistributions\": [\"pydantic\", \"openai\"], \"message\": \"Missing distributions\"}\n",
+      "stderr": "",
+      "expected_missing": ["pydantic", "openai"]
+    }
+  ]
+}

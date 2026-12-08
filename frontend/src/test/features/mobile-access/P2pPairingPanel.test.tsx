@@ -1,11 +1,14 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { configQueryKey } from "../../../entities/config/repository";
 import { MobileAccessDialog } from "../../../features/mobile-access/MobileAccessDialog";
 import { P2pPairingPanel } from "../../../features/mobile-access/P2pPairingPanel";
 import { I18nProvider } from "../../../shared/i18n";
 import { PlatformRequestError } from "../../../shared/platform/errors";
-import type { RemoteAccessConfigDto, RemoteDeviceListDto } from "../../../shared/platform/types";
+import { sampleConfig } from "../../../shared/platform/sampleData";
+import type { AppConfig, RemoteAccessConfigDto, RemoteDeviceListDto } from "../../../shared/platform/types";
 import { ToastProvider } from "../../../shared/ui";
 
 const mockGetConfig = vi.fn<() => Promise<RemoteAccessConfigDto>>();
@@ -204,5 +207,36 @@ describe("P2pPairingPanel", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Pairing QR code expired. Refresh the QR code on PC and try again.");
+  });
+
+  it("updates and invalidates configQueryKey cache when P2P settings are saved", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData<AppConfig>(configQueryKey, structuredClone(sampleConfig));
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider language="en">
+          <ToastProvider>
+            <P2pPairingPanel />
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Pixel 9")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Enable P2P Mobile Access" }));
+
+    await waitFor(() => {
+      const updated = queryClient.getQueryData<AppConfig>(configQueryKey);
+      expect(updated?.system_config.remote_access).toEqual({
+        enabled: false,
+        device_name: "Home PC",
+        bootstrap_url: "",
+        custom_relay_enabled: false,
+        custom_relay_url: "",
+        custom_relay_quic_port: 7842,
+      });
+    });
+    expect(queryClient.getQueryState(configQueryKey)?.isInvalidated).toBe(true);
   });
 });
