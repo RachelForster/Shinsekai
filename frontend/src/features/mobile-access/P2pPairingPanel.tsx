@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Laptop, QrCode, RefreshCw, ShieldOff, Trash2 } from "lucide-react";
+import { Check, Copy, Laptop, QrCode, RefreshCw } from "lucide-react";
 
 import {
   createP2pPairingQr,
@@ -25,17 +25,13 @@ import type {
 } from "../../shared/platform/types";
 import { useOptionalQueryClient } from "../../shared/plugin/optionalQueryClient";
 import { AsyncButton, Button, Switch, TextInput, useToast } from "../../shared/ui";
+import { P2pPairedDevicesSection } from "./P2pPairedDevicesSection";
 import "./P2pPairingPanel.css";
 
 function shortId(value: string | null | undefined): string {
   const cleaned = (value ?? "").trim();
   if (cleaned.length <= 16) return cleaned || "-";
   return `${cleaned.slice(0, 8)}...${cleaned.slice(-6)}`;
-}
-
-function formatUnixTime(seconds: number): string {
-  if (!seconds || !Number.isFinite(seconds)) return "-";
-  return new Date(seconds * 1000).toLocaleString();
 }
 
 function toSystemRemoteAccessConfig(cfg: RemoteAccessConfigDto): SystemRemoteAccessConfig {
@@ -410,49 +406,13 @@ export function P2pPairingPanel() {
         </div>
       ) : null}
 
-      <div className="p2p-pairing-panel__devices">
-        <h3 className="p2p-pairing-panel__devices-title">{t("remoteP2p.desktop.devicesTitle")}</h3>
-        {devices.length === 0 ? (
-          <p className="p2p-pairing-panel__help">{t("remoteP2p.desktop.devicesEmpty")}</p>
-        ) : (
-          devices.map((dev) => (
-            <div className="p2p-pairing-panel__device-row" key={dev.endpointId}>
-              <div className="p2p-pairing-panel__device-info">
-                <div className="p2p-pairing-panel__device-head">
-                  <strong>{dev.deviceName}</strong>
-                  <span className="p2p-pairing-panel__badge" data-tone={dev.revoked ? "revoked" : "ok"}>
-                    {dev.revoked ? t("remoteP2p.desktop.deviceRevokedBadge") : t("remoteP2p.desktop.deviceActiveBadge")}
-                  </span>
-                </div>
-                <span className="p2p-pairing-panel__meta-label">
-                  {shortId(dev.endpointId)} ·{" "}
-                  {t("remoteP2p.desktop.lastSeen", { time: formatUnixTime(dev.lastSeenAt) })}
-                </span>
-              </div>
-              <div className="p2p-pairing-panel__device-actions">
-                {!dev.revoked ? (
-                  <Button
-                    disabled={busyDeviceId === dev.endpointId}
-                    icon={<ShieldOff aria-hidden className="button__icon" />}
-                    onClick={() => void handleRevoke(dev.endpointId)}
-                    type="button"
-                  >
-                    {t("remoteP2p.desktop.revokeDevice")}
-                  </Button>
-                ) : null}
-                <Button
-                  disabled={busyDeviceId === dev.endpointId}
-                  icon={<Trash2 aria-hidden className="button__icon" />}
-                  onClick={() => void handleDelete(dev.endpointId)}
-                  type="button"
-                >
-                  {t("remoteP2p.desktop.deleteDevice")}
-                </Button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <P2pPairedDevicesSection
+        busyDeviceId={busyDeviceId}
+        devices={devices}
+        formatEndpointId={shortId}
+        onDelete={(endpointId) => void handleDelete(endpointId)}
+        onRevoke={(endpointId) => void handleRevoke(endpointId)}
+      />
 
       <details className="p2p-pairing-panel__advanced">
         <summary>{t("remoteP2p.desktop.advancedSummary")}</summary>
