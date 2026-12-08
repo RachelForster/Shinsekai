@@ -10,6 +10,7 @@ import {
 } from "../../../entities/background/repository";
 import type { Background } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import { useToast } from "../../../shared/ui";
 import { upsertCatalogBackground } from "../backgroundUtils";
 
@@ -19,6 +20,7 @@ interface UseBackgroundCatalogMutationsOptions {
   data: Background[];
   deletedBackgroundKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
+  flushAutoSaveRef: MutableRefObject<() => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
   queryClient: QueryClient;
   setDraft: Dispatch<SetStateAction<Background>>;
@@ -37,6 +39,7 @@ export function useBackgroundCatalogMutations({
   data,
   deletedBackgroundKeysRef,
   discardAutoSaveRef,
+  flushAutoSaveRef,
   isCreatingRef,
   queryClient,
   setDraft,
@@ -57,7 +60,7 @@ export function useBackgroundCatalogMutations({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.saveFallback"),
+        message: formatPlatformError(error, t) || t("background.error.saveFallback"),
         title: t("common.saveFailed"),
       });
     },
@@ -109,7 +112,7 @@ export function useBackgroundCatalogMutations({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.saveFallback"),
+        message: formatPlatformError(error, t) || t("background.error.saveFallback"),
         title: t("common.saveFailed"),
       });
     },
@@ -198,21 +201,24 @@ export function useBackgroundCatalogMutations({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.importFallback"),
+        message: formatPlatformError(error, t) || t("background.error.importFallback"),
         title: t("common.importFailed"),
       });
     },
   });
 
   const exportMutation = useMutation({
-    mutationFn: exportBackground,
+    mutationFn: async (name: string) => {
+      await flushAutoSaveRef.current();
+      return exportBackground(name);
+    },
     onSuccess(path) {
       showToast({ kind: "success", message: path, title: t("background.toast.exportComplete") });
     },
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.exportFallback"),
+        message: formatPlatformError(error, t) || t("background.error.exportFallback"),
         title: t("common.exportFailed"),
       });
     },

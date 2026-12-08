@@ -23,6 +23,7 @@ export interface BackgroundPageContext {
   data: Background[];
   draftMatchesSelection: boolean;
   exportCurrentBackground: () => void;
+  exportDisabled: boolean;
   exportPending: boolean;
   identitySavingField: "name" | "sprite_prefix" | null;
   importBackgrounds: (paths: string[]) => void;

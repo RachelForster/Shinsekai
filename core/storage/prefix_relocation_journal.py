@@ -221,6 +221,7 @@ def recover_pending_prefix_relocations(
     *,
     allowed_roots: Mapping[str, Path],
     get_character_prefix: Callable[[str], str | None],
+    get_background_prefix: Callable[[str], str | None] | None = None,
 ) -> int:
     """Converge interrupted ``sprite_prefix`` directory relocations with committed DB state."""
     journal_dir = Path(state_dir).resolve(strict=False) / PREFIX_RELOCATION_SUBDIR
@@ -240,7 +241,15 @@ def recover_pending_prefix_relocations(
         clean_after = False
         try:
             plan = _decode_validated_plan(candidate, allowed_roots=allowed_roots)
-            current_prefix = get_character_prefix(plan.character_id)
+            is_bg_plan = any(
+                entry.category in {"backgrounds", "bgm"} for entry in plan.entries
+            )
+            if is_bg_plan:
+                if get_background_prefix is None:
+                    continue
+                current_prefix = get_background_prefix(plan.character_id)
+            else:
+                current_prefix = get_character_prefix(plan.character_id)
             if current_prefix == plan.new_prefix:
                 converged = complete_relocation_plan(plan)
             elif current_prefix is None or current_prefix == plan.old_prefix:

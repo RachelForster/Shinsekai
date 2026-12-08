@@ -66,6 +66,7 @@ export function useDebouncedAutoSave<TPayload>({
   const keyGenerationRef = useRef<Map<string, number>>(new Map());
   const failedKeyRef = useRef<string | null>(null);
   const failedMessageRef = useRef("");
+  const lastErrorByKeyRef = useRef<Map<string, unknown>>(new Map());
   const lastSavedResetKeyRef = useRef<string | null>(null);
   const activeResetKeyRef = useRef(resetKey);
   const mountedRef = useRef(true);
@@ -98,6 +99,7 @@ export function useDebouncedAutoSave<TPayload>({
       const freshPayload = buildPayloadRef.current();
       const validationError = validateRef.current ? validateRef.current(freshPayload) : null;
       if (validationError) {
+        lastErrorByKeyRef.current.set(snapshot.resetKey, new Error(validationError));
         if (mountedRef.current && activeResetKeyRef.current === snapshot.resetKey) {
           setPhase("error");
           setErrorMessage(validationError);
@@ -159,9 +161,11 @@ export function useDebouncedAutoSave<TPayload>({
           const isSuperseded = () =>
             cancelledKeysRef.current.has(key) || (keyGenerationRef.current.get(key) ?? 0) !== runGen;
           inFlightCompositeByKeyRef.current.set(key, current.compositeKey);
+          lastErrorByKeyRef.current.delete(key);
           try {
             await current.onSave(current.payload, { isSuperseded, resetKey: key });
-            if (failedKeyRef.current === current.compositeKey) {
+            lastErrorByKeyRef.current.delete(key);
+            if (failedKeyRef.current?.startsWith(`${key}::`)) {
               failedKeyRef.current = null;
               failedMessageRef.current = "";
             }
@@ -184,6 +188,7 @@ export function useDebouncedAutoSave<TPayload>({
             const superseded = isSuperseded();
             const nextQueued = queuedByKeyRef.current.get(key);
             if (!superseded && !nextQueued) {
+              lastErrorByKeyRef.current.set(key, error);
               const message = error instanceof Error ? error.message : String(error ?? "");
               failedKeyRef.current = current.compositeKey;
               failedMessageRef.current = message;
@@ -213,15 +218,31 @@ export function useDebouncedAutoSave<TPayload>({
     [resolveSnapshotPayload],
   );
 
-  const flush = useCallback(() => {
-    clearTimer();
-    const pending = pendingRef.current;
-    if (!pending || cancelledKeysRef.current.has(pending.resetKey)) {
-      pendingRef.current = null;
-      return;
-    }
-    void executePending(pending);
-  }, [clearTimer, executePending]);
+  const flush = useCallback(
+    (options?: { throwOnError?: boolean }): Promise<void> => {
+      clearTimer();
+      const pending = pendingRef.current;
+      const targetKey =
+        pending && !cancelledKeysRef.current.has(pending.resetKey) ? pending.resetKey : activeResetKeyRef.current;
+      let waitPromise: Promise<void>;
+      if (!pending || cancelledKeysRef.current.has(pending.resetKey)) {
+        pendingRef.current = null;
+        const inFlight = inFlightByKeyRef.current.get(targetKey);
+        waitPromise = inFlight ? inFlight.catch(() => undefined) : Promise.resolve();
+      } else {
+        waitPromise = executePending(pending).catch(() => undefined);
+      }
+      if (!options?.throwOnError) {
+        return waitPromise;
+      }
+      return waitPromise.then(() => {
+        if (lastErrorByKeyRef.current.has(targetKey) && !cancelledKeysRef.current.has(targetKey)) {
+          throw lastErrorByKeyRef.current.get(targetKey);
+        }
+      });
+    },
+    [clearTimer, executePending],
+  );
 
   const discardPending = useCallback(
     (targetResetKey?: string): Promise<void> => {
@@ -231,6 +252,7 @@ export function useDebouncedAutoSave<TPayload>({
         pendingRef.current = null;
       }
       queuedByKeyRef.current.delete(key);
+      lastErrorByKeyRef.current.delete(key);
       if (failedKeyRef.current?.startsWith(`${key}::`)) {
         failedKeyRef.current = null;
         failedMessageRef.current = "";
@@ -255,6 +277,7 @@ export function useDebouncedAutoSave<TPayload>({
         pendingRef.current = null;
       }
       queuedByKeyRef.current.delete(key);
+      lastErrorByKeyRef.current.delete(key);
       if (failedKeyRef.current?.startsWith(`${key}::`)) {
         failedKeyRef.current = null;
         failedMessageRef.current = "";
@@ -285,6 +308,7 @@ export function useDebouncedAutoSave<TPayload>({
       }
       cancelledKeysRef.current.delete(resetKey);
       activeResetKeyRef.current = resetKey;
+      lastErrorByKeyRef.current.delete(resetKey);
       failedKeyRef.current = null;
       failedMessageRef.current = "";
       setPhase(inFlightByKeyRef.current.has(resetKey) ? "saving" : "idle");
@@ -296,6 +320,7 @@ export function useDebouncedAutoSave<TPayload>({
     if (!enabled) {
       clearTimer();
       pendingRef.current = null;
+      lastErrorByKeyRef.current.delete(resetKey);
       failedKeyRef.current = null;
       failedMessageRef.current = "";
       setPhase(inFlightByKeyRef.current.has(resetKey) ? "saving" : "idle");
@@ -313,6 +338,7 @@ export function useDebouncedAutoSave<TPayload>({
       clearTimer();
       pendingRef.current = null;
       queuedByKeyRef.current.delete(resetKey);
+      lastErrorByKeyRef.current.delete(resetKey);
       failedKeyRef.current = null;
       failedMessageRef.current = "";
       if (!inFlightByKeyRef.current.has(resetKey)) {
@@ -328,6 +354,7 @@ export function useDebouncedAutoSave<TPayload>({
       clearTimer();
       pendingRef.current = null;
       queuedByKeyRef.current.delete(resetKey);
+      lastErrorByKeyRef.current.set(resetKey, new Error(validationError));
       setPhase("error");
       setErrorMessage(validationError);
       return;
@@ -358,6 +385,7 @@ export function useDebouncedAutoSave<TPayload>({
     }
 
     clearTimer();
+    lastErrorByKeyRef.current.delete(resetKey);
     const snapshot: PendingAutoSave<TPayload> = {
       compositeKey,
       onError: onErrorRef.current,
@@ -395,11 +423,13 @@ export function useDebouncedAutoSave<TPayload>({
     const payload = buildPayloadRef.current();
     const validationError = validateRef.current ? validateRef.current(payload) : null;
     if (validationError) {
+      lastErrorByKeyRef.current.set(resetKey, new Error(validationError));
       setPhase("error");
       setErrorMessage(validationError);
       return;
     }
     clearTimer();
+    lastErrorByKeyRef.current.delete(resetKey);
     failedKeyRef.current = null;
     failedMessageRef.current = "";
     void executePending({

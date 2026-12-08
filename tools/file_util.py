@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import os
 from pathlib import Path
 import platform
@@ -143,14 +144,28 @@ def export_background(
     background_configs: List[Background],
     output_path: str = "./output/background.bg",
     open_folder: bool = True,
+    *,
+    background_upload_dir: Path | None = None,
+    bgm_upload_dir: Path | None = None,
+    project_root: Path | None = None,
+    allowed_roots: Sequence[Path] = (),
 ) -> None:
     """Export background configs and bundled media into a ``.bg`` package."""
-    Path("./output").mkdir(exist_ok=True)
     export_background_package(
         background_configs,
         output_path,
-        background_upload_dir=Path(BACKGROUND_UPLOAD_DIR),
-        bgm_upload_dir=Path(BGM_UPLOAD_DIR),
+        background_upload_dir=(
+            Path(background_upload_dir)
+            if background_upload_dir is not None
+            else Path(BACKGROUND_UPLOAD_DIR)
+        ),
+        bgm_upload_dir=(
+            Path(bgm_upload_dir)
+            if bgm_upload_dir is not None
+            else Path(BGM_UPLOAD_DIR)
+        ),
+        project_root=project_root,
+        allowed_roots=allowed_roots,
     )
     if open_folder:
         _open_export_folder(output_path)

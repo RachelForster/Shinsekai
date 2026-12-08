@@ -12,9 +12,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Iterable
 
+from application.backgrounds.package_transfer import (
+    BackgroundExportResult,
+    export_background_package_asset,
+    import_background_packages,
+)
 from application.media.resource_paths import MediaResourcePaths
 from application.runtime.state import _jsonify
 from config.background_manager import BackgroundManager
+from core.storage.prefix_relocation_journal import FilePrefixRelocationJournal
 from i18n import is_operation_error_message
 from config.background_ops import (
     BACKGROUND_MUTATION_LOCK,
@@ -71,13 +77,6 @@ class BackgroundOperation(str, Enum):
 class BackgroundRequest:
     operation: BackgroundOperation
     payload: dict[str, Any]
-
-
-@dataclass(frozen=True, slots=True)
-class BackgroundExportResult:
-    """Transport-neutral reference to an exported background package."""
-
-    path: str
 
 
 def parse_background_request(
@@ -182,12 +181,23 @@ class BackgroundUseCase:
         target = self._catalog_target()
         mgr = getattr(self._state, "background_manager", None)
         if target is not None:
+            stores = getattr(self._state, "stores", None)
+            layout = getattr(stores, "layout", None) if stores is not None else None
+            state_dir = (
+                Path(layout.state_dir)
+                if layout is not None
+                else (self._resource_paths.project_root / "data" / "state")
+            )
             try:
                 saved, _renamed, _created = save_background_patch(
                     target,
                     body,
                     original_name=original_name,
                     target_id=target_id,
+                    upload_dir=self._media_dir("backgrounds"),
+                    bgm_dir=self._media_dir("bgm"),
+                    project_root=self._resource_paths.project_root,
+                    relocation_journal=FilePrefixRelocationJournal(state_dir),
                 )
             except BackgroundProfileError as exc:
                 raise RuntimeError(str(exc)) from exc
@@ -374,69 +384,7 @@ class BackgroundUseCase:
         return self._after_reload(name)
 
     def _import_packages(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        files = self._files(payload.get("paths") or [])
-        from core.packaging.background_package import stage_background_package_import
-        from core.packaging.zip_io import rollback_staged_assets
-        from tools import file_util
-
-        stores = getattr(self._state, "stores", None)
-        project_root = self._resource_paths.project_root
-        default_data = Path("./data")
-        bg_upload_dir = (
-            Path(file_util.BACKGROUND_UPLOAD_DIR)
-            if file_util.BACKGROUND_UPLOAD_DIR != default_data / "backgrounds"
-            else (stores.layout.media_dir("backgrounds") if stores is not None else project_root / "data" / "backgrounds")
-        )
-        bgm_upload_dir = (
-            Path(file_util.BGM_UPLOAD_DIR)
-            if file_util.BGM_UPLOAD_DIR != default_data / "bgm"
-            else (stores.layout.media_dir("bgm") if stores is not None else project_root / "data" / "bgm")
-        )
-
-        existing = list(
-            stores.backgrounds.list_all()
-            if stores is not None
-            else self._state.config_manager.config.background_list
-        )
-        imported = []
-        created_dirs: list[Path] = []
-        committed = False
-        try:
-            for item in files:
-                staged = stage_background_package_import(
-                    item.name,
-                    existing_configs=[*existing, *imported],
-                    background_upload_dir=bg_upload_dir,
-                    bgm_upload_dir=bgm_upload_dir,
-                )
-                created_dirs.extend(staged.created_dirs)
-                imported.extend(staged.backgrounds)
-
-            if stores is not None:
-                with stores.main_db.atomic():
-                    for bg in imported:
-                        stores.backgrounds.put(bg.id, bg)
-                committed = True
-                self._refresh_backgrounds_catalog()
-            else:
-                target_list = self._state.config_manager.config.background_list
-                for background in imported:
-                    if background not in target_list:
-                        target_list.append(background)
-                self._state.config_manager.save_background_config()
-                committed = True
-                self._refresh_backgrounds_catalog()
-            return [_jsonify(item) for item in imported]
-        except BaseException:
-            if not committed:
-                rollback_staged_assets(created_dirs)
-            raise
+        return import_background_packages(self, payload)
 
     def _export_package(self, payload: dict[str, Any]) -> BackgroundExportResult:
-        name = str(payload.get("name") or "")
-        background = self._background(name)
-        output, relative = self._resource_paths.export_target(name, ".bg")
-        from tools.file_util import export_background
-
-        export_background([background], output.as_posix(), open_folder=False)
-        return BackgroundExportResult(path=relative)
+        return export_background_package_asset(self, payload)

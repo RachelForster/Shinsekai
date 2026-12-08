@@ -293,9 +293,14 @@ def build_app_stores(
                 "sprite": layout.media_dir("sprite"),
                 "speech": layout.media_dir("speech"),
                 "models": layout.media_dir("models"),
+                "backgrounds": layout.media_dir("backgrounds"),
+                "bgm": layout.media_dir("bgm"),
             },
             get_character_prefix=lambda char_id: getattr(
                 characters.get(char_id), "sprite_prefix", None
+            ),
+            get_background_prefix=lambda bg_id: getattr(
+                backgrounds.get(bg_id), "sprite_prefix", None
             ),
         )
     except BaseException:
