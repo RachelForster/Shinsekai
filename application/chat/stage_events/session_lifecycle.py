@@ -155,8 +155,7 @@ def _fold_snapshot(
 
 def _fold_replay_state(next_snapshot: SnapshotDict, event: EventDict) -> None:
     next_snapshot["replay"] = event.get("replay")
-    if event.get("replay"):
-        next_snapshot["status"] = "replaying"
+    next_snapshot["status"] = "replaying" if event.get("replay") else "idle"
 
 
 def _fold_status_change(

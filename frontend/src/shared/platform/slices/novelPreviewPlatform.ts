@@ -141,6 +141,7 @@ export function createNovelPreviewPlatform(ctx?: BrowserPreviewContext): NovelPl
           characters: boundNames,
           backgroundName: input.backgroundName ?? "",
           mediaSelectionMode: input.mediaSelectionMode ?? "indexed",
+          outputFormat: input.outputFormat ?? "json_v1",
           useChoice: false,
           useNarration: true,
           useStat: false,

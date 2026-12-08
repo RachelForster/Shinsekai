@@ -40,10 +40,10 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
   "chat.init.completed": foldChatInitEvent,
   "chat.init.failed": foldChatInitEvent,
   "chat.init.cancelled": foldChatInitEvent,
-  "replay.state": (state, event) =>
+  "replay.state": (state, event, ctx) =>
     withResolvedLayers({
       ...state,
-      eventSeq: event.seq,
+      eventSeq: ctx.eventSeq,
       replay: event.replay,
       status: event.replay ? "replaying" : "idle",
     }),
