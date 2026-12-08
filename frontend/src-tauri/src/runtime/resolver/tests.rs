@@ -58,6 +58,17 @@ fn python_version_satisfies_default_minimum() {
 }
 
 #[test]
+fn python_version_error_rejects_python_314_when_requirement_is_omitted() {
+    let mut py314 = python_install(PythonKind::Managed);
+    py314.version = Some("3.14.0".to_string());
+    py314.major = Some(3);
+    py314.minor = Some(14);
+
+    let err = python_version_error(&py314, None).expect("Python 3.14 must be rejected");
+    assert!(err.contains(">=3.10,<3.14"));
+}
+
+#[test]
 fn missing_core_deps_repair_actions_match_runtime_ownership() {
     let managed = python_install(PythonKind::Managed);
     assert_eq!(

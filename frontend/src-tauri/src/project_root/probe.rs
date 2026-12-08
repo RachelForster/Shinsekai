@@ -152,12 +152,16 @@ pub(super) fn has_strong_project_data(root: &Path) -> bool {
     }
 
     const FILE_MARKERS: &[&str] = &[
+        "shinsekai.db",
         "config/api.yaml",
         "config/background.yaml",
         "config/characters.yaml",
+        "config/mcp.yaml",
         "config/plugins.yaml",
         "config/system_config.yaml",
+        "config/user_prompt_presets.json",
         "config/llm_model_capabilities.json",
+        "state/ui_state.json",
     ];
     if FILE_MARKERS
         .iter()
@@ -173,11 +177,14 @@ pub(super) fn has_strong_project_data(root: &Path) -> bool {
         "chat_history",
         "chat_ui_themes",
         "config",
+        "effects",
+        "knowledge",
         "memory",
         "models",
         "plugins",
         "speech",
         "sprite",
+        "state",
         "tts_bundles",
     ];
     DIRECTORY_MARKERS
@@ -215,4 +222,46 @@ fn directory_contains_file(path: &Path, max_entries: usize) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_strong_project_data;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn recognizes_sqlite_and_modern_state_dirs_as_strong_project_data() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("shinsekai-probe-{nonce}"));
+
+        let db_root = root.join("db-only");
+        fs::create_dir_all(db_root.join("data")).unwrap();
+        assert!(!has_strong_project_data(&db_root));
+        fs::write(db_root.join("data").join("shinsekai.db"), b"sqlite").unwrap();
+        assert!(has_strong_project_data(&db_root));
+
+        let state_root = root.join("state-only");
+        fs::create_dir_all(state_root.join("data").join("state")).unwrap();
+        fs::write(
+            state_root.join("data").join("state").join("ui_state.json"),
+            b"{}",
+        )
+        .unwrap();
+        assert!(has_strong_project_data(&state_root));
+
+        let effects_root = root.join("effects-only");
+        fs::create_dir_all(effects_root.join("data").join("effects")).unwrap();
+        fs::write(
+            effects_root.join("data").join("effects").join("fade.yaml"),
+            b"name: fade",
+        )
+        .unwrap();
+        assert!(has_strong_project_data(&effects_root));
+
+        let _ = fs::remove_dir_all(root);
+    }
 }
