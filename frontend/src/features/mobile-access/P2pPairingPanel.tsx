@@ -12,7 +12,8 @@ import {
   type P2pPairingQrInfo,
 } from "../../shared/desktop/p2pApi";
 import { useI18n } from "../../shared/i18n";
-import { formatPlatformError } from "../../shared/platform/errors";
+import { mapP2pErrorI18nKey } from "../../shared/platform/p2pConnectionTypes";
+import { formatPlatformError, PlatformRequestError } from "../../shared/platform/errors";
 import { getPlatform } from "../../shared/platform/platform";
 import type { PairedDeviceDto, RemoteAccessConfigDto, RemoteAccessConfigPatch } from "../../shared/platform/types";
 import { AsyncButton, Button, Switch, TextInput, useToast } from "../../shared/ui";
@@ -81,6 +82,27 @@ export function P2pPairingPanel() {
     setHostStatus(nativeStatus);
   }, [applyConfigForm, tauriAvailable]);
 
+  const formatPanelError = useCallback(
+    (err: unknown) => {
+      if (err instanceof PlatformRequestError) {
+        return formatPlatformError(err, t);
+      }
+      const parsed = parseP2pCommandError(err);
+      if (parsed.errorCode) {
+        const p2pKey = mapP2pErrorI18nKey(parsed.errorCode);
+        if (p2pKey) {
+          return t(p2pKey);
+        }
+        return formatPlatformError(
+          new PlatformRequestError(parsed.message, 0, parsed.errorCode, parsed.errorParams),
+          t,
+        );
+      }
+      return parsed.message || formatPlatformError(err, t);
+    },
+    [t],
+  );
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -91,12 +113,11 @@ export function P2pPairingPanel() {
       }
       await fetchPanelData();
     } catch (err) {
-      const parsed = parseP2pCommandError(err);
-      setError(parsed.errorCode ? parsed.message : formatPlatformError(err, t));
+      setError(formatPanelError(err));
     } finally {
       setLoading(false);
     }
-  }, [fetchPanelData, t, tauriAvailable, updateHostSyncPending]);
+  }, [fetchPanelData, formatPanelError, tauriAvailable, updateHostSyncPending]);
 
   useEffect(() => {
     void loadAll();
@@ -133,8 +154,7 @@ export function P2pPairingPanel() {
       }
       showToast({ kind: "success", title: t("remoteP2p.desktop.savedSuccess") });
     } catch (err) {
-      const parsed = parseP2pCommandError(err);
-      setError(parsed.errorCode ? parsed.message : formatPlatformError(err, t));
+      setError(formatPanelError(err));
     } finally {
       setSaving(false);
     }
@@ -154,8 +174,7 @@ export function P2pPairingPanel() {
       setQrDataUrl(rendered.qrCodeDataUrl);
       setCopiedUri(false);
     } catch (err) {
-      const parsed = parseP2pCommandError(err);
-      setError(parsed.message || formatPlatformError(err, t));
+      setError(formatPanelError(err));
     } finally {
       setGeneratingQr(false);
     }
@@ -179,7 +198,7 @@ export function P2pPairingPanel() {
       }
       await loadAll();
     } catch (err) {
-      setError(formatPlatformError(err, t));
+      setError(formatPanelError(err));
     } finally {
       setBusyDeviceId(null);
     }
@@ -198,14 +217,13 @@ export function P2pPairingPanel() {
         } catch (syncErr) {
           updateHostSyncPending(true);
           await fetchPanelData().catch(() => null);
-          const parsed = parseP2pCommandError(syncErr);
-          setError(parsed.errorCode ? parsed.message : formatPlatformError(syncErr, t));
+          setError(formatPanelError(syncErr));
           return;
         }
       }
       await loadAll();
     } catch (err) {
-      setError(formatPlatformError(err, t));
+      setError(formatPanelError(err));
     } finally {
       setBusyDeviceId(null);
     }
@@ -222,8 +240,7 @@ export function P2pPairingPanel() {
       await fetchPanelData();
       showToast({ kind: "success", title: t("remoteP2p.desktop.savedSuccess") });
     } catch (err) {
-      const parsed = parseP2pCommandError(err);
-      setError(parsed.errorCode ? parsed.message : formatPlatformError(err, t));
+      setError(formatPanelError(err));
     } finally {
       setSaving(false);
     }

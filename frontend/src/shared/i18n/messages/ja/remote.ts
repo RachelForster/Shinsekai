@@ -1,5 +1,6 @@
 export const remoteJaMessages = {
   "error.remote_config_invalid": "リモート接続設定が無効です。リレー URL またはポートを確認してください。",
+  "error.remote_desktop_only": "このリモートアクセス管理操作はデスクトップホストのローカル環境でのみ実行できます。",
   "error.remote_device_not_found": "ペアリング済みデバイスが見つかりません：{endpointId}",
   "error.remote_invalid_endpoint_id": "エンドポイント ID の形式が無効です。",
   "error.remote_pairing_uri_invalid": "ペアリング QR コードまたは URI の形式が無効です。",

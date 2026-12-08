@@ -1,21 +1,52 @@
-import type {
-  MouthPose,
-  SpriteMouthCorrection,
-  SpriteMouthManual,
-  SpriteMouthManifest,
-} from "../../assets/spriteMouth";
+import type { SpriteMouthCorrection } from "../../assets/spriteMouth";
 export type {
   MouthPose,
   SpriteMouthCorrection,
   SpriteMouthManual,
   SpriteMouthManifest,
 } from "../../assets/spriteMouth";
-import type { SpriteTransitionMedia as SpriteTransitionAsset } from "../../assets/spriteTransition";
 import type { ImportedCharacter } from "./characterImportTypes";
+import type {
+  CharacterMemory,
+  CharacterMemoryBatchDeleteResult,
+  CharacterMemoryClarity,
+  CharacterMemoryDeleteFailure,
+  CharacterMemoryExportInput,
+  CharacterMemoryExportResult,
+  CharacterMemoryImportFilePreview,
+  CharacterMemoryImportPreview,
+  CharacterMemoryImportResult,
+  CharacterMemoryList,
+  CharacterMemoryListOptions,
+  CharacterMemoryRememberOptions,
+  CharacterMemorySearchInput,
+  Mem0Status,
+} from "./characterMemoryTypes";
+import type {
+  CharacterSpriteAnimationInput,
+  CharacterSpritePlanInput,
+  GeneratedCharacterSprite,
+  GeneratedSpriteMouth,
+  GeneratedSpriteTransition,
+  H3SpriteResolution,
+  SpriteEyeFrames,
+  SpriteMatting,
+  SpriteMattingOptions,
+  SpriteMouthInput,
+  SpriteMouthSetup,
+  SpritePromptPair,
+  SpriteTransition,
+  SpriteTransitionAnalysis,
+  SpriteTransitionInput,
+  SpriteTransitionMedia,
+  SpriteTransitionRecommendation,
+} from "./characterSpriteMediaTypes";
 import type { CharacterVoiceReferencesPlatform, VoiceReference } from "./characterVoiceTypes";
-import type { ImageAutoLabelResult, TaskProgressOptions, TaskSnapshot } from "./taskTypes";
+import type { ImageAutoLabelResult, TaskProgressOptions } from "./taskTypes";
 
 export type * from "./characterImportTypes";
+export type * from "./characterMemoryTypes";
+export type * from "./characterSpriteMediaTypes";
 export type * from "./characterVoiceTypes";
 
 export interface RelationNode {
@@ -146,126 +177,6 @@ export interface CharacterTranslateResult {
   name: string;
 }
 
-export type CharacterMemoryClarity = "canon" | "clear" | "faded" | "dormant";
-
-export interface CharacterMemory {
-  id: string;
-  memory: string;
-  detail?: string;
-  gist?: string;
-  clarity?: CharacterMemoryClarity;
-  retention?: number;
-  kind?: string;
-  pinned?: boolean;
-  scope?: string;
-  slotKey?: string;
-  topicTags?: string[];
-  entities?: string[];
-  importance?: number;
-  createdAt?: number;
-  eventAt?: number | null;
-  lastRecalledAt?: number;
-  recallCount?: number;
-  sourceSessionId?: string;
-}
-
-export interface CharacterMemoryRememberOptions {
-  pinned?: boolean;
-  gistText?: string;
-  slotKey?: string;
-  kind?: string;
-  sessionId?: string;
-}
-
-export interface CharacterMemoryList {
-  agentId: string;
-  count: number;
-  memories: CharacterMemory[];
-  /** Total memories available on the backend (list endpoint only). */
-  total?: number;
-  /** Offset of this window within the full ordered list (list endpoint only). */
-  offset?: number;
-}
-
-export interface CharacterMemoryDeleteFailure {
-  memoryId: string;
-  error: string;
-}
-
-export interface CharacterMemoryBatchDeleteResult extends CharacterMemoryList {
-  deleted?: string[];
-  failed?: CharacterMemoryDeleteFailure[];
-}
-
-export interface CharacterMemoryListOptions {
-  sessionId?: string;
-  offset?: number;
-  limit?: number;
-}
-
-export interface CharacterMemoryExportInput {
-  name: string;
-  memoryIds?: string[];
-  labels?: Record<string, string>;
-  sessionId?: string;
-}
-
-export interface CharacterMemoryExportResult {
-  agentId: string;
-  count: number;
-  text: string;
-}
-
-export interface CharacterMemoryImportFilePreview {
-  chunkCount: number;
-  dialogueCharacters: number;
-  dialogueLineCount: number;
-  kind: string;
-  name: string;
-  sourceTokens: number;
-}
-
-export interface CharacterMemoryImportPreview {
-  chunkCount: number;
-  dialogueCharacters: number;
-  dialogueLineCount: number;
-  estimatedInputTokens: number;
-  estimatedOutputTokens: number;
-  estimatedTotalTokens: number;
-  fileCount: number;
-  files: CharacterMemoryImportFilePreview[];
-  sourceTokens: number;
-  warnings: string[];
-}
-
-export interface CharacterMemoryImportResult {
-  chunkCount: number;
-  duplicateCount: number;
-  estimatedTotalTokens: number;
-  extractedCount: number;
-  fileCount: number;
-  memories?: string[];
-  savedCount: number;
-}
-
-export interface CharacterMemorySearchInput {
-  limit?: number;
-  name: string;
-  query: string;
-  sessionId?: string;
-  memoryMode?: string;
-}
-
-export interface Mem0Status {
-  status: "ready" | "loading" | "not_started" | "error" | "missing_dependency";
-  engine?: string;
-  message?: string;
-  modelCached?: boolean;
-  moduleName?: string;
-  packageName?: string;
-  task?: TaskSnapshot;
-}
-
 export interface SaveSpriteGroupsInput {
   name: string;
   spriteGroups?: string[];
@@ -293,177 +204,6 @@ export interface AutoGroupSpritesResult {
   changedCount: number;
   applied?: boolean;
   character?: Character | null;
-}
-
-export interface SpritePromptPair {
-  prompt: string;
-  tagging: string;
-}
-
-export interface CharacterSpritePlanInput {
-  name: string;
-  setting: string;
-  count: number;
-  requirements: string;
-  referenceImage?: string;
-}
-
-export type H3SpriteResolution = "workflow" | "hd" | "native";
-
-export interface SpriteMatting {
-  method: "ai" | "chroma";
-  alphaMatting: boolean;
-  model?: "toonout" | "isnet-anime";
-  requestedModel?: "toonout" | "isnet-anime";
-  device?: "cuda" | "cpu";
-  fallbackReason?: string;
-  screenColor?: [number, number, number];
-  reason?: string;
-}
-
-export interface SpriteMattingOptions {
-  mattingModel?: "toonout" | "isnet-anime";
-  autoScreen?: boolean;
-  alphaMatting?: boolean;
-}
-
-export interface GeneratedCharacterSprite extends SpritePromptPair {
-  name: string;
-  path: string;
-  taskId: string;
-  videoPath?: string;
-  frameTime?: number;
-  originalPath?: string;
-  backgroundRemoved?: boolean;
-  backgroundRemovalError?: string;
-  mouthSyncManifest?: string;
-  mouthSyncError?: string;
-  animation?: boolean;
-  alphaVerified?: boolean;
-  h3Resolution?: H3SpriteResolution;
-  frameCount?: number;
-  duration?: number;
-  playbackSpeed?: number;
-  matting?: SpriteMatting;
-}
-
-export interface CharacterSpriteAnimationInput extends SpriteMattingOptions {
-  name: string;
-  referenceImage: string;
-  tagging: string;
-  breathing: boolean;
-  blinking: boolean;
-  breeze: boolean;
-  loop: boolean;
-  motion: string;
-  playbackSpeed?: number;
-  h3Resolution?: H3SpriteResolution;
-  customPrompt?: string;
-}
-
-export interface SpriteMouthSetup {
-  pythonPath: string;
-  version: number[];
-  missing: string[];
-  compatible: boolean;
-  runtimeReady: boolean;
-  device: "auto" | "cpu" | "cuda";
-  modelDirectory: string;
-  modelsReady: boolean;
-  models: { id: string; ready: boolean; size: number }[];
-}
-
-export interface SpriteMouthInput {
-  name: string;
-  spritePath: string;
-  frameCount?: 5 | 22 | 39;
-  includeBlink?: boolean;
-  speechVideo?: string;
-  regenerate?: boolean;
-  retryTaskId?: string;
-  manual?: SpriteMouthManual | null;
-  selectedFrames?: Record<MouthPose, number>;
-  correction?: SpriteMouthCorrection;
-}
-
-export type SpriteEyeFrames = Partial<Record<MouthPose, number>>;
-
-export interface GeneratedSpriteMouth {
-  speechFps?: number;
-  correction?: SpriteMouthCorrection;
-  name?: string;
-  spritePath?: string;
-  sourceFingerprint?: string;
-  taskId?: string;
-  ready: boolean;
-  calibrationNeeded?: boolean;
-  message?: string;
-  manifestPath?: string;
-  profile?: SpriteMouthManifest;
-  reference?: string;
-  speechVideo?: string;
-  frames?: { index: number; path: string; time?: number }[];
-  selectedFrames?: Record<MouthPose, number>;
-  eyeFrames?: SpriteEyeFrames;
-  manual?: SpriteMouthManual | null;
-  suggestedManual?: SpriteMouthManual;
-  cached?: boolean;
-}
-
-export interface SpriteTransition {
-  frame_count?: number;
-  h3_resolution?: H3SpriteResolution;
-  from_path: string;
-  to_path: string;
-  path: string;
-  from_fingerprint: string;
-  to_fingerprint: string;
-}
-
-export type SpriteTransitionMedia = SpriteTransitionAsset;
-
-export interface SpriteTransitionInput extends SpriteMattingOptions {
-  name: string;
-  fromPath: string;
-  toPath: string;
-  regenerate?: boolean;
-  retryTaskId?: string;
-  h3Resolution?: H3SpriteResolution;
-}
-
-export interface SpriteTransitionRecommendation {
-  fromPath: string;
-  toPath: string;
-  count: number;
-  /** Share of all reconstructed changes, used for generation priority. */
-  probability: number;
-  conditionalProbability: number;
-  existing: boolean;
-}
-
-export interface SpriteTransitionAnalysis {
-  name: string;
-  spritePaths: string[];
-  basis: "instructions" | "inferred";
-  dialogCount: number;
-  dialogLimit: number;
-  conversationCount: number;
-  mappedDialogCount: number;
-  inferredDialogCount: number;
-  transitionCount: number;
-  items: SpriteTransitionRecommendation[];
-}
-
-export interface GeneratedSpriteTransition extends SpriteTransitionInput {
-  videoPath?: string;
-  matting?: SpriteMatting;
-  requestedFrames?: number;
-  taskId: string;
-  path: string;
-  alphaVerified: boolean;
-  frameCount?: number;
-  cached?: boolean;
-  backgroundRemovalError?: string;
 }
 
 export interface CharacterRelationPlatform {
