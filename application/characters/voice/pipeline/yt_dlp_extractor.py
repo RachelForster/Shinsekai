@@ -28,6 +28,23 @@ DIRECT_AUDIO_SUFFIXES = {
     ".wma",
 }
 
+# Video containers accepted only from local sources; ffmpeg demuxes them to WAV.
+# Kept separate from DIRECT_AUDIO_SUFFIXES so yt-dlp output filtering stays audio-only.
+LOCAL_VIDEO_SOURCE_SUFFIXES = {
+    ".avi",
+    ".flv",
+    ".m4v",
+    ".mkv",
+    ".mov",
+    ".mp4",
+    ".mpeg",
+    ".mpg",
+    ".webm",
+    ".wmv",
+}
+
+LOCAL_SOURCE_SUFFIXES = DIRECT_AUDIO_SUFFIXES | LOCAL_VIDEO_SOURCE_SUFFIXES
+
 YT_DLP_RELEASE_BASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
 
 
