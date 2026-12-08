@@ -252,6 +252,18 @@ export const storyJaMessages: Record<StoryMessageKey, string> = {
     "素材 ID をシステムプロンプトに含めず、vibe からベクトルデータベースで立ち絵・シーン・BGM を選びます。",
   "template.semanticMedia.label": "スマート立ち絵マッチング",
   "template.semanticMedia.preparing": "スマート立ち絵マッチングを準備中…",
+  "template.semanticMedia.recommend.title": "スマート立ち絵マッチングを有効にしますか？",
+  "template.semanticMedia.recommend.banner":
+    "{characters} の立ち絵が {threshold} 枚を超えています。システムプロンプトへの全タグ展開による大量のトークン消費を防ぐため、スマート立ち絵マッチングの有効化をおすすめします。",
+  "template.semanticMedia.recommend.enableAction": "スマート立ち絵マッチングを有効にする",
+  "template.semanticMedia.recommend.dialogBody":
+    "選択中のキャラクターの中に立ち絵が {threshold} 枚を超えるキャラクターがいます。番号指定立ち絵のままでは全立ち絵タグがシステムプロンプトに含まれ、多くのトークンを消費します。スマート立ち絵マッチングを有効にすると、意味ベースで立ち絵を選びトークン消費を抑えられます。",
+  "template.semanticMedia.recommend.characterSpriteCount": "{name}（立ち絵 {count} 枚）",
+  "template.semanticMedia.recommend.manualEditHint":
+    "システムプロンプトは手動編集済みです。スマート立ち絵マッチングを有効にしても手動編集したプロンプトは保持され、実行時に意味マッチングが適用されます。",
+  "template.semanticMedia.recommend.enableAndStart": "有効にして開始",
+  "template.semanticMedia.recommend.continueIndexed": "番号指定立ち絵のまま開始",
+  "template.semanticMedia.recommend.listSeparator": "、",
   "template.title": "チャットテンプレート",
   "template.toast.generated": "テンプレートを生成しました",
   "template.toast.launched": "チャットを起動しました",

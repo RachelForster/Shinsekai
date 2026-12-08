@@ -1,5 +1,6 @@
 import { useI18n } from "../../../shared/i18n";
 import { type PageSectionProps } from "../../../shared/ui";
+import { SmartSpriteRecommendBanner } from "../SmartSpriteRecommendBanner";
 import { resolveDialogFormatLabel, SystemPromptDialog } from "../SystemPromptDialog";
 import type { TemplateEditorContext } from "../templateContext";
 import { TemplateSummaryBar } from "./TemplateSummaryBar";
@@ -32,6 +33,13 @@ export function TemplateSystemPromptSection({ ctx }: PageSectionProps<TemplateEd
           </span>
         </div>
       </TemplateSummaryBar>
+
+      <SmartSpriteRecommendBanner
+        characters={ctx.highSpriteCharacters}
+        onEnable={ctx.enableSmartSpriteFromBanner}
+        pending={ctx.smartSpritePending}
+        visible={ctx.showSmartSpriteBanner}
+      />
 
       <SystemPromptDialog
         canAutoSync={

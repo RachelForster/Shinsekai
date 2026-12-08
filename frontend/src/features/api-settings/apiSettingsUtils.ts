@@ -23,6 +23,7 @@ import {
   visionProviderRequiresApiKeyFromSpec,
 } from "../../shared/config/providerSpecs";
 import { resolveFormOptionLabel, type FormGroupSchema, type FormOption } from "../../shared/form-schema";
+import { PERCEPTION_BOUNDS, PERCEPTION_DEFAULTS } from "../../shared/config/perceptionDefaults";
 import {
   formatLlmProviderLabel,
   formatTtsProviderLabel,
@@ -85,8 +86,8 @@ export const resourceLinks = [
 
 export const VOSK_MODEL_PATH = VOSK_DEFAULT_MODEL_PATH;
 export const VOSK_MODELS_URL = "https://alphacephei.com/vosk/models";
-export const DEFAULT_PERCEPTION_BASE_URL = "http://127.0.0.1:8091/v1";
-export const DEFAULT_PERCEPTION_API_KEY = "EMPTY";
+export const DEFAULT_PERCEPTION_BASE_URL = PERCEPTION_DEFAULTS.baseUrl;
+export const DEFAULT_PERCEPTION_API_KEY = PERCEPTION_DEFAULTS.apiKey;
 
 export const asrProviderOptions: readonly { label: string; value: string }[] = ASR_PROVIDER_SPECS.map((spec) => ({
   label: spec.label,
@@ -288,6 +289,13 @@ export function normalizeProviderBaseUrls(config: ApiConfig): ApiConfig {
   };
 }
 
+type PerceptionFloatBoundKey = Exclude<keyof typeof PERCEPTION_BOUNDS, "frameMaxSide">;
+
+function clampPerceptionFloat(value: unknown, key: PerceptionFloatBoundKey): number {
+  const { min, max } = PERCEPTION_BOUNDS[key];
+  return clampFloat(value, PERCEPTION_DEFAULTS[key], min, max);
+}
+
 export function normalizeApiConfigForUi(config: ApiConfig, installedTtsBundlePath = ""): ApiConfig {
   const normalizedProviders = normalizeProviderBaseUrls(config);
   return applyTtsProviderDefaults(
@@ -305,21 +313,41 @@ export function normalizeApiConfigForUi(config: ApiConfig, installedTtsBundlePat
       memory_recent_buffer_messages: clampInt(normalizedProviders.memory_recent_buffer_messages, 16, 2, 64),
       memory_search_limit: clampInt(normalizedProviders.memory_search_limit, 5, 1, 20),
       perception_enabled: normalizedProviders.perception_enabled ?? false,
-      perception_base_url: String(normalizedProviders.perception_base_url || "").trim() || DEFAULT_PERCEPTION_BASE_URL,
-      perception_api_key: String(normalizedProviders.perception_api_key || "").trim() || DEFAULT_PERCEPTION_API_KEY,
+      perception_base_url: String(normalizedProviders.perception_base_url || "").trim() || PERCEPTION_DEFAULTS.baseUrl,
+      perception_api_key: String(normalizedProviders.perception_api_key || "").trim(),
       ...perceptionModelSettings(normalizedProviders),
       perception_python_path: String(normalizedProviders.perception_python_path ?? "").trim(),
-      perception_interval_sec: clampFloat(normalizedProviders.perception_interval_sec, 2, 0.5, 30),
-      perception_capture_interval_sec: clampFloat(normalizedProviders.perception_capture_interval_sec, 0.5, 0.2, 5),
-      perception_ocr_interval_sec: clampFloat(normalizedProviders.perception_ocr_interval_sec, 1, 0.5, 10),
-      perception_frame_max_side: clampInt(normalizedProviders.perception_frame_max_side, 512, 256, 1280),
-      perception_diff_threshold: clampFloat(normalizedProviders.perception_diff_threshold, 0.035, 0, 0.5),
+      perception_interval_sec: clampPerceptionFloat(normalizedProviders.perception_interval_sec, "intervalSec"),
+      perception_capture_interval_sec: clampPerceptionFloat(
+        normalizedProviders.perception_capture_interval_sec,
+        "captureIntervalSec",
+      ),
+      perception_ocr_interval_sec: clampPerceptionFloat(
+        normalizedProviders.perception_ocr_interval_sec,
+        "ocrIntervalSec",
+      ),
+      perception_frame_max_side: clampInt(
+        normalizedProviders.perception_frame_max_side,
+        PERCEPTION_DEFAULTS.frameMaxSide,
+        PERCEPTION_BOUNDS.frameMaxSide.min,
+        PERCEPTION_BOUNDS.frameMaxSide.max,
+      ),
+      perception_diff_threshold: clampPerceptionFloat(normalizedProviders.perception_diff_threshold, "diffThreshold"),
       perception_ocr_enabled: normalizedProviders.perception_ocr_enabled ?? true,
       perception_reflex_enabled: normalizedProviders.perception_reflex_enabled ?? true,
-      perception_reflex_cooldown_sec: clampFloat(normalizedProviders.perception_reflex_cooldown_sec, 15, 1, 60),
+      perception_reflex_cooldown_sec: clampPerceptionFloat(
+        normalizedProviders.perception_reflex_cooldown_sec,
+        "reflexCooldownSec",
+      ),
       perception_proactive_enabled: normalizedProviders.perception_proactive_enabled ?? true,
-      perception_salience_threshold: clampFloat(normalizedProviders.perception_salience_threshold, 0.78, 0, 1),
-      perception_proactive_cooldown_sec: clampFloat(normalizedProviders.perception_proactive_cooldown_sec, 25, 5, 300),
+      perception_salience_threshold: clampPerceptionFloat(
+        normalizedProviders.perception_salience_threshold,
+        "salienceThreshold",
+      ),
+      perception_proactive_cooldown_sec: clampPerceptionFloat(
+        normalizedProviders.perception_proactive_cooldown_sec,
+        "proactiveCooldownSec",
+      ),
       t2i_api_url: String(normalizedProviders.t2i_api_url || "").trim() || DEFAULT_T2I_API_URL,
       t2i_output_node_id: String(normalizedProviders.t2i_output_node_id || "").trim() || DEFAULT_T2I_OUTPUT_NODE_ID,
       t2i_prompt_node_id: String(normalizedProviders.t2i_prompt_node_id || "").trim() || DEFAULT_T2I_PROMPT_NODE_ID,

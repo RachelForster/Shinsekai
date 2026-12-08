@@ -1,4 +1,5 @@
 import type { ApiConfig } from "../../entities/config/types";
+import { PERCEPTION_DEFAULTS, PERCEPTION_PROBE_FALLBACK_API_KEY } from "../../shared/config/perceptionDefaults";
 import { useI18n } from "../../shared/i18n";
 import { effectivePerceptionModel } from "../../shared/platform/perceptionModel";
 import type {
@@ -8,7 +9,6 @@ import type {
   PerceptionStatusResponse,
   TaskSnapshot,
 } from "../../shared/platform/types";
-import { DEFAULT_PERCEPTION_API_KEY, DEFAULT_PERCEPTION_BASE_URL } from "./apiSettingsUtils";
 
 export const PERCEPTION_VLM_ASSET = { assetId: "perception.vlm" } as const;
 
@@ -21,8 +21,8 @@ export function dependencyPackageLabel(packageName: string | undefined, fallback
 
 export function endpointOptions(draft: ApiConfig) {
   return {
-    apiKey: draft.perception_api_key || DEFAULT_PERCEPTION_API_KEY,
-    baseUrl: draft.perception_base_url || DEFAULT_PERCEPTION_BASE_URL,
+    apiKey: draft.perception_api_key || PERCEPTION_PROBE_FALLBACK_API_KEY,
+    baseUrl: draft.perception_base_url || PERCEPTION_DEFAULTS.baseUrl,
     model: effectivePerceptionModel(draft),
   };
 }

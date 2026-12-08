@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ingestPerception } from "../../../entities/perception/repository";
+import { PERCEPTION_DEFAULTS } from "../../../shared/config/perceptionDefaults";
 import type { MessageKey } from "../../../shared/i18n";
 import {
   encodeVideoFrameJpeg,
@@ -32,8 +33,8 @@ export interface UseVideoCallCaptureOptions {
 export function useVideoCallCapture({
   captureIntervalSec = 0.8,
   captureRequestSeq,
-  diffThreshold = 0.035,
-  frameMaxSide = 512,
+  diffThreshold = PERCEPTION_DEFAULTS.diffThreshold,
+  frameMaxSide = PERCEPTION_DEFAULTS.frameMaxSide,
   onError,
   onFrameError,
   onStarted,

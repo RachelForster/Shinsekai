@@ -244,6 +244,18 @@ export const storyZhCNMessages = {
   "template.semanticMedia.hint": "根据 vibe 智能匹配立绘，并同步选择场景和 BGM；不把资源编号写入系统提示词。",
   "template.semanticMedia.label": "智能立绘匹配",
   "template.semanticMedia.preparing": "正在准备智能立绘匹配…",
+  "template.semanticMedia.recommend.title": "建议开启智能立绘匹配",
+  "template.semanticMedia.recommend.banner":
+    "{characters} 的立绘数量超过 {threshold} 张，建议开启智能立绘匹配，避免把全部立绘标签注入系统提示词而消耗大量 Token。",
+  "template.semanticMedia.recommend.enableAction": "开启智能立绘匹配",
+  "template.semanticMedia.recommend.dialogBody":
+    "检测到所选人物中有单人物立绘超过 {threshold} 张。若继续使用编号立绘，会将全部立绘标签写入系统提示词并消耗较多 Token；开启智能立绘匹配可按语义自动匹配立绘并显著节省 Token。",
+  "template.semanticMedia.recommend.characterSpriteCount": "{name}（{count} 张立绘）",
+  "template.semanticMedia.recommend.manualEditHint":
+    "当前系统提示词已手动修改；开启智能立绘匹配后将保留你的手动提示词内容，并在运行时按语义匹配立绘。",
+  "template.semanticMedia.recommend.enableAndStart": "开启并启动",
+  "template.semanticMedia.recommend.continueIndexed": "仍使用编号立绘启动",
+  "template.semanticMedia.recommend.listSeparator": "、",
   "template.title": "聊天模板",
   "template.toast.generated": "模板已生成",
   "template.toast.launched": "聊天已启动",

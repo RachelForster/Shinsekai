@@ -1,3 +1,5 @@
+import { isTauriWebview } from "./tauriEnv";
+
 export type P2pMobileRawState =
   | "idle"
   | "connecting"
@@ -56,15 +58,7 @@ export interface P2pRelayOverrideParams {
 export const P2P_MOBILE_STATE_EVENT = "p2p:mobile-state";
 
 export function isTauriP2pAvailable(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  return Boolean(
-    window.__TAURI_INTERNALS__ ||
-    window.location.protocol === "shinsekai:" ||
-    window.location.protocol === "tauri:" ||
-    window.location.hostname === "tauri.localhost",
-  );
+  return isTauriWebview();
 }
 
 export function parseP2pCommandError(error: unknown): P2pCommandError {
