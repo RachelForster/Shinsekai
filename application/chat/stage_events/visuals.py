@@ -18,10 +18,23 @@ from .snapshot import (
 )
 
 
+_MAX_SPRITE_SLOTS = 3
+_DIALOG_RESET_KEYS = ("dialogHtml", "dialogText", "systemMessageText")
+_DIALOG_META_KEYS = (
+    "dialogErrorCode",
+    "dialogErrorParams",
+    "dialogMessageKey",
+    "dialogMessageParams",
+)
+
+
 def _fold_presentation_restore(
     next_snapshot: SnapshotDict, event: EventDict
 ) -> None:
     presentation = event.get("presentation", {})
+    if any(k in presentation for k in _DIALOG_RESET_KEYS):
+        for meta_key in _DIALOG_META_KEYS:
+            next_snapshot.pop(meta_key, None)
     next_snapshot.update(
         {k: v for k, v in presentation.items() if k in PRESENTATION_KEYS}
     )
@@ -38,22 +51,45 @@ def _fold_player_portrait_show(
     }
 
 
+def _valid_sprite_slot(value: object) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < _MAX_SPRITE_SLOTS:
+        return value
+    return None
+
+
+def _resolve_sprite_slot(raw_slot: object, character_name: str, current: list[dict]) -> int:
+    explicit = _valid_sprite_slot(raw_slot)
+    if explicit is not None:
+        return explicit
+    for item in current:
+        if character_name in (item.get("label"), item.get("characterName")):
+            reused = _valid_sprite_slot(item.get("slot"))
+            if reused is not None:
+                return reused
+    used = {slot for idx, item in enumerate(current) if (slot := _valid_sprite_slot(item.get("slot", idx))) is not None}
+    for candidate in range(_MAX_SPRITE_SLOTS):
+        if candidate not in used:
+            return candidate
+    return _valid_sprite_slot(current[0].get("slot")) or 0 if current else 0
+
+
 def _fold_sprite_show(next_snapshot: SnapshotDict, event: EventDict) -> None:
     character_name = str(event.get("characterName") or "")
-    slot = event.get("slot")
-    sprite_id = f"{character_name}:{slot}" if slot is not None else character_name
+    raw_slot = event.get("slot")
+    sprite_id = f"{character_name}:{raw_slot}" if raw_slot is not None else character_name
     current = [
         dict(item)
         for item in (next_snapshot.get("sprites") or [])
         if isinstance(item, dict)
     ]
+    slot = _resolve_sprite_slot(raw_slot, character_name, current)
     current = [
         item
         for item in current
         if item.get("id") != sprite_id
         and item.get("label") != character_name
         and item.get("characterName") != character_name
-        and (slot is None or item.get("slot") != slot)
+        and item.get("slot") != slot
     ]
     next_sprite = {
         "id": sprite_id,
@@ -75,7 +111,7 @@ def _fold_sprite_show(next_snapshot: SnapshotDict, event: EventDict) -> None:
     if isinstance(event.get("portraitCrop"), dict):
         next_sprite["portraitCrop"] = dict(event["portraitCrop"])
     current.append(next_sprite)
-    next_snapshot["sprites"] = current
+    next_snapshot["sprites"] = current[-_MAX_SPRITE_SLOTS:]
 
 
 def _fold_sprite_remove(next_snapshot: SnapshotDict, event: EventDict) -> None:
