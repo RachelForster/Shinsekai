@@ -1805,4 +1805,101 @@ describe("chatStageReducer", () => {
     expect(nextView.dialogHtml).toBe("<p>Normal line</p>");
     expect(nextView.dialogText).toBe("Normal line");
   });
+
+  it.each(["send-message", "submit-option"] as const)(
+    "keeps %s optimistic submission when speakerless system notice snapshots or live events arrive",
+    (source) => {
+      const priorState = {
+        ...emptyChatState,
+        characterName: "Mio",
+        dialogHtml: "<p><b>Mio</b>：Which route?</p>",
+        dialogText: "Mio: Which route?",
+        eventSeq: 10,
+        options: ["Left", "Right"],
+        userDisplayName: "Aoi",
+      };
+      const submittedText = source === "submit-option" ? "Left" : "hello";
+      const submitted = chatStageReducer(priorState, {
+        source,
+        text: submittedText,
+        type: "submitUserMessage",
+      });
+
+      // Live speakerless system notice (e.g., notify_tool_ready) must not wipe optimisticSubmission or hide dialog.
+      const afterLiveNotice = chatStageReducer(submitted, {
+        event: {
+          color: "#84C2D5",
+          fullHtml: "<p>Memory tool ready</p>",
+          isSystem: true,
+          messageKey: "chat.init.waitingForProgress",
+          seq: 11,
+          speaker: "",
+          ts: 11,
+          type: "dialog.end",
+          v: 1,
+        },
+        type: "event",
+      });
+      expect(afterLiveNotice.eventSeq).toBe(11);
+      expect(afterLiveNotice.optimisticSubmission?.text).toBe(submittedText);
+      expect(afterLiveNotice.options).toEqual([]);
+      expect(afterLiveNotice.dialogText).toBe(submittedText);
+      expect(afterLiveNotice.isSystemDialog).toBeUndefined();
+
+      // Reconnect/polling snapshot after the backend folds the speakerless notice keeps stale dialogue & options.
+      const afterNoticeSnapshot = chatStageReducer(afterLiveNotice, {
+        event: {
+          seq: 12,
+          snapshot: {
+            characterName: "Mio",
+            dialogHtml: "<p><b>Mio</b>：Which route?</p>",
+            dialogText: "Mio: Which route?",
+            eventSeq: 12,
+            inputDraft: "",
+            isSystemDialog: true,
+            options: ["Left", "Right"],
+            sprites: [],
+            status: "generating",
+            systemMessageText: "Memory tool ready",
+            userDisplayName: "Aoi",
+          },
+          ts: 12,
+          type: "snapshot",
+          v: 1,
+        },
+        type: "event",
+      });
+      const preservedView = buildChatStageViewModel(afterNoticeSnapshot);
+      expect(afterNoticeSnapshot.optimisticSubmission?.text).toBe(submittedText);
+      expect(afterNoticeSnapshot.options).toEqual([]);
+      expect(preservedView.layers.dialog).toBe(true);
+      expect(preservedView.dialogCharacterName).toBe("Aoi");
+      expect(preservedView.dialogText).toBe(submittedText);
+
+      // Once an authoritative named reply snapshot arrives, optimisticSubmission clears cleanly.
+      const afterReplySnapshot = chatStageReducer(afterNoticeSnapshot, {
+        event: {
+          seq: 13,
+          snapshot: {
+            characterName: "Mio",
+            dialogHtml: "<p><b>Mio</b>：Opening the left gate.</p>",
+            dialogText: "Mio: Opening the left gate.",
+            eventSeq: 13,
+            inputDraft: "",
+            isSystemDialog: false,
+            options: [],
+            sprites: [],
+            status: "speaking",
+            userDisplayName: "Aoi",
+          },
+          ts: 13,
+          type: "snapshot",
+          v: 1,
+        },
+        type: "event",
+      });
+      expect(afterReplySnapshot.optimisticSubmission).toBeUndefined();
+      expect(afterReplySnapshot.dialogText).toBe("Mio: Opening the left gate.");
+    },
+  );
 });

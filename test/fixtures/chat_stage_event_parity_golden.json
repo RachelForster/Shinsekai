@@ -300,6 +300,44 @@
         "notificationText": "Session ended",
         "spritesCount": 3
       }
+    },
+    {
+      "id": "legacy_slotless_sprite_replacement",
+      "events": [
+        {
+          "v": 1,
+          "seq": 30,
+          "ts": 400,
+          "type": "presentation.restore",
+          "presentation": {
+            "sprites": [
+              { "id": "Alice", "label": "Alice", "characterName": "Alice", "path": "media://alice.png" },
+              { "id": "Bob", "label": "Bob", "characterName": "Bob", "path": "media://bob.png" },
+              { "id": "Carol", "label": "Carol", "characterName": "Carol", "path": "media://carol.png" }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "seq": 31,
+          "ts": 410,
+          "type": "sprite.show",
+          "characterName": "Dave",
+          "url": "media://dave.png",
+          "scale": 1.0,
+          "slot": 2,
+          "avatarType": "static",
+          "modelUrl": ""
+        }
+      ],
+      "expected": {
+        "eventSeq": 31,
+        "sprites": [
+          { "characterName": "Alice", "slot": 0 },
+          { "characterName": "Bob", "slot": 1 },
+          { "characterName": "Dave", "slot": 2 }
+        ]
+      }
     }
   ]
 }
