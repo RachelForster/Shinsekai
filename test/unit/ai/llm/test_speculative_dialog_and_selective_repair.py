@@ -142,3 +142,63 @@ def test_llm_manager_suppresses_local_time_for_chunk_feed_and_wires_policy() -> 
     sent_user = adapter.call_history[0]["messages"][1]["content"]
     assert sent_user == "[chunk_00001]"
     assert "[本地时间" not in sent_user
+
+
+def test_speculative_dialog_sets_response_format_on_initial_and_repair_calls() -> None:
+    xml_adapter = MockLLMAdapter(
+        responses=[
+            "not xml at all",
+            '<say char="Narrator">Restored XML beat</say>',
+        ]
+    )
+    xml_result = run_speculative_dialog_generation(
+        adapter=xml_adapter,
+        messages=[{"role": "user", "content": "Chunk 2"}],
+        system_prompt="Script driver",
+        generation_kwargs={"temperature": 0.4},
+        speaker_requires_media=lambda _n: False,
+        output_format_id="xml_v1",
+        locale="en",
+    )
+    assert xml_result.error is None
+    assert len(xml_adapter.call_history) == 2
+    assert xml_adapter.call_history[0]["kwargs"].get("response_format") == {"type": "text"}
+    assert xml_adapter.call_history[1]["kwargs"].get("response_format") == {"type": "text"}
+
+    renpy_adapter = MockLLMAdapter(responses=['narr "Quiet street."'])
+    renpy_result = run_speculative_dialog_generation(
+        adapter=renpy_adapter,
+        messages=[{"role": "user", "content": "Chunk 3"}],
+        generation_kwargs={"temperature": 0.2},
+        speaker_requires_media=lambda _n: False,
+        output_format_id="renpy_v1",
+    )
+    assert renpy_result.error is None
+    assert renpy_adapter.call_history[0]["kwargs"].get("response_format") == {"type": "text"}
+
+    json_adapter = MockLLMAdapter(
+        responses=['{"dialog":[{"character_name":"Narrator","speech":"Quiet"}]}']
+    )
+    json_result = run_speculative_dialog_generation(
+        adapter=json_adapter,
+        messages=[{"role": "user", "content": "Chunk 4"}],
+        generation_kwargs={},
+        speaker_requires_media=lambda _n: False,
+        output_format_id="json_v1",
+    )
+    assert json_result.error is None
+    assert json_adapter.call_history[0]["kwargs"].get("response_format") == {
+        "type": "json_object"
+    }
+
+    override_adapter = MockLLMAdapter(responses=['<say char="Narrator">Custom</say>'])
+    run_speculative_dialog_generation(
+        adapter=override_adapter,
+        messages=[{"role": "user", "content": "Chunk 5"}],
+        generation_kwargs={"response_format": {"type": "json_schema"}},
+        speaker_requires_media=lambda _n: False,
+        output_format_id="xml_v1",
+    )
+    assert override_adapter.call_history[0]["kwargs"].get("response_format") == {
+        "type": "json_schema"
+    }

@@ -187,6 +187,14 @@ def attach_novel_theater_if_bound(
         getattr(getattr(context, "args", None), "media_selection_mode", "indexed")
         or "indexed"
     ).strip()
+    output_format_id = (
+        str(
+            getattr(llm_manager, "output_format", "")
+            or getattr(getattr(context, "args", None), "output_format", "")
+            or ""
+        ).strip()
+        or None
+    )
     turn_runner = NovelTheaterTurnRunner(
         chunks=chunks,
         chapters=chapters,
@@ -200,6 +208,7 @@ def attach_novel_theater_if_bound(
         chat_turn_service=chat_turn_service,
         history_path=history_arg,
         media_selection_mode=media_mode,
+        output_format_id=output_format_id,
         locale_provider=locale_fn,
         opencc_provider=_get_opencc,
         commit_async=_commit_async,
@@ -221,6 +230,7 @@ def attach_novel_theater_if_bound(
                 "nameMode": name_mode,
                 "backgroundName": str(getattr(getattr(context, "args", None), "background", "") or ""),
                 "mediaSelectionMode": media_mode,
+                "outputFormat": output_format_id,
                 "useEffect": False,
                 "useTranslation": True,
             },

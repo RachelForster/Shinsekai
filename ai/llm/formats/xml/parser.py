@@ -118,14 +118,15 @@ def _build_dialog_message(
         )
     if tag == "scene":
         sprite = (attrs.get("sprite") or attrs.get("bg") or attrs.get("id") or "").strip()
+        extra_fields = {"asset_id": sprite} if sprite else {}
         return (
             LLMDialogMessage(
                 character_name="SCENE",
-                sprite=sprite or "-1",
                 vibe=(attrs.get("vibe") or "").strip(),
                 speech=html.unescape(raw_body),
                 effect=(attrs.get("effect") or "").strip(),
                 transition=normalize_scene_transition(attrs.get("transition")),
+                **extra_fields,
             ),
             "",
         )
@@ -133,13 +134,14 @@ def _build_dialog_message(
         sprite = (
             attrs.get("sprite") or attrs.get("track") or attrs.get("bgm") or attrs.get("id") or ""
         ).strip()
+        extra_fields = {"asset_id": sprite} if sprite else {}
         return (
             LLMDialogMessage(
                 character_name="bgm",
-                sprite=sprite or "-1",
                 vibe=(attrs.get("vibe") or "").strip(),
                 speech=html.unescape(raw_body),
                 effect=(attrs.get("effect") or "").strip(),
+                **extra_fields,
             ),
             "",
         )
@@ -204,17 +206,20 @@ def _build_dialog_message(
         if not char_name:
             return None, f"XML tag <{tag}> missing 'char' attribute"
         speech, translate = _extract_speech_and_translate(raw_body, attrs)
-        sprite = attrs.get("sprite", "-1").strip()
+        raw_sprite = attrs.get("sprite")
+        has_explicit_sprite = raw_sprite is not None and str(raw_sprite).strip() != ""
+        sprite = str(raw_sprite).strip() if has_explicit_sprite else "-1"
         effect = (attrs.get("effect") or "").strip()
         if sprite.upper() == "LEAVE":
             sprite = "-1"
+            has_explicit_sprite = False
             effect = effect or "LEAVE"
         elif attrs.get("leave", "").lower() in ("1", "true", "leave"):
             effect = effect or "LEAVE"
+        extra_fields = {"asset_id": sprite} if has_explicit_sprite else {}
         return (
             LLMDialogMessage(
                 character_name=char_name,
-                sprite=sprite if sprite != "" else "-1",
                 vibe=(attrs.get("vibe") or "").strip(),
                 speech=speech,
                 translate=translate,
@@ -227,6 +232,7 @@ def _build_dialog_message(
                     or attrs.get("instruct")
                     or ""
                 ).strip(),
+                **extra_fields,
             ),
             "",
         )
