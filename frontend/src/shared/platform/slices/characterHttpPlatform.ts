@@ -1,4 +1,5 @@
 import type { HttpTransport } from "../httpTransport";
+import { normalizeCharacterMemoryBatchDeleteResult, normalizeCharacterMemoryList } from "./characterMemoryNormalizers";
 import type {
   AutoGroupSpritesResult,
   AvatarRuntimesPlatform,
@@ -7,12 +8,8 @@ import type {
   CharacterBriefBatchResult,
   CharacterBriefResult,
   CharacterMemory,
-  CharacterMemoryBatchDeleteResult,
-  CharacterMemoryClarity,
-  CharacterMemoryDeleteFailure,
   CharacterMemoryImportPreview,
   CharacterMemoryImportResult,
-  CharacterMemoryList,
   CharacterRelationGraph,
   CharacterRelationPlatform,
   CharacterSettingResult,
@@ -29,104 +26,6 @@ import type {
 } from "./characterTypes";
 import { createCharacterVoiceReferencesHttpPlatform } from "./characterVoiceReferencesHttp";
 import type { ImageAutoLabelResult, TaskSnapshot } from "./taskTypes";
-
-const VALID_CLARITY_TIERS = new Set<CharacterMemoryClarity>(["canon", "clear", "faded", "dormant"]);
-
-function normalizeCharacterMemoryRow(row: unknown): CharacterMemory {
-  if (row && typeof row === "object") {
-    const record = row as Record<string, unknown>;
-    const normalized: CharacterMemory = {
-      id: String(record.id ?? ""),
-      memory: String(record.memory ?? record.content ?? record.text ?? record.gist ?? record.detail ?? ""),
-    };
-    if (typeof record.detail === "string") normalized.detail = record.detail;
-    if (typeof record.gist === "string") normalized.gist = record.gist;
-    if (typeof record.clarity === "string" && VALID_CLARITY_TIERS.has(record.clarity as CharacterMemoryClarity)) {
-      normalized.clarity = record.clarity as CharacterMemoryClarity;
-    }
-    if (typeof record.retention === "number" && Number.isFinite(record.retention)) {
-      normalized.retention = record.retention;
-    }
-    if (typeof record.kind === "string") normalized.kind = record.kind;
-    if (typeof record.pinned === "boolean") normalized.pinned = record.pinned;
-    if (typeof record.scope === "string") normalized.scope = record.scope;
-    const slotKey = record.slotKey ?? record.slot_key;
-    if (typeof slotKey === "string") normalized.slotKey = slotKey;
-    const topicTags = record.topicTags ?? record.topic_tags;
-    if (Array.isArray(topicTags)) {
-      normalized.topicTags = topicTags.map((item) => String(item ?? "")).filter(Boolean);
-    }
-    if (Array.isArray(record.entities)) {
-      normalized.entities = record.entities.map((item) => String(item ?? "")).filter(Boolean);
-    }
-    if (typeof record.importance === "number" && Number.isFinite(record.importance)) {
-      normalized.importance = record.importance;
-    }
-    const createdAt = record.createdAt ?? record.created_at;
-    if (typeof createdAt === "number" && Number.isFinite(createdAt)) normalized.createdAt = createdAt;
-    const eventAt = record.eventAt ?? record.event_at;
-    if (eventAt === null || (typeof eventAt === "number" && Number.isFinite(eventAt))) {
-      normalized.eventAt = eventAt;
-    }
-    const lastRecalledAt = record.lastRecalledAt ?? record.last_recalled_at;
-    if (typeof lastRecalledAt === "number" && Number.isFinite(lastRecalledAt)) {
-      normalized.lastRecalledAt = lastRecalledAt;
-    }
-    const recallCount = record.recallCount ?? record.recall_count;
-    if (typeof recallCount === "number" && Number.isFinite(recallCount)) {
-      normalized.recallCount = recallCount;
-    }
-    const sourceSessionId = record.sourceSessionId ?? record.source_session_id;
-    if (typeof sourceSessionId === "string") normalized.sourceSessionId = sourceSessionId;
-    return normalized;
-  }
-  return { id: "", memory: String(row ?? "") };
-}
-
-function normalizeCharacterMemoryList(payload: unknown, fallbackAgentId: string): CharacterMemoryList {
-  const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
-  const rawMemories = Array.isArray(record.memories)
-    ? record.memories
-    : Array.isArray(record.results)
-      ? record.results
-      : [];
-  const memories = rawMemories.map(normalizeCharacterMemoryRow);
-  const result: CharacterMemoryList = {
-    agentId: String(record.agentId ?? record.agent_id ?? (fallbackAgentId || "user")),
-    count: typeof record.count === "number" ? record.count : memories.length,
-    memories,
-  };
-  if (typeof record.total === "number" && Number.isFinite(record.total)) result.total = record.total;
-  if (typeof record.offset === "number" && Number.isFinite(record.offset)) result.offset = record.offset;
-  return result;
-}
-
-function normalizeCharacterMemoryBatchDeleteResult(
-  payload: unknown,
-  fallbackAgentId: string,
-): CharacterMemoryBatchDeleteResult {
-  const result: CharacterMemoryBatchDeleteResult = normalizeCharacterMemoryList(payload, fallbackAgentId);
-  const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
-  if (Array.isArray(record.deleted)) {
-    result.deleted = record.deleted.map((item) => String(item ?? "").trim()).filter(Boolean);
-  }
-  if (Array.isArray(record.failed)) {
-    result.failed = record.failed.map((entry): CharacterMemoryDeleteFailure => {
-      if (entry && typeof entry === "object") {
-        const obj = entry as Record<string, unknown>;
-        return {
-          memoryId: String(obj.memoryId ?? obj.memory_id ?? "").trim(),
-          error: String(obj.error ?? ""),
-        };
-      }
-      return {
-        memoryId: "",
-        error: String(entry ?? ""),
-      };
-    });
-  }
-  return result;
-}
 
 export function createCharacterRelationHttpPlatform(transport: HttpTransport): CharacterRelationPlatform {
   const { requestJson } = transport;
