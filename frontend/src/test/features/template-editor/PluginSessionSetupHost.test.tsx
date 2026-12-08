@@ -10,6 +10,7 @@ import { ToastProvider } from "../../../shared/ui";
 
 const mocks = vi.hoisted(() => ({
   ensureCharacterBriefs: vi.fn(),
+  generateTemplate: vi.fn(),
   getAppConfig: vi.fn(),
   getChatSnapshot: vi.fn(),
   getConversationSession: vi.fn(),
@@ -62,13 +63,13 @@ vi.mock("../../../features/chat-startup/useChatLaunchGuard", () => ({
 vi.mock("../../../entities/config/repository", () => ({
   configQueryKey: ["config"],
   getAppConfig: () => mocks.getAppConfig(),
-  getMemoryStatus: () => mocks.getMemoryStatus(),
+  getMemoryStatus: (options: unknown) => mocks.getMemoryStatus(options),
   saveSystemConfig: () => mocks.saveSystemConfig(),
 }));
 
 vi.mock("../../../entities/template/repository", () => ({
   dialogFormatsQueryKey: ["templates", "dialog-formats"],
-  generateTemplate: vi.fn(),
+  generateTemplate: (input: unknown) => mocks.generateTemplate(input),
   getTemplateSession: () => mocks.getTemplateSession(),
   getUserPromptPresets: () => mocks.getUserPromptPresets(),
   listDialogFormats: () => Promise.resolve([{ builtin: true, id: "xml_v1", label: "XML / HTML Tags" }]),
@@ -158,6 +159,16 @@ describe("PluginSessionSetupHost (mode=custom_page)", () => {
       },
     ]);
     mocks.getTemplateSession.mockResolvedValue(null);
+    mocks.generateTemplate.mockImplementation(async (input: { mediaSelectionMode?: string }) => ({
+      content: "",
+      id: "tpl-court",
+      mediaSelectionMode: input.mediaSelectionMode ?? "indexed",
+      name: "Courtroom",
+      path: "/templates/court.txt",
+      scenario: "",
+      system: input.mediaSelectionMode === "semantic" ? "Semantic plugin system" : "Indexed plugin system",
+      updatedAt: "now",
+    }));
     mocks.getAppConfig.mockResolvedValue(structuredClone(sampleConfig));
     mocks.getMemoryStatus.mockResolvedValue({ modelCached: true, status: "ready" });
     mocks.listCharacters.mockResolvedValue([
@@ -306,5 +317,114 @@ describe("PluginSessionSetupHost (mode=custom_page)", () => {
       setup: { mode: "custom_page", pageId: "missing", pageRegistered: false },
     });
     expect(await screen.findByText("The custom setup page registered by this plugin is unavailable.")).toBeVisible();
+  });
+
+  it("prompts for smart sprite matching when custom_page setup.launch exceeds 30 sprites", async () => {
+    mocks.listCharacters.mockResolvedValue([
+      {
+        color: "#66ccff",
+        emotion_tags: "calm",
+        name: "Kirigiri",
+        sprites: Array.from({ length: 31 }, (_, i) => ({ path: `k_${i + 1}.png` })),
+      },
+      { color: "#ff9966", emotion_tags: "hopeful", name: "Naegi", sprites: [] },
+    ]);
+    renderCustomHost({
+      ...customBehavior,
+      setup: { ...customBehavior.setup!, showLaunchFooter: false },
+    });
+
+    const frame = (await screen.findByTitle("Werewolf Lobby")) as HTMLIFrameElement;
+    const postMessage = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+
+    const dispatchLaunch = async (requestId: string) => {
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: {
+              __shinsekai: "plugin-setup",
+              overrides: {
+                baseScenario: "Plugin authored scenario",
+                behaviorConfig: { preset: "9p", role: "seer" },
+                selectedCharacters: ["Kirigiri", "Naegi"],
+                selectedPresetIds: ["p-1"],
+              },
+              requestId,
+              type: "setup.launch",
+            },
+            origin: window.location.origin,
+            source: frame.contentWindow,
+          }),
+        );
+      });
+    };
+
+    await dispatchLaunch("req-cancel");
+    let dialog = await screen.findByRole("dialog", { name: "Enable smart sprite matching?" });
+    expect(within(dialog).getByText("Kirigiri (31 sprites)")).toBeVisible();
+    expect(mocks.launchChat).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    });
+    await waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __shinsekai: "plugin-setup",
+          error: expect.any(String),
+          requestId: "req-cancel",
+          type: "setup.response",
+        }),
+        window.location.origin,
+      ),
+    );
+    expect(mocks.launchChat).not.toHaveBeenCalled();
+
+    await dispatchLaunch("req-indexed");
+    dialog = await screen.findByRole("dialog", { name: "Enable smart sprite matching?" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Continue with indexed sprites" }));
+    });
+    await waitFor(() =>
+      expect(mocks.launchChat).toHaveBeenCalledWith(expect.objectContaining({ mediaSelectionMode: "indexed" })),
+    );
+    await waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __shinsekai: "plugin-setup",
+          requestId: "req-indexed",
+          result: expect.objectContaining({ ok: true }),
+          type: "setup.response",
+        }),
+        window.location.origin,
+      ),
+    );
+
+    await dispatchLaunch("req-semantic");
+    dialog = await screen.findByRole("dialog", { name: "Enable smart sprite matching?" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Enable & start" }));
+    });
+    await waitFor(() => expect(mocks.getMemoryStatus).toHaveBeenCalledWith({ startLoading: true }));
+    await waitFor(() =>
+      expect(mocks.generateTemplate).toHaveBeenCalledWith(expect.objectContaining({ mediaSelectionMode: "semantic" })),
+    );
+    await waitFor(() =>
+      expect(mocks.launchChat).toHaveBeenCalledWith(
+        expect.objectContaining({ mediaSelectionMode: "semantic", system: "Semantic plugin system" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          __shinsekai: "plugin-setup",
+          requestId: "req-semantic",
+          result: expect.objectContaining({ ok: true }),
+          type: "setup.response",
+        }),
+        window.location.origin,
+      ),
+    );
   });
 });

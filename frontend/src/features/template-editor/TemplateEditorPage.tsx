@@ -6,6 +6,7 @@ import { PageSectionHost, resolveVisibleSections } from "../../shared/ui";
 import { ChatInitializationDialog } from "../chat-startup/ChatInitializationDialog";
 import { MobileAccessDialog } from "../mobile-access/MobileAccessDialog";
 import { PrimaryCharacterDialog } from "./PrimaryCharacterDialog";
+import { SmartSpriteRecommendDialog } from "./SmartSpriteRecommendDialog";
 import { TemplatePageFooter } from "./TemplatePageFooter";
 import { TemplatePageHeader } from "./TemplatePageHeader";
 import { useTemplateEditorController, type TemplateEditorPageProps } from "./controllers/useTemplateEditorController";
@@ -80,6 +81,15 @@ export function TemplateEditorPage(props: TemplateEditorPageProps) {
         onUseAll={ctx.useAllCharactersAsPrimary}
         open={ctx.primaryCharacterDialogOpen}
         pending={ctx.ensureBriefsPending}
+      />
+      <SmartSpriteRecommendDialog
+        characters={ctx.smartSpriteDialogCharacters}
+        onContinueIndexed={ctx.continueWithoutSmartSprite}
+        onDismiss={ctx.dismissSmartSpriteDialog}
+        onEnableAndStart={() => void ctx.enableSmartSpriteAndLaunch()}
+        open={ctx.smartSpriteDialogOpen}
+        pending={ctx.smartSpritePending}
+        systemManuallyEdited={ctx.smartSpriteDialogManualSystem}
       />
       <ChatInitializationDialog
         error={ctx.initializationError}
