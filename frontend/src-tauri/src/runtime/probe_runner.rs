@@ -249,6 +249,21 @@ fn parse_missing_imports(stdout: &str) -> Vec<String> {
         .collect()
 }
 
+const UNSATISFIED_REQUIREMENTS_PREFIX: &str = "unsatisfied Python runtime requirements:";
+const LEGACY_DISTRIBUTION_PREFIXES: &[&str] = &[
+    "missing Python runtime distributions:",
+    "unsatisfied Python runtime distributions:",
+];
+
+fn extract_distribution_token(token: &str) -> &str {
+    let trimmed = token.trim();
+    trimmed
+        .split(['>', '<', '=', '!', '~', '['])
+        .next()
+        .map(str::trim)
+        .unwrap_or(trimmed)
+}
+
 pub(super) fn parse_bridge_check_output(stdout: &str, stderr: &str) -> (Vec<String>, String) {
     if let Ok(value) = parse_json_line::<serde_json::Value>(stdout) {
         let missing = value
@@ -269,16 +284,30 @@ pub(super) fn parse_bridge_check_output(stdout: &str, stderr: &str) -> (Vec<Stri
     }
 
     let text = format!("{stdout}\n{stderr}");
-    let missing = text
-        .split("missing Python runtime distributions:")
-        .nth(1)
-        .map(|tail| tail.lines().next().unwrap_or(""))
-        .unwrap_or("")
-        .split(',')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+    let mut missing = Vec::new();
+    if let Some(tail) = text.split(UNSATISFIED_REQUIREMENTS_PREFIX).nth(1) {
+        for segment in tail.lines().next().unwrap_or("").split(';') {
+            let Some(token) = segment.split_whitespace().next() else {
+                continue;
+            };
+            let name = extract_distribution_token(token);
+            if !name.is_empty() && !missing.iter().any(|existing| existing == name) {
+                missing.push(name.to_string());
+            }
+        }
+    } else {
+        for prefix in LEGACY_DISTRIBUTION_PREFIXES {
+            if let Some(tail) = text.split(prefix).nth(1) {
+                for item in tail.lines().next().unwrap_or("").split(',') {
+                    let name = item.trim();
+                    if !name.is_empty() && !missing.iter().any(|existing| existing == name) {
+                        missing.push(name.to_string());
+                    }
+                }
+                break;
+            }
+        }
+    }
     let message = text
         .lines()
         .find(|line| !line.trim().is_empty())
@@ -373,8 +402,10 @@ mod tests {
             &PROBE_RETRY_DELAYS_MS,
             |output| {
                 !output.status.success()
-                    && parse_json_line::<serde_json::Value>(&String::from_utf8_lossy(&output.stdout))
-                        .is_err()
+                    && parse_json_line::<serde_json::Value>(&String::from_utf8_lossy(
+                        &output.stdout,
+                    ))
+                    .is_err()
             },
         )
         .unwrap();
@@ -400,8 +431,10 @@ mod tests {
             &PROBE_RETRY_DELAYS_MS,
             |output| {
                 !output.status.success()
-                    && parse_json_line::<serde_json::Value>(&String::from_utf8_lossy(&output.stdout))
-                        .is_err()
+                    && parse_json_line::<serde_json::Value>(&String::from_utf8_lossy(
+                        &output.stdout,
+                    ))
+                    .is_err()
             },
         )
         .unwrap();
@@ -409,5 +442,29 @@ mod tests {
         assert!(!output.status.success());
         assert_eq!(attempts, 1);
         assert!(sleeps.is_empty());
+    }
+
+    #[test]
+    fn parse_bridge_check_output_matches_golden_fixture() {
+        #[derive(Deserialize)]
+        struct GoldenCase {
+            name: String,
+            stdout: String,
+            stderr: String,
+            expected_missing: Vec<String>,
+        }
+        #[derive(Deserialize)]
+        struct GoldenFile {
+            cases: Vec<GoldenCase>,
+        }
+
+        let golden_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test/fixtures/runtime_requirements_probe_golden.json");
+        let raw = std::fs::read_to_string(&golden_path).unwrap();
+        let golden: GoldenFile = serde_json::from_str(&raw).unwrap();
+        for case in golden.cases {
+            let (missing, _) = super::parse_bridge_check_output(&case.stdout, &case.stderr);
+            assert_eq!(missing, case.expected_missing, "case {}", case.name);
+        }
     }
 }
