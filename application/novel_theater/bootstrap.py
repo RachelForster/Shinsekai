@@ -230,6 +230,7 @@ def attach_novel_theater_if_bound(
                 "nameMode": name_mode,
                 "backgroundName": str(getattr(getattr(context, "args", None), "background", "") or ""),
                 "mediaSelectionMode": media_mode,
+                "outputFormat": output_format_id,
                 "useEffect": False,
                 "useTranslation": True,
             },

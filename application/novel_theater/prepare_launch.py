@@ -14,10 +14,11 @@ from ai.llm.template.session.novel_theater import (
     render_novel_director_prompt,
     render_novel_pure_dialog_system,
 )
-from application.chat.history.paths import (
-    _state_project_root,
-    resolve_history_path_for_project,
+from application.chat.dialog_formats import (
+    normalize_output_format,
+    render_pure_dialog_contract,
 )
+from application.chat.history.paths import _state_project_root, resolve_history_path_for_project
 from application.novel_theater.casting import (
     DEFAULT_NOVEL_NAME_MODE,
     NOVEL_NAME_MODE_STORY,
@@ -29,20 +30,13 @@ from application.novel_theater.casting import (
 from application.novel_theater.import_document import build_chapter_toc_entries
 from application.session_behavior.casting import CastBinding, CastingMap
 from core.chat_history.behavior_state_store import BehaviorStateStore
-from core.chat_history.sqlite_session_store import (
-    borrow_session_store_for_dir,
-    close_session_store_for_dir,
-)
+from core.chat_history.sqlite_session_store import borrow_session_store_for_dir, close_session_store_for_dir
 from core.chat_history.storage import (
     chat_history_active_path,
     chat_history_session_dir,
     remove_chat_history_storage,
 )
-from core.document import (
-    DOCUMENT_BINDING_FILENAME,
-    DocumentRepository,
-    SessionDocumentBinding,
-)
+from core.document import DOCUMENT_BINDING_FILENAME, DocumentRepository, SessionDocumentBinding
 from core.storage.layout import StorageLayout
 from sdk.exception.types import AppError
 
@@ -178,17 +172,24 @@ def normalize_cast_bindings(
     return CastingMap(bindings), target_order, entries
 
 
+def _novel_output_format(payload: Mapping[str, Any]) -> str:
+    return normalize_output_format(
+        payload.get("outputFormat") or payload.get("output_format")
+    )
+
+
 def build_novel_system_template(
     state: Any,
     payload: Mapping[str, Any],
 ) -> str:
     """Build the system dialog-contract template supporting both bound and pure-dialogue modes."""
     config_manager = getattr(state, "config_manager", None)
+    output_format = _novel_output_format(payload)
     characters = list(payload.get("characters") or [])
     if not characters:
-        return render_novel_pure_dialog_system(
-            locale=resolve_template_locale(config_manager)
-        )
+        locale = resolve_template_locale(config_manager)
+        custom_pure = render_pure_dialog_contract(output_format, locale=locale)
+        return custom_pure if custom_pure else render_novel_pure_dialog_system(locale=locale)
     generator = getattr(state, "template_generator", None)
     if generator is None:
         from ai.llm.template_generator import TemplateGenerator
@@ -211,6 +212,7 @@ def build_novel_system_template(
         True,
         False,
         media_selection_mode=media_mode,
+        output_format=output_format,
         include_character_profiles=False,
         character_entries=character_entries,
     )
@@ -350,6 +352,7 @@ def prepare_novel_launch(
         if str(body.get("mediaSelectionMode") or "").strip().lower() == "semantic"
         else "indexed"
     )
+    output_format = _novel_output_format(body)
     background_name = str(body.get("backgroundName") or "").strip()
     custom_title = str(body.get("conversationTitle") or "").strip()[:120]
     conversation_title = custom_title or manifest.title
@@ -363,6 +366,7 @@ def prepare_novel_launch(
         "characters": bound_characters,
         "backgroundName": background_name,
         "mediaSelectionMode": media_mode,
+        "outputFormat": output_format,
         "useChoice": False,
         "useNarration": True,
         "useStat": False,
