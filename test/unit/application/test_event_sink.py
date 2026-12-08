@@ -428,7 +428,8 @@ class EventSinkSnapshotTests(unittest.TestCase):
             {"seq": 2, "ts": 2, "type": "status.change", "status": "idle", "v": 1},
         )
 
-        self.assertEqual(snapshot.get("characterName"), "")
+        self.assertEqual(snapshot.get("characterName"), "Nanami")
+        self.assertIs(snapshot.get("isSystemDialog"), True)
         self.assertEqual(next_snapshot.get("systemMessageText"), "Waiting for chat")
 
     def test_session_closed_clears_busy_overlay_fields_in_snapshot(self):

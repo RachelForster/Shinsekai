@@ -18,6 +18,7 @@ def _without_key(items: object, key: str) -> list[dict]:
 def _fold_tts_play(next_snapshot: SnapshotDict, event: EventDict) -> None:
     next_snapshot["status"] = "speaking"
     next_snapshot["characterName"] = str(event.get("characterName") or "")
+    next_snapshot["spriteReaction"] = None
     raw_volume = event.get("volume")
     next_snapshot["activePlayback"] = {
         "characterName": str(event.get("characterName") or ""),
