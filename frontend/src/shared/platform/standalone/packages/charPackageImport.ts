@@ -1,8 +1,12 @@
 import { translateRuntimeMessage } from "../../../i18n/runtimeLanguage";
 import { SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX } from "../../../playerCharacterOptions";
+import type { ImportedCharacter } from "../../slices/characterImportTypes";
 import type { Character, Sprite, SpriteTransition, VoiceReference } from "../../slices/characterTypes";
+import { PlatformRequestError } from "../../errors";
 import { normalizeImportedVoiceTag } from "../../slices/voiceReferenceTags";
 import { guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
+import { importCharacterCard, importCharacterCardFromZipEntries, isPngBytes } from "./characterCardImport";
+import { looksLikeJsonObjectBytes } from "./pngChunkReader";
 import {
   DEFAULT_CHARACTER_COLOR,
   baseName,
@@ -26,14 +30,45 @@ import { unzipEntries } from "./zipCodec";
 export async function importCharPackage(
   source: File | Blob | ArrayBuffer | Uint8Array,
   existingCharacters: Character[],
-): Promise<Character[]> {
+): Promise<ImportedCharacter[]> {
+  const filename = typeof File !== "undefined" && source instanceof File ? source.name : "package";
+  const lower = filename.toLowerCase();
   const bytes = await toBytes(source);
-  const entries = await unzipEntries(bytes);
+  if (lower.endsWith(".png") || lower.endsWith(".apng") || isPngBytes(bytes)) {
+    return importCharacterCard(bytes, existingCharacters, filename);
+  }
+  if (lower.endsWith(".charx")) {
+    return importCharacterCard(bytes, existingCharacters, filename);
+  }
+  if (lower.endsWith(".json")) {
+    return importCharacterCard(bytes, existingCharacters, filename);
+  }
+  if (looksLikeJsonObjectBytes(bytes)) {
+    return importCharacterCard(bytes, existingCharacters, filename);
+  }
+
+  let entries: Map<string, Uint8Array>;
+  try {
+    entries = await unzipEntries(bytes);
+  } catch (err) {
+    if (!lower.endsWith(".char") && !lower.endsWith(".cha") && !lower.endsWith(".zip")) {
+      throw new PlatformRequestError(
+        `Unsupported character file format: ${filename}`,
+        400,
+        "character_card_unsupported_format",
+        { filename },
+      );
+    }
+    throw err;
+  }
 
   const yamlEntry =
     findEntryBytes(entries, ["character.yaml", "characters.yaml", "character.yml"]) ??
     findEntryBytes(entries, ["character.json"]);
   if (!yamlEntry) {
+    if (findEntryBytes(entries, ["card.json"])) {
+      return importCharacterCardFromZipEntries(entries, existingCharacters, filename);
+    }
     throw new Error(translateRuntimeMessage("plat.standalone.charYamlMissing"));
   }
 

@@ -61,7 +61,7 @@ def effect_modes(*, has_image: bool, has_ambient: bool = False) -> tuple[str, ..
     if has_image:
         return ("before", "after")
     if has_ambient:
-        return ("ambient", "shelter", "expose", "stop")
+        return ("ambient", "shelter", "expose", "ambient-stop")
     return ("before", "after", "loop", "stop")
 
 

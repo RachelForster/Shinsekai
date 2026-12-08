@@ -12,6 +12,7 @@ import { TtsCharacterVoiceMapField } from "./TtsCharacterVoiceMapField";
 import { buildCharacterVoiceOptions, splitCharacterVoiceMapSchema } from "./ttsCharacterVoiceMap";
 import {
   normalizeTtsProvider,
+  requiresTtsServerConfig,
   supportsTtsWorkPath,
   switchTtsProvider,
   ttsSharedServerFieldCopy,
@@ -95,7 +96,9 @@ export function TtsSetupSection({
   const isCloud = mode === "cloud";
   const isLocal = mode === "local";
   const isKaggle = normalizedProvider === "kaggle-gpt-sovits";
+  const usesServerConfig = requiresTtsServerConfig(normalizedProvider);
   const workPathSupported = supportsTtsWorkPath(normalizedProvider);
+  const showServerUrlControls = (isLocal && !desktopOnlyHidden) || (isCloud && usesServerConfig);
 
   const cloudProviderOptions = ttsProviderSelectOptionsForMode(catalog, "cloud", normalizedProvider, t);
   const localProviderOptions = ttsProviderSelectOptionsForMode(catalog, "local", normalizedProvider, t);
@@ -103,8 +106,8 @@ export function TtsSetupSection({
 
   const { primarySchema: cloudPrimarySchema, advancedSchema: cloudAdvancedSchema } = splitCloudTtsSchema(extraSchema);
   const { primarySchema: localPrimarySchema, advancedSchema: localAdvancedSchema } = splitLocalTtsSchema(extraSchema);
-  const primaryExtraSchema = isCloud ? cloudPrimarySchema : localPrimarySchema;
-  const advancedExtraSchema = isCloud ? cloudAdvancedSchema : localAdvancedSchema;
+  const primaryExtraSchema = isCloud && !usesServerConfig ? cloudPrimarySchema : localPrimarySchema;
+  const advancedExtraSchema = isCloud && !usesServerConfig ? cloudAdvancedSchema : localAdvancedSchema;
   const characterOptions = useMemo(() => buildCharacterVoiceOptions(characters), [characters]);
   const { regularSchema: regularPrimarySchema, voiceMapFields: primaryVoiceMapFields } = useMemo(
     () => splitCharacterVoiceMapSchema(primaryExtraSchema),
@@ -157,7 +160,9 @@ export function TtsSetupSection({
       <div className="section__header">
         <div>
           <h2 className="section__title">{t("api.tts.title")}</h2>
-          <p className="section__description">{t("api.tts.description")}</p>
+          <p className="section__description">
+            {t(desktopOnlyHidden ? "api.tts.mobileDescription" : "api.tts.description")}
+          </p>
         </div>
       </div>
 
@@ -208,31 +213,24 @@ export function TtsSetupSection({
                 : t("api.tts.cloud.needApiKey")}
             </p>
           ) : null}
-          <p className="tts-setup__hint">{t("api.tts.cloud.mobileReadyHint")}</p>
+          <p className="tts-setup__hint">
+            {t(isKaggle ? "api.tts.local.kaggleHint" : "api.tts.cloud.mobileReadyHint")}
+          </p>
         </div>
       ) : null}
 
-      {isLocal && !desktopOnlyHidden ? (
-        <>
-          {onOpenBundleDialog ? (
-            <div className="tts-setup__bundle-bar">
-              <p className="tts-setup__hint">{t("api.tts.local.bundleSummary")}</p>
-              <Button
-                disabled={disabled}
-                icon={<DownloadCloud aria-hidden className="button__icon" />}
-                onClick={onOpenBundleDialog}
-                variant={bundleDownloadPending ? "primary" : "default"}
-              >
-                {bundleDownloadPending ? t("api.tts.bundleOpenRunning") : t("api.tts.bundleOpenDialog")}
-              </Button>
-            </div>
-          ) : null}
-          {isKaggle ? (
-            <div className="tts-setup__banner" role="status">
-              <p className="tts-setup__hint">{t("api.tts.local.kaggleHint")}</p>
-            </div>
-          ) : null}
-        </>
+      {isLocal && !desktopOnlyHidden && onOpenBundleDialog ? (
+        <div className="tts-setup__bundle-bar">
+          <p className="tts-setup__hint">{t("api.tts.local.bundleSummary")}</p>
+          <Button
+            disabled={disabled}
+            icon={<DownloadCloud aria-hidden className="button__icon" />}
+            onClick={onOpenBundleDialog}
+            variant={bundleDownloadPending ? "primary" : "default"}
+          >
+            {bundleDownloadPending ? t("api.tts.bundleOpenRunning") : t("api.tts.bundleOpenDialog")}
+          </Button>
+        </div>
       ) : null}
 
       {isCloud || (isLocal && !desktopOnlyHidden) ? (
@@ -255,7 +253,7 @@ export function TtsSetupSection({
             </span>
           </label>
 
-          {isLocal ? (
+          {showServerUrlControls ? (
             <>
               <div className="field-row">
                 <span className="field-row__label">

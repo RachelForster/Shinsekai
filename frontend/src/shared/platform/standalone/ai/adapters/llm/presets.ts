@@ -1,4 +1,9 @@
-import { LLM_PROVIDER_DOUBAO, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW } from "../../../../../constants";
+import {
+  LLM_PROVIDER_SPECS,
+  getLlmProviderSpec,
+  type LlmBrowserCors,
+  type LlmProviderSpec,
+} from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 
 export interface LlmProviderPreset {
@@ -7,134 +12,58 @@ export interface LlmProviderPreset {
   defaultBaseUrl: string;
   defaultModel: string;
   suggestedModels: string[];
-  browserCors: "supported" | "proxy-only";
+  browserCors: LlmBrowserCors;
   dropRepetitionPenalty?: boolean;
   dropFrequencyPresenceOnReasoning?: boolean;
 }
 
-export const LLM_PROVIDER_PRESETS: Record<string, LlmProviderPreset> = {
-  [LLM_PROVIDER_SILICONFLOW]: {
-    provider: LLM_PROVIDER_SILICONFLOW,
-    get label() {
-      return translateRuntimeMessage("plat.standalone.preset.siliconflow");
-    },
-    defaultBaseUrl: "https://api.siliconflow.cn/v1",
-    defaultModel: "deepseek-ai/DeepSeek-V3",
-    suggestedModels: [
-      "deepseek-ai/DeepSeek-V3",
-      "deepseek-ai/DeepSeek-R1",
-      "Qwen/Qwen2.5-72B-Instruct",
-      "Qwen/Qwen2.5-32B-Instruct",
-    ],
-    browserCors: "supported",
-  },
-  Deepseek: {
-    provider: "Deepseek",
-    label: "DeepSeek",
-    defaultBaseUrl: "https://api.deepseek.com/v1",
-    defaultModel: "deepseek-chat",
-    suggestedModels: ["deepseek-chat", "deepseek-reasoner"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-    dropFrequencyPresenceOnReasoning: true,
-  },
-  ChatGPT: {
-    provider: "ChatGPT",
-    get label() {
-      return translateRuntimeMessage("plat.standalone.preset.chatgpt");
-    },
-    defaultBaseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-4o-mini",
-    suggestedModels: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-    dropFrequencyPresenceOnReasoning: true,
-  },
-  Gemini: {
-    provider: "Gemini",
-    get label() {
-      return translateRuntimeMessage("plat.standalone.preset.gemini");
-    },
-    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    defaultModel: "gemini-2.5-flash",
-    suggestedModels: ["gemini-2.5-flash", "gemini-2.5-pro"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-  },
-  Claude: {
-    provider: "Claude",
-    label: "Anthropic Claude",
-    defaultBaseUrl: "https://api.anthropic.com/v1",
-    defaultModel: "claude-3-5-sonnet-latest",
-    suggestedModels: ["claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-  },
-  [LLM_PROVIDER_DOUBAO]: {
-    provider: LLM_PROVIDER_DOUBAO,
-    get label() {
-      return translateRuntimeMessage("plat.standalone.preset.doubao");
-    },
-    defaultBaseUrl: "https://ark.cn-beijing.volces.com/api/v3",
-    defaultModel: "doubao-pro-32k",
-    suggestedModels: ["doubao-1-5-pro-32k-250115", "doubao-pro-32k"],
-    browserCors: "proxy-only",
-    dropRepetitionPenalty: true,
-  },
-  [LLM_PROVIDER_QWEN]: {
-    provider: LLM_PROVIDER_QWEN,
-    get label() {
-      return translateRuntimeMessage("plat.standalone.preset.qwen");
-    },
-    defaultBaseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    defaultModel: "qwen-plus",
-    suggestedModels: ["qwen-plus", "qwen-turbo", "qwen-max"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-  },
-  Moonshot: {
-    provider: "Moonshot",
-    label: "Kimi (Moonshot AI)",
-    defaultBaseUrl: "https://api.moonshot.cn/v1",
-    defaultModel: "moonshot-v1-8k",
-    suggestedModels: ["moonshot-v1-8k", "moonshot-v1-32k"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-  },
-  OpenRouter: {
-    provider: "OpenRouter",
-    label: "OpenRouter",
-    defaultBaseUrl: "https://openrouter.ai/api/v1",
-    defaultModel: "openai/gpt-4o-mini",
-    suggestedModels: ["openai/gpt-4o-mini", "deepseek/deepseek-chat", "anthropic/claude-3.5-sonnet"],
-    browserCors: "supported",
-    dropRepetitionPenalty: true,
-  },
-  Ollama: {
-    provider: "Ollama",
-    get label() {
-      return translateRuntimeMessage("plat.standalone.preset.ollama");
-    },
-    defaultBaseUrl: "http://127.0.0.1:11434/v1",
-    defaultModel: "qwen2.5:7b",
-    suggestedModels: ["qwen2.5:7b", "llama3.1:8b"],
-    browserCors: "supported",
-  },
-};
+function buildLlmProviderPreset(spec: LlmProviderSpec): LlmProviderPreset {
+  const defaultModel = spec.placeholderModel || spec.defaultModels[0] || "";
+  const suggestedModels = spec.defaultModels.includes(defaultModel)
+    ? [...spec.defaultModels]
+    : defaultModel
+      ? [defaultModel, ...spec.defaultModels]
+      : [...spec.defaultModels];
+  const labelKey = spec.standaloneLabelKey ?? spec.labelKey;
+  const preset: LlmProviderPreset = {
+    provider: spec.id,
+    label: labelKey ? translateRuntimeMessage(labelKey) : (spec.label ?? spec.id),
+    defaultBaseUrl: spec.defaultBaseUrl,
+    defaultModel,
+    suggestedModels,
+    browserCors: spec.browserCors,
+    ...(spec.dropRepetitionPenalty ? { dropRepetitionPenalty: true } : {}),
+    ...(spec.dropFrequencyPresenceOnReasoning ? { dropFrequencyPresenceOnReasoning: true } : {}),
+  };
+  if (labelKey) {
+    Object.defineProperty(preset, "label", {
+      enumerable: true,
+      get: () => translateRuntimeMessage(labelKey),
+    });
+  }
+  return preset;
+}
+
+export const LLM_PROVIDER_PRESETS: Record<string, LlmProviderPreset> = Object.fromEntries(
+  LLM_PROVIDER_SPECS.map((spec) => [spec.id, buildLlmProviderPreset(spec)]),
+);
 
 export function getLlmProviderPreset(provider: string): LlmProviderPreset {
   const key = provider.trim();
-  return (
-    LLM_PROVIDER_PRESETS[key] ?? {
-      provider: key || "ChatGPT",
-      label: key || "OpenAI Compatible",
-      defaultBaseUrl: "https://api.openai.com/v1",
-      defaultModel: "gpt-4o-mini",
-      suggestedModels: ["gpt-4o-mini"],
-      browserCors: "supported",
-      dropRepetitionPenalty: true,
-    }
-  );
+  const matched = key ? getLlmProviderSpec(key) : undefined;
+  if (matched) {
+    return LLM_PROVIDER_PRESETS[matched.id];
+  }
+  const fallback = LLM_PROVIDER_PRESETS.ChatGPT;
+  return {
+    provider: key || fallback.provider,
+    label: key || "OpenAI Compatible",
+    defaultBaseUrl: fallback.defaultBaseUrl,
+    defaultModel: fallback.defaultModel,
+    suggestedModels: [fallback.defaultModel],
+    browserCors: "supported",
+    dropRepetitionPenalty: true,
+  };
 }
 
 export function isReasoningModel(model: string): boolean {

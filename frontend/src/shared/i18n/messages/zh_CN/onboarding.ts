@@ -81,10 +81,12 @@ export const onboardingZhCNMessages = {
     "背景不是必填项。不导入背景时，聊天舞台会保持透明，人物可以像桌宠一样悬浮在桌面上。",
   "onboarding.backgrounds.transparentTitle": "也可以使用透明背景",
   "onboarding.characters.color": "主题色",
-  "onboarding.characters.description": "导入现成的 .char / .cha 人物包，或前往「角色管理」从零创建角色。",
+  "onboarding.characters.description":
+    "导入现成的 .char / .cha 人物包或 SillyTavern 角色卡（.png / .json / .charx），或前往「角色管理」从零创建角色。",
   "onboarding.characters.empty": "还没有 AI 角色。",
-  "onboarding.characters.importHint": "支持一次导入多个 .char / .cha 文件；当前已有的 AI 角色：",
-  "onboarding.characters.importTitle": "导入 .char / .cha 人物包",
+  "onboarding.characters.importHint":
+    "支持一次导入多个 .char / .cha 或 SillyTavern 角色卡（.png / .json / .charx）；当前已有的 AI 角色：",
+  "onboarding.characters.importTitle": "导入人物包 / 角色卡",
   "onboarding.characters.imported": "人物已导入",
   "onboarding.characters.importedCount": "已成功导入 {count} 个角色。",
   "onboarding.characters.missingWarning":

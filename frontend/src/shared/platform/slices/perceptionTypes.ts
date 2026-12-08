@@ -18,6 +18,7 @@ export interface PerceptionRpCacheStatus {
   totalNotableEvents: number;
   lastSalience: number;
   playerBusy: boolean;
+  videoCallActive?: boolean;
   game: string;
   updatedAt: number;
 }
@@ -46,6 +47,7 @@ export interface PerceptionRuntimeState {
   enabled: boolean;
   active: boolean;
   screenShareActive: boolean;
+  videoCallActive?: boolean;
   model: string;
   baseUrl: string;
   intervalSec: number;
@@ -71,7 +73,8 @@ export interface PerceptionEndpointOptions {
 }
 
 export interface PerceptionSetupStatus {
-  status: "ready" | "not_started" | "error" | "missing_dependency";
+  status: "ready" | "not_started" | "error" | "missing_dependency" | "remote_only";
+  localServerSupported?: boolean;
   downloadable?: boolean;
   message?: string;
   modelCached?: boolean;
@@ -91,7 +94,8 @@ export interface PerceptionHealthProbe {
 }
 
 export interface PerceptionLocalServerStatus {
-  state: "stopped" | "starting" | "running" | "external_running" | "failed";
+  state: "stopped" | "starting" | "running" | "external_running" | "failed" | "unsupported";
+  localServerSupported?: boolean;
   running: boolean;
   starting: boolean;
   managed: boolean;
@@ -130,6 +134,7 @@ export interface PerceptionStatusResponse {
   };
   ingestUrl: string;
   localServer?: PerceptionLocalServerStatus;
+  localServerSupported?: boolean;
   runtime: PerceptionRuntimeState | null;
   setup?: PerceptionSetupStatus;
   health?: PerceptionHealthProbe;
@@ -152,6 +157,7 @@ export interface PerceptionIngestInput {
   height?: number;
   screenPlaybackAudio?: ScreenPlaybackAudioState;
   screenShareActive?: boolean;
+  videoCallActive?: boolean;
 }
 
 export interface PerceptionIngestResult {

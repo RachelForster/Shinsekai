@@ -14,8 +14,11 @@ export const knowledgeJaMessages: Record<KnowledgeMessageKey, string> = {
   "knowledge.importPreparing": "資料の読み込みを準備しています…",
   "knowledge.importSourceContent": "元のテキスト",
   "knowledge.importPreviewTitle": "資料の読み込みプレビュー",
+  "knowledge.importLorebookNote":
+    "SillyTavern ロアブック / World Info JSON を検出しました。LLM による抽出やトークン消費なしで項目を直接インポートします。",
+  "knowledge.importLorebookFileDetail": "LOREBOOK · {entries} 件 · 約 {tokens} tokens（直接インポート）",
   "knowledge.importTaskTitle": "資料を読み込む",
-  "knowledge.selectFiles": "TXT ファイルを選択",
+  "knowledge.selectFiles": "TXT / JSON ファイルを選択",
   "knowledge.knowledgeIdPlaceholder": "資料名を入力",
   "knowledge.saveBindings": "関連付けを保存",
   "knowledge.noAvailableCharacters": "キャラクターを作成すると関連付けを追加できます。資料は独立して管理できます。",

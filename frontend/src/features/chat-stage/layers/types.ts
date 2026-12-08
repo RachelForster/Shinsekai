@@ -48,7 +48,8 @@ export type BuiltinStageLayerId =
   | "config-dialog"
   | "history-dialog"
   | "screen-share-settings"
-  | "screen-share-preflight";
+  | "screen-share-preflight"
+  | "video-call";
 
 export type StageLayerPointerMode = "none" | "hitbox" | "auto";
 export type StageLayerRegion = PluginStageLayerRegion;

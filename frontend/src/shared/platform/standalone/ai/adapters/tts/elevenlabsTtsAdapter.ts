@@ -1,10 +1,12 @@
+import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import type { StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
 import { resolveCharacterVoice, strField, toSafeBlob } from "./shared";
 
-const DEFAULT_BASE_URL = "https://api.elevenlabs.io/v1";
-const DEFAULT_MODEL = "eleven_multilingual_v2";
+const SPEC = getTtsProviderSpec("elevenlabs-tts");
+const DEFAULT_BASE_URL = SPEC?.defaultCloudBaseUrl || "https://api.elevenlabs.io/v1";
+const DEFAULT_MODEL = SPEC?.defaultModel || "eleven_multilingual_v2";
 const DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM";
 
 export const elevenlabsTtsAdapter: StandaloneTtsAdapter = {

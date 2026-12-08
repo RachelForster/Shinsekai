@@ -71,6 +71,15 @@ export interface ApiConfig {
   vision_extra_configs: Record<string, Record<string, unknown>>;
 }
 
+export interface SystemRemoteAccessConfig {
+  enabled: boolean;
+  device_name: string;
+  bootstrap_url: string;
+  custom_relay_enabled: boolean;
+  custom_relay_url: string;
+  custom_relay_quic_port: number;
+}
+
 export interface SystemConfig {
   base_font_size_px: number;
   ui_language: string;
@@ -116,6 +125,7 @@ export interface SystemConfig {
   music_cover_rvc_resample_sr: number;
   music_cover_rvc_rms_mix_rate: number;
   music_cover_rvc_protect: number;
+  remote_access?: SystemRemoteAccessConfig;
 }
 
 export interface NetworkProxyDetectionResult {

@@ -294,7 +294,7 @@ fn python_version_error(install: &PythonInstall, requirement: Option<&str>) -> O
     let requirement = requirement
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .unwrap_or(">=3.10");
+        .unwrap_or(super::manifest::DEFAULT_PYTHON_REQUIREMENT);
     let version = install
         .version
         .as_deref()

@@ -17,6 +17,7 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.scene.story_media": "Story / Drama",
   "chat.perception.scene.casual_media": "Casual Media",
   "chat.perception.scene.video_call": "Video Call",
+  "chat.perception.scene.camera_call": "Character Video Call",
   "chat.perception.scene.combat": "Intense Action",
   "chat.perception.scene.exploration": "Game Exploration",
   "chat.perception.scene.reading_work": "Reading & Work",
@@ -28,9 +29,12 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.blackFrame": "The shared screen is black. Check the selected window.",
   "chat.perception.shareUnsupported": "Screen sharing is unavailable.",
   "chat.perception.preflight.title": "Preparing Live Reactions",
+  "chat.perception.preflight.videoCallTitle": "Preparing Video Call Vision",
   "chat.perception.preflight.checking": "Checking live reaction service status...",
   "chat.perception.preflight.checkingDesc":
     "Checking whether the vision service is ready before screen sharing, and starting it automatically if needed.",
+  "chat.perception.preflight.checkingVideoDesc":
+    "Checking whether the vision service is ready before starting the video call, and launching it automatically if needed.",
   "chat.perception.preflight.setupNeededDesc":
     "Dependencies and the vision model must be ready first. The local server will start automatically once prepared.",
   "chat.perception.preflight.startingDesc":
@@ -38,16 +42,30 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.preflight.readyTitle": "Live reaction service is ready",
   "chat.perception.preflight.readyDesc":
     "The service is running and ready. Click below to choose a window or screen to share.",
+  "chat.perception.preflight.videoReadyDesc":
+    "The vision service is ready. Click below to connect the character video call.",
+  "chat.perception.preflight.remoteOnlyTitle": "Configure Remote Vision API",
+  "chat.perception.preflight.remoteOnlyDesc":
+    "Local vision server hosting is unavailable on mobile. Configure a reachable remote OpenAI-compatible VLM API in API Settings -> Live Perception, or start with camera preview only.",
   "chat.perception.preflight.errorHint":
     "You can check model and server settings under API Settings -> Live Reactions, or share your screen anyway.",
   "chat.perception.preflight.checkFailed": "Failed to check the live reaction service",
   "chat.perception.preflight.checkTimeout": "Timed out checking the live reaction service",
   "chat.perception.preflight.selectWindow": "Choose window to share",
+  "chat.perception.preflight.startVideoCall": "Start video call",
   "chat.perception.preflight.shareWhileLoading": "Choose window now",
+  "chat.perception.preflight.videoWhileLoading": "Start video call now",
   "chat.perception.preflight.skipAndShare": "Share screen anyway",
+  "chat.perception.preflight.skipAndVideoCall": "Start video anyway",
   "chat.perception.preflight.retry": "Check again",
   "api.perception.title": "Live Perception & Game Reactions",
-  "api.perception.shareHint": "Screen sharing activates perception automatically.",
+  "api.perception.shareHint": "Screen sharing or character video calls activate perception automatically.",
+  "api.perception.remoteOnlyHint":
+    "Local model hosting is unavailable on mobile; configure a remote OpenAI-compatible multimodal endpoint (or connect to a PC host).",
+  "api.perception.remoteOnlyStatus": "Remote API mode (mobile uses cloud or PC vision service)",
+  "api.perception.testConnection": "Test connection",
+  "error.perception_local_server_unsupported":
+    "This device cannot host a local vision server. Configure a remote multimodal API endpoint in settings.",
   "api.perception.enabled": "Game & plugin input",
   "api.perception.baseUrl": "Server URL",
   "api.perception.model": "Vision model",

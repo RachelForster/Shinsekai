@@ -17,6 +17,14 @@ class CharacterExportResult:
     path: str
 
 
+def _resolve_package_base_dir(use_case: Any) -> Path:
+    stores = getattr(use_case._state, "stores", None)
+    layout = getattr(stores, "layout", None) if stores is not None else None
+    if layout is not None and getattr(layout, "project_root", None) is not None:
+        return Path(layout.project_root)
+    return Path(use_case._resource_paths.project_root)
+
+
 def _resolve_package_media_dirs(use_case: Any) -> tuple[Path, Path, Path]:
     from tools import file_util
 
@@ -42,11 +50,16 @@ def _resolve_package_media_dirs(use_case: Any) -> tuple[Path, Path, Path]:
 
 
 def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[dict[str, Any]]:
-    files = use_case._files(payload.get("paths") or [])
+    import logging
+    from application.knowledge.import_lorebook import import_embedded_lorebook
+    from core.packaging.character_card_import import stage_character_card_import
+    from core.packaging.character_card_parser import detect_character_import_kind
     from core.packaging.character_package import stage_character_package_import
     from core.packaging.zip_io import rollback_staged_assets
 
+    files = use_case._files(payload.get("paths") or [])
     stores = getattr(use_case._state, "stores", None)
+    base_dir = _resolve_package_base_dir(use_case)
     sprite_dir, speech_dir, model_dir = _resolve_package_media_dirs(use_case)
 
     existing_source = (
@@ -59,20 +72,34 @@ def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[di
 
     imported = []
     created_dirs: list[Path] = []
+    embedded_lorebooks = []
+    source_formats: dict[str, str] = {}
     committed = False
     try:
         for item in files:
-            staged = stage_character_package_import(
-                item.name,
-                existing_names=existing_names,
-                existing_prefixes=existing_prefixes,
-                sprite_dir=sprite_dir,
-                speech_dir=speech_dir,
-                model_dir=model_dir,
-                cwd_base=Path.cwd(),
-            )
+            kind = detect_character_import_kind(Path(item.name))
+            if kind == "shinsekai_package":
+                staged = stage_character_package_import(
+                    item.name,
+                    existing_names=existing_names,
+                    existing_prefixes=existing_prefixes,
+                    sprite_dir=sprite_dir,
+                    speech_dir=speech_dir,
+                    model_dir=model_dir,
+                    cwd_base=Path.cwd(),
+                )
+            else:
+                staged = stage_character_card_import(
+                    item.name,
+                    existing_names=existing_names,
+                    existing_prefixes=existing_prefixes,
+                    sprite_dir=sprite_dir,
+                    cwd_base=base_dir,
+                )
             created_dirs.extend(staged.created_dirs)
             imported.extend(staged.characters)
+            embedded_lorebooks.extend(staged.embedded_lorebooks)
+            source_formats.update(staged.source_formats)
             for char in staged.characters:
                 existing_names.add(char.name)
                 existing_prefixes.add(char.sprite_prefix)
@@ -90,11 +117,49 @@ def import_character_packages(use_case: Any, payload: dict[str, Any]) -> list[di
             use_case._state.config_manager.save_characters_config()
             committed = True
             use_case._refresh_characters_catalog()
-        return [_jsonify(char) for char in imported]
     except BaseException:
         if not committed:
             rollback_staged_assets(created_dirs)
         raise
+
+    lorebook_results: dict[str, dict[str, Any]] = {}
+    binding_store = getattr(stores, "knowledge_bindings", None) if stores is not None else None
+    transfer_logger = logging.getLogger(__name__)
+    for entry in embedded_lorebooks:
+        try:
+            lorebook_results[entry.character_id] = import_embedded_lorebook(
+                entry.lorebook,
+                character_name=entry.character_name,
+                binding_store=binding_store,
+            )
+        except Exception as exc:
+            transfer_logger.warning(
+                "Failed to import embedded lorebook for character %s: %s",
+                entry.character_name,
+                exc,
+                exc_info=True,
+            )
+            lorebook_results[entry.character_id] = {
+                "status": "error",
+                "knowledgeId": None,
+                "entryCount": len(entry.lorebook.entries),
+                "savedCount": 0,
+                "duplicateCount": 0,
+                "bound": False,
+                "error": str(exc),
+            }
+
+    results: list[dict[str, Any]] = []
+    for char in imported:
+        item_dict = _jsonify(char)
+        if char.id in source_formats:
+            item_dict["import_meta"] = {
+                "sourceFormat": source_formats[char.id],
+                "spriteCount": len(char.sprites),
+                "lorebook": lorebook_results.get(char.id),
+            }
+        results.append(item_dict)
+    return results
 
 
 def export_character_package_asset(

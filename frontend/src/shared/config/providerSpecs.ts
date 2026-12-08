@@ -1,6 +1,7 @@
 import { isMessageKey, type MessageKey } from "../i18n/messages";
 import rawProviderSpecs from "./generatedProviderSpecs.json";
 
+export type LlmBrowserCors = "supported" | "proxy-only";
 export type T2iProviderKind = "local" | "cloud";
 
 export type TtsTransportKind =
@@ -28,9 +29,14 @@ export interface LlmProviderSpec {
   id: string;
   defaultBaseUrl: string;
   defaultModels: readonly string[];
+  placeholderModel: string;
   requiresApiKey: boolean;
+  browserCors: LlmBrowserCors;
+  dropRepetitionPenalty: boolean;
+  dropFrequencyPresenceOnReasoning: boolean;
   label?: string;
   labelKey?: MessageKey;
+  standaloneLabelKey?: MessageKey;
 }
 
 export interface VisionProviderSpec {
@@ -43,6 +49,7 @@ export interface VisionProviderSpec {
 export interface T2iProviderSpec {
   id: string;
   kind: T2iProviderKind;
+  isCloud: boolean;
   catalogLabel: string;
   label?: string;
   labelKey?: MessageKey;
@@ -53,10 +60,32 @@ export interface T2iProviderSpec {
   inheritsLlmBaseUrl: boolean;
 }
 
+export interface T2iDefaultsSpec {
+  defaultProvider: string;
+  defaultCloudProvider: string;
+  defaultApiUrl: string;
+  defaultPromptNodeId: string;
+  defaultOutputNodeId: string;
+}
+
+export interface AsrProviderSpec {
+  id: string;
+  label: string;
+  aliases: readonly string[];
+  supportsWhisperModel: boolean;
+  defaultModelPath: string;
+}
+
 export interface TtsProviderSpec {
   id: string;
   transportKind: TtsTransportKind;
   workPathMode: TtsWorkPathMode;
+  isCloud: boolean;
+  isBackendCloud: boolean;
+  isManagedCloud: boolean;
+  usesSharedServer: boolean;
+  requiresWorkPath: boolean;
+  supportsWorkPath: boolean;
   labelKey: MessageKey;
   inSelectOptions: boolean;
   aliases: readonly string[];
@@ -110,12 +139,17 @@ function toTtsServerCopyPrefix(raw: string): TtsServerCopyPrefix {
 }
 
 export const LLM_PROVIDER_SPECS: readonly LlmProviderSpec[] = rawProviderSpecs.llm.map((item) => ({
+  browserCors: item.browserCors as LlmBrowserCors,
   defaultBaseUrl: item.defaultBaseUrl,
   defaultModels: item.defaultModels,
+  dropFrequencyPresenceOnReasoning: item.dropFrequencyPresenceOnReasoning,
+  dropRepetitionPenalty: item.dropRepetitionPenalty,
   id: item.id,
   label: item.label ?? undefined,
   labelKey: toOptionalMessageKey(item.labelKey),
+  placeholderModel: item.placeholderModel,
   requiresApiKey: item.requiresApiKey,
+  standaloneLabelKey: toOptionalMessageKey(item.standaloneLabelKey),
 }));
 
 export const VISION_PROVIDER_SPECS: readonly VisionProviderSpec[] = rawProviderSpecs.vision.map((item) => ({
@@ -125,18 +159,23 @@ export const VISION_PROVIDER_SPECS: readonly VisionProviderSpec[] = rawProviderS
   requiresApiKey: item.requiresApiKey,
 }));
 
+export const VISION_NON_REMOTE_PROVIDERS: readonly string[] = rawProviderSpecs.visionNonRemoteProviders;
+
 export const T2I_PROVIDER_SPECS: readonly T2iProviderSpec[] = rawProviderSpecs.t2i.map((item) => ({
   catalogLabel: item.catalogLabel,
   defaultBaseUrl: item.defaultBaseUrl,
   defaultModel: item.defaultModel,
   id: item.id,
   inheritsLlmBaseUrl: item.inheritsLlmBaseUrl,
+  isCloud: item.isCloud,
   kind: item.kind as T2iProviderKind,
   label: item.label ?? undefined,
   labelKey: toOptionalMessageKey(item.labelKey),
   llmKeyAliases: item.llmKeyAliases,
   llmProvider: item.llmProvider,
 }));
+
+export const T2I_DEFAULTS: T2iDefaultsSpec = rawProviderSpecs.t2iDefaults;
 
 export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.tts.map((item) => ({
   aliases: item.aliases,
@@ -147,25 +186,48 @@ export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.t
   id: item.id,
   inSelectOptions: item.inSelectOptions,
   inheritsLlmBaseUrl: item.inheritsLlmBaseUrl,
+  isBackendCloud: item.isBackendCloud,
+  isCloud: item.isCloud,
+  isManagedCloud: item.isManagedCloud,
   labelKey: toRequiredMessageKey(item.labelKey),
   llmKeyAliases: item.llmKeyAliases,
   llmProvider: item.llmProvider,
   pathDisabledReasonKey: toOptionalMessageKey(item.pathDisabledReasonKey),
+  requiresWorkPath: item.requiresWorkPath,
   serverCopyPrefix: toTtsServerCopyPrefix(item.serverCopyPrefix),
+  supportsWorkPath: item.supportsWorkPath,
   transportKind: item.transportKind as TtsTransportKind,
+  usesSharedServer: item.usesSharedServer,
   workPathMode: item.workPathMode as TtsWorkPathMode,
 }));
+
+export const ASR_PROVIDER_SPECS: readonly AsrProviderSpec[] = rawProviderSpecs.asr.map((item) => ({
+  aliases: item.aliases,
+  defaultModelPath: item.defaultModelPath,
+  id: item.id,
+  label: item.label,
+  supportsWhisperModel: item.supportsWhisperModel,
+}));
+
+export const DEFAULT_ASR_PROVIDER: string = rawProviderSpecs.asrDefaultProvider;
+export const ASR_PROVIDER_ALIASES: Readonly<Record<string, string>> = rawProviderSpecs.asrAliases;
+export const ASR_WHISPER_MODEL_PRESETS: readonly string[] = rawProviderSpecs.asrWhisperModelPresets;
+export const ASR_COMPUTE_TYPES: readonly string[] = rawProviderSpecs.asrComputeTypes;
+export const VOSK_DEFAULT_MODEL_PATH: string =
+  ASR_PROVIDER_SPECS.find((spec) => spec.id === "vosk")?.defaultModelPath ?? "";
 
 export const TTS_NONE_ALIASES: readonly string[] = rawProviderSpecs.ttsNoneAliases;
 export const TTS_PROVIDER_ALIASES: Readonly<Record<string, string>> = rawProviderSpecs.ttsAliases;
 export const BUILTIN_TTS_SERVER_URLS: ReadonlySet<string> = new Set(rawProviderSpecs.ttsBuiltinServerUrls);
 
+const VISION_NON_REMOTE_SET = new Set(VISION_NON_REMOTE_PROVIDERS);
 const TTS_NONE_ALIAS_SET = new Set(TTS_NONE_ALIASES);
 const LLM_BY_ID = new Map(LLM_PROVIDER_SPECS.map((spec) => [spec.id, spec]));
 const LLM_BY_LOWER = new Map(LLM_PROVIDER_SPECS.map((spec) => [spec.id.toLowerCase(), spec]));
 const VISION_BY_ID = new Map(VISION_PROVIDER_SPECS.map((spec) => [spec.id, spec]));
 const T2I_BY_ID = new Map(T2I_PROVIDER_SPECS.map((spec) => [spec.id, spec]));
 const TTS_BY_ID = new Map(TTS_PROVIDER_SPECS.map((spec) => [spec.id, spec]));
+const ASR_BY_ID = new Map(ASR_PROVIDER_SPECS.map((spec) => [spec.id, spec]));
 
 export function getLlmProviderSpec(provider: string | undefined | null): LlmProviderSpec | undefined {
   const clean = String(provider ?? "").trim();
@@ -190,11 +252,45 @@ export function visionProviderRequiresApiKeyFromSpec(provider: string | undefine
   return getVisionProviderSpec(provider)?.requiresApiKey ?? true;
 }
 
+export function isRemoteVisionProviderSlug(provider: string | undefined | null): boolean {
+  const clean = String(provider ?? "")
+    .trim()
+    .toLowerCase();
+  return Boolean(clean) && !VISION_NON_REMOTE_SET.has(clean);
+}
+
 export function getT2iProviderSpec(provider: string | undefined | null): T2iProviderSpec | undefined {
   const clean = String(provider ?? "")
     .trim()
     .toLowerCase();
   return clean ? T2I_BY_ID.get(clean) : undefined;
+}
+
+export function isCloudT2iSlug(provider: string | undefined | null): boolean {
+  return getT2iProviderSpec(provider)?.isCloud ?? false;
+}
+
+export function normalizeAsrProviderSlug(
+  provider: string | undefined | null,
+  defaultIfEmpty = DEFAULT_ASR_PROVIDER,
+): string {
+  const normalized = String(provider ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
+  if (!normalized) {
+    return defaultIfEmpty;
+  }
+  return ASR_PROVIDER_ALIASES[normalized] ?? normalized;
+}
+
+export function getAsrProviderSpec(provider: string | undefined | null): AsrProviderSpec | undefined {
+  const slug = normalizeAsrProviderSlug(provider, "");
+  return slug ? ASR_BY_ID.get(slug) : undefined;
+}
+
+export function asrProviderSupportsWhisperModel(provider: string | undefined | null): boolean {
+  return getAsrProviderSpec(provider)?.supportsWhisperModel ?? false;
 }
 
 export function normalizeTtsProviderSlug(provider: string | undefined | null, defaultIfEmpty = "none"): string {
@@ -219,24 +315,21 @@ export function getTtsProviderSpec(provider: string | undefined | null): TtsProv
 }
 
 export function isCloudTtsSlug(slug: string): boolean {
-  const kind = TTS_BY_ID.get(slug)?.transportKind;
-  return kind === "managed_cloud" || kind === "legacy_cloud" || kind === "browser_cloud";
+  return TTS_BY_ID.get(slug)?.isCloud ?? false;
 }
 
 export function isManagedCloudTtsSlug(slug: string): boolean {
-  return TTS_BY_ID.get(slug)?.transportKind === "managed_cloud";
+  return TTS_BY_ID.get(slug)?.isManagedCloud ?? false;
 }
 
 export function isServerConfigTtsSlug(slug: string): boolean {
-  const kind = TTS_BY_ID.get(slug)?.transportKind;
-  return kind === "local_server" || kind === "optional_path_server" || kind === "remote_server";
+  return TTS_BY_ID.get(slug)?.usesSharedServer ?? false;
 }
 
 export function requiresTtsWorkPathSlug(slug: string): boolean {
-  return TTS_BY_ID.get(slug)?.workPathMode === "required";
+  return TTS_BY_ID.get(slug)?.requiresWorkPath ?? false;
 }
 
 export function supportsTtsWorkPathSlug(slug: string): boolean {
-  const mode = TTS_BY_ID.get(slug)?.workPathMode;
-  return mode === "required" || mode === "optional";
+  return TTS_BY_ID.get(slug)?.supportsWorkPath ?? false;
 }

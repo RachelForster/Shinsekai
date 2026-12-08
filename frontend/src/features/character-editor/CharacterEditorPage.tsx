@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useI18n } from "../../shared/i18n";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { AlertDialog, PageSectionHost, PageSectionNav, useVisibleSectionNavItems } from "../../shared/ui";
+import { CharacterImportGuideBanner } from "./CharacterImportGuideBanner";
 import { CharacterPageHeader } from "./CharacterPageHeader";
 import { CharacterRenameTextDialog } from "./CharacterRenameTextDialog";
 import type { CharacterPageContext, CharacterSectionSlot } from "./characterContext";
@@ -65,6 +66,11 @@ export function CharacterEditorPage() {
       />
 
       <div className="settings-grid character-page__content">
+        <CharacterImportGuideBanner
+          guide={ctx.importGuide ?? null}
+          onDismiss={() => ctx.dismissImportGuide?.()}
+          onOpenSpriteWorkshop={ctx.openSpriteGeneration}
+        />
         <div className="character-page__top-grid">
           <PageSectionHost ctx={ctx} sections={allSections} slot="top-grid" />
         </div>

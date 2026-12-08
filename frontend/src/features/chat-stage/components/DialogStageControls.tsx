@@ -43,6 +43,7 @@ const DESKTOP_CONTROL_ORDER = [
   "reroll",
   "asr",
   "screen-share",
+  "video-call",
   "screen-settings",
   "outfit",
   "chat-settings",
@@ -80,6 +81,7 @@ export function DialogStageControls({
   onOpenPluginPage,
   onOpenScreenSettings,
   onToggleScreenShare,
+  onToggleVideoCall,
   onTurnOptionsChange,
   outfitCatalog,
   outfits,
@@ -90,6 +92,8 @@ export function DialogStageControls({
   showAsrControl,
   turnOptions,
   turnState,
+  videoCallActive = false,
+  videoCallStarting = false,
 }: {
   asrEnabled: boolean;
   auto: boolean;
@@ -120,6 +124,7 @@ export function DialogStageControls({
   onOpenPluginPage: (target: PluginPageTarget) => void;
   onOpenScreenSettings?: () => void;
   onToggleScreenShare?: () => void;
+  onToggleVideoCall?: () => void;
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
   outfitCatalog?: Record<string, CharacterOutfitCatalogEntry>;
   outfits?: Record<string, CharacterOutfitState>;
@@ -130,6 +135,8 @@ export function DialogStageControls({
   showAsrControl: boolean;
   turnOptions: ChatTurnOptions;
   turnState: ChatTurnState;
+  videoCallActive?: boolean;
+  videoCallStarting?: boolean;
 }) {
   const { t } = useI18n();
   const [chatSettingsOpen, setChatSettingsOpen] = useState(false);
@@ -204,11 +211,14 @@ export function DialogStageControls({
       setOutfitOpen((current) => !current);
     },
     onToggleScreenShare,
+    onToggleVideoCall,
     outfitOpen,
     screenShareStarting,
     screenSharing,
     showAsrControl,
     t,
+    videoCallActive,
+    videoCallStarting,
   };
 
   const desktopBuiltins = mobile

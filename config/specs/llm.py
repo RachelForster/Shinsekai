@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+LlmBrowserCors = Literal["supported", "proxy-only"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,6 +16,15 @@ class LlmProviderSpec:
     requires_api_key: bool = True
     label: str | None = None
     label_key: str | None = None
+    placeholder_model: str = ""
+    browser_cors: LlmBrowserCors = "supported"
+    drop_repetition_penalty: bool = True
+    drop_frequency_presence_on_reasoning: bool = False
+    standalone_label_key: str | None = None
+
+    @property
+    def effective_placeholder_model(self) -> str:
+        return self.placeholder_model or (self.default_models[0] if self.default_models else "")
 
 
 LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
@@ -21,18 +33,23 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_base_url="https://api.deepseek.com/v1",
         default_models=("deepseek-chat", "deepseek-reasoner"),
         label="Deepseek",
+        drop_frequency_presence_on_reasoning=True,
     ),
     LlmProviderSpec(
         id="ChatGPT",
         default_base_url="https://api.openai.com/v1",
         default_models=("gpt-4o", "gpt-4", "gpt-3.5-turbo"),
         label="ChatGPT",
+        placeholder_model="gpt-4o-mini",
+        drop_frequency_presence_on_reasoning=True,
+        standalone_label_key="plat.standalone.preset.chatgpt",
     ),
     LlmProviderSpec(
         id="Gemini",
         default_base_url="https://generativelanguage.googleapis.com/v1beta/openai",
         default_models=("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"),
         label="Gemini",
+        standalone_label_key="plat.standalone.preset.gemini",
     ),
     LlmProviderSpec(
         id="Claude",
@@ -43,6 +60,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
             "claude-3-haiku-20240307",
         ),
         label="Claude",
+        placeholder_model="claude-sonnet-4-5",
     ),
     LlmProviderSpec(
         id="豆包",
@@ -53,18 +71,24 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
             "doubao-seed-1.6-thinking",
         ),
         label_key="domain.llmProvider.doubao",
+        browser_cors="proxy-only",
+        standalone_label_key="plat.standalone.preset.doubao",
     ),
     LlmProviderSpec(
         id="通义千问",
         default_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
         default_models=("qwen-max", "qwen-plus"),
         label_key="domain.llmProvider.qwen",
+        placeholder_model="qwen-plus",
+        standalone_label_key="plat.standalone.preset.qwen",
     ),
     LlmProviderSpec(
         id="硅基流动",
         default_base_url="https://api.siliconflow.cn/v1",
         default_models=("Qwen/Qwen2.5-7B-Instruct", "deepseek-ai/DeepSeek-V3"),
         label_key="domain.llmProvider.siliconflow",
+        drop_repetition_penalty=False,
+        standalone_label_key="plat.standalone.preset.siliconflow",
     ),
     LlmProviderSpec(
         id="智谱",
@@ -89,6 +113,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_base_url="https://openrouter.ai/api/v1",
         default_models=("openrouter/free", "openai/gpt-4o-mini"),
         label="OpenRouter",
+        placeholder_model="openai/gpt-4o-mini",
     ),
     LlmProviderSpec(
         id="Groq",
@@ -102,6 +127,9 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_models=(),
         requires_api_key=False,
         label="Ollama",
+        placeholder_model="qwen2.5:7b",
+        drop_repetition_penalty=False,
+        standalone_label_key="plat.standalone.preset.ollama",
     ),
 )
 
@@ -118,6 +146,7 @@ def get_llm_provider_spec(provider: str | None) -> LlmProviderSpec | None:
 
 __all__ = [
     "LLM_PROVIDER_SPECS",
+    "LlmBrowserCors",
     "LlmProviderSpec",
     "get_llm_provider_spec",
 ]
