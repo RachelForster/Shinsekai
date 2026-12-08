@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sdk.messages import LLMDialogMessage
 
 
-_DialogDeliveryKey = tuple[str, str, str | None, str, str, str, str, str]
+_DialogDeliveryKey = tuple[str, str, str | None, str, str, str, str, str, str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,8 +29,10 @@ def _dialog_delivery_key(message: LLMDialogMessage) -> _DialogDeliveryKey:
         message.vibe or "",
         message.translate or "",
         message.effect or "",
+        message.outfit or "",
         message.transition or "",
         message.motion or "",
+        message.voice_instruct or "",
     )
 
 

@@ -95,6 +95,7 @@ class XmlTagsDialogFormat(DialogOutputFormat):
         raw: str,
         *,
         media_selection_mode: str = "indexed",
+        speaker_requires_media: Callable[[str], bool] | None = None,
     ) -> bool:
         if not isinstance(raw, str) or not raw.strip():
             return False
@@ -107,12 +108,41 @@ class XmlTagsDialogFormat(DialogOutputFormat):
             return False
         semantic = str(media_selection_mode or "").strip().lower() == "semantic"
         for msg in messages:
-            if not normalize_character_name(msg.name):
+            raw_speaker = str(msg.name or "").strip()
+            norm = normalize_character_name(raw_speaker)
+            if not norm:
                 return False
-            norm = normalize_character_name(msg.name)
-            if semantic and norm in (SCENE_ALIASES | BGM_ALIASES):
-                if not str(msg.vibe or "").strip() and str(msg.asset_id or "") == "-1":
+            if norm in (SCENE_ALIASES | BGM_ALIASES):
+                if semantic:
+                    if not str(msg.vibe or "").strip():
+                        return False
+                elif (
+                    "asset_id" not in msg.model_fields_set
+                    or str(msg.asset_id or "").strip() in ("", "-1")
+                ):
                     return False
+                continue
+            if speaker_requires_media is not None and norm not in (
+                COT_ALIASES
+                | NARR_ALIASES
+                | CHOICE_ALIASES
+                | STAT_ALIASES
+                | CG_ALIASES
+                | SCENE_ALIASES
+                | BGM_ALIASES
+            ):
+                eff = str(msg.effect or "").strip().upper()
+                if eff == "LEAVE" and not (msg.text or "").strip():
+                    continue
+                if speaker_requires_media(raw_speaker):
+                    if semantic:
+                        if not str(msg.vibe or "").strip():
+                            return False
+                    elif (
+                        "asset_id" not in msg.model_fields_set
+                        or not str(msg.asset_id or "").strip()
+                    ):
+                        return False
         return True
 
     def can_parse(self, raw: str) -> bool:

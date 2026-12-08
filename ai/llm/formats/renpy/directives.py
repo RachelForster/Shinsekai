@@ -255,6 +255,12 @@ def parse_narr_directive(
             speech=speech,
             translate=translate,
             effect=(attrs.get("effect") or "").strip(),
+            voice_instruct=(
+                attrs.get("voice_instruct")
+                or attrs.get("voice_instruction")
+                or attrs.get("instruct")
+                or ""
+            ).strip(),
         ),
         None,
     )
@@ -340,6 +346,12 @@ def parse_say_line(
             effect=effect,
             outfit=(attrs.get("outfit") or "").strip(),
             motion=normalize_character_motion(attrs.get("motion")),
+            voice_instruct=(
+                attrs.get("voice_instruct")
+                or attrs.get("voice_instruction")
+                or attrs.get("instruct")
+                or ""
+            ).strip(),
             **extra_fields,
         ),
         None,
