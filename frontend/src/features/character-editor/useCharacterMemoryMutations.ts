@@ -21,9 +21,11 @@ interface UseCharacterMemoryMutationsOptions {
   activeSearchQuery: string;
   addAsCanon: boolean;
   applyListMutationResult: (name: string, result: CharacterMemoryList) => void;
+  bumpSearchGeneration: () => number;
   clearSearch: () => void;
   displayName?: string;
   ensureReady: () => Promise<boolean>;
+  isCurrentSearchRequest: (generation: number, targetName: string) => boolean;
   memoryInput: string;
   memoryName: string;
   removeFromSelection: (memoryIds: Iterable<string>) => void;
@@ -44,9 +46,11 @@ export function useCharacterMemoryMutations({
   activeSearchQuery,
   addAsCanon,
   applyListMutationResult,
+  bumpSearchGeneration,
   clearSearch,
   displayName,
   ensureReady,
+  isCurrentSearchRequest,
   memoryInput,
   memoryName,
   removeFromSelection,
@@ -67,8 +71,12 @@ export function useCharacterMemoryMutations({
   const [exportPending, setExportPending] = useState(false);
 
   const searchMutation = useMutation({
-    mutationFn: searchCharacterMemories,
-    onError(error) {
+    mutationFn: ({ limit, name, query }: { generation: number; limit: number; name: string; query: string }) =>
+      searchCharacterMemories({ limit, name, query }),
+    onError(error, variables) {
+      if (!isCurrentSearchRequest(variables.generation, variables.name)) {
+        return;
+      }
       showToast({
         kind: "error",
         message: error instanceof Error ? error.message : t("character.memory.error"),
@@ -76,6 +84,9 @@ export function useCharacterMemoryMutations({
       });
     },
     onSuccess(result, variables) {
+      if (!isCurrentSearchRequest(variables.generation, variables.name)) {
+        return;
+      }
       const nextQuery = variables.query.trim();
       if (nextQuery !== activeSearchQuery) {
         setSelectedIds(new Set());
@@ -110,6 +121,7 @@ export function useCharacterMemoryMutations({
       });
     },
     onSuccess(result) {
+      bumpSearchGeneration();
       setMemoryInput("");
       setAddAsCanon(false);
       setSearchInput("");
@@ -207,13 +219,22 @@ export function useCharacterMemoryMutations({
     },
   });
 
-  const retryActiveSearch = async (queryText = activeSearchQuery) => {
+  const retryActiveSearch = async (queryText = activeSearchQuery, generation?: number, targetName = memoryName) => {
     const trimmed = queryText.trim();
-    if (!memoryName || !trimmed) {
+    if (!targetName || !trimmed) {
+      return;
+    }
+    const activeGeneration = generation ?? bumpSearchGeneration();
+    if (!isCurrentSearchRequest(activeGeneration, targetName)) {
       return;
     }
     try {
-      await searchMutation.mutateAsync({ limit: MEMORY_SEARCH_LIMIT, name: memoryName, query: trimmed });
+      await searchMutation.mutateAsync({
+        generation: activeGeneration,
+        limit: MEMORY_SEARCH_LIMIT,
+        name: targetName,
+        query: trimmed,
+      });
     } catch {
       // onError surfaces the failure via toast.
     }
@@ -226,8 +247,11 @@ export function useCharacterMemoryMutations({
       clearSearch();
       return;
     }
+    const targetName = memoryName;
+    const generation = bumpSearchGeneration();
     if (!(await ensureReady())) return;
-    await retryActiveSearch(trimmed);
+    if (!isCurrentSearchRequest(generation, targetName)) return;
+    await retryActiveSearch(trimmed, generation, targetName);
   };
 
   const add = async () => {

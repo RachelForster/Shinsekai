@@ -44,6 +44,15 @@ export function useCharacterMemoryController({ displayName, memoryName }: UseCha
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   // Automatic window fetching only starts once mem0 readiness was confirmed for this character.
   const [listEnabledFor, setListEnabledFor] = useState<string | null>(null);
+  const searchGenerationRef = useRef(0);
+  const latestMemoryNameRef = useRef(memoryName);
+  latestMemoryNameRef.current = memoryName;
+  const bumpSearchGeneration = () => {
+    searchGenerationRef.current += 1;
+    return searchGenerationRef.current;
+  };
+  const isCurrentSearchRequest = (generation: number, targetName: string) =>
+    searchGenerationRef.current === generation && latestMemoryNameRef.current === targetName;
 
   const listOffset = Math.floor((Math.max(1, listPage) - 1) / PAGES_PER_WINDOW) * MEMORY_WINDOW_SIZE;
 
@@ -141,6 +150,7 @@ export function useCharacterMemoryController({ displayName, memoryName }: UseCha
   };
 
   useEffect(() => {
+    bumpSearchGeneration();
     setAddAsCanon(false);
     setSearchInput("");
     setActiveSearchQuery("");
@@ -310,6 +320,7 @@ export function useCharacterMemoryController({ displayName, memoryName }: UseCha
   };
 
   function clearSearch() {
+    bumpSearchGeneration();
     if (activeSearchQuery) {
       setSelectedIds(new Set());
     }
@@ -323,9 +334,11 @@ export function useCharacterMemoryController({ displayName, memoryName }: UseCha
     activeSearchQuery,
     addAsCanon,
     applyListMutationResult,
+    bumpSearchGeneration,
     clearSearch,
     displayName,
     ensureReady,
+    isCurrentSearchRequest,
     memoryInput,
     memoryName,
     removeFromSelection,
@@ -344,25 +357,37 @@ export function useCharacterMemoryController({ displayName, memoryName }: UseCha
 
   const retryActiveSearchRef = useRef(mutations.retryActiveSearch);
   retryActiveSearchRef.current = mutations.retryActiveSearch;
+  const isCurrentSearchRequestRef = useRef(isCurrentSearchRequest);
+  isCurrentSearchRequestRef.current = isCurrentSearchRequest;
   const searchResponseLoading = searching && !depError && isMemoryResponseLoading(searchData);
 
   useEffect(() => {
-    if (!searchResponseLoading || !memoryName || !activeSearchQuery) {
+    if (!searchResponseLoading || !memoryName || !activeSearchQuery || mutations.searchPending) {
       return;
     }
+    const generation = searchGenerationRef.current;
+    const targetName = memoryName;
+    const targetQuery = activeSearchQuery;
     const timer = window.setTimeout(() => {
-      void retryActiveSearchRef.current(activeSearchQuery);
+      if (!isCurrentSearchRequestRef.current(generation, targetName)) {
+        return;
+      }
+      void retryActiveSearchRef.current(targetQuery, generation, targetName);
     }, MEMORY_LOADING_POLL_MS);
     return () => window.clearTimeout(timer);
-  }, [activeSearchQuery, memoryName, searchResponseLoading]);
+  }, [activeSearchQuery, memoryName, mutations.searchPending, searchData, searchResponseLoading]);
 
   const refresh = async () => {
     if (!memoryName) return;
-    if (!(await ensureReady())) return;
     if (activeSearchQuery) {
-      await mutations.retryActiveSearch(activeSearchQuery);
+      const generation = searchGenerationRef.current;
+      const targetName = memoryName;
+      if (!(await ensureReady())) return;
+      if (!isCurrentSearchRequest(generation, targetName)) return;
+      await mutations.retryActiveSearch(activeSearchQuery, generation, targetName);
       return;
     }
+    if (!(await ensureReady())) return;
     if (listEnabledFor !== memoryName) {
       // Enabling the query triggers the first window fetch.
       setListEnabledFor(memoryName);
