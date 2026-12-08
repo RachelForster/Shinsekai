@@ -364,4 +364,63 @@ describe("API settings utilities", () => {
     expect(containsPathQuotes("C:\\Program Files\\App")).toBe(false);
     expect(containsPathQuotes('"C:\\Program Files\\App"')).toBe(true);
   });
+
+  it("aligns perception defaults and numeric bounds with backend ApiConfig", () => {
+    const defaultsOnly = normalizeApiConfigForUi({
+      ...sampleConfig.api_config,
+      perception_api_key: "   ",
+      perception_base_url: "",
+      perception_diff_threshold: Number.NaN,
+      perception_reflex_cooldown_sec: undefined as unknown as number,
+      perception_salience_threshold: undefined as unknown as number,
+      perception_proactive_cooldown_sec: undefined as unknown as number,
+    });
+
+    expect(defaultsOnly.perception_api_key).toBe("");
+    expect(defaultsOnly.perception_base_url).toBe("http://127.0.0.1:8091/v1");
+    expect(defaultsOnly.perception_diff_threshold).toBe(0.06);
+    expect(defaultsOnly.perception_reflex_cooldown_sec).toBe(15);
+    expect(defaultsOnly.perception_salience_threshold).toBe(0.85);
+    expect(defaultsOnly.perception_proactive_cooldown_sec).toBe(25);
+
+    const lowerBounds = normalizeApiConfigForUi({
+      ...sampleConfig.api_config,
+      perception_capture_interval_sec: 0.2,
+      perception_diff_threshold: 0,
+      perception_frame_max_side: 256,
+      perception_interval_sec: 0.5,
+      perception_ocr_interval_sec: 0.5,
+      perception_proactive_cooldown_sec: 1,
+      perception_reflex_cooldown_sec: 0.5,
+      perception_salience_threshold: 0,
+    });
+    expect(lowerBounds.perception_capture_interval_sec).toBe(0.2);
+    expect(lowerBounds.perception_diff_threshold).toBe(0);
+    expect(lowerBounds.perception_frame_max_side).toBe(256);
+    expect(lowerBounds.perception_interval_sec).toBe(0.5);
+    expect(lowerBounds.perception_ocr_interval_sec).toBe(0.5);
+    expect(lowerBounds.perception_reflex_cooldown_sec).toBe(0.5);
+    expect(lowerBounds.perception_salience_threshold).toBe(0.1);
+    expect(lowerBounds.perception_proactive_cooldown_sec).toBe(3);
+
+    const upperBounds = normalizeApiConfigForUi({
+      ...sampleConfig.api_config,
+      perception_capture_interval_sec: 99,
+      perception_diff_threshold: 0.9,
+      perception_frame_max_side: 4096,
+      perception_interval_sec: 99,
+      perception_ocr_interval_sec: 99,
+      perception_proactive_cooldown_sec: 600,
+      perception_reflex_cooldown_sec: 99,
+      perception_salience_threshold: 2,
+    });
+    expect(upperBounds.perception_capture_interval_sec).toBe(5);
+    expect(upperBounds.perception_diff_threshold).toBe(0.5);
+    expect(upperBounds.perception_frame_max_side).toBe(1280);
+    expect(upperBounds.perception_interval_sec).toBe(30);
+    expect(upperBounds.perception_ocr_interval_sec).toBe(10);
+    expect(upperBounds.perception_reflex_cooldown_sec).toBe(60);
+    expect(upperBounds.perception_salience_threshold).toBe(1);
+    expect(upperBounds.perception_proactive_cooldown_sec).toBe(600);
+  });
 });

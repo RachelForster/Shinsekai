@@ -55,13 +55,19 @@ def _save_api_config_route(request: ApiRequest) -> JsonResponse:
 
 
 def _save_system_config(request: ApiRequest) -> JsonResponse:
+    from application.remote.manage_paired_devices import (
+        merge_preserved_remote_access,
+        remote_config_lock,
+    )
     from config.mirror_env import REGION_AUTO
     from config.schema import SystemConfig
 
-    config = SystemConfig.model_validate(request.body)
-    config.mirror_region = REGION_AUTO
-    request.state.config_manager.config.system_config = config
-    request.state.config_manager.save_system_config()
+    with remote_config_lock():
+        merged_body = merge_preserved_remote_access(request.state, request.body)
+        config = SystemConfig.model_validate(merged_body)
+        config.mirror_region = REGION_AUTO
+        request.state.config_manager.config.system_config = config
+        request.state.config_manager.save_system_config()
     try:
         from i18n import init_i18n
 

@@ -1,6 +1,7 @@
 import type { ChatThemePayload } from "../theme/chatChromeTheme";
 import { builtinChatThemeManifests } from "../theme/builtinChatThemes";
 import { DEFAULT_CHAT_THEME_ID, type ChatThemeSummary } from "../theme/chatTheme";
+import { PERCEPTION_DEFAULTS } from "../config/perceptionDefaults";
 import { DEFAULT_CHARACTER_COLOR } from "../constants";
 import { sampleCloudT2iOptions } from "./sampleT2iCatalog";
 import { sampleCloudTtsOptions, sampleLocalFishTtsOptions } from "./sampleTtsCatalog";
@@ -131,22 +132,22 @@ export const sampleConfig: AppConfig = {
     memory_search_limit: 5,
     memory_recent_buffer_messages: 16,
     perception_enabled: false,
-    perception_base_url: "http://127.0.0.1:8091/v1",
-    perception_api_key: "EMPTY",
-    perception_model: "Qwen/Qwen3-VL-2B-Instruct",
+    perception_base_url: PERCEPTION_DEFAULTS.baseUrl,
+    perception_api_key: PERCEPTION_DEFAULTS.apiKey,
+    perception_model: PERCEPTION_DEFAULTS.model,
     perception_use_gguf: true,
     perception_python_path: "",
-    perception_interval_sec: 2,
-    perception_capture_interval_sec: 0.5,
-    perception_ocr_interval_sec: 1,
-    perception_frame_max_side: 512,
-    perception_diff_threshold: 0.035,
+    perception_interval_sec: PERCEPTION_DEFAULTS.intervalSec,
+    perception_capture_interval_sec: PERCEPTION_DEFAULTS.captureIntervalSec,
+    perception_ocr_interval_sec: PERCEPTION_DEFAULTS.ocrIntervalSec,
+    perception_frame_max_side: PERCEPTION_DEFAULTS.frameMaxSide,
+    perception_diff_threshold: PERCEPTION_DEFAULTS.diffThreshold,
     perception_ocr_enabled: true,
     perception_reflex_enabled: true,
-    perception_reflex_cooldown_sec: 15,
+    perception_reflex_cooldown_sec: PERCEPTION_DEFAULTS.reflexCooldownSec,
     perception_proactive_enabled: true,
-    perception_salience_threshold: 0.78,
-    perception_proactive_cooldown_sec: 25,
+    perception_salience_threshold: PERCEPTION_DEFAULTS.salienceThreshold,
+    perception_proactive_cooldown_sec: PERCEPTION_DEFAULTS.proactiveCooldownSec,
     hugging_face_access_token: "",
     llm_extra_configs: {},
     tts_extra_configs: {},
