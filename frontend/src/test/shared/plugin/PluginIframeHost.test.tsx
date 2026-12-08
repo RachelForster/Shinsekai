@@ -70,7 +70,8 @@ describe("PluginIframeHost", () => {
     expect(parsed.searchParams.get("lang")).toBe("zh_CN");
     expect(parsed.searchParams.get("density")).toBe("compact");
     expect(parsed.searchParams.get("entityId")).toBe("Alice");
-    expect(iframe.getAttribute("sandbox")).toBe("allow-forms allow-same-origin allow-scripts");
+    expect(iframe.getAttribute("sandbox")).toBe("allow-forms allow-same-origin allow-scripts allow-downloads");
+    expect(iframe.getAttribute("allow")).toBe("microphone; autoplay; clipboard-read; clipboard-write");
 
     Object.defineProperty(iframe, "contentWindow", { configurable: true, value: { postMessage } });
     await act(async () => {

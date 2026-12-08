@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import wraps
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
 from urllib.parse import unquote
 
 from frontend_bridge_core.i18n_helpers import bind_bridge_state
@@ -26,6 +26,22 @@ class BodyKind(str, Enum):
 class JsonResponse:
     data: Any
     status: HTTPStatus = HTTPStatus.OK
+
+
+@dataclass(frozen=True, slots=True)
+class BytesResponse:
+    data: bytes
+    content_type: str = "application/octet-stream"
+    status: HTTPStatus = HTTPStatus.OK
+    headers: Mapping[str, str] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StreamResponse:
+    chunks: Iterable[bytes]
+    content_type: str = "text/event-stream; charset=utf-8"
+    status: HTTPStatus = HTTPStatus.OK
+    headers: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +72,7 @@ class ApiRequest:
     is_local_desktop: bool = True
 
 
-RouteResponse = JsonResponse | TaskResponse
+RouteResponse = JsonResponse | TaskResponse | BytesResponse | StreamResponse
 RouteHandler = Callable[[ApiRequest], RouteResponse]
 
 _PARAMETER_SEGMENT = re.compile(r"^\{([A-Za-z_][A-Za-z0-9_]*)\}$")

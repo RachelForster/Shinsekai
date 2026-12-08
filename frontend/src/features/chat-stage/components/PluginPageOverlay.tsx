@@ -355,13 +355,14 @@ export function PluginPageOverlay({
             />
           ) : null}
           <iframe
+            allow="microphone; autoplay; clipboard-read; clipboard-write"
             className={`plugin-overlay__frame${!isFrameLoaded ? " plugin-overlay__frame--loading" : ""}`}
             onLoad={() => {
               markFrameLoaded();
               handleFrameLoad();
             }}
             ref={frameRef}
-            sandbox="allow-forms allow-same-origin allow-scripts"
+            sandbox="allow-forms allow-same-origin allow-scripts allow-downloads"
             src={page.src}
             title={page.title}
           />
