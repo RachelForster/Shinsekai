@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ingestPerception } from "../../../entities/perception/repository";
+import { PERCEPTION_DEFAULTS } from "../../../shared/config/perceptionDefaults";
 import type {
   ScreenOcrScope,
   ScreenPlaybackAudioSettings,
@@ -36,11 +37,11 @@ export interface UseScreenShareCaptureOptions {
 
 export function useScreenShareCapture({
   captureRequestSeq,
-  captureIntervalSec = 0.5,
-  diffThreshold = 0.035,
-  frameMaxSide = 512,
+  captureIntervalSec = PERCEPTION_DEFAULTS.captureIntervalSec,
+  diffThreshold = PERCEPTION_DEFAULTS.diffThreshold,
+  frameMaxSide = PERCEPTION_DEFAULTS.frameMaxSide,
   ocrEnabled = false,
-  ocrIntervalSec = 1,
+  ocrIntervalSec = PERCEPTION_DEFAULTS.ocrIntervalSec,
   proactiveEnabled = true,
   playbackAudioSettings,
   characterAudioPlaying = false,
