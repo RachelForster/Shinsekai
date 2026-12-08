@@ -1,11 +1,12 @@
 import { effectivePerceptionModel } from "../perceptionModel";
 import type { PerceptionPlatform } from "./perceptionTypes";
 import { type BrowserPreviewContext, delay } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 
 export function createPerceptionPreviewPlatform(ctx: BrowserPreviewContext): PerceptionPlatform {
   const { cachedModelAssets, config, emitChat, getChat, setChat } = ctx;
 
-  return {
+  return withPreviewFallback<PerceptionPlatform>("perception", {
     async clear() {
       const current = getChat();
       const next = {
@@ -192,5 +193,5 @@ export function createPerceptionPreviewPlatform(ctx: BrowserPreviewContext): Per
         ok: true,
       });
     },
-  };
+  });
 }

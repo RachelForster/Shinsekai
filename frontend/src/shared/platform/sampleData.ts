@@ -3,8 +3,7 @@ import { builtinChatThemeManifests } from "../theme/builtinChatThemes";
 import { DEFAULT_CHAT_THEME_ID, type ChatThemeSummary } from "../theme/chatTheme";
 import { PERCEPTION_DEFAULTS } from "../config/perceptionDefaults";
 import { DEFAULT_CHARACTER_COLOR } from "../constants";
-import { sampleCloudT2iOptions } from "./sampleT2iCatalog";
-import { sampleCloudTtsOptions, sampleLocalFishTtsOptions } from "./sampleTtsCatalog";
+import { buildSampleAdapterCatalog } from "./sampleAdapterCatalog";
 import type {
   AppConfig,
   ChatLaunchPayload,
@@ -18,75 +17,7 @@ import type {
 
 export const sampleConfig: AppConfig = {
   vision_available: true,
-  adapter_catalog: {
-    asr: [
-      {
-        label: "Vosk",
-        schema: {
-          model_path: {
-            default: "./assets/system/models/vosk-model-small-cn-0.22",
-            label: "Vosk model path",
-            type: "str",
-          },
-        },
-        value: "vosk",
-      },
-      { label: "faster-whisper", schema: {}, value: "faster_whisper" },
-      { label: "RealtimeSTT", schema: {}, value: "realtime_stt" },
-    ],
-    llm: [
-      {
-        label: "Deepseek",
-        schema: {
-          reasoning_effort: {
-            choices: ["high", "max"],
-            default: "high",
-            label: "思考强度 (reasoning_effort)",
-            type: "str",
-          },
-          thinking_enabled: {
-            default: false,
-            label: "思考模式",
-            type: "bool",
-          },
-        },
-        value: "Deepseek",
-      },
-      { label: "ChatGPT", schema: {}, value: "ChatGPT" },
-      { label: "Gemini", schema: {}, value: "Gemini" },
-      { label: "Claude", schema: {}, value: "Claude" },
-      { label: "豆包", schema: {}, value: "豆包" },
-      { label: "通义千问", schema: {}, value: "通义千问" },
-    ],
-    t2i: [
-      { label: "ComfyUI", schema: {}, value: "comfyui" },
-      { label: "Stable Diffusion", schema: {}, value: "stable diffusion" },
-      ...sampleCloudT2iOptions,
-    ],
-    tts: [
-      { label: "不使用", schema: {}, value: "none" },
-      ...sampleCloudTtsOptions,
-      { label: "Genie TTS", schema: {}, value: "genie-tts" },
-      { label: "GPT SoVITS", schema: {}, value: "gpt-sovits" },
-      ...sampleLocalFishTtsOptions,
-      { label: "IndexTTS", schema: {}, value: "index-tts" },
-    ],
-    vision: [
-      { label: "自动选择", schema: {}, value: "auto" },
-      {
-        label: "DeepSeek Vision",
-        schema: { detail: { choices: ["auto", "low", "high", "original"], default: "auto", type: "str" } },
-        value: "deepseek",
-      },
-      { label: "OpenAI Vision", schema: {}, value: "chatgpt" },
-      { label: "Gemini Vision", schema: {}, value: "gemini" },
-      { label: "Claude Vision", schema: {}, value: "claude" },
-      { label: "豆包视觉", schema: {}, value: "doubao" },
-      { label: "通义千问视觉", schema: {}, value: "qwen" },
-      { label: "Ollama Vision（本地）", schema: {}, value: "ollama" },
-      { label: "Moondream（本地）", schema: {}, value: "moondream" },
-    ],
-  },
+  adapter_catalog: buildSampleAdapterCatalog(),
   api_config: {
     gpt_sovits_api_path: "",
     gpt_sovits_url: "http://127.0.0.1:9880",

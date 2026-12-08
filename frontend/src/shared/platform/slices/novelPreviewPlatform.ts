@@ -1,6 +1,7 @@
 import type { ChatLaunchPayload } from "./chatTypes";
 import { PlatformRequestError } from "../errors";
 import { clone, delay, createBrowserPreviewContext } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 import type { NovelChapterTocEntry, NovelDocumentDetail, NovelPlatform } from "./novelTypes";
 
 type BrowserPreviewContext = ReturnType<typeof createBrowserPreviewContext>;
@@ -23,7 +24,7 @@ function splitChaptersFromText(rawText: string): NovelChapterTocEntry[] {
 export function createNovelPreviewPlatform(ctx?: BrowserPreviewContext): NovelPlatform {
   const docs = new Map<string, NovelDocumentDetail>();
 
-  return {
+  return withPreviewFallback<NovelPlatform>("novel", {
     listDocuments: () =>
       delay(
         [...docs.values()].map(({ manifest, chapters }) => ({ manifest, chapters })),
@@ -172,5 +173,5 @@ export function createNovelPreviewPlatform(ctx?: BrowserPreviewContext): NovelPl
       }
       return delay({ ok: true, chat }, 40);
     },
-  };
+  });
 }

@@ -1,6 +1,7 @@
 import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
 import { PlatformRequestError } from "./errors";
 import type { AgentEvent, AgentPlatform, AgentSession, AgentTask, AgentTaskStatus } from "./agentTypes";
+import { withPreviewFallback } from "./slices/previewFallback";
 
 export function createAgentPreviewPlatform(): AgentPlatform {
   const sessions: AgentSession[] = [];
@@ -36,7 +37,7 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       payload,
     });
   };
-  return {
+  return withPreviewFallback<AgentPlatform>("agent", {
     runtime: async () => snapshot(),
     start: async () => snapshot(),
     resumeQueue: async () => snapshot(),
@@ -159,5 +160,5 @@ export function createAgentPreviewPlatform(): AgentPlatform {
     readArtifact: async () => {
       throw new PlatformRequestError("Artifact not found", 400, "INVALID_REQUEST");
     },
-  };
+  });
 }

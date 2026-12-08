@@ -8,6 +8,7 @@ import {
   previewTask,
   readPreviewFileText,
 } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 
 export function createKnowledgePreviewPlatform(ctx: BrowserPreviewContext): KnowledgePlatform {
   const { knowledgeData } = ctx;
@@ -35,7 +36,7 @@ export function createKnowledgePreviewPlatform(ctx: BrowserPreviewContext): Know
     knowledgeData.set(knowledgeId, data);
   }
 
-  return {
+  return withPreviewFallback<KnowledgePlatform>("knowledge", {
     getKnowledgeStatus: () => delay({ status: "ready" as const }),
     async importKnowledge(knowledgeId, items, options) {
       const preview = await previewMemoryImport(items);
@@ -212,5 +213,5 @@ export function createKnowledgePreviewPlatform(ctx: BrowserPreviewContext): Know
       return delay({ knowledge_id: knowledgeId, query, count: memories.length, memories });
     },
     previewKnowledgeImport: (_knowledgeId, items): Promise<KnowledgeImportPreview> => previewMemoryImport(items),
-  };
+  });
 }

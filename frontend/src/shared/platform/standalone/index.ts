@@ -9,6 +9,7 @@ import { createKnowledgePreviewPlatform } from "../slices/knowledgePreviewPlatfo
 import { createPerceptionPreviewPlatform } from "../slices/perceptionPreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
+import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
 import {
   createAvatarRuntimesPreviewPlatform,
   createCharacterRelationPreviewPlatform,
@@ -1282,7 +1283,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     return { characterBrief: res.content.trim(), message: tr("plat.standalone.generateSuccess") };
   }
 
-  return {
+  return wrapPlatformWithPreviewFallback({
     agent: createAgentPreviewPlatform(),
     avatarRuntimes: createAvatarRuntimesPreviewPlatform(),
     characterRelation: {
@@ -1902,5 +1903,5 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       },
     },
     chat: chatPlatform,
-  };
+  });
 }
