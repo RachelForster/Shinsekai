@@ -7,6 +7,12 @@ from typing import Literal
 
 T2iProviderKind = Literal["local", "cloud"]
 
+DEFAULT_T2I_PROVIDER = "comfyui"
+DEFAULT_CLOUD_T2I_PROVIDER = "openai"
+DEFAULT_T2I_API_URL = "http://127.0.0.1:8188"
+DEFAULT_T2I_PROMPT_NODE_ID = "6"
+DEFAULT_T2I_OUTPUT_NODE_ID = "9"
+
 
 @dataclass(frozen=True, slots=True)
 class T2iProviderSpec:
@@ -20,6 +26,10 @@ class T2iProviderSpec:
     llm_provider: str = ""
     llm_key_aliases: tuple[str, ...] = ()
     inherits_llm_base_url: bool = False
+
+    @property
+    def is_cloud(self) -> bool:
+        return self.kind == "cloud"
 
 
 T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
@@ -101,6 +111,11 @@ def get_t2i_provider_spec(provider: str | None) -> T2iProviderSpec | None:
 
 
 __all__ = [
+    "DEFAULT_CLOUD_T2I_PROVIDER",
+    "DEFAULT_T2I_API_URL",
+    "DEFAULT_T2I_OUTPUT_NODE_ID",
+    "DEFAULT_T2I_PROMPT_NODE_ID",
+    "DEFAULT_T2I_PROVIDER",
     "T2I_PROVIDER_SPECS",
     "T2iProviderKind",
     "T2iProviderSpec",

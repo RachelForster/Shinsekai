@@ -16,15 +16,12 @@ export const llmDefaultBaseUrls: Record<string, string> = Object.fromEntries(
   LLM_PROVIDER_SPECS.map((spec) => [spec.id, spec.defaultBaseUrl]),
 );
 
-export const CLOUD_T2I_PROVIDERS: readonly string[] = T2I_PROVIDER_SPECS.filter((spec) => spec.kind === "cloud").map(
+export const CLOUD_T2I_PROVIDERS: readonly string[] = T2I_PROVIDER_SPECS.filter((spec) => spec.isCloud).map(
   (spec) => spec.id,
 );
 
 export const CLOUD_T2I_LLM_PROVIDER_MAP: Record<string, string> = Object.fromEntries(
-  T2I_PROVIDER_SPECS.filter((spec) => spec.kind === "cloud" && spec.llmProvider).map((spec) => [
-    spec.id,
-    spec.llmProvider,
-  ]),
+  T2I_PROVIDER_SPECS.filter((spec) => spec.isCloud && spec.llmProvider).map((spec) => [spec.id, spec.llmProvider]),
 );
 
 export const t2iProviderOptions: readonly FormOption[] = T2I_PROVIDER_SPECS.map((spec) =>
@@ -32,21 +29,18 @@ export const t2iProviderOptions: readonly FormOption[] = T2I_PROVIDER_SPECS.map(
 );
 
 export const MANAGED_CLOUD_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter(
-  (spec) => spec.transportKind === "managed_cloud",
+  (spec) => spec.isManagedCloud,
 ).map((spec) => spec.id);
 
-export const CLOUD_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter(
-  (spec) =>
-    spec.transportKind === "managed_cloud" ||
-    spec.transportKind === "legacy_cloud" ||
-    spec.transportKind === "browser_cloud",
-).map((spec) => spec.id);
+export const CLOUD_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter((spec) => spec.isCloud).map(
+  (spec) => spec.id,
+);
 
 export const CLOUD_TTS_LLM_PROVIDER_MAP: Record<string, string> = Object.fromEntries(
-  TTS_PROVIDER_SPECS.filter(
-    (spec) =>
-      (spec.transportKind === "managed_cloud" || spec.transportKind === "legacy_cloud") && Boolean(spec.llmProvider),
-  ).map((spec) => [spec.id, spec.llmProvider]),
+  TTS_PROVIDER_SPECS.filter((spec) => spec.isBackendCloud && Boolean(spec.llmProvider)).map((spec) => [
+    spec.id,
+    spec.llmProvider,
+  ]),
 );
 
 export const LOCAL_SERVER_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter(
@@ -62,16 +56,12 @@ export const OPTIONAL_PATH_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS
 ).map((spec) => spec.id);
 
 export const SERVER_CONFIG_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter(
-  (spec) =>
-    spec.transportKind === "local_server" ||
-    spec.transportKind === "remote_server" ||
-    spec.transportKind === "optional_path_server",
+  (spec) => spec.usesSharedServer,
 ).map((spec) => spec.id);
 
-export const LOCAL_TTS_PROVIDERS: readonly string[] = [
-  ...SERVER_CONFIG_TTS_PROVIDERS,
-  ...TTS_PROVIDER_SPECS.filter((spec) => spec.transportKind === "local_legacy").map((spec) => spec.id),
-];
+export const LOCAL_TTS_PROVIDERS: readonly string[] = TTS_PROVIDER_SPECS.filter((spec) => !spec.isCloud).map(
+  (spec) => spec.id,
+);
 
 export function isCloudTtsProviderSlug(provider: string | undefined | null): boolean {
   const clean = String(provider || "")

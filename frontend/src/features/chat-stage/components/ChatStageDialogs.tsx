@@ -85,6 +85,7 @@ export function ChatStageDialogs({ controller }: ChatStageDialogsProps) {
           health={screenShare.screenSharePreflight.health}
           installingPackage={screenShare.screenSharePreflight.installingPackage}
           localServer={screenShare.screenSharePreflight.localServer}
+          mode={screenShare.preflightMode}
           onCancel={screenShare.screenSharePreflight.close}
           onPrepareAndStart={() => void screenShare.screenSharePreflight.prepareAndStart()}
           onProceedToShare={screenShare.screenSharePreflight.proceedToShare}

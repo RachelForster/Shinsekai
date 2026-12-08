@@ -13,6 +13,8 @@ import {
   Shirt,
   SlidersHorizontal,
   Unlock,
+  Video,
+  VideoOff,
   X,
 } from "lucide-react";
 import { useInRouterContext, useNavigate, type NavigateFunction } from "react-router-dom";
@@ -66,11 +68,14 @@ export interface DialogControlsBuilderInput {
   onToggleConfig: () => void;
   onToggleOutfit: () => void;
   onToggleScreenShare?: () => void;
+  onToggleVideoCall?: () => void;
   outfitOpen: boolean;
   screenShareStarting: boolean;
   screenSharing: boolean;
   showAsrControl: boolean;
   t: TranslateFn;
+  videoCallActive?: boolean;
+  videoCallStarting?: boolean;
 }
 
 export interface MobileDialogControlPartition<T> {
@@ -106,6 +111,7 @@ const MOBILE_CONTROL_ORDER = [
   "auto",
   "asr",
   "screen-share",
+  "video-call",
   "screen-settings",
   "outfit",
   "close",
@@ -130,11 +136,14 @@ export function buildDialogControlCatalog({
   onToggleConfig,
   onToggleOutfit,
   onToggleScreenShare,
+  onToggleVideoCall,
   outfitOpen,
   screenShareStarting,
   screenSharing,
   showAsrControl,
   t,
+  videoCallActive = false,
+  videoCallStarting = false,
 }: DialogControlsBuilderInput): Partial<Record<string, MobileDialogControlItem>> {
   const lockLabel = locked ? t("chat.toolbar.unlockActions") : t("chat.toolbar.lockActions");
   const lockText = locked ? t("chat.actionBar.unlock") : t("chat.actionBar.lock");
@@ -262,6 +271,22 @@ export function buildDialogControlCatalog({
           id: "screen-share",
           label: t(screenSharing ? "chat.actionBar.stopShareScreen" : "chat.actionBar.shareScreen"),
           onClick: onToggleScreenShare,
+        }
+      : undefined,
+    "video-call": onToggleVideoCall
+      ? {
+          active: videoCallActive,
+          ariaLabel: t(videoCallActive ? "chat.toolbar.stopVideoCall" : "chat.toolbar.videoCall"),
+          ariaPressed: videoCallActive,
+          disabled: videoCallStarting,
+          icon: videoCallActive ? (
+            <VideoOff aria-hidden className="button__icon" />
+          ) : (
+            <Video aria-hidden className="button__icon" />
+          ),
+          id: "video-call",
+          label: t(videoCallActive ? "chat.actionBar.stopVideoCall" : "chat.actionBar.videoCall"),
+          onClick: onToggleVideoCall,
         }
       : undefined,
   };

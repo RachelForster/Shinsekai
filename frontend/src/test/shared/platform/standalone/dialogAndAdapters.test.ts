@@ -80,11 +80,34 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
     expect(
       mobileCatalog.tts.some((item) => item.value === "qwen-tts" && !item.label.includes("[网页端需支持跨域]")),
     ).toBe(true);
+    const mobileTtsIds = mobileCatalog.tts.map((item) => item.value);
+    expect(mobileTtsIds).toEqual([
+      "none",
+      "siliconflow-tts",
+      "openai-tts",
+      "qwen-tts",
+      "minimax-tts",
+      "fish-audio-cloud",
+      "elevenlabs-tts",
+    ]);
+    expect(toyCatalog.tts.some((item) => item.value === "browser-speech")).toBe(true);
     expect(resolveTtsAdapter("openai-speech")?.id).toBe("siliconflow-tts");
     expect(resolveTtsAdapter("openai-speech", { "openai-speech": { base_url: "https://api.openai.com/v1" } })?.id).toBe(
       "openai-tts",
     );
     expect(resolveTtsAdapter("fish-audio-s2-pro")?.id).toBe("fish-audio-cloud");
+    expect(resolveTtsAdapter("browser-speech", undefined, "mobile")).toBeNull();
+    expect(resolveTtsAdapter("gpt-sovits-api", undefined, "mobile")).toBeNull();
+    expect(resolveTtsAdapter("siliconflow-tts", undefined, "mobile")?.id).toBe("siliconflow-tts");
+
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    try {
+      expect(resolveTtsAdapter("browser-speech")).toBeNull();
+      expect(resolveTtsAdapter("gpt-sovits-api")).toBeNull();
+      expect(resolveTtsAdapter("siliconflow-tts")?.id).toBe("siliconflow-tts");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("detects Bilibili Toy 307044 rate-limit errors and applies exponential backoff", () => {

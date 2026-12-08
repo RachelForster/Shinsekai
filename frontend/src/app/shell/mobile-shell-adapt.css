@@ -7,11 +7,10 @@
 
 /* ── Standalone Mode (Mobile / Toy / Web without PC backend): hide local GPU / Python-only panels ── */
 /* Dynamically re-enabled when connected to PC backend (`data-standalone="false"`) or on Desktop. */
+/* `#api-tts` stays visible so cloud TTS remains configurable while `TtsSetupSection` prunes local mode. */
 .app-shell[data-standalone="true"]
   :is(
-    #api-tts,
     #api-vision,
-    #api-perception,
     #api-memory,
     #api-knowledge,
     #api-t2i,

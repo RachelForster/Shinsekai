@@ -31,7 +31,7 @@ import {
   createToolsPreviewPlatform,
 } from "../slices/workspacePreviewPlatform";
 import { createStoryPreviewPlatform } from "../storyPreviewPlatform";
-import type { Character } from "../slices/characterTypes";
+import type { Character, ImportedCharacter } from "../slices/characterTypes";
 import type {
   CharacterOutfitState,
   ChatCommand,
@@ -1667,7 +1667,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       }),
       async import(items) {
         await ensureInitialized();
-        const importedAll: Character[] = [];
+        const importedAll: ImportedCharacter[] = [];
         for (const item of items) {
           if (item instanceof Blob) {
             const parsed = await importCharPackage(item, [...ctx.config.characters, ...importedAll]);
@@ -1681,7 +1681,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
             throw new Error(tr("plat.standalone.charImportSelectorOnly"));
           }
         }
-        ctx.config.characters.push(...importedAll);
+        ctx.config.characters.push(...importedAll.map(({ import_meta: _importMeta, ...char }) => char));
         await persistAppConfig();
         return clone(importedAll);
       },

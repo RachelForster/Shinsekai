@@ -8,6 +8,13 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.bg_export_copy_failed": "背景「{name}」の {index} 番目のリソースファイルのコピーに失敗しました：{path}",
   "error.bg_export_image_missing": "背景「{name}」の {index} 枚目の画像ソースファイルが見つかりません：{path}",
   "error.bg_export_invalid_prefix": "背景「{name}」のリソースディレクトリ名が無効です：{prefix}",
+  "error.character_card_charx_invalid": "CHARX キャラクターカードアーカイブが無効です：{filename}。",
+  "error.character_card_charx_missing_card": "CHARX アーカイブ内に card.json がありません：{filename}。",
+  "error.character_card_invalid_payload": "キャラクターカードのメタデータ形式が無効です：{filename}。",
+  "error.character_card_invalid_png": "PNG ファイルが破損しているかメタデータチャンクが無効です：{filename}。",
+  "error.character_card_missing_metadata":
+    "PNG に SillyTavern カードデータ（chara / ccv3）が含まれていません：{filename}。",
+  "error.character_card_unsupported_format": "未対応のキャラクターファイル形式です：{filename}。",
   "error.character_name_required": "キャラクター名は必須です。",
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
@@ -27,6 +34,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.llm_config_incomplete":
     "LLM 設定が不完全です。先に API 設定でプロバイダー・モデル・API キーを設定してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",
+  "error.lorebook_empty": "ロアブックに有効なエントリが見つかりません：{filename}。",
   "error.no_valid_characters": "有効なキャラクターを少なくとも 1 人選択してください。",
   "error.plugin_slot_display_only": "このプラグインスロットは状態表示専用で、実行可能なアクションはありません。",
   "error.plugin_slot_invalid_insert_text": "プラグインから無効な入力欄テキスト挿入データが返されました。",
