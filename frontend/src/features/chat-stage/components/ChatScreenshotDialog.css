@@ -1,0 +1,19 @@
+.screenshot-capture-backdrop {
+  z-index: 166;
+}
+
+.screenshot-capture-dialog {
+  width: min(100%, 880px);
+  max-height: 92vh;
+  overflow: auto;
+}
+
+.screenshot-capture__body {
+  padding: 4px 20px 20px;
+}
+
+@media (max-width: 760px) {
+  .screenshot-capture__body {
+    padding: 4px 14px 16px;
+  }
+}

@@ -242,6 +242,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           onRemoveAttachment={attachments.removeAttachment}
           onSubmit={composer.submit}
           onTakePhoto={modals.openCameraCapture}
+          onTakeScreenshot={stage.mobileTarget || stage.remoteMobileAccess ? undefined : modals.openScreenshotCapture}
           pluginContext={pluginContext}
           previousMessages={composer.recentInputs}
           replayProgress={state.replay}

@@ -49,6 +49,7 @@ export function InputLayer({
   onRemoveAttachment,
   onSubmit,
   onTakePhoto,
+  onTakeScreenshot,
   pluginContext,
   previousMessages,
   replayProgress,
@@ -75,6 +76,7 @@ export function InputLayer({
   onPickAttachments: (kind: ChatAttachmentInput["kind"]) => void;
   onRemoveAttachment: (attachment: ChatAttachmentInput) => void;
   onTakePhoto?: () => void;
+  onTakeScreenshot?: () => void;
   pluginContext?: PluginActionRunContext;
   submitDisabled?: boolean;
   previousMessages: string[];
@@ -393,6 +395,7 @@ export function InputLayer({
           disabled={disabled}
           onPickAttachments={onPickAttachments}
           onTakePhoto={onTakePhoto}
+          onTakeScreenshot={onTakeScreenshot}
         />
       ) : null}
       {pillLayout ? (
@@ -406,6 +409,7 @@ export function InputLayer({
           onPickAttachments={onPickAttachments}
           onSubmit={onSubmit}
           onTakePhoto={onTakePhoto}
+          onTakeScreenshot={onTakeScreenshot}
           panelOpen={panelOpen}
           pluginContext={inputPluginContext}
         />

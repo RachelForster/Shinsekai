@@ -2,6 +2,7 @@ import type { TranslateFn } from "../../../shared/i18n";
 import type { PluginActionRunContext } from "../../../shared/platform/types";
 import { CameraCaptureDialog } from "../components/CameraCaptureDialog";
 import { ChatConfigDialog } from "../components/ChatConfigDialog";
+import { ChatScreenshotDialog } from "../components/ChatScreenshotDialog";
 import { HistoryDialog } from "../components/HistoryDialog";
 import { NovelChapterDrawer, parseNovelHud } from "../components/NovelChapterDrawer";
 import { ScreenSharePreflightDialog } from "../components/ScreenSharePreflightDialog";
@@ -270,6 +271,25 @@ export function buildBuiltinDrawerModalLayers(
       slot: "modal",
       source: "builtin",
       visible: ({ miniAvatarActive }) => !miniAvatarActive && modals.cameraCaptureOpen,
+    },
+    {
+      blocksStageShortcuts: true,
+      builtinId: "screenshot-capture",
+      id: "builtin:screenshot-capture",
+      modes: { miniAvatar: false },
+      order: 76,
+      pointerMode: "hitbox",
+      render: () => (
+        <ChatScreenshotDialog
+          externalStream={screenShare.screenSharing ? screenShare.screenShareStream : null}
+          onClose={modals.closeScreenshotCapture}
+          onConfirm={modals.handleCapturedScreenshot}
+          open={modals.screenshotCaptureOpen}
+        />
+      ),
+      slot: "modal",
+      source: "builtin",
+      visible: ({ miniAvatarActive }) => !miniAvatarActive && modals.screenshotCaptureOpen,
     },
   ];
 }

@@ -1,4 +1,4 @@
-import { Camera, FileText, ImagePlus, Plus, Send } from "lucide-react";
+import { Camera, Crop, FileText, ImagePlus, Plus, Send } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type { ChatAttachmentInput, PluginActionRunContext } from "../../../shared/platform/types";
@@ -10,17 +10,22 @@ export function InputLayerAttachmentStack({
   disabled,
   onPickAttachments,
   onTakePhoto,
+  onTakeScreenshot,
 }: {
   disabled: boolean;
   onPickAttachments: (kind: ChatAttachmentInput["kind"]) => void;
   onTakePhoto?: () => void;
+  onTakeScreenshot?: () => void;
 }) {
   const { t } = useI18n();
+  const actionCount = 2 + (onTakePhoto ? 1 : 0) + (onTakeScreenshot ? 1 : 0);
   return (
     <div
       aria-label={t("chat.input.attachments")}
       className="input-layer__attachment-stack"
+      data-action-count={String(actionCount)}
       data-has-camera={onTakePhoto ? "true" : undefined}
+      data-has-screenshot={onTakeScreenshot ? "true" : undefined}
       role="group"
     >
       <IconButton
@@ -39,6 +44,16 @@ export function InputLayerAttachmentStack({
           onClick={onTakePhoto}
         >
           <Camera aria-hidden className="icon-button__icon" />
+        </IconButton>
+      ) : null}
+      {onTakeScreenshot ? (
+        <IconButton
+          className="input-layer__attachment-button"
+          disabled={disabled}
+          label={t("chat.input.screenshot")}
+          onClick={onTakeScreenshot}
+        >
+          <Crop aria-hidden className="icon-button__icon" />
         </IconButton>
       ) : null}
       <IconButton
@@ -63,6 +78,7 @@ export function InputLayerPillActions({
   onPickAttachments,
   onSubmit,
   onTakePhoto,
+  onTakeScreenshot,
   panelOpen,
   pluginContext,
 }: {
@@ -75,6 +91,7 @@ export function InputLayerPillActions({
   onPickAttachments: (kind: ChatAttachmentInput["kind"]) => void;
   onSubmit: () => void | Promise<void>;
   onTakePhoto?: () => void;
+  onTakeScreenshot?: () => void;
   panelOpen: boolean;
   pluginContext: PluginActionRunContext;
 }) {
@@ -132,6 +149,21 @@ export function InputLayerPillActions({
           >
             <Camera aria-hidden className="input-layer__panel-icon" />
             <span>{t("chat.input.takePhoto")}</span>
+          </button>
+        ) : null}
+        {onTakeScreenshot ? (
+          <button
+            className="input-layer__panel-button"
+            disabled={disabled}
+            onClick={() => {
+              onPanelOpenChange(() => false);
+              onTakeScreenshot();
+            }}
+            tabIndex={panelOpen ? undefined : -1}
+            type="button"
+          >
+            <Crop aria-hidden className="input-layer__panel-icon" />
+            <span>{t("chat.input.screenshot")}</span>
           </button>
         ) : null}
         <button

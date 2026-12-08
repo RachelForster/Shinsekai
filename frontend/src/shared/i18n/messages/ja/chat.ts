@@ -281,6 +281,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.input.attachFile": "ファイル",
   "chat.input.attachImage": "画像",
   "chat.input.takePhoto": "写真を撮る",
+  "chat.input.screenshot": "範囲スクリーンショット",
   "chat.input.attachmentLimit": "1件のメッセージには最大{count}個の添付ファイルを追加できます。",
   "chat.input.attachments": "メッセージの添付ファイル",
   "chat.input.filePickerTitle": "ファイルを添付",

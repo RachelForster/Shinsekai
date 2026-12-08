@@ -274,6 +274,7 @@ export const chatZhCNMessages = {
   "chat.input.attachFile": "文件",
   "chat.input.attachImage": "图片",
   "chat.input.takePhoto": "拍照",
+  "chat.input.screenshot": "矩形截屏",
   "chat.input.attachmentLimit": "每条消息最多可以添加 {count} 个附件。",
   "chat.input.attachments": "消息附件",
   "chat.input.filePickerTitle": "添加文件",

@@ -297,4 +297,22 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "domain.ttsProvider.kaggle-gpt-sovits": "Kaggle GPT-SoVITS (Remote)",
   "domain.ttsProvider.gpt-sovits-api": "GPT-SoVITS API",
   "domain.ttsProvider.browser-speech": "Browser System Speech (No Key)",
+  "screenshot.title": "Region screenshot",
+  "screenshot.capturing": "Choose a screen or window to capture…",
+  "screenshot.previewAlt": "Captured screen frame",
+  "screenshot.regionArea": "Rectangular screenshot selection area",
+  "screenshot.emptyHint": "Drag to select a rectangular region, or click Full screen to capture everything",
+  "screenshot.selectedHint": "Drag to move, pull handles to resize, or double-click / press Enter to confirm",
+  "screenshot.dimensions": "{width} × {height}",
+  "screenshot.fullScreen": "Full screen",
+  "screenshot.clearSelection": "Clear",
+  "screenshot.reselect": "Reselect screen",
+  "screenshot.confirm": "Use screenshot",
+  "screenshot.retry": "Retry",
+  "screenshot.errorUnsupported":
+    "Screen capture is unavailable in this environment (HTTPS or desktop browser support may be required).",
+  "screenshot.errorPermissionDenied":
+    "No screen was selected or screen capture permission was denied. Retry and choose a screen or window.",
+  "screenshot.errorCaptureFailed": "Could not capture the screen frame. Please try again.",
+  "screenshot.errorCropFailed": "Could not crop the screenshot. Please try again.",
 };

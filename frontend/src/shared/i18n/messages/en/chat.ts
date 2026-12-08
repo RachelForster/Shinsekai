@@ -285,6 +285,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.input.attachFile": "File",
   "chat.input.attachImage": "Image",
   "chat.input.takePhoto": "Take photo",
+  "chat.input.screenshot": "Region screenshot",
   "chat.input.attachmentLimit": "You can attach up to {count} items to one message.",
   "chat.input.attachments": "Message attachments",
   "chat.input.filePickerTitle": "Attach files",
