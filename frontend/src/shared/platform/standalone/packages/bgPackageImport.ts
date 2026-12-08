@@ -1,6 +1,6 @@
 import type { Sprite } from "../../slices/characterTypes";
 import type { Background } from "../../slices/workspaceTypes";
-import { guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
+import { deleteVfsPath, guessMimeTypeFromPath, putVfsBlob } from "../storage/vfsBlobRegistry";
 import {
   baseName,
   extractArchiveRelativePath,
@@ -69,10 +69,46 @@ function resolveBgArchiveEntry(
   return { ...found, relPath };
 }
 
-export async function importBgPackage(
+export interface StagedBgMediaAsset {
+  path: string;
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+export interface StagedBgPackageImport {
+  backgrounds: Background[];
+  assets: StagedBgMediaAsset[];
+}
+
+export async function rollbackStagedBgAssets(paths: readonly string[]): Promise<void> {
+  await Promise.allSettled(paths.map((path) => deleteVfsPath(path)));
+}
+
+export async function commitStagedBgAssets(assets: readonly StagedBgMediaAsset[]): Promise<string[]> {
+  const writtenPaths: string[] = [];
+  const seenPaths = new Set<string>();
+  try {
+    for (const asset of assets) {
+      if (!seenPaths.has(asset.path)) {
+        seenPaths.add(asset.path);
+        writtenPaths.push(asset.path);
+      }
+      await putVfsBlob(asset.path, asset.bytes, {
+        mimeType: asset.mimeType,
+        persist: true,
+      });
+    }
+    return writtenPaths;
+  } catch (err) {
+    await rollbackStagedBgAssets(writtenPaths);
+    throw err;
+  }
+}
+
+export async function stageBgPackageImport(
   source: File | Blob | ArrayBuffer | Uint8Array,
   existingBackgrounds: Background[],
-): Promise<Background[]> {
+): Promise<StagedBgPackageImport> {
   const bytes = await toBytes(source);
   const entries = await unzipEntries(bytes);
 
@@ -92,6 +128,7 @@ export async function importBgPackage(
   const existingPrefixes = new Set<string>(existingBackgrounds.map((b) => b.sprite_prefix));
   const usedIds = new Set<string>(existingBackgrounds.map((b) => b.id).filter((id): id is string => Boolean(id)));
   const imported: Background[] = [];
+  const assetsByPath = new Map<string, StagedBgMediaAsset>();
 
   for (const rawItem of rawList) {
     const raw = rawItem as Record<string, unknown>;
@@ -115,9 +152,10 @@ export async function importBgPackage(
         const found = resolveBgArchiveEntry(entries, "sprites", originalPrefix, origPath);
         if (found) {
           vfsSpritePath = `vfs://backgrounds/${newPrefix}/${found.relPath}`;
-          await putVfsBlob(vfsSpritePath, found.bytes, {
+          assetsByPath.set(vfsSpritePath, {
+            path: vfsSpritePath,
+            bytes: found.bytes,
             mimeType: guessMimeTypeFromPath(found.relPath),
-            persist: true,
           });
         }
       }
@@ -140,9 +178,10 @@ export async function importBgPackage(
       const found = resolveBgArchiveEntry(entries, "bgm", originalPrefix, origBgm);
       if (found) {
         const vfsBgmPath = `vfs://bgm/${newPrefix}/${found.relPath}`;
-        await putVfsBlob(vfsBgmPath, found.bytes, {
+        assetsByPath.set(vfsBgmPath, {
+          path: vfsBgmPath,
+          bytes: found.bytes,
           mimeType: guessMimeTypeFromPath(found.relPath, "audio/mpeg"),
-          persist: true,
         });
         nextBgmList.push(vfsBgmPath);
       }
@@ -160,5 +199,17 @@ export async function importBgPackage(
     });
   }
 
-  return imported;
+  return {
+    backgrounds: imported,
+    assets: [...assetsByPath.values()],
+  };
+}
+
+export async function importBgPackage(
+  source: File | Blob | ArrayBuffer | Uint8Array,
+  existingBackgrounds: Background[],
+): Promise<Background[]> {
+  const staged = await stageBgPackageImport(source, existingBackgrounds);
+  await commitStagedBgAssets(staged.assets);
+  return staged.backgrounds;
 }

@@ -5,6 +5,7 @@ import { backgroundsQueryKey, saveBackground } from "../../../entities/backgroun
 import type { Background } from "../../../entities/config/types";
 import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
 import { useI18n } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import { useToast } from "../../../shared/ui";
 import { serializeBackgroundNonIdentity, upsertCatalogBackground } from "../backgroundUtils";
 
@@ -168,7 +169,7 @@ export function useBackgroundAutoSaveController({
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("background.error.saveFallback"),
+        message: formatPlatformError(error, t) || t("background.error.saveFallback"),
         title: t("common.saveFailed"),
       });
     },

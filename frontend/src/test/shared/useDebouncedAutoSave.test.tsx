@@ -270,4 +270,71 @@ describe("useDebouncedAutoSave", () => {
       expect.objectContaining({ resetKey: "item-3" }),
     );
   });
+
+  it("propagates failure from flush({ throwOnError: true }) while keeping default flush() non-throwing", async () => {
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("first failure"))
+      .mockRejectedValueOnce(new Error("second failure"));
+
+    const { rerender, result } = renderHook(
+      ({ currentKey }: { currentKey: string }) =>
+        useDebouncedAutoSave({
+          baselineKey: "base",
+          buildPayload: () => ({ value: currentKey }),
+          currentKey,
+          debounceMs: 600,
+          enabled: true,
+          onSave,
+          resetKey: "item-1",
+        }),
+      { initialProps: { currentKey: "edited-1" } },
+    );
+
+    // Default flush() swallows error safely for navigation/unmount callers
+    await act(async () => {
+      await expect(result.current.flush()).resolves.toBeUndefined();
+    });
+    // Once failed, flush({ throwOnError: true }) surfaces that error until retried/edited
+    await act(async () => {
+      await expect(result.current.flush({ throwOnError: true })).rejects.toThrow("first failure");
+    });
+
+    // Pending save error on explicit flush({ throwOnError: true })
+    rerender({ currentKey: "edited-2" });
+    await act(async () => {
+      await expect(result.current.flush({ throwOnError: true })).rejects.toThrow("second failure");
+    });
+
+    // In-flight save rejection propagated through flush({ throwOnError: true })
+    let rejectInFlight!: (error: Error) => void;
+    onSave.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectInFlight = reject;
+        }),
+    );
+    rerender({ currentKey: "edited-3" });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(result.current.phase).toBe("saving");
+    let flushPromise!: Promise<void>;
+    act(() => {
+      flushPromise = result.current.flush({ throwOnError: true });
+    });
+    await act(async () => {
+      rejectInFlight(new Error("in-flight failure"));
+      await expect(flushPromise).rejects.toThrow("in-flight failure");
+    });
+
+    // Subsequent retry that succeeds clears the sticky flush error
+    onSave.mockResolvedValueOnce({ ok: true });
+    await act(async () => {
+      result.current.retry();
+    });
+    await act(async () => {
+      await expect(result.current.flush({ throwOnError: true })).resolves.toBeUndefined();
+    });
+  });
 });

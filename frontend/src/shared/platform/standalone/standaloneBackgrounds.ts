@@ -1,7 +1,12 @@
 import type { translateRuntimeMessage } from "../../i18n/runtimeLanguage";
 import type { Background, BackgroundsPlatform } from "../slices/workspaceTypes";
 import { exportBgPackage } from "./packages/bgPackageExport";
-import { importBgPackage } from "./packages/bgPackageImport";
+import {
+  commitStagedBgAssets,
+  rollbackStagedBgAssets,
+  stageBgPackageImport,
+  type StagedBgMediaAsset,
+} from "./packages/bgPackageImport";
 import { getVfsBlobAsync, isVfsPath, putVfsBlob } from "./storage/vfsBlobRegistry";
 
 export interface StandaloneBackgroundsDeps {
@@ -47,21 +52,33 @@ export function createStandaloneBackgroundsPlatform(deps: StandaloneBackgroundsD
     async import(items) {
       await ensureInitialized();
       const importedAll: Background[] = [];
+      const stagedAssets: StagedBgMediaAsset[] = [];
       for (const item of items) {
+        let blobSource: Blob;
         if (item instanceof Blob) {
-          const parsed = await importBgPackage(item, [...getBackgrounds(), ...importedAll]);
-          importedAll.push(...parsed);
+          blobSource = item;
         } else if (typeof item === "string" && isVfsPath(item)) {
           const blob = await getVfsBlobAsync(item);
           if (!blob) throw new Error(tr("plat.standalone.bgPackageFileMissing", { path: item }));
-          const parsed = await importBgPackage(blob, [...getBackgrounds(), ...importedAll]);
-          importedAll.push(...parsed);
+          blobSource = blob;
         } else {
           throw new Error(tr("plat.standalone.bgImportSelectorOnly"));
         }
+        const staged = await stageBgPackageImport(blobSource, [...getBackgrounds(), ...importedAll]);
+        importedAll.push(...staged.backgrounds);
+        stagedAssets.push(...staged.assets);
       }
-      getBackgrounds().push(...importedAll);
-      await persistAppConfig();
+      const writtenPaths = await commitStagedBgAssets(stagedAssets);
+      const backgrounds = getBackgrounds();
+      const previousLength = backgrounds.length;
+      backgrounds.push(...importedAll);
+      try {
+        await persistAppConfig();
+      } catch (err) {
+        backgrounds.length = previousLength;
+        await rollbackStagedBgAssets(writtenPaths);
+        throw err;
+      }
       return clone(importedAll);
     },
     async export(name) {

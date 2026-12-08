@@ -215,7 +215,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     spritePrefixDirty,
     spritePrefixError,
   });
-  flushAutoSaveRef.current = autoSave.flush;
+  flushAutoSaveRef.current = () => autoSave.flush({ throwOnError: true });
 
   const saveDraft = useCallback(() => {
     const input = buildBackgroundCreateInput();
@@ -289,7 +289,11 @@ export function useBackgroundPageController(): BackgroundPageContext {
   }, [data]);
 
   const exportDisabled =
-    busyCount > 0 || identitySavingField !== null || identityMutation.isPending || saveMutation.isPending;
+    busyCount > 0 ||
+    identitySavingField !== null ||
+    identityMutation.isPending ||
+    saveMutation.isPending ||
+    autoSave.phase === "error";
 
   const exportCurrentBackground = useCallback(() => {
     if (exportDisabled) {

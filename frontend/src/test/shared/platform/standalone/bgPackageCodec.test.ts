@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlatformRequestError } from "../../../../shared/platform/errors";
+import type { Background, BackgroundsPlatform } from "../../../../shared/platform/slices/workspaceTypes";
 import { createStandalonePlatform } from "../../../../shared/platform/standalone";
+import { createStandaloneBackgroundsPlatform } from "../../../../shared/platform/standalone/standaloneBackgrounds";
 import { exportBgPackage } from "../../../../shared/platform/standalone/packages/bgPackageExport";
 import { importBgPackage } from "../../../../shared/platform/standalone/packages/bgPackageImport";
 import { readBlobBytes, toBytes } from "../../../../shared/platform/standalone/packages/charPackageAssets";
-import { unzipEntries } from "../../../../shared/platform/standalone/packages/zipCodec";
+import { unzipEntries, zipEntries } from "../../../../shared/platform/standalone/packages/zipCodec";
 import { clearAllStandaloneStorage } from "../../../../shared/platform/standalone/storage/indexedDbStore";
 import {
   getVfsBlob,
   getVfsBlobAsync,
+  hydrateVfsBlobs,
+  listVfsPaths,
   putVfsBlob,
   resetVfsRegistryForTests,
 } from "../../../../shared/platform/standalone/storage/vfsBlobRegistry";
@@ -151,5 +155,98 @@ describe("standalone .bg package export/import codec", () => {
     expect(imported).toHaveLength(1);
     expect(imported[0].sprites).toHaveLength(1);
     expect(await readBlobBytes(getVfsBlob(imported[0].sprites[0].path)!)).toEqual(DAY_PNG);
+  });
+
+  it("does not leave orphaned VFS or IndexedDB media when a multi-file standalone import fails on a later archive", async () => {
+    await putVfsBlob("vfs://backgrounds/campus/images/quad.png", DAY_PNG, {
+      mimeType: "image/png",
+      persist: true,
+    });
+    await putVfsBlob("vfs://backgrounds/campus/bgm/theme.mp3", BGM_BYTES, {
+      mimeType: "audio/mpeg",
+      persist: true,
+    });
+    const { blob: validBlob } = await exportBgPackage(
+      {
+        name: "Campus",
+        sprite_prefix: "campus",
+        sprites: [{ path: "vfs://backgrounds/campus/images/quad.png" }],
+        bg_tags: "",
+        bgm_list: ["vfs://backgrounds/campus/bgm/theme.mp3"],
+        bgm_tags: "",
+      },
+      { triggerDownload: false },
+    );
+
+    resetVfsRegistryForTests();
+    await clearAllStandaloneStorage();
+
+    const corruptBytes = await zipEntries({ "not-a-manifest.txt": new TextEncoder().encode("oops") });
+    const corruptBlob = new Blob([new Uint8Array(corruptBytes)], { type: "application/zip" });
+
+    const platform = createStandalonePlatform({ target: "web" });
+    await expect(platform.backgrounds.import([validBlob as File, corruptBlob as File])).rejects.toThrow(
+      "missing background.yaml",
+    );
+
+    const listed = await platform.backgrounds.list();
+    expect(listed.some((bg) => bg.name === "Campus")).toBe(false);
+    expect(listVfsPaths("vfs://backgrounds/campus")).toEqual([]);
+    expect(listVfsPaths("vfs://bgm/campus")).toEqual([]);
+
+    resetVfsRegistryForTests();
+    await hydrateVfsBlobs();
+    expect(listVfsPaths("vfs://backgrounds/campus")).toEqual([]);
+    expect(listVfsPaths("vfs://bgm/campus")).toEqual([]);
+  });
+
+  it("rolls back newly written VFS and IndexedDB blobs if persistAppConfig fails during standalone import", async () => {
+    await putVfsBlob("vfs://backgrounds/campus/images/quad.png", DAY_PNG, {
+      mimeType: "image/png",
+      persist: true,
+    });
+    await putVfsBlob("vfs://backgrounds/campus/bgm/theme.mp3", BGM_BYTES, {
+      mimeType: "audio/mpeg",
+      persist: true,
+    });
+    const { blob: validBlob } = await exportBgPackage(
+      {
+        name: "Campus",
+        sprite_prefix: "campus",
+        sprites: [{ path: "vfs://backgrounds/campus/images/quad.png" }],
+        bg_tags: "",
+        bgm_list: ["vfs://backgrounds/campus/bgm/theme.mp3"],
+        bgm_tags: "",
+      },
+      { triggerDownload: false },
+    );
+
+    resetVfsRegistryForTests();
+    await clearAllStandaloneStorage();
+
+    const backgrounds: Background[] = [];
+    const baseStub = {} as BackgroundsPlatform;
+    const platform = createStandaloneBackgroundsPlatform({
+      baseBackgrounds: baseStub,
+      clone: <T>(value: T): T => structuredClone(value),
+      ensureInitialized: async () => undefined,
+      getBackgrounds: () => backgrounds,
+      persistAppConfig: async () => {
+        throw new Error("quota exceeded");
+      },
+      relocatePathsList: async (paths) => paths,
+      sanitizeVfsFileName: (raw) => raw,
+      tr: (key) => key,
+    });
+
+    await expect(platform.import([validBlob as File])).rejects.toThrow("quota exceeded");
+    expect(backgrounds).toEqual([]);
+    expect(listVfsPaths("vfs://backgrounds")).toEqual([]);
+    expect(listVfsPaths("vfs://bgm")).toEqual([]);
+
+    resetVfsRegistryForTests();
+    await hydrateVfsBlobs();
+    expect(listVfsPaths("vfs://backgrounds")).toEqual([]);
+    expect(listVfsPaths("vfs://bgm")).toEqual([]);
   });
 });

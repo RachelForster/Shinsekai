@@ -227,4 +227,37 @@ describe("BackgroundManagerPage export safety & prefix path updates", () => {
     await waitFor(() => expect(screen.getByTitle("data/bgm/campus/theme.mp3")).toBeInTheDocument());
     expect(screen.queryByTitle("data/bgm/school/theme.mp3")).not.toBeInTheDocument();
   });
+
+  it("aborts export and does not call exportBackground when pending auto-save fails", async () => {
+    mockSaveBackground.mockRejectedValueOnce(new Error("disk write failed"));
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("School"));
+    fireEvent.change(screen.getAllByLabelText("Tag")[0], { target: { value: "unsaved tag" } });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+
+    await waitFor(() => expect(mockSaveBackground).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Export" })).toBeDisabled());
+    expect(mockExportBackground).not.toHaveBeenCalled();
+    expect(await screen.findByText("Export failed")).toBeInTheDocument();
+    expect(screen.getAllByText("disk write failed").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("disables Export when auto-save has failed and re-enables after retry succeeds", async () => {
+    mockSaveBackground.mockRejectedValueOnce(new Error("temporary save failure"));
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("School"));
+    fireEvent.change(screen.getAllByLabelText("Tag")[0], { target: { value: "retry tag" } });
+
+    const retryButton = await screen.findByRole("button", { name: "Retry" }, { timeout: 2500 });
+    expect(screen.getByRole("button", { name: "Export" })).toBeDisabled();
+    expect(mockExportBackground).not.toHaveBeenCalled();
+
+    fireEvent.click(retryButton);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Export" })).not.toBeDisabled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(mockExportBackground).toHaveBeenCalledWith("School"));
+  });
 });
