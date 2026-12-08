@@ -1,8 +1,9 @@
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 
 import { useCharacterCatalogSync } from "../../entities/character/useCharacterCatalogSync";
 import { configQueryKey, getAppConfig } from "../../entities/config/repository";
+import { usePluginLoadSync } from "../../entities/plugin/usePluginLoadSync";
 import { ChatThemeProvider } from "../../features/chat-stage/theme/ChatThemeProvider";
 import { queryClient } from "../../shared/async/queryClient";
 import { AppStateProvider, useAppState } from "../../shared/app-state/AppState";
@@ -19,7 +20,13 @@ function AppI18nProvider({ children }: { children: ReactNode }) {
 }
 
 export function AppRuntimeProviders({ children }: { children: ReactNode }) {
+  const activeQueryClient = useQueryClient();
   useCharacterCatalogSync();
+  usePluginLoadSync({
+    onPluginsReady: () => {
+      void activeQueryClient.invalidateQueries({ exact: true, queryKey: configQueryKey });
+    },
+  });
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
 
   useEffect(() => {

@@ -1,7 +1,15 @@
 import threading
+import time
+from types import SimpleNamespace
 
 from sdk.exception.types import AppError
-from application.runtime.state import BridgeState, plugin_load_snapshot, set_plugin_load_status
+from application.runtime.state import (
+    BridgeState,
+    mark_plugin_load_scheduled,
+    plugin_load_snapshot,
+    set_plugin_load_status,
+    wait_for_plugin_load,
+)
 from application.runtime.tasks import (
     TaskCancelled,
     _append_task_log,
@@ -105,6 +113,68 @@ def test_plugin_load_status_snapshot_tracks_completion():
     assert ready["status"] == "ready"
     assert ready["completedAt"] >= ready["startedAt"]
     assert ready["elapsedSec"] >= 0
+
+
+def test_wait_for_plugin_load_handles_unscheduled_scheduled_and_timeout(monkeypatch):
+    from application.runtime import bridge_bootstrap, bridge_lifecycle
+
+    unscheduled = _state()
+    started_at = time.monotonic()
+    assert wait_for_plugin_load(unscheduled, timeout=5.0) == "idle"
+    assert time.monotonic() - started_at < 0.2
+
+    assert wait_for_plugin_load(SimpleNamespace(plugin_load_status="loading"), timeout=5.0) == "loading"
+
+    set_plugin_load_status(unscheduled, "error", error="boom")
+    assert wait_for_plugin_load(unscheduled, timeout=5.0) == "error"
+
+    scheduled = _state()
+    mark_plugin_load_scheduled(scheduled)
+    entered = threading.Event()
+    orig_wait = scheduled.plugin_load_done.wait
+
+    def tracked_wait(timeout=None):
+        entered.set()
+        return orig_wait(timeout=timeout)
+
+    monkeypatch.setattr(scheduled.plugin_load_done, "wait", tracked_wait)
+    results: list[str] = []
+
+    waiter = threading.Thread(
+        target=lambda: results.append(wait_for_plugin_load(scheduled, timeout=2.0))
+    )
+    waiter.start()
+    assert entered.wait(timeout=2.0)
+    set_plugin_load_status(scheduled, "loading")
+    set_plugin_load_status(scheduled, "ready")
+    waiter.join(timeout=2.0)
+    assert results == ["ready"]
+
+    timed_out = _state()
+    set_plugin_load_status(timed_out, "loading")
+    assert wait_for_plugin_load(timed_out, timeout=0.02) == "loading"
+
+    loader_state = _state()
+    loader_state.config_manager = object()
+    loaded = threading.Event()
+
+    def fake_load_bridge_plugins(_cfg, **_kwargs):
+        time.sleep(0.03)
+        loaded.set()
+
+    monkeypatch.setattr(bridge_bootstrap, "load_bridge_plugins", fake_load_bridge_plugins)
+    thread = bridge_lifecycle.start_bridge_plugin_loader(
+        loader_state,
+        logger=SimpleNamespace(exception=lambda *_a, **_kw: None, info=lambda *_a, **_kw: None),
+        get_hf_token=lambda: "",
+        get_configured_models=lambda: {},
+        on_user_input=lambda _event: None,
+        on_perception=lambda _payload: None,
+        on_ui_event=lambda _event: None,
+    )
+    assert wait_for_plugin_load(loader_state, timeout=2.0) == "ready"
+    assert loaded.is_set()
+    thread.join(timeout=2.0)
 
 
 def test_task_logs_are_trimmed_and_ignore_blank_lines():
