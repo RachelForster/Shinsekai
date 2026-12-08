@@ -1,19 +1,18 @@
 import {
   CLOUD_T2I_LLM_PROVIDER_MAP,
-  CLOUD_T2I_PROVIDERS,
   t2iProviderOptions,
   withCurrentOption,
 } from "../../entities/config/providerOptions";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
-import { getT2iProviderSpec } from "../../shared/config/providerSpecs";
+import { T2I_DEFAULTS, getT2iProviderSpec, isCloudT2iSlug } from "../../shared/config/providerSpecs";
 import { resolveFormOptionLabel } from "../../shared/form-schema";
 import { formatT2iProviderLabel, translateRuntimeMessage, type TranslateFn } from "../../shared/i18n";
 
-export const DEFAULT_T2I_PROVIDER = "comfyui";
-export const DEFAULT_CLOUD_T2I_PROVIDER = "openai";
-export const DEFAULT_T2I_API_URL = "http://127.0.0.1:8188";
-export const DEFAULT_T2I_PROMPT_NODE_ID = "6";
-export const DEFAULT_T2I_OUTPUT_NODE_ID = "9";
+export const DEFAULT_T2I_PROVIDER = T2I_DEFAULTS.defaultProvider;
+export const DEFAULT_CLOUD_T2I_PROVIDER = T2I_DEFAULTS.defaultCloudProvider;
+export const DEFAULT_T2I_API_URL = T2I_DEFAULTS.defaultApiUrl;
+export const DEFAULT_T2I_PROMPT_NODE_ID = T2I_DEFAULTS.defaultPromptNodeId;
+export const DEFAULT_T2I_OUTPUT_NODE_ID = T2I_DEFAULTS.defaultOutputNodeId;
 
 const PRIMARY_CLOUD_T2I_KEYS = new Set([
   "api_key",
@@ -31,11 +30,7 @@ const defaultT2iTranslator: TranslateFn = (key, values) => translateRuntimeMessa
 export type T2iSetupMode = "cloud" | "custom" | "local" | "skip";
 
 export function isCloudT2iProvider(provider: string): boolean {
-  return (CLOUD_T2I_PROVIDERS as readonly string[]).includes(
-    String(provider || "")
-      .trim()
-      .toLowerCase(),
-  );
+  return isCloudT2iSlug(provider);
 }
 
 export function t2iInheritedLlmProvider(provider: string): string {

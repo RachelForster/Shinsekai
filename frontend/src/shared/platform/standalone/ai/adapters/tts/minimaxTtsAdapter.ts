@@ -1,11 +1,14 @@
+import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import { standaloneHttpJson, type StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
 import { resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
 
-const DEFAULT_BASE_URL = "https://api.minimaxi.com/v1";
-const DEFAULT_MODEL = "speech-02-hd";
+const SPEC = getTtsProviderSpec("minimax-tts");
+const DEFAULT_BASE_URL = SPEC?.defaultCloudBaseUrl || "https://api.minimaxi.com/v1";
+const DEFAULT_MODEL = SPEC?.defaultModel || "speech-02-hd";
 const DEFAULT_VOICE = "female-shaonv";
+const LLM_KEY_ALIASES = SPEC?.llmKeyAliases ?? [];
 
 interface MinimaxTtsResponse {
   data?: {
@@ -105,7 +108,7 @@ export const minimaxTtsAdapter: StandaloneTtsAdapter = {
     extra: Record<string, unknown>,
     _http: StandaloneHttpClient,
   ): Promise<Blob | null> {
-    const apiKey = resolveCloudTtsApiKey(input, extra, ["MiniMax"]);
+    const apiKey = resolveCloudTtsApiKey(input, extra, LLM_KEY_ALIASES);
     const text = input.text.trim();
     if (!apiKey || !text) return null;
 

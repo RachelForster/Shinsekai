@@ -28,6 +28,7 @@ class RpPerceptionContext(TemplateContext):
     delta_mode: Literal["none", "stale", "fresh"] = "none"
     fresh_preview: str = ""
     player_busy: bool = False
+    video_call_active: bool = False
 
     def has_observations(self) -> bool:
         return bool(
@@ -59,8 +60,13 @@ class _RpPerceptionBodySection(Section[RpPerceptionContext]):
                 text=f"{PERCEPTION_CONTEXT_SENTINEL}{game_suffix}",
             )
         )
+        intro_key = (
+            "perception.rp_intro_video_call"
+            if context.video_call_active
+            else "perception.rp_intro"
+        )
         children.append(
-            I18nSection("intro", priority=20, key="perception.rp_intro")
+            I18nSection("intro", priority=20, key=intro_key)
         )
 
         ep_lines: list[str] = []
@@ -225,6 +231,14 @@ def render_proactive_turn_instruction(*, locale: str | None = None) -> str:
     )
 
 
+def render_video_call_proactive_turn_instruction(*, locale: str | None = None) -> str:
+    resolved = normalize_lang(locale) if locale else "zh_CN"
+    return PROMPT_CATALOG.translate(
+        "perception.proactive_trigger_prompt_video_call_suffix",
+        locale=resolved,
+    )
+
+
 def render_proactive_collapsed_history(*, locale: str | None = None) -> str:
     resolved = normalize_lang(locale) if locale else "zh_CN"
     return PROMPT_CATALOG.translate(
@@ -250,4 +264,5 @@ __all__ = [
     "render_perception_turn_reply_suffix",
     "render_proactive_collapsed_history",
     "render_proactive_turn_instruction",
+    "render_video_call_proactive_turn_instruction",
 ]

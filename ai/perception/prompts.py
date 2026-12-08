@@ -58,6 +58,9 @@ def build_perception_messages(
     locale: str | None = None,
 ) -> list[dict[str, Any]]:
     """Construct OpenAI-compatible multimodal chat messages for `Qwen3-VL-2B-Instruct`."""
+    video_call = (
+        snapshot.frame is not None and snapshot.frame.source == "video_call"
+    )
     shared_screen = (
         snapshot.frame is not None and snapshot.frame.source == "screen_share"
     )
@@ -68,6 +71,7 @@ def build_perception_messages(
         locale=locale or "zh_CN",  # type: ignore[arg-type]
         shared_screen=shared_screen,
         watching_screen=watching_screen,
+        video_call=video_call,
         has_frame=snapshot.frame is not None,
         previous_digest=previous_digest,
         character_name=character_name,
@@ -84,8 +88,8 @@ def build_perception_messages(
         previous_screen_text=previous_screen_text,
         screen_text_changed=screen_text_changed,
         limited_ocr=limited_ocr,
-        compact_states_json=format_compact_states_json(snapshot.states),
-        compact_events_json=format_compact_events_json(snapshot.events),
+        compact_states_json="" if video_call else format_compact_states_json(snapshot.states),
+        compact_events_json="" if video_call else format_compact_events_json(snapshot.events),
     )
     system_text, user_text = render_perception_decision_prompts(context)
 

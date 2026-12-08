@@ -75,8 +75,11 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
       onOpenPluginPage={pluginOverlay.openPluginPage}
       onOpenScreenSettings={() => screenShare.setScreenSettingsOpen(true)}
       onToggleScreenShare={
-        stage.remoteMobileAccess || stage.standalone ? undefined : screenShare.handleToggleScreenShare
+        stage.remoteMobileAccess || stage.standalone || stage.mobileTarget
+          ? undefined
+          : screenShare.handleToggleScreenShare
       }
+      onToggleVideoCall={stage.standaloneRuntime ? undefined : screenShare.handleToggleVideoCall}
       onTurnOptionsChange={composer.updateTurnOptions}
       outfitCatalog={state.outfitCatalog}
       outfits={state.outfits}
@@ -87,6 +90,8 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
       showAsrControl={!viewModel.layers.input && !stage.standalone}
       turnOptions={state.turnOptions}
       turnState={state.turnState}
+      videoCallActive={screenShare.videoCall.active}
+      videoCallStarting={screenShare.videoCall.starting}
     />
   );
 
@@ -229,7 +234,12 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
           onResolveToolConfirmation={composer.resolveToolConfirmation}
           onSelectOption={composer.submitOption}
           onSubmit={composer.submit}
-          onToggleScreenShare={stage.remoteMobileAccess ? undefined : screenShare.handleToggleScreenShare}
+          onToggleScreenShare={
+            stage.remoteMobileAccess || stage.standalone || stage.mobileTarget
+              ? undefined
+              : screenShare.handleToggleScreenShare
+          }
+          onToggleVideoCall={stage.standaloneRuntime ? undefined : screenShare.handleToggleVideoCall}
           options={viewModel.options}
           optionsVisible={viewModel.layers.options}
           playerPortrait={playerPortraitForDialog(
@@ -251,6 +261,8 @@ export function ChatStageDialogArea({ controller }: ChatStageDialogAreaProps) {
           toolConfirmation={viewModel.toolConfirmation}
           typing={dialogPlayback.typingDialog}
           userDisplayName={viewModel.userDisplayName}
+          videoCallActive={screenShare.videoCall.active}
+          videoCallStarting={screenShare.videoCall.starting}
         />
       ) : null}
     </>

@@ -9,6 +9,7 @@ from typing import Any
 from application.perception.server_launcher import (
     get_perception_server_manager,
     inspect_perception_setup,
+    is_local_perception_server_supported,
     probe_perception,
     resolve_perception_config,
 )
@@ -122,6 +123,7 @@ def _perception_status(request: ApiRequest) -> JsonResponse:
             },
             "ingestUrl": ingest_url,
             "localServer": local_server,
+            "localServerSupported": is_local_perception_server_supported(),
             "runtime": runtime_perception,
             "setup": setup,
             **({"health": health} if health is not None else {}),

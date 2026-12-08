@@ -9,12 +9,23 @@ from pathlib import Path
 from typing import Any
 
 from config.specs import (
+    ASR_COMPUTE_TYPES,
+    ASR_PROVIDER_ALIASES,
+    ASR_PROVIDER_SPECS,
+    ASR_WHISPER_MODEL_PRESETS,
     BUILTIN_TTS_SERVER_URLS,
+    DEFAULT_ASR_PROVIDER,
+    DEFAULT_CLOUD_T2I_PROVIDER,
+    DEFAULT_T2I_API_URL,
+    DEFAULT_T2I_OUTPUT_NODE_ID,
+    DEFAULT_T2I_PROMPT_NODE_ID,
+    DEFAULT_T2I_PROVIDER,
     LLM_PROVIDER_SPECS,
     T2I_PROVIDER_SPECS,
     TTS_NONE_ALIASES,
     TTS_PROVIDER_ALIASES,
     TTS_PROVIDER_SPECS,
+    VISION_NON_REMOTE_PROVIDERS,
     VISION_PROVIDER_SPECS,
 )
 
@@ -36,9 +47,14 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
                 "id": spec.id,
                 "defaultBaseUrl": spec.default_base_url,
                 "defaultModels": list(spec.default_models),
+                "placeholderModel": spec.effective_placeholder_model,
                 "requiresApiKey": spec.requires_api_key,
+                "browserCors": spec.browser_cors,
+                "dropRepetitionPenalty": spec.drop_repetition_penalty,
+                "dropFrequencyPresenceOnReasoning": spec.drop_frequency_presence_on_reasoning,
                 "label": spec.label,
                 "labelKey": spec.label_key,
+                "standaloneLabelKey": spec.standalone_label_key,
             }
             for spec in LLM_PROVIDER_SPECS
         ],
@@ -51,10 +67,12 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
             }
             for spec in VISION_PROVIDER_SPECS
         ],
+        "visionNonRemoteProviders": list(VISION_NON_REMOTE_PROVIDERS),
         "t2i": [
             {
                 "id": spec.id,
                 "kind": spec.kind,
+                "isCloud": spec.is_cloud,
                 "catalogLabel": spec.catalog_label,
                 "label": spec.label,
                 "labelKey": spec.label_key,
@@ -66,6 +84,13 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
             }
             for spec in T2I_PROVIDER_SPECS
         ],
+        "t2iDefaults": {
+            "defaultProvider": DEFAULT_T2I_PROVIDER,
+            "defaultCloudProvider": DEFAULT_CLOUD_T2I_PROVIDER,
+            "defaultApiUrl": DEFAULT_T2I_API_URL,
+            "defaultPromptNodeId": DEFAULT_T2I_PROMPT_NODE_ID,
+            "defaultOutputNodeId": DEFAULT_T2I_OUTPUT_NODE_ID,
+        },
         "tts": [
             {
                 "id": spec.id,
@@ -95,6 +120,20 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
         "ttsNoneAliases": list(TTS_NONE_ALIASES),
         "ttsAliases": dict(sorted(TTS_PROVIDER_ALIASES.items())),
         "ttsBuiltinServerUrls": sorted(BUILTIN_TTS_SERVER_URLS),
+        "asr": [
+            {
+                "id": spec.id,
+                "label": spec.label,
+                "aliases": list(spec.aliases),
+                "supportsWhisperModel": spec.supports_whisper_model,
+                "defaultModelPath": spec.default_model_path,
+            }
+            for spec in ASR_PROVIDER_SPECS
+        ],
+        "asrDefaultProvider": DEFAULT_ASR_PROVIDER,
+        "asrAliases": dict(sorted(ASR_PROVIDER_ALIASES.items())),
+        "asrWhisperModelPresets": list(ASR_WHISPER_MODEL_PRESETS),
+        "asrComputeTypes": list(ASR_COMPUTE_TYPES),
     }
 
 
