@@ -7,6 +7,7 @@ from typing import Any
 from application.runtime.provider_bindings import configure_builtin_runtime_adapters
 from config.llm_defaults import llm_provider_requires_api_key
 from config.t2i_defaults import is_cloud_t2i_provider
+from config.specs.tts import get_tts_provider_spec, normalize_tts_provider_slug
 from config.tts_cloud_defaults import cloud_tts_requires_api_key, is_cloud_tts_provider
 
 
@@ -94,26 +95,43 @@ def _probe_tts_capabilities(config: Any, api_config: Any, system_config: Any) ->
     )
     available = (not needs_key) or bool(str(factory_kwargs.get("api_key") or "").strip())
 
+    provider_slug = normalize_tts_provider_slug(provider, default_if_empty="")
+    provider_spec = get_tts_provider_spec(provider)
     requires_ref_audio = not is_cloud
     supports_voice_instruction = False
     try:
         from ai.tts.registry import get_tts_adapter_registry
 
-        reg = get_tts_adapter_registry().get_registration(provider)
+        tts_registry = get_tts_adapter_registry()
+        reg = (
+            (tts_registry.get_registration(provider_slug) if provider_slug else None)
+            or tts_registry.get_registration(provider)
+        )
         if reg is not None:
             cls = reg.resolve_class()
             raw_req = getattr(cls, "requires_ref_audio", None)
             if isinstance(raw_req, bool):
                 requires_ref_audio = raw_req
-            elif isinstance(raw_req, property) and provider.strip().lower() == "qwen3-tts":
+            elif isinstance(raw_req, property) and provider_slug == "qwen3-tts-gguf":
                 requires_ref_audio = not bool(
                     str(factory_kwargs.get("override_voice") or factory_kwargs.get("voice") or "").strip()
                 )
             raw_inst = getattr(cls, "supports_voice_instruction", None)
             if isinstance(raw_inst, bool):
                 supports_voice_instruction = raw_inst
-            elif isinstance(raw_inst, property) and provider.strip().lower() == "qwen3-tts":
-                supports_voice_instruction = bool(factory_kwargs.get("enable_voice_instruction", False))
+            elif isinstance(raw_inst, property):
+                if provider_slug == "qwen3-tts-gguf":
+                    supports_voice_instruction = bool(
+                        factory_kwargs.get("enable_voice_instruction", False)
+                    )
+                elif provider_slug == "openai-tts":
+                    model_name = str(
+                        factory_kwargs.get("model")
+                        or (provider_spec.default_model if provider_spec else "")
+                    ).strip().lower()
+                    supports_voice_instruction = bool(
+                        factory_kwargs.get("enable_voice_instruction", False)
+                    ) and ("tts-1" not in model_name)
     except Exception:
         pass
 

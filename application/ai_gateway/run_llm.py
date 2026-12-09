@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
 from typing import Any
@@ -151,7 +151,7 @@ def _extract_reasoning_fallback(response: Any) -> str:
 
 
 def _is_stream_iterable(value: Any) -> bool:
-    return isinstance(value, Iterable) and not isinstance(value, (str, bytes, Mapping, Sequence))
+    return isinstance(value, Iterator)
 
 
 def _extract_complete_response(adapter: Any, response: Any) -> tuple[str, str]:

@@ -84,7 +84,7 @@ def describe_gateway_vision(
     requested_provider = str(provider or "").strip().lower()
     configured_vision = str(getattr(api_config, "vision_provider", "auto") or "auto").strip().lower()
 
-    if not requested_provider and configured_vision == "auto":
+    if requested_provider in ("", "auto") and configured_vision == "auto":
         getter = getattr(config, "get_llm_api_config", None)
         llm_provider, llm_model, base_url, api_key = getter() if callable(getter) else ("", "", "", "")
         if llm_provider:

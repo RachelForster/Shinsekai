@@ -50,6 +50,18 @@ _LLM_PASSTHROUGH_PARAMS = (
 )
 
 
+def _max_base64_json_body_bytes(raw_binary_limit: int, *, overhead_bytes: int = 256 * 1024) -> int:
+    """Compute a pre-decode JSON body byte limit accounting for base64 expansion and envelope fields."""
+    return ((raw_binary_limit + 2) // 3) * 4 + overhead_bytes
+
+
+_MAX_LLM_BODY_BYTES = 32 * 1024 * 1024
+_MAX_TTS_BODY_BYTES = 1 * 1024 * 1024
+_MAX_VISION_BODY_BYTES = _max_base64_json_body_bytes(MAX_VISION_IMAGE_BYTES)
+_MAX_ASR_BODY_BYTES = _max_base64_json_body_bytes(MAX_ASR_AUDIO_BYTES)
+_MAX_T2I_BODY_BYTES = _max_base64_json_body_bytes(MAX_T2I_REFERENCE_BYTES)
+
+
 def _ai_capabilities(request: ApiRequest) -> JsonResponse:
     config = getattr(request.state, "config_manager", None)
     return JsonResponse(inspect_ai_capabilities(config))
@@ -315,6 +327,7 @@ AI_ROUTES = (
         handler=_ai_llm_chat_completions,
         body_kind=BodyKind.JSON,
         name="ai.llm.chat_completions",
+        max_body_bytes=_MAX_LLM_BODY_BYTES,
     ),
     Route(
         methods=frozenset({"POST"}),
@@ -322,6 +335,7 @@ AI_ROUTES = (
         handler=_ai_tts_synthesize,
         body_kind=BodyKind.JSON,
         name="ai.tts.synthesize",
+        max_body_bytes=_MAX_TTS_BODY_BYTES,
     ),
     Route(
         methods=frozenset({"POST"}),
@@ -329,6 +343,7 @@ AI_ROUTES = (
         handler=_ai_vision_describe,
         body_kind=BodyKind.JSON,
         name="ai.vision.describe",
+        max_body_bytes=_MAX_VISION_BODY_BYTES,
     ),
     Route(
         methods=frozenset({"POST"}),
@@ -336,6 +351,7 @@ AI_ROUTES = (
         handler=_ai_asr_transcribe,
         body_kind=BodyKind.JSON,
         name="ai.asr.transcribe",
+        max_body_bytes=_MAX_ASR_BODY_BYTES,
     ),
     Route(
         methods=frozenset({"POST"}),
@@ -343,6 +359,7 @@ AI_ROUTES = (
         handler=_ai_t2i_generate,
         body_kind=BodyKind.JSON,
         name="ai.t2i.generate",
+        max_body_bytes=_MAX_T2I_BODY_BYTES,
     ),
 )
 

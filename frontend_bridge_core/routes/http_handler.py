@@ -238,8 +238,16 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
             raise
         self._send_json(_get_task(self.state, task_id), HTTPStatus.ACCEPTED)
 
-    def _read_json(self) -> dict[str, Any]:
+    def _read_json(self, *, max_body_bytes: int | None = None) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length") or "0")
+        if max_body_bytes is not None and length > max_body_bytes:
+            self.close_connection = True
+            raise AppError(
+                "http.payload_too_large",
+                params={"maxBytes": max_body_bytes},
+                fallback_message=f"Request body exceeds maximum allowed size ({max_body_bytes} bytes).",
+                http_status=413,
+            )
         if length <= 0:
             return {}
         raw = self.rfile.read(length).decode("utf-8")
@@ -261,7 +269,10 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
         uploads: UploadedFiles | None = None
         try:
             if matched.route.body_kind is BodyKind.JSON:
-                body = self._read_json()
+                if matched.route.max_body_bytes is not None:
+                    body = self._read_json(max_body_bytes=matched.route.max_body_bytes)
+                else:
+                    body = self._read_json()
             else:
                 body = {}
             if matched.route.body_kind is BodyKind.MULTIPART:

@@ -359,7 +359,7 @@ async for chunk in resp:
 | `steps` | `integer` | 否 | 后端默认 | 采样步数（`1 ~ 150`） |
 | `seed` | `integer` | 否 | 随机 | 随机种子 |
 | `referenceImageBase64` / `referenceImageDataUrl` | `string` | 否 | `null` | 可选参考图 Base64 / Data URI（上限 **16 MiB**，不支持远程 URL） |
-| `extraParams` / `extra_params` | `object` | 否 | `{}` | 透传给适配器的扩展参数（如 `size`、`image_size`、`aspect_ratio`、`num_inference_steps`、`quality`） |
+| `extraParams` / `extra_params` | `object` | 否 | `{}` | 透传给适配器的非路径标量扩展参数白名单（仅限 `size`、`image_size`、`aspect_ratio`、`area`、`quality`、`background`、`model`、`num_inference_steps`、`sampler_name`、`cfg_scale`、`denoising_strength`、`reference_background_color`；本地文件路径参数会被忽略） |
 | `responseFormat` / `response_format` | `string` | 否 | `"bytes"` | `"bytes"`（二进制图片 + `X-Ai-Provider` 头）\| `"base64"`（JSON） |
 
 #### 响应

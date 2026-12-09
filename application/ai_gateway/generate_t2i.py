@@ -56,6 +56,35 @@ def _validate_int_range(value: int | None, *, field: str, minimum: int, maximum:
     return value
 
 
+_ALLOWED_EXTRA_T2I_PARAMS: frozenset[str] = frozenset(
+    {
+        "aspect_ratio",
+        "area",
+        "background",
+        "cfg_scale",
+        "denoising_strength",
+        "image_size",
+        "model",
+        "num_inference_steps",
+        "quality",
+        "reference_background_color",
+        "sampler_name",
+        "size",
+    }
+)
+
+
+def _sanitize_extra_t2i_params(extra_params: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Allow only scalar non-path generation options from caller extraParams."""
+    if not isinstance(extra_params, Mapping):
+        return {}
+    return {
+        key: value
+        for key, value in extra_params.items()
+        if key in _ALLOWED_EXTRA_T2I_PARAMS and isinstance(value, (str, int, float, bool))
+    }
+
+
 def _filter_generate_kwargs(adapter: Any, raw_kwargs: dict[str, Any]) -> dict[str, Any]:
     if not raw_kwargs:
         return {}
@@ -174,7 +203,7 @@ def generate_gateway_t2i(
     with tempfile.TemporaryDirectory(prefix="shinsekai_t2i_") as tmpdir:
         tmp_root = Path(tmpdir)
         out_path = tmp_root / "generated.png"
-        call_kwargs: dict[str, Any] = dict(extra_params or {})
+        call_kwargs: dict[str, Any] = _sanitize_extra_t2i_params(extra_params)
         if str(negative_prompt or "").strip():
             call_kwargs["negative_prompt"] = str(negative_prompt).strip()
         if valid_width is not None:

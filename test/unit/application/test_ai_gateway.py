@@ -132,10 +132,20 @@ class _FakeLLMAdapter(LLMAdapter):
             adapter_ref = self
 
             class _StreamIter:
+                def __init__(self):
+                    self._items = iter(
+                        (
+                            ResponseDelta(reasoning="think "),
+                            ResponseDelta(content="Hello "),
+                            ResponseDelta(content="world"),
+                        )
+                    )
+
                 def __iter__(self):
-                    yield ResponseDelta(reasoning="think ")
-                    yield ResponseDelta(content="Hello ")
-                    yield ResponseDelta(content="world")
+                    return self
+
+                def __next__(self):
+                    return next(self._items)
 
                 def close(self):
                     adapter_ref.closed = True

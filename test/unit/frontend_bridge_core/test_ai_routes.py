@@ -6,6 +6,7 @@ import base64
 from http import HTTPStatus
 from http.server import ThreadingHTTPServer
 import json
+import socket
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -22,7 +23,9 @@ from application.ai_gateway import (
 )
 from application.runtime.state import BridgeState
 from frontend_bridge_core.plugin_auth import issue_plugin_token
+from frontend_bridge_core.routes.ai_routes import AI_ROUTES
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
+from frontend_bridge_core.routes.router import BodyKind
 
 
 def _http_call(
@@ -266,3 +269,37 @@ def test_ai_gateway_auth_cors_and_all_endpoints(live_bridge) -> None:
             body={"prompt": "sky", "referenceImageBase64": "not-valid-base64!!!"},
         )
     assert bad_b64.value.code == HTTPStatus.BAD_REQUEST
+
+
+def test_ai_routes_reject_oversized_content_length_before_reading_body(live_bridge) -> None:
+    json_routes = [route for route in AI_ROUTES if route.body_kind is BodyKind.JSON]
+    assert json_routes
+    for route in json_routes:
+        assert route.max_body_bytes is not None and route.max_body_bytes > 0
+
+    host_port = live_bridge["base"].split("://", 1)[1]
+    host, port_str = host_port.split(":")
+    raw_request = (
+        "POST /api/ai/tts/synthesize HTTP/1.1\r\n"
+        f"Host: {host_port}\r\n"
+        f"Authorization: Bearer {live_bridge['plugin']}\r\n"
+        "Content-Type: application/json\r\n"
+        "Content-Length: 2097152\r\n"
+        "\r\n"
+    ).encode("ascii")
+
+    with socket.create_connection((host, int(port_str)), timeout=3) as sock:
+        sock.settimeout(3)
+        sock.sendall(raw_request)
+        chunks: list[bytes] = []
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+
+    raw_response = b"".join(chunks).decode("utf-8", errors="replace")
+    status_line, _, body_text = raw_response.partition("\r\n\r\n")
+    assert "413" in status_line.splitlines()[0]
+    payload = json.loads(body_text)
+    assert payload["errorCode"] == "http.payload_too_large"

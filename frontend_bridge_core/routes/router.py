@@ -114,6 +114,7 @@ class Route:
     handler: RouteHandler
     body_kind: BodyKind = BodyKind.JSON
     name: str = ""
+    max_body_bytes: int | None = None
     _compiled_pattern: re.Pattern[str] = field(init=False, repr=False, compare=False)
     _shape: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _specificity: int = field(init=False, repr=False, compare=False)
