@@ -227,3 +227,21 @@ export async function captureVideoFrameToFile(
   const blob = await encodeCanvasJpegBlob(canvas, quality);
   return new File([blob], filename, { type: "image/jpeg" });
 }
+
+export function createCameraPreviewUrl(file: File): string {
+  if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+    return URL.createObjectURL(file);
+  }
+  return "";
+}
+
+export function revokeCameraPreviewUrl(url?: string | null) {
+  if (!url || typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") {
+    return;
+  }
+  try {
+    URL.revokeObjectURL(url);
+  } catch {
+    // ignore URL cleanup error
+  }
+}

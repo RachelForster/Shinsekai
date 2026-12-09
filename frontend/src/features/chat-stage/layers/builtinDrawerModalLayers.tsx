@@ -262,6 +262,15 @@ export function buildBuiltinDrawerModalLayers(
           }
           onClose={modals.closeCameraCapture}
           onConfirm={modals.handleCapturedPhoto}
+          onEnableExternalCamera={
+            screenShare.videoCall.active
+              ? () => {
+                  if (!screenShare.videoCall.cameraEnabled) {
+                    screenShare.videoCall.toggleCamera();
+                  }
+                }
+              : undefined
+          }
           onFlipExternalCamera={
             screenShare.videoCall.active ? () => void screenShare.videoCall.flipCamera() : undefined
           }
@@ -282,6 +291,7 @@ export function buildBuiltinDrawerModalLayers(
       render: () => (
         <ChatScreenshotDialog
           externalStream={screenShare.screenSharing ? screenShare.screenShareStream : null}
+          initialCapture={modals.initialScreenshotCapture}
           onClose={modals.closeScreenshotCapture}
           onConfirm={modals.handleCapturedScreenshot}
           open={modals.screenshotCaptureOpen}

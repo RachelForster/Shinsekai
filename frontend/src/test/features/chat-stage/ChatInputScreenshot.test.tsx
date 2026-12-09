@@ -299,9 +299,10 @@ describe("ChatStage input rectangular screenshot capture", () => {
 
   it("exposes Region screenshot in default input layout (2x2 stack) and stages full frame selection", async () => {
     const display = makeDisplayStream();
+    const getDisplayMedia = vi.fn().mockResolvedValue(display.stream);
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
-      value: { getDisplayMedia: vi.fn().mockResolvedValue(display.stream) },
+      value: { getDisplayMedia },
     });
     mocks.uploadChatAttachments.mockResolvedValueOnce({
       attachments: [{ kind: "image", name: "default-snip.png", path: "D:/staged/default-snip.png" }],
@@ -314,6 +315,7 @@ describe("ChatStage input rectangular screenshot capture", () => {
     expect(stack).toHaveAttribute("data-action-count", "4");
 
     fireEvent.click(screen.getByRole("button", { name: "Region screenshot" }));
+    expect(getDisplayMedia).toHaveBeenCalledTimes(1);
     await screen.findByRole("group", { name: "Rectangular screenshot selection area" });
 
     fireEvent.click(screen.getByRole("button", { name: "Full screen" }));

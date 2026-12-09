@@ -4,8 +4,10 @@ import type { MessageKey } from "../../../shared/i18n";
 import {
   acquireCameraStream,
   captureVideoFrameToFile,
+  createCameraPreviewUrl,
   mapCameraErrorToMessageKey,
   resolveTrackFacingMode,
+  revokeCameraPreviewUrl,
   stopMediaStream,
   type CameraFacingMode,
 } from "./cameraMedia";
@@ -24,30 +26,13 @@ export interface UseCameraPhotoCaptureOptions {
   externalStream?: MediaStream | null;
   externalSwitchingCamera?: boolean;
   initialFacingMode: CameraFacingMode;
+  onEnableExternalCamera?: () => void | Promise<void>;
   onFlipExternalCamera?: () => void | Promise<void>;
   open: boolean;
 }
 
 const CAPTURE_IDEAL_WIDTH = 1280;
 const CAPTURE_IDEAL_HEIGHT = 720;
-
-function createPreviewUrl(file: File): string {
-  if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-    return URL.createObjectURL(file);
-  }
-  return "";
-}
-
-function revokePreviewUrl(url?: string | null) {
-  if (!url || typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") {
-    return;
-  }
-  try {
-    URL.revokeObjectURL(url);
-  } catch {
-    // ignore URL cleanup error
-  }
-}
 
 export function useCameraPhotoCapture({
   externalActive,
@@ -56,6 +41,7 @@ export function useCameraPhotoCapture({
   externalStream = null,
   externalSwitchingCamera = false,
   initialFacingMode,
+  onEnableExternalCamera,
   onFlipExternalCamera,
   open,
 }: UseCameraPhotoCaptureOptions) {
@@ -155,7 +141,7 @@ export function useCameraPhotoCapture({
 
   const clearCapturedPhoto = useCallback(() => {
     if (capturedPhotoRef.current) {
-      revokePreviewUrl(capturedPhotoRef.current.previewUrl);
+      revokeCameraPreviewUrl(capturedPhotoRef.current.previewUrl);
       capturedPhotoRef.current = null;
     }
     setCapturedPhoto(null);
@@ -413,8 +399,8 @@ export function useCameraPhotoCapture({
       if (requestGenRef.current !== generation || !mountedRef.current || !openRef.current) {
         return;
       }
-      const previewUrl = createPreviewUrl(file);
-      revokePreviewUrl(capturedPhotoRef.current?.previewUrl);
+      const previewUrl = createCameraPreviewUrl(file);
+      revokeCameraPreviewUrl(capturedPhotoRef.current?.previewUrl);
       const nextPhoto = { file, previewUrl };
       capturedPhotoRef.current = nextPhoto;
       setCapturedPhoto(nextPhoto);
@@ -460,6 +446,22 @@ export function useCameraPhotoCapture({
     setCaptureErrorKey(null);
     if (usingExternalRef.current) {
       if (!externalCameraEnabledRef.current) {
+        if (onEnableExternalCamera) {
+          setErrorKey(null);
+          setPhase("starting");
+          void Promise.resolve(onEnableExternalCamera()).catch(() => {
+            if (
+              mountedRef.current &&
+              openRef.current &&
+              usingExternalRef.current &&
+              !externalCameraEnabledRef.current
+            ) {
+              setErrorKey("chat.videoCall.cameraOffHint");
+              setPhase("error");
+            }
+          });
+          return;
+        }
         setErrorKey("chat.videoCall.cameraOffHint");
         setPhase("error");
         return;
@@ -470,10 +472,13 @@ export function useCameraPhotoCapture({
       return;
     }
     void startOwnedStream(facingModeRef.current);
-  }, [attachStreamToVideo, startOwnedStream]);
+  }, [attachStreamToVideo, onEnableExternalCamera, startOwnedStream]);
+
+  const canRetry = !(usingExternalCamera && !externalCameraEnabled) || Boolean(onEnableExternalCamera);
 
   return {
     bindVideoRef,
+    canRetry,
     capturedPhoto,
     captureErrorKey,
     capturing,

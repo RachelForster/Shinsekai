@@ -1,11 +1,39 @@
 import { getDesktopCurrentMonitorBounds } from "../desktop/screenshotOverlayApi";
 import { PlatformRequestError } from "../platform/errors";
 import { getPlatform } from "../platform/platform";
+import { isRemotePcActive } from "../platform/runtimeTarget";
 import type { ScreenCaptureRequest } from "../platform/types";
 import { captureFrameFromBlob, type AcquireDisplayScreenFrameOptions, type CapturedScreenFrame } from "./screenCapture";
 
 const FALLBACK_ERROR_CODES = new Set(["screen_capture_unavailable", "screen_capture_local_only"]);
 const FALLBACK_HTTP_STATUSES = new Set([403, 404, 501]);
+
+function isLocalDesktopHost(): boolean {
+  if (typeof window === "undefined") {
+    return true;
+  }
+  const hostname = window.location.hostname.toLowerCase();
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname.startsWith("127.") ||
+    hostname === "::1" ||
+    hostname === "[::1]" ||
+    hostname === "tauri.localhost" ||
+    hostname === "shinsekai.localhost"
+  );
+}
+
+export function canAttemptDirectScreenCapture(): boolean {
+  if (isRemotePcActive() || !isLocalDesktopHost()) {
+    return false;
+  }
+  try {
+    return typeof getPlatform().files.captureScreen === "function";
+  } catch {
+    return false;
+  }
+}
 
 function isDirectCaptureFallbackError(error: unknown): boolean {
   if (error instanceof PlatformRequestError) {
@@ -50,6 +78,9 @@ async function buildDirectCaptureRequest(options?: AcquireDisplayScreenFrameOpti
 export async function acquireDirectScreenFrame(
   options?: AcquireDisplayScreenFrameOptions,
 ): Promise<CapturedScreenFrame | null> {
+  if (!canAttemptDirectScreenCapture()) {
+    return null;
+  }
   let captureScreen: ((request?: ScreenCaptureRequest) => Promise<Blob>) | undefined;
   try {
     captureScreen = getPlatform().files.captureScreen;

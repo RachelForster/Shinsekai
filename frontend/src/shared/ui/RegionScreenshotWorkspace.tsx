@@ -5,13 +5,18 @@ import { useI18n } from "../i18n";
 import { isScreenCaptureSupported } from "../media/screenCapture";
 import { Button } from "./Button";
 import { ScreenRegionSelector } from "./ScreenRegionSelector";
-import { useRegionScreenshot, type RegionScreenshotConfirmMeta } from "./useRegionScreenshot";
+import {
+  useRegionScreenshot,
+  type InitialDisplayCapture,
+  type RegionScreenshotConfirmMeta,
+} from "./useRegionScreenshot";
 import "./RegionScreenshotWorkspace.css";
 
 export interface RegionScreenshotWorkspaceProps {
   externalStream?: MediaStream | null;
   filenamePrefix?: string;
   fullscreen?: boolean;
+  initialCapture?: InitialDisplayCapture | null;
   maxBytes?: number;
   maxOutputSide?: number;
   onClose: () => void;
@@ -23,6 +28,7 @@ export function RegionScreenshotWorkspace({
   externalStream = null,
   filenamePrefix,
   fullscreen = true,
+  initialCapture = null,
   maxBytes,
   maxOutputSide,
   onClose,
@@ -49,6 +55,7 @@ export function RegionScreenshotWorkspace({
   } = useRegionScreenshot({
     externalStream,
     filenamePrefix,
+    initialCapture,
     maxBytes,
     maxOutputSide,
     onClose,

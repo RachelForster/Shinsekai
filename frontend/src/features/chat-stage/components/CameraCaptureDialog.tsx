@@ -16,6 +16,7 @@ export interface CameraCaptureDialogProps {
   initialFacingMode: CameraFacingMode;
   onClose: () => void;
   onConfirm: (file: File) => void;
+  onEnableExternalCamera?: () => void | Promise<void>;
   onFlipExternalCamera?: () => void | Promise<void>;
   open: boolean;
 }
@@ -29,6 +30,7 @@ export function CameraCaptureDialog({
   initialFacingMode,
   onClose,
   onConfirm,
+  onEnableExternalCamera,
   onFlipExternalCamera,
   open,
 }: CameraCaptureDialogProps) {
@@ -36,6 +38,7 @@ export function CameraCaptureDialog({
   const usingExternalCamera = externalActive ?? Boolean(externalStream);
   const {
     bindVideoRef,
+    canRetry,
     capturedPhoto,
     captureErrorKey,
     capturing,
@@ -56,6 +59,7 @@ export function CameraCaptureDialog({
     externalStream,
     externalSwitchingCamera,
     initialFacingMode,
+    onEnableExternalCamera,
     onFlipExternalCamera,
     open,
   });
@@ -168,9 +172,11 @@ export function CameraCaptureDialog({
               <Button onClick={onClose} variant="ghost">
                 {t("common.cancel")}
               </Button>
-              <Button icon={<RefreshCw aria-hidden className="button__icon" />} onClick={retry} variant="primary">
-                {t("chat.camera.retry")}
-              </Button>
+              {canRetry ? (
+                <Button icon={<RefreshCw aria-hidden className="button__icon" />} onClick={retry} variant="primary">
+                  {t("chat.camera.retry")}
+                </Button>
+              ) : null}
             </>
           ) : null}
         </div>

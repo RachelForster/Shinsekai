@@ -177,6 +177,8 @@ export function ScreenRegionSelector({
       }
     } else if (commit) {
       onSelectionChange(computeNextRect(drag, readNormalizedPoint(event)));
+    } else {
+      onSelectionChange(drag.origin);
     }
 
     releaseStagePointerCapture(event.currentTarget, event.pointerId);

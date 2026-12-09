@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { setDesktopWindowScreenshotOverlay } from "../desktop/screenshotOverlayApi";
 import type { MessageKey } from "../i18n";
-import { acquireDirectScreenFrame } from "../media/directScreenCapture";
+import { acquireDirectScreenFrame, canAttemptDirectScreenCapture } from "../media/directScreenCapture";
 import {
   acquireDisplayScreenFrame,
   captureFrameFromStream,
   cropScreenFrameToFile,
+  hasLiveVideoTrack,
   isScreenCaptureAbortError,
   isScreenCaptureCancelError,
   mapScreenCaptureErrorToMessageKey,
@@ -29,9 +30,21 @@ export interface RegionScreenshotConfirmMeta {
   width: number;
 }
 
+export interface InitialDisplayCapture {
+  claimed: boolean;
+  promise: Promise<CapturedScreenFrame>;
+}
+
+export function createInitialDisplayCapture(): InitialDisplayCapture {
+  const promise = acquireDisplayScreenFrame();
+  void promise.catch(() => undefined);
+  return { claimed: false, promise };
+}
+
 export interface UseRegionScreenshotOptions {
   externalStream?: MediaStream | null;
   filenamePrefix?: string;
+  initialCapture?: InitialDisplayCapture | null;
   maxBytes?: number;
   maxOutputSide?: number;
   onClose?: () => void;
@@ -40,10 +53,6 @@ export interface UseRegionScreenshotOptions {
 }
 
 const CAPTURING_INDICATOR_DELAY_MS = 200;
-
-function hasLiveVideoTrack(stream: MediaStream | null | undefined): stream is MediaStream {
-  return Boolean(stream && stream.getVideoTracks().some((track) => track.readyState !== "ended"));
-}
 
 function waitNextAnimationFrame(): Promise<void> {
   if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
@@ -57,6 +66,7 @@ function waitNextAnimationFrame(): Promise<void> {
 export function useRegionScreenshot({
   externalStream = null,
   filenamePrefix,
+  initialCapture = null,
   maxBytes,
   maxOutputSide,
   onClose,
@@ -77,6 +87,12 @@ export function useRegionScreenshot({
   const frameRef = useRef<CapturedScreenFrame | null>(null);
   const confirmingRef = useRef(false);
   const desktopOverlayExpandedRef = useRef(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const initialCaptureRef = useRef(initialCapture);
+  initialCaptureRef.current = initialCapture;
+  const initialCaptureSupersededRef = useRef(false);
+  const directCaptureUnavailableRef = useRef(false);
   const externalStreamRef = useRef(externalStream);
   externalStreamRef.current = externalStream;
   const onCloseRef = useRef(onClose);
@@ -104,6 +120,7 @@ export function useRegionScreenshot({
   const resetAll = useCallback(() => {
     generationRef.current += 1;
     confirmingRef.current = false;
+    directCaptureUnavailableRef.current = false;
     restoreDesktopOverlay();
     replaceFrame(null);
     setSelection(null);
@@ -129,98 +146,119 @@ export function useRegionScreenshot({
     };
   }, [phase]);
 
-  const startInitialCapture = useCallback(async () => {
-    const generation = ++generationRef.current;
-    restoreDesktopOverlay();
-    replaceFrame(null);
-    setSelection(null);
-    setSource(null);
-    setErrorKey(null);
-    setCropErrorKey(null);
-    setReselecting(false);
-    setConfirming(false);
-    confirmingRef.current = false;
-    setShowCapturingIndicator(false);
-    setPhase("capturing");
-
-    const liveExternal = externalStreamRef.current;
-    try {
-      let captured: CapturedScreenFrame | null = null;
-      let capturedSource: RegionScreenshotSource = "display";
-
-      if (hasLiveVideoTrack(liveExternal)) {
-        try {
-          captured = await captureFrameFromStream(liveExternal);
-          capturedSource = "external";
-        } catch {
-          captured = null;
-        }
-      }
-
-      if (!captured) {
-        await waitNextAnimationFrame();
-        if (generation !== generationRef.current) {
-          return;
-        }
-        try {
-          captured = await acquireDirectScreenFrame();
-          if (captured) {
-            capturedSource = "desktop";
-          }
-        } catch {
-          captured = null;
-        }
-      }
-
-      if (!captured) {
-        if (generation !== generationRef.current) {
-          return;
-        }
-        captured = await acquireDisplayScreenFrame();
-        capturedSource = "display";
-      }
-
-      if (generation !== generationRef.current) {
-        revokeScreenFrame(captured);
-        return;
-      }
-
-      const expandedBounds = await setDesktopWindowScreenshotOverlay(true);
-      if (generation !== generationRef.current) {
-        revokeScreenFrame(captured);
-        if (expandedBounds) {
-          void setDesktopWindowScreenshotOverlay(false);
-        }
-        return;
-      }
-      if (expandedBounds) {
-        desktopOverlayExpandedRef.current = true;
-      }
-
-      replaceFrame(captured);
-      setSource(capturedSource);
-      setPhase("selecting");
-    } catch (error) {
-      if (generation !== generationRef.current) {
-        return;
-      }
+  const startInitialCapture = useCallback(
+    async (options?: { fromUserGesture?: boolean; initialCapture?: InitialDisplayCapture | null }) => {
+      const generation = ++generationRef.current;
       restoreDesktopOverlay();
-      if (isScreenCaptureAbortError(error)) {
-        setPhase("idle");
-        onCloseRef.current?.();
-        return;
+      replaceFrame(null);
+      setSelection(null);
+      setSource(null);
+      setErrorKey(null);
+      setCropErrorKey(null);
+      setReselecting(false);
+      setConfirming(false);
+      confirmingRef.current = false;
+      setShowCapturingIndicator(false);
+      setPhase("capturing");
+
+      const liveExternal = externalStreamRef.current;
+      try {
+        let captured: CapturedScreenFrame | null = null;
+        let capturedSource: RegionScreenshotSource = "display";
+
+        if (options?.initialCapture) {
+          options.initialCapture.claimed = true;
+          captured = await options.initialCapture.promise;
+          capturedSource = "display";
+          if (generation !== generationRef.current) {
+            if (!openRef.current || initialCaptureSupersededRef.current) {
+              revokeScreenFrame(captured);
+            }
+            return;
+          }
+        } else if (hasLiveVideoTrack(liveExternal)) {
+          try {
+            captured = await captureFrameFromStream(liveExternal);
+            capturedSource = "external";
+          } catch {
+            captured = null;
+          }
+        } else if (!directCaptureUnavailableRef.current && canAttemptDirectScreenCapture()) {
+          if (!options?.fromUserGesture) {
+            await waitNextAnimationFrame();
+            if (generation !== generationRef.current) {
+              return;
+            }
+          }
+          try {
+            captured = await acquireDirectScreenFrame();
+            if (captured) {
+              capturedSource = "desktop";
+            } else {
+              directCaptureUnavailableRef.current = true;
+            }
+          } catch {
+            captured = null;
+            directCaptureUnavailableRef.current = true;
+          }
+        }
+
+        if (!captured) {
+          if (generation !== generationRef.current) {
+            return;
+          }
+          captured = await acquireDisplayScreenFrame();
+          capturedSource = "display";
+        }
+
+        if (generation !== generationRef.current) {
+          if (!options?.initialCapture || !openRef.current || initialCaptureSupersededRef.current) {
+            revokeScreenFrame(captured);
+          }
+          return;
+        }
+
+        const expandedBounds = await setDesktopWindowScreenshotOverlay(true);
+        if (generation !== generationRef.current) {
+          if (!options?.initialCapture || !openRef.current || initialCaptureSupersededRef.current) {
+            revokeScreenFrame(captured);
+          }
+          if (expandedBounds) {
+            void setDesktopWindowScreenshotOverlay(false);
+          }
+          return;
+        }
+        if (expandedBounds) {
+          desktopOverlayExpandedRef.current = true;
+        }
+
+        replaceFrame(captured);
+        setSource(capturedSource);
+        setPhase("selecting");
+      } catch (error) {
+        if (generation !== generationRef.current) {
+          return;
+        }
+        restoreDesktopOverlay();
+        if (isScreenCaptureAbortError(error)) {
+          setPhase("idle");
+          onCloseRef.current?.();
+          return;
+        }
+        setErrorKey(mapScreenCaptureErrorToMessageKey(error));
+        setPhase("error");
       }
-      setErrorKey(mapScreenCaptureErrorToMessageKey(error));
-      setPhase("error");
-    }
-  }, [replaceFrame, restoreDesktopOverlay]);
+    },
+    [replaceFrame, restoreDesktopOverlay],
+  );
 
   useEffect(() => {
     if (!open) {
       resetAll();
       return;
     }
-    void startInitialCapture();
+    initialCaptureSupersededRef.current = false;
+    void startInitialCapture({ initialCapture: initialCaptureRef.current });
     return () => {
       resetAll();
     };
@@ -230,6 +268,7 @@ export function useRegionScreenshot({
     if (!open || reselecting || confirmingRef.current) {
       return;
     }
+    initialCaptureSupersededRef.current = true;
     const baseGeneration = generationRef.current;
     setReselecting(true);
     setCropErrorKey(null);
@@ -327,7 +366,8 @@ export function useRegionScreenshot({
     if (!open) {
       return;
     }
-    void startInitialCapture();
+    initialCaptureSupersededRef.current = true;
+    void startInitialCapture({ fromUserGesture: true });
   }, [open, startInitialCapture]);
 
   const hasUsableSelection = Boolean(frame && isSelectionUsable(selection, frame.width, frame.height));

@@ -207,6 +207,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   });
   const captureModals = useChatStageCaptureModalsController({
     ensureAttachmentSlotAvailable: attachments.ensureAttachmentSlotAvailable,
+    getExternalScreenStream: () => (screenShare.screenSharing ? screenShare.screenShareStream : null),
     handleDropFiles: attachments.handleDropFiles,
     sessionClosedReason: state.sessionClosedReason,
   });
@@ -401,6 +402,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       dialogControlsLocked,
       handleCapturedPhoto: captureModals.handleCapturedPhoto,
       handleCapturedScreenshot: captureModals.handleCapturedScreenshot,
+      initialScreenshotCapture: captureModals.initialScreenshotCapture,
       novelDrawerOpen,
       openCameraCapture: captureModals.openCameraCapture,
       openScreenshotCapture: captureModals.openScreenshotCapture,

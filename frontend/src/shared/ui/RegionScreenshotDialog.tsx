@@ -3,11 +3,12 @@ import { createPortal } from "react-dom";
 
 import { useI18n } from "../i18n";
 import { RegionScreenshotWorkspace } from "./RegionScreenshotWorkspace";
-import type { RegionScreenshotConfirmMeta } from "./useRegionScreenshot";
+import type { InitialDisplayCapture, RegionScreenshotConfirmMeta } from "./useRegionScreenshot";
 
 export interface RegionScreenshotDialogProps {
   externalStream?: MediaStream | null;
   filenamePrefix?: string;
+  initialCapture?: InitialDisplayCapture | null;
   maxBytes?: number;
   maxOutputSide?: number;
   onClose: () => void;
@@ -19,6 +20,7 @@ export interface RegionScreenshotDialogProps {
 export function RegionScreenshotDialog({
   externalStream,
   filenamePrefix,
+  initialCapture = null,
   maxBytes,
   maxOutputSide,
   onClose,
@@ -63,6 +65,7 @@ export function RegionScreenshotDialog({
         externalStream={externalStream}
         filenamePrefix={filenamePrefix}
         fullscreen
+        initialCapture={initialCapture}
         maxBytes={maxBytes}
         maxOutputSide={maxOutputSide}
         onClose={onClose}

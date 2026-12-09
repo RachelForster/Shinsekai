@@ -274,6 +274,7 @@ describe("CameraCaptureDialog", () => {
       </I18nProvider>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("Your camera is paused");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(getUserMedia).not.toHaveBeenCalled();
 
     // Closing dialog must never stop external video call stream tracks
@@ -292,5 +293,41 @@ describe("CameraCaptureDialog", () => {
       </I18nProvider>,
     );
     expect(ext.stop).not.toHaveBeenCalled();
+  });
+
+  it("enables paused external call camera from Retry when onEnableExternalCamera is provided", async () => {
+    const ext = makeFakeStream("user");
+    const onEnableExternalCamera = vi.fn();
+
+    const { rerender } = renderDialog({
+      externalActive: true,
+      externalCameraEnabled: false,
+      externalFacingMode: "user",
+      externalStream: ext.stream,
+      onEnableExternalCamera,
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your camera is paused");
+    const retryButton = screen.getByRole("button", { name: "Retry" });
+    fireEvent.click(retryButton);
+    expect(onEnableExternalCamera).toHaveBeenCalledOnce();
+
+    rerender(
+      <I18nProvider language="en">
+        <CameraCaptureDialog
+          externalActive={true}
+          externalCameraEnabled={true}
+          externalFacingMode="user"
+          externalStream={ext.stream}
+          initialFacingMode="user"
+          onClose={vi.fn()}
+          onConfirm={vi.fn()}
+          onEnableExternalCamera={onEnableExternalCamera}
+          open={true}
+        />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Capture" })).toBeEnabled());
   });
 });

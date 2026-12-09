@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as screenshotOverlayApi from "../../../shared/desktop/screenshotOverlayApi";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import * as platformModule from "../../../shared/platform/platform";
 import type { FilesPlatform, ShinsekaiPlatform } from "../../../shared/platform/types";
 import { RegionScreenshotDialog, type RegionScreenshotConfirmMeta } from "../../../shared/ui";
@@ -47,7 +48,7 @@ function mockSelectorBounds(element: HTMLElement) {
 
 function dispatchPointer(
   target: Element,
-  type: "pointerdown" | "pointermove" | "pointerup",
+  type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel",
   options: { button?: number; clientX: number; clientY: number; pointerId: number },
 ) {
   const event = new MouseEvent(type, {
@@ -342,5 +343,83 @@ describe("RegionScreenshotDialog", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores the initial selection on pointercancel during move and resize", async () => {
+    const shared = makeDisplayStream();
+    render(
+      <I18nProvider language="en">
+        <RegionScreenshotDialog externalStream={shared.stream} onClose={vi.fn()} onConfirm={vi.fn()} open />
+      </I18nProvider>,
+    );
+
+    const stage = await screen.findByRole("group", { name: "Rectangular screenshot selection area" });
+    mockSelectorBounds(stage);
+
+    dispatchPointer(stage, "pointerdown", { button: 0, clientX: 300, clientY: 150, pointerId: 1 });
+    dispatchPointer(stage, "pointermove", { clientX: 700, clientY: 350, pointerId: 1 });
+    dispatchPointer(stage, "pointerup", { clientX: 700, clientY: 350, pointerId: 1 });
+
+    const box = stage.querySelector(".screen-region-selector__box") as HTMLElement;
+    expect(box.style.left).toBe("20%");
+    expect(box.style.top).toBe("20%");
+    expect(box.style.width).toBe("40%");
+    expect(box.style.height).toBe("40%");
+
+    dispatchPointer(box, "pointerdown", { button: 0, clientX: 400, clientY: 200, pointerId: 2 });
+    dispatchPointer(box, "pointermove", { clientX: 500, clientY: 250, pointerId: 2 });
+    expect(Number.parseFloat(box.style.left)).toBeCloseTo(30, 5);
+    dispatchPointer(box, "pointercancel", { clientX: 500, clientY: 250, pointerId: 2 });
+    expect(box.style.left).toBe("20%");
+    expect(box.style.top).toBe("20%");
+    expect(box.style.width).toBe("40%");
+    expect(box.style.height).toBe("40%");
+
+    const seHandle = stage.querySelector('[data-handle="se"]') as HTMLElement;
+    dispatchPointer(seHandle, "pointerdown", { button: 0, clientX: 700, clientY: 350, pointerId: 3 });
+    dispatchPointer(seHandle, "pointermove", { clientX: 800, clientY: 400, pointerId: 3 });
+    expect(Number.parseFloat(box.style.width)).toBeCloseTo(50, 5);
+    dispatchPointer(seHandle, "pointercancel", { clientX: 800, clientY: 400, pointerId: 3 });
+    expect(box.style.left).toBe("20%");
+    expect(box.style.top).toBe("20%");
+    expect(box.style.width).toBe("40%");
+    expect(box.style.height).toBe("40%");
+  });
+
+  it("calls getDisplayMedia synchronously inside Retry when direct capture is unavailable", async () => {
+    const recovered = makeDisplayStream();
+    const captureScreen = vi
+      .fn()
+      .mockRejectedValue(new PlatformRequestError("forbidden", 403, "screen_capture_local_only"));
+    vi.spyOn(platformModule, "getPlatform").mockReturnValue({
+      files: { captureScreen } as Partial<FilesPlatform> as FilesPlatform,
+    } as ShinsekaiPlatform);
+    const getDisplayMedia = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"))
+      .mockResolvedValueOnce(recovered.stream);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getDisplayMedia },
+    });
+
+    render(
+      <I18nProvider language="en">
+        <RegionScreenshotDialog onClose={vi.fn()} onConfirm={vi.fn()} open />
+      </I18nProvider>,
+    );
+
+    expect(
+      await screen.findByText(
+        "No screen was selected or screen capture permission was denied. Retry and choose a screen or window.",
+      ),
+    ).toBeInTheDocument();
+    expect(captureScreen).toHaveBeenCalledTimes(1);
+    expect(getDisplayMedia).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(getDisplayMedia).toHaveBeenCalledTimes(2);
+    expect(captureScreen).toHaveBeenCalledTimes(1);
+    expect(await screen.findByAltText("Captured screen frame")).toBeInTheDocument();
   });
 });

@@ -421,6 +421,10 @@ export async function captureFrameFromStream(
   }
 }
 
+export function hasLiveVideoTrack(stream: MediaStream | null | undefined): stream is MediaStream {
+  return Boolean(stream && stream.getVideoTracks().some((track) => track.readyState !== "ended"));
+}
+
 export async function acquireDisplayScreenFrame(
   options?: AcquireDisplayScreenFrameOptions,
 ): Promise<CapturedScreenFrame> {
