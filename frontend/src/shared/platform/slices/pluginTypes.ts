@@ -181,7 +181,10 @@ export interface PluginManifest {
 }
 
 export interface PluginLoadStatus {
+  completedAt?: number;
+  elapsedSec?: number;
   error?: string;
+  startedAt?: number;
   status: "error" | "idle" | "loading" | "ready";
 }
 
