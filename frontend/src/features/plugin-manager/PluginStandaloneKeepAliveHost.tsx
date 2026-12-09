@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useMatch } from "react-router-dom";
 
+import { subscribePluginServiceReload } from "./pluginReload";
 import "./PluginStandalonePage.css";
 
 const PluginStandalonePage = lazy(() =>
@@ -47,7 +48,17 @@ export function PluginStandaloneKeepAliveHost() {
     };
   }, [match?.params.pageId, match?.params.pluginId]);
 
+  const [reloadRevision, setReloadRevision] = useState(0);
   const [state, setState] = useState<KeepAliveState>({ mounted: [], recency: [] });
+
+  useEffect(
+    () =>
+      subscribePluginServiceReload(() => {
+        setState({ mounted: [], recency: [] });
+        setReloadRevision((rev) => rev + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!activeRoute) {
@@ -101,7 +112,7 @@ export function PluginStandaloneKeepAliveHost() {
             data-plugin-id={entry.pluginId}
             data-plugin-page={entry.pageId}
             hidden={!isActive}
-            key={entry.key}
+            key={`${entry.key}:${reloadRevision}`}
             style={{ display: isActive ? "contents" : "none" }}
           >
             <PluginStandalonePage pageIdOverride={entry.pageId} pluginIdOverride={entry.pluginId} />

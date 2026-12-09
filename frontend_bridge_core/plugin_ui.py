@@ -376,10 +376,10 @@ _HASHED_PLUGIN_ASSET_RE = re.compile(
 
 
 def _plugin_asset_cache_control(asset_path: str) -> str:
-    """Return immutable cache headers for content-hashed plugin frontend assets."""
+    """Return private immutable cache headers for token-protected hashed plugin frontend assets."""
     normalized = str(asset_path or "").strip().replace("\\", "/").lstrip("/")
     if normalized and _HASHED_PLUGIN_ASSET_RE.match(normalized):
-        return "public, max-age=31536000, immutable"
+        return "private, max-age=31536000, immutable"
     return "no-cache"
 
 

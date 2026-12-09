@@ -90,6 +90,7 @@ export function PluginStandalonePage({ pageIdOverride, pluginIdOverride }: Plugi
         className="plugin-standalone-page__frame"
         context={{ page: `plugins/${decodedPluginId}/${decodedPageId}` }}
         frontendUrl={localizedPage.frontendUrl}
+        key={localizedPage.pluginVersion || "0"}
         pluginId={decodedPluginId}
         surface="page"
         title={localizedPage.title}

@@ -139,11 +139,11 @@ def test_plugin_asset_cache_control_and_dispatch_headers(monkeypatch, tmp_path: 
     assert plugin_ui._plugin_asset_cache_control("assets/logo.png") == "no-cache"
     assert (
         plugin_ui._plugin_asset_cache_control("assets/index-B7y_9c3k.js")
-        == "public, max-age=31536000, immutable"
+        == "private, max-age=31536000, immutable"
     )
     assert (
         plugin_ui._plugin_asset_cache_control("web-assets/style-0f12aB.css")
-        == "public, max-age=31536000, immutable"
+        == "private, max-age=31536000, immutable"
     )
 
     dist_dir = tmp_path / "dist"
@@ -179,4 +179,4 @@ def test_plugin_asset_cache_control_and_dispatch_headers(monkeypatch, tmp_path: 
         "",
         send_body=True,
     )
-    assert asset_handler.header_map().get("cache-control") == "public, max-age=31536000, immutable"
+    assert asset_handler.header_map().get("cache-control") == "private, max-age=31536000, immutable"

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const { mountSpy, unmountSpy } = vi.hoisted(() => ({
   mountSpy: vi.fn(),
@@ -31,6 +31,7 @@ vi.mock("../../../features/plugin-manager/PluginStandalonePage", async () => {
 });
 
 import { PluginStandaloneKeepAliveHost } from "../../../features/plugin-manager/PluginStandaloneKeepAliveHost";
+import { notifyPluginServiceReloaded } from "../../../features/plugin-manager/pluginReload";
 
 function TestHarness() {
   const navigate = useNavigate();
@@ -119,5 +120,52 @@ describe("PluginStandaloneKeepAliveHost", () => {
     expect(unmountSpy).toHaveBeenCalledWith("p2:page2");
     expect(screen.queryByTestId("page-p2:page2")).toBeNull();
     expect(screen.getByTestId("page-p1:page1")).toBeInTheDocument();
+  });
+
+  it("evicts inactive cached pages and remounts the active page after plugin service reload", async () => {
+    mountSpy.mockClear();
+    unmountSpy.mockClear();
+
+    render(
+      <MemoryRouter initialEntries={["/settings/plugins/p1/page1"]}>
+        <TestHarness />
+      </MemoryRouter>,
+    );
+
+    await screen.findByTestId("page-p1:page1");
+    expect(mountSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText("inc-p1:page1"));
+    expect(screen.getByTestId("counter-p1:page1")).toHaveTextContent("1");
+
+    // Leave to /settings/plugins and trigger plugin reload -> inactive page should evict.
+    fireEvent.click(screen.getByText("go-plugins"));
+    expect(unmountSpy).toHaveBeenCalledTimes(0);
+
+    act(() => {
+      notifyPluginServiceReloaded();
+    });
+    await waitFor(() => {
+      expect(unmountSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByTestId("page-p1:page1")).toBeNull();
+
+    // Revisiting mounts a fresh instance with clean counter state.
+    fireEvent.click(screen.getByText("go-p1"));
+    await screen.findByTestId("page-p1:page1");
+    expect(mountSpy).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("counter-p1:page1")).toHaveTextContent("0");
+
+    // Reloading while actively viewing remounts in place with a fresh revision key.
+    fireEvent.click(screen.getByText("inc-p1:page1"));
+    expect(screen.getByTestId("counter-p1:page1")).toHaveTextContent("1");
+    act(() => {
+      notifyPluginServiceReloaded();
+    });
+    await waitFor(() => {
+      expect(mountSpy).toHaveBeenCalledTimes(3);
+      expect(screen.getByTestId("counter-p1:page1")).toHaveTextContent("0");
+    });
+    expect(unmountSpy).toHaveBeenCalledTimes(2);
   });
 });
