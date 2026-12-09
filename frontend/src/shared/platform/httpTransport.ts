@@ -16,6 +16,7 @@ export interface HttpTransport {
   exportPackage: (resource: string, name: string) => Promise<string>;
   isFileList: (items: File[] | string[]) => items is File[];
   openBridgeWindow: (path: string) => void;
+  requestBlob: (path: string, init?: RequestInit) => Promise<Blob>;
   requestJson: <T>(path: string, init?: RequestInit) => Promise<T>;
   uploadFiles: <T>(path: string, files: File[]) => Promise<T>;
   waitForTask: <TResult>(
@@ -209,6 +210,14 @@ function parseErrorParams(raw: unknown): Record<string, string | number> | undef
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
+async function toPlatformResponseError(response: Response): Promise<PlatformRequestError> {
+  const data = await response.json().catch(() => ({}));
+  const message = typeof data?.error === "string" ? data.error : `${response.status} ${response.statusText}`;
+  const errorCode = typeof data?.errorCode === "string" ? data.errorCode : undefined;
+  const errorParams = parseErrorParams(data?.errorParams);
+  return new PlatformRequestError(message, response.status, errorCode, errorParams);
+}
+
 async function requestJson<T>(baseUrl: string, path: string, init?: RequestInit): Promise<T> {
   const requestHeaders: Record<string, string> = {
     "Content-Type": "application/json",
@@ -220,14 +229,27 @@ async function requestJson<T>(baseUrl: string, path: string, init?: RequestInit)
     headers: requestHeaders,
   };
   const response = await fetchWithStartupRetry(`${baseUrl}${path}`, requestInit);
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = typeof data?.error === "string" ? data.error : `${response.status} ${response.statusText}`;
-    const errorCode = typeof data?.errorCode === "string" ? data.errorCode : undefined;
-    const errorParams = parseErrorParams(data?.errorParams);
-    throw new PlatformRequestError(message, response.status, errorCode, errorParams);
+    throw await toPlatformResponseError(response);
   }
+  const data = await response.json().catch(() => ({}));
   return data as T;
+}
+
+async function requestBlob(baseUrl: string, path: string, init?: RequestInit): Promise<Blob> {
+  const requestHeaders: Record<string, string> = {
+    ...(init?.body ? { "Content-Type": "application/json" } : {}),
+    ...bridgeAuthHeaders(baseUrl),
+    ...headersRecord(init?.headers),
+  };
+  const response = await fetchWithStartupRetry(`${baseUrl}${path}`, {
+    ...init,
+    headers: requestHeaders,
+  });
+  if (!response.ok) {
+    throw await toPlatformResponseError(response);
+  }
+  return response.blob();
 }
 
 async function requestForm<T>(baseUrl: string, path: string, formData: FormData): Promise<T> {
@@ -252,13 +274,10 @@ async function requestForm<T>(baseUrl: string, path: string, formData: FormData)
     }
     throw error;
   });
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = typeof data?.error === "string" ? data.error : `${response.status} ${response.statusText}`;
-    const errorCode = typeof data?.errorCode === "string" ? data.errorCode : undefined;
-    const errorParams = parseErrorParams(data?.errorParams);
-    throw new PlatformRequestError(message, response.status, errorCode, errorParams);
+    throw await toPlatformResponseError(response);
   }
+  const data = await response.json().catch(() => ({}));
   return data as T;
 }
 
@@ -351,6 +370,7 @@ export function createHttpTransport(baseUrl: string, authToken = ""): HttpTransp
     exportPackage: (resource, name) => exportPackage(apiBase, resource, name),
     isFileList,
     openBridgeWindow: (path) => openBridgeWindow(apiBase, path),
+    requestBlob: (path, init) => requestBlob(apiBase, path, init),
     requestJson: (path, init) => requestJson(apiBase, path, init),
     uploadFiles: (path, files) => uploadFiles(apiBase, path, files),
     waitForTask: (initialTask, options) => waitForTask(apiBase, initialTask, options),

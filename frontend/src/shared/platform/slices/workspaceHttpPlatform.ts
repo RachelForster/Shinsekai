@@ -8,6 +8,7 @@ import type {
   LogFileList,
   LogSnapshot,
   LogsPlatform,
+  ScreenCaptureRequest,
   TaskSnapshot,
   TasksPlatform,
 } from "./taskTypes";
@@ -207,7 +208,7 @@ export function createEffectsHttpPlatform(transport: HttpTransport): EffectsPlat
 }
 
 export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform {
-  const { bridgeUrl, requestJson, uploadFiles } = transport;
+  const { bridgeUrl, requestBlob, requestJson, uploadFiles } = transport;
 
   return {
     openT2iWorkflowFolder() {
@@ -215,6 +216,12 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
     },
     browse(options) {
       return requestJson<FileBrowserSnapshot>("/api/files/browse", {
+        body: JSON.stringify(options ?? {}),
+        method: "POST",
+      });
+    },
+    captureScreen(options?: ScreenCaptureRequest) {
+      return requestBlob("/api/media/screen-capture", {
         body: JSON.stringify(options ?? {}),
         method: "POST",
       });

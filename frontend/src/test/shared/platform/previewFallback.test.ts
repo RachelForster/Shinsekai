@@ -114,6 +114,8 @@ describe("preview fallback proxy", () => {
       expect("sendAudioChunk" in platform.chat).toBe(false);
       expect(platform.characters.annotateModelPreview).toBeUndefined();
       expect(platform.characters.cancelModelPreviewAnnotation).toBeUndefined();
+      expect(platform.files.captureScreen).toBeUndefined();
+      expect("captureScreen" in platform.files).toBe(false);
 
       expect(typeof platform.characters.cancelVoiceReferenceTask).toBe("function");
       expect(typeof platform.files.stageUploads).toBe("function");

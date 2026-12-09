@@ -145,10 +145,26 @@ export interface ImageAutoLabelResult {
   totalCount: number;
 }
 
+export interface ScreenCaptureRequest {
+  allScreens?: boolean;
+  bbox?: {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+  };
+  maxSide?: number;
+  point?: {
+    x: number;
+    y: number;
+  };
+}
+
 export interface FilesPlatform {
   openT2iWorkflowFolder: () => Promise<{ path: string }>;
   modelUrl: (modelPath: string, path: string) => string;
   browse: (options?: { path?: string; showHidden?: boolean }) => Promise<FileBrowserSnapshot>;
+  captureScreen?: (options?: ScreenCaptureRequest) => Promise<Blob>;
   stageUploads?: (files: File[]) => Promise<string[]>;
   fileUrl: (path: string) => string;
   thumbnailBatch?: (

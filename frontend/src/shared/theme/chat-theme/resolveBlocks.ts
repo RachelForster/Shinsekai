@@ -277,7 +277,7 @@ export function resolveInputAndSendTokens(
     style["--chat-input-voice-stack-display"] = "none";
   }
   if (input?.sendPlacement === "inside" && input?.layout !== "pill") {
-    style["--chat-input-grid-template-columns"] = "minmax(0, 1fr) 38px 38px";
+    style["--chat-input-grid-template-columns"] = "minmax(0, 1fr) auto 38px";
     style["--chat-input-field-display"] = "block";
     style["--chat-input-field-position"] = "relative";
     style["--chat-input-textarea-padding-right"] = "56px";

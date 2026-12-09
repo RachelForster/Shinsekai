@@ -27,6 +27,18 @@ export function useChatStageAttachmentsController({
 
   const hasPendingUploads = useCallback(() => pendingAttachmentSlotsRef.current > 0, []);
 
+  const ensureAttachmentSlotAvailable = useCallback(() => {
+    if (inputAttachments.length + pendingAttachmentSlotsRef.current < CHAT_ATTACHMENT_LIMIT) {
+      return true;
+    }
+    showToast({
+      kind: "error",
+      message: t("chat.input.attachmentLimit", { count: CHAT_ATTACHMENT_LIMIT }),
+      title: t("common.operationFailed"),
+    });
+    return false;
+  }, [inputAttachments.length, showToast, t]);
+
   const addAttachments = (attachments: ChatAttachmentInput[]) => {
     const next = mergeChatAttachmentInputs(inputAttachments, attachments);
     const existing = new Set(inputAttachments.map((attachment) => `${attachment.kind}\0${attachment.path}`));
@@ -106,6 +118,7 @@ export function useChatStageAttachmentsController({
 
   return {
     attachmentUploadPending,
+    ensureAttachmentSlotAvailable,
     fileAttachmentInputRef,
     handleDropFiles,
     handlePickedFiles,
