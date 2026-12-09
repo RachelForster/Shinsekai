@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useMatch } from "react-router-dom";
 
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
 import { P2pConnectionBanner } from "../../features/runtime-mode/P2pConnectionBanner";
 import { useI18n, type MessageKey } from "../../shared/i18n";
+import { PluginStandaloneKeepAliveHost } from "../../features/plugin-manager/PluginStandaloneKeepAliveHost";
 import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
 import { MobileTopAppBar } from "./MobileTopAppBar";
 import { SidebarNav } from "./SidebarNav";
@@ -48,7 +49,7 @@ function resolveMobileSubnav(pathname: string) {
   if (
     pathname.startsWith("/settings/system") ||
     pathname.startsWith("/settings/logs") ||
-    pathname.startsWith("/settings/plugins")
+    pathname === "/settings/plugins"
   ) {
     return SYSTEM_SUBNAV;
   }
@@ -62,6 +63,7 @@ function DrawerFallback() {
 export function AppShell() {
   const { t } = useI18n();
   const location = useLocation();
+  const isPluginStandaloneRoute = Boolean(useMatch("/settings/plugins/:pluginId/:pageId"));
   const outletRef = useRef<HTMLElement | null>(null);
   const mobileSubnav = resolveMobileSubnav(location.pathname);
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
@@ -99,7 +101,10 @@ export function AppShell() {
         assistantOpen={assistantOpen}
       />
       <MobileTopAppBar outletRef={outletRef} />
-      <main className="content-outlet" ref={outletRef}>
+      <main
+        className={isPluginStandaloneRoute ? "content-outlet content-outlet--fullbleed" : "content-outlet"}
+        ref={outletRef}
+      >
         {mobileSubnav ? (
           <nav aria-label={t(mobileSubnav.ariaLabelKey)} className="mobile-subnav">
             {mobileSubnav.items.map((item) => (
@@ -111,6 +116,7 @@ export function AppShell() {
         ) : null}
         <P2pConnectionBanner />
         <Outlet />
+        <PluginStandaloneKeepAliveHost />
       </main>
       {assistantMounted ? (
         <Suspense fallback={<DrawerFallback />}>
