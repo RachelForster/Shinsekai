@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { apiSchemaWithAdapterOptions } from "../../../features/api-settings/apiSettingsUtils";
 import {
   ASR_PROVIDER_SPECS,
   LLM_PROVIDER_SPECS,
@@ -8,10 +9,18 @@ import {
   VISION_NON_REMOTE_PROVIDERS,
   VISION_PROVIDER_SPECS,
 } from "../../../shared/config/providerSpecs";
+import { translateMessage } from "../../../shared/i18n";
+import { frontendMessages } from "../../../shared/i18n/messages";
+import { getActiveFrontendLanguage, setActiveFrontendLanguage } from "../../../shared/i18n/runtimeLanguage";
 import { buildSampleAdapterCatalog } from "../../../shared/platform/sampleAdapterCatalog";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 
+const INITIAL_LANGUAGE = getActiveFrontendLanguage();
+
 describe("sampleAdapterCatalog", () => {
+  afterEach(() => {
+    setActiveFrontendLanguage(INITIAL_LANGUAGE);
+  });
   it("stays synchronized with providerSpecs for all domains", () => {
     const catalog = buildSampleAdapterCatalog();
 
@@ -57,6 +66,25 @@ describe("sampleAdapterCatalog", () => {
       if (spec.defaultModel && option?.schema?.model) {
         expect(option.schema.model.default).toBe(spec.defaultModel);
       }
+    }
+  });
+
+  it("localizes disabled-TTS option in buildSampleAdapterCatalog and apiSchemaWithAdapterOptions across locales", () => {
+    for (const lang of ["zh_CN", "en", "ja"] as const) {
+      setActiveFrontendLanguage(lang);
+      const catalog = buildSampleAdapterCatalog();
+      expect(catalog.tts[0]).toMatchObject({
+        label: frontendMessages[lang]["ops.api.tts.noneOption"],
+        value: "none",
+      });
+
+      const groups = apiSchemaWithAdapterOptions(sampleConfig.adapter_catalog, sampleConfig.api_config, (key, values) =>
+        translateMessage(lang, key, values),
+      );
+      const ttsField = groups.flatMap((group) => group.fields).find((field) => field.name === "tts_provider");
+      expect(ttsField).toBeDefined();
+      const noneOption = ttsField?.options?.find((option) => option.value === "none");
+      expect(noneOption?.label).toBe(frontendMessages[lang]["ops.api.tts.noneOption"]);
     }
   });
 });

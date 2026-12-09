@@ -1,17 +1,23 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { sendChatAudioChunk } from "../../../entities/chat/repository";
 import { setActiveFrontendLanguage } from "../../../shared/i18n/runtimeLanguage";
 import { frontendMessages } from "../../../shared/i18n/messages";
 import { formatPlatformError, PlatformRequestError } from "../../../shared/platform/errors";
 import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
+import { resetPlatformForModeSwitch } from "../../../shared/platform/platform";
+import { createStandalonePlatform } from "../../../shared/platform/standalone";
 import {
   withPreviewFallback,
   wrapPlatformWithPreviewFallback,
   type PartialPreviewPlatform,
 } from "../../../shared/platform/slices/previewFallback";
+import type { CharactersPlatform } from "../../../shared/platform/types";
 
 describe("preview fallback proxy", () => {
   afterEach(() => {
+    delete window.__SHINSEKAI_IPC__;
+    resetPlatformForModeSwitch();
     setActiveFrontendLanguage("zh_CN");
   });
 
@@ -97,6 +103,57 @@ describe("preview fallback proxy", () => {
     await expect(missingMethod()).rejects.toMatchObject({
       errorCode: "preview_unsupported",
       errorParams: { operation: "files.unimplementedFileOp" },
+      status: 501,
+    });
+  });
+
+  it("leaves unimplemented optional capabilities undefined on browser preview and standalone", () => {
+    const platforms = [createBrowserPreviewPlatform(), createStandalonePlatform({ target: "web" })];
+    for (const platform of platforms) {
+      expect(platform.chat.sendAudioChunk).toBeUndefined();
+      expect("sendAudioChunk" in platform.chat).toBe(false);
+      expect(platform.characters.annotateModelPreview).toBeUndefined();
+      expect(platform.characters.cancelModelPreviewAnnotation).toBeUndefined();
+
+      expect(typeof platform.characters.cancelVoiceReferenceTask).toBe("function");
+      expect(typeof platform.files.stageUploads).toBe("function");
+      expect(typeof platform.files.thumbnailBatch).toBe("function");
+    }
+  });
+
+  it("returns false synchronously from sendChatAudioChunk when browser preview omits sendAudioChunk", () => {
+    const previewPlatform = createBrowserPreviewPlatform();
+    window.__SHINSEKAI_IPC__ = previewPlatform;
+    resetPlatformForModeSwitch();
+
+    expect(sendChatAudioChunk(new ArrayBuffer(4))).toBe(false);
+  });
+
+  it("preserves omitted optional capabilities on wrapped slices while rejecting omitted required async methods", async () => {
+    const characters = withPreviewFallback<CharactersPlatform>("characters", {});
+    expect(characters.annotateModelPreview).toBeUndefined();
+    expect(characters.cancelModelPreviewAnnotation).toBeUndefined();
+    expect(characters.cancelVoiceReferenceTask).toBeUndefined();
+
+    await expect(characters.list()).rejects.toMatchObject({
+      errorCode: "preview_unsupported",
+      errorParams: { operation: "characters.list" },
+      status: 501,
+    });
+  });
+
+  it("respects custom optionalKeys passed to withPreviewFallback", async () => {
+    interface CustomSlice {
+      requiredAsync: () => Promise<string>;
+      optionalCap?: () => boolean;
+    }
+
+    const custom = withPreviewFallback<CustomSlice>("custom", {}, { optionalKeys: ["optionalCap"] });
+    expect(custom.optionalCap).toBeUndefined();
+
+    await expect(custom.requiredAsync()).rejects.toMatchObject({
+      errorCode: "preview_unsupported",
+      errorParams: { operation: "custom.requiredAsync" },
       status: 501,
     });
   });

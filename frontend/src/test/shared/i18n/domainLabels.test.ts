@@ -12,6 +12,7 @@ import {
   formatCharacterDisplayName,
   formatLlmProviderLabel,
   formatSpriteGroupLabel,
+  formatTtsProviderLabel,
   translateMessage,
   type FrontendLanguage,
 } from "../../../shared/i18n";
@@ -73,5 +74,20 @@ describe("domainLabels display-layer formatters", () => {
     expect(formatSpriteGroupLabel("", tFor("ja"))).toBe("デフォルト");
     expect(formatSpriteGroupLabel(undefined, tFor("en"))).toBe("Default");
     expect(formatSpriteGroupLabel("casual", tFor("en"))).toBe("casual");
+  });
+
+  it("formats disabled TTS sentinel and aliases across all UI locales while preserving custom fallback labels", () => {
+    for (const lang of ["zh_CN", "en", "ja"] as const) {
+      expect(formatTtsProviderLabel("none", tFor(lang), "None")).toBe(translateMessage(lang, "ops.api.tts.noneOption"));
+    }
+    expect(formatTtsProviderLabel("disabled", tFor("en"), "disabled")).toBe(
+      translateMessage("en", "ops.api.tts.noneOption"),
+    );
+    expect(formatTtsProviderLabel("off", tFor("zh_CN"))).toBe(translateMessage("zh_CN", "ops.api.tts.noneOption"));
+    expect(formatTtsProviderLabel("不使用", tFor("ja"))).toBe(translateMessage("ja", "ops.api.tts.noneOption"));
+
+    expect(formatTtsProviderLabel("", tFor("en"), "Custom Fallback")).toBe("Custom Fallback");
+    expect(formatTtsProviderLabel("", tFor("en"))).toBe("");
+    expect(formatTtsProviderLabel("custom_tts", tFor("en"), "Custom TTS")).toBe("Custom TTS");
   });
 });

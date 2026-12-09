@@ -88,7 +88,7 @@ export function buildSampleAdapterCatalog(): AdapterCatalog {
   }));
 
   const tts: AdapterOption[] = [
-    { label: "None", schema: {}, value: "none" },
+    { label: translateRuntimeMessage("ops.api.tts.noneOption"), schema: {}, value: "none" },
     ...TTS_PROVIDER_SPECS.filter((spec) => spec.inSelectOptions).map((spec) => ({
       label: translateRuntimeMessage(spec.labelKey),
       schema: applySpecDefaults(sampleTtsExtraSchemas[spec.id] ?? {}, {
