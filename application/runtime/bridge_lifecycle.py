@@ -27,8 +27,8 @@ def prepare_bridge_application(
         create_bridge_state,
     )
     from application.runtime.seed_starter_preset import seed_bridge_starter_presets
-    from config.mirror_env import apply_mirror_environment_from_system_config
-    from config.network_proxy import apply_network_proxy_environment_from_system_config
+    from config.env.mirror import apply_mirror_environment_from_system_config
+    from config.env.proxy import apply_network_proxy_environment_from_system_config
 
     activate_bridge_process_registry(project_root)
     apply_network_proxy_environment_from_system_config()

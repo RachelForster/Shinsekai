@@ -24,7 +24,7 @@ from config.character_ops import (
     ConfigManagerCharacterTarget,
     resolve_mutable_character,
 )
-from config.schema import VoiceReference
+from config.models import VoiceReference
 from sdk.adapters.asr import OfflineASRResult
 from sdk.host.voice_lang import normalize_voice_language
 from sdk.host.voice_tags import dedupe_voice_trigger_tag

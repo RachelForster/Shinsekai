@@ -10,7 +10,7 @@ from typing import Any
 
 from ai.llm.formats import resolve_dialog_format
 from config.config_manager import ConfigManager, character_name_key
-from config.schema import (
+from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
     is_self_persona,

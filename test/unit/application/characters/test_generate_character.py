@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from application.characters import generate_character as generation
 from application.characters.generate_character import generate_character
-from config.character_manager import CharacterManager
+from config.character_ops.manager import CharacterManager
 from test.conftest import make_character
 
 

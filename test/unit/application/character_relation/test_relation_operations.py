@@ -14,7 +14,7 @@ import yaml
 from application.character_relation.manage_relations import CharacterRelationUseCase, apply_relation_operations
 from application.characters.management import CharacterOperation, CharacterRequest, CharacterUseCase
 from config.config_manager import ConfigManager
-from config.schema import Character
+from config.models import Character
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def relation_config(tmp_path, monkeypatch):
         Character(name=name, color="#fff", sprite_prefix=name, character_brief=f"Brief {name}")
         for name in ("chuchu", "pareo", "lock")
     ])
-    monkeypatch.setattr("config.character_manager.ConfigManager", lambda: config)
+    monkeypatch.setattr("config.character_ops.manager.ConfigManager", lambda: config)
     return config
 
 

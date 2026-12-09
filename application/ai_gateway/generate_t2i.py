@@ -12,7 +12,7 @@ from typing import Any
 
 from application.ai_gateway.describe_vision import sniff_image_mime_type
 from application.runtime.provider_bindings import configure_builtin_runtime_adapters
-from config.t2i_defaults import is_cloud_t2i_provider
+from config.providers.t2i import is_cloud_t2i_provider
 from core.storage.layout import StorageLayout
 from sdk.exception import AppError
 

@@ -161,7 +161,7 @@ def build_t2i_manager(
     """Build the optional T2I manager, degrading gracefully on configuration/init errors."""
     if not args.t2i:
         return None
-    from config.t2i_defaults import is_cloud_t2i_provider
+    from config.providers.t2i import is_cloud_t2i_provider
 
     t2i_factory = getattr(runtime, "T2IAdapterFactory", None)
     t2i_manager_cls = getattr(runtime, "T2IManager", None)
@@ -240,7 +240,7 @@ def build_tts_manager(
     adapter_name = str(args.tts or "").strip() or str(config_provider or "")
     if not adapter_name or adapter_name.casefold() == "none":
         return None, adapter_name
-    from config.tts_cloud_defaults import cloud_tts_requires_api_key
+    from config.providers.tts_cloud import cloud_tts_requires_api_key
 
     tts_factory = getattr(runtime, "TTSAdapterFactory", None)
     tts_manager_cls = getattr(runtime, "TTSManager", None)

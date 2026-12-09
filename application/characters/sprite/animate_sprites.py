@@ -16,7 +16,7 @@ from application.characters.sprite.generate_sprites import (
 )
 from application.media.resource_paths import MediaResourcePaths
 from application.runtime.tasks import _update_task
-from config.sprite_files import sprite_field, sprite_fingerprint
+from config.sprites.files import sprite_field, sprite_fingerprint
 from sdk.host.path_utils import (
     normalize_path_identity,
     safe_child_path,

@@ -11,20 +11,20 @@ from application.model_providers.catalog import (
     normalize_t2i_provider as _normalize_t2i_provider,
 )
 from application.runtime.state import BridgeState, _jsonify
-from config.llm_defaults import llm_provider_requires_api_key, resolve_llm_base_url
-from config.perception import default_perception_python_path
-from config.t2i_defaults import (
+from config.providers.llm import llm_provider_requires_api_key, resolve_llm_base_url
+from config.providers.perception import default_perception_python_path
+from config.providers.t2i import (
     is_cloud_t2i_provider,
     resolve_cloud_t2i_api_key,
     resolve_cloud_t2i_base_url,
 )
-from config.tts_cloud_defaults import (
+from config.providers.tts_cloud import (
     cloud_tts_requires_api_key,
     is_managed_cloud_tts_provider,
     resolve_cloud_tts_api_key,
     resolve_cloud_tts_base_url,
 )
-from config.tts_provider_config import (
+from config.providers.tts_server import (
     installed_tts_bundle_paths,
     is_http_url,
     normalize_tts_provider,
@@ -35,7 +35,7 @@ from config.tts_provider_config import (
     supports_tts_work_path,
     uses_shared_tts_server_config,
 )
-from config.vision_defaults import (
+from config.providers.vision import (
     resolve_vision_api_key,
     resolve_vision_base_url,
     resolve_vision_model,
@@ -103,7 +103,7 @@ def _app_config_response(
         return {}
     project_root = _state_project_root(state)
     try:
-        from config.mirror_env import system_config_payload_with_resolved_mirrors
+        from config.env.mirror import system_config_payload_with_resolved_mirrors
 
         payload["system_config"] = system_config_payload_with_resolved_mirrors(state.config_manager.config.system_config)
     except Exception:
@@ -119,7 +119,7 @@ def _app_config_response(
         active_base_url = str(base_urls.get(provider) or api_config.get("llm_base_url") or "").strip()
         if not active_base_url:
             try:
-                from config.llm_defaults import LLM_BASE_URLS
+                from config.providers.llm import LLM_BASE_URLS
 
                 active_base_url = str(LLM_BASE_URLS.get(provider) or "")
             except Exception:
@@ -297,7 +297,7 @@ def _validate_api_config_for_save(config: Any, state: BridgeState | None = None)
 
 def _save_api_config(state: BridgeState, payload: dict[str, Any]) -> Any:
     from application.perception.server_launcher import switch_running_perception_model
-    from config.schema import ApiConfig
+    from config.models import ApiConfig
 
     config = ApiConfig.model_validate(payload).model_copy(deep=True)
     active_base_url = str(config.llm_base_url or "").strip() or resolve_llm_base_url(

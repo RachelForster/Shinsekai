@@ -62,7 +62,7 @@ def test_export_and_batch_delete_resolve_renamed_self_persona(monkeypatch):
     from types import SimpleNamespace
 
     import ai.memory.operations as operations
-    from config.schema import Character, SELF_PERSONA_ID, SELF_PERSONA_SPRITE_PREFIX
+    from config.models import Character, SELF_PERSONA_ID, SELF_PERSONA_SPRITE_PREFIX
 
     self_char = Character(
         id=SELF_PERSONA_ID,

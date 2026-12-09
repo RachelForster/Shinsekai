@@ -42,7 +42,7 @@ def _resolve_worker_python(directory: Path) -> str:
         if portable_py.is_file():
             return str(portable_py)
 
-    from config.perception import shinsekai_runtime_python_path
+    from config.providers.perception import shinsekai_runtime_python_path
 
     bundled = shinsekai_runtime_python_path()
     if bundled and Path(bundled).is_file():

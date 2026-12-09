@@ -2,8 +2,8 @@
 
 import pytest
 
-from config.character_assets import get_character_assets
-from config.schema import Character
+from config.sprites.assets import get_character_assets
+from config.models import Character
 
 
 def _character(**overrides):

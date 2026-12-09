@@ -15,7 +15,7 @@ from ai.llm.template.session import (
     render_compact_failure_fallback,
     render_omitted_history_notice,
 )
-from config.schema import clamp_compact_target_ratio
+from config.models import clamp_compact_target_ratio
 from core.chat_history.models import (
     COMPACT_SUMMARY_SOURCE,
     COMPACT_UP_TO_SEQ_KEY,

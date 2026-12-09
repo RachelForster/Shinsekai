@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from config.schema import ApiConfig, AppConfig, SystemConfig
+from config.models import ApiConfig, AppConfig, SystemConfig
 from frontend_bridge_core.config import (
     _app_config_response,
     _save_api_config,
@@ -346,7 +346,7 @@ def test_qwen3_tts_gguf_allows_empty_path_validates_non_empty_and_defaults_url(t
             )
         )
 
-    from config.tts_provider_config import QWEN3_TTS_GGUF_DEFAULT_URL, tts_server_url_or_default
+    from config.providers.tts_server import QWEN3_TTS_GGUF_DEFAULT_URL, tts_server_url_or_default
 
     assert tts_server_url_or_default("qwen3-tts-gguf", "") == QWEN3_TTS_GGUF_DEFAULT_URL
     assert tts_server_url_or_default("qwen3-tts-gguf", "http://127.0.0.1:9880") == QWEN3_TTS_GGUF_DEFAULT_URL
@@ -376,9 +376,9 @@ def test_api_config_defaults_perception_gguf_and_ocr_enabled():
 
 def test_installed_tts_bundle_paths_verifies_qwen3_tts_gguf_assets(tmp_path, monkeypatch):
     import os
-    from config.tts_provider_config import default_tts_work_path, installed_tts_bundle_paths
+    from config.providers.tts_server import default_tts_work_path, installed_tts_bundle_paths
 
-    monkeypatch.setattr("config.tts_provider_config.shutil.which", lambda _name: None)
+    monkeypatch.setattr("config.providers.tts_server.shutil.which", lambda _name: None)
     assert "qwen3-tts-gguf" not in installed_tts_bundle_paths(tmp_path)
 
     qwen_dir = tmp_path / "data" / "models" / "qwen3-tts-gguf"

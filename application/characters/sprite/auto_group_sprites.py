@@ -7,10 +7,10 @@ from pathlib import Path
 import re
 from typing import Any
 
-from config.character_assets import get_character_assets, get_character_avatar_type
-from config.schema import DEFAULT_SPRITE_GROUP
-from config.sprite_files import sprite_field
-from config.sprite_groups import (
+from config.sprites.assets import get_character_assets, get_character_avatar_type
+from config.models import DEFAULT_SPRITE_GROUP
+from config.sprites.files import sprite_field
+from config.sprites.groups import (
     normalize_sprite_group,
     normalize_sprite_group_list,
     raw_sprite_group,

@@ -30,8 +30,8 @@ from ai.llm.template.story import (
     StoryRequestContext,
     build_story_author_user_section,
 )
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
-from config.llm_defaults import resolve_llm_api_credentials, resolve_llm_factory_kwargs
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.providers.llm import resolve_llm_api_credentials, resolve_llm_factory_kwargs
 from core.story import (
     DiagnosticSeverity,
     StoryCompiler,

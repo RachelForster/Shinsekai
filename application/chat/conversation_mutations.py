@@ -179,7 +179,7 @@ def update_conversation_launch_fields(
 
 
 def _is_self_character_name(state: Any, name: str | None) -> bool:
-    from config.schema import is_self_persona, is_self_persona_id, is_self_persona_name
+    from config.models import is_self_persona, is_self_persona_id, is_self_persona_name
 
     cleaned = str(name or "").strip()
     if not cleaned:

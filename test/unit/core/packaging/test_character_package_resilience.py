@@ -15,7 +15,7 @@ from application.characters import CharacterOperation, CharacterUseCase, parse_c
 from application.runtime.stores import AppStoresConfigBackend, build_app_stores
 from config.config_manager import ConfigManager
 from config.models import Character, ModelSprites, Sprite, VoiceReference
-from config.sprite_mouth import correction
+from config.sprites.mouth import correction
 from core.media.avatar.registry import configure_builtin_formats
 from core.packaging.character_package import (
     export_character_package,

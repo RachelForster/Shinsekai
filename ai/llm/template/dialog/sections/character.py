@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 from typing import Any
-from config.character_assets import get_character_assets
-from config.schema import is_self_persona
-from config.sprite_groups import (
+from config.sprites.assets import get_character_assets
+from config.models import is_self_persona
+from config.sprites.groups import (
     filter_sprite_indices_for_group,
     has_multiple_sprite_groups,
     resolve_default_sprite_group,

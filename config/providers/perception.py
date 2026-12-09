@@ -49,7 +49,7 @@ def _candidate_runtime_roots(
             raw_roots.append(Path(sys.executable).resolve().parent.parent)
         except OSError:
             pass
-    raw_roots.append(Path(__file__).resolve().parents[1])
+    raw_roots.append(Path(__file__).resolve().parents[2])
     raw_roots.append(Path.cwd())
 
     roots: list[Path] = []

@@ -11,8 +11,8 @@ from typing import List
 
 import yaml
 
-from config.character_config import CharacterConfig
-from config.schema import Background, Character, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
+from config.character_ops.legacy_config import CharacterConfig
+from config.models import Background, Character, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
 from core.packaging.background_package import (
     export_background_package,
     stage_background_package_import,

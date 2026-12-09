@@ -103,7 +103,7 @@ def apply_network_proxy_environment_from_system_config(path: str | Path | None =
     """Apply proxy env early without constructing the full ConfigManager."""
     try:
         import yaml
-        from config.schema import SystemConfig
+        from config.models import SystemConfig
 
         config_path = Path(path or "data/config/system_config.yaml")
         raw = {}

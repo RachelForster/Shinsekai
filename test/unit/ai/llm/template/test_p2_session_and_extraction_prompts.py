@@ -36,8 +36,8 @@ from application.chat.capabilities.outfit import (
 from application.chat.capabilities.relation import RelationTurnContextProvider
 from application.knowledge.hooks import KnowledgeHooks
 from application.story.scene import ConfigSceneModel
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
-from config.schema import Character, Sprite
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.models import Character, Sprite
 from core.chat_history.models import (
     build_compact_summary_message,
     extract_summary_body,

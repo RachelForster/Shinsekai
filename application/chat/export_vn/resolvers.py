@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from application.chat.export_vn.sprite_layout import extract_dialog_sprite_hints
 from application.chat.history.replay_store import ReplayStore
 from application.chat.voice_archive import VoiceArchive
-from config.character_assets import get_character_assets, get_character_avatar_type
+from config.sprites.assets import get_character_assets, get_character_avatar_type
 from config.config_manager import character_name_key
 from core.packaging.vn_export_media import is_static_sprite
 from core.paths import app_root, resource_path, source_root

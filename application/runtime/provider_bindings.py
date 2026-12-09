@@ -38,7 +38,7 @@ def extract_model_asset_settings(
         ASR_FASTER_WHISPER_ASSET_ID,
         PERCEPTION_VLM_ASSET_ID,
     )
-    from config.perception import DEFAULT_PERCEPTION_MODEL
+    from config.providers.perception import DEFAULT_PERCEPTION_MODEL
 
     def get_token() -> str:
         return str(

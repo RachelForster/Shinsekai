@@ -11,7 +11,7 @@ from application.session_behavior.llm_client import (
     adapter_accepts_response_format,
     extract_chat_completion_text,
 )
-from config.vision_defaults import resolve_vision_model, resolve_vision_provider
+from config.providers.vision import resolve_vision_model, resolve_vision_provider
 from sdk.exception import AppError
 
 MAX_VISION_IMAGE_BYTES = 16 * 1024 * 1024

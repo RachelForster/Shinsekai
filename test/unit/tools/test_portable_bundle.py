@@ -17,7 +17,7 @@ from ai.asr.sherpa_onnx_adapter import SHERPA_SENSEVOICE_ASSET, SHERPA_ZIPFORMER
 from ai.memory.config import EMBEDDING_MODEL_ASSET
 from application.characters.sprite import mouth_resources
 from application.perception import server_launcher
-from config.tts_provider_config import QWEN3_TTS_GGUF_DEFAULT_URL
+from config.providers.tts_server import QWEN3_TTS_GGUF_DEFAULT_URL
 from core.agent.pi_runtime import PI_ARCHIVES, PI_VERSION
 from core.media import toonout_assets
 from core.model_assets.service import find_cached_huggingface_snapshot

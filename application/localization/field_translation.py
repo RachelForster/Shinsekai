@@ -10,7 +10,7 @@ from ai.llm.template.generation.field_translation import (
     render_background_field_translation_prompts,
     render_character_field_translation_prompts,
 )
-from config.llm_defaults import resolve_llm_api_credentials, resolve_llm_factory_kwargs
+from config.providers.llm import resolve_llm_api_credentials, resolve_llm_factory_kwargs
 
 
 def _parse_json_object(text: str) -> dict[str, Any]:

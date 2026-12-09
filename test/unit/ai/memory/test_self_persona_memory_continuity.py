@@ -12,7 +12,7 @@ from ai.memory.extraction import parse_memory_drafts
 from ai.memory.hooks import MemoryAutoHooks
 from ai.memory.queue import MemoryWriteQueue
 from application.memory.manage_memories import resolve_memory_owner_name
-from config.schema import Character, SELF_PERSONA_ID, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
+from config.models import Character, SELF_PERSONA_ID, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
 from ai.memory.orchestrator import is_roleplay_player_persona
 from sdk.hooks import BeforeChatContext
 from sdk.adapters.memory import SCOPE_CHAR_CROSS_SAVE, SCOPE_SELF_PUBLIC

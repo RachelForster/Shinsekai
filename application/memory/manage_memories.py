@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 def resolve_memory_owner_name(name: str | None, *, config_manager: Any = None) -> str:
     """Map renamed or legacy self-persona references to canonical ``__self__`` owner ID."""
-    from config.schema import (
+    from config.models import (
         SELF_PERSONA_ID,
         is_self_persona,
         is_self_persona_id,
@@ -106,7 +106,7 @@ def _resolve_export_display_name(
     *,
     config_manager: Any = None,
 ) -> str:
-    from config.schema import SELF_PERSONA_ID, is_self_persona
+    from config.models import SELF_PERSONA_ID, is_self_persona
 
     cleaned = str(character_name or "").strip()
     if config_manager is not None and (not cleaned or cleaned == SELF_PERSONA_ID):

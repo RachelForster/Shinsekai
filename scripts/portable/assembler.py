@@ -14,7 +14,7 @@ from ai.asr.sherpa_onnx_adapter import SHERPA_SENSEVOICE_ASSET, SHERPA_ZIPFORMER
 from ai.memory.config import EMBEDDING_MODEL_ASSET
 from application.model_assets.download_model import ModelAssetRequest, resolve_model_asset
 from application.model_assets.registry import ASR_FASTER_WHISPER_ASSET_ID
-from config.tts_provider_config import QWEN3_TTS_GGUF_DEFAULT_URL
+from config.providers.tts_server import QWEN3_TTS_GGUF_DEFAULT_URL
 from core.model_assets.service import ModelAssetSpec
 from core.storage.layout import StorageLayout
 from scripts.portable.archive import (

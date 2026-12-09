@@ -14,10 +14,10 @@ from application.characters.sprite.auto_group_sprites import (
     analyze_character_sprite_groups,
 )
 from application.chat.player_control import resolve_player, resolve_player_display_name
-from config.character_config import CharacterConfig
-from config.character_manager import CharacterManager
+from config.character_ops.legacy_config import CharacterConfig
+from config.character_ops.manager import CharacterManager
 from config.config_manager import ConfigManager
-from config.schema import (
+from config.models import (
     Character,
     DEFAULT_SPRITE_GROUP,
     SELF_PERSONA_ID,
@@ -28,7 +28,7 @@ from config.schema import (
     find_self_persona,
     is_self_persona_name,
 )
-from config.sprite_groups import (
+from config.sprites.groups import (
     filter_sprite_indices_for_group,
     has_multiple_sprite_groups,
     list_character_sprite_groups,

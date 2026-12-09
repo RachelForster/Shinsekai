@@ -11,7 +11,7 @@ from i18n import tr
 def validate_character_payload(
     body: dict[str, Any], *, allow_remote_voice_paths: bool = False
 ) -> None:
-    from config.schema import (
+    from config.models import (
         SELF_PERSONA_SPRITE_PREFIX,
         is_self_persona_id,
         is_self_persona_name,

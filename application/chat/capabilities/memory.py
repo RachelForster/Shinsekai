@@ -8,7 +8,7 @@ import os
 from typing import TYPE_CHECKING, Any
 
 from ai.llm.template.integrations.localization import resolve_template_locale
-from config.schema import (
+from config.models import (
     SELF_PERSONA_ID,
     find_self_persona,
     is_self_persona_id,

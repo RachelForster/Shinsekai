@@ -24,7 +24,7 @@ from application.chat.conversation_library import (
     update_conversation_settings,
 )
 from application.chat.host.projection import _chat_session_preferences_patch
-from config.schema import SELF_PERSONA_NAME
+from config.models import SELF_PERSONA_NAME
 from core.chat_history.sqlite_session_store import (
     close_all_session_stores,
     close_session_store_for_dir,

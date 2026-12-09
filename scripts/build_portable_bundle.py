@@ -13,7 +13,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 # Apply mirror env BEFORE importing huggingface_hub (which reads HF_ENDPOINT at import time).
-from config.mirror_env import apply_mirror_environment_from_system_config as _init_mirror_env
+from config.env.mirror import apply_mirror_environment_from_system_config as _init_mirror_env
 
 _init_mirror_env(REPO_ROOT / "data" / "config" / "system_config.yaml")
 

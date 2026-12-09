@@ -29,7 +29,7 @@ from config.models import (
     is_self_persona,
     is_self_persona_name,
 )
-from config.sprite_voice import normalize_sprite_voice_types
+from config.sprites.voice import normalize_sprite_voice_types
 from core.storage.codecs import PydanticJsonCodec, PydanticYamlCodec
 from core.storage.file_store import FileDocumentStore
 from core.storage.layout import StorageLayout

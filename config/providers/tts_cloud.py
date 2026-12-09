@@ -5,13 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from config.specs import TTS_PROVIDER_SPECS, get_tts_provider_spec
-from config.tts_provider_config import (
+from config.providers.tts_server import (
     is_loopback_tts_url,
     normalize_tts_provider,
     resolve_legacy_fish_audio_provider,
     resolve_legacy_openai_speech_provider,
 )
+from config.specs import TTS_PROVIDER_SPECS, get_tts_provider_spec
 
 _BACKEND_CLOUD_TTS_SPECS = tuple(
     spec for spec in TTS_PROVIDER_SPECS if spec.is_backend_cloud

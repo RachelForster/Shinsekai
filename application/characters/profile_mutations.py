@@ -52,7 +52,7 @@ def save_character_profile(
     validate_payload: Callable[..., None],
 ) -> dict[str, Any]:
     """Save or update a character profile through ``CharacterPersistenceTarget``."""
-    from config.schema import (
+    from config.models import (
         SELF_PERSONA_SPRITE_PREFIX,
         is_self_persona,
         is_self_persona_id,
@@ -186,7 +186,7 @@ def bind_character_voice(use_case: Any, payload: dict[str, Any]) -> dict[str, An
 
 def delete_character_profile(use_case: Any, payload: dict[str, Any]) -> dict[str, Any]:
     from application.chat.conversation_library import update_conversation_character
-    from config.schema import is_self_persona, is_self_persona_id, is_self_persona_name
+    from config.models import is_self_persona, is_self_persona_id, is_self_persona_name
 
     name = str(payload.get("name") or "").strip()
     if is_self_persona_name(name) or is_self_persona_id(name):

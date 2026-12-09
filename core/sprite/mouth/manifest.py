@@ -1,6 +1,6 @@
 """Portable mouth bundle validation for the recognition worker and host."""
 
-from config.sprite_mouth import (
+from config.sprites.mouth import (
     MAX_DURATION,
     MAX_FRAMES,
     MAX_JSON_BYTES,

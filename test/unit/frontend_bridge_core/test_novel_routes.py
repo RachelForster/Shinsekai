@@ -13,7 +13,7 @@ from application.novel_theater import (
     rollback_novel_session_binding,
 )
 from config.config_manager import ConfigManager
-from config.schema import ApiConfig, AppConfig, SystemConfig
+from config.models import ApiConfig, AppConfig, SystemConfig
 from core.chat_history.sqlite_session_store import close_all_session_stores
 from core.chat_history.storage import chat_history_session_dir
 from frontend_bridge_core.routes.novel_routes import NOVEL_ROUTES

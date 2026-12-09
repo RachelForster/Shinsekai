@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 
-from config.sprite_files import sprite_field, sprite_fingerprint
+from config.sprites.files import sprite_field, sprite_fingerprint
 from sdk.host.path_utils import safe_child_path
 
 POSES = ("closed", "half", "open")

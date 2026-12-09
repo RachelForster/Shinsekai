@@ -114,7 +114,7 @@ def bundle_huggingface_asset(
 
     snapshot = _find_hf_snapshot(spec, data_source_root)
     if snapshot is None and download_missing:
-        from config.mirror_env import apply_mirror_environment_from_system_config
+        from config.env.mirror import apply_mirror_environment_from_system_config
         from core.model_assets.service import download_model_asset
 
         old_env = {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from config.character_assets import get_character_assets
+from config.sprites.assets import get_character_assets
 
 from core.sprite.selection import (
     find_character_sprite_by_path as find_sprite_in_characters,

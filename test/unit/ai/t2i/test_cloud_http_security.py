@@ -12,7 +12,7 @@ import pytest
 from ai.t2i.adapters import GeminiImageT2IAdapter, MiniMaxImageT2IAdapter
 from ai.t2i.cloud_http import download_image_bytes, parse_api_json_response
 from config.models.api_settings import ApiConfig
-from config.t2i_defaults import resolve_cloud_t2i_api_key, resolve_cloud_t2i_base_url
+from config.providers.t2i import resolve_cloud_t2i_api_key, resolve_cloud_t2i_base_url
 from sdk.exception.types import AppError
 
 

@@ -4,7 +4,7 @@ import pytest
 
 from application.story.generation import StoryGenerationError, StoryGenerationStage
 from application.story.generation_preview import generation_preview
-from config.feature_flags import FeatureDisabledError, FeatureFlagConfigManager
+from config.env.feature_flags import FeatureDisabledError, FeatureFlagConfigManager
 from test.unit.application.story.test_generation import (
     ScriptedModel,
     service_at,

@@ -9,8 +9,8 @@ from ai.vision.registry import (
     get_vision_adapter_registry,
     register_vision_adapter,
 )
-from config.adapter_extra_kwargs import filter_kwargs_for_ctor
-from config.vision_defaults import (
+from config.providers.extra_kwargs import filter_kwargs_for_ctor
+from config.providers.vision import (
     resolve_vision_api_key,
     resolve_vision_base_url,
     resolve_vision_model,
