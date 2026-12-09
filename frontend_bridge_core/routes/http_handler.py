@@ -44,6 +44,7 @@ from frontend_bridge_core.routes.router import (
     StreamResponse,
     TaskResponse,
 )
+from frontend_bridge_core.routes.stream_payloads import iter_chunked_body, iter_fixed_body
 from frontend_bridge_core.routes.uploads import UploadedFiles, read_uploaded_files
 
 CORS_PREFLIGHT_MAX_AGE_SECONDS = 600
@@ -96,6 +97,13 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                 method in {"GET", "HEAD", "OPTIONS"}
                 and path.startswith("/api/tasks/")
                 and not path.endswith("/cancel")
+            )
+            or (
+                method == "POST"
+                and (
+                    (path.startswith("/api/ai/asr/stream/sessions/") and path.endswith("/audio"))
+                    or (path.startswith("/api/ai/vision/stream/sessions/") and path.endswith("/frames"))
+                )
             )
         )
         if is_polling_request and 0 < status < 400:
@@ -268,15 +276,87 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
 
         uploads: UploadedFiles | None = None
         try:
+            body: dict[str, Any] = {}
+            content_type = ""
+            raw_body = b""
+            body_stream: Any = None
+
             if matched.route.body_kind is BodyKind.JSON:
                 if matched.route.max_body_bytes is not None:
                     body = self._read_json(max_body_bytes=matched.route.max_body_bytes)
                 else:
                     body = self._read_json()
-            else:
-                body = {}
-            if matched.route.body_kind is BodyKind.MULTIPART:
+            elif matched.route.body_kind is BodyKind.MULTIPART:
                 uploads = self._read_upload_files()
+            elif matched.route.body_kind is BodyKind.STREAM:
+                headers = getattr(self, "headers", None)
+                content_type = (
+                    str(headers.get("Content-Type") or "").strip()
+                    if headers is not None
+                    else ""
+                )
+                transfer_encoding = (
+                    str(headers.get("Transfer-Encoding") or "").strip().lower()
+                    if headers is not None
+                    else ""
+                )
+                lower_ct = content_type.split(";", 1)[0].strip().lower()
+                raw_len = (
+                    str(headers.get("Content-Length") or "").strip()
+                    if headers is not None
+                    else ""
+                )
+                try:
+                    content_length = int(raw_len) if raw_len else 0
+                except ValueError as exc:
+                    raise AppError(
+                        "ai_gateway.invalid_stream_format",
+                        fallback_message="Invalid Content-Length header.",
+                        http_status=400,
+                    ) from exc
+                if content_length < 0:
+                    raise AppError(
+                        "ai_gateway.invalid_stream_format",
+                        fallback_message="Content-Length must be non-negative.",
+                        http_status=400,
+                    )
+                if "chunked" in transfer_encoding:
+                    self.close_connection = True
+                    body_stream = iter_chunked_body(
+                        self.rfile,
+                        max_chunk_bytes=matched.route.max_body_bytes or (16 * 1024 * 1024),
+                    )
+                elif lower_ct == "application/json" or (not lower_ct and content_length == 0):
+                    if matched.route.max_body_bytes is not None:
+                        body = self._read_json(max_body_bytes=matched.route.max_body_bytes)
+                    else:
+                        body = self._read_json()
+                elif lower_ct == "multipart/x-mixed-replace":
+                    if content_length <= 0:
+                        raise AppError(
+                            "ai_gateway.invalid_stream_format",
+                            fallback_message="MJPEG upload requires Content-Length or Transfer-Encoding: chunked.",
+                            http_status=400,
+                        )
+                    self.close_connection = True
+                    body_stream = iter_fixed_body(self.rfile, content_length)
+                else:
+                    if (
+                        matched.route.max_body_bytes is not None
+                        and content_length > matched.route.max_body_bytes
+                    ):
+                        self.close_connection = True
+                        raise AppError(
+                            "http.payload_too_large",
+                            params={"maxBytes": matched.route.max_body_bytes},
+                            fallback_message=(
+                                "Request body exceeds maximum allowed size "
+                                f"({matched.route.max_body_bytes} bytes)."
+                            ),
+                            http_status=413,
+                        )
+                    if content_length > 0:
+                        raw_body = self.rfile.read(content_length)
             auth_plugin_id = (
                 self._authenticated_plugin_id()
                 if hasattr(self, "_authenticated_plugin_id")
@@ -297,6 +377,9 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                 uploads=uploads,
                 auth_plugin_id=auth_plugin_id,
                 is_local_desktop=is_local_desktop,
+                content_type=content_type,
+                raw_body=raw_body,
+                body_stream=body_stream,
             )
             response = matched.route.handler(request)
             if isinstance(response, TaskResponse):

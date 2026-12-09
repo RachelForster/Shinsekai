@@ -175,10 +175,17 @@ def _probe_vision_capabilities(
         "provider": raw_provider,
         "resolvedMode": resolved_mode,
         "nativeLlmVision": native_llm_vision,
+        "streamingAvailable": available,
+        "streamingFormats": [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "multipart/x-mixed-replace",
+        ],
     }
 
 
-def _probe_asr_capabilities() -> dict[str, Any]:
+def _probe_asr_capabilities(system_config: Any = None) -> dict[str, Any]:
     default_provider = "sensevoice"
     providers: list[str] = []
     try:
@@ -194,10 +201,28 @@ def _probe_asr_capabilities() -> dict[str, Any]:
     except Exception:
         providers = []
 
+    streaming_providers: list[str] = []
+    streaming_provider = "sherpa_onnx"
+    try:
+        from ai.asr.asr_adapter import normalize_asr_provider_storage_key
+        from ai.asr.registry import configure_builtin_asr_adapters, list_asr_adapters
+
+        configure_builtin_asr_adapters()
+        streaming_providers = sorted({entry.key for entry in list_asr_adapters()})
+        raw_stream_prov = str(getattr(system_config, "asr_provider", "") or "sherpa_onnx")
+        streaming_provider = normalize_asr_provider_storage_key(raw_stream_prov)
+    except Exception:
+        streaming_providers = []
+
     return {
         "available": bool(providers),
         "defaultProvider": default_provider,
         "providers": providers,
+        "streamingAvailable": bool(streaming_providers or providers),
+        "streamingProvider": streaming_provider,
+        "streamingProviders": streaming_providers,
+        "streamingSampleRate": 16000,
+        "streamingEncoding": "pcm_s16le",
     }
 
 
@@ -239,7 +264,7 @@ def inspect_ai_capabilities(config: Any) -> dict[str, Any]:
         llm_available=bool(llm_info["available"]),
         native_llm_vision=native_vision,
     )
-    asr_info = _probe_asr_capabilities()
+    asr_info = _probe_asr_capabilities(system_config)
     t2i_info = _probe_t2i_capabilities(config, api_config)
 
     return {

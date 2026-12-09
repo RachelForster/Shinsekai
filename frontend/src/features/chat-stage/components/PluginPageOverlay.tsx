@@ -355,7 +355,7 @@ export function PluginPageOverlay({
             />
           ) : null}
           <iframe
-            allow="microphone; autoplay; clipboard-read; clipboard-write"
+            allow="microphone; camera; autoplay; clipboard-read; clipboard-write"
             className={`plugin-overlay__frame${!isFrameLoaded ? " plugin-overlay__frame--loading" : ""}`}
             onLoad={() => {
               markFrameLoaded();

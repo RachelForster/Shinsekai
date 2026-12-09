@@ -237,7 +237,7 @@ export function PluginIframeHost({
         />
       ) : null}
       <iframe
-        allow="microphone; autoplay; clipboard-read; clipboard-write"
+        allow="microphone; camera; autoplay; clipboard-read; clipboard-write"
         className={frameClassName}
         onLoad={() => {
           markLoaded();

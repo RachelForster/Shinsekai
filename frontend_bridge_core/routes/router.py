@@ -20,6 +20,7 @@ class BodyKind(str, Enum):
     NONE = "none"
     JSON = "json"
     MULTIPART = "multipart"
+    STREAM = "stream"
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +71,9 @@ class ApiRequest:
     uploads: UploadedFiles | None = None
     auth_plugin_id: str | None = None
     is_local_desktop: bool = True
+    content_type: str = ""
+    raw_body: bytes = b""
+    body_stream: Any = None
 
 
 RouteResponse = JsonResponse | TaskResponse | BytesResponse | StreamResponse
