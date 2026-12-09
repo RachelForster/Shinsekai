@@ -314,6 +314,46 @@ def _is_self_plugin_post_allowed(raw_path: str, plugin_id: str) -> bool:
     return any(pattern.fullmatch(suffix) is not None for pattern in _SELF_PLUGIN_POST_SUFFIXES)
 
 
+def _single_stream_session_id(path: str, prefix: str, suffix: str = "") -> bool:
+    if not path.startswith(prefix):
+        return False
+    rest = path[len(prefix) :]
+    if suffix:
+        if not rest.endswith(suffix):
+            return False
+        rest = rest[: -len(suffix)]
+    return bool(rest) and "/" not in rest and rest not in {".", ".."}
+
+
+def _is_ai_stream_route_allowed(upper_method: str, normalized: str) -> bool:
+    asr_prefix = "/api/ai/asr/stream/sessions/"
+    vision_prefix = "/api/ai/vision/stream/sessions/"
+    if upper_method in {"GET", "HEAD", "OPTIONS"}:
+        if normalized in {"/api/ai/asr/stream/sessions", "/api/ai/vision/stream/sessions"}:
+            return True
+        return (
+            _single_stream_session_id(normalized, asr_prefix)
+            or _single_stream_session_id(normalized, asr_prefix, "/events")
+            or _single_stream_session_id(normalized, vision_prefix)
+            or _single_stream_session_id(normalized, vision_prefix, "/events")
+        )
+    if upper_method == "POST":
+        if normalized in {"/api/ai/asr/stream/sessions", "/api/ai/vision/stream/sessions"}:
+            return True
+        return (
+            _single_stream_session_id(normalized, asr_prefix, "/audio")
+            or _single_stream_session_id(normalized, asr_prefix, "/flush")
+            or _single_stream_session_id(normalized, asr_prefix, "/finish")
+            or _single_stream_session_id(normalized, vision_prefix, "/frames")
+            or _single_stream_session_id(normalized, vision_prefix, "/stop")
+        )
+    if upper_method == "DELETE":
+        return _single_stream_session_id(normalized, asr_prefix) or _single_stream_session_id(
+            normalized, vision_prefix
+        )
+    return False
+
+
 def is_plugin_route_allowed(method: str, path: str, plugin_id: str) -> bool:
     """Enforce least-privilege route allowlist for plugin-scoped bridge tokens."""
     if not plugin_id:
@@ -326,6 +366,8 @@ def is_plugin_route_allowed(method: str, path: str, plugin_id: str) -> bool:
         return False
 
     upper_method = str(method or "").strip().upper()
+    if _is_ai_stream_route_allowed(upper_method, normalized):
+        return True
     if upper_method in {"GET", "HEAD", "OPTIONS"}:
         if normalized in _SAFE_PLUGIN_GET_EXACT:
             return True

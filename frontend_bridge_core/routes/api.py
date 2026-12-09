@@ -13,6 +13,7 @@ from frontend_bridge_core.chat_session import (
     wait_for_chat_runtime_ready,
 )
 from frontend_bridge_core.routes.ai_routes import AI_ROUTES
+from frontend_bridge_core.routes.asr_stream_routes import ASR_STREAM_ROUTES
 from frontend_bridge_core.routes.background_routes import BACKGROUND_ROUTES
 from frontend_bridge_core.routes.agent_routes import AGENT_ROUTES
 from frontend_bridge_core.routes.character_routes import CHARACTER_ROUTES
@@ -41,6 +42,7 @@ from frontend_bridge_core.routes.plugin_routes import PLUGIN_ROUTES
 from frontend_bridge_core.routes.remote_routes import REMOTE_ROUTES
 from frontend_bridge_core.routes.router import Router
 from frontend_bridge_core.routes.system_routes import SYSTEM_ROUTES
+from frontend_bridge_core.routes.vision_stream_routes import VISION_STREAM_ROUTES
 from frontend_bridge_core.routes.novel_routes import NOVEL_ROUTES
 from frontend_bridge_core.routes.story_routes import STORY_ROUTES
 from frontend_bridge_core.routes.template_routes import TEMPLATE_ROUTES
@@ -58,6 +60,8 @@ _API_ROUTER = Router(
     [
         *SYSTEM_ROUTES,
         *AI_ROUTES,
+        *ASR_STREAM_ROUTES,
+        *VISION_STREAM_ROUTES,
         *AGENT_ROUTES,
         *NOVEL_ROUTES,
         *STORY_ROUTES,
@@ -151,6 +155,8 @@ class FrontendBridgeHandler(BridgeHttpHandler):
         try:
             parsed = urlparse(self.path)
             path = parsed.path
+            if not getattr(self, "command", None):
+                self.command = method
             self._require_authorized_write(path)
             if self._try_dispatch_registered_route(method, path, parsed.query):
                 return

@@ -178,8 +178,13 @@ def test_inspect_ai_capabilities_never_leaks_secrets() -> None:
     assert caps["tts"]["available"] is True
     assert caps["tts"]["isCloud"] is True
     assert caps["tts"]["requiresRefAudio"] is False
+    assert caps["vision"]["streamingAvailable"] == caps["vision"]["available"]
+    assert "multipart/x-mixed-replace" in caps["vision"]["streamingFormats"]
     assert caps["asr"]["defaultProvider"] == "sensevoice"
     assert "sensevoice" in caps["asr"]["providers"]
+    assert caps["asr"]["streamingAvailable"] is True
+    assert caps["asr"]["streamingSampleRate"] == 16000
+    assert caps["asr"]["streamingEncoding"] == "pcm_s16le"
 
 
 def test_gateway_llm_complete_and_stream_preserve_reasoning_and_default_text() -> None:

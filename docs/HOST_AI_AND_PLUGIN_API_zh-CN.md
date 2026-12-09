@@ -27,7 +27,7 @@ Shinsekai 桌面端启动后，会在本地回环地址（默认 `http://127.0.0
 | **入口形式** | 作为 `plugins/<package>/` 安装；通过 `PluginBase.initialize` 注册侧栏/工具/浮层页面与动作按钮 | 独立启动外部前端或本地服务，直接请求 Shinsekai Bridge HTTP API |
 | **UI 承载方式** | 嵌入 Shinsekai 沙箱化 `<iframe>`（静态构建产物或代理页），自动跟随宿主主题、三语、缩放与密度 | 外部应用自有 UI |
 | **默认 Token** | **插件作用域 Token**（`shp1.<payload>.<hmac>`，宿主自动注入页面 URL 并下发 `HttpOnly` Cookie） | 用户提供的 **Master Bridge Token** |
-| **AI 能力复用** | `POST /api/ai/llm/chat/completions`、`POST /api/ai/tts/synthesize`、`POST /api/ai/vision/describe`、`POST /api/ai/asr/transcribe`、`POST /api/ai/t2i/generate` | 同左（含 OpenAI SDK `base_url=.../api/ai/llm` 直连） |
+| **AI 能力复用** | `POST /api/ai/llm/chat/completions`、`POST /api/ai/tts/synthesize`、`POST /api/ai/vision/describe`、`POST /api/ai/asr/transcribe`、`POST /api/ai/t2i/generate`、以及实时流式识别 `/api/ai/asr/stream/*` 与 `/api/ai/vision/stream/*` | 同左（含 OpenAI SDK `base_url=.../api/ai/llm` 直连） |
 | **角色资产复用** | `GET /api/characters` + `GET /api/media?path=...` | 同左 |
 | **业务数据存储** | 插件私有目录（`host.project_data_dir / "plugins" / plugin_id`），宿主升级或重装主库互不污染 | 外部项目自持数据库/目录 |
 
@@ -61,7 +61,7 @@ HTTP Bridge 支持以下三种等价传参顺序（按优先级从高到低解�
 
 | 类别 | 允许插件作用域 Token 访问的路由 |
 | --- | --- |
-| **宿主 AI 网关（读写全部可用）** | `GET /api/ai/capabilities`<br>`POST /api/ai/llm/chat/completions`<br>`POST /api/ai/tts/synthesize`<br>`POST /api/ai/vision/describe`<br>`POST /api/ai/asr/transcribe`<br>`POST /api/ai/t2i/generate` |
+| **宿主 AI 网关（读写全部可用）** | `GET /api/ai/capabilities`<br>`POST /api/ai/llm/chat/completions`<br>`POST /api/ai/tts/synthesize`<br>`POST /api/ai/vision/describe`<br>`POST /api/ai/asr/transcribe`<br>`POST /api/ai/t2i/generate`<br>`GET/POST /api/ai/asr/stream/sessions`、`GET/DELETE /api/ai/asr/stream/sessions/{id}`、`GET .../events`、`POST .../audio \| .../flush \| .../finish`<br>`GET/POST /api/ai/vision/stream/sessions`、`GET/DELETE /api/ai/vision/stream/sessions/{id}`、`GET .../events`、`POST .../frames \| .../stop` |
 | **共享角色与媒体资源（只读）** | `GET /api/characters`（含 `?view=revision`、`?view=names`、`?name=...`）<br>`GET /api/media?path=...`（支持 `Range` 断点续传）<br>`GET /api/avatar/file`、`GET /api/avatar/runtime/file`<br>`GET /assets/*` |
 | **会话只读与行为指令** | `GET /api/health`、`GET /api/chat/snapshot`、`GET /api/chat/runtime-status`、`GET /api/chat/history`<br>`GET /api/plugins/session-behaviors`、`GET /api/plugins/chat-ui-contributions`<br>`GET /api/tasks/{task_id}`（不包含 `/cancel`）<br>`POST /api/chat/behavior-command` |
 | **Host CSS/JS SDK（免鉴权只读静态资源）** | `GET /api/plugins/sdk/theme.css`<br>`GET /api/plugins/sdk/ui.css`<br>`GET /api/plugins/sdk/host-bridge.js` |
@@ -79,7 +79,7 @@ HTTP Bridge 支持以下三种等价传参顺序（按优先级从高到低解�
 - **允许的 Origin**：本地回环地址（`127.0.0.1`、`::1`、`localhost`）、`tauri.localhost`、`shinsekai.localhost`（含 `http` / `https` / `shinsekai` / `tauri` scheme）以及与 `Host` 同端口同主机的源；其他跨域 Origin 将在预检和写请求中被拒绝（`403`）。无 `Origin` 的服务端/本地进程直连（如 Python `requests` / `httpx` / `openai` SDK）默认放行。
 - **`Access-Control-Allow-Methods`**：`GET, HEAD, POST, PUT, DELETE, OPTIONS`
 - **`Access-Control-Allow-Headers`**：`Authorization, Content-Type, Range, X-Task-Id, X-Shinsekai-Bridge-Token`
-- **`Access-Control-Expose-Headers`**：`Accept-Ranges, Content-Length, Content-Range, X-Audio-Duration, X-Ai-Provider, X-Ai-Model`
+- **`Access-Control-Expose-Headers`**：`Accept-Ranges, Content-Length, Content-Range, X-Audio-Duration, X-Ai-Provider, X-Ai-Model, X-Ai-Session-Id`
 
 ---
 
@@ -115,12 +115,24 @@ HTTP Bridge 支持以下三种等价传参顺序（按优先级从高到低解�
     "available": true,
     "provider": "auto",
     "resolvedMode": "fallback",
-    "nativeLlmVision": false
+    "nativeLlmVision": false,
+    "streamingAvailable": true,
+    "streamingFormats": [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "multipart/x-mixed-replace"
+    ]
   },
   "asr": {
     "available": true,
     "defaultProvider": "sensevoice",
-    "providers": ["sensevoice"]
+    "providers": ["sensevoice"],
+    "streamingAvailable": true,
+    "streamingProvider": "sherpa_onnx",
+    "streamingProviders": ["sherpa_onnx", "vosk"],
+    "streamingSampleRate": 16000,
+    "streamingEncoding": "pcm_s16le"
   },
   "t2i": {
     "available": false,
@@ -137,7 +149,12 @@ HTTP Bridge 支持以下三种等价传参顺序（按优先级从高到低解�
 | `tts.requiresRefAudio` | `boolean` | 当前 TTS 后端是否要求绑定带有 `refer_audio_path` 的宿主人物（如 GPT-SoVITS 为 `true`，云端语音如 OpenAI / SiliconFlow / Fish Audio Cloud 为 `false`） |
 | `tts.supportsVoiceInstruction` | `boolean` | 是否支持每次合成传入 `voiceInstruct`（语气指令） |
 | `vision.resolvedMode` | `string` | `"native"`（由当前原生多模态 LLM 直出）\| `"fallback"`（独立视觉后端如 Moondream / Qwen-VL）\| `"unavailable"` |
+| `vision.streamingAvailable` | `boolean` | 是否支持创建 `/api/ai/vision/stream/sessions` 实时视频识别会话 |
+| `vision.streamingFormats` | `string[]` | 实时视频流接受的单帧 MIME 或 `multipart/x-mixed-replace` MJPEG 流格式 |
 | `asr.providers` | `string[]` | 已注册的离线 ASR 引擎标识（默认 `"sensevoice"`） |
+| `asr.streamingAvailable` | `boolean` | 是否可用实时流式语音识别（原生流式引擎或离线滑动窗口回退） |
+| `asr.streamingProviders` | `string[]` | 已注册的原生流式 ASR 引擎（如 `sherpa_onnx`、`vosk`） |
+| `asr.streamingSampleRate` / `asr.streamingEncoding` | `number` / `string` | 宿主推荐的标准输入 PCM 格式（`16000` Hz / `pcm_s16le`） |
 
 ---
 
@@ -369,7 +386,105 @@ async for chunk in resp:
 
 ---
 
-### 3.7 AI 网关错误格式与错误码一览
+### 3.7 实时流式语音识别（`/api/ai/asr/stream/*`）
+
+用于实时语音识别（边说边识别、低延迟增量字幕）。宿主在内部维护每个会话的 `PcmDecodeWorker` 与环形事件队列（`StreamEventBus`）：优先使用宿主配置的原生流式 ASR（如 `sherpa_onnx` 双阶段 Zipformer + SenseVoice、`vosk`）；当原生流式模型未就绪或显式指定 `provider: "sensevoice"` 时，自动切换到能量门控滑动窗口解码模式（`engineMode: "offline_window"`）。如需语音对话/TTS 合成，可自行将识别结果送入 `POST /api/ai/llm/chat/completions` 与 `POST /api/ai/tts/synthesize`。
+
+#### 端点一览
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/ai/asr/stream/sessions` | 列出当前调用方持有的活跃流式 ASR 会话 |
+| `POST /api/ai/asr/stream/sessions` | 创建并启动流式 ASR 会话（返回 `201` 与 `sessionId`） |
+| `GET /api/ai/asr/stream/sessions/{sessionId}` | 查询会话元数据、统计与 `finals` 列表 |
+| `GET /api/ai/asr/stream/sessions/{sessionId}/events` | 订阅实时 SSE 识别事件流（支持 `?afterSeq=0&heartbeatSec=15`） |
+| `POST /api/ai/asr/stream/sessions/{sessionId}/audio` | 推送音频流块（支持 JSON Base64、原始 `audio/pcm` 二进制、或 HTTP `Transfer-Encoding: chunked` 持续推流；支持 `?flush=1` / `?finish=1`） |
+| `POST /api/ai/asr/stream/sessions/{sessionId}/flush` | 刷新当前语音片段并保持会话继续识别（返回增量 `events`） |
+| `POST /api/ai/asr/stream/sessions/{sessionId}/finish` | 排空剩余缓冲音频、输出最终 `asr.final` 并关闭会话 |
+| `DELETE /api/ai/asr/stream/sessions/{sessionId}` | 立即中止并删除会话 |
+
+#### 创建会话请求参数（`POST /api/ai/asr/stream/sessions`）
+
+```json
+{
+  "provider": "auto",
+  "language": "auto",
+  "sampleRate": 16000,
+  "channels": 1,
+  "encoding": "pcm_s16le",
+  "endpointSilenceSeconds": 1.2,
+  "partialIntervalMs": 600
+}
+```
+
+- 宿主自动将 8000–48000 Hz、单声道/双声道（`channels` 1 或 2）的 `pcm_s16le` 重采样为 16 kHz 单声道送入解码器；插件 Token 创建的会话按 `plugin_id` 严格隔离，跨插件访问返回 `403`。
+
+#### SSE 事件格式（`GET /api/ai/asr/stream/sessions/{sessionId}/events`）
+
+| `event` | 关键 `data` 字段 | 说明 |
+| --- | --- | --- |
+| `session.ready` | `sessionId`, `provider`, `engineMode`, `lastSeq` | 订阅建立时立即推送当前状态 |
+| `asr.partial` | `seq`, `sessionId`, `text`, `isPartial: true`, `timestampMs` | 实时增量识别草稿 |
+| `asr.final` | `seq`, `sessionId`, `text`, `isPartial: false`, `segmentIndex`, `timestampMs` | 一句话断句定稿文本 |
+| `asr.error` | `seq`, `sessionId`, `operation`, `error`, `errorCode` | 单次解码异常事件 |
+| `session.closed` | `seq`, `sessionId`, `reason`, `finalCount`, `fullTranscript` | 会话结束并自动关闭 SSE |
+
+> 浏览器客户端示例（创建会话 → 建立 `EventSource` / `fetch` 读取 SSE → `AudioWorklet` 持续 `POST /audio`）：
+>
+> - 原始 PCM 二进制直推：`POST /api/ai/asr/stream/sessions/<id>/audio?sampleRate=48000&channels=1&afterSeq=0`，`Content-Type: audio/pcm`，Body 为 `Int16Array` 原始字节；每次响应同步返回 `events` 与 `lastSeq`，既可看 SSE 推送，也可在无 SSE 时直接消费 POST 响应里的增量事件。
+> - HTTP 分块长连接推流：使用 `Transfer-Encoding: chunked` 持续写入 PCM 字节，`push_audio(..., allow_partial_frame=True)` 自动处理跨 chunk 的样本边界对齐。
+
+---
+
+### 3.8 实时流式视频识别（`/api/ai/vision/stream/*`）
+
+用于实时摄像头/视频流连续视觉识别（持续输入视频帧或 MJPEG 视频流，异步调度视觉理解并实时推送识别文本）。每个会话由独立后台工作线程驱动，采用 **最新帧优先（Latest-Frame-Wins，自动丢弃来不及处理的旧积压帧）** 与 **基于亮度缩略图的变化阈值去重（`dedupFrames`）**，避免高帧率推流压垮本地或云端视觉模型。
+
+#### 端点一览
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/ai/vision/stream/sessions` | 列出当前调用方持有的活跃视频识别会话 |
+| `POST /api/ai/vision/stream/sessions` | 创建并启动视频识别会话（返回 `201` 与 `sessionId`） |
+| `GET /api/ai/vision/stream/sessions/{sessionId}` | 查询会话统计、`latestResult` 与最近识别历史 `results` |
+| `GET /api/ai/vision/stream/sessions/{sessionId}/events` | 订阅实时 SSE 识别结果流（支持 `?afterSeq=0&heartbeatSec=15`） |
+| `POST /api/ai/vision/stream/sessions/{sessionId}/frames` | 推送视频帧或 MJPEG 流（支持 JSON `imageBase64`、原始 `image/jpeg`/`image/png`/`image/webp` 二进制、HTTP chunked 单帧或 `multipart/x-mixed-replace` MJPEG 连续流） |
+| `POST /api/ai/vision/stream/sessions/{sessionId}/stop` | 停止工作线程、输出汇总并关闭会话 |
+| `DELETE /api/ai/vision/stream/sessions/{sessionId}` | 立即停止并删除会话 |
+
+#### 创建会话请求参数（`POST /api/ai/vision/stream/sessions`）
+
+```json
+{
+  "provider": "auto",
+  "prompt": "用一句话描述画面中正在发生的变化。",
+  "intervalMs": 1500,
+  "dedupFrames": true,
+  "changeThreshold": 0.025,
+  "emitSkipped": false,
+  "includePreviousContext": false,
+  "maxHistory": 32
+}
+```
+
+#### 推流方式说明（`POST /api/ai/vision/stream/sessions/{sessionId}/frames`）
+
+1. **连续图片帧推送**：以 `Content-Type: image/jpeg`（或 `image/webp` / `image/png`）直接发送二进制帧，或发送 JSON `{"imageBase64": "...", "prompt": "...", "force": false, "wait": false}`；支持查询参数 `?prompt=...&force=1&wait=1&waitTimeoutSec=30&afterSeq=0`。设 `wait=1` 时请求阻塞等待该帧分析结果并直接内联返回 `result`（或 `skipped`/`dropped`）。
+2. **MJPEG 视频流推送**：以 `Content-Type: multipart/x-mixed-replace; boundary=frame`（定长或 `Transfer-Encoding: chunked`）直接推入标准 MJPEG 流，宿主增量拆帧并按 `intervalMs` 与 `changeThreshold` 持续分析，`GET .../events` 实时收到识别结果。
+
+#### SSE 事件格式（`GET /api/ai/vision/stream/sessions/{sessionId}/events`）
+
+| `event` | 关键 `data` 字段 | 说明 |
+| --- | --- | --- |
+| `session.ready` | `sessionId`, `provider`, `intervalMs`, `lastSeq` | 订阅建立时立即推送当前状态 |
+| `vision.result` | `seq`, `sessionId`, `frameIndex`, `analysisIndex`, `description`, `provider`, `model`, `mode`, `changeScore`, `latencyMs` | 一帧视频画面识别结果 |
+| `vision.skipped` | `seq`, `sessionId`, `frameIndex`, `changeScore`, `reason` | 仅当 `emitSkipped: true` 且画面未变化时推送 |
+| `vision.error` | `seq`, `sessionId`, `frameIndex`, `error`, `errorCode` | 单帧识别失败（工作线程不中断，继续处理后续帧） |
+| `session.closed` | `seq`, `sessionId`, `reason`, `analyzedFrames`, `latestDescription` | 会话关闭并自动结束 SSE |
+
+---
+
+### 3.9 AI 网关错误格式与错误码一览
 
 非流式错误统一返回如下 JSON 结构（HTTP 4xx / 5xx）：
 
@@ -397,14 +512,20 @@ async for chunk in resp:
 | `ai_gateway.vision_unavailable` | `503` | 无原生多模态 LLM 且未就绪独立视觉模型 |
 | `ai_gateway.vision_provider_not_found` | `400` | 指定的视觉 `provider` 不存在 |
 | `ai_gateway.vision_failed` | `502` | 视觉模型返回空结果 |
-| `ai_gateway.asr_provider_not_found` | `400` | 指定的离线 ASR `provider` 不存在 |
-| `ai_gateway.asr_unavailable` | `503` | 离线 ASR 模型文件缺失或依赖不可用 |
+| `ai_gateway.asr_provider_not_found` | `400` | 指定的离线/流式 ASR `provider` 不存在 |
+| `ai_gateway.asr_unavailable` | `503` | 离线/流式 ASR 模型文件缺失或依赖不可用 |
+| `ai_gateway.asr_decode_failed` | `500` / SSE | 后台音频流解码worker报错（通过 `asr.error` 事件通知） |
+| `ai_gateway.asr_stream_not_found` / `vision_stream_not_found` | `404` | 指定的流式会话 ID 不存在或已过期清理 |
+| `ai_gateway.asr_stream_forbidden` / `vision_stream_forbidden` | `403` | 跨插件或无权操作他人创建的流式会话 |
+| `ai_gateway.asr_stream_closed` / `vision_stream_closed` | `409` | 向已结束或已关闭的流式会话推入数据 |
+| `ai_gateway.asr_stream_limit` / `vision_stream_limit` | `429` | 活跃流式会话数超出宿主上限（ASR 32 / Vision 16） |
+| `ai_gateway.invalid_stream_format` | `400` | 非法流编码、`Content-Length`、Chunked 帧或 Multipart 边界参数 |
 | `ai_gateway.t2i_not_configured` | `503` | 未配置 T2I Provider |
 | `ai_gateway.t2i_api_key_required` | `503` | 云端 T2I 缺少 API Key |
 | `ai_gateway.t2i_provider_not_found` | `400` | 未知的 T2I Provider |
 | `ai_gateway.t2i_generation_failed` | `502` | 图像生成失败或结果为空 |
 | `ai_gateway.invalid_messages` / `invalid_tts_text` / `invalid_tts_format` / `invalid_speed_factor` / `invalid_image` / `invalid_audio` / `invalid_prompt` / `invalid_parameter` / `invalid_base64` / `missing_payload` | `400` | 请求参数校验失败 |
-| `ai_gateway.payload_too_large` | `413` | 请求音频/图片超出网关上限（图像 16 MiB，音频 32 MiB） |
+| `ai_gateway.payload_too_large` | `413` | 请求体超出网关上限（图像/视频帧 16 MiB，单次音频 32 MiB，流式单音频块 4 MiB） |
 
 ---
 
@@ -616,8 +737,8 @@ Shinsekai 宿主容器（`PluginIframeHost` 与 `PluginPageOverlay`）统一授�
 
 - **`sandbox`**：`"allow-forms allow-same-origin allow-scripts allow-downloads"`
   - 支持交互表单、同源 API 请求、JS 运行以及客户端本地导出/下载学习笔记、存档或备份文件（`Blob URL + <a download>`）。
-- **`allow`**：`"microphone; autoplay; clipboard-read; clipboard-write"`
-  - 支持直接通过 `navigator.mediaDevices.getUserMedia({ audio: true })` 采集麦克风音频后送入 `POST /api/ai/asr/transcribe`；支持自动播放由 `POST /api/ai/tts/synthesize` 返回的音频以及剪贴板读写。
+- **`allow`**：`"microphone; camera; autoplay; clipboard-read; clipboard-write"`
+  - 支持通过 `navigator.mediaDevices.getUserMedia({ audio: true, video: true })` 采集麦克风音频与摄像头视频帧，分别推入实时流式识别接口 `/api/ai/asr/stream/*` 与 `/api/ai/vision/stream/*`（或离线接口 `/api/ai/asr/transcribe`）；支持自动播放由 `POST /api/ai/tts/synthesize` 返回的音频以及剪贴板读写。
 
 ---
 

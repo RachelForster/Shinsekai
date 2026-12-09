@@ -94,7 +94,7 @@ describe("PluginPageOverlay", () => {
 
     const frame = (await screen.findByTitle("Dashboard")) as HTMLIFrameElement;
     expect(frame).toHaveAttribute("sandbox", "allow-forms allow-same-origin allow-scripts allow-downloads");
-    expect(frame).toHaveAttribute("allow", "microphone; autoplay; clipboard-read; clipboard-write");
+    expect(frame).toHaveAttribute("allow", "microphone; camera; autoplay; clipboard-read; clipboard-write");
     expect(frame).toHaveClass("plugin-overlay__frame--loading");
     expect(screen.getByRole("status", { name: "Loading plugin page…" })).toHaveAttribute("data-skeleton-tone", "stage");
 

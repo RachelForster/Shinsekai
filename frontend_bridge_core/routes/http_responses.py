@@ -64,7 +64,7 @@ def write_cors_headers(
     )
     handler.send_header(
         "Access-Control-Expose-Headers",
-        "Accept-Ranges, Content-Length, Content-Range, X-Audio-Duration, X-Ai-Provider, X-Ai-Model",
+        "Accept-Ranges, Content-Length, Content-Range, X-Audio-Duration, X-Ai-Provider, X-Ai-Model, X-Ai-Session-Id",
     )
     parsed = urlparse(getattr(handler, "path", ""))
     query = parse_qs(parsed.query)
