@@ -237,13 +237,14 @@ export function PluginIframeHost({
         />
       ) : null}
       <iframe
+        allow="microphone; autoplay; clipboard-read; clipboard-write"
         className={frameClassName}
         onLoad={() => {
           markLoaded();
           pushStateToIframe(themeSnapshot, language);
         }}
         ref={iframeRef}
-        sandbox="allow-forms allow-same-origin allow-scripts"
+        sandbox="allow-forms allow-same-origin allow-scripts allow-downloads"
         src={src}
         style={
           surface === "section" ? { height: `${sectionHeight}px`, minHeight: `${normalizedMinHeight}px` } : undefined

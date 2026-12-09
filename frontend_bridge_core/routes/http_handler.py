@@ -6,52 +6,48 @@ import threading
 from contextlib import nullcontext
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
-
-CORS_PREFLIGHT_MAX_AGE_SECONDS = 600
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import parse_qs, urlparse
 
-from sdk.logging import get_logger, log_context, new_log_id
 from sdk.agent import AgentRequestError
 from sdk.exception import AppError
+from sdk.logging import get_logger, log_context, new_log_id
 
-from application.chat.templates import NoValidCharactersError
-from application.runtime.state import BridgeState, _jsonify
+from application.runtime.state import BridgeState
 from application.runtime.tasks import (
     _create_task,
     _get_task,
     _run_background_task,
     _update_task,
 )
-from frontend_bridge_core.plugin_auth import resolve_issued_plugin_cookie_header
 from frontend_bridge_core.routes.http_auth import (
     BRIDGE_AUTH_COOKIE,
     BRIDGE_AUTH_HEADER,
     BRIDGE_AUTH_QUERY,
     BridgeHttpAuthMixin,
 )
+from frontend_bridge_core.routes.http_responses import (
+    is_client_disconnect,
+    send_bytes_response,
+    send_empty_response,
+    send_error_json,
+    send_exception_json,
+    send_json_response,
+    send_stream_response,
+    write_cors_headers,
+)
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
+    BytesResponse,
     Router,
+    StreamResponse,
     TaskResponse,
 )
 from frontend_bridge_core.routes.uploads import UploadedFiles, read_uploaded_files
-from frontend_bridge_core.security import safe_header_value
 
+CORS_PREFLIGHT_MAX_AGE_SECONDS = 600
 logger = get_logger("frontend_bridge_core.routes.api")
-
-_AGENT_ERROR_HTTP_STATUS = {
-    "BACKEND_UNAVAILABLE": HTTPStatus.SERVICE_UNAVAILABLE,
-    "WORKER_LOST": HTTPStatus.SERVICE_UNAVAILABLE,
-    "AUTH_REQUIRED": HTTPStatus.FORBIDDEN,
-    "TOOL_DENIED": HTTPStatus.FORBIDDEN,
-    "SESSION_BUSY": HTTPStatus.CONFLICT,
-    "SESSION_BACKEND_MISMATCH": HTTPStatus.CONFLICT,
-    "SESSION_RESUME_UNAVAILABLE": HTTPStatus.CONFLICT,
-    "IDEMPOTENCY_CONFLICT": HTTPStatus.CONFLICT,
-    "LIMIT_EXCEEDED": HTTPStatus.TOO_MANY_REQUESTS,
-}
 
 _POLLING_PATHS = {
     "/api/characters/memories/status",
@@ -145,61 +141,32 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
             logger.exception("Frontend bridge request failed", extra=extra)
 
     def _send_cors(self) -> None:
-        origin = self._allowed_origin_header(str(self.headers.get("Origin") or ""))
-        if origin:
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Vary", "Origin")
-        self.send_header(
-            "Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE, OPTIONS"
-        )
-        self.send_header(
-            "Access-Control-Allow-Headers",
-            f"Content-Type, Range, X-Task-Id, {BRIDGE_AUTH_HEADER}",
-        )
-        self.send_header(
-            "Access-Control-Expose-Headers",
-            "Accept-Ranges, Content-Length, Content-Range",
-        )
-        parsed = urlparse(getattr(self, "path", ""))
-        query = parse_qs(parsed.query)
-        query_token = str(
-            (query.get(BRIDGE_AUTH_QUERY) or query.get("token") or [""])[0]
-        ).strip()
-        required = (
-            str(getattr(self.state, "auth_token", "") or "").strip()
-            if query_token
-            else ""
-        )
-        if required and hmac.compare_digest(query_token, required):
-            self.send_header(
-                "Set-Cookie",
-                f"{BRIDGE_AUTH_COOKIE}={safe_header_value(required)}; "
-                "Path=/; HttpOnly; SameSite=Strict",
-            )
-        elif required and query_token:
-            cookie_header = resolve_issued_plugin_cookie_header(
-                required, parsed.path, query_token
-            )
-            if cookie_header:
-                self.send_header("Set-Cookie", cookie_header)
+        write_cors_headers(self, compare_digest=hmac.compare_digest)
 
     @staticmethod
     def _is_client_disconnect(exc: Exception) -> bool:
-        return isinstance(
-            exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
-        )
+        return is_client_disconnect(exc)
 
     def _send_json(self, data: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
-        raw = json.dumps(_jsonify(data), ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self._send_cors()
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        try:
-            self.end_headers()
-            self.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            return
+        send_json_response(self, data, status)
+
+    def _send_bytes(
+        self,
+        data: bytes,
+        content_type: str,
+        status: HTTPStatus = HTTPStatus.OK,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        send_bytes_response(self, data, content_type, status, headers)
+
+    def _send_stream(
+        self,
+        chunks: Iterable[bytes],
+        content_type: str,
+        status: HTTPStatus = HTTPStatus.OK,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        send_stream_response(self, chunks, content_type, status, headers)
 
     def _send_error_json(
         self,
@@ -209,65 +176,19 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
         error_code: str = "",
         error_params: dict[str, Any] | None = None,
     ) -> None:
-        payload: dict[str, Any] = {"error": str(exc), "type": exc.__class__.__name__}
-        resolved_code = error_code or str(getattr(exc, "error_code", "") or "")
-        if resolved_code:
-            payload["errorCode"] = resolved_code
-        resolved_params = (
-            error_params
-            if error_params is not None
-            else getattr(exc, "error_params", None)
+        send_error_json(
+            self,
+            exc,
+            status,
+            error_code=error_code,
+            error_params=error_params,
         )
-        if isinstance(resolved_params, dict) and resolved_params:
-            payload["errorParams"] = dict(resolved_params)
-        self._send_json(payload, status)
 
     def _send_exception_json(self, exc: Exception) -> None:
-        if isinstance(exc, AgentRequestError):
-            code = exc.error.code
-            status = _AGENT_ERROR_HTTP_STATUS.get(code, HTTPStatus.BAD_REQUEST)
-            self._send_json(
-                {
-                    "error": exc.error.message,
-                    "errorCode": code,
-                    "agentError": exc.error.to_wire(),
-                },
-                status,
-            )
-        elif isinstance(exc, AppError):
-            try:
-                app_status = HTTPStatus(exc.http_status)
-            except ValueError:
-                app_status = HTTPStatus.BAD_REQUEST
-            self._send_error_json(
-                exc,
-                app_status,
-                error_code=exc.error_code,
-                error_params=exc.error_params,
-            )
-        elif isinstance(exc, NoValidCharactersError):
-            self._send_error_json(
-                exc,
-                HTTPStatus.UNPROCESSABLE_ENTITY,
-                error_code=exc.error_code,
-            )
-        elif isinstance(exc, FileExistsError):
-            self._send_error_json(exc, HTTPStatus.CONFLICT)
-        elif isinstance(exc, (KeyError, FileNotFoundError)):
-            self._send_error_json(exc, HTTPStatus.NOT_FOUND)
-        elif isinstance(exc, PermissionError):
-            self._send_error_json(exc, HTTPStatus.FORBIDDEN)
-        else:
-            self._send_error_json(exc)
+        send_exception_json(self, exc)
 
     def _send_empty_response(self, status: HTTPStatus) -> None:
-        self.send_response(status)
-        self._send_cors()
-        self.send_header("Content-Length", "0")
-        try:
-            self.end_headers()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            return
+        send_empty_response(self, status)
 
     def _enqueue_background_task(
         self,
@@ -317,8 +238,16 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
             raise
         self._send_json(_get_task(self.state, task_id), HTTPStatus.ACCEPTED)
 
-    def _read_json(self) -> dict[str, Any]:
+    def _read_json(self, *, max_body_bytes: int | None = None) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length") or "0")
+        if max_body_bytes is not None and length > max_body_bytes:
+            self.close_connection = True
+            raise AppError(
+                "http.payload_too_large",
+                params={"maxBytes": max_body_bytes},
+                fallback_message=f"Request body exceeds maximum allowed size ({max_body_bytes} bytes).",
+                http_status=413,
+            )
         if length <= 0:
             return {}
         raw = self.rfile.read(length).decode("utf-8")
@@ -340,7 +269,10 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
         uploads: UploadedFiles | None = None
         try:
             if matched.route.body_kind is BodyKind.JSON:
-                body = self._read_json()
+                if matched.route.max_body_bytes is not None:
+                    body = self._read_json(max_body_bytes=matched.route.max_body_bytes)
+                else:
+                    body = self._read_json()
             else:
                 body = {}
             if matched.route.body_kind is BodyKind.MULTIPART:
@@ -407,6 +339,20 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                             cleanup=cleanup,
                             **extra_task_kwargs,
                         )
+            elif isinstance(response, BytesResponse):
+                self._send_bytes(
+                    response.data,
+                    response.content_type,
+                    response.status,
+                    response.headers,
+                )
+            elif isinstance(response, StreamResponse):
+                self._send_stream(
+                    response.chunks,
+                    response.content_type,
+                    response.status,
+                    response.headers,
+                )
             else:
                 self._send_json(response.data, response.status)
         finally:
@@ -431,3 +377,12 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
         self._send_cors()
         self.send_header("Access-Control-Max-Age", str(CORS_PREFLIGHT_MAX_AGE_SECONDS))
         self.end_headers()
+
+
+__all__ = [
+    "BRIDGE_AUTH_COOKIE",
+    "BRIDGE_AUTH_HEADER",
+    "BRIDGE_AUTH_QUERY",
+    "BridgeHttpHandler",
+    "CORS_PREFLIGHT_MAX_AGE_SECONDS",
+]

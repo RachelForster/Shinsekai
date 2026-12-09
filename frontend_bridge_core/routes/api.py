@@ -12,6 +12,7 @@ from frontend_bridge_core.chat_session import (
     start_chat_initialization,
     wait_for_chat_runtime_ready,
 )
+from frontend_bridge_core.routes.ai_routes import AI_ROUTES
 from frontend_bridge_core.routes.background_routes import BACKGROUND_ROUTES
 from frontend_bridge_core.routes.agent_routes import AGENT_ROUTES
 from frontend_bridge_core.routes.character_routes import CHARACTER_ROUTES
@@ -56,6 +57,7 @@ __all__ = [
 _API_ROUTER = Router(
     [
         *SYSTEM_ROUTES,
+        *AI_ROUTES,
         *AGENT_ROUTES,
         *NOVEL_ROUTES,
         *STORY_ROUTES,

@@ -1,6 +1,6 @@
 # Plugin Developer Guide
 
-> **中文版完整文档**: [Shinsekai 插件开发规范](https://plugins.shinsekai.studio/docs/plugin)
+> **中文版完整文档**: [Shinsekai 插件开发规范](https://plugins.shinsekai.studio/docs/plugin) · [宿主 AI 能力与插件前端接口规范（HTTP / CSS / JS）](HOST_AI_AND_PLUGIN_API_zh-CN.md)
 
 This guide covers the public Shinsekai plugin SDK and stays aligned with `PluginCapabilityRegistry` in `sdk/register/`. If documentation and source ever drift, treat the modules under `sdk/` as the source of truth.
 
@@ -124,6 +124,8 @@ Adapter registration stores the **class** (not an instance); registering the sam
 ---
 
 ## Part 2 — Frontend UI Extensions, Host Bridge & Auth Isolation
+
+> **Full HTTP / CSS / JS Reference:** See [宿主 AI 能力与插件前端接口规范（`HOST_AI_AND_PLUGIN_API_zh-CN.md`）](HOST_AI_AND_PLUGIN_API_zh-CN.md) for the complete `/api/ai/*` AI Gateway contracts, CSS theme tokens, `window.ShinsekaiHost` JS SDK, and iframe/CORS integration details.
 
 All plugin UI in Shinsekai runs inside the React/Tauri frontend through JSON-safe schemas, allowlisted host actions, or isolated static-page iframes. Plugins cannot inject raw HTML, JavaScript, React nodes, or arbitrary CSS into the host shell.
 
