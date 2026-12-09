@@ -58,6 +58,8 @@ A source-available **AI desktop companion & interactive visual-novel staging pla
 
 ## Quick Start (~5 Minutes)
 
+New to the desktop interface? Follow the [English beginner GUI guide](docs/GUI_USER_GUIDE_EN.md) for API setup, character imports, backgrounds, chat templates, and troubleshooting.
+
 ### Option A — All-in-One Portable Bundles (Recommended for Zero Setup)
 
 Want to try Shinsekai immediately without installing Python, Node, or downloading local models one by one? Grab the multi-platform **Portable Bundle**:
