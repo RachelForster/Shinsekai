@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
-from application.plugins.catalog import _plugin_rows
+from application.plugins.catalog import _local_plugin_rows
 from frontend_bridge_core.i18n_helpers import bind_bridge_state, bridge_error, bridge_tr
 from frontend_bridge_core.plugin_ui_builtin import (
     _builtin_plugin_config_page,
@@ -251,7 +252,7 @@ def _frontend_page_payload(contribution: Any) -> dict[str, Any]:
 def _plugin_ui_detail(plugin_id_or_entry: str, state: Any = None) -> dict[str, Any]:
     lookup = plugin_id_or_entry.strip()
     plugin_row = None
-    for row in _plugin_rows():
+    for row in _local_plugin_rows():
         if row.get("id") == lookup or row.get("entry") == lookup:
             plugin_row = row
             break
@@ -368,13 +369,43 @@ def _run_plugin_ui_action(
         raise KeyError(f"action not found: {plugin_id}/{page_id}/{action_id}")
 
 
+_HASHED_PLUGIN_ASSET_RE = re.compile(
+    r"^(?:assets|web-assets)/.+-([A-Za-z0-9_-]{6,})\.(?:js|mjs|css|woff2?|png|jpe?g|webp|svg|gif)$",
+    re.IGNORECASE,
+)
+
+
+def _plugin_asset_cache_control(asset_path: str) -> str:
+    """Return immutable cache headers for content-hashed plugin frontend assets."""
+    normalized = str(asset_path or "").strip().replace("\\", "/").lstrip("/")
+    if normalized and _HASHED_PLUGIN_ASSET_RE.match(normalized):
+        return "public, max-age=31536000, immutable"
+    return "no-cache"
+
+
+def _resolve_plugin_page_contribution(
+    plugin_id_or_entry: str,
+    page_id: str,
+) -> tuple[str, Any | None]:
+    """Resolve a plugin page contribution directly by plugin ID before enumerating local rows."""
+    lookup = str(plugin_id_or_entry or "").strip()
+    clean_page = str(page_id or "").strip()
+    if lookup and clean_page:
+        contribution = _frontend_page_contribution(lookup, clean_page)
+        if contribution is not None:
+            return lookup, contribution
+    detail = _plugin_ui_detail(lookup)
+    plugin_id = str(detail["plugin"].get("id") or "").strip()
+    if not plugin_id or not clean_page:
+        return plugin_id or lookup, None
+    return plugin_id, _frontend_page_contribution(plugin_id, clean_page)
+
+
 def _resolve_plugin_frontend_file(plugin_id_or_entry: str, page_id: str, asset_path: str) -> Path:
-    detail = _plugin_ui_detail(plugin_id_or_entry)
-    plugin = detail["plugin"]
-    plugin_id = str(plugin.get("id") or "").strip()
-    contribution = _frontend_page_contribution(plugin_id, page_id)
+    plugin_id, contribution = _resolve_plugin_page_contribution(plugin_id_or_entry, page_id)
+    clean_page = str(page_id or "").strip()
     if contribution is None:
-        raise KeyError(f"plugin frontend page not found: {plugin_id}/{page_id}")
+        raise KeyError(f"plugin frontend page not found: {plugin_id}/{clean_page}")
     entry = Path(str(getattr(contribution, "entry", "") or "")).expanduser()
     if not entry.is_absolute():
         entry = (Path.cwd() / entry).resolve()

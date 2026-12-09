@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { FeatureHighlightsPrompt } from "../../features/release-highlights/FeatureHighlightsPrompt";
 import { P2pConnectionBanner } from "../../features/runtime-mode/P2pConnectionBanner";
 import { useI18n, type MessageKey } from "../../shared/i18n";
+import { PluginStandaloneKeepAliveHost } from "../../features/plugin-manager/PluginStandaloneKeepAliveHost";
 import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../shared/platform/runtimeTarget";
 import { MobileTopAppBar } from "./MobileTopAppBar";
 import { SidebarNav } from "./SidebarNav";
@@ -111,6 +112,7 @@ export function AppShell() {
         ) : null}
         <P2pConnectionBanner />
         <Outlet />
+        <PluginStandaloneKeepAliveHost />
       </main>
       {assistantMounted ? (
         <Suspense fallback={<DrawerFallback />}>

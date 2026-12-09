@@ -10,8 +10,18 @@ import { localizePluginUiPage } from "../../shared/plugin/pluginI18n";
 import { Button, EmptyState, QueryErrorState, SkeletonLoader } from "../../shared/ui";
 import "./PluginStandalonePage.css";
 
-export function PluginStandalonePage() {
-  const { pageId = "", pluginId = "" } = useParams<{ pageId?: string; pluginId?: string }>();
+export interface PluginStandalonePageProps {
+  pageIdOverride?: string;
+  pluginIdOverride?: string;
+}
+
+export function PluginStandalonePage({ pageIdOverride, pluginIdOverride }: PluginStandalonePageProps = {}) {
+  const { pageId: routePageId = "", pluginId: routePluginId = "" } = useParams<{
+    pageId?: string;
+    pluginId?: string;
+  }>();
+  const pluginId = pluginIdOverride ?? routePluginId;
+  const pageId = pageIdOverride ?? routePageId;
   const navigate = useNavigate();
   const { language, t } = useI18n();
   const decodedPluginId = decodeURIComponent(pluginId);
