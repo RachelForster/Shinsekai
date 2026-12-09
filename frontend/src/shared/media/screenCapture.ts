@@ -275,6 +275,93 @@ function waitForPresentedFrame(video: HTMLVideoElement): Promise<void> {
   });
 }
 
+function encodeCanvasPreviewUrl(canvas: HTMLCanvasElement): Promise<string> {
+  if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+    return encodeCanvasBlob(canvas, "image/png", 1).then((blob) => URL.createObjectURL(blob));
+  }
+  return Promise.resolve(canvas.toDataURL("image/png"));
+}
+
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string" && reader.result) {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Failed to read captured screen image"));
+      }
+    };
+    reader.onerror = () => reject(new Error("Failed to read captured screen image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function loadImageElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Failed to decode captured screen image"));
+    image.src = src;
+  });
+}
+
+export async function captureFrameFromBlob(
+  blob: Blob,
+  options?: AcquireDisplayScreenFrameOptions,
+): Promise<CapturedScreenFrame> {
+  const canCreateObjectUrl = typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
+  const sourceUrl = canCreateObjectUrl ? URL.createObjectURL(blob) : await readBlobAsDataUrl(blob);
+  let reuseSourceUrl = false;
+
+  try {
+    const image = await loadImageElement(sourceUrl);
+    const naturalWidth = image.naturalWidth || image.width;
+    const naturalHeight = image.naturalHeight || image.height;
+    if (!(naturalWidth > 0 && naturalHeight > 0)) {
+      throw new Error("Captured screen image dimensions are unavailable");
+    }
+
+    const { width, height } = computeBoundedDimensions(
+      naturalWidth,
+      naturalHeight,
+      options?.maxSide ?? DEFAULT_FRAME_MAX_SIDE,
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("2D canvas context unavailable");
+    }
+    ctx.drawImage(image, 0, 0, width, height);
+
+    let previewUrl: string;
+    if (width === naturalWidth && height === naturalHeight) {
+      previewUrl = sourceUrl;
+      reuseSourceUrl = true;
+    } else {
+      previewUrl = await encodeCanvasPreviewUrl(canvas);
+    }
+
+    return {
+      canvas,
+      height,
+      previewUrl,
+      width,
+    };
+  } finally {
+    if (
+      !reuseSourceUrl &&
+      sourceUrl.startsWith("blob:") &&
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
+      URL.revokeObjectURL(sourceUrl);
+    }
+  }
+}
+
 export async function captureFrameFromStream(
   stream: MediaStream,
   options?: AcquireDisplayScreenFrameOptions,
@@ -316,13 +403,7 @@ export async function captureFrameFromStream(
     }
     ctx.drawImage(video, 0, 0, width, height);
 
-    let previewUrl: string;
-    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-      const previewBlob = await encodeCanvasBlob(canvas, "image/png", 1);
-      previewUrl = URL.createObjectURL(previewBlob);
-    } else {
-      previewUrl = canvas.toDataURL("image/png");
-    }
+    const previewUrl = await encodeCanvasPreviewUrl(canvas);
 
     return {
       canvas,

@@ -12,8 +12,14 @@ import {
   defaultChatStageRuntimeConfig,
 } from "../../../features/chat-stage/runtimeConfig";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
+import * as platformModule from "../../../shared/platform/platform";
 import { sampleChatSnapshot, sampleConfig } from "../../../shared/platform/sampleData";
-import type { ChatAttachmentInput, ChatSnapshot } from "../../../shared/platform/types";
+import type {
+  ChatAttachmentInput,
+  ChatSnapshot,
+  FilesPlatform,
+  ShinsekaiPlatform,
+} from "../../../shared/platform/types";
 import { ToastProvider } from "../../../shared/ui";
 
 const mocks = vi.hoisted(() => ({
@@ -211,15 +217,35 @@ describe("ChatStage input rectangular screenshot capture", () => {
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: origCreateObjectUrl });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: origRevokeObjectUrl });
     window.localStorage.removeItem("shinsekai-chat-stage-runtime-config");
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("captures a rectangular region from pill layout + panel, uploads it, and submits it", async () => {
-    const display = makeDisplayStream();
+  it("captures full screen directly from pill + panel without getDisplayMedia, uploads it, and submits it", async () => {
+    class StubImage {
+      naturalHeight = 900;
+      naturalWidth = 1600;
+      onerror: null | (() => void) = null;
+      onload: null | (() => void) = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", StubImage as unknown as typeof Image);
+    const getDisplayMedia = vi.fn();
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
-      value: { getDisplayMedia: vi.fn().mockResolvedValue(display.stream) },
+      value: { getDisplayMedia },
     });
+    const basePlatform = platformModule.getPlatform();
+    const captureScreen = vi.fn().mockResolvedValue(new Blob(["direct-png"], { type: "image/png" }));
+    vi.spyOn(platformModule, "getPlatform").mockReturnValue({
+      ...basePlatform,
+      files: {
+        ...basePlatform.files,
+        captureScreen,
+      } as FilesPlatform,
+    } as ShinsekaiPlatform);
     themeContextMocks.optional = { style: { "--chat-input-layout": "pill" } as CSSProperties };
     mocks.uploadChatAttachments.mockResolvedValueOnce({
       attachments: [{ kind: "image", name: "region-snip.png", path: "D:/staged/region-snip.png" }],
@@ -233,8 +259,11 @@ describe("ChatStage input rectangular screenshot capture", () => {
     const trigger = within(panel).getByRole("button", { name: "Region screenshot" });
     fireEvent.click(trigger);
 
-    expect(await screen.findByRole("dialog", { name: "Region screenshot" })).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Region screenshot" });
+    expect(dialog).toHaveClass("region-screenshot-overlay");
     const selector = await screen.findByRole("group", { name: "Rectangular screenshot selection area" });
+    expect(captureScreen).toHaveBeenCalledTimes(1);
+    expect(getDisplayMedia).not.toHaveBeenCalled();
     Object.defineProperty(selector, "getBoundingClientRect", {
       configurable: true,
       value: () => ({ bottom: 450, height: 450, left: 0, right: 800, top: 0, width: 800, x: 0, y: 0 }) as DOMRect,
@@ -252,7 +281,6 @@ describe("ChatStage input rectangular screenshot capture", () => {
     expect(uploaded).toHaveLength(1);
     expect(uploaded[0]?.type).toBe("image/png");
     expect(uploaded[0]?.name).toMatch(/^screenshot-\d{8}-\d{6}-\d{3}\.png$/);
-    expect(display.stop).toHaveBeenCalledOnce();
 
     const attachmentChip = await screen.findByRole("button", { name: "Remove attachment region-snip.png" });
     expect(attachmentChip).toHaveAttribute("data-kind", "image");

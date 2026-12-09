@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { Check, LoaderCircle, Maximize2, MonitorOff, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, LoaderCircle, Maximize2, MonitorOff, RefreshCw, RotateCcw, X } from "lucide-react";
 
 import { useI18n } from "../i18n";
+import { isScreenCaptureSupported } from "../media/screenCapture";
 import { Button } from "./Button";
 import { ScreenRegionSelector } from "./ScreenRegionSelector";
 import { useRegionScreenshot, type RegionScreenshotConfirmMeta } from "./useRegionScreenshot";
@@ -10,6 +11,7 @@ import "./RegionScreenshotWorkspace.css";
 export interface RegionScreenshotWorkspaceProps {
   externalStream?: MediaStream | null;
   filenamePrefix?: string;
+  fullscreen?: boolean;
   maxBytes?: number;
   maxOutputSide?: number;
   onClose: () => void;
@@ -20,6 +22,7 @@ export interface RegionScreenshotWorkspaceProps {
 export function RegionScreenshotWorkspace({
   externalStream = null,
   filenamePrefix,
+  fullscreen = true,
   maxBytes,
   maxOutputSide,
   onClose,
@@ -42,6 +45,7 @@ export function RegionScreenshotWorkspace({
     selectFullFrame,
     selection,
     setSelection,
+    showCapturingIndicator,
   } = useRegionScreenshot({
     externalStream,
     filenamePrefix,
@@ -53,11 +57,24 @@ export function RegionScreenshotWorkspace({
   });
 
   useEffect(() => {
-    if (!open || phase !== "selecting" || !hasUsableSelection || confirming || reselecting) {
+    if (!open) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Enter") {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (
+        event.defaultPrevented ||
+        event.key !== "Enter" ||
+        phase !== "selecting" ||
+        !hasUsableSelection ||
+        confirming ||
+        reselecting
+      ) {
         return;
       }
       const target = event.target instanceof HTMLElement ? event.target : null;
@@ -67,29 +84,43 @@ export function RegionScreenshotWorkspace({
       event.preventDefault();
       void confirmSelection();
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [confirmSelection, confirming, hasUsableSelection, open, phase, reselecting]);
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [confirmSelection, confirming, hasUsableSelection, onClose, open, phase, reselecting]);
+
+  const canReselectSource = isScreenCaptureSupported();
 
   return (
-    <div className="region-screenshot">
-      <div className="region-screenshot__stage" data-phase={phase}>
-        {phase === "capturing" ? (
-          <div className="region-screenshot__status-state" role="status">
+    <div
+      className="region-screenshot"
+      data-capturing-visible={showCapturingIndicator ? "true" : "false"}
+      data-fullscreen={fullscreen ? "true" : "false"}
+      data-phase={phase}
+    >
+      {phase === "capturing" && showCapturingIndicator ? (
+        <div className="region-screenshot__capturing-shell">
+          <div className="region-screenshot__status-card" role="status">
             <LoaderCircle aria-hidden className="region-screenshot__spinner" />
             <span>{t("screenshot.capturing")}</span>
+            <Button onClick={onClose} variant="ghost">
+              {t("common.cancel")}
+            </Button>
           </div>
-        ) : null}
+        </div>
+      ) : null}
 
-        {phase === "selecting" && frame ? (
+      {phase === "selecting" && frame ? (
+        <div className="region-screenshot__stage" data-fullscreen={fullscreen ? "true" : "false"}>
           <div className="region-screenshot__selector-wrap">
             <ScreenRegionSelector
               ariaLabel={t("screenshot.regionArea")}
               emptyHint={t("screenshot.emptyHint")}
+              fullscreen={fullscreen}
               imageAlt={t("screenshot.previewAlt")}
               imageHeight={frame.height}
               imageWidth={frame.width}
               onConfirmSelection={() => void confirmSelection()}
+              onContextMenuCancel={fullscreen ? onClose : undefined}
               onSelectionChange={setSelection}
               previewUrl={frame.previewUrl}
               selection={selection}
@@ -101,32 +132,51 @@ export function RegionScreenshotWorkspace({
               </div>
             ) : null}
           </div>
-        ) : null}
 
-        {phase === "error" && errorKey ? (
-          <div className="region-screenshot__error-state" role="alert">
+          {fullscreen && hasUsableSelection ? (
+            <p className="region-screenshot__floating-hint">{t("screenshot.selectedHint")}</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {phase === "error" && errorKey ? (
+        <div className="region-screenshot__error-shell">
+          <div className="region-screenshot__error-card" role="alert">
             <MonitorOff aria-hidden className="region-screenshot__error-icon" />
             <p className="region-screenshot__error-text">{t(errorKey)}</p>
+            <div className="region-screenshot__primary-actions">
+              <Button onClick={onClose} variant="ghost">
+                {t("common.cancel")}
+              </Button>
+              {errorKey !== "screenshot.errorUnsupported" ? (
+                <Button icon={<RefreshCw aria-hidden className="button__icon" />} onClick={retry} variant="primary">
+                  {t("screenshot.retry")}
+                </Button>
+              ) : null}
+            </div>
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {phase === "selecting" ? (
-        <p className="region-screenshot__hint">
-          {t(hasUsableSelection ? "screenshot.selectedHint" : "screenshot.emptyHint")}
-        </p>
-      ) : null}
-
-      {cropErrorKey ? (
-        <p className="region-screenshot__inline-error" role="alert">
-          {t(cropErrorKey)}
-        </p>
-      ) : null}
-
-      <div className="region-screenshot__controls" data-phase={phase}>
-        {phase === "selecting" ? (
-          <>
-            <div className="region-screenshot__secondary-actions">
+        <div
+          className="region-screenshot__toolbar-wrap"
+          data-floating={fullscreen ? "true" : "false"}
+          onContextMenu={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {!fullscreen ? (
+            <p className="region-screenshot__hint">
+              {t(hasUsableSelection ? "screenshot.selectedHint" : "screenshot.emptyHint")}
+            </p>
+          ) : null}
+          {cropErrorKey ? (
+            <p className="region-screenshot__inline-error" role="alert">
+              {t(cropErrorKey)}
+            </p>
+          ) : null}
+          <div className="region-screenshot__toolbar" data-floating={fullscreen ? "true" : "false"} role="toolbar">
+            {canReselectSource ? (
               <Button
                 disabled={reselecting || confirming}
                 icon={<RefreshCw aria-hidden className="button__icon" />}
@@ -134,60 +184,42 @@ export function RegionScreenshotWorkspace({
               >
                 {t("screenshot.reselect")}
               </Button>
-              <Button
-                disabled={reselecting || confirming}
-                icon={<Maximize2 aria-hidden className="button__icon" />}
-                onClick={selectFullFrame}
-              >
-                {t("screenshot.fullScreen")}
-              </Button>
-              <Button
-                disabled={!selection || reselecting || confirming}
-                icon={<RotateCcw aria-hidden className="button__icon" />}
-                onClick={clearSelection}
-                variant="ghost"
-              >
-                {t("screenshot.clearSelection")}
-              </Button>
-            </div>
-            <div className="region-screenshot__primary-actions">
-              <Button disabled={confirming} onClick={onClose} variant="ghost">
-                {t("common.cancel")}
-              </Button>
-              <Button
-                disabled={!hasUsableSelection || reselecting}
-                icon={<Check aria-hidden className="button__icon" />}
-                loading={confirming}
-                onClick={() => void confirmSelection()}
-                variant="primary"
-              >
-                {t("screenshot.confirm")}
-              </Button>
-            </div>
-          </>
-        ) : null}
-
-        {phase === "capturing" ? (
-          <div className="region-screenshot__primary-actions">
-            <Button onClick={onClose} variant="ghost">
-              {t("common.cancel")}
-            </Button>
-          </div>
-        ) : null}
-
-        {phase === "error" ? (
-          <div className="region-screenshot__primary-actions">
-            <Button onClick={onClose} variant="ghost">
-              {t("common.cancel")}
-            </Button>
-            {errorKey !== "screenshot.errorUnsupported" ? (
-              <Button icon={<RefreshCw aria-hidden className="button__icon" />} onClick={retry} variant="primary">
-                {t("screenshot.retry")}
-              </Button>
             ) : null}
+            <Button
+              disabled={reselecting || confirming}
+              icon={<Maximize2 aria-hidden className="button__icon" />}
+              onClick={selectFullFrame}
+            >
+              {t("screenshot.fullScreen")}
+            </Button>
+            <Button
+              disabled={!selection || reselecting || confirming}
+              icon={<RotateCcw aria-hidden className="button__icon" />}
+              onClick={clearSelection}
+              variant="ghost"
+            >
+              {t("screenshot.clearSelection")}
+            </Button>
+            <Button
+              disabled={confirming}
+              icon={<X aria-hidden className="button__icon" />}
+              onClick={onClose}
+              variant="ghost"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={!hasUsableSelection || reselecting}
+              icon={<Check aria-hidden className="button__icon" />}
+              loading={confirming}
+              onClick={() => void confirmSelection()}
+              variant="primary"
+            >
+              {t("screenshot.confirm")}
+            </Button>
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 
 import { useI18n } from "../i18n";
 import {
@@ -18,10 +18,12 @@ import "./ScreenRegionSelector.css";
 export interface ScreenRegionSelectorProps {
   ariaLabel: string;
   emptyHint: string;
+  fullscreen?: boolean;
   imageAlt: string;
   imageHeight: number;
   imageWidth: number;
   onConfirmSelection?: () => void;
+  onContextMenuCancel?: () => void;
   onSelectionChange: (rect: NormalizedRect | null) => void;
   previewUrl: string;
   selection: NormalizedRect | null;
@@ -72,10 +74,12 @@ function releaseStagePointerCapture(element: HTMLDivElement, pointerId: number) 
 export function ScreenRegionSelector({
   ariaLabel,
   emptyHint,
+  fullscreen = false,
   imageAlt,
   imageHeight,
   imageWidth,
   onConfirmSelection,
+  onContextMenuCancel,
   onSelectionChange,
   previewUrl,
   selection,
@@ -192,22 +196,37 @@ export function ScreenRegionSelector({
     }
   }
 
+  function handleContextMenu(event: MouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (dragRef.current) {
+      return;
+    }
+    if (selection) {
+      onSelectionChange(null);
+      return;
+    }
+    onContextMenuCancel?.();
+  }
+
+  const stageStyle = fullscreen
+    ? ({ "--selector-aspect": String(aspectRatio) } as CSSProperties)
+    : ({ aspectRatio, width: `min(100%, ${aspectRatio * 56}vh)` } as CSSProperties);
+
   return (
     <div
       aria-label={ariaLabel}
       className="screen-region-selector"
       data-dragging={dragging ? "true" : "false"}
+      data-fullscreen={fullscreen ? "true" : "false"}
       data-has-selection={selection ? "true" : "false"}
+      onContextMenu={handleContextMenu}
       onLostPointerCapture={handleLostPointerCapture}
       onPointerCancel={(event) => finishDrag(event, false)}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => finishDrag(event, true)}
       role="group"
-      style={{
-        aspectRatio,
-        width: `min(100%, ${aspectRatio * 56}vh)`,
-      }}
+      style={stageStyle}
     >
       <img alt={imageAlt} className="screen-region-selector__image" draggable={false} src={previewUrl} />
 

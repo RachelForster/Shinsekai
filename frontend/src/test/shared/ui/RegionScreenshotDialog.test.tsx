@@ -3,7 +3,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as screenshotOverlayApi from "../../../shared/desktop/screenshotOverlayApi";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
+import * as platformModule from "../../../shared/platform/platform";
+import type { FilesPlatform, ShinsekaiPlatform } from "../../../shared/platform/types";
 import { RegionScreenshotDialog, type RegionScreenshotConfirmMeta } from "../../../shared/ui";
 
 function makeDisplayStream() {
@@ -93,6 +96,7 @@ describe("RegionScreenshotDialog", () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: origMediaDevices });
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: origCreateObjectUrl });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: origRevokeObjectUrl });
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -274,5 +278,69 @@ describe("RegionScreenshotDialog", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByAltText("Captured screen frame")).toBeInTheDocument();
+  });
+
+  it("captures full screen directly in a fullscreen overlay without calling getDisplayMedia", async () => {
+    class StubImage {
+      naturalHeight = 1080;
+      naturalWidth = 1920;
+      onerror: null | (() => void) = null;
+      onload: null | (() => void) = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", StubImage as unknown as typeof Image);
+    const getDisplayMedia = vi.fn();
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getDisplayMedia },
+    });
+
+    const captureScreen = vi.fn().mockResolvedValue(new Blob(["direct-png"], { type: "image/png" }));
+    vi.spyOn(platformModule, "getPlatform").mockReturnValue({
+      files: { captureScreen } as Partial<FilesPlatform> as FilesPlatform,
+    } as ShinsekaiPlatform);
+
+    const bounds = { height: 1080, width: 1920, x: 0, y: 0 };
+    vi.spyOn(screenshotOverlayApi, "getDesktopCurrentMonitorBounds").mockResolvedValue(bounds);
+    const setOverlay = vi.spyOn(screenshotOverlayApi, "setDesktopWindowScreenshotOverlay").mockResolvedValue(bounds);
+
+    const onClose = vi.fn();
+    const onConfirm = vi.fn<(file: File, meta: RegionScreenshotConfirmMeta) => void>();
+    render(
+      <I18nProvider language="en">
+        <RegionScreenshotDialog onClose={onClose} onConfirm={onConfirm} open />
+      </I18nProvider>,
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Region screenshot" });
+    expect(dialog).toHaveClass("region-screenshot-overlay");
+
+    const stage = await screen.findByRole("group", { name: "Rectangular screenshot selection area" });
+    expect(captureScreen).toHaveBeenCalledTimes(1);
+    expect(getDisplayMedia).not.toHaveBeenCalled();
+    expect(setOverlay).toHaveBeenCalledWith(true);
+    mockSelectorBounds(stage);
+    expect(stage).toHaveAttribute("data-fullscreen", "true");
+
+    dispatchPointer(stage, "pointerdown", { button: 0, clientX: 200, clientY: 150, pointerId: 1 });
+    dispatchPointer(stage, "pointermove", { clientX: 700, clientY: 400, pointerId: 1 });
+    dispatchPointer(stage, "pointerup", { clientX: 700, clientY: 400, pointerId: 1 });
+    expect(screen.getByText("960 × 540")).toBeInTheDocument();
+
+    fireEvent.contextMenu(stage);
+    expect(screen.getByRole("button", { name: "Use screenshot" })).toBeDisabled();
+
+    fireEvent.contextMenu(stage);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use screenshot" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    expect(setOverlay).toHaveBeenLastCalledWith(false);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

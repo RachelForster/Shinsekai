@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   acquireDisplayScreenFrame,
   buildScreenshotFilename,
+  captureFrameFromBlob,
   captureFrameFromStream,
   isScreenCaptureSupported,
   mapScreenCaptureErrorToMessageKey,
@@ -12,6 +13,12 @@ import {
   cropScreenFrameToFile,
   type CapturedScreenFrame,
 } from "../../../shared/media/screenCapture";
+import { acquireDirectScreenFrame } from "../../../shared/media/directScreenCapture";
+import * as screenshotOverlayApi from "../../../shared/desktop/screenshotOverlayApi";
+import { PlatformRequestError } from "../../../shared/platform/errors";
+import { createHttpPlatform } from "../../../shared/platform/httpPlatform";
+import * as platformModule from "../../../shared/platform/platform";
+import type { FilesPlatform, ShinsekaiPlatform } from "../../../shared/platform/types";
 import {
   applySelectionMove,
   applySelectionResize,
@@ -126,6 +133,7 @@ describe("screenCapture", () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: origMediaDevices });
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: origCreateObjectUrl });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: origRevokeObjectUrl });
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -245,5 +253,112 @@ describe("screenCapture", () => {
     const jpgFile = await cropScreenFrameToFile(frame, { height: 0.5, width: 0.5, x: 0, y: 0 }, { maxBytes: 2 });
     expect(jpgFile.type).toBe("image/jpeg");
     expect(jpgFile.name).toMatch(/\.jpg$/);
+  });
+
+  it("decodes PNG blobs in captureFrameFromBlob and reuses or revokes object URLs cleanly", async () => {
+    let stubNaturalWidth = 1920;
+    let stubNaturalHeight = 1080;
+    let failDecode = false;
+    class StubImage {
+      naturalHeight = 0;
+      naturalWidth = 0;
+      onerror: null | (() => void) = null;
+      onload: null | (() => void) = null;
+      set src(_value: string) {
+        queueMicrotask(() => {
+          if (failDecode) {
+            this.onerror?.();
+            return;
+          }
+          this.naturalWidth = stubNaturalWidth;
+          this.naturalHeight = stubNaturalHeight;
+          this.onload?.();
+        });
+      }
+    }
+    vi.stubGlobal("Image", StubImage as unknown as typeof Image);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      () => ({ drawImage: vi.fn() }) as unknown as CanvasRenderingContext2D,
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((cb) =>
+      cb(new Blob(["scaled"], { type: "image/png" })),
+    );
+
+    const frame = await captureFrameFromBlob(new Blob(["png"], { type: "image/png" }));
+    expect(frame.width).toBe(1920);
+    expect(frame.height).toBe(1080);
+    expect(frame.previewUrl).toBe("blob:screen-frame");
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+
+    stubNaturalWidth = 6000;
+    stubNaturalHeight = 3000;
+    const scaled = await captureFrameFromBlob(new Blob(["png"], { type: "image/png" }), { maxSide: 3000 });
+    expect(scaled.width).toBe(3000);
+    expect(scaled.height).toBe(1500);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:screen-frame");
+
+    failDecode = true;
+    await expect(captureFrameFromBlob(new Blob(["bad"], { type: "image/png" }))).rejects.toThrow(
+      "Failed to decode captured screen image",
+    );
+  });
+
+  it("acquires direct local screen frames via HTTP platform and falls back cleanly on 403/501", async () => {
+    class StubImage {
+      naturalHeight = 1080;
+      naturalWidth = 1920;
+      onerror: null | (() => void) = null;
+      onload: null | (() => void) = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", StubImage as unknown as typeof Image);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      () => ({ drawImage: vi.fn() }) as unknown as CanvasRenderingContext2D,
+    );
+
+    const pngBlob = new Blob(["png"], { type: "image/png" });
+    const fetchMock = vi.fn().mockResolvedValue({
+      blob: () => Promise.resolve(pngBlob),
+      ok: true,
+      status: 200,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const httpPlatform = createHttpPlatform("http://127.0.0.1:8787", "token-1");
+    vi.spyOn(platformModule, "getPlatform").mockReturnValue(httpPlatform);
+    vi.spyOn(screenshotOverlayApi, "getDesktopCurrentMonitorBounds").mockResolvedValue({
+      height: 1080,
+      width: 1920,
+      x: 1920,
+      y: 0,
+    });
+
+    const directFrame = await acquireDirectScreenFrame();
+    expect(directFrame?.width).toBe(1920);
+    expect(directFrame?.height).toBe(1080);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/media/screen-capture",
+      expect.objectContaining({
+        body: JSON.stringify({ bbox: { height: 1080, width: 1920, x: 1920, y: 0 } }),
+        headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "token-1" }),
+        method: "POST",
+      }),
+    );
+
+    vi.spyOn(platformModule, "getPlatform").mockReturnValue({
+      files: {
+        captureScreen: vi
+          .fn()
+          .mockRejectedValue(new PlatformRequestError("local only", 403, "screen_capture_local_only")),
+      } as Partial<FilesPlatform> as FilesPlatform,
+    } as ShinsekaiPlatform);
+    await expect(acquireDirectScreenFrame()).resolves.toBeNull();
+
+    vi.spyOn(platformModule, "getPlatform").mockReturnValue({
+      files: {} as Partial<FilesPlatform> as FilesPlatform,
+    } as ShinsekaiPlatform);
+    await expect(acquireDirectScreenFrame()).resolves.toBeNull();
   });
 });

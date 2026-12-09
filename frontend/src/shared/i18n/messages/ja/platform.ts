@@ -33,6 +33,8 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.plugin_slot_invalid_insert_text": "プラグインから無効な入力欄テキスト挿入データが返されました。",
   "error.preview_unsupported":
     "この操作（{operation}）はプレビューモードでは利用できません。ローカルの Shinsekai アプリに接続してご利用ください。",
+  "error.screen_capture_local_only": "直接フルスクリーンキャプチャはローカルデスクトップでのみ利用できます。",
+  "error.screen_capture_unavailable": "このホストでは直接フルスクリーンキャプチャを利用できません。",
   "error.t2i_api_key_required": "{provider} 画像生成の API キーが設定されていません。",
   "error.t2i_auth_failed": "{provider} 画像生成の認証に失敗しました（HTTP {status}）。API キーを確認してください。",
   "error.t2i_cloud_api_key_required": "クラウド画像生成には API キー（または対応する LLM の API キー）が必要です。",

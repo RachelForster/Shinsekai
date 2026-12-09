@@ -29,6 +29,8 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.plugin_slot_invalid_insert_text": "The plugin returned invalid input insertion data.",
   "error.preview_unsupported":
     "This action ({operation}) is unavailable in preview mode. Connect to the local Shinsekai app to use it.",
+  "error.screen_capture_local_only": "Direct full-screen capture is only available on the local desktop.",
+  "error.screen_capture_unavailable": "Direct full-screen capture is unavailable on this host.",
   "error.t2i_api_key_required": "{provider} image generation API key is missing.",
   "error.t2i_auth_failed": "{provider} image generation authentication failed (HTTP {status}). Check your API key.",
   "error.t2i_cloud_api_key_required":

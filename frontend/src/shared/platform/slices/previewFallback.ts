@@ -50,6 +50,7 @@ const OPTIONAL_PLATFORM_CAPABILITIES: OptionalCapabilitiesRegistry = {
     sendAudioChunk: true,
   },
   files: {
+    captureScreen: true,
     stageUploads: true,
     thumbnailBatch: true,
   },
