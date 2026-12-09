@@ -23,6 +23,7 @@ export const platformZhCNMessages = {
   "error.no_valid_characters": "请至少选择一个有效角色。",
   "error.plugin_slot_display_only": "该插件插槽只提供状态展示，没有可执行动作。",
   "error.plugin_slot_invalid_insert_text": "插件返回的输入框插词参数无效。",
+  "error.preview_unsupported": "当前预览模式暂不支持该操作（{operation}），请连接本地新世界应用后使用。",
   "error.t2i_api_key_required": "{provider} 图像生成未配置 API Key。",
   "error.t2i_auth_failed": "{provider} 图像生成鉴权失败（HTTP {status}），请检查 API Key。",
   "error.t2i_cloud_api_key_required": "云端图像生成需要填写有效的 API Key，或先配置对应的 LLM API Key。",

@@ -27,6 +27,8 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.no_valid_characters": "Please select at least one valid character.",
   "error.plugin_slot_display_only": "This plugin slot is display-only and has no executable action.",
   "error.plugin_slot_invalid_insert_text": "The plugin returned invalid input insertion data.",
+  "error.preview_unsupported":
+    "This action ({operation}) is unavailable in preview mode. Connect to the local Shinsekai app to use it.",
   "error.t2i_api_key_required": "{provider} image generation API key is missing.",
   "error.t2i_auth_failed": "{provider} image generation authentication failed (HTTP {status}). Check your API key.",
   "error.t2i_cloud_api_key_required":
