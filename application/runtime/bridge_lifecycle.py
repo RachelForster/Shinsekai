@@ -59,7 +59,7 @@ def start_bridge_plugin_loader(
     on_log: Callable[[str], None] | None = None,
 ) -> threading.Thread:
     """Spawn background plugin loading with injected transport callbacks."""
-    from application.runtime.state import set_plugin_load_status
+    from application.runtime.state import mark_plugin_load_scheduled, set_plugin_load_status
 
     def _log(message: str) -> None:
         if on_log is not None:
@@ -92,6 +92,7 @@ def start_bridge_plugin_loader(
         _log("plugin load background completed")
         logger.info("Plugin load completed", extra={"event": "plugin.load.completed"})
 
+    mark_plugin_load_scheduled(state)
     thread = threading.Thread(
         target=load_plugins,
         name="shinsekai-plugin-loader",

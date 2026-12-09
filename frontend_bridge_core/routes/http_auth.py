@@ -120,10 +120,22 @@ class BridgeHttpAuthMixin:
             return True
         return self._allowed_origin_header(origin) is not None
 
+    def _bearer_token_from_request(self) -> str:
+        raw = str(self.headers.get("Authorization") or "").strip()
+        if not raw:
+            return ""
+        parts = raw.split(None, 1)
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            return ""
+        return parts[1].strip()
+
     def _auth_token_from_request(self) -> str:
         header_token = str(self.headers.get(BRIDGE_AUTH_HEADER) or "").strip()
         if header_token:
             return header_token
+        bearer_token = self._bearer_token_from_request()
+        if bearer_token:
+            return bearer_token
         parsed = urlparse(getattr(self, "path", ""))
         query = parse_qs(parsed.query)
         query_token = str(
@@ -149,6 +161,13 @@ class BridgeHttpAuthMixin:
             if hmac.compare_digest(header_token, required):
                 return ("master", None)
             plugin_id = verify_plugin_token(required, header_token)
+            return ("plugin", plugin_id) if plugin_id is not None else ("invalid", None)
+
+        bearer_token = self._bearer_token_from_request()
+        if bearer_token:
+            if hmac.compare_digest(bearer_token, required):
+                return ("master", None)
+            plugin_id = verify_plugin_token(required, bearer_token)
             return ("plugin", plugin_id) if plugin_id is not None else ("invalid", None)
 
         parsed = urlparse(getattr(self, "path", ""))

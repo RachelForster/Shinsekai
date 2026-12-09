@@ -9,9 +9,10 @@ import logging
 import threading
 from typing import Any
 
-from ai.llm.dialog_repair import repair_dialog_output
+from ai.llm.dialog_repair import apply_dialog_response_format, repair_dialog_output
 from ai.llm.template.integrations.localization import LocaleInput
 from core.messaging.dialog_output import parse_and_validate_dialog_output
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,7 @@ def run_speculative_dialog_generation(
     speaker_requires_media: Callable[[str], bool] | None = None,
     bound_speakers: Sequence[str] = (),
     max_repair_retries: int = 2,
+    output_format_id: str = DEFAULT_DIALOG_FORMAT_ID,
     locale: LocaleInput = None,
 ) -> SpeculativeDialogResult:
     """Execute one non-streaming, tool-free dialog call without persisting any state."""
@@ -115,6 +117,7 @@ def run_speculative_dialog_generation(
     safe_kwargs = dict(generation_kwargs or {})
     safe_kwargs.pop("tools", None)
     safe_kwargs.pop("stream", None)
+    resolved_format_id = apply_dialog_response_format(safe_kwargs, output_format_id)
 
     try:
         response = adapter.chat(
@@ -159,6 +162,7 @@ def run_speculative_dialog_generation(
         media_selection_mode=media_selection_mode,
         speaker_requires_media=speaker_requires_media,
         bound_speakers=tuple(bound_speakers),
+        output_format_id=resolved_format_id,
         locale=locale,
     )
     if _is_cancelled(cancel_event):
@@ -168,6 +172,7 @@ def run_speculative_dialog_generation(
         repaired,
         media_selection_mode=media_selection_mode,
         speaker_requires_media=speaker_requires_media,
+        format_id=resolved_format_id,
     )
     if not valid:
         return SpeculativeDialogResult(

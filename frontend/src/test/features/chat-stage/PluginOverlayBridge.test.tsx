@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PluginPageOverlay } from "../../../features/chat-stage/components/PluginPageOverlay";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
+import type { ChatBehaviorState, PluginBehaviorEvent } from "../../../shared/platform/types";
 import type { PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 
 const repository = vi.hoisted(() => ({
@@ -179,5 +180,159 @@ describe("PluginPageOverlay layer bridge and chrome modes", () => {
     );
     expect(dialog).toHaveClass("plugin-overlay--inline-floating");
     expect(dialog).not.toHaveClass("plugin-overlay--docked");
+  });
+
+  it("does not duplicate initial behavior.state when iframe load fires before passive effects flush", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_API_BASE", "http://127.0.0.1:8787");
+    let resolveUi!: (value: unknown) => void;
+    repository.getUi.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveUi = resolve;
+        }),
+    );
+
+    const listeners = new Set<(event: PluginBehaviorEvent) => void>();
+    const emit = (event: PluginBehaviorEvent) => {
+      for (const listener of listeners) listener(event);
+    };
+    const subscribe = (listener: (event: PluginBehaviorEvent) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    };
+
+    const matchingBehavior: ChatBehaviorState = {
+      behaviorId: "werewolf",
+      hud: { phase: "night", round: 1 },
+      pluginId: "demo.plugin",
+      stagePolicy: {
+        allowFreeTextInterject: true,
+        allowUnboundSpeakers: true,
+        hideInputLayer: false,
+        playbackEndAction: "idle",
+      },
+      stateVersion: 1,
+    };
+    const target: PluginPageTarget = {
+      mode: "overlay",
+      pageId: "dashboard",
+      pluginId: "demo.plugin",
+    };
+
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <PluginPageOverlay
+          behavior={matchingBehavior}
+          onClose={vi.fn()}
+          subscribeBehaviorEvents={subscribe}
+          target={target}
+        />
+      </I18nProvider>,
+    );
+
+    emit({ eventType: "phase.changed", payload: { phase: "night" }, pluginId: "demo.plugin", seq: 4 });
+
+    let postMessageSpy!: ReturnType<typeof vi.spyOn>;
+    let resolveLoadHandled!: () => void;
+    const loadHandled = new Promise<void>((resolve) => {
+      resolveLoadHandled = resolve;
+    });
+    let fakeNow = performance.now();
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => {
+      fakeNow += 10;
+      return fakeNow;
+    });
+    const observer = new MutationObserver(() => {
+      const iframe = document.querySelector<HTMLIFrameElement>('iframe[title="Dashboard"]');
+      if (!iframe) {
+        return;
+      }
+      observer.disconnect();
+      nowSpy.mockRestore();
+      postMessageSpy = vi.spyOn(iframe.contentWindow!, "postMessage");
+      iframe.dispatchEvent(new Event("load"));
+      resolveLoadHandled();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    const actEnvHost = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const prevActEnv = actEnvHost.IS_REACT_ACT_ENVIRONMENT;
+    actEnvHost.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      resolveUi({
+        pages: [
+          {
+            frontendUrl:
+              "/api/plugins/demo.plugin/frontend/dashboard/?pluginId=demo.plugin&pageId=dashboard&shinsekai_bridge_token=secret",
+            id: "dashboard",
+            kind: "tools",
+            order: 10,
+            pluginId: "demo.plugin",
+            pluginVersion: "1.0.0",
+            title: "Dashboard",
+          },
+        ],
+        plugin: { id: "demo.plugin" },
+      });
+      await loadHandled;
+    } finally {
+      observer.disconnect();
+      nowSpy.mockRestore();
+      actEnvHost.IS_REACT_ACT_ENVIRONMENT = prevActEnv;
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(postMessageSpy).toHaveBeenNthCalledWith(
+      1,
+      {
+        __shinsekai: "plugin-page",
+        behavior: matchingBehavior,
+        type: "behavior.state",
+      },
+      "http://127.0.0.1:8787",
+    );
+    expect(postMessageSpy).toHaveBeenNthCalledWith(
+      2,
+      {
+        __shinsekai: "plugin-page",
+        eventType: "phase.changed",
+        payload: { phase: "night" },
+        pluginId: "demo.plugin",
+        seq: 4,
+        type: "behavior.event",
+      },
+      "http://127.0.0.1:8787",
+    );
+    expect(postMessageSpy).toHaveBeenCalledTimes(2);
+
+    const updatedBehavior: ChatBehaviorState = {
+      ...matchingBehavior,
+      stateVersion: 2,
+    };
+    rerender(
+      <I18nProvider language="en">
+        <PluginPageOverlay
+          behavior={updatedBehavior}
+          onClose={vi.fn()}
+          subscribeBehaviorEvents={subscribe}
+          target={target}
+        />
+      </I18nProvider>,
+    );
+
+    expect(postMessageSpy).toHaveBeenNthCalledWith(
+      3,
+      {
+        __shinsekai: "plugin-page",
+        behavior: updatedBehavior,
+        type: "behavior.state",
+      },
+      "http://127.0.0.1:8787",
+    );
+    expect(postMessageSpy).toHaveBeenCalledTimes(3);
   });
 });

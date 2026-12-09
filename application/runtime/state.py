@@ -15,6 +15,9 @@ if TYPE_CHECKING:
     from application.chat.host.mobile_access import MobileAccessPort
 
 
+DEFAULT_PLUGIN_LOAD_WAIT_TIMEOUT_SEC = 5.0
+
+
 def _default_project_root_dir() -> str:
     raw = (
         os.environ.get("SHINSEKAI_PROJECT_ROOT", "").strip()
@@ -69,6 +72,8 @@ class BridgeState:
     services: ApplicationServices = field(default_factory=ApplicationServices, kw_only=True)
     task_cancel_callbacks: dict[str, list[Any]] = field(default_factory=dict, kw_only=True)
     task_threads: dict[str, threading.Thread] = field(default_factory=dict, kw_only=True)
+    plugin_load_scheduled: bool = field(default=False, kw_only=True)
+    plugin_load_done: threading.Event = field(default_factory=threading.Event, kw_only=True)
     # Keep this field last so positional construction by older integrations remains compatible.
     project_root_dir: str = field(default_factory=_default_project_root_dir)
 
@@ -83,6 +88,19 @@ def _jsonify(value: Any) -> Any:
     return value
 
 
+def mark_plugin_load_scheduled(state: Any) -> None:
+    """Record that background plugin loading has been scheduled before it starts."""
+    lock = getattr(state, "plugin_load_lock", None)
+    done = getattr(state, "plugin_load_done", None)
+    if lock is None or done is None:
+        return
+    with lock:
+        if getattr(state, "plugin_load_status", "idle") in {"ready", "error"}:
+            return
+        state.plugin_load_scheduled = True
+        done.clear()
+
+
 def set_plugin_load_status(
     state: BridgeState,
     status: str,
@@ -90,14 +108,45 @@ def set_plugin_load_status(
     error: str = "",
 ) -> None:
     now = time.time()
+    done = getattr(state, "plugin_load_done", None)
     with state.plugin_load_lock:
         state.plugin_load_status = status
         state.plugin_load_error = error
-        if status == "loading":
+        if status == "idle":
+            state.plugin_load_scheduled = False
+            if done is not None:
+                done.clear()
+        elif status == "loading":
+            state.plugin_load_scheduled = True
             state.plugin_load_started_at = now
             state.plugin_load_completed_at = 0.0
+            if done is not None:
+                done.clear()
         elif status in {"ready", "error"}:
             state.plugin_load_completed_at = now
+            if done is not None:
+                done.set()
+
+
+def wait_for_plugin_load(
+    state: Any,
+    *,
+    timeout: float | None = None,
+) -> str:
+    """Wait briefly for scheduled/in-progress plugin loading so UI queries see plugins."""
+    lock = getattr(state, "plugin_load_lock", None)
+    done = getattr(state, "plugin_load_done", None)
+    if lock is None or done is None:
+        return str(getattr(state, "plugin_load_status", "idle") or "idle")
+    with lock:
+        status = str(getattr(state, "plugin_load_status", "idle") or "idle")
+        scheduled = bool(getattr(state, "plugin_load_scheduled", False))
+        if status in {"ready", "error"} or (status == "idle" and not scheduled):
+            return status
+    wait_timeout = DEFAULT_PLUGIN_LOAD_WAIT_TIMEOUT_SEC if timeout is None else timeout
+    done.wait(timeout=max(0.0, float(wait_timeout)))
+    with lock:
+        return str(getattr(state, "plugin_load_status", "idle") or "idle")
 
 
 def plugin_load_snapshot(state: BridgeState) -> dict[str, Any]:

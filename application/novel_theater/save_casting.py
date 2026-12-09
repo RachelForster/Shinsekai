@@ -13,6 +13,7 @@ from application.chat.conversation_library import (
     _record,
     update_conversation_launch_fields,
 )
+from application.chat.dialog_formats import normalize_output_format
 from application.chat.history.paths import resolve_history_path_for_project
 from application.chat.templates import _compose_runtime_template
 from application.novel_theater.casting import (
@@ -219,12 +220,16 @@ def save_novel_casting(
         getattr(state, "config_manager", None),
         name_mode=effective_name_mode,
     )
+    existing_output_format = normalize_output_format(
+        existing_launch.get("outputFormat") or existing_launch.get("output_format")
+    )
     merged_launch = {
         **existing_launch,
         "casting": casting_map.to_dict(),
         "castEntries": cast_entries,
         "characters": bound_characters,
         "nameMode": effective_name_mode,
+        "outputFormat": existing_output_format,
     }
     director_scenario, system_template, runtime_system_prompt = (
         build_novel_runtime_system_prompt(state, merged_launch)
@@ -291,6 +296,7 @@ def save_novel_casting(
             "castEntries": cast_entries,
             "characters": bound_characters,
             "nameMode": effective_name_mode,
+            "outputFormat": existing_output_format,
             "scenario": director_scenario,
             "system": system_template,
         },

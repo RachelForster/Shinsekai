@@ -1,0 +1,44 @@
+{
+  "ready": {
+    "agentId": "Mika",
+    "count": 2,
+    "total": 2,
+    "offset": 0,
+    "memories": [
+      {
+        "id": "mem-1",
+        "memory": "Likes strawberry cake.",
+        "clarity": "canon",
+        "pinned": true,
+        "retention": 1.0,
+        "topicTags": ["food", "dessert"]
+      },
+      {
+        "id": "mem-2",
+        "memory": "Walked through Shibuya at dusk.",
+        "detail": "Walked through Shibuya at dusk with headphones on.",
+        "gist": "Shibuya dusk walk",
+        "clarity": "clear",
+        "pinned": false,
+        "retention": 0.92
+      }
+    ]
+  },
+  "loading": {
+    "agentId": "Mika",
+    "count": 0,
+    "memories": [],
+    "status": "loading",
+    "message": "Loading cached ONNX embedding model."
+  },
+  "missing_dependency": {
+    "agentId": "Mika",
+    "count": 0,
+    "memories": [],
+    "status": "missing_dependency",
+    "kind": "missing_dependency",
+    "moduleName": "onnxruntime",
+    "packageName": "onnxruntime",
+    "message": "Missing Python module: onnxruntime"
+  }
+}

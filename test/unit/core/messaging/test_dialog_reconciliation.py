@@ -92,3 +92,64 @@ def test_none_and_default_asset_ids_remain_distinct() -> None:
 
     assert result.prefix_matched is False
     assert result.messages_to_append == ()
+
+
+def test_outfit_and_voice_instruct_changes_invalidate_prefix() -> None:
+    base = LLMDialogMessage(
+        character_name="Alice",
+        sprite="0",
+        speech="Ready?",
+        outfit="school",
+        voice_instruct="whisper gently",
+    )
+    outfit_changed = base.model_copy(update={"outfit": "casual"})
+    voice_changed = base.model_copy(update={"voice_instruct": "cheerful"})
+
+    outfit_result = reconcile_dialog_repair([base], [outfit_changed])
+    voice_result = reconcile_dialog_repair([base], [voice_changed])
+
+    assert outfit_result.prefix_matched is False
+    assert outfit_result.messages_to_append == ()
+    assert voice_result.prefix_matched is False
+    assert voice_result.messages_to_append == ()
+
+
+def test_delivery_key_covers_every_delivery_field_on_llm_dialog_message() -> None:
+    from core.messaging.dialog_reconciliation import _dialog_delivery_key
+
+    non_delivery_fields = {"dialog_id", "turn_id"}
+    delivery_fields = set(LLMDialogMessage.model_fields) - non_delivery_fields
+
+    baseline = LLMDialogMessage(
+        character_name="Alice",
+        speech="Hi",
+        sprite="0",
+        vibe="calm",
+        translate="你好",
+        effect="spark",
+        outfit="school",
+        transition="fade",
+        motion="nod",
+        voice_instruct="softly",
+    )
+    baseline_key = _dialog_delivery_key(baseline)
+    assert len(baseline_key) == len(delivery_fields)
+
+    mutations: dict[str, object] = {
+        "name": "Bob",
+        "text": "Changed",
+        "asset_id": "1",
+        "vibe": "happy",
+        "translate": "嗨",
+        "effect": "flash",
+        "outfit": "casual",
+        "transition": "cut",
+        "motion": "shake",
+        "voice_instruct": "loudly",
+    }
+    assert set(mutations) == delivery_fields
+    for field_name, updated_value in mutations.items():
+        mutated = baseline.model_copy(update={field_name: updated_value})
+        assert _dialog_delivery_key(mutated) != baseline_key, (
+            f"{field_name!r} is missing from _dialog_delivery_key"
+        )

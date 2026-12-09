@@ -348,3 +348,28 @@ def test_resolve_issued_plugin_cookie_header_and_cors_use_server_cookie() -> Non
     handler.send_header = lambda k, v: sent_headers.append((k, v))  # type: ignore[method-assign]
     handler._send_cors()
     assert ("Set-Cookie", header) in sent_headers
+
+
+def test_plugin_route_allowlist_covers_ai_gateway_and_rejects_traversal() -> None:
+    plugin_id = "com.doki.chat"
+    assert is_plugin_route_allowed("GET", "/api/ai/capabilities", plugin_id)
+    for post_path in (
+        "/api/ai/llm/chat/completions",
+        "/api/ai/tts/synthesize",
+        "/api/ai/vision/describe",
+        "/api/ai/asr/transcribe",
+        "/api/ai/t2i/generate",
+    ):
+        assert is_plugin_route_allowed("POST", post_path, plugin_id), post_path
+
+    for denied_method, denied_path in (
+        ("POST", "/api/ai/capabilities"),
+        ("GET", "/api/ai/llm/chat/completions"),
+        ("POST", "/api/ai/unknown"),
+        ("DELETE", "/api/ai/llm/chat/completions"),
+        ("POST", "/api/ai/../config/api"),
+    ):
+        assert not is_plugin_route_allowed(denied_method, denied_path, plugin_id), (
+            denied_method,
+            denied_path,
+        )

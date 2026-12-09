@@ -204,7 +204,9 @@ class RenpyDslDialogFormat(DialogOutputFormat):
                     else f"cg{attrs}".strip()
                 )
             elif norm in NARR_ALIASES:
-                attrs = _format_bracket_attrs([("effect", item.effect)])
+                attrs = _format_bracket_attrs(
+                    [("effect", item.effect), ("voice_instruct", item.voice_instruct)]
+                )
                 lines.append(f"narr{attrs} {quote_dsl_string(speech)}{tr_suffix}")
             elif norm in STAT_ALIASES:
                 lines.append(f"stat {quote_dsl_string(speech)}")
@@ -228,6 +230,7 @@ class RenpyDslDialogFormat(DialogOutputFormat):
                             ("outfit", item.outfit),
                             ("motion", item.motion),
                             ("effect", item.effect),
+                            ("voice_instruct", item.voice_instruct),
                         ]
                     )
                     lines.append(

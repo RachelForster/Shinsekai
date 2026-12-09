@@ -62,28 +62,42 @@ export function usePluginOverlayBridge({
   const hadPluginBehaviorRef = useRef(false);
   const pendingEventsRef = useRef<PluginBehaviorEvent[]>([]);
   const themeRef = useRef<HostThemeSnapshot>(readHostTheme(null));
+  const pageSrcRef = useRef(pageSrc);
+  pageSrcRef.current = pageSrc;
+  const lastLoadSyncedRef = useRef<{
+    behaviorState?: () => void;
+    hostSync?: {
+      fn: (theme: HostThemeSnapshot, nextLanguage: FrontendLanguage) => void;
+      language: FrontendLanguage;
+    };
+    layerMeta?: () => void;
+    presentation?: () => void;
+    stageMedia?: () => void;
+  }>({});
 
   useEffect(() => {
     frameLoadedRef.current = false;
     hadPluginBehaviorRef.current = false;
     pendingEventsRef.current = [];
+    lastLoadSyncedRef.current = {};
   }, [target.pageId, target.pluginId]);
 
   const postRawToFrame = useCallback(
     (payload: Record<string, unknown>) => {
+      const currentPageSrc = pageSrcRef.current;
       const frameWindow = frameRef.current?.contentWindow;
-      if (!frameWindow || !pageSrc) {
+      if (!frameWindow || !currentPageSrc) {
         return false;
       }
       try {
-        const targetOrigin = new URL(pageSrc, window.location.href).origin;
+        const targetOrigin = new URL(currentPageSrc, window.location.href).origin;
         frameWindow.postMessage(payload, targetOrigin);
         return true;
       } catch {
         return false;
       }
     },
-    [frameRef, pageSrc],
+    [frameRef],
   );
 
   const postToPluginFrame = useCallback(
@@ -214,25 +228,45 @@ export function usePluginOverlayBridge({
   }, [postBehaviorEvent]);
 
   useEffect(() => {
-    if (frameLoadedRef.current) {
+    if (!frameLoadedRef.current) {
+      return;
+    }
+    const alreadySynced = lastLoadSyncedRef.current.presentation === postPresentation;
+    lastLoadSyncedRef.current.presentation = undefined;
+    if (!alreadySynced) {
       postPresentation();
     }
   }, [postPresentation]);
 
   useEffect(() => {
-    if (frameLoadedRef.current) {
+    if (!frameLoadedRef.current) {
+      return;
+    }
+    const alreadySynced = lastLoadSyncedRef.current.behaviorState === postBehaviorState;
+    lastLoadSyncedRef.current.behaviorState = undefined;
+    if (!alreadySynced) {
       postBehaviorState();
     }
   }, [postBehaviorState]);
 
   useEffect(() => {
-    if (frameLoadedRef.current) {
+    if (!frameLoadedRef.current) {
+      return;
+    }
+    const alreadySynced = lastLoadSyncedRef.current.stageMedia === postStageMedia;
+    lastLoadSyncedRef.current.stageMedia = undefined;
+    if (!alreadySynced) {
       postStageMedia();
     }
   }, [postStageMedia]);
 
   useEffect(() => {
-    if (frameLoadedRef.current) {
+    if (!frameLoadedRef.current) {
+      return;
+    }
+    const alreadySynced = lastLoadSyncedRef.current.layerMeta === postLayerMeta;
+    lastLoadSyncedRef.current.layerMeta = undefined;
+    if (!alreadySynced) {
       postLayerMeta();
     }
   }, [postLayerMeta]);
@@ -251,7 +285,13 @@ export function usePluginOverlayBridge({
       postHostSync(next, language);
     };
     themeRef.current = readHostTheme(frameRef.current);
-    postHostSync(themeRef.current, language);
+    const alreadySynced =
+      lastLoadSyncedRef.current.hostSync?.fn === postHostSync &&
+      lastLoadSyncedRef.current.hostSync?.language === language;
+    lastLoadSyncedRef.current.hostSync = undefined;
+    if (!alreadySynced) {
+      postHostSync(themeRef.current, language);
+    }
 
     const observer = typeof MutationObserver === "function" ? new MutationObserver(syncTheme) : null;
     if (observer && typeof document !== "undefined") {
@@ -286,9 +326,10 @@ export function usePluginOverlayBridge({
       if (!frame || event.source !== frame.contentWindow) {
         return;
       }
-      if (pageSrc) {
+      const currentPageSrc = pageSrcRef.current;
+      if (currentPageSrc) {
         try {
-          const expectedOrigin = new URL(pageSrc, window.location.href).origin;
+          const expectedOrigin = new URL(currentPageSrc, window.location.href).origin;
           if (expectedOrigin && expectedOrigin !== "*" && event.origin && event.origin !== expectedOrigin) {
             return;
           }
@@ -315,11 +356,20 @@ export function usePluginOverlayBridge({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frameRef, onClose, onLayerFloatingChange, onLayerInteractiveChange, pageSrc]);
+  }, [frameRef, onClose, onLayerFloatingChange, onLayerInteractiveChange]);
 
   const handleFrameLoad = useCallback(() => {
     frameLoadedRef.current = true;
-    postHostSync(readHostTheme(frameRef.current), language);
+    const hostTheme = readHostTheme(frameRef.current);
+    themeRef.current = hostTheme;
+    lastLoadSyncedRef.current = {
+      behaviorState: postBehaviorState,
+      hostSync: syncHostTheme ? { fn: postHostSync, language } : undefined,
+      layerMeta: postLayerMeta,
+      presentation: postPresentation,
+      stageMedia: postStageMedia,
+    };
+    postHostSync(hostTheme, language);
     postPresentation();
     postBehaviorState();
     postLayerMeta();
@@ -334,6 +384,7 @@ export function usePluginOverlayBridge({
     postLayerMeta,
     postPresentation,
     postStageMedia,
+    syncHostTheme,
   ]);
 
   return { handleFrameLoad };

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -79,7 +79,7 @@ class SystemConfig(BaseModel):
         default="windborne-adventure",
         description="React chat stage 当前激活的主题 mod id（对应 data/chat_ui_themes/<id>/），留空则用默认主题",
     )
-    chat_ui_runtime_mode: DefaultIfNone[str] = Field(
+    chat_ui_runtime_mode: DefaultIfNone[Literal["react"]] = Field(
         default="react",
         description="聊天界面运行模式；当前固定使用流式 React chat stage",
     )

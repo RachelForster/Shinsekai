@@ -96,6 +96,20 @@ class ChatAdapter(Protocol):
     def chat(self, messages: list[dict], stream: bool = False, **kwargs: Any) -> Any: ...
 
 
+def apply_dialog_response_format(
+    request_kwargs: dict[str, Any],
+    output_format_id: str | None = DEFAULT_DIALOG_FORMAT_ID,
+) -> str:
+    """Resolve `output_format_id` and populate omitted `response_format` for non-JSON formats."""
+    dialog_format = resolve_dialog_format(output_format_id)
+    if "response_format" not in request_kwargs:
+        if dialog_format.api_response_format is not None:
+            request_kwargs["response_format"] = dict(dialog_format.api_response_format)
+        elif dialog_format.format_id != DEFAULT_DIALOG_FORMAT_ID:
+            request_kwargs["response_format"] = {"type": "text"}
+    return dialog_format.format_id
+
+
 def _response_text(response: Any) -> str:
     if isinstance(response, str):
         return response
@@ -139,7 +153,10 @@ def repair_dialog_output(
     locale: LocaleInput = None,
 ) -> str:
     """Repair malformed dialogue output without mutating persisted chat history."""
-    resolved_format_id = resolve_dialog_format(output_format_id).format_id
+    attempts = max(1, int(max_attempts))
+    request_kwargs = dict(generation_kwargs)
+    request_kwargs.pop("tools", None)
+    resolved_format_id = apply_dialog_response_format(request_kwargs, output_format_id)
     if has_valid_dialog_output(
         content,
         media_selection_mode=media_selection_mode,
@@ -148,11 +165,8 @@ def repair_dialog_output(
     ):
         return content
 
-    attempts = max(1, int(max_attempts))
     repair_messages = copy.deepcopy(messages)
     repair_messages.append({"role": "assistant", "content": content})
-    request_kwargs = dict(generation_kwargs)
-    request_kwargs.pop("tools", None)
 
     for attempt in range(attempts):
         if cancelled():

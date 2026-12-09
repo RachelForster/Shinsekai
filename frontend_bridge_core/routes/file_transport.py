@@ -20,7 +20,7 @@ from frontend_bridge_core.plugin_sdk_assets import (
     inject_plugin_sdk_into_html,
     resolve_sdk_asset,
 )
-from frontend_bridge_core.plugin_ui import _resolve_plugin_frontend_file
+from frontend_bridge_core.plugin_ui import _plugin_asset_cache_control, _resolve_plugin_frontend_file
 from frontend_bridge_core.plugin_ui_extensions import _should_inject_host_theme
 from frontend_bridge_core.security import (
     safe_content_disposition,
@@ -160,6 +160,7 @@ class FileTransport:
         *,
         attachment: bool = False,
         send_body: bool = True,
+        cache_control: str = "",
     ) -> None:
         if not path.is_file():
             raise FileNotFoundError(path.as_posix())
@@ -192,6 +193,8 @@ class FileTransport:
         self.handler.send_header("Content-Type", content_type)
         self.handler.send_header("Accept-Ranges", "bytes")
         self.handler.send_header("Content-Length", str(content_length))
+        if cache_control:
+            self.handler.send_header("Cache-Control", cache_control)
         if byte_range is not None:
             self.handler.send_header(
                 "Content-Range",
@@ -387,21 +390,20 @@ def dispatch_file_request(
         page_part, _, asset_part = frontend_tail.partition("/")
         plugin_lookup = unquote(plugin_part)
         page_lookup = unquote(page_part)
-        target = _resolve_plugin_frontend_file(
-            plugin_lookup,
-            page_lookup,
-            unquote(asset_part),
-        )
+        asset_lookup = unquote(asset_part)
+        target = _resolve_plugin_frontend_file(plugin_lookup, page_lookup, asset_lookup)
         if target.suffix.lower() in {".html", ".htm"} and _should_inject_host_theme(plugin_lookup, page_lookup):
             FileTransport(handler).send_bytes(
                 inject_plugin_sdk_into_html(target.read_bytes()),
                 content_type="text/html; charset=utf-8",
+                cache_control="no-cache",
                 send_body=send_body,
             )
             return True
-        handler._send_local_file(
+        FileTransport(handler).send_local_file(
             target,
             send_body=send_body,
+            cache_control=_plugin_asset_cache_control(asset_lookup),
         )
         return True
     if path == "/api/chat/history-file":

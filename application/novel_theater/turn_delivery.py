@@ -23,6 +23,7 @@ from core.chat_history.storage import (
     chat_history_active_path,
     write_active_history_snapshot,
 )
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.messages import LLMDialogMessage, PresentationMessage
 
 logger = logging.getLogger(__name__)
@@ -340,10 +341,16 @@ def execute_direct_beat_generation(
     cancel_event: threading.Event,
     media_selection_mode: str,
     locale_provider: Callable[[], str],
+    output_format_id: str | None = None,
 ) -> tuple[SpeculativeDialogResult, tuple[dict[str, Any], dict[str, Any]], str]:
     """Run direct speculative dialog generation for one chunk and package history turns."""
     requires_media, bound_speakers = resolve_casting_policy(
         state_snapshot, opencc_provider
+    )
+    resolved_format = (
+        str(output_format_id or "").strip()
+        or str(getattr(llm_manager, "output_format", "") or "").strip()
+        or DEFAULT_DIALOG_FORMAT_ID
     )
     gen_cfg = dict(getattr(llm_manager, "generation_config", None) or {})
     result = run_speculative_dialog_generation(
@@ -354,6 +361,7 @@ def execute_direct_beat_generation(
         media_selection_mode=media_selection_mode,
         speaker_requires_media=requires_media,
         bound_speakers=bound_speakers,
+        output_format_id=resolved_format,
         locale=locale_provider(),
     )
     turn_id, messages_to_commit = build_beat_messages(prompt, result.raw_text)

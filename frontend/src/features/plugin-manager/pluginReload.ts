@@ -3,11 +3,32 @@ import type { QueryClient } from "@tanstack/react-query";
 import { configQueryKey } from "../../entities/config/repository";
 import { restartDesktopBridge } from "../../shared/desktop/desktopApi";
 
+export const PLUGIN_SERVICE_RELOADED_EVENT = "shinsekai:plugin-service-reloaded";
+
+export function notifyPluginServiceReloaded() {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent(PLUGIN_SERVICE_RELOADED_EVENT));
+}
+
+export function subscribePluginServiceReload(listener: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => undefined;
+  }
+  const handleReload = () => listener();
+  window.addEventListener(PLUGIN_SERVICE_RELOADED_EVENT, handleReload);
+  return () => {
+    window.removeEventListener(PLUGIN_SERVICE_RELOADED_EVENT, handleReload);
+  };
+}
+
 export async function reloadPluginService(queryClient: QueryClient) {
   await waitForReloadAnimationFrame();
   const runtime = await restartDesktopBridge();
   await waitForPluginBridgeReady(runtime.bridgeUrl);
   await queryClient.invalidateQueries({ queryKey: configQueryKey, exact: true });
+  notifyPluginServiceReloaded();
   return runtime;
 }
 
