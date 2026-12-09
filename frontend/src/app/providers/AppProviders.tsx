@@ -1,8 +1,9 @@
 import { QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 
 import { useCharacterCatalogSync } from "../../entities/character/useCharacterCatalogSync";
 import { configQueryKey, getAppConfig } from "../../entities/config/repository";
+import type { AppConfig } from "../../entities/config/types";
 import { usePluginLoadSync } from "../../entities/plugin/usePluginLoadSync";
 import { ChatThemeProvider } from "../../features/chat-stage/theme/ChatThemeProvider";
 import { queryClient } from "../../shared/async/queryClient";
@@ -21,11 +22,56 @@ function AppI18nProvider({ children }: { children: ReactNode }) {
 
 export function AppRuntimeProviders({ children }: { children: ReactNode }) {
   const activeQueryClient = useQueryClient();
+  const mountedRef = useRef(true);
+  const platformModeGenerationRef = useRef(0);
+  const configRefreshSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const refreshPluginConfigCapabilities = useCallback(() => {
+    const cached = activeQueryClient.getQueryData<AppConfig>(configQueryKey);
+    const generation = platformModeGenerationRef.current;
+    if (!cached) {
+      void activeQueryClient.cancelQueries({ exact: true, queryKey: configQueryKey }).then(() => {
+        if (!mountedRef.current || platformModeGenerationRef.current !== generation) {
+          return;
+        }
+        void activeQueryClient.invalidateQueries({ exact: true, queryKey: configQueryKey });
+      });
+      return;
+    }
+    const seq = ++configRefreshSeqRef.current;
+    void getAppConfig()
+      .then((latest) => {
+        if (
+          !mountedRef.current ||
+          platformModeGenerationRef.current !== generation ||
+          configRefreshSeqRef.current !== seq
+        ) {
+          return;
+        }
+        activeQueryClient.setQueryData<AppConfig>(configQueryKey, (current) => {
+          if (!current) {
+            return latest;
+          }
+          return {
+            ...current,
+            ...(latest.adapter_catalog !== undefined ? { adapter_catalog: latest.adapter_catalog } : {}),
+            ...(latest.vision_available !== undefined ? { vision_available: latest.vision_available } : {}),
+          };
+        });
+      })
+      .catch(() => undefined);
+  }, [activeQueryClient]);
+
   useCharacterCatalogSync();
   usePluginLoadSync({
-    onPluginsReady: () => {
-      void activeQueryClient.invalidateQueries({ exact: true, queryKey: configQueryKey });
-    },
+    onPluginsReady: refreshPluginConfigCapabilities,
   });
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
 
@@ -35,6 +81,7 @@ export function AppRuntimeProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return onPlatformModeChange(() => {
+      platformModeGenerationRef.current += 1;
       queryClient.clear();
       void queryClient.invalidateQueries();
     });

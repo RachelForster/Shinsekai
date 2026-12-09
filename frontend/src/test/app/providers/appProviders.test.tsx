@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppRuntimeProviders } from "../../../app/providers/AppProviders";
+import type { AppConfig } from "../../../entities/config/types";
 
 const mockApplyThemeColor = vi.fn<(color: string | null | undefined) => void>();
 const mockGetAppConfig = vi.fn<() => Promise<unknown>>();
@@ -68,32 +69,123 @@ describe("AppRuntimeProviders", () => {
     await waitFor(() => expect(mockApplyThemeColor).toHaveBeenCalledWith(undefined));
   });
 
-  it("invalidates plugin runtime queries and config after cold-start plugin loading finishes", async () => {
+  it("merges plugin-derived adapter catalog and vision availability without replacing cached config references", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
     client.setQueryData(["plugins", "sidebar-pages"], []);
     client.setQueryData(["plugins", "catalog"], [{ id: "demo" }]);
 
+    const initialApiConfig = { llm_api_key: { Deepseek: "user-key" } };
+    const initialSystemConfig = { theme_color: "#123456", ui_language: "zh_CN" };
+    const initialConfig = {
+      adapter_catalog: { asr: [], llm: [], t2i: [], tts: [], vision: [] },
+      api_config: initialApiConfig,
+      background_list: [],
+      characters: [],
+      effect_list: [],
+      system_config: initialSystemConfig,
+      vision_available: false,
+    };
+    const refreshedConfig = {
+      adapter_catalog: {
+        asr: [{ label: "Plugin Speech", schema: {}, value: "plugin_speech" }],
+        llm: [],
+        t2i: [],
+        tts: [],
+        vision: [],
+      },
+      api_config: { llm_api_key: { Deepseek: "stale-server-key" } },
+      background_list: [],
+      characters: [],
+      effect_list: [],
+      system_config: { theme_color: "#654321", ui_language: "en" },
+      vision_available: true,
+    };
+
+    let status = { completedAt: 0, status: "loading" as const } as { completedAt: number; status: "loading" | "ready" };
+    mockGetPluginLoadStatus.mockImplementation(async () => status);
+    mockGetAppConfig.mockResolvedValueOnce(initialConfig).mockResolvedValue(refreshedConfig);
+
+    const { unmount } = renderRuntimeProviders(client);
+
+    await waitFor(() => expect(client.getQueryData<AppConfig>(["config"])).toBeDefined());
+    status = { completedAt: 200, status: "ready" };
+
+    await waitFor(
+      () => {
+        expect(client.getQueryState(["plugins", "sidebar-pages"])?.isInvalidated).toBe(true);
+        expect(client.getQueryData<AppConfig>(["config"])?.vision_available).toBe(true);
+      },
+      { timeout: 2_000 },
+    );
+
+    const updatedConfig = client.getQueryData<AppConfig>(["config"]);
+    expect(updatedConfig?.adapter_catalog?.asr.map((item) => item.value)).toEqual(["plugin_speech"]);
+    expect(updatedConfig?.api_config).toBe(initialApiConfig);
+    expect(updatedConfig?.system_config).toBe(initialSystemConfig);
+    expect(client.getQueryState(["config"])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(["plugins", "catalog"])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(["plugins", "status"])?.isInvalidated).toBe(false);
+
+    unmount();
+    client.clear();
+  });
+
+  it("invalidates uncached config query when plugins become ready before initial config resolves", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+
+    let resolveInitialConfig!: (value: unknown) => void;
+    const initialConfigPromise = new Promise((resolve) => {
+      resolveInitialConfig = resolve;
+    });
+
+    mockGetAppConfig
+      .mockImplementationOnce(() => initialConfigPromise)
+      .mockResolvedValue({
+        adapter_catalog: {
+          asr: [{ label: "Plugin Speech", schema: {}, value: "plugin_speech" }],
+          llm: [],
+          t2i: [],
+          tts: [],
+          vision: [],
+        },
+        api_config: {},
+        background_list: [],
+        characters: [],
+        effect_list: [],
+        vision_available: true,
+      });
     mockGetPluginLoadStatus
       .mockResolvedValueOnce({ completedAt: 0, status: "loading" })
       .mockResolvedValue({ completedAt: 200, status: "ready" });
-    mockGetAppConfig
-      .mockResolvedValueOnce({ api_config: {}, background_list: [], characters: [] })
-      .mockResolvedValue({ api_config: {}, background_list: [], characters: [], vision_available: true });
 
     const { unmount } = renderRuntimeProviders(client);
 
     await waitFor(
       () => {
-        expect(client.getQueryState(["plugins", "sidebar-pages"])?.isInvalidated).toBe(true);
         expect(mockGetAppConfig).toHaveBeenCalledTimes(2);
+        expect(client.getQueryData<AppConfig>(["config"])?.vision_available).toBe(true);
       },
       { timeout: 2_000 },
     );
 
-    expect(client.getQueryState(["plugins", "catalog"])?.isInvalidated).toBe(false);
-    expect(client.getQueryState(["plugins", "status"])?.isInvalidated).toBe(false);
+    resolveInitialConfig({
+      adapter_catalog: { asr: [], llm: [], t2i: [], tts: [], vision: [] },
+      api_config: {},
+      background_list: [],
+      characters: [],
+      effect_list: [],
+      vision_available: false,
+    });
+    await Promise.resolve();
+
+    expect(client.getQueryData<AppConfig>(["config"])?.vision_available).toBe(true);
+    expect(client.getQueryData<AppConfig>(["config"])?.adapter_catalog?.asr.map((item) => item.value)).toEqual([
+      "plugin_speech",
+    ]);
 
     unmount();
     client.clear();
