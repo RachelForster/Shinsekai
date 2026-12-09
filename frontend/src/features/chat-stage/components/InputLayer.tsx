@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
-import { FileText, ImagePlus, LoaderCircle, Mic, MicOff, Plus, Send, X } from "lucide-react";
+import { LoaderCircle, Mic, MicOff, Send, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type {
@@ -13,7 +13,8 @@ import { Button, IconButton, TextArea, TextInput, ThemeFrame } from "../../../sh
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
 import { useReplayDraft } from "../replay/useReplayDraft";
-import { InputLayerDesktopPluginActions, InputLayerPluginPanelItems } from "./InputLayerPluginActions";
+import { InputLayerAttachmentStack, InputLayerPillActions } from "./InputLayerActions";
+import { InputLayerDesktopPluginActions } from "./InputLayerPluginActions";
 
 function mergePluginDraftText(current: string, insertText: string, mode: PluginInsertMode): string {
   if (mode === "replace") {
@@ -47,6 +48,8 @@ export function InputLayer({
   onPickAttachments,
   onRemoveAttachment,
   onSubmit,
+  onTakePhoto,
+  onTakeScreenshot,
   pluginContext,
   previousMessages,
   replayProgress,
@@ -72,6 +75,8 @@ export function InputLayer({
   onSubmit: (textOverride?: string) => void | Promise<void>;
   onPickAttachments: (kind: ChatAttachmentInput["kind"]) => void;
   onRemoveAttachment: (attachment: ChatAttachmentInput) => void;
+  onTakePhoto?: () => void;
+  onTakeScreenshot?: () => void;
   pluginContext?: PluginActionRunContext;
   submitDisabled?: boolean;
   previousMessages: string[];
@@ -386,88 +391,28 @@ export function InputLayer({
         ) : null}
       </div>
       {!pillLayout ? (
-        <div aria-label={t("chat.input.attachments")} className="input-layer__attachment-stack" role="group">
-          <IconButton
-            className="input-layer__attachment-button"
-            disabled={disabled}
-            label={t("chat.input.attachImage")}
-            onClick={() => onPickAttachments("image")}
-          >
-            <ImagePlus aria-hidden className="icon-button__icon" />
-          </IconButton>
-          <IconButton
-            className="input-layer__attachment-button"
-            disabled={disabled}
-            label={t("chat.input.attachFile")}
-            onClick={() => onPickAttachments("file")}
-          >
-            <FileText aria-hidden className="icon-button__icon" />
-          </IconButton>
-        </div>
+        <InputLayerAttachmentStack
+          disabled={disabled}
+          onPickAttachments={onPickAttachments}
+          onTakePhoto={onTakePhoto}
+          onTakeScreenshot={onTakeScreenshot}
+        />
       ) : null}
       {pillLayout ? (
-        <>
-          <div className="input-layer__pill-actions" role="group">
-            <IconButton
-              className="input-layer__quick-submit"
-              disabled={!canSubmit}
-              label={t("chat.input.send")}
-              onClick={() => void onSubmit()}
-            >
-              <Send aria-hidden className="icon-button__icon" />
-            </IconButton>
-            <IconButton
-              aria-expanded={panelOpen}
-              className="input-layer__extra-toggle"
-              disabled={locked}
-              label={t("chat.input.moreActions")}
-              onClick={() => setPanelOpen((current) => !current)}
-            >
-              <Plus aria-hidden className="icon-button__icon" />
-            </IconButton>
-          </div>
-          <div
-            aria-hidden={!panelOpen}
-            className="input-layer__panel"
-            data-open={panelOpen ? "true" : "false"}
-            role="group"
-          >
-            <button
-              className="input-layer__panel-button"
-              disabled={disabled}
-              onClick={() => {
-                setPanelOpen(false);
-                onPickAttachments("image");
-              }}
-              tabIndex={panelOpen ? undefined : -1}
-              type="button"
-            >
-              <ImagePlus aria-hidden className="input-layer__panel-icon" />
-              <span>{t("chat.input.attachImage")}</span>
-            </button>
-            <button
-              className="input-layer__panel-button"
-              disabled={disabled}
-              onClick={() => {
-                setPanelOpen(false);
-                onPickAttachments("file");
-              }}
-              tabIndex={panelOpen ? undefined : -1}
-              type="button"
-            >
-              <FileText aria-hidden className="input-layer__panel-icon" />
-              <span>{t("chat.input.attachFile")}</span>
-            </button>
-            <InputLayerPluginPanelItems
-              context={inputPluginContext}
-              disabled={disabled}
-              onAfterRun={() => setPanelOpen(false)}
-              onInsertText={handleInsertPluginText}
-              onOpenPluginPage={onOpenPluginPage}
-              panelOpen={panelOpen}
-            />
-          </div>
-        </>
+        <InputLayerPillActions
+          canSubmit={canSubmit}
+          disabled={disabled}
+          locked={locked}
+          onInsertPluginText={handleInsertPluginText}
+          onOpenPluginPage={onOpenPluginPage}
+          onPanelOpenChange={setPanelOpen}
+          onPickAttachments={onPickAttachments}
+          onSubmit={onSubmit}
+          onTakePhoto={onTakePhoto}
+          onTakeScreenshot={onTakeScreenshot}
+          panelOpen={panelOpen}
+          pluginContext={inputPluginContext}
+        />
       ) : null}
       {!pillLayout ? (
         <div className="input-layer__voice-stack" role="group">

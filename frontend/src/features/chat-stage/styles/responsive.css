@@ -5,7 +5,7 @@
     --stage-safe-x: 12px;
     --stage-safe-top: 12px;
     --chat-dialog-toolbar-layer-max-width: calc(100vw - 24px);
-    --chat-input-grid-template-columns: minmax(0, 1fr) 38px 38px 46px;
+    --chat-input-grid-template-columns: minmax(0, 1fr) auto 38px 46px;
     --chat-input-resolved-width: min(var(--chat-input-max-width), calc(100vw - 24px));
     --chat-send-label-display: none;
     --chat-send-min-width: 46px;
@@ -64,9 +64,12 @@
 
   .input-layer__attachment-stack {
     grid-column: 2;
+    min-height: var(--chat-input-textarea-min-height);
+  }
+
+  .input-layer__attachment-stack:not([data-action-count="4"]) {
     width: 38px;
     min-width: 38px;
-    min-height: var(--chat-input-textarea-min-height);
   }
 
   .input-layer__voice-stack {

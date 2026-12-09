@@ -37,6 +37,8 @@ mod runtime;
 #[cfg(desktop)]
 mod runtime_commands;
 #[cfg(desktop)]
+mod screenshot_overlay;
+#[cfg(desktop)]
 mod state;
 #[cfg(all(desktop, test))]
 mod tests;
@@ -166,6 +168,8 @@ pub fn run() {
             window_controls::desktop_chat_window_sync_mini_layout,
             window_controls::desktop_window_close,
             window_controls::desktop_open_chat_window,
+            screenshot_overlay::desktop_window_current_monitor_bounds,
+            screenshot_overlay::desktop_window_set_screenshot_overlay,
             state::desktop_take_plugin_chat_wake,
             window_controls::desktop_open_external_url,
             #[cfg(desktop)]

@@ -297,4 +297,22 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "domain.ttsProvider.kaggle-gpt-sovits": "Kaggle GPT-SoVITS（リモート）",
   "domain.ttsProvider.gpt-sovits-api": "GPT-SoVITS API",
   "domain.ttsProvider.browser-speech": "ブラウザ標準読み上げ（キー不要）",
+  "screenshot.title": "範囲スクリーンショット",
+  "screenshot.capturing": "キャプチャする画面またはウィンドウを選択してください…",
+  "screenshot.previewAlt": "キャプチャした画面",
+  "screenshot.regionArea": "矩形スクリーンショット選択エリア",
+  "screenshot.emptyHint": "ドラッグして矩形範囲を選択するか、「全画面」で画面全体をキャプチャします",
+  "screenshot.selectedHint": "ドラッグで移動、ハンドルで調整、ダブルクリックまたは Enter で確定",
+  "screenshot.dimensions": "{width} × {height}",
+  "screenshot.fullScreen": "全画面",
+  "screenshot.clearSelection": "選択解除",
+  "screenshot.reselect": "画面を再選択",
+  "screenshot.confirm": "スクリーンショットを使用",
+  "screenshot.retry": "再試行",
+  "screenshot.errorUnsupported":
+    "この環境では画面キャプチャを利用できません（HTTPS またはデスクトップブラウザのサポートが必要です）。",
+  "screenshot.errorPermissionDenied":
+    "画面が選択されなかったか、画面キャプチャの権限が拒否されました。再試行して画面またはウィンドウを選択してください。",
+  "screenshot.errorCaptureFailed": "画面を取得できませんでした。もう一度お試しください。",
+  "screenshot.errorCropFailed": "スクリーンショットの切り抜きに失敗しました。もう一度お試しください。",
 };

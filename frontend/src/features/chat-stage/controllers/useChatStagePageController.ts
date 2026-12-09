@@ -26,6 +26,7 @@ import {
 } from "../state/sprites";
 import { initialChatStageState } from "./chatStageRouteState";
 import { useChatStageAttachmentsController } from "./useChatStageAttachmentsController";
+import { useChatStageCaptureModalsController } from "./useChatStageCaptureModalsController";
 import { useChatStageComposerController } from "./useChatStageComposerController";
 import { useChatStageDesktopWindowController } from "./useChatStageDesktopWindowController";
 import { useChatStageDialogPlaybackController } from "./useChatStageDialogPlaybackController";
@@ -198,9 +199,22 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     ],
   );
   const tokenUsageVisible = tokenUsageOpen && Boolean(viewModel.tokenUsageText);
+  const attachments = useChatStageAttachmentsController({
+    dispatch,
+    inputAttachments: state.inputAttachments,
+    showToast,
+    t,
+  });
+  const captureModals = useChatStageCaptureModalsController({
+    ensureAttachmentSlotAvailable: attachments.ensureAttachmentSlotAvailable,
+    getExternalScreenStream: () => (screenShare.screenSharing ? screenShare.screenShareStream : null),
+    handleDropFiles: attachments.handleDropFiles,
+    sessionClosedReason: state.sessionClosedReason,
+  });
   const modalOpen =
     historyReplay.activeReplay != null ||
     state.replay != null ||
+    captureModals.anyCaptureModalOpen ||
     conversationEditorOpen ||
     novelDrawerOpen ||
     modalBlocking ||
@@ -235,13 +249,6 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     viewModel,
   });
 
-  const attachments = useChatStageAttachmentsController({
-    dispatch,
-    inputAttachments: state.inputAttachments,
-    showToast,
-    t,
-  });
-
   const composer = useChatStageComposerController({
     activeReplay: historyReplay.activeReplay,
     dispatch,
@@ -259,6 +266,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
 
   const { setHistoryDialogOpen } = historyReplay;
   const { setScreenSettingsOpen, setScreenSharePreflightOpen } = screenShare;
+  const { closeAllCaptureModals } = captureModals;
   const closeModalsForMiniAvatar = useCallback(() => {
     setThemePickerOpen(false);
     setTokenUsageOpen(false);
@@ -267,9 +275,10 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     setHistoryDialogOpen(false);
     setScreenSettingsOpen(false);
     setScreenSharePreflightOpen(false);
+    closeAllCaptureModals();
     setNovelDrawerOpen(false);
     setConversationEditorOpen(false);
-  }, [setHistoryDialogOpen, setScreenSettingsOpen, setScreenSharePreflightOpen]);
+  }, [closeAllCaptureModals, setHistoryDialogOpen, setScreenSettingsOpen, setScreenSharePreflightOpen]);
 
   const desktop = useChatStageDesktopWindowController({
     activeReplay: historyReplay.activeReplay,
@@ -385,11 +394,20 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       setLayerManagerOpen,
     },
     modals: {
+      cameraCaptureOpen: captureModals.cameraCaptureOpen,
+      closeCameraCapture: captureModals.closeCameraCapture,
+      closeScreenshotCapture: captureModals.closeScreenshotCapture,
       confirmClearHistory,
       conversationEditorOpen,
       dialogControlsLocked,
+      handleCapturedPhoto: captureModals.handleCapturedPhoto,
+      handleCapturedScreenshot: captureModals.handleCapturedScreenshot,
+      initialScreenshotCapture: captureModals.initialScreenshotCapture,
       novelDrawerOpen,
+      openCameraCapture: captureModals.openCameraCapture,
+      openScreenshotCapture: captureModals.openScreenshotCapture,
       runtimeModeOpen,
+      screenshotCaptureOpen: captureModals.screenshotCaptureOpen,
       setConfirmClearHistory,
       setConversationEditorOpen,
       setDialogControlsLocked,

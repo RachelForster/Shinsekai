@@ -2,6 +2,7 @@ import type { ChatSnapshot, ShinsekaiPlatform, StoryGenerationTask, TaskProgress
 import { previewStoryGraph } from "./previewStoryGraph";
 import { TRANSPARENT_BACKGROUND_NAME } from "../constants";
 import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
+import { withPreviewFallback } from "./slices/previewFallback";
 import type { StoryDocument } from "./storyEditorTypes";
 
 function previewStoryGeneration(id: string, status: StoryGenerationTask["status"]): StoryGenerationTask {
@@ -88,7 +89,7 @@ export function createStoryPreviewPlatform(
     });
     return task;
   };
-  return {
+  return withPreviewFallback<ShinsekaiPlatform["story"]>("story", {
     delete: async (storyPath) => {
       documentFor(storyPath);
       const chat = getChat();
@@ -211,5 +212,5 @@ export function createStoryPreviewPlatform(
       saves.set(storyPath, snapshot);
       return snapshot;
     },
-  };
+  });
 }

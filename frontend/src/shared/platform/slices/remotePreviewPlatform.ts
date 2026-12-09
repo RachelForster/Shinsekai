@@ -1,3 +1,4 @@
+import { withPreviewFallback } from "./previewFallback";
 import type { PairedDeviceDto, RemoteAccessConfigDto, RemotePlatform } from "./remoteTypes";
 
 const DEFAULT_PREVIEW_RELAY_URL = "https://www.dreemurr.com.cn/shinsekai/service/";
@@ -15,7 +16,7 @@ export function createRemotePreviewPlatform(): RemotePlatform {
   };
   let devices: PairedDeviceDto[] = [];
 
-  return {
+  return withPreviewFallback<RemotePlatform>("remote", {
     getConfig: async () => ({ ...config }),
     saveConfig: async (patch) => {
       config = { ...config, ...patch };
@@ -43,5 +44,5 @@ export function createRemotePreviewPlatform(): RemotePlatform {
       uri,
       qrCodeDataUrl: "",
     }),
-  };
+  });
 }

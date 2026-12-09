@@ -246,7 +246,7 @@
   --stage-input-height: 112px;
   --stage-safe-x: 12px;
   --stage-safe-top: 12px;
-  --chat-input-grid-template-columns: minmax(0, 1fr) 38px 38px 46px;
+  --chat-input-grid-template-columns: minmax(0, 1fr) auto 38px 46px;
   --chat-send-label-display: none;
   --chat-send-min-width: 46px;
   --chat-send-padding: 0;

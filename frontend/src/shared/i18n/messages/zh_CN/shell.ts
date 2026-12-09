@@ -288,6 +288,22 @@ export const shellZhCNMessages = {
   "domain.ttsProvider.kaggle-gpt-sovits": "Kaggle GPT-SoVITS (远程服务)",
   "domain.ttsProvider.gpt-sovits-api": "GPT-SoVITS API",
   "domain.ttsProvider.browser-speech": "浏览器系统朗读 (免 Key)",
+  "screenshot.title": "矩形截屏",
+  "screenshot.capturing": "请选择要截取的屏幕或窗口…",
+  "screenshot.previewAlt": "待框选的屏幕画面",
+  "screenshot.regionArea": "矩形截屏框选区域",
+  "screenshot.emptyHint": "按住并拖动框选矩形区域，或点击「全屏」截取整张画面",
+  "screenshot.selectedHint": "可拖动选区移动、拖边角微调，双击选区或按 Enter 确认",
+  "screenshot.dimensions": "{width} × {height}",
+  "screenshot.fullScreen": "全屏",
+  "screenshot.clearSelection": "重框",
+  "screenshot.reselect": "重选屏幕",
+  "screenshot.confirm": "确认截屏",
+  "screenshot.retry": "重试",
+  "screenshot.errorUnsupported": "当前环境不支持浏览器截屏（可能需要 HTTPS 或桌面端浏览器支持）。",
+  "screenshot.errorPermissionDenied": "未选择屏幕或未授予屏幕截取权限，请重试并在弹窗中选择要截取的窗口或屏幕。",
+  "screenshot.errorCaptureFailed": "无法获取屏幕画面，请重试。",
+  "screenshot.errorCropFailed": "裁剪截屏失败，请重试。",
 } satisfies Record<string, string>;
 
 export type ShellMessageKey = keyof typeof shellZhCNMessages;

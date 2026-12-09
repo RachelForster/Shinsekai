@@ -14,7 +14,7 @@ use tauri::{State, WebviewWindow};
 use crate::{
     bridge::BridgeProcess,
     desktop_files::{browse_desktop_files, DesktopFileBrowserSnapshot},
-    project_root, runtime,
+    project_root, runtime, screenshot_overlay,
 };
 
 pub(crate) type DesktopResult<T> = Result<T, Box<dyn Error>>;
@@ -115,6 +115,7 @@ pub(crate) struct DesktopState {
     pub(crate) bridge: Mutex<Option<BridgeProcess>>,
     pub(crate) runtime: Mutex<DesktopRuntimePhase>,
     pub(crate) chat_window_mode: Mutex<ChatWindowModeState>,
+    pub(crate) screenshot_overlay: Mutex<screenshot_overlay::ScreenshotOverlayState>,
     pub(crate) mini_shortcut_sync_lock: Mutex<()>,
 }
 
@@ -139,6 +140,7 @@ impl DesktopState {
             bridge: Mutex::new(None),
             runtime: Mutex::new(DesktopRuntimePhase::Checking { view: None }),
             chat_window_mode: Mutex::new(ChatWindowModeState::default()),
+            screenshot_overlay: Mutex::new(screenshot_overlay::ScreenshotOverlayState::default()),
             mini_shortcut_sync_lock: Mutex::new(()),
         }
     }
@@ -148,6 +150,9 @@ impl DesktopState {
             mode.mini_active = false;
             mode.mini_input_shortcut = None;
             mode.normal_bounds = None;
+        }
+        if let Ok(mut overlay) = self.screenshot_overlay.lock() {
+            overlay.clear_for_label("chat");
         }
     }
 
