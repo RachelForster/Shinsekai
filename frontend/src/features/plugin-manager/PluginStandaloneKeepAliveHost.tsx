@@ -1,6 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useMatch } from "react-router-dom";
 
+import "./PluginStandalonePage.css";
+
 const PluginStandalonePage = lazy(() =>
   import("./PluginStandalonePage").then(({ PluginStandalonePage }) => ({
     default: PluginStandalonePage,

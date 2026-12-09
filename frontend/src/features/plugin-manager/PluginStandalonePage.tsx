@@ -20,12 +20,10 @@ export function PluginStandalonePage({ pageIdOverride, pluginIdOverride }: Plugi
     pageId?: string;
     pluginId?: string;
   }>();
-  const pluginId = pluginIdOverride ?? routePluginId;
-  const pageId = pageIdOverride ?? routePageId;
   const navigate = useNavigate();
   const { language, t } = useI18n();
-  const decodedPluginId = decodeURIComponent(pluginId);
-  const decodedPageId = decodeURIComponent(pageId);
+  const decodedPluginId = pluginIdOverride ?? decodeURIComponent(routePluginId);
+  const decodedPageId = pageIdOverride ?? decodeURIComponent(routePageId);
 
   const detailQuery = useQuery({
     enabled: Boolean(decodedPluginId),
@@ -51,21 +49,15 @@ export function PluginStandalonePage({ pageIdOverride, pluginIdOverride }: Plugi
 
   if (detailQuery.isLoading && !detailQuery.data) {
     return (
-      <div className="page plugin-standalone-page">
-        <section className="section plugin-standalone-page__frame-section">
-          <SkeletonLoader
-            className="plugin-standalone-page__skeleton"
-            label={t("plugin.page.loading")}
-            variant="page"
-          />
-        </section>
+      <div className="plugin-standalone-page">
+        <SkeletonLoader className="plugin-standalone-page__skeleton" label={t("plugin.page.loading")} variant="page" />
       </div>
     );
   }
 
   if (detailQuery.isError) {
     return (
-      <div className="page plugin-standalone-page">
+      <div className="page plugin-standalone-page plugin-standalone-page--fallback">
         <QueryErrorState
           body={t("plugin.detail.errorBody")}
           error={detailQuery.error}
@@ -79,7 +71,7 @@ export function PluginStandalonePage({ pageIdOverride, pluginIdOverride }: Plugi
 
   if (!localizedPage || !localizedPage.frontendUrl) {
     return (
-      <div className="page plugin-standalone-page">
+      <div className="page plugin-standalone-page plugin-standalone-page--fallback">
         <header className="page__header">
           <div>{backButton}</div>
         </header>
@@ -92,27 +84,16 @@ export function PluginStandalonePage({ pageIdOverride, pluginIdOverride }: Plugi
     );
   }
 
-  const pluginTitle = detailQuery.data?.plugin.title || decodedPluginId;
-
   return (
-    <div className="page plugin-standalone-page">
-      <header className="page__header">
-        <div>
-          <h1 className="page__title">{localizedPage.navLabel || localizedPage.title}</h1>
-          <p className="page__subtitle">{localizedPage.description || pluginTitle}</p>
-        </div>
-        <div className="page__actions">{backButton}</div>
-      </header>
-      <section className="section plugin-standalone-page__frame-section">
-        <PluginIframeHost
-          className="plugin-standalone-page__frame"
-          context={{ page: `plugins/${decodedPluginId}/${decodedPageId}` }}
-          frontendUrl={localizedPage.frontendUrl}
-          pluginId={decodedPluginId}
-          surface="page"
-          title={localizedPage.title}
-        />
-      </section>
+    <div className="plugin-standalone-page">
+      <PluginIframeHost
+        className="plugin-standalone-page__frame"
+        context={{ page: `plugins/${decodedPluginId}/${decodedPageId}` }}
+        frontendUrl={localizedPage.frontendUrl}
+        pluginId={decodedPluginId}
+        surface="page"
+        title={localizedPage.title}
+      />
     </div>
   );
 }

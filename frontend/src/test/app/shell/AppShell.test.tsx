@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "../../../app/shell/AppShell";
 import { I18nProvider } from "../../../shared/i18n";
+
+vi.mock("../../../features/plugin-manager/PluginStandaloneKeepAliveHost", () => ({
+  PluginStandaloneKeepAliveHost: () => null,
+}));
 
 vi.mock("../../../app/shell/StartupUpdatePrompt", () => ({
   StartupUpdatePrompt: ({
@@ -84,5 +88,57 @@ describe("AppShell", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Assistant drawer mock" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("applies full-bleed outlet class only on standalone plugin page routes", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    function RouteSwitcher() {
+      const navigate = useNavigate();
+      return (
+        <div>
+          <button onClick={() => navigate("/settings/plugins")} type="button">
+            Go plugins
+          </button>
+          <button onClick={() => navigate("/settings/plugins/doki_chat/doki_chat")} type="button">
+            Go doki
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={client}>
+        <I18nProvider language="en">
+          <MemoryRouter
+            future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+            initialEntries={["/settings/plugins/doki_chat/doki_chat"]}
+          >
+            <Routes>
+              <Route element={<AppShell />} path="/settings">
+                <Route element={<RouteSwitcher />} path="plugins" />
+                <Route element={<RouteSwitcher />} path="plugins/:pluginId/:pageId" />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveClass("content-outlet", "content-outlet--fullbleed");
+
+    fireEvent.click(screen.getByRole("button", { name: "Go plugins" }));
+    await waitFor(() => {
+      expect(main).toHaveClass("content-outlet");
+      expect(main).not.toHaveClass("content-outlet--fullbleed");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Go doki" }));
+    await waitFor(() => {
+      expect(main).toHaveClass("content-outlet", "content-outlet--fullbleed");
+    });
   });
 });
