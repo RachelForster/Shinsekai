@@ -1,3 +1,5 @@
+"""Sprite voice-type normalization helpers for legacy character data."""
+
 from __future__ import annotations
 
 from typing import Any, MutableMapping

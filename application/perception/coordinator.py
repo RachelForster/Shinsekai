@@ -43,8 +43,8 @@ from application.perception.screen_workers import (
     run_ocr_loop,
     step_cursor_once,
 )
-from config.character_assets import get_character_assets
-from config.sprite_groups import (
+from config.sprites.assets import get_character_assets
+from config.sprites.groups import (
     filter_sprite_indices_for_group,
     has_multiple_sprite_groups,
 )

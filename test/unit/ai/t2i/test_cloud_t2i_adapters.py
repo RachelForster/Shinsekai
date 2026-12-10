@@ -26,7 +26,7 @@ from ai.t2i.t2i_manager import T2IAdapterFactory
 from application.model_providers.catalog import adapter_catalog
 from config.config_manager import ConfigManager
 from config.models.api_settings import ApiConfig
-from config.t2i_defaults import merge_t2i_factory_kwargs
+from config.providers.t2i import merge_t2i_factory_kwargs
 from sdk.exception.types import AppError
 
 

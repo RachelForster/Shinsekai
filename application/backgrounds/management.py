@@ -14,7 +14,7 @@ from typing import Any, Iterable
 
 from application.media.resource_paths import MediaResourcePaths
 from application.runtime.state import _jsonify
-from config.background_manager import BackgroundManager
+from config.background_ops.manager import BackgroundManager
 from i18n import is_operation_error_message
 from config.background_ops import (
     BACKGROUND_MUTATION_LOCK,

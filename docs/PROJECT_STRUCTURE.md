@@ -106,6 +106,7 @@ Shinsekai/
     localization/
 
   config/
+    models/
     specs/
       llm.py
       tts.py
@@ -113,12 +114,15 @@ Shinsekai/
       t2i.py
       vision.py
       sync.py
+    providers/
+    env/
+    sprites/
+    character_ops/
+    background_ops/
     config_manager.py
-    schema.py
-    character_manager.py
-    background_manager.py
-    mirror_env.py
-    network_proxy.py
+    yaml_fallback.py
+    backend_port.py
+    mcp_config.py
 
   ai/
     llm/
@@ -280,11 +284,13 @@ Knowledge HTTP 请求、认证和传输 DTO 留在 `frontend_bridge_core/`，由
 
 负责：
 
+- `config/models/`：纯内存 Pydantic 配置与领域模型；
 - `config/specs/`：所有内置 AI Provider（`llm`、`tts`、`asr`、`t2i`、`vision`）的**单一事实源**及前端同步脚本 `python -m config.specs.sync`（新增或调整内置 Provider 规格只修改对应 `<domain>.py` 一处）；
-- `data/config/` 的读取和保存；
-- schema、默认值、校验与配置迁移；
-- 角色、背景和本地用户配置管理；
-- proxy、mirror 和环境变量配置。
+- `config/providers/`：LLM / TTS / T2I / Vision / Perception 运行时默认解析与凭据复用；
+- `config/env/`：feature flags、mirror 与 network proxy 进程环境变量应用；
+- `config/sprites/`：角色形象资源视图、立绘元数据、服装分组、口型包与语音归一化；
+- `config/character_ops/` 与 `config/background_ops/`：角色与背景领域配置及媒体变更操作（含兼容门面 `manager.py`）；
+- `config/config_manager.py`、`config/yaml_fallback.py`、`config/backend_port.py`、`config/mcp_config.py`：顶层配置门面、存储端口契约、`mcp.yaml` 与 YAML 回退读写。
 
 配置层不得导入 AI manager、bridge route、插件宿主或 UI。
 

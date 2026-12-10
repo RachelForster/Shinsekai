@@ -15,7 +15,7 @@ from application.chat.composition import _handle_chat_command
 from frontend_bridge_core.chat_stream import ChatStreamService
 from application.runtime.event_sink import fold_event_into_snapshot
 from frontend_bridge_core.transport.ws_client import WSClientSink
-from config.schema import ApiConfig
+from config.models import ApiConfig
 
 
 def test_delete_session_closes_viewers_so_they_can_reconnect():

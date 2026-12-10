@@ -29,7 +29,7 @@ from application.chat.dialog_media.lookup import (
 )
 from application.chat.presentation.handlers.dialog_media import CharacterMediaHandler
 from application.perception.coordinator import PerceptionCoordinator
-from config.schema import Character, Sprite
+from config.models import Character, Sprite
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import OutfitState, turn_node_from_message
 from core.chat_history.sqlite_session_store import (

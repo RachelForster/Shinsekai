@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Sequence, TypeAlias
 
 from application.media.resource_paths import MediaResourcePaths
-from config.schema import Effect
+from config.models import Effect
 from core.effects.ops import (
     CatalogEffectTarget,
     ConfigManagerEffectTarget,

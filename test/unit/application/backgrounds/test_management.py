@@ -9,7 +9,7 @@ from application.backgrounds import (
     BackgroundUseCase,
     parse_background_request,
 )
-from config.schema import Background
+from config.models import Background
 
 
 class FakeConfigManager:

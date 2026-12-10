@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from application.runtime.provider_bindings import configure_builtin_runtime_adapters
-from config.llm_defaults import llm_provider_requires_api_key
-from config.t2i_defaults import is_cloud_t2i_provider
+from config.providers.llm import llm_provider_requires_api_key
+from config.providers.t2i import is_cloud_t2i_provider
+from config.providers.tts_cloud import cloud_tts_requires_api_key, is_cloud_tts_provider
 from config.specs.tts import get_tts_provider_spec, normalize_tts_provider_slug
-from config.tts_cloud_defaults import cloud_tts_requires_api_key, is_cloud_tts_provider
 
 
 def _api_config_of(config: Any) -> Any:

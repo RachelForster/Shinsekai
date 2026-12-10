@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from application.knowledge.hooks import KnowledgeHooks, install_knowledge_hooks
-from config.schema import ApiConfig
+from config.models import ApiConfig
 from sdk.chat_init import ChatInitService, InitChatContext
 from sdk.hooks import BeforeChatContext, PluginHookDispatcher
 

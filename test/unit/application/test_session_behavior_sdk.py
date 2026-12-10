@@ -442,7 +442,7 @@ def test_launch_args_and_preparation_preserve_behavior_config(tmp_path) -> None:
     assert defaults["behavior_id"] == "werewolf"
     assert defaults["behavior_config"] == '{"players": 9}'
 
-    from config.schema import SystemConfig
+    from config.models import SystemConfig
 
     main_py = tmp_path / "main.py"
     main_py.write_text("print('ok')\n", encoding="utf-8")

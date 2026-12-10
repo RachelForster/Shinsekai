@@ -39,7 +39,7 @@ from config.character_ops import (
     publish_character_voice_references,
     resolve_mutable_character,
 )
-from config.schema import VoiceReference
+from config.models import VoiceReference
 from core.storage.layout import StorageLayout
 from sdk.host.path_utils import reject_control_chars, safe_existing_path
 from sdk.host.validators import _local_input_roots

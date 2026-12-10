@@ -764,7 +764,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
         self.assertEqual(shown, ["这也太厉害了吧！", "等等，他要去哪？", "这也太厉害了吧！"])
 
     def test_default_bubble_cooldown_keeps_sprite_switches_with_their_bubbles(self) -> None:
-        from config.schema import ApiConfig
+        from config.models import ApiConfig
 
         config = PerceptionConfig()
         self.assertEqual(config.reflex_cooldown_sec, 15.0)
@@ -1550,7 +1550,7 @@ class TestVisionMemoryAndMoodGate(unittest.TestCase):
         self.assertIn("旅人推开木屋大门", rendered)
 
     def test_unified_policy_class_cloud_dual_summary_and_ocr_only_subtitles(self) -> None:
-        from config.schema import ApiConfig
+        from config.models import ApiConfig
 
         # 1) Policy defaults & elevated 0.85 salience threshold
         policy = PerceptionMemoryPolicy()

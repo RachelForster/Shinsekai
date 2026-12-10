@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from config.llm_defaults import LLM_BASE_URLS, resolve_llm_base_url
+from config.providers.llm import LLM_BASE_URLS, resolve_llm_base_url
 from config.specs import VISION_PROVIDER_SPECS, get_vision_provider_spec
 
 

@@ -732,7 +732,7 @@ def test_empty_scenario_split_meta_resumes_in_updated_ui_language(tmp_path):
     import json
     from application.chat.host.launch_preparation import ChatLaunchPreparation
     from application.chat.templates import TEMP_SPLIT_META, _resume_template_parts
-    from config.schema import SystemConfig
+    from config.models import SystemConfig
 
     project_root = tmp_path / "project"
     template_dir = project_root / "data" / "character_templates"

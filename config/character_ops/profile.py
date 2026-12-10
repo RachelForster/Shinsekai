@@ -29,7 +29,7 @@ from config.character_ops.target import (
     _with_character_lock,
 )
 from i18n import err_tr, tr
-from config.schema import (
+from config.models import (
     Character,
     PortraitCrop,
     SELF_PERSONA_ID,
@@ -40,7 +40,7 @@ from config.schema import (
     is_self_persona_id,
     is_self_persona_name,
 )
-from config.sprite_groups import normalize_sprite_group_list, set_sprite_group_value
+from config.sprites.groups import normalize_sprite_group_list, set_sprite_group_value
 
 _PROTECTED_PROFILE_FIELDS = frozenset(
     {

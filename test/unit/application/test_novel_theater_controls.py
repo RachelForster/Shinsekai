@@ -17,7 +17,7 @@ from application.novel_theater import (
 )
 from application.session_behavior import SessionBehaviorCapability
 from config.config_manager import ConfigManager
-from config.schema import ApiConfig, AppConfig, SystemConfig
+from config.models import ApiConfig, AppConfig, SystemConfig
 from core.chat_history.sqlite_session_store import close_all_session_stores
 from core.chat_history.storage import (
     chat_history_active_path,

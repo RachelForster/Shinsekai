@@ -22,7 +22,7 @@ from application.runtime.dependencies import (
     perception_dependency_issues,
     perception_gguf_dependency_issues,
 )
-from config.perception import (
+from config.providers.perception import (
     DEFAULT_PERCEPTION_MODEL,
     default_perception_python_path,
     find_bundled_runtime_python,

@@ -1,3 +1,5 @@
+"""Local/remote TTS server URL, work-path resolution, and installed bundle discovery."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping

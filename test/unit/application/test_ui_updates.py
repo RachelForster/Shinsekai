@@ -386,7 +386,7 @@ def test_unowned_initial_images_have_path_identities_before_transport(tmp_path, 
 
 
 def test_model_presentation_uses_its_own_bank_and_preserves_metadata_in_snapshot():
-    from config.schema import Character
+    from config.models import Character
 
     character = Character(
         name="Mio", color="#fff", sprite_prefix="mio", avatar_type=" VRM ",

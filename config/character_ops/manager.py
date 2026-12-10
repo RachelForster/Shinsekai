@@ -16,7 +16,7 @@ from config.character_ops import (
     upload_character_sprite_voice, upload_character_sprites, voice_filename_for_sprite,
 )
 from config.config_manager import ConfigManager
-from config.schema import Character, ModelSprites, RelationGraph, Sprite
+from config.models import Character, ModelSprites, RelationGraph, Sprite
 from i18n import LocalizedErrorStr, err_tr, tr
 
 UPLOAD_DIR = "data/sprite"

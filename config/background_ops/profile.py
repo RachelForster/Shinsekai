@@ -1,0 +1,164 @@
+"""Background profile creation, patch updates, and deletion with asset cleanup."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+import shutil
+from typing import Any, Optional
+
+from config.background_ops.target import (
+    BackgroundPersistenceTarget,
+    BackgroundProfileError,
+    _other_backgrounds_sharing_prefix,
+    _sprite_path,
+    _unlink_unshared_files,
+    _with_background_lock,
+)
+from config.models import Background
+from i18n import err_tr, tr
+
+_PROTECTED_BACKGROUND_FIELDS = frozenset({"id", "sprites", "bgm_list"})
+
+
+def _allocate_unique_background_prefix(
+    requested_prefix: str,
+    existing_backgrounds: list[Background],
+) -> str:
+    used = {
+        str(getattr(item, "sprite_prefix", "") or "").strip().lower()
+        for item in existing_backgrounds
+        if str(getattr(item, "sprite_prefix", "") or "").strip()
+    }
+    cleaned = str(requested_prefix or "").strip()
+    base = cleaned if cleaned and cleaned.lower() != "temp" else ""
+    if base:
+        if base.lower() not in used:
+            return base
+        suffix = 2
+        while f"{base}_{suffix}".lower() in used:
+            suffix += 1
+        return f"{base}_{suffix}"
+    if cleaned.lower() == "temp" and "temp" not in used:
+        return "temp"
+    index = 1
+    while f"bg_{index}" in used:
+        index += 1
+    return f"bg_{index}"
+
+
+@_with_background_lock
+def save_background_patch(
+    target: BackgroundPersistenceTarget,
+    patch: Mapping[str, Any],
+    *,
+    original_name: Optional[str] = None,
+    target_id: Optional[str] = None,
+) -> tuple[Background, str | None, bool]:
+    """Create or update a background group via model-merge without per-field parameters."""
+    raw_name = str(patch.get("name") or "").strip()
+    if not raw_name:
+        raise BackgroundProfileError(tr("crud.common.name_empty"))
+
+    trimmed_edit_as = str(original_name).strip() if original_name else ""
+    cleaned_id = str(target_id or patch.get("id") or "").strip()
+
+    existing = target.get_by_id(cleaned_id) if cleaned_id else None
+    if existing is None and trimmed_edit_as:
+        existing = target.get_by_name(trimmed_edit_as)
+    if existing is None:
+        existing = target.get_by_name(raw_name)
+
+    if existing is not None:
+        taken = target.get_by_name(raw_name)
+        if taken is not None and taken is not existing:
+            same_id = (
+                getattr(taken, "id", None) is not None
+                and getattr(taken, "id", None) == getattr(existing, "id", None)
+            )
+            if not same_id:
+                raise BackgroundProfileError(tr("crud.bg.duplicate_name", name=raw_name))
+
+        merged = existing.model_dump(mode="python")
+        for key, value in patch.items():
+            if key in _PROTECTED_BACKGROUND_FIELDS:
+                continue
+            merged[key] = value
+        raw_prefix = patch["sprite_prefix"] if "sprite_prefix" in patch else existing.sprite_prefix
+        next_prefix = str(raw_prefix or "temp").strip() or "temp"
+        existing_prefix = str(existing.sprite_prefix or "").strip()
+        if next_prefix.lower() != existing_prefix.lower():
+            if _other_backgrounds_sharing_prefix(
+                target,
+                next_prefix,
+                exclude_id=getattr(existing, "id", None),
+                exclude_name=existing.name,
+            ):
+                raise BackgroundProfileError(tr("crud.bg.prefix_in_use", prefix=next_prefix))
+        merged["id"] = existing.id
+        merged["name"] = raw_name
+        merged["sprite_prefix"] = next_prefix
+        validated = Background.model_validate(merged)
+        renamed_from = existing.name if existing.name != validated.name else None
+        target.save_background(validated)
+        return validated, renamed_from, False
+
+    merged = {
+        key: value
+        for key, value in patch.items()
+        if key not in _PROTECTED_BACKGROUND_FIELDS
+    }
+    merged["name"] = raw_name
+    merged["sprite_prefix"] = _allocate_unique_background_prefix(
+        str(patch.get("sprite_prefix") or ""),
+        list(target.list_all()),
+    )
+    merged["sprites"] = []
+    merged["bgm_list"] = []
+    validated = Background.model_validate(merged)
+    target.save_background(validated)
+    return validated, None, True
+
+
+@_with_background_lock
+def delete_background_and_assets(
+    target: BackgroundPersistenceTarget,
+    name: str,
+    *,
+    upload_dir: str | Path,
+    bgm_dir: str | Path,
+) -> tuple[str, list[str]]:
+    """Delete a background group record and its managed image/BGM directories."""
+    current_names = [b.name for b in target.list_all()]
+    if not name or name == "新背景":
+        return err_tr("crud.bg.select_to_delete"), current_names
+
+    background = target.get_by_name(name)
+    if background is None:
+        return err_tr("crud.bg.not_found", name=name), current_names
+
+    if not target.delete_background_record(background):
+        return err_tr("crud.bg.not_found", name=name), current_names
+
+    remaining = list(target.list_all())
+    new_names = [b.name for b in remaining]
+    sprite_prefix = str(background.sprite_prefix or "").strip()
+    if not sprite_prefix:
+        return tr("crud.bg.deleted_unloaded"), new_names
+
+    sharing = [
+        item
+        for item in remaining
+        if str(getattr(item, "sprite_prefix", "") or "").strip().lower() == sprite_prefix.lower()
+    ]
+    if sharing:
+        retained_sprites = {_sprite_path(s) for item in sharing for s in (item.sprites or [])}
+        retained_bgms = {str(p) for item in sharing for p in (item.bgm_list or []) if p}
+        _unlink_unshared_files([_sprite_path(s) for s in (background.sprites or [])], retained_sprites)
+        _unlink_unshared_files([str(p) for p in (background.bgm_list or []) if p], retained_bgms)
+    else:
+        for base_dir in (upload_dir, bgm_dir):
+            target_dir = Path(base_dir) / sprite_prefix
+            if target_dir.exists():
+                shutil.rmtree(target_dir)
+    return tr("crud.bg.deleted", name=name), new_names

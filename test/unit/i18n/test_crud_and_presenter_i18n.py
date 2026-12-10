@@ -17,16 +17,16 @@ from application.characters import (
     parse_character_request,
     validate_character_payload,
 )
-from config.background_manager import BackgroundManager
+from config.background_ops.manager import BackgroundManager
 from config.background_ops import BackgroundProfileError, save_background_patch
-from config.character_config import CharacterConfig
-from config.character_manager import CharacterManager
+from config.character_ops.legacy_config import CharacterConfig
+from config.character_ops.manager import CharacterManager
 from config.character_ops import (
     CharacterProfileError,
     delete_character_and_assets,
     save_character_patch,
 )
-from config.schema import Background, Character, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
+from config.models import Background, Character, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
 from core.packaging.background_package import stage_background_package_import
 from core.packaging.character_package import stage_character_package_import
 from core.packaging.effect_package import stage_effect_package_import

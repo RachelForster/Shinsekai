@@ -8,7 +8,7 @@ from typing import Any
 from ai.llm.claude_url import normalize_claude_base_url_for_sdk
 from ai.vision.adapters.deepseek import _image_media_type
 from ai.vision.vision_adapter import VisionAdapter
-from config.vision_defaults import (
+from config.providers.vision import (
     VISION_BASE_URLS,
     VISION_DEFAULT_MODELS,
     resolve_vision_api_key,

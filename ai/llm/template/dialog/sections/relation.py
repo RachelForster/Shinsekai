@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import logging
 
-from config.schema import RelationGraph
+from config.models import RelationGraph
 
 from ...core import Section
 from ..context import DialogTemplateContext

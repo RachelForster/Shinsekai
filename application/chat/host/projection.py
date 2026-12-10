@@ -10,8 +10,8 @@ from core.chat_history.models import normalize_memory_mode
 from core.chat_history.sqlite_session_store import read_session_preferences_readonly
 from core.chat_history.storage import chat_history_db_path, chat_history_session_dir
 from core.chat_history.text import DEFAULT_USER_DISPLAY_NAME
-from config.character_assets import get_character_assets
-from config.sprite_groups import (
+from config.sprites.assets import get_character_assets
+from config.sprites.groups import (
     allows_default_group_fallback,
     has_multiple_sprite_groups,
     list_character_sprite_groups,

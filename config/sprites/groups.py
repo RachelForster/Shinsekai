@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional
 
-from config.character_assets import get_character_assets
-from config.schema import DEFAULT_SPRITE_GROUP, Sprite
-from config.sprite_files import sprite_field
+from config.models import DEFAULT_SPRITE_GROUP, Sprite
+from config.sprites.assets import get_character_assets
+from config.sprites.files import sprite_field
 
 
 def _char_field(character: Any, key: str, default: Any = None) -> Any:

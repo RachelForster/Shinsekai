@@ -24,8 +24,8 @@ from ai.tools.story_tools import (
     openai_tools_from_protocol,
     scene_tool_protocol_definitions,
 )
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
-from config.llm_defaults import resolve_llm_api_credentials, resolve_llm_factory_kwargs
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.providers.llm import resolve_llm_api_credentials, resolve_llm_factory_kwargs
 from core.story import (
     AdvanceStoryTurn,
     ApplySemanticSignals,

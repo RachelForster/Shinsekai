@@ -115,7 +115,7 @@ def resolve_tts_adapter_name(
     resolved_name = adapter_name
     normalized = _normalize_tts_key(adapter_name)
     if normalized not in target:
-        from config.tts_provider_config import (
+        from config.providers.tts_server import (
             normalize_tts_provider,
             resolve_legacy_fish_audio_provider,
             resolve_legacy_openai_speech_provider,

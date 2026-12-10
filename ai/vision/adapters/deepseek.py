@@ -6,7 +6,7 @@ import base64
 from typing import Any
 
 from ai.vision.vision_adapter import VisionAdapter
-from config.vision_defaults import (
+from config.providers.vision import (
     resolve_vision_api_key,
     resolve_vision_base_url,
     resolve_vision_model,

@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 from config.models import Character
-from config.sprite_voice import normalize_sprite_voice_types
+from config.sprites.voice import normalize_sprite_voice_types
 from i18n import tr
 
 _PACKAGE_EXCLUDED_FIELDS = {"id", "display_name", "is_builtin", "pinned", "undeletable"}

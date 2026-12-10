@@ -27,8 +27,8 @@ from application.chat.capabilities.contracts import (
 )
 from application.chat.dialog_formats import resolve_outfit_format_hint
 from application.chat.presentation.initial_sprite import find_character_sprite_by_path
-from config.character_assets import get_character_assets
-from config.sprite_groups import (
+from config.sprites.assets import get_character_assets
+from config.sprites.groups import (
     allows_default_group_fallback,
     filter_sprite_indices_for_group,
     has_multiple_sprite_groups,

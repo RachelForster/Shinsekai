@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from config.schema import ApiConfig, AppConfig, Character, SystemConfig
+from config.models import ApiConfig, AppConfig, Character, SystemConfig
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.transport.agent_http_tools import (
     BridgeHttpClient,

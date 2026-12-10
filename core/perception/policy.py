@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import re
 from typing import Any, Literal
 
-from config.perception import DEFAULT_SALIENCE_THRESHOLD
+from config.providers.perception import DEFAULT_SALIENCE_THRESHOLD
 from core.perception.models import SceneType, normalize_scene_type
 
 ScenePace = Literal["auto", "dialogue_heavy", "action_heavy", "quiet"]

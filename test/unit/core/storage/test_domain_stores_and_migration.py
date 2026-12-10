@@ -30,7 +30,7 @@ from config.models import (
     RelationNode,
     SELF_PERSONA_ID,
 )
-from config.perception import DEFAULT_PERCEPTION_MODEL, GGUF_MODEL_ID
+from config.providers.perception import DEFAULT_PERCEPTION_MODEL, GGUF_MODEL_ID
 from core.knowledge import bindings as legacy_kb
 from core.storage.migrations.main_db import LegacyDataMigrator
 

@@ -13,7 +13,7 @@ import wave
 from application.chat.dialog_media.tts_plan import execute_tts_plan, plan_character_tts
 from application.runtime.provider_bindings import configure_builtin_runtime_adapters
 from config.models.common import is_self_persona_id, is_self_persona_name
-from config.tts_cloud_defaults import cloud_tts_requires_api_key, is_cloud_tts_provider
+from config.providers.tts_cloud import cloud_tts_requires_api_key, is_cloud_tts_provider
 from core.storage.layout import StorageLayout
 from sdk.exception import AppError
 

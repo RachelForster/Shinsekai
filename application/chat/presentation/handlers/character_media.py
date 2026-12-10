@@ -23,7 +23,7 @@ from application.chat.dialog_media import (
 )
 from application.chat.voice_archive import VoiceArchive
 from application.runtime.context import get_app_runtime as _context_get_app_runtime
-from config.sprite_groups import (
+from config.sprites.groups import (
     allows_default_group_fallback,
     has_multiple_sprite_groups,
     resolve_default_sprite_group,

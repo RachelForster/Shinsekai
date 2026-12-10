@@ -7,10 +7,10 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from config.feature_flags import FeatureFlagConfigManager
+from config.env.feature_flags import FeatureFlagConfigManager
+from config.env.proxy import normalize_proxy_url
 from config.models.common import DefaultIfNone
 from config.models.remote_access import RemoteAccessConfig
-from config.network_proxy import normalize_proxy_url
 
 
 def normalize_system_config_dict(data: Any) -> Any:

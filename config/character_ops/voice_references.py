@@ -17,7 +17,7 @@ from config.character_ops.target import (
     CharacterProfileError,
     _with_character_lock,
 )
-from config.schema import VoiceReference
+from config.models import VoiceReference
 from sdk.host.voice_tags import (
     dedupe_voice_trigger_tag,
     normalize_voice_trigger_tag,

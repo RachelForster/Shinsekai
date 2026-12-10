@@ -9,8 +9,8 @@ from PIL import Image
 
 from application.characters.sprite.mouth_sync import build_bundle, mouth_frame_count, validate_manual
 from application.runtime.tasks import _create_task, _update_task
-from config.character_manager import CharacterManager
-from config.schema import Character
+from config.character_ops.manager import CharacterManager
+from config.models import Character
 from core.sprite.mouth.manifest import correction, read_manifest, valid_mouth_sync
 from core.sprite.transitions import sprite_fingerprint
 from application.characters.sprite import mouth_sync as bridge
@@ -308,7 +308,7 @@ def test_playback_resources_use_allowed_relative_media_paths(state):
 
 
 def test_mouth_bundle_survives_character_export_and_import(tmp_path, monkeypatch):
-    from config.character_config import CharacterConfig
+    from config.character_ops.legacy_config import CharacterConfig
     from tools import file_util
 
     def configure(root):

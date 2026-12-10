@@ -7,7 +7,7 @@ import time
 from typing import Any, Literal, Mapping
 from urllib.parse import urlsplit
 
-from config.perception import (
+from config.providers.perception import (
     DEFAULT_PERCEPTION_MODEL,
     DEFAULT_SALIENCE_THRESHOLD,
     GGUF_MODEL_ID,

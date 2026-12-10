@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from config.sprite_groups import (
+from config.sprites.groups import (
     has_multiple_sprite_groups,
     list_character_sprite_groups,
 )

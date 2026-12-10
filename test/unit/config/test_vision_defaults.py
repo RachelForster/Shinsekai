@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from config.schema import ApiConfig
-from config.vision_defaults import (
+from config.models import ApiConfig
+from config.providers.vision import (
     resolve_vision_api_key,
     resolve_vision_base_url,
     resolve_vision_provider,

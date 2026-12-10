@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Iterator
 
-from config.schema import ModelSprites
+from config.models import ModelSprites
 
 STATIC_AVATAR_TYPE = "static"
 

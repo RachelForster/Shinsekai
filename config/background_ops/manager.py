@@ -21,7 +21,7 @@ from config.background_ops import (
     upload_background_sprites,
 )
 from config.config_manager import ConfigManager
-from config.schema import Background, Sprite
+from config.models import Background, Sprite
 from i18n import LocalizedErrorStr, err_tr, is_operation_error_message, tr
 import tools.file_util as fu
 

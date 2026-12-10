@@ -3,7 +3,7 @@
 from itertools import chain
 from pathlib import Path
 
-from config.sprite_files import sprite_field
+from config.sprites.files import sprite_field
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import indexed_state_files
 from sdk.host.path_utils import is_portable_relative_path, safe_child_path, safe_existing_file_path

@@ -37,7 +37,7 @@ def _get_config(request: ApiRequest) -> JsonResponse:
 
 
 def _detect_network_proxy(_request: ApiRequest) -> JsonResponse:
-    from config.network_proxy import detect_network_proxy_configuration
+    from config.env.proxy import detect_network_proxy_configuration
 
     return JsonResponse(detect_network_proxy_configuration().as_payload())
 
@@ -59,8 +59,8 @@ def _save_system_config(request: ApiRequest) -> JsonResponse:
         merge_preserved_remote_access,
         remote_config_lock,
     )
-    from config.mirror_env import REGION_AUTO
-    from config.schema import SystemConfig
+    from config.env.mirror import REGION_AUTO
+    from config.models import SystemConfig
 
     with remote_config_lock():
         merged_body = merge_preserved_remote_access(request.state, request.body)

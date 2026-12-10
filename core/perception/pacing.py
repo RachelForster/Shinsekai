@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from config.perception import DEFAULT_SALIENCE_THRESHOLD
+from config.providers.perception import DEFAULT_SALIENCE_THRESHOLD
 from core.perception.models import (
     PerceptionConfig,
     SceneType,

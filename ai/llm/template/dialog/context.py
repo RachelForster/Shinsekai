@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from config.character_assets import get_character_assets
+from config.sprites.assets import get_character_assets
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.types import OutputContractPatch
 

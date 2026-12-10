@@ -314,7 +314,7 @@ def test_bundle_huggingface_asset_honors_target_cache_despite_frozen_hf_hub_cach
     monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_CACHE", str(stale_hub))
     monkeypatch.setenv("SHINSEKAI_SKIP_NETWORK_REGION_PROBE", "1")
     monkeypatch.setattr(
-        "config.mirror_env.apply_mirror_environment_from_system_config",
+        "config.env.mirror.apply_mirror_environment_from_system_config",
         lambda *_args, **_kwargs: None,
     )
 

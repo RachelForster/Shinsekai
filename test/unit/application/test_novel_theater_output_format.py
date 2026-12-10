@@ -19,7 +19,7 @@ from application.novel_theater import (
 from application.novel_theater.bootstrap import attach_novel_theater_if_bound
 from application.session_behavior import SessionBehaviorCapability
 from config.config_manager import ConfigManager
-from config.schema import ApiConfig, AppConfig, Character, SystemConfig
+from config.models import ApiConfig, AppConfig, Character, SystemConfig
 from core.chat_history.sqlite_session_store import close_all_session_stores
 from core.messaging.chat_turn_service import ChatTurnService
 from frontend_bridge_core.routes.novel_routes import _prepare_launch_payload

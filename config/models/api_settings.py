@@ -8,12 +8,12 @@ from typing import Any, Dict, Union
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 from config.models.common import DefaultIfNone, clamp_compact_target_ratio
-from config.perception import (
+from config.providers.perception import (
     DEFAULT_PERCEPTION_MODEL,
     DEFAULT_SALIENCE_THRESHOLD,
     GGUF_MODEL_ID,
 )
-from config.tts_provider_config import (
+from config.providers.tts_server import (
     LEGACY_DEFAULT_TTS_SERVER_URL,
     is_official_fish_audio_url,
     normalize_tts_provider,
