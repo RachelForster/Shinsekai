@@ -407,6 +407,7 @@ class _GgufRuntime:
             else:
                 raise RuntimeError("llama-server did not become ready")
             self._warm_up()
+            self._warm_up_ocr()
         except BaseException:
             self.close()
             raise
@@ -431,6 +432,14 @@ class _GgufRuntime:
         )
         with self.opener.open(request, timeout=45.0) as response:
             response.read()
+
+    def _warm_up_ocr(self) -> None:
+        # Preload RapidOCR models before advertising readiness so the first live
+        # OCR request does not pay the cold-start cost and hit the 4s timeout.
+        try:
+            self.screen_ocr.recognize(Image.new("RGB", (64, 64)))
+        except Exception as exc:
+            print(f"[perception-server] RapidOCR warm-up failed: {exc}")
 
     def close(self) -> None:
         try:
@@ -528,7 +537,7 @@ def _make_handler(holder: _RuntimeHolder | _GgufRuntime):
                 if ocr_request:
                     image = _decode_data_url_image(body["image"])
                     scope = ScreenOcrScope.from_payload(body.get("ocrScope"))
-                    image.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+                    image.thumbnail((512, 512), Image.Resampling.LANCZOS)
                     with holder.ocr_lock:
                         ocr_text = holder.screen_ocr.recognize(image, scope)
                     self._send_json({"shinsekai_perception": {"ocrText": ocr_text}})
