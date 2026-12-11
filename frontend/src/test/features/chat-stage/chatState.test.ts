@@ -1902,4 +1902,54 @@ describe("chatStageReducer", () => {
       expect(afterReplySnapshot.dialogText).toBe("Mio: Opening the left gate.");
     },
   );
+
+  it("localizes hydrated command feedback snapshots across languages both with and without statusMessage", () => {
+    const zhT = (key: MessageKey, values?: MessageValues) => translateMessage("zh_CN", key, values);
+    const enT = (key: MessageKey, values?: MessageValues) => translateMessage("en", key, values);
+    const jaT = (key: MessageKey, values?: MessageValues) => translateMessage("ja", key, values);
+
+    const asrPausedWithStatus = chatStageReducer(emptyChatState, {
+      snapshot: {
+        characterName: "",
+        dialogMessageKey: "chat.command.asrPaused",
+        dialogText: "Speech recognition paused.",
+        eventSeq: 1,
+        inputDraft: "",
+        options: [],
+        sprites: [],
+        status: "paused",
+        statusMessage: "Speech recognition paused.",
+      },
+      type: "hydrate",
+    });
+
+    const zhPaused = buildChatStageViewModel(asrPausedWithStatus, zhT);
+    expect(zhPaused.layers.dialog).toBe(false);
+    expect(zhPaused.layers.notification).toBe(true);
+    expect(zhPaused.notificationText).toBe("语音识别已暂停。");
+    expect(buildChatStageViewModel(asrPausedWithStatus, enT).notificationText).toBe("Speech recognition paused.");
+    expect(buildChatStageViewModel(asrPausedWithStatus, jaT).notificationText).toBe("音声認識を一時停止しました。");
+
+    const optionSelectedWithoutStatus = chatStageReducer(emptyChatState, {
+      snapshot: {
+        characterName: "",
+        dialogMessageKey: "chat.command.optionSelected",
+        dialogMessageParams: { text: "Left" },
+        dialogText: "Selected: Left",
+        eventSeq: 2,
+        inputDraft: "",
+        options: [],
+        sprites: [],
+        status: "generating",
+      },
+      type: "hydrate",
+    });
+
+    const zhOption = buildChatStageViewModel(optionSelectedWithoutStatus, zhT);
+    expect(zhOption.layers.dialog).toBe(false);
+    expect(zhOption.layers.notification).toBe(true);
+    expect(zhOption.notificationText).toBe("已选择：Left");
+    expect(buildChatStageViewModel(optionSelectedWithoutStatus, enT).notificationText).toBe("Selected: Left");
+    expect(buildChatStageViewModel(optionSelectedWithoutStatus, jaT).notificationText).toBe("選択：Left");
+  });
 });

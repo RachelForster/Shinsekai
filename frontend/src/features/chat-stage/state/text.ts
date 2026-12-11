@@ -92,20 +92,24 @@ export function normalizeTokenUsageText(value: string | undefined, status: ChatR
   return text;
 }
 
-export function systemPromptTextFromState(state: ChatStageState, dialogText: string) {
+export function systemPromptTextFromState(
+  state: ChatStageState,
+  dialogText: string,
+  resolvedStructuredDialog?: string,
+) {
   if (state.error) {
     return state.error;
   }
   const statusMessage = state.statusMessage?.trim();
   if (statusMessage && !state.characterName?.trim()) {
-    return statusMessage;
+    return resolvedStructuredDialog?.trim() || statusMessage;
   }
   if (
     !state.characterName?.trim() &&
     state.dialogHtml === undefined &&
-    (state.isSystemDialog || isLegacySystemSnapshotText(dialogText))
+    (state.isSystemDialog || Boolean(resolvedStructuredDialog?.trim()) || isLegacySystemSnapshotText(dialogText))
   ) {
-    return dialogText.trim();
+    return (resolvedStructuredDialog ?? dialogText).trim();
   }
   return undefined;
 }

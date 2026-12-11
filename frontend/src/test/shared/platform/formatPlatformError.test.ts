@@ -44,6 +44,19 @@ describe("runtimeLanguage & formatPlatformError", () => {
     expect(formatPlatformError(unknownCodeError)).toBe("Custom server message");
     expect(formatPlatformError(new Error("Plain failure"))).toBe("Plain failure");
     expect(formatPlatformError("String failure")).toBe("String failure");
+
+    const unknownCommandError = new PlatformRequestError("Unknown chat command: foo", 400, "chat_unknown_command", {
+      command: "foo",
+    });
+    expect(formatPlatformError(unknownCommandError, (key, values) => translateMessage("zh_CN", key, values))).toBe(
+      "未知聊天命令：foo",
+    );
+    expect(formatPlatformError(unknownCommandError, (key, values) => translateMessage("en", key, values))).toBe(
+      "Unknown chat command: foo",
+    );
+    expect(formatPlatformError(unknownCommandError, (key, values) => translateMessage("ja", key, values))).toBe(
+      "不明なチャットコマンド：foo",
+    );
   });
 
   it("updates standalone preset and TTS adapter labels reactively when active language changes", () => {

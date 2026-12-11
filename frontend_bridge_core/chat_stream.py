@@ -243,6 +243,16 @@ class ChatStreamService:
             next_snapshot = make_empty_chat_snapshot()
             next_snapshot.update(session.snapshot)
             next_snapshot.update(snapshot)
+            if next_snapshot.get("dialogHtml") is None:
+                next_snapshot.pop("dialogHtml", None)
+            for field in (
+                "dialogMessageKey",
+                "dialogMessageParams",
+                "dialogErrorCode",
+                "dialogErrorParams",
+            ):
+                if not next_snapshot.get(field):
+                    next_snapshot.pop(field, None)
             next_snapshot["sessionId"] = session_id
             next_snapshot["wsUrl"] = self.ws_base
             try:
