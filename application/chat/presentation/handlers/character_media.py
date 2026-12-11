@@ -28,8 +28,9 @@ from config.sprites.groups import (
     has_multiple_sprite_groups,
     resolve_default_sprite_group,
 )
+from ai.llm.template.integrations.localization import resolve_template_locale
 from core.messaging.stage_effects import normalize_character_motion
-from i18n import tr as tr_i18n
+from i18n import tr_in_bundle
 from sdk.handlers import MessageHandler
 from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.messages import LLMDialogMessage, PresentationMessage
@@ -363,7 +364,11 @@ class CharacterMediaHandler(MessageHandler):
         show_busy = rt.tts_manager is not None and not player_silent
         if show_busy:
             _post_media_busy(
-                tr_i18n("desktop.tts_busy_synthesizing", name=(display_name or name_s))
+                tr_in_bundle(
+                    "desktop.tts_busy_synthesizing",
+                    resolve_template_locale(rt.config),
+                    name=(display_name or name_s),
+                )
             )
         try:
             audio_paths = (

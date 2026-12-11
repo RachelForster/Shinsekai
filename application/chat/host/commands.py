@@ -6,6 +6,9 @@ from pathlib import Path
 from collections.abc import Callable
 import uuid
 from urllib.parse import quote
+
+from ai.llm.template.integrations.localization import resolve_template_locale
+from i18n import tr_in_bundle
 from core.chat_history.storage import (
     chat_history_active_path,
     remove_chat_history_storage,
@@ -53,6 +56,13 @@ class CommandContext:
         self.session_id = str(state.chat_session.get("sessionId") or "").strip()
         self.chat_stream = getattr(state, "chat_stream", None)
 
+    def translate(self, key: str, **kwargs: Any) -> str:
+        locale = resolve_template_locale(
+            getattr(self.state, "stores", None)
+            or getattr(self.state, "config_manager", None)
+        )
+        return tr_in_bundle(key, locale, **kwargs)
+
     def forward(
         self,
         next_status: str,
@@ -62,13 +72,15 @@ class CommandContext:
         snapshot_patch: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if self.command not in self.runtime_commands:
-            raise ValueError(f"未知实时聊天命令：{self.command}")
+            raise ValueError(
+                self.translate("desktop.unknown_runtime_command", command=self.command)
+            )
         if not self.session_id or self.chat_stream is None:
-            raise RuntimeError("当前聊天会话未连接到实时流。")
+            raise RuntimeError(self.translate("desktop.session_not_connected"))
         runtime_command = dict(self.body)
         runtime_command["cmdId"] = str(self.body.get("cmdId") or uuid.uuid4().hex)
         if not self.chat_stream.send_command(self.session_id, runtime_command):
-            raise RuntimeError("实时聊天会话未就绪，无法发送命令。")
+            raise RuntimeError(self.translate("desktop.session_not_ready"))
         if session_patch:
             self.state.chat_session = {**self.state.chat_session, **session_patch}
         next_snapshot = {
@@ -132,10 +144,12 @@ class ChatCommandRouter:
             "send-message", "submit-option", "reroll", "clear-history", "revert-history",
             "begin-asr-hold", "resume-asr", "flush-input-batch", "behavior-command",
         }:
-            raise ValueError("回放期间无法推进或修改对话，请先退出回放")
+            raise ValueError(context.translate("desktop.replay_blocks_mutation"))
         handler = self.handlers.get(context.command)
         if handler is None:
-            raise ValueError(f"未知聊天命令：{context.command}")
+            raise ValueError(
+                context.translate("desktop.unknown_command", command=context.command)
+            )
         return handler(context)
 
 
@@ -163,7 +177,7 @@ class HistoryCommands:
         opened_path = history_raw
         if not text:
             if not history_raw:
-                raise FileNotFoundError("没有已关联的聊天历史文件。")
+                raise FileNotFoundError(ctx.translate("desktop.no_history_file"))
             history_path = self.history.resolve(state, history_raw)
             history_file = chat_history_active_path(history_path)
             if not history_file.exists():
@@ -173,7 +187,7 @@ class HistoryCommands:
         return ctx.snapshot(
             state,
             "idle",
-            "历史记录已复制。",
+            ctx.translate("desktop.history_copied"),
             extra={"clipboardText": text, "openedPath": opened_path},
         )
 
@@ -184,7 +198,7 @@ class HistoryCommands:
         return ctx.snapshot(
             state,
             "idle",
-            "历史文件已打开。",
+            ctx.translate("desktop.history_opened"),
             extra={
                 "downloadUrl": f"/api/chat/history-file?cap={quote(capability, safe='')}",
                 "openedPath": history_file.as_posix(),
@@ -200,17 +214,17 @@ class HistoryCommands:
         if session_id and chat_stream is not None:
             return ctx.forward(
                 "idle",
-                "历史记录已经清空。",
+                ctx.translate("desktop.history_cleared"),
                 snapshot_patch={"historyEntries": [], "options": []},
             )
         if not history_raw:
-            raise FileNotFoundError("没有已关联的聊天历史文件。")
+            raise FileNotFoundError(ctx.translate("desktop.no_history_file"))
         history_path = self.history.resolve(state, history_raw)
         remove_chat_history_storage(history_path)
         return ctx.snapshot(
             state,
             "idle",
-            "历史记录已经清空。",
+            ctx.translate("desktop.history_cleared"),
             extra={"historyEntries": [], "options": []},
         )
 
@@ -287,7 +301,9 @@ class InputCommands:
             submitted_text = str(payload or "").strip()
         if not submitted_text and (not attachments):
             raise ValueError(
-                "选项不能为空。" if command == "submit-option" else "消息内容不能为空。"
+                ctx.translate("desktop.option_empty")
+                if command == "submit-option"
+                else ctx.translate("desktop.message_empty")
             )
         if self.turn_options(state)["batchEnabled"]:
             snapshot_patch: dict[str, Any] = {"inputDraft": ""}
@@ -295,7 +311,10 @@ class InputCommands:
                 snapshot_patch["userDisplayName"] = self.user_name(state)
             return ctx.forward(ctx.current_status(), snapshot_patch=snapshot_patch)
         if command == "submit-option":
-            return ctx.forward("generating", f"已选择：{submitted_text}")
+            return ctx.forward(
+                "generating",
+                ctx.translate("desktop.option_selected", text=submitted_text),
+            )
         user_display_name = self.user_name(state)
         return ctx.forward(
             "generating",
@@ -402,7 +421,7 @@ class HistoryRevertCommand:
         try:
             index = int(ctx.body.get("payload"))
         except (TypeError, ValueError) as exc:
-            raise ValueError("回溯索引无效。") from exc
+            raise ValueError(ctx.translate("desktop.revert_index_invalid")) from exc
         self.restore_story(ctx.state, index)
         result = ctx.forward("idle")
         self.publish_story(ctx.state)
