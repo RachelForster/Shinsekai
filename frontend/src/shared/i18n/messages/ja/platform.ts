@@ -12,14 +12,27 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.chat_already_running": "チャットプロセスは既に実行中です。",
   "error.chat_closing": "チャットセッションを終了中です。しばらくしてから再試行してください。",
   "error.chat_history_missing": "チャット履歴（*.json）が見つかりません。先に会話を行ってください。",
+  "error.chat_message_empty": "メッセージ内容を空にすることはできません。",
+  "error.chat_no_history_file": "関連付けられたチャット履歴ファイルがありません。",
   "error.chat_not_ready":
     "起動失敗: リアルタイムチャットセッションの準備ができていません。しばらくしてから再試行してください。",
+  "error.chat_option_empty": "選択肢を空にすることはできません。",
+  "error.chat_plugin_page_dismiss_failed": "プラグインページの表示を閉じられませんでした。",
+  "error.chat_replay_blocks_mutation": "再生中は会話を進めたり変更したりできません。先に再生を終了してください。",
+  "error.chat_revert_index_invalid": "巻き戻しインデックスが無効です。",
+  "error.chat_session_not_connected": "現在のチャットセッションはライブストリームに接続されていません。",
+  "error.chat_session_not_ready": "ライブチャットセッションの準備ができておらず、コマンドを送信できません。",
   "error.chat_start_timeout": "チャットセッションの起動がタイムアウトしました。",
   "error.chat_template_missing":
     "利用可能なテンプレート（.txt）が見つかりません。テンプレートページで生成・保存してください。",
   "error.chat_theme_ai_failed": "AI テーマ生成に失敗しました：{reason}",
   "error.chat_theme_ai_invalid_output": "AI の出力したテーマ構造が不正です。条件を調整して再試行してください。",
   "error.chat_theme_ai_prompt_required": "生成したいテーマスタイルの説明を入力してください。",
+  "error.chat_unknown_command": "不明なチャットコマンド：{command}",
+  "error.chat_unknown_runtime_command": "不明なリアルタイムチャットコマンド：{command}",
+  "error.chat_voice_archive_setting_invalid": "音声アーカイブ設定が無効です。",
+  "error.chat_voice_language_empty": "音声言語を空にすることはできません。",
+  "error.chat_voice_record_invalid": "音声記録が無効です。",
   "error.files_stage_upload_failed":
     "アップロードファイルの一時保存に失敗しました。ディスク容量や権限を確認してください。",
   "error.files_stage_upload_invalid":

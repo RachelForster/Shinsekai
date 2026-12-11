@@ -7,8 +7,8 @@ import type { AppConfig } from "../../entities/config/types";
 import { usePluginLoadSync } from "../../entities/plugin/usePluginLoadSync";
 import { ChatThemeProvider } from "../../features/chat-stage/theme/ChatThemeProvider";
 import { queryClient } from "../../shared/async/queryClient";
-import { AppStateProvider, useAppState } from "../../shared/app-state/AppState";
-import { I18nProvider } from "../../shared/i18n";
+import { AppStateProvider, useAppState, useOptionalAppState } from "../../shared/app-state/AppState";
+import { I18nProvider, normalizeFrontendLanguage } from "../../shared/i18n";
 import { onPlatformModeChange } from "../../shared/platform/platform";
 import { p2pConnectionManager } from "../../shared/platform/p2pConnectionManager";
 import { applyThemeColor } from "../../shared/theme/appTheme";
@@ -74,6 +74,22 @@ export function AppRuntimeProviders({ children }: { children: ReactNode }) {
     onPluginsReady: refreshPluginConfigCapabilities,
   });
   const configQuery = useQuery({ queryFn: getAppConfig, queryKey: configQueryKey });
+
+  const appState = useOptionalAppState();
+  const currentLanguage = appState?.state.language;
+  const dispatchLanguage = appState?.dispatch;
+
+  useEffect(() => {
+    const uiLanguage = configQuery.data?.system_config?.ui_language;
+    if (!uiLanguage || !dispatchLanguage) {
+      return;
+    }
+    const normalized = normalizeFrontendLanguage(uiLanguage);
+    if (currentLanguage === normalized) {
+      return;
+    }
+    dispatchLanguage({ language: normalized, type: "setLanguage" });
+  }, [configQuery.data?.system_config?.ui_language, currentLanguage, dispatchLanguage]);
 
   useEffect(() => {
     applyThemeColor(configQuery.data?.system_config?.theme_color);

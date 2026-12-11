@@ -171,6 +171,11 @@ export function hydrateFromSnapshot(state: ChatStageState, snapshot: ChatSnapsho
   return withResolvedLayers({
     ...emptyChatState,
     ...snapshot,
+    dialogHtml: snapshot.dialogHtml ?? undefined,
+    dialogMessageKey: snapshot.dialogMessageKey || undefined,
+    dialogMessageParams: snapshot.dialogMessageKey ? snapshot.dialogMessageParams : undefined,
+    dialogErrorCode: snapshot.dialogErrorCode || undefined,
+    dialogErrorParams: snapshot.dialogErrorCode ? snapshot.dialogErrorParams : undefined,
     backgroundTransition: restoreBackgroundTransition(state, snapshot),
     effectImage: restoreEffectImage(state, snapshot, receivedAt),
     outfits: snapshot.outfits

@@ -164,7 +164,12 @@ def _dispatch_live_casting_update(
 
     try:
         res = _handle_chat_command(state, command)
-    except RuntimeError as exc:
+    except (RuntimeError, AppError) as exc:
+        if isinstance(exc, AppError) and exc.error_code not in {
+            "chat_session_not_connected",
+            "chat_session_not_ready",
+        }:
+            raise
         if _chat_process_running():
             raise AppError(
                 "behavior.command.rejected",

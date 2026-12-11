@@ -213,7 +213,8 @@ class ChatStreamCommandTests(unittest.TestCase):
         snapshot = _handle_chat_command(state, {"type": "resume-asr"})
 
         self.assertEqual(snapshot["status"], "listening")
-        self.assertEqual(snapshot["dialogText"], "语音识别已恢复。")
+        self.assertEqual(snapshot["dialogText"], "Speech recognition resumed.")
+        self.assertEqual(snapshot["dialogMessageKey"], "chat.command.asrResumed")
         self.assertIsNotNone(chat_stream.command)
         session_id, command = chat_stream.command
         self.assertEqual(session_id, "session-1")
@@ -565,6 +566,24 @@ class ChatStreamCommandTests(unittest.TestCase):
         self.assertEqual(chat_stream.snapshot["sessionClosedReason"], "")
         self.assertEqual(chat_stream.snapshot["notificationText"], "")
 
+    def test_handle_chat_command_sets_and_clears_structured_dialog_message_keys(self):
+        chat_stream = _StubChatStream()
+        state = SimpleNamespace(chat_session={"sessionId": "session-1"}, chat_stream=chat_stream)
+
+        option_snapshot = _handle_chat_command(state, {"payload": "Left", "type": "submit-option"})
+        self.assertEqual(option_snapshot["dialogText"], "Selected: Left")
+        self.assertEqual(option_snapshot["dialogMessageKey"], "chat.command.optionSelected")
+        self.assertEqual(option_snapshot["dialogMessageParams"], {"text": "Left"})
+        self.assertEqual(chat_stream.snapshot["dialogMessageKey"], "chat.command.optionSelected")
+        self.assertEqual(chat_stream.snapshot["dialogMessageParams"], {"text": "Left"})
+
+        message_snapshot = _handle_chat_command(state, {"payload": "next turn", "type": "send-message"})
+        self.assertEqual(message_snapshot["dialogText"], "next turn")
+        self.assertNotIn("dialogMessageKey", message_snapshot)
+        self.assertNotIn("dialogMessageParams", message_snapshot)
+        self.assertIsNone(chat_stream.snapshot.get("dialogMessageKey"))
+        self.assertIsNone(chat_stream.snapshot.get("dialogMessageParams"))
+
     def test_handle_chat_command_wraps_revert_history_with_cmd_id(self):
         chat_stream = _StubChatStream()
         state = SimpleNamespace(chat_session={"sessionId": "session-1"}, chat_stream=chat_stream)
@@ -608,7 +627,8 @@ class ChatStreamCommandTests(unittest.TestCase):
             self.assertFalse(history_path.exists())
             self.assertEqual(snapshot["historyEntries"], [])
             self.assertEqual(snapshot["options"], [])
-            self.assertEqual(snapshot["dialogText"], "历史记录已经清空。")
+            self.assertEqual(snapshot["dialogText"], "History cleared.")
+            self.assertEqual(snapshot["dialogMessageKey"], "chat.command.historyCleared")
 
     def test_chat_stream_sends_commands_and_broadcasts_ack_events(self):
         service = ChatStreamService(host="127.0.0.1", bridge_port=8787)

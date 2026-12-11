@@ -1864,10 +1864,8 @@ describe("ChatStagePage", () => {
     expect(within(actionBar).queryByRole("button", { name: "Skip" })).not.toBeInTheDocument();
     expect(within(actionBar).queryByRole("button", { name: "Copy history" })).not.toBeInTheDocument();
     expect(within(actionBar).queryByRole("button", { name: "Clear history" })).not.toBeInTheDocument();
-    expect(within(actionBar).getByRole("button", { name: "Chat settings" })).toHaveTextContent("Chat settings");
-    expect(within(actionBar).getByRole("button", { name: "Chat appearance settings" })).toHaveTextContent(
-      "APPEARANCE SETTINGS",
-    );
+    expect(within(actionBar).getByRole("button", { name: "Chat settings" })).toHaveTextContent("CHAT");
+    expect(within(actionBar).getByRole("button", { name: "Chat appearance settings" })).toHaveTextContent("APPEARANCE");
     expect(within(dialog).queryByRole("slider")).not.toBeInTheDocument();
 
     fireEvent.click(lockButton);

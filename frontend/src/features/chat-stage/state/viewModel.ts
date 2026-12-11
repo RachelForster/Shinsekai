@@ -32,7 +32,7 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
         {
           errorCode: state.dialogErrorCode,
           errorParams: state.dialogErrorParams,
-          fallback: state.systemMessageText?.trim() || state.dialogText,
+          fallback: state.systemMessageText?.trim() || state.statusMessage?.trim() || state.dialogText,
           messageKey: state.dialogMessageKey,
           messageParams: state.dialogMessageParams,
         },
@@ -46,7 +46,9 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
     state.userDisplayName,
   );
   const tokenUsageText = normalizeTokenUsageText(state.numericInfo, state.status);
-  const systemPromptText = pendingBatchText ? undefined : systemPromptTextFromState(state, dialog.dialogText);
+  const systemPromptText = pendingBatchText
+    ? undefined
+    : systemPromptTextFromState(state, dialog.dialogText, resolvedStructuredDialog);
   const systemMessageText = pendingBatchText
     ? undefined
     : state.systemMessageText?.trim()

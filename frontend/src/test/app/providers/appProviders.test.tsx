@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppRuntimeProviders } from "../../../app/providers/AppProviders";
 import type { AppConfig } from "../../../entities/config/types";
+import { AppStateProvider, useAppState } from "../../../shared/app-state/AppState";
 
 const mockApplyThemeColor = vi.fn<(color: string | null | undefined) => void>();
 const mockGetAppConfig = vi.fn<() => Promise<unknown>>();
@@ -67,6 +68,35 @@ describe("AppRuntimeProviders", () => {
 
     expect(screen.getByText("Runtime ready")).toBeInTheDocument();
     await waitFor(() => expect(mockApplyThemeColor).toHaveBeenCalledWith(undefined));
+  });
+
+  it("syncs AppState.language from system_config.ui_language as the single source of truth", async () => {
+    mockGetAppConfig.mockResolvedValue({
+      adapter_catalog: { asr: [], llm: [], t2i: [], tts: [], vision: [] },
+      api_config: {},
+      background_list: [],
+      characters: [],
+      effect_list: [],
+      system_config: { ui_language: "en" },
+      vision_available: false,
+    });
+
+    function LanguageProbe() {
+      const { state } = useAppState();
+      return <div data-testid="language">{state.language}</div>;
+    }
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AppStateProvider>
+          <AppRuntimeProviders>
+            <LanguageProbe />
+          </AppRuntimeProviders>
+        </AppStateProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("en"));
   });
 
   it("merges plugin-derived adapter catalog and vision availability without replacing cached config references", async () => {

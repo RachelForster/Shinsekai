@@ -243,6 +243,7 @@ def test_rolling_prefetch_pauses_and_reprioritizes_after_a_seek(replay):
 
 def test_host_rejects_mutation_before_story_choice_or_transport(replay):
     from application.chat.host.commands import ChatCommandRouter
+    from sdk.exception import AppError
     service, _, _, _ = replay
     state = service.state
     state.chat_replay_service = service
@@ -251,8 +252,9 @@ def test_host_rejects_mutation_before_story_choice_or_transport(replay):
     mutate = Mock()
     router = ChatCommandRouter(Mock())
     router.register("submit-option", mutate)
-    with pytest.raises(ValueError, match="回放期间"):
+    with pytest.raises(AppError) as exc_info:
         router.handle(state, {"type": "submit-option", "payload": {"kind": "story-choice"}})
+    assert exc_info.value.error_code == "chat_replay_blocks_mutation"
     mutate.assert_not_called()
 
 

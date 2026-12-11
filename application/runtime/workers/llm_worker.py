@@ -163,7 +163,9 @@ class LLMWorker(ThreadDagNode):
                     continue
                 tracker.start_cross("e2e")
                 if admission.record_user_message:
-                    self.ui_update_manager.post_notification("发送成功，正在等待回复中...")
+                    self.ui_update_manager.post_notification(
+                        tr_in_bundle("desktop.sending", turn_locale)
+                    )
 
                     if hasattr(self.ui_update_manager, "record_user_message"):
                         self.ui_update_manager.record_user_message(

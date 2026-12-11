@@ -301,9 +301,18 @@ class SnapshotProjection:
                     if pref_key not in next_snapshot:
                         next_snapshot[pref_key] = pref_val
                 next_snapshot["historyEntries"] = self.history(state)
+                if next_snapshot.get("dialogHtml") is None:
+                    next_snapshot.pop("dialogHtml", None)
                 if message:
                     next_snapshot["dialogText"] = message
                     next_snapshot.pop("dialogHtml", None)
+                    for field in (
+                        "dialogMessageKey",
+                        "dialogMessageParams",
+                        "dialogErrorCode",
+                        "dialogErrorParams",
+                    ):
+                        next_snapshot.pop(field, None)
                     next_snapshot["characterName"] = ""
                     next_snapshot["statusMessage"] = message
                 if status is not None:
