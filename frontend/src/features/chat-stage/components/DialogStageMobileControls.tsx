@@ -180,7 +180,7 @@ export function buildDialogControlCatalog({
       ariaPressed: chatSettingsOpen,
       icon: <Settings aria-hidden className="button__icon" />,
       id: "chat-settings",
-      label: t("chat.input.settings"),
+      label: t("chat.actionBar.settings"),
       onClick: onToggleChatSettings,
     },
     close: hideCloseButton

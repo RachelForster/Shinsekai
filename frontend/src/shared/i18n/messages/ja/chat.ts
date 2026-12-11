@@ -291,6 +291,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.input.removeAttachment": "添付ファイル {name} を削除",
   "chat.input.send": "送信",
   "chat.input.settings": "チャット設定",
+  "chat.actionBar.settings": "チャット設定",
   "chat.input.turnControls": "チャット送信コントロール",
   "chat.toast.historyCleared": "履歴を消去しました",
   "chat.toast.historyCopied": "履歴をコピーしました",

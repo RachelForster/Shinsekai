@@ -390,7 +390,7 @@ describe("ChatStage input rectangular screenshot capture", () => {
     const { unmount } = renderChatStage();
     await screen.findByRole("textbox");
 
-    fireEvent.click(screen.getByRole("button", { name: "Share Screen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share screen" }));
     await waitFor(() => expect(getDisplayMedia).toHaveBeenCalledTimes(1));
     await screen.findByRole("button", { name: "Stop screen sharing" });
 

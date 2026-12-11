@@ -284,6 +284,7 @@ export const chatZhCNMessages = {
   "chat.input.removeAttachment": "移除附件 {name}",
   "chat.input.send": "发送",
   "chat.input.settings": "聊天设置",
+  "chat.actionBar.settings": "聊天设置",
   "chat.input.turnControls": "聊天发送控制",
   "chat.toast.historyCleared": "历史已清空",
   "chat.toast.historyCopied": "历史已复制",

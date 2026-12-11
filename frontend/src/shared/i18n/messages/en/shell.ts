@@ -158,7 +158,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "nav.settingsCenter": "Settings navigation",
   "nav.system": "System",
   "nav.effects": "Effects",
-  "nav.template": "Chat management",
+  "nav.template": "Chat",
   "nav.tools": "Tools",
   "mobileAccess.copied": "Access link copied",
   "mobileAccess.copy": "Copy link",
