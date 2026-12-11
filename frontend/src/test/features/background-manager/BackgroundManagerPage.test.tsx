@@ -119,6 +119,14 @@ function renderPage() {
   );
 }
 
+function backgroundImagesSection() {
+  return document.querySelector<HTMLElement>(".background-images-section")!;
+}
+
+function backgroundMusicSection() {
+  return document.querySelector<HTMLElement>(".background-music-section")!;
+}
+
 describe("BackgroundManagerPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -258,7 +266,7 @@ describe("BackgroundManagerPage", () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("School"));
-    fireEvent.click(screen.getByRole("button", { name: "Batch image tags" }));
+    fireEvent.click(within(backgroundImagesSection()).getByRole("button", { name: "Batch tags" }));
 
     const dialog = screen.getByRole("dialog", { name: "Batch image tags" });
     fireEvent.change(within(dialog).getByLabelText("Image tags"), {
@@ -289,7 +297,7 @@ describe("BackgroundManagerPage", () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("School"));
-    fireEvent.click(screen.getByRole("button", { name: "Batch BGM tags" }));
+    fireEvent.click(within(backgroundMusicSection()).getByRole("button", { name: "Batch tags" }));
 
     const dialog = screen.getByRole("dialog", { name: "Batch BGM tags" });
     fireEvent.change(within(dialog).getByLabelText("BGM tags"), {
@@ -325,7 +333,7 @@ describe("BackgroundManagerPage", () => {
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Imported 2"));
 
     pickerState.paths = ["D:/backgrounds/school/hall.png"];
-    fireEvent.click(screen.getByRole("button", { name: "Upload images / videos" }));
+    fireEvent.click(within(backgroundImagesSection()).getByRole("button", { name: "Upload background" }));
     fireEvent.click(
       within(screen.getByRole("dialog", { name: "Select images or MP4 / WebM videos" })).getByText(
         "Choose mocked paths",
@@ -340,7 +348,7 @@ describe("BackgroundManagerPage", () => {
     );
 
     pickerState.paths = ["D:/backgrounds/school/theme.mp3"];
-    fireEvent.click(screen.getByRole("button", { name: "Upload BGM" }));
+    fireEvent.click(within(backgroundMusicSection()).getByRole("button", { name: "Upload background" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Select BGM files" })).getByText("Choose mocked paths"));
     await waitFor(() =>
       expect(mockUploadBackgroundBgm).toHaveBeenCalledWith({
@@ -378,7 +386,7 @@ describe("BackgroundManagerPage", () => {
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("学校"));
 
     fireEvent.change(screen.getAllByLabelText("Tag")[0], { target: { value: "translated classroom" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save image description" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save description" }));
     await waitFor(() =>
       expect(mockSaveBackgroundImageTags).toHaveBeenCalledWith({
         bgTags: "场景 1：translated classroom\n",
@@ -449,8 +457,8 @@ describe("BackgroundManagerPage", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(mockDeleteBackgroundImage).toHaveBeenCalledWith("School", 0));
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete all images" }));
-    dialog = screen.getByRole("dialog", { name: "Delete all images" });
+    fireEvent.click(within(backgroundImagesSection()).getByRole("button", { name: "Delete all" }));
+    dialog = screen.getByRole("dialog", { name: "Delete all" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mockDeleteAllBackgroundImages).toHaveBeenCalledWith("School"));
 
@@ -460,8 +468,8 @@ describe("BackgroundManagerPage", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mockDeleteBackgroundBgm).toHaveBeenCalledWith("School", 0));
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete all BGM" }));
-    dialog = screen.getByRole("dialog", { name: "Delete all BGM" });
+    fireEvent.click(within(backgroundMusicSection()).getByRole("button", { name: "Delete all" }));
+    dialog = screen.getByRole("dialog", { name: "Delete all" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mockDeleteAllBackgroundBgm).toHaveBeenCalledWith("School"));
 

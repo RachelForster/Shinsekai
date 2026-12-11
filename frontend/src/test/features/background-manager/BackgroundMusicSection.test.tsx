@@ -95,14 +95,14 @@ describe("BackgroundMusicSection", () => {
     expect(headerActions).not.toBeNull();
     expect(Array.from(headerActions!.querySelectorAll("button")).map((button) => button.textContent?.trim())).toEqual([
       "Delete selected BGM",
-      "Delete all BGM",
-      "Batch BGM tags",
-      "Upload BGM",
+      "Delete all",
+      "Batch tags",
+      "Upload background",
     ]);
 
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     try {
-      fireEvent.click(screen.getByRole("button", { name: "Upload BGM" }));
+      fireEvent.click(screen.getByRole("button", { name: "Upload background" }));
       const input = screen.getByLabelText("Select BGM files", { selector: "input" });
       expect(input).toHaveAttribute("type", "file");
       expect(input).toHaveAttribute("multiple");
@@ -111,13 +111,13 @@ describe("BackgroundMusicSection", () => {
       clickSpy.mockRestore();
     }
 
-    fireEvent.click(screen.getByRole("button", { name: "Batch BGM tags" }));
+    fireEvent.click(screen.getByRole("button", { name: "Batch tags" }));
     expect(props.onOpenBulkTags).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Delete selected BGM" }));
     expect(props.onBatchDelete).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete all BGM" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete all" }));
     expect(props.onClearAll).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "File name ascending" }));
@@ -133,8 +133,8 @@ describe("BackgroundMusicSection", () => {
       selectedBgmIndexSet: new Set([1]),
     });
 
-    expect(screen.getByRole("button", { name: "Upload BGM" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Upload background" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete selected BGM" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete all BGM" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete all" })).toBeDisabled();
   });
 });
