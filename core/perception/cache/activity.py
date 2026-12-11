@@ -8,6 +8,7 @@ import time
 from typing import Any
 
 from core.perception.policy import PerceptionMemoryPolicy
+from core.perception.strategies.contracts import MemoryCompactionInput
 from sdk.lang import Translator
 
 from core.perception.cache.tracks import (
@@ -92,6 +93,7 @@ def reset_activity_tracking(cache: Any, *, preserve_episodes: bool = False) -> N
     cache._last_subtitle_observed_at = 0.0
     cache._last_highlight_at = 0.0
     cache._last_cursor_at = 0.0
+    cache._topic_changed_since_summary = False
     cache._notable_events.clear()
     if not preserve_episodes:
         cache._latest_salience = 0.0
@@ -202,6 +204,8 @@ def record_screen_text_state(
                     timestamp=captured_at,
                     consumed=False,
                     seq=cache._alloc_seq(),
+                    source="highlight",
+                    is_highlight=True,
                 )
             )
     elif source == "cursor":
@@ -275,6 +279,8 @@ def apply_digest_decision(
         alloc_seq=cache._alloc_seq,
         on_evict=cache._episodes.stage,
     )
+    if visual_change == "cut" and cleaned_visual:
+        cache._topic_changed_since_summary = True
 
     base_cfg = PerceptionConfig(
         salience_threshold=(
@@ -315,6 +321,9 @@ def apply_digest_decision(
                     timestamp=now,
                     consumed=False,
                     seq=cache._alloc_seq(),
+                    source="vlm",
+                    is_highlight=False,
+                    is_topic_pause=(visual_change == "cut"),
                 )
             )
 
@@ -334,8 +343,9 @@ def stage_live_window_to_episodes(cache: Any) -> None:
 
 
 def sweep_expired_live_window(cache: Any, *, now: float) -> int:
-    """Move beats and subtitles older than `policy.live_window_sec` into staging (caller holds lock)."""
-    cutoff = now - cache.policy.live_window_sec
+    """Move beats and subtitles older than the active live window into staging (caller holds lock)."""
+    window_sec = cache.effective_live_window_sec()
+    cutoff = now - window_sec
     aged: list[tuple[float, str, str]] = []
     cache._visual.evict_older_than(cutoff, lambda t, k, s: aged.append((t, k, s)))
     cache._subtitles.evict_older_than(cutoff, lambda t, k, s: aged.append((t, k, s)))
@@ -348,6 +358,41 @@ def sweep_expired_live_window(cache: Any, *, now: float) -> int:
 def build_summary_job_payload(cache: Any, *, now: float, force: bool) -> dict[str, Any] | None:
     """Sweep aged live items and pop a due summary job for the Cloud LLM (caller holds lock)."""
     sweep_expired_live_window(cache, now=now)
+    memory_strategy = cache.active_memory_strategy()
+    if memory_strategy is not None:
+        spec = memory_strategy.policy_spec()
+        if not cache._episodes.staging:
+            return None
+        metrics = MemoryCompactionInput(
+            staged_item_count=len(cache._episodes.staging),
+            staged_char_count=cache._episodes.staged_char_count(),
+            seconds_since_last_summary=cache._episodes.seconds_since_last_summary(now),
+            page_or_topic_changed=bool(getattr(cache, "_topic_changed_since_summary", False)),
+        )
+        decision = memory_strategy.should_compact(metrics)
+        if not force and not decision.should_compact:
+            return None
+        batch = cache._episodes.pop_strategy_batch(
+            now=now,
+            max_items=max(36, spec.max_text_items),
+        )
+        if not batch:
+            return None
+        cache._topic_changed_since_summary = False
+        return {
+            "batch": batch,
+            "previous_overall_summary": cache._episodes.overall_summary,
+            "recent_episodes": list(cache._episodes.episodes)[-spec.max_recalled_episodes :],
+            "policy_snapshot": cache.policy.to_prompt_snapshot(),
+            "minute_max_chars": spec.episode_max_chars,
+            "overall_max_chars": spec.overall_max_chars,
+            "keep_visual_slot_in_summary": spec.keep_visual_slot_in_summary,
+            "memory_strategy": memory_strategy.strategy_id,
+            "compaction_reason": "force" if force else decision.reason,
+            "active_game": cache._active_game,
+            "current_mood": cache._current_mood,
+        }
+
     batch = cache._episodes.pop_due_batch(
         now=now,
         interval_sec=cache.policy.minute_summary_interval_sec,
@@ -356,6 +401,7 @@ def build_summary_job_payload(cache: Any, *, now: float, force: bool) -> dict[st
     )
     if not batch:
         return None
+    cache._topic_changed_since_summary = False
     return {
         "batch": batch,
         "previous_overall_summary": cache._episodes.overall_summary,
@@ -363,6 +409,7 @@ def build_summary_job_payload(cache: Any, *, now: float, force: bool) -> dict[st
         "policy_snapshot": cache.policy.to_prompt_snapshot(),
         "minute_max_chars": cache.policy.minute_summary_max_chars,
         "overall_max_chars": cache.policy.overall_summary_max_chars,
+        "keep_visual_slot_in_summary": True,
         "active_game": cache._active_game,
         "current_mood": cache._current_mood,
     }

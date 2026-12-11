@@ -13,9 +13,10 @@ from ai.llm.template.perception import (
     render_proactive_turn_instruction,
     render_video_call_proactive_turn_instruction,
 )
+from application.perception.reflex_policy import short_reading_focus
 from core.perception.cache import PROACTIVE_EVENT_MAX_AGE_SEC, PROACTIVE_TURN_INSTRUCTION
 from core.perception.gatekeeper import URGENT_SCREEN_SALIENCE, ScreenPlaybackAudio
-from core.perception.models import PerceptionConfig
+from core.perception.models import PerceptionConfig, ReflexDecision
 
 logger = logging.getLogger(__name__)
 _VIDEO_CALL_PROACTIVE_FALLBACK = (
@@ -114,6 +115,19 @@ def maybe_trigger_proactive_turn(
                     "scene": verdict.scene,
                 },
             )
+            return
+        if verdict.action == "bubble_only" and verdict.candidate_summary and cfg.reflex_enabled:
+            bubble_snippet = short_reading_focus(verdict.candidate_summary)
+            char_name, _brief, expressions, sprite_choices, sprite_count = coord._character_prompt_metadata()
+            if bubble_snippet and char_name:
+                coord._maybe_fire_reflex(
+                    ReflexDecision(act=True, bark=f"（{bubble_snippet}…）"),
+                    character_name=char_name,
+                    expressions=expressions,
+                    sprite_count=sprite_count,
+                    config=cfg,
+                    sprite_choices=sprite_choices,
+                )
 
 
 def compute_proactive_turn_threshold(coord: Any) -> float | None:
@@ -135,4 +149,8 @@ def compute_proactive_turn_threshold(coord: Any) -> float | None:
             unanswered_proactive_count=unanswered,
             seconds_since_user_reply=since_user,
         )
+        if verdict.scene == "video_call":
+            return max(pacing.proactive_salience_threshold, verdict.effective_threshold, 0.001)
+        if verdict.effective_threshold > 0.0:
+            return max(verdict.effective_threshold, 0.001)
         return max(pacing.proactive_salience_threshold, 0.001)

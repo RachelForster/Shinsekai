@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 import time
 from typing import Any
 
+from application.perception.strategy_wiring import plan_frame_ingestion
 from core.perception.models import PerceptionFrame, ScreenOcrScope
 
 
@@ -78,6 +79,9 @@ def ingest_perception_payload(
         coord.set_screen_share_active(True)
     if "videoCallActive" in payload and bool(payload.get("videoCallActive")):
         coord.set_video_call_active(True)
+    if "pinnedScene" in payload or "sceneMode" in payload:
+        raw_scene = payload.get("pinnedScene") if "pinnedScene" in payload else payload.get("sceneMode")
+        coord.set_pinned_scene(None if raw_scene is None else str(raw_scene))
 
     source = str(payload.get("source") or "external").strip()[:64] or "external"
     audio = payload.get("screenPlaybackAudio")
@@ -111,6 +115,30 @@ def ingest_perception_payload(
             ),
         )
         with coord._lock:
+            now_mono = time.monotonic()
+            is_user_query = bool(payload.get("forUserQuery")) or coord.is_user_query_refresh_active(now_mono=now_mono)
+            raw_diff = payload.get("frameDiff")
+            if isinstance(raw_diff, (int, float)) and not isinstance(raw_diff, bool):
+                frame_diff = max(0.0, min(1.0, float(raw_diff)))
+            else:
+                prev_for_diff = coord._latest_visual_screen_frame or coord._latest_screen_frame
+                frame_diff = (
+                    0.0
+                    if prev_for_diff is not None and prev_for_diff.image_base64 == image_b64
+                    else 1.0
+                )
+            cfg = coord.current_config()
+            ingestion_plan = plan_frame_ingestion(
+                coord,
+                source=source,
+                frame_diff=frame_diff,
+                has_new_subtitle=False,
+                ocr_enabled=cfg.use_local_ocr,
+                is_user_query=is_user_query,
+                now_mono=now_mono,
+                now_wall=received_at,
+                admission_mode=True,
+            )
             if source == "screen_share":
                 if coord._screen_share_active:
                     if coord._latest_screen_frame is None or captured_at >= coord._latest_screen_frame.captured_at:
@@ -123,7 +151,8 @@ def ingest_perception_payload(
                             coord._last_vision_ocr_key = ""
                             coord.rp_input_cache.clear_screen_text(preserve_highlights=True)
                         coord._latest_screen_frame = frame
-                        coord._ocr_wake_event.set()
+                        if ingestion_plan.run_ocr or cfg.use_local_ocr:
+                            coord._ocr_wake_event.set()
                     if not payload.get("ocrOnly"):
                         if (
                             coord._latest_visual_screen_frame is None
@@ -131,7 +160,9 @@ def ingest_perception_payload(
                         ):
                             coord._latest_visual_screen_frame = frame
                             coord._visual_frame_revision += 1
-                        coord.raw_buffer.ingest_frame(frame)
+                            coord._latest_frame_diff = frame_diff
+                        if ingestion_plan.run_vlm or coord._last_infer_monotonic <= 0.0:
+                            coord.raw_buffer.ingest_frame(frame)
             elif source == "video_call":
                 if coord._video_call_active:
                     if (
@@ -140,7 +171,9 @@ def ingest_perception_payload(
                     ):
                         coord._latest_visual_screen_frame = frame
                         coord._visual_frame_revision += 1
-                    coord.raw_buffer.ingest_frame(frame)
+                        coord._latest_frame_diff = frame_diff
+                    if ingestion_plan.run_vlm or coord._last_infer_monotonic <= 0.0:
+                        coord.raw_buffer.ingest_frame(frame)
             else:
                 coord.raw_buffer.ingest_frame(frame)
 
@@ -177,4 +210,5 @@ def build_coordinator_status_snapshot(coord: Any) -> dict[str, Any]:
         "lastError": last_error,
         "rawBuffer": coord.raw_buffer.stats(),
         "rpCache": coord.rp_input_cache.to_status_dict(cfg),
+        "strategy": coord.strategy_runtime.status_dict(),
     }

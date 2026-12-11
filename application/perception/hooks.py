@@ -37,12 +37,14 @@ class PerceptionAutoHooks:
         gatekeeper: PerceptionGatekeeper,
         is_enabled=lambda: True,
         proactive_threshold: Callable[[], float | None] = lambda: 0.0,
+        ensure_freshness: Callable[[str, str], Any] | None = None,
         locale: LocaleInput = None,
     ) -> None:
         self.rp_input_cache = rp_input_cache
         self.gatekeeper = gatekeeper
         self._is_enabled = is_enabled
         self._proactive_threshold = proactive_threshold
+        self._ensure_freshness = ensure_freshness
         self._locale: LocaleInput = locale
         self._turn_id = ""
         self._turn_context = ""
@@ -60,7 +62,7 @@ class PerceptionAutoHooks:
             label="perception_auto_message_added",
         )
 
-    def prepare_turn(self, turn_id: str, source: str) -> bool:
+    def prepare_turn(self, turn_id: str, source: str, *, user_query: str = "") -> bool:
         """Take one snapshot for the dequeued chat event, shared by every request in the turn."""
         if is_synthetic_internal_source(source) and source != PERCEPTION_SOURCE:
             self._turn_id = turn_id
@@ -70,6 +72,13 @@ class PerceptionAutoHooks:
         self._turn_id = turn_id
         self._turn_context = ""
         active_locale = self._active_locale()
+        focus_recent_only = False
+        if not proactive and callable(self._ensure_freshness) and self._is_enabled():
+            try:
+                plan = self._ensure_freshness(source, user_query)
+                focus_recent_only = bool(getattr(plan, "focus_recent_only", False))
+            except Exception:
+                logger.debug("perception freshness sync failed", exc_info=True)
         if self._is_enabled() or (not proactive and self.rp_input_cache.has_context()):
             threshold = self._proactive_threshold() if proactive else 0.0
             if threshold is not None:
@@ -79,6 +88,8 @@ class PerceptionAutoHooks:
                     salience_threshold=threshold,
                     allow_consumed_context=not proactive,
                     translate=build_perception_translator(active_locale),
+                    user_query=user_query,
+                    focus_recent_only=focus_recent_only,
                 )
         if proactive and self._turn_context:
             self.gatekeeper.notify_proactive_fired()
@@ -147,6 +158,7 @@ def install_perception_hooks(
     gatekeeper: PerceptionGatekeeper | None = None,
     is_enabled=lambda: True,
     proactive_threshold: Callable[[], float | None] = lambda: 0.0,
+    ensure_freshness: Callable[[str, str], Any] | None = None,
     locale: LocaleInput = None,
 ) -> PerceptionAutoHooks:
     """Create and register `PerceptionAutoHooks` on `dispatcher`."""
@@ -155,6 +167,7 @@ def install_perception_hooks(
         gatekeeper=gatekeeper or PerceptionGatekeeper(),
         is_enabled=is_enabled,
         proactive_threshold=proactive_threshold,
+        ensure_freshness=ensure_freshness,
         locale=locale,
     )
     hooks.register(dispatcher)

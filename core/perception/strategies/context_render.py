@@ -43,10 +43,10 @@ def _format_archive_lines(data: ContextRenderInput) -> list[str]:
         return []
     lines: list[str] = []
     if data.overall_summary.strip():
-        lines.append(f"- [Overall] {data.overall_summary.strip()}")
+        lines.append(f"  * [Overall] {data.overall_summary.strip()}")
     for ep in data.episodes:
         if ep.summary.strip():
-            lines.append(f"- [Episode #{ep.index}] {ep.summary.strip()}")
+            lines.append(f"  * [Episode #{ep.index}] {ep.summary.strip()}")
     return lines
 
 
@@ -66,17 +66,17 @@ class NowFirstInvertedPyramidRenderStrategy:
         )
         if fresh_enough:
             if data.current_visual.strip():
-                now_lines.append(f"- [Screen] {data.current_visual.strip()}")
+                now_lines.append(f"  * [Screen] {data.current_visual.strip()}")
             if data.current_text.strip():
-                now_lines.append(f"- [{data.current_text_source}] {data.current_text.strip()}")
+                now_lines.append(f"  * [{data.current_text_source}] {data.current_text.strip()}")
         if data.player_busy:
-            now_lines.append("- [Status] Player is actively busy.")
+            now_lines.append("  * [Status] Player is actively busy.")
         if now_lines:
             sections.append(RenderedContextSection("[NOW]", tuple(now_lines)))
 
         recent_lines: list[str] = [
-            *(f"- [Visual] {item.strip()}" for item in data.recent_visuals if item.strip()),
-            *(f"- [{src}] {txt.strip()}" for src, txt in data.recent_texts if txt.strip()),
+            *(f"  * [Visual] {item.strip()}" for item in data.recent_visuals if item.strip()),
+            *(f"  * [{src}] {txt.strip()}" for src, txt in data.recent_texts if txt.strip()),
         ]
         if recent_lines:
             sections.append(RenderedContextSection("[RECENT]", tuple(recent_lines)))
@@ -103,14 +103,14 @@ class KnowledgeNotesRenderStrategy:
 
         now_lines: list[str] = []
         if data.current_text.strip():
-            now_lines.append(f"- [{data.current_text_source}] {data.current_text.strip()}")
+            now_lines.append(f"  * [{data.current_text_source}] {data.current_text.strip()}")
         if not self.suppress_visual_noise and data.current_visual.strip():
-            now_lines.append(f"- [Slide] {data.current_visual.strip()}")
+            now_lines.append(f"  * [Slide] {data.current_visual.strip()}")
         if now_lines:
             sections.append(RenderedContextSection("[NOW]", tuple(now_lines)))
 
         transcript_lines = [
-            f"- [{src}] {txt.strip()}" for src, txt in data.recent_texts if txt.strip()
+            f"  * [{src}] {txt.strip()}" for src, txt in data.recent_texts if txt.strip()
         ]
         if transcript_lines:
             sections.append(RenderedContextSection("[RECENT TRANSCRIPT]", tuple(transcript_lines)))
@@ -131,15 +131,15 @@ class StoryCompanionRenderStrategy:
         sections: list[RenderedContextSection] = []
         now_lines: list[str] = []
         if data.current_visual.strip():
-            now_lines.append(f"- [Scene] {data.current_visual.strip()}")
+            now_lines.append(f"  * [Scene] {data.current_visual.strip()}")
         if data.current_text.strip():
-            now_lines.append(f"- [{data.current_text_source}] {data.current_text.strip()}")
+            now_lines.append(f"  * [{data.current_text_source}] {data.current_text.strip()}")
         if now_lines:
             sections.append(RenderedContextSection("[NOW]", tuple(now_lines)))
 
         recent_lines: list[str] = [
-            *(f"- [Cut] {item.strip()}" for item in data.recent_visuals if item.strip()),
-            *(f"- [{src}] {txt.strip()}" for src, txt in data.recent_texts if txt.strip()),
+            *(f"  * [Cut] {item.strip()}" for item in data.recent_visuals if item.strip()),
+            *(f"  * [{src}] {txt.strip()}" for src, txt in data.recent_texts if txt.strip()),
         ]
         if recent_lines:
             sections.append(RenderedContextSection("[RECENT]", tuple(recent_lines)))
@@ -160,10 +160,10 @@ class CameraLiveRenderStrategy:
         sections: list[RenderedContextSection] = []
         if data.current_visual.strip():
             sections.append(
-                RenderedContextSection("[NOW]", (f"- [Camera] {data.current_visual.strip()}",))
+                RenderedContextSection("[NOW]", (f"  * [Camera] {data.current_visual.strip()}",))
             )
         recent_visuals = tuple(
-            f"- [Camera] {item.strip()}" for item in data.recent_visuals if item.strip()
+            f"  * [Camera] {item.strip()}" for item in data.recent_visuals if item.strip()
         )
         if recent_visuals:
             sections.append(RenderedContextSection("[RECENT]", recent_visuals))

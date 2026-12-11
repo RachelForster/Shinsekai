@@ -20,7 +20,10 @@ from core.perception.cache.activity import (
     sweep_expired_live_window,
 )
 from core.perception.cache.episodes import EpisodeArchive
-from core.perception.cache.formatter import render_rp_context
+from core.perception.cache.strategy_render import (
+    collect_pending_proactive_candidates,
+    render_cache_locked,
+)
 from core.perception.cache.tracks import SubtitleTrack, VisualTrack
 from core.perception.cache.turn_snapshot import (
     build_cache_status_dict,
@@ -44,6 +47,8 @@ from core.perception.pacing import (
     compute_adaptive_pacing,
 )
 from core.perception.policy import PerceptionMemoryPolicy
+from core.perception.strategies.contracts import ProactiveCandidate, ResolvedStrategyBundle
+from core.perception.strategy_runtime import PerceptionStrategyRuntime
 from sdk.lang import Translator
 
 
@@ -62,10 +67,12 @@ class RPInputCache:
         notable_salience_floor: float | None = None,
         translator: Translator | None = None,
         translator_provider: Callable[[], Translator | None] | None = None,
+        strategy_runtime: PerceptionStrategyRuntime | None = None,
     ) -> None:
         self._lock = threading.RLock()
         self._translator: Translator | None = translator
         self._translator_provider: Callable[[], Translator | None] | None = translator_provider
+        self._strategy_runtime: PerceptionStrategyRuntime | None = strategy_runtime
         self.policy: PerceptionMemoryPolicy = resolve_cache_policy(
             policy=policy,
             max_recent_digests=max_recent_digests,
@@ -99,6 +106,7 @@ class RPInputCache:
         self._last_subtitle_observed_at: float = 0.0
         self._last_highlight_at: float = 0.0
         self._last_cursor_at: float = 0.0
+        self._topic_changed_since_summary: bool = False
         self._notable_events: deque[CachedPerceptionEvent] = deque(maxlen=self._max_notable_events)
         self._latest_salience: float = 0.0
         self._player_busy: bool = False
@@ -108,6 +116,63 @@ class RPInputCache:
         self._updated_at: float = 0.0
         self._last_latency_ms: float = 0.0
         self._digest_count: int = 0
+        if self._strategy_runtime is not None:
+            self._sync_strategy_limits_locked()
+
+    @property
+    def strategy_runtime(self) -> PerceptionStrategyRuntime | None:
+        return self._strategy_runtime
+
+    def attach_strategy_runtime(self, runtime: PerceptionStrategyRuntime | None) -> None:
+        with self._lock:
+            self._strategy_runtime = runtime
+            if runtime is not None:
+                self._sync_strategy_limits_locked()
+
+    def _sync_strategy_limits_locked(self) -> None:
+        if self._strategy_runtime is None:
+            return
+        spec = self._strategy_runtime.active_bundle.memory.policy_spec()
+        self._subtitles.max_items = spec.max_text_items
+        self._subtitles.max_chars = spec.max_text_chars
+        self._visual.max_beats = spec.max_visual_beats
+
+    def sync_active_strategy_limits(self) -> None:
+        with self._lock:
+            self._sync_strategy_limits_locked()
+
+    def resolve_active_strategy_bundle(
+        self, *, now: float | None = None, mono_now: float | None = None,
+        unanswered_proactive_count: int = 0, seconds_since_user_reply: float | None = None,
+    ) -> ResolvedStrategyBundle | None:
+        with self._lock:
+            if self._strategy_runtime is None:
+                return None
+            signals = self._activity_signals_locked(
+                now=time.time() if now is None else float(now),
+                unanswered_proactive_count=unanswered_proactive_count,
+                seconds_since_user_reply=seconds_since_user_reply,
+            )
+            _res, bundle = self._strategy_runtime.resolve(signals, now=mono_now)
+            self._sync_strategy_limits_locked()
+            return bundle
+
+    def active_memory_strategy(self) -> Any | None:
+        return None if self._strategy_runtime is None else self._strategy_runtime.active_bundle.memory
+
+    def effective_live_window_sec(self) -> float:
+        mem = self.active_memory_strategy()
+        return mem.policy_spec().live_window_sec if mem is not None else self.policy.live_window_sec
+
+    def pending_proactive_candidates(
+        self, *, now: float | None = None, max_age_sec: float = 0.0,
+        include_stopped_fallback: bool = False,
+    ) -> tuple[ProactiveCandidate, ...]:
+        ts = time.time() if now is None else float(now)
+        with self._lock:
+            return collect_pending_proactive_candidates(
+                self, now=ts, max_age_sec=max_age_sec, include_stopped_fallback=include_stopped_fallback,
+            )
 
     def _alloc_seq(self) -> int:
         self._next_seq += 1
@@ -247,13 +312,20 @@ class RPInputCache:
     ) -> dict[str, Any]:
         """Store dual-stage Cloud LLM summaries and apply any returned adaptive guidance."""
         with self._lock:
+            mem = self.active_memory_strategy()
+            spec = mem.policy_spec() if mem is not None else None
+            minute_limit = spec.episode_max_chars if spec is not None else self.policy.minute_summary_max_chars
+            overall_limit = spec.overall_max_chars if spec is not None else self.policy.overall_summary_max_chars
             self._episodes.record_dual_summary(
                 minute_summary=minute_summary, overall_summary=overall_summary,
                 start_ts=start_ts, end_ts=end_ts, mood=mood or self._current_mood,
-                minute_max_chars=self.policy.minute_summary_max_chars,
-                overall_max_chars=self.policy.overall_summary_max_chars, alloc_seq=self._alloc_seq,
+                minute_max_chars=minute_limit,
+                overall_max_chars=overall_limit, alloc_seq=self._alloc_seq,
             )
-            return self.policy.apply_cloud_guidance(guidance)
+            applied = self.policy.apply_cloud_guidance(guidance)
+            if self._strategy_runtime is not None:
+                self.resolve_active_strategy_bundle()
+            return applied
 
     def needs_episode_compaction(self, *, min_items: int | None = None) -> bool:
         with self._lock:
@@ -332,35 +404,37 @@ class RPInputCache:
     def format_for_rp_context(
         self, *, consume: bool = True, max_age_sec: float = 300.0,
         include_recent_events: bool = False, pending_only: bool = False,
-        translate: Translator | None = None,
+        translate: Translator | None = None, user_query: str = "",
+        focus_recent_only: bool = False,
     ) -> str:
         return format_cache_rp_context(
             self, consume=consume, max_age_sec=max_age_sec,
             include_recent_events=include_recent_events, pending_only=pending_only,
-            translate=translate, now=time.time(),
+            translate=translate, now=time.time(), user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
 
     def _render_locked(
         self, *, now: float, max_age_sec: float, include_recent_events: bool,
         pending_only: bool, translate: Translator | None = None,
+        user_query: str = "", focus_recent_only: bool = False,
     ) -> tuple[str, int]:
-        return render_rp_context(
-            now=now, max_age_sec=max_age_sec, include_recent_events=include_recent_events,
-            pending_only=pending_only, consumed_seq=self._consumed_seq, active_game=self._active_game,
-            player_busy=self._player_busy, updated_at=self._updated_at,
-            visual_track=self._visual, subtitle_track=self._subtitles, episode_archive=self._episodes,
-            notable_events=tuple(self._notable_events), policy=self.policy, translate=translate,
-            video_call_active=self._video_call_active,
+        return render_cache_locked(
+            self, now=now, max_age_sec=max_age_sec, include_recent_events=include_recent_events,
+            pending_only=pending_only, translate=translate,
+            user_query=user_query, focus_recent_only=focus_recent_only,
         )
 
     def take_turn_context(
         self, *, turn_id: str = "", proactive: bool = False, salience_threshold: float = 0.0,
         allow_consumed_context: bool = False, translate: Translator | None = None,
+        user_query: str = "", focus_recent_only: bool = False,
     ) -> str:
         with self._lock:
             return take_turn_context_snapshot(
                 self, turn_id=turn_id, proactive=proactive, salience_threshold=salience_threshold,
                 allow_consumed_context=allow_consumed_context, translate=translate, now=time.time(),
+                user_query=user_query, focus_recent_only=focus_recent_only,
             )
 
     def has_recent_pending_observations(self, *, max_age_sec: float | None = None) -> bool:

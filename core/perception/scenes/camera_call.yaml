@@ -11,7 +11,9 @@ match_rules:
   camera_call: true
 strategies:
   mode_resolution:
-    id: manual_pinned
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 0.0
   ingestion:
     id: camera_call
     params:

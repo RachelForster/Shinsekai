@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Protocol, runtime_checkable
 
-from core.perception.gatekeeper import URGENT_SCREEN_SALIENCE
+from core.perception.models import URGENT_SCREEN_SALIENCE
 from core.perception.strategies.contracts import (
     ProactiveCandidate,
     ProactiveContext,
@@ -111,6 +111,9 @@ class StrictFreshnessDropStrategy:
         threshold = max(0.1, min(1.0, context.base_salience_threshold + self.salience_delta))
         urgent = best.salience >= URGENT_SCREEN_SALIENCE
 
+        if context.player_busy and not urgent:
+            return ProactiveDecision("none", "player_busy", effective_threshold=threshold, ttl_sec=self.ttl_sec)
+
         if context.screen_audio == "playing" and not urgent:
             return ProactiveDecision("none", "waiting_for_audio_gap", effective_threshold=threshold, ttl_sec=self.ttl_sec)
         if context.screen_audio == "unavailable" and not self.allow_without_audio and not urgent:
@@ -165,6 +168,9 @@ class LiveBubblePauseSpeakStrategy:
         best = _pick_recency_weighted(fresh, now=context.now, ttl_sec=self.ttl_sec)
         assert best is not None
         speak_threshold = max(0.1, min(1.0, context.base_salience_threshold + self.speak_salience_delta))
+
+        if context.player_busy and best.salience < URGENT_SCREEN_SALIENCE:
+            return ProactiveDecision("none", "player_busy", effective_threshold=speak_threshold, ttl_sec=self.ttl_sec)
 
         if context.screen_audio == "playing" and best.salience < URGENT_SCREEN_SALIENCE:
             if best.salience >= self.bubble_threshold:
@@ -229,6 +235,8 @@ class KnowledgePointPauseStrategy:
         assert best is not None
 
         threshold = max(0.1, min(1.0, context.base_salience_threshold + self.salience_delta))
+        if context.player_busy and best.salience < URGENT_SCREEN_SALIENCE:
+            return ProactiveDecision("none", "player_busy", effective_threshold=threshold, ttl_sec=self.ttl_sec)
         if context.screen_audio == "playing" and not best.is_topic_pause:
             return ProactiveDecision(
                 "bubble_only" if best.salience >= 0.45 else "none",

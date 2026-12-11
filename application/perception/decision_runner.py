@@ -13,6 +13,11 @@ from ai.llm.template.perception import render_focus_guidance_hint
 from ai.perception.decision_client import PerceptionInferenceError
 from ai.perception.parser import InvalidPerceptionDecision
 from application.perception.reflex_policy import comparison_text, observation_bark
+from application.perception.strategy_wiring import (
+    effective_vlm_interval_sec,
+    resolve_coordinator_bundle,
+    resolve_effective_vlm_plan,
+)
 from core.perception.models import PerceptionDigestResult, ReflexDecision
 from core.perception.pacing import AdaptivePacingProfile
 
@@ -45,13 +50,22 @@ def run_decision_loop(
             continue
 
         with coord._lock:
-            remaining = coord._last_infer_monotonic + cfg.interval_sec - monotonic_fn()
+            now_mono_loop = monotonic_fn()
+            is_user_query_refresh = coord.is_user_query_refresh_active(now_mono=now_mono_loop)
+            _mode_res, active_bundle = resolve_coordinator_bundle(
+                coord, now_wall=time_fn(), now_mono=now_mono_loop,
+            )
+            eff_interval = effective_vlm_interval_sec(
+                active_bundle, cfg, is_user_query=is_user_query_refresh,
+            )
+            remaining = coord._last_infer_monotonic + eff_interval - now_mono_loop
             if coord._last_infer_monotonic > 0.0 and remaining > 0.0:
                 wake_timeout = min(1.0, remaining)
                 continue
             epoch = coord._analysis_epoch
             screen_generation = coord._screen_generation
             visual_frame_revision = coord._visual_frame_revision
+            latest_frame_diff = coord._latest_frame_diff
             snapshot = coord.raw_buffer.drain_snapshot()
         if snapshot.is_empty:
             continue
@@ -197,6 +211,28 @@ def run_decision_loop(
                 coord._last_infer_monotonic = now
                 recent_barks = coord._reflex_policy.recent_spoken_barks(char_name, now=now)
                 focus_hint = coord.rp_input_cache.policy.focus_hint
+            slide_threshold = float(getattr(active_bundle.ingestion, "slide_diff_threshold", 0.22) or 0.22)
+            page_changed = (
+                previous_frame is None
+                or latest_frame_diff >= slide_threshold
+                or (screen_text_changed and active_bundle.ingestion.strategy_id != "text_dominant")
+            )
+            vlm_strategy, vlm_plan = resolve_effective_vlm_plan(
+                active_bundle,
+                cfg,
+                has_frame=snapshot.frame is not None,
+                has_telemetry=bool(snapshot.states or snapshot.events),
+                frame_source=frame.source if frame is not None else "telemetry",
+                page_changed=page_changed,
+                is_user_query=is_user_query_refresh,
+            )
+            if not vlm_plan.should_invoke:
+                logger.debug(
+                    "Skipping VLM call per S3 strategy (strategy=%s, reason=%s)",
+                    vlm_strategy.strategy_id,
+                    vlm_plan.reason,
+                )
+                continue
             decide_kwargs: dict[str, Any] = {
                 "previous_digest": previous_digest,
                 "character_name": char_name,
@@ -205,13 +241,19 @@ def run_decision_loop(
                 "scene_anchor": scene_anchor,
                 "recent_subtitles": recent_subtitles,
                 "recent_barks": recent_barks,
-                "sprite_choices": sprite_choices,
+                "sprite_choices": sprite_choices if vlm_plan.include_sprite_choices else {},
                 "previous_frame": previous_frame,
                 "screen_text": screen_text,
                 "previous_screen_text": previous_screen_text,
                 "screen_text_changed": screen_text_changed,
                 "retry_unreadable": not live_visual,
-                "on_early_reflex": None if live_visual else on_early_reflex,
+                "on_early_reflex": (
+                    None
+                    if (live_visual or not vlm_plan.include_reflex_instructions)
+                    else on_early_reflex
+                ),
+                "vlm_strategy": vlm_strategy,
+                "vlm_plan": vlm_plan,
             }
             if focus_hint:
                 decide_kwargs["reaction_guidance"] = render_focus_guidance_hint(
@@ -333,6 +375,9 @@ def run_decision_loop(
                     replace(result, reflex=displayed_reflex or ReflexDecision(), created_at=observed_at),
                     proactive_threshold=decision_pacing.proactive_salience_threshold,
                 )
+                if is_user_query_refresh:
+                    coord._user_query_refresh_until = 0.0
+                resolve_coordinator_bundle(coord, now_wall=observed_at, now_mono=now_mono)
         finally:
             with coord._analysis_progress:
                 coord._processed_revision = max(coord._processed_revision, snapshot.revision)

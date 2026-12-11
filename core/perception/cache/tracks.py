@@ -154,11 +154,32 @@ def dedupe_incremental_visual_clauses(
 class SubtitleTrack:
     """Chronological OCR subtitle / highlight / cursor-text buffer with priority merging."""
 
-    def __init__(self, *, max_items: int) -> None:
+    def __init__(self, *, max_items: int, max_chars: int = 0) -> None:
         self.max_items = max(4, int(max_items))
+        self.max_chars = max(0, int(max_chars))
         self.items: list[SubtitleItem] = []
         self.last_raw_text: str = ""
         self.last_raw_by_source: dict[str, str] = {}
+
+    def total_chars(self) -> int:
+        return sum(len(item.text) for item in self.items)
+
+    def evict_excess_chars(
+        self,
+        max_chars: int,
+        on_evict: Callable[[float, str, str], None],
+    ) -> int:
+        limit = max(0, int(max_chars))
+        if limit <= 0:
+            return 0
+        evicted_count = 0
+        total = self.total_chars()
+        while len(self.items) > 1 and total > limit:
+            evicted = self.items.pop(0)
+            total -= len(evicted.text)
+            on_evict(evicted.timestamp, text_source_label(evicted.source), evicted.text)
+            evicted_count += 1
+        return evicted_count
 
     def subtitle_keys(self, *, recent: int = 12) -> set[str]:
         return {
@@ -266,6 +287,8 @@ class SubtitleTrack:
         while len(self.items) > self.max_items:
             evicted = self.items.pop(0)
             on_evict(evicted.timestamp, text_source_label(evicted.source), evicted.text)
+        if self.max_chars > 0:
+            self.evict_excess_chars(self.max_chars, on_evict)
         return True
 
     def recent_lines(self, *, now: float, limit: int = 4, max_age_sec: float = 45.0) -> list[str]:

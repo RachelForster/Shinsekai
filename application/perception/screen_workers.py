@@ -13,6 +13,7 @@ from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
 from application.perception.reflex_policy import comparison_text, short_reading_focus
+from application.perception.strategy_wiring import plan_frame_ingestion
 from core.perception.models import PerceptionConfig, ReflexDecision
 
 logger = logging.getLogger(__name__)
@@ -55,8 +56,23 @@ def run_ocr_loop(
         if delay > 0:
             wake_timeout = delay
             continue
+        ocr_plan = plan_frame_ingestion(
+            coord,
+            source=frame.source,
+            frame_diff=0.0,
+            has_new_subtitle=False,
+            ocr_enabled=cfg.use_local_ocr,
+            is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
+            now_mono=monotonic_fn(),
+            now_wall=time_fn(),
+            admission_mode=True,
+        )
+        if not ocr_plan.run_ocr:
+            continue
         previous_frame = frame
         last_run = monotonic_fn()
+        with coord._lock:
+            coord._last_ocr_monotonic = last_run
         try:
             text = coord.decision_client.read_screen_text(frame, cfg)
         except Exception as exc:
@@ -89,8 +105,20 @@ def run_ocr_loop(
                     coord._recent_screen_text.append(sample)
                     latest = coord._latest_screen_frame
                     if latest and 0 <= latest.captured_at - frame.captured_at <= max(2.0, cfg.ocr_interval_sec * 2):
-                        coord.raw_buffer.ingest_frame(latest)
-                        coord._wake_event.set()
+                        sub_wake_plan = plan_frame_ingestion(
+                            coord,
+                            source=latest.source,
+                            frame_diff=0.0,
+                            has_new_subtitle=True,
+                            ocr_enabled=cfg.use_local_ocr,
+                            is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
+                            now_mono=monotonic_fn(),
+                            now_wall=time_fn(),
+                            admission_mode=True,
+                        )
+                        if sub_wake_plan.run_vlm:
+                            coord.raw_buffer.ingest_frame(latest)
+                            coord._wake_event.set()
             coord.rp_input_cache.record_screen_text(text, captured_at=frame.captured_at)
 
 

@@ -21,8 +21,8 @@ from application.perception.cursor_reader import (
 )
 from application.perception.decision_runner import run_decision_loop
 from application.perception.expressions import (
-    expression_sprite_candidates,
-    sprite_prompt_choices,
+    allowed_sprite_indices_for,
+    character_prompt_metadata,
 )
 from application.perception.ingestion import (
     build_coordinator_status_snapshot,
@@ -43,10 +43,9 @@ from application.perception.screen_workers import (
     run_ocr_loop,
     step_cursor_once,
 )
-from config.sprites.assets import get_character_assets
-from config.sprites.groups import (
-    filter_sprite_indices_for_group,
-    has_multiple_sprite_groups,
+from application.perception.strategy_wiring import (
+    ensure_coordinator_turn_freshness,
+    resolve_coordinator_bundle,
 )
 from core.perception.cache import RPInputCache
 from core.perception.gatekeeper import PerceptionGatekeeper, ScreenPlaybackAudio
@@ -60,6 +59,8 @@ from core.perception.models import (
 )
 from core.perception.pacing import AdaptivePacingProfile, compute_adaptive_pacing
 from core.perception.raw_buffer import PerceptionRawBuffer
+from core.perception.strategies import FreshnessPlan, ModeResolutionResult, ResolvedStrategyBundle, SceneProfileRegistry
+from core.perception.strategy_runtime import PerceptionStrategyRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,9 @@ class PerceptionCoordinator:
         cursor_probe: CursorProbe | None = None,
         resolve_active_sprite_group: Callable[[Any], str | None] | None = None,
         locale: LocaleInput = None,
+        scene_registry: SceneProfileRegistry | None = None,
+        strategy_runtime: PerceptionStrategyRuntime | None = None,
+        request_fresh_capture: Callable[[str], None] | None = None,
     ) -> None:
         self._get_api_config = get_api_config
         self._resolve_character = resolve_character
@@ -98,14 +102,26 @@ class PerceptionCoordinator:
         self._cloud_complete = cloud_complete
         self._cursor_probe = cursor_probe
         self._cursor_tracker = CursorReadingTracker()
+        self._request_fresh_capture = request_fresh_capture
 
+        self.strategy_runtime = strategy_runtime or PerceptionStrategyRuntime(scene_registry=scene_registry)
         self.raw_buffer = raw_buffer or PerceptionRawBuffer()
-        self.rp_input_cache = rp_input_cache or RPInputCache()
+        if rp_input_cache is None:
+            self.rp_input_cache = RPInputCache(strategy_runtime=self.strategy_runtime)
+        else:
+            self.rp_input_cache = rp_input_cache
+            if (
+                (strategy_runtime is not None or scene_registry is not None)
+                and self.rp_input_cache.strategy_runtime is None
+            ):
+                self.rp_input_cache.attach_strategy_runtime(self.strategy_runtime)
         if locale is not None:
             self.rp_input_cache.set_translator_provider(
                 lambda: build_perception_translator(resolve_dynamic_locale(self._locale))
             )
-        self.gatekeeper = gatekeeper or PerceptionGatekeeper()
+        self.gatekeeper = gatekeeper or PerceptionGatekeeper(strategy_runtime=self.strategy_runtime)
+        if self.gatekeeper.strategy_runtime is None:
+            self.gatekeeper.attach_strategy_runtime(self.strategy_runtime)
         self.decision_client = decision_client or PerceptionDecisionClient()
         self._reflex_policy = ReflexPolicy()
 
@@ -142,6 +158,9 @@ class PerceptionCoordinator:
         self._screen_digest = ""
         self._screen_digest_at = 0.0
         self._last_infer_monotonic = 0.0
+        self._last_ocr_monotonic = 0.0
+        self._latest_frame_diff = 1.0
+        self._user_query_refresh_until = 0.0
         self._attempted_voice_styles: set[tuple[str, str]] = set()
         self._server_verified = False
         self._last_error = ""
@@ -219,6 +238,9 @@ class PerceptionCoordinator:
         self._last_vision_ocr_key = ""
         self._screen_digest = ""
         self._screen_digest_at = 0.0
+        self._last_ocr_monotonic = 0.0
+        self._latest_frame_diff = 1.0
+        self._user_query_refresh_until = 0.0
         self._reflex_policy.reset()
 
     def clear(self) -> dict[str, Any]:
@@ -228,6 +250,7 @@ class PerceptionCoordinator:
             if self._video_call_active:
                 self.rp_input_cache.set_video_call_active(True)
             self.gatekeeper.reset()
+            self.strategy_runtime.reset(clear_pin=False)
             self._analysis_epoch += 1
             self._reset_live_observation_state_locked()
             self._processed_revision = self.raw_buffer.stats()["revision"]
@@ -309,47 +332,10 @@ class PerceptionCoordinator:
             logger.debug("failed to publish perception state", exc_info=True)
 
     def _allowed_sprite_indices_for(self, character: Any | None) -> frozenset[int] | None:
-        if character is None or not has_multiple_sprite_groups(character):
-            return None
-        active_group = (
-            self._resolve_active_sprite_group(character)
-            if callable(self._resolve_active_sprite_group)
-            else None
-        )
-        return frozenset(filter_sprite_indices_for_group(character, active_group))
+        return allowed_sprite_indices_for(character, self._resolve_active_sprite_group)
 
     def _character_prompt_metadata(self) -> tuple[str, str, dict[str, tuple[int, ...]], dict[int, str], int]:
-        character = self._resolve_character()
-        if character is None:
-            return ("", "", {}, {}, 0)
-        name = str(getattr(character, "name", "") or "").strip()
-        brief = str(
-            getattr(character, "character_brief", "")
-            or getattr(character, "character_setting", "")
-            or ""
-        ).strip()
-        try:
-            assets = get_character_assets(character)
-            sprites = assets.sprites
-            emotion_tags = str(assets.emotion_tags or "")
-        except Exception:
-            sprites = getattr(character, "sprites", None) or []
-            emotion_tags = str(getattr(character, "emotion_tags", "") or "")
-        expressions = expression_sprite_candidates(sprites, emotion_tags)
-        choices = sprite_prompt_choices(sprites, emotion_tags, expressions)
-        allowed = self._allowed_sprite_indices_for(character)
-        if allowed is not None:
-            expressions = {
-                expr: filtered
-                for expr, idxs in expressions.items()
-                if (filtered := tuple(i for i in idxs if i in allowed))
-            }
-            choices = {
-                sid: label
-                for sid, label in choices.items()
-                if (sid - 1) in allowed
-            }
-        return name, brief, expressions, choices, len(sprites)
+        return character_prompt_metadata(self._resolve_character(), self._resolve_active_sprite_group)
 
     def _pacing_for_decision(
         self,
@@ -478,3 +464,28 @@ class PerceptionCoordinator:
     def mark_proactive_turn_admitted(self) -> None:
         with self._lock:
             self._playback_stopped_at = 0.0
+
+    def is_user_query_refresh_active(self, *, now_mono: float | None = None) -> bool:
+        now = time.monotonic() if now_mono is None else float(now_mono)
+        with self._lock:
+            return self._user_query_refresh_until > now
+
+    def resolve_strategy_bundle(
+        self, *, now_wall: float | None = None, now_mono: float | None = None,
+    ) -> tuple[ModeResolutionResult, ResolvedStrategyBundle]:
+        return resolve_coordinator_bundle(self, now_wall=now_wall, now_mono=now_mono)
+
+    def set_pinned_scene(self, scene_id: str | None) -> dict[str, Any]:
+        with self._lock:
+            self.strategy_runtime.set_pinned_scene(scene_id)
+            self.rp_input_cache.sync_active_strategy_limits()
+        self._emit_state()
+        return self.status_snapshot()
+
+    def ensure_turn_freshness(
+        self, *, source: str = "user", user_query: str = "",
+    ) -> FreshnessPlan:
+        return ensure_coordinator_turn_freshness(
+            self, source=source, user_query=user_query,
+            time_fn=time.time, monotonic_fn=time.monotonic,
+        )

@@ -94,6 +94,12 @@ _PERCEPTION_BOILERPLATE_PREFIXES: tuple[str, ...] = (
     "- 本次触发焦点：",
     "- 表达节奏：",
     "- [画面背景·",
+    "[NOW]",
+    "[RECENT]",
+    "[RECENT TRANSCRIPT]",
+    "[KNOWLEDGE NOTES]",
+    "[STORY ARCHIVE]",
+    "[ARCHIVE",
 )
 
 

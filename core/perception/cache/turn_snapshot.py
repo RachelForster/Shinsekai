@@ -20,6 +20,8 @@ def take_turn_context_snapshot(
     allow_consumed_context: bool = False,
     translate: Translator | None = None,
     now: float | None = None,
+    user_query: str = "",
+    focus_recent_only: bool = False,
 ) -> str:
     """Render and freeze (by `turn_id`) the perception context block (caller holds lock)."""
     clean_turn_id = str(turn_id or "").strip()
@@ -71,23 +73,31 @@ def take_turn_context_snapshot(
                 pacing,
                 translate=tr_fn,
             )
+            if not delivery_hint and getattr(cache, "_strategy_runtime", None) is not None:
+                hint_key = cache._strategy_runtime.active_bundle.profile.delivery_hint_key
+                if hint_key and tr_fn is not None:
+                    delivery_hint = tr_fn(hint_key)
             if delivery_hint:
                 block = f"{block}\n{delivery_hint}"
     elif allow_consumed_context:
         block, snapshot_seq = cache._render_locked(
             now=current_ts,
-            max_age_sec=cache.policy.live_window_sec,
+            max_age_sec=cache.effective_live_window_sec(),
             include_recent_events=True,
             pending_only=False,
             translate=tr_fn,
+            user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
     else:
         block, snapshot_seq = cache._render_locked(
             now=current_ts,
-            max_age_sec=cache.policy.live_window_sec,
+            max_age_sec=cache.effective_live_window_sec(),
             include_recent_events=False,
             pending_only=True,
             translate=tr_fn,
+            user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
 
     if snapshot_seq > cache._consumed_seq:
@@ -151,6 +161,8 @@ def format_cache_rp_context(
     pending_only: bool = False,
     translate: Translator | None = None,
     now: float | None = None,
+    user_query: str = "",
+    focus_recent_only: bool = False,
 ) -> str:
     """Thread-safely format RP context and advance consumed watermark if requested."""
     current_ts = time.time() if now is None else float(now)
@@ -162,6 +174,8 @@ def format_cache_rp_context(
             include_recent_events=include_recent_events,
             pending_only=pending_only,
             translate=tr_fn,
+            user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
         if consume and block and snapshot_seq > cache._consumed_seq:
             cache.mark_consumed(up_to_seq=snapshot_seq)
@@ -234,4 +248,9 @@ def build_cache_status_dict(
         "digestCount": cache._digest_count,
         "lastLatencyMs": round(cache._last_latency_ms, 1),
         "updatedAt": cache._updated_at or None,
+        **(
+            {"strategyRuntime": cache._strategy_runtime.status_dict()}
+            if getattr(cache, "_strategy_runtime", None) is not None
+            else {}
+        ),
     }

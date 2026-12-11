@@ -108,6 +108,8 @@ class PerceptionConfig:
 
 
 TextObservationSource = Literal["subtitle", "highlight", "cursor"]
+ScreenPlaybackAudio = Literal["unavailable", "playing", "quiet", "stopped"]
+URGENT_SCREEN_SALIENCE = 0.95
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,6 +338,9 @@ class CachedPerceptionEvent:
     timestamp: float = field(default_factory=time.time)
     consumed: bool = False
     seq: int = 0
+    source: str = "vlm"
+    is_highlight: bool = False
+    is_topic_pause: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -344,4 +349,7 @@ class CachedPerceptionEvent:
             "game": self.game,
             "timestamp": self.timestamp,
             "consumed": self.consumed,
+            "source": self.source,
+            "isHighlight": self.is_highlight,
+            "isTopicPause": self.is_topic_pause,
         }
