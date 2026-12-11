@@ -76,8 +76,8 @@ describe("BackgroundSpriteGallery", () => {
       sprites: [],
     });
 
-    expect(screen.getByRole("button", { name: "Upload images / videos" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete all images" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Upload background" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete all" })).toBeDisabled();
   });
 
   it("routes selected image inspection actions by the selected sprite index", async () => {
@@ -86,16 +86,16 @@ describe("BackgroundSpriteGallery", () => {
     const headerActions = container.querySelector(".section__header .page__actions");
     expect(headerActions).not.toBeNull();
     expect(Array.from(headerActions!.querySelectorAll("button")).map((button) => button.textContent?.trim())).toEqual([
-      "Delete all images",
-      "Batch image tags",
-      "Upload images / videos",
+      "Delete all",
+      "Batch tags",
+      "Upload background",
     ]);
 
     const inspectorActions = container.querySelector(".asset-inspector__actions");
     expect(inspectorActions).not.toBeNull();
     expect(
       Array.from(inspectorActions!.querySelectorAll("button")).map((button) => button.textContent?.trim()),
-    ).toEqual(["Remove", "Save image description"]);
+    ).toEqual(["Remove", "Save description"]);
 
     expect(filesRepositoryMock.fileThumbnailBatch).toHaveBeenCalledWith(
       ["D:/bg/scene-a.png", "D:/bg/scene-b.png"],
@@ -118,7 +118,7 @@ describe("BackgroundSpriteGallery", () => {
     fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "rainy night" } });
     expect(props.onUpdateImageTag).toHaveBeenCalledWith(1, "rainy night");
 
-    fireEvent.click(screen.getByRole("button", { name: "Save image description" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save description" }));
     expect(props.onSaveImageTags).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
@@ -126,7 +126,7 @@ describe("BackgroundSpriteGallery", () => {
 
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     try {
-      fireEvent.click(screen.getByRole("button", { name: "Upload images / videos" }));
+      fireEvent.click(screen.getByRole("button", { name: "Upload background" }));
       const input = screen.getByLabelText("Select images or MP4 / WebM videos", { selector: "input" });
       expect(input).toHaveAttribute("type", "file");
       expect(input).toHaveAttribute("multiple");
@@ -135,7 +135,7 @@ describe("BackgroundSpriteGallery", () => {
       clickSpy.mockRestore();
     }
 
-    fireEvent.click(screen.getByRole("button", { name: "Batch image tags" }));
+    fireEvent.click(screen.getByRole("button", { name: "Batch tags" }));
     expect(props.onOpenBulkTags).toHaveBeenCalledTimes(1);
   });
 
