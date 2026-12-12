@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from ai.tts.adapters.cosyvoice import CosyVoiceAdapter
+from ai.tts.adapters.doubao_tts import DoubaoSeedTtsAdapter, DoubaoTtsAdapter
 from ai.tts.adapters.elevenlabs_tts import ElevenLabsTtsAdapter
 from ai.tts.adapters.fish_audio_cloud import FishAudioCloudAdapter
 from ai.tts.adapters.kaggle_gpt_sovits import KaggleGPTSoVitsAdapter, is_kaggle_path
@@ -63,6 +64,8 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "CosyVoiceAdapter",
+    "DoubaoSeedTtsAdapter",
+    "DoubaoTtsAdapter",
     "ElevenLabsTtsAdapter",
     "FishAudioCloudAdapter",
     "FishAudioGgufAdapter",

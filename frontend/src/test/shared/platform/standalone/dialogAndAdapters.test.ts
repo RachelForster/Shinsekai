@@ -85,6 +85,7 @@ describe("dialogOutputParser, adapters & toySdkBridge", () => {
       "none",
       "siliconflow-tts",
       "openai-tts",
+      "doubao-tts",
       "qwen-tts",
       "minimax-tts",
       "fish-audio-cloud",

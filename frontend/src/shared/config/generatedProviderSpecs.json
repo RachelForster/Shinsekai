@@ -430,6 +430,42 @@
       "pathDisabledReasonKey": ""
     },
     {
+      "id": "doubao-tts",
+      "transportKind": "managed_cloud",
+      "workPathMode": "unsupported",
+      "isCloud": true,
+      "isBackendCloud": true,
+      "isManagedCloud": true,
+      "usesSharedServer": false,
+      "requiresWorkPath": false,
+      "supportsWorkPath": false,
+      "labelKey": "domain.ttsProvider.doubao-tts",
+      "inSelectOptions": true,
+      "aliases": [
+        "doubao",
+        "doubao-seed-tts",
+        "doubao-seed-tts-2.0",
+        "doubao-seed-tts-3.0",
+        "seed-tts-2.0",
+        "seed-tts-3.0",
+        "seed-icl-2.0",
+        "volcengine",
+        "volcengine-tts"
+      ],
+      "defaultServerUrl": "",
+      "defaultCloudBaseUrl": "https://openspeech.bytedance.com/api/v3/tts/unidirectional",
+      "defaultModel": "seed-tts-2.0",
+      "llmProvider": "豆包",
+      "llmKeyAliases": [
+        "豆包",
+        "Doubao"
+      ],
+      "inheritsLlmBaseUrl": false,
+      "allowLoopbackWithoutApiKey": false,
+      "serverCopyPrefix": "",
+      "pathDisabledReasonKey": ""
+    },
+    {
       "id": "qwen-tts",
       "transportKind": "managed_cloud",
       "workPathMode": "unsupported",
@@ -796,6 +832,11 @@
   "ttsAliases": {
     "browser-speech": "browser-speech",
     "cosyvoice": "cosyvoice",
+    "doubao": "doubao-tts",
+    "doubao-seed-tts": "doubao-tts",
+    "doubao-seed-tts-2.0": "doubao-tts",
+    "doubao-seed-tts-3.0": "doubao-tts",
+    "doubao-tts": "doubao-tts",
     "elevenlabs": "elevenlabs-tts",
     "elevenlabs-tts": "elevenlabs-tts",
     "fish-audio": "fish-audio-cloud",
@@ -827,8 +868,13 @@
     "qwen3 tts gguf": "qwen3-tts-gguf",
     "qwen3-tts": "qwen3-tts-gguf",
     "qwen3-tts-gguf": "qwen3-tts-gguf",
+    "seed-icl-2.0": "doubao-tts",
+    "seed-tts-2.0": "doubao-tts",
+    "seed-tts-3.0": "doubao-tts",
     "siliconflow": "siliconflow-tts",
-    "siliconflow-tts": "siliconflow-tts"
+    "siliconflow-tts": "siliconflow-tts",
+    "volcengine": "doubao-tts",
+    "volcengine-tts": "doubao-tts"
   },
   "ttsBuiltinServerUrls": [
     "http://127.0.0.1:8080",
