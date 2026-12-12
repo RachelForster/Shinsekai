@@ -1,6 +1,8 @@
 import type { SettingsMessageKey } from "../zh_CN/settings";
+import { llmRoutingJaMessages } from "./llmRouting";
 
 export const settingsJaMessages: Record<SettingsMessageKey, string> = {
+  ...llmRoutingJaMessages,
   "api.memory.checkModel": "確認",
   "api.memory.cachedNotLoaded": "長期記憶は準備完了です",
   "api.memory.enableReady": "自動長期記憶を有効にしました。",

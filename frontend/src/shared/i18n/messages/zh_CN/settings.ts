@@ -1,4 +1,7 @@
+import { llmRoutingZhCNMessages } from "./llmRouting";
+
 export const settingsZhCNMessages = {
+  ...llmRoutingZhCNMessages,
   "api.memory.checkModel": "检查",
   "api.memory.cachedNotLoaded": "长期记忆已就绪",
   "api.memory.enableReady": "自动长期记忆已启用。",

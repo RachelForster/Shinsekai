@@ -1,4 +1,5 @@
 import { useI18n } from "../../../shared/i18n";
+import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
 import { Button, Dialog, SchemaDrivenForm, type PageSectionProps } from "../../../shared/ui";
 import { LlmConnectionSection } from "../LlmConnectionSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
@@ -36,10 +37,13 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
         selectedOption={llm.selectedOption}
       />
       <SchemaDrivenForm
-        collapsedGroupIds={["llm"]}
+        collapsedGroupIds={["llm", "llm-routing"]}
         disabled={ctx.savePending}
         errors={ctx.errors}
-        groups={ctx.apiSchema.filter((g) => g.id === "llm")}
+        groups={ctx.apiSchema.filter(
+          // Per-feature routing is applied by the Python runtime only.
+          (g) => g.id === "llm" || (g.id === "llm-routing" && !isStandaloneRuntimeActive()),
+        )}
         onChange={ctx.updateDraftSynced}
         value={ctx.draft}
       />

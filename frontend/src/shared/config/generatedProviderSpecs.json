@@ -14,7 +14,8 @@
       "dropFrequencyPresenceOnReasoning": true,
       "label": "Deepseek",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "ChatGPT",
@@ -31,7 +32,8 @@
       "dropFrequencyPresenceOnReasoning": true,
       "label": "ChatGPT",
       "labelKey": null,
-      "standaloneLabelKey": "plat.standalone.preset.chatgpt"
+      "standaloneLabelKey": "plat.standalone.preset.chatgpt",
+      "supportsFlexServiceTier": true
     },
     {
       "id": "Gemini",
@@ -48,7 +50,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Gemini",
       "labelKey": null,
-      "standaloneLabelKey": "plat.standalone.preset.gemini"
+      "standaloneLabelKey": "plat.standalone.preset.gemini",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "Claude",
@@ -65,7 +68,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Claude",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "豆包",
@@ -82,7 +86,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.doubao",
-      "standaloneLabelKey": "plat.standalone.preset.doubao"
+      "standaloneLabelKey": "plat.standalone.preset.doubao",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "通义千问",
@@ -98,7 +103,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.qwen",
-      "standaloneLabelKey": "plat.standalone.preset.qwen"
+      "standaloneLabelKey": "plat.standalone.preset.qwen",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "硅基流动",
@@ -114,7 +120,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.siliconflow",
-      "standaloneLabelKey": "plat.standalone.preset.siliconflow"
+      "standaloneLabelKey": "plat.standalone.preset.siliconflow",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "智谱",
@@ -130,7 +137,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.zhipu",
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "ModelScope",
@@ -146,7 +154,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.modelscope",
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "Moonshot",
@@ -162,7 +171,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Moonshot",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "OpenRouter",
@@ -178,7 +188,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "OpenRouter",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "Groq",
@@ -194,7 +205,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.groq",
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "Ollama",
@@ -207,7 +219,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Ollama",
       "labelKey": null,
-      "standaloneLabelKey": "plat.standalone.preset.ollama"
+      "standaloneLabelKey": "plat.standalone.preset.ollama",
+      "supportsFlexServiceTier": false
     }
   ],
   "vision": [

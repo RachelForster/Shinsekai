@@ -29,6 +29,8 @@ from sdk.messages import LLMDialogMessage, UserInputMessage
 from ..context import get_app_runtime
 from .base import ThreadDagNode
 
+from application.chat.runtime.feature_llm_adapters import turn_llm_adapter
+
 logger = get_logger(__name__)
 
 
@@ -92,6 +94,7 @@ class LLMWorker(ThreadDagNode):
         while self.running:
             got_item = False
             turn_scope = None
+            adapter_scope = None
             turn = None
             try:
                 message: UserInputMessage = self.user_input_queue.get()
@@ -179,6 +182,10 @@ class LLMWorker(ThreadDagNode):
                         self.ui_update_manager.chat_history.append(formatted_user_message)
 
                 dialog_identities = DialogIdentities(history_turn_id)
+                # Host-initiated turns may use their own model (llm_route_proactive_*);
+                # the scope stays open until the stream below is fully consumed.
+                adapter_scope = turn_llm_adapter(self.llm_manager, message_source)
+                adapter_scope.__enter__()
                 is_streaming = get_app_runtime().config.config.api_config.is_streaming
                 with tracker.track("LLM chat total"):
                     chat_kwargs = {
@@ -406,6 +413,8 @@ class LLMWorker(ThreadDagNode):
                 except Exception:
                     pass
             finally:
+                if adapter_scope is not None:
+                    adapter_scope.__exit__(None, None, None)
                 if turn is not None:
                     get_app_runtime().chat_turn_service.mark_generation_complete(turn)
                 if turn_scope is not None:
