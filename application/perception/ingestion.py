@@ -88,7 +88,31 @@ def ingest_perception_payload(
     if source == "screen_share" and audio in ("unavailable", "playing", "quiet", "stopped"):
         coord._ingest_screen_audio(audio, payload.get("capturedAtMs"))
     game = str(payload.get("game") or "").strip()[:64]
-    _ingest_structured_events(coord, payload, source=source, game=game)
+    has_telemetry = bool(
+        (isinstance(payload.get("state"), Mapping) and payload.get("state"))
+        or payload.get("event")
+        or payload.get("events")
+    )
+    if has_telemetry:
+        with coord._lock:
+            in_video_call = coord._video_call_active or source == "video_call"
+            share_active = coord._screen_share_active
+        if not in_video_call:
+            if game and not share_active and not coord.strategy_runtime.pinned_scene:
+                coord.rp_input_cache.set_active_game_hint(game)
+            telemetry_plan = plan_frame_ingestion(
+                coord,
+                source=source,
+                frame_diff=0.0,
+                has_new_subtitle=False,
+                ocr_enabled=False,
+                is_user_query=bool(payload.get("forUserQuery")),
+                now_mono=time.monotonic(),
+                now_wall=time_fn(),
+                admission_mode=True,
+            )
+            if telemetry_plan.accept_game_events:
+                _ingest_structured_events(coord, payload, source=source, game=game)
 
     image_b64 = str(payload.get("imageBase64") or "").strip()
     if image_b64:
@@ -151,6 +175,7 @@ def ingest_perception_payload(
                             coord._last_vision_ocr_key = ""
                             coord.rp_input_cache.clear_screen_text(preserve_highlights=True)
                         coord._latest_screen_frame = frame
+                        coord._latest_screen_frame_diff = frame_diff
                         if ingestion_plan.run_ocr or cfg.use_local_ocr:
                             coord._ocr_wake_event.set()
                     if not payload.get("ocrOnly"):

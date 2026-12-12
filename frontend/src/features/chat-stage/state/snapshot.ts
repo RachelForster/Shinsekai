@@ -168,9 +168,18 @@ export function hydrateFromSnapshot(state: ChatStageState, snapshot: ChatSnapsho
     ? { transportMode: state.transportMode, transportState: state.transportState }
     : transportFromSnapshot(snapshot);
   const audioCommands = recoveryAudioCommands(state, snapshot, nextEventSeq);
+  const sameSession = Boolean(!snapshot.sessionId || !state.sessionId || snapshot.sessionId === state.sessionId);
+  const incomingCaptureSeq = snapshot.perceptionCaptureRequestSeq;
+  const perceptionCaptureRequestSeq =
+    typeof incomingCaptureSeq === "number" && incomingCaptureSeq > 0
+      ? Math.max(sameSession ? (state.perceptionCaptureRequestSeq ?? 0) : 0, incomingCaptureSeq)
+      : sameSession
+        ? state.perceptionCaptureRequestSeq
+        : undefined;
   return withResolvedLayers({
     ...emptyChatState,
     ...snapshot,
+    perceptionCaptureRequestSeq,
     dialogHtml: snapshot.dialogHtml ?? undefined,
     dialogMessageKey: snapshot.dialogMessageKey || undefined,
     dialogMessageParams: snapshot.dialogMessageKey ? snapshot.dialogMessageParams : undefined,

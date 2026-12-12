@@ -114,10 +114,8 @@ def effective_vlm_interval_sec(
     """Compute effective VLM cadence combining user config with S2 throttling strategies."""
     if is_user_query:
         return 0.0
-    if bundle.ingestion.strategy_id == "text_dominant":
-        strat_min = float(getattr(bundle.ingestion, "min_vlm_interval_sec", 0.0) or 0.0)
-        return max(cfg.interval_sec, strat_min)
-    return cfg.interval_sec
+    strat_min = float(getattr(bundle.ingestion, "min_vlm_interval_sec", 0.0) or 0.0)
+    return max(cfg.interval_sec, strat_min)
 
 
 def resolve_effective_vlm_plan(
@@ -145,8 +143,26 @@ def resolve_effective_vlm_plan(
         is_gguf=gguf,
     )
     plan = strategy.plan_request(ctx)
-    # Never drop structured game-plugin telemetry snapshots because `has_frame=False`.
-    if has_telemetry and not has_frame and not plan.should_invoke:
+    accept_telemetry = bool(
+        bundle.ingestion.plan_ingestion(
+            IngestionContext(
+                source=frame_source,
+                frame_diff=0.0,
+                seconds_since_last_vlm=0.0,
+                seconds_since_last_ocr=0.0,
+                has_new_subtitle=False,
+                ocr_enabled=False,
+                is_user_query=is_user_query,
+            )
+        ).accept_game_events
+    )
+    if (
+        has_telemetry
+        and not has_frame
+        and not plan.should_invoke
+        and accept_telemetry
+        and strategy.strategy_id != "on_demand_snapshot"
+    ):
         plan = replace(plan, should_invoke=True, reason="telemetry_snapshot")
     # Only attach strict `json_schema` response_format on GGUF backends; HF/remote endpoints
     # keep their standard prompt-guided streaming JSON path unless explicitly using GGUF.

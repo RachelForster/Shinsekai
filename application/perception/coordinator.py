@@ -161,6 +161,7 @@ class PerceptionCoordinator:
         self._last_infer_monotonic = 0.0
         self._last_ocr_monotonic = 0.0
         self._latest_frame_diff = 1.0
+        self._latest_screen_frame_diff = 1.0
         self._user_query_refresh_until = 0.0
         self._attempted_voice_styles: set[tuple[str, str]] = set()
         self._server_verified = False
@@ -241,6 +242,7 @@ class PerceptionCoordinator:
         self._screen_digest_at = 0.0
         self._last_ocr_monotonic = 0.0
         self._latest_frame_diff = 1.0
+        self._latest_screen_frame_diff = 1.0
         self._user_query_refresh_until = 0.0
         self._reflex_policy.reset()
 

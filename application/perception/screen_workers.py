@@ -14,7 +14,7 @@ from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
 from application.perception.reflex_policy import comparison_text, short_reading_focus
 from application.perception.strategy_wiring import plan_frame_ingestion
-from core.perception.models import PerceptionConfig, ReflexDecision
+from core.perception.models import PerceptionConfig, ReflexDecision, ScreenOcrScope
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +45,7 @@ def run_ocr_loop(
             if scope != previous_scope:
                 previous_scope, previous_frame, last_run, warned = scope, None, 0.0, False
             frame = coord._latest_screen_frame
+            frame_diff = float(getattr(coord, "_latest_screen_frame_diff", 0.0))
             if (
                 not coord._screen_share_active
                 or frame is None
@@ -59,7 +60,7 @@ def run_ocr_loop(
         ocr_plan = plan_frame_ingestion(
             coord,
             source=frame.source,
-            frame_diff=0.0,
+            frame_diff=frame_diff,
             has_new_subtitle=False,
             ocr_enabled=cfg.use_local_ocr,
             is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
@@ -69,12 +70,18 @@ def run_ocr_loop(
         )
         if not ocr_plan.run_ocr:
             continue
+        effective_frame = frame
+        planned_mode = ocr_plan.ocr_scope_mode
+        current_scope = frame.ocr_scope
+        if not (current_scope is not None and current_scope.mode in ("region", "full")):
+            if current_scope is None or current_scope.mode != planned_mode:
+                effective_frame = replace(frame, ocr_scope=ScreenOcrScope(mode=planned_mode))
         previous_frame = frame
         last_run = monotonic_fn()
         with coord._lock:
             coord._last_ocr_monotonic = last_run
         try:
-            text = coord.decision_client.read_screen_text(frame, cfg)
+            text = coord.decision_client.read_screen_text(effective_frame, cfg)
         except Exception as exc:
             if not warned:
                 logger.warning("screen OCR failed: %s", exc)

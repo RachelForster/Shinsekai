@@ -1,0 +1,243 @@
+"""Regression tests for PR #600 review fixes: S2/S3 admission, OCR scope, cadence, clock, and polling capture."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+import time
+
+from application.chat.stage_events.dispatch import fold_event_into_snapshot
+from application.chat.stage_events.snapshot import make_empty_chat_snapshot
+from application.perception.coordinator import PerceptionCoordinator
+from application.perception.strategy_wiring import (
+    effective_vlm_interval_sec,
+    resolve_coordinator_bundle,
+    resolve_effective_vlm_plan,
+)
+from core.perception.models import PerceptionConfig, PerceptionDigestResult
+
+
+def test_effective_vlm_interval_enforces_strategy_floor_across_all_scenes() -> None:
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True,
+            perception_interval_sec=0.4,
+            perception_reflex_enabled=True,
+        ),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _prompt: False,
+    )
+    cfg = PerceptionConfig(interval_sec=0.4)
+
+    expected_floors = {
+        "casual_media": 2.0,
+        "story_media": 2.0,
+        "gaming": 1.2,
+        "camera_call": 1.5,
+        "knowledge_video": 6.0,
+        "reading_work": 6.0,
+    }
+    for scene_id, floor in expected_floors.items():
+        coord.set_pinned_scene(scene_id)
+        _res, bundle = resolve_coordinator_bundle(coord)
+        assert effective_vlm_interval_sec(bundle, cfg, is_user_query=False) == floor
+        assert effective_vlm_interval_sec(bundle, cfg, is_user_query=True) == 0.0
+
+
+def test_s2_planned_ocr_scope_reaches_read_screen_text() -> None:
+    observed_scopes: list[str] = []
+
+    class _OcrClient:
+        def read_screen_text(self, frame, _cfg) -> str:
+            observed_scopes.append(frame.ocr_scope.mode if frame.ocr_scope else "none")
+            return "欧拉-拉格朗日方程"
+
+        def decide(self, _snapshot, _cfg, **_kwargs):
+            return PerceptionDigestResult(digest="课件页", visual_change="cut", salience=0.2)
+
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True,
+            perception_interval_sec=0.4,
+            perception_ocr_enabled=True,
+            perception_ocr_interval_sec=0.05,
+        ),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _prompt: False,
+        decision_client=_OcrClient(),  # type: ignore[arg-type]
+    )
+    coord.set_pinned_scene("knowledge_video")
+    coord.start()
+    try:
+        # Slide transition (frameDiff=0.35 >= 0.22) upgrades default "bottom" payload scope to "full"
+        coord.ingest(
+            {
+                "source": "screen_share",
+                "screenShareActive": True,
+                "imageBase64": "SLIDE1",
+                "frameDiff": 0.35,
+                "ocrScope": {"mode": "bottom"},
+            }
+        )
+        deadline = time.time() + 2.0
+        while not observed_scopes and time.time() < deadline:
+            time.sleep(0.02)
+        assert observed_scopes[0] == "full"
+
+        # Reading work without large slide change selects "cursor" when user scope is "bottom"
+        coord.set_pinned_scene("reading_work")
+        coord.ingest(
+            {
+                "source": "screen_share",
+                "screenShareActive": True,
+                "imageBase64": "READ1",
+                "frameDiff": 0.05,
+                "ocrScope": {"mode": "bottom"},
+            }
+        )
+        deadline = time.time() + 2.0
+        while len(observed_scopes) < 2 and time.time() < deadline:
+            time.sleep(0.02)
+        assert observed_scopes[-1] == "cursor"
+
+        # Explicit user region scope is never overwritten by strategy defaults
+        coord.ingest(
+            {
+                "source": "screen_share",
+                "screenShareActive": True,
+                "imageBase64": "REG1",
+                "frameDiff": 0.5,
+                "ocrScope": {"mode": "region", "region": {"x": 0.1, "y": 0.6, "width": 0.8, "height": 0.2}},
+            }
+        )
+        deadline = time.time() + 2.0
+        while len(observed_scopes) < 3 and time.time() < deadline:
+            time.sleep(0.02)
+        assert observed_scopes[-1] == "region"
+    finally:
+        coord.stop(timeout=2.0)
+
+
+def test_telemetry_respects_s2_s3_admission_and_camera_isolation() -> None:
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(perception_enabled=True, perception_interval_sec=0.4),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _prompt: False,
+    )
+    cfg = PerceptionConfig(interval_sec=0.4)
+
+    # Knowledge video rejects structured game telemetry at both ingestion and S3 fallback.
+    coord.set_pinned_scene("knowledge_video")
+    coord.ingest({"source": "plugin:rpg", "game": "demo_rpg", "event": "level_up"})
+    assert coord.raw_buffer.has_dirty() is False
+    _res, kv_bundle = resolve_coordinator_bundle(coord)
+    _, kv_plan = resolve_effective_vlm_plan(
+        kv_bundle,
+        cfg,
+        has_frame=False,
+        has_telemetry=True,
+        frame_source="plugin:rpg",
+        page_changed=False,
+        is_user_query=False,
+    )
+    assert kv_plan.should_invoke is False
+
+    # Video call isolates camera from frame-less telemetry too.
+    coord.set_pinned_scene(None)
+    coord.set_video_call_active(True)
+    coord.ingest({"source": "plugin:rpg", "game": "demo_rpg", "state": {"hp": 100}})
+    assert coord.raw_buffer.has_dirty() is False
+
+    # Standalone game telemetry (without video call / screen share) routes to gaming and is admitted.
+    coord.set_video_call_active(False)
+    coord.ingest({"source": "plugin:rpg", "game": "demo_rpg", "event": "boss_defeated"})
+    assert coord.raw_buffer.has_dirty() is True
+
+
+def test_skipped_ambient_s3_frame_does_not_advance_inference_clock() -> None:
+    vlm_calls: list[str] = []
+
+    class _OnDemandClient:
+        def decide(self, snapshot, _cfg, **_kwargs):
+            vlm_calls.append(snapshot.frame.image_base64)
+            return PerceptionDigestResult(digest="板书更新", visual_change="cut", salience=0.2)
+
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True,
+            perception_interval_sec=0.4,
+            perception_ocr_enabled=False,
+        ),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _prompt: False,
+        decision_client=_OnDemandClient(),  # type: ignore[arg-type]
+    )
+    coord.set_pinned_scene("reading_work")  # reading_work uses `on_demand_snapshot` (S3)
+    coord.start()
+    try:
+        base_ts = time.time()
+        # 1) First frame invokes on_demand_snapshot (previous_frame is None), then rewind clock for test speed.
+        coord.ingest(
+            {
+                "source": "screen_share",
+                "screenShareActive": True,
+                "imageBase64": "P1",
+                "frameDiff": 0.30,
+                "capturedAtMs": (base_ts - 2.0) * 1000,
+            }
+        )
+        coord.wait_for_buffered_context()
+        assert vlm_calls == ["P1"]
+        coord._last_infer_monotonic -= 10.0
+
+        # 2) Ambient micro-change directly ingested to raw_buffer should be skipped by S3 without consuming clock.
+        clock_before = coord._last_infer_monotonic
+        from core.perception.models import PerceptionFrame
+
+        with coord._lock:
+            coord._latest_frame_diff = 0.05
+        coord.raw_buffer.ingest_frame(
+            PerceptionFrame(
+                image_base64="P2_AMBIENT",
+                source="screen_share",
+                captured_at=base_ts - 1.0,
+            )
+        )
+        coord.wait_for_buffered_context()
+        assert vlm_calls == ["P1"]
+        assert coord._last_infer_monotonic == clock_before
+
+        # 3) Real page change arriving right after the skipped frame must invoke immediately without throttling.
+        coord.ingest(
+            {
+                "source": "screen_share",
+                "screenShareActive": True,
+                "imageBase64": "P3_SLIDE",
+                "frameDiff": 0.40,
+                "capturedAtMs": base_ts * 1000,
+            }
+        )
+        coord.wait_for_buffered_context()
+        assert vlm_calls == ["P1", "P3_SLIDE"]
+    finally:
+        coord.stop(timeout=2.0)
+
+
+def test_polling_snapshot_folds_perception_capture_request_seq() -> None:
+    snap = make_empty_chat_snapshot()
+    assert snap["perceptionCaptureRequestSeq"] is None
+
+    snap = fold_event_into_snapshot(snap, {"type": "perception.capture_request", "seq": 11, "reason": "user_query"})
+    assert snap["perceptionCaptureRequestSeq"] == 11
+
+    # Subsequent unrelated events or lower seq must not erase or regress the pending capture seq.
+    snap = fold_event_into_snapshot(snap, {"type": "status.change", "seq": 12, "status": "idle"})
+    snap = fold_event_into_snapshot(snap, {"type": "perception.capture_request", "seq": 9, "reason": "stale"})
+    assert snap["perceptionCaptureRequestSeq"] == 11

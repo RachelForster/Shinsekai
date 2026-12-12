@@ -148,6 +148,7 @@ def run_decision_loop(
             recent_subtitles: list[str] = []
             voice_style = ""
             with coord._lock:
+                video_call_active = coord._video_call_active
                 if live_visual and not visual_frame_fresh():
                     snapshot = replace(snapshot, frame=None)
                     live_screen = False
@@ -156,6 +157,8 @@ def run_decision_loop(
                     frame = None
                     if snapshot.is_empty:
                         continue
+                if video_call_active and (frame is None or frame.source != "video_call"):
+                    continue
                 if live_visual:
                     ocr_scope_revision = coord._ocr_scope_revision
                     if (
@@ -185,7 +188,6 @@ def run_decision_loop(
                         and 0 < frame.captured_at - earlier.captured_at <= max(8.0, cfg.interval_sec * 2)
                     ):
                         previous_frame = earlier
-                    coord._previous_vision_frame = frame
                     if live_screen and frame is not None:
                         hl_at, hl_text = coord._latest_highlight
                         ocr_at, sub_text = coord._latest_ocr
@@ -208,7 +210,6 @@ def run_decision_loop(
                 else:
                     previous_digest = coord.rp_input_cache.current_digest
                 now = monotonic_fn()
-                coord._last_infer_monotonic = now
                 recent_barks = coord._reflex_policy.recent_spoken_barks(char_name, now=now)
                 focus_hint = coord.rp_input_cache.policy.focus_hint
             slide_threshold = float(getattr(active_bundle.ingestion, "slide_diff_threshold", 0.22) or 0.22)
@@ -233,6 +234,10 @@ def run_decision_loop(
                     vlm_plan.reason,
                 )
                 continue
+            with coord._lock:
+                coord._last_infer_monotonic = monotonic_fn()
+                if live_visual and frame is not None:
+                    coord._previous_vision_frame = frame
             decide_kwargs: dict[str, Any] = {
                 "previous_digest": previous_digest,
                 "character_name": char_name,

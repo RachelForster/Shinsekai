@@ -130,7 +130,7 @@ export function useScreenShareCapture({
     }
   }, []);
 
-  const captureOnce = useCallback(async (force = false, ocrOnly = false) => {
+  const captureOnce = useCallback(async (force = false, ocrOnly = false, forUserQuery = false) => {
     if (!activeRef.current || pendingRequestRef.current) {
       return;
     }
@@ -143,6 +143,7 @@ export function useScreenShareCapture({
     const lastFrame = lastFrameRef.current;
     const { diffThreshold: rawDiffThreshold, frameMaxSide: maxSide, ocrEnabled: captureForOcr } = configRef.current;
     let currentLuma: Uint8Array | null = null;
+    let frameDiff: number | undefined;
     if (ocrOnly) {
       if (!captureForOcr) {
         return;
@@ -166,6 +167,7 @@ export function useScreenShareCapture({
       blackFrameRef.current = null;
       const threshold = Math.max(0, Math.min(0.5, Number(rawDiffThreshold) || 0));
       const change = lastFrame ? maxRegionLumaDiff(lastFrame.luma, currentLuma) : 1;
+      frameDiff = Number.isFinite(change) ? Math.max(0, Math.min(1, change)) : undefined;
       if (change >= Math.max(0.015, threshold)) lastMotionAtRef.current = now;
       if (!force && lastFrame && now - lastFrame.sentAt < MAX_UNCHANGED_FRAME_INTERVAL_MS && change < threshold) {
         return;
@@ -178,6 +180,8 @@ export function useScreenShareCapture({
 
     const upload = ingestPerception({
       capturedAtMs,
+      ...(forUserQuery ? { forUserQuery: true } : {}),
+      ...(frameDiff !== undefined ? { frameDiff } : {}),
       height: encoded.height,
       imageBase64: encoded.imageBase64,
       mimeType: "image/jpeg",
@@ -405,7 +409,7 @@ export function useScreenShareCapture({
   useEffect(() => {
     if (sharing && captureRequestSeq != null && captureRequestSeq !== observedRequestSeqRef.current) {
       observedRequestSeqRef.current = captureRequestSeq;
-      void captureOnce(true);
+      void captureOnce(true, false, true);
     } else {
       observedRequestSeqRef.current = captureRequestSeq;
     }

@@ -282,6 +282,7 @@ export interface ChatSnapshot {
   numericInfo?: string;
   notificationText?: string;
   options: ChatOption[];
+  perceptionCaptureRequestSeq?: number | null;
   pluginBehaviorEvents?: PluginBehaviorEvent[];
   pluginPagePresentations?: PluginPagePresentation[];
   runtimeDependencyError?: RuntimeDependencyError;

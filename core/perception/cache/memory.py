@@ -185,6 +185,11 @@ class RPInputCache:
         with self._lock:
             self._video_call_active = bool(active)
 
+    def set_active_game_hint(self, game: str) -> None:
+        if clean := str(game or "").strip():
+            with self._lock:
+                self._active_game = self._active_game or clean
+
     @property
     def video_call_active(self) -> bool:
         with self._lock:
