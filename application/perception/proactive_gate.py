@@ -116,6 +116,24 @@ def maybe_trigger_proactive_turn(
                 },
             )
             return
+        if (
+            not verdict.allow
+            and coord._video_call_active
+            and verdict.reason not in {"empty_cache", "stale_or_empty", "perception_disabled", "proactive_disabled"}
+        ):
+            logger.info(
+                "Video-call proactive skipped (reason=%s, action=%s, scene=%s, salience=%.2f, threshold=%.2f)",
+                verdict.reason,
+                verdict.action,
+                verdict.scene,
+                verdict.salience,
+                verdict.effective_threshold,
+                extra={
+                    "event": "perception.proactive.skipped",
+                    "reason": verdict.reason,
+                    "scene": verdict.scene,
+                },
+            )
         if verdict.action == "bubble_only" and verdict.candidate_summary and cfg.reflex_enabled:
             bubble_snippet = short_reading_focus(verdict.candidate_summary)
             char_name, _brief, expressions, sprite_choices, sprite_count = coord._character_prompt_metadata()

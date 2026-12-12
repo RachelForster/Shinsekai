@@ -442,3 +442,46 @@ def test_knowledge_video_cloud_text_micro_reflex_triggers_on_accumulated_subtitl
         coord, cfg, time_fn=lambda: wall[0] + 1.0, monotonic_fn=lambda: clock[0], run_sync=True
     ) is False
     assert len(cloud_calls) == 1
+
+
+def test_camera_call_low_importance_observation_triggers_proactive_checkin() -> None:
+    from application.perception.proactive_gate import (
+        compute_proactive_turn_threshold,
+        maybe_trigger_proactive_turn,
+    )
+
+    enqueued: list[str] = []
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True,
+            perception_proactive_enabled=True,
+            perception_salience_threshold=0.85,
+            perception_proactive_cooldown_sec=25.0,
+        ),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda prompt: (enqueued.append(prompt), True)[1],
+    )
+    coord.set_video_call_active(True)
+    cfg = coord.current_config()
+    coord.rp_input_cache.record_decision(
+        PerceptionDigestResult(
+            digest="对方穿着粉色外套，安静地看着屏幕",
+            salience=0.45,
+            scene="camera_call",
+            visual_change="detail",
+        ),
+        proactive_threshold=0.71,
+    )
+    maybe_trigger_proactive_turn(coord, cfg)
+
+    assert len(enqueued) == 1
+    threshold = compute_proactive_turn_threshold(coord)
+    assert threshold == 0.35
+    ctx = coord.rp_input_cache.take_turn_context(
+        turn_id="cam-checkin-1",
+        proactive=True,
+        salience_threshold=threshold,
+    )
+    assert "粉色外套" in ctx

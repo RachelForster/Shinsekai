@@ -299,16 +299,25 @@ def run_decision_loop(
             continue
 
         else:
-            logger.debug(
-                "Perception decision (source=%s, latency_ms=%.0f, sprite_id=%s, bark=%r)",
+            if live_video_call:
+                result = replace(result, scene="camera_call", player_busy=False, game="")
+            log_fn = logger.info if (live_video_call or bool(result.digest)) else logger.debug
+            log_fn(
+                "Perception decision (source=%s, scene=%s, salience=%.2f, change=%s, latency_ms=%.0f, sprite_id=%s, bark=%r, digest=%r)",
                 frame.source if frame else "game_event",
+                result.scene or "auto",
+                result.salience,
+                result.visual_change or "",
                 result.latency_ms,
                 result.reflex.sprite_id,
                 result.reflex.bark,
-                extra={"event": "perception.reflex.decision"},
+                result.digest[:48],
+                extra={
+                    "event": "perception.reflex.decision",
+                    "scene": result.scene or "auto",
+                    "salience": round(result.salience, 3),
+                },
             )
-            if live_video_call:
-                result = replace(result, scene="camera_call", player_busy=False, game="")
             with coord._lock:
                 if epoch != coord._analysis_epoch or coord._stop_event.is_set() or (
                     live_visual and (

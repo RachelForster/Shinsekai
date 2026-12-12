@@ -297,6 +297,8 @@ def apply_digest_decision(
         floor = min(floor, pacing.proactive_salience_threshold)
     if now_busy:
         floor = min(floor, max(0.65, base_cfg.salience_threshold - 0.18))
+    if cache._video_call_active and raw_digest:
+        floor = min(floor, 0.35)
     if salience >= floor:
         event_summary = cleaned_visual
         if not event_summary:

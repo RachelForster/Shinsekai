@@ -398,6 +398,70 @@ class CompositeProactiveStrategy:
         return bubble_verdict if bubble_verdict is not None else last_none
 
 
+class CameraPresenceCheckinStrategy:
+    """Gentle check-in for quiet live video calls even on low-salience observations."""
+
+    strategy_id = "camera_presence_checkin"
+
+    def __init__(
+        self,
+        *,
+        ttl_sec: float = 18.0,
+        min_salience: float = 0.35,
+        min_silence_sec: float = 6.0,
+        cooldown_mult: float = 1.0,
+    ) -> None:
+        self.ttl_sec = max(1.0, float(ttl_sec))
+        self.min_salience = max(0.05, min(1.0, float(min_salience)))
+        self.min_silence_sec = max(0.0, float(min_silence_sec))
+        self.cooldown_mult = max(0.2, float(cooldown_mult))
+
+    def is_still_fresh(self, candidate: ProactiveCandidate, now: float) -> bool:
+        age = now - candidate.created_at
+        return 0.0 <= age <= self.ttl_sec
+
+    def evaluate(self, context: ProactiveContext) -> ProactiveDecision:
+        if context.chat_busy:
+            return ProactiveDecision("none", "chat_busy", ttl_sec=self.ttl_sec)
+        fresh = _fresh_candidates(context.candidates, now=context.now, ttl_sec=self.ttl_sec)
+        if not fresh:
+            return ProactiveDecision(
+                "none", "stale_or_empty", effective_threshold=self.min_salience, ttl_sec=self.ttl_sec
+            )
+        best = _pick_recency_weighted(fresh, now=context.now, ttl_sec=self.ttl_sec)
+        assert best is not None
+        if best.salience < self.min_salience:
+            return ProactiveDecision(
+                "none",
+                "below_salience_threshold",
+                effective_threshold=self.min_salience,
+                ttl_sec=self.ttl_sec,
+            )
+        if (
+            context.seconds_since_last_turn is not None
+            and context.seconds_since_last_turn < self.min_silence_sec
+        ):
+            return ProactiveDecision(
+                "none",
+                "camera_checkin_silence_wait",
+                effective_threshold=self.min_salience,
+                ttl_sec=self.ttl_sec,
+            )
+        if block := _cooldown_or_grace_blocked(
+            context, cooldown_sec=context.base_cooldown_sec * self.cooldown_mult
+        ):
+            return ProactiveDecision(
+                "none", block, effective_threshold=self.min_salience, ttl_sec=self.ttl_sec
+            )
+        return ProactiveDecision(
+            "speak",
+            "camera_presence_checkin",
+            candidate=best,
+            effective_threshold=self.min_salience,
+            ttl_sec=self.ttl_sec,
+        )
+
+
 def register_builtin_proactive_strategies(registry: StrategyRegistry) -> None:
     """Register all built-in S6 ProactiveStrategy factories."""
     registry.register("proactive", StrictFreshnessDropStrategy.strategy_id, StrictFreshnessDropStrategy)
@@ -405,9 +469,11 @@ def register_builtin_proactive_strategies(registry: StrategyRegistry) -> None:
     registry.register("proactive", KnowledgePointPauseStrategy.strategy_id, KnowledgePointPauseStrategy)
     registry.register("proactive", HighlightImmediateStrategy.strategy_id, HighlightImmediateStrategy)
     registry.register("proactive", CombatBreatherStrategy.strategy_id, CombatBreatherStrategy)
+    registry.register("proactive", CameraPresenceCheckinStrategy.strategy_id, CameraPresenceCheckinStrategy)
 
 
 __all__ = [
+    "CameraPresenceCheckinStrategy",
     "CombatBreatherStrategy",
     "CompositeProactiveStrategy",
     "HighlightImmediateStrategy",
