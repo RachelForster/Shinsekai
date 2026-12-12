@@ -37,6 +37,7 @@ export interface LlmProviderSpec {
   label?: string;
   labelKey?: MessageKey;
   standaloneLabelKey?: MessageKey;
+  supportsFlexServiceTier: boolean;
 }
 
 export interface VisionProviderSpec {
@@ -150,6 +151,7 @@ export const LLM_PROVIDER_SPECS: readonly LlmProviderSpec[] = rawProviderSpecs.l
   placeholderModel: item.placeholderModel,
   requiresApiKey: item.requiresApiKey,
   standaloneLabelKey: toOptionalMessageKey(item.standaloneLabelKey),
+  supportsFlexServiceTier: item.supportsFlexServiceTier,
 }));
 
 export const VISION_PROVIDER_SPECS: readonly VisionProviderSpec[] = rawProviderSpecs.vision.map((item) => ({

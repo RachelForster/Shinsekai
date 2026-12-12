@@ -194,6 +194,12 @@ def _resolve_llm_factory_kwargs(source: Any) -> dict[str, Any] | None:
     get_llm_cfg = getattr(source, "get_llm_api_config", None)
     if not callable(get_llm_cfg):
         return None
+    from config.providers.llm_features import resolve_feature_llm_factory_kwargs
+
+    routed = resolve_feature_llm_factory_kwargs(source, "perception")
+    if routed is not None:
+        routed["thinking_enabled"] = False
+        return routed
     provider, model, base_url, api_key = get_llm_cfg()
     if not provider or not model or (not api_key and provider != "Ollama"):
         return None
@@ -227,6 +233,7 @@ def create_cloud_text_completer(
             kwargs.get("model"),
             kwargs.get("base_url"),
             kwargs.get("api_key"),
+            kwargs.get("service_tier"),
         )
         with lock:
             if cached_adapter is None or cached_sig != sig:

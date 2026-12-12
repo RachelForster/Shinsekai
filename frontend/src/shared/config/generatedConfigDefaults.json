@@ -1,5 +1,14 @@
 {
   "apiConfig": {
+    "llm_flex_mode": false,
+    "llm_route_memory_provider": "",
+    "llm_route_memory_model": "",
+    "llm_route_compact_provider": "",
+    "llm_route_compact_model": "",
+    "llm_route_proactive_provider": "",
+    "llm_route_proactive_model": "",
+    "llm_route_perception_provider": "",
+    "llm_route_perception_model": "",
     "gpt_sovits_api_path": "",
     "gpt_sovits_url": "http://127.0.0.1:9880",
     "tts_provider": "gpt-sovits",

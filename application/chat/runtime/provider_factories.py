@@ -392,6 +392,9 @@ def build_llm_manager(
             else {}
         ),
     )
+    from application.chat.runtime.feature_llm_adapters import bind_feature_llm_adapters
+
+    bind_feature_llm_adapters(config, llm_manager, factory=llm_factory)
     return llm_adapter, llm_manager
 
 

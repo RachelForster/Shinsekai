@@ -21,6 +21,8 @@ class LlmProviderSpec:
     drop_repetition_penalty: bool = True
     drop_frequency_presence_on_reasoning: bool = False
     standalone_label_key: str | None = None
+    supports_flex_service_tier: bool = False
+    """Accepts ``service_tier="flex"`` (cheaper, slower processing) on chat requests."""
 
     @property
     def effective_placeholder_model(self) -> str:
@@ -43,6 +45,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         placeholder_model="gpt-4o-mini",
         drop_frequency_presence_on_reasoning=True,
         standalone_label_key="plat.standalone.preset.chatgpt",
+        supports_flex_service_tier=True,
     ),
     LlmProviderSpec(
         id="Gemini",

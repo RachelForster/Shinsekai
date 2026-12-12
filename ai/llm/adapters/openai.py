@@ -62,6 +62,7 @@ class OpenAIAdapter(LLMAdapter):
         *,
         supports_streaming_tools: bool | None = None,
         unsupported_chat_params: Collection[str] | None = None,
+        service_tier: str | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -83,6 +84,9 @@ class OpenAIAdapter(LLMAdapter):
         self._unsupported_chat_params_override = (
             None if unsupported_chat_params is None else frozenset(unsupported_chat_params)
         )
+        # Optional processing tier (e.g. "flex"); requests fall back to the
+        # default tier when the provider or model rejects it.
+        self.service_tier = str(service_tier or "").strip() or None
 
     @property
     def supports_streaming_tools(self) -> bool:
@@ -151,7 +155,7 @@ class OpenAIAdapter(LLMAdapter):
             if not use_tools:
                 create_kwargs["response_format"] = response_format
 
-            response = self.client.chat.completions.create(**create_kwargs)
+            response = self._create_with_tier_fallback(create_kwargs)
             if stream:
                 self._current_stream = response
             else:
@@ -163,3 +167,18 @@ class OpenAIAdapter(LLMAdapter):
                 "OpenAI chat error [%s]: %s", type(exc).__name__, exc
             )
             return None
+
+    def _create_with_tier_fallback(self, create_kwargs: dict[str, Any]) -> Any:
+        tier = getattr(self, "service_tier", None)
+        if not tier:
+            return self.client.chat.completions.create(**create_kwargs)
+        try:
+            return self.client.chat.completions.create(**create_kwargs, service_tier=tier)
+        except Exception as exc:
+            logger.warning(
+                "LLM request with service_tier=%s failed (%s); retrying with the default tier",
+                tier,
+                type(exc).__name__,
+                extra={"event": "llm.service_tier.fallback", "service_tier": tier},
+            )
+            return self.client.chat.completions.create(**create_kwargs)

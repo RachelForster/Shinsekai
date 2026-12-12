@@ -1,6 +1,8 @@
 import type { SettingsMessageKey } from "../zh_CN/settings";
+import { llmRoutingEnMessages } from "./llmRouting";
 
 export const settingsEnMessages: Record<SettingsMessageKey, string> = {
+  ...llmRoutingEnMessages,
   "api.memory.checkModel": "Check",
   "api.memory.cachedNotLoaded": "Long-term memory is ready",
   "api.memory.checking": "Checking",
