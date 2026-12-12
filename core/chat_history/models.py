@@ -29,12 +29,13 @@ from sdk.adapters.session import (
 )
 
 from sdk.lang import normalize_lang
+from sdk.messages import PLUGIN_PROMPT_SOURCE
 
 COMPACT_SUMMARY_SOURCE = "compact_summary"
 PERCEPTION_SOURCE = "perception"
 CHUNK_FEED_SOURCE = "chunk_feed"
 SYNTHETIC_INTERNAL_SOURCES: frozenset[str] = frozenset(
-    {PERCEPTION_SOURCE, CHUNK_FEED_SOURCE}
+    {PERCEPTION_SOURCE, CHUNK_FEED_SOURCE, PLUGIN_PROMPT_SOURCE}
 )
 COMPACT_UP_TO_SEQ_KEY = "_compact_up_to_seq"
 SUMMARY_MARKERS: tuple[str, ...] = (

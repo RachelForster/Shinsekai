@@ -606,6 +606,7 @@ Note that `LLMDialogMessage` exposes canonical fields `name` / `text` / `asset_i
 ### `register_user_input_trigger` & `register_user_input_processor`
 
 - `register_user_input_trigger(trigger)`: `trigger(emit_user_text)` receives `emit_user_text: Callable[[str], None]` to inject text from external sources (hotkeys, live danmaku, serial ports, etc.).
+  - Text emitted this way is shown to the user as their own message. To send a **hidden instruction** to the LLM instead (proactive/heartbeat prompts, supervision nudges), call `emit_user_text(text, source=PLUGIN_PROMPT_SOURCE)` with `from sdk.messages import PLUGIN_PROMPT_SOURCE`. Hidden prompts are never echoed to the dialog box, the visible history, or memory ingestion, are never merged into a pending user batch, and never interrupt a reply in progress. Prompts prefixed with the legacy `[心跳·` header are classified as hidden automatically for compatibility.
 - `register_user_input_processor(processor)`: `(raw: str) -> str | None` transforms user text or returns `None` to drop the message (raising also drops and logs).
 
 ---
