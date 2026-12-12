@@ -134,12 +134,16 @@ def compute_proactive_turn_threshold(coord: Any) -> float | None:
     """Recheck settings when a queued proactive event reaches the chat worker."""
     with coord._lock:
         cfg = replace(coord.current_config(), enabled=coord.is_effectively_enabled())
+        screen_audio = coord._screen_audio_for_proactive()
         verdict = coord.gatekeeper.evaluate(
-            coord.rp_input_cache, cfg, screen_audio=coord._screen_audio_for_proactive(),
+            coord.rp_input_cache, cfg, screen_audio=screen_audio,
         )
         if not verdict.allow:
             return None
-        if verdict.reason == "playback_stopped" and verdict.scene != "video_call":
+        if (
+            verdict.reason == "playback_stopped"
+            or (screen_audio == "stopped" and verdict.allow)
+        ) and verdict.scene != "video_call":
             return 0.0
         if coord.rp_input_cache.player_busy:
             return max(cfg.salience_threshold, URGENT_SCREEN_SALIENCE)

@@ -269,6 +269,12 @@ class PerceptionDecisionClient:
             and not repeated_frame
             and (vlm_plan is None or vlm_plan.include_reflex_instructions)
         )
+        use_slim_prompt = bool(
+            vlm_strategy is not None
+            and vlm_strategy.strategy_id in {"slim_2b_gguf", "on_demand_snapshot"}
+            and vlm_plan is not None
+            and vlm_plan.response_format is not None
+        )
         messages = build_perception_messages(
             snapshot,
             previous_digest=previous_digest,
@@ -286,6 +292,7 @@ class PerceptionDecisionClient:
             previous_screen_text=previous_screen_text,
             screen_text_changed=screen_text_changed,
             limited_ocr=limited_ocr,
+            slim_schema=use_slim_prompt,
         )
         url = _chat_completions_url(config.base_url)
         body: dict[str, Any] = {

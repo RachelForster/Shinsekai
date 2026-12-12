@@ -14,6 +14,7 @@ from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
 from application.perception.reflex_policy import comparison_text, short_reading_focus
 from application.perception.strategy_wiring import plan_frame_ingestion
+from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
 from core.perception.models import PerceptionConfig, ReflexDecision, ScreenOcrScope
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,13 @@ def run_ocr_loop(
                             coord.raw_buffer.ingest_frame(latest)
                             coord._wake_event.set()
             coord.rp_input_cache.record_screen_text(text, captured_at=frame.captured_at)
+        if key:
+            maybe_schedule_text_micro_reflex(
+                coord,
+                cfg,
+                time_fn=time_fn,
+                monotonic_fn=monotonic_fn,
+            )
 
 
 def step_cursor_once(

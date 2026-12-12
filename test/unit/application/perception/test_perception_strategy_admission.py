@@ -241,3 +241,204 @@ def test_polling_snapshot_folds_perception_capture_request_seq() -> None:
     snap = fold_event_into_snapshot(snap, {"type": "status.change", "seq": 12, "status": "idle"})
     snap = fold_event_into_snapshot(snap, {"type": "perception.capture_request", "seq": 9, "reason": "stale"})
     assert snap["perceptionCaptureRequestSeq"] == 11
+
+
+def test_gguf_slim_prompt_matches_5_field_schema_without_reflex_instructions() -> None:
+    import json
+    from ai.perception.decision_client import _TEST_IMAGE_BASE64, PerceptionDecisionClient
+    from ai.perception.prompts import build_perception_messages
+    from config.providers.perception import GGUF_MODEL_ID
+    from core.perception.models import PerceptionFrame, RawPerceptionSnapshot
+    from core.perception.strategies.vlm_perception import Slim2bGgufVlmStrategy
+
+    vc_msgs = build_perception_messages(
+        RawPerceptionSnapshot(
+            states={},
+            events=(),
+            frame=PerceptionFrame(image_base64="CAM1", source="video_call"),
+            revision=1,
+        ),
+        previous_digest="",
+        reflex_enabled=False,
+        slim_schema=True,
+    )
+    sys_vc = vc_msgs[0]["content"]
+    assert "importance" in sys_vc
+    assert '"digest":"","change"' in sys_vc
+    assert '"reflex"' not in sys_vc
+    assert "camera_call" in sys_vc
+
+    captured: list[dict[str, object]] = []
+
+    class _SlimResp:
+        headers = {"Content-Type": "text/event-stream"}
+
+        def __enter__(self) -> "_SlimResp":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def __iter__(self):
+            payload = {
+                "choices": [
+                    {
+                        "delta": {
+                            "content": json.dumps(
+                                {
+                                    "digest": "对方对着镜头笑着挥手打招呼",
+                                    "change": "detail",
+                                    "scene": "camera_call",
+                                    "mood": "joyful",
+                                    "importance": "notable",
+                                },
+                                ensure_ascii=False,
+                            )
+                        }
+                    }
+                ]
+            }
+            yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+            yield b"data: [DONE]\n\n"
+
+    def fake_open(req, timeout=10.0):
+        captured.append(json.loads(req.data.decode("utf-8")))
+        return _SlimResp()
+
+    coord_tmp = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(perception_enabled=True, perception_use_gguf=True),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _p: False,
+    )
+    coord_tmp.set_video_call_active(True)
+    _res, vc_bundle = resolve_coordinator_bundle(coord_tmp)
+    cfg = PerceptionConfig(model=GGUF_MODEL_ID, ocr_enabled=False, reflex_enabled=False)
+    vlm_strat, vlm_plan = resolve_effective_vlm_plan(
+        vc_bundle,
+        cfg,
+        has_frame=True,
+        has_telemetry=False,
+        frame_source="video_call",
+        page_changed=False,
+        is_user_query=False,
+    )
+    client = PerceptionDecisionClient()
+    client._open = fake_open  # type: ignore[method-assign]
+    result = client.decide(
+        RawPerceptionSnapshot(
+            states={},
+            events=(),
+            frame=PerceptionFrame(image_base64=_TEST_IMAGE_BASE64, source="video_call"),
+            revision=2,
+        ),
+        cfg,
+        previous_digest="",
+        vlm_strategy=vlm_strat,
+        vlm_plan=vlm_plan,
+    )
+    assert result.salience == 0.78
+    assert result.digest == "对方对着镜头笑着挥手打招呼"
+    sent_sys = captured[0]["messages"][0]["content"]  # type: ignore[index]
+    assert '"reflex"' not in sent_sys
+    assert '"digest":"","change"' in sent_sys
+    assert captured[0]["response_format"]["json_schema"]["name"] == "perception_decision_slim"  # type: ignore[index]
+
+
+def test_stopped_audio_pause_in_knowledge_video_passes_proactive_threshold_and_renders() -> None:
+    from application.perception.proactive_gate import compute_proactive_turn_threshold
+
+    enqueued: list[str] = []
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True,
+            perception_proactive_enabled=True,
+            perception_salience_threshold=0.85,
+            perception_proactive_cooldown_sec=25.0,
+        ),
+        resolve_character=lambda: None,
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda prompt: (enqueued.append(prompt), True)[1],
+    )
+    coord.set_pinned_scene("knowledge_video")
+    coord.set_screen_share_active(True)
+    coord.rp_input_cache.record_screen_text("我们今天来看看费米悖论为什么和大过滤器有关。", captured_at=time.time())
+    coord.ingest({"source": "screen_share", "screenShareActive": True, "screenPlaybackAudio": "stopped"})
+
+    assert enqueued
+    threshold = compute_proactive_turn_threshold(coord)
+    assert threshold == 0.0
+    ctx = coord.rp_input_cache.take_turn_context(
+        turn_id="pause-1",
+        proactive=True,
+        salience_threshold=threshold,
+    )
+    assert "费米悖论" in ctx
+
+
+def test_knowledge_video_cloud_text_micro_reflex_triggers_on_accumulated_subtitles_and_respects_cooldown() -> None:
+    from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
+
+    cloud_calls: list[list[dict[str, str]]] = []
+    fired_reflexes: list[tuple[str, int | None, str]] = []
+    enqueued_turns: list[str] = []
+
+    def fake_cloud(messages: list[dict[str, str]]) -> str:
+        cloud_calls.append(messages)
+        return '{"sprite_id": 2, "bark": "大过滤器听起来挺让人不安的…"}'
+
+    clock = [1000.0]
+    wall = [2000.0]
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True,
+            perception_reflex_enabled=True,
+            perception_reflex_cooldown_sec=15.0,
+            perception_proactive_enabled=True,
+        ),
+        resolve_character=lambda: SimpleNamespace(
+            name="狛枝凪斗",
+            character_brief="温和却敏锐的超高校级幸运",
+            sprites=[{"path": "0.png"}, {"path": "1.png"}],
+            emotion_tags="立绘 1：平静\n立绘 2：思考\n",
+        ),
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda name, sprite, bark: fired_reflexes.append((name, sprite, bark)),
+        enqueue_proactive_turn=lambda prompt: (enqueued_turns.append(prompt), True)[1],
+        cloud_complete=fake_cloud,
+    )
+    coord.set_pinned_scene("knowledge_video")
+    coord.set_screen_share_active(True)
+    cfg = coord.current_config()
+
+    # Single channel watermark (< 2 lines) must NOT wake cloud model.
+    coord.rp_input_cache.record_screen_text("漫士沉思录", captured_at=wall[0])
+    assert maybe_schedule_text_micro_reflex(
+        coord, cfg, time_fn=lambda: wall[0], monotonic_fn=lambda: clock[0], run_sync=True
+    ) is False
+    assert cloud_calls == []
+
+    # Three accumulated OCR subtitle lines should trigger text-only silent reflex + sprite shift.
+    coord.rp_input_cache.record_screen_text("人们把射电望远镜对准了同一片天空，", captured_at=wall[0] + 1.0)
+    coord.rp_input_cache.record_screen_text("但如果大过滤器的理论是真的，", captured_at=wall[0] + 2.0)
+    coord.rp_input_cache.record_screen_text("那宇宙里没有外星人反而更危险。", captured_at=wall[0] + 3.0)
+    wall[0] += 3.0
+    assert maybe_schedule_text_micro_reflex(
+        coord, cfg, time_fn=lambda: wall[0], monotonic_fn=lambda: clock[0], run_sync=True
+    ) is True
+    assert len(cloud_calls) == 1
+    assert all(isinstance(m["content"], str) for m in cloud_calls[0])
+    assert fired_reflexes == [("狛枝凪斗", 1, "大过滤器听起来挺让人不安的…")]
+    assert enqueued_turns == []
+
+    # Immediate subsequent subtitles within 30s cooldown must be gated.
+    clock[0] += 10.0
+    wall[0] += 10.0
+    coord.rp_input_cache.record_screen_text("这一段接着讨论戴森球和能源消耗，", captured_at=wall[0])
+    coord.rp_input_cache.record_screen_text("目前尚未观测到成熟的二级文明。", captured_at=wall[0] + 1.0)
+    assert maybe_schedule_text_micro_reflex(
+        coord, cfg, time_fn=lambda: wall[0] + 1.0, monotonic_fn=lambda: clock[0], run_sync=True
+    ) is False
+    assert len(cloud_calls) == 1

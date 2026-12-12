@@ -47,6 +47,7 @@ from application.perception.strategy_wiring import (
     resolve_coordinator_bundle,
     wire_cache_i18n,
 )
+from application.perception.text_reflex_worker import TextReflexState
 from core.perception.cache import RPInputCache
 from core.perception.gatekeeper import PerceptionGatekeeper, ScreenPlaybackAudio
 from core.perception.models import (
@@ -163,6 +164,7 @@ class PerceptionCoordinator:
         self._latest_frame_diff = 1.0
         self._latest_screen_frame_diff = 1.0
         self._user_query_refresh_until = 0.0
+        self._text_reflex_state = TextReflexState()
         self._attempted_voice_styles: set[tuple[str, str]] = set()
         self._server_verified = False
         self._last_error = ""
@@ -244,6 +246,7 @@ class PerceptionCoordinator:
         self._latest_frame_diff = 1.0
         self._latest_screen_frame_diff = 1.0
         self._user_query_refresh_until = 0.0
+        self._text_reflex_state.reset()
         self._reflex_policy.reset()
 
     def clear(self) -> dict[str, Any]:
