@@ -254,6 +254,7 @@ class SceneProfileRegistry:
         self._profiles: dict[str, SceneProfileSpec] = {}
         self._bundles: dict[str, ResolvedStrategyBundle] = {}
         self._aliases: dict[str, str] = {}
+        self._default_mode_strategy: ModeResolutionStrategy = HybridCloudGuidedStrategy()
 
     def _build_bundle(self, profile: SceneProfileSpec) -> ResolvedStrategyBundle:
         try:
@@ -318,25 +319,44 @@ class SceneProfileRegistry:
         clean_id = str(profile.scene_id or "").strip()
         if not clean_id:
             raise SceneProfileLoadError("Scene profile requires a non-empty 'scene_id'")
-        if clean_id in self._profiles and not overwrite:
-            raise SceneProfileLoadError(f"Duplicate scene_id {clean_id!r}")
+        norm_id = clean_id.casefold()
+
+        existing_target = self._aliases.get(norm_id)
+        canonical_key: str | None = None
+        if existing_target is not None:
+            if existing_target == clean_id:
+                if not overwrite:
+                    raise SceneProfileLoadError(f"Duplicate scene_id {clean_id!r}")
+                canonical_key = clean_id
+            elif overwrite and existing_target.casefold() == norm_id:
+                canonical_key = existing_target
+            else:
+                raise SceneProfileLoadError(
+                    f"Scene id {clean_id!r} conflicts with existing scene or alias {existing_target!r}"
+                )
+
+        allowed_targets = {clean_id} | ({canonical_key} if canonical_key is not None else set())
+        alias_keys = [norm_id]
+        for alias in profile.aliases:
+            norm = alias.strip().casefold()
+            if not norm or norm in alias_keys:
+                continue
+            alias_target = self._aliases.get(norm)
+            if alias_target is not None and alias_target not in allowed_targets:
+                if not overwrite or alias_target.casefold() == norm:
+                    raise SceneProfileLoadError(
+                        f"Alias {alias!r} in {clean_id!r} conflicts with {alias_target!r}"
+                    )
+            alias_keys.append(norm)
 
         bundle = self._build_bundle(profile)
 
-        if overwrite and clean_id in self._profiles:
-            stale = [k for k, target in self._aliases.items() if target == clean_id]
+        if overwrite and canonical_key is not None:
+            self._profiles.pop(canonical_key, None)
+            self._bundles.pop(canonical_key, None)
+            stale = [k for k, target in self._aliases.items() if target in allowed_targets]
             for key in stale:
                 self._aliases.pop(key, None)
-
-        alias_keys = [clean_id.casefold()]
-        for alias in profile.aliases:
-            norm = alias.strip().casefold()
-            if norm and norm not in alias_keys:
-                if norm in self._aliases and self._aliases[norm] != clean_id and not overwrite:
-                    raise SceneProfileLoadError(
-                        f"Alias {alias!r} in {clean_id!r} conflicts with {self._aliases[norm]!r}"
-                    )
-                alias_keys.append(norm)
 
         self._profiles[clean_id] = profile
         self._bundles[clean_id] = bundle
@@ -417,18 +437,22 @@ class SceneProfileRegistry:
         profiles = self.list_profiles()
         if not profiles:
             raise SceneProfileLoadError("No scene profiles loaded in SceneProfileRegistry")
-        active_mode_strategy = mode_strategy
-        if active_mode_strategy is None:
-            seed_id = (
-                self.normalize_scene_id(context.pinned_scene)
-                or self.normalize_scene_id(context.current_scene)
-                or self.normalize_scene_id(context.default_scene)
+        if mode_strategy is not None:
+            result = mode_strategy.resolve(context, profiles)
+            return result, self.resolve_bundle(result.scene_id)
+
+        pinned_id = self.normalize_scene_id(context.pinned_scene)
+        if pinned_id:
+            current_norm = self.normalize_scene_id(context.current_scene)
+            result = ModeResolutionResult(
+                scene_id=pinned_id,
+                source="manual",
+                reason="pinned_scene",
+                switched=bool(pinned_id != current_norm),
             )
-            if seed_id:
-                active_mode_strategy = self._bundles[seed_id].mode_resolution
-            else:
-                active_mode_strategy = HybridCloudGuidedStrategy()
-        result = active_mode_strategy.resolve(context, profiles)
+            return result, self.resolve_bundle(pinned_id)
+
+        result = self._default_mode_strategy.resolve(context, profiles)
         return result, self.resolve_bundle(result.scene_id)
 
 

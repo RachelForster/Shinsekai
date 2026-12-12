@@ -11,7 +11,7 @@ decision_persona_screen_viewer: "あなたはユーザーと一緒に画面を�
 decision_persona_video_call: "あなたはユーザーと1対1のリアルタイムビデオ通話中のキャラクターです。話しぶり：{voice}。相手のカメラ映像の表情や仕草のみを反応・会話の根拠とします。"
 decision_persona_game_agent: "あなたはロールプレイ用リアルタイム知覚判断モデルです。現在の担当キャラクター：{character_desc}。"
 decision_mood_and_scene_rule: |-
-  まず画面と字幕全体の雰囲気mood（calm/serious/sad/tense/joyful/hyped/unclear、判断困難ならunclear）、シーン種別scene（story_media=物語重視の映像・アニメ・シリアス演出；casual_media=気軽な動画・配信・バラエティ；video_call=進行中のビデオ通話や会議で参加者枠や通話UIが明確なもの、実写人物や動画プレーヤーのみは除外；combat=激しい戦闘；exploration=探索・準備；reading_work=文書・コード・Web閲覧；idle=静止メニュー・デスクトップ）、映像変化visual_change（none=同一カットで実質変化なし；detail=同一シーン内の動作・表情・UI変化でdigestは背景を繰り返さず25字以内の差分のみ；cut=カット切替や新シーンでdigestは40字以内の人物・動作・環境）を判定してください。
+  まず画面と字幕全体の雰囲気mood（calm/serious/sad/tense/joyful/hyped/unclear、判断困難ならunclear）、シーン種別scene（story_media=物語重視の映像・アニメ・シリアス演出；casual_media=気軽な動画・配信・バラエティ；knowledge_video=解説動画・講義・チュートリアル・ポッドキャスト；video_call=進行中のビデオ通話や会議で参加者枠や通話UIが明確なもの、実写人物や動画プレーヤーのみは除外；combat=激しい戦闘；exploration=探索・準備；reading_work=文書・コード・Web閲覧；idle=静止メニュー・デスクトップ）、映像変化visual_change（none=同一カットで実質変化なし；detail=同一シーン内の動作・表情・UI変化でdigestは背景を繰り返さず25字以内の差分のみ；cut=カット切替や新シーンでdigestは40字以内の人物・動作・環境）を判定してください。
 decision_watching_screen_intro: "あなたはユーザーと共有画面（動画・アニメ・配信・ゲームなど）を一緒に見ています。スクリーンショットに見える内容のみを記述し、音声やセリフ、ユーザー操作を推測しないでください。視聴のみの場合はplayer_busyをfalseにします。"
 decision_video_call_intro: "あなたはリアルタイムのビデオ通話でユーザーのカメラ映像を向かい合って見ています。見えている相手の表情・仕草・姿勢・手に持っている物や周囲の様子だけを簡潔に記述し、音声や映っていない行動は推測しないでください。player_busyは常にfalse、sceneはcamera_callにします。"
 decision_watching_screen_salience: |-
@@ -64,7 +64,7 @@ cloud_summary_schema_overall: '  "overall_summary": "{overall_max_chars}字以�
 cloud_summary_schema_bottom: |-2
     "mood": "calm|serious|sad|tense|joyful|hyped|unclear",
     "guidance": {
-      "scene_type": "auto|story_media|casual_media|combat|exploration|reading_work|idle",
+      "scene_type": "auto|story_media|casual_media|knowledge_video|combat|exploration|reading_work|idle",
       "scene_pace": "auto|dialogue_heavy|action_heavy|quiet",
       "visual_beats_subtitle_heavy": 2,
       "visual_beats_visual_heavy": 5,
@@ -78,7 +78,7 @@ cloud_summary_rule_1: "1. 「まず……次に……その後……」のよう
 cloud_summary_rules_rest: |-
   2. turning_point は厳選すること：通常の進行や日常会話・移動探索では必ず "" とし、無理に埋めたり「特に転機なし」と書かないでください。
   3. 提供された観察記録のみに基づき整理し、OCRの誤変換は文脈から軽微に補正して構いませんが、主観的な感嘆・雰囲気ラベル・未出情報の創作は禁止です。
-  4. guidance は後続パラメータの自動調整用です：活動内容に応じて scene_type（シリアス物語は story_media、気軽な動画・配信は casual_media、戦闘は combat、探索・準備は exploration、文書・コード閲覧は reading_work、長時間静止は idle）を設定し、セリフ中心なら scene_pace="dialogue_heavy"・visual_beats_subtitle_heavy=1~2、セリフが少ない探索／戦闘なら scene_pace="action_heavy"・visual_beats_visual_heavy=5~6、必要に応じて proactive_salience_threshold（0.60~0.92）と notable_salience_floor（0.70~0.92）を微調整します。調整不要なら guidance は {} にしてください。
+  4. guidance は後続パラメータの自動調整用です：活動内容に応じて scene_type（シリアス物語は story_media、気軽な動画・配信は casual_media、解説・講義・チュートリアル・ポッドキャストは knowledge_video、戦闘は combat、探索・準備は exploration、文書・コード閲覧は reading_work、長時間静止は idle）を設定し、セリフ中心なら scene_pace="dialogue_heavy"・visual_beats_subtitle_heavy=1~2、セリフが少ない探索／戦闘なら scene_pace="action_heavy"・visual_beats_visual_heavy=5~6、必要に応じて proactive_salience_threshold（0.60~0.92）と notable_salience_floor（0.70~0.92）を微調整します。調整不要なら guidance は {} にしてください。
   5. Markdownコードブロックを含めず、有効な1行のJSONオブジェクトのみを出力してください。
 cloud_summary_user_game: "[現在のゲーム／ソース] {active_game}"
 cloud_summary_user_prev_overall: "[既存の全体要約] {summary}"
@@ -126,3 +126,18 @@ delivery_casual_media: "- 発話テンポ：気軽で日常的な内容です。
 delivery_exploration: "- 発話テンポ：現在は探索・準備中です。目の前の発見について自然に一言二言つぶやいてください。"
 delivery_reading_highlight: "- 発話テンポ：ユーザーが重要箇所をハイライトしました。選択されたテキストに絞って短く一言二言で反応してください。"
 delivery_reading_quiet: "- 発話テンポ：ユーザーは閲覧・作業中です。静かに寄り添う空気を保ち、要点だけに短く触れてください。"
+
+ctx_section_now: "【現在】"
+ctx_section_recent: "【直近の動き】"
+ctx_section_recent_transcript: "【直近の字幕・テキスト】"
+ctx_section_archive: "【これまでの背景（参考）】"
+ctx_section_knowledge_notes: "【知識ノート】"
+ctx_section_story_archive: "【これまでの展開】"
+ctx_tag_screen: "画面"
+ctx_tag_slide: "スライド"
+ctx_tag_scene: "シーン"
+ctx_tag_camera: "カメラ"
+ctx_tag_visual: "映像"
+ctx_tag_cut: "カット"
+ctx_tag_overall: "全体要約"
+ctx_tag_episode: "区間 #{index}"

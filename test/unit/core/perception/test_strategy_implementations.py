@@ -187,6 +187,7 @@ def test_s3_vlm_perception_strategies_slim_and_ondemand() -> None:
     assert plan.response_format is not None
     props = plan.response_format["json_schema"]["schema"]["properties"]
     assert list(props.keys())[0] == "digest"
+    assert "knowledge_video" in props["scene"]["enum"]
     assert plan.response_format["json_schema"]["schema"]["required"] == [
         "digest",
         "change",
@@ -208,9 +209,22 @@ def test_s3_vlm_perception_strategies_slim_and_ondemand() -> None:
     assert normalized.visual_change == "cut"
     assert normalized.reflex.act is False
 
+    k_norm = slim.normalize_result(
+        {
+            "digest": "板书写出拉格朗日方程",
+            "change": "detail",
+            "scene": "knowledge_video",
+            "mood": "calm",
+            "importance": "low",
+        }
+    )
+    assert k_norm.scene == "knowledge_video"
+
     full = FullVlmStrategy()
     assert isinstance(full, VlmPerceptionStrategy)
     full_plan = full.plan_request(VlmDecisionContext(has_frame=True, is_gguf=False))
+    assert full_plan.response_format is not None
+    assert "knowledge_video" in full_plan.response_format["json_schema"]["schema"]["properties"]["scene"]["enum"]
     assert full_plan.include_sprite_choices is True
     assert full_plan.include_reflex_instructions is True
     full_norm = full.normalize_result(
@@ -358,29 +372,58 @@ def test_s6_proactive_strategies_and_composite() -> None:
 
 
 def test_s7_context_render_strategies_ordering_and_noise_suppression() -> None:
+    from ai.llm.template.perception import (
+        PERCEPTION_CONTEXT_SENTINEL,
+        render_structured_rp_perception_context,
+    )
+
     sample_input = ContextRenderInput(
         now=1000.0,
         current_visual="主播坐在桌前比划手势",
-        current_text="最小作用量原理意味着变分为零",
+        current_text="最小作用量原理意味着 {delta_S} = 0",
         current_text_source="subtitle",
         current_age_sec=1.0,
         recent_visuals=("讲师看向屏幕",),
         recent_texts=(("subtitle", "前面提到拉格朗日量 L = T - V"),),
         episodes=(VisionEpisode(1, 0.0, 200.0, "前面介绍了经典力学背景"),),
         overall_summary="本视频讲解分析力学核心推导",
+        active_game="PhysicsCourse",
     )
 
     pyramid = NowFirstInvertedPyramidRenderStrategy()
     assert isinstance(pyramid, ContextRenderStrategy)
     out = pyramid.render(sample_input)
-    assert out.text.index("[NOW]") < out.text.index("[RECENT]") < out.text.index("[ARCHIVE")
+    assert out.has_content is True
+    assert [sec.kind for sec in out.sections] == ["now", "recent", "archive"]
+    assert [sec.heading_key for sec in out.sections] == [
+        "perception.ctx_section_now",
+        "perception.ctx_section_recent",
+        "perception.ctx_section_archive",
+    ]
+    assert [item.kind for item in out.sections[0].items] == ["screen", "text"]
+
+    en_prompt = render_structured_rp_perception_context(out, locale="en")
+    assert PERCEPTION_CONTEXT_SENTINEL in en_prompt
+    assert "[NOW]" in en_prompt
+    assert "[RECENT]" in en_prompt
+    assert "[ARCHIVE - Background only]" in en_prompt
+    assert "{delta_S} = 0" in en_prompt
+    assert en_prompt.index("[NOW]") < en_prompt.index("[RECENT]") < en_prompt.index("[ARCHIVE")
+
+    zh_prompt = render_structured_rp_perception_context(out, locale="zh_CN")
+    ja_prompt = render_structured_rp_perception_context(out, locale="ja")
+    assert "【此刻】" in zh_prompt and "[画面]" in zh_prompt and "[字幕]" in zh_prompt
+    assert "【現在】" in ja_prompt and "[全体要約]" in ja_prompt
 
     knowledge_render = KnowledgeNotesRenderStrategy(suppress_visual_noise=True)
     assert isinstance(knowledge_render, ContextRenderStrategy)
     k_out = knowledge_render.render(sample_input)
     assert k_out.omitted_visual_noise is True
-    assert "比划手势" not in k_out.text
-    assert k_out.text.index("[NOW]") < k_out.text.index("[RECENT TRANSCRIPT]") < k_out.text.index("[KNOWLEDGE NOTES]")
+    assert [sec.kind for sec in k_out.sections] == ["now", "recent_transcript", "knowledge_notes"]
+    assert all("比划手势" not in item.text for sec in k_out.sections for item in sec.items)
+    k_prompt = render_structured_rp_perception_context(k_out, locale="en")
+    assert "比划手势" not in k_prompt
+    assert k_prompt.index("[NOW]") < k_prompt.index("[RECENT TRANSCRIPT]") < k_prompt.index("[KNOWLEDGE NOTES]")
 
     # Immediate user query strips archive section cleanly.
     recent_only_out = knowledge_render.render(
@@ -392,15 +435,20 @@ def test_s7_context_render_strategies_ordering_and_noise_suppression() -> None:
             focus_recent_only=True,
         )
     )
-    assert "[KNOWLEDGE NOTES]" not in recent_only_out.text
+    assert [sec.kind for sec in recent_only_out.sections] == ["now"]
 
     story = StoryCompanionRenderStrategy()
     assert isinstance(story, ContextRenderStrategy)
-    assert "[STORY ARCHIVE]" in story.render(sample_input).text
+    story_out = story.render(sample_input)
+    assert [sec.kind for sec in story_out.sections] == ["now", "recent", "story_archive"]
+    assert "[STORY ARCHIVE]" in render_structured_rp_perception_context(story_out, locale="en")
 
     cam = CameraLiveRenderStrategy()
     assert isinstance(cam, ContextRenderStrategy)
     cam_out = cam.render(sample_input)
-    assert "[NOW]" in cam_out.text
-    assert "最小作用量原理" not in cam_out.text
-    assert "[ARCHIVE" not in cam_out.text
+    assert cam_out.video_call_active is True
+    assert [sec.kind for sec in cam_out.sections] == ["now", "recent"]
+    cam_prompt = render_structured_rp_perception_context(cam_out, locale="en")
+    assert "[NOW]" in cam_prompt
+    assert "最小作用量原理" not in cam_prompt
+    assert "[ARCHIVE" not in cam_prompt

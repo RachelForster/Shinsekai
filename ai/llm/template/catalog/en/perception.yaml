@@ -11,7 +11,7 @@ decision_persona_screen_viewer: "You are the character watching the screen along
 decision_persona_video_call: "You are the character in a live one-on-one video call with the user. Speaking style: {voice}. Base your reactions on their live camera view, expressions, and gestures."
 decision_persona_game_agent: "You are a real-time roleplay perception decision model currently playing: {character_desc}."
 decision_mood_and_scene_rule: |-
-  First classify the overall mood of the frame and subtitles (mood: calm/serious/sad/tense/joyful/hyped/unclear; use unclear when unsure), the activity scene (story_media=narrative drama/anime/serious story; casual_media=light video/livestream/variety show; video_call=active live video call or meeting with clear participant tiles and call controls, not merely a real person or media player; combat=intense combat; exploration=game exploration/prep; reading_work=reading docs/code/web pages; idle=static menu/desktop), and visual_change (none=same shot with no new action; detail=new action/expression/UI change in the same scene, keep digest to concise incremental details without repeating background; cut=shot cut or new scene, summarize visible characters, actions, and setting concisely).
+  First classify the overall mood of the frame and subtitles (mood: calm/serious/sad/tense/joyful/hyped/unclear; use unclear when unsure), the activity scene (story_media=narrative drama/anime/serious story; casual_media=light video/livestream/variety show; knowledge_video=educational video/lecture/tutorial/podcast; video_call=active live video call or meeting with clear participant tiles and call controls, not merely a real person or media player; combat=intense combat; exploration=game exploration/prep; reading_work=reading docs/code/web pages; idle=static menu/desktop), and visual_change (none=same shot with no new action; detail=new action/expression/UI change in the same scene, keep digest to concise incremental details without repeating background; cut=shot cut or new scene, summarize visible characters, actions, and setting concisely).
 decision_watching_screen_intro: "You are watching a shared screen with the user (video, anime, stream, or game). Describe only what is visible in the screenshot without guessing audio, dialogue, or user inputs. Set player_busy to false when passively watching."
 decision_video_call_intro: "You are looking at the user face-to-face over a live video call via their camera feed. Concisely describe their posture, expressions, gestures, held items, or surroundings strictly from what is visible without guessing audio or unseen events. Always set player_busy to false and scene to camera_call."
 decision_watching_screen_salience: |-
@@ -64,7 +64,7 @@ cloud_summary_schema_overall: '  "overall_summary": "Within {overall_max_chars} 
 cloud_summary_schema_bottom: |-2
     "mood": "calm|serious|sad|tense|joyful|hyped|unclear",
     "guidance": {
-      "scene_type": "auto|story_media|casual_media|combat|exploration|reading_work|idle",
+      "scene_type": "auto|story_media|casual_media|knowledge_video|combat|exploration|reading_work|idle",
       "scene_pace": "auto|dialogue_heavy|action_heavy|quiet",
       "visual_beats_subtitle_heavy": 2,
       "visual_beats_visual_heavy": 5,
@@ -78,7 +78,7 @@ cloud_summary_rule_1: "1. Never write chronological play-by-play logs ('first...
 cloud_summary_rules_rest: |-
   2. turning_point must be empty ("") during routine progression, ordinary dialogue, or casual exploration—never force one or write "no turning point".
   3. Summarize strictly from provided observations (minor OCR homophone typos may be inferred from context); never add commentary, mood labels, or invented facts, and preserve source language names/terms.
-  4. Use guidance to adaptively tune downstream parameters: set scene_type (story_media, casual_media, combat, exploration, reading_work, idle); set scene_pace="dialogue_heavy" with visual_beats_subtitle_heavy=1~2 for dialogue-dense scenes, or scene_pace="action_heavy" with visual_beats_visual_heavy=5~6 for low-dialogue combat/exploration; optionally tune proactive_salience_threshold (0.60~0.92) and notable_salience_floor (0.70~0.92). Use {} when no adjustment is needed.
+  4. Use guidance to adaptively tune downstream parameters: set scene_type (story_media, casual_media, knowledge_video, combat, exploration, reading_work, idle); set scene_pace="dialogue_heavy" with visual_beats_subtitle_heavy=1~2 for dialogue-dense scenes, or scene_pace="action_heavy" with visual_beats_visual_heavy=5~6 for low-dialogue combat/exploration; optionally tune proactive_salience_threshold (0.60~0.92) and notable_salience_floor (0.70~0.92). Use {} when no adjustment is needed.
   5. Output ONLY a single-line valid JSON object with no Markdown fences.
 cloud_summary_user_game: "[Active Game/Source] {active_game}"
 cloud_summary_user_prev_overall: "[Existing Overall Summary] {summary}"
@@ -126,3 +126,18 @@ delivery_casual_media: "- Delivery Pacing: Light, casual content—chime in natu
 delivery_exploration: "- Delivery Pacing: Exploring or gearing up—chat casually in one or two short lines about what is in view."
 delivery_reading_highlight: "- Delivery Pacing: The user just highlighted key text—respond concisely to the selected passage in one or two sentences."
 delivery_reading_quiet: "- Delivery Pacing: The user is reading or working—keep a calm, companionable presence and touch briefly on key points only."
+
+ctx_section_now: "[NOW]"
+ctx_section_recent: "[RECENT]"
+ctx_section_recent_transcript: "[RECENT TRANSCRIPT]"
+ctx_section_archive: "[ARCHIVE - Background only]"
+ctx_section_knowledge_notes: "[KNOWLEDGE NOTES]"
+ctx_section_story_archive: "[STORY ARCHIVE]"
+ctx_tag_screen: "Screen"
+ctx_tag_slide: "Slide"
+ctx_tag_scene: "Scene"
+ctx_tag_camera: "Camera"
+ctx_tag_visual: "Visual"
+ctx_tag_cut: "Cut"
+ctx_tag_overall: "Overall"
+ctx_tag_episode: "Episode #{index}"

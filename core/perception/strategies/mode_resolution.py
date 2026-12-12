@@ -82,8 +82,14 @@ def _apply_hysteresis(
     fallback_id = _default_profile(context, profiles)
     target_id = candidate.scene_id if candidate is not None else fallback_id
     current_profile = _find_profile(context.current_scene, profiles)
+    modal_exit = (
+        current_profile is not None
+        and not current_profile.selectable
+        and not current_profile.match_rules.matches(context.signals)
+    )
     if (
         current_profile is not None
+        and not modal_exit
         and target_id != current_profile.scene_id
         and hysteresis_sec > 0.0
         and context.current_scene_since > 0.0

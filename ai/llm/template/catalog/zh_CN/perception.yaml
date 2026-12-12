@@ -11,7 +11,7 @@ decision_persona_screen_viewer: "你是陪用户一起看屏幕的角色。说�
 decision_persona_video_call: "你是正和用户一对一实时视频通话的角色。说话口吻：{voice}。对方镜头里的画面与神态动作是你反应与搭话的依据。"
 decision_persona_game_agent: "你是角色扮演实时感知决策小模型，当前扮演角色：{character_desc}。"
 decision_mood_and_scene_rule: |-
-  先判断当前画面与字幕的整体气氛mood（取值：calm/serious/sad/tense/joyful/hyped/unclear，看不准填unclear），场景类型scene（story_media=剧情向影视番剧/严肃叙事；casual_media=轻松视频/直播/综艺；video_call=正在进行的真人视频通话或会议，须有明确的参会人画面、通话控件等会议界面线索，仅看到真人或播放器不算；combat=激烈战斗；exploration=游戏探索/整备；reading_work=阅读文档/代码/网页；idle=静态菜单/桌面），再判断画面变化visual_change（none=同镜头无实质新动作；detail=同场景出现新动作/表情/UI变化，digest只写25字内增量细节不重抄背景；cut=切镜头或新场景，digest写40字内可见人物、动作与环境）。
+  先判断当前画面与字幕的整体气氛mood（取值：calm/serious/sad/tense/joyful/hyped/unclear，看不准填unclear），场景类型scene（story_media=剧情向影视番剧/严肃叙事；casual_media=轻松视频/直播/综艺；knowledge_video=知识科普/网课/教程/播客；video_call=正在进行的真人视频通话或会议，须有明确的参会人画面、通话控件等会议界面线索，仅看到真人或播放器不算；combat=激烈战斗；exploration=游戏探索/整备；reading_work=阅读文档/代码/网页；idle=静态菜单/桌面），再判断画面变化visual_change（none=同镜头无实质新动作；detail=同场景出现新动作/表情/UI变化，digest只写25字内增量细节不重抄背景；cut=切镜头或新场景，digest写40字内可见人物、动作与环境）。
 decision_watching_screen_intro: "你正和用户一起看共享屏幕，可能是视频、动画、直播或游戏。根据截图描述可见内容，不要猜测声音、对白或用户的操作。若只是观看，player_busy设为false。"
 decision_video_call_intro: "你正通过实时视频通话面对面看着用户，看到的是对方的摄像头画面。根据画面里对方的状态、动作、表情、手里的物品或周围环境做简洁描述，不要猜测声音或没发生的动作。player_busy固定设为false，scene填camera_call。"
 decision_watching_screen_salience: |-
@@ -64,7 +64,7 @@ cloud_summary_schema_overall: '  "overall_summary": "{overall_max_chars}字以�
 cloud_summary_schema_bottom: |-2
     "mood": "calm|serious|sad|tense|joyful|hyped|unclear",
     "guidance": {
-      "scene_type": "auto|story_media|casual_media|combat|exploration|reading_work|idle",
+      "scene_type": "auto|story_media|casual_media|knowledge_video|combat|exploration|reading_work|idle",
       "scene_pace": "auto|dialogue_heavy|action_heavy|quiet",
       "visual_beats_subtitle_heavy": 2,
       "visual_beats_visual_heavy": 5,
@@ -78,7 +78,7 @@ cloud_summary_rule_1: "1. 严禁写成“先是……接着……随后……然
 cloud_summary_rules_rest: |-
   2. turning_point 宁缺毋滥：常规剧情推进、普通对话或日常走位探索时必须填 ""，严禁硬凑或填写“无明显转折”。
   3. 只依据提供的观察记录整理，OCR谐音错字可结合上下文轻微修正，禁止主观感叹、情绪基调判断或脑补未出现的信息。
-  4. guidance用于主动自适应指导后续参数：结合本段活动判断 scene_type（严肃番剧/剧情演出填 story_media，轻松视频/直播填 casual_media，战斗填 combat，跑图整备填 exploration，看文档代码填 reading_work，长时静止填 idle）；台词密集设 scene_pace="dialogue_heavy"、visual_beats_subtitle_heavy=1~2；少台词的探索/战斗设 scene_pace="action_heavy"、visual_beats_visual_heavy=5~6；可按场景微调 proactive_salience_threshold（0.60~0.92）与 notable_salience_floor（0.70~0.92）。无需调整时 guidance 可填 {}。
+  4. guidance用于主动自适应指导后续参数：结合本段活动判断 scene_type（严肃番剧/剧情演出填 story_media，轻松视频/直播填 casual_media，知识科普/网课/教程/播客填 knowledge_video，战斗填 combat，跑图整备填 exploration，看文档代码填 reading_work，长时静止填 idle）；台词密集设 scene_pace="dialogue_heavy"、visual_beats_subtitle_heavy=1~2；少台词的探索/战斗设 scene_pace="action_heavy"、visual_beats_visual_heavy=5~6；可按场景微调 proactive_salience_threshold（0.60~0.92）与 notable_salience_floor（0.70~0.92）。无需调整时 guidance 可填 {}。
   5. 只输出一行合法JSON对象，不要包含Markdown代码块。
 cloud_summary_user_game: "[当前游戏/来源] {active_game}"
 cloud_summary_user_prev_overall: "[既有总体纪要] {summary}"
@@ -126,3 +126,18 @@ delivery_casual_media: "- 表达节奏：当前内容轻松日常，可用自然
 delivery_exploration: "- 表达节奏：当前正在探索或整备，自然随口聊一两句眼前的发现即可。"
 delivery_reading_highlight: "- 表达节奏：用户刚划选了重点内容，围绕所选文字简短回应一两句即可。"
 delivery_reading_quiet: "- 表达节奏：用户正在阅读或处理内容，保持安静陪伴感，简短点到关键处即可。"
+
+ctx_section_now: "【此刻】"
+ctx_section_recent: "【近期动态】"
+ctx_section_recent_transcript: "【近期字幕与文字】"
+ctx_section_archive: "【前情背景（仅供参考）】"
+ctx_section_knowledge_notes: "【知识要点回顾】"
+ctx_section_story_archive: "【剧情前情回顾】"
+ctx_tag_screen: "画面"
+ctx_tag_slide: "板书/幻灯"
+ctx_tag_scene: "场景"
+ctx_tag_camera: "镜头"
+ctx_tag_visual: "视觉"
+ctx_tag_cut: "切镜"
+ctx_tag_overall: "总体纪要"
+ctx_tag_episode: "分段 #{index}"

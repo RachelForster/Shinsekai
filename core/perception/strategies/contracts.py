@@ -374,21 +374,59 @@ class ContextRenderInput:
     focus_recent_only: bool = False
 
 
+ContextSectionKind = Literal[
+    "now",
+    "recent",
+    "recent_transcript",
+    "archive",
+    "knowledge_notes",
+    "story_archive",
+]
+ContextEntryKind = Literal[
+    "screen",
+    "slide",
+    "scene",
+    "camera",
+    "visual",
+    "cut",
+    "text",
+    "overall",
+    "episode",
+    "player_busy",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class RenderedContextItem:
+    """One structured observation entry inside a rendered perception section."""
+
+    kind: ContextEntryKind
+    text: str = ""
+    source: str = ""
+    episode_index: int | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class RenderedContextSection:
-    """One named section inside a rendered perception context block."""
+    """One semantic section with its catalog heading key and structured entries."""
 
-    heading: str
-    lines: tuple[str, ...]
+    kind: ContextSectionKind
+    heading_key: str
+    items: tuple[RenderedContextItem, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class RenderedContext:
-    """Final structured prompt block emitted by S7 ContextRenderStrategy."""
+    """Pure structured RP perception context plan emitted by S7 ContextRenderStrategy."""
 
     sections: tuple[RenderedContextSection, ...]
-    text: str
     omitted_visual_noise: bool = False
+    video_call_active: bool = False
+    active_game: str = ""
+
+    @property
+    def has_content(self) -> bool:
+        return bool(self.sections)
 
 
 @dataclass(frozen=True, slots=True)
