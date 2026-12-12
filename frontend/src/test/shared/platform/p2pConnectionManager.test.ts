@@ -50,6 +50,9 @@ function makeFakeDeps(initialConfig: Partial<RemoteBridgeConfig> = {}) {
   });
   const probeLanHealth = vi.fn<P2pManagerDeps["probeLanHealth"]>().mockResolvedValue(false);
   const resetPlatform = vi.fn();
+  const startKeepalive = vi.fn<P2pManagerDeps["startKeepalive"]>();
+  const stopKeepalive = vi.fn<P2pManagerDeps["stopKeepalive"]>();
+  const keepTimersInBackground = vi.fn<P2pManagerDeps["keepTimersInBackground"]>().mockReturnValue(false);
 
   const deps: P2pManagerDeps = {
     isAvailable: () => true,
@@ -78,6 +81,9 @@ function makeFakeDeps(initialConfig: Partial<RemoteBridgeConfig> = {}) {
       };
     },
     probeLanHealth,
+    startKeepalive,
+    stopKeepalive,
+    keepTimersInBackground,
     now: () => currentNow,
     random: () => 0.5, // zero jitter (1.0x multiplier)
   };
@@ -97,6 +103,9 @@ function makeFakeDeps(initialConfig: Partial<RemoteBridgeConfig> = {}) {
     getMobileStatus,
     probeLanHealth,
     resetPlatform,
+    startKeepalive,
+    stopKeepalive,
+    keepTimersInBackground,
   };
 }
 
@@ -359,6 +368,52 @@ describe("P2pConnectionManager", () => {
     await Promise.resolve();
 
     expect(harness.connectMobile).toHaveBeenCalledTimes(callsBeforeEvents);
+    mgr.dispose();
+  });
+
+  it("starts the Android keepalive on connect and stops it when the session ends", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    harness.connectMobile.mockResolvedValue({
+      state: "connected",
+      pathType: "direct",
+      rttMs: 12,
+      localBaseUrl: "http://127.0.0.1:50002",
+      localToken: "proxy-tok",
+      pcEndpointId: "pc-endpoint-001",
+      pcName: "Studio PC",
+      relayUrl: null,
+      errorCode: null,
+      errorMessage: null,
+    });
+    const mgr = new P2pConnectionManager(harness.deps);
+
+    await mgr.connectNow();
+    expect(harness.startKeepalive).toHaveBeenCalledWith("direct", "Studio PC");
+    expect(harness.stopKeepalive).not.toHaveBeenCalled();
+
+    await mgr.disconnectManual();
+    expect(harness.stopKeepalive).toHaveBeenCalledTimes(1);
+    mgr.dispose();
+  });
+
+  it("skips the background pause timer only while the native keepalive is running", async () => {
+    const harness = makeFakeDeps({ userDisconnected: true });
+    const mgr = new P2pConnectionManager(harness.deps);
+    await mgr.initAutoConnect();
+    const hide = () => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    harness.keepTimersInBackground.mockReturnValue(true);
+    hide();
+    expect(vi.getTimerCount()).toBe(0);
+
+    harness.keepTimersInBackground.mockReturnValue(false);
+    hide();
+    expect(vi.getTimerCount()).toBe(1);
+
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     mgr.dispose();
   });
 

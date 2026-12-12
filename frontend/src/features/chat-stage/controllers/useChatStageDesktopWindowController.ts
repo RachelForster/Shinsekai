@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { NavigateFunction } from "react-router-dom";
 
+import { isAndroidNativeBridgeAvailable, showAndroidFloatingNow } from "../../../shared/desktop/androidNativeBridge";
 import { closeChatSurface } from "../../../shared/desktop/chatWindow";
 import {
   setDesktopChatWindowMiniMode,
@@ -110,13 +111,30 @@ export function useChatStageDesktopWindowController({
       });
   }, [alwaysOnTop, miniAvatarActive, standaloneDesktopWindow]);
 
+  // On Android the mini avatar lives in a system overlay above other apps instead of the in-app mini stage.
+  const androidFloatingAvailable = isAndroidNativeBridgeAvailable();
+
   const enterMiniAvatarMode = useCallback(() => {
-    if (activeReplay || state.replay || remoteMobileAccess) {
+    if (activeReplay || state.replay) {
+      return;
+    }
+    if (androidFloatingAvailable) {
+      showAndroidFloatingNow();
+      return;
+    }
+    if (remoteMobileAccess) {
       return;
     }
     onBeforeEnterMiniAvatar();
     setRuntimeConfig((current) => (current.miniAvatarMode ? current : { ...current, miniAvatarMode: true }));
-  }, [activeReplay, onBeforeEnterMiniAvatar, remoteMobileAccess, setRuntimeConfig, state.replay]);
+  }, [
+    activeReplay,
+    androidFloatingAvailable,
+    onBeforeEnterMiniAvatar,
+    remoteMobileAccess,
+    setRuntimeConfig,
+    state.replay,
+  ]);
 
   const exitMiniAvatarMode = useCallback(() => {
     setRuntimeConfig((current) => (current.miniAvatarMode ? { ...current, miniAvatarMode: false } : current));
@@ -131,6 +149,7 @@ export function useChatStageDesktopWindowController({
     });
 
   return {
+    androidFloatingAvailable,
     clickThroughEnabled,
     closeSurface,
     desktopApp,

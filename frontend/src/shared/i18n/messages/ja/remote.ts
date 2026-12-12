@@ -74,6 +74,7 @@ export const remoteJaMessages = {
   "remoteP2p.mobile.customRelaySummary": "カスタムリレー上書き設定（任意）",
   "remoteP2p.mobile.disconnectButton": "手動切断",
   "remoteP2p.mobile.fetchCharacters": "PC キャラを取得",
+  "remoteP2p.mobile.keepaliveText": "P2P 暗号化接続を維持中（{path}）",
   "remoteP2p.mobile.pairButton": "認証してペアリング",
   "remoteP2p.mobile.pairedPcTitle": "ペアリング済み PC",
   "remoteP2p.mobile.pairing": "ペアリング中…",

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shinsekai_floating_channel_name">Shinsekai floating companion</string>
+    <string name="shinsekai_floating_channel_desc">Shows the floating character overlay while Shinsekai runs in the background</string>
+    <string name="shinsekai_floating_notification_title">%1$s is keeping you company</string>
+    <string name="shinsekai_floating_notification_text">Tap the floating character or this notification to return to the chat</string>
+    <string name="shinsekai_p2p_channel_name">Shinsekai P2P keepalive</string>
+    <string name="shinsekai_p2p_channel_desc">Keeps the encrypted P2P connection to your PC alive in the background</string>
+    <string name="shinsekai_p2p_notification_text">Keeping the P2P connection to your PC alive in the background</string>
+</resources>

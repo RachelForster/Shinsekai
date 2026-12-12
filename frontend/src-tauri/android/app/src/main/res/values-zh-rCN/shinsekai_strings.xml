@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shinsekai_floating_channel_name">Shinsekai 后台悬浮伴侣</string>
+    <string name="shinsekai_floating_channel_desc">在后台运行时显示悬浮角色立绘</string>
+    <string name="shinsekai_floating_notification_title">%1$s 悬浮窗陪伴中</string>
+    <string name="shinsekai_floating_notification_text">点击悬浮立绘或此通知回到对话界面</string>
+    <string name="shinsekai_p2p_channel_name">Shinsekai P2P 连接保活</string>
+    <string name="shinsekai_p2p_channel_desc">在后台保持与电脑端的 P2P 加密连接</string>
+    <string name="shinsekai_p2p_notification_text">正在后台保持与电脑端的 P2P 连接</string>
+</resources>

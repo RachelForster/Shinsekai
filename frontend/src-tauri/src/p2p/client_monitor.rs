@@ -1,4 +1,4 @@
-//! Mobile P2P client heartbeat keepalive (`15s` Ping, `35s`/2-miss timeout) and path monitor.
+//! Mobile P2P client heartbeat keepalive (`12s` Ping, `48s`/3-miss timeout) and path monitor.
 
 use std::{
     sync::{Arc, RwLock as StdRwLock},
@@ -16,9 +16,9 @@ use super::{
     },
 };
 
-const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
-const HEARTBEAT_SILENCE_LIMIT: Duration = Duration::from_secs(35);
-const MAX_HEARTBEAT_MISSES: u8 = 2;
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(12);
+const HEARTBEAT_SILENCE_LIMIT: Duration = Duration::from_secs(48);
+const MAX_HEARTBEAT_MISSES: u8 = 3;
 const PATH_MONITOR_INTERVAL: Duration = Duration::from_secs(3);
 
 pub fn inspect_connection_path(conn: &Connection) -> (&'static str, Option<u32>) {

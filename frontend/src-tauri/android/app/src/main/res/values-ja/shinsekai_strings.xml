@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shinsekai_floating_channel_name">Shinsekai フローティングコンパニオン</string>
+    <string name="shinsekai_floating_channel_desc">バックグラウンド実行中にキャラクターをフローティング表示します</string>
+    <string name="shinsekai_floating_notification_title">%1$s がそばにいます</string>
+    <string name="shinsekai_floating_notification_text">フローティングキャラクターまたはこの通知をタップすると会話に戻ります</string>
+    <string name="shinsekai_p2p_channel_name">Shinsekai P2P 接続維持</string>
+    <string name="shinsekai_p2p_channel_desc">バックグラウンドで PC との暗号化 P2P 接続を維持します</string>
+    <string name="shinsekai_p2p_notification_text">バックグラウンドで PC との P2P 接続を維持しています</string>
+</resources>

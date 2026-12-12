@@ -1,27 +1,85 @@
 package studio.shinsekai
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.system.Os
 import android.util.Log
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 
 class MainActivity : TauriActivity() {
   companion object {
     private val bridgeLock = Any()
+    private const val NOTIFICATION_PERMISSION_REQUEST = 41020
 
     @Volatile
     private var bridgePort: Int? = null
 
     @Volatile
     private var bridgeToken: String? = null
+
+    @Volatile
+    private var floatingCompanionEnabled: Boolean = false
+
+    @Volatile
+    private var latestCharacterName: String = "Shinsekai"
+
+    @Volatile
+    private var latestSpriteUrl: String = ""
+
+    @Volatile
+    private var latestSpeechText: String = ""
+
+    fun setFloatingCompanionEnabledFromNative(enabled: Boolean) {
+      floatingCompanionEnabled = enabled
+    }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     ensureEmbeddedPythonBridge()
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+  }
+
+  @SuppressLint("JavascriptInterface")
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    try {
+      webView.addJavascriptInterface(ShinsekaiAndroidBridge(this), "ShinsekaiAndroid")
+      Log.i("ShinsekaiAndroid", "Attached ShinsekaiAndroid JS bridge to WebView")
+    } catch (t: Throwable) {
+      Log.w("ShinsekaiAndroid", "Failed to attach ShinsekaiAndroid JS bridge", t)
+    }
+  }
+
+  override fun onStart() {
+    super.onStart()
+    // Returning to the app ends floating mini-avatar mode; the user re-enters it from the chat toolbar.
+    floatingCompanionEnabled = false
+    FloatingCompanionService.hide(this)
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (floatingCompanionEnabled && FloatingCompanionService.canDrawOverlays(this)) {
+      FloatingCompanionService.show(
+        this,
+        latestCharacterName,
+        latestSpriteUrl,
+        latestSpeechText,
+      )
+    }
   }
 
   private fun ensureEmbeddedPythonBridge() {
@@ -49,6 +107,98 @@ class MainActivity : TauriActivity() {
       Log.i("ShinsekaiPython", "Embedded Python bridge ready on http://127.0.0.1:$port")
     } catch (t: Throwable) {
       Log.e("ShinsekaiPython", "Failed to start embedded Python bridge", t)
+    }
+  }
+
+  /** Android 13+ hides foreground-service notifications until POST_NOTIFICATIONS is granted. */
+  private fun ensureNotificationPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+      PackageManager.PERMISSION_GRANTED
+    ) {
+      return
+    }
+    runOnUiThread {
+      try {
+        ActivityCompat.requestPermissions(
+          this,
+          arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+          NOTIFICATION_PERMISSION_REQUEST,
+        )
+      } catch (t: Throwable) {
+        Log.w("ShinsekaiAndroid", "Failed to request notification permission", t)
+      }
+    }
+  }
+
+  private fun requestOverlayPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) return
+    runOnUiThread {
+      try {
+        startActivity(
+          Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+        )
+      } catch (t: Throwable) {
+        Log.w("ShinsekaiAndroid", "Failed to open overlay permission settings", t)
+      }
+    }
+  }
+
+  inner class ShinsekaiAndroidBridge(private val activity: MainActivity) {
+    @JavascriptInterface
+    fun isAvailable(): Boolean = true
+
+    @JavascriptInterface
+    fun setP2pKeepalive(active: Boolean, title: String?, text: String?) {
+      if (active) {
+        activity.ensureNotificationPermission()
+        P2pKeepaliveService.start(activity, title, text)
+      } else {
+        P2pKeepaliveService.stop(activity)
+      }
+    }
+
+    @JavascriptInterface
+    fun isP2pKeepaliveRunning(): Boolean = P2pKeepaliveService.isRunning
+
+    @JavascriptInterface
+    fun updateFloatingState(characterName: String?, spriteUrl: String?, speechText: String?) {
+      if (!characterName.isNullOrBlank()) {
+        latestCharacterName = characterName.trim()
+      }
+      if (!spriteUrl.isNullOrBlank()) {
+        latestSpriteUrl = spriteUrl.trim()
+      }
+      latestSpeechText = speechText?.trim().orEmpty()
+      FloatingCompanionService.updateIfVisible(
+        activity,
+        latestCharacterName,
+        latestSpriteUrl,
+        latestSpeechText,
+      )
+    }
+
+    /** Enters floating mini-avatar mode: shows the system overlay and sends the app to the background. */
+    @JavascriptInterface
+    fun showFloatingNow(): Boolean {
+      if (!FloatingCompanionService.canDrawOverlays(activity)) {
+        activity.requestOverlayPermission()
+        return false
+      }
+      floatingCompanionEnabled = true
+      FloatingCompanionService.show(
+        activity,
+        latestCharacterName,
+        latestSpriteUrl,
+        latestSpeechText,
+      )
+      activity.runOnUiThread {
+        try {
+          activity.moveTaskToBack(true)
+        } catch (_: Throwable) {
+        }
+      }
+      return true
     }
   }
 }

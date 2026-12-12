@@ -64,6 +64,7 @@ export const remoteZhCNMessages = {
   "remoteP2p.mobile.customRelaySummary": "自定义中继节点覆盖（可选）",
   "remoteP2p.mobile.disconnectButton": "手动断开",
   "remoteP2p.mobile.fetchCharacters": "拉取电脑角色",
+  "remoteP2p.mobile.keepaliveText": "P2P 加密连接保活中（{path}）",
   "remoteP2p.mobile.pairButton": "验证并配对",
   "remoteP2p.mobile.pairedPcTitle": "已绑定电脑",
   "remoteP2p.mobile.pairing": "配对中…",

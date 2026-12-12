@@ -71,6 +71,7 @@ export const remoteEnMessages = {
   "remoteP2p.mobile.customRelaySummary": "Custom relay override (optional)",
   "remoteP2p.mobile.disconnectButton": "Disconnect",
   "remoteP2p.mobile.fetchCharacters": "Fetch PC Characters",
+  "remoteP2p.mobile.keepaliveText": "Keeping the encrypted P2P connection alive ({path})",
   "remoteP2p.mobile.pairButton": "Verify & Pair",
   "remoteP2p.mobile.pairedPcTitle": "Paired PC",
   "remoteP2p.mobile.pairing": "Pairing...",
