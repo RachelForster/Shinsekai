@@ -882,19 +882,23 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
             self.assertEqual(analyzed, [])
             coordinator.ingest({"source": "screen_share", "imageBase64": "YQ=="})
             coordinator.wait_for_buffered_context()
+            coordinator._last_infer_monotonic -= 2.5
             coordinator.ingest({"source": "screen_share", "imageBase64": "Yg=="})
             coordinator.wait_for_buffered_context()
             self.assertEqual(analyzed, [("YQ==", ""), ("Yg==", "蓝色的大海和沙滩，岸边有棕榈树。")])
             self.assertEqual(reactions, [("Nanami", 1, "蓝色的大海……")])
+            coordinator._last_infer_monotonic -= 2.5
             coordinator.ingest({"source": "screen_share", "imageBase64": "Yw=="})
             coordinator.wait_for_buffered_context()
             self.assertEqual(len(reactions), 1)
 
             coordinator._reflex_policy.last_bark_monotonic -= 3.5
+            coordinator._last_infer_monotonic -= 2.5
             coordinator.ingest({"source": "screen_share", "imageBase64": "ZA=="})
             coordinator.wait_for_buffered_context()
             self.assertEqual(reactions[-1], ("Nanami", 2, "（看着门打开……）"))
             coordinator._reflex_policy.last_bark_monotonic -= 3.5
+            coordinator._last_infer_monotonic -= 2.5
             coordinator.ingest({"source": "screen_share", "imageBase64": "ZQ=="})
             coordinator.wait_for_buffered_context()
             self.assertEqual(len(reactions), 2)

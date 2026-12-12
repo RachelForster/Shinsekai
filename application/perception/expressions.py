@@ -1,9 +1,15 @@
 """Map a reaction's expression to the character's configured sprite index."""
 
+from collections.abc import Callable
 from pathlib import PurePath
 import re
 from typing import Any, Mapping, Sequence
 
+from config.sprites.assets import get_character_assets
+from config.sprites.groups import (
+    filter_sprite_indices_for_group,
+    has_multiple_sprite_groups,
+)
 from core.sprite.selection import sprite_entry_path
 
 
@@ -87,3 +93,51 @@ def sprite_prompt_choices(
         if len(choices) == 16:
             break
     return choices
+
+
+def allowed_sprite_indices_for(
+    character: Any | None,
+    resolve_active_sprite_group: Callable[[Any], str | None] | None = None,
+) -> frozenset[int] | None:
+    """Return allowed sprite indices when `character` uses multiple outfit sprite groups."""
+    if character is None or not has_multiple_sprite_groups(character):
+        return None
+    active_group = (
+        resolve_active_sprite_group(character)
+        if callable(resolve_active_sprite_group)
+        else None
+    )
+    return frozenset(filter_sprite_indices_for_group(character, active_group))
+
+
+def character_prompt_metadata(
+    character: Any | None,
+    resolve_active_sprite_group: Callable[[Any], str | None] | None = None,
+) -> tuple[str, str, dict[str, tuple[int, ...]], dict[int, str], int]:
+    """Extract name, brief, expression candidates, sprite choices, and sprite count for VLM prompts."""
+    if character is None:
+        return ("", "", {}, {}, 0)
+    name = str(getattr(character, "name", "") or "").strip()
+    brief = str(
+        getattr(character, "character_brief", "")
+        or getattr(character, "character_setting", "")
+        or ""
+    ).strip()
+    try:
+        assets = get_character_assets(character)
+        sprites = assets.sprites
+        emotion_tags = str(assets.emotion_tags or "")
+    except Exception:
+        sprites = getattr(character, "sprites", None) or []
+        emotion_tags = str(getattr(character, "emotion_tags", "") or "")
+    expressions = expression_sprite_candidates(sprites, emotion_tags)
+    choices = sprite_prompt_choices(sprites, emotion_tags, expressions)
+    allowed = allowed_sprite_indices_for(character, resolve_active_sprite_group)
+    if allowed is not None:
+        expressions = {
+            expr: filtered
+            for expr, idxs in expressions.items()
+            if (filtered := tuple(i for i in idxs if i in allowed))
+        }
+        choices = {sid: label for sid, label in choices.items() if (sid - 1) in allowed}
+    return name, brief, expressions, choices, len(sprites)

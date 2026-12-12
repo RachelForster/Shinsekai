@@ -71,7 +71,11 @@ class PerceptionTurnContextProvider(BaseTurnContextProvider):
                 admitted=True,
                 record_user_message=False,
             )
-        if not self.hooks.prepare_turn(request.history_turn_id, source):
+        if not self.hooks.prepare_turn(
+            request.history_turn_id,
+            source,
+            user_query=str(request.text or ""),
+        ):
             return TurnAdmissionDecision(
                 admitted=False,
                 record_user_message=False,
@@ -137,6 +141,9 @@ class PerceptionSessionCapability(BaseSessionCapability):
             publish_state=lambda state: context.transport.emit(
                 {"type": "perception.state", "perception": state}
             ),
+            request_fresh_capture=lambda reason: context.transport.emit(
+                {"type": "perception.capture_request", "reason": reason}
+            ),
             notify_once=getattr(context.ui_updates, "post_notification", None),
             cloud_complete=create_cloud_text_completer(context.config),
             cursor_probe=create_default_cursor_probe(),
@@ -152,6 +159,10 @@ class PerceptionSessionCapability(BaseSessionCapability):
             gatekeeper=self.coordinator.gatekeeper,
             is_enabled=self.coordinator.is_effectively_enabled,
             proactive_threshold=self.coordinator.proactive_turn_threshold,
+            ensure_freshness=lambda src, query: self.coordinator.ensure_turn_freshness(
+                source=src,
+                user_query=query,
+            ),
             locale=locale_provider,
         )
         self._provider = PerceptionTurnContextProvider(
@@ -190,6 +201,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
         return {
             "perception-ingest": self._handle_ingest,
             "perception-clear": self._handle_clear,
+            "perception-scene": self._handle_scene_pin,
             "perception-config-sync": self._handle_config_sync,
         }
 
@@ -219,6 +231,14 @@ class PerceptionSessionCapability(BaseSessionCapability):
         if self.coordinator is None:
             return
         self.coordinator.clear()
+
+    def _handle_scene_pin(self, payload: object) -> None:
+        if self.coordinator is None:
+            return
+        if not isinstance(payload, Mapping):
+            raise ValueError("Perception scene payload must be an object.")
+        raw_scene = payload.get("sceneId") if "sceneId" in payload else payload.get("scene")
+        self.coordinator.set_pinned_scene(None if raw_scene is None else str(raw_scene))
 
     def _handle_config_sync(self, payload: object) -> None:
         if self._context is None or not isinstance(payload, Mapping):

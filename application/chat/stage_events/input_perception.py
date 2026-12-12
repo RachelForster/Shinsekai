@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .snapshot import EventDict, EventFoldSpec, SnapshotDict
+from .snapshot import EventDict, EventFoldSpec, SnapshotDict, parse_int
 
 
 def _fold_asr_partial(next_snapshot: SnapshotDict, event: EventDict) -> None:
@@ -56,9 +56,14 @@ def _fold_perception_state(
 
 
 def _fold_perception_capture_request(
-    _next_snapshot: SnapshotDict, _event: EventDict
+    next_snapshot: SnapshotDict, event: EventDict
 ) -> None:
-    return None
+    seq = parse_int(event.get("seq"), 0) or parse_int(next_snapshot.get("eventSeq"), 0)
+    if seq > 0:
+        next_snapshot["perceptionCaptureRequestSeq"] = max(
+            parse_int(next_snapshot.get("perceptionCaptureRequestSeq"), 0),
+            seq,
+        )
 
 
 HANDLERS: dict[str, EventFoldSpec] = {

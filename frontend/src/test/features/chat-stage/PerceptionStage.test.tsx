@@ -376,9 +376,10 @@ describe("Perception chat-stage state & components", () => {
     const onBlackScreen = vi.fn();
     const onStarted = vi.fn();
     const { result, rerender, unmount } = renderHook(
-      (ocrEnabled) =>
+      ({ ocrEnabled, captureRequestSeq }: { ocrEnabled: boolean; captureRequestSeq?: number }) =>
         useScreenShareCapture({
           captureIntervalSec: 1,
+          captureRequestSeq,
           diffThreshold: 0.035,
           ocrEnabled,
           ocrIntervalSec: 0.5,
@@ -386,7 +387,7 @@ describe("Perception chat-stage state & components", () => {
           onFrameError,
           onStarted,
         }),
-      { initialProps: false },
+      { initialProps: { ocrEnabled: false } as { ocrEnabled: boolean; captureRequestSeq?: number } },
     );
 
     try {
@@ -408,7 +409,9 @@ describe("Perception chat-stage state & components", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_000);
       });
-      expect(ingest).toHaveBeenCalledWith(expect.objectContaining({ imageBase64: "YQ==", screenShareActive: true }));
+      expect(ingest).toHaveBeenCalledWith(
+        expect.objectContaining({ frameDiff: 1, imageBase64: "YQ==", screenShareActive: true }),
+      );
       expect(onFrameError).toHaveBeenCalledTimes(1);
       expect(onStarted).not.toHaveBeenCalled();
 
@@ -440,8 +443,11 @@ describe("Perception chat-stage state & components", () => {
         await vi.advanceTimersByTimeAsync(1_000);
       });
       expect(ingest).toHaveBeenCalledTimes(4);
+      const changedPayload = ingest.mock.calls[3]?.[0];
+      expect(changedPayload?.frameDiff).toBeGreaterThan(0);
+      expect(changedPayload?.frameDiff).toBeLessThan(1);
 
-      rerender(true);
+      rerender({ ocrEnabled: true });
       clock.mockReturnValue(23_500);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(500);
@@ -474,6 +480,18 @@ describe("Perception chat-stage state & components", () => {
           ocrScope: { mode: "region", region },
           width: 1280,
           height: 720,
+        }),
+      );
+
+      await act(async () => {
+        rerender({ ocrEnabled: true, captureRequestSeq: 9 });
+        await Promise.resolve();
+      });
+      expect(ingest).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          forUserQuery: true,
+          frameDiff: expect.any(Number),
+          screenShareActive: true,
         }),
       );
     } finally {

@@ -34,6 +34,13 @@ from .rp_context import (
     render_structured_rp_perception_context,
     render_video_call_proactive_turn_instruction,
 )
+from .text_reflex import (
+    TEXT_MICRO_REFLEX_SPEC,
+    TextMicroReflexPromptContext,
+    build_text_micro_reflex_system_section,
+    build_text_micro_reflex_user_section,
+    render_text_micro_reflex_messages,
+)
 from .voice_style import (
     VOICE_STYLE_SPEC,
     VoiceStylePromptContext,
@@ -52,6 +59,8 @@ __all__ = [
     "RpPerceptionContext",
     "STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC",
     "StructuredRpPerceptionContext",
+    "TEXT_MICRO_REFLEX_SPEC",
+    "TextMicroReflexPromptContext",
     "VOICE_STYLE_SPEC",
     "VoiceStylePromptContext",
     "build_cloud_summary_system_section",
@@ -61,6 +70,8 @@ __all__ = [
     "build_perception_translator",
     "build_rp_perception_section",
     "build_structured_rp_perception_section",
+    "build_text_micro_reflex_system_section",
+    "build_text_micro_reflex_user_section",
     "build_voice_style_system_section",
     "build_voice_style_user_section",
     "format_compact_events_json",
@@ -72,6 +83,7 @@ __all__ = [
     "render_proactive_collapsed_history",
     "render_proactive_turn_instruction",
     "render_structured_rp_perception_context",
+    "render_text_micro_reflex_messages",
     "render_video_call_proactive_turn_instruction",
     "render_voice_style_messages",
 ]

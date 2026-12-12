@@ -56,6 +56,7 @@ def build_perception_messages(
     screen_text_changed: bool | None = None,
     limited_ocr: bool = False,
     locale: str | None = None,
+    slim_schema: bool = False,
 ) -> list[dict[str, Any]]:
     """Construct OpenAI-compatible multimodal chat messages for `Qwen3-VL-2B-Instruct`."""
     video_call = (
@@ -90,6 +91,7 @@ def build_perception_messages(
         limited_ocr=limited_ocr,
         compact_states_json="" if video_call else format_compact_states_json(snapshot.states),
         compact_events_json="" if video_call else format_compact_events_json(snapshot.events),
+        slim_schema=slim_schema,
     )
     system_text, user_text = render_perception_decision_prompts(context)
 

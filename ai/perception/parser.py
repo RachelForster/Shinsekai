@@ -13,6 +13,10 @@ from core.perception.models import (
     normalize_scene_type,
     normalize_visual_change,
 )
+from core.perception.strategies.vlm_perception import (
+    DEFAULT_IMPORTANCE_SALIENCE_MAP,
+    VlmPerceptionStrategy,
+)
 
 _REFLEX_OBJECT_RE = re.compile(r'"reflex"\s*:\s*(\{[^{}]*\})', re.DOTALL)
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
@@ -66,8 +70,9 @@ def parse_perception_decision_json(
     *,
     game: str = "",
     latency_ms: float = 0.0,
+    vlm_strategy: VlmPerceptionStrategy | None = None,
 ) -> PerceptionDigestResult:
-    """Parse complete model JSON output with resilient regex fallback."""
+    """Parse complete model JSON output with resilient regex fallback and optional S3 normalizer."""
     cleaned = _CODE_FENCE_RE.sub("", str(raw_text or "").strip()).strip()
     if not cleaned:
         raise InvalidPerceptionDecision("Visual model returned an empty response")
@@ -88,11 +93,18 @@ def parse_perception_decision_json(
         early = try_extract_early_reflex(cleaned) or ReflexDecision()
         scene_match = re.search(r'"scene"\s*:\s*"([^"]*)"', cleaned)
         mood_match = re.search(r'"mood"\s*:\s*"([^"]*)"', cleaned)
-        change_match = re.search(r'"visual_change"\s*:\s*"([^"]*)"', cleaned)
+        change_match = re.search(r'"(?:visual_change|change)"\s*:\s*"([^"]*)"', cleaned)
         salience_match = re.search(r'"salience"\s*:\s*([0-9]*\.?[0-9]+)', cleaned)
+        importance_match = re.search(r'"importance"\s*:\s*"([^"]*)"', cleaned)
         busy_match = re.search(r'"player_busy"\s*:\s*(true|false)', cleaned, re.IGNORECASE)
         digest_match = re.search(r'"digest"\s*:\s*"([^"]*)"', cleaned)
-        salience_val = float(salience_match.group(1)) if salience_match else 0.0
+        if salience_match:
+            salience_val = float(salience_match.group(1))
+        elif importance_match:
+            imp_key = importance_match.group(1).strip().casefold()
+            salience_val = DEFAULT_IMPORTANCE_SALIENCE_MAP.get(imp_key, 0.0)
+        else:
+            salience_val = 0.0
         busy_val = busy_match.group(1).lower() == "true" if busy_match else False
         digest_val = digest_match.group(1).strip() if digest_match else ""
         raw_change = change_match.group(1).strip() if change_match else ""
@@ -118,28 +130,15 @@ def parse_perception_decision_json(
     raw_reflex = parsed.get("reflex")
     reflex = ReflexDecision.from_mapping(raw_reflex)
     fields = {**raw_reflex, **parsed} if isinstance(raw_reflex, dict) else parsed
-    try:
-        salience = max(0.0, min(1.0, float(fields.get("salience", 0.0) or 0.0)))
-    except (TypeError, ValueError):
-        salience = 0.0
-    player_busy = bool(fields.get("player_busy", False))
+    explicit_change = fields.get("visual_change", fields.get("change"))
     digest = str(fields.get("digest") or "").strip()[:160]
-    scene = normalize_scene_type(fields.get("scene"))
-    mood = normalize_scene_mood(fields.get("mood"))
-    explicit_change = fields.get("visual_change")
-    visual_change = (
-        normalize_visual_change(explicit_change, has_digest=bool(digest))
-        if explicit_change is not None and str(explicit_change).strip()
-        else ""
-    )
-
+    explicit_none_change = isinstance(explicit_change, str) and explicit_change.strip().casefold() in {
+        "none",
+        "same",
+        "unchanged",
+        "static",
+    }
     if not digest and not reflex.act:
-        explicit_none_change = isinstance(explicit_change, str) and explicit_change.strip().casefold() in {
-            "none",
-            "same",
-            "unchanged",
-            "static",
-        }
         quiet = explicit_none_change or ("reflex" in parsed and raw_reflex is None)
         if isinstance(raw_reflex, dict):
             quiet = quiet or (
@@ -148,8 +147,46 @@ def parse_perception_decision_json(
             )
         if not quiet or (not explicit_none_change and not isinstance(fields.get("digest"), str)):
             raise InvalidPerceptionDecision("Visual model returned no readable scene decision")
-        if not (explicit_none_change and salience >= 0.5):
+
+    if vlm_strategy is not None:
+        normalized = vlm_strategy.normalize_result(parsed, latency_ms=latency_ms, game=game)
+        if not normalized.digest and not normalized.reflex.act and not (
+            explicit_none_change and normalized.salience >= 0.5
+        ):
+            return PerceptionDigestResult(
+                reflex=normalized.reflex,
+                salience=0.0,
+                player_busy=normalized.player_busy,
+                digest="",
+                game=normalized.game,
+                latency_ms=normalized.latency_ms,
+                scene=normalized.scene,
+                mood=normalized.mood,
+                visual_change=normalized.visual_change,
+            )
+        return normalized
+
+    raw_imp = fields.get("importance")
+    if "salience" in fields and fields.get("salience") is not None:
+        try:
+            salience = max(0.0, min(1.0, float(fields.get("salience", 0.0) or 0.0)))
+        except (TypeError, ValueError):
             salience = 0.0
+    elif isinstance(raw_imp, str) and raw_imp.strip().casefold() in DEFAULT_IMPORTANCE_SALIENCE_MAP:
+        salience = DEFAULT_IMPORTANCE_SALIENCE_MAP[raw_imp.strip().casefold()]
+    else:
+        salience = 0.0
+    player_busy = bool(fields.get("player_busy", False))
+    scene = normalize_scene_type(fields.get("scene"))
+    mood = normalize_scene_mood(fields.get("mood"))
+    visual_change = (
+        normalize_visual_change(explicit_change, has_digest=bool(digest))
+        if explicit_change is not None and str(explicit_change).strip()
+        else ""
+    )
+
+    if not digest and not reflex.act and not (explicit_none_change and salience >= 0.5):
+        salience = 0.0
 
     return PerceptionDigestResult(
         reflex=reflex,

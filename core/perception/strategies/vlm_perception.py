@@ -136,6 +136,8 @@ def _normalize_slim_payload(
     visual_change = normalize_visual_change(raw_change, has_digest=bool(digest))
     scene = normalize_scene_type(raw_payload.get("scene"))
     mood = normalize_scene_mood(raw_payload.get("mood")) or "unclear"
+    raw_imp = str(raw_payload.get("importance") or "").strip().casefold()
+    importance = raw_imp if raw_imp in salience_map else ""
     salience = _resolve_salience_from_importance(raw_payload, salience_map)
     return PerceptionDigestResult(
         reflex=ReflexDecision(),
@@ -147,6 +149,7 @@ def _normalize_slim_payload(
         scene=scene,
         mood=mood,
         visual_change=visual_change,
+        importance=importance,
     )
 
 

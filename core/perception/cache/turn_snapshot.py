@@ -11,6 +11,18 @@ from core.perception.pacing import proactive_scene_delivery_hint
 from sdk.lang import Translator
 
 
+def _proactive_event_max_age(cache: Any, pacing: Any) -> float:
+    base = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+    runtime = getattr(cache, "_strategy_runtime", None)
+    if runtime is not None:
+        proactive = runtime.active_bundle.proactive
+        strat_ttl = float(
+            getattr(proactive, "max_ttl_sec", getattr(proactive, "ttl_sec", 0.0)) or 0.0
+        )
+        base = max(base, strat_ttl)
+    return base
+
+
 def take_turn_context_snapshot(
     cache: Any,
     *,
@@ -20,6 +32,8 @@ def take_turn_context_snapshot(
     allow_consumed_context: bool = False,
     translate: Translator | None = None,
     now: float | None = None,
+    user_query: str = "",
+    focus_recent_only: bool = False,
 ) -> str:
     """Render and freeze (by `turn_id`) the perception context block (caller holds lock)."""
     clean_turn_id = str(turn_id or "").strip()
@@ -30,7 +44,7 @@ def take_turn_context_snapshot(
     current_ts = time.time() if now is None else float(now)
     if proactive:
         pacing = cache._adaptive_pacing_locked(now=current_ts)
-        event_max_age = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+        event_max_age = _proactive_event_max_age(cache, pacing)
         peak = cache.pending_salience(max_age_sec=event_max_age)
         if peak < salience_threshold:
             return ""
@@ -71,23 +85,31 @@ def take_turn_context_snapshot(
                 pacing,
                 translate=tr_fn,
             )
+            if not delivery_hint and getattr(cache, "_strategy_runtime", None) is not None:
+                hint_key = cache._strategy_runtime.active_bundle.profile.delivery_hint_key
+                if hint_key and tr_fn is not None:
+                    delivery_hint = tr_fn(hint_key)
             if delivery_hint:
                 block = f"{block}\n{delivery_hint}"
     elif allow_consumed_context:
         block, snapshot_seq = cache._render_locked(
             now=current_ts,
-            max_age_sec=cache.policy.live_window_sec,
+            max_age_sec=cache.effective_live_window_sec(),
             include_recent_events=True,
             pending_only=False,
             translate=tr_fn,
+            user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
     else:
         block, snapshot_seq = cache._render_locked(
             now=current_ts,
-            max_age_sec=cache.policy.live_window_sec,
+            max_age_sec=cache.effective_live_window_sec(),
             include_recent_events=False,
             pending_only=True,
             translate=tr_fn,
+            user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
 
     if snapshot_seq > cache._consumed_seq:
@@ -110,9 +132,8 @@ def build_proactive_trigger_prompt(
     current_ts = time.time() if now is None else float(now)
     with cache._lock:
         tr_fn = cache._resolve_translator(translate)
-        event_max_age = max(
-            PROACTIVE_EVENT_MAX_AGE_SEC,
-            cache._adaptive_pacing_locked(now=current_ts).pending_event_max_age_sec,
+        event_max_age = _proactive_event_max_age(
+            cache, cache._adaptive_pacing_locked(now=current_ts)
         )
         video_call_active = bool(getattr(cache, "_video_call_active", False))
     context_block = cache.format_for_rp_context(
@@ -151,6 +172,8 @@ def format_cache_rp_context(
     pending_only: bool = False,
     translate: Translator | None = None,
     now: float | None = None,
+    user_query: str = "",
+    focus_recent_only: bool = False,
 ) -> str:
     """Thread-safely format RP context and advance consumed watermark if requested."""
     current_ts = time.time() if now is None else float(now)
@@ -162,6 +185,8 @@ def format_cache_rp_context(
             include_recent_events=include_recent_events,
             pending_only=pending_only,
             translate=tr_fn,
+            user_query=user_query,
+            focus_recent_only=focus_recent_only,
         )
         if consume and block and snapshot_seq > cache._consumed_seq:
             cache.mark_consumed(up_to_seq=snapshot_seq)
@@ -180,9 +205,8 @@ def has_recent_pending_observations_in_cache(
         effective_age = (
             max_age_sec
             if max_age_sec is not None
-            else max(
-                PROACTIVE_EVENT_MAX_AGE_SEC,
-                cache._adaptive_pacing_locked(now=current_ts).pending_event_max_age_sec,
+            else _proactive_event_max_age(
+                cache, cache._adaptive_pacing_locked(now=current_ts)
             )
         )
         block, _ = cache._render_locked(
@@ -200,7 +224,7 @@ def build_cache_status_dict(
 ) -> dict[str, Any]:
     """Render the serializable status projection for `RPInputCache` (caller holds lock)."""
     pacing = cache._adaptive_pacing_locked(config)
-    event_max_age = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+    event_max_age = _proactive_event_max_age(cache, pacing)
     return {
         "currentDigest": cache.current_digest,
         "sceneAnchor": cache._visual.scene_anchor,
@@ -234,4 +258,9 @@ def build_cache_status_dict(
         "digestCount": cache._digest_count,
         "lastLatencyMs": round(cache._last_latency_ms, 1),
         "updatedAt": cache._updated_at or None,
+        **(
+            {"strategyRuntime": cache._strategy_runtime.status_dict()}
+            if getattr(cache, "_strategy_runtime", None) is not None
+            else {}
+        ),
     }

@@ -1,4 +1,4 @@
-"""Unit tests covering all 7 Perception Strategy Protocols and 26 concrete implementations."""
+"""Unit tests covering all 7 Perception Strategy Protocols and 27 concrete implementations."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from core.perception.strategies import (
     BufferWaitOnlyStrategy,
     CameraCallIngestionStrategy,
     CameraLiveRenderStrategy,
+    CameraPresenceCheckinStrategy,
     CombatBreatherStrategy,
     CompositeProactiveStrategy,
     ContextRenderInput,
@@ -56,7 +57,7 @@ from core.perception.strategies import (
 )
 
 
-def test_default_strategy_registry_registers_all_26_builtin_strategies() -> None:
+def test_default_strategy_registry_registers_all_27_builtin_strategies() -> None:
     registry = create_default_strategy_registry()
     catalog = registry.list_all()
     assert set(catalog.keys()) == set(STRATEGY_KINDS)
@@ -65,9 +66,9 @@ def test_default_strategy_registry_registers_all_26_builtin_strategies() -> None
     assert len(catalog["vlm_perception"]) == 3
     assert len(catalog["memory"]) == 4
     assert len(catalog["freshness"]) == 3
-    assert len(catalog["proactive"]) == 5
+    assert len(catalog["proactive"]) == 6
     assert len(catalog["context_render"]) == 4
-    assert sum(len(ids) for ids in catalog.values()) == 26
+    assert sum(len(ids) for ids in catalog.values()) == 27
 
 
 def test_s1_mode_resolution_strategies_protocol_and_behavior() -> None:
@@ -175,6 +176,11 @@ def test_s2_ingestion_strategies() -> None:
     )
     assert cam_plan.run_ocr is False
     assert cam_plan.accept_game_events is False
+    cam_idle = cam.plan_ingestion(
+        IngestionContext(frame_diff=0.0, seconds_since_last_vlm=12.0, ocr_enabled=True)
+    )
+    assert cam_idle.run_vlm is True
+    assert cam_idle.reason == "camera_idle_refresh"
 
 
 def test_s3_vlm_perception_strategies_slim_and_ondemand() -> None:
@@ -369,6 +375,18 @@ def test_s6_proactive_strategies_and_composite() -> None:
     )
     assert comp_verdict.action == "speak"
     assert comp_verdict.reason == "highlight_focus"
+
+    checkin = CameraPresenceCheckinStrategy(ttl_sec=18.0, min_salience=0.35, min_silence_sec=6.0)
+    assert isinstance(checkin, ProactiveStrategy)
+    low_obs = ProactiveCandidate("c1", "对方坐在桌前低头看屏幕", 0.45, created_at=94.0)
+    assert checkin.evaluate(
+        ProactiveContext(now=100.0, wall_now=1000.0, candidates=(low_obs,), seconds_since_last_turn=4.0)
+    ).reason == "camera_checkin_silence_wait"
+    cam_verdict = checkin.evaluate(
+        ProactiveContext(now=100.0, wall_now=1000.0, candidates=(low_obs,), seconds_since_last_turn=8.0)
+    )
+    assert cam_verdict.action == "speak"
+    assert cam_verdict.reason == "camera_presence_checkin"
 
 
 def test_s7_context_render_strategies_ordering_and_noise_suppression() -> None:
