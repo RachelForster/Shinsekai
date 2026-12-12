@@ -11,6 +11,7 @@ from ai.llm.template.perception import (
     render_perception_turn_reply_suffix,
     render_proactive_collapsed_history,
 )
+from application.perception.strategy_wiring import wire_cache_i18n
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import (
     PERCEPTION_SOURCE,
@@ -48,6 +49,7 @@ class PerceptionAutoHooks:
         self._locale: LocaleInput = locale
         self._turn_id = ""
         self._turn_context = ""
+        wire_cache_i18n(self.rp_input_cache, self._active_locale)
 
     def _active_locale(self) -> str:
         return resolve_dynamic_locale(self._locale)

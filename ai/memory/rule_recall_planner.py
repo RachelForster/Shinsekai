@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 
+from ai.llm.template.core import PROMPT_CATALOG
 from ai.memory.temporal import parse_query_time_range
 from core.chat_history.text import strip_local_time_prefix
 from sdk.adapters.memory import RecallPlan, TurnRecallInput
+from sdk.lang import SUPPORTED_LANGS
 
 DEFAULT_WAKEUP_GAP_SECONDS = 4.0 * 3600.0
 DEFAULT_SHORT_UTTERANCE_CHARS = 12
@@ -81,56 +84,98 @@ _ANAPHORA_EN_RE = re.compile(
 )
 
 _PERCEPTION_MARKER = "[Shinsekai realtime game perception cache]"
-_PERCEPTION_BOILERPLATE_PREFIXES: tuple[str, ...] = (
-    "[系统事件：",
-    "以下是近期画面与屏幕台词的观察记录",
-    "请根据你看到的内容回复",
-    "- 前情纪要：",
-    "- 近期画面动态",
-    "- 屏幕台词/文字",
-    "- 玩家正在操作",
-    "- 提示：",
-    "- 本轮新增动态：",
-    "- 本次触发焦点：",
-    "- 表达节奏：",
-    "- [画面背景·",
-    "【此刻】",
-    "【近期动态】",
-    "【近期字幕与文字】",
-    "【前情背景",
-    "【知识要点回顾】",
-    "【剧情前情回顾】",
-    "【現在】",
-    "【直近の動き】",
-    "【直近の字幕・テキスト】",
-    "【これまでの背景",
-    "【知識ノート】",
-    "【これまでの展開】",
-    "[NOW]",
-    "[RECENT]",
-    "[RECENT TRANSCRIPT]",
-    "[KNOWLEDGE NOTES]",
-    "[STORY ARCHIVE]",
-    "[ARCHIVE",
+_PERCEPTION_CATALOG_LINE_KEYS: tuple[str, ...] = (
+    "perception.ctx_section_now",
+    "perception.ctx_section_recent",
+    "perception.ctx_section_recent_transcript",
+    "perception.ctx_section_archive",
+    "perception.ctx_section_knowledge_notes",
+    "perception.ctx_section_story_archive",
+    "perception.rp_intro",
+    "perception.rp_intro_video_call",
+    "perception.rp_episodes_header",
+    "perception.rp_visual_list_header",
+    "perception.rp_subtitles_header",
+    "perception.rp_player_busy",
+    "perception.rp_no_new_changes_hint",
+    "perception.rp_turn_reply_suffix",
+    "perception.proactive_turn_instruction",
+    "perception.proactive_trigger_prompt_suffix",
+    "perception.proactive_trigger_prompt_video_call_suffix",
+    "perception.proactive_collapsed_history",
+    "perception.delivery_post_combat",
+    "perception.delivery_camera_call",
+    "perception.delivery_story_media",
+    "perception.delivery_casual_media",
+    "perception.delivery_exploration",
+    "perception.delivery_reading_highlight",
+    "perception.delivery_reading_quiet",
 )
+_PERCEPTION_CATALOG_LABEL_PREFIX_KEYS: tuple[str, ...] = (
+    "perception.proactive_turn_instruction",
+    "perception.rp_no_new_changes_hint",
+    "perception.rp_fresh_delta_hint",
+    "perception.rp_trigger_focus",
+    "perception.rp_anchor_carried",
+    "perception.delivery_post_combat",
+)
+
+
+@lru_cache(maxsize=1)
+def _perception_boilerplate_prefixes() -> tuple[str, ...]:
+    """Lazily collect localized perception boilerplate prefixes from `PROMPT_CATALOG`."""
+    prefixes: list[str] = []
+    seen: set[str] = set()
+
+    def _add(prefix: str) -> None:
+        if prefix and prefix not in seen:
+            seen.add(prefix)
+            prefixes.append(prefix)
+
+    for locale in SUPPORTED_LANGS:
+        for key in _PERCEPTION_CATALOG_LINE_KEYS:
+            raw = PROMPT_CATALOG.raw(key, locale=locale)
+            if raw:
+                _add(raw.strip())
+                for sep in ("（", "("):
+                    if sep in raw:
+                        head = raw.split(sep, 1)[0].strip()
+                        if len(head) >= 3:
+                            _add(head)
+        for key in _PERCEPTION_CATALOG_LABEL_PREFIX_KEYS:
+            raw = PROMPT_CATALOG.raw(key, locale=locale)
+            if not raw:
+                continue
+            head = raw.split("{", 1)[0]
+            if head.strip():
+                _add(head.rstrip())
+            for sep in ("：", ":"):
+                if sep in head:
+                    _add(head.split(sep, 1)[0] + sep)
+            if "·" in head and head.lstrip().startswith("- ["):
+                _add(head.split("·", 1)[0] + "·")
+    return tuple(prefixes)
 
 
 def _extract_perception_clauses(raw_text: str, *, max_clauses: int) -> list[str]:
     text = str(raw_text or "").strip()
     if not text:
         return []
+    prefixes = _perception_boilerplate_prefixes()
     if _PERCEPTION_MARKER in text:
         _, _, text = text.partition(_PERCEPTION_MARKER)
-        # Drop optional `（当前游戏/来源：...）` header line while keeping game name if useful
         lines = text.splitlines()
         cleaned_lines: list[str] = []
         for idx, raw_line in enumerate(lines):
             line = raw_line.strip()
             if not line:
                 continue
-            if idx == 0 and line.startswith("（") and line.endswith("）"):
+            if idx == 0 and (
+                (line.startswith("（") and line.endswith("）"))
+                or (line.startswith("(") and line.endswith(")"))
+            ):
                 continue
-            if any(line.startswith(prefix) for prefix in _PERCEPTION_BOILERPLATE_PREFIXES):
+            if any(line.startswith(prefix) for prefix in prefixes):
                 continue
             line = re.sub(r"^[-*•\s]+", "", line)
             line = re.sub(r"^\[[^\]]{1,24}\]\s*", "", line).strip()
@@ -142,8 +187,7 @@ def _extract_perception_clauses(raw_text: str, *, max_clauses: int) -> list[str]
     lines = [
         line.strip()
         for line in text.splitlines()
-        if line.strip()
-        and not any(line.strip().startswith(p) for p in _PERCEPTION_BOILERPLATE_PREFIXES)
+        if line.strip() and not any(line.strip().startswith(p) for p in prefixes)
     ]
     return lines[-max_clauses:]
 

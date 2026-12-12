@@ -385,13 +385,14 @@ def render_structured_rp_perception_context(
     video_call_active: bool | None = None,
     delta_mode: Literal["none", "stale", "fresh"] = "none",
     fresh_preview: str = "",
+    translate: Translator | None = None,
 ) -> str:
     """Render structured S7 sections through `STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC`."""
     sections, inferred_game, inferred_vc = _coerce_structured_sections(sections_or_rendered)
     resolved: LocaleCode = normalize_lang(locale) if locale else "zh_CN"
     ctx = StructuredRpPerceptionContext(
         locale=resolved,
-        translator=PROMPT_CATALOG.translator(resolved),
+        translator=translate if translate is not None else PROMPT_CATALOG.translator(resolved),
         sections=sections,
         active_game=inferred_game if active_game is None else active_game,
         video_call_active=inferred_vc if video_call_active is None else video_call_active,

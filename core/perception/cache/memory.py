@@ -21,6 +21,7 @@ from core.perception.cache.activity import (
 )
 from core.perception.cache.episodes import EpisodeArchive
 from core.perception.cache.strategy_render import (
+    StructuredContextRenderer,
     collect_pending_proactive_candidates,
     render_cache_locked,
 )
@@ -68,11 +69,13 @@ class RPInputCache:
         translator: Translator | None = None,
         translator_provider: Callable[[], Translator | None] | None = None,
         strategy_runtime: PerceptionStrategyRuntime | None = None,
+        structured_renderer: StructuredContextRenderer | None = None,
     ) -> None:
         self._lock = threading.RLock()
         self._translator: Translator | None = translator
         self._translator_provider: Callable[[], Translator | None] | None = translator_provider
         self._strategy_runtime: PerceptionStrategyRuntime | None = strategy_runtime
+        self._structured_renderer: StructuredContextRenderer | None = structured_renderer
         self.policy: PerceptionMemoryPolicy = resolve_cache_policy(
             policy=policy,
             max_recent_digests=max_recent_digests,
@@ -397,6 +400,10 @@ class RPInputCache:
     def set_translator_provider(self, provider: Callable[[], Translator | None] | None) -> None:
         with self._lock:
             self._translator_provider = provider
+
+    def set_structured_renderer(self, renderer: StructuredContextRenderer | None) -> None:
+        with self._lock:
+            self._structured_renderer = renderer
 
     def _resolve_translator(self, explicit: Translator | None = None) -> Translator | None:
         return resolve_cache_translator(self, explicit)

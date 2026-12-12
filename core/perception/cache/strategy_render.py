@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Literal, Protocol
 
 from core.perception.cache.episodes import EpisodeArchive
-from core.perception.cache.formatter import PERCEPTION_CONTEXT_MARKER, _tr_rp
+from core.perception.cache.formatter import PERCEPTION_CONTEXT_MARKER
 from core.perception.cache.tracks import (
     SubtitleTrack,
     VisualTrack,
@@ -14,7 +15,6 @@ from core.perception.cache.tracks import (
     is_near_identical,
     observation_key,
     register_visual_clauses,
-    text_source_label,
 )
 from core.perception.models import CachedPerceptionEvent, VisualBeat
 from core.perception.policy import PerceptionMemoryPolicy
@@ -29,22 +29,21 @@ from sdk.lang import Translator
 
 _NOW_FRESHNESS_FALLBACK_SEC = 15.0
 
-_DEFAULT_STRUCTURED_RP_TEMPLATES: dict[str, str] = {
-    "perception.ctx_section_now": "【此刻】",
-    "perception.ctx_section_recent": "【近期动态】",
-    "perception.ctx_section_recent_transcript": "【近期字幕与文字】",
-    "perception.ctx_section_archive": "【前情背景（仅供参考）】",
-    "perception.ctx_section_knowledge_notes": "【知识要点回顾】",
-    "perception.ctx_section_story_archive": "【剧情前情回顾】",
-    "perception.ctx_tag_screen": "画面",
-    "perception.ctx_tag_slide": "板书/幻灯",
-    "perception.ctx_tag_scene": "场景",
-    "perception.ctx_tag_camera": "镜头",
-    "perception.ctx_tag_visual": "视觉",
-    "perception.ctx_tag_cut": "切镜",
-    "perception.ctx_tag_overall": "总体纪要",
-    "perception.ctx_tag_episode": "分段 #{index}",
-}
+
+class StructuredContextRenderer(Protocol):
+    """Injected localized template renderer (implemented in `ai.llm.template.perception`)."""
+
+    def __call__(
+        self,
+        sections_or_rendered: RenderedContext,
+        *,
+        active_game: str | None = None,
+        video_call_active: bool | None = None,
+        delta_mode: Literal["none", "stale", "fresh"] = "none",
+        fresh_preview: str = "",
+        translate: Translator | None = None,
+    ) -> str: ...
+
 
 _ENTRY_TAG_KEY_MAP: dict[str, str] = {
     "screen": "perception.ctx_tag_screen",
@@ -56,62 +55,77 @@ _ENTRY_TAG_KEY_MAP: dict[str, str] = {
     "overall": "perception.ctx_tag_overall",
 }
 
+_SOURCE_TAG_KEY_MAP: dict[str, str] = {
+    "highlight": "perception.source_highlight",
+    "subtitle": "perception.source_subtitle",
+    "cursor": "perception.source_cursor",
+}
 
-def _tr_structured(translate: Translator | None, key: str, **params: object) -> str:
-    if translate is not None:
-        return translate(key, **params)
-    template = _DEFAULT_STRUCTURED_RP_TEMPLATES.get(key, key)
-    return template.format(**params) if params else template
 
-
-def _format_structured_entry(translate: Translator | None, item: RenderedContextItem) -> str:
+def _format_fallback_entry(item: RenderedContextItem, translate: Translator | None) -> str:
     if item.kind == "player_busy":
-        return _tr_rp(translate, "perception.rp_player_busy")
+        return (
+            translate("perception.rp_player_busy")
+            if translate is not None
+            else "  * [player_busy]"
+        )
     text = item.text.strip()
     if not text:
         return ""
+    if translate is None:
+        if item.kind == "episode" and item.episode_index is not None:
+            tag = f"episode#{item.episode_index}"
+        else:
+            tag = item.source or item.kind if item.kind == "text" else item.kind
+        return f"  * [{tag}] {text}"
     if item.kind == "episode":
-        tag = _tr_structured(
-            translate,
-            "perception.ctx_tag_episode",
-            index=item.episode_index or 1,
-        )
-        return f"  * [{tag}] {text}"
-    if item.kind == "text":
-        tag = _source_tag(item.source or "subtitle", translate)
-        return f"  * [{tag}] {text}"
-    tag_key = _ENTRY_TAG_KEY_MAP.get(item.kind, "perception.ctx_tag_visual")
-    tag = _tr_structured(translate, tag_key)
+        tag = translate("perception.ctx_tag_episode", index=item.episode_index or 1)
+    elif item.kind == "text":
+        src = str(item.source or "subtitle").strip() or "subtitle"
+        tag = translate(_SOURCE_TAG_KEY_MAP.get(src, "perception.source_subtitle"))
+    else:
+        tag = translate(_ENTRY_TAG_KEY_MAP.get(item.kind, "perception.ctx_tag_visual"))
     return f"  * [{tag}] {text}"
 
 
-def _render_structured_sections(
+def _render_fallback_text(
     rendered: RenderedContext,
+    *,
     translate: Translator | None,
-) -> list[str]:
-    lines: list[str] = []
+    active_game: str,
+    video_call_active: bool,
+    delta_mode: Literal["none", "stale", "fresh"],
+    fresh_preview: str,
+) -> str:
+    body_lines: list[str] = []
     for section in rendered.sections:
-        entry_lines = [
-            formatted
-            for item in section.items
-            if (formatted := _format_structured_entry(translate, item))
+        entries = [
+            line for item in section.items if (line := _format_fallback_entry(item, translate))
         ]
-        if not entry_lines:
-            continue
-        lines.append(_tr_structured(translate, section.heading_key))
-        lines.extend(entry_lines)
-    return lines
-
-
-def _source_tag(source: str, translate: Translator | None) -> str:
-    if translate is not None:
-        key = (
-            f"perception.source_{source}"
-            if source in {"highlight", "subtitle", "cursor"}
-            else "perception.source_subtitle"
-        )
-        return translate(key)
-    return text_source_label(source)
+        if entries:
+            heading = (
+                translate(section.heading_key) if translate is not None else f"[{section.kind}]"
+            )
+            body_lines.append(heading)
+            body_lines.extend(entries)
+    if not body_lines:
+        return ""
+    if translate is None:
+        suffix = f" ({active_game})" if active_game else ""
+        lines = [f"{PERCEPTION_CONTEXT_MARKER}{suffix}", *body_lines]
+        if delta_mode == "stale":
+            lines.append("[delta: stale]")
+        elif delta_mode == "fresh" and fresh_preview:
+            lines.append(f"[delta: fresh | {fresh_preview}]")
+        return "\n".join(lines)
+    meta_suffix = translate("perception.rp_game_suffix", game=active_game) if active_game else ""
+    intro_key = "perception.rp_intro_video_call" if video_call_active else "perception.rp_intro"
+    lines = [f"{PERCEPTION_CONTEXT_MARKER}{meta_suffix}", translate(intro_key), *body_lines]
+    if delta_mode == "stale":
+        lines.append(translate("perception.rp_no_new_changes_hint"))
+    elif delta_mode == "fresh" and fresh_preview:
+        lines.append(translate("perception.rp_fresh_delta_hint", preview=fresh_preview))
+    return "\n".join(lines)
 
 
 def _trim_subtitles_by_char_budget(items: list, max_chars: int) -> list:
@@ -149,6 +163,7 @@ def render_rp_context_with_strategies(
     video_call_active: bool = False,
     user_query: str = "",
     focus_recent_only: bool = False,
+    structured_renderer: StructuredContextRenderer | None = None,
 ) -> tuple[str, int]:
     """Render RP perception context via S4 `MemoryStrategy` recall + S7 `ContextRenderStrategy`."""
     mem_spec = bundle.memory.policy_spec()
@@ -317,20 +332,9 @@ def render_rp_context_with_strategies(
     rendered = bundle.context_render.render(render_input)
     if not rendered.has_content:
         return "", consumed_seq
-    body_lines = _render_structured_sections(rendered, translate)
-    if not body_lines:
-        return "", consumed_seq
 
-    meta_suffix = (
-        _tr_rp(translate, "perception.rp_game_suffix", game=active_game) if active_game else ""
-    )
-    intro_key = "perception.rp_intro_video_call" if video_call_active else "perception.rp_intro"
-    lines = [
-        f"{PERCEPTION_CONTEXT_MARKER}{meta_suffix}",
-        _tr_rp(translate, intro_key),
-        *body_lines,
-    ]
-
+    delta_mode: Literal["none", "stale", "fresh"] = "none"
+    fresh_preview = ""
     if include_recent_events and not pending_only and consumed_seq > 0:
         fresh_items: list[str] = [
             *(b.summary for b in deduped_beats if b.seq > consumed_seq),
@@ -342,12 +346,32 @@ def render_rp_context_with_strategies(
             or any(item.seq <= consumed_seq for item in live_subs)
         )
         if not fresh_items and has_older_items:
-            lines.append(_tr_rp(translate, "perception.rp_no_new_changes_hint"))
+            delta_mode = "stale"
         elif fresh_items and has_older_items:
-            preview = " / ".join(s[:36] for s in fresh_items[-2:])
-            lines.append(_tr_rp(translate, "perception.rp_fresh_delta_hint", preview=preview))
+            delta_mode = "fresh"
+            fresh_preview = " / ".join(s[:36] for s in fresh_items[-2:])
 
-    return "\n".join(lines), snapshot_max_seq
+    if structured_renderer is not None:
+        text = structured_renderer(
+            rendered,
+            active_game=active_game,
+            video_call_active=video_call_active,
+            delta_mode=delta_mode,
+            fresh_preview=fresh_preview,
+            translate=translate,
+        ).strip()
+    else:
+        text = _render_fallback_text(
+            rendered,
+            translate=translate,
+            active_game=active_game,
+            video_call_active=video_call_active,
+            delta_mode=delta_mode,
+            fresh_preview=fresh_preview,
+        ).strip()
+    if not text:
+        return "", consumed_seq
+    return text, snapshot_max_seq
 
 
 def collect_pending_proactive_candidates(
@@ -443,6 +467,7 @@ def render_cache_locked(
             video_call_active=getattr(cache, "_video_call_active"),
             user_query=user_query,
             focus_recent_only=focus_recent_only,
+            structured_renderer=getattr(cache, "_structured_renderer", None),
         )
     return render_rp_context(
         now=now,
@@ -464,6 +489,7 @@ def render_cache_locked(
 
 
 __all__ = [
+    "StructuredContextRenderer",
     "collect_pending_proactive_candidates",
     "render_cache_locked",
     "render_rp_context_with_strategies",

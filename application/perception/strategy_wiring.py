@@ -8,6 +8,11 @@ import logging
 import time
 from typing import Any
 
+from ai.llm.template.integrations.localization import LocaleInput, resolve_dynamic_locale
+from ai.llm.template.perception import (
+    build_perception_translator,
+    render_structured_rp_perception_context,
+)
 from config.providers.perception import GGUF_MODEL_ID
 from core.perception.models import PerceptionConfig
 from core.perception.strategies import (
@@ -214,6 +219,35 @@ def ensure_coordinator_turn_freshness(
     return plan
 
 
+def wire_cache_i18n(
+    cache: Any,
+    locale: LocaleInput,
+    *,
+    force_translator: bool = False,
+) -> None:
+    """Attach YAML-backed `Translator` and `STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC` renderer."""
+    if cache is None:
+        return
+    if force_translator or (
+        getattr(cache, "_translator", None) is None
+        and getattr(cache, "_translator_provider", None) is None
+    ):
+        if hasattr(cache, "set_translator_provider"):
+            cache.set_translator_provider(
+                lambda: build_perception_translator(resolve_dynamic_locale(locale))
+            )
+    if getattr(cache, "_structured_renderer", None) is None and hasattr(
+        cache, "set_structured_renderer"
+    ):
+        cache.set_structured_renderer(
+            lambda rendered, **kwargs: render_structured_rp_perception_context(
+                rendered,
+                locale=resolve_dynamic_locale(locale),
+                **kwargs,
+            )
+        )
+
+
 __all__ = [
     "effective_vlm_interval_sec",
     "ensure_coordinator_turn_freshness",
@@ -221,4 +255,5 @@ __all__ = [
     "plan_frame_ingestion",
     "resolve_coordinator_bundle",
     "resolve_effective_vlm_plan",
+    "wire_cache_i18n",
 ]

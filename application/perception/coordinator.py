@@ -10,8 +10,7 @@ import threading
 import time
 from typing import Any
 
-from ai.llm.template.integrations.localization import LocaleInput, resolve_dynamic_locale
-from ai.llm.template.perception import build_perception_translator
+from ai.llm.template.integrations.localization import LocaleInput
 from ai.perception.cloud_summary import CloudTextCompletionFn
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import (
@@ -46,6 +45,7 @@ from application.perception.screen_workers import (
 from application.perception.strategy_wiring import (
     ensure_coordinator_turn_freshness,
     resolve_coordinator_bundle,
+    wire_cache_i18n,
 )
 from core.perception.cache import RPInputCache
 from core.perception.gatekeeper import PerceptionGatekeeper, ScreenPlaybackAudio
@@ -115,10 +115,11 @@ class PerceptionCoordinator:
                 and self.rp_input_cache.strategy_runtime is None
             ):
                 self.rp_input_cache.attach_strategy_runtime(self.strategy_runtime)
-        if locale is not None:
-            self.rp_input_cache.set_translator_provider(
-                lambda: build_perception_translator(resolve_dynamic_locale(self._locale))
-            )
+        wire_cache_i18n(
+            self.rp_input_cache,
+            lambda: self._locale() if callable(self._locale) else self._locale,
+            force_translator=locale is not None,
+        )
         self.gatekeeper = gatekeeper or PerceptionGatekeeper(strategy_runtime=self.strategy_runtime)
         if self.gatekeeper.strategy_runtime is None:
             self.gatekeeper.attach_strategy_runtime(self.strategy_runtime)

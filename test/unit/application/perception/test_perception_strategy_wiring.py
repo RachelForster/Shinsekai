@@ -16,6 +16,7 @@ import zlib
 import pytest
 
 from ai.llm.template.perception import build_perception_translator
+from ai.memory.rule_recall_planner import _extract_perception_clauses
 from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.coordinator import PerceptionCoordinator
@@ -155,6 +156,24 @@ def test_knowledge_video_end_to_end_pipeline_s1_s2_s3_s4_s7() -> None:
         assert "[NOW]" in rendered_en
         assert "[KNOWLEDGE NOTES]" in rendered_en
         assert "微笑点头" not in rendered_en
+
+        rendered_ja = cache.take_turn_context(
+            turn_id="q-lagrange-ja",
+            allow_consumed_context=True,
+            translate=build_perception_translator("ja"),
+            user_query="前面讲的拉格朗日量和最小作用量原理能再解释一下吗？",
+        )
+        assert "【現在】" in rendered_ja
+        assert "【知識ノート】" in rendered_ja
+        assert "微笑点头" not in rendered_ja
+
+        for text in (rendered, rendered_en, rendered_ja):
+            clauses = _extract_perception_clauses(text, max_clauses=30)
+            assert any("哈密顿正则方程" in c for c in clauses)
+            assert all(
+                c not in {"【此刻】", "[NOW]", "【現在】", "【知识要点回顾】", "[KNOWLEDGE NOTES]", "【知識ノート】"}
+                for c in clauses
+            )
     finally:
         coordinator.stop(timeout=2.0)
 
