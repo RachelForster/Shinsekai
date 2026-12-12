@@ -14,6 +14,7 @@ from sdk.lang import Translator
 from core.perception.cache.tracks import (
     clean_visual_summary,
     is_ambient_reaction_bark,
+    is_near_identical,
     observation_key,
     text_source_label,
 )
@@ -311,9 +312,10 @@ def apply_digest_decision(
                 "",
             )
             event_summary = unconsumed_sub or raw_digest or cache._visual.scene_anchor
-        if event_summary and (
-            not cache._notable_events
-            or observation_key(cache._notable_events[-1].summary) != observation_key(event_summary)
+        if event_summary and not any(
+            observation_key(ev.summary) == observation_key(event_summary)
+            or is_near_identical(ev.summary, event_summary, threshold=0.84)
+            for ev in list(cache._notable_events)[-4:]
         ):
             cache._notable_events.append(
                 CachedPerceptionEvent(

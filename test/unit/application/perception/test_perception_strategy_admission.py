@@ -339,6 +339,7 @@ def test_gguf_slim_prompt_matches_5_field_schema_without_reflex_instructions() -
         vlm_plan=vlm_plan,
     )
     assert result.salience == 0.78
+    assert result.importance == "notable"
     assert result.digest == "对方对着镜头笑着挥手打招呼"
     sent_sys = captured[0]["messages"][0]["content"]  # type: ignore[index]
     assert '"reflex"' not in sent_sys

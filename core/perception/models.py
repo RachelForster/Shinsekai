@@ -285,6 +285,7 @@ class PerceptionDigestResult:
     mood: str = ""
     visual_change: str = ""
     screen_text: str = ""
+    importance: str = ""
 
 
 @dataclass(slots=True)

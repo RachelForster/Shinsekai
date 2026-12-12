@@ -346,10 +346,11 @@ class VisualTrack:
         alloc_seq: Callable[[], int],
         on_evict: Callable[[float, str, str], None],
     ) -> None:
-        if visual_change == "none" or not cleaned_visual:
-            if self.scene_anchor and not cleaned_visual and visual_change == "none":
+        if not cleaned_visual:
+            if self.scene_anchor and visual_change == "none":
                 self.scene_anchor_at = max(self.scene_anchor_at, now)
             return
+        beat_kind = "detail" if visual_change == "none" else visual_change
 
         matched = next(
             (
@@ -383,7 +384,7 @@ class VisualTrack:
         beat = VisualBeat(
             seq=seq,
             timestamp=now,
-            kind=visual_change,
+            kind=beat_kind,
             summary=cleaned_visual,
             salience=salience,
         )

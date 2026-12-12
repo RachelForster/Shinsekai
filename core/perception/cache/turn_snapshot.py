@@ -11,6 +11,18 @@ from core.perception.pacing import proactive_scene_delivery_hint
 from sdk.lang import Translator
 
 
+def _proactive_event_max_age(cache: Any, pacing: Any) -> float:
+    base = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+    runtime = getattr(cache, "_strategy_runtime", None)
+    if runtime is not None:
+        proactive = runtime.active_bundle.proactive
+        strat_ttl = float(
+            getattr(proactive, "max_ttl_sec", getattr(proactive, "ttl_sec", 0.0)) or 0.0
+        )
+        base = max(base, strat_ttl)
+    return base
+
+
 def take_turn_context_snapshot(
     cache: Any,
     *,
@@ -32,7 +44,7 @@ def take_turn_context_snapshot(
     current_ts = time.time() if now is None else float(now)
     if proactive:
         pacing = cache._adaptive_pacing_locked(now=current_ts)
-        event_max_age = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+        event_max_age = _proactive_event_max_age(cache, pacing)
         peak = cache.pending_salience(max_age_sec=event_max_age)
         if peak < salience_threshold:
             return ""
@@ -120,9 +132,8 @@ def build_proactive_trigger_prompt(
     current_ts = time.time() if now is None else float(now)
     with cache._lock:
         tr_fn = cache._resolve_translator(translate)
-        event_max_age = max(
-            PROACTIVE_EVENT_MAX_AGE_SEC,
-            cache._adaptive_pacing_locked(now=current_ts).pending_event_max_age_sec,
+        event_max_age = _proactive_event_max_age(
+            cache, cache._adaptive_pacing_locked(now=current_ts)
         )
         video_call_active = bool(getattr(cache, "_video_call_active", False))
     context_block = cache.format_for_rp_context(
@@ -194,9 +205,8 @@ def has_recent_pending_observations_in_cache(
         effective_age = (
             max_age_sec
             if max_age_sec is not None
-            else max(
-                PROACTIVE_EVENT_MAX_AGE_SEC,
-                cache._adaptive_pacing_locked(now=current_ts).pending_event_max_age_sec,
+            else _proactive_event_max_age(
+                cache, cache._adaptive_pacing_locked(now=current_ts)
             )
         )
         block, _ = cache._render_locked(
@@ -214,7 +224,7 @@ def build_cache_status_dict(
 ) -> dict[str, Any]:
     """Render the serializable status projection for `RPInputCache` (caller holds lock)."""
     pacing = cache._adaptive_pacing_locked(config)
-    event_max_age = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+    event_max_age = _proactive_event_max_age(cache, pacing)
     return {
         "currentDigest": cache.current_digest,
         "sceneAnchor": cache._visual.scene_anchor,

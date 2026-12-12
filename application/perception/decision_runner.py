@@ -303,9 +303,10 @@ def run_decision_loop(
                 result = replace(result, scene="camera_call", player_busy=False, game="")
             log_fn = logger.info if (live_video_call or bool(result.digest)) else logger.debug
             log_fn(
-                "Perception decision (source=%s, scene=%s, salience=%.2f, change=%s, latency_ms=%.0f, sprite_id=%s, bark=%r, digest=%r)",
+                "Perception decision (source=%s, scene=%s, importance=%s, salience=%.2f, change=%s, latency_ms=%.0f, sprite_id=%s, bark=%r, digest=%r)",
                 frame.source if frame else "game_event",
                 result.scene or "auto",
+                result.importance or "-",
                 result.salience,
                 result.visual_change or "",
                 result.latency_ms,
@@ -315,6 +316,7 @@ def run_decision_loop(
                 extra={
                     "event": "perception.reflex.decision",
                     "scene": result.scene or "auto",
+                    "importance": result.importance,
                     "salience": round(result.salience, 3),
                 },
             )

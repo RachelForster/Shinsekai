@@ -374,6 +374,10 @@ class CompositeProactiveStrategy:
     def __init__(self, strategies: Iterable[ProactiveStrategy]) -> None:
         self.strategies: tuple[ProactiveStrategy, ...] = tuple(strategies)
 
+    @property
+    def max_ttl_sec(self) -> float:
+        return max((float(getattr(s, "ttl_sec", 0.0) or 0.0) for s in self.strategies), default=0.0)
+
     def is_still_fresh(self, candidate: ProactiveCandidate, now: float) -> bool:
         if not self.strategies:
             return False
