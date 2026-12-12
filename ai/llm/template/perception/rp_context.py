@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from sdk.lang import LocaleCode, Translator, normalize_lang
 
@@ -217,6 +217,190 @@ RP_PERCEPTION_CONTEXT_SPEC: PromptSpec[RpPerceptionContext, RpPerceptionContext]
 )
 
 
+@dataclass(frozen=True)
+class StructuredRpPerceptionContext(TemplateContext):
+    """Structured S7 context projection rendered via catalog sections and localized tags."""
+
+    sections: tuple[tuple[str, tuple[tuple[str, str, int | None, str], ...]], ...] = ()
+    active_game: str = ""
+    video_call_active: bool = False
+    delta_mode: Literal["none", "stale", "fresh"] = "none"
+    fresh_preview: str = ""
+
+    def has_observations(self) -> bool:
+        return any(items for _heading_key, items in self.sections)
+
+
+_ENTRY_TAG_KEY_MAP: dict[str, str] = {
+    "screen": "perception.ctx_tag_screen",
+    "slide": "perception.ctx_tag_slide",
+    "scene": "perception.ctx_tag_scene",
+    "camera": "perception.ctx_tag_camera",
+    "visual": "perception.ctx_tag_visual",
+    "cut": "perception.ctx_tag_cut",
+    "overall": "perception.ctx_tag_overall",
+}
+
+_SOURCE_TAG_KEY_MAP: dict[str, str] = {
+    "highlight": "perception.source_highlight",
+    "subtitle": "perception.source_subtitle",
+    "cursor": "perception.source_cursor",
+}
+
+
+class _StructuredRpPerceptionBodySection(Section[StructuredRpPerceptionContext]):
+    @staticmethod
+    def _format_entry(
+        context: StructuredRpPerceptionContext,
+        kind: str,
+        source: str,
+        episode_index: int | None,
+        text: str,
+    ) -> str:
+        if kind == "player_busy":
+            return context.tr("perception.rp_player_busy")
+        if kind == "episode":
+            tag = context.tr("perception.ctx_tag_episode", index=episode_index or 1)
+            return f"  * [{tag}] {text}"
+        if kind == "text":
+            src = str(source or "subtitle").strip() or "subtitle"
+            src_key = _SOURCE_TAG_KEY_MAP.get(src)
+            tag = context.tr(src_key) if src_key is not None else src
+            return f"  * [{tag}] {text}"
+        tag_key = _ENTRY_TAG_KEY_MAP.get(kind, "perception.ctx_tag_visual")
+        tag = context.tr(tag_key)
+        return f"  * [{tag}] {text}"
+
+    def _resolve_children(
+        self,
+        context: StructuredRpPerceptionContext,
+    ) -> tuple[Section[StructuredRpPerceptionContext], ...]:
+        if not context.has_observations():
+            return ()
+        children: list[Section[StructuredRpPerceptionContext]] = []
+        game_suffix = (
+            context.tr("perception.rp_game_suffix", game=context.active_game)
+            if context.active_game
+            else ""
+        )
+        children.append(
+            TextSection(
+                "header",
+                priority=10,
+                text=f"{PERCEPTION_CONTEXT_SENTINEL}{game_suffix}",
+            )
+        )
+        intro_key = (
+            "perception.rp_intro_video_call"
+            if context.video_call_active
+            else "perception.rp_intro"
+        )
+        children.append(I18nSection("intro", priority=20, key=intro_key))
+
+        for idx, (heading_key, items) in enumerate(context.sections):
+            formatted_lines = [
+                self._format_entry(context, kind, source, ep_idx, text)
+                for kind, source, ep_idx, text in items
+                if kind == "player_busy" or text
+            ]
+            if not formatted_lines:
+                continue
+            children.append(
+                Section(
+                    f"section_{idx}",
+                    priority=30 + idx,
+                    separator="\n",
+                    children=(
+                        I18nSection(f"heading_{idx}", priority=10, key=heading_key),
+                        TextSection(f"items_{idx}", priority=20, text="\n".join(formatted_lines)),
+                    ),
+                )
+            )
+
+        if context.delta_mode == "stale":
+            children.append(
+                I18nSection("stale_hint", priority=80, key="perception.rp_no_new_changes_hint")
+            )
+        elif context.delta_mode == "fresh" and context.fresh_preview:
+            children.append(
+                I18nSection(
+                    "fresh_hint",
+                    priority=80,
+                    key="perception.rp_fresh_delta_hint",
+                    params={"preview": context.fresh_preview},
+                )
+            )
+        return tuple(children)
+
+
+def build_structured_rp_perception_section() -> Section[StructuredRpPerceptionContext]:
+    return _StructuredRpPerceptionBodySection("perception_structured_rp_context", separator="\n")
+
+
+STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC: PromptSpec[
+    StructuredRpPerceptionContext, StructuredRpPerceptionContext
+] = PromptSpec(
+    id="perception.structured_rp_context",
+    language_policy=PromptLanguagePolicy.FOLLOW_UI,
+    user_builder=build_structured_rp_perception_section,
+)
+
+
+def _coerce_structured_sections(
+    sections_or_rendered: Any,
+) -> tuple[
+    tuple[tuple[str, tuple[tuple[str, str, int | None, str], ...]], ...],
+    str,
+    bool,
+]:
+    if hasattr(sections_or_rendered, "sections"):
+        raw_sections = getattr(sections_or_rendered, "sections") or ()
+        inferred_game = str(getattr(sections_or_rendered, "active_game", "") or "")
+        inferred_vc = bool(getattr(sections_or_rendered, "video_call_active", False))
+        normalized = tuple(
+            (
+                str(sec.heading_key),
+                tuple(
+                    (
+                        str(item.kind),
+                        str(item.source or ""),
+                        item.episode_index,
+                        str(item.text or ""),
+                    )
+                    for item in sec.items
+                ),
+            )
+            for sec in raw_sections
+            if getattr(sec, "items", ())
+        )
+        return normalized, inferred_game, inferred_vc
+    return tuple(sections_or_rendered or ()), "", False
+
+
+def render_structured_rp_perception_context(
+    sections_or_rendered: Any,
+    *,
+    locale: str | None = None,
+    active_game: str | None = None,
+    video_call_active: bool | None = None,
+    delta_mode: Literal["none", "stale", "fresh"] = "none",
+    fresh_preview: str = "",
+) -> str:
+    """Render structured S7 sections through `STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC`."""
+    sections, inferred_game, inferred_vc = _coerce_structured_sections(sections_or_rendered)
+    resolved: LocaleCode = normalize_lang(locale) if locale else "zh_CN"
+    ctx = StructuredRpPerceptionContext(
+        locale=resolved,
+        translator=PROMPT_CATALOG.translator(resolved),
+        sections=sections,
+        active_game=inferred_game if active_game is None else active_game,
+        video_call_active=inferred_vc if video_call_active is None else video_call_active,
+        delta_mode=delta_mode,
+        fresh_preview=fresh_preview,
+    )
+    return STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC.render_user(ctx)
+
+
 def build_perception_translator(locale: str | None = None) -> Translator:
     """Return a stateless `Translator` bound to `locale` for `core.perception` injection."""
     resolved: LocaleCode = normalize_lang(locale) if locale else "zh_CN"
@@ -259,10 +443,14 @@ __all__ = [
     "PERCEPTION_CONTEXT_SENTINEL",
     "RP_PERCEPTION_CONTEXT_SPEC",
     "RpPerceptionContext",
+    "STRUCTURED_RP_PERCEPTION_CONTEXT_SPEC",
+    "StructuredRpPerceptionContext",
     "build_perception_translator",
     "build_rp_perception_section",
+    "build_structured_rp_perception_section",
     "render_perception_turn_reply_suffix",
     "render_proactive_collapsed_history",
     "render_proactive_turn_instruction",
+    "render_structured_rp_perception_context",
     "render_video_call_proactive_turn_instruction",
 ]

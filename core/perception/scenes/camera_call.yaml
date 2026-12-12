@@ -1,0 +1,41 @@
+scene_id: camera_call
+title_key: perception.scene.camera_call.title
+description_key: perception.scene.camera_call.description
+delivery_hint_key: perception.delivery_camera_call
+priority: 100
+selectable: false
+aliases:
+  - video_call
+  - webcam
+match_rules:
+  camera_call: true
+strategies:
+  mode_resolution:
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 0.0
+  ingestion:
+    id: camera_call
+    params:
+      vlm_diff_threshold: 0.04
+      min_vlm_interval_sec: 1.5
+  vlm_perception:
+    id: slim_2b_gguf
+    params:
+      max_tokens: 160
+  memory:
+    id: action_window
+    params:
+      live_window_sec: 45.0
+  freshness:
+    id: buffer_wait_only
+    params:
+      max_wait_sec: 0.8
+  proactive:
+    - id: strict_freshness_drop
+      params:
+        ttl_sec: 6.0
+        allow_without_audio: true
+        salience_delta: -0.14
+  context_render:
+    id: camera_live

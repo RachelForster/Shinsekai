@@ -21,6 +21,12 @@ from core.perception.pacing import (
 )
 from core.perception.policy import PerceptionMemoryPolicy, VisionMemoryPolicy
 from core.perception.raw_buffer import PerceptionRawBuffer
+from core.perception.strategies import (
+    SceneProfileRegistry,
+    StrategyRegistry,
+    create_default_scene_registry,
+    create_default_strategy_registry,
+)
 
 __all__ = [
     "AdaptivePacingProfile",
@@ -38,9 +44,13 @@ __all__ = [
     "RawPerceptionSnapshot",
     "ReflexDecision",
     "SceneActivitySignals",
+    "SceneProfileRegistry",
     "SceneType",
+    "StrategyRegistry",
     "VisionMemoryPolicy",
     "compute_adaptive_pacing",
+    "create_default_scene_registry",
+    "create_default_strategy_registry",
     "normalize_scene_type",
     "resolve_effective_scene",
 ]

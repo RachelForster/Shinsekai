@@ -159,7 +159,7 @@ def resolve_effective_scene(signals: SceneActivitySignals) -> SceneType:
     if explicit == "reading_work":
         return "reading_work"
 
-    if explicit in {"story_media", "casual_media", "combat", "exploration"}:
+    if explicit in {"story_media", "casual_media", "knowledge_video", "combat", "exploration"}:
         if explicit == "casual_media" and mood in {"sad", "serious"} and signals.subtitle_count_30s >= 4:
             return "story_media"
         return explicit  # type: ignore[return-value]
@@ -266,6 +266,16 @@ def compute_adaptive_pacing(
         subtitle_lull_sec = 0.0
         reflex_cd_mult = 0.75
         ambient_reflex_mult = 1.45
+        allow_ambient = True
+    elif scene == "knowledge_video":
+        salience_delta = -0.10
+        proactive_cd_mult = 1.15
+        quiet_cd_mult = 0.65
+        event_max_age = 15.0
+        allow_without_audio = True
+        subtitle_lull_sec = 2.5
+        reflex_cd_mult = 1.40
+        ambient_reflex_mult = 2.0
         allow_ambient = True
     elif scene in {"casual_media", "video_call"}:
         lively_mood = mood in {"joyful", "hyped"}
@@ -422,6 +432,8 @@ def proactive_scene_delivery_hint(
         key = "perception.delivery_story_media"
     elif profile.scene == "casual_media":
         key = "perception.delivery_casual_media"
+    elif profile.scene == "knowledge_video":
+        key = "perception.delivery_reading_quiet"
     elif profile.scene == "exploration":
         key = "perception.delivery_exploration"
     elif profile.scene == "reading_work":
