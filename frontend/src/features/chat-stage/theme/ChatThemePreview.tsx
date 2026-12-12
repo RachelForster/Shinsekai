@@ -15,6 +15,7 @@ import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/
 import { Button, SegmentedTabs } from "../../../shared/ui";
 import "../chat-stage.css";
 import { DialogLayer, NotificationLayer, OptionsLayer, StatLayer } from "../components/StageLayers";
+import { chatStageRuntimeTextStyle } from "../runtimeTextStyle";
 import { chatThemeAssetUrl } from "./ChatThemeProvider";
 import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
@@ -110,8 +111,14 @@ export function ChatThemePreview({
   const scaledWidth = Math.round(viewportSpec.width * scale);
   const scaledHeight = Math.round(viewportSpec.height * scale);
 
+  // Bind theme text tokens (alignment, size, weight…) exactly like the live stage does, without user overrides.
   const stageStyle = useMemo(
-    () => adaptStyleForVirtualViewport(resolved.style, viewportSpec.width, viewportSpec.height),
+    () =>
+      adaptStyleForVirtualViewport(
+        { ...resolved.style, ...chatStageRuntimeTextStyle() },
+        viewportSpec.width,
+        viewportSpec.height,
+      ),
     [resolved.style, viewportSpec.height, viewportSpec.width],
   );
 

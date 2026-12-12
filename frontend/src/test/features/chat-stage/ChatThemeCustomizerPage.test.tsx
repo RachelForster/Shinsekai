@@ -56,6 +56,22 @@ const repository = vi.hoisted(() => ({
   getChatThemeManifest: vi.fn(),
 }));
 
+/** Resolves one level of `var(--x, fallback)` against the preview stage's inline custom properties. */
+function resolvedStageVar(stage: HTMLElement, name: `--${string}`) {
+  const raw = stage.style.getPropertyValue(name).trim();
+  const match = raw.match(/^var\((--[\w-]+),\s*(.+)\)$/);
+  if (!match) {
+    return raw;
+  }
+  return stage.style.getPropertyValue(match[1] ?? "").trim() || (match[2] ?? "").trim();
+}
+
+function previewStage(container: HTMLElement) {
+  const stage = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+  expect(stage).not.toBeNull();
+  return stage!;
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((next) => {
@@ -379,6 +395,37 @@ describe("ChatThemeCustomizerPage", () => {
     await waitFor(() => {
       const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
       expect(preview?.getAttribute("data-option-preview-state")).toBe("active");
+    });
+  });
+
+  it("reflects dialog and name alignment choices in the preview like the live stage", async () => {
+    const { container } = renderPage();
+    await screen.findByDisplayValue("windborne-adventure-custom");
+
+    // Theme text tokens must be bound through the same runtime text layer as the live stage.
+    await waitFor(() => {
+      const stage = previewStage(container);
+      expect(resolvedStageVar(stage, "--chat-dialog-text-align")).toBe("center");
+      expect(resolvedStageVar(stage, "--chat-dialog-text-runtime-font-size")).toBe("24px");
+      expect(resolvedStageVar(stage, "--chat-name-runtime-font-size")).toBe("20px");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "对话框" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "对齐方式" }));
+    fireEvent.click(screen.getByRole("option", { name: "右对齐" }));
+    await waitFor(() => expect(resolvedStageVar(previewStage(container), "--chat-dialog-text-align")).toBe("right"));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "对齐方式" }));
+    fireEvent.click(screen.getByRole("option", { name: "左对齐" }));
+    await waitFor(() => expect(resolvedStageVar(previewStage(container), "--chat-dialog-text-align")).toBe("left"));
+
+    fireEvent.click(screen.getByRole("tab", { name: "角色名牌" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "对齐方式" }));
+    fireEvent.click(screen.getByRole("option", { name: "居中" }));
+    await waitFor(() => {
+      const stage = previewStage(container);
+      expect(stage.style.getPropertyValue("--chat-name-text-align")).toBe("center");
+      expect(stage.style.getPropertyValue("--chat-name-transform")).toBe("translateX(-50%)");
     });
   });
 });
