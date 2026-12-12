@@ -11,6 +11,17 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from typing import Any, Optional, Union
 
 
+USER_INPUT_SOURCE = "user"
+"""Source tag for text the human user typed, spoke, or otherwise submitted."""
+
+PLUGIN_PROMPT_SOURCE = "plugin_prompt"
+"""Source tag for hidden plugin instructions (e.g. proactive/heartbeat prompts).
+
+Text submitted with this source is sent to the LLM as a user-role turn but is
+never echoed to the dialog box, the visible chat history, or memory ingestion.
+"""
+
+
 class UserInputMessage(BaseModel):
     """用户输入队列的消息格式 (user_input_queue)。"""
 
@@ -20,8 +31,11 @@ class UserInputMessage(BaseModel):
         description="User-selected chat attachments validated by core.media before processing.",
     )
     source: str = Field(
-        default="user",
-        description="输入来源标识：user 表示真实用户输入，perception 表示感知系统主动触发",
+        default=USER_INPUT_SOURCE,
+        description=(
+            "输入来源标识：user 表示真实用户输入；perception / plugin_prompt 等为宿主或插件"
+            "注入的内部指令，只发给 LLM，不显示在 UI 与可见历史中"
+        ),
     )
 
 

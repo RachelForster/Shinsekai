@@ -31,12 +31,23 @@ def create_chat_turn_service(
         batch_separator=str(getattr(api_config, "batch_input_separator", "\n---\n")),
     )
 
-    def deliver(text: str, *, attachments: list[dict[str, object]] | None = None) -> None:
+    def deliver(
+        text: str,
+        *,
+        attachments: list[dict[str, object]] | None = None,
+        source: str | None = None,
+    ) -> None:
         if user_input_queue is None:
             return
-        from sdk.messages import UserInputMessage
+        from sdk.messages import USER_INPUT_SOURCE, UserInputMessage
 
-        user_input_queue.put(UserInputMessage(text=text, attachments=list(attachments or [])))
+        user_input_queue.put(
+            UserInputMessage(
+                text=text,
+                attachments=list(attachments or []),
+                source=str(source or USER_INPUT_SOURCE),
+            )
+        )
 
     def clear_queue(queue: object | None) -> Callable[[], None]:
         def clear() -> None:

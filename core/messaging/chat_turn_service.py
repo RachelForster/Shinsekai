@@ -15,6 +15,8 @@ import threading
 import time
 from typing import Any, Callable, Iterable
 
+from sdk.messages import USER_INPUT_SOURCE
+
 
 logger = logging.getLogger(__name__)
 
@@ -96,17 +98,34 @@ class ChatTurnService:
         self._typing = False
         self._closed = False
 
-    def submit(self, text: str, *, attachments: list[dict[str, Any]] | None = None) -> BatchState:
+    def submit(
+        self,
+        text: str,
+        *,
+        attachments: list[dict[str, Any]] | None = None,
+        source: str = USER_INPUT_SOURCE,
+    ) -> BatchState:
         """Accept one processed user message.
 
         When batching is disabled the message is delivered immediately.  In
         batch mode it is buffered and scheduled automatically, so non-Qt input
         sources do not require a UI timer to make progress.
+
+        Internal (non-``user``) sources such as hidden plugin prompts bypass
+        batching and never interrupt the active turn: merging them into a user
+        batch would leak the instruction into the visible user message.
         """
         value = str(text or "")
         attachment_payloads = list(attachments or [])
         if not value and not attachment_payloads:
             return self.batch_state()
+
+        normalized_source = str(source or USER_INPUT_SOURCE).strip() or USER_INPUT_SOURCE
+        if normalized_source != USER_INPUT_SOURCE:
+            with self._lock:
+                if not self._closed:
+                    self._sink(value, attachments=attachment_payloads, source=normalized_source)
+                return self._batch_state_locked()
 
         if self.options.interrupt_enabled and self.is_active():
             self.interrupt()
