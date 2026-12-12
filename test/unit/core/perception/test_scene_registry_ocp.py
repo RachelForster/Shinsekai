@@ -7,7 +7,9 @@ import shutil
 
 import pytest
 
-from core.perception.pacing import SceneActivitySignals
+from core.perception.models import SCENE_TYPES, normalize_scene_type
+from core.perception.pacing import SceneActivitySignals, resolve_effective_scene
+from core.perception.policy import PerceptionMemoryPolicy
 from core.perception.strategies import (
     DEFAULT_SCENES_DIR,
     DuplicateStrategyError,
@@ -17,6 +19,7 @@ from core.perception.strategies import (
     ProactiveDecision,
     SceneProfileLoadError,
     SceneProfileRegistry,
+    SceneProfileSpec,
     StrategyConfigError,
     StrategyNotFoundError,
     create_default_scene_registry,
@@ -40,6 +43,9 @@ def test_builtin_scenes_auto_discovered_and_resolved() -> None:
 
     # Alias lookup and bundle instantiation work out of the box.
     assert registry.normalize_scene_id("lecture") == "knowledge_video"
+    assert normalize_scene_type("knowledge_video") == "knowledge_video"
+    assert normalize_scene_type("lecture") == "knowledge_video"
+    assert "knowledge_video" in SCENE_TYPES
     bundle = registry.resolve_bundle("knowledge")
     assert bundle.profile.scene_id == "knowledge_video"
     assert bundle.ingestion.strategy_id == "text_dominant"
@@ -175,3 +181,93 @@ strategies:
     (bad_dir / "_ignored_template.yaml").write_text("not: [valid", encoding="utf-8")
     bad_yaml.unlink()
     assert scene_reg.load_directory(bad_dir) == ()
+
+    # Comment #5: malformed YAML strategy parameters (ValueError / OverflowError) translate cleanly.
+    with pytest.raises(StrategyConfigError):
+        strategy_reg.create("freshness", "on_demand_sync_capture", {"stale_after_sec": "not-a-number"})
+    with pytest.raises(StrategyConfigError):
+        strategy_reg.create("ingestion", "text_dominant", {"vlm_diff_threshold": 10**400})
+
+    bad_param_yaml = bad_dir / "bad_param.yaml"
+    bad_param_yaml.write_text(
+        """
+scene_id: bad_param_scene
+title_key: bad.param.title
+strategies:
+  ingestion: text_dominant
+  vlm_perception: slim_2b_gguf
+  memory: episodic_story
+  freshness:
+    id: on_demand_sync_capture
+    params:
+      stale_after_sec: not-a-number
+  proactive: []
+  context_render: now_first_inverted_pyramid
+""".strip(),
+        encoding="utf-8",
+    )
+    with pytest.raises(SceneProfileLoadError, match="Invalid params"):
+        scene_reg.load_file(bad_param_yaml)
+
+
+def test_scene_id_alias_collision_and_registry_level_pin_camera_exit() -> None:
+    registry = create_default_scene_registry()
+
+    # Comment #1: scene_id colliding with a built-in alias (`combat` -> `gaming`) or case-insensitive ID
+    # must fail without mutating existing alias routing.
+    colliding_profile = SceneProfileSpec(
+        scene_id="combat",
+        title_key="custom.combat.title",
+    )
+    with pytest.raises(SceneProfileLoadError, match="conflicts with existing"):
+        registry.register_profile(colliding_profile, overwrite=False)
+    assert registry.resolve_bundle("combat").profile.scene_id == "gaming"
+
+    case_colliding_profile = SceneProfileSpec(
+        scene_id="GAMING",
+        title_key="custom.gaming.title",
+    )
+    with pytest.raises(SceneProfileLoadError, match="conflicts with existing"):
+        registry.register_profile(case_colliding_profile, overwrite=False)
+    assert registry.resolve_bundle("game").profile.scene_id == "gaming"
+
+    # Comment #2: registry-level pin honors `gaming` even on empty signals, and exiting `camera_call`
+    # immediately leaves camera mode without getting trapped in `manual_pinned`.
+    pinned_res, pinned_bundle = registry.resolve_for_context(
+        ModeResolutionContext(signals=SceneActivitySignals(), pinned_scene="gaming")
+    )
+    assert pinned_res.scene_id == "gaming"
+    assert pinned_res.source == "manual"
+    assert pinned_bundle.profile.scene_id == "gaming"
+
+    exited_res, exited_bundle = registry.resolve_for_context(
+        ModeResolutionContext(
+            signals=SceneActivitySignals(camera_call=False),
+            current_scene="camera_call",
+            current_scene_since=99.0,
+            now=100.0,
+        )
+    )
+    assert exited_res.scene_id == "casual_media"
+    assert exited_bundle.profile.scene_id == "casual_media"
+
+
+def test_knowledge_video_canonical_scene_contract_end_to_end() -> None:
+    registry = create_default_scene_registry()
+
+    # Comment #3: Cloud guidance and explicit VLM scene normalization emit `knowledge_video`.
+    policy = PerceptionMemoryPolicy()
+    applied = policy.apply_cloud_guidance({"scene_type": "knowledge_video"})
+    assert applied["cloud_scene"] == "knowledge_video"
+    assert resolve_effective_scene(SceneActivitySignals(explicit_scene="knowledge_video")) == "knowledge_video"
+    assert resolve_effective_scene(SceneActivitySignals(cloud_scene="knowledge_video")) == "knowledge_video"
+
+    explicit_res, _ = registry.resolve_for_context(
+        ModeResolutionContext(signals=SceneActivitySignals(explicit_scene="knowledge_video"), now=100.0)
+    )
+    assert explicit_res.scene_id == "knowledge_video"
+
+    cloud_res, _ = registry.resolve_for_context(
+        ModeResolutionContext(signals=SceneActivitySignals(cloud_scene="knowledge_video"), now=100.0)
+    )
+    assert cloud_res.scene_id == "knowledge_video"

@@ -21,11 +21,86 @@ from core.perception.policy import PerceptionMemoryPolicy
 from core.perception.strategies.contracts import (
     ContextRenderInput,
     ProactiveCandidate,
+    RenderedContext,
+    RenderedContextItem,
     ResolvedStrategyBundle,
 )
 from sdk.lang import Translator
 
 _NOW_FRESHNESS_FALLBACK_SEC = 15.0
+
+_DEFAULT_STRUCTURED_RP_TEMPLATES: dict[str, str] = {
+    "perception.ctx_section_now": "【此刻】",
+    "perception.ctx_section_recent": "【近期动态】",
+    "perception.ctx_section_recent_transcript": "【近期字幕与文字】",
+    "perception.ctx_section_archive": "【前情背景（仅供参考）】",
+    "perception.ctx_section_knowledge_notes": "【知识要点回顾】",
+    "perception.ctx_section_story_archive": "【剧情前情回顾】",
+    "perception.ctx_tag_screen": "画面",
+    "perception.ctx_tag_slide": "板书/幻灯",
+    "perception.ctx_tag_scene": "场景",
+    "perception.ctx_tag_camera": "镜头",
+    "perception.ctx_tag_visual": "视觉",
+    "perception.ctx_tag_cut": "切镜",
+    "perception.ctx_tag_overall": "总体纪要",
+    "perception.ctx_tag_episode": "分段 #{index}",
+}
+
+_ENTRY_TAG_KEY_MAP: dict[str, str] = {
+    "screen": "perception.ctx_tag_screen",
+    "slide": "perception.ctx_tag_slide",
+    "scene": "perception.ctx_tag_scene",
+    "camera": "perception.ctx_tag_camera",
+    "visual": "perception.ctx_tag_visual",
+    "cut": "perception.ctx_tag_cut",
+    "overall": "perception.ctx_tag_overall",
+}
+
+
+def _tr_structured(translate: Translator | None, key: str, **params: object) -> str:
+    if translate is not None:
+        return translate(key, **params)
+    template = _DEFAULT_STRUCTURED_RP_TEMPLATES.get(key, key)
+    return template.format(**params) if params else template
+
+
+def _format_structured_entry(translate: Translator | None, item: RenderedContextItem) -> str:
+    if item.kind == "player_busy":
+        return _tr_rp(translate, "perception.rp_player_busy")
+    text = item.text.strip()
+    if not text:
+        return ""
+    if item.kind == "episode":
+        tag = _tr_structured(
+            translate,
+            "perception.ctx_tag_episode",
+            index=item.episode_index or 1,
+        )
+        return f"  * [{tag}] {text}"
+    if item.kind == "text":
+        tag = _source_tag(item.source or "subtitle", translate)
+        return f"  * [{tag}] {text}"
+    tag_key = _ENTRY_TAG_KEY_MAP.get(item.kind, "perception.ctx_tag_visual")
+    tag = _tr_structured(translate, tag_key)
+    return f"  * [{tag}] {text}"
+
+
+def _render_structured_sections(
+    rendered: RenderedContext,
+    translate: Translator | None,
+) -> list[str]:
+    lines: list[str] = []
+    for section in rendered.sections:
+        entry_lines = [
+            formatted
+            for item in section.items
+            if (formatted := _format_structured_entry(translate, item))
+        ]
+        if not entry_lines:
+            continue
+        lines.append(_tr_structured(translate, section.heading_key))
+        lines.extend(entry_lines)
+    return lines
 
 
 def _source_tag(source: str, translate: Translator | None) -> str:
@@ -183,7 +258,7 @@ def render_rp_context_with_strategies(
             recent_visuals = [b.summary for b in deduped_beats]
 
     current_text = ""
-    current_text_source = _source_tag("subtitle", translate)
+    current_text_source = "subtitle"
     current_text_age: float | None = None
     recent_texts: list[tuple[str, str]] = []
     if live_subs:
@@ -191,11 +266,17 @@ def render_rp_context_with_strategies(
         sub_age = max(0.0, now - latest_sub.timestamp)
         if sub_age <= now_limit or pending_only:
             current_text = latest_sub.text
-            current_text_source = _source_tag(latest_sub.source, translate)
+            current_text_source = str(latest_sub.source or "subtitle").strip() or "subtitle"
             current_text_age = sub_age
-            recent_texts = [(_source_tag(item.source, translate), item.text) for item in live_subs[:-1]]
+            recent_texts = [
+                (str(item.source or "subtitle").strip() or "subtitle", item.text)
+                for item in live_subs[:-1]
+            ]
         else:
-            recent_texts = [(_source_tag(item.source, translate), item.text) for item in live_subs]
+            recent_texts = [
+                (str(item.source or "subtitle").strip() or "subtitle", item.text)
+                for item in live_subs
+            ]
 
     current_age_candidates = [a for a in (current_visual_age, current_text_age) if a is not None]
     current_age_sec = min(current_age_candidates) if current_age_candidates else None
@@ -234,8 +315,10 @@ def render_rp_context_with_strategies(
         focus_recent_only=focus_recent_only,
     )
     rendered = bundle.context_render.render(render_input)
-    body_text = rendered.text.strip()
-    if not body_text:
+    if not rendered.has_content:
+        return "", consumed_seq
+    body_lines = _render_structured_sections(rendered, translate)
+    if not body_lines:
         return "", consumed_seq
 
     meta_suffix = (
@@ -245,7 +328,7 @@ def render_rp_context_with_strategies(
     lines = [
         f"{PERCEPTION_CONTEXT_MARKER}{meta_suffix}",
         _tr_rp(translate, intro_key),
-        body_text,
+        *body_lines,
     ]
 
     if include_recent_events and not pending_only and consumed_seq > 0:

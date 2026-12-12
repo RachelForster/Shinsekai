@@ -15,6 +15,7 @@ import zlib
 
 import pytest
 
+from ai.llm.template.perception import build_perception_translator
 from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.coordinator import PerceptionCoordinator
@@ -139,11 +140,21 @@ def test_knowledge_video_end_to_end_pipeline_s1_s2_s3_s4_s7() -> None:
             allow_consumed_context=True,
             user_query="前面讲的拉格朗日量和最小作用量原理能再解释一下吗？",
         )
-        assert "[NOW]" in rendered
+        assert "【此刻】" in rendered
         assert "哈密顿正则方程" in rendered
-        assert "[KNOWLEDGE NOTES]" in rendered
+        assert "【知识要点回顾】" in rendered
         assert "最小作用量原理" in rendered
         assert "微笑点头" not in rendered
+
+        rendered_en = cache.take_turn_context(
+            turn_id="q-lagrange-en",
+            allow_consumed_context=True,
+            translate=build_perception_translator("en"),
+            user_query="前面讲的拉格朗日量和最小作用量原理能再解释一下吗？",
+        )
+        assert "[NOW]" in rendered_en
+        assert "[KNOWLEDGE NOTES]" in rendered_en
+        assert "微笑点头" not in rendered_en
     finally:
         coordinator.stop(timeout=2.0)
 

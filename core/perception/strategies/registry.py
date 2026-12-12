@@ -113,7 +113,7 @@ class StrategyRegistry:
         kwargs = dict(params) if params else {}
         try:
             return factory(**kwargs)
-        except TypeError as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise StrategyConfigError(
                 f"Invalid params for {kind}:{clean_id}: {exc}"
             ) from exc
