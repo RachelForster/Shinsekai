@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import neonNightCityFrameDialogUrl from "../../../../../assets/chat_ui_themes/neon-night-city/frame-dialog.svg?url";
 import neonNightCityPreviewUrl from "../../../../../assets/chat_ui_themes/neon-night-city/preview.png?url";
 import ragingLoopSimplePreviewUrl from "../../../../../assets/chat_ui_themes/raging-loop-simple/preview.svg?url";
-import sakuraDreamPreviewUrl from "../../../../../assets/chat_ui_themes/sakura-dream/preview.png?url";
+import hydrogenStarglassPreviewUrl from "../../../../../assets/chat_ui_themes/gemini-hydrogen-starglass/preview.png?url";
 import spiritronCommandPreviewUrl from "../../../../../assets/chat_ui_themes/spiritron-command/preview.png?url";
 import windborneAdventurePreviewUrl from "../../../../../assets/chat_ui_themes/windborne-adventure/preview.png?url";
 import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
@@ -241,14 +241,14 @@ describe("browser preview platform chat themes", () => {
       "windborne-adventure",
       "neon-night-city",
       "raging-loop-simple",
-      "sakura-dream",
+      "gemini-hydrogen-starglass",
       "spiritron-command",
     ]);
     expect(themes.map((theme) => theme.previewUrl)).toEqual([
       windborneAdventurePreviewUrl,
       neonNightCityPreviewUrl,
       ragingLoopSimplePreviewUrl,
-      sakuraDreamPreviewUrl,
+      hydrogenStarglassPreviewUrl,
       spiritronCommandPreviewUrl,
     ]);
 
@@ -285,17 +285,14 @@ describe("browser preview platform chat themes", () => {
     await expect(platform.chat.getActiveThemeId()).resolves.toBe("neon-night-city");
     await expect(platform.chat.getTheme()).resolves.toMatchObject({ themeColor: "#00f5ff" });
 
-    const sakuraManifest = await platform.chat.getThemeManifest("sakura-dream");
-    expect(sakuraManifest.name.zh_CN).toBe("樱色梦境");
-    expect(sakuraManifest.tokens.global?.themeColor).toBe("#d4788e");
-    expect(sakuraManifest.version).toBe("1.0.3");
-    expect(sakuraManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
-    expect(sakuraManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
-    expect(sakuraManifest.tokens.options?.backgroundImage).toBe("frame-option.svg");
-    expect(sakuraManifest.tokens.dialog?.frameImage).toBeUndefined();
-    expect(sakuraManifest.tokens.options?.frameImage).toBeUndefined();
-    await platform.chat.setActiveThemeId("sakura-dream");
-    await expect(platform.chat.getTheme()).resolves.toMatchObject({ themeColor: "#d4788e" });
+    const starglassManifest = await platform.chat.getThemeManifest("gemini-hydrogen-starglass");
+    expect(starglassManifest.name.zh_CN).toBe("星海琉璃");
+    expect(starglassManifest.author).toBe("Bumin");
+    expect(starglassManifest.version).toBe("1.5.3");
+    expect(starglassManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
+    expect(starglassManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
+    await platform.chat.setActiveThemeId("gemini-hydrogen-starglass");
+    await expect(platform.chat.getActiveThemeId()).resolves.toBe("gemini-hydrogen-starglass");
 
     const spiritronManifest = await platform.chat.getThemeManifest("spiritron-command");
     expect(spiritronManifest.version).toBe("1.0.1");

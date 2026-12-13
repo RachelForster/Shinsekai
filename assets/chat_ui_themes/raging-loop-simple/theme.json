@@ -7,13 +7,18 @@
     "en": "Werewolf Mystery",
     "ja": "人狼の謎"
   },
-  "author": "Shinsekai",
-  "version": "2.1.0",
+  "author": "Bumin",
+  "version": "2.2.0",
   "preview": "preview.svg",
   "description": {
-    "zh_CN": "悬疑视觉小说风格：通栏的深色半透明台词带，左上方向右淡出的名字条，底部一排发着冷光的图标按钮。对白框与输入栏连成一体，没有额外的装饰动画。",
-    "en": "A mystery visual-novel look: a full-width dark translucent dialogue band, a name strip fading out to the right, and a bottom row of cool glowing icon buttons. The dialog and the input bar are joined as one, with no decorative animation.",
-    "ja": "ミステリー系ビジュアルノベル風。画面幅いっぱいの半透明の台詞帯、右へ消えていく名前欄、下段に並ぶ淡く光るアイコンボタン。対話欄と入力欄は一体で、装飾アニメーションはありません。"
+    "zh_CN": "悬疑视觉小说风格的主题：一条通栏的深色半透明台词带横过画面，名字条从左边伸进来、向右淡出；对白框和输入栏连成一体，输入栏下面是一排居中的“图标＋文字”按钮，白字带冷蓝色的光。选项是右侧的深色扁条。没有花纹、流星这类装饰动画，画面干净，适合推理、悬疑和夜晚的场景。",
+    "en": "A mystery visual-novel theme: a full-width dark translucent dialogue band crosses the picture, and the name strip runs in from the left and fades out to the right. The dialog and the input bar are one piece, with a centred row of icon-and-text buttons under the input field, white with a cold blue glow. Choices are flat dark bars on the right. There is no decorative animation, so the picture stays clean; it suits detective, suspense and night scenes.",
+    "ja": "ミステリー系ビジュアルノベル風のテーマ。画面を横切る半透明の暗い台詞帯と、左から伸びて右へ消えていく名前欄。対話欄と入力欄は一体で、入力欄の下に「アイコン＋文字」のボタンが中央に並び、白い文字が冷たい青に光ります。選択肢は右側の平たい暗色のバー。装飾アニメーションはなく、画面はすっきり。推理・サスペンス・夜の場面によく合います。"
+  },
+  "previewText": {
+    "zh_CN": "「……你也听见了吧？雾里的脚步声，比昨晚多了一个人。」",
+    "en": "\"...You heard it too, didn't you? There is one more set of footsteps in the fog than last night.\"",
+    "ja": "「……君にも聞こえただろう？霧の中の足音が、昨夜より一人分多い。」"
   },
   "tokens": {
     "global": {
