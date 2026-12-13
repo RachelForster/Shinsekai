@@ -45,12 +45,19 @@ def _isolate_app_runtime():
     runtime_context._runtime = saved
 
 
+HEARTBEAT_PLUGIN_ID = "io.github.hard_to_tell.heartbeat_companion"
+
+
 class _TriggerPluginManager:
+    """Wires one heartbeat trigger and one danmaku-style trigger."""
+
     def __init__(self) -> None:
         self.emit = None
+        self.danmaku_emit = None
 
-    def wire_user_input(self, emit_user_text, processors) -> None:
-        self.emit = emit_user_text
+    def wire_user_input(self, emit_user_text, processors, *, emit_for_plugin=None) -> None:
+        self.emit = emit_for_plugin(HEARTBEAT_PLUGIN_ID)
+        self.danmaku_emit = emit_for_plugin("example.danmaku")
 
 
 def _wire(monkeypatch, *, sink=None):
@@ -82,19 +89,37 @@ def test_trigger_can_declare_hidden_source_explicitly(monkeypatch) -> None:
 def test_trigger_forwarding_real_user_text_stays_visible(monkeypatch) -> None:
     manager, queue, user_emit = _wire(monkeypatch)
 
-    manager.emit("danmaku: hello")
+    manager.emit("hello from the heartbeat plugin without a header")
+    # Another plugin forwarding genuine user text keeps it visible, even with the header.
+    manager.danmaku_emit(HEARTBEAT_PROMPT)
     user_emit("[心跳· typed by the user]")
 
+    assert queue.get_nowait().source == USER_INPUT_SOURCE
     assert queue.get_nowait().source == USER_INPUT_SOURCE
     # Text the user submits directly is never reclassified, whatever it contains.
     assert queue.get_nowait().source == USER_INPUT_SOURCE
 
 
 def test_trigger_source_resolution_prefers_explicit_value() -> None:
-    assert resolve_trigger_source(HEARTBEAT_PROMPT) == PLUGIN_PROMPT_SOURCE
-    assert resolve_trigger_source("  " + HEARTBEAT_PROMPT) == PLUGIN_PROMPT_SOURCE
-    assert resolve_trigger_source(HEARTBEAT_PROMPT, USER_INPUT_SOURCE) == USER_INPUT_SOURCE
-    assert resolve_trigger_source("hello") == USER_INPUT_SOURCE
+    heartbeat = {"plugin_id": HEARTBEAT_PLUGIN_ID}
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, **heartbeat) == PLUGIN_PROMPT_SOURCE
+    assert resolve_trigger_source("  " + HEARTBEAT_PROMPT, **heartbeat) == PLUGIN_PROMPT_SOURCE
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, USER_INPUT_SOURCE, **heartbeat) == USER_INPUT_SOURCE
+    assert resolve_trigger_source("hello", **heartbeat) == USER_INPUT_SOURCE
+    assert resolve_trigger_source(HEARTBEAT_PROMPT) == USER_INPUT_SOURCE
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id="example.danmaku") == USER_INPUT_SOURCE
+
+
+def test_registry_remembers_which_plugin_registered_each_trigger() -> None:
+    from sdk.register.registry import PluginCapabilityRegistry
+
+    registry = PluginCapabilityRegistry()
+    registry.set_settings_ui_plugin_context(HEARTBEAT_PLUGIN_ID, "1.0")
+    registry.register_user_input_trigger(lambda emit: None)
+    registry.clear_settings_ui_plugin_context()
+    registry.register_user_input_trigger(lambda emit: None)
+
+    assert registry.user_input_trigger_owners == [HEARTBEAT_PLUGIN_ID, ""]
 
 
 def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkeypatch) -> None:

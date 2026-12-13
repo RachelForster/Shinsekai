@@ -61,6 +61,7 @@ class PluginCapabilityRegistry(
         self._dialog_media_handlers: list[MessageHandler] = []
         self._ui_handlers: list[UIOutputMessageHandler] = []
         self._user_input_triggers: list[Callable[[Callable[[str], None]], None]] = []
+        self._user_input_trigger_owners: list[str] = []
         self._user_input_processors: list[Callable[[str], str | None]] = []
         self._settings_contributions: list[SettingsUIContribution] = []
         self._settings_ui_plugin_ctx: tuple[str, str] | None = None
