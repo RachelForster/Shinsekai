@@ -15,7 +15,7 @@ import {
 import defaults from "../../../shared/config/generatedConfigDefaults.json";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 
-const SLOT_SUFFIXES = ["provider", "base_url", "api_key", "model", "flex"] as const;
+const SLOT_SUFFIXES = ["provider", "base_url", "api_key", "model", "flex", "flex_standard_fallback"] as const;
 
 function groupOf(feature: string) {
   const group = llmRoutingFormGroups.find((candidate) => candidate.id === `llm-route-${feature}`);
@@ -26,8 +26,12 @@ function groupOf(feature: string) {
 describe("per-feature LLM slot schema", () => {
   it("gives the main chat and every feature slot its own Flex switch and credentials", () => {
     expect(llmRoutingFormGroups.map((group) => group.id)).toEqual([...LLM_ROUTING_GROUP_IDS]);
-    expect(llmRoutingFormGroups[0].fields.map((field) => field.name)).toEqual(["llm_main_flex"]);
+    expect(llmRoutingFormGroups[0].fields.map((field) => field.name)).toEqual([
+      "llm_main_flex",
+      "llm_main_flex_standard_fallback",
+    ]);
     expect(defaults.apiConfig).toHaveProperty("llm_main_flex", false);
+    expect(defaults.apiConfig).toHaveProperty("llm_main_flex_standard_fallback", false);
     for (const feature of LLM_ROUTED_FEATURES) {
       const names = groupOf(feature).fields.map((field) => field.name);
       for (const suffix of SLOT_SUFFIXES) {
@@ -48,6 +52,10 @@ describe("per-feature LLM slot schema", () => {
     expect(apiKey?.visibleWhen?.({ ...draft, llm_route_memory_provider: "ChatGPT" })).toBe(true);
     const flex = fields.find((field) => field.name === "llm_route_memory_flex");
     expect(flex?.visibleWhen).toBeUndefined();
+    const fallback = fields.find((field) => field.name === "llm_route_memory_flex_standard_fallback");
+    expect(fallback?.visibleWhen?.({ ...draft, llm_route_memory_flex: false })).toBe(false);
+    expect(fallback?.visibleWhen?.({ ...draft, llm_route_memory_flex: true })).toBe(true);
+    expect(defaults.apiConfig).toHaveProperty("llm_route_memory_flex_standard_fallback", false);
   });
 
   it("saves the slots with the API config and validates the slot endpoint", () => {

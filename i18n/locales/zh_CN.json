@@ -307,7 +307,8 @@
       "bad_request": "LLM API 请求参数有误：请检查模型名、Base URL、上下文长度和当前服务商支持的参数。",
       "http_failed": "LLM API 请求失败：HTTP {status_code}。请查看服务商错误信息并调整配置。",
       "network_failed": "LLM API 网络请求失败：请检查网络、代理、Base URL 和服务商状态。",
-      "missing_dependency": "LLM 运行缺少 Python 模块：{module_name}\n建议安装包：{package_name}"
+      "missing_dependency": "LLM 运行缺少 Python 模块：{module_name}\n建议安装包：{package_name}",
+      "flex_capacity_exhausted": "Flex 节能档位暂时容量不足：已用 Flex 重试 {attempts} 次仍失败，本次请求未按原价发送。请稍后重试；如果可以接受按原价计费，可在 AI 服务 → LLM 中开启「容量不足时允许按原价」。"
     }
   },
   "handler": {

@@ -26,6 +26,9 @@ export const llmRoutingJaMessages: Record<LlmRoutingMessageKey, string> = {
   "api.schema.llmRouting.apiKeyPlaceholder": "この機能専用の API キー",
   "api.schema.llmRouting.baseUrl": "エンドポイント URL",
   "api.schema.llmRouting.baseUrlPlaceholder": "空欄でプロバイダーの既定エンドポイント",
+  "api.schema.llmRouting.flexStandardFallback": "容量不足時は通常料金を許可",
+  "api.schema.llmRouting.flexStandardFallbackDesc":
+    "Flex が混雑している場合は、待機しながら Flex で 2 回再試行します。それでも失敗したとき、オンにすると通常料金（標準枠）で 1 回送信してログに記録します。オフ（既定）の場合は通常料金で課金せずエラーにします。",
   "api.schema.llmRouting.flex": "Flex 節約モード",
   "api.schema.llmRouting.flexDesc":
     "この機能で安価だが遅い Flex 処理枠（service_tier: flex）を使います。メイン会話や他の機能の設定とは独立しています。対応プロバイダー（OpenAI など）でのみ有効で、それ以外では無視されます。",

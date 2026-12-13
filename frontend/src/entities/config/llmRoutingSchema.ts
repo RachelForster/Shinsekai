@@ -69,6 +69,13 @@ function featureFields(feature: LlmRoutedFeature): Array<FormFieldSchema<ApiConf
       name: routeField(feature, "flex"),
       type: "checkbox",
     },
+    {
+      descriptionKey: "api.schema.llmRouting.flexStandardFallbackDesc",
+      labelKey: "api.schema.llmRouting.flexStandardFallback",
+      name: routeField(feature, "flex_standard_fallback"),
+      type: "checkbox",
+      visibleWhen: (draft) => draft[routeField(feature, "flex")] === true,
+    },
   ];
 }
 
@@ -82,6 +89,13 @@ export const llmRoutingFormGroups: Array<FormGroupSchema<ApiConfig>> = [
         labelKey: "api.schema.llmRouting.mainFlex",
         name: "llm_main_flex",
         type: "checkbox",
+      },
+      {
+        descriptionKey: "api.schema.llmRouting.flexStandardFallbackDesc",
+        labelKey: "api.schema.llmRouting.flexStandardFallback",
+        name: "llm_main_flex_standard_fallback",
+        type: "checkbox",
+        visibleWhen: (draft) => draft.llm_main_flex === true,
       },
     ],
     id: "llm-routing",

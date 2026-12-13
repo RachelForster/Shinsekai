@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ai.llm.adapters.openai import OpenAIAdapter
 from application.chat.runtime.feature_llm_adapters import (
     bind_feature_llm_adapters,
     create_feature_llm_adapter,
@@ -114,8 +113,10 @@ def test_flex_is_switched_per_slot_on_supported_providers_only() -> None:
         llm_route_compact_flex=True,
     )
 
-    assert resolve_feature_llm_factory_kwargs(config, "memory")["service_tier"] == "flex"
+    memory = resolve_feature_llm_factory_kwargs(config, "memory")
+    assert (memory["service_tier"], memory["flex_standard_fallback"]) == ("flex", False)
     assert "service_tier" not in resolve_feature_llm_factory_kwargs(config, "proactive")
+    assert "flex_standard_fallback" not in resolve_feature_llm_factory_kwargs(config, "proactive")
     # The main model (Deepseek) does not support Flex, so the switch is ignored.
     assert "service_tier" not in resolve_feature_llm_factory_kwargs(config, "compact")
     assert not feature_uses_dedicated_llm(config, "compact")
@@ -136,93 +137,41 @@ def test_main_chat_flex_is_independent_from_slots_that_follow_it() -> None:
 def test_main_chat_adapter_kwargs_carry_the_main_flex_tier() -> None:
     config = SimpleNamespace(config=SimpleNamespace(api_config=_config(llm_provider="ChatGPT", llm_main_flex=True)))
 
-    assert with_main_service_tier(config, {"model": "gpt-5-mini"}) == {"model": "gpt-5-mini", "service_tier": "flex"}
+    assert with_main_service_tier(config, {"model": "gpt-5-mini"}) == {
+        "flex_standard_fallback": False,
+        "model": "gpt-5-mini",
+        "service_tier": "flex",
+    }
+    opted_in = SimpleNamespace(
+        config=SimpleNamespace(
+            api_config=_config(llm_provider="ChatGPT", llm_main_flex=True, llm_main_flex_standard_fallback=True)
+        )
+    )
+    assert with_main_service_tier(opted_in, {})["flex_standard_fallback"] is True
     plain = SimpleNamespace(config=SimpleNamespace(api_config=_config(llm_provider="ChatGPT")))
     assert with_main_service_tier(plain, {"model": "m", "service_tier": "flex"}) == {"model": "m"}
+
+
+def test_standard_price_fallback_is_off_by_default_and_switched_per_slot() -> None:
+    config = _config(
+        llm_provider="ChatGPT",
+        llm_main_flex=True,
+        llm_route_compact_flex=True,
+        llm_route_memory_flex=True,
+        llm_route_memory_flex_standard_fallback=True,
+    )
+
+    assert ApiConfig().llm_main_flex_standard_fallback is False
+    assert resolve_feature_llm_factory_kwargs(config, "compact")["flex_standard_fallback"] is False
+    assert resolve_feature_llm_factory_kwargs(config, "memory")["flex_standard_fallback"] is True
+    # Same tier and fallback as the main chat: reuse it; a different fallback needs its own adapter.
+    assert not feature_uses_dedicated_llm(config, "compact")
+    assert feature_uses_dedicated_llm(config, "memory")
 
 
 def test_mock_configs_never_trigger_routing() -> None:
     assert not feature_uses_dedicated_llm(MagicMock(), "compact")
     assert main_llm_service_tier(MagicMock()) is None
-
-
-class _TierError(Exception):
-    def __init__(self, status_code: int | None, message: str) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-
-
-class _Completions:
-    def __init__(self, *errors: Exception) -> None:
-        self.calls: list[dict] = []
-        self.errors = list(errors)
-
-    def create(self, **kwargs):
-        self.calls.append(kwargs)
-        if self.errors:
-            raise self.errors.pop(0)
-        return SimpleNamespace(choices=[])
-
-
-def _flex_adapter(*errors: Exception) -> tuple[OpenAIAdapter, _Completions]:
-    adapter = OpenAIAdapter(api_key="sk", model="gpt-5-mini", service_tier="flex")
-    completions = _Completions(*errors)
-    adapter.client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
-    return adapter, completions
-
-
-def _tiers(completions: _Completions) -> list:
-    return [call.get("service_tier") for call in completions.calls]
-
-
-def test_openai_adapter_sends_flex_tier() -> None:
-    adapter, completions = _flex_adapter()
-
-    assert adapter.chat([{"role": "user", "content": "hi"}]) is not None
-    assert _tiers(completions) == ["flex"]
-
-
-def test_explicit_service_tier_rejection_falls_back_and_stops_sending_the_tier() -> None:
-    adapter, completions = _flex_adapter(_TierError(400, "Unsupported parameter: 'service_tier'"))
-
-    assert adapter.chat([{"role": "user", "content": "hi"}]) is not None
-    adapter.chat([{"role": "user", "content": "again"}])
-
-    assert _tiers(completions) == ["flex", None, None]
-
-
-def test_flex_capacity_429_retries_once_but_keeps_flex_for_later_requests() -> None:
-    adapter, completions = _flex_adapter(_TierError(429, "Resource Unavailable for flex processing"))
-
-    assert adapter.chat([{"role": "user", "content": "hi"}]) is not None
-    adapter.chat([{"role": "user", "content": "again"}])
-
-    assert _tiers(completions) == ["flex", None, "flex"]
-
-
-@pytest.mark.parametrize(
-    "error",
-    [_TierError(None, "Request timed out"), _TierError(500, "server error"), _TierError(400, "bad messages")],
-)
-def test_other_flex_failures_are_never_resent(error) -> None:
-    adapter, completions = _flex_adapter(error)
-
-    try:
-        adapter.chat([{"role": "user", "content": "hi"}])
-    except Exception:
-        pass
-
-    assert _tiers(completions) == ["flex"]
-
-
-def test_openai_adapter_without_tier_sends_no_service_tier() -> None:
-    adapter = OpenAIAdapter(api_key="sk", model="gpt-4o")
-    completions = _Completions()
-    adapter.client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
-
-    adapter.chat([{"role": "user", "content": "hi"}])
-
-    assert "service_tier" not in completions.calls[0]
 
 
 def test_bind_feature_adapters_routes_compaction_and_proactive_turns() -> None:

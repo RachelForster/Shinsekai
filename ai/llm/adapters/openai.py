@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+import time
 from typing import Any
 
 from ai.llm.adapters.common import (
@@ -11,9 +12,11 @@ from ai.llm.adapters.common import (
     filter_adapter_chat_params,
     raise_if_http_client_error,
 )
+from ai.llm.adapters.service_tier import send_with_service_tier
 from ai.vision.message_content import normalize_openai_messages
 from core.adapters import builtin_adapter
 from sdk.adapters import LLMAdapter
+from sdk.exception.types import AppError
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
@@ -63,6 +66,7 @@ class OpenAIAdapter(LLMAdapter):
         supports_streaming_tools: bool | None = None,
         unsupported_chat_params: Collection[str] | None = None,
         service_tier: str | None = None,
+        flex_standard_fallback: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -84,9 +88,10 @@ class OpenAIAdapter(LLMAdapter):
         self._unsupported_chat_params_override = (
             None if unsupported_chat_params is None else frozenset(unsupported_chat_params)
         )
-        # Optional processing tier (e.g. "flex"); requests fall back to the
-        # default tier when the provider or model rejects it.
+        # Optional processing tier (e.g. "flex"); see ``service_tier.py`` for
+        # the retry rules. The standard-price fallback is opt-in.
         self.service_tier = str(service_tier or "").strip() or None
+        self.flex_standard_fallback = bool(flex_standard_fallback)
 
     @property
     def supports_streaming_tools(self) -> bool:
@@ -162,6 +167,8 @@ class OpenAIAdapter(LLMAdapter):
                 self._current_response = response
             return response
         except Exception as exc:
+            if isinstance(exc, AppError):
+                raise
             raise_if_http_client_error(exc)
             logger.exception(
                 "OpenAI chat error [%s]: %s", type(exc).__name__, exc
@@ -172,37 +179,13 @@ class OpenAIAdapter(LLMAdapter):
         tier = getattr(self, "service_tier", None)
         if not tier:
             return self.client.chat.completions.create(**create_kwargs)
-        try:
-            return self.client.chat.completions.create(**create_kwargs, service_tier=tier)
-        except Exception as exc:
-            # Retry only when the request was explicitly refused because of its
-            # tier: timeouts or 5xx may already have produced (and billed) a completion.
-            rejection = _service_tier_rejection(exc)
-            if rejection is None:
-                raise
-            logger.warning(
-                "Provider refused service_tier=%s (%s); retrying with the default tier",
-                tier,
-                rejection,
-                extra={"event": "llm.service_tier.fallback", "service_tier": tier, "reason": rejection},
-            )
-            if rejection == "unsupported":
-                self.service_tier = None
-            return self.client.chat.completions.create(**create_kwargs)
-
-
-def _service_tier_rejection(exc: Exception) -> str | None:
-    """Classify an explicit refusal of the requested ``service_tier``.
-
-    ``"unsupported"``: 400/422 naming the parameter (stop sending it).
-    ``"unavailable"``: 429 because Flex capacity is exhausted (not billed; retry once).
-    """
-    status = getattr(exc, "status_code", None)
-    if status is None:
-        status = getattr(getattr(exc, "response", None), "status_code", None)
-    detail = f"{exc} {getattr(exc, 'body', '') or ''}".casefold()
-    if status in (400, 422) and ("service_tier" in detail or "flex" in detail):
-        return "unsupported"
-    if status == 429 and ("resource unavailable" in detail or "flex" in detail):
-        return "unavailable"
-    return None
+        response, tier_supported = send_with_service_tier(
+            self.client.chat.completions.create,
+            create_kwargs,
+            tier=tier,
+            standard_fallback=bool(getattr(self, "flex_standard_fallback", False)),
+            sleep=getattr(self, "_sleep", time.sleep),
+        )
+        if not tier_supported:
+            self.service_tier = None
+        return response

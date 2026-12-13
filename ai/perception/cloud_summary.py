@@ -234,6 +234,7 @@ def create_cloud_text_completer(
             kwargs.get("base_url"),
             kwargs.get("api_key"),
             kwargs.get("service_tier"),
+            kwargs.get("flex_standard_fallback"),
         )
         with lock:
             if cached_adapter is None or cached_sig != sig:

@@ -21,6 +21,8 @@ from config.specs import get_llm_provider_spec
 from sdk.adapters.storage import ReadableDocument
 
 FLEX_SERVICE_TIER = "flex"
+FLEX_STANDARD_FALLBACK_KWARG = "flex_standard_fallback"
+"""Adapter kwarg: after Flex capacity retries fail, send once at the standard price."""
 
 
 def api_config_of(source: Any) -> Any | None:
@@ -65,6 +67,18 @@ def main_llm_service_tier(source: Any) -> str | None:
     return flex_service_tier(provider, _flag(api_config, "llm_main_flex"))
 
 
+def main_llm_tier_kwargs(source: Any) -> dict[str, Any]:
+    """Tier kwargs of the main chat adapter: ``service_tier`` and the standard-price fallback switch."""
+    api_config = api_config_of(source)
+    tier = main_llm_service_tier(api_config)
+    if not tier:
+        return {}
+    return {
+        "service_tier": tier,
+        FLEX_STANDARD_FALLBACK_KWARG: _flag(api_config, "llm_main_flex_standard_fallback"),
+    }
+
+
 def feature_follows_main(api_config: Any, feature: str) -> bool:
     """True when ``feature`` has no provider of its own and uses the main chat model."""
     return not _text_field(api_config, llm_route_field(feature, "provider"))
@@ -101,6 +115,17 @@ def feature_service_tier(api_config: Any, feature: str, provider: str) -> str | 
     return flex_service_tier(provider, _flag(api_config, llm_route_field(feature, "flex")))
 
 
+def feature_tier_kwargs(api_config: Any, feature: str, provider: str) -> dict[str, Any]:
+    """Tier kwargs of ``feature``'s adapter (empty when Flex does not apply)."""
+    tier = feature_service_tier(api_config, feature, provider)
+    if not tier:
+        return {}
+    return {
+        "service_tier": tier,
+        FLEX_STANDARD_FALLBACK_KWARG: _flag(api_config, llm_route_field(feature, "flex_standard_fallback")),
+    }
+
+
 def feature_uses_dedicated_llm(source: Any, feature: str) -> bool:
     """True when ``feature`` cannot simply reuse the main chat adapter."""
     api_config = api_config_of(source)
@@ -109,7 +134,7 @@ def feature_uses_dedicated_llm(source: Any, feature: str) -> bool:
     if not feature_follows_main(api_config, feature):
         return True
     main_provider = extract_llm_api_credentials(api_config)[0]
-    return feature_service_tier(api_config, feature, main_provider) != main_llm_service_tier(api_config)
+    return feature_tier_kwargs(api_config, feature, main_provider) != main_llm_tier_kwargs(api_config)
 
 
 def resolve_feature_llm_factory_kwargs(source: Any, feature: str) -> dict[str, Any] | None:
@@ -125,20 +150,22 @@ def resolve_feature_llm_factory_kwargs(source: Any, feature: str) -> dict[str, A
         # Same model as the main chat, so keep its adapter extras (thinking options etc.).
         kwargs = merge_llm_factory_kwargs(api_config, provider, kwargs)
     kwargs.pop("service_tier", None)
-    tier = feature_service_tier(api_config, feature, provider)
-    if tier:
-        kwargs["service_tier"] = tier
+    kwargs.pop(FLEX_STANDARD_FALLBACK_KWARG, None)
+    kwargs.update(feature_tier_kwargs(api_config, feature, provider))
     return kwargs
 
 
 __all__ = [
     "FLEX_SERVICE_TIER",
+    "FLEX_STANDARD_FALLBACK_KWARG",
     "api_config_of",
     "extract_feature_llm_api_credentials",
     "feature_follows_main",
     "feature_service_tier",
+    "feature_tier_kwargs",
     "feature_uses_dedicated_llm",
     "flex_service_tier",
     "main_llm_service_tier",
+    "main_llm_tier_kwargs",
     "resolve_feature_llm_factory_kwargs",
 ]

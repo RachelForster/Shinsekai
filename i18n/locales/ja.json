@@ -307,7 +307,8 @@
       "bad_request": "LLM API のリクエストパラメーターが不正です。モデル名、Base URL、コンテキスト長、およびプロバイダーが対応しているパラメーターを確認してください。",
       "http_failed": "LLM API のリクエストに失敗しました（HTTP {status_code}）。プロバイダーのエラーメッセージを確認して設定を見直してください。",
       "network_failed": "LLM API のネットワークリクエストに失敗しました。ネットワーク、プロキシ、Base URL、プロバイダーの状態を確認してください。",
-      "missing_dependency": "LLM の実行に必要な Python モジュールが不足しています：{module_name}\nインストール推奨パッケージ：{package_name}"
+      "missing_dependency": "LLM の実行に必要な Python モジュールが不足しています：{module_name}\nインストール推奨パッケージ：{package_name}",
+      "flex_capacity_exhausted": "Flex 処理枠が一時的に混雑しています。Flex で {attempts} 回試行しましたが失敗したため、通常料金では送信していません。時間をおいて再試行するか、通常料金でもよければ AI サービス → LLM で「容量不足時は通常料金を許可」をオンにしてください。"
     }
   },
   "handler": {

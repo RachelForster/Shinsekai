@@ -29,6 +29,9 @@ export const llmRoutingEnMessages: Record<LlmRoutingMessageKey, string> = {
   "api.schema.llmRouting.apiKeyPlaceholder": "API key for this feature only",
   "api.schema.llmRouting.baseUrl": "Endpoint URL",
   "api.schema.llmRouting.baseUrlPlaceholder": "Empty = the provider's default endpoint",
+  "api.schema.llmRouting.flexStandardFallback": "Allow standard price when capacity is short",
+  "api.schema.llmRouting.flexStandardFallbackDesc":
+    "When Flex is out of capacity, the request is retried on Flex twice with a wait. If it still fails, turning this on sends it once at the standard price (logged); when off (default) it fails instead of being billed at the standard price.",
   "api.schema.llmRouting.flex": "Flex saving mode",
   "api.schema.llmRouting.flexDesc":
     "This feature uses the cheaper but slower Flex processing tier (service_tier: flex), independently of the main chat and other features. Only applies to supporting providers such as OpenAI and is ignored elsewhere.",

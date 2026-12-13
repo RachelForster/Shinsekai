@@ -307,7 +307,8 @@
       "bad_request": "LLM API invalid request parameters: please check the model name, Base URL, context length, and parameters supported by your provider.",
       "http_failed": "LLM API request failed: HTTP {status_code}. Please review the provider error message and adjust settings.",
       "network_failed": "LLM API network request failed: please check your network, proxy, Base URL, and provider status.",
-      "missing_dependency": "Missing Python module required for LLM runtime: {module_name}\nSuggested package to install: {package_name}"
+      "missing_dependency": "Missing Python module required for LLM runtime: {module_name}\nSuggested package to install: {package_name}",
+      "flex_capacity_exhausted": "Flex processing is temporarily out of capacity: {attempts} attempts on Flex failed, and the request was not sent at the standard price. Try again later, or turn on \"Allow standard price when capacity is short\" in AI services → LLM if standard pricing is acceptable."
     }
   },
   "handler": {

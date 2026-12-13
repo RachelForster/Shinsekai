@@ -22,6 +22,9 @@ export const llmRoutingZhCNMessages = {
   "api.schema.llmRouting.apiKeyPlaceholder": "此项专用的 API Key",
   "api.schema.llmRouting.baseUrl": "接口地址",
   "api.schema.llmRouting.baseUrlPlaceholder": "留空使用该服务商的默认地址",
+  "api.schema.llmRouting.flexStandardFallback": "容量不足时允许按原价",
+  "api.schema.llmRouting.flexStandardFallbackDesc":
+    "Flex 容量不足时会先用 Flex 等待重试 2 次；仍失败时，开启此项会按原价（标准档位）发送一次并在日志中标记，关闭（默认）时直接报错，不按原价计费。",
   "api.schema.llmRouting.flex": "Flex 节能模式",
   "api.schema.llmRouting.flexDesc":
     "此项使用更便宜但更慢的 Flex 处理档位（service_tier: flex），与主对话及其他功能的设置互不影响。仅对支持的服务商（如 OpenAI）生效，其余服务商自动忽略。",

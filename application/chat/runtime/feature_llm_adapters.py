@@ -13,8 +13,9 @@ import logging
 from typing import Any
 
 from config.providers.llm_features import (
+    FLEX_STANDARD_FALLBACK_KWARG,
     feature_uses_dedicated_llm,
-    main_llm_service_tier,
+    main_llm_tier_kwargs,
     resolve_feature_llm_factory_kwargs,
 )
 from core.chat_history.models import PERCEPTION_SOURCE
@@ -27,15 +28,20 @@ PROACTIVE_ADAPTER_ATTR = "proactive_llm_adapter"
 
 
 def with_main_service_tier(config: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
-    """Apply the main chat Flex switch (``llm_main_flex``) to main adapter kwargs."""
+    """Apply the main chat Flex switches (``llm_main_flex*``) to main adapter kwargs."""
     out = dict(kwargs)
     out.pop("service_tier", None)
-    tier = main_llm_service_tier(config)
-    if tier:
-        out["service_tier"] = tier
+    out.pop(FLEX_STANDARD_FALLBACK_KWARG, None)
+    tier_kwargs = main_llm_tier_kwargs(config)
+    if tier_kwargs:
+        out.update(tier_kwargs)
         logger.info(
             "Main chat model uses a non-default service tier",
-            extra={"event": "llm.main.service_tier", "service_tier": tier},
+            extra={
+                "event": "llm.main.service_tier",
+                "service_tier": tier_kwargs["service_tier"],
+                "standard_fallback": tier_kwargs[FLEX_STANDARD_FALLBACK_KWARG],
+            },
         )
     return out
 
