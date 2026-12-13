@@ -6,6 +6,8 @@ export const STAGE_DOCK_TOP_VAR = "--chat-dock-top-offset";
 export const STAGE_DOCK_BODY_TOP_VAR = "--chat-dock-body-top-offset";
 /** How far the name tag reaches in from the dock's left edge; the toolbar keeps to the right of it. */
 export const STAGE_DOCK_NAME_REACH_VAR = "--chat-dock-name-reach";
+/** Height of the name tag: a dialog-top toolbar is a tab of the same height, never a taller one. */
+export const STAGE_DOCK_NAME_HEIGHT_VAR = "--chat-dock-name-height";
 
 const DOCK_BODY_SELECTOR = ".dialog-layer, .options-layer";
 
@@ -77,6 +79,11 @@ function measureDock(stage: HTMLElement) {
       ? `${Math.max(0, Math.ceil((nameRect.right - bodyLeft) * ratio))}px`
       : null,
   );
+  setStageVar(
+    stage,
+    STAGE_DOCK_NAME_HEIGHT_VAR,
+    nameRect && nameRect.height > 0 ? `${Math.round(nameRect.height * ratio)}px` : null,
+  );
 }
 
 /**
@@ -137,6 +144,7 @@ export function useStageDockMetrics(stageRef: RefObject<HTMLElement | null>) {
       stage.style.removeProperty(STAGE_DOCK_TOP_VAR);
       stage.style.removeProperty(STAGE_DOCK_BODY_TOP_VAR);
       stage.style.removeProperty(STAGE_DOCK_NAME_REACH_VAR);
+      stage.style.removeProperty(STAGE_DOCK_NAME_HEIGHT_VAR);
     };
   }, [stageRef]);
 }

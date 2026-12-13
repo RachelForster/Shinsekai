@@ -12,7 +12,7 @@ function horizontalPadding(element: HTMLElement): number {
   );
 }
 
-/** Width of one icon-only button on a phone (the touch target the phone styles give it). */
+/** Widest an icon-only button gets on a phone (the touch target the phone styles give it). */
 const MOBILE_CONTROL_SLOT_PX = 48;
 
 /**
@@ -50,7 +50,10 @@ export function useMobileInlineSlots({
         (Number.parseFloat(layerStyle.paddingLeft) || 0) + (Number.parseFloat(layerStyle.paddingRight) || 0);
       const gap = Number.parseFloat(window.getComputedStyle(rail).columnGap) || 0;
       const room = layer.clientWidth - layerPadding - horizontalPadding(surface) - horizontalPadding(rail);
-      const fit = Math.floor((room + gap) / (MOBILE_CONTROL_SLOT_PX + gap));
+      // Icon-only buttons set the pace; a lone labelled menu button is wider than a slot.
+      const widths = [...rail.querySelectorAll<HTMLElement>("button")].map((button) => button.offsetWidth);
+      const slot = Math.min(MOBILE_CONTROL_SLOT_PX, ...widths.filter((width) => width > 0));
+      const fit = Math.floor((room + gap) / (slot + gap));
       const next = Math.max(1, Math.min(MOBILE_MAX_VISIBLE_CONTROLS, fit));
       setSlots((current) => (current === next ? current : next));
     };

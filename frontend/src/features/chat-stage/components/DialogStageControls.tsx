@@ -25,6 +25,7 @@ import { useMobileInlineSlots } from "../hooks/useMobileInlineSlots";
 import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
+import { MobileStagePage } from "./MobileStagePage";
 import { ChatOutfitPopover } from "./ChatOutfitPopover";
 import { ChatTurnSettingsPopover } from "./ChatTurnSettingsPopover";
 import {
@@ -354,58 +355,71 @@ export function DialogStageControls({
             </>
           )}
         </div>
-        {menuVisible ? (
-          <DialogStageMobileOverflowMenu
-            onClose={closeOverflowMenu}
-            onOpenPluginPage={onOpenPluginPage}
-            open={overflowMenuOpen}
-            overflowBuiltins={overflowBuiltins}
+        <MobileStagePage
+          anchorRef={rootRef}
+          onClose={closePopovers}
+          open={mobile && (chatSettingsOpen || outfitOpen || overflowMenuOpen)}
+          title={
+            chatSettingsOpen
+              ? t("chat.input.settings")
+              : outfitOpen
+                ? t("chat.outfit.title")
+                : t("chat.toolbar.moreControls")
+          }
+        >
+          {menuVisible ? (
+            <DialogStageMobileOverflowMenu
+              onClose={closeOverflowMenu}
+              onOpenPluginPage={onOpenPluginPage}
+              open={overflowMenuOpen}
+              overflowBuiltins={overflowBuiltins}
+              pluginContext={resolvedPluginContext}
+              pluginItems={mobilePluginItems}
+            />
+          ) : null}
+          {hasSwitchableOutfits && outfitCatalog ? (
+            <ChatOutfitPopover
+              autoOutfitSwitch={autoOutfitSwitch}
+              onClose={closeOutfitPopover}
+              onCommand={onCommand}
+              open={outfitOpen}
+              outfitCatalog={outfitCatalog}
+              outfits={outfits ?? {}}
+            />
+          ) : null}
+          <ChatTurnSettingsPopover
+            behaviorId={behaviorId}
+            onEditConversation={
+              onEditConversation
+                ? () => {
+                    closeChatSettings();
+                    onEditConversation();
+                  }
+                : undefined
+            }
+            bgmVolume={bgmVolume}
+            effectVolume={effectVolume}
+            longPressTalk={longPressTalk}
+            memoryMode={memoryMode}
+            onBgmVolumeChange={onBgmVolumeChange}
+            onEffectVolumeChange={onEffectVolumeChange}
+            onCancelBatch={onCancelBatch}
+            onClose={closeChatSettings}
+            onFlushBatch={onFlushBatch}
+            onLongPressTalkChange={onLongPressTalkChange}
+            onMemoryModeChange={
+              memoryMode
+                ? (nextMode) => onCommand({ type: "set-memory-mode", payload: { memoryMode: nextMode } })
+                : undefined
+            }
+            onTurnOptionsChange={onTurnOptionsChange}
+            open={chatSettingsOpen}
             pluginContext={resolvedPluginContext}
-            pluginItems={mobilePluginItems}
+            sessionId={sessionId}
+            turnOptions={turnOptions}
+            turnState={turnState}
           />
-        ) : null}
-        {hasSwitchableOutfits && outfitCatalog ? (
-          <ChatOutfitPopover
-            autoOutfitSwitch={autoOutfitSwitch}
-            onClose={closeOutfitPopover}
-            onCommand={onCommand}
-            open={outfitOpen}
-            outfitCatalog={outfitCatalog}
-            outfits={outfits ?? {}}
-          />
-        ) : null}
-        <ChatTurnSettingsPopover
-          behaviorId={behaviorId}
-          onEditConversation={
-            onEditConversation
-              ? () => {
-                  closeChatSettings();
-                  onEditConversation();
-                }
-              : undefined
-          }
-          bgmVolume={bgmVolume}
-          effectVolume={effectVolume}
-          longPressTalk={longPressTalk}
-          memoryMode={memoryMode}
-          onBgmVolumeChange={onBgmVolumeChange}
-          onEffectVolumeChange={onEffectVolumeChange}
-          onCancelBatch={onCancelBatch}
-          onClose={closeChatSettings}
-          onFlushBatch={onFlushBatch}
-          onLongPressTalkChange={onLongPressTalkChange}
-          onMemoryModeChange={
-            memoryMode
-              ? (nextMode) => onCommand({ type: "set-memory-mode", payload: { memoryMode: nextMode } })
-              : undefined
-          }
-          onTurnOptionsChange={onTurnOptionsChange}
-          open={chatSettingsOpen}
-          pluginContext={resolvedPluginContext}
-          sessionId={sessionId}
-          turnOptions={turnOptions}
-          turnState={turnState}
-        />
+        </MobileStagePage>
       </div>
     </div>
   );

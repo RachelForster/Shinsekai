@@ -35,6 +35,7 @@ import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
 import { PREVIEW_DEFAULT_DESKTOP_STOP, previewSizeAt } from "./customizer/previewViewportSize";
 import { adaptStyleForVirtualViewport } from "./customizer/previewViewportStyle";
 import { resolveStageTier } from "../stageTier";
+import "../layers/StageLayerHost.css";
 import { useControlArtwork } from "./useControlArtwork";
 
 export type ChatThemePreviewMode = "dialog" | "narration" | "options" | "full";
@@ -379,6 +380,8 @@ export function ChatThemePreview({
                 onSelectGlobal={() => pickSection("global")}
                 showSprite={showSprite}
               />
+
+              <div aria-hidden className="chat-stage__scrim" />
 
               <PreviewTopTools
                 inspectActive={inspectEnabled && activeSection === "toolbar"}

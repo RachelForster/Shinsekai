@@ -1,6 +1,7 @@
 /* Android / Mobile Chat Stage 5-Zone Portrait Layout with >= 48x48px touch targets. */
 @import "./mobile-chat-stage-controls.css";
 @import "./mobile-chat-stage-modals.css";
+@import "./mobile-chat-stage-page.css";
 @import "./mobile-chat-stage-input.css";
 
 /*

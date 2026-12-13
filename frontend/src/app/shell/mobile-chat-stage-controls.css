@@ -261,8 +261,7 @@
     var(--stage-safe-bottom) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px))
   );
   --mobile-stage-toolbar-bottom: calc(
-    var(--chat-dock-body-top-offset, calc(var(--chat-dock-top-offset, 0px) + var(--mobile-stage-stack-gap))) -
-      var(--chat-name-overlap, 1px)
+    var(--chat-dock-body-top-offset, calc(var(--chat-dock-top-offset, 0px) + var(--mobile-stage-stack-gap))) - 1px
   );
 }
 

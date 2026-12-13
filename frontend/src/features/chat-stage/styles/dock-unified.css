@@ -1,22 +1,69 @@
 /* The dock as one piece: the toolbar is a tab on the dialog, and the dialog grows with its text. */
 
-/* --- Toolbar above the dialog: a tab on the dialog's top edge, the counterpart of the name tag --- */
+/* --- Toolbar above the dialog: a tab on the dialog's top edge, the counterpart of the name tag ---
+ * Same height as the name tag, the dialog's own fill and border, square where it meets the dialog and
+ * only slightly rounded on top: two rounded shapes pushed together leave ugly notches. */
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
-  .dialog-toolbar-layer[data-placement="dialog-top"]
-  .dialog-stage-controls__surface {
-  padding: 3px 6px 2px;
-  border-bottom-width: 0;
-  border-radius: var(--chat-toolbar-tab-radius, 12px) var(--chat-toolbar-tab-radius, 12px) 0 0;
-  box-shadow: none;
+  .dialog-toolbar-layer[data-placement="dialog-top"] {
+  --chat-dock-tab-height: var(--chat-dock-name-height, 28px);
 }
 
-/* Clear of the dialog's rounded corner. */
 .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  --chat-dock-tab-height: calc(var(--chat-dock-name-height, 28px) / var(--chat-toolbar-runtime-scale, 1));
+  /* Clear of the dialog's rounded corner. */
   padding-right: calc(var(--chat-toolbar-tab-inset, 16px) / var(--chat-toolbar-runtime-scale, 1));
 }
 
 .chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  min-height: 0 !important;
   padding-right: var(--chat-toolbar-tab-inset, 12px) !important;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__surface {
+  padding: 0 3px !important;
+  border-width: 1px 1px 0;
+  border-color: var(--chat-dialog-border-color);
+  border-radius: 6px 6px 0 0;
+  background: var(--chat-dialog-runtime-background, var(--chat-dialog-background));
+  box-shadow: none;
+  backdrop-filter: var(--chat-dialog-backdrop-filter);
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__rail {
+  gap: 0 !important;
+  padding: 0 !important;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+  height: calc(var(--chat-dock-tab-height) - 1px) !important;
+  min-height: 0 !important;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls[data-density="compact"]
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__button
+  :is(.button__icon, svg) {
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 16px !important;
 }
 
 /* --- A long reply makes the dialog taller (upwards), up to a share of the stage; then it scrolls --- */
