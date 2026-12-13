@@ -11,7 +11,7 @@ describe("desktop dock alignment styles", () => {
   });
 
   it("only applies to desktop widths", () => {
-    expect(dockCss).toMatch(/^@media \(min-width: 861px\) \{/m);
+    expect(dockCss).toMatch(/^@media \(min-width: 761px\) \{/m);
   });
 
   it("gives the dialog, toolbar, input and top tools one shared width and right edge", () => {

@@ -3,10 +3,11 @@
  *
  * The dialog, its toolbar and the input bar share one width and one right edge, the input bar is a
  * single row whose text field is exactly as tall as its buttons, and the top tools sit at the top
- * right above that edge. Phones and narrow windows keep the responsive layout in responsive.css and
- * app/shell/mobile-chat-stage*.css.
+ * right above that edge. It starts where the phone layout ends (760px), so a desktop chat window
+ * under display scaling (1280px at 150% = 853 CSS px) still gets it; its selectors outrank the
+ * 761–860px rules in responsive.css. Phones keep app/shell/mobile-chat-stage*.css.
  */
-@media (min-width: 861px) {
+@media (min-width: 761px) {
   .chat-stage:not([data-mini-avatar="true"]) {
     --chat-dock-control-size: 40px;
     --chat-dock-padding: 8px;
@@ -36,6 +37,11 @@
     align-items: center;
     gap: var(--chat-dock-gap);
     padding: var(--chat-dock-padding);
+  }
+
+  /* responsive.css gives the 761–860px row a 58px floor; the dock row is as tall as its controls. */
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]):not([data-has-attachments="true"]) {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__field {
