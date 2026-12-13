@@ -101,18 +101,16 @@
   backdrop-filter: var(--chat-dialog-backdrop-filter, blur(14px) saturate(1.05));
 }
 
-/* --- A long reply makes the dialog taller (upwards), up to a share of the stage; then it scrolls --- */
+/* --- A long reply makes the dialog taller (upwards), up to six lines of text; then it scrolls --- */
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer {
   --chat-dialog-body-overflow: auto;
   height: auto;
   min-height: max(var(--chat-dialog-min-height, 0px), var(--chat-dialog-height));
-  max-height: max(
-    var(--chat-dialog-height),
-    min(calc(var(--chat-dialog-height) * 2.4), calc(var(--stage-vh, 100svh) * 0.42))
-  );
+  max-height: none;
 }
 
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__body {
   height: auto;
   min-height: 0;
+  max-height: calc(6 * var(--chat-dialog-text-runtime-font-size, 17px) * var(--chat-dialog-line-height, 1.9));
 }

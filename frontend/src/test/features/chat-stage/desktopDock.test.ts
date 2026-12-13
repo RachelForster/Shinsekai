@@ -26,9 +26,12 @@ describe("desktop dock alignment styles", () => {
     expect(dockCss).toMatch(/\.top-stage-tools\[data-standalone-desktop="true"\] \{\s*right: var\(--chat-dock-right\)/);
   });
 
-  it("keeps the text field exactly as tall as the input buttons", () => {
+  it("starts the text field as tall as the input buttons and lets it grow to three lines", () => {
     expect(dockCss).toMatch(/\.input-layer__input \{[^}]*height: var\(--chat-dock-control-size\);/);
-    expect(dockCss).toMatch(/max-height: var\(--chat-dock-control-size\);/);
+    expect(dockCss).toMatch(/\.input-layer__input \{[^}]*min-height: var\(--chat-dock-control-size\);/);
+    expect(dockCss).toMatch(
+      /max-height: calc\(var\(--chat-dock-control-size\) \+ 2 \* var\(--chat-dock-input-line\)\);/,
+    );
     expect(dockCss).toMatch(/\.button\) \{[^}]*height: var\(--chat-dock-control-size\);/);
   });
 });

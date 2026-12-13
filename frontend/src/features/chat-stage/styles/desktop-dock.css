@@ -55,13 +55,17 @@
 .chat-stage[data-desktop-dock="true"] .input-layer:not([data-layout="pill"]) .input-layer__input {
   display: block;
   box-sizing: border-box;
+  /* One line to start with, as tall as the buttons; InputLayer grows it with the text, up to three
+   * lines, then it scrolls. */
+  --chat-dock-input-line: 22px;
   height: var(--chat-dock-control-size);
   min-height: var(--chat-dock-control-size);
-  max-height: var(--chat-dock-control-size);
-  padding-top: 0;
-  padding-bottom: 0;
-  line-height: calc(var(--chat-dock-control-size) - 2px);
+  max-height: calc(var(--chat-dock-control-size) + 2 * var(--chat-dock-input-line));
+  padding-top: calc((var(--chat-dock-control-size) - var(--chat-dock-input-line)) / 2 - 1px);
+  padding-bottom: calc((var(--chat-dock-control-size) - var(--chat-dock-input-line)) / 2 - 1px);
+  line-height: var(--chat-dock-input-line);
   overflow-y: auto;
+  scrollbar-width: none;
   resize: none;
 }
 

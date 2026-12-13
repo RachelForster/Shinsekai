@@ -253,6 +253,8 @@ export interface ChatThemeManifest {
   author?: string;
   version?: string;
   description?: Record<string, string>;
+  /** The line the theme preview shows in the dialog, per language; the built-in sample otherwise. */
+  previewText?: Record<string, string>;
   /** 缩略图，主题目录内相对路径。 */
   preview?: string;
   tokens: ChatThemeTokens;

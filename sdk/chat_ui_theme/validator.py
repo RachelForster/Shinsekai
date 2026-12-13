@@ -452,6 +452,16 @@ def validate_manifest(data: Any) -> ThemeValidationResult:
     for opt in ("author", "version", "description"):
         if opt in data:
             normalized[opt] = data[opt]
+    # 主题自带的预览示例台词：{语言: 文本}，只在主题预览里显示。
+    preview_text = data.get("previewText")
+    if preview_text is not None:
+        if isinstance(preview_text, dict) and all(
+            isinstance(key, str) and isinstance(value, str) and len(value) <= 200
+            for key, value in preview_text.items()
+        ):
+            normalized["previewText"] = dict(preview_text)
+        else:
+            errors.append("previewText 必须是 {语言: 文本} 对象，每条不超过 200 字")
     if preview:
         normalized["preview"] = preview
 

@@ -82,3 +82,29 @@ def test_status_flow_and_wording_reject_other_values() -> None:
     assert not result.ok
     assert any("tokens.status.flow" in error for error in result.errors)
     assert any("tokens.status.wording" in error for error in result.errors)
+
+
+def test_preview_text_is_kept_per_language():
+    manifest = {
+        "schema": 1,
+        "id": "preview-text-theme",
+        "name": {"zh_CN": "示例"},
+        "tokens": {},
+        "previewText": {"zh_CN": "快说句话试试看吧～"},
+    }
+    result = validate_manifest(manifest)
+    assert result.ok, result.errors
+    assert result.normalized["previewText"] == {"zh_CN": "快说句话试试看吧～"}
+
+
+def test_preview_text_must_be_a_language_map():
+    manifest = {
+        "schema": 1,
+        "id": "preview-text-theme",
+        "name": {"zh_CN": "示例"},
+        "tokens": {},
+        "previewText": "快说句话试试看吧～",
+    }
+    result = validate_manifest(manifest)
+    assert not result.ok
+    assert any("previewText" in error for error in result.errors)

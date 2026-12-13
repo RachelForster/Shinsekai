@@ -124,6 +124,17 @@
   font-size: var(--chat-input-textarea-font-size);
 }
 
+/* In the dock the field is one line tall and grows with the text, exactly as on the live stage
+ * (desktop-dock.css); the rule above would otherwise keep it at the old two-line height. */
+#chat-theme-preview-panel
+  .chat-stage[data-desktop-dock="true"]
+  .input-layer:not([data-layout="pill"])
+  .input-layer__input.textarea {
+  min-height: var(--chat-dock-control-size);
+  padding-top: calc((var(--chat-dock-control-size) - var(--chat-dock-input-line)) / 2 - 1px);
+  padding-bottom: calc((var(--chat-dock-control-size) - var(--chat-dock-input-line)) / 2 - 1px);
+}
+
 #chat-theme-preview-panel .chat-stage .input-layer__input.textarea:hover:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.18);
 }

@@ -273,14 +273,23 @@ export function InputLayer({
   }, [replayPhase, singleLine, value]);
 
   useLayoutEffect(() => {
-    const input = phoneRow ? rootRef.current?.querySelector<HTMLTextAreaElement>("textarea.input-layer__input") : null;
+    const input = singleLine
+      ? null
+      : rootRef.current?.querySelector<HTMLTextAreaElement>("textarea.input-layer__input");
     if (!input) {
       return;
     }
-    // Shrink first so the height follows deleted lines too; the stylesheet caps it at three lines.
+    // The phone row and the desktop dock start as one line and grow with what is typed; the
+    // stylesheet caps the field at three lines, after which it scrolls. Other layouts keep their size.
+    const grows = phoneRow || input.closest<HTMLElement>(".chat-stage")?.dataset.desktopDock === "true";
+    if (!grows) {
+      input.style.height = "";
+      return;
+    }
+    // Shrink first so the height follows deleted lines too.
     input.style.height = "auto";
-    input.style.height = `${input.scrollHeight}px`;
-  }, [phoneRow, value]);
+    input.style.height = `${input.scrollHeight + (input.offsetHeight - input.clientHeight)}px`;
+  }, [hidden, phoneRow, singleLine, value]);
 
   if (hidden) {
     return null;
@@ -377,7 +386,7 @@ export function InputLayer({
           <TextArea
             className="input-layer__input"
             disabled={disabled}
-            rows={phoneRow ? 1 : undefined}
+            rows={1}
             onChange={(event) => handleInputChange(event.target.value)}
             onCompositionEnd={(event) => reportInputActivity(event.currentTarget.value, false)}
             onCompositionStart={(event) => reportInputActivity(event.currentTarget.value, true)}

@@ -77,7 +77,7 @@ export function ChatThemePreview({
   resolveAssetUrl,
   tierRequest = null,
 }: ChatThemePreviewProps) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const fontStyleId = useId();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -183,8 +183,12 @@ export function ChatThemePreview({
     );
   }, [resolved.style, resolved.tierStyles, stageTier, viewport, viewportSpec.height, viewportSpec.width]);
 
+  // A theme may bring its own sample line; narration keeps the built-in one.
+  const themePreviewText = manifest.previewText?.[language] || manifest.previewText?.zh_CN;
   const fullText =
-    mode === "narration" ? t("chat.theme.customizer.previewNarrationText") : t("chat.theme.customizer.previewText");
+    mode === "narration"
+      ? t("chat.theme.customizer.previewNarrationText")
+      : themePreviewText || t("chat.theme.customizer.previewText");
 
   useEffect(() => {
     setVisibleChars(null);
