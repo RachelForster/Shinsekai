@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const controlsCss: string = readFileSync("src/features/chat-stage/styles/controls.css", "utf8");
+// The stage controls' styles, split by part; read together in the order chat-stage.css imports them.
+const controlsCss: string = ["top-stage-tools", "desktop-resize-handles", "stage-icon-buttons", "controls"]
+  .map((name) => readFileSync(`src/features/chat-stage/styles/${name}.css`, "utf8"))
+  .join("\n");
 const dialogLayerCss: string = readFileSync("src/features/chat-stage/styles/dialog-layer.css", "utf8");
 const inputLayerCss: string = readFileSync("src/features/chat-stage/styles/input-layer.css", "utf8");
 const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/media-layers.css", "utf8");

@@ -7,6 +7,9 @@
 @import "./styles/input-layer.css";
 @import "./styles/input-layer-panel.css";
 @import "./styles/desktop-dock.css";
+@import "./styles/top-stage-tools.css";
+@import "./styles/desktop-resize-handles.css";
+@import "./styles/stage-icon-buttons.css";
 @import "./styles/controls.css";
 @import "./styles/controls-overflow-menu.css";
 @import "./styles/config-dialog.css";
