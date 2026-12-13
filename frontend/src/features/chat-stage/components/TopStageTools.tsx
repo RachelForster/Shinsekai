@@ -1,5 +1,15 @@
-import type { ReactNode } from "react";
-import { Activity, BookOpen, CircleUserRound, Laptop, LayoutGrid, Maximize2, Minus, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Activity,
+  BookOpen,
+  CircleUserRound,
+  Laptop,
+  LayoutGrid,
+  Maximize2,
+  Minus,
+  MoreHorizontal,
+  X,
+} from "lucide-react";
 
 import { isAndroidNativeBridgeAvailable } from "../../../shared/desktop/androidNativeBridge";
 import { minimizeDesktopWindow, toggleMaximizeDesktopWindow } from "../../../shared/desktop/desktopApi";
@@ -9,6 +19,7 @@ import type { ChatTransportMode, ChatTransportState, PluginActionRunContext } fr
 import { IconButton, ThemeFrame } from "../../../shared/ui";
 import { runtimeStatusText, transportStatusText } from "../chatStageUtils";
 import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
+import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { ChatThemePicker } from "../theme/ChatThemePicker";
 
 export function TopStageTools({
@@ -27,6 +38,7 @@ export function TopStageTools({
   onOpenWorkspace,
   onThemePickerOpenChange,
   onTokenUsageOpenChange,
+  phoneLayout = false,
   pluginContext,
   standaloneDesktopWindow,
   status,
@@ -51,6 +63,8 @@ export function TopStageTools({
   onOpenWorkspace?: () => void;
   onThemePickerOpenChange: (open: boolean) => void;
   onTokenUsageOpenChange: (open: boolean) => void;
+  /** Phone: a slim bar with the status and one button that opens the tools below it. */
+  phoneLayout?: boolean;
   pluginContext?: PluginActionRunContext;
   standaloneDesktopWindow: boolean;
   status: string;
@@ -62,6 +76,18 @@ export function TopStageTools({
 }) {
   const { t } = useI18n();
   const autoHideRegion = useAutoHideRegion({ enabled: autoHide, forceVisible: tokenUsageOpen || layerManagerOpen });
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  // A tool that is showing its own panel keeps the tools open, so the panel is not left without its button.
+  const toolPanelOpen = themePickerOpen || tokenUsageOpen || layerManagerOpen;
+  const closeControls = useCallback(() => setControlsOpen(false), []);
+  useDismissableLayer({ active: phoneLayout && controlsOpen && !toolPanelOpen, onDismiss: closeControls, rootRef });
+  useEffect(() => {
+    if (!phoneLayout) {
+      setControlsOpen(false);
+    }
+  }, [phoneLayout]);
+  const controlsShown = !phoneLayout || controlsOpen || toolPanelOpen;
 
   if (hidden) {
     return null;
@@ -80,8 +106,10 @@ export function TopStageTools({
     <div
       aria-label={t("chat.toolbar.tools")}
       className="top-stage-tools"
+      ref={rootRef}
       data-auto-hide={autoHide ? "true" : "false"}
       data-chat-stage-hitbox="true"
+      data-controls-open={phoneLayout ? (controlsShown ? "true" : "false") : undefined}
       data-floating-avatar={isAndroidNativeBridgeAvailable() ? "true" : "false"}
       data-standalone-desktop={standaloneDesktopWindow ? "true" : "false"}
       data-force-visible={tokenUsageOpen ? "true" : "false"}
@@ -118,7 +146,29 @@ export function TopStageTools({
           {novelProgressLabel ? ` · ${novelProgressLabel}` : null}
         </span>
       </div>
-      <div className="top-stage-tools__controls">
+      {phoneLayout ? (
+        <IconButton
+          aria-expanded={controlsShown}
+          className="top-stage-tools__button top-stage-tools__toggle"
+          label={t("chat.toolbar.tools")}
+          onClick={() => {
+            if (!controlsShown) {
+              setControlsOpen(true);
+              return;
+            }
+            setControlsOpen(false);
+            if (themePickerOpen) onThemePickerOpenChange(false);
+            if (tokenUsageOpen) onTokenUsageOpenChange(false);
+          }}
+        >
+          {controlsShown ? (
+            <X aria-hidden className="icon-button__icon" />
+          ) : (
+            <MoreHorizontal aria-hidden className="icon-button__icon" />
+          )}
+        </IconButton>
+      ) : null}
+      <div className="top-stage-tools__controls" hidden={!controlsShown}>
         <PluginSlot
           context={pluginContext}
           maxInline={3}

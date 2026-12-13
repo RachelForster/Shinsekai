@@ -55,8 +55,9 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain(".token-usage-layer__chip");
     expect(mobileStageCss).toContain("overflow-x: hidden;");
     expect(mobileStageCss).toContain(".options-layer__item:is(");
-    expect(mobileStageCss).toContain("padding: 4px 2px;");
-    expect(mobileStageCss).toContain("overflow-y: hidden;");
+    // Phone top tools open as a panel under the slim status bar instead of a scrolling row.
+    expect(mobileStageCss).toMatch(/\.top-stage-tools__controls \{[^}]*position: absolute;[^}]*flex-wrap: wrap;/s);
+    expect(mobileStageCss).toContain(".top-stage-tools .top-stage-tools__controls[hidden]");
     expect(mobileStageCss).toContain(
       "var(--chat-dialog-responsive-width, calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter)))",
     );

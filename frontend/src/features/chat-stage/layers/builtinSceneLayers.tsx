@@ -244,6 +244,7 @@ export function buildBuiltinSceneLayers(
           onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
           onThemePickerOpenChange={modals.setThemePickerOpen}
           onTokenUsageOpenChange={modals.setTokenUsageOpen}
+          phoneLayout={stage.phoneLayoutActive}
           pluginContext={{
             entityId: state.sessionId || undefined,
             entityType: "chat-session",

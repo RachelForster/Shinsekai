@@ -13,6 +13,7 @@
   height: var(--stage-vh, 100dvh);
   min-height: 0;
   --stage-safe-x: var(--mobile-stage-gutter) !important;
+  --mobile-stage-top-bar-height: 48px;
   --stage-safe-top: max(10px, env(safe-area-inset-top, 0px)) !important;
   /* The keyboard lays over the page (usePhoneKeyboardInset): only the bottom-anchored dock rises with it. */
   --stage-safe-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--phone-keyboard-inset, 0px)) !important;
@@ -64,19 +65,22 @@
   max-height: 100%;
 }
 
-/* Zone 1: Full-width >= 48x48 touch-accessible top status & utility bar */
+/*
+ * Zone 1: a slim bar with the connection and status on the left and one button on the right; the tools
+ * open as a panel under it (TopStageTools phoneLayout) instead of a scrolling row of large buttons.
+ */
 .chat-stage[data-phone-layout="true"] .top-stage-tools.top-stage-tools {
   top: var(--stage-safe-top);
   left: var(--mobile-stage-gutter);
   right: var(--mobile-stage-gutter);
   width: auto;
   max-width: none;
-  min-height: var(--mobile-stage-top-bar-height);
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0 6px 0 12px;
+  padding: 0 4px 0 12px;
   opacity: 1 !important;
   pointer-events: auto !important;
   transform: none !important;
@@ -87,11 +91,11 @@
   display: grid;
   align-content: center;
   flex: 1 1 auto;
-  min-width: 56px;
+  min-width: 0;
   max-width: none;
   gap: 1px;
   margin-right: 0;
-  padding: 4px 0 4px 12px;
+  padding: 3px 0 3px 12px;
 }
 
 .chat-stage[data-phone-layout="true"] .top-stage-tools__status::after {
@@ -100,26 +104,30 @@
 
 .chat-stage[data-phone-layout="true"] .top-stage-tools__transport {
   position: relative;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.25;
 }
 
 .chat-stage[data-phone-layout="true"] .top-stage-tools__state {
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.25;
 }
 
 .chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
   display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 74%;
-  flex: 0 1 auto;
-  padding: 4px 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--chat-toolbar-border-color, rgba(255, 255, 255, 0.16));
+  border-radius: 16px;
+  background: rgba(16, 18, 28, 0.94);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(14px);
   opacity: 1;
   pointer-events: auto;
   transform: none;
@@ -127,7 +135,7 @@
   transition: none;
 }
 
-.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls::-webkit-scrollbar {
+.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls[hidden] {
   display: none;
 }
 
@@ -142,7 +150,7 @@
   padding: 0;
 }
 
-.chat-stage[data-phone-layout="true"] .top-stage-tools__controls :is(.icon-button__icon, .button__icon, svg) {
+.chat-stage[data-phone-layout="true"] .top-stage-tools :is(.icon-button__icon, .button__icon, svg) {
   width: 20px;
   height: 20px;
 }

@@ -1,7 +1,11 @@
-/* Phone: toolbar popovers open as a page over the stage instead of a box hanging off the toolbar. */
+/*
+ * Phone: toolbar popovers open as a page over the stage instead of a box hanging off the toolbar.
+ * The page sits in the stage itself, beside the slot layers (layers/zIndex.ts): above drawers and the
+ * top tools (1000s), below modals (1100) so a confirmation it opens still shows on top.
+ */
 .mobile-stage-page {
   position: absolute;
-  z-index: 80;
+  z-index: 1090;
   inset: 0;
   display: flex;
   flex-direction: column;
