@@ -353,6 +353,7 @@ export const chatZhCNMessages = {
   "chat.actionBar.shareScreen": "共享屏幕",
   "chat.actionBar.stopShareScreen": "停止共享",
   "chat.mini.enter": "小图标模式",
+  "chat.resizeGrip.title": "拖动调整聊天窗口大小",
   "chat.mini.exit": "退出小图标模式",
   "chat.mini.avatarHint": "拖动移动位置 · 单击推进对白 · 双击返回主窗",
   "chat.mini.toggleInput": "展开输入框",

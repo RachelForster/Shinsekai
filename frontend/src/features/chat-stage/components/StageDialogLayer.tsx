@@ -5,7 +5,10 @@ import type { PlayerPortrait, PluginActionRunContext } from "../../../shared/pla
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { ThemeFrame } from "../../../shared/ui";
 import { layerClassName } from "../chatStageUtils";
+import { SolidUiResizeGrips } from "./SolidUiResizeGrips";
 import type { DialogHtmlNode, DialogHtmlStyleProperty } from "../dialogTypewriter";
+
+const DIALOG_RESIZE_CORNERS = ["nw", "ne"] as const;
 
 function closestDialogInteractiveElement(target: EventTarget | null) {
   if (!(target instanceof Element)) {
@@ -142,6 +145,7 @@ export function DialogLayer({
         onClick={handleDialogClick}
       >
         <ThemeFrame prefix="chat-dialog" />
+        <SolidUiResizeGrips corners={DIALOG_RESIZE_CORNERS} />
         {playerPortrait?.url ? (
           <div className="dialog-layer__player-portrait">
             <Portrait
