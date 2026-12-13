@@ -317,6 +317,9 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.doubaoLabel": "Volcengine Doubao TTS (Seed-TTS / Voice Clone)",
   "plat.standalone.tts.doubaoDesc":
     "Volcengine Doubao TTS family (seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0 cloned voices).",
+  "api.tts.cloud.extra.appId": "App ID (legacy auth)",
+  "api.tts.cloud.extra.accessKey": "Access Key (legacy auth)",
+  "api.tts.cloud.extra.sampleRate": "Sample rate",
   "plat.standalone.tts.qwenLabel": "Alibaba Qwen TTS (Direct on mobile)",
   "plat.standalone.tts.qwenVoice": "Default voice (e.g. Cherry / Chelsie / Ethan)",
   "plat.standalone.tts.referWavPath": "Server reference audio path",

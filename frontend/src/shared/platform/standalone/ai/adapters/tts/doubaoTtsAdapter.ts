@@ -111,11 +111,13 @@ export const doubaoTtsAdapter: StandaloneTtsAdapter = {
     },
     app_id: {
       label: "App ID",
+      labelKey: "api.tts.cloud.extra.appId",
       type: "str",
       default: "",
     },
     access_key: {
       label: "Access Key",
+      labelKey: "api.tts.cloud.extra.accessKey",
       type: "str",
       secret: true,
       default: "",
@@ -144,6 +146,7 @@ export const doubaoTtsAdapter: StandaloneTtsAdapter = {
     },
     sample_rate: {
       label: "Sample Rate",
+      labelKey: "api.tts.cloud.extra.sampleRate",
       type: "str",
       choices: ["24000", "32000", "16000", "48000"],
       default: "24000",

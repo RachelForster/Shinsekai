@@ -291,6 +291,9 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.doubaoLabel": "豆包语音 Doubao TTS (支持 Seed-TTS / 声音复刻)",
   "plat.standalone.tts.doubaoDesc":
     "接入火山引擎豆包语音合成全系模型（seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0 复刻音色）。",
+  "api.tts.cloud.extra.appId": "App ID（旧版鉴权）",
+  "api.tts.cloud.extra.accessKey": "Access Key（旧版鉴权）",
+  "api.tts.cloud.extra.sampleRate": "采样率",
   "plat.standalone.tts.qwenLabel": "阿里百炼 Qwen TTS (手机端原生免跨域直连)",
   "plat.standalone.tts.qwenVoice": "默认音色 (如 Cherry / Chelsie / Ethan)",
   "plat.standalone.tts.referWavPath": "服务端参考音频路径",

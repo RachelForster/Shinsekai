@@ -398,6 +398,7 @@
       ],
       "inheritsLlmBaseUrl": true,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -426,6 +427,7 @@
       ],
       "inheritsLlmBaseUrl": true,
       "allowLoopbackWithoutApiKey": true,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -462,6 +464,10 @@
       ],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [
+        "app_id",
+        "access_key"
+      ],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -490,6 +496,7 @@
       ],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -517,6 +524,7 @@
       ],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -543,6 +551,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -568,6 +577,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -594,6 +604,7 @@
       ],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -619,6 +630,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "genie",
       "pathDisabledReasonKey": ""
     },
@@ -644,6 +656,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "gptSovits",
       "pathDisabledReasonKey": ""
     },
@@ -672,6 +685,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "qwen3Gguf",
       "pathDisabledReasonKey": ""
     },
@@ -697,6 +711,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "fishAudioGguf",
       "pathDisabledReasonKey": ""
     },
@@ -722,6 +737,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "fishAudioLocal",
       "pathDisabledReasonKey": ""
     },
@@ -745,6 +761,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "indexTts",
       "pathDisabledReasonKey": ""
     },
@@ -772,6 +789,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "kaggle",
       "pathDisabledReasonKey": "ops.api.tts.kaggle.pathDisabledReason"
     },
@@ -795,6 +813,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     },
@@ -818,6 +837,7 @@
       "llmKeyAliases": [],
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
+      "alternateCredentialFields": [],
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": ""
     }

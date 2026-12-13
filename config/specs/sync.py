@@ -112,6 +112,7 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
                 "llmKeyAliases": list(spec.llm_key_aliases),
                 "inheritsLlmBaseUrl": spec.inherits_llm_base_url,
                 "allowLoopbackWithoutApiKey": spec.allow_loopback_without_api_key,
+                "alternateCredentialFields": list(spec.alternate_credential_fields),
                 "serverCopyPrefix": spec.server_copy_prefix,
                 "pathDisabledReasonKey": spec.path_disabled_reason_key,
             }

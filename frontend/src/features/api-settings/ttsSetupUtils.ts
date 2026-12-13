@@ -183,6 +183,19 @@ export function effectiveCloudTtsBaseUrl(
   return spec?.defaultCloudBaseUrl ?? "";
 }
 
+/** True when every alternate credential field the provider declares (e.g. App ID + Access Key) is filled. */
+export function hasAlternateCloudTtsCredentials(
+  config: { tts_extra_configs?: Record<string, Record<string, unknown>> },
+  provider: string,
+): boolean {
+  const fields = getTtsProviderSpec(normalizeTtsProvider(provider))?.alternateCredentialFields ?? [];
+  if (!fields.length) {
+    return false;
+  }
+  const extra = resolveTtsExtraConfig(config, provider);
+  return fields.every((field) => typeof extra[field] === "string" && extra[field].trim() !== "");
+}
+
 export function cloudTtsRequiresApiKey(
   config: {
     llm_base_url?: string;
@@ -195,6 +208,9 @@ export function cloudTtsRequiresApiKey(
   const slug = normalizeTtsProvider(provider);
   const spec = getTtsProviderSpec(slug);
   if (!spec || !spec.isManagedCloud) {
+    return false;
+  }
+  if (hasAlternateCloudTtsCredentials(config, slug)) {
     return false;
   }
   if (spec.allowLoopbackWithoutApiKey) {

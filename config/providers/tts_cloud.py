@@ -58,6 +58,15 @@ def is_managed_cloud_tts_provider(provider: str | None) -> bool:
     return normalize_tts_provider(provider) in MANAGED_CLOUD_TTS_PROVIDERS
 
 
+def has_alternate_cloud_tts_credentials(api_config: Any, provider: str | None) -> bool:
+    """Return True when every alternate credential field the provider declares (e.g. App ID + Access Key) is set."""
+    spec = get_tts_provider_spec(normalize_tts_provider(provider))
+    if spec is None or not spec.alternate_credential_fields:
+        return False
+    _slug, extra = _resolve_effective_slug_and_extra(api_config, provider)
+    return all(str(extra.get(field) or "").strip() for field in spec.alternate_credential_fields)
+
+
 def cloud_tts_requires_api_key(
     api_config: Any,
     provider: str | None,
@@ -68,6 +77,8 @@ def cloud_tts_requires_api_key(
     slug = normalize_tts_provider(provider)
     spec = get_tts_provider_spec(slug)
     if spec is None or not spec.is_managed_cloud:
+        return False
+    if has_alternate_cloud_tts_credentials(api_config, slug):
         return False
     if spec.allow_loopback_without_api_key:
         resolved_url = (

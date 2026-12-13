@@ -12,8 +12,10 @@ import uuid
 import requests
 
 from ai.tts.adapters.cloud_http import (
+    MAX_CLOUD_AUDIO_BYTES,
     audio_format_extension,
     is_loopback_http_url,
+    log_cloud_tts_error,
     normalize_cloud_tts_base_url,
     resolve_character_voice_from_map,
     safe_log_token,
@@ -22,6 +24,7 @@ from ai.tts.adapters.cloud_http import (
 from ai.tts.adapters.fish_audio_wire import parse_character_reference_ids
 from core.adapters import builtin_adapter
 from sdk.adapters import TTSAdapter
+from sdk.exception.types import AppError
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
@@ -31,6 +34,41 @@ DEFAULT_DOUBAO_TTS_MODEL = "seed-tts-2.0"
 DEFAULT_DOUBAO_TTS_VOICE = "zh_female_vv_uranus_bigtts"
 _RESPONSE_FORMATS = ("mp3", "wav", "ogg_opus")
 _SAMPLE_RATES = (24000, 32000, 16000, 48000)
+_PROVIDER_LABEL = "Doubao"
+_READ_CHUNK_BYTES = 65536
+# Base64 inflates audio by 4/3 and each V3 packet adds JSON framing, so the raw stream may exceed the audio cap.
+_MAX_RAW_STREAM_BYTES = MAX_CLOUD_AUDIO_BYTES * 2
+
+
+def _audio_too_large(max_bytes: int) -> AppError:
+    max_mb = max(1, max_bytes // (1024 * 1024))
+    return AppError(
+        "tts_audio_too_large",
+        params={"provider": _PROVIDER_LABEL, "maxMb": max_mb},
+        fallback_message=f"{_PROVIDER_LABEL} TTS audio exceeded the {max_mb} MB size limit.",
+        http_status=502,
+    )
+
+
+def _iter_bounded_chunks(response: requests.Response, max_bytes: int):
+    consumed = 0
+    for chunk in response.iter_content(chunk_size=_READ_CHUNK_BYTES):
+        if not chunk:
+            continue
+        consumed += len(chunk)
+        if consumed > max_bytes:
+            raise _audio_too_large(max_bytes)
+        yield chunk
+
+
+def _iter_bounded_lines(response: requests.Response, max_bytes: int):
+    pending = b""
+    for chunk in _iter_bounded_chunks(response, max_bytes):
+        pending += chunk
+        *lines, pending = pending.split(b"\n")
+        yield from lines
+    if pending:
+        yield pending
 
 
 def _format_to_extension(fmt: str) -> str:
@@ -120,11 +158,13 @@ class DoubaoTtsAdapter(TTSAdapter):
             "app_id": {
                 "type": "str",
                 "label": "App ID",
+                "labelKey": "api.tts.cloud.extra.appId",
                 "default": "",
             },
             "access_key": {
                 "type": "str",
                 "label": "Access Key",
+                "labelKey": "api.tts.cloud.extra.accessKey",
                 "secret": True,
                 "default": "",
             },
@@ -151,6 +191,7 @@ class DoubaoTtsAdapter(TTSAdapter):
             "sample_rate": {
                 "type": "str",
                 "label": "Sample Rate",
+                "labelKey": "api.tts.cloud.extra.sampleRate",
                 "choices": [str(rate) for rate in _SAMPLE_RATES],
                 "default": "24000",
             },
@@ -217,16 +258,18 @@ class DoubaoTtsAdapter(TTSAdapter):
         return headers
 
     def _extract_audio_bytes(self, response: requests.Response) -> bytes:
+        """Read the audio body, capping both raw and decoded bytes at the shared cloud-TTS limit."""
         content_type = str(response.headers.get("Content-Type") or "").lower()
         if content_type.startswith("audio/") or "octet-stream" in content_type:
-            return response.content
+            return b"".join(_iter_bounded_chunks(response, MAX_CLOUD_AUDIO_BYTES))
 
         chunks: list[bytes] = []
-        last_error: tuple[Any, str] | None = None
-        for raw_line in response.iter_lines(decode_unicode=True):
-            if not raw_line:
+        decoded_bytes = 0
+        last_error_code: Any = None
+        for raw_line in _iter_bounded_lines(response, _MAX_RAW_STREAM_BYTES):
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if not line:
                 continue
-            line = raw_line.strip()
             if line.startswith("data:"):
                 line = line[5:].strip()
             if not line or line == "[DONE]":
@@ -240,20 +283,29 @@ class DoubaoTtsAdapter(TTSAdapter):
             data_b64 = packet.get("data")
             if isinstance(data_b64, str) and data_b64:
                 try:
-                    chunks.append(base64.b64decode(data_b64))
+                    decoded = base64.b64decode(data_b64)
                 except Exception:
-                    pass
+                    decoded = b""
+                decoded_bytes += len(decoded)
+                if decoded_bytes > MAX_CLOUD_AUDIO_BYTES:
+                    raise _audio_too_large(MAX_CLOUD_AUDIO_BYTES)
+                if decoded:
+                    chunks.append(decoded)
             code = packet.get("code")
             if code == 20000000:
                 break
             if code not in (None, 0, 3000) and not data_b64:
-                last_error = (code, str(packet.get("message") or ""))
+                last_error_code = code
 
         if chunks:
             return b"".join(chunks)
-        if last_error is not None:
-            raise RuntimeError(
-                f"Doubao TTS error code={last_error[0]} message={last_error[1]}"
+        if last_error_code is not None:
+            # Only the numeric code is logged: provider messages can echo the requested dialogue.
+            log_cloud_tts_error(
+                _PROVIDER_LABEL,
+                event="tts.cloud.stream_error",
+                provider_code=safe_log_token(last_error_code),
+                status_code=response.status_code,
             )
         return b""
 
@@ -339,29 +391,7 @@ class DoubaoTtsAdapter(TTSAdapter):
                 stream=True,
             ) as response:
                 if response.status_code != 200:
-                    detail = ""
-                    try:
-                        err_json = response.json()
-                        if isinstance(err_json, dict):
-                            hdr = err_json.get("header") if isinstance(err_json.get("header"), dict) else err_json
-                            code = hdr.get("code")
-                            msg = str(hdr.get("message") or "").strip()
-                            if msg:
-                                detail = f"code={code} {msg[:180]}"
-                    except Exception:
-                        pass
-                    if not detail:
-                        try:
-                            detail = safe_log_token(response.text[:240]) or "request_failed"
-                        except Exception:
-                            detail = "request_failed"
-                    logger.warning(
-                        "Doubao TTS HTTP %s (resource_id=%s, voice=%s): %s",
-                        response.status_code,
-                        resource_id,
-                        active_voice,
-                        detail,
-                    )
+                    log_cloud_tts_error(_PROVIDER_LABEL, response)
                     return None
                 audio_bytes = self._extract_audio_bytes(response)
 
@@ -375,8 +405,12 @@ class DoubaoTtsAdapter(TTSAdapter):
                 default_name=f"temp_doubao_tts{self.output_audio_extension}",
                 require_riff=(self.response_format == "wav"),
             )
+        except AppError as exc:
+            logger.warning("Doubao TTS failed (%s)", exc.error_code)
+            return None
         except Exception as exc:
-            logger.warning("Doubao TTS failed: %s", exc)
+            # The exception type is enough to diagnose; its text may carry provider-echoed content.
+            logger.warning("Doubao TTS failed (%s)", type(exc).__name__)
             return None
 
     def switch_model(self, model_info: dict[str, Any] | None) -> None:

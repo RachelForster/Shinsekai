@@ -38,8 +38,10 @@ class _FakeResponse:
     def __exit__(self, *_exc: object) -> None:
         return None
 
-    def iter_lines(self, decode_unicode: bool = False):
-        yield from self._lines
+    def iter_content(self, chunk_size: int = 1):
+        body = self.content if self.content else "\n".join(self._lines).encode("utf-8")
+        for start in range(0, len(body), chunk_size):
+            yield body[start : start + chunk_size]
 
     def json(self) -> Any:
         if self._json is None:
