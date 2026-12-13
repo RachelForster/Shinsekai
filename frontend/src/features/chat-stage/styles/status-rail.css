@@ -1,0 +1,98 @@
+/* Kind accents, icon, and progress beam for the right-rail status pills (see status-overlays.css). */
+.chat-stage__busy,
+.chat-stage__notification {
+  --status-accent: var(--stage-accent);
+}
+
+:is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="voice"] {
+  --status-accent: #f48fb1;
+}
+
+:is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="media"] {
+  --status-accent: #a78bfa;
+}
+
+:is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="tool"] {
+  --status-accent: #60a5fa;
+}
+
+:is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="system"] {
+  --status-accent: #e8c97a;
+}
+
+:is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="error"] {
+  --status-accent: #fb7185;
+}
+
+.chat-stage__status-icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  color: var(--status-accent);
+  filter: drop-shadow(0 0 6px color-mix(in oklch, var(--status-accent) 60%, transparent));
+}
+
+.chat-stage__status-icon-svg {
+  width: 16px;
+  height: 16px;
+}
+
+.chat-stage__status-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* In-progress busy pills get a travelling beam along the bottom edge. */
+.chat-stage__busy:not([data-status-kind="system"], [data-status-kind="error"])::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--status-accent), transparent);
+  content: "";
+  animation: stage-status-beam 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.chat-stage__busy[data-status-kind="voice"] .chat-stage__status-icon {
+  animation: stage-status-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes stage-status-rail-in {
+  from {
+    opacity: 0;
+    translate: 14px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes stage-status-beam {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+
+@keyframes stage-status-pulse {
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-stage__busy,
+  .chat-stage__notification,
+  .chat-stage__busy::after,
+  .chat-stage__status-icon {
+    animation: none;
+  }
+}

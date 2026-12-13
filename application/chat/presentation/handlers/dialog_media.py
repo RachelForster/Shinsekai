@@ -193,7 +193,7 @@ class CgMediaHandler(MessageHandler):
         return match_cg_name(msg.name)
 
     def handle(self, msg: LLMDialogMessage) -> None:
-        _post_media_busy(tr_i18n("desktop.tts_busy_cg"))
+        _post_media_busy(tr_i18n("desktop.tts_busy_cg"), kind="media")
         try:
             t2i_manager = getattr(get_app_runtime(), "t2i_manager", None)
             if t2i_manager is None:

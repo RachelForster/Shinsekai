@@ -46,9 +46,9 @@ def _resolve_app_runtime() -> Any:
     return get_app_runtime()
 
 
-def _post_media_busy(text: str) -> None:
+def _post_media_busy(text: str, *, kind: str = "voice") -> None:
     try:
-        _resolve_app_runtime().ui_update_manager.post_busy_bar(text, 0.0)
+        _resolve_app_runtime().ui_update_manager.post_busy_bar(text, 0.0, kind=kind)
     except Exception:
         pass
 

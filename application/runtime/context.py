@@ -220,6 +220,7 @@ class _ApplicationLLMHostRuntime:
             rt.ui_update_manager.post_busy_bar(
                 tr("main.notify_tool_calling", name=tool_name),
                 4.0,
+                kind="tool",
             )
         except Exception:
             pass

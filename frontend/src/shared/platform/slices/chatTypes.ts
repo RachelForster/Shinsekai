@@ -25,6 +25,7 @@ import type {
 import type {
   CharacterOutfitCatalogEntry,
   CharacterOutfitState,
+  ChatBusyKind,
   ChatCloseOptions,
   ChatCommandResult,
   ChatLaunchPayload,
@@ -197,7 +198,7 @@ export type ChatStageEvent =
   | (ChatEventBase & { type: "tool.confirmation.clear"; confirmationId: string })
   | (ChatEventBase & { type: "numeric.update"; html: string })
   | (ChatEventBase & { type: "stats.update"; stats: ChatStat[] })
-  | (ChatEventBase & { type: "busy.show"; text: string; durationSeconds: number })
+  | (ChatEventBase & { type: "busy.show"; text: string; durationSeconds: number; kind?: ChatBusyKind })
   | (ChatEventBase & { type: "busy.hide" })
   | (ChatEventBase & { type: "notification.change"; text: string })
   | (ChatEventBase & { type: "status.change"; status: ChatRuntimeStatus })

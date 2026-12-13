@@ -132,7 +132,7 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 10,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <BusyLayer hidden={hidden} text={viewModel.busyText} />,
+      render: ({ hidden }) => <BusyLayer hidden={hidden} kind={viewModel.busyKind} text={viewModel.busyText} />,
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => viewModel.layers.busy && !miniAvatarActive && Boolean(viewModel.busyText),
@@ -146,6 +146,7 @@ export function buildBuiltinSceneLayers(
       render: ({ hidden }) => (
         <NotificationLayer
           hidden={hidden}
+          kind={viewModel.notificationKind}
           spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
           text={viewModel.notificationText}
         />
