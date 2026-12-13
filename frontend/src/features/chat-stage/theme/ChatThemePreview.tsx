@@ -355,6 +355,7 @@ export function ChatThemePreview({
             <div
               className="chat-theme-customizer__preview-stage chat-stage"
               data-background={backdrop === "transparent" ? "transparent" : "scene"}
+              data-desktop-dock="true"
               data-option-preview-state={optionState}
               data-preview-inspect={inspectEnabled ? "true" : "false"}
               data-preview-inspect-section={inspectEnabled ? activeSection : undefined}
