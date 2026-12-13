@@ -233,7 +233,14 @@
   cursor: pointer;
 }
 
+/* Wrappers around live stage parts: they take no box of their own, so the part lays out as on the stage. */
+.chat-theme-preview__part {
+  display: contents;
+}
+
 .chat-theme-preview__inspect-ring,
+.chat-theme-preview__part[data-inspect-ring="true"] > :is(.input-layer, .top-stage-tools),
+.chat-theme-preview__part[data-inspect-send="true"] :is(.input-layer__send, .input-layer__quick-submit),
 .chat-theme-customizer__preview-stage[data-preview-inspect-section="dialog"] .dialog-layer,
 .chat-theme-customizer__preview-stage[data-preview-inspect-section="name"] .dialog-layer__name,
 .chat-theme-customizer__preview-stage[data-preview-inspect-section="options"] .options-layer {
@@ -259,4 +266,15 @@
   min-width: 0;
   max-width: 100%;
   justify-content: inherit;
+}
+
+/* Enlarged: the panel covers the window and the stage is shown as large as fits (up to 1:1). */
+.chat-theme-customizer__preview-panel[data-expanded="true"] {
+  position: fixed;
+  z-index: 60;
+  inset: 12px;
+  overflow: auto;
+  box-shadow:
+    0 0 0 100vmax rgba(10, 12, 24, 0.45),
+    0 24px 60px rgba(10, 12, 24, 0.35);
 }

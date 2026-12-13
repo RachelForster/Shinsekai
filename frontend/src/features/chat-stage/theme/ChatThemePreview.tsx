@@ -1,4 +1,4 @@
-import { Crosshair, Monitor, RotateCcw, Smartphone, Tablet, User } from "lucide-react";
+import { Crosshair, Maximize2, Minimize2, Monitor, RotateCcw, Smartphone, Tablet, User } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -77,6 +77,28 @@ export function ChatThemePreview({
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>("night");
   const [showSprite, setShowSprite] = useState(true);
   const [inspectEnabled, setInspectEnabled] = useState(true);
+  // Enlarged, the preview covers the window so the stage can be shown at (or near) its real size.
+  const [expanded, setExpanded] = useState(false);
+  const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
+
+  useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+    const syncHeight = () => setWindowHeight(window.innerHeight);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExpanded(false);
+      }
+    };
+    syncHeight();
+    window.addEventListener("resize", syncHeight);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("resize", syncHeight);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [expanded]);
   const [visibleChars, setVisibleChars] = useState<number | null>(null);
 
   useEffect(() => {
@@ -96,7 +118,7 @@ export function ChatThemePreview({
     const observer = new ResizeObserver(updateWidth);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [viewport]);
+  }, [expanded, viewport]);
 
   const baseResolved = useMemo(() => {
     const resolver = resolveAssetUrl ?? ((rel: string) => chatThemeAssetUrl(assetThemeId, rel));
@@ -105,7 +127,7 @@ export function ChatThemePreview({
 
   const resolved = useControlArtwork(baseResolved);
   const viewportSpec = PREVIEW_VIEWPORTS[viewport];
-  const maxFrameHeight = viewport === "mobile" ? 448 : 480;
+  const maxFrameHeight = expanded ? Math.max(320, windowHeight - 220) : viewport === "mobile" ? 448 : 480;
   const scale = Math.min(
     1,
     Math.max(0.24, Math.min(frameWidth / viewportSpec.width, maxFrameHeight / viewportSpec.height)),
@@ -231,7 +253,11 @@ export function ChatThemePreview({
   };
 
   return (
-    <aside className="chat-theme-customizer__preview-panel" id="chat-theme-preview-panel">
+    <aside
+      className="chat-theme-customizer__preview-panel"
+      data-expanded={expanded ? "true" : "false"}
+      id="chat-theme-preview-panel"
+    >
       {resolved.fontFaces ? <style id={`preview-fonts-${fontStyleId}`}>{resolved.fontFaces}</style> : null}
 
       <div className="chat-theme-customizer__preview-header">
@@ -305,6 +331,15 @@ export function ChatThemePreview({
           >
             <User aria-hidden size={12} />
             <span>{t("chat.theme.customizer.spriteToggle")}</span>
+          </button>
+          <button
+            aria-pressed={expanded}
+            className={`chat-theme-customizer__pill-btn${expanded ? " is-active" : ""}`}
+            onClick={() => setExpanded((prev) => !prev)}
+            type="button"
+          >
+            {expanded ? <Minimize2 aria-hidden size={12} /> : <Maximize2 aria-hidden size={12} />}
+            <span>{t(expanded ? "chat.theme.customizer.previewShrink" : "chat.theme.customizer.previewEnlarge")}</span>
           </button>
           <button
             aria-pressed={inspectEnabled}

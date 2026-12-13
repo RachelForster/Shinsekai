@@ -118,6 +118,8 @@ export const chatThemeCustomizerJaMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.idDuplicate": "同じテーマ ID が存在します。別の ID を指定してください。",
   "chat.theme.customizer.idError": "小文字、数字、-、_ のみ使用でき、最大 64 文字です。",
   "chat.theme.customizer.identitySummary": "基本識別情報",
+  "chat.theme.customizer.previewEnlarge": "プレビューを拡大",
+  "chat.theme.customizer.previewShrink": "元のサイズに戻す",
   "chat.theme.customizer.inspectToggle": "クリックで部位選択",
   "chat.theme.customizer.jsonAction": "JSON",
   "chat.theme.customizer.jsonApplied": "JSON を現在の下書きに反映しました",

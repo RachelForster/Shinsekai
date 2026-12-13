@@ -1,10 +1,10 @@
-import { History, ImagePlus, Mic, Palette, Plus, Send, Settings } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 
 import { useI18n } from "../../../../shared/i18n";
-import type { ChatTurnOptions, ChatTurnState } from "../../../../shared/platform/types";
-import { Button, IconButton, TextArea, TextInput, ThemeFrame } from "../../../../shared/ui";
+import type { ChatAttachmentInput, ChatTurnOptions, ChatTurnState } from "../../../../shared/platform/types";
 import { DialogStageControls } from "../../components/DialogStageControls";
+import { InputLayer } from "../../components/InputLayer";
+import { TopStageTools } from "../../components/TopStageTools";
 
 const HOSHINA_PREVIEW_SPRITE_URL = new URL(
   "../../../../../../assets/starter/hoshina/hoshina_01_greeting.webp",
@@ -60,42 +60,43 @@ export function PreviewBackdrop({
   );
 }
 
+const ignore = () => undefined;
+const ignoreAsync = async () => undefined;
+
+/** Clicks inside a live stage part never reach it in the preview: they only pick an editor section. */
+function capturePick(pick: (target: Element) => void) {
+  return (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    pick(event.target as Element);
+  };
+}
+
+/** The live top tools, so the pill in the preview is the one a real chat shows. */
 export function PreviewTopTools({ inspectActive, onInspect }: { inspectActive: boolean; onInspect?: () => void }) {
   const { t } = useI18n();
-  const handleClick = (event: MouseEvent<HTMLElement>) => {
-    if (onInspect) {
-      event.stopPropagation();
-      onInspect();
-    }
-  };
-
   return (
     <div
-      aria-label={t("chat.toolbar.tools")}
-      className={`top-stage-tools${inspectActive ? " chat-theme-preview__inspect-ring" : ""}`}
-      data-auto-hide="false"
-      data-transport-mode="ws"
-      data-transport-state="connected"
-      data-visible="true"
-      onClick={handleClick}
-      role="toolbar"
+      className="chat-theme-preview__part"
+      data-inspect-ring={inspectActive ? "true" : "false"}
+      onClickCapture={capturePick(() => onInspect?.())}
     >
-      <ThemeFrame prefix="chat-toolbar" />
-      <div className="top-stage-tools__status">
-        <span className="top-stage-tools__transport">WebSocket</span>
-        <span className="top-stage-tools__state">{t("chat.theme.customizer.previewDialog")}</span>
-      </div>
-      <div className="top-stage-tools__controls">
-        <IconButton className="top-stage-tools__button" label={t("chat.toolbar.openHistory")} onClick={onInspect}>
-          <History aria-hidden className="icon-button__icon" />
-        </IconButton>
-        <IconButton className="top-stage-tools__button" label={t("chat.theme.open")} onClick={onInspect}>
-          <Palette aria-hidden className="icon-button__icon" />
-        </IconButton>
-        <IconButton className="top-stage-tools__button" label={t("chat.toolbar.config")} onClick={onInspect}>
-          <Settings aria-hidden className="icon-button__icon" />
-        </IconButton>
-      </div>
+      <TopStageTools
+        hidden={false}
+        onCloseDesktopWindow={ignoreAsync}
+        onOpenPluginPage={ignore}
+        onOpenRuntimeMode={ignore}
+        onOpenWorkspace={ignore}
+        onThemePickerOpenChange={ignore}
+        onTokenUsageOpenChange={ignore}
+        standaloneDesktopWindow={false}
+        status={t("chat.theme.customizer.previewDialog")}
+        themePickerOpen={false}
+        tokenUsageAvailable={false}
+        tokenUsageOpen={false}
+        transportMode="websocket"
+        transportState="connected"
+      />
     </div>
   );
 }
@@ -108,7 +109,6 @@ const PREVIEW_TURN_STATE: ChatTurnState = {
   scheduled: false,
   typing: false,
 };
-const ignore = () => undefined;
 
 /**
  * The live dialog toolbar itself, so the preview shows every button a real chat has. Clicks are
@@ -174,6 +174,10 @@ export function PreviewToolbar({
   );
 }
 
+const NO_ATTACHMENTS: ChatAttachmentInput[] = [];
+const NO_MESSAGES: string[] = [];
+
+/** The live input bar, with whatever layout the theme asks for. */
 export function PreviewInput({
   inspectInput,
   inspectSend,
@@ -187,91 +191,38 @@ export function PreviewInput({
   onInspectInput?: () => void;
   onInspectSend?: () => void;
 }) {
-  const { t } = useI18n();
-  const pill = layout === "pill";
-
-  const handleContainerClick = (event: MouseEvent<HTMLElement>) => {
-    if (onInspectInput) {
-      event.stopPropagation();
-      onInspectInput();
-    }
-  };
-
-  const handleSendClick = (event: MouseEvent<HTMLElement>) => {
-    if (onInspectSend) {
-      event.stopPropagation();
-      onInspectSend();
-    }
-  };
-
   return (
     <div
-      className={`input-layer${inspectInput ? " chat-theme-preview__inspect-ring" : ""}`}
-      data-auto-hide="false"
-      data-layout={layout}
-      data-visible="true"
-      onClick={handleContainerClick}
+      className="chat-theme-preview__part"
+      data-inspect-ring={inspectInput ? "true" : "false"}
+      data-inspect-send={inspectSend ? "true" : "false"}
+      onClickCapture={capturePick((target) => {
+        if (target.closest(".input-layer__send, .input-layer__quick-submit")) {
+          onInspectSend?.();
+        } else {
+          onInspectInput?.();
+        }
+      })}
     >
-      <ThemeFrame prefix="chat-input" />
-      {pill ? (
-        <button aria-label="Mic" className="input-layer__press icon-button" type="button">
-          <Mic aria-hidden className="icon-button__icon" />
-        </button>
-      ) : null}
-
-      <div className="input-layer__field">
-        {pill ? (
-          <TextInput
-            className="input-layer__input input-layer__input--single"
-            placeholder={t("chat.theme.customizer.previewInputPlaceholder")}
-            readOnly
-          />
-        ) : (
-          <TextArea
-            className="input-layer__input"
-            placeholder={t("chat.theme.customizer.previewInputPlaceholder")}
-            readOnly
-          />
-        )}
-        {!pill ? (
-          <Button
-            className={`input-layer__send${inspectSend ? " chat-theme-preview__inspect-ring" : ""}`}
-            icon={<Send aria-hidden className="button__icon" />}
-            onClick={handleSendClick}
-            variant="primary"
-          >
-            {t("chat.theme.customizer.previewSendLabel")}
-          </Button>
-        ) : null}
-      </div>
-
-      {pill ? (
-        <div className="input-layer__pill-actions" role="group">
-          <IconButton
-            className={`input-layer__quick-submit${inspectSend ? " chat-theme-preview__inspect-ring" : ""}`}
-            label={t("chat.theme.customizer.previewSendLabel")}
-            onClick={handleSendClick}
-          >
-            <Send aria-hidden className="icon-button__icon" />
-          </IconButton>
-          <IconButton className="input-layer__extra-toggle" label={t("chat.input.moreActions")}>
-            <Plus aria-hidden className="icon-button__icon" />
-          </IconButton>
-        </div>
-      ) : (
-        <>
-          <div aria-hidden className="input-layer__attachment-stack">
-            <button className="input-layer__attachment-button icon-button" type="button">
-              <ImagePlus aria-hidden className="icon-button__icon" />
-            </button>
-          </div>
-          <div aria-hidden className="input-layer__voice-stack">
-            <button className="input-layer__voice-button icon-button" type="button">
-              <Mic aria-hidden className="icon-button__icon" />
-            </button>
-          </div>
-        </>
-      )}
+      <InputLayer
+        asrEnabled={false}
+        asrLoading={false}
+        asrRunning={false}
+        attachments={NO_ATTACHMENTS}
+        batchEnabled={false}
+        disabled={false}
+        hidden={false}
+        inputLayout={layout}
+        onChange={ignore}
+        onCommand={ignore}
+        onFlushBatch={ignore}
+        onInputActivity={ignore}
+        onPickAttachments={ignore}
+        onRemoveAttachment={ignore}
+        onSubmit={ignore}
+        previousMessages={NO_MESSAGES}
+        value=""
+      />
     </div>
   );
 }

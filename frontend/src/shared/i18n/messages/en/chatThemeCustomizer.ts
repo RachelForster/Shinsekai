@@ -119,6 +119,8 @@ export const chatThemeCustomizerEnMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.idDuplicate": "That theme ID already exists. Choose another one.",
   "chat.theme.customizer.idError": "Use lowercase letters, numbers, - or _ only, up to 64 characters.",
   "chat.theme.customizer.identitySummary": "Identity",
+  "chat.theme.customizer.previewEnlarge": "Enlarge preview",
+  "chat.theme.customizer.previewShrink": "Back to normal size",
   "chat.theme.customizer.inspectToggle": "Click stage to inspect",
   "chat.theme.customizer.jsonAction": "JSON",
   "chat.theme.customizer.jsonApplied": "Applied JSON to active draft",

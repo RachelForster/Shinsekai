@@ -114,6 +114,8 @@ export const chatThemeCustomizerZhCNMessages = {
   "chat.theme.customizer.idDuplicate": "这个主题 ID 已存在，请换一个。",
   "chat.theme.customizer.idError": "ID 仅允许小写字母、数字、- 和 _，最长 64 个字符。",
   "chat.theme.customizer.identitySummary": "基础标识",
+  "chat.theme.customizer.previewEnlarge": "放大预览",
+  "chat.theme.customizer.previewShrink": "还原大小",
   "chat.theme.customizer.inspectToggle": "点击舞台切换分区",
   "chat.theme.customizer.jsonAction": "JSON",
   "chat.theme.customizer.jsonApplied": "已从 JSON 更新当前草稿",
