@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Camera, Crop, FileText, ImagePlus, Plus, Send } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
@@ -81,6 +82,7 @@ export function InputLayerPillActions({
   onTakeScreenshot,
   panelOpen,
   pluginContext,
+  voice,
 }: {
   canSubmit: boolean;
   disabled: boolean;
@@ -94,6 +96,8 @@ export function InputLayerPillActions({
   onTakeScreenshot?: () => void;
   panelOpen: boolean;
   pluginContext: PluginActionRunContext;
+  /** Voice input as a panel entry, where the row itself has no room for its button. */
+  voice?: { active: boolean; disabled: boolean; icon: ReactNode; label: string; onToggle: () => void };
 }) {
   const { t } = useI18n();
   return (
@@ -179,6 +183,20 @@ export function InputLayerPillActions({
           <FileText aria-hidden className="input-layer__panel-icon" />
           <span>{t("chat.input.attachFile")}</span>
         </button>
+        {voice ? (
+          <button
+            aria-pressed={voice.active}
+            className="input-layer__panel-button input-layer__panel-voice"
+            data-active={voice.active ? "true" : "false"}
+            disabled={voice.disabled}
+            onClick={voice.onToggle}
+            tabIndex={panelOpen ? undefined : -1}
+            type="button"
+          >
+            <span className="input-layer__panel-icon">{voice.icon}</span>
+            <span>{voice.label}</span>
+          </button>
+        ) : null}
         <InputLayerPluginPanelItems
           context={pluginContext}
           disabled={disabled}

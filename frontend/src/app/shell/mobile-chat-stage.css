@@ -40,16 +40,8 @@
   );
 }
 
-.chat-stage[data-phone-layout="true"]:has(.input-layer[data-layout="pill"][data-has-attachments="true"]) {
+.chat-stage[data-phone-layout="true"]:has(.input-layer[data-has-attachments="true"]) {
   --mobile-stage-input-height: 124px;
-}
-
-.chat-stage[data-phone-layout="true"]:has(.input-layer:not([data-layout="pill"])) {
-  --mobile-stage-input-height: 116px;
-}
-
-.chat-stage[data-phone-layout="true"]:has(.input-layer:not([data-layout="pill"])[data-has-attachments="true"]) {
-  --mobile-stage-input-height: 178px;
 }
 
 .chat-stage[data-phone-layout="true"]::before,

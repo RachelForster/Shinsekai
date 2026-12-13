@@ -232,6 +232,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           disabled={Boolean(historyReplay.activeReplay) || viewModel.inputDisabled}
           hidden={hidden}
           inputLayout={runtime.inputLayout}
+          phoneRow={stage.phoneLayoutActive}
           locked={historyReplay.replaying}
           onChange={composer.setDraft}
           onCommand={commands.sendCommand}

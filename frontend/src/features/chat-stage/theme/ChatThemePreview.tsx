@@ -464,6 +464,7 @@ export function ChatThemePreview({
                 inspectInput={inspectEnabled && activeSection === "input"}
                 inspectSend={inspectEnabled && activeSection === "send"}
                 layout={inputLayout}
+                phone={viewport === "mobile"}
                 onInspectInput={() => pickSection("input")}
                 onInspectSend={() => pickSection("send")}
               />

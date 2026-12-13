@@ -39,6 +39,7 @@ export function InputLayer({
   locked = false,
   hidden,
   inputLayout = "default",
+  phoneRow = false,
   onChange,
   onCommand,
   onDropFiles,
@@ -66,6 +67,8 @@ export function InputLayer({
   locked?: boolean;
   hidden: boolean;
   inputLayout?: "default" | "pill";
+  /** Phone layout: one row (input, send, plus); everything else opens in a panel below it. */
+  phoneRow?: boolean;
   onChange: (value: string) => void;
   onCommand: (command: ChatCommand) => void | Promise<void>;
   onDropFiles?: (files: File[]) => void | Promise<void>;
@@ -91,6 +94,7 @@ export function InputLayer({
   const historyIndexRef = useRef(-1);
   const inputActivityRef = useRef("");
   const pillLayout = inputLayout === "pill";
+  const rowLayout = pillLayout || phoneRow;
   const replayDraft = useReplayDraft(replayProgress);
   const replayPhase = replayProgress?.input?.phase;
   const attachments = locked ? [] : liveAttachments;
@@ -198,13 +202,13 @@ export function InputLayer({
   useDismissableLayer({ active: panelOpen, onDismiss: closePanel, rootRef });
 
   useEffect(() => {
-    if (hidden || locked || !pillLayout) {
+    if (hidden || locked || !rowLayout) {
       setPanelOpen(false);
     }
-    if (hidden || locked || pillLayout) {
+    if (hidden || locked || rowLayout) {
       setDesktopPluginMenuOpen(false);
     }
-  }, [hidden, locked, pillLayout]);
+  }, [hidden, locked, rowLayout]);
 
   const sessionKey = `${pluginContext?.entityId ?? ""}::${String(pluginContext?.extra?.behaviorId ?? "")}`;
   const mountedRef = useRef(true);
@@ -262,9 +266,9 @@ export function InputLayer({
     if (replayPhase !== "typing") return;
     const input = rootRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".input-layer__input");
     if (!input) return;
-    if (pillLayout) input.scrollLeft = input.scrollWidth;
+    if (rowLayout) input.scrollLeft = input.scrollWidth;
     else input.scrollTop = input.scrollHeight;
-  }, [pillLayout, replayPhase, value]);
+  }, [replayPhase, rowLayout, value]);
 
   if (hidden) {
     return null;
@@ -278,6 +282,7 @@ export function InputLayer({
       data-chat-stage-hitbox="true"
       data-force-visible={forceVisible ? "true" : "false"}
       data-layout={inputLayout}
+      data-phone-row={phoneRow ? "true" : undefined}
       data-replay-input={replayPhase}
       data-replay-ready={replayPhase === "typing" && value ? "true" : undefined}
       data-asr-enabled={asrEnabled ? "true" : "false"}
@@ -302,7 +307,7 @@ export function InputLayer({
           {t("chat.replay.messageSent")}
         </span>
       ) : null}
-      {pillLayout ? (
+      {pillLayout && !phoneRow ? (
         <IconButton
           aria-busy={asrLoading}
           aria-pressed={asrEnabled}
@@ -335,7 +340,7 @@ export function InputLayer({
             ))}
           </div>
         ) : null}
-        {pillLayout ? (
+        {rowLayout ? (
           <TextInput
             autoComplete="off"
             className="input-layer__input input-layer__input--single"
@@ -377,7 +382,7 @@ export function InputLayer({
             value={value}
           />
         )}
-        {!pillLayout ? (
+        {!rowLayout ? (
           <Button
             aria-label={t("chat.input.send")}
             className="input-layer__send"
@@ -390,7 +395,7 @@ export function InputLayer({
           </Button>
         ) : null}
       </div>
-      {!pillLayout ? (
+      {!rowLayout ? (
         <InputLayerAttachmentStack
           disabled={disabled}
           onPickAttachments={onPickAttachments}
@@ -398,7 +403,7 @@ export function InputLayer({
           onTakeScreenshot={onTakeScreenshot}
         />
       ) : null}
-      {pillLayout ? (
+      {rowLayout ? (
         <InputLayerPillActions
           canSubmit={canSubmit}
           disabled={disabled}
@@ -412,9 +417,20 @@ export function InputLayer({
           onTakeScreenshot={onTakeScreenshot}
           panelOpen={panelOpen}
           pluginContext={inputPluginContext}
+          voice={
+            phoneRow
+              ? {
+                  active: asrEnabled,
+                  disabled: locked || (disabled && !asrEnabled),
+                  icon: asrIcon,
+                  label: asrLabel,
+                  onToggle: toggleAsr,
+                }
+              : undefined
+          }
         />
       ) : null}
-      {!pillLayout ? (
+      {!rowLayout ? (
         <div className="input-layer__voice-stack" role="group">
           <IconButton
             aria-busy={asrLoading}

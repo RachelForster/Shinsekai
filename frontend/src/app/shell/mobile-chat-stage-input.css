@@ -52,11 +52,6 @@
   height: 22px;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer__panel {
-  z-index: 12;
-  bottom: calc(100% + var(--mobile-stage-toolbar-height) + var(--mobile-stage-stack-gap) + 8px);
-}
-
 .chat-stage[data-phone-layout="true"] :is(.input-layer__panel, .input-layer__plugin-menu) .input-layer__panel-button {
   min-height: 48px;
   padding: 10px 14px;
@@ -68,24 +63,54 @@
   height: 20px;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) {
-  grid-template-columns: auto auto minmax(0, 1fr) 48px !important;
-  grid-template-rows: auto auto;
+/* One row on a phone, whatever the theme's input layout: the on-screen keyboard pushes the dialog up,
+ * so the bar stays as low as it can. Input, send, plus; the plus opens the rest in a panel below. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] {
+  --chat-input-pill-control-display: inline-flex;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-rows: auto;
   align-items: center;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"])[data-has-attachments="true"] {
-  grid-template-rows: auto auto auto;
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"][data-panel-open="true"] {
+  border-radius: min(24px, var(--chat-input-border-radius, 24px));
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) .input-layer__field {
-  display: contents !important;
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field {
+  display: flex !important;
+  min-width: 0;
+  flex-direction: column;
+  grid-column: 1 !important;
+  gap: 4px;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) .input-layer__attachments {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  padding-left: 0;
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__pill-actions {
+  grid-column: 2 !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  grid-row: 1 !important;
+  align-self: end;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  padding: 0 12px !important;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: color-mix(in oklch, currentColor 7%, transparent);
+  box-shadow: none;
+  font-size: 15.5px;
+  line-height: 48px;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input::placeholder {
+  color: color-mix(in oklch, currentColor 55%, transparent);
 }
 
 .chat-stage[data-phone-layout="true"] .input-layer .input-layer__attachment {
@@ -94,100 +119,65 @@
   font-size: 13.5px;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) .input-layer__input {
-  grid-column: 1 / -1 !important;
-  grid-row: 1;
-  min-height: 48px;
-  max-height: 96px;
-  padding: 11px 12px !important;
-  font-size: 15.5px;
-  line-height: 1.45;
-}
-
-.chat-stage[data-phone-layout="true"]
-  .input-layer:not([data-layout="pill"])[data-has-attachments="true"]
-  .input-layer__input {
-  grid-row: 2;
-}
-
-.chat-stage[data-phone-layout="true"]
-  .input-layer:not([data-layout="pill"])
-  :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
-  grid-row: 2;
-  display: flex !important;
+/* The panel opens in place below the row, so the bar grows upwards and the dialog moves with it. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel {
+  position: static;
+  display: none;
   width: auto;
-  min-width: 0;
-  min-height: 48px;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+  padding: 6px 0 2px;
+  border: 0;
+  border-top: 1px solid color-mix(in oklch, currentColor 14%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  backdrop-filter: none;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) .input-layer__attachment-stack {
-  grid-column: 1 !important;
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel[data-open="true"] {
+  display: grid;
+  pointer-events: auto;
+  animation: mobile-input-panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) .input-layer__voice-stack {
-  grid-column: 2 !important;
+@keyframes mobile-input-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel-button {
+  display: flex;
+  min-width: 0;
+  min-height: 64px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .chat-stage[data-phone-layout="true"]
-  .input-layer:not([data-layout="pill"])
-  :is(
-    .input-layer__attachment-button,
-    .input-layer__voice-button,
-    .input-layer__plugin-button,
-    .input-layer__plugin-more
-  ) {
-  flex: 0 0 48px;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  min-height: 48px;
-  border-radius: 12px;
+  .input-layer[data-phone-row="true"]
+  .input-layer__panel-voice
+  > .input-layer__panel-icon {
+  display: inline-flex;
 }
 
-.chat-stage[data-phone-layout="true"]
-  .input-layer:not([data-layout="pill"])
-  :is(
-    .input-layer__attachment-button,
-    .input-layer__voice-button,
-    .input-layer__plugin-button,
-    .input-layer__plugin-more
-  )
-  .icon-button__icon {
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel-voice svg {
   width: 20px;
   height: 20px;
 }
 
-.chat-stage[data-phone-layout="true"] .input-layer:not([data-layout="pill"]) .input-layer__send.button--primary {
-  position: static !important;
-  top: auto !important;
-  right: auto !important;
-  transform: none !important;
-  grid-column: 4 !important;
-  grid-row: 2;
-  width: 48px !important;
-  min-width: 48px !important;
-  height: 48px !important;
-  min-height: 48px !important;
-  padding: 0 !important;
-  border-radius: 12px;
-}
-
-.chat-stage[data-phone-layout="true"]
-  .input-layer:not([data-layout="pill"])[data-has-attachments="true"]
-  :is(.input-layer__attachment-stack, .input-layer__voice-stack, .input-layer__send.button--primary) {
-  grid-row: 3;
-}
-
-.chat-stage[data-phone-layout="true"]
-  .input-layer:not([data-layout="pill"])
-  .input-layer__send.button--primary
-  .button__icon {
-  width: 20px;
-  height: 20px;
-}
-
-.chat-stage[data-phone-layout="true"][data-standalone="true"] :is(.input-layer__press, .input-layer__voice-stack) {
+.chat-stage[data-phone-layout="true"][data-standalone="true"]
+  :is(.input-layer__press, .input-layer__voice-stack, .input-layer__panel-voice) {
   display: none !important;
 }
 

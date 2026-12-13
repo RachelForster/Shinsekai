@@ -21,6 +21,7 @@ import type {
   PluginSlotContribution,
 } from "../../../shared/platform/types";
 import { ThemeFrame, ToolbarButton } from "../../../shared/ui";
+import { useMobileInlineSlots } from "../hooks/useMobileInlineSlots";
 import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
@@ -163,6 +164,7 @@ export function DialogStageControls({
   useEffect(() => {
     setOverflowCollapsed(overflowing);
   }, [overflowing]);
+  const mobileSlots = useMobileInlineSlots({ enabled: mobile && !hidden, railRef, rootRef, surfaceRef });
   const closeChatSettings = useCallback(() => setChatSettingsOpen(false), []);
   const closeOutfitPopover = useCallback(() => setOutfitOpen(false), []);
   const closeOverflowMenu = useCallback(() => setOverflowMenuOpen(false), []);
@@ -239,7 +241,12 @@ export function DialogStageControls({
     ? []
     : selectDialogControls(buildDialogControlCatalog(builderInput), DESKTOP_CONTROL_ORDER);
   const mobileBuiltins = mobile ? buildMobileDialogControls(builderInput) : [];
-  const mobilePartition = partitionMobileDialogControls(mobileBuiltins, mobile ? mobilePluginItems.length : 0);
+  // On a phone the whole toolbar folds into the menu button next to the choices, as on the desktop.
+  const mobilePartition = partitionMobileDialogControls(
+    mobileBuiltins,
+    mobile ? mobilePluginItems.length : 0,
+    collapse ? 1 : mobileSlots,
+  );
   const menuVisible = mobile ? mobilePartition.showMenu : collapsed;
   const overflowBuiltins = mobile ? mobilePartition.overflowBuiltins : desktopBuiltins;
   const hasActiveOverflow = menuVisible && overflowBuiltins.some((item) => Boolean(item.active));

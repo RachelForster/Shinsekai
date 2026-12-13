@@ -183,6 +183,7 @@ export function PreviewInput({
   inspectSend,
   layout,
   onInspectInput,
+  phone,
   onInspectSend,
 }: {
   inspectInput: boolean;
@@ -190,6 +191,7 @@ export function PreviewInput({
   layout: "default" | "pill";
   onInspectInput?: () => void;
   onInspectSend?: () => void;
+  phone: boolean;
 }) {
   return (
     <div
@@ -220,6 +222,7 @@ export function PreviewInput({
         onPickAttachments={ignore}
         onRemoveAttachment={ignore}
         onSubmit={ignore}
+        phoneRow={phone}
         previousMessages={NO_MESSAGES}
         value=""
       />
