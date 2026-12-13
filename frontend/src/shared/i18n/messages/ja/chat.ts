@@ -1,5 +1,6 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerJaMessages } from "./chatThemeCustomizer";
+import { chatThemeGuideJaMessages } from "./chatThemeGuide";
 import { chatVnExportJaMessages } from "./chatVnExport";
 
 export const chatJaMessages: Record<ChatMessageKey, string> = {
@@ -476,5 +477,6 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.command.speechSkipped": "現在の音声をスキップしました。",
   "chat.command.rerollRequested": "再生成をリクエスト中…",
   ...chatThemeCustomizerJaMessages,
+  ...chatThemeGuideJaMessages,
   ...chatVnExportJaMessages,
 };

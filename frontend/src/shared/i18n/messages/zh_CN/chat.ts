@@ -1,4 +1,5 @@
 import { chatThemeCustomizerZhCNMessages } from "./chatThemeCustomizer";
+import { chatThemeGuideZhCNMessages } from "./chatThemeGuide";
 import { chatVnExportZhCNMessages } from "./chatVnExport";
 
 export const chatZhCNMessages = {
@@ -468,6 +469,7 @@ export const chatZhCNMessages = {
   "chat.command.speechSkipped": "已跳过当前语音。",
   "chat.command.rerollRequested": "正在请求重新生成。",
   ...chatThemeCustomizerZhCNMessages,
+  ...chatThemeGuideZhCNMessages,
   ...chatVnExportZhCNMessages,
 } satisfies Record<string, string>;
 

@@ -5,7 +5,7 @@ import "./theme-guide-dialog.css";
 
 /** The theme development guide: what a theme is made of and the rules a theme has to keep. */
 export function ThemeGuideDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
-  const { language, t } = useI18n();
+  const { t } = useI18n();
   return (
     <Dialog
       className="theme-guide-dialog"
@@ -17,7 +17,7 @@ export function ThemeGuideDialog({ onClose, open }: { onClose: () => void; open:
       title={t("chat.theme.customizer.guideTitle")}
     >
       <div className="theme-guide-dialog__body">
-        {themeGuideSections(language).map((section, index) => (
+        {themeGuideSections(t).map((section, index) => (
           <section className="theme-guide-dialog__section" key={section.title}>
             <h3>
               <span aria-hidden>{index + 1}</span>
