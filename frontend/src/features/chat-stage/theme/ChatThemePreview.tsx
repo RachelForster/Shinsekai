@@ -32,7 +32,13 @@ import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
 import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
 import { PreviewToolButton } from "./customizer/PreviewToolButton";
 import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
-import { PREVIEW_DEFAULT_DESKTOP_STOP, previewSizeAt } from "./customizer/previewViewportSize";
+import {
+  PREVIEW_DEFAULT_DESKTOP_STOP,
+  PREVIEW_TIER_TARGETS,
+  previewSizeAt,
+  type PreviewTierRequest,
+  type PreviewViewportSize,
+} from "./customizer/previewViewportSize";
 import { adaptStyleForVirtualViewport } from "./customizer/previewViewportStyle";
 import { resolveStageTier } from "../stageTier";
 import "../layers/StageLayerHost.css";
@@ -53,6 +59,8 @@ interface ChatThemePreviewProps {
   optionState?: OptionPreviewState;
   replaySignal?: number;
   resolveAssetUrl?: (relPath: string) => string;
+  /** The tier being edited; the preview moves to a size that shows it. A new object asks again. */
+  tierRequest?: { tier: PreviewTierRequest } | null;
 }
 
 export function ChatThemePreview({
@@ -67,6 +75,7 @@ export function ChatThemePreview({
   optionState = "normal",
   replaySignal = 0,
   resolveAssetUrl,
+  tierRequest = null,
 }: ChatThemePreviewProps) {
   const { t } = useI18n();
   const fontStyleId = useId();
@@ -75,7 +84,24 @@ export function ChatThemePreview({
   const toolbarLayerRef = useRef<HTMLDivElement | null>(null);
   const [frameWidth, setFrameWidth] = useState(560);
   const [sizePosition, setSizePosition] = useState(PREVIEW_DEFAULT_DESKTOP_STOP);
-  const viewportSpec = previewSizeAt(sizePosition);
+  const [fixedSize, setFixedSize] = useState<PreviewViewportSize | null>(null);
+  const viewportSpec = fixedSize ?? previewSizeAt(sizePosition);
+  const moveSlider = (position: number) => {
+    setFixedSize(null);
+    setSizePosition(position);
+  };
+  useEffect(() => {
+    if (!tierRequest) {
+      return;
+    }
+    const target = PREVIEW_TIER_TARGETS[tierRequest.tier];
+    if ("position" in target) {
+      setFixedSize(null);
+      setSizePosition(target.position);
+    } else {
+      setFixedSize(target);
+    }
+  }, [tierRequest]);
   const viewport = viewportSpec.id;
   const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
@@ -316,7 +342,7 @@ export function ChatThemePreview({
         </div>
       </div>
 
-      <PreviewViewportSlider onChange={setSizePosition} position={sizePosition} tier={stageTier} />
+      <PreviewViewportSlider onChange={moveSlider} position={sizePosition} size={fixedSize} tier={stageTier} />
 
       {showOptions && onOptionStateChange ? (
         <div className="chat-theme-preview__option-state-bar">

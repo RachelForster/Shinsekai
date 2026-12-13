@@ -74,6 +74,8 @@ interface ChatThemeEditorProps {
   onClearBlockFields: (block: EditableThemeBlock, fields: string[]) => void;
   onClearGlobalFields: (fields: string[]) => void;
   onClearTypewriterFields: (fields: string[]) => void;
+  /** Told which tier is being edited, so the preview can show it. */
+  onEditTierChange?: (tier: EditTier) => void;
   onOptionStateChange: (state: OptionPreviewState) => void;
   onPatchBlock: (block: EditableThemeBlock, patch: Record<string, unknown>) => void;
   onPatchFonts: (fonts: ChatThemeFontFace[]) => void;
@@ -101,6 +103,7 @@ export function ChatThemeEditor({
   onClearBlockFields,
   onClearGlobalFields,
   onClearTypewriterFields,
+  onEditTierChange,
   onOptionStateChange,
   onPatchBlock,
   onPatchFonts,
@@ -188,7 +191,10 @@ export function ChatThemeEditor({
               className={`chat-theme-customizer__section-tab${tier === editTier ? " is-active" : ""}`}
               data-edit-tier={tier}
               key={tier}
-              onClick={() => setEditTier(tier)}
+              onClick={() => {
+                setEditTier(tier);
+                onEditTierChange?.(tier);
+              }}
               type="button"
             >
               <span>{t(`chat.theme.customizer.tier.${tier}`)}</span>

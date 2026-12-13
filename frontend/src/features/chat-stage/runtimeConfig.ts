@@ -615,7 +615,11 @@ export function chatStageRuntimeStyle(
   viewport?: StageViewportState | null,
   autoScale = 1,
 ): CSSProperties {
-  const configAccent = normalizeThemeColor(config.configUseMainThemeColor ? mainThemeColor : config.configThemeColor);
+  // "Follow the main colour" follows the chat theme's own colour when the theme sets one, so panels
+  // opened from a themed stage match it; a colour picked by hand still wins.
+  const chatThemeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
+  const followedColor = typeof chatThemeColor === "string" && chatThemeColor.trim() ? chatThemeColor : mainThemeColor;
+  const configAccent = normalizeThemeColor(config.configUseMainThemeColor ? followedColor : config.configThemeColor);
   const dialogFillBackground = runtimeDialogFillBackground(config.dialogFill);
   const dialogScale = clampRuntimeNumber(
     config.dialogScale,

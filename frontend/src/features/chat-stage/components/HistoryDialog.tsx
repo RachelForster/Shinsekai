@@ -491,6 +491,7 @@ export function HistoryDialog({
         onClose={() => setVnExportSnapshot(null)}
         open={open && Boolean(vnExportSnapshot)}
         rangeCount={vnExportSnapshot?.rangeCount}
+        stage
         selectedEntryAnchors={vnExportSnapshot?.selectedEntryAnchors}
         selectedEntryIds={vnExportSnapshot?.selectedEntryIds}
         startEntryId={vnExportSnapshot?.startEntryId}

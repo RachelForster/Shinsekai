@@ -14,6 +14,16 @@
   --chat-stage-modal-accent: var(--stage-accent);
   --chat-stage-modal-color: var(--chat-dialog-color, #fffaf0);
   --chat-stage-modal-surface: var(--chat-dialog-background, rgba(13, 18, 25, 0.92));
+  /* Shared controls inside (switches, sliders, inputs, buttons) take the stage's colours, not the app's. */
+  --color-accent-primary: var(--chat-config-accent, var(--stage-accent));
+  --color-accent-bg: color-mix(in oklch, var(--color-accent-primary) 16%, transparent);
+  --color-accent-bg-hover: color-mix(in oklch, var(--color-accent-primary) 24%, transparent);
+  --color-accent-bg-intense: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
+  --color-accent-border: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
+  --color-accent-border-strong: color-mix(in oklch, var(--color-accent-primary) 64%, transparent);
+  --color-text-primary: var(--chat-stage-modal-color);
+  --color-text-secondary: color-mix(in oklch, var(--chat-stage-modal-color) 76%, transparent);
+  --color-text-muted: color-mix(in oklch, var(--chat-stage-modal-color) 54%, transparent);
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);

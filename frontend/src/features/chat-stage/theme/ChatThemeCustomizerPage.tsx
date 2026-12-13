@@ -10,6 +10,7 @@ import { ChatThemePreview, type ChatThemePreviewMode, type StudioSectionId } fro
 import { AiThemeDialog } from "./customizer/AiThemeDialog";
 import { ThemeJsonDialog } from "./customizer/ThemeJsonDialog";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
+import type { PreviewTierRequest } from "./customizer/previewViewportSize";
 import "./chat-theme-customizer-page.css";
 import { useChatThemeCustomizer } from "./useChatThemeCustomizer";
 
@@ -21,6 +22,7 @@ export function ChatThemeCustomizerPage() {
 
   const [activeSection, setActiveSection] = useState<StudioSectionId>("global");
   const [previewMode, setPreviewMode] = useState<ChatThemePreviewMode>("dialog");
+  const [previewTier, setPreviewTier] = useState<{ tier: PreviewTierRequest } | null>(null);
   const [optionState, setOptionState] = useState<OptionPreviewState>("normal");
   const [aiOpen, setAiOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -241,6 +243,7 @@ export function ChatThemeCustomizerPage() {
             onClearBlockFields={customizer.clearBlockFields}
             onClearGlobalFields={customizer.clearGlobalFields}
             onClearTypewriterFields={customizer.clearTypewriterFields}
+            onEditTierChange={(tier) => setPreviewTier(tier === "base" ? null : { tier })}
             onOptionStateChange={handleOptionStateChange}
             onPatchBlock={customizer.patchBlock}
             onPatchFonts={customizer.patchFonts}
@@ -266,6 +269,7 @@ export function ChatThemeCustomizerPage() {
             optionState={optionState}
             replaySignal={replaySignal}
             resolveAssetUrl={customizer.resolvePreviewAssetUrl}
+            tierRequest={previewTier}
           />
         </div>
       )}

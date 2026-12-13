@@ -442,10 +442,6 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
-.dialog-stage-controls__button--lock.button {
-  border-color: color-mix(in oklch, var(--stage-accent) 34%, rgba(255, 255, 255, 0.16));
-}
-
 .dialog-stage-controls__button--danger:hover:not(:disabled) {
   border-color: var(--color-danger-border-strong, rgba(237, 122, 134, 0.65));
   color: var(--color-danger, #ed7a86);

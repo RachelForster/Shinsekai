@@ -7,20 +7,24 @@ import {
   PREVIEW_DEFAULT_PHONE_STOP,
   PREVIEW_SLIDER_MAX,
   previewSizeAt,
+  type PreviewViewportSize,
 } from "./previewViewportSize";
 
 /** The preview's size: one smooth slider through common screen and window sizes. */
 export function PreviewViewportSlider({
   onChange,
   position,
+  size: fixedSize,
   tier,
 }: {
   onChange: (position: number) => void;
   position: number;
+  /** A size the preview was sent to that is not on the slider; shown until the slider moves. */
+  size?: PreviewViewportSize | null;
   tier: StageTier | null;
 }) {
   const { t } = useI18n();
-  const size = previewSizeAt(position);
+  const size = fixedSize ?? previewSizeAt(position);
   const layoutName = tier ? t(`chat.theme.customizer.viewportTier.${tier}`) : t("chat.theme.customizer.viewportMobile");
 
   return (

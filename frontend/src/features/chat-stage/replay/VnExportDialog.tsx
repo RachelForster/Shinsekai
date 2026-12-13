@@ -26,6 +26,24 @@ interface VnExportDialogProps {
   rangeCount?: number;
   defaultTitle?: string;
   defaultUserDisplayName?: string;
+  /** Opened from the chat stage: dressed like the stage's own panels instead of the settings pages. */
+  stage?: boolean;
+}
+
+/**
+ * Stage values the dialog borrows, first one set wins; it is portalled out of the stage, so they are
+ * copied onto it. A theme's `panel` block comes before the dialog box's own look.
+ */
+const STAGE_LOOK_VARIABLES = [
+  ["--vn-export-surface", ["--chat-panel-background", "--chat-dialog-background"]],
+  ["--vn-export-color", ["--chat-panel-color", "--chat-dialog-color"]],
+  ["--vn-export-border", ["--chat-panel-border-color"]],
+  ["--vn-export-accent", ["--chat-config-accent", "--stage-accent"]],
+] as const;
+
+/** A background layer has to be an image, so a plain colour becomes a flat gradient. */
+function asBackgroundLayer(value: string) {
+  return /gradient\(|url\(/.test(value) ? value : `linear-gradient(${value}, ${value})`;
 }
 
 function buildCurrentSpriteLayout(): ChatVnExportSpriteLayout | undefined {
@@ -61,6 +79,7 @@ export function VnExportDialog({
   rangeCount,
   defaultTitle = "",
   defaultUserDisplayName = "",
+  stage = false,
 }: VnExportDialogProps) {
   const { t } = useI18n();
   const titleId = useId();
@@ -98,6 +117,18 @@ export function VnExportDialog({
     setError("");
     setResult(null);
   }, [open, conversationId, startEntryId, endEntryId, defaultTitle, defaultUserDisplayName]);
+
+  useEffect(() => {
+    if (!open || !stage) return;
+    const dialog = document.querySelector<HTMLElement>(".vn-export-dialog--stage");
+    const stageRoot = document.querySelector(".chat-stage");
+    if (!dialog || !stageRoot) return;
+    const stageStyle = getComputedStyle(stageRoot);
+    for (const [target, sources] of STAGE_LOOK_VARIABLES) {
+      const value = sources.map((source) => stageStyle.getPropertyValue(source).trim()).find(Boolean);
+      if (value) dialog.style.setProperty(target, target === "--vn-export-surface" ? asBackgroundLayer(value) : value);
+    }
+  }, [open, stage]);
 
   const handleFormatChange = (next: ChatVnExportFormat) => {
     setOutputFormat(next);
@@ -150,7 +181,7 @@ export function VnExportDialog({
 
   return (
     <Dialog
-      className="vn-export-dialog"
+      className={stage ? "vn-export-dialog vn-export-dialog--stage" : "vn-export-dialog"}
       closeLabel={t("common.close")}
       dismissible={!submitting}
       onClose={onClose}

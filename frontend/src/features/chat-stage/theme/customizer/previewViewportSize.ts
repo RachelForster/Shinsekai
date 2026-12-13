@@ -66,3 +66,18 @@ export function previewSizeAt(position: number): PreviewViewportSize {
       : "desktop";
   return { height, id, ratio: caught ? PREVIEW_VIEWPORT_STOPS[nearest].ratio : plainRatio(width, height), width };
 }
+
+/** What the editor's tier tabs ask the preview to show. */
+export type PreviewTierRequest = "roomy" | "standard" | "compact" | "tiny" | "phone";
+
+/**
+ * Where the preview goes when a tier is picked for editing: a slider stop where one shows that tier,
+ * otherwise a fixed window size (the slider's sizes never get as short as the two small tiers).
+ */
+export const PREVIEW_TIER_TARGETS: Record<PreviewTierRequest, { position: number } | PreviewViewportSize> = {
+  compact: { height: 500, id: "compact", ratio: "16:9", width: 888 },
+  phone: { position: PREVIEW_DEFAULT_PHONE_STOP },
+  roomy: { position: 9 },
+  standard: { position: PREVIEW_DEFAULT_DESKTOP_STOP },
+  tiny: { height: 405, id: "compact", ratio: "16:9", width: 720 },
+};
