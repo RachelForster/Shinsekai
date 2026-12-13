@@ -11,6 +11,12 @@ export const STAGE_DOCK_NAME_HEIGHT_VAR = "--chat-dock-name-height";
 
 /** Height of the dialog itself: its decoration continues over the input bar as one picture. */
 export const STAGE_DOCK_BODY_HEIGHT_VAR = "--chat-dock-body-height";
+/** What the shared decoration canvas adds below the dialog / above the input bar, in that part's own pixels. */
+export const STAGE_DOCK_CANVAS_BELOW_DIALOG_VAR = "--chat-dock-canvas-below-dialog";
+export const STAGE_DOCK_CANVAS_ABOVE_INPUT_VAR = "--chat-dock-canvas-above-input";
+/** The canvas is as wide as the dialog; where its left edge and width fall in the input bar's own pixels. */
+export const STAGE_DOCK_CANVAS_INPUT_LEFT_VAR = "--chat-dock-canvas-input-left";
+export const STAGE_DOCK_CANVAS_INPUT_WIDTH_VAR = "--chat-dock-canvas-input-width";
 
 const DOCK_BODY_SELECTOR = ".dialog-layer, .options-layer";
 
@@ -79,6 +85,39 @@ function measureDock(stage: HTMLElement) {
     stage,
     STAGE_DOCK_BODY_HEIGHT_VAR,
     dialogRect && dialogRect.height > 0 ? `${Math.round(dialogRect.height * ratio)}px` : null,
+  );
+  // The dialog and the input bar are each scaled by their own transform, so the other part's height is
+  // converted into the pixels of the part that draws it. They overlap by the 1px that hides the seam.
+  const dialog = stage.querySelector<HTMLElement>(".dialog-layer");
+  const inputElement = stage.querySelector<HTMLElement>(".input-layer");
+  const inputRect = inputElement?.getBoundingClientRect();
+  const dialogScale = dialog && dialogRect && dialog.offsetHeight > 0 ? dialogRect.height / dialog.offsetHeight : 0;
+  const inputScale =
+    inputElement && inputRect && inputElement.offsetHeight > 0 ? inputRect.height / inputElement.offsetHeight : 0;
+  const canvasReady = Boolean(dialogRect && inputRect && dialogScale > 0 && inputScale > 0);
+  setStageVar(
+    stage,
+    STAGE_DOCK_CANVAS_BELOW_DIALOG_VAR,
+    canvasReady && dialogRect && inputRect
+      ? `${Math.max(0, (inputRect.bottom - dialogRect.bottom) / dialogScale).toFixed(2)}px`
+      : null,
+  );
+  setStageVar(
+    stage,
+    STAGE_DOCK_CANVAS_ABOVE_INPUT_VAR,
+    canvasReady && dialogRect && inputRect
+      ? `${Math.max(0, (inputRect.top - dialogRect.top) / inputScale).toFixed(2)}px`
+      : null,
+  );
+  setStageVar(
+    stage,
+    STAGE_DOCK_CANVAS_INPUT_LEFT_VAR,
+    canvasReady && dialogRect && inputRect ? `${((dialogRect.left - inputRect.left) / inputScale).toFixed(2)}px` : null,
+  );
+  setStageVar(
+    stage,
+    STAGE_DOCK_CANVAS_INPUT_WIDTH_VAR,
+    canvasReady && dialogRect ? `${(dialogRect.width / inputScale).toFixed(2)}px` : null,
   );
   const nameRect = stage.querySelector(".dialog-layer__name")?.getBoundingClientRect();
   setStageVar(
@@ -154,6 +193,10 @@ export function useStageDockMetrics(stageRef: RefObject<HTMLElement | null>) {
       stage.style.removeProperty(STAGE_DOCK_BODY_TOP_VAR);
       stage.style.removeProperty(STAGE_DOCK_NAME_REACH_VAR);
       stage.style.removeProperty(STAGE_DOCK_NAME_HEIGHT_VAR);
+      stage.style.removeProperty(STAGE_DOCK_CANVAS_BELOW_DIALOG_VAR);
+      stage.style.removeProperty(STAGE_DOCK_CANVAS_ABOVE_INPUT_VAR);
+      stage.style.removeProperty(STAGE_DOCK_CANVAS_INPUT_LEFT_VAR);
+      stage.style.removeProperty(STAGE_DOCK_CANVAS_INPUT_WIDTH_VAR);
     };
   }, [stageRef]);
 }
