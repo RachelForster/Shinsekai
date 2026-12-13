@@ -14,10 +14,15 @@ import { useToast } from "../../../shared/ui";
 import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
-import { resolveChatStageSpriteSlotCount, shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
+import {
+  resolveChatStageSpriteSlotCount,
+  resolveStageAutoScale,
+  shouldApplyVnDialogAdaptation,
+} from "../dialogViewportLayout";
 import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
+import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
@@ -65,6 +70,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const stageRef = useRef<HTMLElement>(null);
   const stageViewport = useStageViewport(stageRef);
   useStageDockMetrics(stageRef);
+  useStageRailMetrics(stageRef);
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
@@ -305,9 +311,18 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   });
 
   const vnDialogActive = shouldApplyVnDialogAdaptation(activeStageViewport);
+  // Only the standalone desktop window scales with its own size; embedded and phone stages keep their layouts.
+  const stageAutoScale = standaloneDesktopWindow ? resolveStageAutoScale(activeStageViewport) : 1;
   const stageStyle = useMemo(
-    () => chatStageRuntimeStyle(runtime.runtimeConfig, runtime.themeStyle, runtime.mainThemeColor, activeStageViewport),
-    [activeStageViewport, runtime.mainThemeColor, runtime.runtimeConfig, runtime.themeStyle],
+    () =>
+      chatStageRuntimeStyle(
+        runtime.runtimeConfig,
+        runtime.themeStyle,
+        runtime.mainThemeColor,
+        activeStageViewport,
+        stageAutoScale,
+      ),
+    [activeStageViewport, runtime.mainThemeColor, runtime.runtimeConfig, runtime.themeStyle, stageAutoScale],
   );
 
   useEffect(() => {

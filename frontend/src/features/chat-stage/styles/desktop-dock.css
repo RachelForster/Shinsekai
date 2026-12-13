@@ -12,10 +12,15 @@
     --chat-dock-control-size: 40px;
     --chat-dock-padding: 8px;
     --chat-dock-gap: 6px;
-    /* One shared width: the narrower of the input bar and the (scaled) dialog. */
+    /* One shared on-screen width: the narrower of the scaled input bar and the scaled dialog. */
     --chat-dock-width: min(
-      var(--chat-input-resolved-width),
-      calc(min(var(--chat-dialog-width), var(--chat-dialog-runtime-width)) * var(--chat-dialog-composed-scale, 1))
+      calc(var(--chat-input-resolved-width) * var(--chat-ui-window-scale, 1)),
+      calc(min(var(--chat-dialog-width), var(--chat-dialog-runtime-width)) * var(--chat-dialog-composed-scale, 1)),
+      calc(100vw - 2 * var(--stage-safe-x))
+    );
+    /* The dialog clears the input bar as it is actually rendered, whatever the UI scale. */
+    --stage-control-stack-height: calc(
+      var(--stage-safe-bottom) + var(--chat-stage-input-actual-height, var(--stage-input-height))
     );
     --chat-dock-right: max(var(--stage-safe-x), calc((100vw - var(--chat-dock-width)) / 2));
   }
@@ -31,7 +36,7 @@
 
   .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) {
     box-sizing: border-box;
-    width: var(--chat-dock-width);
+    width: calc(var(--chat-dock-width) / var(--chat-ui-window-scale, 1));
     min-height: var(--stage-input-height);
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;

@@ -1,4 +1,5 @@
 @import "./styles/base.css";
+@import "./styles/stage-scale.css";
 @import "./styles/media-layers.css";
 @import "./styles/dialog-layer.css";
 @import "./styles/dialog-plugin-output.css";

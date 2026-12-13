@@ -63,6 +63,9 @@ export const runtimeSpriteOffsetStep = 4;
 export const runtimeWindowScaleMin = 0.8;
 export const runtimeWindowScaleMax = 1.2;
 export const runtimeWindowScaleStep = 0.05;
+export const runtimeUiAutoScaleMin = 0.5;
+export const runtimeChromeScaleMin = 0.76;
+export const runtimeChromeScaleMax = 1.08;
 export const runtimeNameFontSizeMin = 11;
 export const runtimeNameFontSizeMax = 56;
 export const runtimeDialogFontSizeMin = 12;
@@ -610,6 +613,7 @@ export function chatStageRuntimeStyle(
   themeStyle: CSSProperties,
   mainThemeColor = DEFAULT_THEME_COLOR,
   viewport?: StageViewportState | null,
+  autoScale = 1,
 ): CSSProperties {
   const configAccent = normalizeThemeColor(config.configUseMainThemeColor ? mainThemeColor : config.configThemeColor);
   const dialogFillBackground = runtimeDialogFillBackground(config.dialogFill);
@@ -625,7 +629,11 @@ export function chatStageRuntimeStyle(
     runtimeWindowScaleMin,
     runtimeWindowScaleMax,
   );
-  const dialogComposedScale = Number((dialogScale * windowScale).toFixed(4));
+  // One UI scale for the whole stage: the user's window scale times the window-size auto scale.
+  const uiScale = Number((windowScale * clampRuntimeNumber(autoScale, 1, runtimeUiAutoScaleMin, 1)).toFixed(4));
+  // Small chrome (top tools, status pills, panels) follows it within a narrower band.
+  const chromeScale = Math.min(runtimeChromeScaleMax, Math.max(runtimeChromeScaleMin, uiScale));
+  const dialogComposedScale = Number((dialogScale * uiScale).toFixed(4));
   const dialogWidthPct = normalizeRuntimeDialogWidthPct(config.dialogWidthPct);
   const dialogLayoutWidth =
     dialogWidthPct == null
@@ -661,9 +669,10 @@ export function chatStageRuntimeStyle(
     ...chatStageRuntimeTextStyle(config),
     "--chat-sprite-runtime-offset-x": `${config.spriteOffsetX}px`,
     "--chat-sprite-runtime-offset-y": `${config.spriteOffsetY}px`,
-    "--chat-toolbar-runtime-scale": String(windowScale),
+    "--chat-toolbar-runtime-scale": String(uiScale),
     "--chat-ui-runtime-width": "1120px",
-    "--chat-ui-window-scale": String(windowScale),
+    "--chat-ui-chrome-scale": String(chromeScale),
+    "--chat-ui-window-scale": String(uiScale),
     ...vnViewportStyle,
   } as CSSProperties;
 }

@@ -118,6 +118,27 @@ export function shouldApplyVnDialogAdaptation(viewport?: StageViewportState | nu
   return Boolean(viewport.expanded || viewport.width > VN_STAGE_BASE_WIDTH || viewport.height > VN_STAGE_BASE_HEIGHT);
 }
 
+export const STAGE_AUTO_SCALE_MIN = 0.76;
+
+/**
+ * How much a standalone desktop window shrinks the whole stage UI below the 1280x820 reference, so
+ * the dock, the top tools and the status pills get smaller in step instead of crowding each other.
+ * Larger windows keep 1: the VN adaptation grows the dialog there.
+ */
+export function resolveStageAutoScale(viewport?: StageViewportState | null): number {
+  if (
+    !viewport ||
+    !Number.isFinite(viewport.width) ||
+    !Number.isFinite(viewport.height) ||
+    viewport.width <= 0 ||
+    viewport.height <= 0
+  ) {
+    return 1;
+  }
+  const fit = Math.min(viewport.width / VN_STAGE_BASE_WIDTH, viewport.height / VN_STAGE_BASE_HEIGHT);
+  return Number(clamp(fit, STAGE_AUTO_SCALE_MIN, 1).toFixed(4));
+}
+
 export function resolveVnDialogViewportStyle({
   config,
   defaultConfig,

@@ -378,12 +378,13 @@
 }
 
 @media (max-width: 860px) {
-  .effect-image-layer {
+  .effect-image-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 66px;
     left: 12px;
   }
 
-  .chat-stage[data-stat-visible="true"] .effect-image-layer {
+  .chat-stage[data-stat-visible="true"]
+    .effect-image-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 154px;
     left: 12px;
   }
