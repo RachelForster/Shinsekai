@@ -142,6 +142,8 @@ export interface PerceptionStatusResponse {
 
 export interface PerceptionIngestInput {
   capturedAtMs?: number;
+  forUserQuery?: boolean;
+  frameDiff?: number;
   source?: string;
   game?: string;
   state?: Record<string, unknown>;

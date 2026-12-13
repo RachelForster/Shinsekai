@@ -15,6 +15,7 @@ import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
 import { resolveChatStageSpriteSlotCount, shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
+import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
@@ -156,6 +157,11 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
         : viewModel.sprites,
     [spriteSlotCount, viewModel.dialogCharacterName, viewModel.sprites, viewModel.thinkingCharacterName],
   );
+  useAndroidFloatingSync({
+    dialogCharacterName: viewModel.dialogCharacterName,
+    dialogText: viewModel.dialogText,
+    sprites: stageSprites.length ? stageSprites : viewModel.sprites,
+  });
   const {
     handleLayerError,
     layerManagerOpen,

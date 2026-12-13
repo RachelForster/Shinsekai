@@ -27,6 +27,8 @@ from core.perception.models import (
     RawPerceptionSnapshot,
     ReflexDecision,
 )
+from core.perception.strategies.contracts import VlmRequestPlan
+from core.perception.strategies.vlm_perception import VlmPerceptionStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +220,8 @@ class PerceptionDecisionClient:
         screen_text_changed: bool | None = None,
         retry_unreadable: bool = True,
         on_early_reflex: Callable[[ReflexDecision], None] | None = None,
+        vlm_strategy: VlmPerceptionStrategy | None = None,
+        vlm_plan: VlmRequestPlan | None = None,
     ) -> PerceptionDigestResult:
         """Run streaming inference on `snapshot`, firing `on_early_reflex` mid-stream."""
         if snapshot.frame is not None and snapshot.frame.source == "video_call":
@@ -255,6 +259,22 @@ class PerceptionDecisionClient:
             previous_digest = ""
             scene_anchor = ""
             on_early_reflex = None
+        effective_sprite_choices = (
+            sprite_choices
+            if (vlm_plan is None or vlm_plan.include_sprite_choices)
+            else None
+        )
+        effective_reflex_enabled = (
+            config.reflex_enabled
+            and not repeated_frame
+            and (vlm_plan is None or vlm_plan.include_reflex_instructions)
+        )
+        use_slim_prompt = bool(
+            vlm_strategy is not None
+            and vlm_strategy.strategy_id in {"slim_2b_gguf", "on_demand_snapshot"}
+            and vlm_plan is not None
+            and vlm_plan.response_format is not None
+        )
         messages = build_perception_messages(
             snapshot,
             previous_digest=previous_digest,
@@ -264,23 +284,26 @@ class PerceptionDecisionClient:
             scene_anchor=scene_anchor,
             recent_subtitles=recent_subtitles,
             recent_barks=recent_barks,
-            sprite_choices=sprite_choices,
+            sprite_choices=effective_sprite_choices,
             reaction_guidance=reaction_guidance,
-            reflex_enabled=config.reflex_enabled and not repeated_frame,
+            reflex_enabled=effective_reflex_enabled,
             compared_frames=compared_frames,
             screen_text=screen_text or "",
             previous_screen_text=previous_screen_text,
             screen_text_changed=screen_text_changed,
             limited_ocr=limited_ocr,
+            slim_schema=use_slim_prompt,
         )
         url = _chat_completions_url(config.base_url)
-        body = {
+        body: dict[str, Any] = {
             "model": config.model,
             "messages": messages,
             "temperature": 0.1,
-            "max_tokens": 192,
+            "max_tokens": vlm_plan.max_tokens if vlm_plan is not None else 192,
             "chat_template_kwargs": {"enable_thinking": False},
         }
+        if vlm_plan is not None and vlm_plan.response_format is not None:
+            body["response_format"] = vlm_plan.response_format
         headers = {
             "Content-Type": "application/json",
             "Accept": "text/event-stream, application/json",
@@ -319,7 +342,12 @@ class PerceptionDecisionClient:
                 raise
             latency = (time.perf_counter() - t0) * 1000.0
             try:
-                result = parse_perception_decision_json(content, game=snapshot.primary_game, latency_ms=latency)
+                result = parse_perception_decision_json(
+                    content,
+                    game=snapshot.primary_game,
+                    latency_ms=latency,
+                    vlm_strategy=vlm_strategy,
+                )
             except InvalidPerceptionDecision:
                 if not (use_ocr and ocr_text and not retry_unreadable):
                     raise

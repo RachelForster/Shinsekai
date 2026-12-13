@@ -186,6 +186,7 @@ def test_all_five_domains_auto_discover_expected_builtins() -> None:
         "fish-audio-local",
         "index-tts",
         "openai-tts",
+        "doubao-tts",
         "siliconflow-tts",
         "qwen-tts",
         "minimax-tts",

@@ -21,6 +21,7 @@ from application.session_behavior.presentation_profile import (
     parse_runtime_dialog_output,
     resolve_active_background_view,
 )
+from core.messaging.busy_kind import normalize_busy_kind
 from sdk.adapters.dialog_format import DialogStreamParser
 from sdk.frontend_ui import _controller_for_plugin
 from sdk.messages import LLMDialogMessage
@@ -255,14 +256,19 @@ class HostSessionRuntimePort:
             emit_status=self._emit_status,
         )
 
-    def set_busy(self, text: str | None = None) -> None:
+    def set_busy(self, text: str | None = None, *, kind: str = "reply") -> None:
         """Publish or clear a non-blocking stage busy message."""
         if self._capability is None:
             return
         clean = str(text or "").strip()
         if clean:
             self._capability.emit_runtime_event(
-                {"type": "busy.show", "text": clean, "durationSeconds": 0.0}
+                {
+                    "type": "busy.show",
+                    "text": clean,
+                    "durationSeconds": 0.0,
+                    "kind": normalize_busy_kind(kind),
+                }
             )
         else:
             self._capability.emit_runtime_event({"type": "busy.hide"})
