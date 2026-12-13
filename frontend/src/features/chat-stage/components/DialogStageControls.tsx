@@ -43,16 +43,19 @@ const DESKTOP_CONTROL_ORDER = [
   "lock",
   "history",
   "auto",
+  "outfit",
   "reroll",
   "asr",
   "screen-share",
   "screen-settings",
   "video-call",
-  "outfit",
   "chat-settings",
   "config",
   "close",
 ] as const;
+
+/** The controls that stay on the toolbar, as bare icons, when there is no room for the whole row. */
+const DESKTOP_PRIORITY_CONTROLS: readonly string[] = ["lock", "history", "auto", "outfit"];
 
 export function DialogStageControls({
   asrEnabled,
@@ -248,8 +251,16 @@ export function DialogStageControls({
     mobile ? mobilePluginItems.length : 0,
     collapse ? 1 : mobileSlots,
   );
+  // Desktop: next to the choices everything folds into the menu button; when the row merely does not
+  // fit, the priority controls stay as bare icons and only the rest goes into the menu.
+  const foldedAll = !mobile && collapse;
+  const foldedRest = !mobile && !collapse && overflowCollapsed;
+  const desktopInline = foldedRest ? desktopBuiltins.filter((item) => DESKTOP_PRIORITY_CONTROLS.includes(item.id)) : [];
+  const desktopOverflow = foldedRest
+    ? desktopBuiltins.filter((item) => !DESKTOP_PRIORITY_CONTROLS.includes(item.id))
+    : desktopBuiltins;
   const menuVisible = mobile ? mobilePartition.showMenu : collapsed;
-  const overflowBuiltins = mobile ? mobilePartition.overflowBuiltins : desktopBuiltins;
+  const overflowBuiltins = mobile ? mobilePartition.overflowBuiltins : desktopOverflow;
   const hasActiveOverflow = menuVisible && overflowBuiltins.some((item) => Boolean(item.active));
   const menuButton = (
     <ToolbarButton
@@ -316,6 +327,7 @@ export function DialogStageControls({
       data-chat-stage-hitbox="true"
       data-collapsed={collapsed ? "true" : "false"}
       data-density={initialDensity}
+      data-folded={foldedAll ? "all" : foldedRest ? "rest" : "none"}
       data-locked={locked ? "true" : "false"}
       data-mobile-controls={mobile ? "true" : "false"}
       onClick={stopDialogActionPropagation}
@@ -339,7 +351,12 @@ export function DialogStageControls({
               {mobilePartition.showMenu ? menuButton : null}
             </>
           ) : collapsed ? (
-            menuButton
+            <>
+              {desktopInline.map((item) => (
+                <DialogStageToolbarButton item={item} key={item.id} />
+              ))}
+              {menuButton}
+            </>
           ) : (
             <>
               {desktopBuiltins.map((item) => (

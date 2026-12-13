@@ -49,7 +49,7 @@
 
 .chat-stage[data-phone-layout="true"]
   .dialog-toolbar-layer[data-placement="dialog-top"]
-  .dialog-stage-controls[data-density="compact"]
+  .dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])
   :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
   flex: 0 0 36px !important;
   width: 36px !important;

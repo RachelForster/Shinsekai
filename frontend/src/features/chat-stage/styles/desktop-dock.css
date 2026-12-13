@@ -135,6 +135,13 @@
   padding-left: calc((var(--chat-dock-name-reach, 0px) + 8px) / var(--chat-toolbar-runtime-scale, 1));
 }
 
+/* Next to the choices there is no dialog: the folded toolbar (one menu button) rests on the input bar. */
+.chat-stage[data-desktop-dock="true"]
+  .dialog-toolbar-layer[data-placement="dialog-top"]:has(.dialog-stage-controls[data-folded="all"]) {
+  bottom: calc(var(--stage-control-stack-height) - 1px);
+  padding-left: 0;
+}
+
 /* --- Desktop chat window: top tools at the top right, over the dock's right edge --- */
 .chat-stage[data-desktop-dock="true"] .top-stage-tools[data-standalone-desktop="true"] {
   right: var(--chat-dock-right);

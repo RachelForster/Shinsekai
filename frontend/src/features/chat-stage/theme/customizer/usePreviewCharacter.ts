@@ -25,6 +25,10 @@ export interface PreviewCharacterState {
 }
 
 /** The user's own character in the preview, checked first, with the built-in one as the fallback. */
+const PREVIEW_STAND_IN_NAME = "Preview";
+/** Shown as a second outfit when the previewed character has only one; picking it changes nothing. */
+const PREVIEW_STAND_IN_OUTFIT = "preview";
+
 export function usePreviewCharacter(): PreviewCharacterState {
   const query = useQuery({ queryFn: listCharacters, queryKey: charactersQueryKey, retry: false });
   const characters = useMemo(() => (Array.isArray(query.data) ? query.data : []), [query.data]);
@@ -56,21 +60,33 @@ export function usePreviewCharacter(): PreviewCharacterState {
   }, []);
   const onCommand = useCallback((command: ChatCommand) => {
     const payload = command.payload as { group?: string } | undefined;
-    if (command.type === "set-character-outfit" && payload?.group) {
+    if (command.type === "set-character-outfit" && payload?.group && payload.group !== PREVIEW_STAND_IN_OUTFIT) {
       setOutfit(payload.group);
     }
   }, []);
+
+  const previewName = usable ? check.name : PREVIEW_STAND_IN_NAME;
+  const realGroups = usable ? check.groups : [];
+  const previewGroups = realGroups.length > 1 ? realGroups : [realGroups[0] || "default", PREVIEW_STAND_IN_OUTFIT];
 
   return {
     characterNames: characters.map((item) => ({ label: item.display_name || item.name, name: item.name })),
     check,
     onCommand,
     outfit: activeGroup,
-    outfitCatalog:
-      usable && check.groups.length > 1
-        ? { [check.name]: { defaultGroup: check.groups[0], fallbackToDefaultGroup: true, groups: check.groups } }
-        : {},
-    outfits: usable ? { [check.name]: { activeGroup, characterName: check.name, locked: false } } : {},
+    // The toolbar shows its outfit button only for a character with outfits to switch between. A
+    // character with a single outfit (or the built-in one) gets a stand-in second entry, so the
+    // preview always carries the same buttons as a live chat with outfits.
+    outfitCatalog: {
+      [previewName]: {
+        defaultGroup: previewGroups[0],
+        fallbackToDefaultGroup: true,
+        groups: previewGroups,
+      },
+    },
+    outfits: {
+      [previewName]: { activeGroup: activeGroup || previewGroups[0], characterName: previewName, locked: false },
+    },
     reportLoadFailure: () => setFailed(`${selected}/${outfit}`),
     select,
     selected,

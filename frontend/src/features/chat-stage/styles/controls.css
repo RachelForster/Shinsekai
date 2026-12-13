@@ -380,20 +380,20 @@
   font-size: 10.5px;
 }
 
-.dialog-stage-controls[data-density="compact"] {
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) {
   justify-content: center;
 }
 
-.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__surface {
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__surface {
   padding: 4px 5px;
 }
 
-.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__rail {
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__rail {
   gap: 2px;
   justify-content: center;
 }
 
-.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__button.button {
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__button.button {
   flex: 0 1 28px;
   min-width: 18px;
   height: 28px;
@@ -402,14 +402,14 @@
   gap: 0;
 }
 
-.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__button .button__icon {
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__button .button__icon {
   flex: 0 1 13px;
   width: min(13px, 100%);
   min-width: 10px;
   height: 13px;
 }
 
-.dialog-stage-controls[data-density="compact"]
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])
   .dialog-stage-controls__rail
   .button:has(.button__icon, svg)
   .button__label {
@@ -426,7 +426,7 @@
   pointer-events: none;
 }
 
-.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__chat-settings {
+.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__chat-settings {
   right: auto;
   left: 50%;
   transform: translateX(-50%);
