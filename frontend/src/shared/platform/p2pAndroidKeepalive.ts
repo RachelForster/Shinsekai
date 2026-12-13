@@ -1,22 +1,13 @@
 import { isAndroidP2pKeepaliveActive, setAndroidP2pKeepalive } from "../desktop/androidNativeBridge";
 import type { P2pPathType } from "../desktop/p2pApi";
-import type { MessageKey } from "../i18n";
-import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
 
-function pathLabelKey(pathType: P2pPathType | null | undefined): MessageKey {
-  if (pathType === "direct") return "remoteP2p.mobile.path.direct";
-  if (pathType === "relay") return "remoteP2p.mobile.path.relay";
-  return "remoteP2p.mobile.path.unknown";
-}
-
-/** Starts (or refreshes) the Android foreground keepalive notification for an active P2P session. */
+/**
+ * Starts (or refreshes) the Android foreground keepalive notification for an active P2P session.
+ * Only raw values cross the bridge: the native service builds the notification text from Android
+ * string resources so it follows the system locale.
+ */
 export function startAndroidP2pKeepalive(pathType: P2pPathType | null | undefined, peerName: string): void {
-  const path = translateRuntimeMessage(pathLabelKey(pathType));
-  setAndroidP2pKeepalive(
-    true,
-    `Shinsekai · ${peerName.trim() || "PC"}`,
-    translateRuntimeMessage("remoteP2p.mobile.keepaliveText", { path }),
-  );
+  setAndroidP2pKeepalive(true, peerName.trim(), pathType ?? "unknown");
 }
 
 export function stopAndroidP2pKeepalive(): void {

@@ -10,7 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -27,18 +29,24 @@ class P2pKeepaliveService : Service() {
 
     const val ACTION_START = "studio.shinsekai.action.P2P_KEEPALIVE_START"
     const val ACTION_STOP = "studio.shinsekai.action.P2P_KEEPALIVE_STOP"
-    const val EXTRA_TITLE = "title"
-    const val EXTRA_TEXT = "text"
+    const val EXTRA_PEER_NAME = "peer_name"
+    const val EXTRA_PATH_TYPE = "path_type"
+
+    // The wake lock is taken with a finite timeout and renewed well before it expires, so a
+    // long-lived session keeps the CPU awake while a crashed service can never hold it forever.
+    private const val WAKE_LOCK_TIMEOUT_MS = 12L * 60L * 60L * 1000L
+    private const val WAKE_LOCK_RENEW_MS = 6L * 60L * 60L * 1000L
 
     @Volatile
     var isRunning: Boolean = false
       private set
 
-    fun start(context: Context, title: String? = null, text: String? = null) {
+    /** Raw values only: the notification text is built from Android resources in the system locale. */
+    fun start(context: Context, peerName: String? = null, pathType: String? = null) {
       val intent = Intent(context, P2pKeepaliveService::class.java).apply {
         action = ACTION_START
-        if (!title.isNullOrBlank()) putExtra(EXTRA_TITLE, title)
-        if (!text.isNullOrBlank()) putExtra(EXTRA_TEXT, text)
+        if (!peerName.isNullOrBlank()) putExtra(EXTRA_PEER_NAME, peerName)
+        if (!pathType.isNullOrBlank()) putExtra(EXTRA_PATH_TYPE, pathType)
       }
       try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -62,6 +70,13 @@ class P2pKeepaliveService : Service() {
 
   private var wakeLock: PowerManager.WakeLock? = null
   private var wifiLock: WifiManager.WifiLock? = null
+  private val renewHandler = Handler(Looper.getMainLooper())
+  private val renewWakeLock = object : Runnable {
+    override fun run() {
+      acquireLocks()
+      renewHandler.postDelayed(this, WAKE_LOCK_RENEW_MS)
+    }
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,9 +90,14 @@ class P2pKeepaliveService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
-    val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "Shinsekai P2P"
-    val text = intent?.getStringExtra(EXTRA_TEXT)?.takeIf { it.isNotBlank() }
-      ?: getString(R.string.shinsekai_p2p_notification_text)
+    val peerName = intent?.getStringExtra(EXTRA_PEER_NAME)?.takeIf { it.isNotBlank() }
+      ?: getString(R.string.shinsekai_p2p_peer_fallback)
+    val title = getString(R.string.shinsekai_p2p_notification_title, peerName)
+    val text = when (intent?.getStringExtra(EXTRA_PATH_TYPE)) {
+      "direct", "lan" -> getString(R.string.shinsekai_p2p_notification_text_direct)
+      "relay" -> getString(R.string.shinsekai_p2p_notification_text_relay)
+      else -> getString(R.string.shinsekai_p2p_notification_text)
+    }
 
     val notification = buildNotification(title, text)
     try {
@@ -88,6 +108,8 @@ class P2pKeepaliveService : Service() {
         startForeground(NOTIFICATION_ID, notification)
       }
       acquireLocks()
+      renewHandler.removeCallbacks(renewWakeLock)
+      renewHandler.postDelayed(renewWakeLock, WAKE_LOCK_RENEW_MS)
       isRunning = true
     } catch (t: Throwable) {
       Log.e(TAG, "Failed to enter foreground for P2P keepalive", t)
@@ -100,6 +122,7 @@ class P2pKeepaliveService : Service() {
 
   override fun onDestroy() {
     isRunning = false
+    renewHandler.removeCallbacks(renewWakeLock)
     releaseLocks()
     super.onDestroy()
   }
@@ -112,10 +135,8 @@ class P2pKeepaliveService : Service() {
           setReferenceCounted(false)
         }
       }
-      if (wakeLock?.isHeld == false) {
-        // Guarded timeout; refreshed whenever start() is called or service restarts.
-        wakeLock?.acquire(12L * 60L * 60L * 1000L)
-      }
+      // Non-reference-counted: acquiring again while held resets the timeout instead of stacking.
+      wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
     } catch (t: Throwable) {
       Log.w(TAG, "Failed to acquire partial wake lock", t)
     }

@@ -41,6 +41,10 @@ class MainActivity : TauriActivity() {
     @Volatile
     private var latestSpeechText: String = ""
 
+    /** Asked at most once per process: a denial must not turn every connection update into a new prompt. */
+    @Volatile
+    private var notificationPermissionRequested: Boolean = false
+
     fun setFloatingCompanionEnabledFromNative(enabled: Boolean) {
       floatingCompanionEnabled = enabled
     }
@@ -61,6 +65,19 @@ class MainActivity : TauriActivity() {
     } catch (t: Throwable) {
       Log.w("ShinsekaiAndroid", "Failed to attach ShinsekaiAndroid JS bridge", t)
     }
+  }
+
+  @Volatile
+  private var resumed: Boolean = false
+
+  override fun onResume() {
+    super.onResume()
+    resumed = true
+  }
+
+  override fun onPause() {
+    resumed = false
+    super.onPause()
   }
 
   override fun onStart() {
@@ -113,11 +130,14 @@ class MainActivity : TauriActivity() {
   /** Android 13+ hides foreground-service notifications until POST_NOTIFICATIONS is granted. */
   private fun ensureNotificationPermission() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    // Only prompt while the user is looking at the app; the keepalive service starts regardless.
+    if (notificationPermissionRequested || !resumed) return
     if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
       PackageManager.PERMISSION_GRANTED
     ) {
       return
     }
+    notificationPermissionRequested = true
     runOnUiThread {
       try {
         ActivityCompat.requestPermissions(
@@ -149,10 +169,10 @@ class MainActivity : TauriActivity() {
     fun isAvailable(): Boolean = true
 
     @JavascriptInterface
-    fun setP2pKeepalive(active: Boolean, title: String?, text: String?) {
+    fun setP2pKeepalive(active: Boolean, peerName: String?, pathType: String?) {
       if (active) {
         activity.ensureNotificationPermission()
-        P2pKeepaliveService.start(activity, title, text)
+        P2pKeepaliveService.start(activity, peerName, pathType)
       } else {
         P2pKeepaliveService.stop(activity)
       }

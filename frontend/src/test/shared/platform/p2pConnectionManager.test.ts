@@ -396,6 +396,63 @@ describe("P2pConnectionManager", () => {
     mgr.dispose();
   });
 
+  it("stops the keepalive when the link drops and no reconnect will follow", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    const connected: P2pMobileConnectionStatus = {
+      state: "connected",
+      pathType: "relay",
+      rttMs: 40,
+      localBaseUrl: "http://127.0.0.1:50002",
+      localToken: "proxy-tok",
+      pcEndpointId: "pc-endpoint-001",
+      pcName: "Studio PC",
+      relayUrl: null,
+      errorCode: null,
+      errorMessage: null,
+    };
+    harness.connectMobile.mockResolvedValue(connected);
+    const mgr = new P2pConnectionManager(harness.deps);
+    await mgr.initAutoConnect();
+    await mgr.connectNow();
+    expect(harness.startKeepalive).toHaveBeenCalled();
+
+    mgr.setAutoConnect(false);
+    harness.emitNativeState({ ...connected, state: "disconnected", localBaseUrl: null, localToken: null });
+
+    expect(harness.stopKeepalive).toHaveBeenCalledTimes(1);
+    expect(mgr.getSnapshot().state).toBe("idle");
+    mgr.dispose();
+  });
+
+  it("ignores a connect result that lands after the session was ended", async () => {
+    const harness = makeFakeDeps({ lanHint: "" });
+    let resolveConnect: (status: P2pMobileConnectionStatus) => void = () => undefined;
+    harness.connectMobile.mockReturnValue(new Promise((resolve) => (resolveConnect = resolve)));
+    const mgr = new P2pConnectionManager(harness.deps);
+
+    const pending = mgr.connectNow();
+    await vi.advanceTimersByTimeAsync(0);
+    await mgr.disconnectManual();
+    resolveConnect({
+      state: "connected",
+      pathType: "direct",
+      rttMs: 12,
+      localBaseUrl: "http://127.0.0.1:50002",
+      localToken: "proxy-tok",
+      pcEndpointId: "pc-endpoint-001",
+      pcName: "Studio PC",
+      relayUrl: null,
+      errorCode: null,
+      errorMessage: null,
+    });
+    await pending;
+
+    expect(harness.startKeepalive).not.toHaveBeenCalled();
+    expect(harness.getActiveEndpoint()).toBeNull();
+    expect(mgr.getSnapshot().state).toBe("idle");
+    mgr.dispose();
+  });
+
   it("skips the background pause timer only while the native keepalive is running", async () => {
     const harness = makeFakeDeps({ userDisconnected: true });
     const mgr = new P2pConnectionManager(harness.deps);

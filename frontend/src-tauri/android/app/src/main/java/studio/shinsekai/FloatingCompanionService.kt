@@ -59,6 +59,13 @@ class FloatingCompanionService : Service() {
     var isVisible: Boolean = false
       private set
 
+    /**
+     * Closed by [hide] before the asynchronous stop, so a streamed update arriving while the
+     * service is still shutting down cannot start it again.
+     */
+    @Volatile
+    private var acceptingUpdates: Boolean = false
+
     fun canDrawOverlays(context: Context): Boolean {
       return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
     }
@@ -67,6 +74,7 @@ class FloatingCompanionService : Service() {
       if (!canDrawOverlays(context)) {
         return
       }
+      acceptingUpdates = true
       val intent = Intent(context, FloatingCompanionService::class.java).apply {
         action = ACTION_SHOW
         putExtra(EXTRA_CHARACTER_NAME, characterName)
@@ -85,7 +93,7 @@ class FloatingCompanionService : Service() {
     }
 
     fun updateIfVisible(context: Context, characterName: String, spriteUrl: String, speechText: String) {
-      if (!isVisible) return
+      if (!isVisible || !acceptingUpdates) return
       val intent = Intent(context, FloatingCompanionService::class.java).apply {
         action = ACTION_UPDATE
         putExtra(EXTRA_CHARACTER_NAME, characterName)
@@ -99,6 +107,7 @@ class FloatingCompanionService : Service() {
     }
 
     fun hide(context: Context) {
+      acceptingUpdates = false
       try {
         context.stopService(Intent(context, FloatingCompanionService::class.java))
       } catch (_: Throwable) {
@@ -129,6 +138,11 @@ class FloatingCompanionService : Service() {
     when (intent?.action) {
       ACTION_HIDE -> {
         removeOverlayView()
+        stopSelf()
+        return START_NOT_STICKY
+      }
+      ACTION_UPDATE -> if (!acceptingUpdates) {
+        // An update queued before hide() must not resurrect the overlay.
         stopSelf()
         return START_NOT_STICKY
       }

@@ -1,7 +1,7 @@
 /** JS interface injected by `MainActivity.ShinsekaiAndroidBridge` into the Android WebView. */
 export interface ShinsekaiAndroidNativeBridge {
   isAvailable(): boolean;
-  setP2pKeepalive(active: boolean, title: string, text: string): void;
+  setP2pKeepalive(active: boolean, peerName: string, pathType: string): void;
   isP2pKeepaliveRunning(): boolean;
   updateFloatingState(characterName: string, spriteUrl: string, speechText: string): void;
   showFloatingNow(): boolean;
@@ -43,8 +43,8 @@ export function isAndroidNativeBridgeAvailable(): boolean {
   return getBridge() !== null;
 }
 
-export function setAndroidP2pKeepalive(active: boolean, title = "Shinsekai P2P", text = ""): void {
-  callBridge(undefined, (bridge) => bridge.setP2pKeepalive(active, title, text));
+export function setAndroidP2pKeepalive(active: boolean, peerName = "", pathType = ""): void {
+  callBridge(undefined, (bridge) => bridge.setP2pKeepalive(active, peerName, pathType));
 }
 
 export function isAndroidP2pKeepaliveActive(): boolean {
