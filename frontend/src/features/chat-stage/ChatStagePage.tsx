@@ -93,6 +93,7 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
           data-replaying={historyReplay.replaying ? "true" : undefined}
           data-sprite-slots={stage.spriteSlotCount}
           data-stage-layered="true"
+          data-stage-tier={stage.stageTier}
           data-standalone={stage.standalone ? "true" : "false"}
           data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}
           data-token-visible={stage.tokenUsageVisible && !stage.miniAvatarActive ? "true" : "false"}

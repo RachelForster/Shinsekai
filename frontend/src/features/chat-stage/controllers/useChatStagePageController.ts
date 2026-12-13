@@ -24,6 +24,7 @@ import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
 import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
+import { useStageTier } from "../hooks/useStageTier";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
@@ -155,6 +156,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     // The standalone desktop window keeps the desktop layout however narrow the user makes it.
     viewport: standaloneDesktopWindow ? null : activeStageViewport,
   });
+  const stageTier = useStageTier(activeStageViewport);
   const desktopDockActive =
     !miniAvatarActive && (standaloneDesktopWindow || stageViewport.width > MOBILE_STAGE_MAX_WIDTH);
   const mobileStageActive = !miniAvatarActive && spriteSlotCount === CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT;
@@ -463,6 +465,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       remoteMobileAccess,
       replayDisabled,
       spriteSlotCount,
+      stageTier,
       stageSprites,
       stageStyle,
       standalone,

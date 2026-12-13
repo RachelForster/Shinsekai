@@ -23,6 +23,7 @@ import type {
 import { ThemeFrame, ToolbarButton } from "../../../shared/ui";
 import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
+import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
 import { ChatOutfitPopover } from "./ChatOutfitPopover";
 import { ChatTurnSettingsPopover } from "./ChatTurnSettingsPopover";
 import {
@@ -164,6 +165,10 @@ export function DialogStageControls({
   const handleMobilePluginItemsChange = useCallback((next: readonly PluginSlotContribution[]) => {
     setMobilePluginItems((current) => (current.length === 0 && next.length === 0 ? current : next));
   }, []);
+  useStagePopoverPlacement(
+    surfaceRef,
+    chatSettingsOpen ? "chat-settings" : outfitOpen ? "outfit" : overflowMenuOpen ? "overflow" : null,
+  );
   useDismissableLayer({
     active: chatSettingsOpen || outfitOpen || overflowMenuOpen,
     onDismiss: closePopovers,

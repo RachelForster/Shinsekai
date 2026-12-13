@@ -16,15 +16,26 @@ export function stageLayoutRatio(stage: HTMLElement, stageRect: DOMRect): number
   return stageRect.width > 0 && stage.offsetWidth > 0 ? stage.offsetWidth / stageRect.width : 1;
 }
 
+/** Write only on change: the stage's style attribute is observed, and an unchanged write would loop. */
+function setStageVar(stage: HTMLElement, name: string, value: string | null) {
+  if (value === null) {
+    if (stage.style.getPropertyValue(name) !== "") {
+      stage.style.removeProperty(name);
+    }
+  } else if (stage.style.getPropertyValue(name) !== value) {
+    stage.style.setProperty(name, value);
+  }
+}
+
 function measureDock(stage: HTMLElement) {
   const stageRect = stage.getBoundingClientRect();
   const ratio = stageLayoutRatio(stage, stageRect);
   const input = stage.querySelector(".input-layer");
-  if (input) {
-    stage.style.setProperty(STAGE_INPUT_HEIGHT_VAR, `${Math.ceil(input.getBoundingClientRect().height * ratio)}px`);
-  } else {
-    stage.style.removeProperty(STAGE_INPUT_HEIGHT_VAR);
-  }
+  setStageVar(
+    stage,
+    STAGE_INPUT_HEIGHT_VAR,
+    input ? `${Math.ceil(input.getBoundingClientRect().height * ratio)}px` : null,
+  );
   const stageBottom = stageRect.bottom;
   let highestTop = Number.POSITIVE_INFINITY;
   for (const element of stage.querySelectorAll(DOCK_TOP_SELECTORS.join(","))) {
@@ -33,11 +44,11 @@ function measureDock(stage: HTMLElement) {
       highestTop = Math.min(highestTop, rect.top);
     }
   }
-  if (Number.isFinite(highestTop)) {
-    stage.style.setProperty(STAGE_DOCK_TOP_VAR, `${Math.ceil((stageBottom - highestTop) * ratio)}px`);
-  } else {
-    stage.style.removeProperty(STAGE_DOCK_TOP_VAR);
-  }
+  setStageVar(
+    stage,
+    STAGE_DOCK_TOP_VAR,
+    Number.isFinite(highestTop) ? `${Math.ceil((stageBottom - highestTop) * ratio)}px` : null,
+  );
 }
 
 /**
@@ -79,6 +90,9 @@ export function useStageDockMetrics(stageRef: RefObject<HTMLElement | null>) {
     };
     const mutationObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(attach);
     mutationObserver?.observe(stage, { childList: true, subtree: true });
+    // A theme or scale change moves the dialog and the choices without resizing them.
+    const styleObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(measure);
+    styleObserver?.observe(stage, { attributeFilter: ["style"], attributes: true });
     // Entrance animations move the dialog and the choices without resizing them.
     stage.addEventListener("animationend", measure);
     stage.addEventListener("transitionend", measure);
@@ -89,6 +103,7 @@ export function useStageDockMetrics(stageRef: RefObject<HTMLElement | null>) {
       stage.removeEventListener("transitionend", measure);
       if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
       mutationObserver?.disconnect();
+      styleObserver?.disconnect();
       resizeObserver.disconnect();
       stage.style.removeProperty(STAGE_INPUT_HEIGHT_VAR);
       stage.style.removeProperty(STAGE_DOCK_TOP_VAR);
