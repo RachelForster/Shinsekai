@@ -116,8 +116,8 @@ const MOBILE_CONTROL_ORDER = [
   "auto",
   "asr",
   "screen-share",
-  "video-call",
   "screen-settings",
+  "video-call",
   "outfit",
   "close",
 ] as const;

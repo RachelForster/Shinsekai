@@ -17,7 +17,8 @@ import "../chat-stage.css";
 import { DialogLayer, NotificationLayer, OptionsLayer, StatLayer } from "../components/StageLayers";
 import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
 import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
-import { chatStageRuntimeTextStyle } from "../runtimeTextStyle";
+import { resolveStageAutoScale } from "../dialogViewportLayout";
+import { chatStageRuntimeStyle, defaultChatStageRuntimeConfig } from "../runtimeConfig";
 import { chatThemeAssetUrl } from "./ChatThemeProvider";
 import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
@@ -138,16 +139,23 @@ export function ChatThemePreview({
   const scaledWidth = Math.round(viewportSpec.width * scale);
   const scaledHeight = Math.round(viewportSpec.height * scale);
 
-  // Bind theme text tokens (alignment, size, weight…) exactly like the live stage does, without user overrides.
-  const stageStyle = useMemo(
-    () =>
-      adaptStyleForVirtualViewport(
-        { ...resolved.style, ...chatStageRuntimeTextStyle() },
-        viewportSpec.width,
-        viewportSpec.height,
-      ),
-    [resolved.style, viewportSpec.height, viewportSpec.width],
-  );
+  // The live stage's own runtime style, without user overrides: text tokens, and on a desktop size
+  // the whole-UI scale and dialog adaptation the standalone window applies at that size.
+  const stageStyle = useMemo(() => {
+    const size = { expanded: false, height: viewportSpec.height, width: viewportSpec.width };
+    const desktop = viewport !== "mobile";
+    return adaptStyleForVirtualViewport(
+      chatStageRuntimeStyle(
+        defaultChatStageRuntimeConfig,
+        resolved.style,
+        undefined,
+        desktop ? size : null,
+        desktop ? resolveStageAutoScale(size) : 1,
+      ) as typeof resolved.style,
+      viewportSpec.width,
+      viewportSpec.height,
+    );
+  }, [resolved.style, viewport, viewportSpec.height, viewportSpec.width]);
 
   const fullText =
     mode === "narration" ? t("chat.theme.customizer.previewNarrationText") : t("chat.theme.customizer.previewText");

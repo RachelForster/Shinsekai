@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { ChatStageSprite } from "./chatState";
-import { resolveVnDialogViewportStyle, type StageViewportState } from "./dialogViewportLayout";
+import { resolveVnDialogViewportStyle, STAGE_AUTO_SCALE_MAX, type StageViewportState } from "./dialogViewportLayout";
 import { DEFAULT_MINI_INPUT_SHORTCUT, normalizeMiniInputShortcut } from "./miniInputShortcut";
 import { normalizeVisualFraming, type VisualFraming } from "../../modules/character-visual";
 import {
@@ -630,9 +630,13 @@ export function chatStageRuntimeStyle(
     runtimeWindowScaleMax,
   );
   // One UI scale for the whole stage: the user's window scale times the window-size auto scale.
-  const uiScale = Number((windowScale * clampRuntimeNumber(autoScale, 1, runtimeUiAutoScaleMin, 1)).toFixed(4));
+  const windowAutoScale = clampRuntimeNumber(autoScale, 1, runtimeUiAutoScaleMin, STAGE_AUTO_SCALE_MAX);
+  const uiScale = Number((windowScale * windowAutoScale).toFixed(4));
   // Small chrome (top tools, status pills, panels) follows it within a narrower band.
-  const chromeScale = Math.min(runtimeChromeScaleMax, Math.max(runtimeChromeScaleMin, uiScale));
+  const chromeScale = Math.min(
+    Math.max(runtimeChromeScaleMax, windowAutoScale),
+    Math.max(runtimeChromeScaleMin, uiScale),
+  );
   const dialogComposedScale = Number((dialogScale * uiScale).toFixed(4));
   const dialogWidthPct = normalizeRuntimeDialogWidthPct(config.dialogWidthPct);
   const dialogLayoutWidth =
@@ -655,6 +659,7 @@ export function chatStageRuntimeStyle(
     defaultConfig: defaultChatStageRuntimeConfig,
     dialogComposedScale,
     themeStyle,
+    uiGrowth: windowAutoScale,
     viewport,
   });
   return {
