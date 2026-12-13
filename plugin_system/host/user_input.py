@@ -8,13 +8,17 @@ box or the visible chat history, so the host tags them with
 :data:`sdk.messages.PLUGIN_PROMPT_SOURCE`.
 
 New plugins declare intent explicitly with ``emit_user_text(text,
-source=PLUGIN_PROMPT_SOURCE)``.  Plugins released before that keyword existed
-are recognised by the fixed protocol header they prefix to their instructions.
+source=PLUGIN_PROMPT_SOURCE)``.  Known plugins released before that keyword
+existed are recognised by the fixed protocol header they prefix to their
+instructions; the header is only trusted from those plugins' own triggers, so
+genuine user text forwarded by other triggers (danmaku, serial ports, ...) is
+never hidden.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+import inspect
 import logging
 from queue import Queue
 from typing import Any
@@ -24,20 +28,30 @@ from sdk.messages import PLUGIN_PROMPT_SOURCE, USER_INPUT_SOURCE, UserInputMessa
 logger = logging.getLogger(__name__)
 
 # Protocol headers (not user-facing copy) emitted by plugins that predate the
-# ``source=`` keyword.  ``shinsekai_heartbeat`` prefixes every proactive,
-# study-supervision and monologue instruction with this header.
-LEGACY_PLUGIN_PROMPT_PREFIXES: tuple[str, ...] = ("[心跳·",)
+# ``source=`` keyword, keyed by plugin id.  ``shinsekai_heartbeat`` prefixes
+# every proactive, study-supervision and monologue instruction with this header.
+LEGACY_PLUGIN_PROMPT_PREFIXES: dict[str, tuple[str, ...]] = {
+    "io.github.hard_to_tell.heartbeat_companion": ("[心跳·",),
+}
 
 
-def resolve_trigger_source(text: str, source: str | None = None) -> str:
-    """Return the pipeline source tag for one trigger emission."""
+def resolve_trigger_source(text: str, source: str | None = None, *, plugin_id: str = "") -> str:
+    """Return the pipeline source tag for one trigger emission of ``plugin_id``."""
     explicit = str(source or "").strip()
     if explicit:
         return explicit
-    stripped = str(text or "").lstrip()
-    if stripped.startswith(LEGACY_PLUGIN_PROMPT_PREFIXES):
+    prefixes = LEGACY_PLUGIN_PROMPT_PREFIXES.get(str(plugin_id or ""), ())
+    if prefixes and str(text or "").lstrip().startswith(prefixes):
         return PLUGIN_PROMPT_SOURCE
     return USER_INPUT_SOURCE
+
+
+def _accepts_keyword(func: Callable[..., Any], name: str) -> bool:
+    try:
+        parameters = inspect.signature(func).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
 
 
 def build_user_input_pipeline(
@@ -88,21 +102,27 @@ def build_user_input_pipeline(
             )
         return True
 
-    def emit_trigger_text(
-        text: str,
-        *,
-        attachments: list[dict[str, Any]] | None = None,
-        source: str | None = None,
-    ) -> bool:
-        return emit_user_text(
-            text,
-            attachments=attachments,
-            source=resolve_trigger_source(text, source),
-        )
+    def emit_for_plugin(plugin_id: str) -> Callable[..., bool]:
+        def emit_trigger_text(
+            text: str,
+            *,
+            attachments: list[dict[str, Any]] | None = None,
+            source: str | None = None,
+        ) -> bool:
+            return emit_user_text(
+                text,
+                attachments=attachments,
+                source=resolve_trigger_source(text, source, plugin_id=plugin_id),
+            )
+
+        return emit_trigger_text
 
     if mgr is not None:
         try:
-            mgr.wire_user_input(emit_trigger_text, processors)
+            if _accepts_keyword(mgr.wire_user_input, "emit_for_plugin"):
+                mgr.wire_user_input(emit_for_plugin(""), processors, emit_for_plugin=emit_for_plugin)
+            else:
+                mgr.wire_user_input(emit_for_plugin(""), processors)
         except Exception:
             logger.exception("wire_user_input failed")
     return emit_user_text
