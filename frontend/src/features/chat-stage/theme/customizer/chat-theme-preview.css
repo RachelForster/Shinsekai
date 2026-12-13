@@ -243,7 +243,7 @@
 .chat-theme-preview__size-slider {
   min-width: 80px;
   flex: 1 1 auto;
-  accent-color: var(--color-primary);
+  accent-color: var(--color-accent-primary);
 }
 
 .chat-theme-preview__size-end,
@@ -265,13 +265,13 @@
 .chat-theme-preview__size-end:hover,
 .chat-theme-preview__tool:hover {
   border-color: var(--color-border);
-  color: var(--color-text);
+  color: var(--color-text-primary);
 }
 
 .chat-theme-preview__tool.is-active {
-  border-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
-  background: color-mix(in oklch, var(--color-primary) 14%, transparent);
-  color: var(--color-primary);
+  border-color: color-mix(in oklch, var(--color-accent-primary) 45%, transparent);
+  background: color-mix(in oklch, var(--color-accent-primary) 14%, transparent);
+  color: var(--color-accent-primary);
 }
 
 .chat-theme-preview__tools {
@@ -293,7 +293,7 @@
 }
 
 .chat-theme-preview__size-readout strong {
-  color: var(--color-text);
+  color: var(--color-text-primary);
   font-size: 12px;
 }
 
