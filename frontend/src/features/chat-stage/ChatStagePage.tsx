@@ -84,6 +84,8 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
           className="chat-stage"
           data-background={stage.transparentBackground ? "transparent" : "media"}
           data-click-through={desktop.clickThroughEnabled ? "true" : "false"}
+          data-desktop-dock={stage.desktopDockActive ? "true" : "false"}
+          data-desktop-window={desktop.standaloneDesktopWindow ? "true" : "false"}
           data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
           data-mobile-stage={stage.mobileStageActive ? "true" : "false"}
           data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}

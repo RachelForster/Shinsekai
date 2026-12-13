@@ -15,6 +15,7 @@ import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
 import {
+  MOBILE_STAGE_MAX_WIDTH,
   resolveChatStageSpriteSlotCount,
   resolveStageAutoScale,
   shouldApplyVnDialogAdaptation,
@@ -151,8 +152,11 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const spriteSlotCount = resolveChatStageSpriteSlotCount({
     remoteMobileAccess,
     runtimeTarget: getRuntimeTarget(),
-    viewport: activeStageViewport,
+    // The standalone desktop window keeps the desktop layout however narrow the user makes it.
+    viewport: standaloneDesktopWindow ? null : activeStageViewport,
   });
+  const desktopDockActive =
+    !miniAvatarActive && (standaloneDesktopWindow || stageViewport.width > MOBILE_STAGE_MAX_WIDTH);
   const mobileStageActive = !miniAvatarActive && spriteSlotCount === CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT;
   const stageSprites = useMemo(
     () =>
@@ -450,6 +454,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       dialogSurfaceVisible,
       dialogToolbarLayerRef,
       miniAvatarActive,
+      desktopDockActive,
       mobileStageActive,
       mobileTarget,
       modalOpen,
