@@ -120,6 +120,7 @@ export function PreviewToolbar({
   collapse = false,
   inspectActive,
   mobile = false,
+  phone = false,
   onCommand = ignore,
   onInspect,
   outfitCatalog,
@@ -131,6 +132,8 @@ export function PreviewToolbar({
   outfitCatalog?: Record<string, CharacterOutfitCatalogEntry>;
   outfits?: Record<string, CharacterOutfitState>;
   mobile?: boolean;
+  /** Phone layout: the toolbar is the row of icons under the input field. */
+  phone?: boolean;
   inspectActive: boolean;
   onInspect?: () => void;
 }) {
@@ -181,6 +184,7 @@ export function PreviewToolbar({
         onTurnOptionsChange={setTurnOptions}
         outfitCatalog={outfitCatalog}
         outfits={outfits}
+        phoneBar={phone ? PREVIEW_PHONE_BAR : undefined}
         screenSharing={screenSharing}
         showAsrControl={false}
         turnOptions={turnOptions}
@@ -190,6 +194,8 @@ export function PreviewToolbar({
     </div>
   );
 }
+
+const PREVIEW_PHONE_BAR = { onPickAttachments: ignore, onTakePhoto: ignore, voice: true };
 
 const NO_ATTACHMENTS: ChatAttachmentInput[] = [];
 const NO_MESSAGES: string[] = [];

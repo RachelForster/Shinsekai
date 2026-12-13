@@ -63,17 +63,24 @@
   min-height: 30px;
   padding: 0 10px;
   gap: 5px;
-  border-color: transparent;
   border-radius: 999px;
-  color: var(--chat-toolbar-color, #f7f1f0);
-  background: rgba(255, 255, 255, 0.035);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   font-size: inherit;
   font-weight: 600;
   transform: none;
 }
 
-#chat-theme-preview-panel .chat-stage .dialog-stage-controls__button.button:hover:not(:disabled) {
+/* Colours only for buttons that are not pressed: a pressed one (lock, AUTO, an open panel) keeps the
+ * stage's own look from toolbar-pressed.css, which this sheet's id selector would otherwise beat. */
+#chat-theme-preview-panel .chat-stage .dialog-stage-controls__button.button:not([data-active="true"]) {
+  border-color: transparent;
+  color: var(--chat-toolbar-color, #f7f1f0);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+#chat-theme-preview-panel
+  .chat-stage
+  .dialog-stage-controls__button.button:not([data-active="true"]):hover:not(:disabled) {
   border-color: color-mix(in oklch, var(--stage-line-strong) 68%, transparent);
   color: var(--chat-toolbar-color, #f7f1f0);
   background: color-mix(in oklch, var(--stage-accent) 16%, rgba(255, 255, 255, 0.1));

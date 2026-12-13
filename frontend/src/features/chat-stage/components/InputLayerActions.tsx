@@ -1,11 +1,10 @@
-import type { ReactNode } from "react";
 import { Camera, Crop, FileText, ImagePlus, Plus, Send } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type { ChatAttachmentInput, PluginActionRunContext } from "../../../shared/platform/types";
 import type { PluginInsertMode, PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { IconButton } from "../../../shared/ui";
-import { InputLayerPluginPanelItems } from "./InputLayerPluginActions";
+import { InputLayerPluginGate, InputLayerPluginPanelItems } from "./InputLayerPluginActions";
 
 export function InputLayerAttachmentStack({
   disabled,
@@ -82,7 +81,7 @@ export function InputLayerPillActions({
   onTakeScreenshot,
   panelOpen,
   pluginContext,
-  voice,
+  pluginsOnly = false,
 }: {
   canSubmit: boolean;
   disabled: boolean;
@@ -96,8 +95,8 @@ export function InputLayerPillActions({
   onTakeScreenshot?: () => void;
   panelOpen: boolean;
   pluginContext: PluginActionRunContext;
-  /** Voice input as a panel entry, where the row itself has no room for its button. */
-  voice?: { active: boolean; disabled: boolean; icon: ReactNode; label: string; onToggle: () => void };
+  /** Phone: attachments and voice live on the bar under the field, so the panel holds plugins only. */
+  pluginsOnly?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -111,15 +110,17 @@ export function InputLayerPillActions({
         >
           <Send aria-hidden className="icon-button__icon" />
         </IconButton>
-        <IconButton
-          aria-expanded={panelOpen}
-          className="input-layer__extra-toggle"
-          disabled={locked}
-          label={t("chat.input.moreActions")}
-          onClick={() => onPanelOpenChange((current) => !current)}
-        >
-          <Plus aria-hidden className="icon-button__icon" />
-        </IconButton>
+        <InputLayerPluginGate active={pluginsOnly}>
+          <IconButton
+            aria-expanded={panelOpen}
+            className="input-layer__extra-toggle"
+            disabled={locked}
+            label={t("chat.input.moreActions")}
+            onClick={() => onPanelOpenChange((current) => !current)}
+          >
+            <Plus aria-hidden className="icon-button__icon" />
+          </IconButton>
+        </InputLayerPluginGate>
       </div>
       <div
         aria-hidden={!panelOpen}
@@ -127,76 +128,66 @@ export function InputLayerPillActions({
         data-open={panelOpen ? "true" : "false"}
         role="group"
       >
-        <button
-          className="input-layer__panel-button"
-          disabled={disabled}
-          onClick={() => {
-            onPanelOpenChange(() => false);
-            onPickAttachments("image");
-          }}
-          tabIndex={panelOpen ? undefined : -1}
-          type="button"
-        >
-          <ImagePlus aria-hidden className="input-layer__panel-icon" />
-          <span>{t("chat.input.attachImage")}</span>
-        </button>
-        {onTakePhoto ? (
-          <button
-            className="input-layer__panel-button"
-            disabled={disabled}
-            onClick={() => {
-              onPanelOpenChange(() => false);
-              onTakePhoto();
-            }}
-            tabIndex={panelOpen ? undefined : -1}
-            type="button"
-          >
-            <Camera aria-hidden className="input-layer__panel-icon" />
-            <span>{t("chat.input.takePhoto")}</span>
-          </button>
-        ) : null}
-        {onTakeScreenshot ? (
-          <button
-            className="input-layer__panel-button"
-            disabled={disabled}
-            onClick={() => {
-              onPanelOpenChange(() => false);
-              onTakeScreenshot();
-            }}
-            tabIndex={panelOpen ? undefined : -1}
-            type="button"
-          >
-            <Crop aria-hidden className="input-layer__panel-icon" />
-            <span>{t("chat.input.screenshot")}</span>
-          </button>
-        ) : null}
-        <button
-          className="input-layer__panel-button"
-          disabled={disabled}
-          onClick={() => {
-            onPanelOpenChange(() => false);
-            onPickAttachments("file");
-          }}
-          tabIndex={panelOpen ? undefined : -1}
-          type="button"
-        >
-          <FileText aria-hidden className="input-layer__panel-icon" />
-          <span>{t("chat.input.attachFile")}</span>
-        </button>
-        {voice ? (
-          <button
-            aria-pressed={voice.active}
-            className="input-layer__panel-button input-layer__panel-voice"
-            data-active={voice.active ? "true" : "false"}
-            disabled={voice.disabled}
-            onClick={voice.onToggle}
-            tabIndex={panelOpen ? undefined : -1}
-            type="button"
-          >
-            <span className="input-layer__panel-icon">{voice.icon}</span>
-            <span>{voice.label}</span>
-          </button>
-        ) : null}
+        {pluginsOnly ? null : (
+          <>
+            <button
+              className="input-layer__panel-button"
+              disabled={disabled}
+              onClick={() => {
+                onPanelOpenChange(() => false);
+                onPickAttachments("image");
+              }}
+              tabIndex={panelOpen ? undefined : -1}
+              type="button"
+            >
+              <ImagePlus aria-hidden className="input-layer__panel-icon" />
+              <span>{t("chat.input.attachImage")}</span>
+            </button>
+            {onTakePhoto ? (
+              <button
+                className="input-layer__panel-button"
+                disabled={disabled}
+                onClick={() => {
+                  onPanelOpenChange(() => false);
+                  onTakePhoto();
+                }}
+                tabIndex={panelOpen ? undefined : -1}
+                type="button"
+              >
+                <Camera aria-hidden className="input-layer__panel-icon" />
+                <span>{t("chat.input.takePhoto")}</span>
+              </button>
+            ) : null}
+            {onTakeScreenshot ? (
+              <button
+                className="input-layer__panel-button"
+                disabled={disabled}
+                onClick={() => {
+                  onPanelOpenChange(() => false);
+                  onTakeScreenshot();
+                }}
+                tabIndex={panelOpen ? undefined : -1}
+                type="button"
+              >
+                <Crop aria-hidden className="input-layer__panel-icon" />
+                <span>{t("chat.input.screenshot")}</span>
+              </button>
+            ) : null}
+            <button
+              className="input-layer__panel-button"
+              disabled={disabled}
+              onClick={() => {
+                onPanelOpenChange(() => false);
+                onPickAttachments("file");
+              }}
+              tabIndex={panelOpen ? undefined : -1}
+              type="button"
+            >
+              <FileText aria-hidden className="input-layer__panel-icon" />
+              <span>{t("chat.input.attachFile")}</span>
+            </button>
+          </>
+        )}
         <InputLayerPluginPanelItems
           context={pluginContext}
           disabled={disabled}

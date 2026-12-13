@@ -15,6 +15,7 @@ import type { StageLayerDefinition } from "./types";
 
 function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn) {
   const {
+    attachments,
     commands,
     composer,
     desktop,
@@ -81,6 +82,16 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       onTurnOptionsChange={composer.updateTurnOptions}
       outfitCatalog={state.outfitCatalog}
       outfits={state.outfits}
+      phoneBar={
+        stage.phoneLayoutActive
+          ? {
+              disabled: viewModel.inputDisabled,
+              onPickAttachments: attachments.pickAttachments,
+              onTakePhoto: modals.openCameraCapture,
+              voice: !stage.standalone,
+            }
+          : undefined
+      }
       pluginContext={pluginContext}
       screenShareStarting={screenShare.screenShareStarting || screenShare.screenSharePreflightOpen}
       screenSharing={screenShare.screenSharing}

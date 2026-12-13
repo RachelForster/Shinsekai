@@ -67,7 +67,7 @@ export function InputLayer({
   locked?: boolean;
   hidden: boolean;
   inputLayout?: "default" | "pill";
-  /** Phone layout: one row (input, send, plus); everything else opens in a panel below it. */
+  /** Phone layout: input and send on one row, and under it a row the stage toolbar fills with icons. */
   phoneRow?: boolean;
   onChange: (value: string) => void;
   onCommand: (command: ChatCommand) => void | Promise<void>;
@@ -430,19 +430,10 @@ export function InputLayer({
           onTakeScreenshot={onTakeScreenshot}
           panelOpen={panelOpen}
           pluginContext={inputPluginContext}
-          voice={
-            phoneRow
-              ? {
-                  active: asrEnabled,
-                  disabled: locked || (disabled && !asrEnabled),
-                  icon: asrIcon,
-                  label: asrLabel,
-                  onToggle: toggleAsr,
-                }
-              : undefined
-          }
+          pluginsOnly={phoneRow}
         />
       ) : null}
+      {phoneRow ? <div className="input-layer__phone-bar" /> : null}
       {!rowLayout ? (
         <div className="input-layer__voice-stack" role="group">
           <IconButton

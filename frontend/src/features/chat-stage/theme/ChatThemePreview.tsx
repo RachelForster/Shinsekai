@@ -277,6 +277,7 @@ export function ChatThemePreview({
     <PreviewToolbar
       collapse={showOptions}
       mobile={viewport === "mobile"}
+      phone={viewport === "mobile"}
       inspectActive={inspectEnabled && activeSection === "toolbar"}
       onCommand={character.onCommand}
       onInspect={() => pickSection("toolbar")}
