@@ -327,7 +327,7 @@
 }
 
 .chat-stage[data-phone-layout="true"] .options-layer {
-  translate: none;
+  translate: var(--stage-layout-x, 0px) var(--stage-layout-y, 0px);
   max-height: min(calc(var(--stage-vh, 100dvh) * 0.4), 300px);
   overflow-x: hidden;
   overflow-y: auto;

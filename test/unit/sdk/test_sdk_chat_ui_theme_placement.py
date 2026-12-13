@@ -1,0 +1,69 @@
+"""tokens.<element>.dock / .motion and tokens.tiers of a chat_ui theme."""
+
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from sdk.chat_ui_theme import validate_manifest
+
+
+def _manifest(tokens: Dict[str, Any]) -> Dict[str, Any]:
+    return {"schema": 1, "id": "placement-test", "name": {"en": "Placement"}, "tokens": tokens}
+
+
+def test_dock_and_motion_are_kept_and_clamped() -> None:
+    result = validate_manifest(
+        _manifest(
+            {
+                "topTools": {
+                    "dock": {"anchor": "bottom-left", "offsetX": 9999, "offsetY": -8},
+                    "motion": {"enter": "fade", "durationMs": 5000, "distancePx": 12},
+                }
+            }
+        )
+    )
+    assert result.ok, result.errors
+    top_tools = result.normalized["tokens"]["topTools"]
+    assert top_tools["dock"] == {"anchor": "bottom-left", "offsetX": 600, "offsetY": -8}
+    assert top_tools["motion"] == {"enter": "fade", "durationMs": 800, "distancePx": 12}
+
+
+def test_dock_does_not_replace_the_input_layout_field() -> None:
+    result = validate_manifest(_manifest({"input": {"layout": "pill", "dock": {"offsetY": 4}}}))
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["input"] == {"layout": "pill", "dock": {"offsetY": 4}}
+
+
+def test_dock_rejects_unknown_anchor_and_fields() -> None:
+    result = validate_manifest(_manifest({"dialog": {"dock": {"anchor": "nowhere", "spin": 1}}}))
+    assert not result.ok
+    assert any("dock.anchor" in error for error in result.errors)
+    assert any("dock.spin" in error for error in result.errors)
+
+
+def test_tiers_validate_like_top_level_blocks() -> None:
+    result = validate_manifest(
+        _manifest(
+            {
+                "dialog": {"heightPx": 118},
+                "tiers": {
+                    "phone": {"dialog": {"heightPx": 9999, "dock": {"offsetY": -12}}, "toolbar": {"placement": "input-top"}},
+                    "compact": {"name": {"textSizePx": 12}},
+                },
+            }
+        )
+    )
+    assert result.ok, result.errors
+    tiers = result.normalized["tokens"]["tiers"]
+    assert tiers["phone"]["dialog"] == {"heightPx": 260, "dock": {"offsetY": -12}}
+    assert tiers["phone"]["toolbar"] == {"placement": "input-top"}
+    assert tiers["compact"]["name"] == {"textSizePx": 12}
+
+
+def test_tiers_reject_unknown_tier_and_blocks_that_cannot_vary() -> None:
+    result = validate_manifest(_manifest({"tiers": {"huge": {}, "phone": {"fonts": [], "dialog": {"bogus": 1}}}}))
+    assert not result.ok
+    joined = "\n".join(result.errors)
+    assert "tokens.tiers.huge" in joined
+    assert "tokens.tiers.phone.fonts" in joined
+    assert "tokens.tiers.phone: tokens.dialog.bogus" in joined

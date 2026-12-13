@@ -112,8 +112,12 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     t,
   });
 
+  // Which of a theme's per-tier settings apply: the phone layout, or the stage's size tier.
+  const sizeTier = useStageTier(stageViewport);
+  const themeTier = !standaloneDesktopWindow && isMobileStageViewport(stageViewport) ? "phone" : sizeTier;
   const runtime = useChatStageRuntimeConfigController({
     sendCommand: micStream.sendCommand,
+    themeTier,
   });
 
   const historyReplay = useChatStageHistoryReplayController({

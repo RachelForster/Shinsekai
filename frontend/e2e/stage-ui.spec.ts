@@ -212,6 +212,53 @@ test.describe("chat stage UI", () => {
     expect(animation).toBe("stage-edge-in");
   });
 
+  test("a theme can dock, offset and vary elements by tier", async ({ page }) => {
+    await setSize(page, DESKTOP);
+    const stage = stageOf(page);
+    const boxOf = async (selector: string) => {
+      const box = await stage.locator(selector).first().boundingBox();
+      const frame = await stage.boundingBox();
+      if (!box || !frame) {
+        throw new Error(`no box for ${selector}`);
+      }
+      return { bottom: frame.y + frame.height - (box.y + box.height), left: box.x - frame.x, top: box.y - frame.y };
+    };
+    const dialogBefore = await boxOf(".dialog-layer");
+
+    // Rewrite the theme through the customizer's own JSON dialog (the enlarged preview covers its button).
+    const enlarge = page.locator(".chat-theme-preview__tool").last();
+    await enlarge.click();
+    await page.getByRole("button", { exact: true, name: "JSON" }).click();
+    const dialog = page
+      .locator("[role=dialog], .dialog")
+      .filter({ has: page.locator("textarea") })
+      .last();
+    const draft = JSON.parse(await dialog.locator("textarea").inputValue());
+    draft.tokens.topTools = { ...draft.tokens.topTools, dock: { anchor: "bottom-left" } };
+    draft.tokens.dialog = { ...draft.tokens.dialog, dock: { offsetY: -30 } };
+    draft.tokens.tiers = { phone: { dialog: { dock: { offsetY: -60 } } } };
+    await dialog.locator("textarea").fill(JSON.stringify(draft));
+    await dialog.locator("button").last().click();
+    await expect(dialog).toBeHidden();
+    await enlarge.click();
+    await pause(page, 1200);
+
+    const tools = await boxOf(".top-stage-tools");
+    const frame = await stage.boundingBox();
+    expect(tools.left).toBeLessThan((frame?.width ?? 0) * 0.2);
+    expect(tools.bottom).toBeLessThan((frame?.height ?? 0) * 0.2);
+    const ratio = (frame?.width ?? 1) / (await stage.evaluate((node) => (node as HTMLElement).offsetWidth));
+    const uiScale = (await measureDock(page)).uiScale;
+    const dialogAfter = await boxOf(".dialog-layer");
+    expect(Math.abs(dialogBefore.top - dialogAfter.top - 30 * ratio * uiScale)).toBeLessThan(3);
+
+    // The phone tier moves the dialog by its own amount.
+    await glideSize(page, DESKTOP, PHONE);
+    const offset = await stage.locator(".dialog-layer").evaluate((node) => getComputedStyle(node).translate);
+    expect(offset).toBe("0px -60px");
+    await pause(page, 1200);
+  });
+
   test("the desktop toolbar opens chat settings as a popover", async ({ page }) => {
     await setSize(page, DESKTOP);
     const stage = stageOf(page);

@@ -147,7 +147,7 @@ export function ChatThemePreview({
     return adaptStyleForVirtualViewport(
       chatStageRuntimeStyle(
         defaultChatStageRuntimeConfig,
-        resolved.style,
+        { ...resolved.style, ...resolved.tierStyles?.[desktop ? (stageTier ?? "standard") : "phone"] },
         undefined,
         desktop ? size : null,
         desktop ? resolveStageAutoScale(size) : 1,
@@ -155,7 +155,7 @@ export function ChatThemePreview({
       viewportSpec.width,
       viewportSpec.height,
     );
-  }, [resolved.style, viewport, viewportSpec.height, viewportSpec.width]);
+  }, [resolved.style, resolved.tierStyles, stageTier, viewport, viewportSpec.height, viewportSpec.width]);
 
   const fullText =
     mode === "narration" ? t("chat.theme.customizer.previewNarrationText") : t("chat.theme.customizer.previewText");

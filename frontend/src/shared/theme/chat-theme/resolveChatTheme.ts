@@ -5,20 +5,23 @@ import {
   resolveOptionsTokens,
   resolveToolbarAndNameTokens,
 } from "./resolveBlocks";
+import { CHAT_THEME_TIER_KEYS, mergeTierTokens, resolveLayoutAndMotionTokens, styleOverlay } from "./resolveLayout";
 import { resolveStatusTokens } from "./resolveStatusBlocks";
 import { clampNumber, isSafeCssValue, quotedFontFamily, resolveThemeAssetUrl, setFloatVar } from "./sanitize";
-import { DEFAULT_TYPEWRITER_CPS, type ChatThemeManifest, type ChatThemeSummary, type ResolvedChatTheme } from "./types";
+import {
+  DEFAULT_TYPEWRITER_CPS,
+  type ChatThemeManifest,
+  type ChatThemeSummary,
+  type ChatThemeTokens,
+  type ResolvedChatTheme,
+} from "./types";
 
-/**
- * manifest + 资源 URL 解析器 → CSS 变量 / 字体 / 打字机参数。
- *
- * @param manifest 主题清单
- * @param assetUrl 把主题目录内相对路径解析为可访问 URL 的函数（如 rel => `${apiBase}/api/media?path=...`）
- */
-export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: string) => string): ResolvedChatTheme {
-  const tokens = manifest.tokens ?? {};
+function resolveTokenStyle(
+  tokens: ChatThemeTokens,
+  assetUrl: (rel: string) => string,
+  controlArtwork: NonNullable<ResolvedChatTheme["controlArtwork"]>,
+): ChatStageStyle {
   const style: ChatStageStyle = {};
-  const controlArtwork: NonNullable<ResolvedChatTheme["controlArtwork"]> = {};
   style["--chat-send-icon-opacity"] = "1";
   style["--chat-input-microphone-icon-opacity"] = "1";
 
@@ -38,6 +41,27 @@ export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: st
   resolveInputAndSendTokens(style, tokens, assetUrl, controlArtwork);
   resolveToolbarAndNameTokens(style, tokens, assetUrl);
   resolveStatusTokens(style, tokens);
+  resolveLayoutAndMotionTokens(style, tokens);
+  return style;
+}
+
+/**
+ * manifest + 资源 URL 解析器 → CSS 变量 / 字体 / 打字机参数。
+ *
+ * @param manifest 主题清单
+ * @param assetUrl 把主题目录内相对路径解析为可访问 URL 的函数（如 rel => `${apiBase}/api/media?path=...`）
+ */
+export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: string) => string): ResolvedChatTheme {
+  const tokens = manifest.tokens ?? {};
+  const controlArtwork: NonNullable<ResolvedChatTheme["controlArtwork"]> = {};
+  const style = resolveTokenStyle(tokens, assetUrl, controlArtwork);
+  const tierStyles: NonNullable<ResolvedChatTheme["tierStyles"]> = {};
+  for (const tier of CHAT_THEME_TIER_KEYS) {
+    const merged = mergeTierTokens(tokens, tier);
+    if (merged) {
+      tierStyles[tier] = styleOverlay(style, resolveTokenStyle(merged, assetUrl, {}));
+    }
+  }
 
   const fontFaces = (tokens.fonts ?? [])
     .map((font) => {
@@ -63,7 +87,7 @@ export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: st
     soundUrl: resolveThemeAssetUrl(tokens.typewriter?.sound, assetUrl) || undefined,
   };
 
-  return { style, fontFaces, typewriter, controlArtwork };
+  return { style, fontFaces, typewriter, controlArtwork, tierStyles };
 }
 
 /** 选择 manifest 名称的本地化文本，缺失时回退 id。 */

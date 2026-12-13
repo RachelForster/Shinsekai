@@ -121,6 +121,7 @@ ALLOWED_TOKEN_BLOCKS = frozenset(
         "typewriter",
         "topTools",
         "status",
+        "tiers",
     }
 )
 

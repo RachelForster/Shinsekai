@@ -18,6 +18,7 @@ from .schema import (
     NUMERIC_BOUNDS,
     ThemeValidationResult,
 )
+from .placement import ELEMENT_BLOCKS, PLACEMENT_FIELDS, validate_placement_field, validate_tiers
 from .status_blocks import validate_status_extras, validate_top_tools_extras
 
 _FORBIDDEN_VALUE = re.compile(
@@ -184,6 +185,8 @@ def _validate_visual_block(
                 out[key] = value
             else:
                 errors.append(f"tokens.{name}.{key} 值非法或包含禁用声明: {value!r}")
+        elif key in PLACEMENT_FIELDS and name in ELEMENT_BLOCKS:
+            validate_placement_field(out, name, key, value, errors)
         elif key not in allowed_extra:
             errors.append(f"tokens.{name}.{key} 不是规范允许的字段")
     return out
@@ -349,6 +352,35 @@ def _validate_toolbar_extras(out: Dict[str, Any], block: Dict[str, Any], errors:
             out["reveal"] = val
 
 
+def _validate_blocks(tokens: Dict[str, Any], normalized_tokens: Dict[str, Any], errors: List[str]) -> None:
+    """Validate ``global`` and the element blocks of ``tokens`` (a theme's own, or one tier's)."""
+    if "global" in tokens:
+        normalized_tokens["global"] = _validate_global_block(tokens["global"], errors)
+    extra_validators = {
+        "dialog": _validate_dialog_extras,
+        "options": _validate_options_extras,
+        "input": _validate_input_extras,
+        "name": _validate_name_extras,
+        "toolbar": _validate_toolbar_extras,
+        "topTools": lambda out, block, errs: validate_top_tools_extras(out, block, errs, _copy_safe_css_field),
+        "status": lambda out, block, errs: validate_status_extras(out, block, errs, _copy_safe_css_field),
+    }
+    for block_name in ("dialog", "options", "input", "toolbar", "send", "name", "topTools", "status"):
+        if block_name not in tokens:
+            continue
+        out = _validate_visual_block(
+            block_name,
+            tokens[block_name],
+            errors,
+            EXTRA_BLOCK_PROPS.get(block_name, frozenset()),
+            allow_frame=block_name in FRAME_TOKEN_BLOCKS,
+        )
+        block = tokens[block_name] if isinstance(tokens[block_name], dict) else {}
+        if block_name in extra_validators:
+            extra_validators[block_name](out, block, errors)
+        normalized_tokens[block_name] = out
+
+
 def validate_manifest(data: Any) -> ThemeValidationResult:
     """校验一个 manifest dict，返回结果与规整后的 manifest。"""
     errors: List[str] = []
@@ -382,35 +414,11 @@ def validate_manifest(data: Any) -> ThemeValidationResult:
         elif block_name not in ALLOWED_TOKEN_BLOCKS:
             errors.append(f"tokens.{block_name} 不是规范允许的块（允许：{sorted(ALLOWED_TOKEN_BLOCKS)}）")
 
-    if "global" in tokens:
-        normalized_tokens["global"] = _validate_global_block(tokens["global"], errors)
-
     if "fonts" in tokens:
         normalized_tokens["fonts"] = _validate_fonts_block(tokens["fonts"], errors)
-
-    extra_validators = {
-        "dialog": _validate_dialog_extras,
-        "options": _validate_options_extras,
-        "input": _validate_input_extras,
-        "name": _validate_name_extras,
-        "toolbar": _validate_toolbar_extras,
-        "topTools": lambda out, block, errs: validate_top_tools_extras(out, block, errs, _copy_safe_css_field),
-        "status": lambda out, block, errs: validate_status_extras(out, block, errs, _copy_safe_css_field),
-    }
-    for block_name in ("dialog", "options", "input", "toolbar", "send", "name", "topTools", "status"):
-        if block_name not in tokens:
-            continue
-        out = _validate_visual_block(
-            block_name,
-            tokens[block_name],
-            errors,
-            EXTRA_BLOCK_PROPS.get(block_name, frozenset()),
-            allow_frame=block_name in FRAME_TOKEN_BLOCKS,
-        )
-        block = tokens[block_name] if isinstance(tokens[block_name], dict) else {}
-        if block_name in extra_validators:
-            extra_validators[block_name](out, block, errors)
-        normalized_tokens[block_name] = out
+    _validate_blocks(tokens, normalized_tokens, errors)
+    if "tiers" in tokens:
+        normalized_tokens["tiers"] = validate_tiers(tokens["tiers"], errors, _validate_blocks)
 
     if "typewriter" in tokens:
         tdata = tokens["typewriter"]

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { normalizeVisualFraming, type VisualFraming } from "../../../modules/character-visual";
 import type { ChatCommand } from "../../../shared/platform/types";
 import { normalizeThemeColor } from "../../../shared/theme/appTheme";
-import { DEFAULT_TYPEWRITER_CPS } from "../../../shared/theme/chatTheme";
+import { DEFAULT_TYPEWRITER_CPS, type ChatThemeTierKey } from "../../../shared/theme/chatTheme";
 import type { ChatConfigDialog } from "../components/ChatConfigDialog";
 import { useMainThemeColor } from "../hooks/useMainThemeColor";
 import {
@@ -18,13 +18,23 @@ import { useOptionalChatTheme } from "../theme/ChatThemeProvider";
 
 export interface UseChatStageRuntimeConfigControllerOptions {
   sendCommand: (command: ChatCommand) => Promise<void>;
+  /** The stage's size tier, for themes that write different settings per tier. */
+  themeTier?: ChatThemeTierKey;
 }
 
-export function useChatStageRuntimeConfigController({ sendCommand }: UseChatStageRuntimeConfigControllerOptions) {
+export function useChatStageRuntimeConfigController({
+  sendCommand,
+  themeTier,
+}: UseChatStageRuntimeConfigControllerOptions) {
   const [runtimeConfig, setRuntimeConfig] = useState(readChatStageRuntimeConfig);
   const mainThemeColor = useMainThemeColor();
   const theme = useOptionalChatTheme();
-  const themeStyle = theme?.style ?? {};
+  const baseThemeStyle = theme?.style;
+  const tierThemeStyle = themeTier ? theme?.tierStyles?.[themeTier] : undefined;
+  const themeStyle = useMemo(
+    () => (tierThemeStyle ? { ...baseThemeStyle, ...tierThemeStyle } : (baseThemeStyle ?? {})),
+    [baseThemeStyle, tierThemeStyle],
+  );
 
   useEffect(() => {
     writeChatStageRuntimeConfig(runtimeConfig);
