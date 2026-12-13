@@ -6,8 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from core.perception.gatekeeper import ScreenPlaybackAudio
-from core.perception.models import VisionEpisode
+from core.perception.models import ScreenPlaybackAudio, VisionEpisode
 from core.perception.pacing import (
     POST_COMBAT_BREATHER_WINDOW_SEC,
     RECENT_CURSOR_WINDOW_SEC,

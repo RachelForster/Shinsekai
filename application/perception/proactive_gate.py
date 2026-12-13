@@ -13,9 +13,10 @@ from ai.llm.template.perception import (
     render_proactive_turn_instruction,
     render_video_call_proactive_turn_instruction,
 )
+from application.perception.reflex_policy import short_reading_focus
 from core.perception.cache import PROACTIVE_EVENT_MAX_AGE_SEC, PROACTIVE_TURN_INSTRUCTION
 from core.perception.gatekeeper import URGENT_SCREEN_SALIENCE, ScreenPlaybackAudio
-from core.perception.models import PerceptionConfig
+from core.perception.models import PerceptionConfig, ReflexDecision
 
 logger = logging.getLogger(__name__)
 _VIDEO_CALL_PROACTIVE_FALLBACK = (
@@ -114,18 +115,53 @@ def maybe_trigger_proactive_turn(
                     "scene": verdict.scene,
                 },
             )
+            return
+        if (
+            not verdict.allow
+            and coord._video_call_active
+            and verdict.reason not in {"empty_cache", "stale_or_empty", "perception_disabled", "proactive_disabled"}
+        ):
+            logger.info(
+                "Video-call proactive skipped (reason=%s, action=%s, scene=%s, salience=%.2f, threshold=%.2f)",
+                verdict.reason,
+                verdict.action,
+                verdict.scene,
+                verdict.salience,
+                verdict.effective_threshold,
+                extra={
+                    "event": "perception.proactive.skipped",
+                    "reason": verdict.reason,
+                    "scene": verdict.scene,
+                },
+            )
+        if verdict.action == "bubble_only" and verdict.candidate_summary and cfg.reflex_enabled:
+            bubble_snippet = short_reading_focus(verdict.candidate_summary)
+            char_name, _brief, expressions, sprite_choices, sprite_count = coord._character_prompt_metadata()
+            if bubble_snippet and char_name:
+                coord._maybe_fire_reflex(
+                    ReflexDecision(act=True, bark=f"（{bubble_snippet}…）"),
+                    character_name=char_name,
+                    expressions=expressions,
+                    sprite_count=sprite_count,
+                    config=cfg,
+                    sprite_choices=sprite_choices,
+                )
 
 
 def compute_proactive_turn_threshold(coord: Any) -> float | None:
     """Recheck settings when a queued proactive event reaches the chat worker."""
     with coord._lock:
         cfg = replace(coord.current_config(), enabled=coord.is_effectively_enabled())
+        screen_audio = coord._screen_audio_for_proactive()
         verdict = coord.gatekeeper.evaluate(
-            coord.rp_input_cache, cfg, screen_audio=coord._screen_audio_for_proactive(),
+            coord.rp_input_cache, cfg, screen_audio=screen_audio,
         )
         if not verdict.allow:
             return None
-        if verdict.reason == "playback_stopped" and verdict.scene != "video_call":
+        if (
+            verdict.reason == "playback_stopped"
+            or (screen_audio == "stopped" and verdict.allow)
+        ) and verdict.scene != "video_call":
             return 0.0
         if coord.rp_input_cache.player_busy:
             return max(cfg.salience_threshold, URGENT_SCREEN_SALIENCE)
@@ -135,4 +171,8 @@ def compute_proactive_turn_threshold(coord: Any) -> float | None:
             unanswered_proactive_count=unanswered,
             seconds_since_user_reply=since_user,
         )
+        if verdict.scene == "video_call":
+            return max(pacing.proactive_salience_threshold, verdict.effective_threshold, 0.001)
+        if verdict.effective_threshold > 0.0:
+            return max(verdict.effective_threshold, 0.001)
         return max(pacing.proactive_salience_threshold, 0.001)

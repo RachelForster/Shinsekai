@@ -10,6 +10,11 @@ import {
   type P2pRelayOverrideParams,
 } from "../desktop/p2pApi";
 import type { MessageKey } from "../i18n";
+import {
+  shouldKeepP2pTimersInBackground,
+  startAndroidP2pKeepalive,
+  stopAndroidP2pKeepalive,
+} from "./p2pAndroidKeepalive";
 import { resetPlatformForModeSwitch } from "./platform";
 import {
   clearActiveRemoteEndpoint,
@@ -68,6 +73,16 @@ export function canAutoReconnectP2p(cfg: ReturnType<typeof getRemoteBridgeConfig
     cfg.autoConnect !== false &&
     !cfg.userDisconnected &&
     !cfg.revoked
+  );
+}
+
+/** Whether a dropped session must stay down instead of scheduling a reconnect. */
+export function isP2pReconnectSuppressed(cfg: ReturnType<typeof getRemoteBridgeConfig>): boolean {
+  return (
+    Boolean(cfg.userDisconnected || cfg.revoked) ||
+    cfg.autoConnect === false ||
+    cfg.mode !== "remote-pc" ||
+    cfg.transportType !== "iroh"
   );
 }
 
@@ -136,6 +151,9 @@ export interface P2pManagerDeps {
   getMobileStatus: typeof getP2pMobileStatus;
   subscribeMobileState: typeof subscribeP2pMobileState;
   probeLanHealth: (lanHint: string) => Promise<boolean>;
+  startKeepalive: typeof startAndroidP2pKeepalive;
+  stopKeepalive: typeof stopAndroidP2pKeepalive;
+  keepTimersInBackground: () => boolean;
   now: () => number;
   random: () => number;
 }
@@ -175,6 +193,9 @@ export const DEFAULT_P2P_MANAGER_DEPS: P2pManagerDeps = {
   getMobileStatus: getP2pMobileStatus,
   subscribeMobileState: subscribeP2pMobileState,
   probeLanHealth: defaultProbeLanHealth,
+  startKeepalive: startAndroidP2pKeepalive,
+  stopKeepalive: stopAndroidP2pKeepalive,
+  keepTimersInBackground: shouldKeepP2pTimersInBackground,
   now: () => Date.now(),
   random: () => Math.random(),
 };

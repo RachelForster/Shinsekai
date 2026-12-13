@@ -113,6 +113,17 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         allow_loopback_without_api_key=True,
     ),
     TtsProviderSpec(
+        id="doubao-tts",
+        transport_kind="managed_cloud",
+        work_path_mode="unsupported",
+        label_key="domain.ttsProvider.doubao-tts",
+        catalog_label="Doubao TTS",
+        catalog_order=15,
+        aliases=("doubao", "volcengine-tts"),
+        default_cloud_base_url="https://openspeech.bytedance.com/api/v3/tts/unidirectional",
+        default_model="seed-tts-2.0",
+    ),
+    TtsProviderSpec(
         id="qwen-tts",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",

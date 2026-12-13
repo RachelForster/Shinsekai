@@ -274,6 +274,7 @@ export const settingsZhCNMessages = {
   "api.tts.local.kaggleHint": "Kaggle 模式通过远端 Notebook 暴露的地址提供语音，无需填写本机目录。",
   "api.tts.cloud.extra.reuseLlmKey": "复用对应 LLM 的 API Key",
   "api.tts.cloud.extra.apiKey": "TTS API Key",
+  "api.tts.cloud.extra.sampleRate": "采样率",
   "api.tts.cloud.extra.baseUrl": "API Base URL",
   "api.tts.cloud.extra.model": "语音模型",
   "api.tts.cloud.extra.voice": "默认音色",

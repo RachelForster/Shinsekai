@@ -144,21 +144,30 @@ class CameraCallIngestionStrategy:
         *,
         vlm_diff_threshold: float = 0.04,
         min_vlm_interval_sec: float = 1.5,
+        max_vlm_idle_sec: float = 12.0,
     ) -> None:
         self.vlm_diff_threshold = max(0.0, float(vlm_diff_threshold))
         self.min_vlm_interval_sec = max(0.4, float(min_vlm_interval_sec))
+        self.max_vlm_idle_sec = max(self.min_vlm_interval_sec, float(max_vlm_idle_sec))
 
     def plan_ingestion(self, context: IngestionContext) -> IngestionPlan:
-        should_wake_vlm = context.is_user_query or (
+        active_change = context.is_user_query or (
             context.seconds_since_last_vlm >= self.min_vlm_interval_sec
             and context.frame_diff >= self.vlm_diff_threshold
+        )
+        idle_refresh = not active_change and context.seconds_since_last_vlm >= self.max_vlm_idle_sec
+        should_wake_vlm = active_change or idle_refresh
+        reason = (
+            "camera_frame"
+            if active_change
+            else ("camera_idle_refresh" if idle_refresh else "camera_throttle")
         )
         return IngestionPlan(
             run_ocr=False,
             ocr_scope_mode="bottom",
             run_vlm=should_wake_vlm,
             accept_game_events=False,
-            reason="camera_frame" if should_wake_vlm else "camera_throttle",
+            reason=reason,
         )
 
 

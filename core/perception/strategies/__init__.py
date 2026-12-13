@@ -71,6 +71,7 @@ from core.perception.strategies.mode_resolution import (
     register_builtin_mode_resolution_strategies,
 )
 from core.perception.strategies.proactive import (
+    CameraPresenceCheckinStrategy,
     CombatBreatherStrategy,
     CompositeProactiveStrategy,
     HighlightImmediateStrategy,
@@ -104,7 +105,7 @@ from core.perception.strategies.vlm_perception import (
 
 
 def create_default_strategy_registry() -> StrategyRegistry:
-    """Create a `StrategyRegistry` pre-populated with all 26 built-in perception strategies."""
+    """Create a `StrategyRegistry` pre-populated with all 27 built-in perception strategies."""
     registry = StrategyRegistry()
     register_builtin_mode_resolution_strategies(registry)
     register_builtin_ingestion_strategies(registry)
@@ -135,6 +136,7 @@ __all__ = [
     "BufferWaitOnlyStrategy",
     "CameraCallIngestionStrategy",
     "CameraLiveRenderStrategy",
+    "CameraPresenceCheckinStrategy",
     "CombatBreatherStrategy",
     "CompositeProactiveStrategy",
     "ContextEntryKind",
