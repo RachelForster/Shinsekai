@@ -9,6 +9,8 @@ use std::{
 #[cfg(desktop)]
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+#[cfg(desktop)]
+mod aspect_resize;
 mod atomic_file;
 mod p2p;
 
@@ -160,6 +162,7 @@ pub fn run() {
             window_controls::desktop_window_set_always_on_top,
             window_controls::desktop_window_toggle_maximize,
             window_controls::desktop_window_start_drag,
+            aspect_resize::desktop_window_start_aspect_resize,
             window_controls::desktop_window_start_resize,
             window_controls::desktop_window_set_ignore_cursor_events,
             window_controls::desktop_window_cursor_position,

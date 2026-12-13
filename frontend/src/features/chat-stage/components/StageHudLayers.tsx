@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Check, Clock, Coins, Gauge, Heart, Shield, Sparkles, Star, Target, Zap, type LucideIcon } from "lucide-react";
 
-import { startDesktopWindowResize, type DesktopResizeDirection } from "../../../shared/desktop/desktopApi";
+import { startDesktopWindowAspectResize, type DesktopResizeCorner } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared/platform/types";
 import { Button, ThemeFrame } from "../../../shared/ui";
@@ -196,11 +196,8 @@ export function TokenUsageLayer({ hidden, text }: { hidden: boolean; text?: stri
   );
 }
 
-const desktopResizeHandles: Array<{ className: string; direction: DesktopResizeDirection }> = [
-  { className: "desktop-resize-handle--n", direction: "North" },
-  { className: "desktop-resize-handle--e", direction: "East" },
-  { className: "desktop-resize-handle--s", direction: "South" },
-  { className: "desktop-resize-handle--w", direction: "West" },
+// Corners only: the window keeps its proportions, so the stage always scales as one piece.
+const desktopResizeHandles: Array<{ className: string; direction: DesktopResizeCorner }> = [
   { className: "desktop-resize-handle--ne", direction: "NorthEast" },
   { className: "desktop-resize-handle--nw", direction: "NorthWest" },
   { className: "desktop-resize-handle--se", direction: "SouthEast" },
@@ -212,13 +209,13 @@ export function StandaloneDesktopResizeHandles({ hidden }: { hidden: boolean }) 
     return null;
   }
 
-  const handleResizeStart = (direction: DesktopResizeDirection) => (event: MouseEvent<HTMLDivElement>) => {
+  const handleResizeStart = (direction: DesktopResizeCorner) => (event: MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
-    void startDesktopWindowResize(direction).catch((error) => {
+    void startDesktopWindowAspectResize(direction).catch((error) => {
       console.error("Desktop chat window resize failed", error);
     });
   };

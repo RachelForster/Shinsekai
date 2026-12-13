@@ -14,6 +14,7 @@ vi.mock("../../../shared/desktop/desktopApi", async (importOriginal) => {
   return {
     ...actual,
     startDesktopWindowResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
+    startDesktopWindowAspectResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
   };
 });
 

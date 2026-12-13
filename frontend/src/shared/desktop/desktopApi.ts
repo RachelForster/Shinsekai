@@ -422,6 +422,19 @@ export function startDesktopWindowResize(direction: DesktopResizeDirection) {
   return invokeDesktop<void>("desktop_window_start_resize", { direction });
 }
 
+export type DesktopResizeCorner = Extract<
+  DesktopResizeDirection,
+  "NorthEast" | "NorthWest" | "SouthEast" | "SouthWest"
+>;
+
+/** Smallest chat window, in logical pixels (matches the window's own minimum). */
+const CHAT_WINDOW_MIN_SIZE = { minHeight: 620, minWidth: 960 };
+
+/** Drags one corner of the window while keeping its proportions, so the whole stage scales as one. */
+export function startDesktopWindowAspectResize(direction: DesktopResizeCorner) {
+  return invokeDesktop<void>("desktop_window_start_aspect_resize", { direction, ...CHAT_WINDOW_MIN_SIZE });
+}
+
 export function setDesktopWindowClickThrough(ignore: boolean) {
   return invokeDesktop<void>("desktop_window_set_ignore_cursor_events", { ignore });
 }
