@@ -95,7 +95,9 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
     inputDraft: state.inputDraft,
     layers,
     notificationKind:
-      state.error || (notificationText && notificationText === state.sessionClosedReason) ? "error" : "system",
+      state.error || state.status === "error" || (notificationText && notificationText === state.sessionClosedReason)
+        ? "error"
+        : "system",
     notificationText,
     options: effectiveOptions,
     perception: state.perception ?? null,

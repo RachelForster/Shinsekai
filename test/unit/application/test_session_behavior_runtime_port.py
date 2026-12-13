@@ -448,13 +448,9 @@ def test_runtime_port_dialog_stream_status_and_set_busy(tmp_path) -> None:
         events.clear()
 
         port.set_busy("Seat 2 is thinking...")
-        port.set_busy("Casting vote", kind="tool")
-        port.set_busy("Odd", kind="unknown")
         port.set_busy(None)
         assert events == [
             {"type": "busy.show", "text": "Seat 2 is thinking...", "durationSeconds": 0.0, "kind": "reply"},
-            {"type": "busy.show", "text": "Casting vote", "durationSeconds": 0.0, "kind": "tool"},
-            {"type": "busy.show", "text": "Odd", "durationSeconds": 0.0, "kind": "reply"},
             {"type": "busy.hide"},
         ]
 

@@ -63,8 +63,12 @@ describe("busy kind state", () => {
     expect(hidden.busyKind).toBeUndefined();
   });
 
-  it("marks notifications as errors only for errors and session close reasons", () => {
+  it("marks notifications as errors for errors, failed turns and session close reasons", () => {
     expect(buildChatStageViewModel({ ...emptyChatState, notificationText: "Saved" }).notificationKind).toBe("system");
+    // The standalone runtime reports a failed turn only through status "error" plus notificationText.
+    expect(
+      buildChatStageViewModel({ ...emptyChatState, notificationText: "Turn failed", status: "error" }).notificationKind,
+    ).toBe("error");
     expect(
       buildChatStageViewModel({ ...emptyChatState, notificationText: "Gone", sessionClosedReason: "Gone" })
         .notificationKind,
