@@ -44,7 +44,7 @@
 .input-layer[data-auto-hide="true"][data-visible="false"] {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%) translateY(10px) scale(var(--chat-ui-window-scale));
+  transform: translateX(-50%) scale(var(--chat-ui-window-scale));
 }
 
 .input-layer[data-auto-hide="true"][data-visible="false"]::before {

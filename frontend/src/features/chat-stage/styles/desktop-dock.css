@@ -144,5 +144,5 @@
 
 .chat-stage[data-desktop-dock="true"]
   .top-stage-tools[data-standalone-desktop="true"][data-auto-hide="true"][data-visible="false"] {
-  transform: translateY(-8px);
+  transform: none;
 }

@@ -182,6 +182,36 @@ test.describe("chat stage UI", () => {
     expect(settings).toBe(share + 1);
   });
 
+  test("each element enters from the edge it is docked to", async ({ page }) => {
+    await setSize(page, DESKTOP);
+    const offsets = await stageOf(page).evaluate((stage) => {
+      const read = (selector: string) => {
+        const node = stage.querySelector(selector);
+        if (!node) {
+          return null;
+        }
+        const probe = document.createElement("i");
+        probe.style.cssText = "position:absolute;left:var(--stage-entry-x);top:var(--stage-entry-y)";
+        node.appendChild(probe);
+        const style = getComputedStyle(probe);
+        const result = [Number.parseFloat(style.left), Number.parseFloat(style.top)];
+        probe.remove();
+        return result;
+      };
+      return { dialog: read(".dialog-layer"), input: read(".input-layer"), top: read(".top-stage-tools") };
+    });
+    // Bottom-docked parts come up from below, the top tools come down from above.
+    expect(offsets.dialog?.[0]).toBe(0);
+    expect(offsets.dialog?.[1]).toBeGreaterThan(0);
+    expect(offsets.input?.[1]).toBeGreaterThan(0);
+    expect(offsets.top?.[0]).toBe(0);
+    expect(offsets.top?.[1]).toBeLessThan(0);
+    const animation = await stageOf(page)
+      .locator(".dialog-layer")
+      .evaluate((node) => getComputedStyle(node).animationName);
+    expect(animation).toBe("stage-edge-in");
+  });
+
   test("the desktop toolbar opens chat settings as a popover", async ({ page }) => {
     await setSize(page, DESKTOP);
     const stage = stageOf(page);

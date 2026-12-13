@@ -1,0 +1,81 @@
+/*
+ * One rule for how stage UI arrives and leaves: from the edge it is docked to. Each element carries
+ * that edge as an offset (--stage-entry-x / --stage-entry-y), and every entrance and every
+ * hide-and-show uses the offset instead of its own direction.
+ *
+ * The defaults below follow where each element sits today. data-stage-edge on an element overrides
+ * them, which is how a theme that docks an element elsewhere redirects its entrance.
+ */
+.chat-stage {
+  --stage-entry-distance: 10px;
+  --stage-entry-duration: 220ms;
+  --stage-entry-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Docked to the bottom: the dock and what stands on it. */
+.chat-stage :is(.dialog-layer, .input-layer, .dialog-toolbar-layer, .options-layer__item),
+.chat-stage [data-stage-edge="bottom"] {
+  --stage-entry-x: 0px;
+  --stage-entry-y: var(--stage-entry-distance);
+}
+
+/* Docked to the top. */
+.chat-stage :is(.top-stage-tools, .stat-layer, .effect-image-layer),
+.chat-stage [data-stage-edge="top"] {
+  --stage-entry-x: 0px;
+  --stage-entry-y: calc(var(--stage-entry-distance) * -1);
+}
+
+/* Docked to the right: the status rail. */
+.chat-stage :is(.chat-stage__busy, .chat-stage__notification),
+.chat-stage [data-stage-edge="right"] {
+  --stage-entry-x: var(--stage-entry-distance);
+  --stage-entry-y: 0px;
+}
+
+.chat-stage [data-stage-edge="left"] {
+  --stage-entry-x: calc(var(--stage-entry-distance) * -1);
+  --stage-entry-y: 0px;
+}
+
+/* `translate` is its own property, so these never fight an element's `transform` (centering, scale). */
+@keyframes stage-edge-in {
+  from {
+    opacity: 0;
+    translate: var(--stage-entry-x, 0px) var(--stage-entry-y, 0px);
+  }
+}
+
+/* The same move without the fade, for elements whose backdrop blur flashes when their opacity animates. */
+@keyframes stage-edge-slide {
+  from {
+    translate: var(--stage-entry-x, 0px) var(--stage-entry-y, 0px);
+  }
+}
+
+.chat-stage :is(.dialog-layer, .stat-layer, [data-stage-edge]) {
+  animation: stage-edge-in var(--stage-entry-duration) var(--stage-entry-ease) backwards;
+}
+
+.chat-stage :is(.chat-stage__busy, .chat-stage__notification) {
+  animation: stage-edge-in var(--stage-entry-duration) var(--stage-entry-ease) backwards;
+}
+
+.chat-stage .options-layer__item {
+  animation-name: stage-edge-slide;
+}
+
+/* Elements that hide and come back leave toward their edge and return from it. */
+.chat-stage .input-layer[data-auto-hide="true"][data-visible="false"],
+.chat-stage .top-stage-tools[data-auto-hide="true"][data-visible="false"] {
+  translate: var(--stage-entry-x, 0px) var(--stage-entry-y, 0px);
+}
+
+.chat-stage :is(.input-layer, .top-stage-tools)[data-auto-hide="true"] {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 160ms ease,
+    translate 160ms ease,
+    transform 160ms ease;
+}

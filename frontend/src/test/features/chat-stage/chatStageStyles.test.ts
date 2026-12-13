@@ -74,7 +74,7 @@ describe("chat stage immersive styles", () => {
       .map((block) => block.match(/transform:\s*([^;]+);/)?.[1])
       .filter(Boolean);
 
-    expect(transforms).toEqual(["translateX(-50%) translateY(-8px)", "translateX(-50%)"]);
+    expect(transforms).toEqual(["translateX(-50%)", "translateX(-50%)"]);
   });
 
   it("positions sprites on absolute axes so neighboring sprites can overlap without reflow", () => {

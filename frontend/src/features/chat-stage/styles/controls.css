@@ -55,7 +55,6 @@
 .top-stage-tools[data-auto-hide="true"][data-visible="false"] {
   opacity: 0;
   pointer-events: none;
-  transform: translateY(-8px);
 }
 
 .top-stage-tools[data-auto-hide="true"][data-visible="false"]::before {
@@ -72,8 +71,9 @@
   transform: translateX(-50%);
 }
 
+/* Hidden, it keeps its centering; the move toward its edge is in stage-entry.css. */
 .top-stage-tools[data-standalone-desktop="true"][data-auto-hide="true"][data-visible="false"] {
-  transform: translateX(-50%) translateY(-8px);
+  transform: translateX(-50%);
 }
 
 .top-stage-tools:focus-visible {
