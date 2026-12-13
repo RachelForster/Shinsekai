@@ -150,7 +150,10 @@
     height: 20px;
   }
 
-  .chat-stage:not([data-mini-avatar="true"]) .top-stage-tools__button--mini-avatar {
+  /* The in-app mini avatar has no room on a phone; the Android overlay and the desktop window keep the button. */
+  .chat-stage:not([data-mini-avatar="true"])
+    .top-stage-tools:not([data-floating-avatar="true"], [data-standalone-desktop="true"])
+    .top-stage-tools__button--mini-avatar {
     display: none;
   }
 

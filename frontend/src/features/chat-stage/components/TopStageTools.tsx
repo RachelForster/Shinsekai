@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Activity, BookOpen, CircleUserRound, Laptop, LayoutGrid, Maximize2, Minus, X } from "lucide-react";
 
+import { isAndroidNativeBridgeAvailable } from "../../../shared/desktop/androidNativeBridge";
 import { minimizeDesktopWindow, toggleMaximizeDesktopWindow } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
@@ -79,6 +80,7 @@ export function TopStageTools({
       className="top-stage-tools"
       data-auto-hide={autoHide ? "true" : "false"}
       data-chat-stage-hitbox="true"
+      data-floating-avatar={isAndroidNativeBridgeAvailable() ? "true" : "false"}
       data-standalone-desktop={standaloneDesktopWindow ? "true" : "false"}
       data-force-visible={tokenUsageOpen ? "true" : "false"}
       data-transport-mode={transportMode}
