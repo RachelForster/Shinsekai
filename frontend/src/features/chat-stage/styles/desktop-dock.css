@@ -121,13 +121,18 @@
   );
 }
 
-/* Same width as the dock, buttons against its right edge, right above the highest of the dialog, its
- * name tag and the choices (measured by useStageDockMetrics; the theme's own offset until then). */
+/* Same width as the dock, buttons against its right edge. It rests on the dialog's top edge, in the
+ * notch to the right of the name tag (both measured by useStageDockMetrics); until the first
+ * measurement it stays clear of the name tag, at the theme's own offset. */
 .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
   --chat-dialog-toolbar-layer-width: calc(var(--chat-dock-width) / var(--chat-toolbar-runtime-scale, 1));
   --chat-dialog-toolbar-layer-max-width: var(--chat-dock-width);
-  bottom: calc(var(--chat-dock-top-offset, calc(var(--chat-dialog-toolbar-layer-bottom) - 4px)) + 4px);
+  bottom: calc(
+    var(--chat-dock-body-top-offset, var(--chat-dock-top-offset, var(--chat-dialog-toolbar-layer-bottom))) -
+      var(--chat-name-overlap, 1px)
+  );
   justify-content: flex-end;
+  padding-left: calc((var(--chat-dock-name-reach, 0px) + 8px) / var(--chat-toolbar-runtime-scale, 1));
 }
 
 /* --- Desktop chat window: top tools at the top right, over the dock's right edge --- */

@@ -2,6 +2,12 @@ import { type RefObject, useLayoutEffect } from "react";
 
 export const STAGE_INPUT_HEIGHT_VAR = "--chat-stage-input-actual-height";
 export const STAGE_DOCK_TOP_VAR = "--chat-dock-top-offset";
+/** Top edge of the dialog body or the choices, without the name tag: a dialog-top toolbar rests on it. */
+export const STAGE_DOCK_BODY_TOP_VAR = "--chat-dock-body-top-offset";
+/** How far the name tag reaches in from the dock's left edge; the toolbar keeps to the right of it. */
+export const STAGE_DOCK_NAME_REACH_VAR = "--chat-dock-name-reach";
+
+const DOCK_BODY_SELECTOR = ".dialog-layer, .options-layer";
 
 /** Elements stacked above the input whose highest edge the toolbar has to clear (plugin pills included). */
 const DOCK_TOP_SELECTORS = [
@@ -48,6 +54,28 @@ function measureDock(stage: HTMLElement) {
     stage,
     STAGE_DOCK_TOP_VAR,
     Number.isFinite(highestTop) ? `${Math.ceil((stageBottom - highestTop) * ratio)}px` : null,
+  );
+  let bodyTop = Number.POSITIVE_INFINITY;
+  let bodyLeft = Number.POSITIVE_INFINITY;
+  for (const element of stage.querySelectorAll(DOCK_BODY_SELECTOR)) {
+    const rect = element.getBoundingClientRect();
+    if (rect.height > 0) {
+      bodyTop = Math.min(bodyTop, rect.top);
+      bodyLeft = Math.min(bodyLeft, rect.left);
+    }
+  }
+  setStageVar(
+    stage,
+    STAGE_DOCK_BODY_TOP_VAR,
+    Number.isFinite(bodyTop) ? `${Math.floor((stageBottom - bodyTop) * ratio)}px` : null,
+  );
+  const nameRect = stage.querySelector(".dialog-layer__name")?.getBoundingClientRect();
+  setStageVar(
+    stage,
+    STAGE_DOCK_NAME_REACH_VAR,
+    nameRect && nameRect.height > 0 && Number.isFinite(bodyLeft)
+      ? `${Math.max(0, Math.ceil((nameRect.right - bodyLeft) * ratio))}px`
+      : null,
   );
 }
 
@@ -107,6 +135,8 @@ export function useStageDockMetrics(stageRef: RefObject<HTMLElement | null>) {
       resizeObserver.disconnect();
       stage.style.removeProperty(STAGE_INPUT_HEIGHT_VAR);
       stage.style.removeProperty(STAGE_DOCK_TOP_VAR);
+      stage.style.removeProperty(STAGE_DOCK_BODY_TOP_VAR);
+      stage.style.removeProperty(STAGE_DOCK_NAME_REACH_VAR);
     };
   }, [stageRef]);
 }
