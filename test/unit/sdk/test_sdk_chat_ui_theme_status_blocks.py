@@ -108,3 +108,15 @@ def test_preview_text_must_be_a_language_map():
     result = validate_manifest(manifest)
     assert not result.ok
     assert any("previewText" in error for error in result.errors)
+
+
+def test_dialog_bleed_is_a_boolean_switch():
+    manifest = {"schema": 1, "id": "bleed-theme", "name": {"zh_CN": "示例"}, "tokens": {"dialog": {"bleed": True}}}
+    result = validate_manifest(manifest)
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["dialog"]["bleed"] is True
+
+    manifest["tokens"]["dialog"]["bleed"] = "yes"
+    result = validate_manifest(manifest)
+    assert not result.ok
+    assert any("bleed" in error for error in result.errors)

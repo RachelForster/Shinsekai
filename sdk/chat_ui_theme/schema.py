@@ -41,6 +41,7 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
     "dialog": frozenset(
         {
             "backdropBlurPx",
+            "bleed",
             "chrome",
             "ctcColor",
             "heightPx",

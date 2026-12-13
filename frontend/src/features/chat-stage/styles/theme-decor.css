@@ -59,6 +59,80 @@
   }
 }
 
+/* tokens.dialog.bleed: in the dock the dialog, the name strip and the input bar paint their backgrounds
+ * from one edge of the stage to the other, like a band across the picture, while their content keeps
+ * the dock's column. The name strip runs in from the left edge and fades out past the name. A theme
+ * that bleeds should not also set overlay pictures: both use the dialog's ::before. */
+@container style(--chat-dock-bleed: on) {
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .input-layer,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__name {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer::before,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .input-layer::after {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: -100vw;
+    bottom: 0;
+    left: -100vw;
+    content: "";
+    pointer-events: none;
+    backdrop-filter: var(--chat-dialog-backdrop-filter, none);
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer::before {
+    background: var(--chat-dialog-runtime-background, var(--chat-dialog-background));
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .input-layer::after {
+    background: var(--chat-input-background);
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__name {
+    isolation: isolate;
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__name::after {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: -96px;
+    bottom: 0;
+    left: -100vw;
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    background: var(--chat-name-background);
+    content: "";
+    pointer-events: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 160px), transparent);
+  }
+
+  /* The toolbar tab has no plate of its own on a band: its buttons are bare labels with a cool glow. */
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__surface {
+    border-color: transparent;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__button.button {
+    filter: drop-shadow(0 0 5px color-mix(in oklch, var(--stage-accent) 78%, transparent))
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+  }
+}
+
 /* A picture as the click-to-continue cursor. */
 @container style(--chat-ctc: image) {
   .chat-stage .dialog-layer__ctc {

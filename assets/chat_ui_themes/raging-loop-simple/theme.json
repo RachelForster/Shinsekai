@@ -3,117 +3,136 @@
   "schema": 1,
   "id": "raging-loop-simple",
   "name": {
-    "zh_CN": "人狼村简易",
-    "en": "Raging Loop Simple",
-    "ja": "レイジングループ・シンプル"
+    "zh_CN": "人狼之谜",
+    "en": "Werewolf Mystery",
+    "ja": "人狼の謎"
   },
   "author": "Shinsekai",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "preview": "preview.svg",
   "description": {
-    "zh_CN": "以深色半透明台词框、左侧角色名与浅蓝操作高亮构成的简易人狼村风格主题。",
-    "en": "A minimal Raging Loop-inspired theme with a dark dialogue panel and cool-blue highlights.",
-    "ja": "半透明の台詞枠、左寄せの名前、淡い青のアクセントで構成したシンプルなテーマ。"
+    "zh_CN": "悬疑视觉小说风格：通栏的深色半透明台词带，左上方向右淡出的名字条，底部一排发着冷光的图标按钮。对白框与输入栏连成一体，没有额外的装饰动画。",
+    "en": "A mystery visual-novel look: a full-width dark translucent dialogue band, a name strip fading out to the right, and a bottom row of cool glowing icon buttons. The dialog and the input bar are joined as one, with no decorative animation.",
+    "ja": "ミステリー系ビジュアルノベル風。画面幅いっぱいの半透明の台詞帯、右へ消えていく名前欄、下段に並ぶ淡く光るアイコンボタン。対話欄と入力欄は一体で、装飾アニメーションはありません。"
   },
   "tokens": {
     "global": {
-      "themeColor": "#62c3ff",
-      "fontFamily": "Microsoft YaHei, Yu Gothic UI, Segoe UI, sans-serif"
+      "themeColor": "#8FD0FF",
+      "fontFamily": "Microsoft YaHei UI, Microsoft YaHei, Yu Gothic UI, Segoe UI, sans-serif",
+      "scrimOpacity": 0.0,
+      "surfaceColor": "#0C1412"
     },
     "dialog": {
-      "background": "linear-gradient(90deg, transparent 0%, rgba(8, 13, 15, 0.24) 28%, rgba(8, 13, 15, 0.24) 72%, transparent 100%)",
-      "borderColor": "rgba(220, 239, 247, 0)",
+      "background": "rgba(9, 15, 13, 0.50)",
+      "borderColor": "rgba(255, 255, 255, 0)",
       "borderRadius": "0px",
       "boxShadow": "none",
       "chrome": "none",
-      "color": "#ffffff",
-      "heightPx": 226,
-      "nameInputGapVh": 20,
+      "sheen": "none",
+      "color": "#FFFFFF",
+      "ctcColor": "#CFEAFF",
+      "backdropBlurPx": 0,
+      "heightPx": 128,
+      "widthPct": 100,
       "offsetY": 0,
-      "padding": 28,
-      "paddingInlinePx": 92,
+      "padding": 18,
+      "paddingInlinePx": 96,
       "textAlign": "left",
-      "textShadow": "0 2px 3px rgba(0,0,0,0.92)",
-      "textSizePx": 32,
+      "textShadow": "0 2px 3px rgba(0, 0, 0, 0.90)",
+      "textSizePx": 22,
       "textWeight": 500,
-      "widthPct": 100
+      "lineHeight": 1.7,
+      "letterSpacingEm": 0.02,
+      "bleed": true,
+      "nameInputGapVh": 20
     },
     "name": {
       "align": "left",
-      "background": "linear-gradient(90deg, transparent 0%, rgba(8, 13, 15, 0.24) 8%, rgba(8, 13, 15, 0.24) 92%, transparent 100%)",
-      "borderColor": "rgba(220, 239, 247, 0)",
+      "background": "rgba(9, 15, 13, 0.50)",
+      "borderColor": "rgba(255, 255, 255, 0)",
       "borderRadius": "0px",
       "boxShadow": "none",
-      "color": "#ffffff",
-      "decoration": "accent",
+      "color": "#FFFFFF",
+      "decoration": "none",
+      "sheen": "none",
+      "hideWhenStartOption": true,
       "overlapPx": 0,
-      "padding": 4,
-      "textShadow": "0 2px 3px rgba(0,0,0,0.92)",
-      "textSizePx": 25,
-      "textWeight": 600
+      "padding": 10,
+      "textShadow": "0 2px 3px rgba(0, 0, 0, 0.90)",
+      "textSizePx": 17,
+      "textWeight": 500
     },
     "options": {
-      "background": "transparent",
-      "backgroundImage": "select_bar_on.png",
-      "backgroundSlice": [16, 30, 16, 30],
-      "borderColor": "transparent",
-      "borderRadius": "0px",
-      "color": "#f7fcff",
-      "frameWidthPx": 16,
-      "gap": 10,
+      "background": "rgba(9, 15, 13, 0.66)",
+      "borderColor": "rgba(255, 255, 255, 0.16)",
+      "borderRadius": "2px",
+      "boxShadow": "none",
+      "color": "#F2FAFF",
+      "gap": 8,
+      "minHeightPx": 45,
+      "textSizePx": 18,
+      "textWeight": 500,
+      "minWidthVw": 16.0,
+      "maxWidthVw": 34.0,
+      "nameClearanceVh": 2.6,
+      "textShadow": "0 1px 2px rgba(0, 0, 0, 0.80)",
       "hover": {
-        "background": "transparent",
-        "boxShadow": "none",
-        "borderColor": "transparent",
-        "color": "#ffffff"
+        "background": "rgba(28, 52, 68, 0.78)",
+        "borderColor": "rgba(143, 208, 255, 0.62)",
+        "boxShadow": "inset 3px 0 0 #8FD0FF",
+        "color": "#FFFFFF"
       },
       "active": {
-        "background": "transparent",
-        "boxShadow": "none",
-        "borderColor": "transparent",
-        "color": "#ffffff"
+        "background": "rgba(46, 98, 132, 0.86)",
+        "borderColor": "rgba(207, 234, 255, 0.86)",
+        "boxShadow": "inset 3px 0 0 #FFFFFF",
+        "color": "#FFFFFF"
       },
       "icon": "none",
       "placement": "right",
-      "widthMode": "content",
-      "minWidthVw": 25.5,
-      "maxWidthVw": 38,
-      "minHeightVh": 5.2,
-      "nameClearanceVh": 5.6,
-      "textSizeVh": 1.85,
-      "textSizePx": 20,
-      "textWeight": 600
+      "widthMode": "content"
     },
     "input": {
-      "background": "linear-gradient(90deg, transparent 0%, rgba(8, 13, 15, 0.24) 8%, rgba(8, 13, 15, 0.24) 92%, transparent 100%)",
-      "bottomInsetPx": 0,
-      "borderColor": "transparent",
+      "background": "rgba(9, 15, 13, 0.50)",
+      "borderColor": "rgba(255, 255, 255, 0)",
       "borderRadius": "0px",
       "boxShadow": "none",
-      "color": "#ffffff",
-      "fieldBackground": "transparent",
-      "layout": "pill",
-      "maxWidthPx": 760,
-      "microphoneImage": "log_vo_off.png"
+      "color": "#FFFFFF",
+      "bottomInsetPx": 0,
+      "maxWidthPx": 900,
+      "fieldBackground": "rgba(255, 255, 255, 0.07)",
+      "fieldBorderRadius": "2px",
+      "sendPlacement": "inside",
+      "layout": "default"
     },
     "toolbar": {
-      "background": "rgba(7, 17, 27, 0.82)",
-      "borderColor": "rgba(136, 204, 240, 0.58)",
-      "borderRadius": "8px",
-      "color": "#ffffff",
-      "placement": "input-top",
+      "background": "rgba(9, 15, 13, 0)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#DDF1FF",
+      "placement": "dialog-top",
       "reveal": "always"
     },
     "send": {
-      "background": "transparent",
-      "backgroundImage": "b02b_off.png",
-      "borderColor": "transparent",
-      "borderRadius": "0px",
+      "background": "rgba(143, 208, 255, 0.16)",
+      "borderColor": "rgba(143, 208, 255, 0.46)",
+      "borderRadius": "2px",
       "boxShadow": "none",
-      "color": "#ffffff"
+      "color": "#DDF1FF"
     },
     "typewriter": {
-      "cps": 32
+      "cps": 36
+    },
+    "panel": {
+      "background": "rgba(11, 18, 16, 0.96)",
+      "borderColor": "rgba(255, 255, 255, 0.16)",
+      "boxShadow": "0 16px 40px rgba(0, 0, 0, 0.60)",
+      "color": "#F2FAFF"
+    },
+    "status": {
+      "accentColor": "#8FD0FF",
+      "errorColor": "#FF8A8A"
     }
   }
 }

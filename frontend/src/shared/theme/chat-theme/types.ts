@@ -142,6 +142,8 @@ export interface ChatThemeTokens {
       ctcColor?: string;
       /** 对话框宽度占比（vw），clamp 30–100。 */
       widthPct?: number;
+      /** In the dock, paint the dialog, name and input backgrounds edge to edge; the text column keeps its width. */
+      bleed?: boolean;
       /** 固定对话区高度（px），clamp 96–260。 */
       heightPx?: number;
       /** 正文左右内边距（px），不影响上下内边距。 */

@@ -247,6 +247,11 @@ def _validate_dialog_extras(out: Dict[str, Any], block: Dict[str, Any], errors: 
         val = _validate_enum(block["sheen"], frozenset({"default", "none"}), errors, "tokens.dialog.sheen")
         if val is not None:
             out["sheen"] = val
+    if "bleed" in block:
+        if isinstance(block["bleed"], bool):
+            out["bleed"] = block["bleed"]
+        else:
+            errors.append("tokens.dialog.bleed 必须是布尔值")
     if "textAlign" in block:
         val = _validate_enum(
             block["textAlign"],

@@ -137,6 +137,9 @@ export function resolveDialogTokens(style: ChatStageStyle, tokens: ChatThemeToke
     style["--chat-dialog-stack-bottom"] =
       "calc(var(--stage-control-stack-height) + var(--chat-dialog-name-input-gap) - var(--chat-dialog-height) - var(--chat-name-line-offset) - var(--chat-dialog-offset-y))";
   }
+  if (dialog?.bleed === true) {
+    style["--chat-dock-bleed"] = "on";
+  }
   if (typeof dialog?.widthPct === "number") {
     style["--chat-dialog-width"] = `min(${clampNumber(dialog.widthPct, 86, 30, 100)}vw, 980px)`;
   }
