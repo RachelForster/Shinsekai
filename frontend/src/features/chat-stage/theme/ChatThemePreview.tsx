@@ -1,4 +1,4 @@
-import { Crosshair, Maximize2, Minimize2, Monitor, RotateCcw, Smartphone, Tablet, User } from "lucide-react";
+import { Crosshair, Maximize2, Minimize2, RotateCcw, User } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -30,11 +30,10 @@ import {
   PreviewTopTools,
   type PreviewBackdropId,
 } from "./customizer/PreviewStageParts";
-import {
-  PREVIEW_VIEWPORTS,
-  adaptStyleForVirtualViewport,
-  type PreviewViewportId,
-} from "./customizer/previewViewportStyle";
+import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
+import { previewPositionForWidth, previewSizeAt } from "./customizer/previewViewportSize";
+import { adaptStyleForVirtualViewport } from "./customizer/previewViewportStyle";
+import { resolveStageTier } from "../stageTier";
 import { useControlArtwork } from "./useControlArtwork";
 
 export type ChatThemePreviewMode = "dialog" | "narration" | "options" | "full";
@@ -73,7 +72,10 @@ export function ChatThemePreview({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const toolbarLayerRef = useRef<HTMLDivElement | null>(null);
   const [frameWidth, setFrameWidth] = useState(560);
-  const [viewport, setViewport] = useState<PreviewViewportId>("desktop");
+  const [sizePosition, setSizePosition] = useState(() => previewPositionForWidth(1280));
+  const viewportSpec = previewSizeAt(sizePosition);
+  const viewport = viewportSpec.id;
+  const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>("night");
   const [showSprite, setShowSprite] = useState(true);
   const [inspectEnabled, setInspectEnabled] = useState(true);
@@ -126,7 +128,6 @@ export function ChatThemePreview({
   }, [assetThemeId, manifest, resolveAssetUrl]);
 
   const resolved = useControlArtwork(baseResolved);
-  const viewportSpec = PREVIEW_VIEWPORTS[viewport];
   const maxFrameHeight = expanded ? Math.max(320, windowHeight - 220) : viewport === "mobile" ? 448 : 480;
   const scale = Math.min(
     1,
@@ -280,26 +281,7 @@ export function ChatThemePreview({
       </div>
 
       <div className="chat-theme-preview__controls-bar">
-        <div className="chat-theme-preview__control-group" role="group">
-          {(
-            [
-              { Icon: Monitor, id: "desktop", label: t("chat.theme.customizer.viewportDesktop") },
-              { Icon: Tablet, id: "compact", label: t("chat.theme.customizer.viewportCompact") },
-              { Icon: Smartphone, id: "mobile", label: t("chat.theme.customizer.viewportMobile") },
-            ] as const
-          ).map(({ Icon, id, label }) => (
-            <button
-              aria-pressed={viewport === id}
-              className={`chat-theme-customizer__pill-btn${viewport === id ? " is-active" : ""}`}
-              key={id}
-              onClick={() => setViewport(id)}
-              type="button"
-            >
-              <Icon aria-hidden size={12} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+        <PreviewViewportSlider onChange={setSizePosition} position={sizePosition} tier={stageTier} />
 
         <div className="chat-theme-preview__control-group" role="group">
           {(
@@ -404,6 +386,7 @@ export function ChatThemePreview({
               data-preview-inspect={inspectEnabled ? "true" : "false"}
               data-preview-inspect-section={inspectEnabled ? activeSection : undefined}
               data-preview-viewport={viewport}
+              data-stage-tier={stageTier ?? undefined}
               data-stat-visible={isFullScene ? "true" : "false"}
               onClick={handleStageClick}
               ref={stageRef}

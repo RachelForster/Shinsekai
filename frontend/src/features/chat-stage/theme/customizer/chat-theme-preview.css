@@ -278,3 +278,39 @@
     0 0 0 100vmax rgba(10, 12, 24, 0.45),
     0 24px 60px rgba(10, 12, 24, 0.35);
 }
+
+.chat-theme-preview__size {
+  display: flex;
+  min-width: 220px;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-theme-preview__size-slider {
+  min-width: 80px;
+  flex: 1 1 auto;
+  accent-color: var(--color-primary);
+}
+
+.chat-theme-preview__size-end {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.chat-theme-preview__size-end:hover {
+  background: var(--color-surface-hover, rgba(0, 0, 0, 0.06));
+}
+
+.chat-theme-preview__size-readout {
+  min-width: 132px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
