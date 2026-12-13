@@ -40,7 +40,7 @@ export function checkPreviewCharacter(character: Character | undefined, name: st
     .sort((a, b) => Number(b === preferred) - Number(a === preferred));
   return {
     groups,
-    name: character.display_name || character.name,
+    name: character.name,
     problem: stills.length > 0 ? null : "no-sprites",
     spriteCount: stills.length,
     spritePath: (group) => byGroup.get(group ?? preferred) ?? byGroup.get(preferred) ?? stills[0]?.path ?? null,

@@ -62,7 +62,7 @@ export function usePreviewCharacter(): PreviewCharacterState {
   }, []);
 
   return {
-    characterNames: characters.map((item) => ({ label: item.display_name || item.name, name: item.name })),
+    characterNames: characters.map((item) => ({ label: item.name, name: item.name })),
     check,
     onCommand,
     outfit: activeGroup,
