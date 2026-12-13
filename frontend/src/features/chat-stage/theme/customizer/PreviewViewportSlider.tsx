@@ -5,11 +5,11 @@ import type { StageTier } from "../../stageTier";
 import {
   PREVIEW_DEFAULT_DESKTOP_STOP,
   PREVIEW_DEFAULT_PHONE_STOP,
-  PREVIEW_VIEWPORT_STOPS,
+  PREVIEW_SLIDER_MAX,
   previewSizeAt,
 } from "./previewViewportSize";
 
-/** The preview's size: a slider that steps through common screen and window sizes. */
+/** The preview's size: one smooth slider through common screen and window sizes. */
 export function PreviewViewportSlider({
   onChange,
   position,
@@ -38,10 +38,10 @@ export function PreviewViewportSlider({
         aria-label={t("chat.theme.customizer.viewportSize")}
         aria-valuetext={`${size.width} × ${size.height} (${size.ratio})`}
         className="chat-theme-preview__size-slider"
-        max={PREVIEW_VIEWPORT_STOPS.length - 1}
+        max={PREVIEW_SLIDER_MAX}
         min={0}
         onChange={(event) => onChange(Number(event.target.value))}
-        step={1}
+        step={0.01}
         type="range"
         value={position}
       />
