@@ -288,6 +288,9 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.promptText": "参考音频文本",
   "plat.standalone.tts.qwenDesc":
     "DashScope 通义千问语音合成，手机 App 通过原生 HTTP 直连无跨域限制；网页端需配 CORS 代理。",
+  "plat.standalone.tts.doubaoLabel": "豆包语音 Doubao TTS (支持 Seed-TTS / 声音复刻)",
+  "plat.standalone.tts.doubaoDesc":
+    "接入火山引擎豆包语音合成全系模型（seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0 复刻音色）。",
   "plat.standalone.tts.qwenLabel": "阿里百炼 Qwen TTS (手机端原生免跨域直连)",
   "plat.standalone.tts.qwenVoice": "默认音色 (如 Cherry / Chelsie / Ethan)",
   "plat.standalone.tts.referWavPath": "服务端参考音频路径",

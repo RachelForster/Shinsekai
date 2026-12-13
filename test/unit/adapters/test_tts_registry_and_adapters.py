@@ -44,6 +44,7 @@ def test_isolated_tts_registry_builtins_and_cleanup_on_wait_failure() -> None:
         "fish-audio-local",
         "index-tts",
         "openai-tts",
+        "doubao-tts",
         "siliconflow-tts",
         "qwen-tts",
         "minimax-tts",
