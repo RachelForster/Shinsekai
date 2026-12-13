@@ -1,8 +1,8 @@
 """Per-feature LLM adapters for one chat session.
 
-The main chat adapter is shared by every feature unless the user gave a feature
-its own model slot (``llm_route_<feature>_*``) or a Flex setting that differs
-from the main chat (``llm_main_flex``).
+The main chat adapter is shared by every feature unless a secondary model serves
+the feature (``ApiConfig.llm_secondary_models``) with its own provider or with a
+Flex setting that differs from the main chat (``llm_main_flex``).
 """
 
 from __future__ import annotations

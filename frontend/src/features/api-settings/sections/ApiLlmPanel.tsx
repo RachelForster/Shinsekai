@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
-import { bindRouteProviderOptions, LLM_ROUTING_GROUP_IDS } from "../../../entities/config/llmRoutingSchema";
+import { LLM_ROUTING_GROUP_IDS } from "../../../entities/config/llmRoutingSchema";
+import type { LlmSecondaryModel } from "../../../shared/config/generatedConfigTypes";
 import { useI18n } from "../../../shared/i18n";
 import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
 import {
@@ -12,47 +13,33 @@ import {
 } from "../../../shared/ui";
 import type { ApiConfig } from "../../../entities/config/types";
 import { LlmConnectionSection } from "../LlmConnectionSection";
-import { LlmRouteModelControl } from "../LlmRouteModelControl";
+import { LlmSecondaryModelsEditor } from "../LlmSecondaryModelsEditor";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { useApiLlmController } from "../controllers/useApiLlmController";
-import { llmRouteModelFeature, useLlmRouteModelFetch } from "../controllers/useLlmRouteModelFetch";
 
 export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext>) {
   const { t } = useI18n();
   const llm = useApiLlmController(ctx);
   const llmGroups = useMemo(
     () =>
-      bindRouteProviderOptions(
-        ctx.apiSchema.filter(
-          // Per-feature model slots are applied by the Python runtime only.
-          (g) => g.id === "llm" || (LLM_ROUTING_GROUP_IDS.includes(g.id) && !isStandaloneRuntimeActive()),
-        ),
-        llm.llmCatalogProviderOptions,
-        ctx.draft,
+      ctx.apiSchema.filter(
+        // Secondary models and Flex are applied by the Python runtime only.
+        (g) => g.id === "llm" || (LLM_ROUTING_GROUP_IDS.includes(g.id) && !isStandaloneRuntimeActive()),
       ),
-    [ctx.apiSchema, ctx.draft, llm.llmCatalogProviderOptions],
+    [ctx.apiSchema],
   );
-  const routeModels = useLlmRouteModelFetch(ctx.draft);
-  const renderRouteModelControl = useCallback<SchemaFieldControlRenderer<ApiConfig>>(
-    ({ disabled, field, onChange, placeholder, value }) => {
-      const feature = llmRouteModelFeature(String(field.name));
-      if (!feature) {
-        return undefined;
-      }
-      return (
-        <LlmRouteModelControl
+  const providerOptions = llm.llmCatalogProviderOptions;
+  const renderSecondaryModels = useCallback<SchemaFieldControlRenderer<ApiConfig>>(
+    ({ disabled, field, onChange }) =>
+      field.name === "llm_secondary_models" ? (
+        <LlmSecondaryModelsEditor
           disabled={disabled}
-          fetchPending={routeModels.isPending(feature)}
-          id={String(field.name)}
-          onChange={onChange}
-          onFetch={() => void routeModels.fetchModels(feature)}
-          options={routeModels.modelOptions(feature)}
-          placeholder={placeholder ?? ""}
-          value={String(value ?? "")}
+          draft={ctx.draft}
+          onChange={(models: LlmSecondaryModel[]) => onChange(models)}
+          providerOptions={providerOptions}
         />
-      );
-    },
-    [routeModels],
+      ) : undefined,
+    [ctx.draft, providerOptions],
   );
 
   return (
@@ -88,7 +75,7 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
         errors={ctx.errors}
         groups={llmGroups}
         onChange={ctx.updateDraftSynced}
-        renderFieldControl={renderRouteModelControl}
+        renderFieldControl={renderSecondaryModels}
         value={ctx.draft}
       />
       <Dialog

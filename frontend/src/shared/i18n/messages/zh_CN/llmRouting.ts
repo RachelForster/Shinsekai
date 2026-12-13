@@ -1,7 +1,6 @@
 export const llmRoutingZhCNMessages = {
-  "api.schema.llmRouting.title": "Flex 节能与分功能模型",
-  "api.schema.llmRouting.description":
-    "下方每项 AI 功能都可以单独配置模型：服务商选「跟随主对话」时沿用主对话模型；选了其他服务商则使用该项自己填写的 API Key、接口地址和模型，不会使用主对话的 Key。每项的 Flex 开关互相独立。",
+  "api.schema.llmRouting.title": "主对话 · Flex 节能",
+  "api.schema.llmRouting.description": "主对话模型在上方设置。这里只控制主对话是否使用更便宜、更慢的 Flex 处理档位。",
   "api.schema.llmRouting.mainFlex": "主对话 · Flex 节能模式",
   "api.schema.llmRouting.mainFlexDesc":
     "主对话使用更便宜但更慢的 Flex 处理档位（service_tier: flex），回复可能明显变慢。仅对支持的服务商（如 OpenAI、Gemini、OpenRouter）生效，其余服务商开关不可用；模型不支持时自动改用默认档位重试。",
@@ -14,15 +13,16 @@ export const llmRoutingZhCNMessages = {
   "api.schema.llmRouting.perceptionTitle": "屏幕感知摘要",
   "api.schema.llmRouting.perceptionDesc": "把共享屏幕的识别结果整理成摘要时使用的模型。",
   "api.schema.llmRouting.provider": "服务商",
-  "api.schema.llmRouting.providerDesc": "选「跟随主对话」则使用主对话模型；选其他服务商需在下方填写独立的 Key 和模型。",
-  "api.schema.llmRouting.followMain": "跟随主对话",
+  "api.schema.llmRouting.providerDesc":
+    "选「沿用主对话模型」时使用主对话的模型和 Key，只有下方的 Flex 开关独立；选其他服务商需填写这个副模型自己的 Key 和模型。",
+  "api.schema.llmRouting.followMain": "沿用主对话模型",
   "api.schema.llmRouting.model": "模型",
   "api.schema.llmRouting.modelPlaceholder": "留空使用该服务商的默认模型",
   "api.schema.llmRouting.apiKey": "API Key",
-  "api.schema.llmRouting.apiKeyPlaceholder": "此项专用的 API Key",
+  "api.schema.llmRouting.apiKeyPlaceholder": "这个副模型专用的 API Key",
   "api.schema.llmRouting.baseUrl": "接口地址",
   "api.schema.llmRouting.baseUrlPlaceholder": "留空使用该服务商的默认地址",
-  "api.schema.llmRouting.fetchMissing": "请先为该项填写 API Key（以及非默认的基础地址），再获取模型列表。",
+  "api.schema.llmRouting.fetchMissing": "请先填写这个副模型的 API Key（以及非默认的接口地址），再获取模型列表。",
   "api.schema.llmRouting.flexUnsupported":
     "当前服务商的官方 API 不支持 Flex 档位（service_tier=flex），所以此开关不可用；换成支持 Flex 的服务商后即可开启。",
   "api.schema.llmRouting.flexStandardFallback": "容量不足时允许按原价",
@@ -30,5 +30,16 @@ export const llmRoutingZhCNMessages = {
     "Flex 容量不足时会先用 Flex 等待重试 2 次；仍失败时，开启此项会按原价（标准档位）发送一次并在日志中标记，关闭（默认）时直接报错，不按原价计费。",
   "api.schema.llmRouting.flex": "Flex 节能模式",
   "api.schema.llmRouting.flexDesc":
-    "此项使用更便宜但更慢的 Flex 处理档位（service_tier: flex），与主对话及其他功能的设置互不影响。仅对支持的服务商（如 OpenAI、Gemini、OpenRouter）生效，其余服务商开关不可用。",
+    "这个副模型负责的功能使用更便宜但更慢的 Flex 处理档位（service_tier: flex），与主对话及其他副模型互不影响。仅对支持的服务商生效。",
+  "api.schema.llmRouting.secondaryTitle": "副模型与功能分配",
+  "api.schema.llmRouting.secondaryDescription":
+    "副模型只需填写一次，再勾选它负责哪些功能。同一项功能只能交给一个副模型；没有被任何副模型勾选的功能使用主对话模型。填好 API Key 后会自动获取可用模型。",
+  "api.schema.llmRouting.secondaryList": "副模型列表",
+  "api.schema.llmRouting.secondaryAdd": "新建副模型",
+  "api.schema.llmRouting.secondaryEmpty": "还没有副模型，所有功能都使用主对话模型。",
+  "api.schema.llmRouting.secondaryName": "副模型名称",
+  "api.schema.llmRouting.secondaryDefaultName": "副模型 {index}",
+  "api.schema.llmRouting.secondaryRemove": "删除 {name}",
+  "api.schema.llmRouting.secondaryFeatures": "这个副模型负责的功能",
+  "api.schema.llmRouting.secondaryFeatureTaken": "（已由「{name}」使用）",
 } as const satisfies Record<string, string>;

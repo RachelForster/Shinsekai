@@ -182,7 +182,7 @@ class LLMWorker(ThreadDagNode):
                         self.ui_update_manager.chat_history.append(formatted_user_message)
 
                 dialog_identities = DialogIdentities(history_turn_id)
-                # Host-initiated turns may use their own model (llm_route_proactive_*);
+                # Host-initiated turns may use their own model (the secondary model serving "proactive");
                 # the scope stays open until the stream below is fully consumed.
                 adapter_scope = turn_llm_adapter(self.llm_manager, message_source)
                 adapter_scope.__enter__()

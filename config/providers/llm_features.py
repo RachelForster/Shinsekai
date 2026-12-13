@@ -1,17 +1,19 @@
 """Resolve which LLM (provider, model, credentials, tier) each AI feature uses.
 
-A feature slot either follows the main chat model (empty provider) or names its
-own provider with its own endpoint, key and model; slot credentials are never
-borrowed from the main model. Flex (``service_tier="flex"``) is switched per
-slot, and for the main chat via ``llm_main_flex``; it only applies on providers
-whose spec supports it (see ``config/specs/llm.py``) and is ignored elsewhere.
+A feature is served by the secondary model that lists it (see
+``config/models/llm_routing.py``), or by the main chat model when none does. A
+secondary model names its own provider with its own endpoint, key and model
+(never borrowed from the main model), or leaves the provider empty to reuse the
+main chat model. Flex (``service_tier="flex"``) is switched per secondary model,
+and for the main chat via ``llm_main_flex``; it only applies on providers whose
+spec supports it (see ``config/specs/llm.py``) and is ignored elsewhere.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from config.models.llm_routing import LLM_FEATURE_IDS, llm_route_field
+from config.models.llm_routing import LLM_FEATURE_IDS, LlmSecondaryModel, secondary_model_for
 from config.providers.llm import (
     extract_llm_api_credentials,
     llm_provider_requires_api_key,
@@ -42,8 +44,8 @@ def api_config_of(source: Any) -> Any | None:
     return None
 
 
-def _text_field(api_config: Any, name: str) -> str:
-    value = getattr(api_config, name, "")
+def _text(model: LlmSecondaryModel | None, name: str) -> str:
+    value = getattr(model, name, "")
     return value.strip() if isinstance(value, str) else ""
 
 
@@ -84,14 +86,23 @@ def main_llm_tier_kwargs(source: Any) -> dict[str, Any]:
 
 def feature_follows_main(api_config: Any, feature: str) -> bool:
     """True when ``feature`` has no provider of its own and uses the main chat model."""
-    return not _text_field(api_config, llm_route_field(feature, "provider"))
+    return not _text(secondary_model_for(api_config, feature), "provider")
+
+
+def _feature_flex(api_config: Any, feature: str) -> tuple[bool, bool]:
+    """``(flex, standard-price fallback)`` for ``feature``: its secondary model's, else the main chat's."""
+    model = secondary_model_for(api_config, feature)
+    if model is None:
+        return _flag(api_config, "llm_main_flex"), _flag(api_config, "llm_main_flex_standard_fallback")
+    return model.flex is True, model.flex_standard_fallback is True
 
 
 def extract_feature_llm_api_credentials(api_config: Any, feature: str) -> tuple[str, str, str, str]:
     """Return ``(provider, model, base_url, api_key)`` for ``feature``."""
     if feature not in LLM_FEATURE_IDS or feature_follows_main(api_config, feature):
         return extract_llm_api_credentials(api_config)
-    provider = _text_field(api_config, llm_route_field(feature, "provider"))
+    model = secondary_model_for(api_config, feature)
+    provider = _text(model, "provider")
     spec = get_llm_provider_spec(provider)
     # Providers without ``default_models`` (e.g. Ollama) still have a usable
     # default: their placeholder model.
@@ -101,9 +112,9 @@ def extract_feature_llm_api_credentials(api_config: Any, feature: str) -> tuple[
     default_url = spec.default_base_url if spec is not None else ""
     return (
         provider,
-        _text_field(api_config, llm_route_field(feature, "model")) or default_model,
-        _text_field(api_config, llm_route_field(feature, "base_url")) or default_url,
-        _text_field(api_config, llm_route_field(feature, "api_key")),
+        _text(model, "model") or default_model,
+        _text(model, "base_url") or default_url,
+        _text(model, "api_key"),
     )
 
 
@@ -116,10 +127,10 @@ def _requires_api_key(api_config: Any, feature: str, provider: str) -> bool:
 
 
 def feature_service_tier(api_config: Any, feature: str, provider: str) -> str | None:
-    """Return ``"flex"`` when the slot's own Flex switch applies on ``provider``."""
+    """Return ``"flex"`` when the Flex switch serving ``feature`` applies on ``provider``."""
     if api_config is None or feature not in LLM_FEATURE_IDS:
         return None
-    return flex_service_tier(provider, _flag(api_config, llm_route_field(feature, "flex")))
+    return flex_service_tier(provider, _feature_flex(api_config, feature)[0])
 
 
 def feature_tier_kwargs(api_config: Any, feature: str, provider: str) -> dict[str, Any]:
@@ -129,7 +140,7 @@ def feature_tier_kwargs(api_config: Any, feature: str, provider: str) -> dict[st
         return {}
     return {
         "service_tier": tier,
-        FLEX_STANDARD_FALLBACK_KWARG: _flag(api_config, llm_route_field(feature, "flex_standard_fallback")),
+        FLEX_STANDARD_FALLBACK_KWARG: _feature_flex(api_config, feature)[1],
     }
 
 

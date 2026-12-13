@@ -1,7 +1,7 @@
 """Create the LLM adapter used for memory / knowledge extraction.
 
-Honours the memory model slot ``llm_route_memory_*`` (own provider, key, model
-and Flex switch); without its own provider it uses the main chat model.
+Honours the secondary model that serves the ``memory`` feature (own provider,
+key, model and Flex switch); without one it uses the main chat model.
 """
 
 from __future__ import annotations
