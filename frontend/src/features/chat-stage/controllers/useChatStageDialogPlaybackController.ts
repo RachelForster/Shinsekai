@@ -18,7 +18,6 @@ export interface UseChatStageDialogPlaybackControllerOptions {
   dialogTextDirection: DialogTypewriterDirection;
   dispatch: Dispatch<ChatStageAction>;
   exitCg: () => void;
-  historyDialogOpen: boolean;
   longPressTalk: boolean;
   miniAvatarActive: boolean;
   modalOpen: boolean;
@@ -38,7 +37,6 @@ export function useChatStageDialogPlaybackController({
   dialogTextDirection,
   dispatch,
   exitCg,
-  historyDialogOpen,
   longPressTalk,
   miniAvatarActive,
   modalOpen,
@@ -79,10 +77,7 @@ export function useChatStageDialogPlaybackController({
     typingDialog,
   } = useDialogTypewriter({
     auto:
-      (auto || viewModel.behavior?.stagePolicy?.playbackEndAction === "auto_advance") &&
-      !activeReplay &&
-      !state.replay &&
-      !historyDialogOpen,
+      (auto || viewModel.behavior?.stagePolicy?.playbackEndAction === "auto_advance") && !activeReplay && !state.replay,
     characterName: viewModel.dialogCharacterName,
     dialogVisible: viewModel.layers.dialog,
     html: viewModel.dialogHtml,

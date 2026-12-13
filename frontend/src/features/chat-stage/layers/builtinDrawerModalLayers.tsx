@@ -175,6 +175,7 @@ export function buildBuiltinDrawerModalLayers(
             onToggleVoiceArchive={(enabled) =>
               void commands.sendCommand({ payload: enabled, type: "set-voice-archive" })
             }
+            onVnExportOpenChange={historyReplay.setHistoryVnExportOpen}
             open={historyReplay.historyDialogOpen && !historyReplay.historyExport}
             recordAudio={historyReplay.recordReplayAudio}
             replayDisabled={stage.replayDisabled}
