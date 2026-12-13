@@ -1,27 +1,27 @@
 /* Kind accents, icon, and progress beam for the right-rail status pills (see status-overlays.css). */
 .chat-stage__busy,
 .chat-stage__notification {
-  --status-accent: var(--stage-accent);
+  --status-accent: var(--chat-status-accent, var(--stage-accent));
 }
 
 :is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="voice"] {
-  --status-accent: #f48fb1;
+  --status-accent: var(--chat-status-voice-accent, #f48fb1);
 }
 
 :is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="media"] {
-  --status-accent: #a78bfa;
+  --status-accent: var(--chat-status-media-accent, #a78bfa);
 }
 
 :is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="tool"] {
-  --status-accent: #60a5fa;
+  --status-accent: var(--chat-status-tool-accent, #60a5fa);
 }
 
 :is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="system"] {
-  --status-accent: #e8c97a;
+  --status-accent: var(--chat-status-system-accent, #e8c97a);
 }
 
 :is(.chat-stage__busy, .chat-stage__notification)[data-status-kind="error"] {
-  --status-accent: #fb7185;
+  --status-accent: var(--chat-status-error-accent, #fb7185);
 }
 
 .chat-stage__status-icon {

@@ -5,6 +5,7 @@ import {
   resolveOptionsTokens,
   resolveToolbarAndNameTokens,
 } from "./resolveBlocks";
+import { resolveStatusTokens } from "./resolveStatusBlocks";
 import { clampNumber, isSafeCssValue, quotedFontFamily, resolveThemeAssetUrl, setFloatVar } from "./sanitize";
 import { DEFAULT_TYPEWRITER_CPS, type ChatThemeManifest, type ChatThemeSummary, type ResolvedChatTheme } from "./types";
 
@@ -36,6 +37,7 @@ export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: st
   resolveOptionsTokens(style, tokens, assetUrl);
   resolveInputAndSendTokens(style, tokens, assetUrl, controlArtwork);
   resolveToolbarAndNameTokens(style, tokens, assetUrl);
+  resolveStatusTokens(style, tokens);
 
   const fontFaces = (tokens.fonts ?? [])
     .map((font) => {

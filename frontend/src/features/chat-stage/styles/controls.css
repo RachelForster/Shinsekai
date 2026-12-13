@@ -19,23 +19,32 @@
   padding: 5px 6px;
   border: var(
     --chat-toolbar-border,
-    1px solid color-mix(in oklch, var(--chat-toolbar-border-color) 72%, rgba(255, 255, 255, 0.2))
+    1px solid
+      var(
+        --chat-top-tools-border-color,
+        color-mix(in oklch, var(--chat-toolbar-border-color) 72%, rgba(255, 255, 255, 0.2))
+      )
   );
-  border-radius: var(--chat-toolbar-border-radius, 999px);
+  border-radius: var(--chat-top-tools-border-radius, var(--chat-toolbar-border-radius, 999px));
   border-image-source: var(--chat-toolbar-background-image, none);
   border-image-slice: var(--chat-toolbar-background-slice, 32) fill;
   border-image-width: var(--chat-toolbar-background-width, 32px);
   border-image-outset: var(--chat-toolbar-background-outset, 0px);
   border-image-repeat: stretch;
-  background:
+  color: var(--chat-top-tools-color, var(--chat-toolbar-color, #f7f1f0));
+  background: var(
+    --chat-top-tools-background,
     linear-gradient(145deg, rgba(255, 255, 255, 0.09), transparent 48%),
-    color-mix(in oklch, var(--chat-toolbar-background) 88%, transparent);
-  box-shadow:
+    color-mix(in oklch, var(--chat-toolbar-background) 88%, transparent)
+  );
+  box-shadow: var(
+    --chat-top-tools-box-shadow,
     0 14px 38px color-mix(in oklch, var(--stage-shadow) 76%, transparent),
     0 2px 10px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    var(--chat-toolbar-box-shadow, none);
-  backdrop-filter: blur(22px) saturate(1.22);
+    var(--chat-toolbar-box-shadow, none)
+  );
+  backdrop-filter: blur(var(--chat-top-tools-backdrop-blur, 22px)) saturate(1.22);
   isolation: isolate;
   pointer-events: auto;
   transition:
@@ -148,7 +157,7 @@
 
 .top-stage-tools__transport {
   position: relative;
-  color: var(--stage-muted);
+  color: var(--chat-top-tools-label-color, var(--stage-muted));
   font-size: 11px;
 }
 
@@ -179,7 +188,7 @@
 }
 
 .top-stage-tools__state {
-  color: var(--chat-toolbar-color, #f7f1f0);
+  color: var(--chat-top-tools-color, var(--chat-toolbar-color, #f7f1f0));
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.01em;
@@ -371,7 +380,8 @@
 .chat-stage .top-stage-tools__button {
   border-color: transparent;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.035);
+  color: var(--chat-top-tools-button-color, inherit);
+  background: var(--chat-top-tools-button-background, rgba(255, 255, 255, 0.035));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 

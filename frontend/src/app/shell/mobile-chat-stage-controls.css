@@ -1,11 +1,9 @@
 /* Android / Mobile Chat Stage >= 48x48px touch action toolbar, popovers, and replay controls. */
 
 @media (max-width: 760px) {
-  /* Zone 5B: Always-visible >= 48x48px touch action toolbar & popovers */
+  /* Zone 5B: Always-visible >= 48x48px touch action toolbar above the dialogue box & popovers */
   .chat-stage:not([data-mini-avatar="true"]) .dialog-toolbar-layer {
-    bottom: calc(
-      var(--stage-safe-bottom) + var(--mobile-stage-input-height) + var(--mobile-stage-stack-gap)
-    ) !important;
+    bottom: var(--mobile-stage-toolbar-bottom) !important;
     width: calc(100vw - 2 * var(--mobile-stage-gutter)) !important;
     min-width: 0 !important;
     max-width: calc(100vw - 2 * var(--mobile-stage-gutter)) !important;

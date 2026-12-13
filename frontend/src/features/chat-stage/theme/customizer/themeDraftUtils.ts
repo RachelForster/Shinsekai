@@ -71,7 +71,18 @@ export function sanitizeManifestForSave(manifest: ChatThemeManifest): ChatThemeM
   const next = cloneManifest(manifest);
   const tokens: ChatThemeTokens = {};
   const rawTokens = next.tokens as Record<string, unknown>;
-  for (const key of ["global", "dialog", "options", "input", "toolbar", "send", "name", "typewriter"] as const) {
+  for (const key of [
+    "global",
+    "dialog",
+    "options",
+    "input",
+    "toolbar",
+    "send",
+    "name",
+    "typewriter",
+    "topTools",
+    "status",
+  ] as const) {
     const val = rawTokens[key];
     if (val && typeof val === "object" && !Array.isArray(val)) {
       const cleaned = cleanEmptyFields(val as Record<string, unknown>);
@@ -136,7 +147,7 @@ export function computeModifiedSections(
   if (differs(draft.tokens.global, original.tokens.global) || differs(draft.tokens.fonts, original.tokens.fonts)) {
     changed.add("global");
   }
-  for (const block of ["dialog", "name", "options", "input", "send", "toolbar"] as const) {
+  for (const block of ["dialog", "name", "options", "input", "send", "toolbar", "topTools", "status"] as const) {
     if (differs(draft.tokens[block], original.tokens[block])) {
       changed.add(block);
     }

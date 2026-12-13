@@ -18,6 +18,7 @@ from .schema import (
     NUMERIC_BOUNDS,
     ThemeValidationResult,
 )
+from .status_blocks import validate_status_extras, validate_top_tools_extras
 
 _FORBIDDEN_VALUE = re.compile(
     r"(?i)\b(width|height|min-width|max-width|min-height|max-height|"
@@ -393,8 +394,10 @@ def validate_manifest(data: Any) -> ThemeValidationResult:
         "input": _validate_input_extras,
         "name": _validate_name_extras,
         "toolbar": _validate_toolbar_extras,
+        "topTools": lambda out, block, errs: validate_top_tools_extras(out, block, errs, _copy_safe_css_field),
+        "status": lambda out, block, errs: validate_status_extras(out, block, errs, _copy_safe_css_field),
     }
-    for block_name in ("dialog", "options", "input", "toolbar", "send", "name"):
+    for block_name in ("dialog", "options", "input", "toolbar", "send", "name", "topTools", "status"):
         if block_name not in tokens:
             continue
         out = _validate_visual_block(

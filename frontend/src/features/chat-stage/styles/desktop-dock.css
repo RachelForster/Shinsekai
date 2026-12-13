@@ -101,6 +101,8 @@
   .chat-stage:not([data-mini-avatar="true"]) .dialog-toolbar-layer[data-placement="dialog-top"] {
     --chat-dialog-toolbar-layer-width: calc(var(--chat-dock-width) / var(--chat-toolbar-runtime-scale, 1));
     --chat-dialog-toolbar-layer-max-width: var(--chat-dock-width);
+    /* Above the highest of the dialog, its name tag and the choices (measured by useStageDockMetrics). */
+    bottom: max(var(--chat-dialog-toolbar-layer-bottom), calc(var(--chat-dock-top-offset, 0px) + 4px));
   }
 
   /* The dialog-top toolbar sits above the dialog, so nothing between dialog and input needs room. */

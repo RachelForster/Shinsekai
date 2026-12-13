@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from sdk.chat_ui_theme import validate_manifest
+
+
+def _manifest(tokens: dict) -> dict:
+    return {"schema": 1, "id": "status-theme", "name": {"en": "Status"}, "tokens": tokens}
+
+
+def test_top_tools_and_status_blocks_are_accepted_and_clamped() -> None:
+    result = validate_manifest(
+        _manifest(
+            {
+                "topTools": {
+                    "background": "rgba(16, 20, 56, 0.9)",
+                    "color": "#ffffff",
+                    "labelColor": "#c4d0ff",
+                    "buttonBackground": "rgba(255, 255, 255, 0.1)",
+                    "buttonColor": "#f4f7ff",
+                    "backdropBlurPx": 99,
+                },
+                "status": {
+                    "background": "#101438",
+                    "accentColor": "#7b8cff",
+                    "voiceColor": "#f48fb1",
+                    "mediaColor": "#a78bfa",
+                    "toolColor": "#60a5fa",
+                    "systemColor": "#e8c97a",
+                    "errorColor": "#ff5c7a",
+                    "textSizePx": 40,
+                },
+            }
+        )
+    )
+
+    assert result.ok, result.errors
+    tokens = result.normalized["tokens"]
+    assert tokens["topTools"]["labelColor"] == "#c4d0ff"
+    assert tokens["topTools"]["backdropBlurPx"] == 32
+    assert tokens["status"]["voiceColor"] == "#f48fb1"
+    assert tokens["status"]["textSizePx"] == 20
+
+
+def test_status_blocks_reject_unknown_fields_frames_and_unsafe_values() -> None:
+    result = validate_manifest(
+        _manifest(
+            {
+                "topTools": {"labelColor": "red; top: 0", "frameWidthPx": 12},
+                "status": {"voiceColor": "url(x)", "unknownField": 1, "textSizePx": "big"},
+            }
+        )
+    )
+
+    assert not result.ok
+    joined = "\n".join(result.errors)
+    assert "tokens.topTools.labelColor" in joined
+    assert "tokens.topTools.frameWidthPx" in joined
+    assert "tokens.status.voiceColor" in joined
+    assert "tokens.status.unknownField" in joined
+    assert "tokens.status.textSizePx" in joined

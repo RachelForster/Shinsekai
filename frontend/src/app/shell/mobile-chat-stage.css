@@ -15,6 +15,22 @@
     --chat-input-textarea-min-height: 48px !important;
     --chat-input-textarea-font-size: 15.5px !important;
     --chat-option-icon-size: 24px !important;
+    /* Bottom-up stack: input, dialog, then the action toolbar above the dialog and its name tag. */
+    /* The measured heights come from useStageDockMetrics; the fixed values are the fallback. */
+    --mobile-stage-dialog-bottom: calc(
+      var(--stage-safe-bottom) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px)) +
+        var(--mobile-stage-stack-gap)
+    );
+    /* Above the highest of the dialog, its name tag and the choices (measured by useStageDockMetrics). */
+    --mobile-stage-toolbar-bottom: calc(
+      var(
+          --chat-dock-top-offset,
+          calc(
+            var(--mobile-stage-dialog-bottom) + var(--chat-dialog-height) * var(--chat-dialog-composed-scale, 1) + 30px
+          )
+        ) +
+        var(--mobile-stage-stack-gap)
+    );
     --mobile-stage-sprite-top-clearance: calc(
       var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + var(--mobile-stage-hud-gap)
     );
@@ -276,8 +292,8 @@
     z-index: 10;
     min-height: 36px;
     padding: 7px 12px 7px 10px;
-    border-radius: 12px 4px 12px 12px;
-    font-size: 13px;
+    border-radius: var(--chat-status-border-radius, 12px 4px 12px 12px);
+    font-size: var(--chat-status-font-size, 13px);
     line-height: 1.35;
     max-width: min(260px, calc(100vw - 2 * var(--mobile-stage-gutter)));
   }
@@ -304,14 +320,11 @@
     left: var(--mobile-stage-gutter);
   }
 
-  /* Zone 5C: Full-width choice pills (>= 48px height) & proportioned dialogue box */
+  /* Zone 5C: Full-width choice pills (>= 48px height) & proportioned dialogue box, right above the input */
   .chat-stage:not([data-mini-avatar="true"]) :is(.dialog-stack, .dialog-stack:has(.options-layer)) {
     left: 50%;
     right: auto;
-    bottom: calc(
-      var(--stage-safe-bottom) + var(--mobile-stage-input-height) + var(--mobile-stage-toolbar-height) + 2 *
-        var(--mobile-stage-stack-gap) + 4px
-    );
+    bottom: var(--mobile-stage-dialog-bottom);
     width: var(--chat-dialog-responsive-width, calc(100vw - 2 * var(--mobile-stage-gutter)));
     max-width: var(--chat-dialog-responsive-width, calc(100vw - 2 * var(--mobile-stage-gutter)));
     transform: translateX(-50%) scale(var(--chat-dialog-composed-scale, 1));

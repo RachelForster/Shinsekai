@@ -148,6 +148,27 @@ export interface ChatThemeTokens {
   };
   /** 打字机：每秒字数 + 可选打字音效（主题目录内相对路径）。 */
   typewriter?: { cps?: number; sound?: string };
+  /** Top-right connection pill: transport label, connection state and its buttons. */
+  topTools?: VisualBlock & {
+    /** Colour of the transport label (for example "realtime"). */
+    labelColor?: string;
+    buttonBackground?: string;
+    buttonColor?: string;
+    /** Frosted-glass blur in px, clamp 0–32. */
+    backdropBlurPx?: number;
+  };
+  /** Status pills: reply, voice / audio, media and tool progress, plus notices and errors. */
+  status?: VisualBlock & {
+    /** Accent for reply progress and any kind without its own colour. */
+    accentColor?: string;
+    voiceColor?: string;
+    mediaColor?: string;
+    toolColor?: string;
+    systemColor?: string;
+    errorColor?: string;
+    /** Text size in px, clamp 11–20. */
+    textSizePx?: number;
+  };
 }
 
 /** 完整主题清单（theme.json）。 */

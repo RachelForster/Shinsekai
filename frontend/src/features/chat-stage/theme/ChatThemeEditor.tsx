@@ -19,6 +19,7 @@ import {
   type EditorSectionContextProps,
 } from "./customizer/EditorSectionsGeneral";
 import { NameSection, OptionsSection, type OptionPreviewState } from "./customizer/EditorSectionsInteractive";
+import { StatusSection, TopToolsSection } from "./customizer/EditorSectionsStatus";
 
 interface SectionNavItem {
   id: StudioSectionId;
@@ -33,6 +34,8 @@ const SECTION_ITEMS: readonly SectionNavItem[] = [
   { id: "input", labelKey: "chat.theme.customizer.sectionInput" },
   { id: "send", labelKey: "chat.theme.customizer.sectionSend" },
   { id: "toolbar", labelKey: "chat.theme.customizer.sectionToolbar" },
+  { id: "topTools", labelKey: "chat.theme.customizer.sectionTopTools" },
+  { id: "status", labelKey: "chat.theme.customizer.sectionStatus" },
   { id: "typewriter", labelKey: "chat.theme.customizer.sectionTypewriter" },
   { id: "metadata", labelKey: "chat.theme.customizer.sectionMetadata" },
 ];
@@ -188,6 +191,8 @@ export function ChatThemeEditor({
           {activeSection === "input" ? <InputSection {...sharedContext} /> : null}
           {activeSection === "send" ? <SendSection {...sharedContext} /> : null}
           {activeSection === "toolbar" ? <ToolbarSection {...sharedContext} /> : null}
+          {activeSection === "topTools" ? <TopToolsSection {...sharedContext} /> : null}
+          {activeSection === "status" ? <StatusSection {...sharedContext} /> : null}
           {activeSection === "typewriter" ? (
             <TypewriterSection {...sharedContext} onReplayTyping={onReplayTyping} />
           ) : null}

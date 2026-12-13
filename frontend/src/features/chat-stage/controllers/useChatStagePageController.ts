@@ -17,6 +17,7 @@ import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBa
 import { resolveChatStageSpriteSlotCount, shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
 import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
+import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
@@ -63,6 +64,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const dialogToolbarLayerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const stageViewport = useStageViewport(stageRef);
+  useStageDockMetrics(stageRef);
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());

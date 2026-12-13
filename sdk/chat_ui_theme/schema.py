@@ -102,10 +102,26 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
         }
     ),
     "toolbar": frozenset({"placement", "reveal"}),
+    "topTools": frozenset({"backdropBlurPx", "buttonBackground", "buttonColor", "labelColor"}),
+    "status": frozenset(
+        {"accentColor", "errorColor", "mediaColor", "systemColor", "textSizePx", "toolColor", "voiceColor"}
+    ),
 }
 
 ALLOWED_TOKEN_BLOCKS = frozenset(
-    {"global", "fonts", "dialog", "options", "input", "toolbar", "send", "name", "typewriter"}
+    {
+        "global",
+        "fonts",
+        "dialog",
+        "options",
+        "input",
+        "toolbar",
+        "send",
+        "name",
+        "typewriter",
+        "topTools",
+        "status",
+    }
 )
 
 ASSET_REF_FIELDS = ("backgroundImage", "frameImage", "microphoneImage", "sound", "src", "preview")
