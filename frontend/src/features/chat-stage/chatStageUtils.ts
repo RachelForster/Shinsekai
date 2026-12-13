@@ -109,3 +109,21 @@ export function transportStatusText(
   }
   return t("chat.transport.connecting");
 }
+
+const RUNTIME_STATUS_KEYS: Record<string, MessageKey> = {
+  error: "chat.runtimeStatus.error",
+  generating: "chat.runtimeStatus.generating",
+  idle: "chat.runtimeStatus.idle",
+  initializing: "chat.runtimeStatus.initializing",
+  listening: "chat.runtimeStatus.listening",
+  paused: "chat.runtimeStatus.paused",
+  replaying: "chat.runtimeStatus.replaying",
+  speaking: "chat.runtimeStatus.speaking",
+  streaming: "chat.runtimeStatus.streaming",
+};
+
+/** The character-voiced wording of a runtime status; an unknown status is shown as it came. */
+export function runtimeStatusText(t: (key: MessageKey) => string, status: string) {
+  const key = RUNTIME_STATUS_KEYS[status];
+  return key ? t(key) : status;
+}

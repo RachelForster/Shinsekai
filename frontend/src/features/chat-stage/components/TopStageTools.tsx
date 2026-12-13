@@ -7,7 +7,7 @@ import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import type { ChatTransportMode, ChatTransportState, PluginActionRunContext } from "../../../shared/platform/types";
 import { IconButton, ThemeFrame } from "../../../shared/ui";
-import { transportStatusText } from "../chatStageUtils";
+import { runtimeStatusText, transportStatusText } from "../chatStageUtils";
 import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
 import { ChatThemePicker } from "../theme/ChatThemePicker";
 
@@ -68,6 +68,8 @@ export function TopStageTools({
   }
 
   const transportText = transportStatusText(t, transportState, transportMode);
+  const statusText = runtimeStatusText(t, status);
+  const speaking = status === "speaking";
   const runWindowAction = (action: () => Promise<void>) => {
     void action().catch((error) => {
       console.error("Desktop chat window action failed", error);
@@ -97,8 +99,19 @@ export function TopStageTools({
       <ThemeFrame prefix="chat-toolbar" />
       <div className="top-stage-tools__status">
         <span className="top-stage-tools__transport">{transportText}</span>
-        <span className="top-stage-tools__state">
-          {novelProgressLabel ? `${status} · ${novelProgressLabel}` : status}
+        <span className="top-stage-tools__state" data-runtime-status={status}>
+          {speaking ? (
+            <span aria-label={statusText} className="top-stage-tools__voice" role="img">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            statusText
+          )}
+          {novelProgressLabel ? ` · ${novelProgressLabel}` : null}
         </span>
       </div>
       <div className="top-stage-tools__controls">

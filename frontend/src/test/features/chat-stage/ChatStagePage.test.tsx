@@ -332,7 +332,7 @@ describe("ChatStagePage", () => {
     fireEvent.click(selected);
     expect(mocks.sendChatCommand.mock.calls.length).toBe(commandsBefore);
     emit({ type: "status.change", status: "speaking", seq: 4, ts: 4, v: 1 });
-    expect(document.querySelector(".top-stage-tools__state")).toHaveTextContent("replaying");
+    expect(document.querySelector(".top-stage-tools__state")).toHaveAttribute("data-runtime-status", "replaying");
     emit({
       type: "presentation.restore",
       presentation: { characterName: "Mio", dialogHtml: "", dialogText: "Live restored", options: [] },
@@ -1639,7 +1639,7 @@ describe("ChatStagePage", () => {
     expect(await screen.findByText("option offline")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Take the shortcut" })).toBeInTheDocument();
     expect(screen.queryByText("Aoi")).not.toBeInTheDocument();
-    expect(document.querySelector(".top-stage-tools__state")).toHaveTextContent("idle");
+    expect(document.querySelector(".top-stage-tools__state")).toHaveAttribute("data-runtime-status", "idle");
   });
 
   it("does not let a late send acknowledgement overwrite the character reply", async () => {
@@ -1703,7 +1703,7 @@ describe("ChatStagePage", () => {
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(mocks.sendChatCommand).toHaveBeenCalledTimes(1);
     expect(mocks.sendChatCommand).toHaveBeenCalledWith({ payload: "retry me", type: "send-message" });
-    expect(document.querySelector(".top-stage-tools__state")).toHaveTextContent("idle");
+    expect(document.querySelector(".top-stage-tools__state")).toHaveAttribute("data-runtime-status", "idle");
     expect(await screen.findByText("offline")).toBeInTheDocument();
   });
 
