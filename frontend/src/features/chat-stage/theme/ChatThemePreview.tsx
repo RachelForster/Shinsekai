@@ -12,7 +12,7 @@ import {
 
 import { useI18n } from "../../../shared/i18n";
 import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/chatTheme";
-import { Button, SegmentedTabs } from "../../../shared/ui";
+import { Button } from "../../../shared/ui";
 import "../chat-stage.css";
 import { DialogLayer, NotificationLayer, OptionsLayer, StatLayer } from "../components/StageLayers";
 import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
@@ -24,6 +24,7 @@ import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
 import "./customizer/chat-theme-preview.css";
 import "./customizer/chat-theme-preview-isolation.css";
+import { PreviewModePicker } from "./customizer/PreviewModePicker";
 import { PreviewCharacterPicker } from "./customizer/PreviewCharacterPicker";
 import { usePreviewCharacter } from "./customizer/usePreviewCharacter";
 import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "./customizer/PreviewStageParts";
@@ -308,19 +309,8 @@ export function ChatThemePreview({
       </div>
 
       <div className="chat-theme-preview__controls-bar">
-        <SegmentedTabs
-          ariaLabel={t("chat.theme.customizer.preview")}
-          items={[
-            { id: "dialog", label: t("chat.theme.customizer.previewDialog") },
-            { id: "narration", label: t("chat.theme.customizer.previewModeNarration") },
-            { id: "options", label: t("chat.theme.customizer.previewOptions") },
-            { id: "full", label: t("chat.theme.customizer.previewModeFull") },
-          ]}
-          onChange={onModeChange}
-          value={mode}
-          variant="pills"
-        />
         <div className="chat-theme-preview__controls-group">
+          <PreviewModePicker onChange={onModeChange} value={mode} />
           <PreviewCharacterPicker state={character} />
           <PreviewBackdropPicker onChange={setBackdrop} value={backdrop} />
         </div>

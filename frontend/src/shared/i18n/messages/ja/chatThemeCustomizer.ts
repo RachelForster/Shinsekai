@@ -89,6 +89,7 @@ export const chatThemeCustomizerJaMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.characterProblem.missing": "キャラが見つからないため、デフォルトに戻しました。",
   "chat.theme.customizer.characterProblem.no-sprites": "使える静止立ち絵がないため、デフォルトに戻しました。",
   "chat.theme.customizer.characterProblem.load-failed": "立ち絵の読み込みに失敗したため、デフォルトに戻しました。",
+  "chat.theme.customizer.modePicker": "プレビュー場面",
   "chat.theme.customizer.backdropPicker": "背景を選ぶ",
   "chat.theme.customizer.backdropScene.aurora-lake": "オーロラの湖畔",
   "chat.theme.customizer.backdropScene.itsukushima-water-torii": "海上の鳥居",

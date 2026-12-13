@@ -87,6 +87,7 @@ export const chatThemeCustomizerZhCNMessages = {
   "chat.theme.customizer.characterProblem.missing": "找不到这个角色，已回退到默认角色。",
   "chat.theme.customizer.characterProblem.no-sprites": "这个角色没有可用的静态立绘，已回退到默认角色。",
   "chat.theme.customizer.characterProblem.load-failed": "立绘图片加载失败，已回退到默认角色。",
+  "chat.theme.customizer.modePicker": "预览场景选择",
   "chat.theme.customizer.backdropPicker": "背景选择",
   "chat.theme.customizer.backdropScene.aurora-lake": "极光湖畔",
   "chat.theme.customizer.backdropScene.itsukushima-water-torii": "海上鸟居",

@@ -89,6 +89,7 @@ export const chatThemeCustomizerEnMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.characterProblem.missing": "Character not found; using the built-in one.",
   "chat.theme.customizer.characterProblem.no-sprites": "No still sprites to show; using the built-in character.",
   "chat.theme.customizer.characterProblem.load-failed": "The sprite failed to load; using the built-in character.",
+  "chat.theme.customizer.modePicker": "Preview scene",
   "chat.theme.customizer.backdropPicker": "Background",
   "chat.theme.customizer.backdropScene.aurora-lake": "Aurora lake",
   "chat.theme.customizer.backdropScene.itsukushima-water-torii": "Torii on the sea",
