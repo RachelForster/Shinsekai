@@ -58,13 +58,17 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).toContain("padding: 4px 2px;");
     expect(mobileStageCss).toContain("overflow-y: hidden;");
     expect(mobileStageCss).toContain(
-      "var(--chat-dialog-responsive-width, calc(100vw - 2 * var(--mobile-stage-gutter)))",
+      "var(--chat-dialog-responsive-width, calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter)))",
     );
     expect(mobileStageCss).toContain("scale(var(--chat-dialog-composed-scale, 1))");
-    expect(mobileStageCss).toContain('[data-layout="pill"][data-has-attachments="true"]');
+    // The phone input bar's own rules live in mobile-chat-stage-input.css.
+    expect(mobileStageInputCss).toContain('[data-layout="pill"][data-has-attachments="true"]');
     expect(mobileStageCss).toContain("--mobile-stage-input-height: 124px;");
-    expect(mobileStageCss).toContain(':not([data-layout="pill"])[data-has-attachments="true"]');
-    expect(mobileStageCss).toContain("--mobile-stage-input-height: 178px;");
+    // The phone input bar is one row in every layout, so attachments make it one height.
+    expect(mobileStageCss).toContain(
+      '.chat-stage[data-phone-layout="true"]:has(.input-layer[data-has-attachments="true"]) {',
+    );
+    expect(mobileStageCss).not.toContain("--mobile-stage-input-height: 178px;");
 
     expect(mobileStageControlsCss).toContain(".dialog-stage-controls__button.button");
     expect(mobileStageControlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
@@ -125,7 +129,8 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(tokensCss).toContain("--mobile-stage-sprite-height-ratio: 86%;");
     expect(mobileStageCss).toContain("--mobile-stage-sprite-top-clearance:");
     expect(mobileStageCss).toMatch(
-      /\.chat-stage:not\(\[data-mini-avatar="true"\]\) \.sprite-layer__image\s*\{[^}]*width:\s*auto;[^}]*var\(--mobile-stage-sprite-height-ratio,\s*86%\)[^}]*var\(--mobile-stage-sprite-top-clearance\)[^}]*max-width:\s*none;/s,
+      // The page leaves the phone layout off in the mini avatar.
+      /\.chat-stage\[data-phone-layout="true"\] \.sprite-layer__image\s*\{[^}]*width:\s*auto;[^}]*var\(--mobile-stage-sprite-height-ratio,\s*86%\)[^}]*var\(--mobile-stage-sprite-top-clearance\)[^}]*max-width:\s*none;/s,
     );
     expect(mobileStageCss).not.toContain("height: min(74dvh, 80%);");
     expect(mediaLayersCss).toMatch(

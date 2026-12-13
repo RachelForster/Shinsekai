@@ -3294,7 +3294,7 @@ describe("ChatStagePage", () => {
     expect(topTools).toHaveAttribute("data-visible", "false");
   });
 
-  it("adapts single-row dialog controls density across stage widths", async () => {
+  it("adapts single-row dialog controls density across stage widths, folding them when nothing fits", async () => {
     const { container } = renderPage();
     await screen.findByText("Ready");
 
@@ -3324,13 +3324,17 @@ describe("ChatStagePage", () => {
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
-    expect(controls).toHaveAttribute("data-density", "compact");
-    expect(within(controls).getByRole("button", { name: "Open history" })).toBeInTheDocument();
+    // Not even the label-less row fits: the whole toolbar folds into one menu button.
+    expect(controls).toHaveAttribute("data-collapsed", "true");
+    fireEvent.click(within(controls).getByRole("button", { name: "More controls" }));
+    expect(within(controls).getByRole("menuitem", { name: "Open history" })).toBeInTheDocument();
+    fireEvent.click(within(controls).getByRole("button", { name: "More controls" }));
 
     stageWidth = 1280;
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
+    expect(controls).toHaveAttribute("data-collapsed", "false");
     expect(controls).toHaveAttribute("data-density", "full");
   });
 });

@@ -131,7 +131,10 @@ describe("chat stage immersive styles", () => {
   });
 
   it("allows the runtime dialog width to override the narrow viewport fallback", () => {
-    const responsiveDialogBlock = responsiveCss.split(".dialog-stack {")[1]?.split("}")[0] ?? "";
+    const responsiveDialogBlock =
+      responsiveCss
+        .split('.dialog-stack:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {')[1]
+        ?.split("}")[0] ?? "";
 
     expect(responsiveDialogBlock).toContain("width: var(--chat-dialog-responsive-width, calc(100vw - 24px));");
     expect(responsiveDialogBlock).toContain("max-width: var(--chat-dialog-responsive-width, calc(100vw - 24px));");

@@ -1,9 +1,16 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ChatThemePreview, type ChatThemePreviewMode } from "../../../features/chat-stage/theme/ChatThemePreview";
 import { I18nProvider } from "../../../shared/i18n";
 import type { ChatThemeManifest } from "../../../shared/theme/chatTheme";
+
+// The preview offers the user's own characters; with none, it keeps the built-in one.
+vi.mock("../../../entities/character/repository", () => ({
+  charactersQueryKey: ["characters"],
+  listCharacters: () => Promise.resolve([]),
+}));
 
 const manifest = {
   id: "preview-test",
@@ -13,10 +20,13 @@ const manifest = {
 } as unknown as ChatThemeManifest;
 
 function renderPreview(mode: ChatThemePreviewMode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <I18nProvider language="en">
-      <ChatThemePreview assetThemeId="preview-test" manifest={manifest} mode={mode} onModeChange={() => undefined} />
-    </I18nProvider>,
+    <QueryClientProvider client={queryClient}>
+      <I18nProvider language="en">
+        <ChatThemePreview assetThemeId="preview-test" manifest={manifest} mode={mode} onModeChange={() => undefined} />
+      </I18nProvider>
+    </QueryClientProvider>,
   ).container;
 }
 

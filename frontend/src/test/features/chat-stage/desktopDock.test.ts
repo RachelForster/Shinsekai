@@ -10,8 +10,13 @@ describe("desktop dock alignment styles", () => {
     expect(stageCss).toContain('@import "./styles/desktop-dock.css";');
   });
 
-  it("only applies to desktop widths", () => {
-    expect(dockCss).toMatch(/^@media \(min-width: 761px\) \{/m);
+  it("only applies where the page turns the desktop dock on", () => {
+    // The page sets data-desktop-dock from 761px, and always in the standalone desktop window.
+    const rules = dockCss.replace(/\/\*[\s\S]*?\*\//g, "").match(/^[^\s@}][^{]*\{/gm) ?? [];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      expect(rule).toContain('[data-desktop-dock="true"]');
+    }
   });
 
   it("gives the dialog, toolbar, input and top tools one shared width and right edge", () => {
