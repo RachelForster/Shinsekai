@@ -1,0 +1,123 @@
+/*
+ * Desktop dock alignment.
+ *
+ * The dialog, its toolbar and the input bar share one width and one right edge, the input bar is a
+ * single row whose text field is exactly as tall as its buttons, and the top tools sit at the top
+ * right above that edge. Phones and narrow windows keep the responsive layout in responsive.css and
+ * app/shell/mobile-chat-stage*.css.
+ */
+@media (min-width: 861px) {
+  .chat-stage:not([data-mini-avatar="true"]) {
+    --chat-dock-control-size: 40px;
+    --chat-dock-padding: 8px;
+    --chat-dock-gap: 6px;
+    /* One shared width: the narrower of the input bar and the (scaled) dialog. */
+    --chat-dock-width: min(
+      var(--chat-input-resolved-width),
+      calc(min(var(--chat-dialog-width), var(--chat-dialog-runtime-width)) * var(--chat-dialog-composed-scale, 1))
+    );
+    --chat-dock-right: max(var(--stage-safe-x), calc((100vw - var(--chat-dock-width)) / 2));
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-stack {
+    width: calc(var(--chat-dock-width) / var(--chat-dialog-composed-scale, 1));
+  }
+
+  /* --- Input bar: one row, field and buttons share one height --- */
+  .chat-stage:not([data-mini-avatar="true"]):has(.input-layer:not([data-layout="pill"])) {
+    --stage-input-height: calc(var(--chat-dock-control-size) + 2 * var(--chat-dock-padding) + 2px);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) {
+    box-sizing: border-box;
+    width: var(--chat-dock-width);
+    min-height: var(--stage-input-height);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--chat-dock-gap);
+    padding: var(--chat-dock-padding);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__field {
+    align-self: center;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__input {
+    display: block;
+    box-sizing: border-box;
+    height: var(--chat-dock-control-size);
+    min-height: var(--chat-dock-control-size);
+    max-height: var(--chat-dock-control-size);
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: calc(var(--chat-dock-control-size) - 2px);
+    overflow-y: auto;
+    resize: none;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__send {
+    --chat-send-height: calc(var(--chat-dock-control-size) - 8px);
+    --chat-send-min-height: calc(var(--chat-dock-control-size) - 8px);
+    --chat-send-min-width: calc(var(--chat-dock-control-size) - 8px);
+    --chat-send-width: calc(var(--chat-dock-control-size) - 8px);
+    --chat-send-right: 4px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
+    display: flex;
+    width: auto;
+    height: var(--chat-dock-control-size);
+    min-height: 0;
+    align-items: center;
+    align-self: center;
+    gap: var(--chat-dock-gap);
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    :is(.input-layer__attachment-stack, .input-layer__voice-stack)
+    :is(.input-layer__attachment-button, .input-layer__voice-button, .button) {
+    width: var(--chat-dock-control-size);
+    min-width: var(--chat-dock-control-size);
+    height: var(--chat-dock-control-size);
+    min-height: var(--chat-dock-control-size);
+    flex: 0 0 auto;
+    align-self: center;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .input-layer:not([data-layout="pill"])
+    :is(.input-layer__attachment-stack, .input-layer__voice-stack)
+    .icon-button__icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* --- Dialog-top toolbar: same width and right edge as the input bar --- */
+  .chat-stage:not([data-mini-avatar="true"]) .dialog-toolbar-layer[data-placement="dialog-top"] {
+    --chat-dialog-toolbar-layer-width: calc(var(--chat-dock-width) / var(--chat-toolbar-runtime-scale, 1));
+    --chat-dialog-toolbar-layer-max-width: var(--chat-dock-width);
+  }
+
+  /* The dialog-top toolbar sits above the dialog, so nothing between dialog and input needs room. */
+  .chat-stage:not([data-mini-avatar="true"]):has(.dialog-toolbar-layer[data-placement="dialog-top"]) {
+    --chat-dialog-toolbar-reserved-height: 0px;
+  }
+
+  /* --- Desktop chat window: top tools at the top right, over the dock's right edge --- */
+  .chat-stage:not([data-mini-avatar="true"]) .top-stage-tools[data-standalone-desktop="true"] {
+    right: var(--chat-dock-right);
+    left: auto;
+    transform: none;
+    transform-origin: top right;
+  }
+
+  .chat-stage:not([data-mini-avatar="true"])
+    .top-stage-tools[data-standalone-desktop="true"][data-auto-hide="true"][data-visible="false"] {
+    transform: translateY(-8px);
+  }
+}
