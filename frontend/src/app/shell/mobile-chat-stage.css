@@ -14,7 +14,8 @@
   min-height: 0;
   --stage-safe-x: var(--mobile-stage-gutter) !important;
   --stage-safe-top: max(10px, env(safe-area-inset-top, 0px)) !important;
-  --stage-safe-bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+  /* The keyboard lays over the page (usePhoneKeyboardInset): only the bottom-anchored dock rises with it. */
+  --stage-safe-bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--phone-keyboard-inset, 0px)) !important;
   --stage-input-height: var(--mobile-stage-input-height) !important;
   --chat-input-button-size: 48px !important;
   --chat-input-textarea-min-height: 48px !important;
@@ -81,13 +82,14 @@
   transform: none !important;
 }
 
+/* Connection above, status below (as on desktop): side by side they crowd each other out on a phone. */
 .chat-stage[data-phone-layout="true"] .top-stage-tools__status {
-  display: flex;
-  align-items: center;
+  display: grid;
+  align-content: center;
   flex: 1 1 auto;
   min-width: 56px;
   max-width: none;
-  gap: 6px;
+  gap: 1px;
   margin-right: 0;
   padding: 4px 0 4px 12px;
 }
@@ -98,13 +100,11 @@
 
 .chat-stage[data-phone-layout="true"] .top-stage-tools__transport {
   position: relative;
-  flex: 0 1 auto;
-  font-size: 12.5px;
+  font-size: 11.5px;
   line-height: 1.25;
 }
 
 .chat-stage[data-phone-layout="true"] .top-stage-tools__state {
-  flex: 1 1 auto;
   font-size: 14px;
   line-height: 1.25;
 }

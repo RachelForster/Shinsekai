@@ -8,6 +8,7 @@ import { ChatStageRootOverlays } from "./components/ChatStageRootOverlays";
 import { ChatWindowTopBarSlot, type ChatWindowTopBarSlotRenderContext } from "./components/ChatWindowTopBarSlot";
 import { StandaloneDesktopResizeHandles } from "./components/StageLayers";
 import { useChatStagePageController } from "./controllers/useChatStagePageController";
+import { usePhoneKeyboardInset } from "./hooks/usePhoneKeyboardInset";
 import { buildBuiltinOverlayLayers } from "./layers/builtinOverlayLayers";
 import { buildBuiltinSceneLayers } from "./layers/builtinSceneLayers";
 import { resolveStageLayers } from "./layers/resolver";
@@ -28,6 +29,7 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
   const controller = useChatStagePageController({ registeredExtraLayers, windowTopBar });
   const { composer, desktop, dialogPlayback, historyReplay, layers, pluginOverlay, runtime, stage, state, viewModel } =
     controller;
+  usePhoneKeyboardInset(composer.stageRef, stage.phoneLayoutActive);
 
   const layerManager =
     layers.managedPluginLayers.length > 0 ? (
