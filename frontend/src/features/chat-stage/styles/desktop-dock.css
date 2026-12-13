@@ -109,12 +109,13 @@
 
 /* --- Dialog-top toolbar: one block with the dialog and the input bar --- */
 /* The toolbar sits above the dialog, so nothing has to fit between the dialog and the input bar: the
- * dialog rests directly on it (a theme's dialog offset still lifts it). */
+ * dialog rests directly on it (a theme's dialog offset still lifts it). The live stage wraps the
+ * dialog in a .chat-stage__slot-layer, so this matches any descendant, not only a direct child. */
 .chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) {
   --chat-dialog-toolbar-reserved-height: 0px;
 }
 
-.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) > .dialog-stack {
+.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) .dialog-stack {
   bottom: max(
     var(--stage-control-stack-height),
     calc(var(--stage-control-stack-height) - var(--chat-dialog-offset-y, 0px))
@@ -145,4 +146,20 @@
 .chat-stage[data-desktop-dock="true"]
   .top-stage-tools[data-standalone-desktop="true"][data-auto-hide="true"][data-visible="false"] {
   transform: none;
+}
+
+/* The rest of the top corners follow the same edges: the status rail, notifications, token panel and
+ * CG buttons hang under the top tools on the dock's right edge, and the stat panel and effect image
+ * start at the dock's left edge, instead of at the window's edges. */
+.chat-stage[data-desktop-dock="true"][data-desktop-window="true"]
+  :is(.chat-stage__busy, .chat-stage__notification, .token-usage-layer, .chat-stage__cg-controls) {
+  right: var(--chat-dock-right);
+}
+
+.chat-stage[data-desktop-dock="true"][data-desktop-window="true"] :is(.stat-layer, .effect-image-layer) {
+  left: var(--chat-dock-right);
+}
+
+.chat-stage[data-desktop-dock="true"][data-desktop-window="true"][data-stat-visible="true"] .effect-image-layer {
+  left: calc(var(--chat-dock-right) + min(320px, calc(100vw - 48px)) * var(--chat-ui-chrome-scale, 1) + 12px);
 }
