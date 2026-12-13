@@ -3,7 +3,7 @@
 // 负责：拉取主题列表 + 当前 active → 解析为 CSS 变量/字体/打字机 → 提供给聊天舞台；
 // 切换时无重载应用并持久化。
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
@@ -35,6 +35,14 @@ import type {
   SaveChatThemeInput,
 } from "../../../shared/theme/chatTheme";
 import { resetPersistedChatStageRuntimeThemeAppearance } from "../runtimeConfig";
+import {
+  cacheRemoteThemeManifest,
+  currentThemeSource,
+  forgetCachedRemoteTheme,
+  isSameThemeSource,
+  isValidThemeManifest,
+  readCachedRemoteThemeManifest,
+} from "./remoteThemeCache";
 import { useControlArtwork } from "./useControlArtwork";
 
 export interface ChatThemeContextValue {
@@ -79,44 +87,6 @@ export function chatThemeAssetUrl(themeId: string, rel: string): string {
   return assetUrl(`data/chat_ui_themes/${normalizedThemeId}/${normalizedRel}`);
 }
 
-const P2P_CACHED_THEME_STORAGE_KEY = "shinsekai.chatTheme.p2pCachedManifest.v1";
-
-function isValidThemeManifest(candidate: unknown): candidate is ChatThemeManifest {
-  if (!candidate || typeof candidate !== "object") {
-    return false;
-  }
-  const obj = candidate as Record<string, unknown>;
-  return (
-    typeof obj.id === "string" && obj.id.trim().length > 0 && Boolean(obj.tokens && typeof obj.tokens === "object")
-  );
-}
-
-function cacheRemoteThemeManifest(manifest: ChatThemeManifest): void {
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(P2P_CACHED_THEME_STORAGE_KEY, JSON.stringify(manifest));
-    }
-  } catch {
-    // Ignore quota or storage restriction errors on mobile webviews.
-  }
-}
-
-function readCachedRemoteThemeManifest(): ChatThemeManifest | null {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return null;
-    }
-    const raw = window.localStorage.getItem(P2P_CACHED_THEME_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    return isValidThemeManifest(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
 export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const [themes, setThemes] = useState<ChatThemeSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -124,10 +94,15 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const [legacyTheme, setLegacyTheme] = useState<ChatThemePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [platformEpoch, setPlatformEpoch] = useState(0);
+  // Bumped on every bridge switch so a list fetched from the previous bridge cannot overwrite the current one.
+  const platformGenerationRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const generation = platformGenerationRef.current;
     const list = await listChatThemes();
-    setThemes(list);
+    if (generation === platformGenerationRef.current) {
+      setThemes(list);
+    }
   }, []);
 
   const applyManifest = useCallback((next: ChatThemeManifest | null) => {
@@ -136,6 +111,15 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
 
   const syncThemeFromActivePlatform = useCallback(
     async (isMounted: () => boolean) => {
+      const source = currentThemeSource();
+      const applyCachedRemoteTheme = () => {
+        const cached = readCachedRemoteThemeManifest(source);
+        if (cached) {
+          setActiveId(cached.id);
+          applyManifest(cached);
+        }
+        return cached;
+      };
       try {
         const [persistedId, legacyPayload] = await Promise.all([
           getActiveChatThemeId().catch(() => ""),
@@ -155,23 +139,24 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
         if (!isMounted()) {
           return;
         }
-        let nextManifest: ChatThemeManifest | null = isValidThemeManifest(fetchedManifest) ? fetchedManifest : null;
-        if (nextManifest && isRemotePcActive()) {
-          cacheRemoteThemeManifest(nextManifest);
-        } else if (!nextManifest && isRemotePcActive()) {
-          // Safe fallback to last valid P2P-synced manifest when transient disconnect occurs.
-          nextManifest = readCachedRemoteThemeManifest();
+        const nextManifest: ChatThemeManifest | null = isValidThemeManifest(fetchedManifest) ? fetchedManifest : null;
+        // Only a live remote bridge that is still the active one may define (and cache) the PC's theme.
+        // While the PC is unreachable, reads fall through to the embedded local bridge, whose default
+        // theme must neither replace the PC's look nor be cached as it.
+        const confirmedRemote = source.kind === "remote" && isSameThemeSource(source);
+        if (source.kind !== "local" && (!confirmedRemote || !nextManifest)) {
+          applyCachedRemoteTheme();
+          return;
+        }
+        if (nextManifest && confirmedRemote) {
+          cacheRemoteThemeManifest(source, nextManifest);
         }
         setLegacyTheme(legacyPayload);
         setActiveId(nextManifest?.id ?? null);
         applyManifest(nextManifest);
       } catch {
-        if (isMounted() && isRemotePcActive()) {
-          const cached = readCachedRemoteThemeManifest();
-          if (cached) {
-            setActiveId(cached.id);
-            applyManifest(cached);
-          }
+        if (isMounted()) {
+          applyCachedRemoteTheme();
         }
       } finally {
         if (isMounted()) {
@@ -184,8 +169,12 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
 
   const switchTheme = useCallback(
     async (id: string) => {
+      const source = currentThemeSource();
       const next = await getChatThemeManifest(id);
       await setActiveChatTheme(id);
+      if (isSameThemeSource(source)) {
+        cacheRemoteThemeManifest(source, next);
+      }
       resetPersistedChatStageRuntimeThemeAppearance(next.tokens.global?.themeColor);
       setActiveId(id);
       applyManifest(next);
@@ -214,6 +203,7 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
   const removeTheme = useCallback(
     async (id: string) => {
       await deleteChatTheme(id);
+      forgetCachedRemoteTheme(id);
       if (activeId === id) {
         setActiveId(null);
         applyManifest(null);
@@ -252,7 +242,10 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
   // Re-sync the custom theme when the active bridge changes (P2P connect / endpoint switch reset the platform)
   // and when a remote-PC session returns to the foreground.
   useEffect(() => {
-    const bumpEpoch = () => setPlatformEpoch((prev) => prev + 1);
+    const bumpEpoch = () => {
+      platformGenerationRef.current += 1;
+      setPlatformEpoch((prev) => prev + 1);
+    };
     const unsubPlatform = onPlatformModeChange(bumpEpoch);
 
     const handleVisibility = () => {
