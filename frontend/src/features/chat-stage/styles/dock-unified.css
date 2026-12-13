@@ -65,23 +65,25 @@
   height: 16px !important;
 }
 
-/* With the tab on it, the dialog's top edge is a straight line from end to end: its two top corners
- * are square, and so are the corners where the name tag and the tab stand on it. Nothing rounded meets
- * anything rounded, so the three read as one outline. */
+/* Where two parts of the dock touch, both corners are square, so nothing rounded meets anything
+ * rounded: the dialog's top right corner under the tab, and the edge the dialog shares with the input
+ * bar. The corners that touch nothing keep the theme's rounding: the dialog's top left, the whole
+ * name tag, the tab's top and the input bar's bottom. */
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
     .dialog-toolbar-layer[data-placement="dialog-top"]
   )
   .dialog-layer {
-  border-top-left-radius: 0;
   border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
     .dialog-toolbar-layer[data-placement="dialog-top"]
   )
-  .dialog-layer__name {
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
+  .input-layer {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
 }
 
 /* --- A long reply makes the dialog taller (upwards), up to a share of the stage; then it scrolls --- */
