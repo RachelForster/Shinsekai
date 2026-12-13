@@ -123,6 +123,7 @@ export const dialogInteractionHandlers: Pick<StageEventHandlerMap, DialogInterac
     withResolvedLayers({
       ...state,
       busyDurationSeconds: event.durationSeconds,
+      busyKind: event.kind ?? "reply",
       busyText: event.text,
       eventSeq: ctx.eventSeq,
     }),
@@ -130,6 +131,7 @@ export const dialogInteractionHandlers: Pick<StageEventHandlerMap, DialogInterac
     withResolvedLayers({
       ...state,
       busyDurationSeconds: undefined,
+      busyKind: undefined,
       busyText: undefined,
       eventSeq: ctx.eventSeq,
     }),

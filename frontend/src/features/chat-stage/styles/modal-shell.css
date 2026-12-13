@@ -13,15 +13,13 @@
 .chat-stage-modal {
   --chat-stage-modal-accent: var(--stage-accent);
   --chat-stage-modal-color: var(--chat-dialog-color, #fffaf0);
-  --chat-stage-modal-surface: var(--chat-dialog-background, rgba(13, 18, 25, 0.9));
+  --chat-stage-modal-surface: var(--chat-dialog-background, rgba(13, 18, 25, 0.92));
   position: relative;
   overflow: hidden;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 24px;
   color: var(--chat-stage-modal-color);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 38%),
-    color-mix(in oklch, var(--chat-stage-modal-surface) 88%, transparent);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 38%), var(--chat-stage-modal-surface);
   box-shadow:
     0 34px 96px rgba(0, 0, 0, 0.48),
     0 8px 26px rgba(0, 0, 0, 0.2),

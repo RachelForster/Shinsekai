@@ -47,7 +47,11 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
             : undefined
         }
         onCloseDesktopWindow={desktop.closeSurface}
-        onEnterMiniAvatar={stage.remoteMobileAccess || stage.standalone ? undefined : desktop.enterMiniAvatarMode}
+        onEnterMiniAvatar={
+          (stage.remoteMobileAccess || stage.standalone) && !desktop.androidFloatingAvailable
+            ? undefined
+            : desktop.enterMiniAvatarMode
+        }
         onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
         onOpenPluginPage={pluginOverlay.openPluginPage}
         onOpenRuntimeMode={
@@ -133,9 +137,14 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
       {!stage.miniAvatarActive ? <StatLayer stats={viewModel.stats} /> : null}
       {!stage.miniAvatarActive ? <StoryDebugPanel story={viewModel.story} /> : null}
       <TokenUsageLayer hidden={!stage.tokenUsageVisible || stage.miniAvatarActive} text={viewModel.tokenUsageText} />
-      <BusyLayer hidden={!viewModel.layers.busy || stage.miniAvatarActive} text={viewModel.busyText} />
+      <BusyLayer
+        hidden={!viewModel.layers.busy || stage.miniAvatarActive}
+        kind={viewModel.busyKind}
+        text={viewModel.busyText}
+      />
       <NotificationLayer
         hidden={!viewModel.layers.notification || stage.miniAvatarActive}
+        kind={viewModel.notificationKind}
         spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
         text={viewModel.notificationText}
       />

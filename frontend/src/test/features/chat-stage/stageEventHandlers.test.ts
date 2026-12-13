@@ -127,12 +127,34 @@ describe("stageEventHandlers", () => {
           sessionId: "s1",
           eventSeq: 12,
           dialogText: "Hydrated",
+          perceptionCaptureRequestSeq: 11,
         },
       },
       200,
     );
     expect(hydrated.eventSeq).toBe(12);
     expect(hydrated.dialogText).toBe("Hydrated");
+    expect(hydrated.perceptionCaptureRequestSeq).toBe(11);
+
+    const repeatedPoll = applyStageEvent(
+      hydrated,
+      {
+        v: 1,
+        seq: 6,
+        ts: 210,
+        type: "snapshot",
+        snapshot: {
+          ...emptyChatState,
+          effectImage: null,
+          sessionId: "s1",
+          eventSeq: 13,
+          dialogText: "Hydrated-2",
+          perceptionCaptureRequestSeq: 8,
+        },
+      },
+      210,
+    );
+    expect(repeatedPoll.perceptionCaptureRequestSeq).toBe(11);
   });
 
   it("dispatches domain handlers across audio, dialog, perception, and plugins", () => {

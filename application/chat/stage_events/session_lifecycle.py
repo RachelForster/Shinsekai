@@ -191,6 +191,7 @@ def _fold_session_closed(
     next_snapshot["effectImage"] = None
     next_snapshot["busyText"] = ""
     next_snapshot["busyDurationSeconds"] = 0.0
+    next_snapshot["busyKind"] = ""
     next_snapshot["loopingEffects"] = []
     next_snapshot["notificationText"] = reason
     next_snapshot["options"] = []

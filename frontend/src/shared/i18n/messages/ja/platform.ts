@@ -321,6 +321,9 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.promptLang": "参照音声の言語",
   "plat.standalone.tts.promptText": "参照音声のテキスト",
   "plat.standalone.tts.qwenDesc": "DashScope Qwen 音声合成。モバイルは直接接続可、Web 版は CORS プロキシが必要。",
+  "plat.standalone.tts.doubaoLabel": "Doubao TTS（Seed-TTS / ボイスクローン対応）",
+  "plat.standalone.tts.doubaoDesc":
+    "火山エンジン Doubao TTS 全モデル（seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0）に対応。",
   "plat.standalone.tts.qwenLabel": "Alibaba Qwen TTS（モバイル直接接続）",
   "plat.standalone.tts.qwenVoice": "デフォルト音色（例: Cherry / Chelsie / Ethan）",
   "plat.standalone.tts.referWavPath": "サーバー側参照音声パス",

@@ -283,6 +283,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "nav.subnav.logs": "Logs",
   "domain.ttsProvider.openai-tts": "OpenAI Speech (Compatible)",
   "domain.ttsProvider.siliconflow-tts": "SiliconFlow Speech (CosyVoice2)",
+  "domain.ttsProvider.doubao-tts": "Doubao TTS (Volcengine)",
   "domain.ttsProvider.qwen-tts": "Qwen TTS (DashScope)",
   "domain.ttsProvider.minimax-tts": "MiniMax Speech (T2A v2)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
