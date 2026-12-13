@@ -78,6 +78,7 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
     backgroundTransition: state.backgroundTransition ?? null,
     behavior: state.behavior ?? null,
     bgmPath: state.bgmPath,
+    busyKind: state.busyKind || "reply",
     busyText: state.busyText,
     cgPath: state.cgPath,
     dialogCharacterName: systemPromptText ? undefined : dialog.characterName,
@@ -93,6 +94,8 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
       ((state.status === "generating" || state.status === "streaming") && !state.turnOptions.interruptEnabled),
     inputDraft: state.inputDraft,
     layers,
+    notificationKind:
+      state.error || (notificationText && notificationText === state.sessionClosedReason) ? "error" : "system",
     notificationText,
     options: effectiveOptions,
     perception: state.perception ?? null,

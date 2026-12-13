@@ -265,30 +265,33 @@
   }
 
   /* Zone 3: Non-colliding status pill below Top Bar / Stat HUD */
+  .chat-stage:not([data-mini-avatar="true"]) {
+    --stage-status-rail-top: calc(
+      var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + var(--mobile-stage-hud-gap)
+    );
+  }
+
   .chat-stage:not([data-mini-avatar="true"]) :is(.chat-stage__busy, .chat-stage__notification) {
-    top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + var(--mobile-stage-hud-gap));
+    right: var(--mobile-stage-gutter);
     z-index: 10;
     min-height: 36px;
-    padding: 7px 14px;
-    border-radius: 999px;
+    padding: 7px 12px 7px 10px;
+    border-radius: 12px 4px 12px 12px;
     font-size: 13px;
     line-height: 1.35;
-    max-width: calc(100vw - 2 * var(--mobile-stage-gutter));
+    max-width: min(260px, calc(100vw - 2 * var(--mobile-stage-gutter)));
   }
 
-  .chat-stage:not([data-mini-avatar="true"])[data-stat-visible="true"]
-    :is(.chat-stage__busy, .chat-stage__notification) {
-    top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + 84px);
+  .chat-stage:not([data-mini-avatar="true"])[data-stat-visible="true"] {
+    --stage-status-rail-top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + 84px);
   }
 
-  .chat-stage:not([data-mini-avatar="true"])[data-token-visible="true"]
-    :is(.chat-stage__busy, .chat-stage__notification) {
-    top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + 148px);
+  .chat-stage:not([data-mini-avatar="true"])[data-token-visible="true"] {
+    --stage-status-rail-top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + 148px);
   }
 
-  .chat-stage:not([data-mini-avatar="true"])[data-stat-visible="true"][data-token-visible="true"]
-    :is(.chat-stage__busy, .chat-stage__notification) {
-    top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + 224px);
+  .chat-stage:not([data-mini-avatar="true"])[data-stat-visible="true"][data-token-visible="true"] {
+    --stage-status-rail-top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + 224px);
   }
 
   .chat-stage:not([data-mini-avatar="true"]) .effect-image-layer {

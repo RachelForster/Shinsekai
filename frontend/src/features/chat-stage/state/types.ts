@@ -1,7 +1,9 @@
 import type {
   ChatAttachmentInput,
   ChatBehaviorState,
+  ChatBusyKind,
   ChatHistoryEntry,
+  ChatNotificationKind,
   ChatOption,
   ChatRuntimeStatus,
   ChatSnapshot,
@@ -107,6 +109,7 @@ export interface ChatStageState extends Omit<
   audioCommands: ChatAudioCommand[];
   asrTranscript?: string;
   busyDurationSeconds?: number;
+  busyKind?: ChatBusyKind | "";
   busyText?: string;
   cgPath?: string;
   dialogHtml?: string;
@@ -159,6 +162,7 @@ export interface ChatStageViewModel {
   backgroundTransition?: ChatStageBackgroundTransition | null;
   behavior?: ChatBehaviorState | null;
   bgmPath?: string;
+  busyKind: ChatBusyKind;
   busyText?: string;
   cgPath?: string;
   dialogCharacterName?: string;
@@ -169,6 +173,7 @@ export interface ChatStageViewModel {
   inputAttachments: ChatAttachmentInput[];
   inputDraft: string;
   layers: ChatStageLayers;
+  notificationKind: ChatNotificationKind;
   notificationText?: string;
   options: ChatOption[];
   perception?: PerceptionRuntimeState | null;

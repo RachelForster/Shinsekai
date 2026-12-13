@@ -8,6 +8,8 @@ import { Button, ThemeFrame } from "../../../shared/ui";
 import { classNames, layerClassName } from "../chatStageUtils";
 import { chatOptionKey } from "../state/behaviorCommands";
 
+export { BusyLayer, NotificationLayer } from "./StageStatusPills";
+
 export function OptionsLayer({
   hidden,
   onSelect,
@@ -109,49 +111,6 @@ export function ToolConfirmationLayer({
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-export function BusyLayer({ hidden, text }: { hidden: boolean; text?: string }) {
-  if (hidden || !text) {
-    return null;
-  }
-  return (
-    <div
-      aria-hidden={hidden}
-      className={layerClassName("chat-stage__busy", hidden)}
-      data-chat-stage-hitbox="true"
-      hidden={hidden}
-      role="status"
-    >
-      {text}
-    </div>
-  );
-}
-
-export function NotificationLayer({
-  hidden,
-  spritesVisible,
-  text,
-}: {
-  hidden: boolean;
-  spritesVisible: boolean;
-  text?: string;
-}) {
-  if (hidden || !text) {
-    return null;
-  }
-  return (
-    <div
-      aria-hidden={hidden}
-      className={layerClassName("chat-stage__notification", hidden)}
-      data-chat-stage-hitbox="true"
-      data-sprites-visible={spritesVisible ? "true" : "false"}
-      hidden={hidden}
-      role="status"
-    >
-      {text}
     </div>
   );
 }
