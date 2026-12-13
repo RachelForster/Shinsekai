@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import neonNightCityFrameDialogUrl from "../../../../../assets/chat_ui_themes/neon-night-city/frame-dialog.svg?url";
 import neonNightCityPreviewUrl from "../../../../../assets/chat_ui_themes/neon-night-city/preview.png?url";
-import ragingLoopSimplePreviewUrl from "../../../../../assets/chat_ui_themes/raging-loop-simple/preview.svg?url";
+import ragingLoopSimplePreviewUrl from "../../../../../assets/chat_ui_themes/raging-loop-simple/preview.png?url";
 import hydrogenStarglassPreviewUrl from "../../../../../assets/chat_ui_themes/gemini-hydrogen-starglass/preview.png?url";
 import spiritronCommandPreviewUrl from "../../../../../assets/chat_ui_themes/spiritron-command/preview.png?url";
 import windborneAdventurePreviewUrl from "../../../../../assets/chat_ui_themes/windborne-adventure/preview.png?url";
@@ -288,7 +288,7 @@ describe("browser preview platform chat themes", () => {
     const starglassManifest = await platform.chat.getThemeManifest("gemini-hydrogen-starglass");
     expect(starglassManifest.name.zh_CN).toBe("星海琉璃");
     expect(starglassManifest.author).toBe("Bumin");
-    expect(starglassManifest.version).toBe("1.5.3");
+    expect(starglassManifest.version).toBe("1.5.4");
     expect(starglassManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
     expect(starglassManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
     await platform.chat.setActiveThemeId("gemini-hydrogen-starglass");

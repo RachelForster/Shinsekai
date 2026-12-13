@@ -8,8 +8,8 @@
     "ja": "人狼の謎"
   },
   "author": "Bumin",
-  "version": "2.2.0",
-  "preview": "preview.svg",
+  "version": "2.2.1",
+  "preview": "preview.png",
   "description": {
     "zh_CN": "悬疑视觉小说风格的主题：一条通栏的深色半透明台词带横过画面，名字条从左边伸进来、向右淡出；对白框和输入栏连成一体，输入栏下面是一排居中的“图标＋文字”按钮，白字带冷蓝色的光。选项是右侧的深色扁条。没有花纹、流星这类装饰动画，画面干净，适合推理、悬疑和夜晚的场景。",
     "en": "A mystery visual-novel theme: a full-width dark translucent dialogue band crosses the picture, and the name strip runs in from the left and fades out to the right. The dialog and the input bar are one piece, with a centred row of icon-and-text buttons under the input field, white with a cold blue glow. Choices are flat dark bars on the right. There is no decorative animation, so the picture stays clean; it suits detective, suspense and night scenes.",
