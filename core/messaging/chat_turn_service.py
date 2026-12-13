@@ -92,6 +92,9 @@ class ChatTurnService:
         self._current_turn = TurnHandle(0, threading.Event(), threading.Event())
 
         self._batch: list[tuple[str, list[dict[str, Any]]]] = []
+        # Hidden internal prompts that arrived while a user batch was pending;
+        # they are delivered right after that batch so they never overtake it.
+        self._deferred_internal: list[tuple[str, list[dict[str, Any]], str]] = []
         self._batch_deadline: float | None = None
         self._batch_timer: threading.Timer | None = None
         self._batch_revision = 0
@@ -113,7 +116,9 @@ class ChatTurnService:
 
         Internal (non-``user``) sources such as hidden plugin prompts bypass
         batching and never interrupt the active turn: merging them into a user
-        batch would leak the instruction into the visible user message.
+        batch would leak the instruction into the visible user message. While a
+        user batch is pending they wait behind it, so a hidden turn cannot end
+        (and acknowledge) before the user's queued input.
         """
         value = str(text or "")
         attachment_payloads = list(attachments or [])
@@ -123,7 +128,11 @@ class ChatTurnService:
         normalized_source = str(source or USER_INPUT_SOURCE).strip() or USER_INPUT_SOURCE
         if normalized_source != USER_INPUT_SOURCE:
             with self._lock:
-                if not self._closed:
+                if self._closed:
+                    pass
+                elif self._batch:
+                    self._deferred_internal.append((value, attachment_payloads, normalized_source))
+                else:
                     self._sink(value, attachments=attachment_payloads, source=normalized_source)
                 return self._batch_state_locked()
 
@@ -187,6 +196,7 @@ class ChatTurnService:
             # mutating the active branch.
             if combined or combined_attachments:
                 self._deliver(combined, combined_attachments)
+            self._deliver_deferred_internal_locked()
             state = self._batch_state_locked()
         self._publish_state(state)
         return state
@@ -196,6 +206,7 @@ class ChatTurnService:
         with self._lock:
             self._cancel_batch_timer_locked()
             self._batch.clear()
+            self._deferred_internal.clear()
             self._typing = False
             if self._clear_buffered_delivery is not None:
                 try:
@@ -235,6 +246,8 @@ class ChatTurnService:
                 self._schedule_flush_locked()
             if combined or combined_attachments:
                 self._deliver(combined, combined_attachments)
+            if not self._batch:
+                self._deliver_deferred_internal_locked()
             state = self._batch_state_locked()
         self._publish_state(state)
         return state
@@ -309,12 +322,18 @@ class ChatTurnService:
         with self._lock:
             self._closed = True
             self._cancel_batch_timer_locked()
+            self._deferred_internal.clear()
 
     def _deliver(self, text: str, attachments: list[dict[str, Any]]) -> None:
         if attachments:
             self._sink(text, attachments=attachments)
         else:
             self._sink(text)
+
+    def _deliver_deferred_internal_locked(self) -> None:
+        deferred, self._deferred_internal = self._deferred_internal, []
+        for text, attachments, source in deferred:
+            self._sink(text, attachments=attachments, source=source)
 
     def _publish_state(self, state: BatchState) -> None:
         callback = self._on_state_change

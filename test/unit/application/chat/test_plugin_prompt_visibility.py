@@ -78,6 +78,12 @@ def test_legacy_heartbeat_trigger_text_is_tagged_as_hidden_plugin_prompt(monkeyp
     assert message.source == PLUGIN_PROMPT_SOURCE
 
 
+@pytest.mark.parametrize("plugin_id", [HEARTBEAT_PLUGIN_ID, "shinsekai_heartbeat"])
+def test_legacy_header_is_trusted_from_every_heartbeat_plugin_id(plugin_id) -> None:
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id=plugin_id) == PLUGIN_PROMPT_SOURCE
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id="example.danmaku") == USER_INPUT_SOURCE
+
+
 def test_trigger_can_declare_hidden_source_explicitly(monkeypatch) -> None:
     manager, queue, _user_emit = _wire(monkeypatch)
 
@@ -136,9 +142,35 @@ def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkey
 
     manager.emit(HEARTBEAT_PROMPT)
 
-    assert delivered == [(HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE})]
+    # The hidden prompt waits behind the pending user batch instead of overtaking it.
+    assert delivered == []
     assert service.batch_state().pending_messages == ("user fragment",)
     interrupted.assert_not_called()
+
+    service.flush()
+
+    assert delivered == [
+        ("user fragment", {}),
+        (HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE}),
+    ]
+    manager.emit(HEARTBEAT_PROMPT)
+    assert delivered[-1] == (HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE})
+    service.close()
+
+
+def test_hidden_prompts_waiting_behind_a_batch_are_dropped_with_it() -> None:
+    delivered: list[tuple[str, dict]] = []
+    service = ChatTurnService(
+        sink=lambda text, **kwargs: delivered.append((text, kwargs)),
+        options=ChatTurnOptions(interrupt_enabled=False, batch_enabled=True, batch_idle_seconds=60),
+    )
+    service.submit("user fragment")
+    service.submit(HEARTBEAT_PROMPT, source=PLUGIN_PROMPT_SOURCE)
+
+    service.cancel_pending_batch()
+    service.flush()
+
+    assert delivered == []
     service.close()
 
 
