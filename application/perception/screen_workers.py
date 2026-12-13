@@ -13,7 +13,9 @@ from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
 from application.perception.reflex_policy import comparison_text, short_reading_focus
-from core.perception.models import PerceptionConfig, ReflexDecision
+from application.perception.strategy_wiring import plan_frame_ingestion
+from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
+from core.perception.models import PerceptionConfig, ReflexDecision, ScreenOcrScope
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +46,7 @@ def run_ocr_loop(
             if scope != previous_scope:
                 previous_scope, previous_frame, last_run, warned = scope, None, 0.0, False
             frame = coord._latest_screen_frame
+            frame_diff = float(getattr(coord, "_latest_screen_frame_diff", 0.0))
             if (
                 not coord._screen_share_active
                 or frame is None
@@ -55,10 +58,31 @@ def run_ocr_loop(
         if delay > 0:
             wake_timeout = delay
             continue
+        ocr_plan = plan_frame_ingestion(
+            coord,
+            source=frame.source,
+            frame_diff=frame_diff,
+            has_new_subtitle=False,
+            ocr_enabled=cfg.use_local_ocr,
+            is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
+            now_mono=monotonic_fn(),
+            now_wall=time_fn(),
+            admission_mode=True,
+        )
+        if not ocr_plan.run_ocr:
+            continue
+        effective_frame = frame
+        planned_mode = ocr_plan.ocr_scope_mode
+        current_scope = frame.ocr_scope
+        if not (current_scope is not None and current_scope.mode in ("region", "full")):
+            if current_scope is None or current_scope.mode != planned_mode:
+                effective_frame = replace(frame, ocr_scope=ScreenOcrScope(mode=planned_mode))
         previous_frame = frame
         last_run = monotonic_fn()
+        with coord._lock:
+            coord._last_ocr_monotonic = last_run
         try:
-            text = coord.decision_client.read_screen_text(frame, cfg)
+            text = coord.decision_client.read_screen_text(effective_frame, cfg)
         except Exception as exc:
             if not warned:
                 logger.warning("screen OCR failed: %s", exc)
@@ -89,9 +113,28 @@ def run_ocr_loop(
                     coord._recent_screen_text.append(sample)
                     latest = coord._latest_screen_frame
                     if latest and 0 <= latest.captured_at - frame.captured_at <= max(2.0, cfg.ocr_interval_sec * 2):
-                        coord.raw_buffer.ingest_frame(latest)
-                        coord._wake_event.set()
+                        sub_wake_plan = plan_frame_ingestion(
+                            coord,
+                            source=latest.source,
+                            frame_diff=0.0,
+                            has_new_subtitle=True,
+                            ocr_enabled=cfg.use_local_ocr,
+                            is_user_query=coord.is_user_query_refresh_active(now_mono=monotonic_fn()),
+                            now_mono=monotonic_fn(),
+                            now_wall=time_fn(),
+                            admission_mode=True,
+                        )
+                        if sub_wake_plan.run_vlm:
+                            coord.raw_buffer.ingest_frame(latest)
+                            coord._wake_event.set()
             coord.rp_input_cache.record_screen_text(text, captured_at=frame.captured_at)
+        if key:
+            maybe_schedule_text_micro_reflex(
+                coord,
+                cfg,
+                time_fn=time_fn,
+                monotonic_fn=monotonic_fn,
+            )
 
 
 def step_cursor_once(
