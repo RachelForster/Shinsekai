@@ -78,6 +78,12 @@ def test_legacy_heartbeat_trigger_text_is_tagged_as_hidden_plugin_prompt(monkeyp
     assert message.source == PLUGIN_PROMPT_SOURCE
 
 
+@pytest.mark.parametrize("plugin_id", [HEARTBEAT_PLUGIN_ID, "shinsekai_heartbeat"])
+def test_legacy_header_is_trusted_from_every_heartbeat_plugin_id(plugin_id) -> None:
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id=plugin_id) == PLUGIN_PROMPT_SOURCE
+    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id="example.danmaku") == USER_INPUT_SOURCE
+
+
 def test_trigger_can_declare_hidden_source_explicitly(monkeypatch) -> None:
     manager, queue, _user_emit = _wire(monkeypatch)
 

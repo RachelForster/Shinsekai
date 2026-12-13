@@ -28,10 +28,13 @@ from sdk.messages import PLUGIN_PROMPT_SOURCE, USER_INPUT_SOURCE, UserInputMessa
 logger = logging.getLogger(__name__)
 
 # Protocol headers (not user-facing copy) emitted by plugins that predate the
-# ``source=`` keyword, keyed by plugin id.  ``shinsekai_heartbeat`` prefixes
-# every proactive, study-supervision and monologue instruction with this header.
+# ``source=`` keyword, keyed by plugin id.  The heartbeat companion prefixes
+# every proactive, study-supervision and monologue instruction with this header;
+# installed copies register as ``shinsekai_heartbeat`` (its package directory)
+# or by the manifest's reverse-domain id, so both are listed.
 LEGACY_PLUGIN_PROMPT_PREFIXES: dict[str, tuple[str, ...]] = {
     "io.github.hard_to_tell.heartbeat_companion": ("[心跳·",),
+    "shinsekai_heartbeat": ("[心跳·",),
 }
 
 
