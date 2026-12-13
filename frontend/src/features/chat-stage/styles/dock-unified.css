@@ -10,13 +10,12 @@
 
 .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
   --chat-dock-tab-height: calc(var(--chat-dock-name-height, 28px) / var(--chat-toolbar-runtime-scale, 1));
-  /* Clear of the dialog's rounded corner. */
-  padding-right: calc(var(--chat-toolbar-tab-inset, 16px) / var(--chat-toolbar-runtime-scale, 1));
+  padding-right: calc(var(--chat-toolbar-tab-inset, 0px) / var(--chat-toolbar-runtime-scale, 1));
 }
 
 .chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
   min-height: 0 !important;
-  padding-right: var(--chat-toolbar-tab-inset, 12px) !important;
+  padding-right: var(--chat-toolbar-tab-inset, 0px) !important;
 }
 
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
@@ -64,6 +63,25 @@
   width: 16px !important;
   min-width: 16px !important;
   height: 16px !important;
+}
+
+/* With the tab on it, the dialog's top edge is a straight line from end to end: its two top corners
+ * are square, and so are the corners where the name tag and the tab stand on it. Nothing rounded meets
+ * anything rounded, so the three read as one outline. */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+  )
+  .dialog-layer {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+  )
+  .dialog-layer__name {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 /* --- A long reply makes the dialog taller (upwards), up to a share of the stage; then it scrolls --- */
