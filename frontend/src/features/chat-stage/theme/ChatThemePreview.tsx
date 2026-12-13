@@ -320,8 +320,10 @@ export function ChatThemePreview({
           value={mode}
           variant="pills"
         />
-        <PreviewCharacterPicker state={character} />
-        <PreviewBackdropPicker onChange={setBackdrop} value={backdrop} />
+        <div className="chat-theme-preview__controls-group">
+          <PreviewCharacterPicker state={character} />
+          <PreviewBackdropPicker onChange={setBackdrop} value={backdrop} />
+        </div>
       </div>
 
       <PreviewViewportSlider onChange={setSizePosition} position={sizePosition} tier={stageTier} />

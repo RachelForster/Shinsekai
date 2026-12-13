@@ -51,6 +51,13 @@
   -webkit-user-select: none;
 }
 
+/* The character and scene buttons sit together at the end of the bar. */
+.chat-theme-preview__controls-group {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
 .chat-theme-preview__option-state-bar {
   justify-content: flex-start;
   font-size: 11px;
