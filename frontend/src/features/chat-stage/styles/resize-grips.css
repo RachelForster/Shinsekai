@@ -1,0 +1,56 @@
+/* Corner grips on the dialog and input resize a transparent standalone desktop window. */
+.solid-ui-resize-grip {
+  display: none;
+}
+
+.chat-stage-window[data-standalone-desktop="true"] .solid-ui-resize-grip {
+  position: absolute;
+  z-index: 6;
+  display: block;
+  width: 18px;
+  height: 18px;
+  opacity: 0.32;
+  --grip-line: color-mix(in oklch, var(--stage-accent) 62%, white);
+  transition: opacity 140ms ease;
+  pointer-events: auto;
+}
+
+/* An auto-hidden input bar must not keep live resize corners; its own hover strip still reveals it. */
+.chat-stage-window[data-standalone-desktop="true"]
+  .input-layer[data-auto-hide="true"][data-visible="false"]
+  .solid-ui-resize-grip {
+  pointer-events: none;
+}
+
+.chat-stage-window[data-standalone-desktop="true"] .solid-ui-resize-grip:hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px color-mix(in oklch, var(--stage-accent) 80%, white));
+}
+
+.solid-ui-resize-grip--nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(315deg, transparent 50%, var(--grip-line) 50% 60%, transparent 60%);
+}
+
+.solid-ui-resize-grip--ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+  background: linear-gradient(225deg, transparent 50%, var(--grip-line) 50% 60%, transparent 60%);
+}
+
+.solid-ui-resize-grip--sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+  background: linear-gradient(45deg, transparent 50%, var(--grip-line) 50% 60%, transparent 60%);
+}
+
+.solid-ui-resize-grip--se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--grip-line) 50% 60%, transparent 60%);
+}

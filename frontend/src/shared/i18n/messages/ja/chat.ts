@@ -360,6 +360,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.actionBar.shareScreen": "画面共有",
   "chat.actionBar.stopShareScreen": "共有停止",
   "chat.mini.enter": "ミニアイコンモード",
+  "chat.resizeGrip.title": "ドラッグしてチャットウィンドウのサイズを変更",
   "chat.mini.exit": "ミニアイコンモードを終了",
   "chat.mini.avatarHint": "ドラッグで移動 · クリックで次へ · ダブルクリックで戻る",
   "chat.mini.toggleInput": "入力欄を開く",
