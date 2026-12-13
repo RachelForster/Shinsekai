@@ -1,46 +1,23 @@
-import { useCallback, useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { LLM_ROUTING_GROUP_IDS } from "../../../entities/config/llmRoutingSchema";
-import type { LlmSecondaryModel } from "../../../shared/config/generatedConfigTypes";
+import { countActiveLlmRoutingOverrides } from "../../../entities/config/llmRoutingSchema";
 import { useI18n } from "../../../shared/i18n";
 import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
-import {
-  Button,
-  Dialog,
-  SchemaDrivenForm,
-  type PageSectionProps,
-  type SchemaFieldControlRenderer,
-} from "../../../shared/ui";
-import type { ApiConfig } from "../../../entities/config/types";
+import { Button, Dialog, SchemaDrivenForm, type PageSectionProps } from "../../../shared/ui";
 import { LlmConnectionSection } from "../LlmConnectionSection";
-import { LlmSecondaryModelsEditor } from "../LlmSecondaryModelsEditor";
+import { LlmFeatureRoutingDialog } from "../LlmFeatureRoutingDialog";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { useApiLlmController } from "../controllers/useApiLlmController";
 
 export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext>) {
   const { t } = useI18n();
   const llm = useApiLlmController(ctx);
-  const llmGroups = useMemo(
-    () =>
-      ctx.apiSchema.filter(
-        // Secondary models and Flex are applied by the Python runtime only.
-        (g) => g.id === "llm" || (LLM_ROUTING_GROUP_IDS.includes(g.id) && !isStandaloneRuntimeActive()),
-      ),
-    [ctx.apiSchema],
-  );
-  const providerOptions = llm.llmCatalogProviderOptions;
-  const renderSecondaryModels = useCallback<SchemaFieldControlRenderer<ApiConfig>>(
-    ({ disabled, field, onChange }) =>
-      field.name === "llm_secondary_models" ? (
-        <LlmSecondaryModelsEditor
-          disabled={disabled}
-          draft={ctx.draft}
-          onChange={(models: LlmSecondaryModel[]) => onChange(models)}
-          providerOptions={providerOptions}
-        />
-      ) : undefined,
-    [ctx.draft, providerOptions],
-  );
+  const [routingDialogOpen, setRoutingDialogOpen] = useState(false);
+
+  const llmGroups = useMemo(() => ctx.apiSchema.filter((g) => g.id === "llm"), [ctx.apiSchema]);
+  // Secondary models and Flex are applied by the Python runtime only.
+  const showRoutingButton = !isStandaloneRuntimeActive();
+  const routingActiveCount = useMemo(() => countActiveLlmRoutingOverrides(ctx.draft), [ctx.draft]);
 
   return (
     <>
@@ -64,19 +41,29 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
         onApplyQuickPreset={llm.applyQuickPreset}
         onDraftPatch={llm.updateDraftAndResetModelFetch}
         onFetchModels={llm.handleFetchModels}
+        onOpenRoutingDialog={() => setRoutingDialogOpen(true)}
         onProviderChange={llm.updateProvider}
         onProviderMapChange={llm.updateProviderMap}
         onTestConnection={llm.handleTestLlmConnection}
+        routingActiveCount={routingActiveCount}
         selectedOption={llm.selectedOption}
+        showRoutingButton={showRoutingButton}
       />
       <SchemaDrivenForm
-        collapsedGroupIds={["llm", ...LLM_ROUTING_GROUP_IDS]}
+        collapsedGroupIds={["llm"]}
         disabled={ctx.savePending}
         errors={ctx.errors}
         groups={llmGroups}
         onChange={ctx.updateDraftSynced}
-        renderFieldControl={renderSecondaryModels}
         value={ctx.draft}
+      />
+      <LlmFeatureRoutingDialog
+        disabled={ctx.savePending}
+        draft={ctx.draft}
+        onApply={(patch) => ctx.updateDraft(patch)}
+        onClose={() => setRoutingDialogOpen(false)}
+        open={routingDialogOpen}
+        providerOptions={llm.llmCatalogProviderOptions}
       />
       <Dialog
         closeLabel={t("common.close")}

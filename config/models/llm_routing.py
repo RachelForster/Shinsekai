@@ -1,16 +1,17 @@
 """Secondary LLM models and which AI feature each one serves.
 
 The main chat model is configured as before. ``ApiConfig.llm_secondary_models``
-lists extra models; each is filled in once (provider, endpoint, key, model,
-Flex switches) and lists the features it serves in ``features``. A feature
-belongs to at most one secondary model; a feature no model lists uses the main
-chat model.
+lists extra models; each names a provider and lists the features it serves in
+``features``. A feature belongs to at most one secondary model; a feature no
+model lists uses the main chat model.
 
 * ``provider`` — provider id; empty reuses the main chat model and its
   credentials, so a secondary model can also be "the main model, with its own
   Flex switches".
-* ``base_url`` / ``model`` — empty uses the provider's defaults.
-* ``api_key`` — the model's own key (never borrowed from the main model).
+* ``base_url`` / ``model`` / ``api_key`` — optional overrides; when empty,
+  ``config.providers.llm_features`` reuses that provider's already-saved entry
+  in ``ApiConfig.llm_api_key`` / ``llm_base_urls`` / ``llm_model`` (never
+  borrowing a different provider's key) before falling back to provider defaults.
 * ``flex`` — request ``service_tier="flex"`` for the features it serves.
 * ``flex_standard_fallback`` — when Flex capacity stays exhausted after the
   retries, send once at the standard price (off by default).

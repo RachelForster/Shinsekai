@@ -2,8 +2,9 @@
 
 A feature is served by the secondary model that lists it (see
 ``config/models/llm_routing.py``), or by the main chat model when none does. A
-secondary model names its own provider with its own endpoint, key and model
-(never borrowed from the main model), or leaves the provider empty to reuse the
+secondary model names its own provider and inherits that provider's saved
+credentials/URL/model from ``ApiConfig`` when not overridden on the slot (never
+borrowing a different provider's key), or leaves the provider empty to reuse the
 main chat model. Flex (``service_tier="flex"``) is switched per secondary model,
 and for the main chat via ``llm_main_flex``; it only applies on providers whose
 spec supports it (see ``config/specs/llm.py``) and is ignored elsewhere.
@@ -18,6 +19,7 @@ from config.providers.llm import (
     extract_llm_api_credentials,
     llm_provider_requires_api_key,
     merge_llm_factory_kwargs,
+    resolve_llm_base_url,
 )
 from config.specs import get_llm_provider_spec
 from sdk.adapters.storage import ReadableDocument
@@ -46,6 +48,14 @@ def api_config_of(source: Any) -> Any | None:
 
 def _text(model: LlmSecondaryModel | None, name: str) -> str:
     value = getattr(model, name, "")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _provider_map_text(api_config: Any, attr: str, provider: str) -> str:
+    mapping = getattr(api_config, attr, None)
+    if not isinstance(mapping, dict):
+        return ""
+    value = mapping.get(provider, "")
     return value.strip() if isinstance(value, str) else ""
 
 
@@ -110,12 +120,10 @@ def extract_feature_llm_api_credentials(api_config: Any, feature: str) -> tuple[
     if spec is not None:
         default_model = spec.default_models[0] if spec.default_models else spec.effective_placeholder_model
     default_url = spec.default_base_url if spec is not None else ""
-    return (
-        provider,
-        _text(model, "model") or default_model,
-        _text(model, "base_url") or default_url,
-        _text(model, "api_key"),
-    )
+    api_key = _text(model, "api_key") or _provider_map_text(api_config, "llm_api_key", provider)
+    base_url = _text(model, "base_url") or resolve_llm_base_url(api_config, provider) or default_url
+    resolved_model = _text(model, "model") or _provider_map_text(api_config, "llm_model", provider) or default_model
+    return (provider, resolved_model, base_url, api_key)
 
 
 def _requires_api_key(api_config: Any, feature: str, provider: str) -> bool:
@@ -149,9 +157,15 @@ def feature_uses_dedicated_llm(source: Any, feature: str) -> bool:
     api_config = api_config_of(source)
     if api_config is None or feature not in LLM_FEATURE_IDS:
         return False
+    main_credentials = extract_llm_api_credentials(api_config)
     if not feature_follows_main(api_config, feature):
-        return True
-    main_provider = extract_llm_api_credentials(api_config)[0]
+        feature_credentials = extract_feature_llm_api_credentials(api_config, feature)
+        provider = feature_credentials[0]
+        return (
+            feature_credentials != main_credentials
+            or feature_tier_kwargs(api_config, feature, provider) != main_llm_tier_kwargs(api_config)
+        )
+    main_provider = main_credentials[0]
     return feature_tier_kwargs(api_config, feature, main_provider) != main_llm_tier_kwargs(api_config)
 
 

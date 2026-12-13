@@ -115,8 +115,44 @@ def test_secondary_model_without_provider_follows_the_main_chat_model() -> None:
     }
 
 
-def test_secondary_model_uses_its_own_key_url_and_model_never_the_main_ones() -> None:
+def test_secondary_model_inherits_saved_provider_credentials_when_slot_fields_empty() -> None:
     config = _config(
+        llm_base_urls={"ChatGPT": "https://saved-openai.example/v1"},
+        compact_provider="ChatGPT",
+    )
+
+    kwargs = resolve_feature_llm_factory_kwargs(config, "compact")
+
+    assert feature_uses_dedicated_llm(config, "compact")
+    assert kwargs == {
+        "api_key": "oa-key",
+        "base_url": "https://saved-openai.example/v1",
+        "llm_provider": "ChatGPT",
+        "model": "gpt-5-mini",
+    }
+
+
+def test_secondary_model_same_provider_as_main_with_different_model_inherits_key_and_url() -> None:
+    config = _config(
+        llm_base_urls={"Deepseek": "https://custom-ds.example/v1"},
+        proactive_provider="Deepseek",
+        proactive_model="deepseek-reasoner",
+    )
+
+    kwargs = resolve_feature_llm_factory_kwargs(config, "proactive")
+
+    assert feature_uses_dedicated_llm(config, "proactive")
+    assert kwargs == {
+        "api_key": "ds-key",
+        "base_url": "https://custom-ds.example/v1",
+        "llm_provider": "Deepseek",
+        "model": "deepseek-reasoner",
+    }
+
+
+def test_secondary_model_explicit_fields_override_saved_provider_map() -> None:
+    config = _config(
+        llm_base_urls={"ChatGPT": "https://saved-openai.example/v1"},
         compact_provider="ChatGPT",
         compact_api_key="slot-key",
         compact_base_url="https://proxy.example/v1",
@@ -154,8 +190,8 @@ def test_secondary_model_falls_back_to_the_placeholder_model_when_the_spec_has_n
     assert (kwargs["model"], kwargs["base_url"]) == ("qwen2.5:7b", "http://127.0.0.1:11434/v1")
 
 
-def test_secondary_model_without_its_own_key_is_incomplete_even_if_main_has_one(caplog) -> None:
-    config = _config(memory_provider="ChatGPT")
+def test_secondary_model_without_saved_or_own_key_is_incomplete_even_if_main_has_one(caplog) -> None:
+    config = _config(memory_provider="Gemini")
 
     with caplog.at_level("WARNING"):
         assert resolve_feature_llm_factory_kwargs(config, "memory") is None
@@ -169,7 +205,7 @@ def test_memory_and_perception_paths_warn_before_falling_back_to_main(caplog) ->
     from ai.memory.adapter_factory import memory_llm_factory_kwargs
     from ai.perception.cloud_summary import _resolve_llm_factory_kwargs
 
-    config = _config(memory_provider="ChatGPT", perception_provider="ChatGPT")
+    config = _config(memory_provider="Gemini", perception_provider="Gemini")
     source = SimpleNamespace(
         config=SimpleNamespace(api_config=config),
         get_llm_api_config=lambda: ("Deepseek", "deepseek-chat", "", "ds-key"),
