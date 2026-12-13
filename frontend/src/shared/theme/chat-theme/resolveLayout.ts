@@ -169,7 +169,7 @@ export function mergeTierTokens(tokens: ChatThemeTokens, tier: ChatThemeTierKey)
       // dock and motion merge one level deeper, so a tier can move an element without restating the rest.
       next[field] =
         (field === "dock" || field === "motion") && isPlainObject(baseField) && isPlainObject(fieldValue)
-          ? { ...baseField, ...fieldValue }
+          ? { ...baseField, ...(fieldValue as Record<string, unknown>) }
           : fieldValue;
     }
     merged[block] = next;

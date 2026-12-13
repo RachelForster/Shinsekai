@@ -30,7 +30,7 @@ export function useChatStageRuntimeConfigController({
   const mainThemeColor = useMainThemeColor();
   const theme = useOptionalChatTheme();
   const baseThemeStyle = theme?.style;
-  const tierThemeStyle = themeTier ? theme?.tierStyles?.[themeTier] : undefined;
+  const tierThemeStyle = themeTier ? theme?.resolved?.tierStyles?.[themeTier] : undefined;
   const themeStyle = useMemo(
     () => (tierThemeStyle ? { ...baseThemeStyle, ...tierThemeStyle } : (baseThemeStyle ?? {})),
     [baseThemeStyle, tierThemeStyle],

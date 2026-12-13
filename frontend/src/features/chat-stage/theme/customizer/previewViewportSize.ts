@@ -59,7 +59,7 @@ export function previewSizeAt(position: number): PreviewViewportSize {
   const height = caught
     ? PREVIEW_VIEWPORT_STOPS[nearest].height
     : Math.round(lower.height + (upper.height - lower.height) * share);
-  const id: PreviewViewportId = isMobileStageViewport({ height, width })
+  const id: PreviewViewportId = isMobileStageViewport({ expanded: false, height, width })
     ? "mobile"
     : width < 1100
       ? "compact"

@@ -12,7 +12,7 @@ export const STATUS_ACCENT_FIELDS = [
   ["errorColor", "--chat-status-error-accent"],
 ] as const;
 
-function setSafe(style: ChatStageStyle, name: string, value: unknown) {
+function setSafe(style: ChatStageStyle, name: `--${string}`, value: unknown) {
   if (isSafeCssValue(value)) {
     style[name] = value.trim();
   }
