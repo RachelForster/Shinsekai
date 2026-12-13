@@ -6,6 +6,10 @@ from http import HTTPStatus
 import secrets
 from typing import Any
 
+from application.perception.scene_profiles import (
+    list_available_scene_profiles,
+    normalize_scene_pin_input,
+)
 from application.perception.server_launcher import (
     get_perception_server_manager,
     inspect_perception_setup,
@@ -124,6 +128,7 @@ def _perception_status(request: ApiRequest) -> JsonResponse:
             "ingestUrl": ingest_url,
             "localServer": local_server,
             "localServerSupported": is_local_perception_server_supported(),
+            "availableScenes": list_available_scene_profiles(),
             "runtime": runtime_perception,
             "setup": setup,
             **({"health": health} if health is not None else {}),
@@ -168,6 +173,27 @@ def _perception_clear(request: ApiRequest) -> JsonResponse:
         {
             "ok": True,
             "accepted": accepted,
+            "perception": runtime_state,
+        }
+    )
+
+
+def _perception_set_scene(request: ApiRequest) -> JsonResponse:
+    body = request.body
+    if not isinstance(body, dict):
+        raise ValueError("perception scene body must be a JSON object")
+    raw_scene = body.get("sceneId") if "sceneId" in body else body.get("scene")
+    normalized = normalize_scene_pin_input(None if raw_scene is None else str(raw_scene))
+    accepted, runtime_state = _forward_perception_command(
+        request.state,
+        "perception-scene",
+        {"sceneId": normalized or "auto"},
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "accepted": accepted,
+            "pinnedScene": normalized,
             "perception": runtime_state,
         }
     )
@@ -229,6 +255,13 @@ PERCEPTION_ROUTES = (
         handler=_perception_clear,
         body_kind=BodyKind.JSON,
         name="perception.clear",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/perception/scene",
+        handler=_perception_set_scene,
+        body_kind=BodyKind.JSON,
+        name="perception.scene",
     ),
     Route(
         methods=frozenset({"POST"}),

@@ -444,3 +444,48 @@ def test_video_call_isolates_retained_game_telemetry_and_skips_screen_fallback()
         assert applied == []
     finally:
         coordinator.stop(timeout=2.0)
+
+
+def test_camera_call_change_none_novel_digest_and_18s_ttl_not_dropped() -> None:
+    from application.perception.proactive_gate import compute_proactive_turn_threshold, maybe_trigger_proactive_turn
+
+    enqueued: list[str] = []
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: SimpleNamespace(
+            perception_enabled=True, perception_proactive_enabled=True,
+            perception_salience_threshold=0.85, perception_proactive_cooldown_sec=25.0,
+        ),
+        resolve_character=lambda: None, is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda prompt: (enqueued.append(prompt), True)[1],
+    )
+    coord.set_video_call_active(True)
+    cfg = coord.current_config()
+    now = time.time()
+    coord.rp_input_cache.record_decision(
+        PerceptionDigestResult(digest="对方穿着粉色外套", salience=0.45, importance="low", scene="camera_call", visual_change="detail", created_at=now),
+        proactive_threshold=0.71,
+    )
+    maybe_trigger_proactive_turn(coord, cfg)
+    assert len(enqueued) == 1
+    assert "粉色外套" in coord.rp_input_cache.take_turn_context(
+        turn_id="t1", proactive=True, salience_threshold=compute_proactive_turn_threshold(coord) or 0.0
+    )
+    coord.gatekeeper.reset()
+    obs_now = time.time()
+    coord.rp_input_cache.record_decision(
+        PerceptionDigestResult(digest="对方正在整理头发，神情专注", salience=0.45, importance="low", scene="camera_call", visual_change="none", created_at=obs_now - 11.0),
+        proactive_threshold=0.71,
+    )
+    assert len(coord.rp_input_cache._visual.beats) == 2
+    maybe_trigger_proactive_turn(coord, cfg)
+    assert len(enqueued) == 2
+    assert "整理头发" in coord.rp_input_cache.take_turn_context(
+        turn_id="t2", proactive=True, salience_threshold=compute_proactive_turn_threshold(coord) or 0.0
+    )
+    before = len(coord.rp_input_cache._notable_events)
+    coord.rp_input_cache.record_decision(
+        PerceptionDigestResult(digest="对方正在整理头发，神情专注。", salience=0.45, importance="low", scene="camera_call", visual_change="none", created_at=obs_now),
+        proactive_threshold=0.71,
+    )
+    assert len(coord.rp_input_cache._notable_events) == before

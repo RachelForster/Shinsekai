@@ -40,6 +40,7 @@ class PerceptionDecisionPromptContext(TemplateContext):
     limited_ocr: bool = False
     compact_states_json: str = ""
     compact_events_json: str = ""
+    slim_schema: bool = False
 
 
 class _PersonaSection(Section[PerceptionDecisionPromptContext]):
@@ -80,6 +81,43 @@ class _SceneRuleSection(Section[PerceptionDecisionPromptContext]):
         self,
         context: PerceptionDecisionPromptContext,
     ) -> tuple[Section[PerceptionDecisionPromptContext], ...]:
+        if context.slim_schema:
+            children: list[Section[PerceptionDecisionPromptContext]] = []
+            if context.video_call:
+                children.append(
+                    I18nSection(
+                        "video_call_intro",
+                        priority=10,
+                        key="perception.decision_video_call_intro",
+                    )
+                )
+            elif context.watching_screen:
+                children.append(
+                    I18nSection(
+                        "watching_intro",
+                        priority=10,
+                        key="perception.decision_watching_screen_intro",
+                    )
+                )
+            children.append(
+                I18nSection(
+                    "slim_schema_rule",
+                    priority=20,
+                    key="perception.decision_slim_schema_rule",
+                )
+            )
+            children.append(
+                I18nSection(
+                    "slim_importance",
+                    priority=30,
+                    key=(
+                        "perception.decision_slim_video_call_importance"
+                        if context.video_call
+                        else "perception.decision_slim_screen_importance"
+                    ),
+                )
+            )
+            return tuple(children)
         if context.video_call:
             return (
                 I18nSection(
@@ -146,6 +184,8 @@ class _ReflexRuleSection(Section[PerceptionDecisionPromptContext]):
         self,
         context: PerceptionDecisionPromptContext,
     ) -> tuple[Section[PerceptionDecisionPromptContext], ...]:
+        if context.slim_schema:
+            return ()
         if not context.reflex_enabled:
             return (
                 I18nSection(
@@ -176,6 +216,16 @@ class _ReflexRuleSection(Section[PerceptionDecisionPromptContext]):
         )
 
 
+class _JsonFooterSection(Section[PerceptionDecisionPromptContext]):
+    def _render_self(self, context: PerceptionDecisionPromptContext) -> str:
+        key = (
+            "perception.decision_slim_json_footer"
+            if context.slim_schema
+            else "perception.decision_json_footer"
+        )
+        return context.tr(key)
+
+
 def build_perception_decision_system_section() -> Section[PerceptionDecisionPromptContext]:
     return Section(
         "perception_decision_system",
@@ -184,11 +234,7 @@ def build_perception_decision_system_section() -> Section[PerceptionDecisionProm
             _PersonaSection("persona", priority=10),
             _SceneRuleSection("scene_rule", priority=20, separator=""),
             _ReflexRuleSection("reflex_rule", priority=30, separator=""),
-            I18nSection(
-                "json_footer",
-                priority=40,
-                key="perception.decision_json_footer",
-            ),
+            _JsonFooterSection("json_footer", priority=40),
         ),
     )
 
