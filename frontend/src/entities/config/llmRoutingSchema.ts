@@ -1,3 +1,4 @@
+import { llmProviderSupportsFlexFromSpec } from "../../shared/config/providerSpecs";
 import type { FormFieldSchema, FormGroupSchema, FormOption } from "../../shared/form-schema";
 import type { MessageKey } from "../../shared/i18n/messages";
 import { llmProviderOptions } from "./providerOptions";
@@ -29,6 +30,38 @@ const FEATURE_TEXT_KEYS: Record<LlmRoutedFeature, { description: MessageKey; tit
 
 function routeField(feature: LlmRoutedFeature, suffix: string): keyof ApiConfig {
   return `llm_route_${feature}_${suffix}` as keyof ApiConfig;
+}
+
+/** The provider a slot actually calls: its own, or the main chat provider when it follows main. */
+export function routeEffectiveProvider(draft: ApiConfig, feature: LlmRoutedFeature): string {
+  return String(draft[routeField(feature, "provider")] ?? "").trim() || String(draft.llm_provider ?? "");
+}
+
+function flexFields(
+  flexName: keyof ApiConfig,
+  fallbackName: keyof ApiConfig,
+  descriptionKey: MessageKey,
+  labelKey: MessageKey,
+  provider: (draft: ApiConfig) => string,
+): Array<FormFieldSchema<ApiConfig>> {
+  const unsupported = (draft: ApiConfig) => !llmProviderSupportsFlexFromSpec(provider(draft));
+  return [
+    {
+      descriptionKey,
+      disabledReasonKey: "api.schema.llmRouting.flexUnsupported",
+      disabledWhen: unsupported,
+      labelKey,
+      name: flexName,
+      type: "checkbox",
+    },
+    {
+      descriptionKey: "api.schema.llmRouting.flexStandardFallbackDesc",
+      labelKey: "api.schema.llmRouting.flexStandardFallback",
+      name: fallbackName,
+      type: "checkbox",
+      visibleWhen: (draft) => draft[flexName] === true && !unsupported(draft),
+    },
+  ];
 }
 
 function featureFields(feature: LlmRoutedFeature): Array<FormFieldSchema<ApiConfig>> {
@@ -63,19 +96,13 @@ function featureFields(feature: LlmRoutedFeature): Array<FormFieldSchema<ApiConf
       type: "text",
       visibleWhen: hasOwnProvider,
     },
-    {
-      descriptionKey: "api.schema.llmRouting.flexDesc",
-      labelKey: "api.schema.llmRouting.flex",
-      name: routeField(feature, "flex"),
-      type: "checkbox",
-    },
-    {
-      descriptionKey: "api.schema.llmRouting.flexStandardFallbackDesc",
-      labelKey: "api.schema.llmRouting.flexStandardFallback",
-      name: routeField(feature, "flex_standard_fallback"),
-      type: "checkbox",
-      visibleWhen: (draft) => draft[routeField(feature, "flex")] === true,
-    },
+    ...flexFields(
+      routeField(feature, "flex"),
+      routeField(feature, "flex_standard_fallback"),
+      "api.schema.llmRouting.flexDesc",
+      "api.schema.llmRouting.flex",
+      (draft) => routeEffectiveProvider(draft, feature),
+    ),
   ];
 }
 
@@ -83,21 +110,13 @@ export const llmRoutingFormGroups: Array<FormGroupSchema<ApiConfig>> = [
   {
     columns: 1,
     descriptionKey: "api.schema.llmRouting.description",
-    fields: [
-      {
-        descriptionKey: "api.schema.llmRouting.mainFlexDesc",
-        labelKey: "api.schema.llmRouting.mainFlex",
-        name: "llm_main_flex",
-        type: "checkbox",
-      },
-      {
-        descriptionKey: "api.schema.llmRouting.flexStandardFallbackDesc",
-        labelKey: "api.schema.llmRouting.flexStandardFallback",
-        name: "llm_main_flex_standard_fallback",
-        type: "checkbox",
-        visibleWhen: (draft) => draft.llm_main_flex === true,
-      },
-    ],
+    fields: flexFields(
+      "llm_main_flex",
+      "llm_main_flex_standard_fallback",
+      "api.schema.llmRouting.mainFlexDesc",
+      "api.schema.llmRouting.mainFlex",
+      (draft) => String(draft.llm_provider ?? ""),
+    ),
     id: "llm-routing",
     titleKey: "api.schema.llmRouting.title",
   },

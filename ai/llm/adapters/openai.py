@@ -12,7 +12,7 @@ from ai.llm.adapters.common import (
     filter_adapter_chat_params,
     raise_if_http_client_error,
 )
-from ai.llm.adapters.service_tier import send_with_service_tier
+from ai.llm.adapters.service_tier import FLEX_REQUEST_TIMEOUT_SECONDS, send_with_service_tier
 from ai.vision.message_content import normalize_openai_messages
 from core.adapters import builtin_adapter
 from sdk.adapters import LLMAdapter
@@ -77,10 +77,13 @@ class OpenAIAdapter(LLMAdapter):
             if str(api_key or "").strip()
             else ("ollama" if str(getattr(self, "provider", "") or "").strip().casefold() == "ollama" else api_key)
         )
+        client_kwargs: dict[str, Any] = {"api_key": effective_api_key}
         if base_url:
-            self.client = OpenAI(api_key=effective_api_key, base_url=base_url)
-        else:
-            self.client = OpenAI(api_key=effective_api_key)
+            client_kwargs["base_url"] = base_url
+        if str(service_tier or "").strip():
+            # Flex requests may queue for minutes before the provider answers.
+            client_kwargs["timeout"] = FLEX_REQUEST_TIMEOUT_SECONDS
+        self.client = OpenAI(**client_kwargs)
         self.model = model
         self._supports_streaming_tools_override = (
             None if supports_streaming_tools is None else bool(supports_streaming_tools)

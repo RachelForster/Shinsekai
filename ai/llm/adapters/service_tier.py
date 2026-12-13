@@ -3,16 +3,21 @@
 Flex is cheaper but may be refused when capacity is short. The rules here never
 bill a request twice and never silently switch to the standard price:
 
-* 400/422 naming ``service_tier``/flex — the model does not support the tier:
-  the request was not processed, so it is sent once without the tier and the
-  caller stops sending it.
-* 429 "Resource Unavailable" — Flex capacity is exhausted and the request was
-  not processed: it is retried on Flex with a growing backoff (honouring
-  ``Retry-After``). When every attempt fails it either raises
+* 400/404/422 naming ``service_tier``/flex — the model (or, on OpenRouter, every
+  endpoint for it) does not support the tier: the request was not processed, so
+  it is sent once without the tier and the caller stops sending it.
+* Flex capacity exhausted, so the request was not processed — OpenAI answers
+  429 "Resource Unavailable"; Gemini answers 503 "at capacity" (``UNAVAILABLE``)
+  or 429 ``RESOURCE_EXHAUSTED``. It is retried on Flex with a growing backoff
+  (honouring ``Retry-After``). When every attempt fails it either raises
   :data:`FLEX_CAPACITY_EXHAUSTED_ERROR_CODE` or, only if the user enabled the
   standard-price fallback, is sent once more on the standard tier.
-* Anything else (timeouts, disconnects, 5xx, other 4xx) is re-raised and never
-  resent, because the provider may already have produced a billed completion.
+* Anything else (timeouts, disconnects, other 5xx, ordinary rate limits) is
+  re-raised and never resent, because the provider may already have produced a
+  billed completion.
+
+Flex requests may queue for minutes (Google targets 1-15 min), so adapters give
+them :data:`FLEX_REQUEST_TIMEOUT_SECONDS` instead of the SDK default.
 """
 
 from __future__ import annotations
@@ -30,6 +35,11 @@ FLEX_CAPACITY_EXHAUSTED_ERROR_CODE = "llm_flex_capacity_exhausted"
 FLEX_CAPACITY_RETRY_DELAYS: tuple[float, ...] = (2.0, 5.0)
 """Backoff before each Flex retry (three attempts in total)."""
 MAX_RETRY_AFTER_SECONDS = 20.0
+FLEX_REQUEST_TIMEOUT_SECONDS = 900.0
+"""Client timeout for Flex requests (OpenAI and Google recommend 10-15 minutes)."""
+
+_CAPACITY_429_MARKERS = ("resource unavailable", "resource_exhausted", "resource exhausted", "flex")
+_CAPACITY_503_MARKERS = ("capacity", "unavailable", "overloaded")
 
 
 def _status_code(exc: BaseException) -> int | None:
@@ -43,9 +53,11 @@ def service_tier_rejection(exc: BaseException) -> str | None:
     """Return ``"unsupported"``, ``"unavailable"`` or ``None`` for an exception."""
     status = _status_code(exc)
     detail = f"{exc} {getattr(exc, 'body', '') or ''}".casefold()
-    if status in (400, 422) and ("service_tier" in detail or "flex" in detail):
+    if status in (400, 404, 422) and ("service_tier" in detail or "service tier" in detail or "flex" in detail):
         return "unsupported"
-    if status == 429 and ("resource unavailable" in detail or "flex" in detail):
+    if status == 429 and any(marker in detail for marker in _CAPACITY_429_MARKERS):
+        return "unavailable"
+    if status == 503 and any(marker in detail for marker in _CAPACITY_503_MARKERS):
         return "unavailable"
     return None
 
@@ -129,6 +141,7 @@ def send_with_service_tier(
 __all__ = [
     "FLEX_CAPACITY_EXHAUSTED_ERROR_CODE",
     "FLEX_CAPACITY_RETRY_DELAYS",
+    "FLEX_REQUEST_TIMEOUT_SECONDS",
     "MAX_RETRY_AFTER_SECONDS",
     "retry_after_seconds",
     "send_with_service_tier",

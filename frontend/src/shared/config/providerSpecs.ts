@@ -243,6 +243,11 @@ export function llmProviderRequiresApiKeyFromSpec(provider: string | undefined |
   return getLlmProviderSpec(provider)?.requiresApiKey ?? true;
 }
 
+/** True when the provider accepts `service_tier: "flex"` (see `config/specs/llm.py`). Unknown/plugin LLMs: false. */
+export function llmProviderSupportsFlexFromSpec(provider: string | undefined | null): boolean {
+  return getLlmProviderSpec(provider)?.supportsFlexServiceTier ?? false;
+}
+
 export function getVisionProviderSpec(provider: string | undefined | null): VisionProviderSpec | undefined {
   const clean = String(provider ?? "")
     .trim()

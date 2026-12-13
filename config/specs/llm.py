@@ -22,7 +22,12 @@ class LlmProviderSpec:
     drop_frequency_presence_on_reasoning: bool = False
     standalone_label_key: str | None = None
     supports_flex_service_tier: bool = False
-    """Accepts ``service_tier="flex"`` (cheaper, slower processing) on chat requests."""
+    """Accepts a top-level ``service_tier="flex"`` (about half price, slower, best-effort
+    capacity) on OpenAI-compatible chat requests, per the provider's official docs:
+    OpenAI (Flex processing), Gemini (Flex inference on the OpenAI-compatible
+    endpoint) and OpenRouter (service tiers, forwarded to OpenAI / Google models).
+    Groq also accepts ``flex``, but there it is a same-price high-rate-limit tier,
+    not a saving, so it stays off."""
 
     @property
     def effective_placeholder_model(self) -> str:
@@ -53,6 +58,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_models=("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"),
         label="Gemini",
         standalone_label_key="plat.standalone.preset.gemini",
+        supports_flex_service_tier=True,
     ),
     LlmProviderSpec(
         id="Claude",
@@ -117,6 +123,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_models=("openrouter/free", "openai/gpt-4o-mini"),
         label="OpenRouter",
         placeholder_model="openai/gpt-4o-mini",
+        supports_flex_service_tier=True,
     ),
     LlmProviderSpec(
         id="Groq",

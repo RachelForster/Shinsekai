@@ -51,7 +51,7 @@
       "label": "Gemini",
       "labelKey": null,
       "standaloneLabelKey": "plat.standalone.preset.gemini",
-      "supportsFlexServiceTier": false
+      "supportsFlexServiceTier": true
     },
     {
       "id": "Claude",
@@ -189,7 +189,7 @@
       "label": "OpenRouter",
       "labelKey": null,
       "standaloneLabelKey": null,
-      "supportsFlexServiceTier": false
+      "supportsFlexServiceTier": true
     },
     {
       "id": "Groq",

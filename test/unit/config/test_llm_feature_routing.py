@@ -159,6 +159,21 @@ def test_flex_is_switched_per_slot_on_supported_providers_only() -> None:
     assert not feature_uses_dedicated_llm(config, "compact")
 
 
+@pytest.mark.parametrize("provider", ["ChatGPT", "Gemini", "OpenRouter"])
+def test_flex_applies_on_every_provider_whose_spec_supports_it(provider) -> None:
+    config = _config(llm_route_memory_provider=provider, llm_route_memory_api_key="k", llm_route_memory_flex=True)
+
+    assert resolve_feature_llm_factory_kwargs(config, "memory")["service_tier"] == "flex"
+    assert main_llm_service_tier(_config(llm_provider=provider, llm_main_flex=True)) == "flex"
+
+
+@pytest.mark.parametrize("provider", ["Deepseek", "Claude", "Groq", "通义千问"])
+def test_flex_is_never_sent_to_providers_without_spec_support(provider) -> None:
+    config = _config(llm_route_memory_provider=provider, llm_route_memory_api_key="k", llm_route_memory_flex=True)
+
+    assert "service_tier" not in resolve_feature_llm_factory_kwargs(config, "memory")
+
+
 def test_main_chat_flex_is_independent_from_slots_that_follow_it() -> None:
     config = _config(llm_provider="ChatGPT", llm_main_flex=True, llm_route_compact_flex=True)
 

@@ -10,6 +10,7 @@ from ai.llm.adapters.openai import OpenAIAdapter
 from ai.llm.adapters.service_tier import (
     FLEX_CAPACITY_EXHAUSTED_ERROR_CODE,
     FLEX_CAPACITY_RETRY_DELAYS,
+    FLEX_REQUEST_TIMEOUT_SECONDS,
     MAX_RETRY_AFTER_SECONDS,
 )
 from sdk.exception.presenter import format_llm_exception_message
@@ -100,6 +101,40 @@ def test_capacity_errors_are_retried_on_flex_with_growing_backoff() -> None:
     assert sleeps == sorted(sleeps)
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        # Gemini Flex inference: "The system is currently at capacity."
+        _TierError(503, "The system is currently at capacity. status: UNAVAILABLE"),
+        _TierError(429, "Resource has been exhausted (e.g. check quota). status: RESOURCE_EXHAUSTED"),
+    ],
+)
+def test_gemini_capacity_errors_are_retried_on_flex(error) -> None:
+    adapter, completions, sleeps = _flex_adapter(error)
+
+    assert _chat(adapter) is not None
+
+    assert _tiers(completions) == ["flex", "flex"]
+    assert sleeps == [FLEX_CAPACITY_RETRY_DELAYS[0]]
+
+
+def test_openrouter_without_a_flex_endpoint_drops_the_tier() -> None:
+    adapter, completions, _sleeps = _flex_adapter(_TierError(404, "No endpoints found that support service_tier flex"))
+
+    _chat(adapter)
+
+    assert _tiers(completions) == ["flex", None]
+    assert adapter.service_tier is None
+
+
+def test_flex_adapters_get_a_long_client_timeout() -> None:
+    flex = OpenAIAdapter(api_key="sk", model="gemini-2.5-flash", service_tier="flex")
+    plain = OpenAIAdapter(api_key="sk", model="gemini-2.5-flash")
+
+    assert flex.client.timeout == FLEX_REQUEST_TIMEOUT_SECONDS
+    assert plain.client.timeout != FLEX_REQUEST_TIMEOUT_SECONDS
+
+
 def test_retry_after_header_is_honoured_and_capped() -> None:
     adapter, _completions, sleeps = _flex_adapter(_capacity({"retry-after": "7"}), _capacity({"retry-after": "999"}))
 
@@ -138,6 +173,8 @@ def test_standard_price_fallback_sends_exactly_one_standard_request_after_the_re
     [
         _TierError(None, "Request timed out"),
         _TierError(500, "server error"),
+        _TierError(502, "bad gateway"),
+        _TierError(404, "model not found"),
         _TierError(400, "bad messages"),
         _TierError(429, "Rate limit reached for requests"),
     ],
