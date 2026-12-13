@@ -96,8 +96,6 @@ export interface TtsProviderSpec {
   llmKeyAliases: readonly string[];
   inheritsLlmBaseUrl: boolean;
   allowLoopbackWithoutApiKey: boolean;
-  /** Extra-config fields that, when all are filled, authenticate the provider instead of an API key. */
-  alternateCredentialFields: readonly string[];
   serverCopyPrefix: TtsServerCopyPrefix;
   pathDisabledReasonKey?: MessageKey;
 }
@@ -182,7 +180,6 @@ export const T2I_DEFAULTS: T2iDefaultsSpec = rawProviderSpecs.t2iDefaults;
 export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.tts.map((item) => ({
   aliases: item.aliases,
   allowLoopbackWithoutApiKey: item.allowLoopbackWithoutApiKey,
-  alternateCredentialFields: item.alternateCredentialFields,
   defaultCloudBaseUrl: item.defaultCloudBaseUrl,
   defaultModel: item.defaultModel,
   defaultServerUrl: item.defaultServerUrl,

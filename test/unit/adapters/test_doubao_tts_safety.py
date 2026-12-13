@@ -12,12 +12,7 @@ import pytest
 from ai.tts.adapters import doubao_tts
 from ai.tts.adapters.doubao_tts import DoubaoTtsAdapter
 from config.models.api_settings import ApiConfig
-from config.providers.tts_cloud import (
-    cloud_tts_requires_api_key,
-    has_alternate_cloud_tts_credentials,
-    merge_tts_factory_kwargs,
-)
-from frontend_bridge_core.config import _validate_api_config_for_save
+from config.providers.tts_cloud import cloud_tts_requires_api_key, merge_tts_factory_kwargs, resolve_cloud_tts_api_key
 
 
 class _Response:
@@ -47,25 +42,25 @@ def _serve(adapter: DoubaoTtsAdapter, response: _Response) -> None:
 
 def _doubao_api(**extra: object) -> ApiConfig:
     return ApiConfig(
-        llm_provider="Deepseek",
-        llm_api_key={"Deepseek": "sk-ds"},
-        llm_model={"Deepseek": "deepseek-chat"},
+        llm_provider="豆包",
+        llm_api_key={"豆包": "ark-llm-key", "Doubao": "ark-llm-key"},
+        llm_model={"豆包": "doubao-seed-1.6"},
         tts_provider="doubao-tts",
-        tts_extra_configs={"doubao-tts": {"reuse_llm_key": False, "api_key": "", **extra}},
+        tts_extra_configs={"doubao-tts": {"api_key": "", **extra}},
     )
 
 
-def test_complete_app_id_and_access_key_pair_satisfies_credential_checks() -> None:
-    legacy = _doubao_api(app_id="app", access_key="ak")
-    assert has_alternate_cloud_tts_credentials(legacy, "doubao-tts") is True
-    assert cloud_tts_requires_api_key(legacy, "doubao-tts") is False
-    _validate_api_config_for_save(legacy)
-    kwargs = merge_tts_factory_kwargs(legacy, "doubao-tts", {})
-    assert kwargs["app_id"] == "app" and kwargs["access_key"] == "ak"
+def test_ark_llm_key_is_never_sent_as_the_speech_key() -> None:
+    # The Ark LLM key does not authenticate openspeech, so it must never be inherited, even when reuse is requested.
+    for extra in ({}, {"reuse_llm_key": True}):
+        api = _doubao_api(**extra)
+        assert resolve_cloud_tts_api_key(api, "doubao-tts") == ""
+        assert cloud_tts_requires_api_key(api, "doubao-tts") is True
+        assert not merge_tts_factory_kwargs(api, "doubao-tts", {}).get("api_key")
 
-    half = _doubao_api(app_id="app", access_key=" ")
-    assert cloud_tts_requires_api_key(half, "doubao-tts") is True
-    assert has_alternate_cloud_tts_credentials(_doubao_api(app_id="app"), "openai-tts") is False
+    explicit = _doubao_api(api_key="speech-key")
+    assert resolve_cloud_tts_api_key(explicit, "doubao-tts") == "speech-key"
+    assert merge_tts_factory_kwargs(explicit, "doubao-tts", {})["api_key"] == "speech-key"
 
 
 def test_oversized_audio_body_is_rejected(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -111,8 +106,7 @@ def test_provider_messages_never_reach_logs(caplog: pytest.LogCaptureFixture, tm
     assert "45000000" in caplog.text
 
 
-def test_new_schema_fields_are_localized() -> None:
+def test_schema_has_single_key_auth_and_localized_fields() -> None:
     schema = DoubaoTtsAdapter.get_config_schema()
-    assert schema["app_id"]["labelKey"] == "api.tts.cloud.extra.appId"
-    assert schema["access_key"]["labelKey"] == "api.tts.cloud.extra.accessKey"
+    assert not {"app_id", "access_key", "reuse_llm_key"} & set(schema)
     assert schema["sample_rate"]["labelKey"] == "api.tts.cloud.extra.sampleRate"

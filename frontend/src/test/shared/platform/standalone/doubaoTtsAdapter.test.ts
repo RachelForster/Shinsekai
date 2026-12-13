@@ -51,28 +51,38 @@ describe("doubaoTtsAdapter", () => {
     expect(payload.req_params.audio_params).toEqual({ format: "mp3", sample_rate: 48000, speech_rate: 50 });
   });
 
-  it("switches cloned speakers to seed-icl-2.0 and supports OpenAI-compatible endpoints", async () => {
+  it("switches cloned speakers to seed-icl-2.0 on the V3 endpoint", async () => {
     const http = mockHttp(AUDIO, "audio/ogg");
 
     const blob = await doubaoTtsAdapter.synthesize(
       { apiConfig, characterName: "Hoshina", text: "hello" },
-      { api_key: "k", voice: "S_custom01", base_url: "https://ark.example.com/v1/", response_format: "ogg_opus" },
+      { api_key: "k", voice: "S_custom01", response_format: "ogg_opus" },
       http,
     );
 
     expect(blob?.type).toBe("audio/ogg");
     const req = http.mock.calls[0][0];
-    expect(req.url).toBe("https://ark.example.com/v1/audio/speech");
-    expect(req.headers?.Authorization).toBe("Bearer k");
+    expect(req.url).toBe("https://openspeech.bytedance.com/api/v3/tts/unidirectional");
+    expect(req.headers?.["X-Api-Key"]).toBe("k");
+    expect(req.headers?.Authorization).toBeUndefined();
     expect(req.headers?.["X-Api-Resource-Id"]).toBe("seed-icl-2.0");
-    expect(JSON.parse(String(req.body))).toMatchObject({ response_format: "opus", voice: "S_custom01" });
+    expect(JSON.parse(String(req.body))).toMatchObject({ req_params: { speaker: "S_custom01" } });
+  });
+
+  it("never sends the Doubao (Ark) LLM key as the speech key", async () => {
+    const http = mockHttp(AUDIO, "audio/mpeg");
+    const withArkKey = { ...apiConfig, llm_api_key: { 豆包: "ark-llm-key", Doubao: "ark-llm-key" } };
+
+    expect(
+      await doubaoTtsAdapter.synthesize({ apiConfig: withArkKey, characterName: "", text: "hi" }, {}, http),
+    ).toBeNull();
+    expect(http).not.toHaveBeenCalled();
+    expect(Object.keys(doubaoTtsAdapter.schema)).not.toContain("reuse_llm_key");
   });
 
   it("returns null without credentials or on HTTP failure", async () => {
     const http = mockHttp(AUDIO, "audio/mpeg", false);
-    expect(
-      await doubaoTtsAdapter.synthesize({ apiConfig, characterName: "", text: "hi" }, { reuse_llm_key: false }, http),
-    ).toBeNull();
+    expect(await doubaoTtsAdapter.synthesize({ apiConfig, characterName: "", text: "hi" }, {}, http)).toBeNull();
     expect(http).not.toHaveBeenCalled();
     expect(
       await doubaoTtsAdapter.synthesize({ apiConfig, characterName: "", text: "hi" }, { api_key: "k" }, http),

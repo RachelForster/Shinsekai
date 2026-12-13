@@ -44,8 +44,6 @@ class TtsProviderSpec:
     llm_key_aliases: tuple[str, ...] = ()
     inherits_llm_base_url: bool = False
     allow_loopback_without_api_key: bool = False
-    # Extra-config fields that, when all are filled, authenticate the provider instead of an API key.
-    alternate_credential_fields: tuple[str, ...] = ()
     server_copy_prefix: str = ""
     path_disabled_reason_key: str = ""
     bundle_keys: tuple[str, ...] = ()
@@ -120,23 +118,10 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.doubao-tts",
         catalog_label="Doubao TTS",
-        catalog_order=10,
-        aliases=(
-            "doubao",
-            "doubao-seed-tts",
-            "doubao-seed-tts-2.0",
-            "doubao-seed-tts-3.0",
-            "seed-tts-2.0",
-            "seed-tts-3.0",
-            "seed-icl-2.0",
-            "volcengine",
-            "volcengine-tts",
-        ),
+        catalog_order=15,
+        aliases=("doubao", "volcengine-tts"),
         default_cloud_base_url="https://openspeech.bytedance.com/api/v3/tts/unidirectional",
         default_model="seed-tts-2.0",
-        llm_provider="豆包",
-        llm_key_aliases=("豆包", "Doubao"),
-        alternate_credential_fields=("app_id", "access_key"),
     ),
     TtsProviderSpec(
         id="qwen-tts",

@@ -128,18 +128,6 @@ describe("validateAndBuildApiSettingsPayload cloud TTS validation", () => {
     expect(validate(cosyvoiceDraft).payload?.api.tts_provider).toBe("cosyvoice");
   });
 
-  it("accepts a complete Doubao App ID + Access Key pair instead of an API key", () => {
-    const doubaoDraft = (extra: Record<string, unknown>) =>
-      validBaseDraft({
-        llm_api_key: { Deepseek: "sk-deepseek" },
-        tts_extra_configs: { "doubao-tts": { api_key: "", reuse_llm_key: false, ...extra } },
-        tts_provider: "doubao-tts",
-      });
-
-    expect(validate(doubaoDraft({ access_key: "ak", app_id: "app" })).payload?.api.tts_provider).toBe("doubao-tts");
-    expect(validate(doubaoDraft({ access_key: "", app_id: "app" })).errorMessage).toBe(t("api.tts.cloud.required"));
-  });
-
   it("allows keyless loopback endpoints for openai-tts while rejecting keyless remote URLs", () => {
     const loopbackOpenAi = validBaseDraft({
       llm_api_key: { Deepseek: "sk-deepseek" },

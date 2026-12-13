@@ -102,17 +102,14 @@ def test_cloned_speaker_switches_resource_to_icl_and_respects_disabled_instructi
     assert json.loads(calls[0]["json"]["req_params"]["additions"]) == {"disable_markdown_filter": True}
 
 
-def test_openai_compatible_endpoint_uses_bearer_and_speech_route(tmp_path: Path) -> None:
-    adapter = DoubaoTtsAdapter(api_key="k", base_url="https://ark.example.com/api/v3/v1", response_format="ogg_opus")
+def test_ogg_opus_output_uses_ogg_extension(tmp_path: Path) -> None:
+    adapter = DoubaoTtsAdapter(api_key="k", response_format="ogg_opus")
     calls = _capture(adapter, _FakeResponse(headers={"Content-Type": "audio/ogg"}, content=b"OggS" + _AUDIO))
 
-    out = adapter.generate_speech("hi", file_path=str(tmp_path / "compat.ogg"), voice_instruct="cheerful")
+    out = adapter.generate_speech("hi", file_path=str(tmp_path / "voice.ogg"))
 
     assert out and adapter.output_audio_extension == ".ogg"
-    assert calls[0]["url"] == "https://ark.example.com/api/v3/v1/audio/speech"
-    assert calls[0]["headers"]["Authorization"] == "Bearer k"
-    assert calls[0]["json"]["response_format"] == "opus"
-    assert calls[0]["json"]["instructions"] == "cheerful"
+    assert calls[0]["json"]["req_params"]["audio_params"]["format"] == "ogg_opus"
 
 
 def test_http_and_stream_errors_return_none(tmp_path: Path) -> None:
@@ -126,20 +123,12 @@ def test_http_and_stream_errors_return_none(tmp_path: Path) -> None:
     assert not (tmp_path / "b.mp3").exists()
 
 
-def test_missing_credentials_and_legacy_app_auth(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("DOUBAO_TTS_API_KEY", "VOLCENGINE_TTS_API_KEY", "DOUBAO_TTS_APP_ID", "DOUBAO_TTS_ACCESS_KEY"):
-        monkeypatch.delenv(name, raising=False)
-    adapter = DoubaoTtsAdapter()
+def test_missing_api_key_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DOUBAO_TTS_API_KEY", raising=False)
+    adapter = DoubaoTtsAdapter(app_id="app", access_key="ak")
     with pytest.raises(ValueError):
         adapter.wait_until_ready()
     assert adapter.generate_speech("hi") is None
-
-    legacy = DoubaoTtsAdapter(app_id="app", access_key="ak")
-    legacy.wait_until_ready()
-    headers = legacy._build_headers("seed-tts-2.0")
-    assert headers["X-Api-App-Id"] == "app"
-    assert headers["X-Api-Access-Key"] == "ak"
-    assert "X-Api-Key" not in headers
 
 
 def test_schema_registry_and_switch_model() -> None:

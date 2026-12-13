@@ -324,9 +324,6 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.doubaoLabel": "Doubao TTS（Seed-TTS / ボイスクローン対応）",
   "plat.standalone.tts.doubaoDesc":
     "火山エンジン Doubao TTS 全モデル（seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0）に対応。",
-  "api.tts.cloud.extra.appId": "App ID（旧式認証）",
-  "api.tts.cloud.extra.accessKey": "Access Key（旧式認証）",
-  "api.tts.cloud.extra.sampleRate": "サンプリングレート",
   "plat.standalone.tts.qwenLabel": "Alibaba Qwen TTS（モバイル直接接続）",
   "plat.standalone.tts.qwenVoice": "デフォルト音色（例: Cherry / Chelsie / Ethan）",
   "plat.standalone.tts.referWavPath": "サーバー側参照音声パス",

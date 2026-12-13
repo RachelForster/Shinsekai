@@ -2,24 +2,18 @@ import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import { base64ToBytes, type StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
-import { resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
+import { resolveCharacterVoice, strField, toSafeBlob } from "./shared";
 
 const SPEC = getTtsProviderSpec("doubao-tts");
 const DEFAULT_ENDPOINT = SPEC?.defaultCloudBaseUrl || "https://openspeech.bytedance.com/api/v3/tts/unidirectional";
 const DEFAULT_MODEL = SPEC?.defaultModel || "seed-tts-2.0";
 const DEFAULT_VOICE = "zh_female_vv_uranus_bigtts";
-const LLM_KEY_ALIASES = SPEC?.llmKeyAliases ?? [];
 
 function formatToMime(fmt: string): string {
   const low = fmt.trim().toLowerCase();
   if (low === "wav") return "audio/wav";
   if (low === "ogg_opus" || low === "ogg" || low === "opus") return "audio/ogg";
   return "audio/mpeg";
-}
-
-function isOpenAiCompatEndpoint(url: string): boolean {
-  const low = url.trim().replace(/\/+$/, "").toLowerCase();
-  return low.endsWith("/v1") || low.endsWith("/audio/speech");
 }
 
 function createRequestId(): string {
@@ -109,27 +103,6 @@ export const doubaoTtsAdapter: StandaloneTtsAdapter = {
       type: "str",
       default: DEFAULT_ENDPOINT,
     },
-    app_id: {
-      label: "App ID",
-      labelKey: "api.tts.cloud.extra.appId",
-      type: "str",
-      default: "",
-    },
-    access_key: {
-      label: "Access Key",
-      labelKey: "api.tts.cloud.extra.accessKey",
-      type: "str",
-      secret: true,
-      default: "",
-    },
-    reuse_llm_key: {
-      get label() {
-        return translateRuntimeMessage("plat.standalone.tts.openaiReuseKey");
-      },
-      labelKey: "api.tts.cloud.extra.reuseLlmKey",
-      type: "bool",
-      default: false,
-    },
     character_voices: {
       label: "Per-character Voice IDs",
       labelKey: "api.tts.cloud.extra.characterVoices",
@@ -157,13 +130,11 @@ export const doubaoTtsAdapter: StandaloneTtsAdapter = {
     extra: Record<string, unknown>,
     http: StandaloneHttpClient,
   ): Promise<Blob | null> {
-    const apiKey = resolveCloudTtsApiKey(input, extra, LLM_KEY_ALIASES);
-    const appId = strField(extra, "app_id");
-    const accessKey = strField(extra, "access_key");
+    const apiKey = strField(extra, "api_key");
     const text = input.text.trim();
-    if (!text || (!apiKey && !(appId && accessKey))) return null;
+    if (!text || !apiKey) return null;
 
-    const baseUrl = (strField(extra, "base_url", "base_api_url") || DEFAULT_ENDPOINT).replace(/\/+$/, "");
+    const endpoint = (strField(extra, "base_url", "base_api_url") || DEFAULT_ENDPOINT).replace(/\/+$/, "");
     const voice = resolveCharacterVoice(input, extra, DEFAULT_VOICE, "voice", "default_voice_id");
     let resourceId = strField(extra, "model") || DEFAULT_MODEL;
     if (voice.startsWith("S_") && resourceId.toLowerCase().startsWith("seed-tts")) {
@@ -176,50 +147,23 @@ export const doubaoTtsAdapter: StandaloneTtsAdapter = {
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
+      "X-Api-Key": apiKey,
       "X-Api-Resource-Id": resourceId,
       "X-Api-Request-Id": createRequestId(),
     };
-    if (apiKey) {
-      headers["X-Api-Key"] = apiKey;
-      if (isOpenAiCompatEndpoint(baseUrl)) {
-        headers.Authorization = `Bearer ${apiKey}`;
-      }
-    }
-    if (appId) {
-      headers["X-Api-App-Id"] = appId;
-    }
-    if (accessKey && !apiKey) {
-      headers["X-Api-Access-Key"] = accessKey;
-    }
-
-    const openAiCompat = isOpenAiCompatEndpoint(baseUrl);
-    const endpoint = openAiCompat
-      ? baseUrl.toLowerCase().endsWith("/audio/speech")
-        ? baseUrl
-        : `${baseUrl}/audio/speech`
-      : baseUrl;
-
-    const payload = openAiCompat
-      ? {
-          model: resourceId,
-          input: text,
-          voice,
-          response_format: fmt === "ogg_opus" ? "opus" : fmt,
-          speed: speedFactor,
-        }
-      : {
-          user: { uid: "shinsekai" },
-          req_params: {
-            text,
-            speaker: voice,
-            audio_params: {
-              format: fmt,
-              sample_rate: sampleRate,
-              speech_rate: Math.max(-50, Math.min(100, Math.round((speedFactor - 1.0) * 100))),
-            },
-            additions: JSON.stringify({ disable_markdown_filter: true }),
-          },
-        };
+    const payload = {
+      user: { uid: "shinsekai" },
+      req_params: {
+        text,
+        speaker: voice,
+        audio_params: {
+          format: fmt,
+          sample_rate: sampleRate,
+          speech_rate: Math.max(-50, Math.min(100, Math.round((speedFactor - 1.0) * 100))),
+        },
+        additions: JSON.stringify({ disable_markdown_filter: true }),
+      },
+    };
 
     const resp = await http({
       url: endpoint,
