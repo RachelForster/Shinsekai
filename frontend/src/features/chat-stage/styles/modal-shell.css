@@ -60,6 +60,13 @@
   z-index: 1099 !important;
 }
 
+/* While a blocking drawer or modal is open, floating panels drop below every drawer slot
+ * (STAGE_SLOT_Z_BASE.drawer + 1) so they never cover it. */
+.chat-stage[data-blocking-overlay="true"]
+  .chat-stage__slot-layer:has(> .chat-stage-modal-backdrop > .chat-stage-modal--floating) {
+  z-index: 1001 !important;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .chat-stage-modal__header--draggable {
     cursor: grab;

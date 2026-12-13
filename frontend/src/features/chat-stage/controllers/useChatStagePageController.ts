@@ -222,10 +222,12 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     screenShare.screenSettingsOpen ||
     screenShare.screenSharePreflightOpen ||
     historyReplay.historyExport != null ||
+    historyReplay.historyVnExportOpen ||
     confirmClearHistory ||
     historyReplay.confirmRevertUserIndex != null;
   // History and UI settings are non-modal floating panels: stage shortcuts, hold-to-talk and
   // auto-advance keep working while they are open; only desktop click-through pauses for them.
+  // The VN export opened from History is a real modal, so it counts as blocking above.
   const floatingPanelOpen = toolbarConfigOpen || historyReplay.historyDialogOpen;
   const dialogSurfaceVisible =
     Boolean(historyReplay.activeReplay) || viewModel.layers.dialog || viewModel.layers.options;

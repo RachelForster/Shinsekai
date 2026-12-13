@@ -1,3 +1,6 @@
+// @ts-ignore -- Vitest runs in Node; Node types may or may not be visible to the app tsconfig.
+import { readFileSync } from "node:fs";
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -125,5 +128,17 @@ describe("ChatStageModal floating mode", () => {
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(dialog.style.transform).toBe("");
     expect(screen.getByText("stage dialog").closest("[aria-hidden='true']")).not.toBeNull();
+  });
+});
+
+describe("floating panel stacking", () => {
+  it("drops floating panels below every drawer slot while a blocking overlay is open", () => {
+    const css = readFileSync("src/features/chat-stage/styles/modal-shell.css", "utf8");
+    const rule =
+      /\.chat-stage\[data-blocking-overlay="true"\]\s+\.chat-stage__slot-layer:has\(> \.chat-stage-modal-backdrop > \.chat-stage-modal--floating\)\s*\{\s*z-index:\s*(\d+) !important;/;
+    const zIndex = Number(css.match(rule)?.[1]);
+    // Drawer slots sit at 1000 + order, and the lowest blocking drawer (novel chapters) uses order 20.
+    expect(zIndex).toBeGreaterThan(1000);
+    expect(zIndex).toBeLessThan(1020);
   });
 });
