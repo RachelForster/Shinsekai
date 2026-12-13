@@ -175,10 +175,34 @@ class OpenAIAdapter(LLMAdapter):
         try:
             return self.client.chat.completions.create(**create_kwargs, service_tier=tier)
         except Exception as exc:
+            # Retry only when the request was explicitly refused because of its
+            # tier: timeouts or 5xx may already have produced (and billed) a completion.
+            rejection = _service_tier_rejection(exc)
+            if rejection is None:
+                raise
             logger.warning(
-                "LLM request with service_tier=%s failed (%s); retrying with the default tier",
+                "Provider refused service_tier=%s (%s); retrying with the default tier",
                 tier,
-                type(exc).__name__,
-                extra={"event": "llm.service_tier.fallback", "service_tier": tier},
+                rejection,
+                extra={"event": "llm.service_tier.fallback", "service_tier": tier, "reason": rejection},
             )
+            if rejection == "unsupported":
+                self.service_tier = None
             return self.client.chat.completions.create(**create_kwargs)
+
+
+def _service_tier_rejection(exc: Exception) -> str | None:
+    """Classify an explicit refusal of the requested ``service_tier``.
+
+    ``"unsupported"``: 400/422 naming the parameter (stop sending it).
+    ``"unavailable"``: 429 because Flex capacity is exhausted (not billed; retry once).
+    """
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    detail = f"{exc} {getattr(exc, 'body', '') or ''}".casefold()
+    if status in (400, 422) and ("service_tier" in detail or "flex" in detail):
+        return "unsupported"
+    if status == 429 and ("resource unavailable" in detail or "flex" in detail):
+        return "unavailable"
+    return None
