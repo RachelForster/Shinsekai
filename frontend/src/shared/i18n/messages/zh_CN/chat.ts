@@ -197,6 +197,10 @@ export const chatZhCNMessages = {
   "chat.config.sectionImmersive": "沉浸模式",
   "chat.config.sectionWindow": "窗口置顶",
   "chat.config.alwaysOnTop": "窗口置顶",
+  "chat.config.sectionFloating": "悬浮窗",
+  "chat.config.floatingAutoOnLeave": "切出应用时自动显示悬浮窗",
+  "chat.config.floatingAutoOnLeaveHelp":
+    "像通话悬浮窗一样：离开聊天后，角色头像和最新回复会浮在其他应用上，点头像回到聊天。需要允许“显示在其他应用上层”。",
   "chat.config.sectionLayout": "布局",
   "chat.config.sectionMenuAppearance": "设置面板外观",
   "chat.config.sectionSending": "发送行为",

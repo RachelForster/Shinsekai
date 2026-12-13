@@ -202,6 +202,10 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionImmersive": "没入モード",
   "chat.config.sectionWindow": "ウィンドウ",
   "chat.config.alwaysOnTop": "常に最前面",
+  "chat.config.sectionFloating": "フローティング表示",
+  "chat.config.floatingAutoOnLeave": "アプリを離れたらフローティング表示",
+  "chat.config.floatingAutoOnLeaveHelp":
+    "通話のバブルのように、チャットを離れるとキャラクターのアイコンと最新の返信が他のアプリの上に浮かびます。アイコンをタップすると戻ります。「他のアプリの上に重ねて表示」の許可が必要です。",
   "chat.config.sectionLayout": "レイアウト",
   "chat.config.sectionMenuAppearance": "設定パネルの外観",
   "chat.config.sectionSending": "送信動作",

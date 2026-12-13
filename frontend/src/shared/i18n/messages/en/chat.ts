@@ -204,6 +204,10 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionImmersive": "Immersive mode",
   "chat.config.sectionWindow": "Window",
   "chat.config.alwaysOnTop": "Always on top",
+  "chat.config.sectionFloating": "Floating window",
+  "chat.config.floatingAutoOnLeave": "Show the floating window when leaving the app",
+  "chat.config.floatingAutoOnLeaveHelp":
+    'Like a call bubble: after you leave the chat, the character\'s avatar and latest reply float over other apps; tap the avatar to come back. Needs the "Display over other apps" permission.',
   "chat.config.sectionLayout": "Layout",
   "chat.config.sectionMenuAppearance": "Settings panel appearance",
   "chat.config.sectionSending": "Sending behavior",
