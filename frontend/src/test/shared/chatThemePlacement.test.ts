@@ -49,4 +49,24 @@ describe("chat theme dock, motion and tiers", () => {
     expect(Object.values(phone)).toContain("140px");
     expect(resolved.tierStyles?.compact).toBeUndefined();
   });
+
+  it("turns decoration and the panel skin into variables", () => {
+    const { style } = resolveChatTheme(
+      manifest({
+        dialog: { ctcImage: "ctc.svg", overlayImage: "petals.svg", overlayOpacity: 4 },
+        input: { topLine: "linear-gradient(90deg, transparent, #fff)" },
+        panel: { background: "rgba(1, 2, 3, 0.9)", color: "#fff" },
+      }),
+      assetUrl,
+    ) as { style: Record<string, string> };
+    expect(style["--chat-dialog-overlay"]).toBe("on");
+    expect(style["--chat-dialog-overlay-image"]).toBe('url("asset://petals.svg")');
+    expect(style["--chat-dialog-overlay-image-2"]).toBe("none");
+    expect(style["--chat-dialog-overlay-opacity"]).toBe("1");
+    expect(style["--chat-ctc"]).toBe("image");
+    expect(style["--chat-input-top-line"]).toBe("linear-gradient(90deg, transparent, #fff)");
+    expect(style["--chat-panel-background"]).toBe("rgba(1, 2, 3, 0.9)");
+    expect(style["--chat-panel-color"]).toBe("#fff");
+    expect(style["--chat-panel-box-shadow"]).toBeUndefined();
+  });
 });

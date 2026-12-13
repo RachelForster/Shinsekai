@@ -1,8 +1,10 @@
 import { RotateCcw } from "lucide-react";
+import { useState } from "react";
 
 import { useI18n } from "../../../shared/i18n";
 import type {
   ChatThemeAssetEntry,
+  ChatThemeElementBlock,
   ChatThemeFontFace,
   ChatThemeManifest,
   ChatThemeTokens,
@@ -19,6 +21,14 @@ import {
   type EditorSectionContextProps,
 } from "./customizer/EditorSectionsGeneral";
 import { NameSection, OptionsSection, type OptionPreviewState } from "./customizer/EditorSectionsInteractive";
+import { PlacementFields } from "./customizer/PlacementFields";
+import {
+  clearTierBlockFields,
+  draftAtTier,
+  patchTierBlock,
+  tierOverrideCount,
+  type EditTier,
+} from "./customizer/tierEditing";
 import { StatusSection, TopToolsSection } from "./customizer/EditorSectionsStatus";
 
 interface SectionNavItem {
@@ -38,6 +48,17 @@ const SECTION_ITEMS: readonly SectionNavItem[] = [
   { id: "status", labelKey: "chat.theme.customizer.sectionStatus" },
   { id: "typewriter", labelKey: "chat.theme.customizer.sectionTypewriter" },
   { id: "metadata", labelKey: "chat.theme.customizer.sectionMetadata" },
+];
+
+const EDIT_TIERS: readonly EditTier[] = ["base", "roomy", "standard", "compact", "tiny", "phone"];
+const PLACEMENT_SECTIONS: readonly ChatThemeElementBlock[] = [
+  "dialog",
+  "name",
+  "options",
+  "input",
+  "toolbar",
+  "topTools",
+  "status",
 ];
 
 interface ChatThemeEditorProps {
@@ -97,13 +118,25 @@ export function ChatThemeEditor({
   const activeMeta = SECTION_ITEMS.find((item) => item.id === activeSection) ?? SECTION_ITEMS[0];
   const sectionModified = modifiedSections.has(activeSection);
 
+  // Editing a tier writes that tier's overrides; the sections show the values in effect there.
+  const [editTier, setEditTier] = useState<EditTier>("base");
+  const patchBlock: typeof onPatchBlock =
+    editTier === "base"
+      ? onPatchBlock
+      : (block, patch) => onPatchManifest({ tokens: patchTierBlock(draft.tokens, editTier, block, patch) });
+  const clearBlockFields: typeof onClearBlockFields =
+    editTier === "base"
+      ? onClearBlockFields
+      : (block, fields) => onPatchManifest({ tokens: clearTierBlockFields(draft.tokens, editTier, block, fields) });
+  const placementBlock = PLACEMENT_SECTIONS.find((id) => id === activeSection);
+
   const sharedContext: EditorSectionContextProps = {
     assets: existingAssets,
-    draft,
-    onClearBlockFields,
+    draft: draftAtTier(draft, editTier),
+    onClearBlockFields: clearBlockFields,
     onClearGlobalFields,
     onClearTypewriterFields,
-    onPatchBlock,
+    onPatchBlock: patchBlock,
     onPatchFonts,
     onPatchGlobal,
     onPatchManifest,
@@ -140,6 +173,33 @@ export function ChatThemeEditor({
           </label>
         </div>
       </section>
+
+      <div
+        aria-label={t("chat.theme.customizer.tierEdit")}
+        className="chat-theme-customizer__section-tabs chat-theme-customizer__tier-tabs"
+        role="group"
+      >
+        <span className="chat-theme-customizer__tier-label">{t("chat.theme.customizer.tierEdit")}</span>
+        {EDIT_TIERS.map((tier) => {
+          const count = tier === "base" ? 0 : tierOverrideCount(draft.tokens, tier);
+          return (
+            <button
+              aria-pressed={tier === editTier}
+              className={`chat-theme-customizer__section-tab${tier === editTier ? " is-active" : ""}`}
+              data-edit-tier={tier}
+              key={tier}
+              onClick={() => setEditTier(tier)}
+              type="button"
+            >
+              <span>{t(`chat.theme.customizer.tier.${tier}`)}</span>
+              {count > 0 ? <span className="chat-theme-customizer__tier-count">{count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {editTier !== "base" ? (
+        <p className="chat-theme-customizer__tier-hint">{t("chat.theme.customizer.tierHint")}</p>
+      ) : null}
 
       <div aria-label={t("chat.theme.customizer.title")} className="chat-theme-customizer__section-tabs" role="tablist">
         {SECTION_ITEMS.map((item) => {
@@ -196,6 +256,7 @@ export function ChatThemeEditor({
           {activeSection === "typewriter" ? (
             <TypewriterSection {...sharedContext} onReplayTyping={onReplayTyping} />
           ) : null}
+          {placementBlock ? <PlacementFields {...sharedContext} block={placementBlock} /> : null}
         </div>
       </section>
     </div>

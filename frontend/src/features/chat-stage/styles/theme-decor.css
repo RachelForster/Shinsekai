@@ -1,0 +1,141 @@
+/*
+ * A theme's own decoration (tokens.dialog.overlayImage / ctcImage, tokens.input.topLine) and the
+ * `panel` block that skins what opens from the stage. Each part applies only when the theme sets it.
+ */
+
+/* Pictures over the dialog, clipped to its shape and under its text. */
+@container style(--chat-dialog-overlay: on) {
+  .chat-stage .dialog-layer::before,
+  .chat-stage .dialog-layer::after {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    content: "";
+    opacity: var(--chat-dialog-overlay-opacity, 1);
+    pointer-events: none;
+  }
+
+  .chat-stage .dialog-layer::before {
+    background-image: var(--chat-dialog-overlay-image);
+  }
+
+  .chat-stage .dialog-layer::after {
+    background-image: var(--chat-dialog-overlay-image-2, none);
+  }
+
+  .chat-stage .dialog-layer__body {
+    position: relative;
+    z-index: 2;
+  }
+}
+
+/* A picture as the click-to-continue cursor. */
+@container style(--chat-ctc: image) {
+  .chat-stage .dialog-layer__ctc {
+    width: 0.96em;
+    height: 0.96em;
+    margin-left: 0.42em;
+    vertical-align: -0.14em;
+    border: 0;
+    background: var(--chat-ctc-image) center / contain no-repeat;
+    filter: none;
+    animation: chat-ctc-image-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes chat-ctc-image-pulse {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(0.88) rotate(0deg);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.16) rotate(12deg);
+  }
+}
+
+/* A line along the top edge of the input bar. */
+@container style(--chat-input-top-line) {
+  .chat-stage .input-layer::after {
+    position: absolute;
+    z-index: 2;
+    top: -1px;
+    right: 14%;
+    left: 14%;
+    height: 1px;
+    background: var(--chat-input-top-line);
+    content: "";
+    pointer-events: none;
+  }
+}
+
+/* The panel skin: toolbar popovers, stage dialogs and phone pages. */
+@container style(--chat-panel-background) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    background: var(--chat-panel-background);
+  }
+}
+
+@container style(--chat-panel-border-color) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    border-color: var(--chat-panel-border-color);
+  }
+}
+
+@container style(--chat-panel-color) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    color: var(--chat-panel-color);
+  }
+}
+
+@container style(--chat-panel-box-shadow) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    box-shadow: var(--chat-panel-box-shadow);
+  }
+}
+
+@container style(--chat-panel-border-radius) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu
+    ),
+  .chat-stage-modal {
+    border-radius: var(--chat-panel-border-radius);
+  }
+}

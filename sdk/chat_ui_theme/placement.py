@@ -89,7 +89,7 @@ def validate_tiers(raw: Any, errors: List[str], validate_blocks: ValidateBlocks)
             errors.append(f"tokens.tiers.{tier} 必须是对象")
             continue
         for block_name in blocks:
-            if block_name not in ELEMENT_BLOCKS and block_name not in {"global", "send"}:
+            if block_name not in ELEMENT_BLOCKS and block_name not in {"global", "send", "panel"}:
                 errors.append(f"tokens.tiers.{tier}.{block_name} 不能按档位覆盖")
         tier_errors: List[str] = []
         normalized: Dict[str, Any] = {}

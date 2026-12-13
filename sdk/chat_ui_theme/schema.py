@@ -122,10 +122,21 @@ ALLOWED_TOKEN_BLOCKS = frozenset(
         "topTools",
         "status",
         "tiers",
+        "panel",
     }
 )
 
-ASSET_REF_FIELDS = ("backgroundImage", "frameImage", "microphoneImage", "sound", "src", "preview")
+ASSET_REF_FIELDS = (
+    "backgroundImage",
+    "frameImage",
+    "microphoneImage",
+    "sound",
+    "src",
+    "preview",
+    "overlayImage",
+    "overlayImage2",
+    "ctcImage",
+)
 
 NUMERIC_BOUNDS: Dict[str, tuple[float, float]] = {
     "padding": (8, 72),

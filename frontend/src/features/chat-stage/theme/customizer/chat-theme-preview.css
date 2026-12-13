@@ -300,16 +300,16 @@
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-primary);
   font-size: 12px;
   cursor: pointer;
 }
 
 .chat-theme-preview__backdrop-button:hover,
 .chat-theme-preview__backdrop-button.is-active {
-  border-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
-  background: color-mix(in oklch, var(--color-primary) 14%, transparent);
-  color: var(--color-primary);
+  border-color: color-mix(in oklch, var(--color-accent-primary) 45%, transparent);
+  background: color-mix(in oklch, var(--color-accent-primary) 14%, transparent);
+  color: var(--color-accent-primary);
 }
 
 .chat-theme-preview__backdrop-grid {
@@ -361,19 +361,90 @@
 }
 
 .chat-theme-preview__backdrop-option[aria-pressed="true"] {
-  color: var(--color-primary);
+  color: var(--color-accent-primary);
 }
 
 .chat-theme-preview__backdrop-option[aria-pressed="true"] img {
-  border-color: var(--color-primary);
+  border-color: var(--color-accent-primary);
 }
 
-/* A narrow page: the controls wrap, so the grid opens from the button's left edge and stays on screen. */
+/* Character picker: a list of characters and the card that says whether the choice can be shown. */
+.chat-theme-preview__character-panel {
+  width: min(300px, calc(100vw - 32px));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.chat-theme-preview__character-list {
+  display: grid;
+  max-height: 180px;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.chat-theme-preview__character-option {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-theme-preview__character-option:hover,
+.chat-theme-preview__character-option[aria-selected="true"],
+.chat-theme-preview__character-option[aria-pressed="true"] {
+  border-color: var(--color-accent-primary);
+  background: color-mix(in oklch, var(--color-accent-primary) 14%, transparent);
+}
+
+.chat-theme-preview__character-check {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-text-secondary);
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.chat-theme-preview__character-check[data-check="ok"] {
+  border-left-color: #3fb97f;
+}
+
+.chat-theme-preview__character-check strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.chat-theme-preview__character-check p {
+  margin: 0;
+}
+
+.chat-theme-preview__character-outfits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+/* A narrow page: the panels hang from the whole controls bar, so they stay on screen wherever their button wrapped to. */
 @media (max-width: 760px) {
+  .chat-theme-preview__controls-bar {
+    position: relative;
+  }
+
+  .chat-theme-preview__backdrop-picker {
+    position: static;
+  }
+
   .chat-theme-preview__backdrop-grid {
     right: auto;
     left: 0;
-    width: min(330px, calc(100vw - 24px));
+    width: min(330px, 100%);
     gap: 6px;
     padding: 8px;
   }

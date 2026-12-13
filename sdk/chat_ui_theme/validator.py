@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+from .decor import DECOR_EXTRA_PROPS, validate_decor_extras
 from .schema import (
     ALLOWED_TOKEN_BLOCKS,
     ALLOWED_VISUAL_PROPS,
@@ -365,19 +366,19 @@ def _validate_blocks(tokens: Dict[str, Any], normalized_tokens: Dict[str, Any], 
         "topTools": lambda out, block, errs: validate_top_tools_extras(out, block, errs, _copy_safe_css_field),
         "status": lambda out, block, errs: validate_status_extras(out, block, errs, _copy_safe_css_field),
     }
-    for block_name in ("dialog", "options", "input", "toolbar", "send", "name", "topTools", "status"):
+    for block_name in ("dialog", "options", "input", "toolbar", "send", "name", "topTools", "status", "panel"):
         if block_name not in tokens:
             continue
         out = _validate_visual_block(
             block_name,
             tokens[block_name],
             errors,
-            EXTRA_BLOCK_PROPS.get(block_name, frozenset()),
+            EXTRA_BLOCK_PROPS.get(block_name, frozenset()) | DECOR_EXTRA_PROPS.get(block_name, frozenset()),
             allow_frame=block_name in FRAME_TOKEN_BLOCKS,
         )
         block = tokens[block_name] if isinstance(tokens[block_name], dict) else {}
-        if block_name in extra_validators:
-            extra_validators[block_name](out, block, errors)
+        extra_validators.get(block_name, lambda *_: None)(out, block, errors)
+        validate_decor_extras(block_name, out, block, errors, _is_safe_asset_ref, _copy_safe_css_field)
         normalized_tokens[block_name] = out
 
 

@@ -5,7 +5,13 @@ import {
   resolveOptionsTokens,
   resolveToolbarAndNameTokens,
 } from "./resolveBlocks";
-import { CHAT_THEME_TIER_KEYS, mergeTierTokens, resolveLayoutAndMotionTokens, styleOverlay } from "./resolveLayout";
+import {
+  CHAT_THEME_TIER_KEYS,
+  mergeTierTokens,
+  resolveDecorTokens,
+  resolveLayoutAndMotionTokens,
+  styleOverlay,
+} from "./resolveLayout";
 import { resolveStatusTokens } from "./resolveStatusBlocks";
 import { clampNumber, isSafeCssValue, quotedFontFamily, resolveThemeAssetUrl, setFloatVar } from "./sanitize";
 import {
@@ -42,6 +48,7 @@ function resolveTokenStyle(
   resolveToolbarAndNameTokens(style, tokens, assetUrl);
   resolveStatusTokens(style, tokens);
   resolveLayoutAndMotionTokens(style, tokens);
+  resolveDecorTokens(style, tokens, assetUrl);
   return style;
 }
 

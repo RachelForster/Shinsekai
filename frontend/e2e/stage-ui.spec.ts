@@ -260,7 +260,7 @@ test.describe("chat stage UI", () => {
   });
 
   test("the background picker offers nine scenes and stays on screen", async ({ page }) => {
-    const picker = page.locator(".chat-theme-preview__backdrop-picker");
+    const picker = page.locator(".chat-theme-preview__backdrop-picker").last();
     const grid = picker.locator(".chat-theme-preview__backdrop-grid");
     const picture = stageOf(page).locator(".chat-theme-preview__backdrop-img");
     const onScreen = async () => {
@@ -373,6 +373,102 @@ test.describe("chat stage UI", () => {
       await pause(page, 1500);
       await pageView.locator(".mobile-stage-page__back").click();
       await expect(pageView).toHaveCount(0);
+    }
+  });
+
+  test("the editor edits position, entrance and per-size overrides", async ({ page }) => {
+    await setSize(page, DESKTOP);
+    const stage = stageOf(page);
+    // The enlarged preview covers the editor: shrink it while editing.
+    await page.locator(".chat-theme-preview__tool").last().click();
+    const editor = page.locator(".chat-theme-customizer__editor");
+    await editor.locator(".chat-theme-customizer__section-tabs[role=tablist] button").nth(1).click();
+    const placement = editor.locator("[data-placement-block=dialog]");
+    await expect(placement).toBeVisible();
+    const offsetY = placement.locator("input[type=range]").nth(1);
+    const translateOf = () => stage.locator(".dialog-layer").evaluate((node) => getComputedStyle(node).translate);
+    const before = await translateOf();
+
+    // Phone-only override: the desktop preview keeps its place, the phone preview moves.
+    await editor.locator("[data-edit-tier=phone]").click();
+    await offsetY.evaluate((node) => {
+      const input = node as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "-40");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await pause(page, 600);
+    expect(await translateOf()).toBe(before);
+    await expect(editor.locator("[data-edit-tier=phone] .chat-theme-customizer__tier-count")).toHaveText("1");
+    await glideSize(page, DESKTOP, PHONE);
+    expect(await translateOf()).toBe("0px -40px");
+    await pause(page, 1200);
+  });
+
+  test("a theme can decorate the dialog, the cursor and the input edge", async ({ page }) => {
+    await setSize(page, DESKTOP);
+    const stage = stageOf(page);
+    const enlarge = page.locator(".chat-theme-preview__tool").last();
+    await enlarge.click();
+    await page.getByRole("button", { exact: true, name: "JSON" }).click();
+    const dialog = page
+      .locator("[role=dialog], .dialog")
+      .filter({ has: page.locator("textarea") })
+      .last();
+    const draft = JSON.parse(await dialog.locator("textarea").inputValue());
+    draft.tokens.dialog = { ...draft.tokens.dialog, overlayImage: "decor-test.svg", overlayOpacity: 0.5 };
+    draft.tokens.input = {
+      ...draft.tokens.input,
+      topLine: "linear-gradient(90deg, transparent, #ffffff, transparent)",
+    };
+    await dialog.locator("textarea").fill(JSON.stringify(draft));
+    await dialog.locator("button").last().click();
+    await expect(dialog).toBeHidden();
+    await enlarge.click();
+    await pause(page, 800);
+
+    const pseudo = (selector: string, which: string) =>
+      stage
+        .locator(selector)
+        .first()
+        .evaluate((node, name) => {
+          const style = getComputedStyle(node, name);
+          return { content: style.content, image: style.backgroundImage, opacity: style.opacity };
+        }, which);
+    const overlay = await pseudo(".dialog-layer", "::before");
+    expect(overlay.image).toContain("decor-test.svg");
+    expect(overlay.opacity).toBe("0.5");
+    const line = await pseudo(".input-layer", "::after");
+    expect(line.image).toContain("linear-gradient");
+  });
+
+  test("the preview can use a character of the user's, checked, with the built-in one as fallback", async ({
+    page,
+  }) => {
+    await setSize(page, DESKTOP);
+    const stage = stageOf(page);
+    const sprite = stage.locator(".chat-theme-preview__sprite-img");
+    await expect(sprite).toHaveAttribute("data-preview-character", "hoshina");
+    await page.locator("[data-preview-character-button]").click();
+    const panel = page.locator(".chat-theme-preview__character-panel");
+    await expect(panel.locator(".chat-theme-preview__character-check")).toHaveAttribute("data-check", "fallback");
+    const box = await panel.boundingBox();
+    const view = page.viewportSize();
+    expect(box && view && box.x >= 0 && box.x + box.width <= view.width).toBeTruthy();
+
+    const own = panel.locator(".chat-theme-preview__character-list button");
+    const count = await own.count();
+    for (let index = 1; index < count; index += 1) {
+      await own.nth(index).click();
+      await pause(page, 500);
+      const check = await panel.locator(".chat-theme-preview__character-check").getAttribute("data-check");
+      // A character that passes the check is shown; one that fails leaves the built-in character.
+      await expect(sprite).toHaveAttribute("data-preview-character", check === "ok" ? "custom" : "hoshina");
+    }
+    await own.first().click();
+    await expect(sprite).toHaveAttribute("data-preview-character", "hoshina");
+    if (process.env.STAGE_UI_SHOTS) {
+      await page.locator("[data-preview-character-button]").click();
+      await page.screenshot({ path: `${process.env.STAGE_UI_SHOTS}/character-picker.png` });
     }
   });
 });

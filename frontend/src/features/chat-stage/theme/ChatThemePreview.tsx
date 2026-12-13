@@ -24,6 +24,8 @@ import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
 import "./customizer/chat-theme-preview.css";
 import "./customizer/chat-theme-preview-isolation.css";
+import { PreviewCharacterPicker } from "./customizer/PreviewCharacterPicker";
+import { usePreviewCharacter } from "./customizer/usePreviewCharacter";
 import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "./customizer/PreviewStageParts";
 import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
 import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
@@ -77,6 +79,7 @@ export function ChatThemePreview({
   const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
   const [showSprite, setShowSprite] = useState(true);
+  const character = usePreviewCharacter();
   const [inspectEnabled, setInspectEnabled] = useState(true);
   // Enlarged, the preview covers the window so the stage can be shown at (or near) its real size.
   const [expanded, setExpanded] = useState(false);
@@ -248,7 +251,10 @@ export function ChatThemePreview({
       collapse={showOptions}
       mobile={viewport === "mobile"}
       inspectActive={inspectEnabled && activeSection === "toolbar"}
+      onCommand={character.onCommand}
       onInspect={() => pickSection("toolbar")}
+      outfitCatalog={character.outfitCatalog}
+      outfits={character.outfits}
     />
   );
 
@@ -314,6 +320,7 @@ export function ChatThemePreview({
           value={mode}
           variant="pills"
         />
+        <PreviewCharacterPicker state={character} />
         <PreviewBackdropPicker onChange={setBackdrop} value={backdrop} />
       </div>
 
@@ -371,7 +378,9 @@ export function ChatThemePreview({
                 backdrop={backdrop}
                 inspectActive={inspectEnabled && activeSection === "global"}
                 onSelectGlobal={() => pickSection("global")}
+                onSpriteError={character.reportLoadFailure}
                 showSprite={showSprite}
+                spriteUrl={character.spriteUrl}
               />
 
               <div aria-hidden className="chat-stage__scrim" />
@@ -414,7 +423,11 @@ export function ChatThemePreview({
                 ) : (
                   <DialogLayer
                     canAdvance={!typing}
-                    characterName={mode === "narration" ? undefined : t("chat.theme.customizer.previewName")}
+                    characterName={
+                      mode === "narration"
+                        ? undefined
+                        : (character.speakerName ?? t("chat.theme.customizer.previewName"))
+                    }
                     hidden={false}
                     onAdvance={() => undefined}
                     readOnly

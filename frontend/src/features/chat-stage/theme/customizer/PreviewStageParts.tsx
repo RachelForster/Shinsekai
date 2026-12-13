@@ -2,7 +2,14 @@ import { previewBackdropUrl, type PreviewBackdropId } from "./previewBackdrops";
 import { useState, type MouseEvent } from "react";
 
 import { useI18n } from "../../../../shared/i18n";
-import type { ChatAttachmentInput, ChatTurnOptions, ChatTurnState } from "../../../../shared/platform/types";
+import type {
+  CharacterOutfitCatalogEntry,
+  CharacterOutfitState,
+  ChatAttachmentInput,
+  ChatCommand,
+  ChatTurnOptions,
+  ChatTurnState,
+} from "../../../../shared/platform/types";
 import { DialogStageControls } from "../../components/DialogStageControls";
 import { InputLayer } from "../../components/InputLayer";
 import { TopStageTools } from "../../components/TopStageTools";
@@ -16,12 +23,18 @@ export function PreviewBackdrop({
   backdrop,
   inspectActive = false,
   onSelectGlobal,
+  onSpriteError,
   showSprite,
+  spriteUrl,
 }: {
   backdrop: PreviewBackdropId;
   inspectActive?: boolean;
   onSelectGlobal?: () => void;
+  /** Called when the chosen character's picture cannot be loaded, so the built-in one takes over. */
+  onSpriteError?: () => void;
   showSprite: boolean;
+  /** The chosen character's picture; without it the built-in character stands in. */
+  spriteUrl?: string | null;
 }) {
   const [spriteError, setSpriteError] = useState(false);
 
@@ -38,9 +51,9 @@ export function PreviewBackdrop({
             <img
               alt=""
               className="chat-theme-preview__sprite-img"
-              data-preview-character="hoshina"
-              onError={() => setSpriteError(true)}
-              src={HOSHINA_PREVIEW_SPRITE_URL}
+              data-preview-character={spriteUrl ? "custom" : "hoshina"}
+              onError={() => (spriteUrl ? onSpriteError?.() : setSpriteError(true))}
+              src={spriteUrl ?? HOSHINA_PREVIEW_SPRITE_URL}
             />
           ) : (
             <span className="chat-theme-preview__sprite-fallback" />
@@ -107,9 +120,16 @@ export function PreviewToolbar({
   collapse = false,
   inspectActive,
   mobile = false,
+  onCommand = ignore,
   onInspect,
+  outfitCatalog,
+  outfits,
 }: {
   collapse?: boolean;
+  /** The chosen character's outfits, so the toolbar's own outfit button works in the preview. */
+  onCommand?: (command: ChatCommand) => void;
+  outfitCatalog?: Record<string, CharacterOutfitCatalogEntry>;
+  outfits?: Record<string, CharacterOutfitState>;
   mobile?: boolean;
   inspectActive: boolean;
   onInspect?: () => void;
@@ -147,7 +167,7 @@ export function PreviewToolbar({
         onBgmVolumeChange={setBgmVolume}
         onCancelBatch={ignore}
         onCloseSurface={ignore}
-        onCommand={ignore}
+        onCommand={onCommand}
         onConfigOpenChange={setConfigOpen}
         onEffectVolumeChange={setEffectVolume}
         onFlushBatch={ignore}
@@ -159,6 +179,8 @@ export function PreviewToolbar({
         onToggleScreenShare={() => setScreenSharing((current) => !current)}
         onToggleVideoCall={() => setVideoCallActive((current) => !current)}
         onTurnOptionsChange={setTurnOptions}
+        outfitCatalog={outfitCatalog}
+        outfits={outfits}
         screenSharing={screenSharing}
         showAsrControl={false}
         turnOptions={turnOptions}

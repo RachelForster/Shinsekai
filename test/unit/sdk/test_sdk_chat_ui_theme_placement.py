@@ -67,3 +67,24 @@ def test_tiers_reject_unknown_tier_and_blocks_that_cannot_vary() -> None:
     assert "tokens.tiers.huge" in joined
     assert "tokens.tiers.phone.fonts" in joined
     assert "tokens.tiers.phone: tokens.dialog.bogus" in joined
+
+
+def test_decor_and_panel_are_validated():
+    manifest = {
+        "schema": 1,
+        "id": "decor-test",
+        "name": {"en": "Decor"},
+        "tokens": {
+            "dialog": {"overlayImage": "petals.svg", "overlayImage2": "../x.svg", "overlayOpacity": 3},
+            "input": {"topLine": "linear-gradient(90deg, transparent, #fff)"},
+            "panel": {"background": "rgba(1, 2, 3, 0.9)", "bogus": 1},
+        },
+    }
+    result = validate_manifest(manifest)
+    assert not result.ok
+    assert any("overlayImage2" in error for error in result.errors)
+    assert any("tokens.panel.bogus" in error for error in result.errors)
+    tokens = result.normalized["tokens"]
+    assert tokens["dialog"] == {"overlayImage": "petals.svg", "overlayOpacity": 1.0}
+    assert tokens["input"]["topLine"].startswith("linear-gradient")
+    assert tokens["panel"] == {"background": "rgba(1, 2, 3, 0.9)"}

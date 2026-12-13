@@ -120,6 +120,13 @@ export interface ChatThemeTokens {
   fonts?: ChatThemeFontFace[];
   dialog?: FrameVisualBlock &
     ElementPlacement & {
+      /** Pictures laid over the dialog, under its text (theme asset paths). Animated SVG keeps moving. */
+      overlayImage?: string;
+      overlayImage2?: string;
+      /** Opacity of those pictures, clamp 0–1, default 1. */
+      overlayOpacity?: number;
+      /** Picture for the click-to-continue cursor, replacing the triangle. */
+      ctcImage?: string;
       /** 对话区 chrome；none = 字幕模式，无背景框、无边框、无滚动限制。 */
       chrome?: "panel" | "none";
       /** 毛玻璃背景模糊度（px），clamp 0–32。 */
@@ -169,6 +176,8 @@ export interface ChatThemeTokens {
     };
   input?: FrameVisualBlock &
     ElementPlacement & {
+      /** A 1px line along the top edge of the input bar: any CSS background, usually a gradient. */
+      topLine?: string;
       /** 输入栏距舞台底边的留白（px），clamp 0–96。 */
       bottomInsetPx?: number;
       /** 麦克风按钮图标，主题目录内相对路径。 */
@@ -199,6 +208,8 @@ export interface ChatThemeTokens {
     };
   /** 打字机：每秒字数 + 可选打字音效（主题目录内相对路径）。 */
   typewriter?: { cps?: number; sound?: string };
+  /** Popovers, dialogs and phone pages opened from the stage. */
+  panel?: VisualBlock;
   /** Top-right connection pill: transport label, connection state and its buttons. */
   topTools?: VisualBlock &
     ElementPlacement & {

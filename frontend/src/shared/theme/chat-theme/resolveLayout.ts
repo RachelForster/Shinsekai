@@ -1,4 +1,4 @@
-import { clampNumber } from "./sanitize";
+import { clampNumber, isSafeCssValue, resolveThemeAssetUrl } from "./sanitize";
 import type {
   ChatStageStyle,
   ChatThemeAnchor,
@@ -19,6 +19,14 @@ export const CHAT_THEME_ELEMENT_BLOCKS: readonly (readonly [ChatThemeElementBloc
   ["topTools", "top-tools"],
   ["status", "status"],
 ];
+
+const PANEL_FIELDS = [
+  ["background", "--chat-panel-background"],
+  ["borderColor", "--chat-panel-border-color"],
+  ["borderRadius", "--chat-panel-border-radius"],
+  ["boxShadow", "--chat-panel-box-shadow"],
+  ["color", "--chat-panel-color"],
+] as const;
 
 export const CHAT_THEME_TIER_KEYS: readonly ChatThemeTierKey[] = ["roomy", "standard", "compact", "tiny", "phone"];
 
@@ -86,6 +94,43 @@ function resolveMotion(style: ChatStageStyle, prefix: string, motion: ElementMot
   } else if (motion.enter === "none") {
     style[`--chat-${prefix}-entry-distance`] = "0px";
     style[`--chat-${prefix}-entry-duration`] = "0.01ms";
+  }
+}
+
+function cssUrl(rel: unknown, assetUrl: (rel: string) => string): string | null {
+  const url = resolveThemeAssetUrl(rel, assetUrl);
+  return url ? `url("${url}")` : null;
+}
+
+/** The theme's own decoration: dialog overlays, cursor picture, input top line, and the panel skin. */
+export function resolveDecorTokens(style: ChatStageStyle, tokens: ChatThemeTokens, assetUrl: (rel: string) => string) {
+  const overlays = [tokens.dialog?.overlayImage, tokens.dialog?.overlayImage2]
+    .map((rel) => cssUrl(rel, assetUrl))
+    .filter((value): value is string => Boolean(value));
+  if (overlays.length > 0) {
+    style["--chat-dialog-overlay-image"] = overlays[0];
+    style["--chat-dialog-overlay-image-2"] = overlays[1] ?? "none";
+    style["--chat-dialog-overlay"] = "on";
+  }
+  if (typeof tokens.dialog?.overlayOpacity === "number") {
+    style["--chat-dialog-overlay-opacity"] = String(clampNumber(tokens.dialog.overlayOpacity, 1, 0, 1));
+  }
+  const cursor = cssUrl(tokens.dialog?.ctcImage, assetUrl);
+  if (cursor) {
+    style["--chat-ctc-image"] = cursor;
+    style["--chat-ctc"] = "image";
+  }
+  if (isSafeCssValue(tokens.input?.topLine)) {
+    style["--chat-input-top-line"] = tokens.input.topLine.trim();
+  }
+  const panel = tokens.panel;
+  if (panel && typeof panel === "object") {
+    for (const [field, variable] of PANEL_FIELDS) {
+      const value = panel[field];
+      if (isSafeCssValue(value)) {
+        style[variable] = value.trim();
+      }
+    }
   }
 }
 
