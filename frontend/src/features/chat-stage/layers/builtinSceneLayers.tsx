@@ -232,7 +232,9 @@ export function buildBuiltinSceneLayers(
               : undefined
           }
           onCloseDesktopWindow={desktop.closeSurface}
-          onEnterMiniAvatar={stage.remoteMobileAccess ? undefined : desktop.enterMiniAvatarMode}
+          onEnterMiniAvatar={
+            stage.remoteMobileAccess && !desktop.androidFloatingAvailable ? undefined : desktop.enterMiniAvatarMode
+          }
           onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
           onOpenPluginPage={pluginOverlay.openPluginPage}
           onOpenRuntimeMode={
