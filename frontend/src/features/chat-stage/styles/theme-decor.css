@@ -33,6 +33,31 @@
   }
 }
 
+/* In the dock the dialog rests on the input bar, and the pictures are one canvas over both: each part
+ * shows its own slice of it, so whatever moves in the picture crosses the seam instead of stopping at
+ * it. Both draw the same image at the same size; the heights come from useStageDockMetrics. */
+@container style(--chat-dialog-overlay: on) {
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer::before,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer::after {
+    background-position: center top;
+    background-size: 100% calc(100% + var(--chat-stage-input-actual-height, 0px));
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.dialog-layer) .input-layer::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background-image: var(--chat-dialog-overlay-image-2, none), var(--chat-dialog-overlay-image);
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    background-size: 100% calc(100% + var(--chat-dock-body-height, 0px));
+    content: "";
+    opacity: var(--chat-dialog-overlay-opacity, 1);
+    pointer-events: none;
+  }
+}
+
 /* A picture as the click-to-continue cursor. */
 @container style(--chat-ctc: image) {
   .chat-stage .dialog-layer__ctc {

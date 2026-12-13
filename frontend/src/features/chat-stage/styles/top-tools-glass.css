@@ -96,3 +96,149 @@
     animation: none;
   }
 }
+
+/* --- Character wording: each state has its own small sign next to the words ---
+ * Only with `status.wording: "character"`; the plain wording stays plain text. */
+@container style(--chat-status-wording: character) {
+  .top-stage-tools__state > [data-wording="character"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* idle: a dot that breathes. */
+  .top-stage-tools__state[data-runtime-status="idle"] > [data-wording="character"]::before,
+  .top-stage-tools__state[data-runtime-status="listening"] > [data-wording="character"]::before {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--top-tools-accent, var(--stage-accent));
+    box-shadow: 0 0 6px var(--top-tools-accent, var(--stage-accent));
+    content: "";
+    animation: top-tools-breathe 3.2s ease-in-out infinite;
+  }
+
+  /* listening: the dot sends out rings, like a microphone picking up sound. */
+  .top-stage-tools__state[data-runtime-status="listening"] > [data-wording="character"]::before {
+    animation: top-tools-listen 1.3s ease-out infinite;
+  }
+
+  /* generating: three dots that hop in turn. */
+  .top-stage-tools__state[data-runtime-status="generating"] > [data-wording="character"]::after {
+    width: 3px;
+    height: 3px;
+    flex: none;
+    margin: 0 9px 0 3px;
+    border-radius: 50%;
+    content: "";
+    animation: top-tools-think 1.2s ease-in-out infinite;
+  }
+
+  /* streaming: light runs through the words as the text appears. */
+  .top-stage-tools__state[data-runtime-status="streaming"] > [data-wording="character"] {
+    background: linear-gradient(
+        90deg,
+        currentColor 0%,
+        currentColor 35%,
+        var(--top-tools-accent, var(--stage-accent)) 50%,
+        currentColor 65%,
+        currentColor 100%
+      )
+      0 0 / 220% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: top-tools-stream 1.8s linear infinite;
+  }
+
+  /* paused: quiet, nothing moves. */
+  .top-stage-tools__state[data-runtime-status="paused"] > [data-wording="character"] {
+    opacity: 0.68;
+  }
+
+  /* replaying: a turning-back arrow. */
+  .top-stage-tools__state[data-runtime-status="replaying"] > [data-wording="character"]::before {
+    flex: none;
+    content: "↺";
+    font-size: 1.05em;
+    line-height: 1;
+    opacity: 0.85;
+  }
+
+  /* error: said gently, tinted instead of alarming. */
+  .top-stage-tools__state[data-runtime-status="error"] > [data-wording="character"] {
+    color: color-mix(in oklch, var(--chat-status-error-color, #ff7a9a) 62%, currentColor);
+  }
+}
+
+@keyframes top-tools-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes top-tools-listen {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--top-tools-accent, var(--stage-accent)) 70%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes top-tools-think {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 currentColor,
+      5px 0 0 currentColor,
+      10px 0 0 currentColor;
+  }
+
+  25% {
+    box-shadow:
+      0 -3px 0 currentColor,
+      5px 0 0 currentColor,
+      10px 0 0 currentColor;
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 currentColor,
+      5px -3px 0 currentColor,
+      10px 0 0 currentColor;
+  }
+
+  75% {
+    box-shadow:
+      0 0 0 currentColor,
+      5px 0 0 currentColor,
+      10px -3px 0 currentColor;
+  }
+}
+
+@keyframes top-tools-stream {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-stage-tools__state > [data-wording="character"],
+  .top-stage-tools__state > [data-wording="character"]::before,
+  .top-stage-tools__state > [data-wording="character"]::after {
+    animation: none !important;
+  }
+}

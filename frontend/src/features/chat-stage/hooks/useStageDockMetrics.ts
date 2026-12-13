@@ -9,6 +9,9 @@ export const STAGE_DOCK_NAME_REACH_VAR = "--chat-dock-name-reach";
 /** Height of the name tag: a dialog-top toolbar is a tab of the same height, never a taller one. */
 export const STAGE_DOCK_NAME_HEIGHT_VAR = "--chat-dock-name-height";
 
+/** Height of the dialog itself: its decoration continues over the input bar as one picture. */
+export const STAGE_DOCK_BODY_HEIGHT_VAR = "--chat-dock-body-height";
+
 const DOCK_BODY_SELECTOR = ".dialog-layer, .options-layer";
 
 /** Elements stacked above the input whose highest edge the toolbar has to clear (plugin pills included). */
@@ -70,6 +73,12 @@ function measureDock(stage: HTMLElement) {
     stage,
     STAGE_DOCK_BODY_TOP_VAR,
     Number.isFinite(bodyTop) ? `${Math.floor((stageBottom - bodyTop) * ratio)}px` : null,
+  );
+  const dialogRect = stage.querySelector(".dialog-layer")?.getBoundingClientRect();
+  setStageVar(
+    stage,
+    STAGE_DOCK_BODY_HEIGHT_VAR,
+    dialogRect && dialogRect.height > 0 ? `${Math.round(dialogRect.height * ratio)}px` : null,
   );
   const nameRect = stage.querySelector(".dialog-layer__name")?.getBoundingClientRect();
   setStageVar(
