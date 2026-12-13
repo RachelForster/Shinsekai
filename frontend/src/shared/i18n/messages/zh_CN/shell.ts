@@ -274,6 +274,7 @@ export const shellZhCNMessages = {
   "nav.subnav.logs": "运行日志",
   "domain.ttsProvider.openai-tts": "OpenAI Speech (兼容接口)",
   "domain.ttsProvider.siliconflow-tts": "硅基流动语音 (CosyVoice2 / MOSS-TTSD)",
+  "domain.ttsProvider.doubao-tts": "豆包语音 (Doubao TTS)",
   "domain.ttsProvider.qwen-tts": "通义千问 Qwen TTS (百炼 DashScope)",
   "domain.ttsProvider.minimax-tts": "MiniMax 云端语音 (T2A v2)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",
