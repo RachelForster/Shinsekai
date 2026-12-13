@@ -259,6 +259,43 @@ test.describe("chat stage UI", () => {
     await pause(page, 1200);
   });
 
+  test("the background picker offers nine scenes and stays on screen", async ({ page }) => {
+    const picker = page.locator(".chat-theme-preview__backdrop-picker");
+    const grid = picker.locator(".chat-theme-preview__backdrop-grid");
+    const picture = stageOf(page).locator(".chat-theme-preview__backdrop-img");
+    const onScreen = async () => {
+      const box = await grid.boundingBox();
+      const view = page.viewportSize();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(view!.width + 1);
+    };
+    // Enlarged preview, a desktop stage and a phone stage, then the small preview on a narrow page.
+    for (const size of [DESKTOP, PHONE]) {
+      await setSize(page, size);
+      await picker.locator(".chat-theme-preview__backdrop-button").click();
+      await expect(grid.locator(".chat-theme-preview__backdrop-option")).toHaveCount(9);
+      await onScreen();
+      if (process.env.STAGE_UI_SHOTS) {
+        await page.screenshot({ path: `${process.env.STAGE_UI_SHOTS}/background-picker-${size}.png` });
+      }
+      const before = await picture.getAttribute("src");
+      await grid.locator(".chat-theme-preview__backdrop-option:not([aria-pressed=true])").nth(size).click();
+      await expect(grid).toHaveCount(0);
+      await expect(picture).not.toHaveAttribute("src", before ?? "");
+      expect(await picture.evaluate((node) => (node as HTMLImageElement).decode().then(() => true))).toBe(true);
+      await pause(page, 1200);
+    }
+    await page.locator(".chat-theme-preview__tool").last().click();
+    await page.setViewportSize({ height: 800, width: 400 });
+    await picker.locator(".chat-theme-preview__backdrop-button").scrollIntoViewIfNeeded();
+    await picker.locator(".chat-theme-preview__backdrop-button").click();
+    await expect(grid.locator(".chat-theme-preview__backdrop-option")).toHaveCount(9);
+    await onScreen();
+    await page.keyboard.press("Escape");
+    await expect(grid).toHaveCount(0);
+  });
+
   test("the desktop toolbar opens chat settings as a popover", async ({ page }) => {
     await setSize(page, DESKTOP);
     const stage = stageOf(page);

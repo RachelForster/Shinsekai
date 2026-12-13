@@ -24,13 +24,9 @@ import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
 import "./customizer/chat-theme-preview.css";
 import "./customizer/chat-theme-preview-isolation.css";
-import {
-  PreviewBackdrop,
-  PreviewInput,
-  PreviewToolbar,
-  PreviewTopTools,
-  type PreviewBackdropId,
-} from "./customizer/PreviewStageParts";
+import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "./customizer/PreviewStageParts";
+import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
+import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
 import { PreviewToolButton } from "./customizer/PreviewToolButton";
 import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
 import { PREVIEW_DEFAULT_DESKTOP_STOP, previewSizeAt } from "./customizer/previewViewportSize";
@@ -79,7 +75,7 @@ export function ChatThemePreview({
   const viewportSpec = previewSizeAt(sizePosition);
   const viewport = viewportSpec.id;
   const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
-  const [backdrop, setBackdrop] = useState<PreviewBackdropId>("night");
+  const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
   const [showSprite, setShowSprite] = useState(true);
   const [inspectEnabled, setInspectEnabled] = useState(true);
   // Enlarged, the preview covers the window so the stage can be shown at (or near) its real size.
@@ -318,18 +314,7 @@ export function ChatThemePreview({
           value={mode}
           variant="pills"
         />
-        <SegmentedTabs
-          ariaLabel={t("chat.theme.customizer.backdrop")}
-          items={[
-            { id: "night", label: t("chat.theme.customizer.backdropNight") },
-            { id: "daylight", label: t("chat.theme.customizer.backdropDaylight") },
-            { id: "sunset", label: t("chat.theme.customizer.backdropSunset") },
-            { id: "transparent", label: t("chat.theme.customizer.backdropTransparent") },
-          ]}
-          onChange={setBackdrop}
-          value={backdrop}
-          variant="pills"
-        />
+        <PreviewBackdropPicker onChange={setBackdrop} value={backdrop} />
       </div>
 
       <PreviewViewportSlider onChange={setSizePosition} position={sizePosition} tier={stageTier} />
@@ -369,7 +354,7 @@ export function ChatThemePreview({
           <div className="chat-theme-preview__viewport-scaler" style={scaledStageBoxStyle}>
             <div
               className="chat-theme-customizer__preview-stage chat-stage"
-              data-background={backdrop === "transparent" ? "transparent" : "scene"}
+              data-background="scene"
               data-desktop-dock={viewport === "mobile" ? "false" : "true"}
               data-phone-layout={viewport === "mobile" ? "true" : "false"}
               data-option-preview-state={optionState}

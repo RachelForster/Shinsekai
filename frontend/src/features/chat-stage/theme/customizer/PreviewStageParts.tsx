@@ -1,3 +1,4 @@
+import { previewBackdropUrl, type PreviewBackdropId } from "./previewBackdrops";
 import { useState, type MouseEvent } from "react";
 
 import { useI18n } from "../../../../shared/i18n";
@@ -10,8 +11,6 @@ const HOSHINA_PREVIEW_SPRITE_URL = new URL(
   "../../../../../../assets/starter/hoshina/hoshina_01_greeting.webp",
   import.meta.url,
 ).href;
-
-export type PreviewBackdropId = "night" | "daylight" | "sunset" | "transparent";
 
 export function PreviewBackdrop({
   backdrop,
@@ -28,19 +27,11 @@ export function PreviewBackdrop({
 
   return (
     <div
-      className={`chat-theme-preview__backdrop chat-theme-preview__backdrop--${backdrop}${
-        inspectActive ? " is-inspect-global" : ""
-      }`}
+      className={`chat-theme-preview__backdrop${inspectActive ? " is-inspect-global" : ""}`}
+      data-backdrop={backdrop}
       onClick={onSelectGlobal}
     >
-      {backdrop === "night" ? (
-        <>
-          <span aria-hidden className="chat-theme-preview__stars" />
-          <span aria-hidden className="chat-theme-preview__moon" />
-          <span aria-hidden className="chat-theme-preview__skyline" />
-        </>
-      ) : null}
-      {backdrop !== "transparent" ? <span aria-hidden className="chat-theme-preview__horizon" /> : null}
+      <img alt="" aria-hidden className="chat-theme-preview__backdrop-img" src={previewBackdropUrl(backdrop)} />
       {showSprite ? (
         <div aria-hidden className="chat-theme-preview__sprite-wrap">
           {!spriteError ? (
