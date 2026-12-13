@@ -348,15 +348,20 @@ def build_llm_manager(
     if not llm_provider:
         raise MissingLlmProviderError("No language model provider is configured.")
 
+    from application.chat.runtime.feature_llm_adapters import with_main_service_tier
+
     llm_adapter = llm_factory.create_adapter(
-        **config.merged_llm_factory_kwargs(
-            llm_provider,
-            {
-                "llm_provider": llm_provider,
-                "api_key": api_key,
-                "base_url": base_url,
-                "model": llm_model,
-            },
+        **with_main_service_tier(
+            config,
+            config.merged_llm_factory_kwargs(
+                llm_provider,
+                {
+                    "llm_provider": llm_provider,
+                    "api_key": api_key,
+                    "base_url": base_url,
+                    "model": llm_model,
+                },
+            ),
         )
     )
     llm_manager = llm_manager_cls(

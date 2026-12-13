@@ -1,3 +1,6 @@
+import { useMemo } from "react";
+
+import { bindRouteProviderOptions, LLM_ROUTING_GROUP_IDS } from "../../../entities/config/llmRoutingSchema";
 import { useI18n } from "../../../shared/i18n";
 import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
 import { Button, Dialog, SchemaDrivenForm, type PageSectionProps } from "../../../shared/ui";
@@ -8,6 +11,18 @@ import { useApiLlmController } from "../controllers/useApiLlmController";
 export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext>) {
   const { t } = useI18n();
   const llm = useApiLlmController(ctx);
+  const llmGroups = useMemo(
+    () =>
+      bindRouteProviderOptions(
+        ctx.apiSchema.filter(
+          // Per-feature model slots are applied by the Python runtime only.
+          (g) => g.id === "llm" || (LLM_ROUTING_GROUP_IDS.includes(g.id) && !isStandaloneRuntimeActive()),
+        ),
+        llm.llmCatalogProviderOptions,
+        ctx.draft,
+      ),
+    [ctx.apiSchema, ctx.draft, llm.llmCatalogProviderOptions],
+  );
 
   return (
     <>
@@ -37,13 +52,10 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
         selectedOption={llm.selectedOption}
       />
       <SchemaDrivenForm
-        collapsedGroupIds={["llm", "llm-routing"]}
+        collapsedGroupIds={["llm", ...LLM_ROUTING_GROUP_IDS]}
         disabled={ctx.savePending}
         errors={ctx.errors}
-        groups={ctx.apiSchema.filter(
-          // Per-feature routing is applied by the Python runtime only.
-          (g) => g.id === "llm" || (g.id === "llm-routing" && !isStandaloneRuntimeActive()),
-        )}
+        groups={llmGroups}
         onChange={ctx.updateDraftSynced}
         value={ctx.draft}
       />

@@ -9,7 +9,7 @@ import {
   t2iProviderOptions,
   ttsProviderOptions,
 } from "./providerOptions";
-import { llmRoutingFormGroup } from "./llmRoutingSchema";
+import { llmRoutingFormGroups } from "./llmRoutingSchema";
 
 export { llmDefaultBaseUrls, llmProviderOptions, t2iProviderOptions, ttsProviderOptions };
 
@@ -106,7 +106,7 @@ export const apiConfigFormSchema: Array<FormGroupSchema<ApiConfig>> = [
       },
     ],
   },
-  llmRoutingFormGroup,
+  ...llmRoutingFormGroups,
   {
     id: "tts",
     titleKey: "api.schema.tts.title",

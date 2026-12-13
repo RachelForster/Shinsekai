@@ -1,7 +1,8 @@
 """Per-feature LLM adapters for one chat session.
 
-The main chat adapter is shared by every feature unless the user routed a
-feature to another model (``llm_route_<feature>_*``) or Flex mode applies to it.
+The main chat adapter is shared by every feature unless the user gave a feature
+its own model slot (``llm_route_<feature>_*``) or a Flex setting that differs
+from the main chat (``llm_main_flex``).
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 
 from config.providers.llm_features import (
     feature_uses_dedicated_llm,
+    main_llm_service_tier,
     resolve_feature_llm_factory_kwargs,
 )
 from core.chat_history.models import PERCEPTION_SOURCE
@@ -22,6 +24,20 @@ logger = logging.getLogger(__name__)
 
 PROACTIVE_TURN_SOURCES: frozenset[str] = frozenset({PERCEPTION_SOURCE, PLUGIN_PROMPT_SOURCE})
 PROACTIVE_ADAPTER_ATTR = "proactive_llm_adapter"
+
+
+def with_main_service_tier(config: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Apply the main chat Flex switch (``llm_main_flex``) to main adapter kwargs."""
+    out = dict(kwargs)
+    out.pop("service_tier", None)
+    tier = main_llm_service_tier(config)
+    if tier:
+        out["service_tier"] = tier
+        logger.info(
+            "Main chat model uses a non-default service tier",
+            extra={"event": "llm.main.service_tier", "service_tier": tier},
+        )
+    return out
 
 
 def create_feature_llm_adapter(config: Any, feature: str, *, factory: Any = None) -> Any | None:
@@ -94,4 +110,5 @@ __all__ = [
     "bind_feature_llm_adapters",
     "create_feature_llm_adapter",
     "turn_llm_adapter",
+    "with_main_service_tier",
 ]
