@@ -1,8 +1,10 @@
-import { History, ImagePlus, Mic, Palette, Plus, RotateCcw, Send, Settings, SlidersHorizontal } from "lucide-react";
+import { History, ImagePlus, Mic, Palette, Plus, Send, Settings } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 
 import { useI18n } from "../../../../shared/i18n";
-import { Button, IconButton, TextArea, TextInput, ThemeFrame, ToolbarButton } from "../../../../shared/ui";
+import type { ChatTurnOptions, ChatTurnState } from "../../../../shared/platform/types";
+import { Button, IconButton, TextArea, TextInput, ThemeFrame } from "../../../../shared/ui";
+import { DialogStageControls } from "../../components/DialogStageControls";
 
 const HOSHINA_PREVIEW_SPRITE_URL = new URL(
   "../../../../../../assets/starter/hoshina/hoshina_01_greeting.webp",
@@ -98,48 +100,64 @@ export function PreviewTopTools({ inspectActive, onInspect }: { inspectActive: b
   );
 }
 
+const PREVIEW_TURN_OPTIONS: ChatTurnOptions = { batchEnabled: false, batchIdleSeconds: 3, interruptEnabled: true };
+const PREVIEW_TURN_STATE: ChatTurnState = {
+  enabled: false,
+  pendingCount: 0,
+  remainingSeconds: null,
+  scheduled: false,
+  typing: false,
+};
+const ignore = () => undefined;
+
+/**
+ * The live dialog toolbar itself, so the preview shows every button a real chat has. Clicks are
+ * caught before they reach the buttons: in the preview they only pick the toolbar section.
+ */
 export function PreviewToolbar({ inspectActive, onInspect }: { inspectActive: boolean; onInspect?: () => void }) {
   const { t } = useI18n();
-  const handleClick = (event: MouseEvent<HTMLElement>) => {
-    if (onInspect) {
-      event.stopPropagation();
-      onInspect();
-    }
+  const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onInspect?.();
   };
 
   return (
     <div
-      className={`dialog-stage-controls${inspectActive ? " chat-theme-preview__inspect-ring" : ""}`}
-      data-density="full"
-      data-locked="true"
-      onClick={handleClick}
+      className={`chat-theme-preview__toolbar${inspectActive ? " chat-theme-preview__inspect-ring" : ""}`}
+      onClickCapture={handleClickCapture}
     >
-      <div className="dialog-stage-controls__surface">
-        <ThemeFrame prefix="chat-toolbar" />
-        <div className="dialog-stage-controls__rail" role="toolbar">
-          <ToolbarButton
-            className="dialog-stage-controls__button"
-            icon={<History aria-hidden className="button__icon" />}
-            onClick={() => onInspect?.()}
-          >
-            {t("chat.actionBar.history")}
-          </ToolbarButton>
-          <ToolbarButton
-            className="dialog-stage-controls__button"
-            icon={<RotateCcw aria-hidden className="button__icon" />}
-            onClick={() => onInspect?.()}
-          >
-            {t("chat.actionBar.reroll")}
-          </ToolbarButton>
-          <ToolbarButton
-            className="dialog-stage-controls__button"
-            icon={<SlidersHorizontal aria-hidden className="button__icon" />}
-            onClick={() => onInspect?.()}
-          >
-            {t("chat.actionBar.config")}
-          </ToolbarButton>
-        </div>
-      </div>
+      <DialogStageControls
+        asrEnabled={false}
+        auto={false}
+        bgmVolume={1}
+        closeLabel={t("chat.toolbar.close")}
+        configOpen={false}
+        effectVolume={1}
+        hidden={false}
+        hideCloseButton
+        locked
+        longPressTalk={false}
+        onAutoChange={ignore}
+        onBgmVolumeChange={ignore}
+        onCancelBatch={ignore}
+        onCloseSurface={ignore}
+        onCommand={ignore}
+        onConfigOpenChange={ignore}
+        onEffectVolumeChange={ignore}
+        onFlushBatch={ignore}
+        onLockedChange={ignore}
+        onLongPressTalkChange={ignore}
+        onOpenHistory={ignore}
+        onOpenPluginPage={ignore}
+        onOpenScreenSettings={ignore}
+        onToggleScreenShare={ignore}
+        onToggleVideoCall={ignore}
+        onTurnOptionsChange={ignore}
+        showAsrControl={false}
+        turnOptions={PREVIEW_TURN_OPTIONS}
+        turnState={PREVIEW_TURN_STATE}
+      />
     </div>
   );
 }

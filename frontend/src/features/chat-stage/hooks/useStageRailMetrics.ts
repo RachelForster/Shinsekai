@@ -1,5 +1,7 @@
 import { type RefObject, useLayoutEffect } from "react";
 
+import { stageLayoutRatio } from "./useStageDockMetrics";
+
 export const STAGE_TOKEN_TOP_VAR = "--stage-token-layer-top";
 export const STAGE_STATUS_RAIL_TOP_VAR = "--stage-status-rail-top";
 
@@ -42,6 +44,8 @@ function measureRail(stage: HTMLElement) {
     return;
   }
   const stageRect = stage.getBoundingClientRect();
+  const ratio = stageLayoutRatio(stage, stageRect);
+  const gap = RAIL_GAP_PX / ratio;
   const topTools = stage.querySelector<HTMLElement>(TOP_TOOLS_SELECTOR);
   const topToolsRect = visibleRect(topTools);
   if (!topToolsRect) {
@@ -54,26 +58,26 @@ function measureRail(stage: HTMLElement) {
   const statBottom = statRect ? statRect.bottom - stageRect.top : 0;
 
   // The token panel sits under the top tools, and under the stats too where the two share a column.
-  let tokenTop = topToolsBottom + RAIL_GAP_PX;
+  let tokenTop = topToolsBottom + gap;
   const token = stage.querySelector(TOKEN_SELECTOR);
   let tokenRect = visibleRect(token);
   if (tokenRect && statRect && overlapsHorizontally(statRect, tokenRect.left, tokenRect.right)) {
-    tokenTop = Math.max(tokenTop, statBottom + RAIL_GAP_PX);
+    tokenTop = Math.max(tokenTop, statBottom + gap);
   }
-  publish(stage, STAGE_TOKEN_TOP_VAR, `${Math.ceil(tokenTop)}px`);
+  publish(stage, STAGE_TOKEN_TOP_VAR, `${Math.ceil(tokenTop * ratio)}px`);
   // Reading the rectangle again makes the browser lay the panel out at its new top.
   tokenRect = visibleRect(token);
 
-  let railTop = topToolsBottom + RAIL_GAP_PX;
+  let railTop = topToolsBottom + gap;
   if (tokenRect) {
-    railTop = Math.max(railTop, tokenRect.bottom - stageRect.top + RAIL_GAP_PX);
+    railTop = Math.max(railTop, tokenRect.bottom - stageRect.top + gap);
   }
   const railLeft =
     stageRect.right - Math.min(RAIL_MAX_WIDTH_PX, stageRect.width * RAIL_WIDTH_RATIO) - RAIL_SIDE_INSET_PX;
   if (statRect && overlapsHorizontally(statRect, railLeft, stageRect.right)) {
-    railTop = Math.max(railTop, statBottom + RAIL_GAP_PX);
+    railTop = Math.max(railTop, statBottom + gap);
   }
-  publish(stage, STAGE_STATUS_RAIL_TOP_VAR, `${Math.ceil(railTop)}px`);
+  publish(stage, STAGE_STATUS_RAIL_TOP_VAR, `${Math.ceil(railTop * ratio)}px`);
 }
 
 /**

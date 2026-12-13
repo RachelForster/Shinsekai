@@ -11,14 +11,21 @@ const DOCK_TOP_SELECTORS = [
   '.dialog-layer .plugin-slot[data-plugin-slot="chat-output"]',
 ];
 
+/** Rectangles are in screen pixels; a stage shown scaled down (the theme preview) lays out in its own. */
+export function stageLayoutRatio(stage: HTMLElement, stageRect: DOMRect): number {
+  return stageRect.width > 0 && stage.offsetWidth > 0 ? stage.offsetWidth / stageRect.width : 1;
+}
+
 function measureDock(stage: HTMLElement) {
+  const stageRect = stage.getBoundingClientRect();
+  const ratio = stageLayoutRatio(stage, stageRect);
   const input = stage.querySelector(".input-layer");
   if (input) {
-    stage.style.setProperty(STAGE_INPUT_HEIGHT_VAR, `${Math.ceil(input.getBoundingClientRect().height)}px`);
+    stage.style.setProperty(STAGE_INPUT_HEIGHT_VAR, `${Math.ceil(input.getBoundingClientRect().height * ratio)}px`);
   } else {
     stage.style.removeProperty(STAGE_INPUT_HEIGHT_VAR);
   }
-  const stageBottom = stage.getBoundingClientRect().bottom;
+  const stageBottom = stageRect.bottom;
   let highestTop = Number.POSITIVE_INFINITY;
   for (const element of stage.querySelectorAll(DOCK_TOP_SELECTORS.join(","))) {
     const rect = element.getBoundingClientRect();
@@ -27,7 +34,7 @@ function measureDock(stage: HTMLElement) {
     }
   }
   if (Number.isFinite(highestTop)) {
-    stage.style.setProperty(STAGE_DOCK_TOP_VAR, `${Math.ceil(stageBottom - highestTop)}px`);
+    stage.style.setProperty(STAGE_DOCK_TOP_VAR, `${Math.ceil((stageBottom - highestTop) * ratio)}px`);
   } else {
     stage.style.removeProperty(STAGE_DOCK_TOP_VAR);
   }

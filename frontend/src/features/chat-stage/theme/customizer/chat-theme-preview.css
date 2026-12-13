@@ -293,3 +293,11 @@
     position: static;
   }
 }
+
+/* Wrapper around the live dialog toolbar: it only carries the inspect ring and lays out like the toolbar itself. */
+.chat-theme-preview__toolbar {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: inherit;
+}

@@ -15,6 +15,8 @@ import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/
 import { Button, SegmentedTabs } from "../../../shared/ui";
 import "../chat-stage.css";
 import { DialogLayer, NotificationLayer, OptionsLayer, StatLayer } from "../components/StageLayers";
+import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
+import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
 import { chatStageRuntimeTextStyle } from "../runtimeTextStyle";
 import { chatThemeAssetUrl } from "./ChatThemeProvider";
 import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
@@ -147,6 +149,10 @@ export function ChatThemePreview({
     }, intervalMs);
     return () => window.clearInterval(timer);
   }, [fullText.length, replaySignal, resolved.typewriter.cps]);
+
+  // The same measurements as the live stage, so the toolbar clears the choices and the pills clear the panels.
+  useStageDockMetrics(stageRef);
+  useStageRailMetrics(stageRef);
 
   const typing = visibleChars !== null;
   const shownText = typing ? fullText.slice(0, visibleChars) : fullText;
