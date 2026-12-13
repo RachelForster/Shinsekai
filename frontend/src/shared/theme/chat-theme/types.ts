@@ -199,6 +199,8 @@ export interface ChatThemeTokens {
     ElementPlacement & {
       placement?: "dialog-top" | "input" | "input-top";
       reveal?: "always" | "hover";
+      /** In the dock, the buttons become a centred row of large icon-and-text captions under the input field. */
+      captions?: boolean;
     };
   send?: VisualBlock;
   name?: FrameVisualBlock &

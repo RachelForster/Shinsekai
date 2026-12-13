@@ -331,6 +331,9 @@ export function resolveToolbarAndNameTokens(
   const dialog = tokens.dialog;
   const input = tokens.input;
   applyVisualBlock(style, "toolbar", toolbar, assetUrl, true);
+  if (toolbar?.captions === true) {
+    style["--chat-toolbar-captions"] = "on";
+  }
   if (toolbar?.placement === "dialog-top") {
     style["--chat-dialog-toolbar-placement"] = "dialog-top";
     style["--chat-dialog-toolbar-layer-bottom"] =

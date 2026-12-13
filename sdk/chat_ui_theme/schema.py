@@ -102,7 +102,7 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
             "textWeight",
         }
     ),
-    "toolbar": frozenset({"placement", "reveal"}),
+    "toolbar": frozenset({"captions", "placement", "reveal"}),
     "topTools": frozenset({"backdropBlurPx", "buttonBackground", "buttonColor", "labelColor"}),
     "status": frozenset(
         {

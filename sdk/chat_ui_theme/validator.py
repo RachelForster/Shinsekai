@@ -356,6 +356,11 @@ def _validate_toolbar_extras(out: Dict[str, Any], block: Dict[str, Any], errors:
         val = _validate_enum(block["reveal"], frozenset({"always", "hover"}), errors, "tokens.toolbar.reveal")
         if val is not None:
             out["reveal"] = val
+    if "captions" in block:
+        if isinstance(block["captions"], bool):
+            out["captions"] = block["captions"]
+        else:
+            errors.append("tokens.toolbar.captions 必须是布尔值")
 
 
 def _validate_blocks(tokens: Dict[str, Any], normalized_tokens: Dict[str, Any], errors: List[str]) -> None:

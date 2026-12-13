@@ -8,7 +8,7 @@
     "ja": "人狼の謎"
   },
   "author": "Shinsekai",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "preview": "preview.svg",
   "description": {
     "zh_CN": "悬疑视觉小说风格：通栏的深色半透明台词带，左上方向右淡出的名字条，底部一排发着冷光的图标按钮。对白框与输入栏连成一体，没有额外的装饰动画。",
@@ -59,7 +59,7 @@
       "overlapPx": 0,
       "padding": 10,
       "textShadow": "0 2px 3px rgba(0, 0, 0, 0.90)",
-      "textSizePx": 17,
+      "textSizePx": 21,
       "textWeight": 500
     },
     "options": {
@@ -110,7 +110,8 @@
       "borderColor": "rgba(255, 255, 255, 0)",
       "borderRadius": "0px",
       "boxShadow": "none",
-      "color": "#DDF1FF",
+      "color": "#FFFFFF",
+      "captions": true,
       "placement": "dialog-top",
       "reveal": "always"
     },

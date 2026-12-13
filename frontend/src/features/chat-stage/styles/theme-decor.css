@@ -133,6 +133,107 @@
   }
 }
 
+/* tokens.toolbar.captions: in the desktop dock (a phone keeps its own bar of icons) the toolbar is a centred row of large icon-and-text captions on
+ * the bottom edge of the stage, under the input field, which keeps room for it. The captions have no
+ * plate: white, with a cool glow, and a pressed one is tinted and underlined instead of filled. */
+@container style(--chat-toolbar-captions: on) {
+  .chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) .input-layer {
+    padding-bottom: 50px;
+  }
+
+  .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+    --chat-dialog-toolbar-layer-width: var(--chat-dialog-toolbar-available-width);
+    --chat-dialog-toolbar-layer-max-width: 10000px;
+    bottom: 6px !important;
+    z-index: 8;
+    justify-content: center !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__surface {
+    padding: 0 !important;
+    border-color: transparent;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  /* The rail keeps its own width (useDialogControlsDensity measures it); the layer centres it. */
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__rail {
+    justify-content: center;
+    gap: 26px !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls:is([data-density="tight"], [data-density="compact"], [data-folded="rest"])
+    .dialog-stage-controls__rail {
+    gap: 12px !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+    height: 38px !important;
+    padding: 0 6px;
+    border-color: transparent;
+    color: var(--chat-toolbar-color, #fff);
+    background: none;
+    box-shadow: none;
+    gap: 8px;
+    filter: drop-shadow(0 0 2px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff))
+      drop-shadow(0 0 6px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff));
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(
+      .dialog-stage-controls__button.button,
+      .plugin-slot__icon-button.button,
+      .plugin-slot__more > .button
+    ):hover:not(:disabled) {
+    border-color: transparent;
+    color: #fff;
+    background: none;
+    box-shadow: none;
+    filter: drop-shadow(0 0 3px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff))
+      drop-shadow(0 0 10px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)) brightness(1.15);
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__button
+    :is(.button__icon, svg) {
+    width: 21px !important;
+    min-width: 21px !important;
+    height: 21px !important;
+    stroke-width: 2.4;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__button
+    .button__label {
+    font-family: Georgia, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"] {
+    border-color: transparent;
+    color: color-mix(in oklch, var(--stage-accent) 55%, #fff);
+    background: none;
+    box-shadow: none;
+  }
+}
+
 /* A picture as the click-to-continue cursor. */
 @container style(--chat-ctc: image) {
   .chat-stage .dialog-layer__ctc {

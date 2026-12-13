@@ -120,3 +120,15 @@ def test_dialog_bleed_is_a_boolean_switch():
     result = validate_manifest(manifest)
     assert not result.ok
     assert any("bleed" in error for error in result.errors)
+
+
+def test_toolbar_captions_is_a_boolean_switch():
+    manifest = {"schema": 1, "id": "caption-theme", "name": {"zh_CN": "示例"}, "tokens": {"toolbar": {"captions": True}}}
+    result = validate_manifest(manifest)
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["toolbar"]["captions"] is True
+
+    manifest["tokens"]["toolbar"]["captions"] = 1
+    result = validate_manifest(manifest)
+    assert not result.ok
+    assert any("captions" in error for error in result.errors)

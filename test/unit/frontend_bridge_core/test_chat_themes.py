@@ -65,7 +65,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
                         "neon-night-city": "1.3.4",
-                        "raging-loop-simple": "2.0.0",
+                        "raging-loop-simple": "2.1.0",
                         "sakura-dream": "1.0.3",
                         "spiritron-command": "1.0.1",
                         "windborne-adventure": "1.0.2",
