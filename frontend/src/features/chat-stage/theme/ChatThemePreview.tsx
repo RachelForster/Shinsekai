@@ -30,8 +30,9 @@ import {
   PreviewTopTools,
   type PreviewBackdropId,
 } from "./customizer/PreviewStageParts";
+import { PreviewToolButton } from "./customizer/PreviewToolButton";
 import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
-import { previewPositionForWidth, previewSizeAt } from "./customizer/previewViewportSize";
+import { PREVIEW_DEFAULT_DESKTOP_STOP, previewSizeAt } from "./customizer/previewViewportSize";
 import { adaptStyleForVirtualViewport } from "./customizer/previewViewportStyle";
 import { resolveStageTier } from "../stageTier";
 import { useControlArtwork } from "./useControlArtwork";
@@ -72,7 +73,7 @@ export function ChatThemePreview({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const toolbarLayerRef = useRef<HTMLDivElement | null>(null);
   const [frameWidth, setFrameWidth] = useState(560);
-  const [sizePosition, setSizePosition] = useState(() => previewPositionForWidth(1280));
+  const [sizePosition, setSizePosition] = useState(PREVIEW_DEFAULT_DESKTOP_STOP);
   const viewportSpec = previewSizeAt(sizePosition);
   const viewport = viewportSpec.id;
   const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
@@ -131,7 +132,7 @@ export function ChatThemePreview({
   const maxFrameHeight = expanded ? Math.max(320, windowHeight - 220) : viewport === "mobile" ? 448 : 480;
   const scale = Math.min(
     1,
-    Math.max(0.24, Math.min(frameWidth / viewportSpec.width, maxFrameHeight / viewportSpec.height)),
+    Math.max(0.1, Math.min(frameWidth / viewportSpec.width, maxFrameHeight / viewportSpec.height)),
   );
   const scaledWidth = Math.round(viewportSpec.width * scale);
   const scaledHeight = Math.round(viewportSpec.height * scale);
@@ -266,6 +267,36 @@ export function ChatThemePreview({
           <strong>{t("chat.theme.customizer.preview")}</strong>
           <span>{t("chat.theme.customizer.previewHint")}</span>
         </div>
+        <div className="chat-theme-preview__tools" role="group">
+          <PreviewToolButton
+            active={showSprite}
+            icon={<User aria-hidden size={15} />}
+            label={t("chat.theme.customizer.spriteToggle")}
+            onClick={() => setShowSprite((prev) => !prev)}
+          />
+          <PreviewToolButton
+            active={inspectEnabled}
+            icon={<Crosshair aria-hidden size={15} />}
+            label={t("chat.theme.customizer.inspectToggle")}
+            onClick={() => setInspectEnabled((prev) => !prev)}
+          />
+          {onReplayTyping ? (
+            <PreviewToolButton
+              icon={<RotateCcw aria-hidden size={15} />}
+              label={t("chat.theme.customizer.typewriterReplay")}
+              onClick={onReplayTyping}
+            />
+          ) : null}
+          <PreviewToolButton
+            active={expanded}
+            icon={expanded ? <Minimize2 aria-hidden size={15} /> : <Maximize2 aria-hidden size={15} />}
+            label={t(expanded ? "chat.theme.customizer.previewShrink" : "chat.theme.customizer.previewEnlarge")}
+            onClick={() => setExpanded((prev) => !prev)}
+          />
+        </div>
+      </div>
+
+      <div className="chat-theme-preview__controls-bar">
         <SegmentedTabs
           ariaLabel={t("chat.theme.customizer.preview")}
           items={[
@@ -278,71 +309,21 @@ export function ChatThemePreview({
           value={mode}
           variant="pills"
         />
+        <SegmentedTabs
+          ariaLabel={t("chat.theme.customizer.backdrop")}
+          items={[
+            { id: "night", label: t("chat.theme.customizer.backdropNight") },
+            { id: "daylight", label: t("chat.theme.customizer.backdropDaylight") },
+            { id: "sunset", label: t("chat.theme.customizer.backdropSunset") },
+            { id: "transparent", label: t("chat.theme.customizer.backdropTransparent") },
+          ]}
+          onChange={setBackdrop}
+          value={backdrop}
+          variant="pills"
+        />
       </div>
 
-      <div className="chat-theme-preview__controls-bar">
-        <PreviewViewportSlider onChange={setSizePosition} position={sizePosition} tier={stageTier} />
-
-        <div className="chat-theme-preview__control-group" role="group">
-          {(
-            [
-              { id: "night", label: t("chat.theme.customizer.backdropNight") },
-              { id: "daylight", label: t("chat.theme.customizer.backdropDaylight") },
-              { id: "sunset", label: t("chat.theme.customizer.backdropSunset") },
-              { id: "transparent", label: t("chat.theme.customizer.backdropTransparent") },
-            ] as const
-          ).map((item) => (
-            <button
-              aria-pressed={backdrop === item.id}
-              className={`chat-theme-customizer__pill-btn${backdrop === item.id ? " is-active" : ""}`}
-              key={item.id}
-              onClick={() => setBackdrop(item.id)}
-              type="button"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="chat-theme-preview__control-group">
-          <button
-            aria-pressed={showSprite}
-            className={`chat-theme-customizer__pill-btn${showSprite ? " is-active" : ""}`}
-            onClick={() => setShowSprite((prev) => !prev)}
-            type="button"
-          >
-            <User aria-hidden size={12} />
-            <span>{t("chat.theme.customizer.spriteToggle")}</span>
-          </button>
-          <button
-            aria-pressed={expanded}
-            className={`chat-theme-customizer__pill-btn${expanded ? " is-active" : ""}`}
-            onClick={() => setExpanded((prev) => !prev)}
-            type="button"
-          >
-            {expanded ? <Minimize2 aria-hidden size={12} /> : <Maximize2 aria-hidden size={12} />}
-            <span>{t(expanded ? "chat.theme.customizer.previewShrink" : "chat.theme.customizer.previewEnlarge")}</span>
-          </button>
-          <button
-            aria-pressed={inspectEnabled}
-            className={`chat-theme-customizer__pill-btn${inspectEnabled ? " is-active" : ""}`}
-            onClick={() => setInspectEnabled((prev) => !prev)}
-            type="button"
-          >
-            <Crosshair aria-hidden size={12} />
-            <span>{t("chat.theme.customizer.inspectToggle")}</span>
-          </button>
-          {onReplayTyping ? (
-            <Button
-              className="chat-theme-customizer__compact-btn"
-              icon={<RotateCcw aria-hidden className="button__icon" />}
-              onClick={onReplayTyping}
-            >
-              {t("chat.theme.customizer.typewriterReplay")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PreviewViewportSlider onChange={setSizePosition} position={sizePosition} tier={stageTier} />
 
       {showOptions && onOptionStateChange ? (
         <div className="chat-theme-preview__option-state-bar">

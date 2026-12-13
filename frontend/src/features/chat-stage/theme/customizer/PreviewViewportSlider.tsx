@@ -2,9 +2,14 @@ import { Monitor, Smartphone } from "lucide-react";
 
 import { useI18n } from "../../../../shared/i18n";
 import type { StageTier } from "../../stageTier";
-import { PREVIEW_SLIDER_MAX, previewPositionForWidth, previewSizeAt } from "./previewViewportSize";
+import {
+  PREVIEW_DEFAULT_DESKTOP_STOP,
+  PREVIEW_DEFAULT_PHONE_STOP,
+  PREVIEW_VIEWPORT_STOPS,
+  previewSizeAt,
+} from "./previewViewportSize";
 
-/** One slider for the preview's size, from a portrait phone to a wide desktop window. */
+/** The preview's size: a slider that steps through common screen and window sizes. */
 export function PreviewViewportSlider({
   onChange,
   position,
@@ -16,9 +21,6 @@ export function PreviewViewportSlider({
 }) {
   const { t } = useI18n();
   const size = previewSizeAt(position);
-  // Let go inside the resistance stretch and the thumb settles on the side the stage is showing.
-  const settle = () => onChange(previewPositionForWidth(size.width));
-  const label = t("chat.theme.customizer.viewportSize");
   const layoutName = tier ? t(`chat.theme.customizer.viewportTier.${tier}`) : t("chat.theme.customizer.viewportMobile");
 
   return (
@@ -26,22 +28,19 @@ export function PreviewViewportSlider({
       <button
         aria-label={t("chat.theme.customizer.viewportMobile")}
         className="chat-theme-preview__size-end"
-        onClick={() => onChange(previewPositionForWidth(390))}
+        onClick={() => onChange(PREVIEW_DEFAULT_PHONE_STOP)}
         title={t("chat.theme.customizer.viewportMobile")}
         type="button"
       >
-        <Smartphone aria-hidden size={13} />
+        <Smartphone aria-hidden size={14} />
       </button>
       <input
-        aria-label={label}
-        aria-valuetext={`${size.width} × ${size.height}`}
+        aria-label={t("chat.theme.customizer.viewportSize")}
+        aria-valuetext={`${size.width} × ${size.height} (${size.ratio})`}
         className="chat-theme-preview__size-slider"
-        max={PREVIEW_SLIDER_MAX}
+        max={PREVIEW_VIEWPORT_STOPS.length - 1}
         min={0}
-        onBlur={settle}
         onChange={(event) => onChange(Number(event.target.value))}
-        onKeyUp={settle}
-        onPointerUp={settle}
         step={1}
         type="range"
         value={position}
@@ -49,14 +48,19 @@ export function PreviewViewportSlider({
       <button
         aria-label={t("chat.theme.customizer.viewportDesktop")}
         className="chat-theme-preview__size-end"
-        onClick={() => onChange(previewPositionForWidth(1280))}
+        onClick={() => onChange(PREVIEW_DEFAULT_DESKTOP_STOP)}
         title={t("chat.theme.customizer.viewportDesktop")}
         type="button"
       >
-        <Monitor aria-hidden size={13} />
+        <Monitor aria-hidden size={14} />
       </button>
       <span className="chat-theme-preview__size-readout">
-        {size.width} × {size.height} · {layoutName}
+        <strong>
+          {size.width} × {size.height}
+        </strong>
+        <span>
+          {size.ratio} · {layoutName}
+        </span>
       </span>
     </div>
   );

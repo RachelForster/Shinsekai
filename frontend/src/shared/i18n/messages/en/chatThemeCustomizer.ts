@@ -49,6 +49,7 @@ export const chatThemeCustomizerEnMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.author": "Author",
   "chat.theme.customizer.back": "Back to themes",
   "chat.theme.customizer.backdropBlur": "Backdrop blur (px)",
+  "chat.theme.customizer.backdrop": "Backdrop",
   "chat.theme.customizer.backdropDaylight": "Daylight",
   "chat.theme.customizer.backdropLabel": "Backdrop",
   "chat.theme.customizer.backdropNight": "Night station",

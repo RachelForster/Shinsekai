@@ -47,6 +47,7 @@ export const chatThemeCustomizerZhCNMessages = {
   "chat.theme.customizer.author": "作者",
   "chat.theme.customizer.back": "返回主题管理",
   "chat.theme.customizer.backdropBlur": "背景模糊 (px)",
+  "chat.theme.customizer.backdrop": "背景",
   "chat.theme.customizer.backdropDaylight": "晴空庭院",
   "chat.theme.customizer.backdropLabel": "舞台底景",
   "chat.theme.customizer.backdropNight": "夜站霓虹",

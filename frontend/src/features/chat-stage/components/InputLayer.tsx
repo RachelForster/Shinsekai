@@ -95,6 +95,8 @@ export function InputLayer({
   const inputActivityRef = useRef("");
   const pillLayout = inputLayout === "pill";
   const rowLayout = pillLayout || phoneRow;
+  // The phone row keeps a text area: it starts as one line and grows with what is typed.
+  const singleLine = pillLayout && !phoneRow;
   const replayDraft = useReplayDraft(replayProgress);
   const replayPhase = replayProgress?.input?.phase;
   const attachments = locked ? [] : liveAttachments;
@@ -266,9 +268,19 @@ export function InputLayer({
     if (replayPhase !== "typing") return;
     const input = rootRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".input-layer__input");
     if (!input) return;
-    if (rowLayout) input.scrollLeft = input.scrollWidth;
+    if (singleLine) input.scrollLeft = input.scrollWidth;
     else input.scrollTop = input.scrollHeight;
-  }, [replayPhase, rowLayout, value]);
+  }, [replayPhase, singleLine, value]);
+
+  useLayoutEffect(() => {
+    const input = phoneRow ? rootRef.current?.querySelector<HTMLTextAreaElement>("textarea.input-layer__input") : null;
+    if (!input) {
+      return;
+    }
+    // Shrink first so the height follows deleted lines too; the stylesheet caps it at three lines.
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  }, [phoneRow, value]);
 
   if (hidden) {
     return null;
@@ -340,7 +352,7 @@ export function InputLayer({
             ))}
           </div>
         ) : null}
-        {rowLayout ? (
+        {singleLine ? (
           <TextInput
             autoComplete="off"
             className="input-layer__input input-layer__input--single"
@@ -365,6 +377,7 @@ export function InputLayer({
           <TextArea
             className="input-layer__input"
             disabled={disabled}
+            rows={phoneRow ? 1 : undefined}
             onChange={(event) => handleInputChange(event.target.value)}
             onCompositionEnd={(event) => reportInputActivity(event.currentTarget.value, false)}
             onCompositionStart={(event) => reportInputActivity(event.currentTarget.value, true)}

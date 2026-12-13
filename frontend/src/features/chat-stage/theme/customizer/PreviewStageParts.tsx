@@ -63,18 +63,16 @@ export function PreviewBackdrop({
 const ignore = () => undefined;
 const ignoreAsync = async () => undefined;
 
-/** Clicks inside a live stage part never reach it in the preview: they only pick an editor section. */
+/** A click on a live stage part picks its editor section and still reaches the part, so it behaves as in a chat. */
 function capturePick(pick: (target: Element) => void) {
-  return (event: MouseEvent<HTMLElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    pick(event.target as Element);
-  };
+  return (event: MouseEvent<HTMLElement>) => pick(event.target as Element);
 }
 
 /** The live top tools, so the pill in the preview is the one a real chat shows. */
 export function PreviewTopTools({ inspectActive, onInspect }: { inspectActive: boolean; onInspect?: () => void }) {
   const { t } = useI18n();
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [tokenUsageOpen, setTokenUsageOpen] = useState(false);
   return (
     <div
       className="chat-theme-preview__part"
@@ -87,13 +85,13 @@ export function PreviewTopTools({ inspectActive, onInspect }: { inspectActive: b
         onOpenPluginPage={ignore}
         onOpenRuntimeMode={ignore}
         onOpenWorkspace={ignore}
-        onThemePickerOpenChange={ignore}
-        onTokenUsageOpenChange={ignore}
+        onThemePickerOpenChange={setThemePickerOpen}
+        onTokenUsageOpenChange={setTokenUsageOpen}
         standaloneDesktopWindow={false}
         status={t("chat.theme.customizer.previewDialog")}
-        themePickerOpen={false}
+        themePickerOpen={themePickerOpen}
         tokenUsageAvailable={false}
-        tokenUsageOpen={false}
+        tokenUsageOpen={tokenUsageOpen}
         transportMode="websocket"
         transportState="connected"
       />
@@ -111,8 +109,8 @@ const PREVIEW_TURN_STATE: ChatTurnState = {
 };
 
 /**
- * The live dialog toolbar itself, so the preview shows every button a real chat has. Clicks are
- * caught before they reach the buttons: in the preview they only pick the toolbar section.
+ * The live dialog toolbar itself, so the preview shows every button a real chat has. Its switches
+ * keep their state here, so pressing one shows what it looks like switched on; nothing is sent.
  */
 export function PreviewToolbar({
   collapse = false,
@@ -126,49 +124,55 @@ export function PreviewToolbar({
   onInspect?: () => void;
 }) {
   const { t } = useI18n();
-  const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onInspect?.();
-  };
+  const [auto, setAuto] = useState(false);
+  const [locked, setLocked] = useState(true);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [longPressTalk, setLongPressTalk] = useState(false);
+  const [bgmVolume, setBgmVolume] = useState(1);
+  const [effectVolume, setEffectVolume] = useState(1);
+  const [screenSharing, setScreenSharing] = useState(false);
+  const [videoCallActive, setVideoCallActive] = useState(false);
+  const [turnOptions, setTurnOptions] = useState(PREVIEW_TURN_OPTIONS);
 
   return (
     <div
       className={`chat-theme-preview__toolbar${inspectActive ? " chat-theme-preview__inspect-ring" : ""}`}
-      onClickCapture={handleClickCapture}
+      onClickCapture={capturePick(() => onInspect?.())}
     >
       <DialogStageControls
         asrEnabled={false}
-        auto={false}
-        bgmVolume={1}
+        auto={auto}
+        bgmVolume={bgmVolume}
         closeLabel={t("chat.toolbar.close")}
         collapse={collapse}
-        configOpen={false}
-        effectVolume={1}
+        configOpen={configOpen}
+        effectVolume={effectVolume}
         hidden={false}
         hideCloseButton
-        locked
-        longPressTalk={false}
+        locked={locked}
+        longPressTalk={longPressTalk}
         mobile={mobile}
-        onAutoChange={ignore}
-        onBgmVolumeChange={ignore}
+        onAutoChange={setAuto}
+        onBgmVolumeChange={setBgmVolume}
         onCancelBatch={ignore}
         onCloseSurface={ignore}
         onCommand={ignore}
-        onConfigOpenChange={ignore}
-        onEffectVolumeChange={ignore}
+        onConfigOpenChange={setConfigOpen}
+        onEffectVolumeChange={setEffectVolume}
         onFlushBatch={ignore}
-        onLockedChange={ignore}
-        onLongPressTalkChange={ignore}
+        onLockedChange={setLocked}
+        onLongPressTalkChange={setLongPressTalk}
         onOpenHistory={ignore}
         onOpenPluginPage={ignore}
         onOpenScreenSettings={ignore}
-        onToggleScreenShare={ignore}
-        onToggleVideoCall={ignore}
-        onTurnOptionsChange={ignore}
+        onToggleScreenShare={() => setScreenSharing((current) => !current)}
+        onToggleVideoCall={() => setVideoCallActive((current) => !current)}
+        onTurnOptionsChange={setTurnOptions}
+        screenSharing={screenSharing}
         showAsrControl={false}
-        turnOptions={PREVIEW_TURN_OPTIONS}
+        turnOptions={turnOptions}
         turnState={PREVIEW_TURN_STATE}
+        videoCallActive={videoCallActive}
       />
     </div>
   );
@@ -193,6 +197,7 @@ export function PreviewInput({
   onInspectSend?: () => void;
   phone: boolean;
 }) {
+  const [draft, setDraft] = useState("");
   return (
     <div
       className="chat-theme-preview__part"
@@ -215,16 +220,16 @@ export function PreviewInput({
         disabled={false}
         hidden={false}
         inputLayout={layout}
-        onChange={ignore}
+        onChange={setDraft}
         onCommand={ignore}
         onFlushBatch={ignore}
         onInputActivity={ignore}
         onPickAttachments={ignore}
         onRemoveAttachment={ignore}
-        onSubmit={ignore}
+        onSubmit={() => setDraft("")}
         phoneRow={phone}
         previousMessages={NO_MESSAGES}
-        value=""
+        value={draft}
       />
     </div>
   );

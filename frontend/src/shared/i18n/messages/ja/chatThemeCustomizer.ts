@@ -49,6 +49,7 @@ export const chatThemeCustomizerJaMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.author": "作者",
   "chat.theme.customizer.back": "テーマ管理に戻る",
   "chat.theme.customizer.backdropBlur": "背景ぼかし (px)",
+  "chat.theme.customizer.backdrop": "背景",
   "chat.theme.customizer.backdropDaylight": "昼光",
   "chat.theme.customizer.backdropLabel": "背景シーン",
   "chat.theme.customizer.backdropNight": "夜の駅",

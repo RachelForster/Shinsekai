@@ -1,0 +1,36 @@
+/* The dock as one piece: the toolbar is a tab on the dialog, and the dialog grows with its text. */
+
+/* --- Toolbar above the dialog: a tab on the dialog's top edge, the counterpart of the name tag --- */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__surface {
+  padding: 3px 6px 2px;
+  border-bottom-width: 0;
+  border-radius: var(--chat-toolbar-tab-radius, 12px) var(--chat-toolbar-tab-radius, 12px) 0 0;
+  box-shadow: none;
+}
+
+/* Clear of the dialog's rounded corner. */
+.chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  padding-right: calc(var(--chat-toolbar-tab-inset, 16px) / var(--chat-toolbar-runtime-scale, 1));
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  padding-right: var(--chat-toolbar-tab-inset, 12px) !important;
+}
+
+/* --- A long reply makes the dialog taller (upwards), up to a share of the stage; then it scrolls --- */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer {
+  --chat-dialog-body-overflow: auto;
+  height: auto;
+  min-height: max(var(--chat-dialog-min-height, 0px), var(--chat-dialog-height));
+  max-height: max(
+    var(--chat-dialog-height),
+    min(calc(var(--chat-dialog-height) * 2.4), calc(var(--stage-vh, 100svh) * 0.42))
+  );
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__body {
+  height: auto;
+  min-height: 0;
+}
