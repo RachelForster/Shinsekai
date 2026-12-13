@@ -48,6 +48,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       autoOutfitSwitch={state.autoOutfitSwitch ?? true}
       behaviorId={viewModel.behavior?.behaviorId}
       bgmVolume={runtime.runtimeConfig.bgmVolume}
+      collapse={viewModel.layers.options}
       closeLabel={t(desktop.standaloneDesktopWindow ? "desktop.titlebar.close" : "chat.toolbar.close")}
       configOpen={modals.toolbarConfigOpen}
       effectVolume={runtime.runtimeConfig.effectVolume}

@@ -60,6 +60,7 @@ export function DialogStageControls({
   bgmVolume,
   effectVolume,
   closeLabel,
+  collapse = false,
   configOpen,
   hideCloseButton,
   hidden,
@@ -103,6 +104,8 @@ export function DialogStageControls({
   bgmVolume: number;
   effectVolume: number;
   closeLabel: string;
+  /** Fold the whole toolbar into one menu button (the choices are up); it also folds itself when it cannot fit. */
+  collapse?: boolean;
   configOpen: boolean;
   hidden: boolean;
   hideCloseButton: boolean;
@@ -148,12 +151,18 @@ export function DialogStageControls({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
-  const { compactPluginCollapse, initialDensity } = useDialogControlsDensity({
+  const [overflowCollapsed, setOverflowCollapsed] = useState(false);
+  const collapsed = !mobile && (collapse || overflowCollapsed);
+  const { compactPluginCollapse, initialDensity, overflowing } = useDialogControlsDensity({
+    collapsed,
     hidden,
     railRef,
     rootRef,
     surfaceRef,
   });
+  useEffect(() => {
+    setOverflowCollapsed(overflowing);
+  }, [overflowing]);
   const closeChatSettings = useCallback(() => setChatSettingsOpen(false), []);
   const closeOutfitPopover = useCallback(() => setOutfitOpen(false), []);
   const closeOverflowMenu = useCallback(() => setOverflowMenuOpen(false), []);
@@ -231,7 +240,30 @@ export function DialogStageControls({
     : selectDialogControls(buildDialogControlCatalog(builderInput), DESKTOP_CONTROL_ORDER);
   const mobileBuiltins = mobile ? buildMobileDialogControls(builderInput) : [];
   const mobilePartition = partitionMobileDialogControls(mobileBuiltins, mobile ? mobilePluginItems.length : 0);
-  const hasActiveOverflow = mobilePartition.overflowBuiltins.some((item) => Boolean(item.active));
+  const menuVisible = mobile ? mobilePartition.showMenu : collapsed;
+  const overflowBuiltins = mobile ? mobilePartition.overflowBuiltins : desktopBuiltins;
+  const hasActiveOverflow = menuVisible && overflowBuiltins.some((item) => Boolean(item.active));
+  const menuButton = (
+    <ToolbarButton
+      aria-controls="dialog-stage-controls-overflow-menu"
+      aria-expanded={overflowMenuOpen}
+      aria-haspopup="menu"
+      aria-label={t("chat.toolbar.moreControls")}
+      className="dialog-stage-controls__button dialog-stage-controls__button--menu"
+      data-active={overflowMenuOpen ? "true" : "false"}
+      data-has-active-overflow={hasActiveOverflow ? "true" : "false"}
+      icon={<Menu aria-hidden className="button__icon" />}
+      onClick={() => {
+        setChatSettingsOpen(false);
+        setOutfitOpen(false);
+        onConfigOpenChange(false);
+        setOverflowMenuOpen((current) => !current);
+      }}
+      tooltip={t("chat.toolbar.moreControls")}
+    >
+      {t("chat.actionBar.menu")}
+    </ToolbarButton>
+  );
 
   useEffect(() => {
     if (hidden) {
@@ -242,10 +274,10 @@ export function DialogStageControls({
   }, [hidden]);
 
   useEffect(() => {
-    if (!mobile || !mobilePartition.showMenu) {
+    if (!menuVisible) {
       setOverflowMenuOpen(false);
     }
-  }, [mobile, mobilePartition.showMenu]);
+  }, [menuVisible]);
 
   const stopDialogActionPropagation = (event: MouseEvent<HTMLDivElement>) => {
     event.stopPropagation();
@@ -274,6 +306,7 @@ export function DialogStageControls({
     <div
       className="dialog-stage-controls"
       data-chat-stage-hitbox="true"
+      data-collapsed={collapsed ? "true" : "false"}
       data-density={initialDensity}
       data-locked={locked ? "true" : "false"}
       data-mobile-controls={mobile ? "true" : "false"}
@@ -283,7 +316,7 @@ export function DialogStageControls({
     >
       <div className="dialog-stage-controls__surface" ref={surfaceRef}>
         <ThemeFrame prefix="chat-toolbar" />
-        <DialogStageMobilePluginSync active={mobile} onChange={handleMobilePluginItemsChange} />
+        <DialogStageMobilePluginSync active={mobile || collapsed} onChange={handleMobilePluginItemsChange} />
         <div
           aria-label={t("chat.actionBar.title")}
           className="dialog-stage-controls__rail"
@@ -295,28 +328,10 @@ export function DialogStageControls({
               {mobilePartition.inlineBuiltins.map((item) => (
                 <DialogStageToolbarButton item={item} key={item.id} />
               ))}
-              {mobilePartition.showMenu ? (
-                <ToolbarButton
-                  aria-controls="dialog-stage-controls-overflow-menu"
-                  aria-expanded={overflowMenuOpen}
-                  aria-haspopup="menu"
-                  aria-label={t("chat.toolbar.moreControls")}
-                  className="dialog-stage-controls__button dialog-stage-controls__button--menu"
-                  data-active={overflowMenuOpen ? "true" : "false"}
-                  data-has-active-overflow={hasActiveOverflow ? "true" : "false"}
-                  icon={<Menu aria-hidden className="button__icon" />}
-                  onClick={() => {
-                    setChatSettingsOpen(false);
-                    setOutfitOpen(false);
-                    onConfigOpenChange(false);
-                    setOverflowMenuOpen((current) => !current);
-                  }}
-                  tooltip={t("chat.toolbar.moreControls")}
-                >
-                  {t("chat.actionBar.menu")}
-                </ToolbarButton>
-              ) : null}
+              {mobilePartition.showMenu ? menuButton : null}
             </>
+          ) : collapsed ? (
+            menuButton
           ) : (
             <>
               {desktopBuiltins.map((item) => (
@@ -332,12 +347,12 @@ export function DialogStageControls({
             </>
           )}
         </div>
-        {mobile && mobilePartition.showMenu ? (
+        {menuVisible ? (
           <DialogStageMobileOverflowMenu
             onClose={closeOverflowMenu}
             onOpenPluginPage={onOpenPluginPage}
             open={overflowMenuOpen}
-            overflowBuiltins={mobilePartition.overflowBuiltins}
+            overflowBuiltins={overflowBuiltins}
             pluginContext={resolvedPluginContext}
             pluginItems={mobilePluginItems}
           />

@@ -114,7 +114,17 @@ const ignore = () => undefined;
  * The live dialog toolbar itself, so the preview shows every button a real chat has. Clicks are
  * caught before they reach the buttons: in the preview they only pick the toolbar section.
  */
-export function PreviewToolbar({ inspectActive, onInspect }: { inspectActive: boolean; onInspect?: () => void }) {
+export function PreviewToolbar({
+  collapse = false,
+  inspectActive,
+  mobile = false,
+  onInspect,
+}: {
+  collapse?: boolean;
+  mobile?: boolean;
+  inspectActive: boolean;
+  onInspect?: () => void;
+}) {
   const { t } = useI18n();
   const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -132,12 +142,14 @@ export function PreviewToolbar({ inspectActive, onInspect }: { inspectActive: bo
         auto={false}
         bgmVolume={1}
         closeLabel={t("chat.toolbar.close")}
+        collapse={collapse}
         configOpen={false}
         effectVolume={1}
         hidden={false}
         hideCloseButton
         locked
         longPressTalk={false}
+        mobile={mobile}
         onAutoChange={ignore}
         onBgmVolumeChange={ignore}
         onCancelBatch={ignore}

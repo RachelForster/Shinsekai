@@ -216,6 +216,8 @@ export function ChatThemePreview({
 
   const toolbarNode = (
     <PreviewToolbar
+      collapse={showOptions}
+      mobile={viewport === "mobile"}
       inspectActive={inspectEnabled && activeSection === "toolbar"}
       onInspect={() => pickSection("toolbar")}
     />

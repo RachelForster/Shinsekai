@@ -41,17 +41,21 @@ function resolveToolbarAvailableWidth(root: HTMLElement): number {
 }
 
 export function useDialogControlsDensity({
+  collapsed = false,
   hidden,
   railRef,
   rootRef,
   surfaceRef,
 }: {
+  /** The rail currently holds only the menu button, so its own width says nothing about the full set. */
+  collapsed?: boolean;
   hidden: boolean;
   railRef: RefObject<HTMLDivElement | null>;
   rootRef: RefObject<HTMLDivElement | null>;
   surfaceRef: RefObject<HTMLDivElement | null>;
 }) {
   const [compactPluginCollapse, setCompactPluginCollapse] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
   const metricsRef = useRef<{
     density: DialogControlsDensity;
     fullWidth: number;
@@ -73,6 +77,16 @@ export function useDialogControlsDensity({
         return;
       }
       const signature = `${rail.childElementCount}:${rail.textContent ?? ""}`;
+      // While collapsed the last widths measured for the full set stay in force.
+      if (collapsed) {
+        const availableWidth = resolveToolbarAvailableWidth(root);
+        const { tightWidth } = metricsRef.current;
+        const stillOverflowing = availableWidth > 0 && tightWidth > 0 && tightWidth > availableWidth;
+        setOverflowing((current) => (current === stillOverflowing ? current : stillOverflowing));
+        metricsRef.current.density = "full";
+        root.dataset.density = "full";
+        return;
+      }
       if (forceRemeasure || metricsRef.current.signature !== signature || metricsRef.current.fullWidth === 0) {
         root.dataset.density = "full";
         const rawFull = rail.scrollWidth;
@@ -104,8 +118,11 @@ export function useDialogControlsDensity({
       }
       metricsRef.current.density = nextDensity;
       root.dataset.density = nextDensity;
+      // Not even the label-less row fits: the caller folds the whole toolbar into one button.
+      const nextOverflowing = nextDensity === "compact";
+      setOverflowing((current) => (current === nextOverflowing ? current : nextOverflowing));
     },
-    [railRef, rootRef, surfaceRef],
+    [collapsed, railRef, rootRef, surfaceRef],
   );
 
   useLayoutEffect(() => {
@@ -142,14 +159,14 @@ export function useDialogControlsDensity({
         ? undefined
         : new MutationObserver(() => {
             if (!cancelled) {
-              syncDensity(true);
+              syncDensity(!collapsed);
             }
           });
     mutationObserver?.observe(rail, { characterData: true, childList: true, subtree: true });
     window.addEventListener("resize", handleResize);
     void document.fonts?.ready?.then(() => {
       if (!cancelled) {
-        syncDensity(true);
+        syncDensity(!collapsed);
       }
     });
     return () => {
@@ -158,10 +175,11 @@ export function useDialogControlsDensity({
       mutationObserver?.disconnect();
       window.removeEventListener("resize", handleResize);
     };
-  }, [hidden, railRef, rootRef, syncDensity]);
+  }, [collapsed, hidden, railRef, rootRef, syncDensity]);
 
   return {
     compactPluginCollapse,
     initialDensity: metricsRef.current.density,
+    overflowing,
   };
 }
