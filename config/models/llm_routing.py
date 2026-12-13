@@ -1,12 +1,16 @@
 """Pure per-feature LLM routing settings (which model each AI feature uses).
 
-Every routed feature owns two flat ``ApiConfig`` fields so the frontend schema
-form can bind them directly:
+Every routed feature owns flat ``ApiConfig`` fields so the frontend schema form
+can bind them directly:
 
-* ``llm_route_<feature>_provider`` — provider id; empty follows the main chat provider.
-* ``llm_route_<feature>_model`` — model id; empty uses the provider's configured model.
+* ``llm_route_<feature>_provider`` — provider id; empty follows the main chat model.
+* ``llm_route_<feature>_base_url`` — endpoint; empty uses the provider's default URL.
+* ``llm_route_<feature>_api_key`` — the slot's own key (never borrowed from the main model).
+* ``llm_route_<feature>_model`` — model id; empty uses the provider's default model.
+* ``llm_route_<feature>_flex`` — request ``service_tier="flex"`` for this feature.
 
-Features without an override keep using the main chat model.
+``llm_main_flex`` is the Flex switch of the main chat model. Flex only applies
+on providers whose spec supports it (see ``config/specs/llm.py``).
 """
 
 from __future__ import annotations
@@ -29,55 +33,63 @@ LlmFeatureId = Literal["memory", "compact", "proactive", "perception"]
 
 LLM_FEATURE_IDS: tuple[str, ...] = get_args(LlmFeatureId)
 
-FLEX_ELIGIBLE_LLM_FEATURES: frozenset[str] = frozenset({"memory", "compact", "perception"})
-"""Background features that may use the slower, cheaper ``service_tier="flex"``.
-
-Interactive turns (main chat, proactive speech) never use Flex: its queueing
-latency would stall the conversation.
-"""
+LLM_ROUTE_FIELD_SUFFIXES: tuple[str, ...] = ("provider", "base_url", "api_key", "model", "flex")
 
 
-def llm_route_provider_field(feature: str) -> str:
-    return f"llm_route_{feature}_provider"
+def llm_route_field(feature: str, suffix: str) -> str:
+    """Return the flat ``ApiConfig`` field name of one routing slot setting."""
+    return f"llm_route_{feature}_{suffix}"
 
 
-def llm_route_model_field(feature: str) -> str:
-    return f"llm_route_{feature}_model"
+_FOLLOW = "留空跟随主对话模型"
+_URL = "接口地址；留空使用该服务商默认地址"
+_KEY = "独立的 API Key（不使用主对话的 Key）"
+_MODEL = "模型名；留空使用该服务商默认模型"
+_FLEX = "Flex 节能：在支持的服务商（OpenAI）上使用 service_tier=flex（更便宜、更慢），不支持时自动忽略"
 
 
-def _route_field(description: str) -> object:
-    return Field(default="", description=description)
+def _text(label: str, detail: str) -> object:
+    return Field(default="", description=f"{label}：{detail}")
+
+
+def _flex(label: str) -> object:
+    return Field(default=False, description=f"{label}：{_FLEX}")
 
 
 class LlmRoutingSettings(BaseModel):
-    """Mixin fields for per-feature model routing and the Flex saving mode."""
+    """Mixin fields for per-feature model slots and the Flex saving mode."""
 
-    llm_flex_mode: DefaultIfNone[bool] = Field(
-        default=False,
-        description=(
-            "Flex 节能模式：后台任务（记忆提取、历史压缩、感知摘要）在支持的服务商上使用 "
-            "service_tier=flex（更便宜、更慢），不支持时自动忽略"
-        ),
-    )
-    llm_route_memory_provider: DefaultIfNone[str] = _route_field("记忆提取使用的 LLM 服务商；留空跟随主对话")
-    llm_route_memory_model: DefaultIfNone[str] = _route_field("记忆提取使用的模型；留空使用该服务商已配置的模型")
-    llm_route_compact_provider: DefaultIfNone[str] = _route_field("历史压缩使用的 LLM 服务商；留空跟随主对话")
-    llm_route_compact_model: DefaultIfNone[str] = _route_field("历史压缩使用的模型；留空使用该服务商已配置的模型")
-    llm_route_proactive_provider: DefaultIfNone[str] = _route_field(
-        "主动发言（心跳/感知主动提问）使用的 LLM 服务商；留空跟随主对话"
-    )
-    llm_route_proactive_model: DefaultIfNone[str] = _route_field(
-        "主动发言（心跳/感知主动提问）使用的模型；留空使用该服务商已配置的模型"
-    )
-    llm_route_perception_provider: DefaultIfNone[str] = _route_field("感知摘要使用的 LLM 服务商；留空跟随主对话")
-    llm_route_perception_model: DefaultIfNone[str] = _route_field("感知摘要使用的模型；留空使用该服务商已配置的模型")
+    llm_main_flex: DefaultIfNone[bool] = _flex("主对话")
+
+    llm_route_memory_provider: DefaultIfNone[str] = _text("记忆提取服务商", _FOLLOW)
+    llm_route_memory_base_url: DefaultIfNone[str] = _text("记忆提取", _URL)
+    llm_route_memory_api_key: DefaultIfNone[str] = _text("记忆提取", _KEY)
+    llm_route_memory_model: DefaultIfNone[str] = _text("记忆提取", _MODEL)
+    llm_route_memory_flex: DefaultIfNone[bool] = _flex("记忆提取")
+
+    llm_route_compact_provider: DefaultIfNone[str] = _text("历史压缩服务商", _FOLLOW)
+    llm_route_compact_base_url: DefaultIfNone[str] = _text("历史压缩", _URL)
+    llm_route_compact_api_key: DefaultIfNone[str] = _text("历史压缩", _KEY)
+    llm_route_compact_model: DefaultIfNone[str] = _text("历史压缩", _MODEL)
+    llm_route_compact_flex: DefaultIfNone[bool] = _flex("历史压缩")
+
+    llm_route_proactive_provider: DefaultIfNone[str] = _text("主动发言服务商", _FOLLOW)
+    llm_route_proactive_base_url: DefaultIfNone[str] = _text("主动发言", _URL)
+    llm_route_proactive_api_key: DefaultIfNone[str] = _text("主动发言", _KEY)
+    llm_route_proactive_model: DefaultIfNone[str] = _text("主动发言", _MODEL)
+    llm_route_proactive_flex: DefaultIfNone[bool] = _flex("主动发言")
+
+    llm_route_perception_provider: DefaultIfNone[str] = _text("感知摘要服务商", _FOLLOW)
+    llm_route_perception_base_url: DefaultIfNone[str] = _text("感知摘要", _URL)
+    llm_route_perception_api_key: DefaultIfNone[str] = _text("感知摘要", _KEY)
+    llm_route_perception_model: DefaultIfNone[str] = _text("感知摘要", _MODEL)
+    llm_route_perception_flex: DefaultIfNone[bool] = _flex("感知摘要")
 
 
 __all__ = [
-    "FLEX_ELIGIBLE_LLM_FEATURES",
     "LLM_FEATURE_IDS",
+    "LLM_ROUTE_FIELD_SUFFIXES",
     "LlmFeatureId",
     "LlmRoutingSettings",
-    "llm_route_model_field",
-    "llm_route_provider_field",
+    "llm_route_field",
 ]
