@@ -19,6 +19,9 @@ from config.providers.llm import (
 )
 from config.specs import get_llm_provider_spec
 from sdk.adapters.storage import ReadableDocument
+from sdk.logging import get_logger
+
+logger = get_logger(__name__)
 
 FLEX_SERVICE_TIER = "flex"
 FLEX_STANDARD_FALLBACK_KWARG = "flex_standard_fallback"
@@ -90,7 +93,11 @@ def extract_feature_llm_api_credentials(api_config: Any, feature: str) -> tuple[
         return extract_llm_api_credentials(api_config)
     provider = _text_field(api_config, llm_route_field(feature, "provider"))
     spec = get_llm_provider_spec(provider)
-    default_model = spec.default_models[0] if spec is not None and spec.default_models else ""
+    # Providers without ``default_models`` (e.g. Ollama) still have a usable
+    # default: their placeholder model.
+    default_model = ""
+    if spec is not None:
+        default_model = spec.default_models[0] if spec.default_models else spec.effective_placeholder_model
     default_url = spec.default_base_url if spec is not None else ""
     return (
         provider,
@@ -144,6 +151,12 @@ def resolve_feature_llm_factory_kwargs(source: Any, feature: str) -> dict[str, A
         return None
     provider, model, base_url, api_key = extract_feature_llm_api_credentials(api_config, feature)
     if not provider or not model or (not api_key and _requires_api_key(api_config, feature, provider)):
+        if feature in LLM_FEATURE_IDS and not feature_follows_main(api_config, feature):
+            # Every caller then falls back to the main chat model; say so once, here.
+            logger.warning(
+                "Feature LLM route is incomplete; falling back to the main chat model",
+                extra={"event": "llm.feature_route.incomplete", "feature": feature, "provider": provider},
+            )
         return None
     kwargs: dict[str, Any] = {"llm_provider": provider, "api_key": api_key, "base_url": base_url, "model": model}
     if feature_follows_main(api_config, feature):

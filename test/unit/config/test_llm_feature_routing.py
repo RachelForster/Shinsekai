@@ -85,11 +85,48 @@ def test_slot_defaults_to_the_provider_spec_url_and_model() -> None:
     )
 
 
-def test_slot_without_its_own_key_is_incomplete_even_if_main_has_one() -> None:
+def test_slot_falls_back_to_the_placeholder_model_when_the_spec_has_no_defaults() -> None:
+    config = _config(llm_route_memory_provider="Ollama")
+
+    kwargs = resolve_feature_llm_factory_kwargs(config, "memory")
+
+    assert (kwargs["model"], kwargs["base_url"]) == ("qwen2.5:7b", "http://127.0.0.1:11434/v1")
+
+
+def test_slot_without_its_own_key_is_incomplete_even_if_main_has_one(caplog) -> None:
     config = _config(llm_route_memory_provider="ChatGPT")
 
-    assert resolve_feature_llm_factory_kwargs(config, "memory") is None
-    assert create_feature_llm_adapter(config, "memory", factory=MagicMock()) is None
+    with caplog.at_level("WARNING"):
+        assert resolve_feature_llm_factory_kwargs(config, "memory") is None
+        assert create_feature_llm_adapter(config, "memory", factory=MagicMock()) is None
+
+    incomplete = [r for r in caplog.records if getattr(r, "event", "") == "llm.feature_route.incomplete"]
+    assert incomplete and all(r.feature == "memory" for r in incomplete)
+
+
+def test_memory_and_perception_paths_warn_before_falling_back_to_main(caplog) -> None:
+    from ai.memory.adapter_factory import memory_llm_factory_kwargs
+    from ai.perception.cloud_summary import _resolve_llm_factory_kwargs
+
+    config = _config(llm_route_memory_provider="ChatGPT", llm_route_perception_provider="ChatGPT")
+    source = SimpleNamespace(
+        config=SimpleNamespace(api_config=config),
+        get_llm_api_config=lambda: ("Deepseek", "deepseek-chat", "", "ds-key"),
+    )
+
+    with caplog.at_level("WARNING"):
+        assert memory_llm_factory_kwargs(source)["llm_provider"] == "Deepseek"
+        assert _resolve_llm_factory_kwargs(source)["llm_provider"] == "Deepseek"
+
+    features = {r.feature for r in caplog.records if getattr(r, "event", "") == "llm.feature_route.incomplete"}
+    assert features == {"memory", "perception"}
+
+
+def test_slot_following_main_never_warns_about_an_incomplete_route(caplog) -> None:
+    with caplog.at_level("WARNING"):
+        resolve_feature_llm_factory_kwargs(_config(llm_api_key={}), "memory")
+
+    assert not [r for r in caplog.records if getattr(r, "event", "") == "llm.feature_route.incomplete"]
 
 
 def test_slot_can_use_a_plugin_llm_without_a_builtin_spec() -> None:

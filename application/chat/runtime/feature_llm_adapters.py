@@ -52,10 +52,8 @@ def create_feature_llm_adapter(config: Any, feature: str, *, factory: Any = None
         return None
     kwargs = resolve_feature_llm_factory_kwargs(config, feature)
     if kwargs is None:
-        logger.warning(
-            "Feature LLM route is incomplete; falling back to the main chat model",
-            extra={"event": "llm.feature_route.incomplete", "feature": feature},
-        )
+        # The resolver already logged ``llm.feature_route.incomplete`` for a slot
+        # with its own provider; reuse the main chat adapter.
         return None
     if factory is None:
         from ai.llm.adapter_factory import LLMAdapterFactory
