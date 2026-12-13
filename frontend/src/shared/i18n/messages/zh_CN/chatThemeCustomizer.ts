@@ -163,6 +163,8 @@ export const chatThemeCustomizerZhCNMessages = {
   "chat.theme.customizer.previewEnlarge": "放大预览",
   "chat.theme.customizer.previewShrink": "还原大小",
   "chat.theme.customizer.inspectToggle": "点击舞台切换分区",
+  "chat.theme.customizer.guideAction": "开发说明",
+  "chat.theme.customizer.guideTitle": "主题开发说明",
   "chat.theme.customizer.jsonAction": "JSON",
   "chat.theme.customizer.jsonApplied": "已从 JSON 更新当前草稿",
   "chat.theme.customizer.jsonApply": "解析并应用到草稿",

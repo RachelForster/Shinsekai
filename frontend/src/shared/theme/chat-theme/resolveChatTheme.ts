@@ -34,6 +34,9 @@ function resolveTokenStyle(
   if (isSafeCssValue(tokens.global?.themeColor)) {
     style["--chat-theme-color"] = tokens.global.themeColor;
   }
+  if (isSafeCssValue(tokens.global?.surfaceColor)) {
+    style["--chat-stage-surface"] = tokens.global.surfaceColor;
+  }
   if (typeof tokens.global?.fontFamily === "string") {
     const fontFamily = quotedFontFamily(tokens.global.fontFamily);
     if (fontFamily) {

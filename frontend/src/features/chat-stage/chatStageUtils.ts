@@ -110,20 +110,27 @@ export function transportStatusText(
   return t("chat.transport.connecting");
 }
 
-const RUNTIME_STATUS_KEYS: Record<string, MessageKey> = {
-  error: "chat.runtimeStatus.error",
-  generating: "chat.runtimeStatus.generating",
-  idle: "chat.runtimeStatus.idle",
-  initializing: "chat.runtimeStatus.initializing",
-  listening: "chat.runtimeStatus.listening",
-  paused: "chat.runtimeStatus.paused",
-  replaying: "chat.runtimeStatus.replaying",
-  speaking: "chat.runtimeStatus.speaking",
-  streaming: "chat.runtimeStatus.streaming",
-};
+const RUNTIME_STATUSES = [
+  "error",
+  "generating",
+  "idle",
+  "initializing",
+  "listening",
+  "paused",
+  "replaying",
+  "speaking",
+  "streaming",
+] as const;
 
-/** The character-voiced wording of a runtime status; an unknown status is shown as it came. */
-export function runtimeStatusText(t: (key: MessageKey) => string, status: string) {
-  const key = RUNTIME_STATUS_KEYS[status];
-  return key ? t(key) : status;
+/** "plain" is a neutral label; "character" is a line in the character's own voice (a theme's choice). */
+export type RuntimeStatusWording = "plain" | "character";
+
+/** A runtime status in the given wording; an unknown status is shown as it came. */
+export function runtimeStatusText(
+  t: (key: MessageKey) => string,
+  status: string,
+  wording: RuntimeStatusWording = "plain",
+) {
+  const known = RUNTIME_STATUSES.find((item) => item === status);
+  return known ? t(`chat.runtimeStatus.${wording}.${known}`) : status;
 }

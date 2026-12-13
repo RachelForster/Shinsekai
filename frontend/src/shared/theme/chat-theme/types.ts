@@ -113,6 +113,11 @@ export interface ChatThemeTokens {
   tiers?: Partial<Record<ChatThemeTierKey, Omit<ChatThemeTokens, "tiers" | "fonts" | "typewriter">>>;
   global?: {
     themeColor?: string;
+    /**
+     * Base colour of every stage surface the theme does not style on its own (status pills, stat and
+     * token panels, menus). Opaque; the stage adds its own transparency. Default is a warm near-black.
+     */
+    surfaceColor?: string;
     fontFamily?: string;
     /** 舞台底部与顶部可读性暗角透明度（0–1）。 */
     scrimOpacity?: number;
@@ -230,6 +235,10 @@ export interface ChatThemeTokens {
       toolColor?: string;
       systemColor?: string;
       errorColor?: string;
+      /** Flowing light on in-progress pills and a sweep on notices. Off unless the theme asks. */
+      flow?: boolean;
+      /** The runtime state line: neutral labels ("plain", default) or the character's own voice. */
+      wording?: "plain" | "character";
       /** Text size in px, clamp 11–20. */
       textSizePx?: number;
     };

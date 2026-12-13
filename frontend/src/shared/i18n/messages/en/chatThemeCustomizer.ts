@@ -168,6 +168,8 @@ export const chatThemeCustomizerEnMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.previewEnlarge": "Enlarge preview",
   "chat.theme.customizer.previewShrink": "Back to normal size",
   "chat.theme.customizer.inspectToggle": "Click stage to inspect",
+  "chat.theme.customizer.guideAction": "Guide",
+  "chat.theme.customizer.guideTitle": "Theme development guide",
   "chat.theme.customizer.jsonAction": "JSON",
   "chat.theme.customizer.jsonApplied": "Applied JSON to active draft",
   "chat.theme.customizer.jsonApply": "Apply JSON to draft",

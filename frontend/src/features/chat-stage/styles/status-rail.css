@@ -92,7 +92,8 @@
  * Flowing light on the pills. While something is in progress (reply, voice, media, tool) an accent
  * aurora drifts behind the text and a bright band sweeps across, on a layer under the icon and the
  * text; a one-shot notification gets a single sweep as it arrives. The pill's own animation is its
- * entrance (stage-entry.css), so all of this lives on ::before. --chat-status-flow-opacity tunes it.
+ * entrance (stage-entry.css), so all of this lives on ::before. It is off unless the theme turns it on
+ * (`status.flow`, which sets --chat-status-flow-opacity).
  */
 :is(.chat-stage__busy, .chat-stage__notification) > * {
   position: relative;
@@ -135,12 +136,12 @@
 }
 
 .chat-stage__busy:not([data-status-kind="system"], [data-status-kind="error"])::before {
-  opacity: var(--chat-status-flow-opacity, 1);
+  opacity: var(--chat-status-flow-opacity, 0);
   animation: stage-status-flow 2.6s linear infinite;
 }
 
 .chat-stage__notification:not([data-status-kind="error"])::before {
-  opacity: var(--chat-status-flow-opacity, 1);
+  opacity: var(--chat-status-flow-opacity, 0);
   background-image:
     linear-gradient(
       105deg,
@@ -154,19 +155,21 @@
   animation: stage-status-flow 1.4s ease-out 0.2s 1 both;
 }
 
-/* The bottom beam of an in-progress pill is brighter and glows. */
-.chat-stage__busy:not([data-status-kind="system"], [data-status-kind="error"])::after {
-  z-index: 1;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--status-accent) 30%,
-    #fff 50%,
-    var(--status-accent) 70%,
-    transparent
-  );
-  filter: drop-shadow(0 0 4px var(--status-accent)) drop-shadow(0 0 8px var(--status-accent));
+/* With the flowing light on, the bottom beam of an in-progress pill is brighter and glows. */
+@container style(--chat-status-flow-opacity: 1) {
+  .chat-stage__busy:not([data-status-kind="system"], [data-status-kind="error"])::after {
+    z-index: 1;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--status-accent) 30%,
+      #fff 50%,
+      var(--status-accent) 70%,
+      transparent
+    );
+    filter: drop-shadow(0 0 4px var(--status-accent)) drop-shadow(0 0 8px var(--status-accent));
+  }
 }
 
 @keyframes stage-status-flow {

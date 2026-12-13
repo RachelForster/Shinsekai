@@ -199,7 +199,7 @@ def _validate_global_block(raw_global: Any, errors: List[str]) -> Dict[str, Any]
         errors.append("tokens.global 必须是对象")
         return out
     for key, value in raw_global.items():
-        if key in {"themeColor", "fontFamily"}:
+        if key in {"themeColor", "fontFamily", "surfaceColor"}:
             if isinstance(value, str) and _is_safe_css_value(value):
                 out[key] = value
             else:

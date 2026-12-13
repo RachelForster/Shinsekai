@@ -167,6 +167,8 @@ export const chatThemeCustomizerJaMessages: Record<ChatThemeCustomizerMessageKey
   "chat.theme.customizer.previewEnlarge": "プレビューを拡大",
   "chat.theme.customizer.previewShrink": "元のサイズに戻す",
   "chat.theme.customizer.inspectToggle": "クリックで部位選択",
+  "chat.theme.customizer.guideAction": "開発ガイド",
+  "chat.theme.customizer.guideTitle": "テーマ開発ガイド",
   "chat.theme.customizer.jsonAction": "JSON",
   "chat.theme.customizer.jsonApplied": "JSON を現在の下書きに反映しました",
   "chat.theme.customizer.jsonApply": "JSON を下書きへ反映",

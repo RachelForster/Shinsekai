@@ -68,8 +68,8 @@ export function TopStageTools({
   }
 
   const transportText = transportStatusText(t, transportState, transportMode);
-  const statusText = runtimeStatusText(t, status);
-  const speaking = status === "speaking";
+  const plainStatus = runtimeStatusText(t, status, "plain");
+  const characterStatus = runtimeStatusText(t, status, "character");
   const runWindowAction = (action: () => Promise<void>) => {
     void action().catch((error) => {
       console.error("Desktop chat window action failed", error);
@@ -100,17 +100,21 @@ export function TopStageTools({
       <div className="top-stage-tools__status">
         <span className="top-stage-tools__transport">{transportText}</span>
         <span className="top-stage-tools__state" data-runtime-status={status}>
-          {speaking ? (
-            <span aria-label={statusText} className="top-stage-tools__voice" role="img">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-          ) : (
-            statusText
-          )}
+          {/* Both wordings are here; the theme's `status.wording` picks one (top-tools-glass.css). */}
+          <span data-wording="plain">{plainStatus}</span>
+          <span data-wording="character">
+            {status === "speaking" ? (
+              <span aria-label={characterStatus} className="top-stage-tools__voice" role="img">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : (
+              characterStatus
+            )}
+          </span>
           {novelProgressLabel ? ` · ${novelProgressLabel}` : null}
         </span>
       </div>

@@ -34,7 +34,22 @@
   box-shadow: 0 0 6px color-mix(in oklch, var(--top-tools-accent) 40%, transparent);
 }
 
-/* While the character speaks, the state line is a small sound wave instead of words. */
+/* The state line carries both wordings; a theme with `status.wording: "character"` shows the other. */
+.top-stage-tools__state > [data-wording="character"] {
+  display: none;
+}
+
+@container style(--chat-status-wording: character) {
+  .top-stage-tools__state > [data-wording="plain"] {
+    display: none;
+  }
+
+  .top-stage-tools__state > [data-wording="character"] {
+    display: inline;
+  }
+}
+
+/* In the character's voice, speaking is a small sound wave instead of words. */
 .top-stage-tools__voice {
   display: inline-flex;
   height: 12px;

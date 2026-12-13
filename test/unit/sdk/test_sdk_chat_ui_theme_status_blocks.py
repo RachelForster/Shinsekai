@@ -58,3 +58,27 @@ def test_status_blocks_reject_unknown_fields_frames_and_unsafe_values() -> None:
     assert "tokens.status.voiceColor" in joined
     assert "tokens.status.unknownField" in joined
     assert "tokens.status.textSizePx" in joined
+
+
+def test_status_flow_wording_and_surface_colour_are_theme_options() -> None:
+    result = validate_manifest(
+        _manifest(
+            {
+                "global": {"surfaceColor": "#10143a"},
+                "status": {"flow": True, "wording": "character"},
+            }
+        )
+    )
+
+    assert result.ok, result.errors
+    tokens = result.normalized["tokens"]
+    assert tokens["global"]["surfaceColor"] == "#10143a"
+    assert tokens["status"] == {"flow": True, "wording": "character"}
+
+
+def test_status_flow_and_wording_reject_other_values() -> None:
+    result = validate_manifest(_manifest({"status": {"flow": "yes", "wording": "cute"}}))
+
+    assert not result.ok
+    assert any("tokens.status.flow" in error for error in result.errors)
+    assert any("tokens.status.wording" in error for error in result.errors)

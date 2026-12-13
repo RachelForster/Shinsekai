@@ -104,7 +104,17 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
     "toolbar": frozenset({"placement", "reveal"}),
     "topTools": frozenset({"backdropBlurPx", "buttonBackground", "buttonColor", "labelColor"}),
     "status": frozenset(
-        {"accentColor", "errorColor", "mediaColor", "systemColor", "textSizePx", "toolColor", "voiceColor"}
+        {
+            "accentColor",
+            "errorColor",
+            "flow",
+            "mediaColor",
+            "systemColor",
+            "textSizePx",
+            "toolColor",
+            "voiceColor",
+            "wording",
+        }
     ),
 }
 

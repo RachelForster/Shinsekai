@@ -39,6 +39,12 @@ export function resolveStatusTokens(style: ChatStageStyle, tokens: ChatThemeToke
     for (const [field, variable] of STATUS_ACCENT_FIELDS) {
       setSafe(style, variable, status[field]);
     }
+    if (typeof status.flow === "boolean") {
+      style["--chat-status-flow-opacity"] = status.flow ? "1" : "0";
+    }
+    if (status.wording === "character" || status.wording === "plain") {
+      style["--chat-status-wording"] = status.wording;
+    }
     if (typeof status.textSizePx === "number") {
       style["--chat-status-font-size"] = `${clampNumber(status.textSizePx, 13, 11, 20)}px`;
     }

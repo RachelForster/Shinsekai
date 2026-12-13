@@ -12,6 +12,8 @@ from typing import Any, Callable, Dict, List
 TOP_TOOLS_COLOR_FIELDS = ("labelColor", "buttonBackground", "buttonColor")
 STATUS_ACCENT_FIELDS = ("accentColor", "voiceColor", "mediaColor", "toolColor", "systemColor", "errorColor")
 STATUS_TEXT_SIZE_BOUNDS = (11, 20)
+# How the runtime state line reads: neutral labels, or lines in the character's own voice.
+STATUS_WORDINGS = ("plain", "character")
 TOP_TOOLS_BLUR_BOUNDS = (0, 32)
 
 CopyCss = Callable[[Dict[str, Any], Dict[str, Any], str, List[str], str], None]
@@ -41,3 +43,13 @@ def validate_status_extras(out: Dict[str, Any], block: Dict[str, Any], errors: L
         val = _clamped_int(block["textSizePx"], STATUS_TEXT_SIZE_BOUNDS, errors, "tokens.status.textSizePx")
         if val is not None:
             out["textSizePx"] = val
+    if "flow" in block:
+        if isinstance(block["flow"], bool):
+            out["flow"] = block["flow"]
+        else:
+            errors.append("tokens.status.flow 必须是布尔值")
+    if "wording" in block:
+        if block["wording"] in STATUS_WORDINGS:
+            out["wording"] = block["wording"]
+        else:
+            errors.append(f"tokens.status.wording 必须是 {' / '.join(STATUS_WORDINGS)} 之一")

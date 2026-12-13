@@ -4,10 +4,8 @@
   display: grid;
   place-items: center;
   padding: var(--stage-safe-top) var(--stage-safe-x);
-  background:
-    radial-gradient(circle at 78% 16%, color-mix(in oklch, var(--stage-accent) 12%, transparent), transparent 34%),
-    linear-gradient(180deg, rgba(5, 8, 12, 0.4), rgba(5, 8, 12, 0.58));
-  backdrop-filter: blur(14px) saturate(1.1);
+  /* No dimming or blur behind a panel: the stage stays as clear as it was. */
+  background: none;
 }
 
 .chat-stage-modal {
