@@ -1,3 +1,6 @@
+// @ts-ignore -- Vitest runs in Node; Node types may or may not be visible to the app tsconfig.
+import { readFileSync } from "node:fs";
+
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,5 +42,14 @@ describe("SolidUiResizeGrips", () => {
 
     expect(desktopApiMocks.startDesktopWindowResize).toHaveBeenCalledTimes(1);
     expect(desktopApiMocks.startDesktopWindowResize).toHaveBeenCalledWith("SouthEast");
+  });
+});
+
+describe("resize grip stylesheet", () => {
+  it("disables the input bar's grips while the bar is auto-hidden", () => {
+    const css = readFileSync("src/features/chat-stage/styles/resize-grips.css", "utf8");
+    expect(css).toMatch(
+      /\.input-layer\[data-auto-hide="true"\]\[data-visible="false"\]\s+\.solid-ui-resize-grip\s*\{\s*pointer-events:\s*none;/,
+    );
   });
 });
