@@ -88,10 +88,105 @@
   }
 }
 
+/*
+ * Flowing light on the pills. While something is in progress (reply, voice, media, tool) an accent
+ * aurora drifts behind the text and a bright band sweeps across, on a layer under the icon and the
+ * text; a one-shot notification gets a single sweep as it arrives. The pill's own animation is its
+ * entrance (stage-entry.css), so all of this lives on ::before. --chat-status-flow-opacity tunes it.
+ */
+:is(.chat-stage__busy, .chat-stage__notification) > * {
+  position: relative;
+  z-index: 1;
+}
+
+:is(.chat-stage__busy, .chat-stage__notification)::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-image:
+    linear-gradient(
+      105deg,
+      transparent 38%,
+      color-mix(in oklch, var(--status-accent) 30%, transparent) 45%,
+      rgba(255, 255, 255, 0.34) 50%,
+      color-mix(in oklch, var(--status-accent) 30%, transparent) 55%,
+      transparent 62%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--status-accent) 4%, transparent) 0%,
+      color-mix(in oklch, var(--status-accent) 26%, transparent) 25%,
+      color-mix(in oklch, var(--status-accent) 6%, transparent) 50%,
+      color-mix(in oklch, var(--status-accent) 22%, transparent) 75%,
+      color-mix(in oklch, var(--status-accent) 4%, transparent) 100%
+    );
+  background-repeat: no-repeat, repeat-x;
+  background-position:
+    135% 0,
+    0% 0;
+  background-size:
+    250% 100%,
+    200% 100%;
+  content: "";
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.chat-stage__busy:not([data-status-kind="system"], [data-status-kind="error"])::before {
+  opacity: var(--chat-status-flow-opacity, 1);
+  animation: stage-status-flow 2.6s linear infinite;
+}
+
+.chat-stage__notification:not([data-status-kind="error"])::before {
+  opacity: var(--chat-status-flow-opacity, 1);
+  background-image:
+    linear-gradient(
+      105deg,
+      transparent 38%,
+      color-mix(in oklch, var(--status-accent) 30%, transparent) 45%,
+      rgba(255, 255, 255, 0.34) 50%,
+      color-mix(in oklch, var(--status-accent) 30%, transparent) 55%,
+      transparent 62%
+    ),
+    none;
+  animation: stage-status-flow 1.4s ease-out 0.2s 1 both;
+}
+
+/* The bottom beam of an in-progress pill is brighter and glows. */
+.chat-stage__busy:not([data-status-kind="system"], [data-status-kind="error"])::after {
+  z-index: 1;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--status-accent) 30%,
+    #fff 50%,
+    var(--status-accent) 70%,
+    transparent
+  );
+  filter: drop-shadow(0 0 4px var(--status-accent)) drop-shadow(0 0 8px var(--status-accent));
+}
+
+@keyframes stage-status-flow {
+  from {
+    background-position:
+      135% 0,
+      0% 0;
+  }
+  to {
+    background-position:
+      -35% 0,
+      200% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat-stage__busy,
   .chat-stage__notification,
   .chat-stage__busy::after,
+  :is(.chat-stage__busy, .chat-stage__notification)::before,
   .chat-stage__status-icon {
     animation: none;
   }

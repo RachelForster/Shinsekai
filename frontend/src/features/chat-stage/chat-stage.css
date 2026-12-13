@@ -22,6 +22,7 @@
 @import "./styles/responsive.css";
 @import "./styles/stage-tiers.css";
 @import "./styles/dock-unified.css";
+@import "./styles/toolbar-pressed.css";
 @import "./styles/animations.css";
 @import "./styles/stage-entry.css";
 @import "./styles/theme-decor.css";
