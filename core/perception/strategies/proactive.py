@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Protocol, runtime_checkable
 
-from core.perception.gatekeeper import URGENT_SCREEN_SALIENCE
+from core.perception.models import URGENT_SCREEN_SALIENCE
 from core.perception.strategies.contracts import (
     ProactiveCandidate,
     ProactiveContext,
@@ -111,6 +111,9 @@ class StrictFreshnessDropStrategy:
         threshold = max(0.1, min(1.0, context.base_salience_threshold + self.salience_delta))
         urgent = best.salience >= URGENT_SCREEN_SALIENCE
 
+        if context.player_busy and not urgent:
+            return ProactiveDecision("none", "player_busy", effective_threshold=threshold, ttl_sec=self.ttl_sec)
+
         if context.screen_audio == "playing" and not urgent:
             return ProactiveDecision("none", "waiting_for_audio_gap", effective_threshold=threshold, ttl_sec=self.ttl_sec)
         if context.screen_audio == "unavailable" and not self.allow_without_audio and not urgent:
@@ -165,6 +168,9 @@ class LiveBubblePauseSpeakStrategy:
         best = _pick_recency_weighted(fresh, now=context.now, ttl_sec=self.ttl_sec)
         assert best is not None
         speak_threshold = max(0.1, min(1.0, context.base_salience_threshold + self.speak_salience_delta))
+
+        if context.player_busy and best.salience < URGENT_SCREEN_SALIENCE:
+            return ProactiveDecision("none", "player_busy", effective_threshold=speak_threshold, ttl_sec=self.ttl_sec)
 
         if context.screen_audio == "playing" and best.salience < URGENT_SCREEN_SALIENCE:
             if best.salience >= self.bubble_threshold:
@@ -229,6 +235,8 @@ class KnowledgePointPauseStrategy:
         assert best is not None
 
         threshold = max(0.1, min(1.0, context.base_salience_threshold + self.salience_delta))
+        if context.player_busy and best.salience < URGENT_SCREEN_SALIENCE:
+            return ProactiveDecision("none", "player_busy", effective_threshold=threshold, ttl_sec=self.ttl_sec)
         if context.screen_audio == "playing" and not best.is_topic_pause:
             return ProactiveDecision(
                 "bubble_only" if best.salience >= 0.45 else "none",
@@ -366,6 +374,10 @@ class CompositeProactiveStrategy:
     def __init__(self, strategies: Iterable[ProactiveStrategy]) -> None:
         self.strategies: tuple[ProactiveStrategy, ...] = tuple(strategies)
 
+    @property
+    def max_ttl_sec(self) -> float:
+        return max((float(getattr(s, "ttl_sec", 0.0) or 0.0) for s in self.strategies), default=0.0)
+
     def is_still_fresh(self, candidate: ProactiveCandidate, now: float) -> bool:
         if not self.strategies:
             return False
@@ -390,6 +402,70 @@ class CompositeProactiveStrategy:
         return bubble_verdict if bubble_verdict is not None else last_none
 
 
+class CameraPresenceCheckinStrategy:
+    """Gentle check-in for quiet live video calls even on low-salience observations."""
+
+    strategy_id = "camera_presence_checkin"
+
+    def __init__(
+        self,
+        *,
+        ttl_sec: float = 18.0,
+        min_salience: float = 0.35,
+        min_silence_sec: float = 6.0,
+        cooldown_mult: float = 1.0,
+    ) -> None:
+        self.ttl_sec = max(1.0, float(ttl_sec))
+        self.min_salience = max(0.05, min(1.0, float(min_salience)))
+        self.min_silence_sec = max(0.0, float(min_silence_sec))
+        self.cooldown_mult = max(0.2, float(cooldown_mult))
+
+    def is_still_fresh(self, candidate: ProactiveCandidate, now: float) -> bool:
+        age = now - candidate.created_at
+        return 0.0 <= age <= self.ttl_sec
+
+    def evaluate(self, context: ProactiveContext) -> ProactiveDecision:
+        if context.chat_busy:
+            return ProactiveDecision("none", "chat_busy", ttl_sec=self.ttl_sec)
+        fresh = _fresh_candidates(context.candidates, now=context.now, ttl_sec=self.ttl_sec)
+        if not fresh:
+            return ProactiveDecision(
+                "none", "stale_or_empty", effective_threshold=self.min_salience, ttl_sec=self.ttl_sec
+            )
+        best = _pick_recency_weighted(fresh, now=context.now, ttl_sec=self.ttl_sec)
+        assert best is not None
+        if best.salience < self.min_salience:
+            return ProactiveDecision(
+                "none",
+                "below_salience_threshold",
+                effective_threshold=self.min_salience,
+                ttl_sec=self.ttl_sec,
+            )
+        if (
+            context.seconds_since_last_turn is not None
+            and context.seconds_since_last_turn < self.min_silence_sec
+        ):
+            return ProactiveDecision(
+                "none",
+                "camera_checkin_silence_wait",
+                effective_threshold=self.min_salience,
+                ttl_sec=self.ttl_sec,
+            )
+        if block := _cooldown_or_grace_blocked(
+            context, cooldown_sec=context.base_cooldown_sec * self.cooldown_mult
+        ):
+            return ProactiveDecision(
+                "none", block, effective_threshold=self.min_salience, ttl_sec=self.ttl_sec
+            )
+        return ProactiveDecision(
+            "speak",
+            "camera_presence_checkin",
+            candidate=best,
+            effective_threshold=self.min_salience,
+            ttl_sec=self.ttl_sec,
+        )
+
+
 def register_builtin_proactive_strategies(registry: StrategyRegistry) -> None:
     """Register all built-in S6 ProactiveStrategy factories."""
     registry.register("proactive", StrictFreshnessDropStrategy.strategy_id, StrictFreshnessDropStrategy)
@@ -397,9 +473,11 @@ def register_builtin_proactive_strategies(registry: StrategyRegistry) -> None:
     registry.register("proactive", KnowledgePointPauseStrategy.strategy_id, KnowledgePointPauseStrategy)
     registry.register("proactive", HighlightImmediateStrategy.strategy_id, HighlightImmediateStrategy)
     registry.register("proactive", CombatBreatherStrategy.strategy_id, CombatBreatherStrategy)
+    registry.register("proactive", CameraPresenceCheckinStrategy.strategy_id, CameraPresenceCheckinStrategy)
 
 
 __all__ = [
+    "CameraPresenceCheckinStrategy",
     "CombatBreatherStrategy",
     "CompositeProactiveStrategy",
     "HighlightImmediateStrategy",

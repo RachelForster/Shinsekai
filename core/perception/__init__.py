@@ -27,6 +27,7 @@ from core.perception.strategies import (
     create_default_scene_registry,
     create_default_strategy_registry,
 )
+from core.perception.strategy_runtime import PerceptionStrategyRuntime
 
 __all__ = [
     "AdaptivePacingProfile",
@@ -40,6 +41,7 @@ __all__ = [
     "PerceptionGatekeeper",
     "PerceptionMemoryPolicy",
     "PerceptionRawBuffer",
+    "PerceptionStrategyRuntime",
     "RPInputCache",
     "RawPerceptionSnapshot",
     "ReflexDecision",
