@@ -241,51 +241,10 @@
   outline-offset: 3px;
 }
 
-/* Mirror responsive.css mobile viewport rules inside the virtual 390x720 preview frame. */
+/* The phone viewport uses the real phone layout (data-phone-layout, app/shell/mobile-chat-stage*.css);
+ * only its height is pinned here, because the stage is a box in the page rather than the window. */
 .chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] {
-  --stage-input-height: 112px;
-  --stage-safe-x: 12px;
-  --stage-safe-top: 12px;
-  --chat-input-grid-template-columns: minmax(0, 1fr) auto 38px 46px;
-  --chat-send-label-display: none;
-  --chat-send-min-width: 46px;
-  --chat-send-padding: 0;
-}
-
-.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .dialog-stack {
-  bottom: max(
-    12px,
-    var(--chat-dialog-stack-bottom),
-    var(--chat-dialog-toolbar-clearance, 0px),
-    calc(var(--stage-control-stack-height) + 10px)
-  );
-  width: calc(100% - 24px);
-  max-width: calc(100% - 24px);
-}
-
-.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .dialog-layer {
-  min-height: 104px;
-  padding: 15px 16px;
-}
-
-.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .input-layer {
-  grid-template-rows: minmax(var(--chat-input-textarea-min-height), 1fr);
-}
-
-.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"]
-  .input-layer[data-layout="pill"]
-  .input-layer__input {
-  grid-column: 2;
-}
-
-.chat-theme-customizer__preview-stage[data-preview-viewport="mobile"] .stat-layer {
-  top: 64px;
-  right: 12px;
-  left: 12px;
-  width: auto;
-  max-width: none;
-  grid-auto-flow: column;
-  grid-template-columns: none;
+  height: 100%;
 }
 
 @media (max-width: 1080px) {

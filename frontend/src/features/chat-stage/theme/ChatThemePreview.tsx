@@ -364,6 +364,7 @@ export function ChatThemePreview({
               className="chat-theme-customizer__preview-stage chat-stage"
               data-background={backdrop === "transparent" ? "transparent" : "scene"}
               data-desktop-dock={viewport === "mobile" ? "false" : "true"}
+              data-phone-layout={viewport === "mobile" ? "true" : "false"}
               data-option-preview-state={optionState}
               data-preview-inspect={inspectEnabled ? "true" : "false"}
               data-preview-inspect-section={inspectEnabled ? activeSection : undefined}

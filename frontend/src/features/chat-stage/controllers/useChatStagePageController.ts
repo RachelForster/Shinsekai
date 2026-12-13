@@ -15,6 +15,7 @@ import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
 import {
+  isMobileStageViewport,
   MOBILE_STAGE_MAX_WIDTH,
   resolveChatStageSpriteSlotCount,
   resolveStageAutoScale,
@@ -159,6 +160,8 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const stageTier = useStageTier(activeStageViewport);
   const desktopDockActive =
     !miniAvatarActive && (standaloneDesktopWindow || stageViewport.width > MOBILE_STAGE_MAX_WIDTH);
+  // The phone layout (app/shell/mobile-chat-stage*.css) follows the stage's own width, not the window's.
+  const phoneLayoutActive = !miniAvatarActive && !standaloneDesktopWindow && isMobileStageViewport(stageViewport);
   const mobileStageActive = !miniAvatarActive && spriteSlotCount === CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT;
   const stageSprites = useMemo(
     () =>
@@ -461,6 +464,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       mobileTarget,
       modalOpen,
       openWorkspace,
+      phoneLayoutActive,
       pluginStageEmbedded,
       remoteMobileAccess,
       replayDisabled,

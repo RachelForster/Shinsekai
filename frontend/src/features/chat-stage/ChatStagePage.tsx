@@ -88,6 +88,7 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
           data-desktop-window={desktop.standaloneDesktopWindow ? "true" : "false"}
           data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
           data-mobile-stage={stage.mobileStageActive ? "true" : "false"}
+          data-phone-layout={stage.phoneLayoutActive ? "true" : "false"}
           data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
           data-replay-recording={historyReplay.capturingReplay ? "true" : undefined}
           data-replaying={historyReplay.replaying ? "true" : undefined}
