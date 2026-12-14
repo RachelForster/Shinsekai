@@ -430,9 +430,16 @@ export type DesktopResizeCorner = Extract<
 /** Smallest chat window, in logical pixels (matches the window's own minimum). */
 const CHAT_WINDOW_MIN_SIZE = { minHeight: 620, minWidth: 960 };
 
-/** Drags one corner of the window while keeping its proportions, so the whole stage scales as one. */
-export function startDesktopWindowAspectResize(direction: DesktopResizeCorner) {
-  return invokeDesktop<void>("desktop_window_start_aspect_resize", { direction, ...CHAT_WINDOW_MIN_SIZE });
+/**
+ * Drags one corner of the window while keeping the stage's proportions, so the whole stage scales
+ * as one. `chromeHeight` is the fixed chrome above the stage (logical pixels), which does not scale.
+ */
+export function startDesktopWindowAspectResize(direction: DesktopResizeCorner, chromeHeight = 0) {
+  return invokeDesktop<void>("desktop_window_start_aspect_resize", {
+    chromeHeight,
+    direction,
+    ...CHAT_WINDOW_MIN_SIZE,
+  });
 }
 
 export function setDesktopWindowClickThrough(ignore: boolean) {

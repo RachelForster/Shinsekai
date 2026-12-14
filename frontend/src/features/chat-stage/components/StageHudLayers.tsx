@@ -7,6 +7,7 @@ import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared
 import { Button, ThemeFrame } from "../../../shared/ui";
 import { classNames, layerClassName } from "../chatStageUtils";
 import { chatOptionKey } from "../state/behaviorCommands";
+import { measureWindowChromeHeight } from "./windowChromeHeight";
 
 export { BusyLayer, NotificationLayer } from "./StageStatusPills";
 
@@ -215,7 +216,7 @@ export function StandaloneDesktopResizeHandles({ hidden }: { hidden: boolean }) 
     }
     event.preventDefault();
     event.stopPropagation();
-    void startDesktopWindowAspectResize(direction).catch((error) => {
+    void startDesktopWindowAspectResize(direction, measureWindowChromeHeight(event.currentTarget)).catch((error) => {
       console.error("Desktop chat window resize failed", error);
     });
   };
