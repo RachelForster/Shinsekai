@@ -248,3 +248,20 @@ def test_prefilled_balance_is_reduced_by_later_spending_in_its_own_currency(tmp_
     with pytest.raises(ValueError):
         service.set_prefilled_balance("ChatGPT", 1.0, "XXX")
     assert service.set_prefilled_balance("ChatGPT", None) == []
+
+
+def test_billing_urls_point_cloud_providers_at_their_own_https_console():
+    from urllib.parse import urlsplit
+
+    from application.usage.summary import billing_urls
+    from config.specs.llm import LLM_PROVIDER_SPECS
+
+    urls = billing_urls()
+    assert urls["ChatGPT"].startswith("https://platform.openai.com/")
+    assert urls["fish-audio-cloud"].startswith("https://fish.audio/")
+    assert "Ollama" not in urls  # local: nothing to pay
+    for spec in LLM_PROVIDER_SPECS:
+        if spec.billing_url:
+            assert urlsplit(spec.billing_url).scheme == "https"
+    summary = summarize_usage([], table=PriceTableDocument(entries=TABLE), book=UserPriceBook())
+    assert summary["billingUrls"] == urls

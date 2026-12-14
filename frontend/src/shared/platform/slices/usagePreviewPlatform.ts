@@ -113,6 +113,12 @@ export function createUsagePreviewPlatform(): UsagePlatform {
     priceTable: { fetchedAt: 0, sourceUrl: "", models: 0 },
     since,
     userPrices: { ...userPrices },
+    billingUrls: {
+      Deepseek: "https://platform.deepseek.com/top_up",
+      Gemini: "https://aistudio.google.com/billing",
+      "fish-audio-cloud": "https://fish.audio/app/developers/billing/",
+      siliconflow: "https://cloud.siliconflow.cn/expensebill",
+    },
   });
 
   return {

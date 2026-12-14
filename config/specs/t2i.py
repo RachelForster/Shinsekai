@@ -29,6 +29,9 @@ class T2iProviderSpec:
     price_table_prefixes: tuple[str, ...] = ()
     """Key prefixes of this provider's models in the public price table; see
     ``LlmProviderSpec.price_table_prefixes``."""
+    billing_url: str = ""
+    """The provider's own console page showing the account balance or billing,
+    opened from the cost page; empty when there is none to link to."""
 
     @property
     def is_cloud(self) -> bool:
@@ -50,6 +53,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="openai",
+        billing_url="https://platform.openai.com/settings/organization/billing/overview",
         price_table_prefixes=("",),
         kind="cloud",
         catalog_label="OpenAI (Compatible)",
@@ -62,6 +66,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="gemini",
+        billing_url="https://aistudio.google.com/billing",
         price_table_prefixes=("gemini",),
         kind="cloud",
         catalog_label="Google Gemini",
@@ -74,6 +79,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="siliconflow",
+        billing_url="https://cloud.siliconflow.cn/expensebill",
         kind="cloud",
         catalog_label="SiliconFlow",
         label_key="domain.t2iProvider.siliconflow",
@@ -85,6 +91,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="doubao",
+        billing_url="https://console.volcengine.com/finance/account-overview/",
         price_table_prefixes=("volcengine",),
         kind="cloud",
         catalog_label="Doubao Seedream",
@@ -97,6 +104,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="minimax",
+        billing_url="https://platform.minimax.cn/user-center/payment/balance",
         price_table_prefixes=("minimax",),
         kind="cloud",
         catalog_label="MiniMax Image",

@@ -50,6 +50,9 @@ class TtsProviderSpec:
     price_table_prefixes: tuple[str, ...] = ()
     """Key prefixes of this provider's models in the public price table; see
     ``LlmProviderSpec.price_table_prefixes``."""
+    billing_url: str = ""
+    """The provider's own console page showing the account balance or billing,
+    opened from the cost page; empty when there is none to link to."""
     balance_api: str = ""
     """Balance lookup usable with the provider's API key (``core/usage/balance.py``)."""
 
@@ -90,6 +93,7 @@ class TtsProviderSpec:
 TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     TtsProviderSpec(
         id="siliconflow-tts",
+        billing_url="https://cloud.siliconflow.cn/expensebill",
         balance_api="siliconflow",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
@@ -105,6 +109,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="openai-tts",
+        billing_url="https://platform.openai.com/settings/organization/billing/overview",
         price_table_prefixes=("",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
@@ -121,6 +126,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="doubao-tts",
+        billing_url="https://console.volcengine.com/finance/account-overview/",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.doubao-tts",
@@ -132,6 +138,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="qwen-tts",
+        billing_url="https://billing-cost.console.aliyun.com/home",
         price_table_prefixes=("dashscope",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
@@ -146,6 +153,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="minimax-tts",
+        billing_url="https://platform.minimax.cn/user-center/payment/balance",
         price_table_prefixes=("minimax",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
@@ -160,6 +168,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="fish-audio-cloud",
+        billing_url="https://fish.audio/app/developers/billing/",
         balance_api="fish_audio",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
@@ -172,6 +181,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="elevenlabs-tts",
+        billing_url="https://elevenlabs.io/app/subscription",
         price_table_prefixes=("elevenlabs",),
         balance_api="elevenlabs",
         transport_kind="managed_cloud",
@@ -185,6 +195,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="cosyvoice",
+        billing_url="https://billing-cost.console.aliyun.com/home",
         price_table_prefixes=("dashscope",),
         transport_kind="legacy_cloud",
         work_path_mode="unsupported",

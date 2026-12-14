@@ -82,4 +82,5 @@ export const chatUsageJaMessages = {
   "chat.usage.prefill.remaining": "推定残り {remaining}（入力 {amount}、使用 {spent}）",
   "chat.usage.prefill.inexact": "価格未設定の {count} 回分は未反映",
   "chat.usage.close": "閉じる",
+  "chat.usage.balance.open": "公式サイトで確認",
 } as const satisfies Record<string, string>;

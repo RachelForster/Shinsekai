@@ -87,6 +87,8 @@ export type UsageSummary = {
   priceTable: UsagePriceTableInfo;
   since: number;
   userPrices: Record<string, UsageUserPrice>;
+  /** Each provider's own balance or billing page, by the provider name usage is filed under. */
+  billingUrls: Record<string, string>;
 };
 
 export type UsageBalance = {

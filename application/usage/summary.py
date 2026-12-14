@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from config.specs.llm import get_llm_provider_spec
-from config.specs.t2i import get_t2i_provider_spec
-from config.specs.tts import get_tts_provider_spec
+from config.specs.llm import LLM_PROVIDER_SPECS, get_llm_provider_spec
+from config.specs.t2i import T2I_PROVIDER_SPECS, get_t2i_provider_spec
+from config.specs.tts import TTS_PROVIDER_SPECS, get_tts_provider_spec
 from core.usage.exchange_rates import convert_amount
 from core.usage.price_book import UserPriceBook, price_book_key
 from core.usage.price_table import PriceTableDocument
@@ -181,7 +181,18 @@ def summarize_usage(
             "sourceUrl": table.source_url,
             "models": len(table.entries),
         },
+        "billingUrls": billing_urls(),
     }
+
+
+def billing_urls() -> dict[str, str]:
+    """Each provider's own balance or billing page, keyed by the name usage is filed under."""
+    urls: dict[str, str] = {}
+    for specs in (LLM_PROVIDER_SPECS, TTS_PROVIDER_SPECS, T2I_PROVIDER_SPECS):
+        for spec in specs:
+            if spec.billing_url:
+                urls.setdefault(spec.id, spec.billing_url)
+    return urls
 
 
 def _money_list(amounts: Mapping[str, float]) -> list[dict[str, Any]]:
@@ -237,4 +248,4 @@ def user_prices_payload(book: UserPriceBook) -> Mapping[str, Any]:
     return {key: price.model_dump(exclude_none=True) for key, price in sorted(book.prices.items())}
 
 
-__all__ = ["prefilled_balances", "summarize_usage", "user_prices_payload"]
+__all__ = ["billing_urls", "prefilled_balances", "summarize_usage", "user_prices_payload"]

@@ -80,4 +80,5 @@ export const chatUsageZhCNMessages = {
   "chat.usage.prefill.remaining": "预估剩余 {remaining}（手填 {amount}，已花 {spent}）",
   "chat.usage.prefill.inexact": "有 {count} 次请求没有价格，未计入",
   "chat.usage.close": "关闭",
+  "chat.usage.balance.open": "去官网查看",
 } as const satisfies Record<string, string>;

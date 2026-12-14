@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { openExternal } from "../../../entities/files/repository";
 import { useI18n } from "../../../shared/i18n";
 import type { UsageBalance, UsagePrefilledBalance } from "../../../shared/platform/types";
 import {
@@ -13,6 +14,8 @@ import type { UsageTranslate } from "./usageLabels";
 
 type UsageBalancesProps = {
   balances: UsageBalance[] | null;
+  /** Provider → its own balance or billing page. */
+  billingUrls: Record<string, string>;
   prefilled: UsagePrefilledBalance[];
   /** Providers seen in the usage rows; those without a reported balance can be filled in by hand. */
   providers: string[];
@@ -35,7 +38,7 @@ function balanceText(t: UsageTranslate, balance: UsageBalance): string {
 
 /** Balances the providers report, plus the ones the user typed in for those that report none. */
 export function UsageBalances(props: UsageBalancesProps) {
-  const { balances, prefilled, providers, currency, loading, saving, onSavePrefilled } = props;
+  const { balances, billingUrls, prefilled, providers, currency, loading, saving, onSavePrefilled } = props;
   const { t } = useI18n();
   const [provider, setProvider] = useState("");
   const [amount, setAmount] = useState("");
@@ -51,6 +54,18 @@ export function UsageBalances(props: UsageBalancesProps) {
   );
   const target = manual.includes(provider) ? provider : (manual[0] ?? "");
 
+  const billingLink = (provider: string) =>
+    billingUrls[provider] ? (
+      <button
+        className="usage-cost__billing-link"
+        onClick={() => void openExternal(billingUrls[provider])}
+        title={billingUrls[provider]}
+        type="button"
+      >
+        {t("chat.usage.balance.open")} ↗
+      </button>
+    ) : null;
+
   const submit = () => {
     const value = parsePriceInput(amount);
     if (!target || value === undefined) return;
@@ -65,53 +80,54 @@ export function UsageBalances(props: UsageBalancesProps) {
         <p className="usage-cost__hint">{t("chat.usage.balances.none")}</p>
       ) : null}
       <div className="usage-cost__balances">
-        {reported.map((balance) =>
-          queryable.has(balance.provider) || balance.status === "failed" ? (
-            <span
-              className="usage-cost__balance"
-              data-status={balance.status}
-              key={`${balance.kind}:${balance.provider}`}
-            >
-              {balance.provider}
-              <b>{balanceText(t, balance)}</b>
-            </span>
-          ) : (
-            <button
-              className="usage-cost__balance usage-cost__balance--manual"
-              data-active={target === balance.provider ? "true" : "false"}
-              key={`${balance.kind}:${balance.provider}`}
-              onClick={() => setProvider(balance.provider)}
-              type="button"
-            >
-              {balance.provider}
-              <b>{t("chat.usage.balance.unsupported")}</b>
-            </button>
-          ),
-        )}
+        {reported.map((balance) => (
+          <span className="usage-cost__balance-item" key={`${balance.kind}:${balance.provider}`}>
+            {queryable.has(balance.provider) || balance.status === "failed" ? (
+              <span className="usage-cost__balance" data-status={balance.status}>
+                {balance.provider}
+                <b>{balanceText(t, balance)}</b>
+              </span>
+            ) : (
+              <button
+                className="usage-cost__balance usage-cost__balance--manual"
+                data-active={target === balance.provider ? "true" : "false"}
+                onClick={() => setProvider(balance.provider)}
+                type="button"
+              >
+                {balance.provider}
+                <b>{t("chat.usage.balance.unsupported")}</b>
+              </button>
+            )}
+            {billingLink(balance.provider)}
+          </span>
+        ))}
         {prefilled.map((item) => (
-          <span className="usage-cost__balance" data-status="ok" key={`prefilled:${item.provider}`}>
-            {item.provider}
-            <b
-              title={
-                item.unpricedRequests ? t("chat.usage.prefill.inexact", { count: item.unpricedRequests }) : undefined
-              }
-            >
-              {t("chat.usage.prefill.remaining", {
-                amount: formatMoney(item.amount, item.currency),
-                remaining: formatMoney(item.remaining, item.currency),
-                spent: formatMoney(item.spent, item.currency),
-              })}
-              {item.unpricedRequests ? " *" : ""}
-            </b>
-            <button
-              aria-label={t("chat.usage.price.remove")}
-              className="usage-cost__clear"
-              disabled={saving}
-              onClick={() => void onSavePrefilled(item.provider, null, item.currency)}
-              type="button"
-            >
-              ×
-            </button>
+          <span className="usage-cost__balance-item" key={`prefilled:${item.provider}`}>
+            <span className="usage-cost__balance" data-status="ok">
+              {item.provider}
+              <b
+                title={
+                  item.unpricedRequests ? t("chat.usage.prefill.inexact", { count: item.unpricedRequests }) : undefined
+                }
+              >
+                {t("chat.usage.prefill.remaining", {
+                  amount: formatMoney(item.amount, item.currency),
+                  remaining: formatMoney(item.remaining, item.currency),
+                  spent: formatMoney(item.spent, item.currency),
+                })}
+                {item.unpricedRequests ? " *" : ""}
+              </b>
+              <button
+                aria-label={t("chat.usage.price.remove")}
+                className="usage-cost__clear"
+                disabled={saving}
+                onClick={() => void onSavePrefilled(item.provider, null, item.currency)}
+                type="button"
+              >
+                ×
+              </button>
+            </span>
+            {billingLink(item.provider)}
           </span>
         ))}
       </div>
@@ -150,6 +166,7 @@ export function UsageBalances(props: UsageBalancesProps) {
           <button className="usage-cost__button" disabled={saving || !target} onClick={submit} type="button">
             {t("chat.usage.prefill.title")}
           </button>
+          {billingLink(target)}
           <p className="usage-cost__hint">{t("chat.usage.prefill.hint")}</p>
         </div>
       ) : null}

@@ -82,4 +82,5 @@ export const chatUsageEnMessages = {
   "chat.usage.prefill.remaining": "About {remaining} left (entered {amount}, spent {spent})",
   "chat.usage.prefill.inexact": "{count} unpriced requests not deducted",
   "chat.usage.close": "Close",
+  "chat.usage.balance.open": "Open billing page",
 } as const satisfies Record<string, string>;

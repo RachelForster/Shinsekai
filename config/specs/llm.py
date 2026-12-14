@@ -26,6 +26,9 @@ class LlmProviderSpec:
     """Key prefixes under which this provider's models are listed in the public
     price table (LiteLLM), best first; ``""`` means the bare model name. Empty
     when the table does not cover the provider (the user prices it by hand)."""
+    billing_url: str = ""
+    """The provider's own console page showing the account balance or billing,
+    opened from the cost page; empty when there is none to link to."""
     balance_api: str = ""
     """Which balance lookup the provider's normal API key can use (see
     ``core/usage/balance.py``); empty when it offers none."""
@@ -38,6 +41,7 @@ class LlmProviderSpec:
 LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     LlmProviderSpec(
         id="Deepseek",
+        billing_url="https://platform.deepseek.com/top_up",
         price_table_prefixes=("deepseek", ""),
         balance_api="deepseek",
         default_base_url="https://api.deepseek.com/v1",
@@ -47,6 +51,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="ChatGPT",
+        billing_url="https://platform.openai.com/settings/organization/billing/overview",
         price_table_prefixes=("",),
         default_base_url="https://api.openai.com/v1",
         default_models=("gpt-4o", "gpt-4", "gpt-3.5-turbo"),
@@ -57,6 +62,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="Gemini",
+        billing_url="https://aistudio.google.com/billing",
         price_table_prefixes=("gemini",),
         default_base_url="https://generativelanguage.googleapis.com/v1beta/openai",
         default_models=("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"),
@@ -65,6 +71,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="Claude",
+        billing_url="https://platform.claude.com/settings/billing",
         price_table_prefixes=("",),
         default_base_url="https://api.anthropic.com/v1",
         default_models=(
@@ -77,6 +84,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="豆包",
+        billing_url="https://console.volcengine.com/finance/account-overview/",
         price_table_prefixes=("volcengine", ""),
         default_base_url="https://ark.cn-beijing.volces.com/api/v3",
         default_models=(
@@ -90,6 +98,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="通义千问",
+        billing_url="https://billing-cost.console.aliyun.com/home",
         price_table_prefixes=("dashscope",),
         default_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
         default_models=("qwen-max", "qwen-plus"),
@@ -99,6 +108,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="硅基流动",
+        billing_url="https://cloud.siliconflow.cn/expensebill",
         balance_api="siliconflow",
         default_base_url="https://api.siliconflow.cn/v1",
         default_models=("Qwen/Qwen2.5-7B-Instruct", "deepseek-ai/DeepSeek-V3"),
@@ -108,6 +118,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="智谱",
+        billing_url="https://open.bigmodel.cn/finance/overview",
         price_table_prefixes=("bigmodel", "zai"),
         default_base_url="https://open.bigmodel.cn/api/paas/v4",
         default_models=("glm-4-flash", "glm-4-air"),
@@ -121,6 +132,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="Moonshot",
+        billing_url="https://platform.kimi.com/console/account",
         price_table_prefixes=("moonshot",),
         balance_api="moonshot",
         default_base_url="https://api.moonshot.cn/v1",
@@ -129,6 +141,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="OpenRouter",
+        billing_url="https://openrouter.ai/settings/credits",
         price_table_prefixes=("openrouter", ""),
         balance_api="openrouter",
         default_base_url="https://openrouter.ai/api/v1",
@@ -138,6 +151,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
     ),
     LlmProviderSpec(
         id="Groq",
+        billing_url="https://console.groq.com/settings/billing",
         price_table_prefixes=("groq",),
         default_base_url="https://api.groq.com/openai/v1",
         default_models=("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),

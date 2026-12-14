@@ -96,6 +96,7 @@ export function UsageCostPanel({ refreshKey }: { refreshKey: string }) {
 
       <UsageBalances
         balances={usage.balances}
+        billingUrls={summary?.billingUrls ?? {}}
         currency={currency}
         loading={usage.balancesLoading}
         onSavePrefilled={usage.savePrefilled}

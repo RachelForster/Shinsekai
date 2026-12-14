@@ -376,3 +376,31 @@
 .usage-cost__balance--manual[data-active="true"] {
   border-color: var(--stage-accent);
 }
+
+.usage-cost__balance-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.usage-cost__billing-link {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--stage-accent);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.usage-cost__billing-link:hover {
+  background: var(--stage-glass-soft);
+}
+
+.chat-stage[data-phone-layout="true"] .usage-cost__billing-link {
+  min-height: 32px;
+  font-size: 13px;
+}
