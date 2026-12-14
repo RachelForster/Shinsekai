@@ -26,6 +26,9 @@ class T2iProviderSpec:
     llm_provider: str = ""
     llm_key_aliases: tuple[str, ...] = ()
     inherits_llm_base_url: bool = False
+    price_table_prefixes: tuple[str, ...] = ()
+    """Key prefixes of this provider's models in the public price table; see
+    ``LlmProviderSpec.price_table_prefixes``."""
 
     @property
     def is_cloud(self) -> bool:
@@ -47,6 +50,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="openai",
+        price_table_prefixes=("",),
         kind="cloud",
         catalog_label="OpenAI (Compatible)",
         label_key="domain.t2iProvider.openai",
@@ -58,6 +62,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="gemini",
+        price_table_prefixes=("gemini",),
         kind="cloud",
         catalog_label="Google Gemini",
         label_key="domain.t2iProvider.gemini",
@@ -80,6 +85,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="doubao",
+        price_table_prefixes=("volcengine",),
         kind="cloud",
         catalog_label="Doubao Seedream",
         label_key="domain.t2iProvider.doubao",
@@ -91,6 +97,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="minimax",
+        price_table_prefixes=("minimax",),
         kind="cloud",
         catalog_label="MiniMax Image",
         label_key="domain.t2iProvider.minimax",

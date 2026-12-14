@@ -13,6 +13,7 @@ from ai.llm.template.integrations.localization import (
     LocaleInput,
     resolve_dynamic_locale,
 )
+from sdk.adapters.usage import label_usage
 
 
 @dataclass
@@ -149,6 +150,7 @@ def generate_character(
         runtime = _runtime_for(character_creator)
         if runtime.manager is None or runtime.config_signature != signature:
             adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
+            label_usage(adapter, "character")
             runtime.manager = LLMManager(
                 adapter=adapter,
                 user_template=template,

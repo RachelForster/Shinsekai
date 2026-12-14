@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from typing import Any
 
+from ai.vision.usage_metering import report_vision_usage
 from ai.vision.vision_adapter import VisionAdapter
 from config.providers.vision import (
     resolve_vision_api_key,
@@ -114,6 +115,7 @@ class DeepseekVisionAdapter(VisionAdapter):
                 }
             ],
         )
+        report_vision_usage(self, response, provider="deepseek")
         choices = getattr(response, "choices", None) or []
         if not choices:
             return ""

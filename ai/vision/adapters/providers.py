@@ -7,6 +7,7 @@ from typing import Any
 
 from ai.llm.claude_url import normalize_claude_base_url_for_sdk
 from ai.vision.adapters.deepseek import _image_media_type
+from ai.vision.usage_metering import report_vision_usage
 from ai.vision.vision_adapter import VisionAdapter
 from config.providers.vision import (
     VISION_BASE_URLS,
@@ -107,6 +108,7 @@ class OpenAICompatibleVisionAdapter(VisionAdapter):
                 }
             ],
         )
+        report_vision_usage(self, response)
         return _response_text(response)
 
 
@@ -191,6 +193,7 @@ class ClaudeVisionAdapter(VisionAdapter):
                 }
             ],
         )
+        report_vision_usage(self, response)
         blocks = getattr(response, "content", None) or []
         return "\n".join(
             str(getattr(block, "text", "") or "")

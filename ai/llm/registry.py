@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ai.llm.usage_metering import meter_llm_adapter
 from core.adapters import AdapterRegistration, AdapterRegistry, discover_builtin_adapters
 from sdk.adapters.llm import LLMAdapter
 
@@ -97,4 +98,12 @@ def create_llm_adapter(
     target = registry if registry is not None else _DEFAULT_REGISTRY
     call_kwargs = dict(kwargs)
     call_kwargs.setdefault("llm_provider", llm_provider)
-    return target.create(llm_provider, **call_kwargs)
+    # ``usage_feature`` only labels the adapter for usage metering; adapters never see it.
+    feature = str(call_kwargs.pop("usage_feature", "") or "")
+    adapter = target.create(llm_provider, **call_kwargs)
+    if not str(getattr(adapter, "provider", "") or ""):
+        try:
+            adapter.provider = str(llm_provider or "")
+        except Exception:  # noqa: BLE001 - a read-only plugin adapter still works unlabelled
+            pass
+    return meter_llm_adapter(adapter, base_url=call_kwargs.get("base_url"), feature=feature)

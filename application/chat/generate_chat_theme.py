@@ -24,6 +24,7 @@ from sdk.chat_ui_theme import (
     validate_manifest,
 )
 from sdk.exception.types import AppError
+from sdk.adapters.usage import label_usage
 
 _DISALLOWED_AI_TOP_KEYS = frozenset({"preview"})
 _DISALLOWED_AI_BLOCK_KEYS = frozenset(
@@ -306,6 +307,7 @@ def generate_chat_theme(
             },
         )
         adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
+        label_usage(adapter, "theme")
         manager = LLMManager(
             adapter=adapter,
             user_template=system_prompt,

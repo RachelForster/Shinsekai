@@ -15,6 +15,7 @@ from application.chat.history.paths import _state_project_root
 from core.document import DocumentRepository
 from core.storage.layout import StorageLayout
 from sdk.exception.types import AppError
+from sdk.adapters.usage import label_usage
 
 _VALID_ROLES = frozenset({"protagonist", "supporting", "antagonist"})
 
@@ -182,6 +183,7 @@ def extract_novel_cast(
             },
         )
         llm_adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
+        label_usage(llm_adapter, "novel")
 
     locale = resolve_template_locale(config_mgr)
     system_prompt, user_prompt = render_novel_cast_prompts(excerpts, locale=locale)

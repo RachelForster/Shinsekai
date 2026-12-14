@@ -21,6 +21,7 @@ from ai.memory.chunking import DEFAULT_DIALOGUE_CHUNK_TOKENS, chunk_plain_dialog
 from ai.memory.temporal import resolve_event_timestamp
 from ai.memory.token_estimator import estimate_message_tokens
 from core.chat_history.text import history_payload_to_plain_text
+from sdk.adapters.usage import usage_feature
 from sdk.adapters.memory import (
     SCOPE_CHAR_CROSS_SAVE,
     SCOPE_SELF_PUBLIC,
@@ -503,11 +504,13 @@ class MemoryExtractor:
             default_character_name,
             locale=self._effective_locale(locale),
         )
-        response = self.llm_adapter.chat(
-            messages,
-            stream=False,
-            response_format={"type": "text"},
-        )
+        with usage_feature("memory"):
+            with usage_feature("memory"):
+                response = self.llm_adapter.chat(
+                    messages,
+                    stream=False,
+                    response_format={"type": "text"},
+                )
         return parse_extracted_memories(
             response,
             default_character_name=default_character_name,
@@ -559,11 +562,12 @@ class MemoryExtractor:
                 now_iso=window.now_iso,
                 locale=active_locale,
             )
-            response = self.llm_adapter.chat(
-                messages,
-                stream=False,
-                response_format={"type": "text"},
-            )
+            with usage_feature("memory"):
+                response = self.llm_adapter.chat(
+                    messages,
+                    stream=False,
+                    response_format={"type": "text"},
+                )
             collected.extend(
                 parse_memory_drafts(
                     response,

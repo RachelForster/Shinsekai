@@ -8,6 +8,7 @@ import inspect
 from typing import Any
 
 from ai.llm.adapters.common import filter_adapter_chat_params
+from sdk.adapters.usage import label_usage
 
 
 def adapter_accepts_response_format(adapter: Any) -> bool:
@@ -111,6 +112,7 @@ def _prepare_llm_request(
             },
         )
     )
+    label_usage(adapter, "behavior")
     api_config = getattr(getattr(config, "config", None), "api_config", None)
     raw_params: dict[str, Any] = {}
     if extra_params:

@@ -1,5 +1,6 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerEnMessages } from "./chatThemeCustomizer";
+import { chatUsageEnMessages } from "./chatUsage";
 import { chatVnExportEnMessages } from "./chatVnExport";
 
 export const chatEnMessages: Record<ChatMessageKey, string> = {
@@ -465,5 +466,6 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.command.speechSkipped": "Skipped current speech.",
   "chat.command.rerollRequested": "Requesting regeneration…",
   ...chatThemeCustomizerEnMessages,
+  ...chatUsageEnMessages,
   ...chatVnExportEnMessages,
 };

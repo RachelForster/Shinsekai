@@ -9,6 +9,7 @@ from ai.llm.adapters.common import (
     close_active_stream,
     filter_adapter_chat_params,
     raise_if_http_client_error,
+    send_with_stream_usage,
 )
 from ai.vision.message_content import normalize_openai_messages
 from core.adapters import builtin_adapter
@@ -130,7 +131,9 @@ class DeepSeekAdapter(LLMAdapter):
             if self.thinking_enabled:
                 create_kwargs["reasoning_effort"] = self.reasoning_effort
 
-            response = self.client.chat.completions.create(**create_kwargs)
+            response = send_with_stream_usage(
+                self, lambda kwargs: self.client.chat.completions.create(**kwargs), create_kwargs
+            )
             if stream:
                 self._current_stream = response
             else:

@@ -13,6 +13,7 @@ from application.session_behavior.llm_client import (
 )
 from config.providers.vision import resolve_vision_model, resolve_vision_provider
 from sdk.exception import AppError
+from sdk.adapters.usage import label_usage
 
 MAX_VISION_IMAGE_BYTES = 16 * 1024 * 1024
 
@@ -103,6 +104,7 @@ def describe_gateway_vision(
             kwargs = merger(llm_provider, base_kwargs) if callable(merger) else base_kwargs
             try:
                 adapter = factory.create_adapter(**kwargs)
+                label_usage(adapter, "plugin")
             except Exception:
                 adapter = None
             if adapter is not None and bool(getattr(adapter, "supports_native_vision", False)):

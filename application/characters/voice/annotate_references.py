@@ -28,6 +28,7 @@ from config.models import VoiceReference
 from sdk.adapters.asr import OfflineASRResult
 from sdk.host.voice_lang import normalize_voice_language
 from sdk.host.voice_tags import dedupe_voice_trigger_tag
+from sdk.adapters.usage import label_usage
 
 ProgressCallback = Callable[[int, int, str, str], None]
 CancelCallback = Callable[[], bool]
@@ -90,6 +91,7 @@ def default_voice_llm_call(config_manager: Any) -> LlmAnnotateFn:
         },
     )
     adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
+    label_usage(adapter, "voice")
     manager = LLMManager(adapter=adapter, user_template="", tools_enabled=False)
 
     def _invoke(system_prompt: str, user_prompt: str) -> str:

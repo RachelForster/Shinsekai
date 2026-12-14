@@ -41,6 +41,7 @@ from core.story import (
     canonical_json,
     parse_story_project,
 )
+from sdk.adapters.usage import label_usage
 
 
 MAX_SYNOPSIS_CHARS = 20_000
@@ -194,6 +195,7 @@ class ConfigStoryAuthorModel:
             from ai.llm.llm_manager import LLMAdapterFactory, LLMManager
 
             adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
+            label_usage(adapter, "story")
             self._manager = LLMManager(
                 adapter=adapter,
                 user_template="",

@@ -47,6 +47,11 @@ class TtsProviderSpec:
     server_copy_prefix: str = ""
     path_disabled_reason_key: str = ""
     bundle_keys: tuple[str, ...] = ()
+    price_table_prefixes: tuple[str, ...] = ()
+    """Key prefixes of this provider's models in the public price table; see
+    ``LlmProviderSpec.price_table_prefixes``."""
+    balance_api: str = ""
+    """Balance lookup usable with the provider's API key (``core/usage/balance.py``)."""
 
     @property
     def is_cloud(self) -> bool:
@@ -85,6 +90,7 @@ class TtsProviderSpec:
 TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     TtsProviderSpec(
         id="siliconflow-tts",
+        balance_api="siliconflow",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.siliconflow-tts",
@@ -99,6 +105,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="openai-tts",
+        price_table_prefixes=("",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.openai-tts",
@@ -125,6 +132,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="qwen-tts",
+        price_table_prefixes=("dashscope",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.qwen-tts",
@@ -138,6 +146,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="minimax-tts",
+        price_table_prefixes=("minimax",),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.minimax-tts",
@@ -151,6 +160,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="fish-audio-cloud",
+        balance_api="fish_audio",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.fish-audio-cloud",
@@ -162,6 +172,8 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="elevenlabs-tts",
+        price_table_prefixes=("elevenlabs",),
+        balance_api="elevenlabs",
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.elevenlabs-tts",
@@ -173,6 +185,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="cosyvoice",
+        price_table_prefixes=("dashscope",),
         transport_kind="legacy_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.cosyvoice",

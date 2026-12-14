@@ -173,7 +173,13 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 40,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <TokenUsageLayer hidden={hidden} text={viewModel.tokenUsageText} />,
+      render: ({ hidden }) => (
+        <TokenUsageLayer
+          hidden={hidden}
+          onClose={() => modals.setTokenUsageOpen(false)}
+          text={viewModel.tokenUsageText}
+        />
+      ),
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => stage.tokenUsageVisible && !miniAvatarActive,
@@ -256,7 +262,7 @@ export function buildBuiltinSceneLayers(
           standaloneDesktopWindow={desktop.standaloneDesktopWindow}
           status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
           themePickerOpen={modals.themePickerOpen}
-          tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
+          tokenUsageAvailable
           tokenUsageOpen={modals.tokenUsageOpen}
           transportMode={viewModel.transportMode}
           transportState={viewModel.transportState}

@@ -7,6 +7,7 @@ import { createChatPreviewPlatform } from "../slices/chatPreviewPlatform";
 import { createNovelPreviewPlatform } from "../slices/novelPreviewPlatform";
 import { createKnowledgePreviewPlatform } from "../slices/knowledgePreviewPlatform";
 import { createPerceptionPreviewPlatform } from "../slices/perceptionPreviewPlatform";
+import { createUsagePreviewPlatform } from "../slices/usagePreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
@@ -1448,6 +1449,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       () => {},
     ),
     tasks: createTasksPreviewPlatform(),
+    usage: createUsagePreviewPlatform(),
     tools: createToolsPreviewPlatform(),
     remote: createRemotePreviewPlatform(),
     files: {
