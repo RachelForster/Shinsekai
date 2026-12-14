@@ -29,7 +29,7 @@ class HeadlessUIUpdateManager:
         if text:
             print(text)
 
-    def post_busy_bar(self, text: str, timeout: float = 0.0) -> None:
+    def post_busy_bar(self, text: str, timeout: float = 0.0, *, kind: str = "reply") -> None:
         if text:
             print(text)
 

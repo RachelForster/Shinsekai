@@ -33,6 +33,11 @@
     transform 160ms ease;
 }
 
+/* Scale follows the window instantly so the input never lags behind the dialog during a resize. */
+.chat-stage[data-stage-resizing="true"] :is(.input-layer, .top-stage-tools, .dialog-stack, .dialog-toolbar-layer) {
+  transition: none;
+}
+
 .input-layer:focus-within {
   border-color: color-mix(in oklch, var(--stage-accent) 68%, rgba(255, 255, 255, 0.32));
   box-shadow:
@@ -44,7 +49,7 @@
 .input-layer[data-auto-hide="true"][data-visible="false"] {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%) translateY(10px) scale(var(--chat-ui-window-scale));
+  transform: translateX(-50%) scale(var(--chat-ui-window-scale));
 }
 
 .input-layer[data-auto-hide="true"][data-visible="false"]::before {

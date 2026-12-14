@@ -132,7 +132,7 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 10,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <BusyLayer hidden={hidden} text={viewModel.busyText} />,
+      render: ({ hidden }) => <BusyLayer hidden={hidden} kind={viewModel.busyKind} text={viewModel.busyText} />,
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => viewModel.layers.busy && !miniAvatarActive && Boolean(viewModel.busyText),
@@ -146,6 +146,7 @@ export function buildBuiltinSceneLayers(
       render: ({ hidden }) => (
         <NotificationLayer
           hidden={hidden}
+          kind={viewModel.notificationKind}
           spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
           text={viewModel.notificationText}
         />
@@ -232,7 +233,9 @@ export function buildBuiltinSceneLayers(
               : undefined
           }
           onCloseDesktopWindow={desktop.closeSurface}
-          onEnterMiniAvatar={stage.remoteMobileAccess ? undefined : desktop.enterMiniAvatarMode}
+          onEnterMiniAvatar={
+            stage.remoteMobileAccess && !desktop.androidFloatingAvailable ? undefined : desktop.enterMiniAvatarMode
+          }
           onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
           onOpenPluginPage={pluginOverlay.openPluginPage}
           onOpenRuntimeMode={
@@ -241,6 +244,7 @@ export function buildBuiltinSceneLayers(
           onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
           onThemePickerOpenChange={modals.setThemePickerOpen}
           onTokenUsageOpenChange={modals.setTokenUsageOpen}
+          phoneLayout={stage.phoneLayoutActive}
           pluginContext={{
             entityId: state.sessionId || undefined,
             entityType: "chat-session",

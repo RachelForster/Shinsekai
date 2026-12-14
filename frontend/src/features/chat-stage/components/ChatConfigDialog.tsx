@@ -16,6 +16,7 @@ import type {
 } from "../runtimeConfig";
 import { ChatStageModal } from "./ChatStageModal";
 import { ChatConfigAppearanceSections } from "./chat-config/ChatConfigAppearanceSections";
+import { ChatConfigFloatingSection } from "./chat-config/ChatConfigFloatingSection";
 import { ChatConfigLayoutSpriteSections } from "./chat-config/ChatConfigLayoutSpriteSections";
 import { ChatConfigTypographySection } from "./chat-config/ChatConfigTypographySection";
 
@@ -159,6 +160,7 @@ export function ChatConfigDialog({
       backdropClassName="chat-config-backdrop"
       closeLabel={t("common.close")}
       dialogClassName="chat-config-dialog"
+      floating
       dialogId="chat-stage-dialog-config"
       labelledBy={titleId}
       onClose={onClose}
@@ -193,6 +195,7 @@ export function ChatConfigDialog({
           voiceLanguage={voiceLanguage}
           windowControlsAvailable={windowControlsAvailable}
         />
+        <ChatConfigFloatingSection />
         <ChatConfigTypographySection
           dialogText={dialogText}
           effectiveDialogText={effectiveDialogText}

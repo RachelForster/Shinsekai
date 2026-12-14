@@ -95,3 +95,61 @@
 .vn-export-dialog__download {
   text-decoration: none;
 }
+
+/*
+ * Opened from the chat stage (history panel): the same dark glass as the stage's own panels
+ * (modal-shell.css) instead of the settings pages' light sheet. The app's colour tokens are
+ * light-dark(), so a dark colour-scheme turns every control inside dark as well.
+ */
+.dialog-backdrop:has(> .vn-export-dialog--stage) {
+  z-index: 1200;
+  /* Like the stage's own panels, nothing is dimmed behind it. */
+  background: none;
+}
+
+.dialog.vn-export-dialog--stage {
+  --vn-export-accent: var(--color-accent-primary);
+  --color-accent-primary: var(--vn-export-accent);
+  --theme-accent: var(--vn-export-accent);
+  --m3-switch-checked-bg: color-mix(in oklch, var(--vn-export-accent) 48%, rgba(20, 17, 14, 0.72));
+  --m3-switch-checked-border: color-mix(in oklch, var(--vn-export-accent) 62%, rgba(255, 255, 255, 0.24));
+  --m3-switch-checked-thumb: #fff;
+  --color-accent-bg: color-mix(in oklch, var(--vn-export-accent) 16%, transparent);
+  --color-accent-bg-hover: color-mix(in oklch, var(--vn-export-accent) 24%, transparent);
+  --color-accent-bg-intense: color-mix(in oklch, var(--vn-export-accent) 38%, transparent);
+  --color-accent-border: color-mix(in oklch, var(--vn-export-accent) 38%, transparent);
+  --color-accent-border-strong: color-mix(in oklch, var(--vn-export-accent) 64%, transparent);
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-hover: rgba(255, 255, 255, 0.22);
+  --color-bg-input: rgba(255, 255, 255, 0.08);
+  --color-text-primary: var(--vn-export-color, #fffaf0);
+  --color-text-secondary: color-mix(in oklch, var(--vn-export-color, #fffaf0) 74%, transparent);
+  --color-text-muted: color-mix(in oklch, var(--vn-export-color, #fffaf0) 52%, transparent);
+  max-height: min(720px, calc(100vh - 32px));
+  border: 1px solid var(--vn-export-border, rgba(255, 255, 255, 0.14));
+  border-radius: 24px;
+  color: var(--vn-export-color, #fffaf0);
+  color-scheme: dark;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 38%),
+    var(--vn-export-surface, linear-gradient(transparent, transparent)), rgba(13, 18, 25, 0.92);
+  box-shadow:
+    0 34px 96px rgba(0, 0, 0, 0.48),
+    0 8px 26px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(28px) saturate(1.2);
+  scrollbar-color: color-mix(in oklch, var(--vn-export-accent) 42%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.vn-export-dialog--stage :is(.dialog__header, .dialog__footer) {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.vn-export-dialog--stage .dialog__title {
+  color: var(--vn-export-color, #fffaf0);
+}
+
+.vn-export-dialog--stage .vn-export-dialog__radio input {
+  accent-color: var(--vn-export-accent);
+}

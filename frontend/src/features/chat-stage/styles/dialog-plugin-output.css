@@ -1,0 +1,54 @@
+/*
+ * Plugin "chat-output" cards sit on the dialog's top edge at the right, level with the name tag, as
+ * one compact pill each, so they never cover or push out the dialog text. The description stays
+ * available as a tooltip.
+ */
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] {
+  position: absolute;
+  right: 14px;
+  bottom: calc(100% - 2px);
+  z-index: 4;
+  display: flex;
+  max-width: min(60%, 360px);
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] > [data-plugin-contribution] {
+  display: block;
+  min-width: 0;
+}
+
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
+  grid-template-columns: 20px minmax(0, auto) auto;
+  gap: 6px;
+  margin-top: 0;
+  padding: 2px 3px 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--stage-accent) 12%, rgba(0, 0, 0, 0.32));
+  backdrop-filter: blur(6px);
+}
+
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output-copy small {
+  display: none;
+}
+
+.dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output .button {
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+}

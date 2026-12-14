@@ -6,6 +6,7 @@ import { claudeLlmAdapter } from "./llm/claudeAdapter";
 import { openaiCompatibleLlmAdapter } from "./llm/openaiCompatibleAdapter";
 import { LLM_PROVIDER_PRESETS } from "./llm/presets";
 import { browserSpeechTtsAdapter } from "./tts/browserSpeechAdapter";
+import { doubaoTtsAdapter } from "./tts/doubaoTtsAdapter";
 import { elevenlabsTtsAdapter } from "./tts/elevenlabsTtsAdapter";
 import { fishAudioCloudAdapter } from "./tts/fishAudioCloudAdapter";
 import { gptSovitsCloudAdapter } from "./tts/gptSovitsCloudAdapter";
@@ -21,6 +22,7 @@ export const STANDALONE_LLM_ADAPTERS: StandaloneLlmAdapter[] = [claudeLlmAdapter
 export const STANDALONE_TTS_ADAPTERS: StandaloneTtsAdapter[] = [
   siliconflowTtsAdapter,
   openaiSpeechTtsAdapter,
+  doubaoTtsAdapter,
   qwenTtsAdapter,
   minimaxTtsAdapter,
   fishAudioCloudAdapter,

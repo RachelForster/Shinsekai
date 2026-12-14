@@ -1,5 +1,5 @@
 import { useI18n } from "../../../../shared/i18n";
-import { NineSliceAssetFields } from "./AssetFields";
+import { AssetSlotField, NineSliceAssetFields } from "./AssetFields";
 import type { EditorSectionContextProps } from "./EditorSectionsGeneral";
 import {
   ColorAlphaField,
@@ -21,6 +21,26 @@ export function DialogSection({
 }: EditorSectionContextProps) {
   const { t } = useI18n();
   const dialog = draft.tokens.dialog ?? {};
+  const decorSlot = (field: "overlayImage" | "overlayImage2" | "ctcImage", label: string) => (
+    <AssetSlotField
+      assets={assets}
+      kind="image"
+      label={label}
+      onClear={() => onClearBlockFields("dialog", [field])}
+      onSelectPath={(relPath) => onPatchBlock("dialog", { [field]: relPath })}
+      onUploadFile={(file) => {
+        const ext = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")) : ".png";
+        void Promise.resolve(onStageUploadAsset(file, `assets/dialog-${field}${ext.toLowerCase()}`)).then((relPath) => {
+          if (relPath) {
+            onPatchBlock("dialog", { [field]: relPath });
+          }
+        });
+      }}
+      pendingAssets={pendingAssets}
+      resolveAssetUrl={resolveAssetUrl}
+      value={dialog[field] ?? ""}
+    />
+  );
 
   return (
     <div className="chat-theme-customizer__section-stack">
@@ -218,6 +238,25 @@ export function DialogSection({
           value={dialog.boxShadow ?? ""}
         />
       </div>
+
+      <details className="chat-theme-customizer__subdetails">
+        <summary>{t("chat.theme.customizer.decorGroup")}</summary>
+        <div className="chat-theme-customizer__field-grid">
+          {decorSlot("overlayImage", t("chat.theme.customizer.overlayImage"))}
+          {decorSlot("overlayImage2", t("chat.theme.customizer.overlayImage2"))}
+          <RangeField
+            isOverridden={typeof dialog.overlayOpacity === "number"}
+            label={t("chat.theme.customizer.overlayOpacity")}
+            max={1}
+            min={0}
+            onChange={(overlayOpacity) => onPatchBlock("dialog", { overlayOpacity })}
+            onClear={() => onClearBlockFields("dialog", ["overlayOpacity"])}
+            step={0.05}
+            value={dialog.overlayOpacity ?? 1}
+          />
+          {decorSlot("ctcImage", t("chat.theme.customizer.ctcImage"))}
+        </div>
+      </details>
 
       <details className="chat-theme-customizer__subdetails">
         <summary>{t("chat.theme.customizer.advancedAssetsGroup")}</summary>

@@ -194,7 +194,7 @@ frontend_bridge_core
 ### 7.2 必过验证命令
 
 - **Python（仓库根目录执行）**：
-  - 全量测试（与 `.husky/pre-push` 一致）：`python -m pytest -v --tb=short --strict-markers -p no:warnings`
+  - 全量测试：`python -m pytest -v --tb=short --strict-markers -p no:warnings`（`.husky/pre-push` 默认按本次提交修改的模块运行对应测试与前端检查；设置 `SHINSEKAI_PRESUBMIT_FULL=1` 可强制跑全量）
   - 快速架构与 Prompt 守卫：`python -m pytest test/unit/architecture/ test/unit/ai/llm/template/`
   - Standalone Prompt 同步校验：`python -m ai.llm.template.sync_standalone --check`
   - Provider 规格同步校验：`python -m config.specs.sync --check`

@@ -1,5 +1,6 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerJaMessages } from "./chatThemeCustomizer";
+import { chatThemeGuideJaMessages } from "./chatThemeGuide";
 import { chatVnExportJaMessages } from "./chatVnExport";
 
 export const chatJaMessages: Record<ChatMessageKey, string> = {
@@ -201,6 +202,10 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionImmersive": "没入モード",
   "chat.config.sectionWindow": "ウィンドウ",
   "chat.config.alwaysOnTop": "常に最前面",
+  "chat.config.sectionFloating": "フローティング表示",
+  "chat.config.floatingAutoOnLeave": "アプリを離れたらフローティング表示",
+  "chat.config.floatingAutoOnLeaveHelp":
+    "通話のバブルのように、チャットを離れるとキャラクターのアイコンと最新の返信が他のアプリの上に浮かびます。アイコンをタップすると戻ります。「他のアプリの上に重ねて表示」の許可が必要です。",
   "chat.config.sectionLayout": "レイアウト",
   "chat.config.sectionMenuAppearance": "設定パネルの外観",
   "chat.config.sectionSending": "送信動作",
@@ -296,6 +301,24 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.toast.historyCleared": "履歴を消去しました",
   "chat.toast.historyCopied": "履歴をコピーしました",
   "chat.toast.historyOpened": "履歴を開きました",
+  "chat.runtimeStatus.character.error": "ぼんやりしちゃった",
+  "chat.runtimeStatus.character.generating": "ちょっと考えるね…",
+  "chat.runtimeStatus.character.idle": "いつでもどうぞ",
+  "chat.runtimeStatus.character.initializing": "もうすぐだよ…",
+  "chat.runtimeStatus.character.listening": "聞いてるよ",
+  "chat.runtimeStatus.character.paused": "ちょっと待ってね",
+  "chat.runtimeStatus.character.replaying": "思い出をめくってる",
+  "chat.runtimeStatus.character.speaking": "お話し中",
+  "chat.runtimeStatus.character.streaming": "聞いててね…",
+  "chat.runtimeStatus.plain.error": "エラー",
+  "chat.runtimeStatus.plain.generating": "生成中",
+  "chat.runtimeStatus.plain.idle": "待機中",
+  "chat.runtimeStatus.plain.initializing": "準備中",
+  "chat.runtimeStatus.plain.listening": "聞き取り中",
+  "chat.runtimeStatus.plain.paused": "一時停止",
+  "chat.runtimeStatus.plain.replaying": "再生中",
+  "chat.runtimeStatus.plain.speaking": "読み上げ中",
+  "chat.runtimeStatus.plain.streaming": "出力中",
   "chat.transport.connected": "リアルタイム接続",
   "chat.transport.connecting": "接続中",
   "chat.transport.polling": "ポーリング",
@@ -360,6 +383,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.actionBar.shareScreen": "画面共有",
   "chat.actionBar.stopShareScreen": "共有停止",
   "chat.mini.enter": "ミニアイコンモード",
+  "chat.resizeGrip.title": "ドラッグしてチャットウィンドウのサイズを変更",
   "chat.mini.exit": "ミニアイコンモードを終了",
   "chat.mini.avatarHint": "ドラッグで移動 · クリックで次へ · ダブルクリックで戻る",
   "chat.mini.toggleInput": "入力欄を開く",
@@ -458,5 +482,6 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.command.speechSkipped": "現在の音声をスキップしました。",
   "chat.command.rerollRequested": "再生成をリクエスト中…",
   ...chatThemeCustomizerJaMessages,
+  ...chatThemeGuideJaMessages,
   ...chatVnExportJaMessages,
 };

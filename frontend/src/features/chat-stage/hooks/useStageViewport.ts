@@ -30,6 +30,9 @@ function readViewportSize(observedSize: { width: number; height: number } | null
   };
 }
 
+/** While the stage is being resized, size-driven transforms snap instead of animating. */
+const STAGE_RESIZE_SETTLE_MS = 180;
+
 export function useStageViewport(stageRef: RefObject<HTMLElement | null>): StageViewportState {
   const desktopExpandedRef = useRef(false);
   const observedSizeRef = useRef<{ width: number; height: number } | null>(null);
@@ -45,6 +48,20 @@ export function useStageViewport(stageRef: RefObject<HTMLElement | null>): Stage
   useEffect(() => {
     let disposed = false;
     let desktopExpandedRequestId = 0;
+    let resizeSettleTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastSize = readViewportSize(null);
+
+    const markResizing = () => {
+      const stage = stageRef.current;
+      if (!stage) {
+        return;
+      }
+      stage.dataset.stageResizing = "true";
+      clearTimeout(resizeSettleTimer);
+      resizeSettleTimer = setTimeout(() => {
+        delete stage.dataset.stageResizing;
+      }, STAGE_RESIZE_SETTLE_MS);
+    };
 
     const commit = () => {
       if (disposed) {
@@ -52,6 +69,10 @@ export function useStageViewport(stageRef: RefObject<HTMLElement | null>): Stage
       }
       const size = readViewportSize(observedSizeRef.current);
       const expanded = isBrowserFullscreen() || desktopExpandedRef.current;
+      if (size.width !== lastSize.width || size.height !== lastSize.height) {
+        lastSize = size;
+        markResizing();
+      }
       setViewport((current) =>
         current.width === size.width && current.height === size.height && current.expanded === expanded
           ? current
@@ -124,6 +145,10 @@ export function useStageViewport(stageRef: RefObject<HTMLElement | null>): Stage
 
     return () => {
       disposed = true;
+      clearTimeout(resizeSettleTimer);
+      if (stageElement) {
+        delete stageElement.dataset.stageResizing;
+      }
       window.removeEventListener("resize", handleWindowResize);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       mediaQuery?.removeEventListener?.("change", handleFullscreenChange);

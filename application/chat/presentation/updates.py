@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from application.runtime.event_sink import ChatEventSink
 
 from application.media.resource_urls import ResourceUrls
+from core.messaging.busy_kind import normalize_busy_kind
 from core.messaging.stage_effects import normalize_scene_transition, scene_transition_duration_ms
 from core.messaging.stat_payload import parse_stat_payload
 
@@ -128,9 +129,16 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
             timer.daemon = True
             timer.start()
 
-    def post_busy_bar(self, text: str, timeout: float = 0.0) -> None:
+    def post_busy_bar(self, text: str, timeout: float = 0.0, *, kind: str = "reply") -> None:
         if text:
-            self._emit({"type": "busy.show", "text": text, "durationSeconds": float(timeout)})
+            self._emit(
+                {
+                    "type": "busy.show",
+                    "text": text,
+                    "durationSeconds": float(timeout),
+                    "kind": normalize_busy_kind(kind),
+                }
+            )
         else:
             self._emit({"type": "busy.hide"})
 

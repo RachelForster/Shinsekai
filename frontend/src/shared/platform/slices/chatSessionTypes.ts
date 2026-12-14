@@ -94,6 +94,12 @@ export interface ChatLaunchPayload extends PlayerCharacterOptions {
 /** Explicit device preferences override persisted values when restoring a chat. */
 export type ChatResumeOverrides = Pick<ChatLaunchPayload, "enableMobileAccess">;
 
+/** What a stage busy message is about; drives its accent and icon, never its text. */
+export type ChatBusyKind = "reply" | "voice" | "media" | "tool" | "system" | "error";
+
+/** Stage notifications are either neutral system notices or error notices. */
+export type ChatNotificationKind = "system" | "error";
+
 export type ChatRuntimeStatus =
   | "idle"
   | "listening"
@@ -239,6 +245,7 @@ export interface ChatSnapshot {
   backgroundTransition?: ChatBackgroundTransitionSnapshot | null;
   bgmPath?: string;
   busyDurationSeconds?: number;
+  busyKind?: ChatBusyKind | "";
   busyText?: string;
   characterName?: string;
   cgPath?: string;
@@ -282,6 +289,7 @@ export interface ChatSnapshot {
   numericInfo?: string;
   notificationText?: string;
   options: ChatOption[];
+  perceptionCaptureRequestSeq?: number | null;
   pluginBehaviorEvents?: PluginBehaviorEvent[];
   pluginPagePresentations?: PluginPagePresentation[];
   runtimeDependencyError?: RuntimeDependencyError;

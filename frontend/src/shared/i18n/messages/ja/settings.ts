@@ -297,6 +297,7 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.local.kaggleHint": "Kaggle モードはリモート Notebook URL を使用するため、ローカルディレクトリは不要です。",
   "api.tts.cloud.extra.reuseLlmKey": "対応する LLM の API キーを再利用",
   "api.tts.cloud.extra.apiKey": "TTS API キー",
+  "api.tts.cloud.extra.sampleRate": "サンプリングレート",
   "api.tts.cloud.extra.baseUrl": "API Base URL",
   "api.tts.cloud.extra.model": "音声モデル",
   "api.tts.cloud.extra.voice": "デフォルト音色",

@@ -32,6 +32,8 @@
     "test:coverage": "vitest run --coverage",
     "test:cuj": "playwright test --config playwright.cuj.config.ts",
     "test:functional": "playwright test e2e/functionality.spec.ts",
+    "test:stage-ui": "playwright test --config=playwright.stage-ui.config.ts",
+    "demo:stage-ui": "node scripts/stage-ui-demo.mjs",
     "test:visual": "playwright test --config=playwright.visual.config.ts e2e/visual.spec.ts",
     "test:visual:update": "playwright test --config=playwright.visual.config.ts e2e/visual.spec.ts --update-snapshots",
     "test:watch": "vitest",

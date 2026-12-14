@@ -7,12 +7,14 @@ from config.models import is_self_persona
 from config.sprites.groups import (
     filter_sprite_indices_for_group,
     has_multiple_sprite_groups,
+    list_character_sprite_groups,
     resolve_default_sprite_group,
 )
 from core.media.asset_tags import tag_contents
 
 from ...core import Section, TextSection
 from ..context import DialogTemplateContext
+from ..wardrobe_notes import extract_wardrobe_notes
 
 
 def _character_sprite_catalog_text(
@@ -77,18 +79,36 @@ def _profile_node(
     )
 
 
+def _wardrobe_note_lines(character: Any, setting: str, brief: str) -> str:
+    """Return the wardrobe notes of a multi-outfit character's setting.
+
+    Compact mode shows only the brief for supporting characters, but the outfit
+    switching rule relies on wardrobe notes kept in the full setting.
+    """
+    groups = list_character_sprite_groups(character)
+    if len(groups) < 2:
+        return ""
+    return extract_wardrobe_notes(setting, groups, brief)
+
+
 def _brief_node(
     index: int, name: str, character: Any
 ) -> TextSection[DialogTemplateContext]:
     brief = str(getattr(character, "character_brief", "") or "").strip()
     setting = str(getattr(character, "character_setting", "") or "")
     content = brief or setting
+    wardrobe = _wardrobe_note_lines(character, setting, brief) if brief else ""
     self_flagged = is_self_persona(character)
     return TextSection(
         f"brief.{index}",
         enabled=bool(content) or self_flagged,
         text=lambda context: context.translate("brief_for", name=name)
         + _with_self_persona_note(context, content, character)
+        + (
+            "\n" + context.translate("brief_wardrobe_notes") + wardrobe
+            if wardrobe
+            else ""
+        )
         + "\n\n",
     )
 

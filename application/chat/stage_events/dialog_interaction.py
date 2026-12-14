@@ -6,6 +6,8 @@ from collections.abc import Mapping
 import math
 from typing import Any
 
+from core.messaging.busy_kind import normalize_busy_kind
+
 from .snapshot import EventDict, EventFoldSpec, SnapshotDict, plain_text
 
 
@@ -209,11 +211,13 @@ def _fold_busy_show(next_snapshot: SnapshotDict, event: EventDict) -> None:
     next_snapshot["busyDurationSeconds"] = float(
         event.get("durationSeconds") or 0.0
     )
+    next_snapshot["busyKind"] = normalize_busy_kind(event.get("kind"))
 
 
 def _fold_busy_hide(next_snapshot: SnapshotDict, _event: EventDict) -> None:
     next_snapshot["busyText"] = ""
     next_snapshot["busyDurationSeconds"] = 0.0
+    next_snapshot["busyKind"] = ""
 
 
 HANDLERS: dict[str, EventFoldSpec] = {

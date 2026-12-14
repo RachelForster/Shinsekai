@@ -1,0 +1,49 @@
+.dialog.theme-guide-dialog {
+  width: min(760px, 100%);
+  max-height: min(820px, calc(100vh - 32px));
+}
+
+.theme-guide-dialog__body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.theme-guide-dialog__section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.theme-guide-dialog__section h3 > span {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--color-accent-primary);
+  background: var(--color-accent-bg);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-guide-dialog__section :is(p, li) {
+  color: var(--color-text-secondary, var(--color-text-primary));
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.theme-guide-dialog__section p {
+  margin: 0 0 4px;
+}
+
+.theme-guide-dialog__section ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.3em;
+}

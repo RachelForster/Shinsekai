@@ -1,4 +1,5 @@
 import { chatThemeCustomizerZhCNMessages } from "./chatThemeCustomizer";
+import { chatThemeGuideZhCNMessages } from "./chatThemeGuide";
 import { chatVnExportZhCNMessages } from "./chatVnExport";
 
 export const chatZhCNMessages = {
@@ -196,6 +197,10 @@ export const chatZhCNMessages = {
   "chat.config.sectionImmersive": "沉浸模式",
   "chat.config.sectionWindow": "窗口置顶",
   "chat.config.alwaysOnTop": "窗口置顶",
+  "chat.config.sectionFloating": "悬浮窗",
+  "chat.config.floatingAutoOnLeave": "切出应用时自动显示悬浮窗",
+  "chat.config.floatingAutoOnLeaveHelp":
+    "像通话悬浮窗一样：离开聊天后，角色头像和最新回复会浮在其他应用上，点头像回到聊天。需要允许“显示在其他应用上层”。",
   "chat.config.sectionLayout": "布局",
   "chat.config.sectionMenuAppearance": "设置面板外观",
   "chat.config.sectionSending": "发送行为",
@@ -289,6 +294,24 @@ export const chatZhCNMessages = {
   "chat.toast.historyCleared": "历史已清空",
   "chat.toast.historyCopied": "历史已复制",
   "chat.toast.historyOpened": "历史已打开",
+  "chat.runtimeStatus.character.error": "走神啦",
+  "chat.runtimeStatus.character.generating": "让我想想…",
+  "chat.runtimeStatus.character.idle": "随时都在哦",
+  "chat.runtimeStatus.character.initializing": "马上就来…",
+  "chat.runtimeStatus.character.listening": "我在听呢",
+  "chat.runtimeStatus.character.paused": "等我一下下",
+  "chat.runtimeStatus.character.replaying": "翻翻我们的聊天",
+  "chat.runtimeStatus.character.speaking": "正在说话",
+  "chat.runtimeStatus.character.streaming": "听我说呀…",
+  "chat.runtimeStatus.plain.error": "出错",
+  "chat.runtimeStatus.plain.generating": "生成中",
+  "chat.runtimeStatus.plain.idle": "空闲",
+  "chat.runtimeStatus.plain.initializing": "准备中",
+  "chat.runtimeStatus.plain.listening": "聆听中",
+  "chat.runtimeStatus.plain.paused": "已暂停",
+  "chat.runtimeStatus.plain.replaying": "回放中",
+  "chat.runtimeStatus.plain.speaking": "朗读中",
+  "chat.runtimeStatus.plain.streaming": "输出中",
   "chat.transport.connected": "实时连接",
   "chat.transport.connecting": "正在连接",
   "chat.transport.polling": "轮询回退",
@@ -353,6 +376,7 @@ export const chatZhCNMessages = {
   "chat.actionBar.shareScreen": "共享屏幕",
   "chat.actionBar.stopShareScreen": "停止共享",
   "chat.mini.enter": "小图标模式",
+  "chat.resizeGrip.title": "拖动调整聊天窗口大小",
   "chat.mini.exit": "退出小图标模式",
   "chat.mini.avatarHint": "拖动移动位置 · 单击推进对白 · 双击返回主窗",
   "chat.mini.toggleInput": "展开输入框",
@@ -450,6 +474,7 @@ export const chatZhCNMessages = {
   "chat.command.speechSkipped": "已跳过当前语音。",
   "chat.command.rerollRequested": "正在请求重新生成。",
   ...chatThemeCustomizerZhCNMessages,
+  ...chatThemeGuideZhCNMessages,
   ...chatVnExportZhCNMessages,
 } satisfies Record<string, string>;
 

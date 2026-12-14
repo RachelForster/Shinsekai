@@ -199,6 +199,7 @@ class _StreamingSessionWiring:
             self.ui_updates.post_busy_bar(
                 self.translate("desktop.mic_loading_model"),
                 0.0,
+                kind="system",
             )
         else:
             self.ui_updates.hide_busy_bar()

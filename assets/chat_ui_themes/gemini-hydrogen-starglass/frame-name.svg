@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="38" viewBox="0 0 120 38" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="nm-stroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.48"/>
+      <stop offset="0.55" stop-color="#e8c97a" stop-opacity="0.44"/>
+      <stop offset="1" stop-color="#f48fb1" stop-opacity="0.48"/>
+    </linearGradient>
+    <linearGradient id="nm-star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#93c5fd"/>
+      <stop offset="0.48" stop-color="#ffffff"/>
+      <stop offset="0.80" stop-color="#f48fb1"/>
+      <stop offset="1" stop-color="#f5c26b"/>
+    </linearGradient>
+    <linearGradient id="nm-petal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="0.58" stop-color="#fbcfe8" stop-opacity="0.88"/>
+      <stop offset="1" stop-color="#c4b5fd" stop-opacity="0.68"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp luminous nameplate outline -->
+  <rect x="2.2" y="2.2" width="115.6" height="33.6" rx="9" fill="none" stroke="url(#nm-stroke)" stroke-width="1.05"/>
+
+  <!-- Continuous fine gold bottom underline & soft top highlight -->
+  <path d="M12 35.0H108" fill="none" stroke="#e8c97a" stroke-opacity="0.88" stroke-width="1.1"/>
+  <path d="M14 3.3H106" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="0.7"/>
+
+  <!-- Right 16x16 top corner: miniature 5-petal star-blossom -->
+  <g transform="translate(110.2 9.4)">
+    <path d="M0 0C-1.2 -1.8 -1.1 -4.1 0 -5.2C1.1 -4.1 1.2 -1.8 0 0Z" fill="url(#nm-petal)"/>
+    <path d="M0 0C-1.2 -1.8 -1.1 -4.1 0 -5.2C1.1 -4.1 1.2 -1.8 0 0Z" transform="rotate(72)" fill="url(#nm-petal)"/>
+    <path d="M0 0C-1.2 -1.8 -1.1 -4.1 0 -5.2C1.1 -4.1 1.2 -1.8 0 0Z" transform="rotate(144)" fill="url(#nm-petal)"/>
+    <path d="M0 0C-1.2 -1.8 -1.1 -4.1 0 -5.2C1.1 -4.1 1.2 -1.8 0 0Z" transform="rotate(216)" fill="url(#nm-petal)"/>
+    <path d="M0 0C-1.2 -1.8 -1.1 -4.1 0 -5.2C1.1 -4.1 1.2 -1.8 0 0Z" transform="rotate(288)" fill="url(#nm-petal)"/>
+    <circle cx="0" cy="0" r="1.45" fill="#f5c26b"/>
+    <circle cx="0" cy="0" r="0.6" fill="#ffffff"/>
+  </g>
+  <!-- Right 16x16 bottom corner: miniature Gemini 4-pointed sparkle -->
+  <path d="M111.4 25.0Q111.4 28.2 114.6 28.2Q111.4 28.2 111.4 31.4Q111.4 28.2 108.2 28.2Q111.4 28.2 111.4 25.0Z"
+        fill="url(#nm-star)" opacity="0.94"/>
+</svg>

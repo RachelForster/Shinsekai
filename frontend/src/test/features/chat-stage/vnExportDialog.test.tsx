@@ -307,4 +307,45 @@ describe("VnExportDialog", () => {
       window.localStorage.removeItem("shinsekai-chat-stage-runtime-config");
     }
   });
+
+  it("reports the VN export as a blocking modal while it is open over the floating history panel", async () => {
+    const onVnExportOpenChange = vi.fn();
+    const props = {
+      entries: [
+        { id: "h-0", role: "assistant" as const, dialogId: "d0", text: "Mio: Hello" },
+        { id: "h-1", role: "user" as const, text: "You: Reply", revertUserIndex: 0 },
+      ],
+      loading: false,
+      onClear: vi.fn(),
+      onClose: vi.fn(),
+      onExportImage: vi.fn(),
+      onRefresh: vi.fn(),
+      onReplayVoice: vi.fn(),
+      onRevert: vi.fn(),
+      onSaveVoice: vi.fn(),
+      onToggleVoiceArchive: vi.fn(),
+      onVnExportOpenChange,
+      recordAudio: () => ({ start: vi.fn(), stop: vi.fn() }) as never,
+      userDisplayName: "Hero",
+      voiceArchiveEnabled: false,
+    };
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <HistoryDialog {...props} open />
+      </I18nProvider>,
+    );
+    expect(onVnExportOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Replay/Share" }));
+    for (const checkbox of screen.getAllByRole("checkbox")) fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: "Export playable VN" }));
+    await waitFor(() => expect(onVnExportOpenChange).toHaveBeenLastCalledWith(true));
+
+    rerender(
+      <I18nProvider language="en">
+        <HistoryDialog {...props} open={false} />
+      </I18nProvider>,
+    );
+    expect(onVnExportOpenChange).toHaveBeenLastCalledWith(false);
+  });
 });

@@ -1,5 +1,10 @@
+/*
+ * Narrow layout for the embedded stage and the browser. The standalone desktop window is left out:
+ * it keeps the desktop dock at any size and shrinks through the UI scale instead (stage-scale.css).
+ * The status rail and the token panel are placed by useStageRailMetrics, not by fixed offsets.
+ */
 @media (max-width: 860px) {
-  .chat-stage {
+  .chat-stage:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     min-height: 560px;
     --stage-input-height: 112px;
     --stage-safe-x: 12px;
@@ -12,7 +17,7 @@
     --chat-send-padding: 0;
   }
 
-  .dialog-stack {
+  .dialog-stack:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     bottom: max(
       12px,
       var(--chat-dialog-stack-bottom),
@@ -23,98 +28,95 @@
     max-width: var(--chat-dialog-responsive-width, calc(100vw - 24px));
   }
 
-  .dialog-layer {
+  .dialog-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     min-height: 104px;
     padding: 15px 16px;
   }
 
-  .dialog-layer__text {
+  .dialog-layer__text:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     max-height: 24vh;
     font-size: 15px;
     line-height: 1.68;
   }
 
-  .dialog-stage-controls {
+  .dialog-stage-controls:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     max-width: 100%;
   }
 
-  .dialog-stage-controls__surface {
+  .dialog-stage-controls__surface:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     max-width: 100%;
   }
 
-  .input-layer {
+  .input-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     width: var(--chat-input-resolved-width);
     min-height: var(--stage-input-height);
     grid-template-columns: var(--chat-input-grid-template-columns);
     grid-template-rows: minmax(var(--chat-input-textarea-min-height), 1fr);
   }
 
-  .input-layer[data-has-attachments="true"] {
+  .input-layer[data-has-attachments="true"]:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-template-rows: auto minmax(var(--chat-input-textarea-min-height), 1fr);
   }
 
-  .input-layer__input {
+  .input-layer__input:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-column: 1;
     min-height: var(--chat-input-textarea-min-height);
   }
 
-  .input-layer[data-layout="pill"] .input-layer__input {
+  .input-layer[data-layout="pill"]
+    .input-layer__input:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-column: 2;
   }
 
-  .input-layer__attachment-stack {
+  .input-layer__attachment-stack:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-column: 2;
     min-height: var(--chat-input-textarea-min-height);
   }
 
-  .input-layer__attachment-stack:not([data-action-count="4"]) {
+  .input-layer__attachment-stack:not([data-action-count="4"]):where(
+      :not(.chat-stage-window[data-standalone-desktop="true"] *)
+    ) {
     width: 38px;
     min-width: 38px;
   }
 
-  .input-layer__voice-stack {
+  .input-layer__voice-stack:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-column: 3;
     width: 38px;
     min-width: 38px;
     min-height: var(--chat-input-textarea-min-height);
   }
 
-  .input-layer .input-layer__send.button--primary {
+  .input-layer .input-layer__send.button--primary:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-column: 4;
     min-width: var(--chat-send-min-width);
     padding: var(--chat-send-padding);
   }
 
-  .top-stage-tools {
+  .top-stage-tools:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 12px;
     right: 12px;
     max-width: calc(100vw - 24px);
   }
 
-  .top-stage-tools__status {
+  .top-stage-tools__status:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     max-width: 170px;
   }
 
-  .chat-config-dialog {
+  .chat-config-dialog:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     width: calc(100vw - 24px);
     max-height: min(82vh, 760px);
   }
 
-  .chat-config-dialog__voice-select {
+  .chat-config-dialog__voice-select:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     width: 100%;
   }
 
-  .chat-stage__busy {
-    top: 58px;
+  :is(.chat-stage__busy, .chat-stage__notification):where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
+    max-width: min(280px, calc(100vw - 24px));
   }
 
-  .chat-stage__notification {
-    top: var(--stage-notification-top);
-    bottom: auto;
-    border-radius: 8px;
-  }
-
-  .stat-layer {
+  .stat-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 66px;
     right: 12px;
     left: 12px;
@@ -128,60 +130,40 @@
     overflow-y: hidden;
   }
 
-  .chat-stage[data-stat-visible="true"] .chat-stage__busy,
-  .chat-stage[data-stat-visible="true"] .chat-stage__notification {
-    top: 154px;
-  }
-
-  .chat-stage[data-token-visible="true"] .chat-stage__busy,
-  .chat-stage[data-token-visible="true"] .chat-stage__notification {
-    top: 180px;
-  }
-
-  .chat-stage[data-stat-visible="true"] .token-usage-layer {
-    top: 154px;
-  }
-
-  .chat-stage[data-stat-visible="true"][data-token-visible="true"] .chat-stage__busy,
-  .chat-stage[data-stat-visible="true"][data-token-visible="true"] .chat-stage__notification {
-    top: 282px;
-  }
-
-  .token-usage-layer {
-    top: 66px;
+  .token-usage-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     right: 12px;
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
   }
 
-  .chat-history-dialog {
+  .chat-history-dialog:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     width: calc(100vw - 24px);
   }
 }
 
 @media (max-width: 520px) {
-  .chat-stage {
+  .chat-stage:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     min-height: 560px;
   }
 
-  .top-stage-tools {
+  .top-stage-tools:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     max-width: calc(100vw - 24px);
   }
 
-  .top-stage-tools__status {
+  .top-stage-tools__status:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     min-width: 0;
     max-width: 132px;
   }
 
-  .chat-config-dialog__row {
+  .chat-config-dialog__row:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     grid-template-columns: 1fr;
   }
 
-  .chat-config-dialog__range-value {
+  .chat-config-dialog__range-value:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     text-align: left;
   }
 
-  .token-usage-layer {
+  .token-usage-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     display: grid;
   }
 }
