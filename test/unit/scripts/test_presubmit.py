@@ -49,11 +49,17 @@ def test_changed_files_from_commits_dedupes_and_handles_merge_conflicts(monkeypa
 
     def fake_git(args, capture_output=False):
         calls.append(args)
-        sha = args[-1]
-        if sha == "c1":
-            return subprocess.CompletedProcess(args, 0, stdout="scripts\\presubmit.py\nAGENTS.md\n", stderr="")
-        if sha == "c2":
-            return subprocess.CompletedProcess(args, 0, stdout="scripts/presubmit.py\ntest/unit/scripts/test_presubmit.py\n", stderr="")
+        if args[:4] == ["rev-list", "--parents", "-n", "1"]:
+            sha = args[-1]
+            return subprocess.CompletedProcess(args, 0, stdout=f"{sha} p_{sha}\n", stderr="")
+        if args[:3] == ["-c", "core.quotepath=false", "diff-tree"]:
+            sha = args[-1]
+            if sha == "c1":
+                return subprocess.CompletedProcess(args, 0, stdout="scripts\\presubmit.py\nAGENTS.md\n", stderr="")
+            if sha == "c2":
+                return subprocess.CompletedProcess(
+                    args, 0, stdout="scripts/presubmit.py\ntest/unit/scripts/test_presubmit.py\n", stderr=""
+                )
         raise AssertionError(f"unexpected git call: {args}")
 
     monkeypatch.setattr(presubmit, "git", fake_git)
@@ -61,7 +67,32 @@ def test_changed_files_from_commits_dedupes_and_handles_merge_conflicts(monkeypa
     files = presubmit.changed_files_from_commits(["c1", "c2"])
 
     assert files == ["scripts/presubmit.py", "AGENTS.md", "test/unit/scripts/test_presubmit.py"]
-    assert all(call[:3] == ["-c", "core.quotepath=false", "diff-tree"] and "-c" in call for call in calls)
+    assert any(call[:3] == ["-c", "core.quotepath=false", "diff-tree"] for call in calls)
+
+
+def test_changed_files_from_mixed_push_includes_clean_merge_files(monkeypatch):
+    def fake_git(args, capture_output=False):
+        if args[:4] == ["rev-list", "--parents", "-n", "1"]:
+            sha = args[-1]
+            if sha == "ordinary_sha":
+                return subprocess.CompletedProcess(args, 0, stdout="ordinary_sha base0\n", stderr="")
+            if sha == "merge_sha":
+                return subprocess.CompletedProcess(args, 0, stdout="merge_sha ordinary_sha feat_tip\n", stderr="")
+        if args[:3] == ["-c", "core.quotepath=false", "diff-tree"] and args[-1] == "ordinary_sha":
+            return subprocess.CompletedProcess(args, 0, stdout="docs/README.md\n", stderr="")
+        if args[:3] == ["rev-parse", "--verify", "--quiet"]:
+            return subprocess.CompletedProcess(args, 0, stdout="origin/main\n", stderr="")
+        if args[:2] == ["merge-base", "--is-ancestor"]:
+            return subprocess.CompletedProcess(args, 1, stdout="", stderr="")
+        if args[:3] == ["-c", "core.quotepath=false", "diff"] and args[-1] == "ordinary_sha..merge_sha":
+            return subprocess.CompletedProcess(args, 0, stdout="scripts/presubmit_scope.py\ndocs/README.md\n", stderr="")
+        raise AssertionError(f"unexpected git call: {args}")
+
+    monkeypatch.setattr(presubmit, "git", fake_git)
+
+    files = presubmit.changed_files_from_commits(["ordinary_sha", "merge_sha"], remote_name="origin")
+
+    assert files == ["docs/README.md", "scripts/presubmit_scope.py"]
 
 
 @pytest.mark.parametrize(
@@ -210,16 +241,105 @@ def test_build_presubmit_plan_frontend_tsx_css_entity_and_rust():
 
 
 @pytest.mark.parametrize(
-    ("changed_file", "expected_python_target"),
+    ("changed_file", "expected_python_targets"),
     [
-        ("frontend/src/shared/i18n/messages/en/remote.ts", "test/unit/architecture/test_remote_error_i18n_contract.py"),
-        ("frontend/src/shared/config/generatedProviderSpecs.json", "test/unit/config/test_provider_specs.py"),
-        ("frontend/src-tauri/tauri.conf.json", "test/unit/scripts/test_release_version_contract.py"),
+        (
+            "frontend/src/shared/i18n/messages/en/remote.ts",
+            {"test/unit/architecture/test_remote_error_i18n_contract.py"},
+        ),
+        (
+            "frontend/src/shared/config/generatedProviderSpecs.json",
+            {"test/unit/config/test_provider_specs.py"},
+        ),
+        (
+            "frontend/src-tauri/runtime_manifest.json",
+            {
+                "test/unit/core/runtime_env/test_runtime_manifest_contract.py",
+                "test/unit/frontend_bridge_core/test_frontend_runtime_check.py",
+                "test/unit/scripts/test_release_version_contract.py",
+            },
+        ),
+        (
+            "frontend/src-tauri/src/runtime/manifest.rs",
+            {"test/unit/core/runtime_env/test_runtime_manifest_contract.py"},
+        ),
+        (
+            "frontend/src-tauri/src/runtime/manifest_network.rs",
+            {"test/unit/core/runtime_env/test_runtime_manifest_contract.py"},
+        ),
+        (
+            "frontend/src-tauri/tauri.conf.json",
+            {
+                "test/unit/scripts/test_release_version_contract.py",
+                "test/unit/scripts/test_windows_installer_contract.py",
+            },
+        ),
+        (
+            "frontend/src-tauri/windows/installer.nsi",
+            {"test/unit/scripts/test_windows_installer_contract.py"},
+        ),
+        (
+            "frontend/scripts/test-msi-nsis-migration.ps1",
+            {"test/unit/scripts/test_windows_installer_contract.py"},
+        ),
+        (
+            "frontend/pnpm-lock.yaml",
+            {"test/unit/scripts/test_windows_installer_contract.py"},
+        ),
+        (
+            "frontend/src-tauri/runtime_sources.json",
+            {"test/unit/tools/test_portable_ci_and_upload.py"},
+        ),
+        (
+            "frontend/src-tauri/android/build.gradle.kts",
+            {"test/unit/scripts/test_android_release_workflow.py"},
+        ),
     ],
 )
-def test_build_presubmit_plan_cross_stack_python_contracts(changed_file, expected_python_target):
+def test_build_presubmit_plan_cross_stack_python_contracts(changed_file, expected_python_targets):
     plan = build_presubmit_plan([changed_file], root=presubmit.ROOT)
-    assert expected_python_target in plan.python_targets
+    assert expected_python_targets.issubset(set(plan.python_targets))
+
+
+@pytest.mark.parametrize(
+    ("workflow_file", "expected_python_targets"),
+    [
+        (
+            ".github/workflows/release.yml",
+            {
+                "test/unit/scripts/test_release_version_contract.py",
+                "test/unit/scripts/test_release_cherry_pick_command.py",
+                "test/unit/scripts/test_windows_installer_contract.py",
+            },
+        ),
+        (
+            ".github/workflows/tauri-desktop.yml",
+            {
+                "test/unit/scripts/test_windows_installer_contract.py",
+                "test/unit/scripts/test_release_version_contract.py",
+            },
+        ),
+        (
+            ".github/workflows/portable-artifacts.yml",
+            {
+                "test/unit/tools/test_portable_ci_and_upload.py",
+                "test/unit/tools/test_portable_review_fixes.py",
+            },
+        ),
+        (
+            ".github/workflows/android-release.yml",
+            {"test/unit/scripts/test_android_release_workflow.py"},
+        ),
+        (
+            ".github/workflows/test.yml",
+            {"test/unit/scripts"},
+        ),
+    ],
+)
+def test_build_presubmit_plan_workflow_contract_targets(workflow_file, expected_python_targets):
+    plan = build_presubmit_plan([workflow_file], root=presubmit.ROOT)
+    assert not plan.python_full
+    assert set(plan.python_targets) == expected_python_targets
 
 
 @pytest.mark.parametrize("trigger", ["frontend/package.json", "frontend/vite.config.ts", "frontend/src/test/setup.ts"])

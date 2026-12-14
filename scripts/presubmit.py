@@ -159,46 +159,47 @@ def commits_from_pre_push_input(remote_name: str, hook_input: str) -> list[str]:
 
 
 def changed_files_from_commits(commits: list[str], remote_name: str = "") -> list[str]:
-    """Collect modified repository paths across commits, falling back for clean merges."""
+    """Collect modified repository paths across ordinary and merge commits."""
     files: list[str] = []
     seen: set[str] = set()
+    resolved_default_main = False
+    default_main_ref: str | None = None
 
     for sha in commits:
-        result = git(
-            [
-                "-c",
-                "core.quotepath=false",
-                "diff-tree",
-                "--no-commit-id",
-                "--name-only",
-                "-r",
-                "--root",
-                "-c",
-                "--no-renames",
-                sha,
-            ],
-            capture_output=True,
-        )
-        if result.returncode != 0:
-            print(result.stderr, file=sys.stderr, end="")
-            raise SystemExit(result.returncode)
-        _collect_paths(result.stdout, files, seen)
-
-    if commits and not files:
-        default_main_ref = resolve_default_main_ref(remote_name)
-        for sha in commits:
-            parents = commit_parents(sha)
-            if len(parents) < 2:
-                continue
-            base = parents[1] if default_main_ref and is_ancestor(parents[1], default_main_ref) else parents[0]
-            diff_result = git(
-                ["-c", "core.quotepath=false", "diff", "--name-only", "--no-renames", f"{base}..{sha}"],
+        parents = commit_parents(sha)
+        if len(parents) < 2:
+            result = git(
+                [
+                    "-c",
+                    "core.quotepath=false",
+                    "diff-tree",
+                    "--no-commit-id",
+                    "--name-only",
+                    "-r",
+                    "--root",
+                    "--no-renames",
+                    sha,
+                ],
                 capture_output=True,
             )
-            if diff_result.returncode != 0:
-                print(diff_result.stderr, file=sys.stderr, end="")
-                raise SystemExit(diff_result.returncode)
-            _collect_paths(diff_result.stdout, files, seen)
+            if result.returncode != 0:
+                print(result.stderr, file=sys.stderr, end="")
+                raise SystemExit(result.returncode)
+            _collect_paths(result.stdout, files, seen)
+            continue
+
+        if not resolved_default_main:
+            default_main_ref = resolve_default_main_ref(remote_name)
+            resolved_default_main = True
+        base = parents[1] if default_main_ref and is_ancestor(parents[1], default_main_ref) else parents[0]
+        diff_result = git(
+            ["-c", "core.quotepath=false", "diff", "--name-only", "--no-renames", f"{base}..{sha}"],
+            capture_output=True,
+        )
+        if diff_result.returncode != 0:
+            print(diff_result.stderr, file=sys.stderr, end="")
+            raise SystemExit(diff_result.returncode)
+        _collect_paths(diff_result.stdout, files, seen)
 
     return files
 

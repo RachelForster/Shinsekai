@@ -8,34 +8,32 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 
-IGNORED_PREFIXES = ("docs/", "notebooks/", ".github/ISSUE_TEMPLATE/")
-IGNORED_EXACT_PATHS = frozenset(
-    {"AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "README.md", "design.md", ".gitignore", ".env.local.example"}
-)
+REMOTE_ERROR_I18N_CONTRACT_TEST = "test/unit/architecture/test_remote_error_i18n_contract.py"
+RUNTIME_MANIFEST_CONTRACT_TEST = "test/unit/core/runtime_env/test_runtime_manifest_contract.py"
+FRONTEND_RUNTIME_CHECK_TEST = "test/unit/frontend_bridge_core/test_frontend_runtime_check.py"
+RELEASE_VERSION_CONTRACT_TEST = "test/unit/scripts/test_release_version_contract.py"
+WINDOWS_INSTALLER_CONTRACT_TEST = "test/unit/scripts/test_windows_installer_contract.py"
+ANDROID_RELEASE_WORKFLOW_TEST = "test/unit/scripts/test_android_release_workflow.py"
+PORTABLE_CI_TEST = "test/unit/tools/test_portable_ci_and_upload.py"
+PORTABLE_REVIEW_FIXES_TEST = "test/unit/tools/test_portable_review_fixes.py"
 
-PYTHON_FULL_EXACT_PATHS = frozenset(
-    {"pytest.ini", ".coveragerc", "environment.yml", "test/conftest.py", "test/mocks.py", "test/__init__.py"}
-)
-PYTHON_LAYERED_SOURCE_DIRS = frozenset(
-    {"ai", "application", "config", "core", "frontend_bridge_core", "i18n", "live", "plugin_system", "sdk", "tools"}
-)
+IGNORED_PREFIXES = ("docs/", "notebooks/", ".github/ISSUE_TEMPLATE/")
+IGNORED_EXACT_PATHS = frozenset({"AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "README.md", "design.md", ".gitignore", ".env.local.example"})
+PYTHON_FULL_EXACT_PATHS = frozenset({"pytest.ini", ".coveragerc", "environment.yml", "test/conftest.py", "test/mocks.py", "test/__init__.py"})
+PYTHON_LAYERED_SOURCE_DIRS = frozenset({"ai", "application", "config", "core", "frontend_bridge_core", "i18n", "live", "plugin_system", "sdk", "tools"})
 PYTHON_SIMPLE_DIR_TESTS: dict[str, tuple[str, ...]] = {
     "config": ("test/unit/config", "test/unit/managers/test_config_manager.py"),
     "frontend_bridge_core": ("test/unit/frontend_bridge_core",),
     "i18n": ("test/unit/i18n",),
     "live": ("test/unit/live",),
     "plugin_system": ("test/unit/plugin_system", "test/unit/application/plugins", "test/unit/application/test_plugin_catalog.py"),
-    "sdk": ("test/unit/sdk",),
-    "tools": ("test/unit/tools",),
-    "scripts": ("test/unit/scripts",),
+    "sdk": ("test/unit/sdk",), "tools": ("test/unit/tools",), "scripts": ("test/unit/scripts",),
     ".husky": ("test/unit/scripts/test_presubmit.py",),
 }
 PYTHON_ROOT_FILE_TESTS: dict[str, tuple[str, ...]] = {
     "main.py": ("test/unit/application/runtime",),
-    "frontend_bridge.py": ("test/unit/frontend_bridge_core",),
-    "mobile_bridge.py": ("test/unit/frontend_bridge_core",),
-    "webui_react.py": ("test/unit/ui_helpers",),
-    "VERSION": ("test/unit/scripts/test_release_version_contract.py",),
+    "frontend_bridge.py": ("test/unit/frontend_bridge_core",), "mobile_bridge.py": ("test/unit/frontend_bridge_core",),
+    "webui_react.py": ("test/unit/ui_helpers",), "VERSION": (RELEASE_VERSION_CONTRACT_TEST,),
 }
 PYTHON_SUBMODULE_LAYERS = frozenset({"ai", "application", "core"})
 PYTHON_SUBMODULE_EXTRA_TESTS: dict[tuple[str, str], tuple[str, ...]] = {
@@ -78,51 +76,52 @@ PYTHON_SUBMODULE_EXTRA_TESTS: dict[tuple[str, str], tuple[str, ...]] = {
 }
 
 FRONTEND_PRETTIER_FULL_FILES = frozenset({".prettierrc.json", ".prettierignore", "package.json", "pnpm-lock.yaml"})
-FRONTEND_PRETTIER_EXTENSIONS = frozenset(
-    {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".scss", ".less", ".html", ".json", ".md", ".yaml", ".yml"}
-)
-FRONTEND_PRETTIER_EXCLUDED_PREFIXES = (
-    "coverage/", "dist/", "dist-toy/", "node_modules/", "vendor/",
-    "src-tauri/gen/", "src-tauri/resources/", "src-tauri/target/", "public/live2d/",
-)
+FRONTEND_PRETTIER_EXTENSIONS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".scss", ".less", ".html", ".json", ".md", ".yaml", ".yml"})
+FRONTEND_PRETTIER_EXCLUDED_PREFIXES = ("coverage/", "dist/", "dist-toy/", "node_modules/", "vendor/", "src-tauri/gen/", "src-tauri/resources/", "src-tauri/target/", "public/live2d/")
 MAX_SCOPED_PRETTIER_FILES = 100
-FRONTEND_BUILD_CONFIG_FILES = frozenset(
-    {"package.json", "pnpm-lock.yaml", "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json"}
-)
+FRONTEND_BUILD_CONFIG_FILES = frozenset({"package.json", "pnpm-lock.yaml", "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json"})
 FRONTEND_TYPECHECK_CONFIG_FILES = FRONTEND_BUILD_CONFIG_FILES | frozenset({"vite.toy.config.ts"})
 FRONTEND_TEST_FULL_FILES = FRONTEND_BUILD_CONFIG_FILES | frozenset({"src/test/setup.ts", "src/main.tsx", "src/vite-env.d.ts"})
 FRONTEND_TEST_FILE_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
 FRONTEND_SOURCE_LAYERS = frozenset({"app", "entities", "features", "modules", "shared"})
+
 FRONTEND_ENTITY_FEATURE_TESTS: dict[str, tuple[str, ...]] = {
-    "agent": ("src/test/features/agent",),
-    "background": ("src/test/features/background-manager",),
-    "character": ("src/test/features/character-editor",),
-    "character-relation": ("src/test/features/character-relation",),
+    "agent": ("src/test/features/agent",), "background": ("src/test/features/background-manager",),
+    "character": ("src/test/features/character-editor",), "character-relation": ("src/test/features/character-relation",),
     "chat": ("src/test/features/chat-stage", "src/test/features/chat-workspace"),
     "config": ("src/test/features/api-settings", "src/test/features/system-settings"),
-    "effect": ("src/test/features/effect-manager",),
-    "files": ("src/test/shared/platform",),
-    "knowledge": ("src/test/features/knowledge-manager",),
-    "logs": ("src/test/features/logs",),
-    "model-assets": ("src/test/shared/platform",),
-    "music-cover": ("src/test/features/music-cover",),
-    "novel": ("src/test/features/novel-theater",),
-    "perception": ("src/test/features/chat-stage",),
-    "plugin": ("src/test/features/plugin-manager",),
-    "reminder": ("src/test/features/reminders",),
-    "story": ("src/test/features/story-generator",),
-    "template": ("src/test/features/template-editor",),
+    "effect": ("src/test/features/effect-manager",), "files": ("src/test/shared/platform",),
+    "knowledge": ("src/test/features/knowledge-manager",), "logs": ("src/test/features/logs",),
+    "model-assets": ("src/test/shared/platform",), "music-cover": ("src/test/features/music-cover",),
+    "novel": ("src/test/features/novel-theater",), "perception": ("src/test/features/chat-stage",),
+    "plugin": ("src/test/features/plugin-manager",), "reminder": ("src/test/features/reminders",),
+    "story": ("src/test/features/story-generator",), "template": ("src/test/features/template-editor",),
     "tools": ("src/test/features/tools",),
 }
 FRONTEND_TO_PYTHON_CONTRACTS: dict[str, tuple[str, ...]] = {
-    "src/shared/platform/p2pConnectionTypes.ts": ("test/unit/architecture/test_remote_error_i18n_contract.py",),
-    "src-tauri/src/p2p/protocol.rs": ("test/unit/architecture/test_remote_error_i18n_contract.py",),
+    "src/shared/platform/p2pConnectionTypes.ts": (REMOTE_ERROR_I18N_CONTRACT_TEST,),
+    "src-tauri/src/p2p/protocol.rs": (REMOTE_ERROR_I18N_CONTRACT_TEST,),
     "src/shared/config/generatedProviderSpecs.json": ("test/unit/config/test_provider_specs.py",),
     "src/shared/config/generatedConfigTypes.ts": ("test/unit/config/test_config_models_sync.py",),
     "src/shared/config/generatedConfigDefaults.json": ("test/unit/config/test_config_models_sync.py",),
     "src/shared/platform/standalone/ai/generatedTemplateLocales.json": ("test/unit/ai/llm/template/test_catalog_integrity.py",),
-    "src-tauri/tauri.conf.json": ("test/unit/scripts/test_release_version_contract.py",),
-    "src-tauri/Cargo.toml": ("test/unit/scripts/test_release_version_contract.py",),
+    "src-tauri/runtime_manifest.json": (RUNTIME_MANIFEST_CONTRACT_TEST, FRONTEND_RUNTIME_CHECK_TEST, RELEASE_VERSION_CONTRACT_TEST),
+    "src-tauri/src/runtime/manifest.rs": (RUNTIME_MANIFEST_CONTRACT_TEST,),
+    "src-tauri/src/runtime/manifest_network.rs": (RUNTIME_MANIFEST_CONTRACT_TEST,),
+    "src-tauri/runtime_sources.json": (PORTABLE_CI_TEST,),
+    "src-tauri/tauri.conf.json": (RELEASE_VERSION_CONTRACT_TEST, WINDOWS_INSTALLER_CONTRACT_TEST),
+    "src-tauri/Cargo.toml": (RELEASE_VERSION_CONTRACT_TEST,),
+    "src-tauri/Cargo.lock": (RELEASE_VERSION_CONTRACT_TEST,),
+    "src-tauri/windows/installer.nsi": (WINDOWS_INSTALLER_CONTRACT_TEST,),
+    "scripts/test-msi-nsis-migration.ps1": (WINDOWS_INSTALLER_CONTRACT_TEST,),
+    "pnpm-lock.yaml": (WINDOWS_INSTALLER_CONTRACT_TEST,),
+    "package.json": (RELEASE_VERSION_CONTRACT_TEST,),
+    "src-tauri/tauri.android.conf.json": (ANDROID_RELEASE_WORKFLOW_TEST,),
+}
+WORKFLOW_TESTS: dict[str, tuple[str, ...]] = {
+    "android-release.yml": (ANDROID_RELEASE_WORKFLOW_TEST,),
+    "portable-artifacts.yml": (PORTABLE_CI_TEST, PORTABLE_REVIEW_FIXES_TEST),
+    "tauri-desktop.yml": (WINDOWS_INSTALLER_CONTRACT_TEST, RELEASE_VERSION_CONTRACT_TEST),
 }
 
 
@@ -299,15 +298,15 @@ class _PlanBuilder:
             return True
         if path.startswith(".github/workflows/"):
             name = PurePosixPath(path).name
-            if name == "android-release.yml":
-                self._add_python_target("test/unit/scripts/test_android_release_workflow.py")
-            elif name == "portable-artifacts.yml":
-                self._add_python_target("test/unit/tools/test_portable_ci_and_upload.py")
+            if name in WORKFLOW_TESTS:
+                for target in WORKFLOW_TESTS[name]:
+                    self._add_python_target(target)
             elif name.startswith("release"):
-                self._add_python_target("test/unit/scripts/test_release_version_contract.py")
+                self._add_python_target(RELEASE_VERSION_CONTRACT_TEST)
                 self._add_python_target("test/unit/scripts/test_release_cherry_pick_command.py")
+                self._add_python_target(WINDOWS_INSTALLER_CONTRACT_TEST)
             elif name.endswith((".yml", ".yaml")):
-                self._add_python_target("test/unit/scripts/test_release_version_contract.py")
+                self._add_python_target("test/unit/scripts")
             return True
         if path.startswith("assets/chat_ui_themes/"):
             self._add_python_target("test/unit/frontend_bridge_core/test_chat_themes.py")
@@ -354,10 +353,12 @@ class _PlanBuilder:
         for target in FRONTEND_TO_PYTHON_CONTRACTS.get(rel, ()):
             self._add_python_target(target)
         if rel.startswith("src/shared/i18n/messages/") and rel.endswith("/remote.ts"):
-            self._add_python_target("test/unit/architecture/test_remote_error_i18n_contract.py")
+            self._add_python_target(REMOTE_ERROR_I18N_CONTRACT_TEST)
+        if rel.startswith("src-tauri/android/"):
+            self._add_python_target(ANDROID_RELEASE_WORKFLOW_TEST)
         if rel.startswith("scripts/") and "runtime" in rel:
-            self._add_python_target("test/unit/core/runtime_env/test_runtime_manifest_contract.py")
-            self._add_python_target("test/unit/frontend_bridge_core/test_frontend_runtime_check.py")
+            self._add_python_target(RUNTIME_MANIFEST_CONTRACT_TEST)
+            self._add_python_target(FRONTEND_RUNTIME_CHECK_TEST)
 
     def _plan_frontend_source(self, rel: str, suffix: str) -> None:
         parts = rel.split("/")
