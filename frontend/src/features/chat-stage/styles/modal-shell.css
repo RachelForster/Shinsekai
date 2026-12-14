@@ -35,6 +35,65 @@
   backdrop-filter: blur(28px) saturate(1.2);
 }
 
+/* Floating (non-modal) stage panels: decoupled from the dialog box, draggable,
+ * and without the dimming backdrop or the dark halo of blocking modals. */
+.chat-stage-modal-backdrop--floating {
+  place-items: start center;
+  padding-top: max(12px, var(--stage-safe-top));
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+.chat-stage-modal--floating {
+  outline: none;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.chat-stage-modal--floating:focus-visible {
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.22),
+    0 0 0 2px color-mix(in oklch, var(--chat-stage-modal-accent) 60%, transparent);
+}
+
+/* The last-touched floating panel rises to the top of the drawer slot range
+ * (STAGE_SLOT_Z_BASE.drawer + 99) so overlapping panels can be brought forward. */
+.chat-stage__slot-layer:has(> .chat-stage-modal-backdrop > .chat-stage-modal--floating[data-floating-front="true"]) {
+  z-index: 1099 !important;
+}
+
+/* While a blocking drawer or modal is open, floating panels drop below every drawer slot
+ * (STAGE_SLOT_Z_BASE.drawer + 1) so they never cover it. */
+.chat-stage[data-blocking-overlay="true"]
+  .chat-stage__slot-layer:has(> .chat-stage-modal-backdrop > .chat-stage-modal--floating) {
+  z-index: 1001 !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-stage-modal__header--draggable {
+    cursor: grab;
+    user-select: none;
+  }
+}
+
+.chat-stage-modal--floating[data-dragging="true"] .chat-stage-modal__header--draggable {
+  cursor: grabbing;
+}
+
+.chat-history-dialog.chat-stage-modal--floating {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(74vh, 720px);
+}
+
+.chat-config-dialog.chat-stage-modal--floating {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(74vh, 720px);
+}
+
 .screen-share-settings-backdrop {
   z-index: 160;
 }

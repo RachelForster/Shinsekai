@@ -160,6 +160,7 @@ export function ChatConfigDialog({
       backdropClassName="chat-config-backdrop"
       closeLabel={t("common.close")}
       dialogClassName="chat-config-dialog"
+      floating
       dialogId="chat-stage-dialog-config"
       labelledBy={titleId}
       onClose={onClose}

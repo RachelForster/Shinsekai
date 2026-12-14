@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ListChecks, Trash2 } from "lucide-react";
 
-import type { ChatHistoryEntry, ChatVnExportAnchor } from "../../../shared/platform/types";
+import type { ChatHistoryEntry } from "../../../shared/platform/types";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { prepareChatReplay, startChatReplay, cancelChatReplay } from "../../../entities/chat/repository";
 import type { ActiveReplay } from "../replay/ReplayControls";
@@ -14,6 +14,7 @@ import {
 } from "../replay/historyExport";
 import { useHistorySelection } from "../replay/useHistorySelection";
 import { VnExportDialog } from "../replay/VnExportDialog";
+import { buildVnExportSelectionSnapshot, type VnExportSelectionSnapshot } from "../replay/vnExportSelection";
 import { Button, Switch } from "../../../shared/ui";
 import { useI18n } from "../../../shared/i18n";
 import { ChatStageModal } from "./ChatStageModal";
@@ -29,15 +30,6 @@ import {
   splitHistoryEntryText,
 } from "./historyEntries";
 
-interface VnExportSelectionSnapshot {
-  expectedSessionId?: string;
-  selectedEntryIds: string[];
-  selectedEntryAnchors: ChatVnExportAnchor[];
-  startEntryId?: string;
-  endEntryId?: string;
-  rangeCount: number;
-}
-
 export function HistoryDialog({
   behaviorId,
   entries,
@@ -51,6 +43,7 @@ export function HistoryDialog({
   onRevert,
   onSaveVoice,
   onToggleVoiceArchive,
+  onVnExportOpenChange,
   open,
   sessionId,
   userDisplayName,
@@ -74,6 +67,8 @@ export function HistoryDialog({
   onRevert: (userIndex: number) => void;
   onSaveVoice: (voiceId: string) => void;
   onToggleVoiceArchive: (enabled: boolean) => void;
+  /** Reports while the VN export dialog (a real blocking modal) is open on top of the floating panel. */
+  onVnExportOpenChange?: (open: boolean) => void;
   open: boolean;
   sessionId?: string;
   userDisplayName: string;
@@ -91,6 +86,12 @@ export function HistoryDialog({
   const [preparing, setPreparing] = useState(false);
   const [vnExportSnapshot, setVnExportSnapshot] = useState<VnExportSelectionSnapshot | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
+  const vnExportOpen = open && Boolean(vnExportSnapshot);
+  useEffect(() => {
+    if (!vnExportOpen) return undefined;
+    onVnExportOpenChange?.(true);
+    return () => onVnExportOpenChange?.(false);
+  }, [onVnExportOpenChange, vnExportOpen]);
   const requestRef = useRef(0);
   const planRef = useRef<string>();
   useEffect(
@@ -261,20 +262,8 @@ export function HistoryDialog({
   const selectedRows = historyRows.filter(({ entry }) => selection.selected.has(entry.id));
   const playableSelectedRows = selectedRows.filter(({ entry }) => entry.role !== "options");
   const openVnExport = () => {
-    if (!playableSelectedRows.length) return;
-    setVnExportSnapshot({
-      expectedSessionId: sessionId,
-      selectedEntryIds: playableSelectedRows.map(({ entry }) => entry.id),
-      selectedEntryAnchors: playableSelectedRows.map(({ entry }) => ({
-        id: entry.id,
-        role: entry.role,
-        dialogId: entry.dialogId ?? "",
-        text: entry.text,
-      })),
-      startEntryId: playableSelectedRows[0]?.entry.id,
-      endEntryId: playableSelectedRows.at(-1)?.entry.id,
-      rangeCount: playableSelectedRows.length,
-    });
+    const snapshot = buildVnExportSelectionSnapshot(playableSelectedRows, sessionId);
+    if (snapshot) setVnExportSnapshot(snapshot);
   };
   const visibleEntries = useMemo(
     () =>
@@ -334,6 +323,7 @@ export function HistoryDialog({
         backdropClassName="chat-history-backdrop"
         closeLabel={t("common.close")}
         dialogClassName="chat-history-dialog"
+        floating
         eyebrow={t("chat.actionBar.history")}
         headerActions={
           <>

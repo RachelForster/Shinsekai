@@ -12,6 +12,7 @@
 @import "./styles/stage-icon-buttons.css";
 @import "./styles/controls.css";
 @import "./styles/controls-overflow-menu.css";
+@import "./styles/resize-grips.css";
 @import "./styles/config-dialog.css";
 @import "./styles/status-overlays.css";
 @import "./styles/status-rail.css";

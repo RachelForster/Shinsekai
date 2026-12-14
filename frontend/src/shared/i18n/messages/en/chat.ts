@@ -387,6 +387,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.actionBar.shareScreen": "SHARE SCREEN",
   "chat.actionBar.stopShareScreen": "STOP SHARE",
   "chat.mini.enter": "Mini avatar mode",
+  "chat.resizeGrip.title": "Drag to resize the chat window",
   "chat.mini.exit": "Exit mini avatar mode",
   "chat.mini.avatarHint": "Drag to move · Click to advance · Double-click to restore",
   "chat.mini.toggleInput": "Show input bar",
