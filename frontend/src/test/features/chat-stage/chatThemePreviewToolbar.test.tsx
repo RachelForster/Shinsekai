@@ -19,12 +19,12 @@ const manifest = {
   tokens: { toolbar: { placement: "dialog-top", reveal: "always" } },
 } as unknown as ChatThemeManifest;
 
-function renderPreview(mode: ChatThemePreviewMode) {
+function renderPreview(mode: ChatThemePreviewMode, theme: ChatThemeManifest = manifest) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider language="en">
-        <ChatThemePreview assetThemeId="preview-test" manifest={manifest} mode={mode} onModeChange={() => undefined} />
+        <ChatThemePreview assetThemeId="preview-test" manifest={theme} mode={mode} onModeChange={() => undefined} />
       </I18nProvider>
     </QueryClientProvider>,
   ).container;
@@ -49,5 +49,22 @@ describe("ChatThemePreview toolbar", () => {
     const buttons = toolbar?.querySelectorAll(".dialog-stage-controls__button");
     expect(buttons?.length).toBe(1);
     expect(buttons?.[0].classList.contains("dialog-stage-controls__button--menu")).toBe(true);
+  });
+
+  it("lays the stage out as the tier in force asks, like the live stage", () => {
+    // Every desktop tier moves the toolbar above the dialog and makes the input a pill; the base does neither.
+    const desktopTier = { input: { layout: "pill" }, toolbar: { placement: "dialog-top", reveal: "hover" } };
+    const container = renderPreview("dialog", {
+      ...manifest,
+      tokens: {
+        toolbar: { placement: "input" },
+        tiers: { compact: desktopTier, roomy: desktopTier, standard: desktopTier, tiny: desktopTier },
+      },
+    } as unknown as ChatThemeManifest);
+
+    expect(container.querySelector(".input-layer")?.getAttribute("data-layout")).toBe("pill");
+    const layer = container.querySelector<HTMLElement>(".dialog-toolbar-layer");
+    expect(layer?.dataset.placement).toBe("dialog-top");
+    expect(layer?.dataset.reveal).toBe("hover");
   });
 });

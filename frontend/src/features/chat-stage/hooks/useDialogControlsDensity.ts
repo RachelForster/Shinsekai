@@ -57,11 +57,13 @@ export function useDialogControlsDensity({
   const [compactPluginCollapse, setCompactPluginCollapse] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const metricsRef = useRef<{
+    compactWidth: number;
     density: DialogControlsDensity;
     fullWidth: number;
     signature: string;
     tightWidth: number;
   }>({
+    compactWidth: 0,
     density: "full",
     fullWidth: 0,
     signature: "",
@@ -80,8 +82,8 @@ export function useDialogControlsDensity({
       // While collapsed the last widths measured for the full set stay in force.
       if (collapsed) {
         const availableWidth = resolveToolbarAvailableWidth(root);
-        const { tightWidth } = metricsRef.current;
-        const stillOverflowing = availableWidth > 0 && tightWidth > 0 && tightWidth > availableWidth;
+        const { compactWidth } = metricsRef.current;
+        const stillOverflowing = availableWidth > 0 && compactWidth > 0 && compactWidth > availableWidth;
         setOverflowing((current) => (current === stillOverflowing ? current : stillOverflowing));
         metricsRef.current.density = "full";
         root.dataset.density = "full";
@@ -92,20 +94,25 @@ export function useDialogControlsDensity({
         const rawFull = rail.scrollWidth;
         const fullWidth = rawFull > 0 ? Math.ceil(rawFull + surfaceHorizontalChrome(surface)) : 0;
         let tightWidth = 0;
+        let compactWidth = 0;
         if (fullWidth > 0) {
           root.dataset.density = "tight";
           tightWidth = Math.ceil(rail.scrollWidth + surfaceHorizontalChrome(surface));
+          // Compact drops the labels and shrinks the buttons, so it can fit where tight does not.
+          root.dataset.density = "compact";
+          compactWidth = Math.ceil(rail.scrollWidth + surfaceHorizontalChrome(surface));
         }
         metricsRef.current.signature = signature;
         metricsRef.current.fullWidth = fullWidth;
         metricsRef.current.tightWidth = tightWidth;
+        metricsRef.current.compactWidth = compactWidth;
       }
 
       const availableWidth = resolveToolbarAvailableWidth(root);
       const nextCollapse = availableWidth > 0 && availableWidth <= 560;
       setCompactPluginCollapse((current) => (current === nextCollapse ? current : nextCollapse));
 
-      const { fullWidth, tightWidth } = metricsRef.current;
+      const { compactWidth, fullWidth, tightWidth } = metricsRef.current;
       let nextDensity: DialogControlsDensity = "full";
       if (availableWidth > 0 && fullWidth > 0) {
         if (fullWidth <= availableWidth) {
@@ -119,7 +126,7 @@ export function useDialogControlsDensity({
       metricsRef.current.density = nextDensity;
       root.dataset.density = nextDensity;
       // Not even the label-less row fits: the caller folds the whole toolbar into one button.
-      const nextOverflowing = nextDensity === "compact";
+      const nextOverflowing = nextDensity === "compact" && compactWidth > availableWidth;
       setOverflowing((current) => (current === nextOverflowing ? current : nextOverflowing));
     },
     [collapsed, railRef, rootRef, surfaceRef],

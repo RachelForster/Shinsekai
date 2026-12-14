@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { useI18n } from "../../../shared/i18n";
+import { mergeTierTokens } from "../../../shared/theme/chat-theme/resolveLayout";
 import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/chatTheme";
 import { Button } from "../../../shared/ui";
 import "../chat-stage.css";
@@ -104,6 +105,7 @@ export function ChatThemePreview({
   }, [tierRequest]);
   const viewport = viewportSpec.id;
   const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
+  const activeTier = viewport === "mobile" ? "phone" : (stageTier ?? "standard");
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
   const [showSprite, setShowSprite] = useState(true);
   const character = usePreviewCharacter();
@@ -173,7 +175,7 @@ export function ChatThemePreview({
     return adaptStyleForVirtualViewport(
       chatStageRuntimeStyle(
         defaultChatStageRuntimeConfig,
-        { ...resolved.style, ...resolved.tierStyles?.[desktop ? (stageTier ?? "standard") : "phone"] },
+        { ...resolved.style, ...resolved.tierStyles?.[activeTier] },
         undefined,
         desktop ? size : null,
         desktop ? resolveStageAutoScale(size) : 1,
@@ -181,7 +183,7 @@ export function ChatThemePreview({
       viewportSpec.width,
       viewportSpec.height,
     );
-  }, [resolved.style, resolved.tierStyles, stageTier, viewport, viewportSpec.height, viewportSpec.width]);
+  }, [activeTier, resolved.style, resolved.tierStyles, viewport, viewportSpec.height, viewportSpec.width]);
 
   // A theme may bring its own sample line; narration keeps the built-in one.
   const themePreviewText = manifest.previewText?.[language] || manifest.previewText?.zh_CN;
@@ -219,9 +221,10 @@ export function ChatThemePreview({
 
   const typing = visibleChars !== null;
   const shownText = typing ? fullText.slice(0, visibleChars) : fullText;
-  const inputLayout = manifest.tokens.input?.layout === "pill" ? "pill" : "default";
-  const toolbarPlacement = manifest.tokens.toolbar?.placement;
-  const toolbarReveal = manifest.tokens.toolbar?.reveal === "hover" ? "hover" : "always";
+  const tierTokens = mergeTierTokens(manifest.tokens, activeTier) ?? manifest.tokens;
+  const inputLayout = tierTokens.input?.layout === "pill" ? "pill" : "default";
+  const toolbarPlacement = tierTokens.toolbar?.placement;
+  const toolbarReveal = tierTokens.toolbar?.reveal === "hover" ? "hover" : "always";
   const toolbarDetached = toolbarPlacement === "dialog-top" || toolbarPlacement === "input-top";
   const showOptions = mode === "options";
   const isFullScene = mode === "full";

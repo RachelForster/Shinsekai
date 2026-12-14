@@ -305,5 +305,13 @@ export interface ResolvedChatTheme {
   /** For each tier the theme overrides: only the variables that differ from `style`. */
   tierStyles?: Partial<Record<ChatThemeTierKey, ChatStageStyle>>;
   /** Control artwork must load successfully before replacing fallback icons. */
-  controlArtwork?: { send?: string; microphone?: string };
+  controlArtwork?: ChatThemeControlArtwork;
+  /** The control artwork in force at each tier the theme overrides (its own, or the base's). */
+  tierControlArtwork?: Partial<Record<ChatThemeTierKey, ChatThemeControlArtwork>>;
+}
+
+/** Pictures that replace the send button and microphone icons, as loadable URLs. */
+export interface ChatThemeControlArtwork {
+  send?: string;
+  microphone?: string;
 }

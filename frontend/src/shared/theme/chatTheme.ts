@@ -8,6 +8,7 @@ export {
   type ChatThemeAiMode,
   type ChatThemeAssetEntry,
   type ChatThemeAssetKind,
+  type ChatThemeControlArtwork,
   type ChatThemeExportResult,
   type ChatThemeFontFace,
   type ChatThemeManifest,

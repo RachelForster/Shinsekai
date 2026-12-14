@@ -66,10 +66,14 @@ export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: st
   const controlArtwork: NonNullable<ResolvedChatTheme["controlArtwork"]> = {};
   const style = resolveTokenStyle(tokens, assetUrl, controlArtwork);
   const tierStyles: NonNullable<ResolvedChatTheme["tierStyles"]> = {};
+  const tierControlArtwork: NonNullable<ResolvedChatTheme["tierControlArtwork"]> = {};
   for (const tier of CHAT_THEME_TIER_KEYS) {
     const merged = mergeTierTokens(tokens, tier);
     if (merged) {
-      tierStyles[tier] = styleOverlay(style, resolveTokenStyle(merged, assetUrl, {}));
+      // A tier may bring its own send or microphone picture, which has to load like the base one.
+      const artwork: NonNullable<ResolvedChatTheme["controlArtwork"]> = {};
+      tierStyles[tier] = styleOverlay(style, resolveTokenStyle(merged, assetUrl, artwork));
+      tierControlArtwork[tier] = artwork;
     }
   }
 
@@ -97,7 +101,7 @@ export function resolveChatTheme(manifest: ChatThemeManifest, assetUrl: (rel: st
     soundUrl: resolveThemeAssetUrl(tokens.typewriter?.sound, assetUrl) || undefined,
   };
 
-  return { style, fontFaces, typewriter, controlArtwork, tierStyles };
+  return { style, fontFaces, typewriter, controlArtwork, tierControlArtwork, tierStyles };
 }
 
 /** 选择 manifest 名称的本地化文本，缺失时回退 id。 */

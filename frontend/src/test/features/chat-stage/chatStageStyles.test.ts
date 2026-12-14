@@ -15,6 +15,7 @@ const optionsLayerCss: string = readFileSync("src/features/chat-stage/styles/opt
 const responsiveCss: string = readFileSync("src/features/chat-stage/styles/responsive.css", "utf8");
 const stageLayerHostCss: string = readFileSync("src/features/chat-stage/layers/StageLayerHost.css", "utf8");
 const themePickerCss: string = readFileSync("src/features/chat-stage/theme/chat-theme-picker.css", "utf8");
+const stageEntryCss: string = readFileSync("src/features/chat-stage/styles/stage-entry.css", "utf8");
 
 describe("chat stage immersive styles", () => {
   it("keeps the player portrait inset and vertically centered inside the dialog", () => {
@@ -193,5 +194,16 @@ describe("chat stage immersive styles", () => {
     expect(stageLayerHostCss).toContain(
       '.chat-stage[data-stage-layered="true"]:has(\n    > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-stack"] > .dialog-stack:hover\n  )\n  > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-toolbar"]\n  > .dialog-toolbar-layer[data-reveal="hover"]\n  .dialog-stage-controls__surface {',
     );
+  });
+});
+
+describe("top tools anchors", () => {
+  it("keeps the bottom anchors clear of the bottom safe area, not the top one", () => {
+    for (const anchor of ["bottom-left", "bottom", "bottom-right"]) {
+      const block =
+        stageEntryCss.split(`@container style(--chat-top-tools-anchor: ${anchor}) {`)[1]?.split("}")[0] ?? "";
+      expect(block).toContain("bottom: var(--stage-safe-bottom) !important;");
+      expect(block).not.toContain("--stage-safe-top");
+    }
   });
 });

@@ -235,7 +235,7 @@
     --stage-entry-y: var(--stage-entry-distance);
     top: auto !important;
     right: auto !important;
-    bottom: var(--stage-safe-top) !important;
+    bottom: var(--stage-safe-bottom) !important;
     left: var(--stage-safe-x) !important;
     transform: translate(0, 0) !important;
     transform-origin: bottom left !important;
@@ -248,7 +248,7 @@
     --stage-entry-y: var(--stage-entry-distance);
     top: auto !important;
     right: auto !important;
-    bottom: var(--stage-safe-top) !important;
+    bottom: var(--stage-safe-bottom) !important;
     left: 50% !important;
     transform: translate(-50%, 0) !important;
     transform-origin: bottom center !important;
@@ -261,7 +261,7 @@
     --stage-entry-y: var(--stage-entry-distance);
     top: auto !important;
     right: var(--stage-safe-x) !important;
-    bottom: var(--stage-safe-top) !important;
+    bottom: var(--stage-safe-bottom) !important;
     left: auto !important;
     transform: translate(0, 0) !important;
     transform-origin: bottom right !important;
