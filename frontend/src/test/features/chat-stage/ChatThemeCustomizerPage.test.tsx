@@ -428,4 +428,44 @@ describe("ChatThemeCustomizerPage", () => {
       expect(stage.style.getPropertyValue("--chat-name-transform")).toBe("translateX(-50%)");
     });
   });
+
+  it("edits a tier, the panel and the dialog decoration, tracks the tier edit, and saves them all", async () => {
+    repository.getChatThemeManifest.mockImplementation(async (id: string) => ({
+      ...structuredClone(baseManifest),
+      id,
+      tokens: {
+        ...structuredClone(baseManifest.tokens),
+        panel: { background: "#101018" },
+        tiers: { compact: { input: { layout: "default" } } },
+      },
+    }));
+    const { container } = renderPage();
+    await screen.findByDisplayValue("windborne-adventure-custom");
+
+    fireEvent.click(screen.getByRole("tab", { name: "弹出面板" }));
+    expect(screen.getByLabelText("边框颜色", { selector: "input.input" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "对话框" }));
+    for (const label of ["叠加图案", "第二层叠加图案", "叠加图案不透明度", "继续箭头图案"]) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-edit-tier="phone"]')!);
+    fireEvent.change(screen.getByLabelText("继续箭头 (CTC) 颜色", { selector: "input.input" }), {
+      target: { value: "#33ddff" },
+    });
+    const dialogTab = screen.getByRole("tab", { name: /^对话框/ });
+    await waitFor(() => expect(dialogTab.querySelector(".chat-theme-customizer__tab-dot")).not.toBeNull());
+    expect(screen.getByRole("button", { name: "还原此分区" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "保存并应用" }));
+    await waitFor(() => expect(themeContext.saveTheme).toHaveBeenCalled());
+    const saved = themeContext.saveTheme.mock.calls[0]?.[0] as { manifest: ChatThemeManifest };
+    expect(saved.manifest.tokens.panel).toEqual({ background: "#101018" });
+    expect(saved.manifest.tokens.tiers).toEqual({
+      compact: { input: { layout: "default" } },
+      phone: { dialog: { ctcColor: "#33ddff" } },
+    });
+    expect(saved.manifest.tokens.dialog?.ctcColor).toBeUndefined();
+  });
 });

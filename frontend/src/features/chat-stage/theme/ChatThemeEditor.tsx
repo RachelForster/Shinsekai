@@ -29,7 +29,7 @@ import {
   tierOverrideCount,
   type EditTier,
 } from "./customizer/tierEditing";
-import { StatusSection, TopToolsSection } from "./customizer/EditorSectionsStatus";
+import { PanelSection, StatusSection, TopToolsSection } from "./customizer/EditorSectionsStatus";
 
 interface SectionNavItem {
   id: StudioSectionId;
@@ -46,6 +46,7 @@ const SECTION_ITEMS: readonly SectionNavItem[] = [
   { id: "toolbar", labelKey: "chat.theme.customizer.sectionToolbar" },
   { id: "topTools", labelKey: "chat.theme.customizer.sectionTopTools" },
   { id: "status", labelKey: "chat.theme.customizer.sectionStatus" },
+  { id: "panel", labelKey: "chat.theme.customizer.sectionPanel" },
   { id: "typewriter", labelKey: "chat.theme.customizer.sectionTypewriter" },
   { id: "metadata", labelKey: "chat.theme.customizer.sectionMetadata" },
 ];
@@ -259,6 +260,7 @@ export function ChatThemeEditor({
           {activeSection === "toolbar" ? <ToolbarSection {...sharedContext} /> : null}
           {activeSection === "topTools" ? <TopToolsSection {...sharedContext} /> : null}
           {activeSection === "status" ? <StatusSection {...sharedContext} /> : null}
+          {activeSection === "panel" ? <PanelSection {...sharedContext} /> : null}
           {activeSection === "typewriter" ? (
             <TypewriterSection {...sharedContext} onReplayTyping={onReplayTyping} />
           ) : null}

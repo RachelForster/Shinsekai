@@ -67,29 +67,59 @@ function cleanEmptyFields<T extends Record<string, unknown>>(obj: T): Record<str
   return Object.keys(next).length ? next : undefined;
 }
 
-export function sanitizeManifestForSave(manifest: ChatThemeManifest): ChatThemeManifest {
-  const next = cloneManifest(manifest);
-  const tokens: ChatThemeTokens = {};
-  const rawTokens = next.tokens as Record<string, unknown>;
-  for (const key of [
-    "global",
-    "dialog",
-    "options",
-    "input",
-    "toolbar",
-    "send",
-    "name",
-    "typewriter",
-    "topTools",
-    "status",
-  ] as const) {
-    const val = rawTokens[key];
+/** Every token block a theme can write; a size tier takes the same ones except the typewriter. */
+const SAVED_TOKEN_BLOCKS = [
+  "global",
+  "dialog",
+  "options",
+  "input",
+  "toolbar",
+  "send",
+  "name",
+  "typewriter",
+  "topTools",
+  "status",
+  "panel",
+] as const;
+
+function cleanTokenBlocks(raw: Record<string, unknown>, blocks: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of blocks) {
+    const val = raw[key];
     if (val && typeof val === "object" && !Array.isArray(val)) {
       const cleaned = cleanEmptyFields(val as Record<string, unknown>);
       if (cleaned) {
-        (tokens as Record<string, unknown>)[key] = cleaned;
+        out[key] = cleaned;
       }
     }
+  }
+  return out;
+}
+
+function cleanTiers(rawTiers: unknown): ChatThemeTokens["tiers"] | undefined {
+  if (!rawTiers || typeof rawTiers !== "object" || Array.isArray(rawTiers)) {
+    return undefined;
+  }
+  const tierBlocks = SAVED_TOKEN_BLOCKS.filter((block) => block !== "typewriter");
+  const tiers: Record<string, Record<string, unknown>> = {};
+  for (const [tier, blocks] of Object.entries(rawTiers as Record<string, unknown>)) {
+    if (blocks && typeof blocks === "object" && !Array.isArray(blocks)) {
+      const cleaned = cleanTokenBlocks(blocks as Record<string, unknown>, tierBlocks);
+      if (Object.keys(cleaned).length) {
+        tiers[tier] = cleaned;
+      }
+    }
+  }
+  return Object.keys(tiers).length ? (tiers as ChatThemeTokens["tiers"]) : undefined;
+}
+
+export function sanitizeManifestForSave(manifest: ChatThemeManifest): ChatThemeManifest {
+  const next = cloneManifest(manifest);
+  const rawTokens = next.tokens as Record<string, unknown>;
+  const tokens = cleanTokenBlocks(rawTokens, SAVED_TOKEN_BLOCKS) as ChatThemeTokens;
+  const tiers = cleanTiers(rawTokens.tiers);
+  if (tiers) {
+    tokens.tiers = tiers;
   }
   if (Array.isArray(next.tokens.fonts) && next.tokens.fonts.length) {
     const validFonts = next.tokens.fonts.filter((font) => font.family.trim() && font.src.trim());
@@ -125,6 +155,45 @@ export function customThemeId(baseId: string, ids: Set<string>) {
   return `${base}-${suffix}`;
 }
 
+type TierBlocks = Record<string, Record<string, unknown> | undefined>;
+
+/** Each tier's own value for one block, keyed by tier. */
+function tierBlockValues(tokens: ChatThemeTokens, block: string): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const [tier, blocks] of Object.entries((tokens.tiers ?? {}) as TierBlocks)) {
+    if (blocks?.[block] !== undefined) {
+      values[tier] = blocks[block];
+    }
+  }
+  return values;
+}
+
+/** Puts every tier's value for one block back to the original's, keeping the tiers' other blocks. */
+function restoreTierBlock(current: ChatThemeTokens, original: ChatThemeTokens, block: string): ChatThemeTokens {
+  const currentTiers = (current.tiers ?? {}) as TierBlocks;
+  const originalTiers = (original.tiers ?? {}) as TierBlocks;
+  const tiers: TierBlocks = {};
+  for (const tier of new Set([...Object.keys(currentTiers), ...Object.keys(originalTiers)])) {
+    const blocks: Record<string, unknown> = { ...currentTiers[tier] };
+    const originalValue = originalTiers[tier]?.[block];
+    if (originalValue !== undefined) {
+      blocks[block] = originalValue;
+    } else {
+      delete blocks[block];
+    }
+    if (Object.keys(blocks).length) {
+      tiers[tier] = blocks;
+    }
+  }
+  const next = { ...current };
+  if (Object.keys(tiers).length) {
+    next.tiers = tiers as ChatThemeTokens["tiers"];
+  } else {
+    delete next.tiers;
+  }
+  return next;
+}
+
 export function computeModifiedSections(
   draft: ChatThemeManifest | null,
   original: ChatThemeManifest | null,
@@ -144,11 +213,25 @@ export function computeModifiedSections(
   ) {
     changed.add("metadata");
   }
-  if (differs(draft.tokens.global, original.tokens.global) || differs(draft.tokens.fonts, original.tokens.fonts)) {
+  // A section also counts as changed when any size tier's own value for it changed.
+  const blockDiffers = (block: string) =>
+    differs((draft.tokens as Record<string, unknown>)[block], (original.tokens as Record<string, unknown>)[block]) ||
+    differs(tierBlockValues(draft.tokens, block), tierBlockValues(original.tokens, block));
+  if (blockDiffers("global") || differs(draft.tokens.fonts, original.tokens.fonts)) {
     changed.add("global");
   }
-  for (const block of ["dialog", "name", "options", "input", "send", "toolbar", "topTools", "status"] as const) {
-    if (differs(draft.tokens[block], original.tokens[block])) {
+  for (const block of [
+    "dialog",
+    "name",
+    "options",
+    "input",
+    "send",
+    "toolbar",
+    "topTools",
+    "status",
+    "panel",
+  ] as const) {
+    if (blockDiffers(block)) {
       changed.add(block);
     }
   }
@@ -178,10 +261,14 @@ export function restoreSectionFromOriginal(
   if (section === "global") {
     return {
       ...current,
-      tokens: { ...current.tokens, fonts: base.tokens.fonts, global: base.tokens.global },
+      tokens: {
+        ...restoreTierBlock(current.tokens, base.tokens, "global"),
+        fonts: base.tokens.fonts,
+        global: base.tokens.global,
+      },
     };
   }
-  const nextTokens = { ...current.tokens };
+  const nextTokens = restoreTierBlock(current.tokens, base.tokens, section);
   if (base.tokens[section] !== undefined) {
     (nextTokens as Record<string, unknown>)[section] = base.tokens[section];
   } else {

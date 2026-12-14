@@ -170,3 +170,52 @@ export function StatusSection({ draft, onClearBlockFields, onPatchBlock }: Edito
     </div>
   );
 }
+
+/** Popovers, dialogs and phone pages opened from the stage. */
+export function PanelSection({ draft, onClearBlockFields, onPatchBlock }: EditorSectionContextProps) {
+  const { t } = useI18n();
+  const panel = draft.tokens.panel ?? {};
+  const patch = (value: Record<string, unknown>) => onPatchBlock("panel", value);
+  const clear = (fields: string[]) => onClearBlockFields("panel", fields);
+
+  return (
+    <div className="chat-theme-customizer__section-stack">
+      <div className="chat-theme-customizer__field-grid">
+        <SurfaceBackgroundField
+          label={t("chat.theme.customizer.background")}
+          onChange={(background) => patch({ background })}
+          onClear={() => clear(["background"])}
+          value={panel.background ?? ""}
+        />
+        <ColorAlphaField
+          fallback="#f7f1f0"
+          label={t("chat.theme.customizer.textColor")}
+          onChange={(color) => patch({ color })}
+          onClear={() => clear(["color"])}
+          value={panel.color ?? ""}
+        />
+        <ColorAlphaField
+          fallback="#8a96ab"
+          label={t("chat.theme.customizer.borderColor")}
+          onChange={(borderColor) => patch({ borderColor })}
+          onClear={() => clear(["borderColor"])}
+          value={panel.borderColor ?? ""}
+        />
+        <RadiusPresetField
+          label={t("chat.theme.customizer.borderRadius")}
+          onChange={(borderRadius) => patch({ borderRadius })}
+          onClear={() => clear(["borderRadius"])}
+          placeholder="14px"
+          value={panel.borderRadius ?? ""}
+        />
+        <ShadowPresetField
+          kind="box"
+          label={t("chat.theme.customizer.boxShadow")}
+          onChange={(boxShadow) => patch({ boxShadow })}
+          onClear={() => clear(["boxShadow"])}
+          value={panel.boxShadow ?? ""}
+        />
+      </div>
+    </div>
+  );
+}
