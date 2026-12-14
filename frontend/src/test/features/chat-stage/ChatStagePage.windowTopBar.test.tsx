@@ -78,6 +78,7 @@ vi.mock("../../../shared/desktop/desktopApi", async (importOriginal) => {
     setDesktopWindowClickThrough: (ignore: boolean) => desktopApiMocks.setDesktopWindowClickThrough(ignore),
     startDesktopWindowDrag: () => desktopApiMocks.startDesktopWindowDrag(),
     startDesktopWindowResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
+    startDesktopWindowAspectResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
     syncDesktopChatWindowMiniLayout: () => desktopApiMocks.syncDesktopChatWindowMiniLayout(),
     toggleMaximizeDesktopWindow: () => desktopApiMocks.toggleMaximizeDesktopWindow(),
   };
