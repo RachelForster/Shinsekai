@@ -14,6 +14,7 @@ from core.media.asset_tags import tag_contents
 
 from ...core import Section, TextSection
 from ..context import DialogTemplateContext
+from ..wardrobe_notes import extract_wardrobe_notes
 
 
 def _character_sprite_catalog_text(
@@ -79,7 +80,7 @@ def _profile_node(
 
 
 def _wardrobe_note_lines(character: Any, setting: str, brief: str) -> str:
-    """Return setting lines naming one of the character's outfit groups.
+    """Return the wardrobe notes of a multi-outfit character's setting.
 
     Compact mode shows only the brief for supporting characters, but the outfit
     switching rule relies on wardrobe notes kept in the full setting.
@@ -87,15 +88,7 @@ def _wardrobe_note_lines(character: Any, setting: str, brief: str) -> str:
     groups = list_character_sprite_groups(character)
     if len(groups) < 2:
         return ""
-    folded_groups = [group.casefold() for group in groups]
-    lines = (line.strip() for line in setting.splitlines())
-    return "\n".join(
-        line
-        for line in lines
-        if line
-        and line not in brief
-        and any(group in line.casefold() for group in folded_groups)
-    )
+    return extract_wardrobe_notes(setting, groups, brief)
 
 
 def _brief_node(

@@ -247,6 +247,68 @@ def test_compact_brief_adds_no_wardrobe_notes_for_single_outfit_characters(conte
     assert "Wears School on weekdays." not in rendered
 
 
+def _render_compact_supporting(context, setting):
+    xue = (
+        "Xue",
+        SimpleNamespace(
+            sprites=[{"group": "睡衣"}, {"group": "常服"}, {"group": "礼服"}],
+            emotion_tags="",
+            character_brief="Xue brief",
+            character_setting=setting,
+        ),
+    )
+    compact = replace(
+        context,
+        characters=(context.characters[0], xue),
+        primary_character_names=frozenset({"Alice"}),
+    )
+    return CharacterSection().render(compact)
+
+
+def test_compact_brief_keeps_wardrobe_keyword_notes_without_group_names(context):
+    rendered = _render_compact_supporting(
+        context,
+        "性格：温柔，有点怕生。\n"
+        "喜欢的食物：草莓蛋糕。\n"
+        "衣柜约定：睡前必须换成适合休息的服装；外出时穿正式服装。\n"
+        "可用分组：睡衣、常服、礼服。",
+    )
+
+    assert "<brief_wardrobe_notes>" in rendered
+    assert "衣柜约定：睡前必须换成适合休息的服装；外出时穿正式服装。" in rendered
+    assert "可用分组：睡衣、常服、礼服。" in rendered
+    assert "性格" not in rendered
+    assert "喜欢的食物" not in rendered
+
+
+def test_compact_brief_keeps_a_whole_labelled_wardrobe_paragraph(context):
+    rendered = _render_compact_supporting(
+        context,
+        "性格：温柔。\n"
+        "\n"
+        "换装约定：\n"
+        "在家休息时穿最舒服的那套，\n"
+        "参加晚宴时穿最隆重的那套。\n"
+        "\n"
+        "喜欢的食物：草莓蛋糕。",
+    )
+
+    assert "换装约定：\n在家休息时穿最舒服的那套，\n参加晚宴时穿最隆重的那套。" in rendered
+    assert "性格" not in rendered
+    assert "喜欢的食物" not in rendered
+
+
+def test_compact_brief_adds_no_wardrobe_notes_when_nothing_matches(context):
+    rendered = _render_compact_supporting(
+        context,
+        "性格：温柔。\n喜欢的食物：草莓蛋糕。",
+    )
+
+    assert "Xue brief" in rendered
+    assert "<brief_wardrobe_notes>" not in rendered
+    assert "性格" not in rendered
+
+
 def test_semantic_media_mode_uses_vibe_and_omits_numbered_asset_catalogs(context):
     semantic = replace(context, media_selection_mode="semantic")
 
