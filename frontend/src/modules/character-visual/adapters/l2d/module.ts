@@ -1,5 +1,6 @@
 import type { ApplyMode, AvatarMount, AvatarSession } from "../../contracts";
 import { loadSdk, type SdkMotion } from "./sdk";
+import { bindMotionEffects } from "./motionEffects";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
@@ -264,12 +265,15 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           drivenParameters = new Set(
             (metadata.Curves ?? []).filter((curve) => curve.Target === "Parameter").map((curve) => curve.Id),
           );
+          if ((metadata.Curves ?? []).some((curve) => curve.Target === "Model" && curve.Id === "EyeBlink"))
+            eyes.forEach((id) => drivenParameters.add(id));
           abort.throwIfAborted();
           if (request !== generation || disposed) return;
           motion = motions.get(next.motion);
           if (!motion) {
             const loadedMotion = model.loadMotion(data, data.byteLength, next.motion);
             if (!loadedMotion) throw new Error("Invalid Live2D motion");
+            bindMotionEffects(loadedMotion, sdkModel, eyes, lips);
             motion = loadedMotion;
             motions.set(next.motion, motion);
           }
