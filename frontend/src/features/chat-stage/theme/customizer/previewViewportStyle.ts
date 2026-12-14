@@ -50,7 +50,10 @@ function virtualStageDefaults(width: number, height: number): ChatStageStyle {
     "--chat-options-width": clampPx((width * 54) / 100, 300, 680),
     "--stage-safe-top": formatPx(safeTop),
     "--stage-safe-x": formatPx(safeX),
-  };
+    // The phone layout sizes itself from these instead of the real window (see mobile-chat-stage.css).
+    "--stage-vh": formatPx(height),
+    "--stage-vw": formatPx(width),
+  } as ChatStageStyle;
 }
 
 export function adaptStyleForVirtualViewport(style: ChatStageStyle, width: number, height: number): ChatStageStyle {

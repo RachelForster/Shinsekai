@@ -1,6 +1,7 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerEnMessages } from "./chatThemeCustomizer";
 import { chatUsageEnMessages } from "./chatUsage";
+import { chatThemeGuideEnMessages } from "./chatThemeGuide";
 import { chatVnExportEnMessages } from "./chatVnExport";
 
 export const chatEnMessages: Record<ChatMessageKey, string> = {
@@ -204,6 +205,10 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionImmersive": "Immersive mode",
   "chat.config.sectionWindow": "Window",
   "chat.config.alwaysOnTop": "Always on top",
+  "chat.config.sectionFloating": "Floating window",
+  "chat.config.floatingAutoOnLeave": "Show the floating window when leaving the app",
+  "chat.config.floatingAutoOnLeaveHelp":
+    'Like a call bubble: after you leave the chat, the character\'s avatar and latest reply float over other apps; tap the avatar to come back. Needs the "Display over other apps" permission.',
   "chat.config.sectionLayout": "Layout",
   "chat.config.sectionMenuAppearance": "Settings panel appearance",
   "chat.config.sectionSending": "Sending behavior",
@@ -301,6 +306,24 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.toast.historyCleared": "History cleared",
   "chat.toast.historyCopied": "History copied",
   "chat.toast.historyOpened": "History opened",
+  "chat.runtimeStatus.character.error": "Lost my train of thought",
+  "chat.runtimeStatus.character.generating": "Let me think…",
+  "chat.runtimeStatus.character.idle": "Here for you",
+  "chat.runtimeStatus.character.initializing": "Almost there…",
+  "chat.runtimeStatus.character.listening": "I'm listening",
+  "chat.runtimeStatus.character.paused": "One moment",
+  "chat.runtimeStatus.character.replaying": "Looking back",
+  "chat.runtimeStatus.character.speaking": "Speaking",
+  "chat.runtimeStatus.character.streaming": "Listen…",
+  "chat.runtimeStatus.plain.error": "Error",
+  "chat.runtimeStatus.plain.generating": "Generating",
+  "chat.runtimeStatus.plain.idle": "Idle",
+  "chat.runtimeStatus.plain.initializing": "Starting",
+  "chat.runtimeStatus.plain.listening": "Listening",
+  "chat.runtimeStatus.plain.paused": "Paused",
+  "chat.runtimeStatus.plain.replaying": "Replaying",
+  "chat.runtimeStatus.plain.speaking": "Speaking",
+  "chat.runtimeStatus.plain.streaming": "Replying",
   "chat.transport.connected": "Live",
   "chat.transport.connecting": "Connecting",
   "chat.transport.polling": "Polling",
@@ -467,5 +490,6 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.command.rerollRequested": "Requesting regeneration…",
   ...chatThemeCustomizerEnMessages,
   ...chatUsageEnMessages,
+  ...chatThemeGuideEnMessages,
   ...chatVnExportEnMessages,
 };

@@ -49,24 +49,24 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 self.assertEqual(
                     list(theme_index),
                     [
-                        "neon-night-city",
+                        "gemini-hydrogen-starglass",
                         "raging-loop-simple",
-                        "sakura-dream",
+                        "neon-night-city",
                         "spiritron-command",
                         "windborne-adventure",
                     ],
                 )
                 self.assertEqual(theme_index["neon-night-city"]["source"], "builtin")
                 self.assertEqual(theme_index["raging-loop-simple"]["source"], "builtin")
-                self.assertEqual(theme_index["sakura-dream"]["source"], "builtin")
+                self.assertEqual(theme_index["gemini-hydrogen-starglass"]["source"], "builtin")
                 self.assertEqual(theme_index["spiritron-command"]["source"], "builtin")
                 self.assertEqual(theme_index["windborne-adventure"]["source"], "builtin")
                 self.assertEqual(
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
+                        "gemini-hydrogen-starglass": "1.5.4",
+                        "raging-loop-simple": "2.2.1",
                         "neon-night-city": "1.3.4",
-                        "raging-loop-simple": "1.0.0",
-                        "sakura-dream": "1.0.3",
                         "spiritron-command": "1.0.1",
                         "windborne-adventure": "1.0.2",
                     },
@@ -90,7 +90,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "theme.json").is_file()
                 )
                 self.assertTrue(
-                    (Path(tempdir) / "data" / "chat_ui_themes" / "sakura-dream" / "preview.png").is_file()
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "gemini-hydrogen-starglass" / "preview.png").is_file()
                 )
                 self.assertTrue(
                     (
@@ -106,7 +106,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                         Path(tempdir)
                         / "data"
                         / "chat_ui_themes"
-                        / "sakura-dream"
+                        / "gemini-hydrogen-starglass"
                         / BUILTIN_THEME_OWNER_MARKER
                     ).is_file()
                 )
@@ -183,13 +183,13 @@ class ChatThemeBridgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tempdir:
             os.chdir(tempdir)
             try:
-                spoofed_dir = Path(tempdir) / "outside" / "sakura-dream"
+                spoofed_dir = Path(tempdir) / "outside" / "spiritron-command"
                 spoofed_dir.mkdir(parents=True)
                 (spoofed_dir / BUILTIN_THEME_OWNER_MARKER).write_text(
-                    "sakura-dream\n", encoding="utf-8"
+                    "spiritron-command\n", encoding="utf-8"
                 )
 
-                self.assertFalse(_is_builtin_theme_dir("sakura-dream"))
+                self.assertFalse(_is_builtin_theme_dir("spiritron-command"))
             finally:
                 os.chdir(previous_cwd)
 
@@ -309,7 +309,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     save_chat_theme(
                         state,
                         {
-                            "baseId": "sakura-dream",
+                            "baseId": "spiritron-command",
                             "manifest": {
                                 "schema": 1,
                                 "id": "shared-custom",
@@ -442,7 +442,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     delete_chat_theme(state, "neon-night-city")
                 with self.assertRaises(PermissionError):
-                    delete_chat_theme(state, "sakura-dream")
+                    delete_chat_theme(state, "gemini-hydrogen-starglass")
             finally:
                 os.chdir(previous_cwd)
 

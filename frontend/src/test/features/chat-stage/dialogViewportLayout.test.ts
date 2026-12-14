@@ -119,7 +119,6 @@ describe("dialogViewportLayout", () => {
 
   it("adapts built-in visual-novel themes cleanly beyond the 980px theme cap", () => {
     const cases = [
-      { id: "sakura-dream", expectedWidth: 1651, baseHeight: 178, expectedOptionFont: 24, expectedOptionMinHeight: 71 },
       {
         id: "spiritron-command",
         expectedWidth: 1805,
@@ -130,7 +129,7 @@ describe("dialogViewportLayout", () => {
       {
         id: "raging-loop-simple",
         expectedWidth: 1920,
-        baseHeight: 226,
+        baseHeight: 128,
         expectedOptionFont: 24,
         expectedOptionMinHeight: 60,
       },

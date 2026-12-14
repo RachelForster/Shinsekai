@@ -105,6 +105,7 @@ export const shellZhCNMessages = {
   "common.cancel": "取消",
   "common.chooseFile": "选择文件",
   "common.chooseFolder": "选择文件夹",
+  "common.back": "返回",
   "common.close": "关闭",
   "common.confirm": "确定",
   "common.create": "创建",

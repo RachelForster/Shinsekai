@@ -24,6 +24,7 @@ from .builtin_chat_themes import (
     BUILTIN_THEME_IDS,
     DEFAULT_BUILTIN_CHAT_THEME_ID,
     LEGACY_UNMARKED_BUILTIN_THEME_IDS,
+    FEATURED_THEME_ORDER,
 )
 from sdk.chat_ui_theme import (
     MANIFEST_NAME,
@@ -250,6 +251,8 @@ def list_chat_themes(state: BridgeState) -> List[Dict[str, Any]]:
         if manifest is None:
             continue
         summaries.append(_summary(child, manifest))
+    featured = {theme_id: index for index, theme_id in enumerate(FEATURED_THEME_ORDER)}
+    summaries.sort(key=lambda item: featured.get(item["id"], len(featured)))
     return summaries
 
 

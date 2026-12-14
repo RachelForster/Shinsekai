@@ -1,0 +1,119 @@
+/* Icon buttons shared by the stage controls, the input bar and the top tools. */
+.chat-stage .icon-button,
+.dialog-stage-controls .button {
+  border-color: var(--stage-line);
+  border-radius: 6px;
+  color: var(--chat-toolbar-color, #f7f1f0);
+  background: var(--stage-glass-soft);
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.chat-stage .icon-button:hover:not(:disabled),
+.dialog-stage-controls .button:hover:not(:disabled) {
+  border-color: var(--stage-line-strong);
+  background: color-mix(in oklch, var(--stage-accent) 18%, rgba(255, 255, 255, 0.12));
+  transform: translateY(-1px);
+}
+
+.chat-stage .icon-button:active:not(:disabled),
+.dialog-stage-controls .button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.chat-stage .input-layer__press.icon-button,
+.chat-stage .input-layer__quick-submit.icon-button,
+.chat-stage .input-layer__extra-toggle.icon-button {
+  border-color: transparent;
+  border-radius: 50%;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.chat-stage .input-layer__quick-submit.icon-button {
+  width: var(--chat-send-button-width, var(--chat-input-button-size));
+  min-width: var(--chat-send-button-width, var(--chat-input-button-size));
+  height: var(--chat-send-button-height, var(--chat-input-button-size));
+  border: 1px solid var(--chat-send-border-color, transparent);
+  border-radius: var(--chat-send-border-radius, 50%);
+  color: var(--chat-send-color, var(--chat-input-color, #fff));
+  background:
+    var(--chat-send-background-image, none) center / 100% 100% no-repeat,
+    var(--chat-send-sheen, none),
+    var(--chat-send-background, transparent);
+  box-shadow: var(--chat-send-box-shadow, none);
+}
+
+.chat-stage .input-layer__quick-submit.icon-button .icon-button__icon {
+  opacity: var(--chat-send-icon-opacity, 1);
+}
+
+.chat-stage .input-layer__press.icon-button,
+.chat-stage .input-layer__press.icon-button:hover:not(:disabled) {
+  background-image: var(--chat-input-microphone-image, none);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 38px 38px;
+}
+
+.chat-stage .input-layer__press.icon-button:hover:not(:disabled),
+.chat-stage .input-layer__quick-submit.icon-button:hover:not(:disabled),
+.chat-stage .input-layer__extra-toggle.icon-button:hover:not(:disabled),
+.chat-stage .input-layer__extra-toggle.icon-button[aria-expanded="true"],
+.chat-stage .input-layer__press.icon-button[data-active="true"] {
+  background-color: rgba(255, 255, 255, 0.13);
+  transform: translateY(-1px);
+}
+
+.chat-stage .input-layer__quick-submit.icon-button:hover:not(:disabled) {
+  background:
+    var(--chat-send-background-image, none) center / 100% 100% no-repeat,
+    var(--chat-send-sheen, none),
+    var(--chat-send-background, transparent);
+}
+
+.chat-stage .input-layer__press.icon-button:active:not(:disabled),
+.chat-stage .input-layer__quick-submit.icon-button:active:not(:disabled),
+.chat-stage .input-layer__extra-toggle.icon-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.top-stage-tools__button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.top-stage-tools__button.button {
+  min-height: 28px;
+  padding: 0;
+}
+
+.chat-stage .top-stage-tools__button {
+  border-color: transparent;
+  border-radius: 50%;
+  color: var(--chat-top-tools-button-color, inherit);
+  background: var(--chat-top-tools-button-background, rgba(255, 255, 255, 0.035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.chat-stage .top-stage-tools__button:hover:not(:disabled) {
+  border-color: color-mix(in oklch, var(--stage-line-strong) 68%, transparent);
+  background: color-mix(in oklch, var(--stage-accent) 16%, rgba(255, 255, 255, 0.1));
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.top-stage-tools__button[data-active="true"] {
+  border-color: color-mix(in oklch, var(--stage-accent) 48%, rgba(255, 255, 255, 0.28));
+  color: #fff;
+  background: color-mix(in oklch, var(--stage-accent) 54%, rgba(20, 17, 14, 0.76));
+  box-shadow:
+    0 4px 14px color-mix(in oklch, var(--stage-accent) 26%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}

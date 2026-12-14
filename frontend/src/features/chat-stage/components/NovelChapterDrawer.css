@@ -4,8 +4,7 @@
   z-index: 60;
   display: flex;
   justify-content: flex-end;
-  background: rgba(15, 23, 42, 0.36);
-  backdrop-filter: blur(4px);
+  background: none;
 }
 .novel-chapter-drawer {
   width: min(380px, 92vw);

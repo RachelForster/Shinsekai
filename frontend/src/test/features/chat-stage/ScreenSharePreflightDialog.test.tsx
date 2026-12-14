@@ -346,13 +346,16 @@ describe("ScreenSharePreflightDialog", () => {
       </ToastProvider>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "共享屏幕" }));
+    // The sample state has choices up, so the dialog toolbar is folded into its menu button.
+    fireEvent.click(await screen.findByRole("button", { name: "更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "共享屏幕" }));
     await waitFor(() => expect(startSpy).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(statusSpy).toHaveBeenLastCalledWith({ probe: true }));
     fireEvent.click(await screen.findByRole("button", { name: "选择共享窗口" }));
     await waitFor(() => expect(getDisplayMedia).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(await screen.findByRole("button", { name: "停止屏幕共享" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "停止屏幕共享" }));
     expect(track.stop).toHaveBeenCalled();
     expect(stopSpy).not.toHaveBeenCalled();
   });

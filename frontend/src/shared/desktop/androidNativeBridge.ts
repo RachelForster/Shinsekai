@@ -7,6 +7,11 @@ export interface ShinsekaiAndroidNativeBridge {
   isP2pKeepaliveRunning(): boolean;
   updateFloatingState(characterName: string, spriteUrl: string, speechText: string): void;
   showFloatingNow(): boolean;
+  /** Newer APKs only: whether leaving the app shows the floating overlay by itself. */
+  setFloatingAutoOnLeave?(enabled: boolean): boolean;
+  isFloatingAutoOnLeave?(): boolean;
+  /** Newer APKs only: the overlay only follows a chat that is on screen. */
+  setChatStageActive?(active: boolean): void;
 }
 
 declare global {
@@ -72,4 +77,22 @@ export function updateAndroidFloatingState(characterName: string, spriteUrl: str
 /** Shows the system floating overlay (asking for overlay permission first when needed). */
 export function showAndroidFloatingNow(): boolean {
   return callBridge(false, (bridge) => Boolean(bridge.showFloatingNow()));
+}
+
+/** Whether this APK knows the auto floating setting (older builds lack the native methods). */
+export function isAndroidFloatingAutoSupported(): boolean {
+  return callBridge(false, (bridge) => typeof bridge.setFloatingAutoOnLeave === "function");
+}
+
+export function isAndroidFloatingAutoOnLeave(): boolean {
+  return callBridge(false, (bridge) => Boolean(bridge.isFloatingAutoOnLeave?.()));
+}
+
+/** Turns the setting on or off; returns false when the overlay permission still has to be granted. */
+export function setAndroidFloatingAutoOnLeave(enabled: boolean): boolean {
+  return callBridge(false, (bridge) => Boolean(bridge.setFloatingAutoOnLeave?.(enabled)));
+}
+
+export function setAndroidChatStageActive(active: boolean): void {
+  callBridge(undefined, (bridge) => bridge.setChatStageActive?.(active));
 }

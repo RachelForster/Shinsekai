@@ -28,11 +28,21 @@
   --stage-control-stack-height: calc(var(--stage-safe-bottom) + var(--stage-input-height));
   /* Accent-tinted warm dark, harmonized with the main app's --theme-accent seed. */
   --stage-accent: var(--chat-theme-color, var(--color-accent-primary, #d4788e));
-  --stage-base: color-mix(in oklch, var(--stage-accent) 6%, #14100e);
+  /* A theme's `global.surfaceColor` replaces the warm near-black under every stage surface. */
+  --stage-surface: var(--chat-stage-surface, rgb(20, 17, 14));
+  --stage-base: color-mix(in oklch, var(--stage-accent) 6%, var(--chat-stage-surface, #14100e));
   --stage-line: color-mix(in oklch, var(--stage-accent) 14%, rgba(255, 255, 255, 0.14));
   --stage-line-strong: color-mix(in oklch, var(--stage-accent) 24%, rgba(255, 255, 255, 0.26));
-  --stage-glass: color-mix(in oklch, var(--stage-accent) 6%, rgba(20, 17, 14, 0.72));
-  --stage-glass-strong: color-mix(in oklch, var(--stage-accent) 6%, rgba(16, 13, 11, 0.86));
+  --stage-glass: color-mix(
+    in oklch,
+    var(--stage-accent) 6%,
+    color-mix(in srgb, var(--chat-stage-surface, rgb(20, 17, 14)) 72%, transparent)
+  );
+  --stage-glass-strong: color-mix(
+    in oklch,
+    var(--stage-accent) 6%,
+    color-mix(in srgb, var(--chat-stage-surface, rgb(16, 13, 11)) 86%, transparent)
+  );
   --stage-glass-soft: color-mix(in oklch, var(--stage-accent) 10%, rgba(255, 255, 255, 0.06));
   --stage-muted: color-mix(in oklch, var(--chat-stage-color, #f6eef0) 62%, transparent);
   --stage-shadow: rgba(0, 0, 0, 0.26);
