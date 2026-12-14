@@ -1,11 +1,12 @@
 import type { MouseEvent } from "react";
 
-import { startDesktopWindowResize, type DesktopResizeDirection } from "../../../shared/desktop/desktopApi";
+import { startDesktopWindowAspectResize, type DesktopResizeCorner } from "../../../shared/desktop/desktopApi";
 import { useOptionalI18n } from "../../../shared/i18n";
+import { measureWindowChromeHeight } from "./windowChromeHeight";
 
 export type SolidUiResizeCorner = "nw" | "ne" | "sw" | "se";
 
-const cornerDirections: Record<SolidUiResizeCorner, DesktopResizeDirection> = {
+const cornerDirections: Record<SolidUiResizeCorner, DesktopResizeCorner> = {
   ne: "NorthEast",
   nw: "NorthWest",
   se: "SouthEast",
@@ -25,9 +26,11 @@ export function SolidUiResizeGrips({ corners }: { corners: readonly SolidUiResiz
     }
     event.preventDefault();
     event.stopPropagation();
-    void startDesktopWindowResize(cornerDirections[corner]).catch((error) => {
-      console.error("Desktop chat window resize failed", error);
-    });
+    void startDesktopWindowAspectResize(cornerDirections[corner], measureWindowChromeHeight(event.currentTarget)).catch(
+      (error) => {
+        console.error("Desktop chat window resize failed", error);
+      },
+    );
   };
   return (
     <>
