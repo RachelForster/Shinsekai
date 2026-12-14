@@ -81,4 +81,5 @@ export const chatUsageZhCNMessages = {
   "chat.usage.prefill.inexact": "有 {count} 次请求没有价格，未计入",
   "chat.usage.close": "关闭",
   "chat.usage.balance.open": "去官网查看",
+  "chat.usage.balance.linkCopied": "这个版本的 App 不能直接打开外部网页，链接已复制，请粘贴到浏览器里打开：",
 } as const satisfies Record<string, string>;

@@ -43,6 +43,7 @@ export function UsageBalances(props: UsageBalancesProps) {
   const [provider, setProvider] = useState("");
   const [amount, setAmount] = useState("");
   const [unit, setUnit] = useState<string>(currency);
+  const [copiedLink, setCopiedLink] = useState("");
   const prefilledProviders = new Set(prefilled.map((item) => item.provider));
   const reported = (balances ?? []).filter((item) => !prefilledProviders.has(item.provider));
   // A provider whose balance the API reports needs no estimate; everything else is filled in by hand.
@@ -58,7 +59,10 @@ export function UsageBalances(props: UsageBalancesProps) {
     billingUrls[provider] ? (
       <button
         className="usage-cost__billing-link"
-        onClick={() => void openExternal(billingUrls[provider])}
+        onClick={() => {
+          setCopiedLink("");
+          openExternal(billingUrls[provider]).catch(() => setCopiedLink(billingUrls[provider]));
+        }}
         title={billingUrls[provider]}
         type="button"
       >
@@ -131,6 +135,11 @@ export function UsageBalances(props: UsageBalancesProps) {
           </span>
         ))}
       </div>
+      {copiedLink ? (
+        <p className="usage-cost__hint" role="status">
+          {t("chat.usage.balance.linkCopied")} {copiedLink}
+        </p>
+      ) : null}
       {manual.length ? (
         <div className="usage-cost__form">
           <label className="usage-cost__field">

@@ -83,4 +83,6 @@ export const chatUsageJaMessages = {
   "chat.usage.prefill.inexact": "価格未設定の {count} 回分は未反映",
   "chat.usage.close": "閉じる",
   "chat.usage.balance.open": "公式サイトで確認",
+  "chat.usage.balance.linkCopied":
+    "このバージョンのアプリでは外部ページを開けません。リンクをコピーしたので、ブラウザに貼り付けてください：",
 } as const satisfies Record<string, string>;

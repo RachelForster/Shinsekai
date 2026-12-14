@@ -1,6 +1,8 @@
 /** JS interface injected by `MainActivity.ShinsekaiAndroidBridge` into the Android WebView. */
 export interface ShinsekaiAndroidNativeBridge {
   isAvailable(): boolean;
+  /** Newer APKs only: opens an http(s) link in the system browser; false when nothing could open it. */
+  openExternalUrl?(url: string): boolean;
   setP2pKeepalive(active: boolean, peerName: string, pathType: string): void;
   isP2pKeepaliveRunning(): boolean;
   updateFloatingState(characterName: string, spriteUrl: string, speechText: string): void;
@@ -41,6 +43,18 @@ function callBridge<T>(fallback: T, call: (bridge: ShinsekaiAndroidNativeBridge)
 
 export function isAndroidNativeBridgeAvailable(): boolean {
   return getBridge() !== null;
+}
+
+/**
+ * Opens a link from the Android app in the system browser.
+ * "unsupported" means an older APK without the native method: the caller must not
+ * fall back to `window.open`, which would load the site in place of the app.
+ */
+export function openAndroidExternalUrl(url: string): "opened" | "failed" | "unsupported" {
+  return callBridge<"opened" | "failed" | "unsupported">("unsupported", (bridge) => {
+    if (typeof bridge.openExternalUrl !== "function") return "unsupported";
+    return bridge.openExternalUrl(url) ? "opened" : "failed";
+  });
 }
 
 export function setAndroidP2pKeepalive(active: boolean, peerName = "", pathType = ""): void {

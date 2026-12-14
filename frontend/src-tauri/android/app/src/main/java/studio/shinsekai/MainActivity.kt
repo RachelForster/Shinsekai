@@ -168,6 +168,22 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun isAvailable(): Boolean = true
 
+    /** Opens an http(s) link in the system browser; inside the WebView it would replace the app with no way back. */
+    @JavascriptInterface
+    fun openExternalUrl(url: String?): Boolean {
+      val target = url?.trim().orEmpty()
+      if (!(target.startsWith("https://") || target.startsWith("http://"))) {
+        return false
+      }
+      return try {
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+      } catch (t: Throwable) {
+        Log.w("ShinsekaiAndroid", "No app can open the external link", t)
+        false
+      }
+    }
+
     @JavascriptInterface
     fun setP2pKeepalive(active: Boolean, peerName: String?, pathType: String?) {
       if (active) {

@@ -83,4 +83,6 @@ export const chatUsageEnMessages = {
   "chat.usage.prefill.inexact": "{count} unpriced requests not deducted",
   "chat.usage.close": "Close",
   "chat.usage.balance.open": "Open billing page",
+  "chat.usage.balance.linkCopied":
+    "This app version cannot open web pages directly. The link was copied; paste it into a browser:",
 } as const satisfies Record<string, string>;
