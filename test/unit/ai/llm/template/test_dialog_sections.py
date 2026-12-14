@@ -196,6 +196,57 @@ def test_character_section_falls_back_to_setting_when_a_brief_is_missing(context
     assert "Mika fallback profile" in CharacterSection().render(compact)
 
 
+def test_compact_brief_keeps_supporting_character_wardrobe_notes(context):
+    mika = (
+        "Mika",
+        SimpleNamespace(
+            sprites=[{"group": "School"}, {"group": "Pajamas"}],
+            emotion_tags="",
+            character_brief="Mika brief",
+            character_setting=(
+                "Mika full profile\n"
+                "Wears School on weekdays.\n"
+                "Switches to pajamas only at night."
+            ),
+        ),
+    )
+    compact = replace(
+        context,
+        characters=(context.characters[0], mika),
+        primary_character_names=frozenset({"Alice"}),
+    )
+
+    rendered = CharacterSection().render(compact)
+
+    assert "Mika brief" in rendered
+    assert "<brief_wardrobe_notes>" in rendered
+    assert "Wears School on weekdays." in rendered
+    assert "Switches to pajamas only at night." in rendered
+    assert "Mika full profile" not in rendered
+
+
+def test_compact_brief_adds_no_wardrobe_notes_for_single_outfit_characters(context):
+    mika = (
+        "Mika",
+        SimpleNamespace(
+            sprites=[{"group": "School"}],
+            emotion_tags="",
+            character_brief="Mika brief",
+            character_setting="Wears School on weekdays.",
+        ),
+    )
+    compact = replace(
+        context,
+        characters=(context.characters[0], mika),
+        primary_character_names=frozenset({"Alice"}),
+    )
+
+    rendered = CharacterSection().render(compact)
+
+    assert "<brief_wardrobe_notes>" not in rendered
+    assert "Wears School on weekdays." not in rendered
+
+
 def test_semantic_media_mode_uses_vibe_and_omits_numbered_asset_catalogs(context):
     semantic = replace(context, media_selection_mode="semantic")
 
