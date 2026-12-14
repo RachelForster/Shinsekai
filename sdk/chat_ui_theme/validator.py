@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+from .asset_refs import iter_asset_refs
 from .decor import DECOR_EXTRA_PROPS, validate_decor_extras
 from .schema import (
     ALLOWED_TOKEN_BLOCKS,
@@ -489,32 +490,8 @@ def validate_theme_dir(theme_dir: Path) -> ThemeValidationResult:
         return ThemeValidationResult(ok=False, errors=[f"{MANIFEST_NAME} 解析失败: {exc}"])
 
     result = validate_manifest(data)
-    for ref in _iter_asset_refs(result.normalized):
+    for ref in iter_asset_refs(result.normalized):
         if not (Path(theme_dir) / ref).is_file():
             result.warnings.append(f"引用的资源不存在: {ref}")
     return result
 
-
-def _iter_asset_refs(manifest: Dict[str, Any]):
-    if manifest.get("preview"):
-        yield manifest["preview"]
-    tokens = manifest.get("tokens", {})
-    yield from _iter_background_image_refs(tokens)
-    if tokens.get("typewriter", {}).get("sound"):
-        yield tokens["typewriter"]["sound"]
-    for fnt in tokens.get("fonts", []) or []:
-        if fnt.get("src"):
-            yield fnt["src"]
-
-
-def _iter_background_image_refs(value: Any):
-    if isinstance(value, dict):
-        for key in ("backgroundImage", "frameImage", "microphoneImage"):
-            ref = value.get(key)
-            if isinstance(ref, str) and ref:
-                yield ref
-        for child in value.values():
-            yield from _iter_background_image_refs(child)
-    elif isinstance(value, list):
-        for child in value:
-            yield from _iter_background_image_refs(child)

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Dict
 
-from sdk.chat_ui_theme import validate_manifest
+from sdk.chat_ui_theme import MANIFEST_NAME, validate_manifest, validate_theme_dir
 
 
 def _manifest(tokens: Dict[str, Any]) -> Dict[str, Any]:
@@ -88,3 +90,21 @@ def test_decor_and_panel_are_validated():
     assert tokens["dialog"] == {"overlayImage": "petals.svg", "overlayOpacity": 1.0}
     assert tokens["input"]["topLine"].startswith("linear-gradient")
     assert tokens["panel"] == {"background": "rgba(1, 2, 3, 0.9)"}
+
+
+def test_theme_dir_warns_for_missing_decor_pictures(tmp_path: Path) -> None:
+    tokens = {
+        "dialog": {"overlayImage": "assets/petals.svg", "overlayImage2": "assets/haze.svg", "ctcImage": "assets/ctc.png"},
+        "tiers": {"phone": {"dialog": {"overlayImage": "assets/phone-petals.svg"}}},
+    }
+    (tmp_path / MANIFEST_NAME).write_text(json.dumps(_manifest(tokens)), encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "petals.svg").write_text("<svg/>", encoding="utf-8")
+
+    result = validate_theme_dir(tmp_path)
+
+    assert result.ok
+    missing = "\n".join(result.warnings)
+    for ref in ("assets/haze.svg", "assets/ctc.png", "assets/phone-petals.svg"):
+        assert ref in missing
+    assert "assets/petals.svg" not in missing
