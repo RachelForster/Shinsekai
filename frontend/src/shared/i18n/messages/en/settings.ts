@@ -303,6 +303,7 @@ export const settingsEnMessages: Record<SettingsMessageKey, string> = {
     "Kaggle mode connects over a remote Notebook HTTP URL and does not use a local directory.",
   "api.tts.cloud.extra.reuseLlmKey": "Reuse matching LLM API key",
   "api.tts.cloud.extra.apiKey": "TTS API Key",
+  "api.tts.cloud.extra.sampleRate": "Sample rate",
   "api.tts.cloud.extra.baseUrl": "API Base URL",
   "api.tts.cloud.extra.model": "TTS Model",
   "api.tts.cloud.extra.voice": "Default Voice ID",

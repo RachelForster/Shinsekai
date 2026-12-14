@@ -283,6 +283,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "nav.subnav.logs": "実行ログ",
   "domain.ttsProvider.openai-tts": "OpenAI Speech（互換 API）",
   "domain.ttsProvider.siliconflow-tts": "SiliconFlow 音声 (CosyVoice2)",
+  "domain.ttsProvider.doubao-tts": "Doubao TTS（火山エンジン）",
   "domain.ttsProvider.qwen-tts": "Qwen TTS (DashScope)",
   "domain.ttsProvider.minimax-tts": "MiniMax クラウド音声 (T2A v2)",
   "domain.ttsProvider.fish-audio-cloud": "Fish Audio Cloud",

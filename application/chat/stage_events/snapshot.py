@@ -76,6 +76,7 @@ def make_empty_chat_snapshot() -> SnapshotDict:
         "loopingEffects": [],
         "options": [],
         "perception": None,
+        "perceptionCaptureRequestSeq": None,
         "pluginBehaviorEvents": [],
         "pluginPagePresentations": [],
         "spriteMotions": {},
@@ -110,6 +111,7 @@ def normalize_snapshot_defaults(snapshot: Mapping[str, Any] | None) -> SnapshotD
     next_snapshot.setdefault("activePlayback", None)
     next_snapshot.setdefault("loopingEffects", [])
     next_snapshot.setdefault("options", [])
+    next_snapshot.setdefault("perceptionCaptureRequestSeq", None)
     next_snapshot.setdefault("pluginBehaviorEvents", [])
     next_snapshot.setdefault("pluginPagePresentations", [])
     next_snapshot.setdefault("spriteMotions", {})

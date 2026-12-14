@@ -79,6 +79,7 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
         seq: event.seq,
       }),
       busyDurationSeconds: undefined,
+      busyKind: undefined,
       busyText: undefined,
       effectImage: null,
       eventSeq: ctx.eventSeq,

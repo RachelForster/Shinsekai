@@ -287,6 +287,7 @@ def parse_cloud_summary_response(
     overall_max_chars: int = 180,
     default_mood: str = "unclear",
     locale: str | None = None,
+    keep_visual_slot: bool = True,
 ) -> CloudSummaryResult:
     """Parse Cloud LLM JSON output with deterministic fallback on malformed responses."""
     items = list(batch)
@@ -319,9 +320,10 @@ def parse_cloud_summary_response(
             key in parsed for key in ("subtitle_summary", "visual_summary", "turning_point")
         )
         if has_structured_slots:
+            include_visual = has_visual_items and (keep_visual_slot or not has_text_items)
             minute = compose_minute_summary(
                 parsed.get("subtitle_summary", "") if has_text_items else "",
-                parsed.get("visual_summary", "") if has_visual_items else "",
+                parsed.get("visual_summary", "") if include_visual else "",
                 parsed.get("turning_point", ""),
                 max_chars=minute_max_chars,
                 locale=locale,
@@ -341,7 +343,11 @@ def parse_cloud_summary_response(
         guidance = {}
 
     if not minute:
-        minute = build_fallback_episode_summary(items, max_chars=minute_max_chars)
+        minute = build_fallback_episode_summary(
+            items,
+            max_chars=minute_max_chars,
+            keep_visual_slot=keep_visual_slot,
+        )
     if not overall:
         overall = merge_fallback_overall_summary(
             previous_overall_summary,
@@ -372,6 +378,7 @@ def summarize_vision_window(
     overall_max_chars = int(job.get("overall_max_chars") or 180)
     active_game = str(job.get("active_game") or "")
     current_mood = str(job.get("current_mood") or "unclear")
+    keep_visual_slot = bool(job.get("keep_visual_slot_in_summary", True))
 
     if not batch:
         return CloudSummaryResult(
@@ -380,12 +387,18 @@ def summarize_vision_window(
             mood=current_mood,
         )
 
+    effective_batch = (
+        [item for item in batch if item[1] != "画面"]
+        if (not keep_visual_slot and any(item[1] != "画面" for item in batch))
+        else batch
+    )
+
     if callable(cloud_complete):
         resolved_locale = (
             resolve_dynamic_locale(locale) if locale is not None else "zh_CN"
         )
         messages = build_cloud_summary_messages(
-            batch,
+            effective_batch,
             previous_overall_summary=prev_overall,
             recent_episodes=recent_episodes,
             policy_snapshot=policy_snapshot if isinstance(policy_snapshot, Mapping) else None,
@@ -399,17 +412,22 @@ def summarize_vision_window(
             if str(raw or "").strip():
                 return parse_cloud_summary_response(
                     raw,
-                    batch=batch,
+                    batch=effective_batch,
                     previous_overall_summary=prev_overall,
                     minute_max_chars=minute_max_chars,
                     overall_max_chars=overall_max_chars,
                     default_mood=current_mood,
                     locale=resolved_locale,
+                    keep_visual_slot=keep_visual_slot,
                 )
         except Exception:
             logger.debug("cloud vision memory summarization failed; falling back", exc_info=True)
 
-    minute = build_fallback_episode_summary(batch, max_chars=minute_max_chars)
+    minute = build_fallback_episode_summary(
+        effective_batch,
+        max_chars=minute_max_chars,
+        keep_visual_slot=keep_visual_slot,
+    )
     overall = merge_fallback_overall_summary(
         prev_overall,
         minute,

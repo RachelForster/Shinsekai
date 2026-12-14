@@ -363,7 +363,7 @@ class LLMWorker(ThreadDagNode):
                             "unparsed_remainder": parser.unparsed_remainder,
                         },
                     )
-                    self.ui_update_manager.post_busy_bar(_msg, 0.0)
+                    self.ui_update_manager.post_busy_bar(_msg, 0.0, kind="error")
                     from sdk.messages import PresentationMessage
 
                     get_app_runtime().presentation_queue.put(

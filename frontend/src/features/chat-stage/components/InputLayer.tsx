@@ -15,6 +15,9 @@ import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
 import { useReplayDraft } from "../replay/useReplayDraft";
 import { InputLayerAttachmentStack, InputLayerPillActions } from "./InputLayerActions";
 import { InputLayerDesktopPluginActions } from "./InputLayerPluginActions";
+import { SolidUiResizeGrips } from "./SolidUiResizeGrips";
+
+const INPUT_RESIZE_CORNERS = ["sw", "se"] as const;
 
 function mergePluginDraftText(current: string, insertText: string, mode: PluginInsertMode): string {
   if (mode === "replace") {
@@ -297,6 +300,7 @@ export function InputLayer({
       style={autoHideRegion.visible ? undefined : { pointerEvents: "none" }}
     >
       <ThemeFrame prefix="chat-input" />
+      <SolidUiResizeGrips corners={INPUT_RESIZE_CORNERS} />
       {replayPhase === "submitting" ? (
         <span className="input-layer__replay-status" role="status">
           {t("chat.replay.messageSent")}

@@ -19,6 +19,7 @@ strategies:
     params:
       vlm_diff_threshold: 0.04
       min_vlm_interval_sec: 1.5
+      max_vlm_idle_sec: 12.0
   vlm_perception:
     id: slim_2b_gguf
     params:
@@ -34,8 +35,14 @@ strategies:
   proactive:
     - id: strict_freshness_drop
       params:
-        ttl_sec: 6.0
+        ttl_sec: 12.0
         allow_without_audio: true
         salience_delta: -0.14
+    - id: camera_presence_checkin
+      params:
+        ttl_sec: 18.0
+        min_salience: 0.35
+        min_silence_sec: 6.0
+        cooldown_mult: 1.0
   context_render:
     id: camera_live

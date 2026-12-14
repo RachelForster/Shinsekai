@@ -29,6 +29,7 @@ vi.mock("../../../entities/chat/repository", () => ({
 
 vi.mock("../../../shared/platform/platform", () => ({
   getPlatform: () => platformMocks.getPlatform(),
+  onPlatformModeChange: () => () => undefined,
 }));
 
 import { ChatThemeProvider, useChatTheme } from "../../../features/chat-stage/theme/ChatThemeProvider";

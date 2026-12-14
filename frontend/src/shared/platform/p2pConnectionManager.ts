@@ -12,6 +12,7 @@ import {
   computeP2pRetryTiming,
   createInitialP2pSnapshot,
   defaultDeviceLabel,
+  isP2pReconnectSuppressed,
   isPersistedRevokedConfig,
   mapP2pErrorI18nKey,
   parsePairingUriMeta,
@@ -38,6 +39,8 @@ export class P2pConnectionManager {
   private retryTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private backgroundPauseTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private pausedByBackground = false;
+  /** Bumped whenever a session ends so a connect attempt that resolves afterwards cannot revive it. */
+  private sessionGeneration = 0;
   private unlistenNative: (() => void) | null = null;
   private removeBrowserListeners: (() => void) | null = null;
 
@@ -190,17 +193,14 @@ export class P2pConnectionManager {
 
   setAutoConnect(enabled: boolean): P2pConnectionSnapshot {
     this.deps.saveConfig({ autoConnect: enabled });
-    if (!enabled) {
-      this.clearTimers();
-      this.pausedByBackground = false;
-      if (this.snapshot.state === "reconnecting" || this.snapshot.state === "peer_offline") {
-        return this.emitSnapshot({
-          state: "idle",
-          nextRetryAt: null,
-          retryAttempt: 0,
-        });
-      }
+    if (enabled) return this.getSnapshot();
+    if (this.snapshot.state === "reconnecting" || this.snapshot.state === "peer_offline") {
+      // Retries stop here, so nothing is left for the keepalive service to protect.
+      this.endSession();
+      return this.emitSnapshot({ state: "idle", nextRetryAt: null, retryAttempt: 0 });
     }
+    this.clearTimers();
+    this.pausedByBackground = false;
     return this.getSnapshot();
   }
 
@@ -209,8 +209,7 @@ export class P2pConnectionManager {
     url: string;
     token: string;
   }): Promise<P2pConnectionSnapshot> {
-    this.clearTimers();
-    this.pausedByBackground = false;
+    this.endSession();
     this.deps.clearActiveEndpoint();
     if (this.deps.isAvailable()) {
       await this.deps.disconnectMobile().catch(() => null);
@@ -227,8 +226,7 @@ export class P2pConnectionManager {
   }
 
   async disconnectManual(): Promise<P2pConnectionSnapshot> {
-    this.clearTimers();
-    this.pausedByBackground = false;
+    this.endSession();
     this.deps.saveConfig({ userDisconnected: true });
     const prevEndpoint = this.deps.getActiveEndpoint();
     this.deps.clearActiveEndpoint();
@@ -242,8 +240,7 @@ export class P2pConnectionManager {
   }
 
   async unbind(): Promise<P2pConnectionSnapshot> {
-    this.clearTimers();
-    this.pausedByBackground = false;
+    this.endSession();
     this.deps.clearActiveEndpoint();
     if (this.deps.isAvailable()) {
       await this.deps.disconnectMobile().catch(() => null);
@@ -277,6 +274,7 @@ export class P2pConnectionManager {
     }
 
     this.deps.saveConfig({ mode: "remote-pc", transportType: "iroh", userDisconnected: false });
+    const generation = this.sessionGeneration;
 
     if (cfg.lanHint?.trim()) {
       this.emitSnapshot({
@@ -305,8 +303,9 @@ export class P2pConnectionManager {
         deviceName,
         ...buildRelayOverrideParams(cfg),
       });
-      return this.applyConnectedStatus(status);
+      return generation === this.sessionGeneration ? this.applyConnectedStatus(status) : this.getSnapshot();
     } catch (error) {
+      if (generation !== this.sessionGeneration) return this.getSnapshot();
       const parsed = parseP2pCommandError(error);
       const code = parsed.errorCode ?? "PEER_OFFLINE";
       if (code === "DEVICE_REVOKED") {
@@ -329,6 +328,7 @@ export class P2pConnectionManager {
       if (!prev || prev.apiBase !== base || prev.token !== tok) {
         this.deps.resetPlatform();
       }
+      this.deps.startKeepalive(status.pathType, status.pcName ?? this.snapshot.pcName ?? "");
     }
     return this.emitSnapshot({
       state: "connected",
@@ -362,18 +362,10 @@ export class P2pConnectionManager {
       if (hadActive) {
         this.deps.resetPlatform();
       }
-      const cfg = this.deps.getConfig();
-      if (canAutoReconnectP2p(cfg)) {
+      if (canAutoReconnectP2p(this.deps.getConfig())) {
         void this.scheduleReconnect(status.errorCode ?? "PEER_OFFLINE", status.errorMessage);
       } else {
-        this.emitSnapshot({
-          state: cfg.revoked ? "auth_revoked" : "idle",
-          localBaseUrl: "",
-          rttMs: null,
-          errorCode: status.errorCode,
-          errorI18nKey: mapP2pErrorI18nKey(status.errorCode),
-          errorMessage: status.errorMessage,
-        });
+        this.settleWithoutReconnect(status.errorCode, status.errorMessage);
       }
       return;
     }
@@ -383,8 +375,7 @@ export class P2pConnectionManager {
   }
 
   private handleDeviceRevoked(errorCode: string, errorMessage: string | null): P2pConnectionSnapshot {
-    this.clearTimers();
-    this.pausedByBackground = false;
+    this.endSession();
     const hadActive = Boolean(this.deps.getActiveEndpoint());
     this.deps.clearActiveEndpoint();
     this.deps.saveConfig({ autoConnect: false, revoked: true });
@@ -395,22 +386,8 @@ export class P2pConnectionManager {
   }
 
   private scheduleReconnect(errorCode: string, errorMessage: string | null): P2pConnectionSnapshot {
-    const cfg = this.deps.getConfig();
-    if (
-      cfg.userDisconnected ||
-      cfg.revoked ||
-      cfg.autoConnect === false ||
-      cfg.mode !== "remote-pc" ||
-      cfg.transportType !== "iroh"
-    ) {
-      return this.emitSnapshot({
-        state: cfg.revoked ? "auth_revoked" : "idle",
-        localBaseUrl: "",
-        errorCode,
-        errorI18nKey: mapP2pErrorI18nKey(errorCode),
-        errorMessage,
-        nextRetryAt: null,
-      });
+    if (isP2pReconnectSuppressed(this.deps.getConfig())) {
+      return this.settleWithoutReconnect(errorCode, errorMessage);
     }
 
     const { attempt, isOfflineMode, delayMs, nextRetryAt } = computeP2pRetryTiming(
@@ -440,6 +417,20 @@ export class P2pConnectionManager {
     });
   }
 
+  /** Ends the keepalive session and settles in idle (or auth_revoked) when no reconnect will follow. */
+  private settleWithoutReconnect(errorCode: string | null, errorMessage: string | null): P2pConnectionSnapshot {
+    this.endSession();
+    return this.emitSnapshot({
+      state: this.deps.getConfig().revoked ? "auth_revoked" : "idle",
+      localBaseUrl: "",
+      rttMs: null,
+      errorCode,
+      errorI18nKey: mapP2pErrorI18nKey(errorCode),
+      errorMessage,
+      nextRetryAt: null,
+    });
+  }
+
   private bindBrowserEvents(): void {
     this.removeBrowserListeners = bindP2pWindowListeners(
       () => {
@@ -451,6 +442,9 @@ export class P2pConnectionManager {
         }
       },
       () => {
+        if (this.deps.keepTimersInBackground()) {
+          return;
+        }
         if (this.backgroundPauseTimer == null) {
           this.backgroundPauseTimer = globalThis.setTimeout(() => {
             this.backgroundPauseTimer = null;
@@ -485,6 +479,13 @@ export class P2pConnectionManager {
       globalThis.clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
+  }
+
+  private endSession(): void {
+    this.sessionGeneration += 1;
+    this.clearTimers();
+    this.pausedByBackground = false;
+    this.deps.stopKeepalive();
   }
 
   private clearTimers(): void {

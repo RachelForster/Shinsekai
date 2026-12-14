@@ -15,6 +15,7 @@ import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
 import { resolveChatStageSpriteSlotCount, shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
+import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
@@ -156,6 +157,11 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
         : viewModel.sprites,
     [spriteSlotCount, viewModel.dialogCharacterName, viewModel.sprites, viewModel.thinkingCharacterName],
   );
+  useAndroidFloatingSync({
+    dialogCharacterName: viewModel.dialogCharacterName,
+    dialogText: viewModel.dialogText,
+    sprites: stageSprites.length ? stageSprites : viewModel.sprites,
+  });
   const {
     handleLayerError,
     layerManagerOpen,
@@ -219,13 +225,16 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     novelDrawerOpen ||
     modalBlocking ||
     themePickerOpen ||
-    toolbarConfigOpen ||
     screenShare.screenSettingsOpen ||
     screenShare.screenSharePreflightOpen ||
-    historyReplay.historyDialogOpen ||
     historyReplay.historyExport != null ||
+    historyReplay.historyVnExportOpen ||
     confirmClearHistory ||
     historyReplay.confirmRevertUserIndex != null;
+  // History and UI settings are non-modal floating panels: stage shortcuts, hold-to-talk and
+  // auto-advance keep working while they are open; only desktop click-through pauses for them.
+  // The VN export opened from History is a real modal, so it counts as blocking above.
+  const floatingPanelOpen = toolbarConfigOpen || historyReplay.historyDialogOpen;
   const dialogSurfaceVisible =
     Boolean(historyReplay.activeReplay) || viewModel.layers.dialog || viewModel.layers.options;
 
@@ -235,7 +244,6 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     dialogTextDirection: runtime.dialogTextDirection,
     dispatch,
     exitCg: historyReplay.exitCg,
-    historyDialogOpen: historyReplay.historyDialogOpen,
     longPressTalk: runtime.runtimeConfig.longPressTalk,
     miniAvatarActive,
     modalOpen,
@@ -286,7 +294,7 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     cgVisible: viewModel.layers.cg,
     desktopApp,
     miniAvatarActive,
-    modalOpen,
+    modalOpen: modalOpen || floatingPanelOpen,
     navigate,
     onBeforeEnterMiniAvatar: closeModalsForMiniAvatar,
     remoteMobileAccess,

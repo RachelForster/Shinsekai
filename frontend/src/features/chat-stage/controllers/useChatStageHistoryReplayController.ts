@@ -39,6 +39,7 @@ export function useChatStageHistoryReplayController({
 }: UseChatStageHistoryReplayControllerOptions) {
   const [confirmRevertUserIndex, setConfirmRevertUserIndex] = useState<number | null>(null);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
+  const [historyVnExportOpen, setHistoryVnExportOpen] = useState(false);
   const [activeReplay, setActiveReplay] = useState<ActiveReplay | null>(null);
   const observedReplayIdRef = useRef<string>();
   const historyReplayRef = useRef<{ stop: () => void } | null>(null);
@@ -225,6 +226,7 @@ export function useChatStageHistoryReplayController({
     exportHistory,
     historyDialogOpen,
     historyExport,
+    historyVnExportOpen,
     openHistoryDialog,
     recordReplayAudio,
     replayHistoryVoice,
@@ -234,6 +236,7 @@ export function useChatStageHistoryReplayController({
     setConfirmRevertUserIndex,
     setHistoryDialogOpen,
     setHistoryExport,
+    setHistoryVnExportOpen,
     soundPlayerRef,
     startReplay,
   };
