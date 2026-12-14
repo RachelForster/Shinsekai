@@ -606,8 +606,17 @@ Note that `LLMDialogMessage` exposes canonical fields `name` / `text` / `asset_i
 ### `register_user_input_trigger` & `register_user_input_processor`
 
 - `register_user_input_trigger(trigger)`: `trigger(emit_user_text)` receives `emit_user_text: Callable[[str], None]` to inject text from external sources (hotkeys, live danmaku, serial ports, etc.).
-  - Text emitted this way is shown to the user as their own message. To send a **hidden instruction** to the LLM instead (proactive/heartbeat prompts, supervision nudges), call `emit_user_text(text, source=PLUGIN_PROMPT_SOURCE)` with `from sdk.messages import PLUGIN_PROMPT_SOURCE`. Hidden prompts are never echoed to the dialog box, the visible history, or memory ingestion, are never merged into a pending user batch, and never interrupt a reply in progress. For compatibility, prompts from the heartbeat companion plugin (`io.github.hard_to_tell.heartbeat_companion`) that start with its legacy `[心跳·` header are classified as hidden automatically; that header is ignored for every other plugin, so always pass `source=` explicitly.
-- `register_user_input_processor(processor)`: `(raw: str) -> str | None` transforms user text or returns `None` to drop the message (raising also drops and logs).
+  - Text emitted this way is shown to the user as their own message. To send a **hidden instruction** to the LLM instead (proactive/heartbeat prompts, supervision nudges), call `emit_user_text(text, source=PLUGIN_PROMPT_SOURCE)` with `from sdk.messages import PLUGIN_PROMPT_SOURCE`. Hidden prompts are never echoed to the dialog box, the visible history, or memory ingestion, are never merged into a pending user batch, never interrupt a reply in progress, and skip every user-input processor. Only the explicit `source=` marks a prompt as hidden; the host never guesses from the text.
+  - Hosts released before `source=` existed reject the keyword with `TypeError`. A plugin that must also run there can fall back to the old call:
+
+    ```python
+    try:
+        emit_user_text(message, source="plugin_prompt")
+    except TypeError:
+        emit_user_text(message)
+    ```
+
+- `register_user_input_processor(processor)`: `(raw: str) -> str | None` transforms user text or returns `None` to drop the message (raising also drops and logs). Processors only see genuine user input (`source` left as `"user"`); hidden plugin prompts bypass them.
 
 ---
 

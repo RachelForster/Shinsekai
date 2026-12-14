@@ -267,22 +267,14 @@ class PluginManager:
         self,
         emit_user_text: Callable[[str], None],
         processors: list[Callable[[str], str | None]],
-        *,
-        emit_for_plugin: Callable[[str], Callable[..., Any]] | None = None,
     ) -> None:
-        """Hand every registered trigger an emit callable and collect processors.
-
-        ``emit_for_plugin(plugin_id)`` lets the host give each trigger an emit
-        callable bound to the plugin that registered it.
-        """
         self._ensure_plugins_initialized()
         if self._capabilities is None:
             return
         triggers, plugin_processors = self._capabilities.user_input_hooks
-        owners = self._capabilities.user_input_trigger_owners
-        for trigger, owner in zip(triggers, owners):
+        for trigger in triggers:
             try:
-                trigger(emit_for_plugin(owner) if emit_for_plugin is not None else emit_user_text)
+                trigger(emit_user_text)
             except Exception:
                 logger.exception("trigger_user_input failed")
         processors.extend(plugin_processors)

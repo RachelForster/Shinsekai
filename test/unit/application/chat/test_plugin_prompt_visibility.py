@@ -23,7 +23,6 @@ from core.chat_history.models import (
 )
 from core.messaging.chat_turn_service import ChatTurnOptions, ChatTurnService
 from plugin_system.host import service as plugin_host
-from plugin_system.host.user_input import resolve_trigger_source
 from sdk.messages import PLUGIN_PROMPT_SOURCE, USER_INPUT_SOURCE, UserInputMessage
 from test.mocks import MockLLMAdapter
 
@@ -45,87 +44,82 @@ def _isolate_app_runtime():
     runtime_context._runtime = saved
 
 
-HEARTBEAT_PLUGIN_ID = "io.github.hard_to_tell.heartbeat_companion"
-
-
 class _TriggerPluginManager:
-    """Wires one heartbeat trigger and one danmaku-style trigger."""
+    """Hands one trigger the host's emit callable and registers processors."""
 
-    def __init__(self) -> None:
+    def __init__(self, processors=()) -> None:
         self.emit = None
-        self.danmaku_emit = None
+        self._processors = list(processors)
 
-    def wire_user_input(self, emit_user_text, processors, *, emit_for_plugin=None) -> None:
-        self.emit = emit_for_plugin(HEARTBEAT_PLUGIN_ID)
-        self.danmaku_emit = emit_for_plugin("example.danmaku")
+    def wire_user_input(self, emit_user_text, processors) -> None:
+        self.emit = emit_user_text
+        processors.extend(self._processors)
 
 
-def _wire(monkeypatch, *, sink=None):
-    manager = _TriggerPluginManager()
+def _wire(monkeypatch, *, sink=None, processors=()):
+    manager = _TriggerPluginManager(processors)
     monkeypatch.setattr(plugin_host, "_plugin_manager", manager)
     queue: Queue = Queue()
     user_emit = plugin_host.wire_user_input_plugins(queue, sink=sink)
     return manager, queue, user_emit
 
 
-def test_legacy_heartbeat_trigger_text_is_tagged_as_hidden_plugin_prompt(monkeypatch) -> None:
+def test_trigger_can_declare_hidden_source_explicitly(monkeypatch) -> None:
     manager, queue, _user_emit = _wire(monkeypatch)
 
-    assert manager.emit(HEARTBEAT_PROMPT) is True
+    assert manager.emit(HEARTBEAT_PROMPT, source=PLUGIN_PROMPT_SOURCE) is True
 
     message = queue.get_nowait()
     assert message.text == HEARTBEAT_PROMPT
     assert message.source == PLUGIN_PROMPT_SOURCE
 
 
-@pytest.mark.parametrize("plugin_id", [HEARTBEAT_PLUGIN_ID, "shinsekai_heartbeat"])
-def test_legacy_header_is_trusted_from_every_heartbeat_plugin_id(plugin_id) -> None:
-    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id=plugin_id) == PLUGIN_PROMPT_SOURCE
-    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id="example.danmaku") == USER_INPUT_SOURCE
-
-
-def test_trigger_can_declare_hidden_source_explicitly(monkeypatch) -> None:
-    manager, queue, _user_emit = _wire(monkeypatch)
-
-    manager.emit("Ask the user how their day went.", source=PLUGIN_PROMPT_SOURCE)
-
-    assert queue.get_nowait().source == PLUGIN_PROMPT_SOURCE
-
-
-def test_trigger_forwarding_real_user_text_stays_visible(monkeypatch) -> None:
+def test_trigger_text_without_source_stays_visible_whatever_its_prefix(monkeypatch) -> None:
     manager, queue, user_emit = _wire(monkeypatch)
 
-    manager.emit("hello from the heartbeat plugin without a header")
-    # Another plugin forwarding genuine user text keeps it visible, even with the header.
-    manager.danmaku_emit(HEARTBEAT_PROMPT)
+    # The host keeps no per-plugin header list: only an explicit source hides text.
+    manager.emit(HEARTBEAT_PROMPT)
+    manager.emit("hello from a danmaku trigger", source="  ")
     user_emit("[心跳· typed by the user]")
 
-    assert queue.get_nowait().source == USER_INPUT_SOURCE
-    assert queue.get_nowait().source == USER_INPUT_SOURCE
-    # Text the user submits directly is never reclassified, whatever it contains.
-    assert queue.get_nowait().source == USER_INPUT_SOURCE
+    assert [queue.get_nowait().source for _ in range(3)] == [USER_INPUT_SOURCE] * 3
 
 
-def test_trigger_source_resolution_prefers_explicit_value() -> None:
-    heartbeat = {"plugin_id": HEARTBEAT_PLUGIN_ID}
-    assert resolve_trigger_source(HEARTBEAT_PROMPT, **heartbeat) == PLUGIN_PROMPT_SOURCE
-    assert resolve_trigger_source("  " + HEARTBEAT_PROMPT, **heartbeat) == PLUGIN_PROMPT_SOURCE
-    assert resolve_trigger_source(HEARTBEAT_PROMPT, USER_INPUT_SOURCE, **heartbeat) == USER_INPUT_SOURCE
-    assert resolve_trigger_source("hello", **heartbeat) == USER_INPUT_SOURCE
-    assert resolve_trigger_source(HEARTBEAT_PROMPT) == USER_INPUT_SOURCE
-    assert resolve_trigger_source(HEARTBEAT_PROMPT, plugin_id="example.danmaku") == USER_INPUT_SOURCE
+def test_hidden_plugin_prompts_skip_user_input_processors(monkeypatch) -> None:
+    seen: list[str] = []
 
+    def record_and_tag(text: str) -> str:
+        seen.append(text)
+        return f"{text} [processed]"
 
-def test_registry_remembers_which_plugin_registered_each_trigger() -> None:
-    from sdk.register.registry import PluginCapabilityRegistry
+    def drop_everything(text: str) -> None:
+        seen.append(f"drop:{text}")
+        return None
 
-    registry = PluginCapabilityRegistry()
-    registry.set_settings_ui_plugin_context(HEARTBEAT_PLUGIN_ID, "1.0")
-    registry.register_user_input_trigger(lambda emit: None)
-    registry.clear_settings_ui_plugin_context()
-    registry.register_user_input_trigger(lambda emit: None)
+    manager, queue, _user_emit = _wire(monkeypatch, processors=[record_and_tag])
+    manager.emit("Ask the user how their day went.", source=PLUGIN_PROMPT_SOURCE)
+    manager.emit("hi there")
 
-    assert registry.user_input_trigger_owners == [HEARTBEAT_PLUGIN_ID, ""]
+    hidden = queue.get_nowait()
+    assert (hidden.text, hidden.source) == ("Ask the user how their day went.", PLUGIN_PROMPT_SOURCE)
+    visible = queue.get_nowait()
+    assert (visible.text, visible.source) == ("hi there [processed]", USER_INPUT_SOURCE)
+    assert seen == ["hi there"]
+
+    # A processor that drops user text cannot swallow a hidden prompt either.
+    seen.clear()
+    delivered: list[tuple[str, dict]] = []
+    manager, _queue, _user_emit = _wire(
+        monkeypatch,
+        sink=lambda text, **kwargs: delivered.append((text, kwargs)),
+        processors=[drop_everything],
+    )
+    assert manager.emit("Nudge the user to take a break.", source=PLUGIN_PROMPT_SOURCE) is True
+    assert manager.emit("typed text") is False
+    assert delivered == [
+        ("Nudge the user to take a break.", {"attachments": [], "source": PLUGIN_PROMPT_SOURCE}),
+    ]
+    assert seen == ["drop:typed text"]
 
 
 def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkeypatch) -> None:
@@ -140,7 +134,7 @@ def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkey
     service.begin_turn()
     manager, _queue, _user_emit = _wire(monkeypatch, sink=service.submit)
 
-    manager.emit(HEARTBEAT_PROMPT)
+    manager.emit(HEARTBEAT_PROMPT, source=PLUGIN_PROMPT_SOURCE)
 
     # The hidden prompt waits behind the pending user batch instead of overtaking it.
     assert delivered == []
@@ -153,7 +147,7 @@ def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkey
         ("user fragment", {}),
         (HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE}),
     ]
-    manager.emit(HEARTBEAT_PROMPT)
+    manager.emit(HEARTBEAT_PROMPT, source=PLUGIN_PROMPT_SOURCE)
     assert delivered[-1] == (HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE})
     service.close()
 

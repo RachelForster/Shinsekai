@@ -32,7 +32,6 @@ class _RuntimeRegistrationMixin:
     _dialog_media_handlers: list[MessageHandler]
     _ui_handlers: list[UIOutputMessageHandler]
     _user_input_triggers: list[Callable[[Callable[[str], None]], None]]
-    _user_input_trigger_owners: list[str]
     _user_input_processors: list[Callable[[str], str | None]]
     _workflow_contributions: list[WorkflowContribution]
     _output_contract_patches: list[OutputContractPatch]
@@ -69,9 +68,6 @@ class _RuntimeRegistrationMixin:
         trigger: Callable[[Callable[[str], None]], None],
     ) -> None:
         self._user_input_triggers.append(trigger)
-        # Remember which plugin registered the trigger (empty outside initialize()).
-        ctx = self._settings_ui_plugin_ctx
-        self._user_input_trigger_owners.append(ctx[0] if ctx else "")
 
     def register_user_input_processor(self, processor: Callable[[str], str | None]) -> None:
         self._user_input_processors.append(processor)
@@ -235,13 +231,6 @@ class _RuntimeRegistrationMixin:
         self,
     ) -> tuple[list[Callable[[Callable[[str], None]], None]], list[Callable[[str], str | None]]]:
         return list(self._user_input_triggers), list(self._user_input_processors)
-
-    @property
-    def user_input_trigger_owners(self) -> list[str]:
-        """Plugin id that registered each entry of ``user_input_hooks[0]`` ("" if unknown)."""
-        owners = list(getattr(self, "_user_input_trigger_owners", []))
-        missing = len(self._user_input_triggers) - len(owners)
-        return owners + [""] * max(missing, 0)
 
     @property
     def dag_yaml_paths(self) -> list[str]:
