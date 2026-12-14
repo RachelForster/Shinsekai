@@ -209,3 +209,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Which size tier the editor writes to. */
+.chat-theme-customizer__tier-tabs {
+  align-items: center;
+}
+
+.chat-theme-customizer__tier-label {
+  padding: 0 4px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.chat-theme-customizer__tier-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--color-accent-primary) 30%, transparent);
+  color: var(--color-text-primary);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.chat-theme-customizer__tier-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+/* Position and entrance of one element, under its section. */
+.chat-theme-customizer__placement {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.chat-theme-customizer__placement h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.chat-theme-customizer__anchor-grid {
+  display: grid;
+  width: 96px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.chat-theme-customizer__anchor-cell {
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg-elevated);
+  cursor: pointer;
+}
+
+.chat-theme-customizer__anchor-cell:hover {
+  border-color: var(--color-accent-border-strong);
+}
+
+.chat-theme-customizer__anchor-cell[aria-pressed="true"] {
+  border-color: var(--color-accent-border-strong);
+  background: var(--color-accent-primary);
+}

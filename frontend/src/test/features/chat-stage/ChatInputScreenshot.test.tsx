@@ -390,9 +390,13 @@ describe("ChatStage input rectangular screenshot capture", () => {
     const { unmount } = renderChatStage();
     await screen.findByRole("textbox");
 
-    fireEvent.click(screen.getByRole("button", { name: "Share screen" }));
+    // The sample state has choices up, so the dialog toolbar is folded into its menu button.
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Share screen" }));
     await waitFor(() => expect(getDisplayMedia).toHaveBeenCalledTimes(1));
-    await screen.findByRole("button", { name: "Stop screen sharing" });
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    await screen.findByRole("menuitem", { name: "Stop screen sharing" });
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Region screenshot" }));
     await screen.findByRole("group", { name: "Rectangular screenshot selection area" });
@@ -403,7 +407,8 @@ describe("ChatStage input rectangular screenshot capture", () => {
 
     expect(await screen.findByRole("button", { name: "Remove attachment shared-snip.png" })).toBeInTheDocument();
     expect(shared.stop).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Stop screen sharing" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    expect(screen.getByRole("menuitem", { name: "Stop screen sharing" })).toBeInTheDocument();
     unmount();
   });
 });

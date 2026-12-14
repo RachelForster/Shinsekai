@@ -41,6 +41,7 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
     "dialog": frozenset(
         {
             "backdropBlurPx",
+            "bleed",
             "chrome",
             "ctcColor",
             "heightPx",
@@ -101,14 +102,52 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
             "textWeight",
         }
     ),
-    "toolbar": frozenset({"placement", "reveal"}),
+    "toolbar": frozenset({"captions", "placement", "reveal"}),
+    "topTools": frozenset({"backdropBlurPx", "buttonBackground", "buttonColor", "labelColor"}),
+    "status": frozenset(
+        {
+            "accentColor",
+            "errorColor",
+            "flow",
+            "mediaColor",
+            "systemColor",
+            "textSizePx",
+            "toolColor",
+            "voiceColor",
+            "wording",
+        }
+    ),
 }
 
 ALLOWED_TOKEN_BLOCKS = frozenset(
-    {"global", "fonts", "dialog", "options", "input", "toolbar", "send", "name", "typewriter"}
+    {
+        "global",
+        "fonts",
+        "dialog",
+        "options",
+        "input",
+        "toolbar",
+        "send",
+        "name",
+        "typewriter",
+        "topTools",
+        "status",
+        "tiers",
+        "panel",
+    }
 )
 
-ASSET_REF_FIELDS = ("backgroundImage", "frameImage", "microphoneImage", "sound", "src", "preview")
+ASSET_REF_FIELDS = (
+    "backgroundImage",
+    "frameImage",
+    "microphoneImage",
+    "sound",
+    "src",
+    "preview",
+    "overlayImage",
+    "overlayImage2",
+    "ctcImage",
+)
 
 NUMERIC_BOUNDS: Dict[str, tuple[float, float]] = {
     "padding": (8, 72),

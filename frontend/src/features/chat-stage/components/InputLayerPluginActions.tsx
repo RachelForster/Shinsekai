@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useInRouterContext, useNavigate, type NavigateFunction } from "react-router-dom";
@@ -258,4 +259,21 @@ export function InputLayerDesktopPluginActions(
     return null;
   }
   return <DesktopActionsInner {...props} />;
+}
+
+function PluginGateInner({ children }: { children: ReactNode }) {
+  const items = usePluginSlotItems("chat-input-actions");
+  return items.length ? <>{children}</> : null;
+}
+
+/** With `active`, shows its children only while a plugin adds something to the input bar. */
+export function InputLayerPluginGate({ active, children }: { active: boolean; children: ReactNode }) {
+  const queryClient = useOptionalQueryClient();
+  if (!active) {
+    return <>{children}</>;
+  }
+  if (!queryClient || !hasUseQueryExport()) {
+    return null;
+  }
+  return <PluginGateInner>{children}</PluginGateInner>;
 }

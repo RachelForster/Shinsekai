@@ -2,6 +2,7 @@ package studio.shinsekai
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -41,6 +42,13 @@ class MainActivity : TauriActivity() {
     @Volatile
     private var latestSpeechText: String = ""
 
+    private const val PREFS_NAME = "shinsekai_floating"
+    private const val PREF_AUTO_ON_LEAVE = "auto_on_leave"
+
+    /** A chat stage is on screen in the WebView (set by the page); auto floating only stands in for it. */
+    @Volatile
+    private var chatStageActive: Boolean = false
+
     /** Asked at most once per process: a denial must not turn every connection update into a new prompt. */
     @Volatile
     private var notificationPermissionRequested: Boolean = false
@@ -70,6 +78,17 @@ class MainActivity : TauriActivity() {
   @Volatile
   private var resumed: Boolean = false
 
+  /** Set by [onUserLeaveHint]: the user left on purpose (Home, recents), not for a dialog or a permission screen. */
+  private var userLeaving: Boolean = false
+
+  private fun autoFloatOnLeave(): Boolean =
+    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_AUTO_ON_LEAVE, false)
+
+  override fun onUserLeaveHint() {
+    super.onUserLeaveHint()
+    userLeaving = true
+  }
+
   override fun onResume() {
     super.onResume()
     resumed = true
@@ -84,12 +103,16 @@ class MainActivity : TauriActivity() {
     super.onStart()
     // Returning to the app ends floating mini-avatar mode; the user re-enters it from the chat toolbar.
     floatingCompanionEnabled = false
+    userLeaving = false
     FloatingCompanionService.hide(this)
   }
 
   override fun onStop() {
     super.onStop()
-    if (floatingCompanionEnabled && FloatingCompanionService.canDrawOverlays(this)) {
+    // Like a call bubble: with the setting on, leaving a chat on purpose shows the overlay by itself.
+    val autoFloat = userLeaving && chatStageActive && autoFloatOnLeave() && !isChangingConfigurations
+    userLeaving = false
+    if ((floatingCompanionEnabled || autoFloat) && FloatingCompanionService.canDrawOverlays(this)) {
       FloatingCompanionService.show(
         this,
         latestCharacterName,
@@ -196,6 +219,28 @@ class MainActivity : TauriActivity() {
         latestSpriteUrl,
         latestSpeechText,
       )
+    }
+
+    @JavascriptInterface
+    fun isFloatingAutoOnLeave(): Boolean = activity.autoFloatOnLeave()
+
+    /** Saves the setting; returns false when the overlay permission still has to be granted (its screen opens). */
+    @JavascriptInterface
+    fun setFloatingAutoOnLeave(enabled: Boolean): Boolean {
+      activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(PREF_AUTO_ON_LEAVE, enabled)
+        .apply()
+      if (enabled && !FloatingCompanionService.canDrawOverlays(activity)) {
+        activity.requestOverlayPermission()
+        return false
+      }
+      return true
+    }
+
+    @JavascriptInterface
+    fun setChatStageActive(active: Boolean) {
+      chatStageActive = active
     }
 
     /** Enters floating mini-avatar mode: shows the system overlay and sends the app to the background. */

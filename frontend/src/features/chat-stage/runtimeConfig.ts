@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { ChatStageSprite } from "./chatState";
-import { resolveVnDialogViewportStyle, type StageViewportState } from "./dialogViewportLayout";
+import { resolveVnDialogViewportStyle, STAGE_AUTO_SCALE_MAX, type StageViewportState } from "./dialogViewportLayout";
 import { DEFAULT_MINI_INPUT_SHORTCUT, normalizeMiniInputShortcut } from "./miniInputShortcut";
 import { normalizeVisualFraming, type VisualFraming } from "../../modules/character-visual";
 import {
@@ -10,6 +10,28 @@ import {
 } from "../../shared/desktop/desktopApi";
 import { DEFAULT_TYPEWRITER_CPS } from "../../shared/theme/chatTheme";
 import { DEFAULT_THEME_COLOR, normalizeThemeColor } from "../../shared/theme/appTheme";
+import {
+  chatStageRuntimeTextStyle,
+  chatStageTextAlignments,
+  chatStageTextDirections,
+  defaultChatStageRuntimeTextConfig,
+  sanitizeRuntimeColor,
+  type ChatStageTextAlign,
+  type ChatStageTextDirection,
+  type ChatStageTextStyleConfig,
+} from "./runtimeTextStyle";
+
+export {
+  chatStageRuntimeTextStyle,
+  chatStageTextAlignments,
+  chatStageTextDirections,
+  effectiveChatStageTextStyle,
+  type ChatStageTextAlign,
+  type ChatStageTextDirection,
+  type ChatStageTextStyleConfig,
+  type ChatStageTextStylePatch,
+  type ChatStageTextStyleTarget,
+} from "./runtimeTextStyle";
 
 export const clickThroughGuardIntervalMs = 32;
 const defaultChatDialogRuntimeWidth = "1040px";
@@ -41,30 +63,18 @@ export const runtimeSpriteOffsetStep = 4;
 export const runtimeWindowScaleMin = 0.8;
 export const runtimeWindowScaleMax = 1.2;
 export const runtimeWindowScaleStep = 0.05;
+export const runtimeUiAutoScaleMin = 0.5;
+export const runtimeChromeScaleMin = 0.76;
+export const runtimeChromeScaleMax = 1.08;
 export const runtimeNameFontSizeMin = 11;
 export const runtimeNameFontSizeMax = 56;
 export const runtimeDialogFontSizeMin = 12;
 export const runtimeDialogFontSizeMax = 64;
-export const chatStageTextDirections = ["ltr", "rtl"] as const;
-export const chatStageTextAlignments = ["left", "center", "right", "justify"] as const;
 export const chatStageDialogFillGradientModes = ["single", "dual"] as const;
 export const chatStageDialogFillGradientDirections = ["to-bottom", "to-top"] as const;
 
-export type ChatStageTextDirection = (typeof chatStageTextDirections)[number];
-export type ChatStageTextAlign = (typeof chatStageTextAlignments)[number];
 export type ChatStageDialogFillGradientMode = (typeof chatStageDialogFillGradientModes)[number];
 export type ChatStageDialogFillGradientDirection = (typeof chatStageDialogFillGradientDirections)[number];
-
-export interface ChatStageTextStyleConfig {
-  color: string;
-  fontFamily: string;
-  fontSize: number;
-  bold: boolean;
-  boldOverride?: boolean;
-  align?: ChatStageTextAlign;
-  alignOverride?: boolean;
-  direction?: ChatStageTextDirection;
-}
 
 export interface ChatStageDialogFillConfig {
   color: string;
@@ -102,8 +112,6 @@ export interface ChatStageRuntimeConfig {
   dialogText: ChatStageTextStyleConfig;
 }
 
-export type ChatStageTextStyleTarget = "nameText" | "dialogText";
-export type ChatStageTextStylePatch = Partial<ChatStageTextStyleConfig>;
 export type ChatStageDialogFillPatch = Partial<ChatStageDialogFillConfig>;
 
 interface ChatStageRuntimeConfigStorageEnvelope {
@@ -120,14 +128,7 @@ export const defaultChatStageRuntimeConfig: ChatStageRuntimeConfig = {
   effectVolume: 1,
   configThemeColor: DEFAULT_THEME_COLOR,
   configUseMainThemeColor: true,
-  dialogText: {
-    align: "center",
-    bold: false,
-    color: "#f7f1f0",
-    direction: "ltr",
-    fontFamily: "",
-    fontSize: 17,
-  },
+  dialogText: { ...defaultChatStageRuntimeTextConfig.dialogText },
   dialogFill: {
     color: "#16120f",
     color2: "#16120f",
@@ -143,12 +144,7 @@ export const defaultChatStageRuntimeConfig: ChatStageRuntimeConfig = {
   longPressTalk: false,
   miniAvatarMode: false,
   miniInputShortcut: DEFAULT_MINI_INPUT_SHORTCUT,
-  nameText: {
-    bold: true,
-    color: "#fff6f4",
-    fontFamily: "",
-    fontSize: 15,
-  },
+  nameText: { ...defaultChatStageRuntimeTextConfig.nameText },
   spriteScales: {},
   spriteFramings: {},
   spriteOffsetX: 0,
@@ -219,14 +215,6 @@ function readRuntimeSpriteScales(
     }
   }
   return spriteScales;
-}
-
-function sanitizeRuntimeColor(value: unknown, fallback: string) {
-  if (typeof value !== "string") {
-    return fallback;
-  }
-  const trimmed = value.trim();
-  return /^#[\da-f]{6}$/i.test(trimmed) ? trimmed : fallback;
 }
 
 function sanitizeRuntimeFontFamily(value: unknown) {
@@ -574,46 +562,6 @@ export function runtimeSpriteFraming(config: ChatStageRuntimeConfig, sprite: Cha
   return normalizeVisualFraming(config.spriteFramings[runtimeSpriteFramingKey(sprite, index)]);
 }
 
-function runtimeTextColor(value: string, fallback: string, themeVariable: string) {
-  return value === fallback ? `var(${themeVariable}, ${fallback})` : value;
-}
-
-function runtimeTextFontFamily(value: string, themeVariable: string) {
-  return value || `var(${themeVariable}, var(--font-chat))`;
-}
-
-function runtimeTextFontSize(value: number, fallback: number, themeVariable: string) {
-  return value === fallback ? `var(${themeVariable}, ${fallback}px)` : `${value}px`;
-}
-
-function runtimeTextFontWeight(
-  value: boolean,
-  fallback: boolean,
-  themeVariable: string,
-  activeWeight: string,
-  inactiveWeight: string,
-  override?: boolean,
-) {
-  return !override && value === fallback
-    ? `var(${themeVariable}, ${fallback ? activeWeight : inactiveWeight})`
-    : value
-      ? activeWeight
-      : inactiveWeight;
-}
-
-function runtimeTextBoldIsExplicit(config: ChatStageTextStyleConfig, fallback: ChatStageTextStyleConfig) {
-  return config.boldOverride === true || config.bold !== fallback.bold;
-}
-
-function runtimeTextAlignIsExplicit(config: ChatStageTextStyleConfig, fallback: ChatStageTextStyleConfig) {
-  return config.alignOverride === true || config.align !== fallback.align;
-}
-
-function runtimeThemeTextAlign(themeStyle: CSSProperties, fallback: ChatStageTextAlign) {
-  const value = themeStyleString(themeStyle, "--chat-dialog-text-theme-align") as ChatStageTextAlign;
-  return chatStageTextAlignments.includes(value) ? value : fallback;
-}
-
 function hexToRgb(value: string) {
   const match = value.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
   if (!match) {
@@ -660,68 +608,18 @@ function runtimeDialogFillBackground(fill: ChatStageDialogFillConfig) {
   return `linear-gradient(${angle}, ${primary}, ${transparent})`;
 }
 
-function themeStyleString(themeStyle: CSSProperties, name: `--${string}`) {
-  const value = (themeStyle as Record<string, unknown>)[name];
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function runtimeThemeFontSize(themeStyle: CSSProperties, name: `--${string}`, fallback: number) {
-  const value = themeStyleString(themeStyle, name);
-  const match = value.match(/^(\d+(?:\.\d+)?)px$/);
-  return match ? Math.round(clampRuntimeNumber(match[1], fallback, 1, 96)) : fallback;
-}
-
-function runtimeThemeBold(themeStyle: CSSProperties, name: `--${string}`, fallback: boolean) {
-  const value = themeStyleString(themeStyle, name);
-  if (!value) {
-    return fallback;
-  }
-  const weight = Number(value);
-  return Number.isFinite(weight) ? weight >= 600 : fallback;
-}
-
-export function effectiveChatStageTextStyle(
-  config: ChatStageTextStyleConfig,
-  fallback: ChatStageTextStyleConfig,
-  themeStyle: CSSProperties,
-  target: ChatStageTextStyleTarget,
-): ChatStageTextStyleConfig {
-  const dialog = target === "dialogText";
-  const colorVar = dialog ? "--chat-dialog-text-theme-color" : "--chat-name-theme-color";
-  const familyVar = dialog ? "--chat-dialog-text-theme-font-family" : "--chat-name-theme-font-family";
-  const sizeVar = dialog ? "--chat-dialog-text-theme-font-size" : "--chat-name-theme-font-size";
-  const weightVar = dialog ? "--chat-dialog-text-theme-font-weight" : "--chat-name-theme-font-weight";
-  const themeColor = sanitizeRuntimeColor(themeStyleString(themeStyle, colorVar), fallback.color);
-  const themeFontFamily = themeStyleString(themeStyle, familyVar) || themeStyleString(themeStyle, "--font-chat");
-  const explicitBold = runtimeTextBoldIsExplicit(config, fallback);
-  const explicitAlign = runtimeTextAlignIsExplicit(config, fallback);
-  const next: ChatStageTextStyleConfig = {
-    alignOverride: config.alignOverride,
-    bold: explicitBold ? config.bold : runtimeThemeBold(themeStyle, weightVar, fallback.bold),
-    boldOverride: config.boldOverride,
-    color: config.color === fallback.color ? themeColor : config.color,
-    fontFamily: config.fontFamily || themeFontFamily,
-    fontSize:
-      config.fontSize === fallback.fontSize
-        ? runtimeThemeFontSize(themeStyle, sizeVar, fallback.fontSize)
-        : config.fontSize,
-  };
-  if (fallback.align) {
-    next.align = explicitAlign ? (config.align ?? fallback.align) : runtimeThemeTextAlign(themeStyle, fallback.align);
-  }
-  if (fallback.direction) {
-    next.direction = config.direction ?? fallback.direction;
-  }
-  return next;
-}
-
 export function chatStageRuntimeStyle(
   config: ChatStageRuntimeConfig,
   themeStyle: CSSProperties,
   mainThemeColor = DEFAULT_THEME_COLOR,
   viewport?: StageViewportState | null,
+  autoScale = 1,
 ): CSSProperties {
-  const configAccent = normalizeThemeColor(config.configUseMainThemeColor ? mainThemeColor : config.configThemeColor);
+  // "Follow the main colour" follows the chat theme's own colour when the theme sets one, so panels
+  // opened from a themed stage match it; a colour picked by hand still wins.
+  const chatThemeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
+  const followedColor = typeof chatThemeColor === "string" && chatThemeColor.trim() ? chatThemeColor : mainThemeColor;
+  const configAccent = normalizeThemeColor(config.configUseMainThemeColor ? followedColor : config.configThemeColor);
   const dialogFillBackground = runtimeDialogFillBackground(config.dialogFill);
   const dialogScale = clampRuntimeNumber(
     config.dialogScale,
@@ -735,7 +633,15 @@ export function chatStageRuntimeStyle(
     runtimeWindowScaleMin,
     runtimeWindowScaleMax,
   );
-  const dialogComposedScale = Number((dialogScale * windowScale).toFixed(4));
+  // One UI scale for the whole stage: the user's window scale times the window-size auto scale.
+  const windowAutoScale = clampRuntimeNumber(autoScale, 1, runtimeUiAutoScaleMin, STAGE_AUTO_SCALE_MAX);
+  const uiScale = Number((windowScale * windowAutoScale).toFixed(4));
+  // Small chrome (top tools, status pills, panels) follows it within a narrower band.
+  const chromeScale = Math.min(
+    Math.max(runtimeChromeScaleMax, windowAutoScale),
+    Math.max(runtimeChromeScaleMin, uiScale),
+  );
+  const dialogComposedScale = Number((dialogScale * uiScale).toFixed(4));
   const dialogWidthPct = normalizeRuntimeDialogWidthPct(config.dialogWidthPct);
   const dialogLayoutWidth =
     dialogWidthPct == null
@@ -757,6 +663,7 @@ export function chatStageRuntimeStyle(
     defaultConfig: defaultChatStageRuntimeConfig,
     dialogComposedScale,
     themeStyle,
+    uiGrowth: windowAutoScale,
     viewport,
   });
   return {
@@ -768,61 +675,13 @@ export function chatStageRuntimeStyle(
     "--chat-dialog-runtime-scale": String(dialogScale),
     "--chat-dialog-composed-scale": String(dialogComposedScale),
     ...dialogWidthStyle,
-    "--chat-dialog-text-runtime-color": runtimeTextColor(
-      config.dialogText.color,
-      defaultChatStageRuntimeConfig.dialogText.color,
-      "--chat-dialog-text-theme-color",
-    ),
-    "--chat-dialog-text-runtime-font-family": runtimeTextFontFamily(
-      config.dialogText.fontFamily,
-      "--chat-dialog-text-theme-font-family",
-    ),
-    "--chat-dialog-text-runtime-font-size": runtimeTextFontSize(
-      config.dialogText.fontSize,
-      defaultChatStageRuntimeConfig.dialogText.fontSize,
-      "--chat-dialog-text-theme-font-size",
-    ),
-    "--chat-dialog-text-runtime-font-weight": runtimeTextFontWeight(
-      config.dialogText.bold,
-      defaultChatStageRuntimeConfig.dialogText.bold,
-      "--chat-dialog-text-theme-font-weight",
-      "700",
-      "400",
-      runtimeTextBoldIsExplicit(config.dialogText, defaultChatStageRuntimeConfig.dialogText),
-    ),
-    "--chat-dialog-text-align": runtimeTextAlignIsExplicit(config.dialogText, defaultChatStageRuntimeConfig.dialogText)
-      ? (config.dialogText.align ?? defaultChatStageRuntimeConfig.dialogText.align ?? "center")
-      : "var(--chat-dialog-text-theme-align, center)",
-    "--chat-dialog-text-direction":
-      config.dialogText.direction ?? defaultChatStageRuntimeConfig.dialogText.direction ?? "ltr",
-    "--chat-dialog-render-direction": "ltr",
-    "--chat-name-runtime-color": runtimeTextColor(
-      config.nameText.color,
-      defaultChatStageRuntimeConfig.nameText.color,
-      "--chat-name-theme-color",
-    ),
-    "--chat-name-runtime-font-family": runtimeTextFontFamily(
-      config.nameText.fontFamily,
-      "--chat-name-theme-font-family",
-    ),
-    "--chat-name-runtime-font-size": runtimeTextFontSize(
-      config.nameText.fontSize,
-      defaultChatStageRuntimeConfig.nameText.fontSize,
-      "--chat-name-theme-font-size",
-    ),
-    "--chat-name-runtime-font-weight": runtimeTextFontWeight(
-      config.nameText.bold,
-      defaultChatStageRuntimeConfig.nameText.bold,
-      "--chat-name-theme-font-weight",
-      "800",
-      "600",
-      runtimeTextBoldIsExplicit(config.nameText, defaultChatStageRuntimeConfig.nameText),
-    ),
+    ...chatStageRuntimeTextStyle(config),
     "--chat-sprite-runtime-offset-x": `${config.spriteOffsetX}px`,
     "--chat-sprite-runtime-offset-y": `${config.spriteOffsetY}px`,
-    "--chat-toolbar-runtime-scale": String(windowScale),
+    "--chat-toolbar-runtime-scale": String(uiScale),
     "--chat-ui-runtime-width": "1120px",
-    "--chat-ui-window-scale": String(windowScale),
+    "--chat-ui-chrome-scale": String(chromeScale),
+    "--chat-ui-window-scale": String(uiScale),
     ...vnViewportStyle,
   } as CSSProperties;
 }

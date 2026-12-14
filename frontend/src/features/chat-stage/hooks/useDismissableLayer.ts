@@ -14,7 +14,12 @@ export function useDismissableLayer({
       return;
     }
     const handlePointerDown = (event: globalThis.PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      // A layer shown elsewhere in the page (a phone page of this layer's content) still belongs to it.
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-dismissable-layer-keep="true"]')) {
+        return;
+      }
+      if (!rootRef.current?.contains(target)) {
         onDismiss();
       }
     };

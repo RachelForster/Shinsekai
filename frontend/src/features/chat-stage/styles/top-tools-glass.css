@@ -1,0 +1,244 @@
+/*
+ * The top connection pill shares the look of the status pills below it (status-overlays.css): the
+ * same glass, accent edge and soft glow, instead of the opaque capsule it took from the toolbar
+ * tokens. A theme's own `topTools` block still wins through the --chat-top-tools-* variables.
+ */
+.top-stage-tools {
+  --top-tools-accent: var(--chat-status-accent, var(--stage-accent));
+  border: var(
+    --chat-top-tools-border,
+    1px solid var(--chat-top-tools-border-color, color-mix(in oklch, var(--top-tools-accent) 38%, var(--stage-line)))
+  );
+  border-radius: var(--chat-top-tools-border-radius, var(--chat-status-border-radius, 14px));
+  background: var(
+    --chat-top-tools-background,
+    radial-gradient(circle at 100% 0%, color-mix(in oklch, var(--top-tools-accent) 20%, transparent), transparent 58%),
+    var(--chat-status-background, var(--stage-glass-strong))
+  );
+  box-shadow: var(
+    --chat-top-tools-box-shadow,
+    0 10px 28px var(--stage-shadow),
+    0 0 18px color-mix(in oklch, var(--top-tools-accent) 16%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1)
+  );
+}
+
+/* On the right-hand rail it lines up with the pills: squared top-right corner and an accent bar. */
+.top-stage-tools:not([data-standalone-desktop="true"]),
+.chat-stage[data-desktop-dock="true"] .top-stage-tools[data-standalone-desktop="true"] {
+  border-right: 3px solid var(--top-tools-accent);
+  border-radius: var(--chat-top-tools-border-radius, var(--chat-status-border-radius, 14px 4px 14px 14px));
+}
+
+.top-stage-tools__transport::before {
+  box-shadow: 0 0 6px color-mix(in oklch, var(--top-tools-accent) 40%, transparent);
+}
+
+/* The state line carries both wordings; a theme with `status.wording: "character"` shows the other. */
+.top-stage-tools__state > [data-wording="character"] {
+  display: none;
+}
+
+@container style(--chat-status-wording: character) {
+  .top-stage-tools__state > [data-wording="plain"] {
+    display: none;
+  }
+
+  .top-stage-tools__state > [data-wording="character"] {
+    display: inline;
+  }
+}
+
+/* In the character's voice, speaking is a small sound wave instead of words. */
+.top-stage-tools__voice {
+  display: inline-flex;
+  height: 12px;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.top-stage-tools__voice > i {
+  width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chat-status-voice-accent, var(--top-tools-accent));
+  box-shadow: 0 0 5px color-mix(in oklch, var(--chat-status-voice-accent, var(--top-tools-accent)) 60%, transparent);
+  transform: scaleY(0.35);
+  animation: top-tools-voice 0.9s ease-in-out infinite;
+}
+
+.top-stage-tools__voice > i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+
+.top-stage-tools__voice > i:nth-child(3) {
+  animation-delay: -0.3s;
+}
+
+.top-stage-tools__voice > i:nth-child(4) {
+  animation-delay: -0.75s;
+}
+
+.top-stage-tools__voice > i:nth-child(5) {
+  animation-delay: -0.15s;
+}
+
+@keyframes top-tools-voice {
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-stage-tools__voice > i {
+    transform: scaleY(0.7);
+    animation: none;
+  }
+}
+
+/* --- Character wording: each state has its own small sign next to the words ---
+ * Only with `status.wording: "character"`; the plain wording stays plain text. */
+@container style(--chat-status-wording: character) {
+  .top-stage-tools__state > [data-wording="character"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* idle: a dot that breathes. */
+  .top-stage-tools__state[data-runtime-status="idle"] > [data-wording="character"]::before,
+  .top-stage-tools__state[data-runtime-status="listening"] > [data-wording="character"]::before {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--top-tools-accent, var(--stage-accent));
+    box-shadow: 0 0 6px var(--top-tools-accent, var(--stage-accent));
+    content: "";
+    animation: top-tools-breathe 3.2s ease-in-out infinite;
+  }
+
+  /* listening: the dot sends out rings, like a microphone picking up sound. */
+  .top-stage-tools__state[data-runtime-status="listening"] > [data-wording="character"]::before {
+    animation: top-tools-listen 1.3s ease-out infinite;
+  }
+
+  /* generating: three dots that hop in turn. */
+  .top-stage-tools__state[data-runtime-status="generating"] > [data-wording="character"]::after {
+    width: 3px;
+    height: 3px;
+    flex: none;
+    margin: 0 9px 0 3px;
+    border-radius: 50%;
+    content: "";
+    animation: top-tools-think 1.2s ease-in-out infinite;
+  }
+
+  /* streaming: light runs through the words as the text appears. */
+  .top-stage-tools__state[data-runtime-status="streaming"] > [data-wording="character"] {
+    background: linear-gradient(
+        90deg,
+        currentColor 0%,
+        currentColor 35%,
+        var(--top-tools-accent, var(--stage-accent)) 50%,
+        currentColor 65%,
+        currentColor 100%
+      )
+      0 0 / 220% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: top-tools-stream 1.8s linear infinite;
+  }
+
+  /* paused: quiet, nothing moves. */
+  .top-stage-tools__state[data-runtime-status="paused"] > [data-wording="character"] {
+    opacity: 0.68;
+  }
+
+  /* replaying: a turning-back arrow. */
+  .top-stage-tools__state[data-runtime-status="replaying"] > [data-wording="character"]::before {
+    flex: none;
+    content: "↺";
+    font-size: 1.05em;
+    line-height: 1;
+    opacity: 0.85;
+  }
+
+  /* error: said gently, tinted instead of alarming. */
+  .top-stage-tools__state[data-runtime-status="error"] > [data-wording="character"] {
+    color: color-mix(in oklch, var(--chat-status-error-color, #ff7a9a) 62%, currentColor);
+  }
+}
+
+@keyframes top-tools-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes top-tools-listen {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--top-tools-accent, var(--stage-accent)) 70%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes top-tools-think {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 currentColor,
+      5px 0 0 currentColor,
+      10px 0 0 currentColor;
+  }
+
+  25% {
+    box-shadow:
+      0 -3px 0 currentColor,
+      5px 0 0 currentColor,
+      10px 0 0 currentColor;
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 currentColor,
+      5px -3px 0 currentColor,
+      10px 0 0 currentColor;
+  }
+
+  75% {
+    box-shadow:
+      0 0 0 currentColor,
+      5px 0 0 currentColor,
+      10px -3px 0 currentColor;
+  }
+}
+
+@keyframes top-tools-stream {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-stage-tools__state > [data-wording="character"],
+  .top-stage-tools__state > [data-wording="character"]::before,
+  .top-stage-tools__state > [data-wording="character"]::after {
+    animation: none !important;
+  }
+}

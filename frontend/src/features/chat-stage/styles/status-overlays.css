@@ -11,15 +11,18 @@
   align-items: center;
   gap: 9px;
   overflow: hidden;
-  border: 1px solid color-mix(in oklch, var(--status-accent) 38%, var(--stage-line));
+  border: 1px solid var(--chat-status-border-color, color-mix(in oklch, var(--status-accent) 38%, var(--stage-line)));
   border-right: 3px solid var(--status-accent);
-  border-radius: 14px 4px 14px 14px;
+  border-radius: var(--chat-status-border-radius, 14px 4px 14px 14px);
+  color: var(--chat-status-color, inherit);
   background:
     radial-gradient(circle at 100% 0%, color-mix(in oklch, var(--status-accent) 20%, transparent), transparent 58%),
-    var(--stage-glass-strong);
-  box-shadow:
+    var(--chat-status-background, var(--stage-glass-strong));
+  box-shadow: var(
+    --chat-status-box-shadow,
     0 10px 28px var(--stage-shadow),
-    0 0 18px color-mix(in oklch, var(--status-accent) 16%, transparent);
+    0 0 18px color-mix(in oklch, var(--status-accent) 16%, transparent)
+  );
   text-align: left;
   pointer-events: none;
   animation: stage-status-rail-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -148,7 +151,7 @@
   top: calc(var(--stage-status-rail-top) + var(--stage-status-notification-offset, 0px));
   min-height: 36px;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: var(--chat-status-font-size, 13px);
   line-height: 1.4;
 }
 
@@ -156,7 +159,7 @@
   top: var(--stage-status-rail-top);
   bottom: auto;
   padding: 9px 14px;
-  font-size: 13px;
+  font-size: var(--chat-status-font-size, 13px);
   line-height: 1.45;
   white-space: normal;
 }
@@ -375,12 +378,13 @@
 }
 
 @media (max-width: 860px) {
-  .effect-image-layer {
+  .effect-image-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 66px;
     left: 12px;
   }
 
-  .chat-stage[data-stat-visible="true"] .effect-image-layer {
+  .chat-stage[data-stat-visible="true"]
+    .effect-image-layer:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {
     top: 154px;
     left: 12px;
   }

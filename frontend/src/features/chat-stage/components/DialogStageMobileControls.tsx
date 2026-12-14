@@ -84,12 +84,17 @@ export interface MobileDialogControlPartition<T> {
   showMenu: boolean;
 }
 
-/** Partition mobile dialog controls so total visible toolbar buttons stay at or below 5. */
+/**
+ * Partition mobile dialog controls so the visible toolbar buttons stay at or below `slots` (5 unless
+ * the toolbar is narrower than that); with a single slot only the menu button is left.
+ */
 export function partitionMobileDialogControls<T>(
   builtins: readonly T[],
   pluginCount: number,
+  slots: number = MOBILE_MAX_VISIBLE_CONTROLS,
 ): MobileDialogControlPartition<T> {
-  if (builtins.length + pluginCount <= MOBILE_MAX_VISIBLE_CONTROLS) {
+  const visible = Math.max(1, Math.min(MOBILE_MAX_VISIBLE_CONTROLS, Math.floor(slots)));
+  if (builtins.length + pluginCount <= visible) {
     return {
       inlineBuiltins: [...builtins],
       overflowBuiltins: [],
@@ -97,8 +102,8 @@ export function partitionMobileDialogControls<T>(
     };
   }
   return {
-    inlineBuiltins: builtins.slice(0, MOBILE_INLINE_CONTROLS_WITH_MENU),
-    overflowBuiltins: builtins.slice(MOBILE_INLINE_CONTROLS_WITH_MENU),
+    inlineBuiltins: builtins.slice(0, Math.min(MOBILE_INLINE_CONTROLS_WITH_MENU, visible - 1)),
+    overflowBuiltins: builtins.slice(Math.min(MOBILE_INLINE_CONTROLS_WITH_MENU, visible - 1)),
     showMenu: true,
   };
 }
@@ -111,8 +116,8 @@ const MOBILE_CONTROL_ORDER = [
   "auto",
   "asr",
   "screen-share",
-  "video-call",
   "screen-settings",
+  "video-call",
   "outfit",
   "close",
 ] as const;

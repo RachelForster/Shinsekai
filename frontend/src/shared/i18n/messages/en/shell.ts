@@ -106,6 +106,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "common.cancel": "Cancel",
   "common.chooseFile": "Choose file",
   "common.chooseFolder": "Choose folder",
+  "common.back": "Back",
   "common.close": "Close",
   "common.confirm": "Confirm",
   "common.create": "Create",

@@ -1,0 +1,176 @@
+/*
+ * Desktop dock alignment.
+ *
+ * The dialog, its toolbar and the input bar share one width and one right edge, the input bar is a
+ * single row whose text field is exactly as tall as its buttons, and the top tools sit at the top
+ * right above that edge. The page turns it on with data-desktop-dock: always in the standalone desktop
+ * window, and from 761px elsewhere, where the phone layout (app/shell/mobile-chat-stage*.css) ends.
+ * Its selectors outrank the 761–860px rules in responsive.css.
+ */
+.chat-stage[data-desktop-dock="true"] {
+  --chat-dock-control-size: 40px;
+  --chat-dock-padding: 8px;
+  --chat-dock-gap: 6px;
+  /* One shared on-screen width: the narrower of the scaled input bar and the scaled dialog. */
+  --chat-dock-width: min(
+    calc(var(--chat-input-resolved-width) * var(--chat-ui-window-scale, 1)),
+    calc(min(var(--chat-dialog-width), var(--chat-dialog-runtime-width)) * var(--chat-dialog-composed-scale, 1)),
+    calc(100vw - 2 * var(--stage-safe-x))
+  );
+  /* The dialog clears the input bar as it is actually rendered, whatever the UI scale. */
+  --stage-control-stack-height: calc(
+    var(--stage-safe-bottom) + var(--chat-stage-input-actual-height, var(--stage-input-height))
+  );
+  --chat-dock-right: max(var(--stage-safe-x), calc((100vw - var(--chat-dock-width)) / 2));
+}
+
+.chat-stage[data-desktop-dock="true"] .dialog-stack {
+  width: calc(var(--chat-dock-width) / var(--chat-dialog-composed-scale, 1));
+}
+
+/* --- Input bar: one row, field and buttons share one height --- */
+.chat-stage[data-desktop-dock="true"]:has(.input-layer:not([data-layout="pill"])) {
+  --stage-input-height: calc(var(--chat-dock-control-size) + 2 * var(--chat-dock-padding) + 2px);
+}
+
+.chat-stage[data-desktop-dock="true"] .input-layer:not([data-layout="pill"]) {
+  box-sizing: border-box;
+  width: calc(var(--chat-dock-width) / var(--chat-ui-window-scale, 1));
+  min-height: var(--stage-input-height);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--chat-dock-gap);
+  padding: var(--chat-dock-padding);
+}
+
+/* responsive.css gives the 761–860px row a 58px floor; the dock row is as tall as its controls. */
+.chat-stage[data-desktop-dock="true"] .input-layer:not([data-layout="pill"]):not([data-has-attachments="true"]) {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.chat-stage[data-desktop-dock="true"] .input-layer:not([data-layout="pill"]) .input-layer__field {
+  align-self: center;
+}
+
+.chat-stage[data-desktop-dock="true"] .input-layer:not([data-layout="pill"]) .input-layer__input {
+  display: block;
+  box-sizing: border-box;
+  /* One line to start with, as tall as the buttons; InputLayer grows it with the text, up to three
+   * lines, then it scrolls. */
+  --chat-dock-input-line: 22px;
+  height: var(--chat-dock-control-size);
+  min-height: var(--chat-dock-control-size);
+  max-height: calc(var(--chat-dock-control-size) + 2 * var(--chat-dock-input-line));
+  padding-top: calc((var(--chat-dock-control-size) - var(--chat-dock-input-line)) / 2 - 1px);
+  padding-bottom: calc((var(--chat-dock-control-size) - var(--chat-dock-input-line)) / 2 - 1px);
+  line-height: var(--chat-dock-input-line);
+  overflow-y: auto;
+  scrollbar-width: none;
+  resize: none;
+}
+
+.chat-stage[data-desktop-dock="true"] .input-layer:not([data-layout="pill"]) .input-layer__send {
+  --chat-send-height: calc(var(--chat-dock-control-size) - 8px);
+  --chat-send-min-height: calc(var(--chat-dock-control-size) - 8px);
+  --chat-send-min-width: calc(var(--chat-dock-control-size) - 8px);
+  --chat-send-width: calc(var(--chat-dock-control-size) - 8px);
+  --chat-send-right: 4px;
+}
+
+.chat-stage[data-desktop-dock="true"]
+  .input-layer:not([data-layout="pill"])
+  :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
+  display: flex;
+  width: auto;
+  height: var(--chat-dock-control-size);
+  min-height: 0;
+  align-items: center;
+  align-self: center;
+  gap: var(--chat-dock-gap);
+}
+
+.chat-stage[data-desktop-dock="true"]
+  .input-layer:not([data-layout="pill"])
+  :is(.input-layer__attachment-stack, .input-layer__voice-stack)
+  :is(.input-layer__attachment-button, .input-layer__voice-button, .button) {
+  width: var(--chat-dock-control-size);
+  min-width: var(--chat-dock-control-size);
+  height: var(--chat-dock-control-size);
+  min-height: var(--chat-dock-control-size);
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.chat-stage[data-desktop-dock="true"]
+  .input-layer:not([data-layout="pill"])
+  :is(.input-layer__attachment-stack, .input-layer__voice-stack)
+  .icon-button__icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* --- Dialog-top toolbar: one block with the dialog and the input bar --- */
+/* The toolbar sits above the dialog, so nothing has to fit between the dialog and the input bar: the
+ * dialog rests directly on it (a theme's dialog offset still lifts it). The live stage wraps the
+ * dialog in a .chat-stage__slot-layer, so this matches any descendant, not only a direct child. */
+.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) {
+  --chat-dialog-toolbar-reserved-height: 0px;
+}
+
+.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) .dialog-stack {
+  bottom: max(
+    var(--stage-control-stack-height),
+    calc(var(--stage-control-stack-height) - var(--chat-dialog-offset-y, 0px))
+  );
+}
+
+/* Same width as the dock, buttons against its right edge. It rests on the dialog's top edge, in the
+ * notch to the right of the name tag (both measured by useStageDockMetrics); until the first
+ * measurement it stays clear of the name tag, at the theme's own offset. */
+.chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  --chat-dialog-toolbar-layer-width: calc(var(--chat-dock-width) / var(--chat-toolbar-runtime-scale, 1));
+  --chat-dialog-toolbar-layer-max-width: var(--chat-dock-width);
+  bottom: calc(
+    var(--chat-dock-body-top-offset, var(--chat-dock-top-offset, var(--chat-dialog-toolbar-layer-bottom))) - 1px
+  );
+  justify-content: flex-end;
+  padding-left: calc((var(--chat-dock-name-reach, 0px) + 8px) / var(--chat-toolbar-runtime-scale, 1));
+}
+
+/* Next to the choices there is no dialog: the folded toolbar (one menu button) rests on the input bar. */
+.chat-stage[data-desktop-dock="true"]
+  .dialog-toolbar-layer[data-placement="dialog-top"]:has(.dialog-stage-controls[data-folded="all"]) {
+  bottom: calc(var(--stage-control-stack-height) - 1px);
+  padding-left: 0;
+}
+
+/* --- Desktop chat window: top tools at the top right, over the dock's right edge --- */
+.chat-stage[data-desktop-dock="true"] .top-stage-tools[data-standalone-desktop="true"] {
+  right: var(--chat-dock-right);
+  left: auto;
+  transform: none;
+  transform-origin: top right;
+}
+
+.chat-stage[data-desktop-dock="true"]
+  .top-stage-tools[data-standalone-desktop="true"][data-auto-hide="true"][data-visible="false"] {
+  transform: none;
+}
+
+/* The rest of the top corners follow the same edges: the status rail, notifications, token panel and
+ * CG buttons hang under the top tools on the dock's right edge, and the stat panel and effect image
+ * start at the dock's left edge, instead of at the window's edges. */
+.chat-stage[data-desktop-dock="true"][data-desktop-window="true"]
+  :is(.chat-stage__busy, .chat-stage__notification, .token-usage-layer, .chat-stage__cg-controls) {
+  right: var(--chat-dock-right);
+}
+
+.chat-stage[data-desktop-dock="true"][data-desktop-window="true"] :is(.stat-layer, .effect-image-layer) {
+  left: var(--chat-dock-right);
+}
+
+.chat-stage[data-desktop-dock="true"][data-desktop-window="true"][data-stat-visible="true"] .effect-image-layer {
+  left: calc(var(--chat-dock-right) + min(320px, calc(100vw - 48px)) * var(--chat-ui-chrome-scale, 1) + 12px);
+}

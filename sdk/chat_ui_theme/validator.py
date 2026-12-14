@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+from .asset_refs import iter_asset_refs
+from .decor import DECOR_EXTRA_PROPS, validate_decor_extras
 from .schema import (
     ALLOWED_TOKEN_BLOCKS,
     ALLOWED_VISUAL_PROPS,
@@ -18,6 +20,8 @@ from .schema import (
     NUMERIC_BOUNDS,
     ThemeValidationResult,
 )
+from .placement import ELEMENT_BLOCKS, PLACEMENT_FIELDS, validate_placement_field, validate_tiers
+from .status_blocks import validate_status_extras, validate_top_tools_extras
 
 _FORBIDDEN_VALUE = re.compile(
     r"(?i)\b(width|height|min-width|max-width|min-height|max-height|"
@@ -183,6 +187,8 @@ def _validate_visual_block(
                 out[key] = value
             else:
                 errors.append(f"tokens.{name}.{key} 值非法或包含禁用声明: {value!r}")
+        elif key in PLACEMENT_FIELDS and name in ELEMENT_BLOCKS:
+            validate_placement_field(out, name, key, value, errors)
         elif key not in allowed_extra:
             errors.append(f"tokens.{name}.{key} 不是规范允许的字段")
     return out
@@ -194,7 +200,7 @@ def _validate_global_block(raw_global: Any, errors: List[str]) -> Dict[str, Any]
         errors.append("tokens.global 必须是对象")
         return out
     for key, value in raw_global.items():
-        if key in {"themeColor", "fontFamily"}:
+        if key in {"themeColor", "fontFamily", "surfaceColor"}:
             if isinstance(value, str) and _is_safe_css_value(value):
                 out[key] = value
             else:
@@ -242,6 +248,11 @@ def _validate_dialog_extras(out: Dict[str, Any], block: Dict[str, Any], errors: 
         val = _validate_enum(block["sheen"], frozenset({"default", "none"}), errors, "tokens.dialog.sheen")
         if val is not None:
             out["sheen"] = val
+    if "bleed" in block:
+        if isinstance(block["bleed"], bool):
+            out["bleed"] = block["bleed"]
+        else:
+            errors.append("tokens.dialog.bleed 必须是布尔值")
     if "textAlign" in block:
         val = _validate_enum(
             block["textAlign"],
@@ -346,6 +357,40 @@ def _validate_toolbar_extras(out: Dict[str, Any], block: Dict[str, Any], errors:
         val = _validate_enum(block["reveal"], frozenset({"always", "hover"}), errors, "tokens.toolbar.reveal")
         if val is not None:
             out["reveal"] = val
+    if "captions" in block:
+        if isinstance(block["captions"], bool):
+            out["captions"] = block["captions"]
+        else:
+            errors.append("tokens.toolbar.captions 必须是布尔值")
+
+
+def _validate_blocks(tokens: Dict[str, Any], normalized_tokens: Dict[str, Any], errors: List[str]) -> None:
+    """Validate ``global`` and the element blocks of ``tokens`` (a theme's own, or one tier's)."""
+    if "global" in tokens:
+        normalized_tokens["global"] = _validate_global_block(tokens["global"], errors)
+    extra_validators = {
+        "dialog": _validate_dialog_extras,
+        "options": _validate_options_extras,
+        "input": _validate_input_extras,
+        "name": _validate_name_extras,
+        "toolbar": _validate_toolbar_extras,
+        "topTools": lambda out, block, errs: validate_top_tools_extras(out, block, errs, _copy_safe_css_field),
+        "status": lambda out, block, errs: validate_status_extras(out, block, errs, _copy_safe_css_field),
+    }
+    for block_name in ("dialog", "options", "input", "toolbar", "send", "name", "topTools", "status", "panel"):
+        if block_name not in tokens:
+            continue
+        out = _validate_visual_block(
+            block_name,
+            tokens[block_name],
+            errors,
+            EXTRA_BLOCK_PROPS.get(block_name, frozenset()) | DECOR_EXTRA_PROPS.get(block_name, frozenset()),
+            allow_frame=block_name in FRAME_TOKEN_BLOCKS,
+        )
+        block = tokens[block_name] if isinstance(tokens[block_name], dict) else {}
+        extra_validators.get(block_name, lambda *_: None)(out, block, errors)
+        validate_decor_extras(block_name, out, block, errors, _is_safe_asset_ref, _copy_safe_css_field)
+        normalized_tokens[block_name] = out
 
 
 def validate_manifest(data: Any) -> ThemeValidationResult:
@@ -381,33 +426,11 @@ def validate_manifest(data: Any) -> ThemeValidationResult:
         elif block_name not in ALLOWED_TOKEN_BLOCKS:
             errors.append(f"tokens.{block_name} 不是规范允许的块（允许：{sorted(ALLOWED_TOKEN_BLOCKS)}）")
 
-    if "global" in tokens:
-        normalized_tokens["global"] = _validate_global_block(tokens["global"], errors)
-
     if "fonts" in tokens:
         normalized_tokens["fonts"] = _validate_fonts_block(tokens["fonts"], errors)
-
-    extra_validators = {
-        "dialog": _validate_dialog_extras,
-        "options": _validate_options_extras,
-        "input": _validate_input_extras,
-        "name": _validate_name_extras,
-        "toolbar": _validate_toolbar_extras,
-    }
-    for block_name in ("dialog", "options", "input", "toolbar", "send", "name"):
-        if block_name not in tokens:
-            continue
-        out = _validate_visual_block(
-            block_name,
-            tokens[block_name],
-            errors,
-            EXTRA_BLOCK_PROPS.get(block_name, frozenset()),
-            allow_frame=block_name in FRAME_TOKEN_BLOCKS,
-        )
-        block = tokens[block_name] if isinstance(tokens[block_name], dict) else {}
-        if block_name in extra_validators:
-            extra_validators[block_name](out, block, errors)
-        normalized_tokens[block_name] = out
+    _validate_blocks(tokens, normalized_tokens, errors)
+    if "tiers" in tokens:
+        normalized_tokens["tiers"] = validate_tiers(tokens["tiers"], errors, _validate_blocks)
 
     if "typewriter" in tokens:
         tdata = tokens["typewriter"]
@@ -440,6 +463,16 @@ def validate_manifest(data: Any) -> ThemeValidationResult:
     for opt in ("author", "version", "description"):
         if opt in data:
             normalized[opt] = data[opt]
+    # 主题自带的预览示例台词：{语言: 文本}，只在主题预览里显示。
+    preview_text = data.get("previewText")
+    if preview_text is not None:
+        if isinstance(preview_text, dict) and all(
+            isinstance(key, str) and isinstance(value, str) and len(value) <= 200
+            for key, value in preview_text.items()
+        ):
+            normalized["previewText"] = dict(preview_text)
+        else:
+            errors.append("previewText 必须是 {语言: 文本} 对象，每条不超过 200 字")
     if preview:
         normalized["preview"] = preview
 
@@ -457,32 +490,8 @@ def validate_theme_dir(theme_dir: Path) -> ThemeValidationResult:
         return ThemeValidationResult(ok=False, errors=[f"{MANIFEST_NAME} 解析失败: {exc}"])
 
     result = validate_manifest(data)
-    for ref in _iter_asset_refs(result.normalized):
+    for ref in iter_asset_refs(result.normalized):
         if not (Path(theme_dir) / ref).is_file():
             result.warnings.append(f"引用的资源不存在: {ref}")
     return result
 
-
-def _iter_asset_refs(manifest: Dict[str, Any]):
-    if manifest.get("preview"):
-        yield manifest["preview"]
-    tokens = manifest.get("tokens", {})
-    yield from _iter_background_image_refs(tokens)
-    if tokens.get("typewriter", {}).get("sound"):
-        yield tokens["typewriter"]["sound"]
-    for fnt in tokens.get("fonts", []) or []:
-        if fnt.get("src"):
-            yield fnt["src"]
-
-
-def _iter_background_image_refs(value: Any):
-    if isinstance(value, dict):
-        for key in ("backgroundImage", "frameImage", "microphoneImage"):
-            ref = value.get(key)
-            if isinstance(ref, str) and ref:
-                yield ref
-        for child in value.values():
-            yield from _iter_background_image_refs(child)
-    elif isinstance(value, list):
-        for child in value:
-            yield from _iter_background_image_refs(child)

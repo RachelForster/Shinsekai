@@ -1,4 +1,4 @@
-import { Crosshair, Monitor, RotateCcw, Smartphone, Tablet, User } from "lucide-react";
+import { Crosshair, Maximize2, Minimize2, RotateCcw, User } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -11,27 +11,38 @@ import {
 } from "react";
 
 import { useI18n } from "../../../shared/i18n";
+import { mergeTierTokens } from "../../../shared/theme/chat-theme/resolveLayout";
 import { resolveChatTheme, type ChatThemeManifest } from "../../../shared/theme/chatTheme";
-import { Button, SegmentedTabs } from "../../../shared/ui";
+import { Button } from "../../../shared/ui";
 import "../chat-stage.css";
 import { DialogLayer, NotificationLayer, OptionsLayer, StatLayer } from "../components/StageLayers";
+import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
+import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
+import { resolveStageAutoScale } from "../dialogViewportLayout";
+import { chatStageRuntimeStyle, defaultChatStageRuntimeConfig } from "../runtimeConfig";
 import { chatThemeAssetUrl } from "./ChatThemeProvider";
 import type { EditableThemeBlock } from "./customizer/EditorSectionsGeneral";
 import type { OptionPreviewState } from "./customizer/EditorSectionsInteractive";
 import "./customizer/chat-theme-preview.css";
 import "./customizer/chat-theme-preview-isolation.css";
+import { PreviewModePicker } from "./customizer/PreviewModePicker";
+import { PreviewCharacterPicker } from "./customizer/PreviewCharacterPicker";
+import { usePreviewCharacter } from "./customizer/usePreviewCharacter";
+import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "./customizer/PreviewStageParts";
+import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
+import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
+import { PreviewToolButton } from "./customizer/PreviewToolButton";
+import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
 import {
-  PreviewBackdrop,
-  PreviewInput,
-  PreviewToolbar,
-  PreviewTopTools,
-  type PreviewBackdropId,
-} from "./customizer/PreviewStageParts";
-import {
-  PREVIEW_VIEWPORTS,
-  adaptStyleForVirtualViewport,
-  type PreviewViewportId,
-} from "./customizer/previewViewportStyle";
+  PREVIEW_DEFAULT_DESKTOP_STOP,
+  PREVIEW_TIER_TARGETS,
+  previewSizeAt,
+  type PreviewTierRequest,
+  type PreviewViewportSize,
+} from "./customizer/previewViewportSize";
+import { adaptStyleForVirtualViewport } from "./customizer/previewViewportStyle";
+import { resolveStageTier } from "../stageTier";
+import "../layers/StageLayerHost.css";
 import { useControlArtwork } from "./useControlArtwork";
 
 export type ChatThemePreviewMode = "dialog" | "narration" | "options" | "full";
@@ -49,6 +60,8 @@ interface ChatThemePreviewProps {
   optionState?: OptionPreviewState;
   replaySignal?: number;
   resolveAssetUrl?: (relPath: string) => string;
+  /** The tier being edited; the preview moves to a size that shows it. A new object asks again. */
+  tierRequest?: { tier: PreviewTierRequest } | null;
 }
 
 export function ChatThemePreview({
@@ -63,17 +76,62 @@ export function ChatThemePreview({
   optionState = "normal",
   replaySignal = 0,
   resolveAssetUrl,
+  tierRequest = null,
 }: ChatThemePreviewProps) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const fontStyleId = useId();
   const frameRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const toolbarLayerRef = useRef<HTMLDivElement | null>(null);
   const [frameWidth, setFrameWidth] = useState(560);
-  const [viewport, setViewport] = useState<PreviewViewportId>("desktop");
-  const [backdrop, setBackdrop] = useState<PreviewBackdropId>("night");
+  const [sizePosition, setSizePosition] = useState(PREVIEW_DEFAULT_DESKTOP_STOP);
+  const [fixedSize, setFixedSize] = useState<PreviewViewportSize | null>(null);
+  const viewportSpec = fixedSize ?? previewSizeAt(sizePosition);
+  const moveSlider = (position: number) => {
+    setFixedSize(null);
+    setSizePosition(position);
+  };
+  useEffect(() => {
+    if (!tierRequest) {
+      return;
+    }
+    const target = PREVIEW_TIER_TARGETS[tierRequest.tier];
+    if ("position" in target) {
+      setFixedSize(null);
+      setSizePosition(target.position);
+    } else {
+      setFixedSize(target);
+    }
+  }, [tierRequest]);
+  const viewport = viewportSpec.id;
+  const stageTier = viewport === "mobile" ? null : resolveStageTier(viewportSpec);
+  const activeTier = viewport === "mobile" ? "phone" : (stageTier ?? "standard");
+  const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
   const [showSprite, setShowSprite] = useState(true);
+  const character = usePreviewCharacter();
   const [inspectEnabled, setInspectEnabled] = useState(true);
+  // Enlarged, the preview covers the window so the stage can be shown at (or near) its real size.
+  const [expanded, setExpanded] = useState(false);
+  const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
+
+  useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+    const syncHeight = () => setWindowHeight(window.innerHeight);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExpanded(false);
+      }
+    };
+    syncHeight();
+    window.addEventListener("resize", syncHeight);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("resize", syncHeight);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [expanded]);
   const [visibleChars, setVisibleChars] = useState<number | null>(null);
 
   useEffect(() => {
@@ -93,7 +151,7 @@ export function ChatThemePreview({
     const observer = new ResizeObserver(updateWidth);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [viewport]);
+  }, [expanded, viewport]);
 
   const baseResolved = useMemo(() => {
     const resolver = resolveAssetUrl ?? ((rel: string) => chatThemeAssetUrl(assetThemeId, rel));
@@ -101,22 +159,38 @@ export function ChatThemePreview({
   }, [assetThemeId, manifest, resolveAssetUrl]);
 
   const resolved = useControlArtwork(baseResolved);
-  const viewportSpec = PREVIEW_VIEWPORTS[viewport];
-  const maxFrameHeight = viewport === "mobile" ? 448 : 480;
+  const maxFrameHeight = expanded ? Math.max(320, windowHeight - 220) : viewport === "mobile" ? 448 : 480;
   const scale = Math.min(
     1,
-    Math.max(0.24, Math.min(frameWidth / viewportSpec.width, maxFrameHeight / viewportSpec.height)),
+    Math.max(0.1, Math.min(frameWidth / viewportSpec.width, maxFrameHeight / viewportSpec.height)),
   );
   const scaledWidth = Math.round(viewportSpec.width * scale);
   const scaledHeight = Math.round(viewportSpec.height * scale);
 
-  const stageStyle = useMemo(
-    () => adaptStyleForVirtualViewport(resolved.style, viewportSpec.width, viewportSpec.height),
-    [resolved.style, viewportSpec.height, viewportSpec.width],
-  );
+  // The live stage's own runtime style, without user overrides: text tokens, and on a desktop size
+  // the whole-UI scale and dialog adaptation the standalone window applies at that size.
+  const stageStyle = useMemo(() => {
+    const size = { expanded: false, height: viewportSpec.height, width: viewportSpec.width };
+    const desktop = viewport !== "mobile";
+    return adaptStyleForVirtualViewport(
+      chatStageRuntimeStyle(
+        defaultChatStageRuntimeConfig,
+        { ...resolved.style, ...resolved.tierStyles?.[activeTier] },
+        undefined,
+        desktop ? size : null,
+        desktop ? resolveStageAutoScale(size) : 1,
+      ) as typeof resolved.style,
+      viewportSpec.width,
+      viewportSpec.height,
+    );
+  }, [activeTier, resolved.style, resolved.tierStyles, viewport, viewportSpec.height, viewportSpec.width]);
 
+  // A theme may bring its own sample line; narration keeps the built-in one.
+  const themePreviewText = manifest.previewText?.[language] || manifest.previewText?.zh_CN;
   const fullText =
-    mode === "narration" ? t("chat.theme.customizer.previewNarrationText") : t("chat.theme.customizer.previewText");
+    mode === "narration"
+      ? t("chat.theme.customizer.previewNarrationText")
+      : themePreviewText || t("chat.theme.customizer.previewText");
 
   useEffect(() => {
     setVisibleChars(null);
@@ -141,11 +215,16 @@ export function ChatThemePreview({
     return () => window.clearInterval(timer);
   }, [fullText.length, replaySignal, resolved.typewriter.cps]);
 
+  // The same measurements as the live stage, so the toolbar clears the choices and the pills clear the panels.
+  useStageDockMetrics(stageRef);
+  useStageRailMetrics(stageRef);
+
   const typing = visibleChars !== null;
   const shownText = typing ? fullText.slice(0, visibleChars) : fullText;
-  const inputLayout = manifest.tokens.input?.layout === "pill" ? "pill" : "default";
-  const toolbarPlacement = manifest.tokens.toolbar?.placement;
-  const toolbarReveal = manifest.tokens.toolbar?.reveal === "hover" ? "hover" : "always";
+  const tierTokens = mergeTierTokens(manifest.tokens, activeTier) ?? manifest.tokens;
+  const inputLayout = tierTokens.input?.layout === "pill" ? "pill" : "default";
+  const toolbarPlacement = tierTokens.toolbar?.placement;
+  const toolbarReveal = tierTokens.toolbar?.reveal === "hover" ? "hover" : "always";
   const toolbarDetached = toolbarPlacement === "dialog-top" || toolbarPlacement === "input-top";
   const showOptions = mode === "options";
   const isFullScene = mode === "full";
@@ -203,8 +282,14 @@ export function ChatThemePreview({
 
   const toolbarNode = (
     <PreviewToolbar
+      collapse={showOptions}
+      mobile={viewport === "mobile"}
+      phone={viewport === "mobile"}
       inspectActive={inspectEnabled && activeSection === "toolbar"}
+      onCommand={character.onCommand}
       onInspect={() => pickSection("toolbar")}
+      outfitCatalog={character.outfitCatalog}
+      outfits={character.outfits}
     />
   );
 
@@ -216,7 +301,11 @@ export function ChatThemePreview({
   };
 
   return (
-    <aside className="chat-theme-customizer__preview-panel" id="chat-theme-preview-panel">
+    <aside
+      className="chat-theme-customizer__preview-panel"
+      data-expanded={expanded ? "true" : "false"}
+      id="chat-theme-preview-panel"
+    >
       {resolved.fontFaces ? <style id={`preview-fonts-${fontStyleId}`}>{resolved.fontFaces}</style> : null}
 
       <div className="chat-theme-customizer__preview-header">
@@ -224,93 +313,44 @@ export function ChatThemePreview({
           <strong>{t("chat.theme.customizer.preview")}</strong>
           <span>{t("chat.theme.customizer.previewHint")}</span>
         </div>
-        <SegmentedTabs
-          ariaLabel={t("chat.theme.customizer.preview")}
-          items={[
-            { id: "dialog", label: t("chat.theme.customizer.previewDialog") },
-            { id: "narration", label: t("chat.theme.customizer.previewModeNarration") },
-            { id: "options", label: t("chat.theme.customizer.previewOptions") },
-            { id: "full", label: t("chat.theme.customizer.previewModeFull") },
-          ]}
-          onChange={onModeChange}
-          value={mode}
-          variant="pills"
-        />
+        <div className="chat-theme-preview__tools" role="group">
+          <PreviewToolButton
+            active={showSprite}
+            icon={<User aria-hidden size={15} />}
+            label={t("chat.theme.customizer.spriteToggle")}
+            onClick={() => setShowSprite((prev) => !prev)}
+          />
+          <PreviewToolButton
+            active={inspectEnabled}
+            icon={<Crosshair aria-hidden size={15} />}
+            label={t("chat.theme.customizer.inspectToggle")}
+            onClick={() => setInspectEnabled((prev) => !prev)}
+          />
+          {onReplayTyping ? (
+            <PreviewToolButton
+              icon={<RotateCcw aria-hidden size={15} />}
+              label={t("chat.theme.customizer.typewriterReplay")}
+              onClick={onReplayTyping}
+            />
+          ) : null}
+          <PreviewToolButton
+            active={expanded}
+            icon={expanded ? <Minimize2 aria-hidden size={15} /> : <Maximize2 aria-hidden size={15} />}
+            label={t(expanded ? "chat.theme.customizer.previewShrink" : "chat.theme.customizer.previewEnlarge")}
+            onClick={() => setExpanded((prev) => !prev)}
+          />
+        </div>
       </div>
 
       <div className="chat-theme-preview__controls-bar">
-        <div className="chat-theme-preview__control-group" role="group">
-          {(
-            [
-              { Icon: Monitor, id: "desktop", label: t("chat.theme.customizer.viewportDesktop") },
-              { Icon: Tablet, id: "compact", label: t("chat.theme.customizer.viewportCompact") },
-              { Icon: Smartphone, id: "mobile", label: t("chat.theme.customizer.viewportMobile") },
-            ] as const
-          ).map(({ Icon, id, label }) => (
-            <button
-              aria-pressed={viewport === id}
-              className={`chat-theme-customizer__pill-btn${viewport === id ? " is-active" : ""}`}
-              key={id}
-              onClick={() => setViewport(id)}
-              type="button"
-            >
-              <Icon aria-hidden size={12} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="chat-theme-preview__control-group" role="group">
-          {(
-            [
-              { id: "night", label: t("chat.theme.customizer.backdropNight") },
-              { id: "daylight", label: t("chat.theme.customizer.backdropDaylight") },
-              { id: "sunset", label: t("chat.theme.customizer.backdropSunset") },
-              { id: "transparent", label: t("chat.theme.customizer.backdropTransparent") },
-            ] as const
-          ).map((item) => (
-            <button
-              aria-pressed={backdrop === item.id}
-              className={`chat-theme-customizer__pill-btn${backdrop === item.id ? " is-active" : ""}`}
-              key={item.id}
-              onClick={() => setBackdrop(item.id)}
-              type="button"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="chat-theme-preview__control-group">
-          <button
-            aria-pressed={showSprite}
-            className={`chat-theme-customizer__pill-btn${showSprite ? " is-active" : ""}`}
-            onClick={() => setShowSprite((prev) => !prev)}
-            type="button"
-          >
-            <User aria-hidden size={12} />
-            <span>{t("chat.theme.customizer.spriteToggle")}</span>
-          </button>
-          <button
-            aria-pressed={inspectEnabled}
-            className={`chat-theme-customizer__pill-btn${inspectEnabled ? " is-active" : ""}`}
-            onClick={() => setInspectEnabled((prev) => !prev)}
-            type="button"
-          >
-            <Crosshair aria-hidden size={12} />
-            <span>{t("chat.theme.customizer.inspectToggle")}</span>
-          </button>
-          {onReplayTyping ? (
-            <Button
-              className="chat-theme-customizer__compact-btn"
-              icon={<RotateCcw aria-hidden className="button__icon" />}
-              onClick={onReplayTyping}
-            >
-              {t("chat.theme.customizer.typewriterReplay")}
-            </Button>
-          ) : null}
+        <div className="chat-theme-preview__controls-group">
+          <PreviewModePicker onChange={onModeChange} value={mode} />
+          <PreviewCharacterPicker state={character} />
+          <PreviewBackdropPicker onChange={setBackdrop} value={backdrop} />
         </div>
       </div>
+
+      <PreviewViewportSlider onChange={moveSlider} position={sizePosition} size={fixedSize} tier={stageTier} />
 
       {showOptions && onOptionStateChange ? (
         <div className="chat-theme-preview__option-state-bar">
@@ -347,11 +387,14 @@ export function ChatThemePreview({
           <div className="chat-theme-preview__viewport-scaler" style={scaledStageBoxStyle}>
             <div
               className="chat-theme-customizer__preview-stage chat-stage"
-              data-background={backdrop === "transparent" ? "transparent" : "scene"}
+              data-background="scene"
+              data-desktop-dock={viewport === "mobile" ? "false" : "true"}
+              data-phone-layout={viewport === "mobile" ? "true" : "false"}
               data-option-preview-state={optionState}
               data-preview-inspect={inspectEnabled ? "true" : "false"}
               data-preview-inspect-section={inspectEnabled ? activeSection : undefined}
               data-preview-viewport={viewport}
+              data-stage-tier={stageTier ?? undefined}
               data-stat-visible={isFullScene ? "true" : "false"}
               onClick={handleStageClick}
               ref={stageRef}
@@ -361,8 +404,12 @@ export function ChatThemePreview({
                 backdrop={backdrop}
                 inspectActive={inspectEnabled && activeSection === "global"}
                 onSelectGlobal={() => pickSection("global")}
+                onSpriteError={character.reportLoadFailure}
                 showSprite={showSprite}
+                spriteUrl={character.spriteUrl}
               />
+
+              <div aria-hidden className="chat-stage__scrim" />
 
               <PreviewTopTools
                 inspectActive={inspectEnabled && activeSection === "toolbar"}
@@ -402,7 +449,11 @@ export function ChatThemePreview({
                 ) : (
                   <DialogLayer
                     canAdvance={!typing}
-                    characterName={mode === "narration" ? undefined : t("chat.theme.customizer.previewName")}
+                    characterName={
+                      mode === "narration"
+                        ? undefined
+                        : (character.speakerName ?? t("chat.theme.customizer.previewName"))
+                    }
                     hidden={false}
                     onAdvance={() => undefined}
                     readOnly
@@ -429,6 +480,7 @@ export function ChatThemePreview({
                 inspectInput={inspectEnabled && activeSection === "input"}
                 inspectSend={inspectEnabled && activeSection === "send"}
                 layout={inputLayout}
+                phone={viewport === "mobile"}
                 onInspectInput={() => pickSection("input")}
                 onInspectSend={() => pickSection("send")}
               />

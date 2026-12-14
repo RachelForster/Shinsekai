@@ -15,6 +15,17 @@
   content: "";
 }
 
+/* Toolbar popovers: opened toward the roomier side and kept inside the stage (useStagePopoverPlacement). */
+:is(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)[data-popover-side] {
+  max-height: var(--stage-popover-max-height, none);
+  overflow-y: auto;
+}
+
+:is(.dialog-stage-controls__chat-settings, .dialog-stage-controls__overflow-menu)[data-popover-side="down"] {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
 .dialog-stage-controls__overflow-menu {
   position: absolute;
   right: 6px;

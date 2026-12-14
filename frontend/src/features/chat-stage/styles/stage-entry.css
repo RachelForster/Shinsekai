@@ -1,0 +1,269 @@
+/*
+ * One rule for how stage UI arrives and leaves: from the edge it is docked to. Each element carries
+ * that edge as an offset (--stage-entry-x / --stage-entry-y), and every entrance and every
+ * hide-and-show uses the offset instead of its own direction.
+ *
+ * The defaults below follow where each element sits today. data-stage-edge on an element overrides
+ * them, which is how a theme that docks an element elsewhere redirects its entrance.
+ */
+.chat-stage {
+  --stage-entry-distance: 10px;
+  --stage-entry-duration: 220ms;
+  --stage-entry-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Docked to the bottom: the dock and what stands on it. */
+.chat-stage :is(.dialog-layer, .input-layer, .dialog-toolbar-layer, .options-layer__item),
+.chat-stage [data-stage-edge="bottom"] {
+  --stage-entry-x: 0px;
+  --stage-entry-y: var(--stage-entry-distance);
+}
+
+/* Docked to the top. */
+.chat-stage :is(.top-stage-tools, .stat-layer, .effect-image-layer),
+.chat-stage [data-stage-edge="top"] {
+  --stage-entry-x: 0px;
+  --stage-entry-y: calc(var(--stage-entry-distance) * -1);
+}
+
+/* Docked to the right: the status rail. */
+.chat-stage :is(.chat-stage__busy, .chat-stage__notification),
+.chat-stage [data-stage-edge="right"] {
+  --stage-entry-x: var(--stage-entry-distance);
+  --stage-entry-y: 0px;
+}
+
+.chat-stage [data-stage-edge="left"] {
+  --stage-entry-x: calc(var(--stage-entry-distance) * -1);
+  --stage-entry-y: 0px;
+}
+
+/* `translate` is its own property, so these never fight an element's `transform` (centering, scale). */
+@keyframes stage-edge-in {
+  from {
+    opacity: 0;
+    translate: var(--stage-entry-x, 0px) var(--stage-entry-y, 0px);
+  }
+}
+
+/* The same move without the fade, for elements whose backdrop blur flashes when their opacity animates. */
+@keyframes stage-edge-slide {
+  from {
+    translate: var(--stage-entry-x, 0px) var(--stage-entry-y, 0px);
+  }
+}
+
+.chat-stage :is(.dialog-layer, .stat-layer, [data-stage-edge]) {
+  animation: stage-edge-in var(--stage-entry-duration) var(--stage-entry-ease) backwards;
+}
+
+.chat-stage :is(.chat-stage__busy, .chat-stage__notification) {
+  animation: stage-edge-in var(--stage-entry-duration) var(--stage-entry-ease) backwards;
+}
+
+.chat-stage .options-layer__item {
+  animation-name: stage-edge-slide;
+}
+
+/* Elements that hide and come back leave toward their edge and return from it. */
+.chat-stage .input-layer[data-auto-hide="true"][data-visible="false"],
+.chat-stage .top-stage-tools[data-auto-hide="true"][data-visible="false"] {
+  translate: calc(var(--stage-layout-x, 0px) + var(--stage-entry-x, 0px))
+    calc(var(--stage-layout-y, 0px) + var(--stage-entry-y, 0px));
+}
+
+.chat-stage :is(.input-layer, .top-stage-tools)[data-auto-hide="true"] {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 160ms ease,
+    translate 160ms ease,
+    transform 160ms ease;
+}
+
+/*
+ * What a theme sets per element (tokens.<element>.dock / .motion): an offset from its docked place,
+ * and how far and how long its entrance runs. The offset is the element's resting `translate`, so the
+ * entrance ends on it.
+ */
+.chat-stage .dialog-layer {
+  --stage-layout-x: var(--chat-dialog-layout-x, 0px);
+  --stage-layout-y: var(--chat-dialog-layout-y, 0px);
+  --stage-entry-distance: var(--chat-dialog-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-dialog-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+.chat-stage .dialog-layer__name {
+  --stage-layout-x: var(--chat-name-layout-x, 0px);
+  --stage-layout-y: var(--chat-name-layout-y, 0px);
+  --stage-entry-distance: var(--chat-name-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-name-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+.chat-stage .options-layer {
+  --stage-layout-x: var(--chat-options-layout-x, 0px);
+  --stage-layout-y: var(--chat-options-layout-y, 0px);
+  --stage-entry-distance: var(--chat-options-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-options-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+.chat-stage .input-layer {
+  --stage-layout-x: var(--chat-input-layout-x, 0px);
+  --stage-layout-y: var(--chat-input-layout-y, 0px);
+  --stage-entry-distance: var(--chat-input-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-input-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+.chat-stage .dialog-toolbar-layer {
+  --stage-layout-x: var(--chat-toolbar-layout-x, 0px);
+  --stage-layout-y: var(--chat-toolbar-layout-y, 0px);
+  --stage-entry-distance: var(--chat-toolbar-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-toolbar-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+.chat-stage .top-stage-tools {
+  --stage-layout-x: var(--chat-top-tools-layout-x, 0px);
+  --stage-layout-y: var(--chat-top-tools-layout-y, 0px);
+  --stage-entry-distance: var(--chat-top-tools-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-top-tools-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+.chat-stage :is(.chat-stage__busy, .chat-stage__notification) {
+  --stage-layout-x: var(--chat-status-layout-x, 0px);
+  --stage-layout-y: var(--chat-status-layout-y, 0px);
+  --stage-entry-distance: var(--chat-status-entry-distance, 10px);
+  --stage-entry-duration: var(--chat-status-entry-duration, 220ms);
+  translate: var(--stage-layout-x) var(--stage-layout-y);
+}
+
+/* The options group rests 24px above its slot (options-layer.css); the theme's offset adds to that. */
+.chat-stage .options-layer {
+  translate: var(--stage-layout-x) calc(var(--stage-layout-y) - 24px);
+}
+
+/*
+ * Nine-grid dock for the top tools (tokens.topTools.dock.anchor). The anchor arrives as a custom
+ * property on the stage, so these are style queries; each also turns the entrance to the new edge.
+ */
+@container style(--chat-top-tools-anchor: top-left) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: calc(var(--stage-entry-distance) * -1);
+    top: var(--stage-safe-top) !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: var(--stage-safe-x) !important;
+    transform: translate(0, 0) !important;
+    transform-origin: top left !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: top) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: calc(var(--stage-entry-distance) * -1);
+    top: var(--stage-safe-top) !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    transform: translate(-50%, 0) !important;
+    transform-origin: top center !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: top-right) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: calc(var(--stage-entry-distance) * -1);
+    top: var(--stage-safe-top) !important;
+    right: var(--stage-safe-x) !important;
+    bottom: auto !important;
+    left: auto !important;
+    transform: translate(0, 0) !important;
+    transform-origin: top right !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: left) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: calc(var(--stage-entry-distance) * -1);
+    --stage-entry-y: 0px;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: var(--stage-safe-x) !important;
+    transform: translate(0, -50%) !important;
+    transform-origin: center left !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: center) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: 0px;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    transform-origin: center center !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: right) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: var(--stage-entry-distance);
+    --stage-entry-y: 0px;
+    top: 50% !important;
+    right: var(--stage-safe-x) !important;
+    bottom: auto !important;
+    left: auto !important;
+    transform: translate(0, -50%) !important;
+    transform-origin: center right !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: bottom-left) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: var(--stage-entry-distance);
+    top: auto !important;
+    right: auto !important;
+    bottom: var(--stage-safe-bottom) !important;
+    left: var(--stage-safe-x) !important;
+    transform: translate(0, 0) !important;
+    transform-origin: bottom left !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: bottom) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: var(--stage-entry-distance);
+    top: auto !important;
+    right: auto !important;
+    bottom: var(--stage-safe-bottom) !important;
+    left: 50% !important;
+    transform: translate(-50%, 0) !important;
+    transform-origin: bottom center !important;
+  }
+}
+
+@container style(--chat-top-tools-anchor: bottom-right) {
+  .chat-stage .top-stage-tools.top-stage-tools {
+    --stage-entry-x: 0px;
+    --stage-entry-y: var(--stage-entry-distance);
+    top: auto !important;
+    right: var(--stage-safe-x) !important;
+    bottom: var(--stage-safe-bottom) !important;
+    left: auto !important;
+    transform: translate(0, 0) !important;
+    transform-origin: bottom right !important;
+  }
+}

@@ -117,6 +117,13 @@ export function InputSection({
           onClear={() => onClearBlockFields("input", ["boxShadow"])}
           value={input.boxShadow ?? ""}
         />
+        <SurfaceBackgroundField
+          fallback="rgba(255, 255, 255, 0.24)"
+          label={t("chat.theme.customizer.inputTopLine")}
+          onChange={(topLine) => onPatchBlock("input", { topLine })}
+          onClear={() => onClearBlockFields("input", ["topLine"])}
+          value={input.topLine ?? ""}
+        />
         <AssetSlotField
           assets={assets}
           kind="image"
