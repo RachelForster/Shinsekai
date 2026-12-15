@@ -64,6 +64,7 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
     "Local model hosting is unavailable on mobile; configure a remote OpenAI-compatible multimodal endpoint (or connect to a PC host).",
   "api.perception.remoteOnlyStatus": "Remote API mode (mobile uses cloud or PC vision service)",
   "api.perception.testConnection": "Test connection",
+  "api.perception.fetchModels": "Fetch available models",
   "error.perception_local_server_unsupported":
     "This device cannot host a local vision server. Configure a remote multimodal API endpoint in settings.",
   "api.perception.enabled": "Game & plugin input",
@@ -79,6 +80,8 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "api.perception.ocrEnabled": "Local OCR",
   "api.perception.ocrEnabledHelp": "Reads subtitles and game text. Requires the built-in server with RapidOCR.",
   "api.perception.reflexEnabled": "Expressions & bubbles",
+  "api.perception.reflexEnabledHelp":
+    "When on, the local vision model changes the character's expression and shows short silent bubbles by itself. When off, screen reactions come from the character themselves; turn on Proactive replies to let them speak up unprompted.",
   "api.perception.useGguf": "Use Q4 GGUF",
   "api.perception.reflexCooldownSec": "Bubble cooldown (s)",
   "api.perception.proactiveEnabled": "Proactive replies",
@@ -133,4 +136,26 @@ export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "api.perception.modelConnection": "Model connection",
   "api.perception.captureAndReactions": "Capture & reactions",
   "api.perception.serverLog": "Latest log",
+  "api.perception.privacyTitle": "Privacy",
+  "api.perception.cursorReadingEnabled": "Read text near the cursor and selected text",
+  "api.perception.cursorReadingHelp":
+    "Windows only, off by default. Reads only when the window that has the focus is the window you shared (or you share the whole screen on a single monitor). Never reads when you share a browser tab, a whole screen with several monitors, or from a phone.",
+  "api.perception.excludedWindows": "Never capture these programs or windows",
+  "api.perception.excludedWindowsPlaceholder": "For example KeePass.exe",
+  "api.perception.excludedWindowsHelp":
+    "One per line: a program file name (such as KeePass.exe) or text from a window title. When you share a whole screen on a single monitor, these windows are blacked out before anything reads or uploads the frame. When their place cannot be worked out (several monitors, a browser tab, a phone, or a system other than Windows), no screen frames are sent while such a program is open.",
+  "chat.perception.framesMasked": "Excluded windows are blacked out before frames are sent.",
+  "chat.perception.framesBlocked.excluded_window_shared":
+    "The shared window is on your exclusion list, so no frames are sent.",
+  "chat.perception.framesBlocked.cannot_place_windows":
+    "An excluded program is open and its place in this share cannot be worked out, so screen frames are not being sent.",
+  "chat.perception.framesBlocked.cannot_check_windows":
+    "Open windows cannot be checked for this share and exclusions are set, so screen frames are not being sent.",
+  "chat.perception.framesBlocked.unreadable_frame": "A screen frame could not be checked and was skipped.",
+  "chat.perception.pauseCapture": "Pause capture",
+  "chat.perception.resumeCapture": "Resume capture",
+  "chat.perception.pauseCaptureHint":
+    "Pausing drops frames and text not yet used at once; nothing is read, recognised or said until you resume.",
+  "chat.perception.capturePausedHint":
+    "Capture is paused: the share is still open, but no picture or text is read, recognised or sent.",
 };

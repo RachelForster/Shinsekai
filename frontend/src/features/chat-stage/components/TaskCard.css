@@ -1,0 +1,259 @@
+/* One delegated task on the stage. Colors come from the chat theme's status and option variables. */
+.task-card {
+  --task-card-accent: var(--chat-status-accent, var(--stage-accent));
+  display: grid;
+  min-width: 0;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--chat-status-border-color, color-mix(in oklch, var(--task-card-accent) 34%, var(--stage-line)));
+  border-left: 3px solid var(--task-card-accent);
+  border-radius: 12px;
+  color: var(--chat-status-color, var(--chat-toolbar-color));
+  background: var(--chat-status-background, var(--stage-glass-strong));
+  box-shadow: 0 10px 28px var(--stage-shadow);
+  backdrop-filter: blur(12px) saturate(1.05);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  user-select: text;
+  -webkit-user-select: text;
+  animation: stage-status-rail-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.task-card[data-status="succeeded"] {
+  --task-card-accent: var(--stage-success);
+}
+
+.task-card:is([data-status="failed"], [data-status="interrupted"]) {
+  --task-card-accent: var(--chat-status-error-accent, var(--stage-accent));
+}
+
+.task-card[data-status="cancelled"] {
+  --task-card-accent: var(--stage-muted);
+}
+
+.task-card__header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-card__status,
+.task-card__expired {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.task-card__status {
+  background: color-mix(in oklch, var(--task-card-accent) 24%, transparent);
+}
+
+.task-card__expired {
+  border: 1px solid var(--stage-line-strong);
+  color: var(--stage-muted);
+}
+
+.task-card__dismiss {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+.task-card__dismiss:is(:hover, :focus-visible) {
+  background: var(--stage-glass-soft);
+  opacity: 1;
+}
+
+.task-card__dismiss svg {
+  width: 15px;
+  height: 15px;
+}
+
+.task-card__title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.task-card__attempts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  color: var(--stage-muted);
+  font-size: 11px;
+  list-style: none;
+}
+
+.task-card__activity {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.task-card__activity span {
+  min-width: 0;
+  color: var(--stage-muted);
+  overflow-wrap: anywhere;
+}
+
+.task-card__result {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.task-card__result-body {
+  min-width: 0;
+  max-height: 6.2em;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, currentColor 55%, transparent);
+}
+
+.task-card__result[data-expanded="true"] .task-card__result-body {
+  max-height: min(40svh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  mask-image: none;
+  scrollbar-width: thin;
+}
+
+/* A result's own headings stay at the card's text size so they never outrank the task title. */
+.task-card__result :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+}
+
+.task-card__result pre {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.task-card__toggle {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.task-card__toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.task-card__files h4 {
+  margin: 0 0 4px;
+  color: var(--stage-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.task-card__files ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-card__files li {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.task-card__files li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-card__files svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+/* The shared agent prompt and error follow the stage theme here instead of the app theme. */
+.task-card .agent-input-prompt {
+  margin-top: 0;
+  padding: 10px;
+  border-color: color-mix(in oklch, var(--task-card-accent) 40%, var(--stage-line));
+  color: inherit;
+  background: var(--stage-glass-soft);
+}
+
+.task-card .agent-input-prompt textarea {
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--stage-line);
+  border-radius: 8px;
+  color: inherit;
+  background: var(--stage-glass);
+}
+
+.task-card .agent-actions {
+  gap: 8px;
+}
+
+.task-card .button {
+  min-height: 36px;
+  border-color: var(--chat-option-border-color, var(--stage-line));
+  color: var(--chat-option-color, inherit);
+  background: var(--chat-option-background, var(--stage-glass-soft));
+}
+
+.task-card .button--primary {
+  border-color: var(--chat-send-border-color, var(--stage-accent));
+  color: var(--chat-send-color, inherit);
+  background: var(--chat-send-background, var(--stage-accent));
+}
+
+.task-card .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.task-card .agent-error {
+  color: inherit;
+  border-left-color: var(--chat-status-error-accent, var(--stage-accent));
+  background: var(--stage-glass-soft);
+}
+
+.task-card .agent-error__code {
+  color: var(--stage-muted);
+}

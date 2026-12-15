@@ -39,6 +39,7 @@ export type BuiltinStageLayerId =
   | "token-usage"
   | "reaction-bubble"
   | "effect-image"
+  | "task-cards"
   | "top-tools"
   | "cg-controls"
   | "desktop-resize"

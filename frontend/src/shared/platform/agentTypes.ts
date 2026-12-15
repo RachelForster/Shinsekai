@@ -35,8 +35,25 @@ export interface AgentResult {
   summary: string;
   data?: unknown;
   artifacts: AgentArtifact[];
-  effects: Array<{ callId: string; toolName: string; state: string; description: string }>;
+  effects: Array<{
+    callId: string;
+    toolName: string;
+    state: string;
+    description: string;
+    /** What the effect touched, e.g. the path of a written file. */
+    resourceRef?: string | null;
+  }>;
   warnings: string[];
+}
+/** Who asked for a task; role chats name their conversation and branch. */
+export interface AgentOrigin {
+  kind: "user" | "roleplay" | "plugin";
+  callerId: string;
+  conversationId?: string | null;
+  branchId?: string | null;
+  chatInstanceId?: string | null;
+  sourceTurnId?: string | null;
+  contextEpoch?: number | null;
 }
 export interface AgentTask {
   taskId: string;
@@ -48,6 +65,19 @@ export interface AgentTask {
   updatedAt: string;
   result: AgentResult | null;
   error: AgentError | null;
+  /** Set on a task that continues an escalated attempt. */
+  parentTaskId?: string | null;
+  rootTaskId?: string | null;
+  /** Set on an attempt that handed its work to a successor task. */
+  escalatedTo?: string | null;
+  origin?: AgentOrigin;
+}
+/** The tasks the current role chat delegated; `scope` is null while no chat runs. */
+export interface AgentChatTaskList {
+  scope: { conversationId: string; branchId: string } | null;
+  tasks: AgentTask[];
+  /** The running chat can tell a finished task's result again (`replayChatTask`). */
+  replay?: boolean;
 }
 export interface AgentInputRequest {
   inputRequestId: string;
@@ -55,6 +85,9 @@ export interface AgentInputRequest {
   question: string;
   options: Array<{ value: string; label: string }>;
   expiresAt: string | null;
+  /** Host-issued prompts carry a dictionary key; `question` is the English fallback. */
+  messageKey?: string | null;
+  messageParams?: Record<string, string>;
 }
 export interface AgentUsage {
   inputTokens: number | null;
@@ -120,6 +153,10 @@ export interface AgentPlatform {
     input: { requestId: string; text: string },
   ) => Promise<{ taskId: string; status: AgentTaskStatus }>;
   getTask: (taskId: string) => Promise<AgentTask>;
+  /** Read-only list for the chat stage's task cards. */
+  listChatTasks: (signal?: AbortSignal) => Promise<AgentChatTaskList>;
+  /** The user asks the running chat's character to tell this finished task's result again. */
+  replayChatTask: (taskId: string) => Promise<{ accepted: boolean }>;
   readEvents: (taskId: string, afterSeq: number, signal?: AbortSignal) => Promise<AgentEventPage>;
   cancelTask: (taskId: string) => Promise<{ task: AgentTask; accepted: boolean }>;
   respondInput: (taskId: string, input: { inputRequestId: string; value: unknown }) => Promise<AgentTask>;

@@ -33,9 +33,11 @@ export function useChatStageScreenShareController({
   const [videoCallChatExpanded, setVideoCallChatExpanded] = useState(false);
 
   const {
+    capturePaused,
     changeOcrScope,
     ocrScope,
     playbackAudio,
+    setCapturePaused,
     sharing: screenSharing,
     startSharing: startScreenShare,
     stream: screenShareStream,
@@ -165,6 +167,7 @@ export function useChatStageScreenShareController({
   }, [videoCall.active]);
 
   return {
+    capturePaused,
     changeOcrScope,
     handleToggleScreenShare,
     handleToggleVideoCall,
@@ -177,6 +180,7 @@ export function useChatStageScreenShareController({
     screenShareStarting,
     screenShareStream,
     screenSharing,
+    setCapturePaused,
     setScreenSettingsOpen,
     setScreenSharePreflightOpen,
     setVideoCallChatExpanded,

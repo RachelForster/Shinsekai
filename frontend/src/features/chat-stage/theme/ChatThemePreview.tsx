@@ -29,6 +29,7 @@ import { PreviewModePicker } from "./customizer/PreviewModePicker";
 import { PreviewCharacterPicker } from "./customizer/PreviewCharacterPicker";
 import { usePreviewCharacter } from "./customizer/usePreviewCharacter";
 import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "./customizer/PreviewStageParts";
+import { previewSpeakerPortrait } from "./customizer/previewSpeaker";
 import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
 import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
 import { PreviewToolButton } from "./customizer/PreviewToolButton";
@@ -109,6 +110,7 @@ export function ChatThemePreview({
   const [backdrop, setBackdrop] = useState<PreviewBackdropId>(PREVIEW_DEFAULT_BACKDROP);
   const [showSprite, setShowSprite] = useState(true);
   const character = usePreviewCharacter();
+  const previewName = character.speakerName ?? t("chat.theme.customizer.previewName");
   const [inspectEnabled, setInspectEnabled] = useState(true);
   // Enlarged, the preview covers the window so the stage can be shown at (or near) its real size.
   const [expanded, setExpanded] = useState(false);
@@ -449,14 +451,15 @@ export function ChatThemePreview({
                 ) : (
                   <DialogLayer
                     canAdvance={!typing}
-                    characterName={
-                      mode === "narration"
-                        ? undefined
-                        : (character.speakerName ?? t("chat.theme.customizer.previewName"))
-                    }
+                    characterName={mode === "narration" ? undefined : previewName}
                     hidden={false}
                     onAdvance={() => undefined}
                     readOnly
+                    speakerPortrait={previewSpeakerPortrait(
+                      showSprite && mode !== "narration",
+                      character.spriteUrl,
+                      previewName,
+                    )}
                     text={shownText}
                     toolbar={toolbarDetached ? undefined : toolbarNode}
                     typing={typing}

@@ -1,6 +1,9 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformEnMessages: Record<PlatformMessageKey, string> = {
+  "error.llm_flex_capacity_exhausted":
+    'Flex processing is out of capacity: {attempts} attempts on Flex failed and the request was not sent at the standard price. Try again later, or turn on "Allow standard price when capacity is short" in AI services → LLM.',
+  "error.agent_report_replay_unavailable": "This task has no result the character can say again.",
   "error.character_card_charx_invalid": "Invalid CHARX character card archive: {filename}.",
   "error.character_card_charx_missing_card": "Missing card.json inside CHARX archive: {filename}.",
   "error.character_card_invalid_payload": "Invalid Character Card JSON payload in {filename}.",
@@ -60,6 +63,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.t2i_request_failed": "{provider} image generation request failed (status {status}).",
   "error.t2i_timeout": "{provider} image generation request timed out. Please try again later.",
   "error.tts_api_key_required": "{provider} TTS API key is missing.",
+  "error.tts_models_unsupported": "{provider} cannot list its models; enter the model by hand.",
   "error.tts_audio_too_large": "{provider} TTS audio exceeded the {maxMb} MB size limit.",
   "error.tts_auth_failed": "{provider} TTS authentication failed (HTTP {status}). Check your API key.",
   "error.tts_cloud_api_key_required":
@@ -275,6 +279,9 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.preset.ollama": "Ollama (Local / LAN)",
   "plat.standalone.preset.qwen": "Alibaba Qwen (DashScope)",
   "plat.standalone.preset.siliconflow": "SiliconFlow (Chat + Voice single key)",
+  "plat.standalone.starterScenesName": "Default Scenes",
+  "plat.standalone.starterScenesTags":
+    "Scene 1: Aurora lake, a still lake ringed by snow on a winter night, green and purple aurora over distant snowy mountains\nScene 2: Torii on the sea, a vermilion torii standing in calm water on a clear morning, misty islands behind it\nScene 3: New Year shrine, a snow-dusted shrine path at dusk with lit stone lanterns, a red torii and people on their first visit of the year\nScene 4: Rainy night apartment, a dim bedroom with a desk lamp, bookshelf and bed, rain falling outside the window\nScene 5: Winter Christmas, a snowy city square at sunset with a lit Christmas tree, market stalls and a TV tower\nScene 6: Clear sky and cherry blossoms, a city park lawn framed by cherry trees in full bloom, a tall tower under a blue sky\nScene 7: Summer coast, a grassy cliff above a turquoise bay with big white clouds in strong daylight\nScene 8: Lights by the station, a red-brick station building lit up at night across a wide wet plaza, skyscrapers behind it\nScene 9: Sunset stairs, a hillside stairway leading down to an old shopping street in golden evening light\n",
   "plat.standalone.starterScenario": "Enjoy a warm, relaxed interactive conversation at the Starry Observatory.",
   "plat.standalone.starterTemplateName": "{name}'s Observatory",
   "plat.standalone.themeBuiltinOnly": "Standalone mode currently supports switching built-in themes only.",

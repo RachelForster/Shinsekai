@@ -3,10 +3,12 @@ import { Check, Clock, Coins, Gauge, Heart, Shield, Sparkles, Star, Target, Zap,
 
 import { startDesktopWindowAspectResize, type DesktopResizeCorner } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
+import { UsageCostPanel } from "./UsageCostPanel";
 import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared/platform/types";
 import { Button, ThemeFrame } from "../../../shared/ui";
 import { classNames, layerClassName } from "../chatStageUtils";
 import { chatOptionKey } from "../state/behaviorCommands";
+import { toolConfirmationLabel } from "./toolConfirmationLabel";
 import { measureWindowChromeHeight } from "./windowChromeHeight";
 
 export { BusyLayer, NotificationLayer } from "./StageStatusPills";
@@ -92,9 +94,7 @@ export function ToolConfirmationLayer({
     },
     {
       action: "confirm" as const,
-      label: t("chat.toolConfirmation.confirm", {
-        tool: confirmation.toolName,
-      }),
+      label: toolConfirmationLabel(confirmation.toolName, t),
     },
   ];
   return (
@@ -106,7 +106,9 @@ export function ToolConfirmationLayer({
             <Button autoFocus={index === 0} className="options-layer__button" onClick={() => onResolve(choice.action)}>
               <span>{choice.label}</span>
               {choice.action === "confirm" && confirmation.detail ? (
-                <small className="options-layer__detail">{confirmation.detail}</small>
+                <small className="options-layer__detail options-layer__detail--summary" title={confirmation.detail}>
+                  {confirmation.detail}
+                </small>
               ) : null}
             </Button>
           </div>
@@ -173,12 +175,12 @@ function tokenUsageSegments(text: string) {
     .filter(Boolean);
 }
 
-export function TokenUsageLayer({ hidden, text }: { hidden: boolean; text?: string }) {
+export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; text?: string; onClose?: () => void }) {
   const { t } = useI18n();
-  if (hidden || !text) {
+  if (hidden) {
     return null;
   }
-  const segments = tokenUsageSegments(text);
+  const segments = tokenUsageSegments(text ?? "");
   return (
     <section className="token-usage-layer" data-chat-stage-hitbox="true" role="status">
       <span className="token-usage-layer__title">{t("chat.toolbar.tokens")}</span>
@@ -189,10 +191,16 @@ export function TokenUsageLayer({ hidden, text }: { hidden: boolean; text?: stri
               {segment}
             </span>
           ))
-        ) : (
+        ) : text ? (
           <span className="token-usage-layer__raw">{text}</span>
-        )}
+        ) : null}
       </div>
+      {onClose ? (
+        <button aria-label={t("chat.usage.close")} className="token-usage-layer__close" onClick={onClose} type="button">
+          ×
+        </button>
+      ) : null}
+      <UsageCostPanel refreshKey={text ?? ""} />
     </section>
   );
 }

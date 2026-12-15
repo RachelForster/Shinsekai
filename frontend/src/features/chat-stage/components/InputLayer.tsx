@@ -345,7 +345,7 @@ export function InputLayer({
           {asrIcon}
         </IconButton>
       ) : null}
-      <div className="input-layer__field">
+      <div className="input-layer__field" data-script-label={t("chat.input.scriptLabel")}>
         {attachments.length ? (
           <div aria-label={t("chat.input.attachments")} className="input-layer__attachments">
             {attachments.map((attachment) => (

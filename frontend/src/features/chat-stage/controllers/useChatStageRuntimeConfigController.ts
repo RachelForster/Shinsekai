@@ -14,6 +14,7 @@ import {
   subscribeChatStageRuntimeConfig,
   writeChatStageRuntimeConfig,
 } from "../runtimeConfig";
+import { resetChatStageRuntimePanelSettings, restoreChatStageRuntimePanelSettings } from "../runtimeConfigReset";
 import { useOptionalChatTheme } from "../theme/ChatThemeProvider";
 
 export interface UseChatStageRuntimeConfigControllerOptions {
@@ -177,11 +178,18 @@ export function useChatStageRuntimeConfigController({
     }));
   };
 
+  const themeColorToken = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
+  const currentThemeColor = typeof themeColorToken === "string" ? themeColorToken : mainThemeColor;
+
   const resetThemeAppearance = () => {
-    const themeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
-    setRuntimeConfig((current) =>
-      resetChatStageRuntimeThemeAppearance(current, typeof themeColor === "string" ? themeColor : mainThemeColor),
-    );
+    setRuntimeConfig((current) => resetChatStageRuntimeThemeAppearance(current, currentThemeColor));
+  };
+
+  /** Resets everything the settings panel can change; the returned function puts it back. */
+  const resetPanelSettings = () => {
+    const previous = runtimeConfig;
+    setRuntimeConfig((current) => resetChatStageRuntimePanelSettings(current, currentThemeColor));
+    return () => setRuntimeConfig((current) => restoreChatStageRuntimePanelSettings(current, previous));
   };
 
   const updateTextStyle: Parameters<typeof ChatConfigDialog>[0]["onTextStyleChange"] = (target, patch) => {
@@ -203,6 +211,7 @@ export function useChatStageRuntimeConfigController({
     effectiveNameText,
     inputLayout,
     mainThemeColor,
+    resetPanelSettings,
     resetThemeAppearance,
     runtimeConfig,
     setAuto,

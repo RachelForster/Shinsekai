@@ -41,11 +41,25 @@
   gap: 12px;
 }
 
+.chat-config-dialog__reset-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
 .chat-config-dialog__theme-reset {
   min-height: 30px;
   padding: 0 10px;
   font-size: 11px;
   white-space: nowrap;
+}
+
+/* The app's ghost button hovers to a light surface, which hides this panel's light text. */
+.chat-config-dialog :is(.chat-config-dialog__theme-reset, .chat-config-dialog__shortcut-action):hover:not(:disabled),
+.chat-config-dialog :is(.chat-config-dialog__theme-reset, .chat-config-dialog__shortcut-action):active:not(:disabled) {
+  color: var(--chat-dialog-color, #fffaf0);
+  background: color-mix(in oklch, var(--chat-config-accent-local) 28%, transparent);
 }
 
 .chat-config-dialog__help {

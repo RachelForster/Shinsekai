@@ -1,6 +1,8 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerEnMessages } from "./chatThemeCustomizer";
 import { chatThemeGuideEnMessages } from "./chatThemeGuide";
+import { chatUsageEnMessages } from "./chatUsage";
+import { chatConfigResetEnMessages } from "./chatConfigReset";
 import { chatVnExportEnMessages } from "./chatVnExport";
 
 export const chatEnMessages: Record<ChatMessageKey, string> = {
@@ -127,6 +129,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.stats.label": "Character stats",
   "chat.options.label": "Dialogue choices",
   "chat.toolConfirmation.confirm": "Confirm {tool}",
+  "chat.toolConfirmation.confirmHandOff": "Hand this to the assistant",
   "chat.toolConfirmation.label": "Tool confirmation",
   "chat.clear.confirmAction": "Clear",
   "chat.clear.confirmBody": "Clear the current conversation history? This also deletes the linked history file.",
@@ -195,6 +198,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.effectVolume": "Sound effect volume",
   "chat.audio.unlock": "Enable sound",
   "chat.audio.unlockHint": "Tap to play voices, sound effects, and BGM on this device.",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "Hold consecutive sends and submit them to the model as one turn.",
   "chat.config.batchTimeout": "Stack idle timeout",
   "chat.config.batchTimeoutValue": "{value}s",
@@ -207,7 +211,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionFloating": "Floating window",
   "chat.config.floatingAutoOnLeave": "Show the floating window when leaving the app",
   "chat.config.floatingAutoOnLeaveHelp":
-    'Like a call bubble: after you leave the chat, the character\'s avatar and latest reply float over other apps; tap the avatar to come back. Needs the "Display over other apps" permission.',
+    'Like a call bubble: after you leave the chat, the character\'s avatar and latest reply float over other apps. Drag it anywhere and it snaps to the nearer edge. Tap the avatar to come back. It steps aside while you are in the app and only closes when you end the chat. Needs the "Display over other apps" permission.',
   "chat.config.sectionLayout": "Layout",
   "chat.config.sectionMenuAppearance": "Settings panel appearance",
   "chat.config.sectionSending": "Sending behavior",
@@ -297,6 +301,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.input.imagePickerTitle": "Attach images",
   "chat.input.moreActions": "More input actions",
   "chat.input.placeholder": "Enter dialogue",
+  "chat.input.scriptLabel": "You",
   "chat.input.removeAttachment": "Remove attachment {name}",
   "chat.input.send": "Send",
   "chat.input.settings": "Chat settings",
@@ -313,7 +318,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.runtimeStatus.character.paused": "One moment",
   "chat.runtimeStatus.character.replaying": "Looking back",
   "chat.runtimeStatus.character.speaking": "Speaking",
-  "chat.runtimeStatus.character.streaming": "Listen…",
+  "chat.runtimeStatus.character.streaming": "Let me think…",
   "chat.runtimeStatus.plain.error": "Error",
   "chat.runtimeStatus.plain.generating": "Generating",
   "chat.runtimeStatus.plain.idle": "Idle",
@@ -489,5 +494,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.command.rerollRequested": "Requesting regeneration…",
   ...chatThemeCustomizerEnMessages,
   ...chatThemeGuideEnMessages,
+  ...chatUsageEnMessages,
   ...chatVnExportEnMessages,
+  ...chatConfigResetEnMessages,
 };

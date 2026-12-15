@@ -18,6 +18,7 @@ import { ReactionBubble } from "../components/ReactionBubble";
 import { TopStageTools } from "../components/TopStageTools";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { runtimeSpriteFraming, runtimeSpriteScale } from "../runtimeConfig";
+import { TaskCardLayer } from "../TaskCardLayer";
 import { StageScrimLayer } from "./StageScrimLayer";
 import type { StageLayerDefinition } from "./types";
 
@@ -173,7 +174,13 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 40,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <TokenUsageLayer hidden={hidden} text={viewModel.tokenUsageText} />,
+      render: ({ hidden }) => (
+        <TokenUsageLayer
+          hidden={hidden}
+          onClose={() => modals.setTokenUsageOpen(false)}
+          text={viewModel.tokenUsageText}
+        />
+      ),
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => stage.tokenUsageVisible && !miniAvatarActive,
@@ -207,6 +214,18 @@ export function buildBuiltinSceneLayers(
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => !miniAvatarActive && Boolean(state.effectImage?.url),
+    },
+    {
+      // Above the dialog and the controls, so a confirmation stays clickable where they overlap.
+      builtinId: "task-cards",
+      id: "builtin:task-cards",
+      modes: { miniAvatar: false, replay: false },
+      order: 70,
+      pointerMode: "hitbox",
+      render: () => <TaskCardLayer />,
+      slot: "hud",
+      source: "builtin",
+      visible: ({ miniAvatarActive, replayActive }) => !miniAvatarActive && !replayActive,
     },
     {
       builtinId: "top-tools",
@@ -257,7 +276,7 @@ export function buildBuiltinSceneLayers(
           standaloneDesktopWindow={desktop.standaloneDesktopWindow}
           status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
           themePickerOpen={modals.themePickerOpen}
-          tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
+          tokenUsageAvailable
           tokenUsageOpen={modals.tokenUsageOpen}
           transportMode={viewModel.transportMode}
           transportState={viewModel.transportState}

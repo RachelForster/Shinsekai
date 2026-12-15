@@ -1,4 +1,7 @@
 export const platformZhCNMessages = {
+  "error.llm_flex_capacity_exhausted":
+    "Flex 节能档位暂时容量不足：已用 Flex 重试 {attempts} 次仍失败，本次请求未按原价发送。请稍后重试，或在 AI 服务 → LLM 中开启「容量不足时允许按原价」。",
+  "error.agent_report_replay_unavailable": "这个任务没有角色可以再说一遍的结果。",
   "error.character_card_charx_invalid": "CHARX 角色卡压缩包无效：{filename}。",
   "error.character_card_charx_missing_card": "CHARX 角色卡缺少 card.json：{filename}。",
   "error.character_card_invalid_payload": "角色卡元数据不是有效的 Character Card 格式：{filename}。",
@@ -54,6 +57,7 @@ export const platformZhCNMessages = {
   "error.t2i_request_failed": "{provider} 图像生成请求失败（状态 {status}）。",
   "error.t2i_timeout": "{provider} 图像生成请求超时，请稍后重试。",
   "error.tts_api_key_required": "{provider} 语音合成未配置 API Key。",
+  "error.tts_models_unsupported": "{provider} 不能自动获取模型，请手动填写。",
   "error.tts_audio_too_large": "{provider} 返回的语音音频超过大小限制（{maxMb} MB）。",
   "error.tts_auth_failed": "{provider} 语音合成鉴权失败（HTTP {status}），请检查 API Key。",
   "error.tts_cloud_api_key_required": "云端语音合成需要填写有效的 API Key，或先配置对应的 LLM API Key。",
@@ -253,6 +257,9 @@ export const platformZhCNMessages = {
   "plat.standalone.preset.ollama": "Ollama (本地 / 局域网)",
   "plat.standalone.preset.qwen": "阿里通义千问 (DashScope)",
   "plat.standalone.preset.siliconflow": "硅基流动 (SiliconFlow · 对话+语音一Key通用)",
+  "plat.standalone.starterScenesName": "默认背景",
+  "plat.standalone.starterScenesTags":
+    "场景 1：极光湖畔，冬夜的雪地围着平静的湖，绿紫色极光挂在远处雪山上空\n场景 2：海上鸟居，晴朗的早晨，朱红色鸟居立在平静的海水里，后面是雾气中的小岛\n场景 3：新年神社，傍晚落着薄雪的参道，灯笼亮着，红色鸟居后面有人来新年参拜\n场景 4：雨夜公寓，昏暗的卧室里开着台灯，有书架和床，窗外下着雨\n场景 5：冬日圣诞，日落时积雪的城市广场，有亮灯的圣诞树、小摊和电视塔\n场景 6：晴空樱花，城市公园的草坪，四周樱花盛开，蓝天下能看到高塔\n场景 7：夏日海岸，长满草的海崖，下面是碧蓝的海湾，阳光很强，天上有大朵白云\n场景 8：站前光影，夜里亮着灯的红砖车站，前面是宽阔湿润的广场，后面是高楼\n场景 9：夕阳阶梯，金色夕阳下，坡上的石阶通向一条老商店街\n",
   "plat.standalone.starterScenario": "在星海观测台展开温柔又轻松的互动对话。",
   "plat.standalone.starterTemplateName": "{name} 的观测台",
   "plat.standalone.themeBuiltinOnly": "Standalone 模式暂仅支持内置主题切换。",
