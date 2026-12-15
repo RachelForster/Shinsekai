@@ -1,10 +1,12 @@
-import type { MouseEvent } from "react";
+import { useRef, type MouseEvent } from "react";
 
 import { startDesktopWindowAspectResize, type DesktopResizeCorner } from "../../../shared/desktop/desktopApi";
 import { useOptionalI18n } from "../../../shared/i18n";
+import type { SolidUiResizeCorner } from "./resizeRimProximity";
+import { useResizeRimLight } from "./useResizeRimLight";
 import { measureWindowChromeHeight } from "./windowChromeHeight";
 
-export type SolidUiResizeCorner = "nw" | "ne" | "sw" | "se";
+export type { SolidUiResizeCorner };
 
 const cornerDirections: Record<SolidUiResizeCorner, DesktopResizeCorner> = {
   ne: "NorthEast",
@@ -14,12 +16,16 @@ const cornerDirections: Record<SolidUiResizeCorner, DesktopResizeCorner> = {
 };
 
 /**
- * Window-resize grips pinned to the corners of a solid stage element (dialog or input), so a
- * transparent standalone desktop window can be resized without hunting for its invisible edges.
- * CSS only shows them inside `.chat-stage-window[data-standalone-desktop="true"]`.
+ * Window-resize hitboxes and cursor-tracking border proximity rim light pinned to a solid stage
+ * element (dialog or input), so a transparent standalone desktop window can be resized without
+ * hunting for its invisible edges. Both CSS and pointer tracking activate only inside
+ * `.chat-stage-window[data-standalone-desktop="true"] .chat-stage[data-background="transparent"]`.
  */
 export function SolidUiResizeGrips({ corners }: { corners: readonly SolidUiResizeCorner[] }) {
   const { t } = useOptionalI18n();
+  const rimRef = useRef<HTMLSpanElement | null>(null);
+  useResizeRimLight(rimRef, corners);
+
   const handleMouseDown = (corner: SolidUiResizeCorner) => (event: MouseEvent<HTMLSpanElement>) => {
     if (event.button !== 0) {
       return;
@@ -34,6 +40,7 @@ export function SolidUiResizeGrips({ corners }: { corners: readonly SolidUiResiz
   };
   return (
     <>
+      <span aria-hidden className="solid-ui-resize-rim" ref={rimRef} />
       {corners.map((corner) => (
         <span
           aria-hidden
