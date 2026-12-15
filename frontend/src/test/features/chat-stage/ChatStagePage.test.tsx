@@ -1307,7 +1307,7 @@ describe("ChatStagePage", () => {
     expect(nextFigure).toHaveAttribute("data-slot", "0");
     expect(nextHost).toBe(originalHost);
     expect(screen.getByAltText("Mio")).toBe(originalImage);
-    expect(nextImage.parentElement).toHaveStyle({ opacity: "0" });
+    expect(nextImage.closest(".character-visual__transition-layer")).toHaveStyle({ opacity: "0" });
     finishSpriteFade(nextImage);
     expect(screen.getByAltText("Mio")).toBe(nextImage);
     expect(originalImage).not.toBeInTheDocument();
