@@ -12,6 +12,7 @@ import type {
 } from "../../slices/chatTypes";
 import type { ApiConfig, SystemConfig } from "../../slices/configTypes";
 import type { Background, Effect } from "../../slices/workspaceTypes";
+import { isTerminalVoicePlayback, type VoicePlaybackSignal } from "../../voicePlayback";
 import { advancePrologueStep, createInitialPrologueState, STARTER_CHARACTER_NAME } from "../packages/presetLoader";
 import type { StandaloneSessionRecord, StandaloneSessionStore } from "../storage/sessionStore";
 import { getVfsBlobAsync, resolveVfsUrl } from "../storage/vfsBlobRegistry";
@@ -128,10 +129,11 @@ export class StandaloneChatTurnDriver {
     });
   }
 
-  handlePlaybackSignal(payload: { playbackId?: string; status?: string }) {
+  /** A receipt from the stage: any terminal state of the awaited playback ends the wait. */
+  handlePlaybackSignal(signal: VoicePlaybackSignal) {
     if (!this.activePlaybackId) return;
-    if (payload.playbackId && payload.playbackId !== this.activePlaybackId) return;
-    if (payload.status === "finished" || payload.status === "failed" || payload.status === "interrupted") {
+    if (signal.playbackId && signal.playbackId !== this.activePlaybackId) return;
+    if (isTerminalVoicePlayback(signal)) {
       this.resolveAllPendingAdvances("playback");
     }
   }

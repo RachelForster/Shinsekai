@@ -4,6 +4,7 @@ import { appendAudioCommand, type StageEventHandlerMap } from "./types";
 type AudioEffectEventType =
   | "tts.play"
   | "tts.skip"
+  | "tts.prefetch"
   | "effect.play"
   | "effect.image.show"
   | "effect.loop.start"
@@ -48,6 +49,8 @@ export const audioEffectHandlers: Pick<StageEventHandlerMap, AudioEffectEventTyp
     return withResolvedLayers({
       ...state,
       activePlayback: shouldStop ? null : state.activePlayback,
+      // The skipped line's sprite motions stop with its voice.
+      spriteMotions: shouldStop ? {} : state.spriteMotions,
       audioCommands: appendAudioCommand(state, {
         kind: "voice-stop",
         playbackId: event.playbackId ?? "",
@@ -57,6 +60,12 @@ export const audioEffectHandlers: Pick<StageEventHandlerMap, AudioEffectEventTyp
       status: shouldStop && state.status === "speaking" ? "streaming" : state.status,
     });
   },
+  // A clip of the line just finished synthesizing: download it now, so it plays without a gap when its turn comes.
+  "tts.prefetch": (state, event, ctx) => ({
+    ...state,
+    audioCommands: appendAudioCommand(state, { kind: "voice-prefetch", seq: event.seq, url: event.url }),
+    eventSeq: ctx.eventSeq,
+  }),
   "effect.play": (state, event, ctx) =>
     withResolvedLayers({
       ...state,

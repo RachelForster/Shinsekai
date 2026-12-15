@@ -195,6 +195,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.effectVolume": "Sound effect volume",
   "chat.audio.unlock": "Enable sound",
   "chat.audio.unlockHint": "Tap to play voices, sound effects, and BGM on this device.",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "Hold consecutive sends and submit them to the model as one turn.",
   "chat.config.batchTimeout": "Stack idle timeout",
   "chat.config.batchTimeoutValue": "{value}s",

@@ -9,6 +9,7 @@ import { createKnowledgePreviewPlatform } from "../slices/knowledgePreviewPlatfo
 import { createPerceptionPreviewPlatform } from "../slices/perceptionPreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
+import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
 import {
   createAvatarRuntimesPreviewPlatform,
@@ -1128,8 +1129,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
           break;
         }
         case "audio-playback-signal": {
-          const payload = (command.payload ?? {}) as { playbackId?: string; status?: string };
-          turnDriver.handlePlaybackSignal(payload);
+          const signal = readVoicePlaybackSignal(command.payload);
+          if (signal) turnDriver.handlePlaybackSignal(signal);
           break;
         }
         case "dialog-advance":
