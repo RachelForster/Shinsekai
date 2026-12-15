@@ -1,0 +1,190 @@
+{
+  "$schema": "../theme.schema.json",
+  "schema": 1,
+  "id": "kachou-fuugetsu",
+  "name": {
+    "zh_CN": "花鸟风月",
+    "en": "Flowers and Moon",
+    "ja": "花鳥風月"
+  },
+  "author": "Bumin",
+  "version": "1.1.1",
+  "preview": "preview.png",
+  "description": {
+    "zh_CN": "和风恋爱视觉小说风格的主题：底部一条樱粉对白带，名字以「【】」写在台词上方，说话角色的大头像在左下角；输入框和一排靠右的小号功能按钮也在同一条带子里，右下有语音播放进度条。连接状态和状态提示是左上角的樱花飘带，选项是带金箔的深色市松格纹长条。",
+    "en": "A Japanese-style romance visual-novel theme: a sakura-pink dialogue band along the bottom, the name in 【】 above the line and the speaker's large face at the lower left. The input and a right-aligned row of small function buttons sit in the same band, with a voice playback bar at the lower right. Connection state and status notices are cherry-blossom ribbons in the upper left; choices are dark checkered bars flecked with gold.",
+    "ja": "和風恋愛ビジュアルノベル風のテーマ。画面下に桜色の台詞帯、名前は【】で台詞の上に、話している人物の大きな顔は左下に。入力欄と右寄せの小さな機能ボタンも同じ帯に収まり、右下にはボイス再生バー。接続状態と状態の知らせは左上の桜のリボン、選択肢は金箔を散らした黒い市松模様のバーです。"
+  },
+  "previewText": {
+    "zh_CN": "「樱花开了呢……要不要一起去河边走走？」",
+    "en": "\"The cherry blossoms are out... Shall we take a walk by the river together?\"",
+    "ja": "「桜、咲いたね……一緒に川辺を歩かない？」"
+  },
+  "tokens": {
+    "global": {
+      "themeColor": "#E8869F",
+      "fontFamily": "Microsoft YaHei UI, Microsoft YaHei, Yu Gothic UI, PingFang SC, Segoe UI, sans-serif",
+      "scrimOpacity": 0.0,
+      "surfaceColor": "#3A1828"
+    },
+    "dialog": {
+      "background": "linear-gradient(180deg, rgba(214, 140, 166, 0) 0%, rgba(206, 128, 156, 0.30) 18%, rgba(196, 116, 148, 0.48) 45%, rgba(176, 96, 130, 0.62) 100%)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "chrome": "panel",
+      "sheen": "none",
+      "bleed": true,
+      "backdropBlurPx": 0,
+      "heightPx": 140,
+      "widthPct": 100,
+      "offsetY": 0,
+      "padding": 14,
+      "paddingInlinePx": 32,
+      "textAlign": "left",
+      "color": "#FFFFFF",
+      "textShadow": "0 0 2px rgba(122, 38, 70, 0.95), 0 0 5px rgba(122, 38, 70, 0.7)",
+      "textSizePx": 22,
+      "textWeight": 600,
+      "lineHeight": 1.65,
+      "letterSpacingEm": 0.04,
+      "ctcColor": "#FFD3DE",
+      "ctcImage": "ctc-sakura.svg",
+      "speakerPortrait": true
+    },
+    "name": {
+      "align": "left",
+      "background": "rgba(255, 255, 255, 0)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFFFFF",
+      "decoration": "brackets",
+      "sheen": "none",
+      "hideWhenStartOption": true,
+      "overlapPx": 0,
+      "padding": 0,
+      "textShadow": "0 0 2px rgba(122, 38, 70, 0.95), 0 0 5px rgba(122, 38, 70, 0.7)",
+      "textSizePx": 22,
+      "textWeight": 600
+    },
+    "options": {
+      "background": "radial-gradient(circle at 7% 28%, rgba(226, 190, 112, 0.95) 0 1.6px, transparent 2.6px), radial-gradient(circle at 19% 76%, rgba(214, 178, 96, 0.85) 0 1.2px, transparent 2.2px), radial-gradient(circle at 37% 18%, rgba(226, 190, 112, 0.7) 0 1px, transparent 2px), radial-gradient(circle at 63% 80%, rgba(226, 190, 112, 0.8) 0 1.3px, transparent 2.3px), radial-gradient(circle at 82% 24%, rgba(214, 178, 96, 0.9) 0 1.5px, transparent 2.5px), radial-gradient(circle at 94% 62%, rgba(236, 204, 128, 0.95) 0 2px, transparent 3px), repeating-conic-gradient(#2c2b30 0% 25%, #1e1d22 0% 50%) 0 0 / 14px 14px",
+      "borderColor": "rgba(206, 200, 212, 0.7)",
+      "borderRadius": "999px",
+      "boxShadow": "0 0 0 2px #121114, 0 0 0 3px rgba(190, 184, 198, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 20px rgba(0, 0, 0, 0.4)",
+      "color": "#F4ECFF",
+      "gap": 20,
+      "minHeightPx": 56,
+      "textSizePx": 22,
+      "textWeight": 700,
+      "minWidthVw": 54.0,
+      "maxWidthVw": 64.0,
+      "nameClearanceVh": 2.6,
+      "textShadow": "0 0 6px rgba(186, 150, 255, 0.55), 0 1px 2px rgba(0, 0, 0, 0.9)",
+      "hover": {
+        "background": "radial-gradient(circle at 7% 28%, rgba(226, 190, 112, 0.95) 0 1.6px, transparent 2.6px), radial-gradient(circle at 19% 76%, rgba(214, 178, 96, 0.85) 0 1.2px, transparent 2.2px), radial-gradient(circle at 37% 18%, rgba(226, 190, 112, 0.7) 0 1px, transparent 2px), radial-gradient(circle at 63% 80%, rgba(226, 190, 112, 0.8) 0 1.3px, transparent 2.3px), radial-gradient(circle at 82% 24%, rgba(214, 178, 96, 0.9) 0 1.5px, transparent 2.5px), radial-gradient(circle at 94% 62%, rgba(236, 204, 128, 0.95) 0 2px, transparent 3px), repeating-conic-gradient(#3a3840 0% 25%, #2a2930 0% 50%) 0 0 / 14px 14px",
+        "borderColor": "rgba(232, 201, 138, 0.9)",
+        "boxShadow": "0 0 0 2px #121114, 0 0 0 3px rgba(232, 201, 138, 0.7), 0 0 18px rgba(232, 201, 138, 0.3)",
+        "color": "#FFFFFF"
+      },
+      "active": {
+        "background": "radial-gradient(circle at 7% 28%, rgba(226, 190, 112, 0.95) 0 1.6px, transparent 2.6px), radial-gradient(circle at 19% 76%, rgba(214, 178, 96, 0.85) 0 1.2px, transparent 2.2px), radial-gradient(circle at 37% 18%, rgba(226, 190, 112, 0.7) 0 1px, transparent 2px), radial-gradient(circle at 63% 80%, rgba(226, 190, 112, 0.8) 0 1.3px, transparent 2.3px), radial-gradient(circle at 82% 24%, rgba(214, 178, 96, 0.9) 0 1.5px, transparent 2.5px), radial-gradient(circle at 94% 62%, rgba(236, 204, 128, 0.95) 0 2px, transparent 3px), repeating-conic-gradient(#46424e 0% 25%, #34313a 0% 50%) 0 0 / 14px 14px",
+        "borderColor": "#F0D49A",
+        "boxShadow": "0 0 0 2px #121114, 0 0 0 3px #F0D49A, 0 0 22px rgba(240, 212, 154, 0.45)",
+        "color": "#FFFFFF"
+      },
+      "icon": "none",
+      "placement": "center",
+      "widthMode": "fixed"
+    },
+    "input": {
+      "background": "rgba(190, 112, 142, 0.6)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFF5F8",
+      "bottomInsetPx": 0,
+      "maxWidthPx": 900,
+      "fieldBorderRadius": "0px",
+      "sendPlacement": "inside",
+      "layout": "default",
+      "fieldStyle": "script"
+    },
+    "toolbar": {
+      "background": "rgba(0, 0, 0, 0)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "0px",
+      "boxShadow": "none",
+      "color": "#FFF4E8",
+      "captions": true,
+      "placement": "dialog-top",
+      "reveal": "always",
+      "captionAlign": "end",
+      "captionSizePx": 13,
+      "captionGlow": "rgba(140, 36, 74, 0.9)"
+    },
+    "send": {
+      "background": "rgba(255, 255, 255, 0)",
+      "borderColor": "rgba(255, 255, 255, 0)",
+      "borderRadius": "999px",
+      "boxShadow": "none",
+      "color": "#FFE6EE"
+    },
+    "topTools": {
+      "background": "linear-gradient(90deg, rgba(226, 104, 122, 0.96) 0%, rgba(238, 132, 140, 0.94) 75%, rgba(244, 160, 160, 0.92) 100%)",
+      "color": "#FFFFFF",
+      "labelColor": "#FFFFFF",
+      "buttonBackground": "rgba(255, 255, 255, 0.14)",
+      "buttonColor": "#FFFFFF",
+      "dock": {
+        "anchor": "top-left"
+      }
+    },
+    "status": {
+      "background": "linear-gradient(90deg, rgba(226, 104, 122, 0.94) 0%, rgba(240, 140, 146, 0.9) 100%)",
+      "color": "#FFFFFF",
+      "accentColor": "#FFFFFF",
+      "voiceColor": "#FFFFFF",
+      "mediaColor": "#FFFFFF",
+      "toolColor": "#FFFFFF",
+      "systemColor": "#FFF1C9",
+      "errorColor": "#FFB4B4",
+      "flow": true,
+      "wording": "character",
+      "textSizePx": 14,
+      "dock": {
+        "anchor": "top-left"
+      },
+      "ribbon": true,
+      "ribbonEmblem": "emblem-sakura.svg",
+      "voiceMeter": true
+    },
+    "panel": {
+      "background": "rgba(72, 32, 50, 0.96)",
+      "borderColor": "rgba(255, 190, 208, 0.28)",
+      "boxShadow": "0 16px 40px rgba(40, 12, 24, 0.55)",
+      "color": "#FFF1F5"
+    },
+    "typewriter": {
+      "cps": 40
+    },
+    "tiers": {
+      "phone": {
+        "dialog": {
+          "speakerPortrait": false
+        },
+        "status": {
+          "dock": {
+            "anchor": "top-right"
+          }
+        },
+        "topTools": {
+          "dock": {
+            "anchor": "top-right"
+          }
+        }
+      }
+    }
+  }
+}

@@ -146,6 +146,13 @@ GET  /api/agent/artifacts/{artifactId}
 
 角色传输端另有内部 `read_deliveries`、`ack_delivery` 和 `invalidate_origin` 用例，分别对应 `GET /api/agent/delegations/deliveries`、`POST /api/agent/delegations/deliveries/{deliveryId}/ack`、`POST /api/agent/delegations/invalidate`。这些操作只作用于凭据绑定的聊天实例，不注册成 LLM 工具。上下文失效时本地先停止接收旧结果，再通知宿主撤销投递和取消任务；即使通知失败，本地仍拒绝旧结果。
 
+委托凭据的签发与传递（已实现）：
+
+- 宿主每次启动聊天时由 `application/chat/host/delegation_launch.py` 的 `grant_delegation` 包住启动计划。它先去掉宿主进程可能残留的两个委托变量，再在 Agent 已运行、bridge 有地址且聊天有历史时，按聊天历史推出 `conversationId` 与 `branchId`（与聊天进程的推法相同），签发凭据，并写入 `SHINSEKAI_AGENT_DELEGATION_URL`（bridge 根地址，不带路径）与 `SHINSEKAI_AGENT_DELEGATION_TOKEN`。
+- 同一分支重新启动会顶掉旧凭据。宿主只保存凭据的 SHA-256 摘要。
+- 凭据只出现在启动环境和请求头 `X-Shinsekai-Agent-Delegation` 中，不写日志、不进 URL；`LaunchPlan.environment` 与 `HttpAgentDelegation` 的 `repr` 都不含它。
+- 进程内（移动端）聊天把这两个键复制进 `os.environ`；下一次启动不带它们时会删掉，不会把上一个聊天的凭据交给下一个聊天。
+
 ## 6. worker IPC 与后端适配契约
 
 ### 6.1 宿主与 worker 的进程协议
@@ -293,7 +300,8 @@ task.completed
 
 skills 随应用发布在 `assets/agent/skills/`，首版包括功能介绍、诊断、人物创建和插件开发。宿主保存统一的 skill 内容与版本，adapter 负责转换成后端支持的资源形式；不支持自动 skill 发现的后端，由宿主按 profile 显式提供所需流程。工具名称与 schema 是最终事实来源。
 
-当前 Pi 开启原生文件、搜索和 shell 工具，默认使用原生 skill 目录和按需正文读取。宿主 HTTP 工具继续经过 ToolBroker；原生工具在 Pi 内执行，沿用当前用户的文件与命令权限，其结果保存在 Pi 历史中，尚不形成宿主 `effects` 或消费宿主调用次数预算。角色委托尚未接入，其资源约束仍属于后续设计范围。
+当前 Pi 开启原生文件、搜索和 shell 工具，默认使用原生 skill 目录和按需正文读取。宿主 HTTP 工具继续经过 ToolBroker。`basic` profile 的原生工具仍在 Pi 内直接执行、沿用当前用户权限；`quick`/`deep` profile 打开原生工具闸门（见 12.4）：Pi 1.0.4 的 `--no-approve` 只覆盖项目信任、没有逐次审批，因此由随包扩展的 `tool_call` hook 在每次内置工具执行前询问宿主，宿主按共享权限策略放行、询问或拒绝，并把参数改写为已检查的真实路径；这些调用计入宿主调用次数预算，写操作形成宿主 `effects`。
+
 
 理性与独立判断写入始终生效的 Agent 系统策略：区分事实、假设和建议；依据工具结果声明操作完成；证据不足时说明不确定；发现用户前提不成立时明确指出；失败后不得伪造已完成。角色性格、剧情规则和台词格式不进入这份策略。角色摘要和外部文档作为任务数据传入，不提升为系统指令。
 
@@ -304,14 +312,18 @@ skills 随应用发布在 `assets/agent/skills/`，首版包括功能介绍、�
 角色 LLM 只看到窄接口：
 
 ```python
-def request_agent(task: str, context_refs: list[str] | None = None) -> TaskReceipt: ...
-def get_agent_task(task_id: str) -> TaskSnapshot: ...
-def cancel_agent_task(task_id: str) -> TaskSnapshot: ...
+def request_agent(task: str, effort: str = "heavy") -> dict: ...
+def cancel_agent_task(task_id: str) -> dict: ...
+def answer_agent_question(task_id: str, question_id: str, answer: str) -> dict: ...
 ```
 
-工具实现将放在 `ai/tools/agent_tools.py`，通过已实现的 `sdk/agent/ports.py`（由 `sdk.agent` 重导出）中 `AgentRequester` 契约调用宿主。`sdk/host/llm_runtime.py` 已暴露该窄端口，由 application 装配实现；不可从 `ai/tools` 导入 application 或 bridge。未启用 Agent 时返回 `BACKEND_UNAVAILABLE`，角色正常继续聊天。
+工具实现在 `ai/tools/agent_tools.py`，通过 `sdk/agent/ports.py`（由 `sdk.agent` 重导出）中的 `AgentRequester` 契约调用宿主；不可从 `ai/tools` 导入 application 或 bridge。
 
-模型不能指定 `backendId`、模型 Key、工具权限、任意文件路径或其他聊天的 `sessionId`。请求端根据真实聊天上下文附加 origin、profile、预算和可用资源。`context_refs` 必须来自宿主提供的资源清单。
+- 只有宿主为本次聊天签发了委托凭据时，`application/chat/capabilities/agent_delegation.py` 才注册这组工具；没有凭据时撤掉它们，角色照常聊天。
+- 角色查任务不靠工具，而是看每次请求注入的 `[Shinsekai:tasks]` 块（见 9.2）。
+- `request_agent` 每次都要用户确认。`answer_agent_question` 只转交用户自己的原话：确认类请求和旧问题由宿主拒绝。
+
+模型不能指定 `backendId`、模型 Key、工具权限、任意文件路径或其他聊天的 `sessionId`。请求端根据真实聊天上下文附加 origin、profile、预算和可用资源。交给助手的上下文（用户最近的原话和最近几行对白）由工具从聊天历史中截取，不由模型填写。
 
 提交回执示例：
 
@@ -338,24 +350,65 @@ sequenceDiagram
     AW-->>AS: 最终结果
     AS->>AS: 持久化终态和 delivery 记录
     AS-->>UI: 展示任务结果卡片
-    RP->>AS: 获取待投递结果
-    RP->>RP: 校验来源，在下一次模型调用前装配上下文
+    RP->>AS: 先列任务，再读待投递结果
+    RP->>RP: 按 deliveryId 存进会话库，空闲时排一个播报回合
+    RP->>RP: 角色说完，播放结算确认用户听到
     RP-->>AS: delivery ack
 ```
 
-角色运行时通过注入的 completion inbox 端口获取结果，具体 HTTP/轮询适配放在 bridge transport 层，由启动组合根注入。第一版后台监视器低频查询未完成委托，停止聊天时停止查询。业务 application 代码不依赖具体 HTTP 实现。
+角色运行时通过注入的收件箱端口获取结果：HTTP 适配在 bridge transport 层（`frontend_bridge_core/transport/agent_delegation_http.py`），由启动组合根注入；application 代码不依赖具体 HTTP 实现。
+
+聊天进程内的装配：
+
+- 能力：`application/chat/capabilities/agent_delegation.py`。
+- 播报器：`application/chat/delegation/reporter.py`。
+- 轮询：`application/chat/delegation/report_poller.py`。
+- 本地存储：`core/chat_history/agent_report_store.py`，与聊天历史共用会话库 `history.db`。
+
+轮询节奏：
+
+- 会话就绪时先查一次。
+- 有任务未结束、有新投递或有 ack 未发出时，每秒查一次；否则休眠，直到角色交出、取消或回答任务时被唤醒。
+- 宿主不可用时退避，最长间隔 30 秒。
+- 每一轮先列任务、再读投递，这样看到最后一个任务结束的那一轮也一定能读到它的结果。
 
 回传采用以下规则：
 
 1. Agent 全量轨迹保存在自己的 session；角色只接收结果摘要、结构化数据、证据和必要的 artifact 引用。
 2. UI 先展示独立的 Agent 任务卡片；Agent 的流式文本不直接进入角色对白、TTS 或立绘输出。
-3. 结果作为带来源的外部任务结果，在下一次角色模型调用前加入上下文。不能伪装成用户消息，不能追加一个没有对应 tool call 的悬空 `tool` 消息。由现有模型消息适配层生成合法结构。
-4. 首版不因任务完成自动制造一个角色回合；用户下一次对话时角色可使用结果，用户也可在结果卡片选择“让角色解释”。该动作作为明确的用户交互进入现有回合调度。
-5. `deliveryId` 由 task、终态版本和目标聊天组成。角色运行时先持久化 inbox 再发接收 ack，重连可重复拉取。消费时将结果与 `deliveryId` 写成同一条宿主历史记录并原子保存；该记录是消费事实来源，独立 inbox 标记可以据此重建。模型消息适配器移除宿主元数据，避免向供应商发送非法字段。不能通过先标记已消费、后写聊天历史的两个独立步骤保证一致性。
+3. 每次角色模型请求都会重新注入 `[Shinsekai:tasks]` 系统块，内容为最近 5 个委托任务的编号、请求、状态和一行结果。注入前先剥掉旧块，块只存在于本次请求，不写进聊天历史，所以不会累积。任务数据只以 JSON 进入提示词，不经过模板格式化。
+4. 任务结果、补充问题和确认提醒会**自动成为一个角色回合**，来源分别是 `agent_report` 和 `agent_question`。这是对首版「不自动制造回合」的修改。
+   - 这个回合等管线空闲、让位于用户输入，不会过期。
+   - 它的提示词以用户消息保存，带来源标记：界面不显示它，记忆提取跳过它，但角色的回答照常进入记忆。
+   - 短结果（不超过 200 字、单段、无文件）由角色一两句说完；长结果或带文件的结果由角色概括，并提示用户去任务卡片看全文。
+   - 补充问题由角色转述。用户回答后，角色用 `answer_agent_question` 按原 `taskId` 和 `questionId` 转交。
+   - 确认请求只提醒用户去卡片上处理，角色不能代为同意。
+5. 每个 `deliveryId` 在本地只存一次。每次播报尝试的编号为 `<deliveryId>#<n>`，作为回合去重键，同一投递同时最多有一个尝试在进行。尝试有三个检查点，每个都重新确认「仍要播、未作废、不在免打扰中」：
+   - 回合开始（LLM worker 接手）；
+   - 第一句输出前；
+   - 播放结算。结算结果决定后续处理：
+     - 用户听到了：报告关闭，然后才 ack 宿主；
+     - 播到一半被用户打断：下一个空闲时刻重播，最多 3 次，之后放弃并 ack；
+     - 一句都没说出来：重试 1 次，之后放弃并 ack。
+6. 宿主会一直重发未 ack 的投递，本地按 `deliveryId` 去重，已关闭的直接再次 ack。所以以下情况都会在下次补播，已听到的不会重复：
+   - ack 丢失；
+   - 进程在播报中途退出。重启后先按已保存回复上的播放标记判断正在进行的尝试，再决定是否补播。
+7. 免打扰期间，任务结果、问题和提醒都不排队、不放行；免打扰结束后再播报。如果免打扰在回合已排队之后才开始，这个尝试作废，之后重新排队。会话行为（如小说剧场）已挂载时按同样规则暂缓，卸下后再播报，不丢失、不重复。
+8. 问题和提醒在播报前会与最新任务状态核对：任务已不再等待这个问题（用户已在卡片上回答、任务已结束或换了问题）时，丢弃并 ack，不会问一个过时的问题。
 
 Agent 结果是否投递，必须同时检查 `conversationId`、`branchId`、`chatInstanceId`、`contextEpoch` 以及来源用户回合是否仍在当前历史中。现有 `TurnHandle.id` 仅在进程内有效，实施时需要在聊天委托适配层补充稳定的 `sourceTurnId`；不能直接用列表下标作为持久身份。
 
 `contextEpoch` 是拟新增的委托上下文代数，在回档、重抽、清空历史、切换分支、分叉及聊天重配置时递增；普通后续用户消息不递增。聊天进程重启会更换 `chatInstanceId`。这些操作在使旧上下文失效的同一个协调步骤中撤销待投递结果。
+
+当前实现（阶段 6c）比上面收窄了：
+
+- 只有**回档和清空历史**使上下文失效。重抽保留已交出的任务。显式关闭聊天时不调用 `invalidate_origin`。
+- 失效时，聊天进程先在会话库里把本分支已知的任务编号记为作废，并关闭它们未播的报告；之后这些任务的投递一律丢弃并 ack。然后由轮询线程调用一次 `invalidate_origin`，失败只记日志、不重试，因为每次调用都会推进宿主的代数。
+- 本地作废记的是任务编号，不是代数下限。这样即使宿主没收到作废通知，回档之后新交出的任务仍能正常播报。
+- 回档和清空期间，命令分发器先进入 `history_edit_guards`（`application/chat/runtime/history_edit_guard.py`），整个编辑和监听器都在保持期内执行：
+  - 轮询暂停，等进行中的一轮结束；
+  - 只有执行编辑的线程能重新打开会话库，其他线程拿到 `ReportStoreUnavailable`，不会等待（首句闸门在回合服务锁内询问）；
+  - 编辑结束后，轮询先跑一轮宿主请求，再在新库上继续。清空会先关库再删文件，两步之间不会有别的线程把库重新打开。
 
 首版角色任务默认 `origin-bound`：中断来源回合、上述历史变更或聊天关闭时请求取消；已经完成的结果仍可在助手任务列表查看，但不会注入其他分支。普通新回合到来时，若来源回合已经正常完成，任务可以继续。
 
@@ -498,9 +551,17 @@ except AgentRequestError as exc:
 
 ### 12.3 应用生命周期与助手入口
 
-`ApplicationServices` 提供 AppRuntime 与 BridgeState 的服务生命周期接口。bridge 持有唯一 AgentRuntime，在后台准备 Pi；准备错误保留历史查询。角色进程不另建服务，也不启用角色委托。
+`ApplicationServices` 提供 AppRuntime 与 BridgeState 的服务生命周期接口。bridge 持有唯一 AgentRuntime，在后台准备 Pi；准备错误保留历史查询。角色进程不另建服务，只通过宿主签发的委托凭据调用 bridge 的 `/api/agent/delegations`，见 §5 与 §9.2。
 
 `frontend_bridge_core/routes/agent_routes.py` 投影身份绑定的公共用例，Agent 读取同样要求 bridge token。React 导航栏的助手抽屉按 session 展示 tab，支持新建、流式事件重放、停止和输入。关闭抽屉不停止任务；Tauri、bridge 退出和运行期 shutdown 负责服务收尾。详细契约与现阶段范围见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。
+
+### 12.4 执行 profile、升级接力与共享权限策略
+
+- **profile**：`quick`（模型槽 `agent_quick`）只开 read/grep/find/ls/edit，12 次工具调用或 120 秒，只能改一个绑定文件，用完或需要第二个文件即升级；`deep`（模型槽 `agent_main`）开全部原生工具，80 次或 30 分钟后询问用户是否再给一轮；`basic` 不变。两个槽未配置时回退到主聊天模型。`application/agent/dispatch_task.py` 按 `effort` light/heavy 选 quick/deep，供角色委托调用。
+- **共享策略**：`core/agent/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要用户确认；写确认绑定文件版本，用户决定期间文件变化会重新询问。
+- **写前记录与核对**：每次原生写入在执行前把目标、原内容版本与预期结果写入 `records`；结束、崩溃或接力时按文件实际内容判定 applied / not_applied / unknown。
+- **升级接力**：只升级一次、不降级。父任务先停止 worker 并确认 worker 与 Pi 进程均已退出（否则 `HANDOFF_BLOCKED`），核对未决写入，再以实际文件差异生成 checkpoint，创建带 `parentTaskId`/`rootTaskId` 的 deep 子任务，父任务以 `ESCALATED` 结束并记录 `escalatedTo`。存在 unknown 时子任务暂停，等用户检查后再继续。
+- **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略，范围外读取复用现有工具确认弹窗。
 
 ## 13. 参考
 
