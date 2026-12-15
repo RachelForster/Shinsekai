@@ -134,6 +134,7 @@ export const shellZhCNMessages = {
   "common.subpages": "子页面",
   "common.validationFailed": "校验失败",
   "common.fixInvalidFields": "请先修正标红字段。",
+  "form.colorReset": "重置默认",
   "form.jsonInvalid": "JSON 格式无效，修正后再保存。",
   "nav.api": "AI 服务",
   "nav.background": "背景素材",

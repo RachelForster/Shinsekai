@@ -330,14 +330,8 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const stageAutoScale = standaloneDesktopWindow ? resolveStageAutoScale(activeStageViewport) : 1;
   const stageStyle = useMemo(
     () =>
-      chatStageRuntimeStyle(
-        runtime.runtimeConfig,
-        runtime.themeStyle,
-        runtime.mainThemeColor,
-        activeStageViewport,
-        stageAutoScale,
-      ),
-    [activeStageViewport, runtime.mainThemeColor, runtime.runtimeConfig, runtime.themeStyle, stageAutoScale],
+      chatStageRuntimeStyle(runtime.runtimeConfig, runtime.themeStyle, undefined, activeStageViewport, stageAutoScale),
+    [activeStageViewport, runtime.runtimeConfig, runtime.themeStyle, stageAutoScale],
   );
 
   useEffect(() => {

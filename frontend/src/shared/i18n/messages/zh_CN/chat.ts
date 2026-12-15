@@ -223,7 +223,7 @@ export const chatZhCNMessages = {
   "chat.config.textSpeedValue": "{value} 字/秒",
   "chat.config.textDirectionLtr": "从左到右",
   "chat.config.textDirectionRtl": "从右到左",
-  "chat.config.useMainThemeColor": "使用主程序配色",
+  "chat.config.useMainThemeColor": "跟随聊天主题色",
   "chat.config.windowScale": "Chat UI 窗口缩放",
   "chat.emptyDialog": "等待对话开始。",
   "chat.error.commandFallback": "聊天命令未执行。",

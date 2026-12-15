@@ -403,4 +403,28 @@ describe("SystemSettingsPage", () => {
     await screen.findByText("程序设置");
     expect(screen.queryByRole("button", { name: "下载安卓版" })).not.toBeInTheDocument();
   });
+
+  it("renders a reset button next to theme color and restores the default accent color", async () => {
+    mockGetAppConfig.mockResolvedValue(mockSystemConfig({ theme_color: "#d4788e" }));
+    try {
+      renderPage();
+
+      const colorInput = await screen.findByLabelText("主题色");
+      const resetButton = screen.getByRole("button", { name: "重置默认" });
+      expect(colorInput).toHaveValue("#d4788e");
+      expect(resetButton).toBeDisabled();
+
+      fireEvent.change(colorInput, { target: { value: "#228855" } });
+      expect(colorInput).toHaveValue("#228855");
+      expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#228855");
+      expect(resetButton).toBeEnabled();
+
+      fireEvent.click(resetButton);
+      expect(colorInput).toHaveValue("#d4788e");
+      expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#d4788e");
+      expect(resetButton).toBeDisabled();
+    } finally {
+      document.documentElement.style.removeProperty("--theme-accent");
+    }
+  });
 });

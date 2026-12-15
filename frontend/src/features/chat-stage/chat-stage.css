@@ -45,9 +45,9 @@
   justify-content: space-between;
   gap: 14px;
   padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+  border: 1px solid color-mix(in oklch, var(--stage-accent) 42%, var(--stage-line));
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  background: var(--chat-panel-background, var(--stage-glass-strong));
   box-shadow: 0 14px 38px rgb(0 0 0 / 24%);
   backdrop-filter: blur(16px);
   transform: translateX(-50%);
@@ -56,7 +56,7 @@
 
 .chat-stage__audio-unlock p {
   margin: 0;
-  color: var(--color-text);
+  color: var(--chat-panel-color, var(--chat-dialog-color, #f7f1f0));
   font-size: 0.88rem;
   line-height: 1.45;
 }

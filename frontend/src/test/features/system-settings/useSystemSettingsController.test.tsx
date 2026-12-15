@@ -162,4 +162,23 @@ describe("useSystemSettingsController", () => {
     });
     await waitFor(() => expect(result.current.ctx?.draft.live_room_id).toBe("3003"));
   });
+
+  it("reverts unsaved theme_color preview on unmount", async () => {
+    mockGetAppConfig.mockResolvedValue(buildConfig({ theme_color: "#225588" }));
+    try {
+      const { result, unmount } = renderController();
+      await waitFor(() => expect(result.current.ctx?.draft.theme_color).toBe("#225588"));
+      expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#225588");
+
+      act(() => {
+        result.current.ctx?.setDraft((current) => (current ? { ...current, theme_color: "#00cc44" } : current));
+      });
+      await waitFor(() => expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#00cc44"));
+
+      unmount();
+      expect(document.documentElement.style.getPropertyValue("--theme-accent")).toBe("#225588");
+    } finally {
+      document.documentElement.style.removeProperty("--theme-accent");
+    }
+  });
 });

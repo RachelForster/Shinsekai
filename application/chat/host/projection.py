@@ -169,10 +169,11 @@ def _chat_theme_payload(state: Any) -> dict[str, Any]:
             parsed = json.load(file)
         if isinstance(parsed, dict):
             data = parsed
+    legacy_color = data.get("themeColor") or data.get("theme_color") or ""
     return {
         "path": path.as_posix() if path.exists() else "",
         "raw": data,
-        "themeColor": str(system_config.theme_color or ""),
+        "themeColor": str(legacy_color) if isinstance(legacy_color, str) else "",
     }
 
 

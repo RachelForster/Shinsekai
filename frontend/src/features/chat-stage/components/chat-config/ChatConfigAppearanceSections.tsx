@@ -24,10 +24,10 @@ export interface ChatConfigAppearanceSectionsProps {
   alwaysOnTop: boolean;
   autoHideInput: boolean;
   autoHideTopTools: boolean;
+  chatThemeColor: string;
   configThemeColor: string;
   configUseMainThemeColor: boolean;
   immersiveMode: boolean;
-  mainThemeColor: string;
   miniInputShortcut: string;
   onAlwaysOnTopChange: (value: boolean) => void;
   onAutoHideInputChange: (value: boolean) => void;
@@ -52,10 +52,10 @@ export function ChatConfigAppearanceSections({
   alwaysOnTop,
   autoHideInput,
   autoHideTopTools,
+  chatThemeColor,
   configThemeColor,
   configUseMainThemeColor,
   immersiveMode,
-  mainThemeColor,
   miniInputShortcut,
   onAlwaysOnTopChange,
   onAutoHideInputChange,
@@ -77,7 +77,7 @@ export function ChatConfigAppearanceSections({
 }: ChatConfigAppearanceSectionsProps) {
   const { t } = useI18n();
   const miniShortcutLabelId = useId();
-  const configThemeColorView = configUseMainThemeColor ? mainThemeColor : configThemeColor;
+  const configThemeColorView = configUseMainThemeColor ? chatThemeColor : configThemeColor;
   const normalizedMiniShortcut = normalizeMiniInputShortcut(miniInputShortcut, "");
   const formattedMiniShortcut = formatMiniInputShortcut(normalizedMiniShortcut);
 

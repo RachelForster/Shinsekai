@@ -230,7 +230,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.textSpeedValue": "{value} chars/s",
   "chat.config.textDirectionLtr": "Left to right",
   "chat.config.textDirectionRtl": "Right to left",
-  "chat.config.useMainThemeColor": "Use main app color",
+  "chat.config.useMainThemeColor": "Follow chat theme color",
   "chat.config.windowScale": "Chat UI window scale",
   "chat.emptyDialog": "Waiting for the conversation to start.",
   "chat.error.commandFallback": "The chat command was not completed.",

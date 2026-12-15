@@ -25,6 +25,7 @@ export function ChatConfigDialog({
   autoHideInput,
   autoHideTopTools,
   behaviorId,
+  chatThemeColor,
   configThemeColor,
   configUseMainThemeColor,
   dialogOpacity,
@@ -35,7 +36,6 @@ export function ChatConfigDialog({
   effectiveDialogText,
   effectiveNameText,
   immersiveMode,
-  mainThemeColor,
   miniInputShortcut = DEFAULT_MINI_INPUT_SHORTCUT,
   nameText,
   onAlwaysOnTopChange,
@@ -79,6 +79,7 @@ export function ChatConfigDialog({
   autoHideInput: boolean;
   autoHideTopTools: boolean;
   behaviorId?: string;
+  chatThemeColor: string;
   configThemeColor: string;
   configUseMainThemeColor: boolean;
   dialogOpacity: number;
@@ -89,7 +90,6 @@ export function ChatConfigDialog({
   effectiveDialogText?: ChatStageTextStyleConfig;
   effectiveNameText?: ChatStageTextStyleConfig;
   immersiveMode: boolean;
-  mainThemeColor: string;
   miniInputShortcut?: string;
   nameText: ChatStageTextStyleConfig;
   onAlwaysOnTopChange: (value: boolean) => void;
@@ -172,10 +172,10 @@ export function ChatConfigDialog({
           alwaysOnTop={alwaysOnTop}
           autoHideInput={autoHideInput}
           autoHideTopTools={autoHideTopTools}
+          chatThemeColor={chatThemeColor}
           configThemeColor={configThemeColor}
           configUseMainThemeColor={configUseMainThemeColor}
           immersiveMode={immersiveMode}
-          mainThemeColor={mainThemeColor}
           miniInputShortcut={miniInputShortcut}
           onAlwaysOnTopChange={onAlwaysOnTopChange}
           onAutoHideInputChange={onAutoHideInputChange}

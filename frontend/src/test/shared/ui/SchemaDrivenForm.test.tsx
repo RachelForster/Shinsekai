@@ -120,4 +120,37 @@ describe("SchemaDrivenForm", () => {
     expect(screen.getByText("Invalid JSON. Fix it before saving.")).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("renders a reset button for color fields with defaultValue and resets to default", () => {
+    interface ColorConfig {
+      accent: string;
+    }
+    const colorGroups: Array<FormGroupSchema<ColorConfig>> = [
+      {
+        fields: [{ defaultValue: "#d4788e", label: "Accent", name: "accent", type: "color" }],
+        id: "appearance",
+        title: "Appearance",
+      },
+    ];
+    const onChange = vi.fn();
+
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <SchemaDrivenForm groups={colorGroups} onChange={onChange} value={{ accent: "#d4788e" }} />
+      </I18nProvider>,
+    );
+
+    const resetButton = screen.getByRole("button", { name: "Reset" });
+    expect(resetButton).toBeDisabled();
+
+    rerender(
+      <I18nProvider language="en">
+        <SchemaDrivenForm groups={colorGroups} onChange={onChange} value={{ accent: "#00cc44" }} />
+      </I18nProvider>,
+    );
+
+    expect(resetButton).toBeEnabled();
+    fireEvent.click(resetButton);
+    expect(onChange).toHaveBeenCalledWith({ accent: "#d4788e" });
+  });
 });

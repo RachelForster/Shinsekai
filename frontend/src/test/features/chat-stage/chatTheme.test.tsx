@@ -849,4 +849,29 @@ describe("chat theme runtime", () => {
     expect(onActiveThemeChange).toHaveBeenLastCalledWith(null);
     expect(await screen.findByText("Theme deleted")).toBeInTheDocument();
   });
+
+  it("does not leak legacy themeColor into a manifest that omits global.themeColor", async () => {
+    const manifestWithoutThemeColor: ChatThemeManifest = {
+      schema: 1,
+      id: "neutral-theme",
+      name: { en: "Neutral" },
+      tokens: {
+        dialog: { color: "#ffffff" },
+      },
+    };
+    repoMocks.listChatThemes.mockResolvedValue([{ id: "neutral-theme", name: { en: "Neutral" }, source: "builtin" }]);
+    repoMocks.getActiveChatThemeId.mockResolvedValue("neutral-theme");
+    repoMocks.getChatThemeManifest.mockResolvedValue(manifestWithoutThemeColor);
+    repoMocks.getChatTheme.mockResolvedValue({
+      raw: { options_gap: 14 },
+      themeColor: "#00cc44",
+    });
+
+    renderThemeTree(<Probe />);
+
+    await waitFor(() => expect(screen.getByTestId("theme-probe")).toHaveAttribute("data-active", "neutral-theme"));
+    expect(screen.getByTestId("theme-probe")).toHaveAttribute("data-gap", "14px");
+    expect(screen.getByTestId("theme-probe")).toHaveAttribute("data-theme-color", "");
+    expect(document.documentElement.style.getPropertyValue("--chat-theme-color")).toBe("");
+  });
 });

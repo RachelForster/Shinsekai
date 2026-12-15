@@ -2,6 +2,7 @@ import type { ApiConfig, SystemConfig } from "./types";
 import type { FormFieldSchema, FormGroupSchema } from "../../shared/form-schema";
 import { UI_LANGUAGE_OPTIONS } from "../../shared/constants";
 import { translateMessage, type TranslateFn } from "../../shared/i18n/I18nProvider";
+import { DEFAULT_THEME_COLOR } from "../../shared/theme/appTheme";
 import {
   isServerConfigTtsProviderSlug,
   llmDefaultBaseUrls,
@@ -175,7 +176,12 @@ export const systemConfigFormSchema: Array<FormGroupSchema<SystemConfig>> = [
         required: true,
         type: "select",
       },
-      { labelKey: "system.schema.ui.themeColor", name: "theme_color", type: "color" },
+      {
+        defaultValue: DEFAULT_THEME_COLOR,
+        labelKey: "system.schema.ui.themeColor",
+        name: "theme_color",
+        type: "color",
+      },
       { labelKey: "system.schema.ui.chatTheme", name: "chat_ui_theme_id", type: "text" },
     ],
   },

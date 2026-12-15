@@ -12,6 +12,7 @@ vi.mock("../../../shared/desktop/desktopApi", () => ({
 }));
 
 import {
+  DEFAULT_CHAT_STAGE_ACCENT,
   chatStageRuntimeStyle,
   chatStageRuntimeConfigVersion,
   defaultChatStageRuntimeConfig,
@@ -489,5 +490,20 @@ describe("chat stage runtime config", () => {
     writeChatStageRuntimeConfig(miniConfig);
     expect(readChatStageRuntimeConfig().miniAvatarMode).toBe(true);
     expect(resetChatStageRuntimeThemeAppearance(miniConfig, "#22aa88").miniAvatarMode).toBe(true);
+  });
+
+  it("ignores document --theme-accent and defaults --chat-config-accent to DEFAULT_CHAT_STAGE_ACCENT", () => {
+    document.documentElement.style.setProperty("--theme-accent", "#00cc44");
+    try {
+      const style = chatStageRuntimeStyle(defaultChatStageRuntimeConfig, {}) as unknown as Record<string, unknown>;
+      expect(style["--chat-config-accent"]).toBe(DEFAULT_CHAT_STAGE_ACCENT);
+
+      const themed = chatStageRuntimeStyle(defaultChatStageRuntimeConfig, {
+        "--chat-theme-color": "#336699",
+      } as CSSProperties) as unknown as Record<string, unknown>;
+      expect(themed["--chat-config-accent"]).toBe("#336699");
+    } finally {
+      document.documentElement.style.removeProperty("--theme-accent");
+    }
   });
 });

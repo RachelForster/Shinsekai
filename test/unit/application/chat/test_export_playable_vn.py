@@ -457,3 +457,20 @@ def test_export_applies_runtime_sprite_layout_scale_framing_and_motions(
     finally:
         remove_chat_history_storage(active_file)
 
+
+def test_export_playable_vn_ignores_main_app_theme_color(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, active_file = _setup_history_fixture(tmp_path, monkeypatch)
+    state.config_manager.config.system_config.chat_ui_theme_id = ""
+    state.config_manager.config.system_config.theme_color = "#00cc44"
+
+    try:
+        outcome = export_playable_vn(state, PlayableVnExportRequest(output_format="zip", include_voices=False))
+        with zipfile.ZipFile(tmp_path / outcome.path) as zf:
+            index_html = zf.read("index.html").decode("utf-8")
+            assert "#00cc44" not in index_html
+            assert "--vn-accent:" not in index_html
+    finally:
+        remove_chat_history_storage(active_file)
+

@@ -1069,7 +1069,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       throw new PlatformRequestError(tr("error.local_app_required"), 400, "local_app_required");
     },
     async getTheme() {
-      return { raw: {}, themeColor: ctx.config.system_config.theme_color || "#18181b" };
+      const manifest = ctx.resolvePreviewManifest(ctx.getActiveThemeId());
+      return { raw: {}, themeColor: manifest?.tokens.global?.themeColor ?? "" };
     },
     listThemes: () => delay(ctx.listPreviewThemes()),
     getThemeManifest: (id) => delay(ctx.resolvePreviewManifest(id) ?? ctx.resolvePreviewManifest("default")!),

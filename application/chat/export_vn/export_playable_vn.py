@@ -103,20 +103,18 @@ def _project_root(state: Any) -> Path:
     return runtime_project_root()
 
 
-def _system_settings_values(state: Any) -> tuple[str, str, str]:
+def _system_settings_values(state: Any) -> tuple[str, str]:
     stores = getattr(state, "stores", None)
     if stores is not None and getattr(stores, "system_settings", None) is not None:
         cfg = stores.system_settings.get()
         return (
             normalize_lang(getattr(cfg, "ui_language", "zh_CN")),
             str(getattr(cfg, "chat_ui_theme_id", "") or ""),
-            str(getattr(cfg, "theme_color", "") or ""),
         )
     sys_cfg = getattr(getattr(getattr(state, "config_manager", None), "config", None), "system_config", None)
     return (
         normalize_lang(getattr(sys_cfg, "ui_language", "zh_CN")),
         str(getattr(sys_cfg, "chat_ui_theme_id", "") or ""),
-        str(getattr(sys_cfg, "theme_color", "") or ""),
     )
 
 
@@ -398,7 +396,7 @@ def export_playable_vn(state: Any, request: PlayableVnExportRequest) -> Playable
     if not vn_entries:
         raise AppError("vn_export_no_playable_entries", http_status=400)
 
-    locale, theme_id, accent = _system_settings_values(state)
+    locale, theme_id = _system_settings_values(state)
     final_title = request.title.strip() or default_title or "Shinsekai Visual Novel"
     try:
         output_path = _resolve_output_path(proj_root, final_title, request.output_format, request.output_dir)
@@ -419,7 +417,7 @@ def export_playable_vn(state: Any, request: PlayableVnExportRequest) -> Playable
                 transcode_mp3=request.transcode_mp3,
                 include_bgm=request.include_bgm,
                 include_ambient=request.include_ambient,
-                theme_vars=extract_vn_theme_vars(proj_root, theme_id, accent),
+                theme_vars=extract_vn_theme_vars(proj_root, theme_id),
                 ui_labels=player_ui_labels(locale),
                 ffmpeg_search_roots=(proj_root, app_root(), source_root()),
                 sprite_offset_x=sprite_layout.sprite_offset_x,

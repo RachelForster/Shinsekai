@@ -157,6 +157,7 @@ describe("chat-stage dialog & top toolbar plugin UI extensions", () => {
         autoHideInput={false}
         autoHideTopTools={false}
         behaviorId="werewolf"
+        chatThemeColor="#d4788e"
         configThemeColor="#d4788e"
         configUseMainThemeColor
         dialogFill={{
@@ -172,7 +173,6 @@ describe("chat-stage dialog & top toolbar plugin UI extensions", () => {
         dialogText={{ align: "left", bold: false, color: "#ffffff", direction: "ltr", fontFamily: "", fontSize: 16 }}
         dialogWidthPct={null}
         immersiveMode={false}
-        mainThemeColor="#d4788e"
         nameText={{ align: "left", bold: true, color: "#ffffff", direction: "ltr", fontFamily: "", fontSize: 18 }}
         onAlwaysOnTopChange={vi.fn()}
         onAutoHideInputChange={vi.fn()}

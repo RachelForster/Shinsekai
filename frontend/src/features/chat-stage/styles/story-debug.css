@@ -5,10 +5,10 @@
   right: max(12px, env(safe-area-inset-right));
   width: min(280px, calc(100vw - 24px));
   padding: 8px 12px;
-  border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
+  border: 1px solid var(--stage-line);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
-  color: var(--color-text);
+  background: var(--chat-panel-background, var(--stage-glass-strong));
+  color: var(--chat-dialog-color, #f7f1f0);
   font-size: 0.78rem;
   pointer-events: auto;
   backdrop-filter: blur(12px);

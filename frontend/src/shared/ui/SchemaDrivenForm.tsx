@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
+import { RotateCcw } from "lucide-react";
 
 import { useI18n } from "../i18n";
 import {
@@ -14,6 +15,7 @@ import {
   type FormGroupSchema,
 } from "../form-schema";
 import { normalizeThemeColor } from "../theme/appTheme";
+import { Button } from "./Button";
 import { FieldHelpTooltip } from "./FieldHelpTooltip";
 import { ColorInput, FilePicker, NumberInput, Select, TextArea, TextInput } from "./FormControls";
 import { Switch } from "./Switch";
@@ -167,14 +169,30 @@ export function SchemaFieldGrid<T extends object>({
 
     if (field.type === "color") {
       const colorValue = normalizeThemeColor(String(rawValue ?? ""));
+      const defaultColor =
+        typeof field.defaultValue === "string" && field.defaultValue.trim()
+          ? normalizeThemeColor(field.defaultValue)
+          : undefined;
+      const isDefaultColor = defaultColor !== undefined && colorValue === defaultColor;
       return (
-        <div className="input-group">
+        <div className="input-group input-group--color">
           <ColorInput
             {...common}
             onChange={(event) => update(field.name, event.target.value as T[keyof T])}
             value={colorValue}
           />
-          <span aria-hidden className="swatch" style={{ background: colorValue }} />
+          {defaultColor ? (
+            <Button
+              className="input-group__reset"
+              disabled={fieldDisabled || isDefaultColor}
+              icon={<RotateCcw aria-hidden className="button__icon" />}
+              onClick={() => update(field.name, defaultColor as T[keyof T])}
+              tooltip={defaultColor}
+              variant="ghost"
+            >
+              {t("form.colorReset")}
+            </Button>
+          ) : null}
         </div>
       );
     }

@@ -20,14 +20,10 @@
 }
 
 .skeleton-loader[data-skeleton-tone="stage"] {
-  --skeleton-bg: color-mix(in oklch, var(--stage-accent, var(--theme-accent, #d4788e)) 6%, rgba(18, 18, 24, 0.86));
+  --skeleton-bg: color-mix(in oklch, var(--stage-accent, #d4788e) 6%, rgba(18, 18, 24, 0.86));
   --skeleton-card-bg: rgba(255, 255, 255, 0.05);
   --skeleton-card-border: rgba(255, 255, 255, 0.12);
-  --skeleton-block-bg: color-mix(
-    in oklch,
-    var(--stage-accent, var(--theme-accent, #d4788e)) 14%,
-    rgba(255, 255, 255, 0.12)
-  );
+  --skeleton-block-bg: color-mix(in oklch, var(--stage-accent, #d4788e) 14%, rgba(255, 255, 255, 0.12));
   --skeleton-shimmer: rgba(255, 255, 255, 0.22);
 
   backdrop-filter: blur(10px);

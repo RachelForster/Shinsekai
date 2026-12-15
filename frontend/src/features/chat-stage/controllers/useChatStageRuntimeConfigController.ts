@@ -5,8 +5,8 @@ import type { ChatCommand } from "../../../shared/platform/types";
 import { normalizeThemeColor } from "../../../shared/theme/appTheme";
 import { DEFAULT_TYPEWRITER_CPS, type ChatThemeTierKey } from "../../../shared/theme/chatTheme";
 import type { ChatConfigDialog } from "../components/ChatConfigDialog";
-import { useMainThemeColor } from "../hooks/useMainThemeColor";
 import {
+  DEFAULT_CHAT_STAGE_ACCENT,
   defaultChatStageRuntimeConfig,
   effectiveChatStageTextStyle,
   readChatStageRuntimeConfig,
@@ -27,13 +27,16 @@ export function useChatStageRuntimeConfigController({
   themeTier,
 }: UseChatStageRuntimeConfigControllerOptions) {
   const [runtimeConfig, setRuntimeConfig] = useState(readChatStageRuntimeConfig);
-  const mainThemeColor = useMainThemeColor();
   const theme = useOptionalChatTheme();
   const baseThemeStyle = theme?.style;
   const tierThemeStyle = themeTier ? theme?.resolved?.tierStyles?.[themeTier] : undefined;
   const themeStyle = useMemo(
     () => (tierThemeStyle ? { ...baseThemeStyle, ...tierThemeStyle } : (baseThemeStyle ?? {})),
     [baseThemeStyle, tierThemeStyle],
+  );
+  const rawChatThemeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
+  const chatThemeColor = normalizeThemeColor(
+    typeof rawChatThemeColor === "string" && rawChatThemeColor.trim() ? rawChatThemeColor : DEFAULT_CHAT_STAGE_ACCENT,
   );
 
   useEffect(() => {
@@ -178,10 +181,7 @@ export function useChatStageRuntimeConfigController({
   };
 
   const resetThemeAppearance = () => {
-    const themeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
-    setRuntimeConfig((current) =>
-      resetChatStageRuntimeThemeAppearance(current, typeof themeColor === "string" ? themeColor : mainThemeColor),
-    );
+    setRuntimeConfig((current) => resetChatStageRuntimeThemeAppearance(current, chatThemeColor));
   };
 
   const updateTextStyle: Parameters<typeof ChatConfigDialog>[0]["onTextStyleChange"] = (target, patch) => {
@@ -195,6 +195,7 @@ export function useChatStageRuntimeConfigController({
   };
 
   return {
+    chatThemeColor,
     dialogTextDirection,
     dialogToolbarDetached,
     dialogToolbarPlacement,
@@ -202,7 +203,6 @@ export function useChatStageRuntimeConfigController({
     effectiveDialogText,
     effectiveNameText,
     inputLayout,
-    mainThemeColor,
     resetThemeAppearance,
     runtimeConfig,
     setAuto,

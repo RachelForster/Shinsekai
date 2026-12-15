@@ -228,7 +228,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.textSpeedValue": "{value} 字/秒",
   "chat.config.textDirectionLtr": "左から右",
   "chat.config.textDirectionRtl": "右から左",
-  "chat.config.useMainThemeColor": "メイン配色を使う",
+  "chat.config.useMainThemeColor": "チャットテーマ色に合わせる",
   "chat.config.windowScale": "Chat UI ウィンドウ倍率",
   "chat.emptyDialog": "会話の開始を待っています。",
   "chat.error.commandFallback": "チャットコマンドを実行できませんでした。",

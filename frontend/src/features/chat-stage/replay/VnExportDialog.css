@@ -108,7 +108,7 @@
 }
 
 .dialog.vn-export-dialog--stage {
-  --vn-export-accent: var(--color-accent-primary);
+  --vn-export-accent: var(--stage-accent, #d4788e);
   --color-accent-primary: var(--vn-export-accent);
   --theme-accent: var(--vn-export-accent);
   --m3-switch-checked-bg: color-mix(in oklch, var(--vn-export-accent) 48%, rgba(20, 17, 14, 0.72));

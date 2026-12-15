@@ -100,6 +100,31 @@
   flex: 1 1 auto;
 }
 
+.input-group--color {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.input-group.input-group--color input[type="color"].input {
+  flex: 0 0 auto;
+  width: 52px;
+  min-width: 52px;
+}
+
+.input-group--color .input-group__reset.button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.input-group--color .input-group__reset .button__icon {
+  width: 14px;
+  height: 14px;
+}
+
 .field-error {
   margin-top: var(--space-1);
   color: var(--color-danger);

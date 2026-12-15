@@ -2242,9 +2242,9 @@ describe("ChatStagePage", () => {
     chooseCustomSelectOption(config, "Gradient type", "Two-color gradient");
     fireEvent.change(within(config).getByLabelText("Second fill color"), { target: { value: "#556677" } });
 
-    const useMainColor = within(config).getByLabelText("Use main app color");
+    const useMainColor = within(config).getByLabelText("Follow chat theme color");
     expect(useMainColor).toBeChecked();
-    fireEvent.click(within(config).getByText("Use main app color"));
+    fireEvent.click(within(config).getByText("Follow chat theme color"));
     expect(useMainColor).not.toBeChecked();
     fireEvent.change(within(config).getByLabelText("Config menu color"), { target: { value: "#88cc44" } });
 
@@ -2438,7 +2438,7 @@ describe("ChatStagePage", () => {
     fireEvent.click(within(config).getByRole("button", { name: "Restore theme defaults" }));
 
     expect(within(config).getByLabelText("Config menu color")).toHaveValue("#336699");
-    expect(within(config).getByLabelText("Use main app color")).not.toBeChecked();
+    expect(within(config).getByLabelText("Follow chat theme color")).not.toBeChecked();
     expect(within(config).getByLabelText("Nameplate text color")).toHaveValue("#ffccaa");
     expect(within(config).getByLabelText("Dialog text color")).toHaveValue("#ddeeff");
     expect(within(config).getByText("96 chars/s")).toBeInTheDocument();
@@ -2473,6 +2473,46 @@ describe("ChatStagePage", () => {
         version: chatStageRuntimeConfigVersion,
       });
     });
+  });
+
+  it("keeps chat stage accent decoupled from document --theme-accent", async () => {
+    document.documentElement.style.setProperty("--theme-accent", "#00cc44");
+    themeContextMocks.optional = {
+      resolved: { typewriter: { cps: 40 } },
+      style: { "--chat-theme-color": "#336699" } as CSSProperties,
+    };
+
+    try {
+      const { unmount } = renderPage();
+      await screen.findByText("Ready");
+      fireEvent.click(screen.getByRole("button", { name: "Chat appearance settings" }));
+      const config = await screen.findByRole("dialog", { name: "Chat appearance settings" });
+
+      expect(within(config).getByLabelText("Follow chat theme color")).toBeChecked();
+      expect(within(config).getByLabelText("Config menu color")).toHaveValue("#336699");
+      expect(
+        (document.querySelector(".chat-stage") as HTMLElement).style.getPropertyValue("--chat-config-accent"),
+      ).toBe("#336699");
+
+      unmount();
+
+      // When no chat theme color is defined, fall back to the independent stage default (#d4788e), not --theme-accent.
+      themeContextMocks.optional = {
+        resolved: { typewriter: { cps: 40 } },
+        style: {} as CSSProperties,
+      };
+      renderPage();
+      await screen.findByText("Ready");
+      fireEvent.click(screen.getByRole("button", { name: "Chat appearance settings" }));
+      const fallbackConfig = await screen.findByRole("dialog", { name: "Chat appearance settings" });
+
+      expect(within(fallbackConfig).getByLabelText("Config menu color")).toHaveValue("#d4788e");
+      expect(
+        (document.querySelector(".chat-stage") as HTMLElement).style.getPropertyValue("--chat-config-accent"),
+      ).toBe("#d4788e");
+    } finally {
+      document.documentElement.style.removeProperty("--theme-accent");
+    }
   });
 
   it("auto-hides top tools and input controls through independent immersive settings", async () => {

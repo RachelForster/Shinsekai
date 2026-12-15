@@ -277,9 +277,11 @@ export function ChatThemeProvider({ children }: { children: ReactNode }) {
     // Reference platformEpoch so asset URLs re-resolve against the active P2P/local bridge after mode switches.
     void platformEpoch;
     const next = resolveChatTheme(manifest, (rel) => chatThemeAssetUrl(manifest.id, rel));
+    // Never let a legacy theme payload's themeColor bleed into a manifest theme that omits global.themeColor.
+    const { "--chat-theme-color": _legacyThemeColor, ...legacyFallbackStyle } = fallbackStyle;
     return {
       ...next,
-      style: { ...fallbackStyle, ...next.style },
+      style: { ...legacyFallbackStyle, ...next.style },
     } satisfies ResolvedChatTheme;
   }, [legacyTheme, manifest, platformEpoch]);
   const resolved = useControlArtwork(baseResolved);

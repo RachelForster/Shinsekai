@@ -200,5 +200,5 @@
   color: inherit;
 }
 .chat-history__entry[data-replay-current="true"] {
-  border-color: var(--history-accent, var(--color-accent-primary));
+  border-color: var(--history-accent, var(--stage-accent));
 }

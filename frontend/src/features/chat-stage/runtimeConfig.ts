@@ -9,7 +9,7 @@ import {
   onDesktopChatStageRuntimeConfigChange,
 } from "../../shared/desktop/desktopApi";
 import { DEFAULT_TYPEWRITER_CPS } from "../../shared/theme/chatTheme";
-import { DEFAULT_THEME_COLOR, normalizeThemeColor } from "../../shared/theme/appTheme";
+import { normalizeThemeColor } from "../../shared/theme/appTheme";
 import {
   chatStageRuntimeTextStyle,
   chatStageTextAlignments,
@@ -34,6 +34,7 @@ export {
 } from "./runtimeTextStyle";
 
 export const clickThroughGuardIntervalMs = 32;
+export const DEFAULT_CHAT_STAGE_ACCENT = "#d4788e";
 const defaultChatDialogRuntimeWidth = "1040px";
 const runtimeConfigStorageKey = "shinsekai-chat-stage-runtime-config";
 const runtimeConfigChangeEventName = "shinsekai:chat-stage-runtime-config-change";
@@ -126,7 +127,7 @@ export const defaultChatStageRuntimeConfig: ChatStageRuntimeConfig = {
   autoHideTopTools: true,
   bgmVolume: 1,
   effectVolume: 1,
-  configThemeColor: DEFAULT_THEME_COLOR,
+  configThemeColor: DEFAULT_CHAT_STAGE_ACCENT,
   configUseMainThemeColor: true,
   dialogText: { ...defaultChatStageRuntimeTextConfig.dialogText },
   dialogFill: {
@@ -611,14 +612,14 @@ function runtimeDialogFillBackground(fill: ChatStageDialogFillConfig) {
 export function chatStageRuntimeStyle(
   config: ChatStageRuntimeConfig,
   themeStyle: CSSProperties,
-  mainThemeColor = DEFAULT_THEME_COLOR,
+  fallbackAccent = DEFAULT_CHAT_STAGE_ACCENT,
   viewport?: StageViewportState | null,
   autoScale = 1,
 ): CSSProperties {
-  // "Follow the main colour" follows the chat theme's own colour when the theme sets one, so panels
-  // opened from a themed stage match it; a colour picked by hand still wins.
+  // Follow the active chat theme's own colour (--chat-theme-color) with an independent stage
+  // default fallback, never the main app's --theme-accent; a colour picked by hand still wins.
   const chatThemeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
-  const followedColor = typeof chatThemeColor === "string" && chatThemeColor.trim() ? chatThemeColor : mainThemeColor;
+  const followedColor = typeof chatThemeColor === "string" && chatThemeColor.trim() ? chatThemeColor : fallbackAccent;
   const configAccent = normalizeThemeColor(config.configUseMainThemeColor ? followedColor : config.configThemeColor);
   const dialogFillBackground = runtimeDialogFillBackground(config.dialogFill);
   const dialogScale = clampRuntimeNumber(

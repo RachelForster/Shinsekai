@@ -364,7 +364,13 @@ def test_theme_payload_reads_dict_and_ignores_other_json_values(
     assert chat.projection._chat_theme_payload(state) == {
         "path": path.as_posix(),
         "raw": {"frame": "custom"},
-        "themeColor": "#112233",
+        "themeColor": "",
+    }
+    path.write_text('{"frame":"custom","themeColor":"#445566"}', encoding="utf-8")
+    assert chat.projection._chat_theme_payload(state) == {
+        "path": path.as_posix(),
+        "raw": {"frame": "custom", "themeColor": "#445566"},
+        "themeColor": "#445566",
     }
     path.write_text("[]", encoding="utf-8")
     assert chat.projection._chat_theme_payload(state)["raw"] == {}

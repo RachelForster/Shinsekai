@@ -135,6 +135,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "common.subpages": "Subpages",
   "common.validationFailed": "Validation failed",
   "common.fixInvalidFields": "Fix the highlighted fields first.",
+  "form.colorReset": "Reset",
   "form.jsonInvalid": "Invalid JSON. Fix it before saving.",
   "runtimeDeps.installConfirm":
     "main.py failed because a Python module is missing:\n{module}\n\nInstall package {package} now?",

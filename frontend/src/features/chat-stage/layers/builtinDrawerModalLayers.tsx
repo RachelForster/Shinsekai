@@ -95,6 +95,7 @@ export function buildBuiltinDrawerModalLayers(
           autoHideInput={runtime.runtimeConfig.autoHideInput}
           autoHideTopTools={runtime.runtimeConfig.autoHideTopTools}
           behaviorId={viewModel.behavior?.behaviorId}
+          chatThemeColor={runtime.chatThemeColor}
           configThemeColor={runtime.runtimeConfig.configThemeColor}
           configUseMainThemeColor={runtime.runtimeConfig.configUseMainThemeColor}
           dialogFill={runtime.runtimeConfig.dialogFill}
@@ -105,7 +106,6 @@ export function buildBuiltinDrawerModalLayers(
           effectiveDialogText={runtime.effectiveDialogText}
           effectiveNameText={runtime.effectiveNameText}
           immersiveMode={runtime.runtimeConfig.immersiveMode}
-          mainThemeColor={runtime.mainThemeColor}
           miniInputShortcut={runtime.runtimeConfig.miniInputShortcut}
           nameText={runtime.runtimeConfig.nameText}
           onAlwaysOnTopChange={runtime.updateAlwaysOnTop}
