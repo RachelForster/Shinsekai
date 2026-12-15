@@ -205,7 +205,7 @@ pnpm sync:version
 
 ### 4. 第一次对话
 
-1. 首次启动或老版本升级（桌面端、安卓内置 bridge 与 Standalone）时，程序会自动检测并导入内置英文示例包 `hoshina.char` 与 `observatory.bg`——包含 **「Hoshina（星奈）」**（10 张立绘 + 去噪参考语音）与场景 **「Starlight Observatory（星海观测台）」**；不会覆盖重名角色，且后续删除不会重复写入。  
+1. 首次启动或老版本升级（桌面端、安卓内置 bridge 与 Standalone）时，程序会自动检测并导入内置示例包 `hoshina.char` 与 `scenes.bg`——包含 **「Hoshina（星奈）」**（10 张立绘 + 去噪参考语音）与背景组 **「默认背景」**（9 张图）；不会覆盖重名角色，且后续删除不会重复写入。旧版自带且没有改动过的「Starlight Observatory」会被这组背景替换。  
 2. 在 **新手引导** 或 **API 设定** 中，可根据网络环境一键套用 **免费额度预设**（国内直连：智谱 GLM Flash / 魔搭 ModelScope / 硅基流动 SiliconFlow；国际线路：Gemini Flash / OpenRouter `:free` / Groq）并填入免费 Key，或填写任意自定义兼容端点后点击连通检测。  
 3. 在 **角色管理** 中直接编辑 **星奈**、导入更多 `.char` / `.cha` 角色包（见 [社区资源](https://rachelforster.github.io/Shinsekai/resources.html)），或打开左下角 **助手** 创建自定义角色。  
 4. 前往 **聊天管理 / 模板** 勾选角色与场景并点击 **启动聊天**，即可在舞台中发送消息、体验立绘 / 模型联动与语音演出。

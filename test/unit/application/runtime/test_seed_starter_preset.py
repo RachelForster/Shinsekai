@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from application.characters.validation import validate_character_payload
 from application.characters.voice.pipeline.wav_acoustics import analyze_wav_acoustics
 from application.runtime.seed_starter_preset import (
+    LEGACY_BACKGROUND_FILENAME,
+    LEGACY_BACKGROUND_ID,
+    LEGACY_BACKGROUND_NAME,
     STARTER_BACKGROUND_ID,
     STARTER_BACKGROUND_NAME,
     STARTER_BACKGROUND_PREFIX,
@@ -21,6 +26,7 @@ from application.runtime.seed_starter_preset import (
 )
 from application.runtime.stores import build_app_stores
 from config.models import Background, Character, SELF_PERSONA_ID, Sprite, is_self_persona
+from core.media.asset_tags import tag_contents
 
 
 def _repo_root() -> Path:
@@ -46,6 +52,7 @@ def test_seed_starter_presets_imports_packages_on_empty_catalog_and_never_revive
         result = seed_starter_presets_once(
             stores,
             source_roots=(repo_root,),
+            ui_language="en",
         )
 
         assert result.seeded is True
@@ -85,8 +92,10 @@ def test_seed_starter_presets_imports_packages_on_empty_catalog_and_never_revive
         assert starter_bg.id == STARTER_BACKGROUND_ID
         assert starter_bg.name == STARTER_BACKGROUND_NAME
         assert starter_bg.sprite_prefix == STARTER_BACKGROUND_PREFIX
-        assert len(starter_bg.sprites) == 1
-        assert _resolve_sprite_file(project_root, starter_bg.sprites[0].path).is_file()
+        assert len(starter_bg.sprites) == 9
+        for sprite in starter_bg.sprites:
+            assert _resolve_sprite_file(project_root, sprite.path).is_file()
+        assert all(tag_contents(starter_bg.bg_tags, 9))
 
         # Deleting seeded items must persist deletion across restarts
         stores.characters.delete(STARTER_CHARACTER_ID)
@@ -191,7 +200,7 @@ def test_seed_starter_presets_skips_colliding_names_or_prefixes_without_overwrit
         assert stores_partial.characters.get(STARTER_CHARACTER_ID) is None
         assert len([c for c in stores_partial.characters.list_all() if not is_self_persona(c)]) == 1
         seeded_bg = stores_partial.backgrounds.get(STARTER_BACKGROUND_ID)
-        assert seeded_bg is not None and seeded_bg.name == STARTER_BACKGROUND_NAME
+        assert seeded_bg is not None and len(seeded_bg.sprites) == 9
     finally:
         stores_partial.hub.close_all()
 
@@ -247,5 +256,87 @@ def test_seed_starter_presets_returns_assets_missing_without_partial_writes(
         assert stores.ui_state.get().starter_preset_seeded is False
         assert [c for c in stores.characters.list_all() if not is_self_persona(c)] == []
         assert list(stores.backgrounds.list_all()) == []
+    finally:
+        stores.hub.close_all()
+
+
+def _install_with_legacy_background(stores, **overrides) -> Path:
+    """Recreate an install that was seeded before the scene group existed."""
+    legacy_dir = stores.layout.media_dir("backgrounds") / LEGACY_BACKGROUND_ID
+    legacy_dir.mkdir(parents=True)
+    picture = legacy_dir / LEGACY_BACKGROUND_FILENAME
+    picture.write_bytes(b"webp")
+    values = {
+        "id": LEGACY_BACKGROUND_ID,
+        "name": LEGACY_BACKGROUND_NAME,
+        "sprite_prefix": LEGACY_BACKGROUND_ID,
+        "sprites": [Sprite(path=picture.as_posix())],
+        "bg_tags": "Scene 1: observatory\n",
+    } | overrides
+    stores.backgrounds.put(LEGACY_BACKGROUND_ID, Background(**values))
+    stores.ui_state.update(
+        lambda state: state.model_copy(
+            update={
+                "starter_preset_seeded": True,
+                "template_last_launch": {"version": 1, "background": values["name"]},
+            }
+        )
+    )
+    return picture
+
+
+@pytest.mark.parametrize(
+    ("language", "name"),
+    [("zh_CN", "默认背景"), ("en", STARTER_BACKGROUND_NAME), ("ja", "デフォルト背景")],
+)
+def test_seed_replaces_the_untouched_legacy_background_once(
+    tmp_path: Path, language: str, name: str
+) -> None:
+    repo_root = _repo_root()
+    stores = build_app_stores(tmp_path / "project", bind_globals=False)
+    try:
+        picture = _install_with_legacy_background(stores)
+
+        result = seed_starter_presets_once(
+            stores, source_roots=(repo_root,), ui_language=language
+        )
+
+        assert result.seeded is True
+        assert result.character_id == ""
+        assert [c for c in stores.characters.list_all() if not is_self_persona(c)] == []
+        (background,) = stores.backgrounds.list_all()
+        assert (background.id, background.name) == (STARTER_BACKGROUND_ID, name)
+        tags = tag_contents(background.bg_tags, len(background.sprites))
+        assert len(set(tags)) == 9 and all(tags)
+        assert not picture.parent.exists()
+        assert stores.ui_state.get().template_last_launch["background"] == name
+
+        stores.backgrounds.delete(STARTER_BACKGROUND_ID)
+        assert seed_starter_presets_once(stores, source_roots=(repo_root,)).seeded is False
+        assert list(stores.backgrounds.list_all()) == []
+    finally:
+        stores.hub.close_all()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"name": "My Observatory"}, {"bgm_list": ["data/bgm/starter_observatory/night.mp3"]}],
+)
+def test_seed_keeps_a_legacy_background_the_user_changed(
+    tmp_path: Path, overrides: dict[str, object]
+) -> None:
+    stores = build_app_stores(tmp_path / "project", bind_globals=False)
+    try:
+        picture = _install_with_legacy_background(stores, **overrides)
+
+        seed_starter_presets_once(stores, source_roots=(_repo_root(),), ui_language="en")
+
+        assert {bg.id for bg in stores.backgrounds.list_all()} == {
+            LEGACY_BACKGROUND_ID,
+            STARTER_BACKGROUND_ID,
+        }
+        assert picture.is_file()
+        kept_name = overrides.get("name", LEGACY_BACKGROUND_NAME)
+        assert stores.ui_state.get().template_last_launch["background"] == kept_name
     finally:
         stores.hub.close_all()

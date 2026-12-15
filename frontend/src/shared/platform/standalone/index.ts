@@ -74,10 +74,14 @@ import {
 import {
   loadBundledPresets,
   resolveBundledStarterAssetUrl,
-  STARTER_BACKGROUND_NAME,
   STARTER_CHARACTER_NAME,
   upgradeStarterPresetsInPlace,
 } from "./packages/presetLoader";
+import {
+  replaceLegacyStarterBackground,
+  retargetLegacyBackgroundSelection,
+  starterScenesName,
+} from "./packages/starterScenes";
 import { getKvConfig, setKvConfig } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
@@ -546,12 +550,16 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
           }
           await persistAppConfig();
         } else {
+          const replacedBackground = await replaceLegacyStarterBackground(ctx.config.background_list);
           const upgradedStarter = upgradeStarterPresetsInPlace(ctx.config.characters, ctx.config.background_list);
           const selfPersonaMigration = migrateStandaloneSelfPersonaDisplayName(
             ctx.config.characters,
             savedTemplateSession,
           );
           let migratedTemplateSessionChanged = selfPersonaMigration.templateSessionChanged;
+          if (replacedBackground && retargetLegacyBackgroundSelection(savedTemplateSession)) {
+            migratedTemplateSessionChanged = true;
+          }
           if (selfPersonaMigration.renamedFrom && selfPersonaMigration.renamedTo) {
             const cascaded = cascadeStandaloneCharacterRename({
               oldName: selfPersonaMigration.renamedFrom,
@@ -574,7 +582,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (upgradedStarter || selfPersonaMigration.configChanged) {
+          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -611,7 +619,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         }
       } else {
         const starterChar = ctx.config.characters[0]?.name ?? STARTER_CHARACTER_NAME;
-        const starterBg = ctx.config.background_list[0]?.name ?? STARTER_BACKGROUND_NAME;
+        const starterBg = ctx.config.background_list[0]?.name ?? starterScenesName();
         const starterTemplateName = tr("plat.standalone.starterTemplateName", { name: starterChar });
         const currentTemplates = ctx.getTemplates();
         if (currentTemplates.length) {
@@ -810,10 +818,10 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     await ensureInitialized();
     turnDriver.cancelActiveTurn();
     const charName = payload?.characters?.[0] || ctx.config.characters[0]?.name || STARTER_CHARACTER_NAME;
-    const bgName = payload?.backgroundName || ctx.config.background_list[0]?.name || STARTER_BACKGROUND_NAME;
+    const bgName = payload?.backgroundName || ctx.config.background_list[0]?.name || starterScenesName();
     const effectivePayload: ChatLaunchPayload = payload ?? {
       templateId: "starter-template",
-      templateName: STARTER_BACKGROUND_NAME,
+      templateName: tr("plat.standalone.starterTemplateName", { name: charName }),
       characters: [charName],
       primaryCharacters: [charName],
       backgroundName: bgName,
