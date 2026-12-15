@@ -66,6 +66,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.t2i_request_failed": "{provider} 画像生成リクエストに失敗しました（ステータス {status}）。",
   "error.t2i_timeout": "{provider} 画像生成リクエストがタイムアウトしました。しばらくしてから再試行してください。",
   "error.tts_api_key_required": "{provider} 音声合成の API キーが設定されていません。",
+  "error.tts_models_unsupported": "{provider} はモデル一覧を取得できません。手動で入力してください。",
   "error.tts_audio_too_large": "{provider} の音声データがサイズ上限（{maxMb} MB）を超えています。",
   "error.tts_auth_failed": "{provider} 音声合成の認証に失敗しました（HTTP {status}）。API キーを確認してください。",
   "error.tts_cloud_api_key_required": "クラウド音声合成には API キー（または対応する LLM API キー）が必要です。",

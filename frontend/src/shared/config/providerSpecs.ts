@@ -92,6 +92,10 @@ export interface TtsProviderSpec {
   defaultServerUrl: string;
   defaultCloudBaseUrl: string;
   defaultModel: string;
+  /** Model IDs offered in the model field; any other can still be typed. */
+  knownModels: readonly string[];
+  /** Whether the bridge can check which `knownModels` an API key and voice can use. */
+  modelProbe: boolean;
   llmProvider: string;
   llmKeyAliases: readonly string[];
   inheritsLlmBaseUrl: boolean;
@@ -189,9 +193,11 @@ export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.t
   isBackendCloud: item.isBackendCloud,
   isCloud: item.isCloud,
   isManagedCloud: item.isManagedCloud,
+  knownModels: item.knownModels,
   labelKey: toRequiredMessageKey(item.labelKey),
   llmKeyAliases: item.llmKeyAliases,
   llmProvider: item.llmProvider,
+  modelProbe: item.modelProbe,
   pathDisabledReasonKey: toOptionalMessageKey(item.pathDisabledReasonKey),
   requiresWorkPath: item.requiresWorkPath,
   serverCopyPrefix: toTtsServerCopyPrefix(item.serverCopyPrefix),
