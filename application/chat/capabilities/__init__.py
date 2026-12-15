@@ -58,7 +58,6 @@ from application.chat.capabilities.relation import (
     RelationSessionCapability,
     RelationTurnContextProvider,
 )
-from application.chat.capabilities.spoken_words import SpokenWordsSessionCapability
 from application.chat.capabilities.tts_style import (
     TtsStyleSessionCapability,
     TtsStyleTurnContextProvider,
@@ -89,7 +88,6 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             OutfitSessionCapability(),
             PerceptionSessionCapability(),
             behavior,
-            SpokenWordsSessionCapability(),
             TtsStyleSessionCapability(),
             VoiceReferenceSessionCapability(),
             PlaybackNoteSessionCapability(),
