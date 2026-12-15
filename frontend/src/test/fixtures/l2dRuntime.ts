@@ -1,9 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { create } from "../../modules/character-visual/adapters/l2d/module";
 import type { AvatarSession } from "../../modules/character-visual/contracts";
 import type { L2DState, L2DControls } from "../../modules/character-visual/adapters/l2d/state";
-import { neutralState } from "../../modules/character-visual/adapters/l2d/state";
-import type { CubismSdk, SdkModel } from "../../modules/character-visual/adapters/l2d/sdk";
+import type { CubismSdk, SdkModel, SdkParameterIds } from "../../modules/character-visual/adapters/l2d/sdk";
 
 const loadSdk = vi.hoisted(() => vi.fn());
 vi.mock("../../modules/character-visual/adapters/l2d/sdk", () => ({ loadSdk }));
@@ -56,24 +55,49 @@ const modelData: SdkModel = {
   getCanvasHeight: () => 3,
   update: vi.fn(),
 };
-const motion = { release: vi.fn(), setEffectIds: vi.fn() };
-const model = {
-  loadModel: vi.fn(),
-  loadMotion: vi.fn(() => motion),
-  loadPhysics: vi.fn(),
-  loadPose: vi.fn(),
-  getModel: vi.fn(() => modelData),
-  getModelMatrix: () => matrix,
-  createRenderer: vi.fn(),
-  getRenderer: () => renderer,
-  resetMotion: vi.fn(),
-  play: vi.fn(),
-  motionFinished: vi.fn(() => true),
-  animate: vi.fn(),
-  physics: vi.fn(),
-  pose: vi.fn(),
-  release: vi.fn(),
-};
+function createMotion() {
+  let eyes: SdkParameterIds | null = null;
+  let lips: SdkParameterIds | null = null;
+  return {
+    release: vi.fn(),
+    setEffectIds: vi.fn((eyeIds: SdkParameterIds, lipIds: SdkParameterIds) => {
+      eyes = eyeIds;
+      lips = lipIds;
+    }),
+    update() {
+      // Match Cubism 5-r.4's unconditional reads on the first active frame.
+      eyes!.getSize();
+      lips!.getSize();
+    },
+  };
+}
+
+function createModel(data = modelData) {
+  let active: ReturnType<typeof createMotion> | undefined;
+  const reset = () => {
+    active = undefined;
+  };
+  return {
+    loadModel: vi.fn(),
+    loadMotion: vi.fn(createMotion),
+    loadPhysics: vi.fn(),
+    loadPose: vi.fn(),
+    getModel: vi.fn(() => data),
+    getModelMatrix: () => matrix,
+    createRenderer: vi.fn(),
+    getRenderer: () => renderer,
+    resetMotion: vi.fn(reset),
+    play: vi.fn((motion: ReturnType<typeof createMotion>) => {
+      active = motion;
+    }),
+    motionFinished: vi.fn(() => true),
+    animate: vi.fn(() => active?.update()),
+    physics: vi.fn(),
+    pose: vi.fn(),
+    release: vi.fn(reset),
+  };
+}
+let model: ReturnType<typeof createModel>;
 const sdk: CubismSdk = {
   SDK_VERSION: "5-r.4",
   initialize: vi.fn(),
@@ -92,6 +116,7 @@ const response = (value: unknown) => ({ ok: true, arrayBuffer: async () => json(
 
 beforeEach(() => {
   vi.resetAllMocks();
+  model = createModel();
   vi.spyOn(performance, "now").mockReturnValue(0);
   host = document.createElement("div");
   document.body.append(host);
@@ -125,9 +150,6 @@ beforeEach(() => {
     return response({ Curves: [{ Target: "Parameter", Id: ids[2] }] });
   });
   loadSdk.mockResolvedValue(sdk);
-  model.getModel.mockReturnValue(modelData);
-  model.loadMotion.mockReturnValue(motion);
-  model.motionFinished.mockReturnValue(true);
   gl.createTexture.mockReturnValue({});
   gl.getExtension.mockReturnValue({ loseContext });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => gl as unknown as WebGLRenderingContext);
@@ -180,8 +202,14 @@ export const runtime = {
   matrix,
   renderer,
   modelData,
-  motion,
-  model,
+  createMotion,
+  createModel,
+  get motion() {
+    return model.play.mock.calls[0][0];
+  },
+  get model() {
+    return model;
+  },
   sdk,
   reportError,
   mount,

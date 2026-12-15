@@ -1,6 +1,6 @@
 import type { ApplyMode, AvatarMount, AvatarSession } from "../../contracts";
-import { loadSdk, type SdkMotion } from "./sdk";
-import { bindMotionEffects } from "./motionEffects";
+import { loadSdk, type SdkMotion, type SdkParameterId } from "./sdk";
+import { createMotionEffects } from "./motionEffects";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
@@ -82,19 +82,25 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         Expressions?: Array<{ File: string }>;
         Motions?: Record<string, Array<{ File: string }>>;
       };
-      Groups?: Array<{ Name: string; Target: string; Ids: string[] }>;
+      Groups?: unknown;
     };
     const refs = definition.FileReferences;
     model.loadModel(await assetBytes(refs.Moc), true);
     const sdkModel = model.getModel();
     if (!sdkModel) throw new Error("Invalid or incompatible Live2D moc3 model");
+    const handles = new Map<string, SdkParameterId>();
     const controls: L2DControls = {
-      parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => ({
-        id: sdkModel.getParameterId(index).getString().s,
-        min: sdkModel.getParameterMinimumValue(index),
-        max: sdkModel.getParameterMaximumValue(index),
-        default: sdkModel.getParameterDefaultValue(index),
-      })),
+      parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => {
+        const handle = sdkModel.getParameterId(index);
+        const id = handle.getString().s;
+        handles.set(id, handle);
+        return {
+          id,
+          min: sdkModel.getParameterMinimumValue(index),
+          max: sdkModel.getParameterMaximumValue(index),
+          default: sdkModel.getParameterDefaultValue(index),
+        };
+      }),
       expressions: (refs.Expressions ?? []).map((item) => packagePath(item.File)),
       motions: Object.values(refs.Motions ?? {})
         .flat()
@@ -105,13 +111,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       const index = indexes.get(id);
       return index === undefined ? [] : [{ id, axis, index, parameter: controls.parameters[index] }];
     });
-    const group = (name: string) =>
-      (definition.Groups ?? [])
-        .filter((item) => item.Target === "Parameter" && item.Name === name)
-        .flatMap((item) => item.Ids)
-        .filter((id) => indexes.has(id));
-    const lips = group("LipSync"),
-      eyes = group("EyeBlink");
+    const { eyes, lips, bind } = createMotionEffects(definition.Groups, handles);
     const parts = Array.from({ length: sdkModel.getPartCount() }, (_, i) => sdkModel.getPartOpacityByIndex(i));
     if (refs.Physics) {
       const data = await assetBytes(refs.Physics);
@@ -273,7 +273,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           if (!motion) {
             const loadedMotion = model.loadMotion(data, data.byteLength, next.motion);
             if (!loadedMotion) throw new Error("Invalid Live2D motion");
-            bindMotionEffects(loadedMotion, sdkModel, eyes, lips);
+            bind(loadedMotion);
             motion = loadedMotion;
             motions.set(next.motion, motion);
           }
