@@ -272,6 +272,7 @@ export const shellZhCNMessages = {
   "nav.subnav.systemAria": "系统子导航",
   "nav.subnav.systemSettings": "系统设置",
   "nav.subnav.chatThemes": "对话主题",
+  "nav.subnav.plugins": "插件",
   "nav.subnav.logs": "运行日志",
   "domain.ttsProvider.openai-tts": "OpenAI Speech (兼容接口)",
   "domain.ttsProvider.siliconflow-tts": "硅基流动语音 (CosyVoice2 / MOSS-TTSD)",
