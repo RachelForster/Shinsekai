@@ -31,6 +31,7 @@ from .formatting import (
 )
 from .headless import HeadlessUIUpdateManager
 from .sprite_controller import StageSpriteController
+from .voice_controller import StageVoiceController
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,10 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
             visual_resolver=lambda ch, sid, urls: resolve_character_visual(ch, sid, urls),
         )
         self.max_sprite_slots = self._sprites.max_sprite_slots
+        self._voice = StageVoiceController(
+            emit=self._emit, media_url=self._media_url,
+            character_lookup=lambda name: get_character_by_name(name),
+        )
         self._ambient = StageAmbientController(emit=self._emit, media_url=self._media_url)
         self._effects = StageEffectController(
             emit=self._emit, media_url=self._media_url,
@@ -114,18 +119,21 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
 
     # --- Low-level stage state notifications ---
 
-    def post_notification(self, text: str) -> None:
+    def post_notification(self, text: str, *, clear_after: float = 0.0) -> None:
+        """Shows [text] on the stage; with [clear_after] it goes away by itself unless replaced first."""
         with self._notification_lock:
             self._notification_version += 1
             version = self._notification_version
             self._emit({"type": "notification.change", "text": text})
         if text == "语音已保存":
+            clear_after = 2.5
+        if text and clear_after > 0:
             def clear_saved_notification() -> None:
                 with self._notification_lock:
                     if version == self._notification_version:
                         self._emit({"type": "notification.change", "text": ""})
 
-            timer = threading.Timer(2.5, clear_saved_notification)
+            timer = threading.Timer(clear_after, clear_saved_notification)
             timer.daemon = True
             timer.start()
 
@@ -211,28 +219,13 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
         self, character_name: str, audio_path: str, *,
         playback_id: str = "", volume: float | None = None,
     ) -> None:
-        resolved_volume = volume
-        if resolved_volume is None:
-            resolved_volume = 1.0
-            try:
-                character = get_character_by_name(character_name)
-                if character is not None:
-                    resolved_volume = float(getattr(character, "speech_volume", 1.0) or 1.0)
-            except Exception:
-                pass
-        payload: dict[str, Any] = {
-            "type": "tts.play", "characterName": str(character_name or ""),
-            "url": self._media_url(audio_path), "volume": min(1.0, max(0.0, float(resolved_volume))),
-        }
-        if playback_id:
-            payload["playbackId"] = str(playback_id)
-        self._emit(payload)
+        self._voice.play(character_name, audio_path, playback_id=playback_id, volume=volume)
+
+    def post_tts_prefetch(self, audio_path: str) -> None:
+        self._voice.prefetch(audio_path)
 
     def post_tts_skip(self, *, playback_id: str = "") -> None:
-        payload = {"type": "tts.skip"}
-        if playback_id:
-            payload["playbackId"] = str(playback_id)
-        self._emit(payload)
+        self._voice.skip(playback_id=playback_id)
 
     def post_session_closed(self, reason: str = "聊天会话已结束。") -> None:
         self._emit({"type": "session.closed", "reason": str(reason or "聊天会话已结束。")})

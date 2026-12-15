@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 import time
 from typing import Any
 
+from application.perception.capture_privacy import ShareTarget
 from application.perception.strategy_wiring import plan_frame_ingestion
 from core.perception.models import PerceptionFrame, ScreenOcrScope
 
@@ -61,6 +62,22 @@ def _ingest_structured_events(
                     )
 
 
+def _apply_frame_privacy(coord: Any, image_b64: str) -> str:
+    """Mask or drop a screen-share frame per the excluded windows; returns "" to drop it."""
+    with coord._lock:
+        target = coord._share_target
+    verdict = coord._frame_privacy.filter(
+        image_b64, target=target, rules=coord.privacy_settings().excluded_windows
+    )
+    status = {"blocked": verdict.image_base64 is None, "reason": verdict.reason, "maskedRegions": verdict.masked}
+    with coord._lock:
+        changed = status != coord._frame_privacy_status
+        coord._frame_privacy_status = status
+    if changed:
+        coord._emit_state()
+    return verdict.image_base64 or ""
+
+
 def ingest_perception_payload(
     coord: Any,
     payload: Mapping[str, Any],
@@ -84,6 +101,17 @@ def ingest_perception_payload(
         coord.set_pinned_scene(None if raw_scene is None else str(raw_scene))
 
     source = str(payload.get("source") or "external").strip()[:64] or "external"
+    share_target = ShareTarget.from_payload(payload) if source == "screen_share" else None
+    if share_target is not None:
+        with coord._lock:
+            if coord._screen_share_active:
+                coord._share_target = share_target
+    if source == "screen_share" and "capturePaused" in payload:
+        coord.set_capture_paused(payload.get("capturePaused") is True)
+    with coord._lock:
+        paused = source == "screen_share" and coord._capture_paused
+    if paused:
+        return coord.status_snapshot()  # nothing from a paused share is kept: frames, audio or events
     audio = payload.get("screenPlaybackAudio")
     if source == "screen_share" and audio in ("unavailable", "playing", "quiet", "stopped"):
         coord._ingest_screen_audio(audio, payload.get("capturedAtMs"))
@@ -115,6 +143,8 @@ def ingest_perception_payload(
                 _ingest_structured_events(coord, payload, source=source, game=game)
 
     image_b64 = str(payload.get("imageBase64") or "").strip()
+    if image_b64 and source == "screen_share":
+        image_b64 = _apply_frame_privacy(coord, image_b64)
     if image_b64:
         received_at = time_fn()
         captured_at_ms = payload.get("capturedAtMs")
@@ -215,10 +245,13 @@ def build_coordinator_status_snapshot(coord: Any) -> dict[str, Any]:
         share_active = coord._screen_share_active
         video_active = coord._video_call_active
         last_error = coord._last_error
+        frame_privacy = dict(coord._frame_privacy_status)
+        capture_paused = coord._capture_paused
     return {
         "enabled": cfg.enabled,
         "active": share_active or video_active or cfg.enabled,
         "screenShareActive": share_active,
+        "capturePaused": capture_paused,
         "videoCallActive": video_active,
         "model": cfg.model,
         "baseUrl": cfg.base_url,
@@ -233,6 +266,7 @@ def build_coordinator_status_snapshot(coord: Any) -> dict[str, Any]:
         "proactiveEnabled": cfg.proactive_enabled,
         "salienceThreshold": cfg.salience_threshold,
         "lastError": last_error,
+        "framePrivacy": frame_privacy,
         "rawBuffer": coord.raw_buffer.stats(),
         "rpCache": coord.rp_input_cache.to_status_dict(cfg),
         "strategy": coord.strategy_runtime.status_dict(),

@@ -411,6 +411,8 @@ def _save_api_config(state: BridgeState, payload: dict[str, Any]) -> Any:
                 "perception_proactive_enabled": bool(config.perception_proactive_enabled),
                 "perception_salience_threshold": float(config.perception_salience_threshold),
                 "perception_proactive_cooldown_sec": float(config.perception_proactive_cooldown_sec),
+                "perception_cursor_reading_enabled": bool(config.perception_cursor_reading_enabled),
+                "perception_excluded_windows": list(config.perception_excluded_windows or []),
             },
         )
     except Exception:

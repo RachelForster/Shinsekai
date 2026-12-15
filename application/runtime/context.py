@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-import json
+import math
 import secrets
 import threading
 from collections.abc import Callable, Iterator, Mapping
@@ -16,9 +16,16 @@ from typing import Any, List, Optional
 
 from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
+from application.runtime.playback_settlement import PlaybackSettlement
 from application.runtime.services import ApplicationServices
+from application.runtime.summarize_tool_arguments import summarize_tool_arguments
+from application.runtime.turn_cancel import CancelToken
 from sdk.agent import AgentRequester, NullAgentRequester
 from sdk.host.llm_runtime import set_llm_host_runtime
+
+
+TOOL_CONFIRMATION_TIMEOUT_SEC = 120.0
+"""How long a tool waits for the user's answer; none by then counts as a refusal."""
 
 
 @dataclass
@@ -102,7 +109,13 @@ class AppRuntime:
     services: ApplicationServices = field(default_factory=ApplicationServices, kw_only=True)
     turn_context_pipeline: Any = field(default=None, kw_only=True)
     outfit_controller: Any = field(default=None, kw_only=True)
+    character_state: Any = field(default=None, kw_only=True)
+    """The session's ``CharacterStateKeeper`` when it keeps character state, else ``None``."""
     prepare_perception_turn: Callable[[str, str], bool] | None = field(default=None, kw_only=True)
+    playback: PlaybackSettlement = field(default_factory=PlaybackSettlement, kw_only=True)
+    """Which segments really reached the user; settles each turn once (see playback_settlement)."""
+    agent_reports: Any = field(default=None, kw_only=True)
+    """Delegated-task reporter of a role chat (``first_output_gate``); None without delegation."""
 
 
 _runtime: Optional[AppRuntime] = None
@@ -176,8 +189,13 @@ def emit_presentation_message(
     error_code: str = "",
     error_params: Mapping[str, Any] | None = None,
     record_history: bool = True,
+    turn_id: int | None = None,
+    session_epoch: int | None = None,
 ) -> None:
-    """Emit one presentation-ready dialog media message."""
+    """Emit one presentation-ready dialog media message.
+
+    ``turn_id`` / ``session_epoch``: see ``PresentationMessage`` (a CG made in the background).
+    """
     from sdk.messages import PresentationMessage
 
     rt = get_app_runtime()
@@ -197,6 +215,8 @@ def emit_presentation_message(
         error_code=str(error_code or ""),
         error_params=dict(error_params or {}),
         record_history=bool(record_history),
+        turn_id=turn_id,
+        session_epoch=session_epoch,
     )
     rt.presentation_queue.put(out)
 
@@ -235,26 +255,15 @@ class _ApplicationLLMHostRuntime:
         if rt is None:
             return str(risk or "").casefold() != "high"
         ui = rt.ui_update_manager
-        detail = ""
-        try:
-            args_obj = (
-                json.loads(args_text)
-                if isinstance(args_text, str)
-                else args_text
-            )
-            if isinstance(args_obj, dict):
-                parts = []
-                for key, value in args_obj.items():
-                    if key in {"content", "keyword"}:
-                        parts.append(f"{key}={str(value)[:60]}")
-                    else:
-                        parts.append(f"{key}={value}")
-                detail = " · ".join(parts[:6])
-        except Exception:
-            detail = args_text[:120] if args_text else ""
+        detail = summarize_tool_arguments(args_text, tool_name=tool_name)
 
         controller = get_tool_confirmation_controller()
         prompt = controller.create(tool_name)
+        # The turn that asks: interrupting or closing it ends the wait as a refusal.
+        service = getattr(rt, "chat_turn_service", None)
+        current_turn = getattr(service, "current_turn", None)
+        turn = current_turn() if callable(current_turn) else None
+        cancel = CancelToken(getattr(turn, "cancelled", None))
         try:
             if hasattr(ui, "post_tool_confirmation"):
                 ui.post_tool_confirmation(
@@ -288,7 +297,7 @@ class _ApplicationLLMHostRuntime:
                         },
                     ]
                 )
-            resolved = prompt.event.wait(timeout=30.0)
+            resolved = cancel.wait(prompt.event, TOOL_CONFIRMATION_TIMEOUT_SEC)
         finally:
             controller.discard(prompt.confirmation_id)
             try:
@@ -298,6 +307,8 @@ class _ApplicationLLMHostRuntime:
                     ui.post_options([])
             except Exception:
                 pass
+        if resolved is None:  # the turn was interrupted or closed: no answer counts as a refusal
+            return False
         if not resolved:
             try:
                 from i18n import tr
@@ -309,6 +320,18 @@ class _ApplicationLLMHostRuntime:
                 pass
             return False
         return prompt.confirmed is True
+
+    def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        from application.runtime.check_tool_permission import check_chat_tool_permission
+
+        rt = try_get_app_runtime()
+        config = getattr(getattr(rt, "config", None), "config", None)
+        system = getattr(config, "system_config", None)
+        return check_chat_tool_permission(
+            tool_name,
+            args_text,
+            authorized_dirs=tuple(getattr(system, "agent_authorized_dirs", None) or ()),
+        )
 
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None:
         rt = try_get_app_runtime()
@@ -346,6 +369,15 @@ class _ApplicationLLMHostRuntime:
         from application.reminders import manage_character_reminders
 
         return manage_character_reminders(request)
+
+    def set_do_not_disturb(self, minutes: int) -> dict[str, object]:
+        rt = try_get_app_runtime()
+        service = getattr(rt, "chat_turn_service", None) if rt is not None else None
+        if not callable(getattr(service, "set_quiet_for", None)):
+            return {"ok": False, "error": "chat runtime is not ready"}
+        service.set_quiet_for(minutes * 60 if minutes > 0 else None)
+        remaining = math.ceil(service.quiet_remaining() / 60)
+        return {"ok": True, "active": remaining > 0, "minutesRemaining": remaining}
 
     def get_agent_requester(self) -> AgentRequester:
         rt = try_get_app_runtime()

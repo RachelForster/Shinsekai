@@ -28,6 +28,7 @@ from application.chat.capabilities.contracts import (
 from application.chat.dialog_formats import resolve_outfit_format_hint
 from application.chat.presentation.initial_sprite import find_character_sprite_by_path
 from config.sprites.assets import get_character_assets
+from config.sprites.group_match import match_sprite_group_name
 from config.sprites.groups import (
     allows_default_group_fallback,
     filter_sprite_indices_for_group,
@@ -216,11 +217,8 @@ class OutfitRuntimeController:
         groups = list_character_sprite_groups(character)
         if norm in groups:
             return norm
-        folded = norm.casefold()
-        for g in groups:
-            if g.casefold() == folded:
-                return g
-        return None
+        # Exact name first; otherwise a near name (an older name of a renamed group) that fits one group only.
+        return match_sprite_group_name(norm, groups)
 
     def has_any_multi_group_character(self) -> bool:
         with self._lock:

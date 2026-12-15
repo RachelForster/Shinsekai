@@ -312,9 +312,16 @@ def shutdown_streaming_session(session: Any) -> None:
     from application.runtime.shutdown import shutdown_chat_runtime
 
     bindings = getattr(session, "streaming_bindings", None)
-    pre_shutdown = session.capabilities.compose_pre_shutdown(
-        bindings.runtime_asr.close if bindings is not None else None
-    )
+    close_turns = getattr(getattr(session, "chat_turn_service", None), "close", None)
+
+    def close_input() -> None:
+        # Ends the open turn as closed and drops output still being made (a CG picture).
+        if callable(close_turns):
+            close_turns()
+        if bindings is not None:
+            bindings.runtime_asr.close()
+
+    pre_shutdown = session.capabilities.compose_pre_shutdown(close_input)
     runtime = session._require_runtime()
     ui_updates = session.ui_updates
     shutdown_chat_runtime(

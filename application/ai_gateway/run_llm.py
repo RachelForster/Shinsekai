@@ -13,6 +13,7 @@ from application.session_behavior.llm_client import (
     extract_chat_completion_text,
 )
 from sdk.exception import AppError
+from sdk.adapters.usage import label_usage
 
 _HOST_MODEL_SENTINELS = frozenset({"", "default", "auto", "__host__", "shinsekai-host"})
 
@@ -125,6 +126,7 @@ def _prepare_gateway_llm(
             extra_params=merged_extra,
             adapter_factory=factory,
         )
+        label_usage(adapter, "plugin")
     except ValueError as exc:
         raise AppError(
             "ai_gateway.llm_not_configured",

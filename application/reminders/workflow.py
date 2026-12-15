@@ -21,6 +21,7 @@ from ai.llm.template.reminder import (
 from core.messaging.dialog_output import has_valid_dialog_output
 from core.messaging.stream_parser import LlmResponseStreamParser
 from sdk.messages import LLMDialogMessage
+from sdk.adapters.usage import label_usage
 
 
 REMINDER_STYLE_KEYS = (
@@ -125,6 +126,7 @@ class ReminderDialogWorkflow:
                 },
             )
         )
+        label_usage(adapter, "reminder")
         client = getattr(adapter, "client", None)
         if callable(getattr(client, "with_options", None)):
             # One generation plus the chat workflow's two format-repair attempts

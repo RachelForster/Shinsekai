@@ -8,28 +8,59 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from application.agent.check_host_tool_paths import AgentAppFolders
 from application.agent.execute_host_tool import AgentHostTool
 from application.agent.management import AgentProfile, AgentService
-from application.agent.pi_configuration import prepare_pi_agent, resolve_pi_model
+from application.agent.delegate_task import AgentDelegations
+from application.agent.dispatch_task import dispatch_task
+from application.agent.pi_configuration import (
+    prepare_pi_agent,
+    resolve_profile_models,
+)
 from application.agent.skills import BUNDLED_SKILL_REFS
+from application.agent.task_profiles import (
+    DEEP_NATIVE_TOOLS,
+    DEEP_PROFILE,
+    EXECUTOR_INPUT_TIMEOUT_MS,
+    QUICK_PROFILE,
+)
 from core.agent.ipc import fault
 from sdk.agent import (
     AgentBackendConfig,
     AgentClient,
+    AgentDelegationRequest,
     AgentError,
     AgentLimits,
     AgentOrigin,
     AgentRequestError,
     AgentSessionRequest,
+    AgentTaskReceipt,
 )
 
 
 UI_ORIGIN = AgentOrigin(kind="user", caller_id="shinsekai-assistant")
+# The drawer keeps the main chat model, its full built-in tool set and no
+# budget, but every built-in call passes the same host gate as quick/deep:
+# inside the authorized folders the policy allows, elsewhere the user decides.
 ASSISTANT_PROFILE = AgentProfile(
     skill_refs=BUNDLED_SKILL_REFS,
     limits=AgentLimits(),
     use_current_limits=True,
+    native_tools=DEEP_NATIVE_TOOLS,
+    tool_gate=True,
+    input_timeout_ms=EXECUTOR_INPUT_TIMEOUT_MS,
 )
+# The character library: media folders the character use case stores files in
+# (``profile_mutations.save_character_profile``: upload, voice and model dirs).
+CHARACTER_MEDIA = ("sprite", "speech", "models")
+
+
+def agent_app_folders(layout) -> AgentAppFolders:
+    """The app folders of a ``StorageLayout``; the bridge works in its project root."""
+    return AgentAppFolders(
+        root=str(layout.project_root),
+        library=tuple(str(layout.media_dir(category)) for category in CHARACTER_MEDIA),
+    )
 
 
 class AgentRuntime:
@@ -48,15 +79,28 @@ class AgentRuntime:
         tools: tuple[AgentHostTool, ...] = (),
         prepare: Callable = prepare_pi_agent,
         service_factory: Callable = AgentService,
+        app_folders: AgentAppFolders | None = None,
     ) -> None:
         self.config_manager = config_manager
         self.root = Path(root).resolve()
+        self.app_folders = app_folders
         self._prepare = prepare
         self._service_factory = service_factory
         self._tools = tools
-        self._profile = replace(
-            ASSISTANT_PROFILE, tool_names=tuple(tool.definition.name for tool in tools)
+        names = tuple(tool.definition.name for tool in tools)
+        self._profile = replace(ASSISTANT_PROFILE, tool_names=names)
+        read_only = tuple(
+            tool.definition.name
+            for tool in tools
+            if tool.definition.effect_kind == "read"
         )
+        self._profiles = (
+            self._profile,
+            replace(QUICK_PROFILE, tool_names=read_only),
+            replace(DEEP_PROFILE, tool_names=names),
+        )
+        if not all(profile.tool_gate for profile in self._profiles):
+            raise ValueError("Every Agent profile must check built-in tools")
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -67,6 +111,8 @@ class AgentRuntime:
         self._progress = 0.0
         self._error: AgentError | None = None
         self._storage_hub: Any = None
+        # Role-chat delegation: credentials, submission, reports (phase 6c).
+        self.delegations = AgentDelegations(self)
 
     def bind_storage_hub(self, hub: Any) -> None:
         """Bind an instance-scoped ``StorageHub`` to track the owned ``AgentStore``."""
@@ -90,14 +136,11 @@ class AgentRuntime:
             if self._thread is not None and self._thread.is_alive():
                 return
             if self._status == "ready":
-                current = resolve_pi_model(self.config_manager)
-                if current.reference == self._setup.model_ref:
+                changed = self._changed_profiles()
+                if not changed:
                     return
                 with self.access() as client:
-                    if client.list_tasks(
-                        statuses=("queued", "running", "waiting_input", "cancelling"),
-                        limit=1000,
-                    ).tasks:
+                    if self._busy(client, changed):
                         raise fault(
                             "SESSION_BUSY",
                             "Finish or cancel pending Agent tasks before changing the model",
@@ -120,8 +163,10 @@ class AgentRuntime:
                         backend=AgentBackendConfig(
                             backend_id="pi", backend_version="1"
                         ),
-                        profiles=(self._profile,),
+                        profiles=self._profiles,
                         tools=self._tools,
+                        authorized_roots=self._authorized_roots,
+                        app_folders=self.app_folders,
                     )
                 self._register_agent_store(self._service)
             setup = self._prepare(
@@ -140,13 +185,20 @@ class AgentRuntime:
                     self._service = self._service_factory(
                         self.root / "agent.sqlite",
                         backend=setup.backend,
-                        profiles=(self._profile,),
+                        profiles=self._profiles,
                         tools=self._tools,
                         worker_environment=setup.worker_environment,
+                        authorized_roots=self._authorized_roots,
+                        model_refs=self._model_refs(setup),
+                        credentials_stale=getattr(setup, "credentials_stale", None),
+                        app_folders=self.app_folders,
                     )
                 else:
                     self._service.configure_backend(
-                        setup.backend, worker_environment=setup.worker_environment
+                        setup.backend,
+                        worker_environment=setup.worker_environment,
+                        model_refs=self._model_refs(setup),
+                        credentials_stale=getattr(setup, "credentials_stale", None),
                     )
                 self._register_agent_store(self._service)
                 self._setup = setup
@@ -166,6 +218,55 @@ class AgentRuntime:
                         )
                     )
 
+    def _authorized_roots(self) -> tuple[str, ...]:
+        system = getattr(getattr(self.config_manager, "config", None), "system_config", None)
+        return tuple(getattr(system, "agent_authorized_dirs", None) or ())
+
+    @staticmethod
+    def _model_refs(setup) -> dict[str, str]:
+        refs = dict(getattr(setup, "model_refs", None) or {})
+        refs.setdefault("basic", setup.model_ref)
+        return refs
+
+    def _changed_profiles(self) -> set[str]:
+        """Profiles whose model or credential slot differs from the worker's.
+
+        A new key in the same slot needs no new setup: the dispatcher restarts
+        the idle worker before the next attempt instead.
+        """
+        current = resolve_profile_models(self.config_manager)
+        pinned = self._model_refs(self._setup)
+        slots = dict(getattr(self._setup, "credential_slots", None) or {})
+        changed = set()
+        for profile, reference in pinned.items():
+            if profile not in current:
+                continue
+            binding = current[profile]
+            current_slot = getattr(binding, "credential_slot", None)
+            if binding.reference != reference or current_slot != slots.get(
+                profile, current_slot
+            ):
+                changed.add(profile)
+        return changed
+
+    def _busy(self, client, changed: set[str]) -> bool:
+        """Running work blocks any restart; queued work only on its own profile."""
+        tasks = client.list_tasks(
+            statuses=("queued", "running", "waiting_input", "cancelling"), limit=1000
+        ).tasks
+        if any(task.status != "queued" for task in tasks):
+            return True
+        if not tasks:
+            return False
+        profiles = {
+            session.session_id: session.profile_id
+            for session in client.list_sessions(limit=1000).sessions
+        }
+        return any(
+            task.session_id not in profiles or profiles[task.session_id] in changed
+            for task in tasks
+        )
+
     def _update_progress(self, **values) -> None:
         with self._lock:
             if not self._stop.is_set():
@@ -178,38 +279,44 @@ class AgentRuntime:
         if self._stop.is_set():
             raise fault("BACKEND_UNAVAILABLE", "Agent runtime is shutting down")
 
+    def _available_service(self, ready: bool) -> AgentService:
+        self._ensure_open()
+        if self._service is None:
+            raise AgentRequestError(
+                AgentError(
+                    code="BACKEND_UNAVAILABLE",
+                    message="Agent history is initializing",
+                    retryable=True,
+                )
+            )
+        if ready and self._status != "ready":
+            raise AgentRequestError(
+                self._error
+                or AgentError(
+                    code="BACKEND_UNAVAILABLE",
+                    message="Agent runtime is preparing",
+                    retryable=True,
+                )
+            )
+        return self._service
+
     @contextmanager
     def access(self, *, ready: bool = False) -> Iterator[AgentClient]:
         with self._lock:
-            self._ensure_open()
-            if self._service is None:
-                raise AgentRequestError(
-                    AgentError(
-                        code="BACKEND_UNAVAILABLE",
-                        message="Agent history is initializing",
-                        retryable=True,
-                    )
-                )
-            if ready and self._status != "ready":
-                raise AgentRequestError(
-                    self._error
-                    or AgentError(
-                        code="BACKEND_UNAVAILABLE",
-                        message="Agent runtime is preparing",
-                        retryable=True,
-                    )
-                )
-            yield self._service.bind(UI_ORIGIN, administrator=True)
+            yield self._available_service(ready).bind(UI_ORIGIN, administrator=True)
+
+    @contextmanager
+    def role_service(self, *, ready: bool = False) -> Iterator[AgentService]:
+        """The service for role-chat calls; callers bind their own role origin."""
+        with self._lock:
+            yield self._available_service(ready)
 
     def snapshot(self) -> dict:
         with self._lock:
             changed = False
             if self._setup is not None and not self._stop.is_set():
                 try:
-                    changed = (
-                        resolve_pi_model(self.config_manager).reference
-                        != self._setup.model_ref
-                    )
+                    changed = bool(self._changed_profiles())
                 except AgentRequestError:
                     changed = True
             return {
@@ -236,6 +343,53 @@ class AgentRuntime:
                     profile_id="basic",
                     model_ref=self._setup.model_ref,
                 )
+            )
+
+    def dispatch_task(
+        self,
+        origin: AgentOrigin,
+        *,
+        effort: str | None,
+        text: str,
+        request_id: str,
+        context: tuple = (),
+    ) -> AgentTaskReceipt:
+        """Task-manager entry for delegated work: ``light`` -> quick, else deep."""
+        with self.access(ready=True):
+            if self.snapshot()["configurationChanged"]:
+                raise fault(
+                    "SESSION_BACKEND_MISMATCH",
+                    "Apply the current model configuration before submitting tasks",
+                )
+            client = self._service.bind(origin, profile_ids=("quick", "deep"))
+            return dispatch_task(
+                client,
+                backend_id=self._setup.backend.backend_id,
+                model_refs=self._model_refs(self._setup),
+                effort=effort,
+                text=text,
+                request_id=request_id,
+                context=context,
+            )
+
+    def delegate_task(
+        self, conversation_id: str, branch_id: str, request: AgentDelegationRequest
+    ) -> AgentTaskReceipt:
+        """Queue a role chat's job on the quick or deep executor, bound to its context."""
+        with self._lock:
+            service = self._available_service(True)
+            snapshot = self.snapshot()
+            if snapshot["configurationChanged"] or snapshot["queuePaused"]:
+                raise fault(
+                    "SESSION_BUSY",
+                    "Apply the model configuration or resume the queue in the Agent panel first",
+                )
+            return service.delegate_task(
+                conversation_id,
+                branch_id,
+                request,
+                backend_id=self._setup.backend.backend_id,
+                model_refs=self._model_refs(self._setup),
             )
 
     def resume_queue(self) -> None:

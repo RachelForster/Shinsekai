@@ -9,9 +9,13 @@ from application.chat.capabilities import (
     TurnAdmissionRequest,
     get_turn_context_pipeline,
 )
-from core.chat_history.identity import DialogIdentities
+from core.chat_history.identity import CHAT_OUTPUT_FORMAT, CHAT_TURN_ID, DialogIdentities
+from core.chat_history.playback_marks import PLAYBACK_PENDING
 from core.media.chat_attachments import resolve_chat_attachments
+from core.messaging.dialog_output import is_silent_dialog_output
 from core.messaging.dialog_reconciliation import reconcile_dialog_repair
+from core.messaging.turn_lifecycle import TurnOutcome
+from core.messaging.turn_schedule import is_quiet_sensitive
 from ai.llm.formats import resolve_dialog_format
 from core.messaging.stream_events import (
     STREAM_DIALOG_REPAIR_KEY,
@@ -26,8 +30,11 @@ from sdk.logging import get_logger, log_context, new_log_id
 from sdk.logging.timing import tracker
 from sdk.messages import LLMDialogMessage, UserInputMessage
 
-from ..context import get_app_runtime
+from ..context import get_app_runtime, try_get_app_runtime
+from ..turn_latency import latency_probe
 from .base import ThreadDagNode
+
+from application.chat.runtime.feature_llm_adapters import turn_llm_adapter
 
 logger = get_logger(__name__)
 
@@ -45,6 +52,14 @@ def _format_llm_worker_error(exc: BaseException) -> str:
     return format_llm_exception_message(
         exc, fallback_message=tr("desktop.llm_parse_empty")
     )
+
+
+def _note_outcome(turn, outcome: TurnOutcome) -> None:
+    """How ``turn`` ends once it goes idle, when it is not a normal completion."""
+    service = getattr(try_get_app_runtime(), "chat_turn_service", None)
+    note = getattr(service, "note_outcome", None)
+    if turn is not None and callable(note):
+        note(turn, outcome)
 
 
 class LLMWorker(ThreadDagNode):
@@ -92,7 +107,8 @@ class LLMWorker(ThreadDagNode):
         while self.running:
             got_item = False
             turn_scope = None
-            turn = None
+            adapter_scope = None
+            turn = refused_by = None
             try:
                 message: UserInputMessage = self.user_input_queue.get()
                 got_item = True
@@ -100,7 +116,23 @@ class LLMWorker(ThreadDagNode):
                     break
 
                 rt = get_app_runtime()
-                turn = rt.chat_turn_service.begin_turn()
+                message_source = (
+                    str(getattr(message, "source", "user") or "user").strip() or "user"
+                )
+                expires_at = getattr(message, "expires_at", None)
+                # Optional chatter that went stale, or met do-not-disturb, in the queue stops here.
+                if not rt.chat_turn_service.admit_dequeued(
+                    source=message_source,
+                    expires_at=expires_at,
+                    ticket_id=getattr(message, "ticket_id", None),
+                ):
+                    refused_by = rt.chat_turn_service
+                    continue
+                # Still presenting the previous turn: its leftover voice may play first.
+                pipeline_busy = rt.chat_turn_service.is_active()
+                turn = rt.chat_turn_service.begin_turn(
+                    source=message_source, expires_at=expires_at
+                )
 
                 if turn.is_cancelled():
                     continue
@@ -141,9 +173,6 @@ class LLMWorker(ThreadDagNode):
                         "vision_mode": prepared_input.mode,
                     },
                 )
-                message_source = (
-                    str(getattr(message, "source", "user") or "user").strip() or "user"
-                )
                 if turn.is_cancelled():
                     continue
                 history_turn_id = uuid4().hex
@@ -154,13 +183,17 @@ class LLMWorker(ThreadDagNode):
                     text=str(message.text or ""),
                     attachment_count=len(attachments),
                     runtime=rt,
+                    turn_id=turn.id,
+                    turn_key=getattr(message, "turn_key", None),
                 )
                 admission = turn_pipeline.admit_turn(turn_request)
                 if not admission.admitted:
+                    _note_outcome(turn, TurnOutcome.REJECTED)
                     rt.chat_turn_service.mark_generation_complete(turn)
                     rt.chat_turn_service.mark_idle(turn)
                     turn = None
                     continue
+                latency_probe.begin_turn(turn.id, source=message_source, overlapped=pipeline_busy)
                 tracker.start_cross("e2e")
                 if admission.record_user_message:
                     self.ui_update_manager.post_notification(
@@ -179,6 +212,15 @@ class LLMWorker(ThreadDagNode):
                         self.ui_update_manager.chat_history.append(formatted_user_message)
 
                 dialog_identities = DialogIdentities(history_turn_id)
+                settlement = getattr(rt, "playback", None)
+                reply_marks: dict[str, object] = {}
+                if settlement is not None and settlement.bound:  # only a live stage confirms what was heard
+                    settlement.open_turn(turn.id, history_turn_id)
+                    reply_marks = {CHAT_TURN_ID: history_turn_id, PLAYBACK_PENDING: True}
+                # Host-initiated turns may use their own model (the secondary model serving "proactive");
+                # the scope stays open until the stream below is fully consumed.
+                adapter_scope = turn_llm_adapter(self.llm_manager, message_source)
+                adapter_scope.__enter__()
                 is_streaming = get_app_runtime().config.config.api_config.is_streaming
                 with tracker.track("LLM chat total"):
                     chat_kwargs = {
@@ -190,8 +232,13 @@ class LLMWorker(ThreadDagNode):
                             attachment.to_payload() for attachment in attachments
                         ],
                     }
+                    if reply_marks:
+                        chat_kwargs["assistant_metadata"] = reply_marks
                     if message_source != "user":
                         chat_kwargs["user_source"] = message_source
+                    silence_allowed = is_quiet_sensitive(message_source)
+                    if silence_allowed:
+                        chat_kwargs["dialog_silence_allowed"] = True
                     prompt_envelope = turn_pipeline.collect_user_prompt(turn_request)
                     if attachments or prompt_envelope.has_enrichment:
                         chat_kwargs["user_display_text"] = prepared_input.display_text
@@ -205,6 +252,7 @@ class LLMWorker(ThreadDagNode):
                         render_kwargs["prefix"] = prompt_envelope.prefix
                     if prompt_envelope.suffix:
                         render_kwargs["suffix"] = prompt_envelope.suffix
+                    latency_probe.mark_submitted(turn.id, streamed=bool(is_streaming))
                     raw_response = self.llm_manager.chat(
                         prepared_input.render_content(**render_kwargs),
                         **chat_kwargs,
@@ -230,6 +278,7 @@ class LLMWorker(ThreadDagNode):
 
                 with tracker.track("LLM stream parse"):
                     for chunk in response_stream:
+                        latency_probe.mark_first_token(turn.id)  # only the first chunk counts
                         if turn.is_cancelled():
                             break
                         if (
@@ -263,6 +312,7 @@ class LLMWorker(ThreadDagNode):
                                 message_count += 1
                                 appended_messages += 1
                                 delivered_dialogs.append(llm_dialog)
+                                latency_probe.mark_dialog_item(turn.id, llm_dialog)
                                 self.dialog_queue.put(
                                     llm_dialog.model_copy(update={
                                         "turn_id": turn.id,
@@ -291,6 +341,7 @@ class LLMWorker(ThreadDagNode):
                         for llm_dialog in parser.feed(chunk_message):
                             message_count += 1
                             delivered_dialogs.append(llm_dialog)
+                            latency_probe.mark_dialog_item(turn.id, llm_dialog)
                             self.dialog_queue.put(
                                 llm_dialog.model_copy(update={
                                     "turn_id": turn.id,
@@ -303,6 +354,7 @@ class LLMWorker(ThreadDagNode):
                             for llm_dialog in flush_fn():
                                 message_count += 1
                                 delivered_dialogs.append(llm_dialog)
+                                latency_probe.mark_dialog_item(turn.id, llm_dialog)
                                 self.dialog_queue.put(
                                     llm_dialog.model_copy(update={
                                         "turn_id": turn.id,
@@ -311,6 +363,9 @@ class LLMWorker(ThreadDagNode):
                                 )
 
                 # --- Interrupted: write committed context, discard the rest ---
+                # A turn the scheduler discarded showed nothing, so none of it is committed.
+                if turn.is_cancelled() and turn.is_discarded():
+                    continue
                 if turn.is_cancelled():
                     total_raw = "".join(raw_chunks)
                     buf: str = getattr(parser, "buffer", "") or ""
@@ -322,13 +377,25 @@ class LLMWorker(ThreadDagNode):
                     if committed_raw.strip():
                         try:
                             self.llm_manager.add_message(
-                                "assistant", committed_raw.strip()
+                                "assistant", committed_raw.strip(),
+                                **({**reply_marks, CHAT_OUTPUT_FORMAT: dialog_format.format_id} if reply_marks else {}),
                             )
                         except Exception:
                             pass
                     continue
 
+                if message_count == 0 and silence_allowed and is_silent_dialog_output(
+                    "".join(raw_chunks), format_id=dialog_format.format_id
+                ):
+                    # Optional chatter may decide there is nothing worth saying.
+                    _note_outcome(turn, TurnOutcome.SILENT)
+                    logger.info(
+                        "Optional turn ended without a reply",
+                        extra={"event": "chat.turn.silent", "source": message_source},
+                    )
+                    continue
                 if message_count == 0:
+                    _note_outcome(turn, TurnOutcome.FAILED)
                     turn_locale = resolve_template_locale(cfg_mgr)
                     _msg = tr_in_bundle("desktop.llm_parse_empty", turn_locale)
                     if parser.has_errors:
@@ -374,6 +441,7 @@ class LLMWorker(ThreadDagNode):
                     print(f"LLMWorker: {_warn}")
 
             except Exception as e:
+                _note_outcome(turn, TurnOutcome.FAILED)
                 error_info = classify_exception(e)
                 logger.exception(
                     "LLM worker task failed",
@@ -406,12 +474,18 @@ class LLMWorker(ThreadDagNode):
                 except Exception:
                     pass
             finally:
+                if adapter_scope is not None:
+                    adapter_scope.__exit__(None, None, None)
                 if turn is not None:
                     get_app_runtime().chat_turn_service.mark_generation_complete(turn)
+                    if getattr(get_app_runtime(), "playback", None) is not None:
+                        get_app_runtime().playback.generation_done(turn.id)
                 if turn_scope is not None:
                     turn_scope.__exit__(None, None, None)
                 if got_item:
                     self.user_input_queue.task_done()
+                if refused_by is not None:  # a turn refused at the claim waits again: hand out the next one
+                    refused_by.poll()
 
     def stop(self):
         self.running = False

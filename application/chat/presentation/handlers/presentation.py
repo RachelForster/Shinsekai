@@ -11,9 +11,10 @@ import traceback
 from pathlib import Path
 from typing import Any, List
 
-from i18n import tr as tr_i18n
+from i18n import tr as tr_i18n, tr_in_bundle
 
 from ai.asr.asr_adapter import get_asr_log
+from ai.llm.template.integrations.localization import resolve_template_locale
 from application.chat.presentation.replay import ReplayPresentationMessage
 from application.runtime.context import get_app_runtime
 from core.messaging.dialog_tokens import (
@@ -27,6 +28,10 @@ from core.messaging.dialog_tokens import (
 )
 from sdk.handlers import UIOutputMessageHandler
 from sdk.messages import PresentationMessage
+
+# How long "this line's voice failed" stays on the stage before it clears by itself.
+TTS_FAILED_NOTICE_SECONDS = 4.0
+
 
 def _ui() -> Any:
     return get_app_runtime().ui_update_manager
@@ -317,6 +322,12 @@ class CharacterDialogUiHandler(UIOutputMessageHandler):
                 )
         if replay is not None:
             return
+        if getattr(out, "voice_failed", False):
+            # After "... is replying" above, so the notice is not replaced the moment it shows.
+            ui.post_notification(
+                tr_in_bundle("desktop.tts_failed", resolve_template_locale(rt.config), name=stage_name),
+                clear_after=TTS_FAILED_NOTICE_SECONDS,
+            )
         motion = str(getattr(out, "motion", "") or "").strip()
         if motion and not is_player:
             post_motion = getattr(ui, "post_sprite_motion", None)

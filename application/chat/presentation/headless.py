@@ -25,7 +25,8 @@ class HeadlessUIUpdateManager:
         self.bg_group: List = []
         self.user_display_name: str = "你"
 
-    def post_notification(self, text: str) -> None:
+    def post_notification(self, text: str, *, clear_after: float = 0.0) -> None:
+        del clear_after
         if text:
             print(text)
 
@@ -94,6 +95,9 @@ class HeadlessUIUpdateManager:
         playback_id: str = "",
         volume: float | None = None,
     ) -> None:
+        pass
+
+    def post_tts_prefetch(self, audio_path: str) -> None:
         pass
 
     def post_tts_skip(self, *, playback_id: str = "") -> None:

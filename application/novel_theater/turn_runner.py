@@ -62,6 +62,7 @@ class NovelTheaterTurnRunner:
             BehaviorCommitResult | None,
         ]
         | None = None,
+        voice_style_provider: Callable[[str], str] | None = None,
     ) -> None:
         self._chunks = tuple(chunks)
         self._chapters = tuple(chapters)
@@ -85,6 +86,7 @@ class NovelTheaterTurnRunner:
         self._locale_provider = locale_provider or (lambda: "zh_CN")
         self._opencc_provider = opencc_provider or (lambda: None)
         self._commit_async = commit_async
+        self._voice_style_provider = voice_style_provider
 
         self._lock = threading.RLock()
         self._history_lock = threading.RLock()
@@ -108,6 +110,11 @@ class NovelTheaterTurnRunner:
     def _output_format_id(self) -> str:
         configured = str(getattr(self._llm_manager, "output_format", "") or "").strip()
         return configured or self._default_output_format_id
+
+    def _voice_style(self) -> str:
+        """Voice-cue section for the adaptation, in the active output format; ``""`` when none."""
+        provider = self._voice_style_provider
+        return str(provider(self._output_format_id()) or "") if callable(provider) else ""
 
     def build_chunk_prompt(self, chunk_index: int) -> str:
         chunk = self._chunks[chunk_index]
@@ -309,6 +316,7 @@ class NovelTheaterTurnRunner:
             self._llm_manager,
             self.build_chunk_prompt(chunk_index),
             history_lock=self._history_lock,
+            voice_style=self._voice_style,
         )
         gen_cfg = dict(getattr(self._llm_manager, "generation_config", None) or {})
         requires_media, bound_speakers = resolve_casting_policy(
@@ -357,6 +365,7 @@ class NovelTheaterTurnRunner:
             self._llm_manager,
             prompt,
             history_lock=self._history_lock,
+            voice_style=self._voice_style,
         )
         return execute_direct_beat_generation(
             prompt=prompt,

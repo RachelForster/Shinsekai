@@ -52,6 +52,8 @@ class BridgeState:
     chat_session_lifecycle: Any = field(default=None, kw_only=True)
     chat_session_launch_id: str = field(default="", kw_only=True)
     chat_lifecycle_error: str = field(default="", kw_only=True)
+    chat_task_scope: Any = field(default=None, kw_only=True)
+    """The conversation and branch the launched chat delegates from (set at each launch)."""
     history_download_lock: threading.Lock = field(default_factory=threading.Lock)
     history_download_capabilities: dict[str, tuple[str, float]] = field(default_factory=dict)
     chat_init_lock: threading.Lock = field(default_factory=threading.Lock)

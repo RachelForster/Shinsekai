@@ -1,4 +1,9 @@
-"""Resolve dialog messages into presentation-ready media."""
+"""Resolve dialog messages into presentation-ready media.
+
+By default the worker runs in two stages (``dialog_media_pipeline``): the next line is directed
+while the one before it is voiced, and the output keeps item order. ``pipelined=False`` (workflow
+node param) keeps the one-step loop: each item is prepared and voiced before the next is taken.
+"""
 
 import threading
 from dataclasses import replace
@@ -24,33 +29,13 @@ from ..context import (
     get_app_runtime,
     try_get_app_runtime,
 )
+from ..turn_cancel import CancelToken, cancel_scope
+from ..turn_latency_scope import timing_scope_of
+from ..turn_output import TurnOutputQueue, clear_turn_output
 from .base import ThreadDagNode
+from .dialog_media_pipeline import MediaStages
 
 logger = get_logger(__name__)
-
-
-class _CancelAwareQueue:
-    """Delegate queue operations, but drop new outputs after cancellation."""
-
-    def __init__(self, queue, *cancel_events: threading.Event | None) -> None:
-        self._queue = queue
-        self._cancel_events = tuple(
-            event for event in cancel_events if event is not None
-        )
-
-    def _cancelled(self) -> bool:
-        return any(event.is_set() for event in self._cancel_events)
-
-    def put(self, *args, **kwargs):
-        if self._cancelled():
-            return None
-        return self._queue.put(*args, **kwargs)
-
-    def put_nowait(self, item):
-        return self.put(item, block=False)
-
-    def __getattr__(self, name: str):
-        return getattr(self._queue, name)
 
 
 class DialogMediaWorker(ThreadDagNode):
@@ -67,8 +52,10 @@ class DialogMediaWorker(ThreadDagNode):
         asset_lookup_strategy: AssetLookupStrategy | None = None,
         sprite_resolver: SpriteAssetResolver | None = None,
         tts_generation_strategy: TtsGenerationStrategy | None = None,
+        pipelined: bool = True,
     ):
         super().__init__(name, parent=parent)
+        self.pipelined = bool(pipelined)
         self._app_inited = False
         self.dialog_queue = input_queue
         self.presentation_queue = output_queue
@@ -144,7 +131,16 @@ class DialogMediaWorker(ThreadDagNode):
                 runtime_cancel_event is not None and runtime_cancel_event.is_set()
             )
 
+        # The director and speech synthesis read it: nothing new is sent once the item's turn
+        # is cancelled or the worker stops, and what comes back late is dropped.
+        token = CancelToken(self._cancel_event, runtime_cancel_event)
+
         def work():
+            # The director and voice timings taken here belong to this item, whatever turn is current.
+            with cancel_scope(token), timing_scope_of(item):
+                dispatch()
+
+        def dispatch():
             try:
                 if cancelled():
                     return
@@ -152,12 +148,16 @@ class DialogMediaWorker(ThreadDagNode):
                     # Interrupted dispatches can outlive this wait and overlap
                     # the next turn. Never replace the shared runtime's queue:
                     # a cancelled wrapper would swallow the next turn's output.
+                    # Output is bound to the item's own turn and numbered per item.
+                    item_turn_id = getattr(item, "turn_id", None)
                     scoped_rt = replace(
                         rt,
-                        presentation_queue=_CancelAwareQueue(
+                        presentation_queue=TurnOutputQueue(
                             rt.presentation_queue,
                             self._cancel_event,
                             runtime_cancel_event,
+                            turn_id=item_turn_id,
+                            dialog_id=str(getattr(item, "dialog_id", "") or ""),
                         ),
                     )
                     with app_runtime_scope(scoped_rt):
@@ -184,6 +184,9 @@ class DialogMediaWorker(ThreadDagNode):
 
     def run(self):
         self._init_app()
+        if self.pipelined:
+            MediaStages(self).run()
+            return
         while self.running:
             item: Optional[LLMDialogMessage] = None
             turn = None
@@ -202,7 +205,7 @@ class DialogMediaWorker(ThreadDagNode):
                 with tracker.track("Dialog media dispatch"):
                     self._dispatch_with_cancel(item, turn)
                 if turn.is_cancelled():
-                    self.presentation_queue.clear()
+                    clear_turn_output(self.presentation_queue)
             except Exception:
                 logger.exception(
                     "dialog media worker task failed",

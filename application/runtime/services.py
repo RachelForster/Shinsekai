@@ -35,21 +35,24 @@ class ApplicationServices:
         *,
         tools: tuple[AgentHostTool, ...] = (),
     ) -> None:
-        from application.agent.runtime import AgentRuntime
+        from application.agent.runtime import AgentRuntime, agent_app_folders
 
+        if self.stores is not None:
+            layout = self.stores.layout
+        else:
+            from core.storage.layout import StorageLayout
+
+            layout = StorageLayout.from_env()
         if root is None:
-            if self.stores is not None:
-                root = self.stores.layout.agent_dir
-            else:
-                from core.storage.layout import StorageLayout
-
-                root = StorageLayout.from_env().agent_dir
+            root = layout.agent_dir
 
         with self._lock:
             if self._closed:
                 raise RuntimeError("Application services are closed")
             if self.agent is None:
-                self.agent = AgentRuntime(config_manager, root, tools=tools)
+                self.agent = AgentRuntime(
+                    config_manager, root, tools=tools, app_folders=agent_app_folders(layout)
+                )
                 self._agent_closed = False
             if self.stores is not None:
                 bind_hub = getattr(self.agent, "bind_storage_hub", None)

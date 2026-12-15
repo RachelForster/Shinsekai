@@ -11,6 +11,7 @@ from ai.llm.template.perception import (
     render_perception_turn_reply_suffix,
     render_proactive_collapsed_history,
 )
+from application.perception.log_redaction import text_fingerprint
 from application.perception.strategy_wiring import wire_cache_i18n
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import (
@@ -131,9 +132,9 @@ class PerceptionAutoHooks:
             user["content"] = f"{content or ''}\n\n{block}"
         source = user.get("source") or "user"
         logger.info(
-            "Perception context attached (source=%s)\n%s",
+            "Perception context attached (source=%s, block=%s)",
             source,
-            block,
+            text_fingerprint(block),
             extra={
                 "event": "perception.context.submitted",
                 "source": source,

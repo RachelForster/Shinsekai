@@ -70,6 +70,8 @@ class ApiRequest:
     uploads: UploadedFiles | None = None
     auth_plugin_id: str | None = None
     is_local_desktop: bool = True
+    auth_delegation: Any = None
+    """The role chat's grant on delegation routes (see ``http_auth``); else ``None``."""
 
 
 RouteResponse = JsonResponse | TaskResponse | BytesResponse | StreamResponse

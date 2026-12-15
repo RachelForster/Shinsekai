@@ -21,6 +21,7 @@ from frontend_bridge_core.chat_stream_ownership import (
     detach_connection_locked,
     extract_event_media_path,
     format_ack_result,
+    note_stopped_playback_locked,
     select_renderer_locked,
     update_asr_owner_for_command_locked,
     update_asr_owner_for_event_locked,
@@ -389,7 +390,9 @@ class ChatStreamService:
             if str(normalized_event.get("type") or "") == "tts.play":
                 normalized_event["rendererId"] = select_renderer_locked(session)
             session.last_seq = int(normalized_event["seq"])
+            previous_playback = session.snapshot.get("activePlayback")
             session.snapshot = fold_event_into_snapshot(session.snapshot, normalized_event)
+            note_stopped_playback_locked(session, previous_playback)
             session.snapshot["sessionId"] = session_id
             session.snapshot["wsUrl"] = self.ws_base
             update_asr_owner_for_event_locked(session, normalized_event)

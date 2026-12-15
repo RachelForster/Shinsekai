@@ -14,6 +14,7 @@ from frontend_bridge_core.chat_session import (
 )
 from frontend_bridge_core.routes.ai_routes import AI_ROUTES
 from frontend_bridge_core.routes.background_routes import BACKGROUND_ROUTES
+from frontend_bridge_core.routes.agent_delegation_routes import AGENT_DELEGATION_ROUTES
 from frontend_bridge_core.routes.agent_routes import AGENT_ROUTES
 from frontend_bridge_core.routes.character_routes import CHARACTER_ROUTES
 from frontend_bridge_core.routes.character_voice_routes import CHARACTER_VOICE_ROUTES
@@ -45,6 +46,7 @@ from frontend_bridge_core.routes.novel_routes import NOVEL_ROUTES
 from frontend_bridge_core.routes.story_routes import STORY_ROUTES
 from frontend_bridge_core.routes.template_routes import TEMPLATE_ROUTES
 from frontend_bridge_core.routes.transfer_routes import TRANSFER_ROUTES
+from frontend_bridge_core.routes.usage_routes import USAGE_ROUTES
 from frontend_bridge_core.routes.utility_routes import UTILITY_ROUTES
 
 __all__ = [
@@ -59,6 +61,7 @@ _API_ROUTER = Router(
         *SYSTEM_ROUTES,
         *AI_ROUTES,
         *AGENT_ROUTES,
+        *AGENT_DELEGATION_ROUTES,
         *NOVEL_ROUTES,
         *STORY_ROUTES,
         *CHARACTER_ROUTES,
@@ -78,6 +81,7 @@ _API_ROUTER = Router(
         *PLUGIN_ROUTES,
         *REMOTE_ROUTES,
         *TRANSFER_ROUTES,
+        *USAGE_ROUTES,
         *UTILITY_ROUTES,
     ]
 )

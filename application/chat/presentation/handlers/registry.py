@@ -7,12 +7,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import logging
 from typing import TYPE_CHECKING, List
 
 from sdk.desktop_only import is_mobile
 from sdk.handlers import MessageHandler, UIOutputMessageHandler
 from sdk.messages import LLMDialogMessage, PresentationMessage
+from application.chat.presentation.handlers.prepared import PreparedItem, whole
 from application.chat.presentation.replay import ReplayPresentationMessage
 
 logger = logging.getLogger(__name__)
@@ -47,6 +49,52 @@ class DialogMediaDispatcher:
                 h.post_process(msg)
                 return
         raise RuntimeError(f"无 dialog media handler 匹配: {msg.name!r}")
+
+    def prepare(self, msg: LLMDialogMessage) -> PreparedItem | None:
+        """The first step of ``dispatch(msg)``; the returned item holds the rest (see ``prepared``).
+
+        Only a handler that offers ``prepare`` (and whose ``handle`` is the one that goes with it)
+        does work here; any other handler runs whole in the returned item.
+        """
+        for h in self._handlers:
+            if h.can_handle(msg):
+                prepare = staged_prepare(h)
+                if prepare is None:
+                    return whole(lambda: self._run_whole(h, msg))
+                h.pre_process(msg)
+                rest = prepare(msg)
+                return PreparedItem(lambda: self._finish(h, msg, rest), release=rest.discard if rest else _nothing)
+        raise RuntimeError(f"无 dialog media handler 匹配: {msg.name!r}")
+
+    @staticmethod
+    def _run_whole(handler: MessageHandler, msg: LLMDialogMessage) -> None:
+        handler.pre_process(msg)
+        handler.handle(msg)
+        handler.post_process(msg)
+
+    @staticmethod
+    def _finish(handler: MessageHandler, msg: LLMDialogMessage, rest: PreparedItem | None) -> None:
+        if rest is not None:
+            rest.run()
+        handler.post_process(msg)
+
+
+def _nothing() -> None:
+    return None
+
+
+def staged_prepare(handler: MessageHandler) -> Callable[[LLMDialogMessage], PreparedItem | None] | None:
+    """``handler.prepare`` when it splits the handler's own ``handle``; else ``None``.
+
+    A subclass that redefines ``handle`` below the class that defines ``prepare`` keeps its own
+    ``handle``: it is run whole.
+    """
+    mro = type(handler).__mro__
+    owner = next((index for index, klass in enumerate(mro) if "prepare" in vars(klass)), None)
+    if owner is None or any("handle" in vars(klass) for klass in mro[:owner]):
+        return None
+    prepare = getattr(handler, "prepare", None)
+    return prepare if callable(prepare) else None
 
 
 class UiOutputMessageDispatcher:
