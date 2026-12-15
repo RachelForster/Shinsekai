@@ -65,6 +65,12 @@ class AgentInputResolved(AgentContract):
     answer: AgentInputAnswer
 
 
+class AgentInputExpired(AgentContract):
+    """Nobody answered in time; the task went on without the answer."""
+
+    input_request_id: _Identifier
+
+
 class AgentArtifactCreated(AgentContract):
     artifact: AgentArtifact
 
@@ -78,6 +84,7 @@ class AgentEventType(str, Enum):
     ACTIVITY_UPDATED = "activity.updated"
     INPUT_REQUESTED = "input.requested"
     INPUT_RESOLVED = "input.resolved"
+    INPUT_EXPIRED = "input.expired"
     ARTIFACT_CREATED = "artifact.created"
     USAGE_UPDATED = "usage.updated"
     TASK_COMPLETED = "task.completed"
@@ -92,6 +99,7 @@ AgentEventPayload = Union[
     AgentActivityUpdated,
     AgentInputRequest,
     AgentInputResolved,
+    AgentInputExpired,
     AgentArtifactCreated,
     AgentUsage,
     AgentTaskCompletion,
@@ -106,6 +114,7 @@ _EVENT_PAYLOAD_TYPES: dict[AgentEventType, type[AgentContract]] = {
     AgentEventType.ACTIVITY_UPDATED: AgentActivityUpdated,
     AgentEventType.INPUT_REQUESTED: AgentInputRequest,
     AgentEventType.INPUT_RESOLVED: AgentInputResolved,
+    AgentEventType.INPUT_EXPIRED: AgentInputExpired,
     AgentEventType.ARTIFACT_CREATED: AgentArtifactCreated,
     AgentEventType.USAGE_UPDATED: AgentUsage,
     AgentEventType.TASK_COMPLETED: AgentTaskCompletion,

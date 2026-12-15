@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from sdk.exception.types import classify_exception
+from sdk.exception.types import AppError, classify_exception
+
+# Structured LLM errors (``AppError.error_code``) with a backend notification text.
+_LLM_APP_ERROR_KEYS: dict[str, str] = {
+    "llm_flex_capacity_exhausted": "presenter.llm.flex_capacity_exhausted",
+}
 
 
 _LLM_BALANCE_KEYWORDS = (
@@ -62,6 +67,11 @@ def llm_http_action_message(status_code: int | None, raw_message: str, *, timeou
 
 
 def format_llm_exception_message(exc: BaseException, *, fallback_message: str) -> str:
+    if isinstance(exc, AppError) and exc.error_code in _LLM_APP_ERROR_KEYS:
+        from i18n import tr
+
+        return tr(_LLM_APP_ERROR_KEYS[exc.error_code], **exc.error_params)
+
     error_info = classify_exception(exc)
     if not error_info:
         return f"{fallback_message}\n{exc}"
