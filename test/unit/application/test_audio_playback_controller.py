@@ -209,3 +209,25 @@ def test_controller_rejects_terminal_signal_from_a_different_renderer() -> None:
     thread.join(timeout=1)
 
     assert result["value"].state is PlaybackState.FINISHED
+
+
+def test_a_late_receipt_for_an_ended_playback_is_accepted_and_changes_nothing() -> None:
+    ui_updates = SimpleNamespace(post_tts_play=MagicMock(), post_tts_skip=MagicMock())
+    interrupt_event = threading.Event()
+    controller = VoicePlaybackController(FrontendVoicePlaybackBackend(ui_updates), interrupt_event=interrupt_event)
+    thread, result = _start_playback(controller)
+    playback_id = _wait_for_post_tts_play(ui_updates)["playback_id"]
+    assert controller.handle_signal(playback_id, "started", renderer_id="renderer-desktop")
+
+    # The backend gives up first (a skip); the stage reports its stop afterwards, then once more.
+    assert controller.interrupt() is True
+    assert controller.handle_signal(playback_id, "interrupted", renderer_id="renderer-desktop") is True
+    thread.join(timeout=1)
+    controller.prepare_next()
+    assert controller.handle_signal(playback_id, "interrupted", renderer_id="renderer-desktop") is True
+    assert controller.handle_signal(playback_id, "finished") is True
+
+    assert result["value"].state is PlaybackState.INTERRUPTED
+    assert not interrupt_event.is_set()  # the next line is not skipped
+    assert controller.handle_signal(playback_id, "finished", renderer_id="renderer-mobile") is False
+    assert controller.handle_signal("never-played", "finished") is False

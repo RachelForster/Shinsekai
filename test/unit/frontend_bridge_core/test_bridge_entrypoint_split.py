@@ -35,10 +35,12 @@ def test_agent_dir_uses_storage_layout_and_has_no_hardcode_in_bridge(tmp_path, m
     assert layout.agent_dir == tmp_path / "data" / "agent"
 
     captured: list[tuple[object, object]] = []
+    folders: list[object] = []
 
     class FakeAgentRuntime:
-        def __init__(self, cfg, root, *, tools=()) -> None:
+        def __init__(self, cfg, root, *, tools=(), app_folders=None) -> None:
             captured.append((root, tools))
+            folders.append(app_folders)
 
         def start(self) -> None:
             pass
@@ -49,6 +51,11 @@ def test_agent_dir_uses_storage_layout_and_has_no_hardcode_in_bridge(tmp_path, m
     services.start_agent(SimpleNamespace(), tools=())
 
     assert captured == [(layout.agent_dir, ())]
+    # Character references resolve where the bridge works; the library is the layout's.
+    assert folders[0].root == str(layout.project_root)
+    assert folders[0].library == tuple(
+        str(layout.media_dir(category)) for category in ("sprite", "speech", "models")
+    )
 
     for relative in ("frontend_bridge.py", "frontend_bridge_core/server.py"):
         source = (REPO_ROOT / relative).read_text(encoding="utf-8")

@@ -632,10 +632,12 @@ def test_streaming_shutdown_supplies_all_lifecycle_callbacks(monkeypatch) -> Non
         text_processor=None,
         opencc=None,
     )
-    runtime_asr = SimpleNamespace(close=Mock())
+    closed = []
+    runtime_asr = SimpleNamespace(close=Mock(side_effect=lambda: closed.append("asr")))
     session.streaming_bindings = SimpleNamespace(
         runtime_asr=runtime_asr,
     )
+    session.chat_turn_service = SimpleNamespace(close=Mock(side_effect=lambda: closed.append("turns")))
     session.ui_updates = SimpleNamespace(
         current_background_path="bg.png",
         current_bgm_path="bgm.mp3",
@@ -656,7 +658,9 @@ def test_streaming_shutdown_supplies_all_lifecycle_callbacks(monkeypatch) -> Non
     captured["emit_session_closed"]()
 
     assert captured["workflow"] is workflow
-    assert captured["pre_shutdown"] == runtime_asr.close
+    captured["pre_shutdown"]()
+    # The open turn ends as closed (a CG still on its way is dropped), then speech input closes.
+    assert closed == ["turns", "asr"]
     assert callable(captured["save_history"])
     assert captured["close_stream_sink"] == transport.close
     assert saved_background == [{"bg_path": "bg.png", "bgm_path": "bgm.mp3"}]

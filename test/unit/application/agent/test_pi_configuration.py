@@ -42,6 +42,30 @@ def test_existing_compatible_provider_configuration(provider):
     assert "test-private-key" not in repr(binding)
 
 
+@pytest.mark.parametrize("suffix", ["", "/openai", "/openai/"])
+def test_googles_own_endpoint_uses_its_native_api(suffix):
+    host = "https://generativelanguage.googleapis.com/v1beta"
+    binding = resolve_pi_model(ModelConfig("Gemini", url=host + suffix))
+
+    assert binding.model["api"] == "google-generative-ai"
+    assert binding.model["baseUrl"] == host
+    assert "compat" not in binding.model
+
+
+@pytest.mark.parametrize("provider", ["ChatGPT", "Deepseek", "Gemini", "豆包", "通义千问", "Ollama"])
+def test_only_openai_itself_is_sent_the_store_field(provider):
+    assert resolve_pi_model(ModelConfig(provider)).model["compat"]["supportsStore"] is False
+    assert "compat" not in resolve_pi_model(ModelConfig(url="https://api.openai.com/v1")).model
+
+
+def test_gemini_may_write_a_whole_file_in_one_call():
+    config = ModelConfig("Gemini")
+    config.config.api_config.max_context_tokens = 1_000_000
+    assert resolve_pi_model(config).model["maxTokens"] == 32768
+    config.config.api_config.max_context_tokens = 128_000
+    assert resolve_pi_model(config).model["maxTokens"] == 32_000
+
+
 def test_claude_uses_existing_url_normalizer():
     binding = resolve_pi_model(
         ModelConfig("Claude", url="https://example.com/v1/messages")

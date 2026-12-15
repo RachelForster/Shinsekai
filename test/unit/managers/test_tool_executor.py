@@ -164,6 +164,22 @@ class TestToolExecutorExecute:
         # Just check we get a valid json response
         assert isinstance(parsed, (dict, str))
 
+    def test_an_mcp_tool_keeps_its_servers_time_limit(self):
+        tm = _reset_tm()
+
+        def invoke(name, arguments):
+            time.sleep(0.3)
+            return {"result": "done"}
+
+        tm.register_mcp_tools([{"name": "slow_job"}], invoke=invoke, timeout=5.0)
+        tm.register_mcp_tools([{"name": "no_limit_of_its_own"}], invoke=invoke)
+        executor = ToolExecutor(tm, default_timeout=0.1)
+
+        assert json.loads(executor.execute("slow_job", "{}")) == {"result": "done"}
+        assert "timed out" in json.loads(executor.execute("no_limit_of_its_own", "{}"))["error"]
+        tm.unregister_function("slow_job")
+        assert tm.get_tool_timeout("slow_job") is None
+
     def test_cooldown_probe_timeout_returns_cooldown_message(self):
         tm = _reset_tm()
 

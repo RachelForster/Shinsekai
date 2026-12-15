@@ -372,10 +372,12 @@ describe("API settings utilities", () => {
       perception_base_url: "",
       perception_diff_threshold: Number.NaN,
       perception_reflex_cooldown_sec: undefined as unknown as number,
+      perception_reflex_enabled: undefined as unknown as boolean,
       perception_salience_threshold: undefined as unknown as number,
       perception_proactive_cooldown_sec: undefined as unknown as number,
     });
 
+    expect(defaultsOnly.perception_reflex_enabled).toBe(false);
     expect(defaultsOnly.perception_api_key).toBe("");
     expect(defaultsOnly.perception_base_url).toBe("http://127.0.0.1:8091/v1");
     expect(defaultsOnly.perception_diff_threshold).toBe(0.06);

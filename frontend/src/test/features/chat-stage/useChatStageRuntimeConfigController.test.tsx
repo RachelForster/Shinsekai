@@ -102,6 +102,48 @@ describe("useChatStageRuntimeConfigController", () => {
     expect(result.current.runtimeConfig.spriteScales["character:mio"]).toBe(1.25);
   });
 
+  it("resets everything the settings panel changes and can undo it", async () => {
+    mocks.optionalChatTheme = { style: { "--chat-theme-color": "#336699" } };
+    const { result } = renderHook(() =>
+      useChatStageRuntimeConfigController({ sendCommand: vi.fn().mockResolvedValue(undefined) }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      result.current.setAuto(true);
+      result.current.updateBgmVolume(0.3);
+      result.current.updateDialogScale(1.1);
+      result.current.updateDialogWidthPct(72);
+      result.current.updateMiniInputShortcut("Ctrl+Shift+M");
+      result.current.updateSpriteOffsetY(-16);
+      result.current.updateSpriteScale("character:mio", 1.25);
+      result.current.updateTextStyle("dialogText", { direction: "rtl", fontSize: 20 });
+      result.current.updateWindowScale(0.9);
+    });
+    const before = result.current.runtimeConfig;
+
+    let undo = () => {};
+    act(() => {
+      undo = result.current.resetPanelSettings();
+    });
+
+    expect(result.current.runtimeConfig).toEqual({
+      ...defaultChatStageRuntimeConfig,
+      auto: true,
+      bgmVolume: 0.3,
+      configThemeColor: "#336699",
+      configUseMainThemeColor: false,
+    });
+
+    act(() => {
+      result.current.updateBgmVolume(0.6);
+      undo();
+    });
+
+    expect(result.current.runtimeConfig).toEqual({ ...before, bgmVolume: 0.6 });
+  });
+
   it("toggles auto mode and pauses ASR when enabling longPressTalk", async () => {
     const sendCommand = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => useChatStageRuntimeConfigController({ sendCommand }));

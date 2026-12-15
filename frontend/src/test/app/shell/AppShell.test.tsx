@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -140,5 +140,53 @@ describe("AppShell", () => {
     await waitFor(() => {
       expect(main).toHaveClass("content-outlet", "content-outlet--fullbleed");
     });
+  });
+
+  it.each([
+    ["/settings/plugins", "Plugins", "Plugins"],
+    ["/settings/onboarding", "Guide", null],
+    ["/settings/tools", "Tools", null],
+    ["/settings/music-cover", "Music cover", null],
+  ])("on a phone, titles %s in the top bar and marks its system tab", (path, title, tab) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      addEventListener: () => undefined,
+      addListener: () => undefined,
+      dispatchEvent: () => false,
+      matches: query.includes("max-width: 760px"),
+      media: query,
+      onchange: null,
+      removeEventListener: () => undefined,
+      removeListener: () => undefined,
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    try {
+      render(
+        <QueryClientProvider client={client}>
+          <I18nProvider language="en">
+            <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }} initialEntries={[path]}>
+              <Routes>
+                <Route element={<AppShell />} path="/settings">
+                  <Route element={<div>Page body</div>} path="plugins" />
+                  <Route element={<div>Page body</div>} path="onboarding" />
+                  <Route element={<div>Page body</div>} path="tools" />
+                  <Route element={<div>Page body</div>} path="music-cover" />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+
+      expect(document.querySelector(".m3-top-app-bar__title")).toHaveTextContent(title);
+      const subnav = screen.queryByRole("navigation", { name: "System subnavigation" });
+      if (tab === null) {
+        expect(subnav).not.toBeInTheDocument();
+      } else {
+        expect(within(subnav as HTMLElement).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

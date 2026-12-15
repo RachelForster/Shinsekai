@@ -4,6 +4,7 @@ import neonNightCityFrameDialogUrl from "../../../../../assets/chat_ui_themes/ne
 import neonNightCityPreviewUrl from "../../../../../assets/chat_ui_themes/neon-night-city/preview.png?url";
 import ragingLoopSimplePreviewUrl from "../../../../../assets/chat_ui_themes/raging-loop-simple/preview.png?url";
 import hydrogenStarglassPreviewUrl from "../../../../../assets/chat_ui_themes/gemini-hydrogen-starglass/preview.png?url";
+import kachouFuugetsuPreviewUrl from "../../../../../assets/chat_ui_themes/kachou-fuugetsu/preview.png?url";
 import spiritronCommandPreviewUrl from "../../../../../assets/chat_ui_themes/spiritron-command/preview.png?url";
 import windborneAdventurePreviewUrl from "../../../../../assets/chat_ui_themes/windborne-adventure/preview.png?url";
 import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
@@ -243,6 +244,7 @@ describe("browser preview platform chat themes", () => {
       "raging-loop-simple",
       "gemini-hydrogen-starglass",
       "spiritron-command",
+      "kachou-fuugetsu",
     ]);
     expect(themes.map((theme) => theme.previewUrl)).toEqual([
       windborneAdventurePreviewUrl,
@@ -250,6 +252,7 @@ describe("browser preview platform chat themes", () => {
       ragingLoopSimplePreviewUrl,
       hydrogenStarglassPreviewUrl,
       spiritronCommandPreviewUrl,
+      kachouFuugetsuPreviewUrl,
     ]);
 
     const windborneManifest = await platform.chat.getThemeManifest("windborne-adventure");

@@ -433,3 +433,63 @@ def test_json_format_serialization_and_xml_to_json_preserves_voice_instruct() ->
         Qwen3TTSLlamaAdapter.get_config_schema()["enable_voice_instruction"]["labelKey"]
         == "ops.api.tts.qwen3Gguf.extra.enableVoiceInstruction"
     )
+
+
+@pytest.mark.parametrize("locale", ["zh_CN", "en", "ja"])
+def test_tts_style_prompt_lists_only_the_exact_tags_a_closed_set_engine_knows(locale: str) -> None:
+    rendered = TTS_STYLE_CONTEXT_SPEC.render_system(
+        TtsStyleContextPromptContext(
+            locale=locale,
+            supports_inline_voice_tags=True,
+            inline_voice_tag_groups=(
+                ("emotion", ("happy", "sad")),
+                ("delivery", ("whispering",)),
+                ("sound", ("laughs", "clears throat")),
+            ),
+            output_format_id="json_v1",
+        )
+    )
+
+    for tag in ("[happy] [sad]", "[whispering]", "[laughs] [clears throat]"):
+        assert tag in rendered
+    # The free-wording examples of other engines must not leak into a closed-set prompt.
+    assert "[soft whisper]" not in rendered
+    assert "{" not in rendered
+    assert "translate" in rendered
+
+
+def _doubao_main_prompt(*, style: str, saved_two_step: bool | None = None) -> list[dict[str, Any]]:
+    from ai.tts.adapters.doubao_tts import DoubaoTtsAdapter
+
+    config = SimpleNamespace(config=SimpleNamespace(system_config=SimpleNamespace(ui_language="zh_CN")))
+    saved = {} if saved_two_step is None else {"emotion_cue_two_step": saved_two_step}
+    adapter = DoubaoTtsAdapter(api_key="k", emotion_cue_style=style, **saved)
+    provider = TtsStyleTurnContextProvider(config=config, tts_adapter_getter=lambda: adapter, output_format_id="xml_v1")
+    ctx = BeforeChatContext(
+        messages=[{"role": "system", "content": f"{TTS_STYLE_CONTEXT_MARKER} stale"}],
+        tools=None,
+        generation_kwargs={},
+        stream=False,
+    )
+    provider.before_chat(ctx)
+    return ctx.messages
+
+
+@pytest.mark.parametrize("style", ["inline_tags", "voice_instruction", "off"])
+@pytest.mark.parametrize("saved_two_step", [None, True, False])
+def test_doubao_leaves_the_main_reply_free_of_cue_rules(style: str, saved_two_step: bool | None) -> None:
+    # The separate stage-cue request writes the cues (a removed saved "single step" key is ignored);
+    # the stale block is still cleared.
+    assert _doubao_main_prompt(style=style, saved_two_step=saved_two_step) == []
+
+
+def test_free_wording_inline_tag_engines_keep_their_main_reply_rule() -> None:
+    config = SimpleNamespace(config=SimpleNamespace(system_config=SimpleNamespace(ui_language="en")))
+    adapter = _InstructAwareTTSAdapter(inline=True, instruct=False)
+    provider = TtsStyleTurnContextProvider(config=config, tts_adapter_getter=lambda: adapter, output_format_id="xml_v1")
+    ctx = BeforeChatContext(messages=[], tools=None, generation_kwargs={}, stream=False)
+
+    provider.before_chat(ctx)
+
+    assert len(ctx.messages) == 1
+    assert "[laugh]" in ctx.messages[0]["content"]
