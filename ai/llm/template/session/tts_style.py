@@ -23,6 +23,8 @@ class TtsStyleContextPromptContext(TemplateContext):
     """Capabilities declared by the active TTS adapter and active output format."""
 
     supports_inline_voice_tags: bool = False
+    inline_voice_tag_groups: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    """The exact tags the engine understands, as ``(kind, tags)``; empty means free wording."""
     supports_voice_instruction: bool = False
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID
 
@@ -54,13 +56,7 @@ class _TtsStyleContextSection(Section[TtsStyleContextPromptContext]):
             )
         ]
         if context.supports_inline_voice_tags:
-            children.append(
-                I18nSection(
-                    id="inline_tags_rule",
-                    priority=20,
-                    key="session.tts_style_inline_tags_rule",
-                )
-            )
+            children.append(_inline_tags_rule(context))
             children.append(
                 I18nSection(
                     id="inline_tags_channel",
@@ -79,6 +75,32 @@ class _TtsStyleContextSection(Section[TtsStyleContextPromptContext]):
         return tuple(children)
 
 
+FIXED_INLINE_TAGS_RULE_KEY = "session.tts_style_inline_tags_fixed_rule"
+
+
+def _tag_list(groups: dict[str, tuple[str, ...]], kind: str) -> str:
+    return " ".join(f"[{tag}]" for tag in groups.get(kind, ()))
+
+
+def fixed_inline_tags_rule_params(
+    tag_groups: tuple[tuple[str, tuple[str, ...]], ...],
+) -> dict[str, str]:
+    """Params of ``FIXED_INLINE_TAGS_RULE_KEY``: each kind's tags, written as they must be copied."""
+    groups = dict(tag_groups)
+    return {kind: _tag_list(groups, kind) for kind in ("emotion", "delivery", "sound")}
+
+
+def _inline_tags_rule(context: TtsStyleContextPromptContext) -> Section[TtsStyleContextPromptContext]:
+    if not context.inline_voice_tag_groups:
+        return I18nSection(id="inline_tags_rule", priority=20, key="session.tts_style_inline_tags_rule")
+    return I18nSection(
+        id="inline_tags_rule",
+        priority=20,
+        key=FIXED_INLINE_TAGS_RULE_KEY,
+        params=fixed_inline_tags_rule_params(context.inline_voice_tag_groups),
+    )
+
+
 def build_tts_style_context_section() -> Section[TtsStyleContextPromptContext]:
     """Return the composite section rendering active TTS style capabilities."""
     return _TtsStyleContextSection(id="session.context.tts_style", separator="\n")
@@ -92,8 +114,10 @@ TTS_STYLE_CONTEXT_SPEC = PromptSpec(
 
 __all__ = [
     "ALL_TTS_STYLE_CONTEXT_MARKERS",
+    "FIXED_INLINE_TAGS_RULE_KEY",
     "TTS_STYLE_CONTEXT_MARKER",
     "TTS_STYLE_CONTEXT_SPEC",
     "TtsStyleContextPromptContext",
     "build_tts_style_context_section",
+    "fixed_inline_tags_rule_params",
 ]

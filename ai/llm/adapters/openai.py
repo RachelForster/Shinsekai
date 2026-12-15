@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+import time
 from typing import Any
 
 from ai.llm.adapters.common import (
@@ -10,10 +11,13 @@ from ai.llm.adapters.common import (
     close_active_stream,
     filter_adapter_chat_params,
     raise_if_http_client_error,
+    send_with_stream_usage,
 )
+from ai.llm.adapters.service_tier import FLEX_REQUEST_TIMEOUT_SECONDS, send_with_service_tier
 from ai.vision.message_content import normalize_openai_messages
 from core.adapters import builtin_adapter
 from sdk.adapters import LLMAdapter
+from sdk.exception.types import AppError
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
@@ -62,6 +66,8 @@ class OpenAIAdapter(LLMAdapter):
         *,
         supports_streaming_tools: bool | None = None,
         unsupported_chat_params: Collection[str] | None = None,
+        service_tier: str | None = None,
+        flex_standard_fallback: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -72,10 +78,13 @@ class OpenAIAdapter(LLMAdapter):
             if str(api_key or "").strip()
             else ("ollama" if str(getattr(self, "provider", "") or "").strip().casefold() == "ollama" else api_key)
         )
+        client_kwargs: dict[str, Any] = {"api_key": effective_api_key}
         if base_url:
-            self.client = OpenAI(api_key=effective_api_key, base_url=base_url)
-        else:
-            self.client = OpenAI(api_key=effective_api_key)
+            client_kwargs["base_url"] = base_url
+        if str(service_tier or "").strip():
+            # Flex requests may queue for minutes before the provider answers.
+            client_kwargs["timeout"] = FLEX_REQUEST_TIMEOUT_SECONDS
+        self.client = OpenAI(**client_kwargs)
         self.model = model
         self._supports_streaming_tools_override = (
             None if supports_streaming_tools is None else bool(supports_streaming_tools)
@@ -83,6 +92,10 @@ class OpenAIAdapter(LLMAdapter):
         self._unsupported_chat_params_override = (
             None if unsupported_chat_params is None else frozenset(unsupported_chat_params)
         )
+        # Optional processing tier (e.g. "flex"); see ``service_tier.py`` for
+        # the retry rules. The standard-price fallback is opt-in.
+        self.service_tier = str(service_tier or "").strip() or None
+        self.flex_standard_fallback = bool(flex_standard_fallback)
 
     @property
     def supports_streaming_tools(self) -> bool:
@@ -151,15 +164,32 @@ class OpenAIAdapter(LLMAdapter):
             if not use_tools:
                 create_kwargs["response_format"] = response_format
 
-            response = self.client.chat.completions.create(**create_kwargs)
+            response = send_with_stream_usage(self, self._create_with_tier_fallback, create_kwargs)
             if stream:
                 self._current_stream = response
             else:
                 self._current_response = response
             return response
         except Exception as exc:
+            if isinstance(exc, AppError):
+                raise
             raise_if_http_client_error(exc)
             logger.exception(
                 "OpenAI chat error [%s]: %s", type(exc).__name__, exc
             )
             return None
+
+    def _create_with_tier_fallback(self, create_kwargs: dict[str, Any]) -> Any:
+        tier = getattr(self, "service_tier", None)
+        if not tier:
+            return self.client.chat.completions.create(**create_kwargs)
+        response, tier_supported = send_with_service_tier(
+            self.client.chat.completions.create,
+            create_kwargs,
+            tier=tier,
+            standard_fallback=bool(getattr(self, "flex_standard_fallback", False)),
+            sleep=getattr(self, "_sleep", time.sleep),
+        )
+        if not tier_supported:
+            self.service_tier = None
+        return response

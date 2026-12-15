@@ -94,7 +94,8 @@ def render_xml_schema_hint(
     if prompt.use_stat:
         lines.append(translate_dialog("xml_example_stat", locale=loc, translate=tr) + "\n")
     if prompt.use_cg:
-        lines.append(translate_dialog("xml_example_cg", locale=loc, translate=tr) + "\n")
+        cg_example = "xml_example_cg_scene" if prompt.cg_by_director else "xml_example_cg"
+        lines.append(translate_dialog(cg_example, locale=loc, translate=tr) + "\n")
     if prompt.use_choice:
         lines.append(translate_dialog("xml_example_choice", locale=loc, translate=tr) + "\n")
     if effect_enabled:
@@ -234,7 +235,7 @@ def render_xml_requirements(context: DialogFormatPromptContext) -> list[Requirem
         ("r_choice_format", 120, context.use_choice, "xml_r_choice_format", lambda: tokens),
         ("r_choice_balance", 130, context.use_choice, "r_choice_balance", lambda: tokens),
         ("r_stats", 140, context.use_stat, "xml_r_stats", lambda: tokens),
-        ("r_cg", 150, context.use_cg, "xml_r_cg", lambda: tokens),
+        ("r_cg", 150, context.use_cg, "xml_r_cg_scene" if context.cg_by_director else "xml_r_cg", lambda: tokens),
         (
             "r_translate",
             160,

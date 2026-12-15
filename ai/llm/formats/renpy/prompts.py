@@ -171,7 +171,16 @@ def render_renpy_requirements(context: DialogFormatPromptContext) -> list[Requir
         ("r_choice_format", 120, context.use_choice, I18nSection("r_choice_format", key="dialog.renpy_r_choice_format", params={"choice": CHOICE})),
         ("r_choice_balance", 130, context.use_choice, I18nSection("r_choice_balance", key="dialog.renpy_r_choice_balance")),
         ("r_stats", 140, context.use_stat, I18nSection("r_stats", key="dialog.renpy_r_stats", params={"stat": STAT})),
-        ("r_cg", 150, context.use_cg, I18nSection("r_cg", key="dialog.renpy_r_cg", params={"cg": CG})),
+        (
+            "r_cg",
+            150,
+            context.use_cg,
+            I18nSection(
+                "r_cg",
+                key="dialog.renpy_r_cg_scene" if context.cg_by_director else "dialog.renpy_r_cg",
+                params={"cg": CG},
+            ),
+        ),
         (
             "r_translate",
             160,

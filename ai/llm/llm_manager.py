@@ -48,6 +48,15 @@ def _prefix_user_text_with_local_time(text: Any) -> Any:
     return content
 
 
+def _loop_dialog_options(kwargs: dict[str, Any]) -> dict[str, bool]:
+    """Take the private dialog options out of ``kwargs`` so they never reach the adapter."""
+    return {
+        "dialog_output_required": bool(kwargs.pop("_dialog_output_required", False)),
+        "silence_allowed": bool(kwargs.pop("_dialog_silence_allowed", False)),
+        "assistant_metadata": dict(kwargs.pop("assistant_metadata", None) or {}),
+    }
+
+
 def _view(owner: str, attribute: str) -> property:
     """Keep legacy state attributes as views of their single owning component."""
     def get(instance):
@@ -133,6 +142,7 @@ class LLMManager:
             enabled=tools_enabled, max_active_groups=max(1, int(max_active_tool_groups)),
             first_turn_tool_call_limit=max(0, int(first_turn_tool_call_limit)),
             confirm=self._confirm_risky_tool, notify=self._notify_tool_call, logger=self.logger,
+            permission=self._check_tool_permission,
         )
         self._requests = RequestRunner(
             adapter,
@@ -196,6 +206,17 @@ class LLMManager:
         except Exception:
             return risk != "high"
 
+    def _check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        """Shared permission policy, injected by the host (no import of it here)."""
+        check = getattr(self._get_host(), "check_tool_permission", None)
+        if check is None:
+            return "allow"
+        try:
+            verdict = check(tool_name, args_text)
+        except Exception:
+            return "deny"
+        return verdict if verdict in ("allow", "confirm", "deny") else "deny"
+
     def cancel_current_chat(self) -> None:
         self._cancel_requested = True
         if self.llm_adapter is not None:
@@ -229,6 +250,14 @@ class LLMManager:
 
     def clear_messages(self) -> None:
         self._history.clear_messages()
+
+    def settle_pending_reply(self, history_turn_id: str, said_content, *, final: bool = True):
+        """Record what playback confirmed of the reply ``history_turn_id`` (see ``ConversationHistory``)."""
+        return self._history.settle_pending_reply(history_turn_id, said_content, final=final)
+
+    def history_scope(self) -> tuple[str, str]:
+        """``(session_id, branch_id)`` of the history replies are written to now."""
+        return self._history._journal_session_id(), self._history._journal_branch_id()
 
     def get_messages(self):
         return self.messages
@@ -279,6 +308,8 @@ class LLMManager:
             display_text = str(kwargs.pop("user_display_text", "") or "").strip()
             input_text = kwargs.pop("user_input_text", None)
             history_turn_id = kwargs.pop("history_turn_id", "")
+            # Optional host-initiated chatter may answer with nothing: no repair, no error.
+            silence_allowed = bool(kwargs.pop("dialog_silence_allowed", False))
             attachments = kwargs.pop("user_attachments", None)
             groups = kwargs.pop("tool_groups", ())
             if isinstance(groups, str):
@@ -302,20 +333,26 @@ class LLMManager:
                 self.add_message("user", user_input, **metadata)
             if stream:
                 result = self._stream_with_chat_scope(self._chat_with_tools_stream(
-                    _dialog_output_required=dialog_output_required, **kwargs,
+                    _dialog_output_required=dialog_output_required,
+                    _dialog_silence_allowed=silence_allowed, **kwargs,
                 ))
                 stream_owns_scope = True
                 return result
-            return self._chat_with_tools_sync(_dialog_output_required=dialog_output_required, **kwargs)
+            return self._chat_with_tools_sync(
+                _dialog_output_required=dialog_output_required,
+                _dialog_silence_allowed=silence_allowed, **kwargs,
+            )
         finally:
             if not stream_owns_scope:
                 self._finish_chat_scope()
 
     def _chat_with_tools_stream(self, **kwargs):
-        return self._loop.stream(dialog_output_required=bool(kwargs.pop("_dialog_output_required", False)), **kwargs)
+        options = _loop_dialog_options(kwargs)
+        return self._loop.stream(**options, **kwargs)
 
     def _chat_with_tools_sync(self, **kwargs):
-        return self._loop.sync(dialog_output_required=bool(kwargs.pop("_dialog_output_required", False)), **kwargs)
+        options = _loop_dialog_options(kwargs)
+        return self._loop.sync(**options, **kwargs)
 
     def _prepare_tool_result_for_history(self, result):
         return self._history._prepare_tool_result_for_history(result)

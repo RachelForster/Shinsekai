@@ -14,6 +14,7 @@ from ai.llm.tool_session import ToolSession
 from ai.llm.formats import resolve_dialog_format
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.adapters.llm import LLMAdapter
+from sdk.adapters.usage import usage_feature
 from sdk.exception.types import HTTP_REASON_UNPAIRED_TOOL_MESSAGES, classify_exception
 from sdk.hooks import BeforeChatContext
 
@@ -252,22 +253,24 @@ class RequestRunner:
         tools_defs: list[dict],
         generation_kwargs: dict[str, Any],
     ) -> tuple[Any, list[dict]]:
-        try:
-            response = self.llm_adapter.chat(
-                messages=messages,
-                stream=stream,
-                tools=tools_defs if tools_defs else None,
-                **generation_kwargs,
-            )
-            return response, messages
-        except Exception as exc:
-            recovered_messages = self._recover_request_tool_pairs(exc, messages)
-            if recovered_messages is None:
-                raise
-            response = self.llm_adapter.chat(
-                messages=recovered_messages,
-                stream=stream,
-                tools=tools_defs if tools_defs else None,
-                **generation_kwargs,
-            )
-            return response, recovered_messages
+        # An enclosing label (a proactive turn) wins over the generic "chat".
+        with usage_feature("chat", override=False):
+            try:
+                response = self.llm_adapter.chat(
+                    messages=messages,
+                    stream=stream,
+                    tools=tools_defs if tools_defs else None,
+                    **generation_kwargs,
+                )
+                return response, messages
+            except Exception as exc:
+                recovered_messages = self._recover_request_tool_pairs(exc, messages)
+                if recovered_messages is None:
+                    raise
+                response = self.llm_adapter.chat(
+                    messages=recovered_messages,
+                    stream=stream,
+                    tools=tools_defs if tools_defs else None,
+                    **generation_kwargs,
+                )
+                return response, recovered_messages

@@ -30,6 +30,12 @@ class _ChatTurnState:
             and self.tool_call_attempts >= self.first_turn_tool_call_limit
         )
 
+def _already_approved(tool_name: str, risk: str, args_text: str) -> bool:
+    """The user approved this exact call a moment ago: no second card."""
+    del tool_name, risk, args_text
+    return True
+
+
 def _tool_result_status(result: str) -> str:
     if not result:
         return "empty"
@@ -52,7 +58,7 @@ class ToolSession:
     def __init__(
         self, catalog: ToolCatalog, executor: ToolRunner, *, enabled: bool,
         max_active_groups: int, first_turn_tool_call_limit: int,
-        confirm, notify, logger,
+        confirm, notify, logger, permission=None,
     ) -> None:
         self.catalog = catalog
         self.tool_executor = executor
@@ -62,6 +68,8 @@ class ToolSession:
         self._active_tool_groups = ["default"]
         self._turn_state: _ChatTurnState | None = None
         self._confirm_risky_tool = confirm
+        # Host permission port: (tool name, JSON arguments) -> allow | confirm | deny.
+        self._check_permission = permission
         self.notify = notify
         self.logger = logger
 
@@ -218,6 +226,36 @@ class ToolSession:
             ensure_ascii=False,
         )
 
+    def _permission_refusal(self, func_name: str, func_args: Any) -> tuple[str | None, bool]:
+        """Tool result to return instead of running the tool (``None`` to run it),
+        and whether the user has just approved this very call."""
+        group = self.catalog.get_tool_group(func_name)
+        is_hidden = getattr(self.catalog, "is_hidden_group", None)
+        if is_hidden is not None and is_hidden(group) and group not in self._active_tool_groups:
+            # Hidden groups run only after a trusted caller activated them.
+            return json.dumps({"status": "error", "error": "tool_not_available", "tool": func_name}), False
+        if self._check_permission is None:
+            return None, False
+        args_text = func_args if isinstance(func_args, str) else json.dumps(func_args)
+        verdict = self._check_permission(func_name, args_text)
+        if verdict == "allow":
+            return None, False
+        # A user's click on the confirmation card is the only approval; a failed
+        # or unanswered confirmation never lets the call through.
+        if verdict == "confirm" and self._confirm_risky_tool(func_name, "high", args_text):
+            return None, True
+        self.logger.info(
+            "Tool call stopped by the permission policy",
+            extra={"event": "tool.call.skipped", "tool_name": func_name, "reason": f"permission_{verdict}"},
+        )
+        return json.dumps(
+            {
+                "status": "cancelled" if verdict == "confirm" else "error",
+                "error": "permission_denied",
+                "tool": func_name,
+            }
+        ), False
+
     def _execute_formatted_tool_call(self, call: dict) -> tuple[str, str]:
         if not self.tools_enabled:
             raise ValueError("Tools are disabled for this LLM workflow")
@@ -275,11 +313,17 @@ class ToolSession:
             )
             return func_name, result
 
+        refusal, approved = self._permission_refusal(func_name, func_args)
+        if refusal is not None:
+            if state is not None:
+                state.tool_calls_skipped += 1
+            return func_name, refusal
+
         self.notify(func_name)
         result = self.tool_executor.execute(
             func_name,
             func_args,
-            risk_confirm=self._confirm_risky_tool,
+            risk_confirm=_already_approved if approved else self._confirm_risky_tool,
         )
 
         if func_name == "search_tools":

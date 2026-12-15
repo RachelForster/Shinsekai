@@ -212,7 +212,7 @@ def render_json_requirements(context: DialogFormatPromptContext) -> list[Require
         ("r_choice_format", 120, context.use_choice, "r_choice_format", lambda: tokens),
         ("r_choice_balance", 130, context.use_choice, "r_choice_balance", lambda: tokens),
         ("r_stats", 140, context.use_stat, "r_stats", lambda: tokens),
-        ("r_cg", 150, context.use_cg, "r_cg", lambda: tokens),
+        ("r_cg", 150, context.use_cg, "r_cg_scene" if context.cg_by_director else "r_cg", lambda: tokens),
         (
             "r_translate",
             160,

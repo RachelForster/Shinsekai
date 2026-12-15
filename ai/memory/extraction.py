@@ -17,10 +17,12 @@ from ai.llm.template.extraction import (
     MemoryStructuredExtractionContext,
 )
 from ai.llm.template.integrations.localization import LocaleInput, resolve_dynamic_locale
+from ai.memory.adapter_factory import create_configured_memory_adapter  # noqa: F401  (re-export)
 from ai.memory.chunking import DEFAULT_DIALOGUE_CHUNK_TOKENS, chunk_plain_dialogue
 from ai.memory.temporal import resolve_event_timestamp
 from ai.memory.token_estimator import estimate_message_tokens
 from core.chat_history.text import history_payload_to_plain_text
+from sdk.adapters.usage import usage_feature
 from sdk.adapters.memory import (
     SCOPE_CHAR_CROSS_SAVE,
     SCOPE_SELF_PUBLIC,
@@ -503,11 +505,13 @@ class MemoryExtractor:
             default_character_name,
             locale=self._effective_locale(locale),
         )
-        response = self.llm_adapter.chat(
-            messages,
-            stream=False,
-            response_format={"type": "text"},
-        )
+        with usage_feature("memory"):
+            with usage_feature("memory"):
+                response = self.llm_adapter.chat(
+                    messages,
+                    stream=False,
+                    response_format={"type": "text"},
+                )
         return parse_extracted_memories(
             response,
             default_character_name=default_character_name,
@@ -559,11 +563,12 @@ class MemoryExtractor:
                 now_iso=window.now_iso,
                 locale=active_locale,
             )
-            response = self.llm_adapter.chat(
-                messages,
-                stream=False,
-                response_format={"type": "text"},
-            )
+            with usage_feature("memory"):
+                response = self.llm_adapter.chat(
+                    messages,
+                    stream=False,
+                    response_format={"type": "text"},
+                )
             collected.extend(
                 parse_memory_drafts(
                     response,
@@ -588,21 +593,3 @@ def configured_memory_chunk_tokens(config_manager: Any) -> int:
     # Leave room for the extraction instructions and a useful JSON response,
     # while keeping request sizes reasonable even for 128k+ context models.
     return max(512, min(DEFAULT_DIALOGUE_CHUNK_TOKENS, int(context_tokens * 0.6)))
-
-
-def create_configured_memory_adapter(config_manager: Any) -> Any:
-    provider, model, base_url, api_key = config_manager.get_llm_api_config()
-    if not provider or not model or not api_key:
-        raise RuntimeError("LLM 配置不完整，请先设置供应商、模型和 API Key。")
-
-    from ai.llm.llm_manager import LLMAdapterFactory
-
-    base_kwargs = {
-        "llm_provider": provider,
-        "api_key": api_key,
-        "base_url": base_url,
-        "model": model,
-    }
-    merged = getattr(config_manager, "merged_llm_factory_kwargs", None)
-    kwargs = merged(provider, base_kwargs) if callable(merged) else base_kwargs
-    return LLMAdapterFactory.create_adapter(**kwargs)
