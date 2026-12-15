@@ -323,7 +323,7 @@ def _validate_name_extras(out: Dict[str, Any], block: Dict[str, Any], errors: Li
     if "decoration" in block:
         val = _validate_enum(
             block["decoration"],
-            frozenset({"none", "accent", "arrow-fade", "line-dots"}),
+            frozenset({"none", "accent", "arrow-fade", "line-dots", "brackets"}),
             errors,
             "tokens.name.decoration",
         )

@@ -161,7 +161,10 @@ _PUBLISH_LOCKS: dict[str, threading.Lock] = {}
 
 
 def _publish_lock_for(target: Path) -> threading.Lock:
-    key = os.path.normcase(os.path.realpath(os.fspath(target)))
+    # Resolve only the (existing) parent: the target itself is renamed away and back while another
+    # export holds the lock, and realpath() of a briefly missing path can come back spelled differently
+    # (with a \\?\ prefix on Windows), which handed that caller a second lock for the same directory.
+    key = os.path.normcase(os.path.join(os.path.realpath(os.fspath(target.parent)), target.name))
     with _PUBLISH_LOCKS_GUARD:
         lock = _PUBLISH_LOCKS.get(key)
         if lock is None:

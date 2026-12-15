@@ -1,4 +1,5 @@
 import hydrogenStarglassThemeJson from "../../../../assets/chat_ui_themes/gemini-hydrogen-starglass/theme.json";
+import kachouFuugetsuThemeJson from "../../../../assets/chat_ui_themes/kachou-fuugetsu/theme.json";
 import neonNightCityThemeJson from "../../../../assets/chat_ui_themes/neon-night-city/theme.json";
 import ragingLoopSimpleThemeJson from "../../../../assets/chat_ui_themes/raging-loop-simple/theme.json";
 import spiritronCommandThemeJson from "../../../../assets/chat_ui_themes/spiritron-command/theme.json";
@@ -28,6 +29,7 @@ const bundledThemeManifests = [
   bundledThemeManifest(ragingLoopSimpleThemeJson),
   bundledThemeManifest(hydrogenStarglassThemeJson),
   bundledThemeManifest(spiritronCommandThemeJson),
+  bundledThemeManifest(kachouFuugetsuThemeJson),
 ];
 
 export const builtinChatThemeManifests: Record<string, ChatThemeManifest> = Object.fromEntries(

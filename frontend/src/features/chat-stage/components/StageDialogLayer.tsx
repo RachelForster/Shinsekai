@@ -81,6 +81,7 @@ function renderDialogHtmlNodes(nodes: DialogHtmlNode[]) {
 export function DialogLayer({
   readOnly = false,
   playerPortrait,
+  speakerPortrait,
   canAdvance,
   characterName,
   hidden,
@@ -96,6 +97,8 @@ export function DialogLayer({
 }: {
   readOnly?: boolean;
   playerPortrait?: PlayerPortrait | null;
+  /** The speaker's face; shown only when the theme turns on `dialog.speakerPortrait`. */
+  speakerPortrait?: PlayerPortrait | null;
   canAdvance: boolean;
   characterName?: string;
   hidden: boolean;
@@ -122,6 +125,7 @@ export function DialogLayer({
     }
   };
   const renderedDirection = textDirection === "rtl" ? "ltr" : textDirection;
+  const themedSpeakerPortrait = playerPortrait?.url ? null : speakerPortrait?.url ? speakerPortrait : null;
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -134,7 +138,12 @@ export function DialogLayer({
   }, [htmlNodes, text]);
 
   return (
-    <div className="dialog-layer-shell" data-player-portrait={playerPortrait?.url ? "true" : undefined} hidden={hidden}>
+    <div
+      className="dialog-layer-shell"
+      data-player-portrait={playerPortrait?.url ? "true" : undefined}
+      data-speaker-portrait={themedSpeakerPortrait ? "true" : undefined}
+      hidden={hidden}
+    >
       <section
         aria-hidden={hidden}
         aria-live="polite"
@@ -152,6 +161,19 @@ export function DialogLayer({
               path={playerPortrait.url}
               crop={playerPortrait.crop}
               name={playerPortrait.characterName}
+              active={!hidden}
+            />
+          </div>
+        ) : null}
+        {themedSpeakerPortrait ? (
+          // A decorative copy of the speaker's sprite: the sprite and the name line already identify them.
+          <div aria-hidden className="dialog-layer__speaker-portrait" key={themedSpeakerPortrait.characterName}>
+            <Portrait
+              path={themedSpeakerPortrait.url}
+              crop={themedSpeakerPortrait.crop}
+              name={themedSpeakerPortrait.characterName}
+              alt=""
+              shape="fill"
               active={!hidden}
             />
           </div>

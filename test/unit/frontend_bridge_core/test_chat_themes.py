@@ -50,6 +50,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     list(theme_index),
                     [
                         "gemini-hydrogen-starglass",
+                        "kachou-fuugetsu",
                         "raging-loop-simple",
                         "neon-night-city",
                         "spiritron-command",
@@ -59,13 +60,15 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 self.assertEqual(theme_index["neon-night-city"]["source"], "builtin")
                 self.assertEqual(theme_index["raging-loop-simple"]["source"], "builtin")
                 self.assertEqual(theme_index["gemini-hydrogen-starglass"]["source"], "builtin")
+                self.assertEqual(theme_index["kachou-fuugetsu"]["source"], "builtin")
                 self.assertEqual(theme_index["spiritron-command"]["source"], "builtin")
                 self.assertEqual(theme_index["windborne-adventure"]["source"], "builtin")
                 self.assertEqual(
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
                         "gemini-hydrogen-starglass": "1.5.4",
-                        "raging-loop-simple": "2.2.1",
+                        "kachou-fuugetsu": "1.1.1",
+                        "raging-loop-simple": "2.2.2",
                         "neon-night-city": "1.3.4",
                         "spiritron-command": "1.0.1",
                         "windborne-adventure": "1.0.2",
