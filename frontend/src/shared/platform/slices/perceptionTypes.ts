@@ -43,10 +43,18 @@ export interface ScreenPlaybackAudioSettings {
   quietRatio: number;
 }
 
+/** Whether screen frames were sent, masked or held back because of excluded windows. */
+export interface PerceptionFramePrivacy {
+  blocked: boolean;
+  reason: string;
+  maskedRegions: number;
+}
+
 export interface PerceptionRuntimeState {
   enabled: boolean;
   active: boolean;
   screenShareActive: boolean;
+  capturePaused?: boolean;
   videoCallActive?: boolean;
   model: string;
   baseUrl: string;
@@ -61,6 +69,7 @@ export interface PerceptionRuntimeState {
   proactiveEnabled: boolean;
   salienceThreshold: number;
   lastError: string;
+  framePrivacy?: PerceptionFramePrivacy;
   rawBuffer?: PerceptionRawBufferStats;
   rpCache?: PerceptionRpCacheStatus;
 }
@@ -140,7 +149,12 @@ export interface PerceptionStatusResponse {
   health?: PerceptionHealthProbe;
 }
 
+/** What the user picked in the share dialog; `unknown` when the browser does not say. */
+export type ScreenShareSurface = "monitor" | "window" | "browser" | "unknown";
+
 export interface PerceptionIngestInput {
+  /** Screen share only: true drops what the backend queued and stops all reading until false. */
+  capturePaused?: boolean;
   capturedAtMs?: number;
   forUserQuery?: boolean;
   frameDiff?: number;
@@ -159,6 +173,9 @@ export interface PerceptionIngestInput {
   height?: number;
   screenPlaybackAudio?: ScreenPlaybackAudioState;
   screenShareActive?: boolean;
+  shareSurface?: ScreenShareSurface;
+  /** Native id of the shared window when the browser exposes it (Chromium track label). */
+  shareWindowHandle?: number;
   videoCallActive?: boolean;
 }
 

@@ -15,6 +15,7 @@ export const PERCEPTION_DEFAULTS = {
   ocrIntervalSec: DEFAULT_API_CONFIG.perception_ocr_interval_sec,
   proactiveCooldownSec: DEFAULT_API_CONFIG.perception_proactive_cooldown_sec,
   reflexCooldownSec: DEFAULT_API_CONFIG.perception_reflex_cooldown_sec,
+  reflexEnabled: DEFAULT_API_CONFIG.perception_reflex_enabled,
   salienceThreshold: DEFAULT_API_CONFIG.perception_salience_threshold,
 } as const;
 

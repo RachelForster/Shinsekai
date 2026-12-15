@@ -36,6 +36,8 @@ PERCEPTION_CONFIG_KEYS: tuple[str, ...] = (
     "perception_proactive_enabled",
     "perception_salience_threshold",
     "perception_proactive_cooldown_sec",
+    "perception_cursor_reading_enabled",
+    "perception_excluded_windows",
 )
 
 
@@ -122,6 +124,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
         from application.perception import (
             PerceptionCoordinator,
             create_default_cursor_probe,
+            create_default_window_inventory,
             install_perception_hooks,
         )
         from sdk.desktop_only import is_mobile
@@ -147,6 +150,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
             notify_once=getattr(context.ui_updates, "post_notification", None),
             cloud_complete=create_cloud_text_completer(context.config),
             cursor_probe=create_default_cursor_probe(),
+            window_inventory=create_default_window_inventory(),
             locale=locale_provider,
         )
         dispatcher = getattr(context.startup.llm_manager, "hook_dispatcher", None)
@@ -173,7 +177,9 @@ class PerceptionSessionCapability(BaseSessionCapability):
             try:
                 from plugin_system.host import bind_perception_runtime
 
-                bind_perception_runtime(self.coordinator.ingest)
+                coordinator = self.coordinator
+                # Plugin pushes never stand for this desktop's own screen share.
+                bind_perception_runtime(lambda payload: coordinator.ingest({**payload, "localDesktop": False}))
                 self._plugin_runtime_bound = True
             except ModuleNotFoundError:
                 self._plugin_runtime_bound = False

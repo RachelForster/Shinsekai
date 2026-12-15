@@ -61,6 +61,8 @@ export interface ApiConfig {
   perception_proactive_enabled: boolean;
   perception_salience_threshold: number;
   perception_proactive_cooldown_sec: number;
+  perception_cursor_reading_enabled: boolean;
+  perception_excluded_windows: string[];
   hugging_face_access_token: string;
   llm_extra_configs: Record<string, Record<string, unknown>>;
   tts_extra_configs: Record<string, Record<string, unknown>>;

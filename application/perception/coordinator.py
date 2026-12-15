@@ -13,6 +13,7 @@ from typing import Any
 from ai.llm.template.integrations.localization import LocaleInput
 from ai.perception.cloud_summary import CloudTextCompletionFn
 from ai.perception.decision_client import PerceptionDecisionClient
+from application.perception.privacy.capture_privacy import CapturePrivacySettings, ShareTarget
 from application.perception.cursor_reader import (
     CursorObservation,
     CursorProbe,
@@ -23,10 +24,18 @@ from application.perception.expressions import (
     allowed_sprite_indices_for,
     character_prompt_metadata,
 )
+from application.perception.privacy.frame_privacy import FramePrivacyGuard
 from application.perception.ingestion import (
     build_coordinator_status_snapshot,
     ingest_perception_payload,
 )
+from application.perception.live_channels import (
+    clear_coordinator,
+    reset_live_observation_state_locked,
+    set_capture_paused,
+    toggle_live_channel,
+)
+from application.perception.privacy.log_redaction import text_fingerprint
 from application.perception.proactive_gate import (
     compute_proactive_turn_threshold,
     ingest_screen_audio_state,
@@ -48,6 +57,7 @@ from application.perception.strategy_wiring import (
     wire_cache_i18n,
 )
 from application.perception.text_reflex_worker import TextReflexState
+from application.perception.privacy.window_inventory import NullWindowInventory, WindowInventory
 from core.perception.cache import RPInputCache
 from core.perception.gatekeeper import PerceptionGatekeeper, ScreenPlaybackAudio
 from core.perception.models import (
@@ -90,6 +100,7 @@ class PerceptionCoordinator:
         scene_registry: SceneProfileRegistry | None = None,
         strategy_runtime: PerceptionStrategyRuntime | None = None,
         request_fresh_capture: Callable[[str], None] | None = None,
+        window_inventory: WindowInventory | None = None,
     ) -> None:
         self._get_api_config = get_api_config
         self._resolve_character = resolve_character
@@ -103,6 +114,11 @@ class PerceptionCoordinator:
         self._cloud_complete = cloud_complete
         self._cursor_probe = cursor_probe
         self._cursor_tracker = CursorReadingTracker()
+        self._window_inventory: WindowInventory = window_inventory or NullWindowInventory()
+        self._share_target: ShareTarget | None = None
+        self._capture_paused = False
+        self._frame_privacy = FramePrivacyGuard(self._window_inventory)
+        self._frame_privacy_status: dict[str, Any] = {"blocked": False, "reason": "", "maskedRegions": 0}
         self._request_fresh_capture = request_fresh_capture
 
         self.strategy_runtime = strategy_runtime or PerceptionStrategyRuntime(scene_registry=scene_registry)
@@ -173,6 +189,9 @@ class PerceptionCoordinator:
     def current_config(self) -> PerceptionConfig:
         return PerceptionConfig.from_api_config(self._get_api_config())
 
+    def privacy_settings(self) -> CapturePrivacySettings:
+        return CapturePrivacySettings.from_api_config(self._get_api_config())
+
     def is_effectively_enabled(self) -> bool:
         with self._lock:
             active = self._screen_share_active or self._video_call_active
@@ -226,91 +245,22 @@ class PerceptionCoordinator:
                 logger.debug("cursor probe close failed", exc_info=True)
 
     def _reset_live_observation_state_locked(self) -> None:
-        """Reset transient visual/OCR/reflex state (caller holds `self._lock`)."""
-        self._screen_audio = "unavailable"
-        self._screen_audio_at = 0.0
-        self._playback_stopped_at = 0.0
-        self._latest_screen_frame = None
-        self._latest_visual_screen_frame = None
-        self._previous_vision_frame = None
-        self._latest_ocr = (0.0, "")
-        self._last_subtitle_monotonic = 0.0
-        self._latest_highlight = (0.0, "")
-        self._latest_cursor_ocr = (0.0, "")
-        self._cursor_tracker.reset()
-        self._recent_screen_text.clear()
-        self._last_vision_ocr_key = ""
-        self._screen_digest = ""
-        self._screen_digest_at = 0.0
-        self._last_ocr_monotonic = 0.0
-        self._latest_frame_diff = 1.0
-        self._latest_screen_frame_diff = 1.0
-        self._user_query_refresh_until = 0.0
-        self._text_reflex_state.reset()
-        self._reflex_policy.reset()
+        reset_live_observation_state_locked(self)
 
     def clear(self) -> dict[str, Any]:
-        with self._analysis_progress:
-            self.raw_buffer.clear()
-            self.rp_input_cache.clear()
-            if self._video_call_active:
-                self.rp_input_cache.set_video_call_active(True)
-            self.gatekeeper.reset()
-            self.strategy_runtime.reset(clear_pin=False)
-            self._analysis_epoch += 1
-            self._reset_live_observation_state_locked()
-            self._processed_revision = self.raw_buffer.stats()["revision"]
-            self._last_infer_monotonic = 0.0
-            self._last_error = ""
-            self._analysis_progress.notify_all()
-        state = self.status_snapshot()
-        self._publish_state(state)
-        return state
+        return clear_coordinator(self)
 
     def _toggle_live_channel(self, channel: str, active: bool) -> dict[str, Any]:
-        target_active = bool(active)
-        with self._lock:
-            was_screen = self._screen_share_active
-            was_video = self._video_call_active
-            if channel == "screen_share":
-                next_screen = target_active
-                next_video = False if target_active else was_video
-            else:
-                next_video = target_active
-                next_screen = False if target_active else was_screen
-            changed = (next_screen != was_screen) or (next_video != was_video)
-            self._screen_share_active = next_screen
-            self._video_call_active = next_video
-            if changed:
-                self._screen_generation += 1
-                self._reset_live_observation_state_locked()
-                if was_video and not next_video:
-                    self.rp_input_cache.set_video_call_active(False)
-                    self.raw_buffer.discard_frame("video_call")
-                if was_screen and not next_screen:
-                    self.raw_buffer.discard_frame("screen_share")
-                if target_active:
-                    self.rp_input_cache.reset_working_window_preserving_episodes()
-                    self.rp_input_cache.set_video_call_active(channel == "video_call")
-                    self._warned_unreachable = False
-                    self._last_infer_monotonic = 0.0
-                else:
-                    self.rp_input_cache.archive_live_window_for_pause()
-                    if not self.raw_buffer.has_dirty():
-                        self._processed_revision = self.raw_buffer.stats()["revision"]
-                        self._analysis_progress.notify_all()
-        if changed:
-            self._wake_event.set()
-            self._ocr_wake_event.set()
-            self._cursor_wake_event.set()
-            self._emit_state()
-        return self.status_snapshot()
+        return toggle_live_channel(self, channel, active)
 
     def set_screen_share_active(self, active: bool) -> dict[str, Any]:
         return self._toggle_live_channel("screen_share", active)
 
     def set_video_call_active(self, active: bool) -> dict[str, Any]:
         return self._toggle_live_channel("video_call", active)
+
+    def set_capture_paused(self, paused: bool) -> dict[str, Any]:
+        return set_capture_paused(self, paused)
 
     def wait_for_buffered_context(self, timeout: float = 1.8) -> None:
         """Wait for the current raw revision to finish without changing its schedule."""
@@ -384,7 +334,9 @@ class PerceptionCoordinator:
         ambient_cooldown_sec: float | None = None,
         allow_ambient: bool = True,
     ) -> ReflexDecision | None:
-        if not config.reflex_enabled or not reflex.act or not character_name:
+        if self._capture_paused or not (
+            reflex.act and character_name and config.reflex_enabled and self.current_config().reflex_enabled
+        ):
             return None
         if self._is_chat_busy():
             logger.debug("Perception reaction skipped while chat is busy")
@@ -410,12 +362,14 @@ class PerceptionCoordinator:
         if emitted is None:
             logger.debug("Perception reaction suppressed by cooldown or deduplication")
             return None
+        if self._capture_paused:  # paused while this reaction was being chosen
+            return None
         self._apply_reflex(character_name, emitted.sprite, emitted.bark)
         logger.info(
             "Perception reaction emitted (character=%s, sprite_id=%s, bark=%s)",
             character_name,
             emitted.sprite + 1 if emitted.sprite is not None else None,
-            emitted.bark,
+            text_fingerprint(emitted.bark),
             extra={"event": "perception.reflex.emitted"},
         )
         return emitted

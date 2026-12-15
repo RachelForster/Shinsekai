@@ -187,6 +187,18 @@ def normalize_api_config_dict(value: Any) -> Any:
     return migrated
 
 
+def normalize_saved_api_config_dict(value: Any) -> Any:
+    """Upgrade an ``api.yaml`` read from disk; only configs built from defaults skip this.
+
+    Files saved before ``perception_reflex_enabled`` existed ran with the reflex on, so a
+    saved file without the key keeps it on. New installs get the model default (off).
+    """
+    migrated = normalize_api_config_dict(value)
+    if isinstance(migrated, dict) and "perception_reflex_enabled" not in migrated:
+        migrated["perception_reflex_enabled"] = True
+    return migrated
+
+
 class ApiConfig(BaseModel):
     """API 相关的配置，如 GPT-SoVITS 和 LLM 的设置"""
 
@@ -329,7 +341,7 @@ class ApiConfig(BaseModel):
         default=True, description="由内置本地感知服务识别共享画面中的文字"
     )
     perception_reflex_enabled: DefaultIfNone[bool] = Field(
-        default=True, description="启用本地小模型快速反应（实时立绘切换 + 短促气泡台词，无语音）"
+        default=False, description="启用本地小模型快速反应（实时立绘切换 + 短促气泡台词，无语音）"
     )
     perception_reflex_cooldown_sec: DefaultIfNone[float] = Field(
         default=15.0, ge=0.5, le=60.0, description="气泡反应最小冷却时间（秒）"
@@ -345,6 +357,14 @@ class ApiConfig(BaseModel):
     )
     perception_proactive_cooldown_sec: DefaultIfNone[float] = Field(
         default=25.0, ge=3.0, le=600.0, description="主动 RP 发言最小冷却时间（秒）"
+    )
+    perception_cursor_reading_enabled: DefaultIfNone[bool] = Field(
+        default=False,
+        description="共享屏幕时读取光标附近的文字与选中文字（仅 Windows，且只在焦点就是共享窗口时读取）",
+    )
+    perception_excluded_windows: DefaultIfNone[list[str]] = Field(
+        default_factory=list,
+        description="共享屏幕时永远不读取、不上传的程序或窗口（程序文件名，或窗口标题中的文字）",
     )
 
     hugging_face_access_token: DefaultIfNone[str] = Field(default="", description="Hugging Face Access Token")
@@ -384,4 +404,4 @@ class ApiConfig(BaseModel):
         return self
 
 
-__all__ = ["ApiConfig", "normalize_api_config_dict"]
+__all__ = ["ApiConfig", "normalize_api_config_dict", "normalize_saved_api_config_dict"]

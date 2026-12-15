@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Pause, Play } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import type { ScreenOcrRegion, ScreenOcrScope, ScreenPlaybackAudioState } from "../../../shared/platform/types";
-import { SegmentedRadio } from "../../../shared/ui";
+import type {
+  PerceptionFramePrivacy,
+  ScreenOcrRegion,
+  ScreenOcrScope,
+  ScreenPlaybackAudioState,
+} from "../../../shared/platform/types";
+import { Button, SegmentedRadio } from "../../../shared/ui";
 import { ChatStageModal } from "./ChatStageModal";
 
 type Point = { x: number; y: number };
@@ -25,6 +31,22 @@ const sceneLabels = {
   idle: "chat.perception.scene.idle",
 } as const;
 
+const framesBlockedLabels = {
+  excluded_window_shared: "chat.perception.framesBlocked.excluded_window_shared",
+  cannot_place_windows: "chat.perception.framesBlocked.cannot_place_windows",
+  cannot_check_windows: "chat.perception.framesBlocked.cannot_check_windows",
+  unreadable_frame: "chat.perception.framesBlocked.unreadable_frame",
+} as const;
+
+function framePrivacyLabel(status: PerceptionFramePrivacy | undefined) {
+  if (status?.blocked) {
+    return status.reason in framesBlockedLabels
+      ? framesBlockedLabels[status.reason as keyof typeof framesBlockedLabels]
+      : framesBlockedLabels.cannot_check_windows;
+  }
+  return status?.maskedRegions ? "chat.perception.framesMasked" : null;
+}
+
 function previewPoint(event: PointerEvent<HTMLDivElement>): Point {
   const rect = event.currentTarget.getBoundingClientRect();
   return {
@@ -43,8 +65,11 @@ function selectionBetween(start: Point, end: Point): ScreenOcrRegion {
 }
 
 export function ScreenShareSettingsDialog({
+  capturePaused = false,
   currentScene,
+  framePrivacy,
   ocrEnabled,
+  onCapturePausedChange,
   onClose,
   onScopeChange,
   playbackAudio = "unavailable",
@@ -52,8 +77,11 @@ export function ScreenShareSettingsDialog({
   scope,
   stream,
 }: {
+  capturePaused?: boolean;
   currentScene?: string;
+  framePrivacy?: PerceptionFramePrivacy;
   ocrEnabled: boolean;
+  onCapturePausedChange?: (paused: boolean) => void;
   onClose: () => void;
   onScopeChange: (scope: ScreenOcrScope) => void;
   playbackAudio?: ScreenPlaybackAudioState;
@@ -113,6 +141,7 @@ export function ScreenShareSettingsDialog({
 
   const region = drawing ?? (scope.mode === "region" ? scope.region : null);
   const ratio = aspectRatio ?? 16 / 9;
+  const privacyLabelKey = framePrivacyLabel(framePrivacy);
   const sceneLabelKey =
     currentScene && currentScene in sceneLabels ? sceneLabels[currentScene as keyof typeof sceneLabels] : null;
   return (
@@ -127,6 +156,21 @@ export function ScreenShareSettingsDialog({
       title={t("chat.perception.screenSettings")}
     >
       <div className="screen-share-settings__body">
+        {onCapturePausedChange ? (
+          <div className="screen-share-settings__pause">
+            <Button
+              aria-pressed={capturePaused}
+              icon={capturePaused ? <Play aria-hidden /> : <Pause aria-hidden />}
+              onClick={() => onCapturePausedChange(!capturePaused)}
+              variant={capturePaused ? "primary" : "default"}
+            >
+              {t(capturePaused ? "chat.perception.resumeCapture" : "chat.perception.pauseCapture")}
+            </Button>
+            <span className="screen-share-settings__hint" role={capturePaused ? "status" : undefined}>
+              {t(capturePaused ? "chat.perception.capturePausedHint" : "chat.perception.pauseCaptureHint")}
+            </span>
+          </div>
+        ) : null}
         <div className="screen-share-settings__modes">
           <SegmentedRadio
             ariaLabel={t("chat.perception.screenSettings")}
@@ -187,6 +231,11 @@ export function ScreenShareSettingsDialog({
         ) : null}
         {proactiveEnabled ? (
           <p className="screen-share-settings__hint">{t(playbackAudioLabels[playbackAudio])}</p>
+        ) : null}
+        {privacyLabelKey ? (
+          <p className="screen-share-settings__hint" role="status">
+            {t(privacyLabelKey)}
+          </p>
         ) : null}
       </div>
     </ChatStageModal>

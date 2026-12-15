@@ -115,6 +115,13 @@
   gap: 8px;
 }
 
+.screen-share-settings__pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .screen-share-settings__preview {
   position: relative;
   justify-self: center;

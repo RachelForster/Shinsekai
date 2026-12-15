@@ -180,6 +180,9 @@ def ensure_coordinator_turn_freshness(
     monotonic_fn: Callable[[], float] = time.monotonic,
 ) -> FreshnessPlan:
     """Run S5 `FreshnessStrategy` before a turn reads `RPInputCache`."""
+    if coord._capture_paused:
+        # A paused share takes no new pictures and waits for nothing.
+        return FreshnessPlan(False, False, 0.0, False, reason="capture_paused")
     wall_now = time_fn()
     mono_now = monotonic_fn()
     _res, bundle = resolve_coordinator_bundle(coord, now_wall=wall_now, now_mono=mono_now)
