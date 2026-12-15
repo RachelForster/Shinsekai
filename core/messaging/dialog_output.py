@@ -153,6 +153,31 @@ def _validate_non_json_format(
             return bool(fmt.validate(content))
 
 
+_SILENT_JSON_PAYLOADS: tuple[Any, ...] = ([], {}, {"dialog": []})
+
+
+def is_silent_dialog_output(content: Any, *, format_id: str | None = None) -> bool:
+    """Return whether *content* deliberately says nothing.
+
+    That is an empty reply in any format or, for the JSON format, an empty
+    ``[]`` / ``{}`` / ``{"dialog": []}``. Only turns that may stay silent (optional
+    host-initiated chatter) treat this as a finished reply rather than an error.
+    """
+    if not isinstance(content, str):
+        return False
+    text = content.strip()
+    if not text:
+        return True
+    fmt_key = str(format_id or "").strip().lower()
+    if fmt_key and fmt_key != "json_v1":
+        return False
+    try:
+        payload = json.loads(text)
+    except (TypeError, ValueError):
+        return False
+    return any(payload == silent for silent in _SILENT_JSON_PAYLOADS)
+
+
 def has_valid_dialog_output(
     content: Any,
     *,

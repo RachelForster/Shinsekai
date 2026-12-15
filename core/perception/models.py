@@ -25,7 +25,7 @@ class PerceptionConfig:
     interval_sec: float = 2.0
     frame_max_side: int = 512
     diff_threshold: float = 0.06
-    reflex_enabled: bool = True
+    reflex_enabled: bool = False
     reflex_cooldown_sec: float = 15.0
     proactive_enabled: bool = True
     salience_threshold: float = DEFAULT_SALIENCE_THRESHOLD
@@ -71,7 +71,7 @@ class PerceptionConfig:
                 0.0,
                 min(0.5, float(getattr(api_config, "perception_diff_threshold", 0.06) or 0.0)),
             ),
-            reflex_enabled=bool(getattr(api_config, "perception_reflex_enabled", True)),
+            reflex_enabled=bool(getattr(api_config, "perception_reflex_enabled", False)),
             reflex_cooldown_sec=max(
                 0.5,
                 min(
