@@ -47,7 +47,32 @@
   -webkit-user-drag: none;
 }
 
-.character-visual__static-frame:has([data-load-state="error"]) {
+.character-visual__trim-frame {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  translate: -50% 0;
+}
+
+.character-visual__trim-frame--unclipped {
+  overflow: visible;
+}
+
+.character-visual__horizontal-crop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.character-visual__static-frame:has([data-load-state="error"]),
+.character-visual__static-image[data-load-state="error"] {
   display: none;
 }
 

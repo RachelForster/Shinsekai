@@ -29,6 +29,8 @@ export interface CharacterVisualProps {
   restartMotion?: boolean;
   /** Non-destructive, format-independent framing; omitted means the original view. */
   framing?: VisualFraming;
+  /** Trim horizontal transparent margins around visible character pixels. */
+  trimHorizontal?: boolean;
   /** Temporary preview access, never persisted as character data. */
   onReady?: (session: AvatarSession<unknown, unknown> | null) => void;
 }
@@ -50,6 +52,7 @@ function StaticVisual({
   onMouseDown,
   hitbox,
   framing,
+  trimHorizontal,
   active,
   mode,
   voiceCharacterName,
@@ -62,6 +65,7 @@ function StaticVisual({
       mouthSync={asset.mouthSync}
       voiceCharacterName={mode === "edit" ? undefined : voiceCharacterName}
       enabled={mode === "play"}
+      trimHorizontal={trimHorizontal}
       alt={asset.label}
       active={active}
       className={style ? "character-visual__static-image" : className}
