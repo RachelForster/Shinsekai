@@ -78,6 +78,7 @@ const confirmation = {
 };
 
 beforeEach(() => {
+  window.localStorage.clear();
   history = {};
   api = {
     listChatTasks: vi.fn(),
@@ -258,6 +259,23 @@ describe("stage task cards", () => {
     renderLayer();
     expect(await screen.findByRole("button", { name: "Confirm" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Collapse task cards" })).toBeDisabled();
+  });
+
+  it("keeps a closed card closed when the stage is opened again", async () => {
+    const failed = { code: "BACKEND_UNAVAILABLE", message: "failed", retryable: false, details: {} };
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("broken", { status: "failed", error: failed })] });
+    const first = renderLayer();
+    fireEvent.click(await screen.findByRole("button", { name: "Hide this card" }));
+    expect(screen.queryByText("Job broken")).not.toBeInTheDocument();
+    first.unmount();
+
+    api.listChatTasks.mockResolvedValue({
+      scope,
+      tasks: [task("broken", { status: "failed", error: failed }), task("other", { status: "failed", error: failed })],
+    });
+    renderLayer();
+    expect(await screen.findByText("Job other")).toBeInTheDocument();
+    expect(screen.queryByText("Job broken")).not.toBeInTheDocument();
   });
 
   it("polls quickly only while a card's task is active", async () => {

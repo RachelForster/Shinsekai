@@ -5,6 +5,7 @@ import { isTerminal } from "../../entities/agent/events";
 import { useI18n } from "../../shared/i18n";
 import { TaskCard } from "./components/TaskCard";
 import { useChatTaskCards } from "./hooks/useChatTaskCards";
+import { useDismissedTaskCards } from "./hooks/useDismissedTaskCards";
 import "./TaskCardLayer.css";
 
 /**
@@ -15,7 +16,7 @@ import "./TaskCardLayer.css";
 export function TaskCardLayer() {
   const { t } = useI18n();
   const { available, cards, replay, refresh } = useChatTaskCards();
-  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  const { dismissed, dismiss } = useDismissedTaskCards();
   const [collapsed, setCollapsed] = useState(false);
   const shown = cards.filter((card) => !dismissed.has(card.head.taskId));
   if (!available || !shown.length) return null;
@@ -48,7 +49,7 @@ export function TaskCardLayer() {
               card={card}
               key={card.rootTaskId}
               onAnswered={refresh}
-              onDismiss={() => setDismissed((previous) => new Set(previous).add(card.head.taskId))}
+              onDismiss={() => dismiss(card.head.taskId)}
             />
           ))}
         </div>
