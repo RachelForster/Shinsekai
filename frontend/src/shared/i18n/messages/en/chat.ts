@@ -128,6 +128,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.stats.label": "Character stats",
   "chat.options.label": "Dialogue choices",
   "chat.toolConfirmation.confirm": "Confirm {tool}",
+  "chat.toolConfirmation.confirmHandOff": "Hand this to the assistant",
   "chat.toolConfirmation.label": "Tool confirmation",
   "chat.clear.confirmAction": "Clear",
   "chat.clear.confirmBody": "Clear the current conversation history? This also deletes the linked history file.",

@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useI18n } from "../../../shared/i18n";
 import type { ChatOption, ChatToolConfirmation } from "../../../shared/platform/types";
 import { chatOptionKey } from "../state/behaviorCommands";
+import { toolConfirmationLabel } from "./toolConfirmationLabel";
 
 interface MiniAvatarSpeechBubbleProps {
   bubbleVisible: boolean;
@@ -133,7 +134,7 @@ export function MiniAvatarSpeechBubble({
             onClick={() => onResolveToolConfirmation("confirm")}
             type="button"
           >
-            {t("chat.toolConfirmation.confirm", { tool: toolConfirmation.toolName })}
+            {toolConfirmationLabel(toolConfirmation.toolName, t)}
           </button>
           <button
             className="mini-avatar__option-button mini-avatar__option-button--muted"

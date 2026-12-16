@@ -126,6 +126,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.stats.label": "キャラクターステータス",
   "chat.options.label": "会話の選択肢",
   "chat.toolConfirmation.confirm": "{tool} の実行を確認",
+  "chat.toolConfirmation.confirmHandOff": "アシスタントに任せる",
   "chat.toolConfirmation.label": "ツール実行の確認",
   "chat.clear.confirmAction": "消去",
   "chat.clear.confirmBody": "現在の会話履歴を消去しますか？関連する履歴ファイルも削除されます。",
