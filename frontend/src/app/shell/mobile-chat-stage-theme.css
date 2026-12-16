@@ -1,0 +1,155 @@
+/*
+ * The phone layout of looks a theme switches on: ribbons (status.ribbon), the name in 【】
+ * (name.decoration), the input as the dialogue's last line (input.fieldStyle "script") and a
+ * dialogue band from edge to edge (dialog.bleed). The desktop rules are in features/chat-stage/styles:
+ * stage-ribbon.css, dialog-speaker.css, input-line.css and theme-decor.css.
+ */
+
+/* --- Ribbon: only the status text is on it. The bar itself has no shape, because a clip on the bar
+ * would also cut off the tools panel that opens below it. --- */
+@container style(--chat-status-ribbon: on) {
+  .chat-stage[data-phone-layout="true"] .top-stage-tools.top-stage-tools.top-stage-tools {
+    right: var(--mobile-stage-gutter) !important;
+    left: 0 !important;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    clip-path: none;
+  }
+
+  .chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__status {
+    flex: 0 1 auto;
+    min-width: 168px;
+    min-height: 48px;
+    padding: 4px calc(var(--ribbon-tip) + 14px) 4px 14px;
+    background: var(--chat-top-tools-background, var(--chat-status-background, var(--stage-glass-strong)));
+    clip-path: polygon(0 0, calc(100% - var(--ribbon-tip)) 0, 100% 50%, calc(100% - var(--ribbon-tip)) 100%, 0 100%);
+  }
+
+  .chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__transport {
+    font-size: 15px;
+  }
+
+  .chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__state {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+
+  .chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__toggle.icon-button {
+    background: var(--chat-top-tools-background, var(--chat-status-background, var(--stage-glass-strong)));
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
+    border-color: var(--chat-panel-border-color, rgba(255, 255, 255, 0.16));
+    background: var(--chat-panel-background, rgba(16, 18, 28, 0.94));
+  }
+
+  /* The notices run in from the same edge, under whatever is open there (--stage-status-rail-top). */
+  .chat-stage.chat-stage[data-phone-layout="true"] :is(.chat-stage__busy, .chat-stage__notification) {
+    right: auto;
+    left: 0 !important;
+    padding-right: calc(var(--ribbon-tip) + 12px);
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .chat-stage__notification {
+    top: var(--stage-status-rail-top) !important;
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .chat-stage__busy {
+    top: calc(var(--stage-status-rail-top) + var(--stage-status-notification-offset, 0px)) !important;
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .stat-layer {
+    top: calc(var(--stage-safe-top) + var(--mobile-stage-top-bar-height) + var(--mobile-stage-hud-gap)) !important;
+  }
+}
+
+@container style(--chat-status-ribbon: on) and style(--chat-status-ribbon-emblem) {
+  .chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__status {
+    padding-left: 40px;
+    background-image: var(--chat-status-ribbon-emblem), var(--chat-top-tools-background, none);
+    background-position:
+      12px 50%,
+      0 0;
+    background-repeat: no-repeat;
+    background-size:
+      20px 20px,
+      100% 100%;
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] :is(.chat-stage__busy, .chat-stage__notification) {
+    padding-left: 38px;
+  }
+}
+
+/* --- 【Name】: a line of the dialogue, as large as it and starting where it starts. The 【 hangs out to
+ * the left, since half of the character is blank. --- */
+@container style(--chat-name-brackets: on) {
+  .chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__name {
+    max-width: 100%;
+    min-height: 0;
+    margin-bottom: 0;
+    margin-left: -0.45em;
+    padding: 0;
+    font-size: var(--mobile-stage-dialog-font) !important;
+    line-height: 1.4;
+  }
+
+  .chat-stage[data-phone-layout="true"] .dialog-layer .dialog-layer__name + .dialog-layer__body {
+    margin-top: 0;
+  }
+}
+
+/* --- Script input: 【you】 and the field share one row, in line with the dialogue above. --- */
+@container style(--chat-input-field-style: script) {
+  .chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field {
+    flex-flow: row wrap;
+    align-items: flex-start;
+    gap: 0;
+    padding-left: 6px;
+  }
+
+  .chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field::before {
+    margin-left: -0.45em;
+    padding-block: 13px;
+    font-size: var(--mobile-stage-dialog-font);
+    line-height: 22px;
+  }
+
+  .chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input {
+    width: auto;
+    flex: 1 1 0;
+    font-size: var(--mobile-stage-dialog-font) !important;
+  }
+}
+
+/* --- Band: it reaches the bottom of the screen, under the gap the input bar keeps there. --- */
+@container style(--chat-dock-bleed: on) {
+  .chat-stage.chat-stage[data-phone-layout="true"] .input-layer::after {
+    bottom: calc(-1px - var(--stage-safe-bottom));
+  }
+}
+
+/* The script input is the band's last line, so the dialogue paints the whole band: two backgrounds
+ * would meet in a visible line. */
+@container style(--chat-dock-bleed: on) and style(--chat-input-field-style: script) {
+  .chat-stage[data-phone-layout="true"]:has(.input-layer) .dialog-layer::before {
+    bottom: calc(-2px - var(--mobile-stage-dialog-bottom) / var(--chat-dialog-composed-scale, 1));
+  }
+
+  .chat-stage[data-phone-layout="true"]:has(.dialog-layer) .input-layer::after {
+    background: none;
+  }
+}
+
+/* --- Voice bar: on the name's line, where the right side is free, instead of over the icons. --- */
+@container style(--chat-voice-meter: on) {
+  .chat-stage[data-phone-layout="true"]:not([data-mini-avatar="true"]) .chat-stage__voice-meter {
+    right: calc(var(--mobile-stage-gutter) + 14px);
+    bottom: calc(var(--chat-dock-body-top-offset, var(--mobile-stage-dialog-bottom)) - 36px);
+  }
+
+  .chat-stage[data-phone-layout="true"] .chat-stage__voice-meter .chat-stage__voice-meter-track {
+    width: 104px;
+  }
+}

@@ -11,6 +11,7 @@ const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/medi
 const mobileStageCss: string = readFileSync("src/app/shell/mobile-chat-stage.css", "utf8");
 const mobileStageControlsCss: string = readFileSync("src/app/shell/mobile-chat-stage-controls.css", "utf8");
 const mobileStageInputCss: string = readFileSync("src/app/shell/mobile-chat-stage-input.css", "utf8");
+const mobileStageThemeCss: string = readFileSync("src/app/shell/mobile-chat-stage-theme.css", "utf8");
 const mobileStageModalsCss: string = readFileSync("src/app/shell/mobile-chat-stage-modals.css", "utf8");
 const mobilePagesCss: string = readFileSync("src/app/shell/mobile-pages-adapt.css", "utf8");
 const templateSummaryBarsCss: string = readFileSync("src/features/template-editor/TemplateSummaryBars.css", "utf8");
@@ -136,6 +137,20 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(mobileStageCss).not.toContain("height: min(74dvh, 80%);");
     expect(mediaLayersCss).toMatch(
       /\.chat-stage\[data-mobile-stage="true"\]:not\(\[data-mini-avatar="true"\]\) \.sprite-layer__image\s*\{[^}]*width:\s*auto;[^}]*var\(--mobile-stage-sprite-height-ratio,\s*86%\)[^}]*max-width:\s*none;/s,
+    );
+  });
+
+  it("clips only the status text to a theme's ribbon, so the tools panel under the bar stays visible", () => {
+    expect(mobileStageCss).toContain('@import "./mobile-chat-stage-theme.css";');
+    expect(mobileStageThemeCss).toMatch(
+      /\.top-stage-tools\.top-stage-tools\.top-stage-tools \{[^}]*clip-path: none;[^}]*\}/,
+    );
+    expect(mobileStageThemeCss).toMatch(/\.top-stage-tools__status \{[^}]*clip-path: polygon\(/);
+  });
+
+  it("keeps a name in brackets in line with the dialogue on a phone", () => {
+    expect(mobileStageThemeCss).toMatch(
+      /@container style\(--chat-name-brackets: on\) \{\s*\.chat-stage\[data-phone-layout="true"\] \.dialog-layer \.dialog-layer__name \{[^}]*min-height: 0;[^}]*padding: 0;/,
     );
   });
 });

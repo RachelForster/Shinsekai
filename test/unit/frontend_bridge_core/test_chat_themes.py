@@ -67,7 +67,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
                         "gemini-hydrogen-starglass": "1.5.4",
-                        "kachou-fuugetsu": "1.1.1",
+                        "kachou-fuugetsu": "1.1.2",
                         "raging-loop-simple": "2.2.2",
                         "neon-night-city": "1.3.4",
                         "spiritron-command": "1.0.1",
