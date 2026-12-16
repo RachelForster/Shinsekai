@@ -140,4 +140,5 @@ export interface SystemConfig {
   music_cover_rvc_rms_mix_rate: number;
   music_cover_rvc_protect: number;
   remote_access?: SystemRemoteAccessConfig;
+  agent_authorized_dirs: string[];
 }
