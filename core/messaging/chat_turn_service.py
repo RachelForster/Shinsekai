@@ -73,6 +73,7 @@ class ChatTurnService:
         stop_playback: Callable[[], None] | None = None,
         hide_status: Callable[[], None] | None = None,
         has_pending_work: Callable[[], bool] | None = None,
+        on_interrupted: Callable[[TurnHandle, float], None] | None = None,
     ) -> None:
         self._sink = sink or (lambda _text: None)
         self.options = options or ChatTurnOptions(interrupt_enabled=False)
@@ -83,6 +84,8 @@ class ChatTurnService:
         self._stop_playback = stop_playback
         self._hide_status = hide_status
         self._has_pending_work = has_pending_work
+        # Observer only: told which turn was interrupted and how long dispatching the stop took.
+        self._on_interrupted = on_interrupted
 
         self._lock = threading.RLock()
         self._active = threading.Event()
@@ -266,6 +269,7 @@ class ChatTurnService:
 
     def interrupt(self) -> None:
         """Cancel the current turn and clear all downstream work."""
+        started = time.monotonic()
         with self._lock:
             turn = self._current_turn
             turn.cancelled.set()
@@ -284,6 +288,12 @@ class ChatTurnService:
             except Exception:
                 logger.debug("chat turn interrupt callback failed", exc_info=True)
         self.mark_idle(turn)
+        observer = self._on_interrupted
+        if observer is not None:
+            try:
+                observer(turn, time.monotonic() - started)
+            except Exception:
+                logger.debug("chat turn interrupt observer failed", exc_info=True)
 
     def close(self) -> None:
         """Stop pending timers and reject future batch scheduling."""

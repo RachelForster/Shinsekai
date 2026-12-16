@@ -27,6 +27,8 @@ from sdk.logging.timing import tracker
 from sdk.messages import LLMDialogMessage, UserInputMessage
 
 from ..context import get_app_runtime
+from ..latency.probe import latency_probe
+from ..latency.turns import TURN_FAILED
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
@@ -100,6 +102,8 @@ class LLMWorker(ThreadDagNode):
                     break
 
                 rt = get_app_runtime()
+                # Still presenting the previous turn: its leftover voice may play first.
+                pipeline_busy = rt.chat_turn_service.is_active()
                 turn = rt.chat_turn_service.begin_turn()
 
                 if turn.is_cancelled():
@@ -161,6 +165,7 @@ class LLMWorker(ThreadDagNode):
                     rt.chat_turn_service.mark_idle(turn)
                     turn = None
                     continue
+                latency_probe.begin_turn(turn.id, source=message_source, overlapped=pipeline_busy)
                 tracker.start_cross("e2e")
                 if admission.record_user_message:
                     self.ui_update_manager.post_notification(
@@ -205,6 +210,7 @@ class LLMWorker(ThreadDagNode):
                         render_kwargs["prefix"] = prompt_envelope.prefix
                     if prompt_envelope.suffix:
                         render_kwargs["suffix"] = prompt_envelope.suffix
+                    latency_probe.mark_submitted(turn.id, streamed=bool(is_streaming))
                     raw_response = self.llm_manager.chat(
                         prepared_input.render_content(**render_kwargs),
                         **chat_kwargs,
@@ -230,6 +236,7 @@ class LLMWorker(ThreadDagNode):
 
                 with tracker.track("LLM stream parse"):
                     for chunk in response_stream:
+                        latency_probe.mark_first_token(turn.id)  # only the first chunk counts
                         if turn.is_cancelled():
                             break
                         if (
@@ -263,6 +270,7 @@ class LLMWorker(ThreadDagNode):
                                 message_count += 1
                                 appended_messages += 1
                                 delivered_dialogs.append(llm_dialog)
+                                latency_probe.mark_dialog_item(turn.id, llm_dialog)
                                 self.dialog_queue.put(
                                     llm_dialog.model_copy(update={
                                         "turn_id": turn.id,
@@ -291,6 +299,7 @@ class LLMWorker(ThreadDagNode):
                         for llm_dialog in parser.feed(chunk_message):
                             message_count += 1
                             delivered_dialogs.append(llm_dialog)
+                            latency_probe.mark_dialog_item(turn.id, llm_dialog)
                             self.dialog_queue.put(
                                 llm_dialog.model_copy(update={
                                     "turn_id": turn.id,
@@ -303,6 +312,7 @@ class LLMWorker(ThreadDagNode):
                             for llm_dialog in flush_fn():
                                 message_count += 1
                                 delivered_dialogs.append(llm_dialog)
+                                latency_probe.mark_dialog_item(turn.id, llm_dialog)
                                 self.dialog_queue.put(
                                     llm_dialog.model_copy(update={
                                         "turn_id": turn.id,
@@ -329,6 +339,7 @@ class LLMWorker(ThreadDagNode):
                     continue
 
                 if message_count == 0:
+                    latency_probe.turn_ended(turn, TURN_FAILED)
                     turn_locale = resolve_template_locale(cfg_mgr)
                     _msg = tr_in_bundle("desktop.llm_parse_empty", turn_locale)
                     if parser.has_errors:
@@ -374,6 +385,8 @@ class LLMWorker(ThreadDagNode):
                     print(f"LLMWorker: {_warn}")
 
             except Exception as e:
+                if turn is not None and not turn.is_cancelled():
+                    latency_probe.turn_ended(turn, TURN_FAILED)
                 error_info = classify_exception(e)
                 logger.exception(
                     "LLM worker task failed",
