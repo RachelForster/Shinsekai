@@ -18,6 +18,7 @@ import { ReactionBubble } from "../components/ReactionBubble";
 import { TopStageTools } from "../components/TopStageTools";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { runtimeSpriteFraming, runtimeSpriteScale } from "../runtimeConfig";
+import { TaskCardLayer } from "../task-cards/TaskCardLayer";
 import { StageScrimLayer } from "./StageScrimLayer";
 import type { StageLayerDefinition } from "./types";
 
@@ -219,6 +220,18 @@ export function buildBuiltinSceneLayers(
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => !miniAvatarActive && Boolean(state.effectImage?.url),
+    },
+    {
+      // Above the dialog and the controls, so a confirmation stays clickable where they overlap.
+      builtinId: "task-cards",
+      id: "builtin:task-cards",
+      modes: { miniAvatar: false, replay: false },
+      order: 70,
+      pointerMode: "hitbox",
+      render: () => <TaskCardLayer />,
+      slot: "hud",
+      source: "builtin",
+      visible: ({ miniAvatarActive, replayActive }) => !miniAvatarActive && !replayActive,
     },
     {
       builtinId: "top-tools",
