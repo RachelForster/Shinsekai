@@ -77,8 +77,11 @@ def build_default_turn_context_pipeline() -> TurnContextPipeline:
 
 def build_default_session_capabilities() -> SessionCapabilitySet:
     """Compose the built-in session capabilities for a chat runtime."""
+    # Imported here: the delegation reporter imports this package's contracts.
+    from application.chat.capabilities.agent_delegation import AgentDelegationSessionCapability
     from application.chat.capabilities.behavior import SessionBehaviorCapability
 
+    behavior = SessionBehaviorCapability()
     return SessionCapabilitySet(
         (
             KnowledgeSessionCapability(),
@@ -86,7 +89,7 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             RelationSessionCapability(),
             OutfitSessionCapability(),
             PerceptionSessionCapability(),
-            SessionBehaviorCapability(),
+            behavior,
             TtsStyleSessionCapability(),
             VoiceReferenceSessionCapability(),
             PlaybackNoteSessionCapability(),
@@ -94,6 +97,7 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             CharacterPerformanceSessionCapability(),
             StageNotesSessionCapability(),
             SpeakCheckSessionCapability(),
+            AgentDelegationSessionCapability(behavior=behavior),  # reports wait while it runs
         ),
         default_turn_providers=(BackgroundTurnContextProvider(),),
     )

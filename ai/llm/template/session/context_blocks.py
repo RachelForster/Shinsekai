@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-import json
 from typing import Any
 
 from ai.llm.template.core import (
@@ -185,7 +185,6 @@ RELATION_CONTEXT_SPEC = PromptSpec(
     system_builder=build_relation_context_section,
 )
 
-
 @dataclass(frozen=True)
 class CharacterStateEntry:
     """One character's mood (a fixed ASCII value), its intensity (0..1) and activity."""
@@ -244,11 +243,53 @@ CHARACTER_STATE_CONTEXT_SPEC = PromptSpec(
     system_builder=build_character_state_context_section,
 )
 
+
+TASKS_CONTEXT_MARKER = "[Shinsekai:tasks]"
+ALL_TASKS_CONTEXT_MARKERS: tuple[str, ...] = (TASKS_CONTEXT_MARKER,)
+MAX_TASKS_IN_CONTEXT = 5
+
+
+@dataclass(frozen=True)
+class TasksContextPromptContext(TemplateContext):
+    """Delegated tasks, oldest first (``taskId``, ``request``, ``status``, ``result``); untrusted."""
+
+    tasks: tuple[Mapping[str, Any], ...] = ()
+
+
+def _render_task_lines(context: TasksContextPromptContext) -> str:
+    recent = context.tasks[-MAX_TASKS_IN_CONTEXT:]
+    return "\n".join(json.dumps(dict(task), ensure_ascii=False) for task in recent)
+
+
+class _TasksContextSection(Section[TasksContextPromptContext]):
+    def _resolve_children(
+        self,
+        context: TasksContextPromptContext,
+    ) -> tuple[Section[TasksContextPromptContext], ...]:
+        if not context.tasks:
+            return ()
+        return (
+            TextSection(id="sentinel", priority=10, text=TASKS_CONTEXT_MARKER),
+            I18nSection(id="heading", priority=20, key="session.agent_tasks_context_heading"),
+            TextSection(id="tasks", priority=30, text=_render_task_lines),
+        )
+
+
+def build_tasks_context_section() -> Section[TasksContextPromptContext]:
+    return _TasksContextSection(id="session.context.tasks", separator="\n")
+
+
+TASKS_CONTEXT_SPEC = PromptSpec(
+    id="session.context.tasks",
+    system_builder=build_tasks_context_section,
+)
+
 __all__ = [
     "ALL_KNOWLEDGE_CONTEXT_MARKERS",
     "ALL_MEMORY_CONTEXT_MARKERS",
     "ALL_RELATION_CONTEXT_MARKERS",
     "ALL_STATE_CONTEXT_MARKERS",
+    "ALL_TASKS_CONTEXT_MARKERS",
     "CHARACTER_STATE_CONTEXT_SPEC",
     "CharacterStateContextPromptContext",
     "CharacterStateEntry",
@@ -258,6 +299,7 @@ __all__ = [
     "LEGACY_KNOWLEDGE_CONTEXT_MARKERS",
     "LEGACY_MEMORY_CONTEXT_MARKERS",
     "LEGACY_RELATION_CONTEXT_MARKERS",
+    "MAX_TASKS_IN_CONTEXT",
     "MEMORY_CONTEXT_MARKER",
     "MEMORY_CONTEXT_SPEC",
     "MemoryContextPromptContext",
@@ -265,10 +307,14 @@ __all__ = [
     "RELATION_CONTEXT_SPEC",
     "RelationContextPromptContext",
     "STATE_CONTEXT_MARKER",
+    "TASKS_CONTEXT_MARKER",
+    "TASKS_CONTEXT_SPEC",
+    "TasksContextPromptContext",
     "build_character_state_context_section",
     "build_knowledge_context_section",
     "build_memory_context_section",
     "build_relation_context_section",
+    "build_tasks_context_section",
     "character_state_line",
     "contains_any_context_marker",
     "strip_system_messages_with_markers",

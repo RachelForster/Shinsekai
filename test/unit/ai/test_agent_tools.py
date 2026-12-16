@@ -1,0 +1,174 @@
+"""Role-chat delegation tools: offered only with a real requester, context from the host."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+import ai.llm.template.integrations.tools  # noqa: F401  (imports every built-in tool module)
+from ai.tools.agent_tools import (
+    AGENT_DELEGATION_TOOL_EFFECTS,
+    AGENT_TOOL_NAMES,
+    delegation_context,
+    register_agent_tools,
+)
+from ai.tools.tool_manager import BUILTIN_TOOL_MODULE_PREFIX, ToolManager
+from core.agent.permissions.tool_effects import decide_tool_call
+from core.chat_history.identity import CHAT_TURN_ID
+from sdk.agent import (
+    AGENT_CONTEXT_RECENT_DIALOGUE,
+    AGENT_CONTEXT_USER_UTTERANCE,
+    AgentError,
+    AgentRequestError,
+    AgentTask,
+    AgentTaskReceipt,
+    NullAgentRequester,
+)
+from sdk.messages import AGENT_REPORT_SOURCE
+from sdk.tool_registry import iter_registered_tools
+
+NOW = datetime(2026, 12, 15, tzinfo=timezone.utc).isoformat()
+
+
+def _task(status="cancelling"):
+    return AgentTask.model_validate({
+        "requestId": "rq", "sessionId": "as", "taskId": "at-1", "status": status,
+        "origin": {"kind": "user", "callerId": "x"}, "input": {"text": "x"}, "lifetime": "detached",
+        "createdAt": NOW, "updatedAt": NOW,
+    })
+
+
+class FakeRequester:
+    def __init__(self, error: str | None = None):
+        self.requests, self.calls, self.error = [], [], error
+
+    def _maybe_fail(self):
+        if self.error:
+            raise AgentRequestError(AgentError(code=self.error, message="refused"))
+
+    def request_agent(self, request):
+        self.requests.append(request)
+        self._maybe_fail()
+        return AgentTaskReceipt(task_id=f"at-{len(self.requests)}")
+
+    def get_agent_task(self, task_id):
+        return _task()
+
+    def cancel_agent_task(self, task_id):
+        self.calls.append(("cancel", task_id))
+        self._maybe_fail()
+        return _task()
+
+    def list_agent_tasks(self, *, recent=10):
+        raise AssertionError("not a role tool")
+
+    def answer_agent_question(self, task_id, question_id, answer):
+        self.calls.append(("answer", task_id, question_id, answer))
+        self._maybe_fail()
+        return _task("running")
+
+
+HISTORY = [
+    {"role": "system", "content": "persona"},
+    {"role": "user", "content": "hi", "input_text": "hi", CHAT_TURN_ID: "turn-1"},
+    {"role": "assistant", "content": json.dumps({"dialog": [{"character_name": "Mia", "speech": "Hello!"}]})},
+    {"role": "user", "content": "[Shinsekai:memory] ...\nplease tidy my notes folder",
+     "input_text": "please tidy my notes folder", CHAT_TURN_ID: "turn-2"},
+    {"role": "tool", "content": "{}"},
+    {"role": "user", "content": "Task report: done", "source": AGENT_REPORT_SOURCE},
+]
+
+
+@pytest.fixture
+def tools(monkeypatch):
+    monkeypatch.setattr(ToolManager, "_instance", None)
+    return ToolManager()
+
+
+def test_no_tools_without_a_real_requester(tools):
+    assert register_agent_tools(tools, FakeRequester())
+    assert all(tools.get_tool_effects(name) is not None for name in AGENT_TOOL_NAMES)
+    assert not register_agent_tools(tools, NullAgentRequester())
+    assert not register_agent_tools(tools, None)
+    assert all(tools.get_tool_effects(name) is None for name in AGENT_TOOL_NAMES)
+    decorated = {
+        name or fn.__name__
+        for fn, name, *_ in iter_registered_tools()
+        if fn.__module__.startswith(BUILTIN_TOOL_MODULE_PREFIX)
+    }
+    assert decorated and not set(AGENT_TOOL_NAMES) & decorated
+
+
+def test_handing_out_a_job_always_asks_while_cancel_and_answer_change_state(tools):
+    register_agent_tools(tools, FakeRequester())
+    assert set(AGENT_TOOL_NAMES) == set(AGENT_DELEGATION_TOOL_EFFECTS)
+    decision = decide_tool_call(tools.get_tool_effects("request_agent", {"task": "x"}))
+    assert (decision.verdict, decision.reason) == ("confirm", "cost")
+    assert tools.get_tool_risk("request_agent") == "high"
+    for name in ("cancel_agent_task", "answer_agent_question"):
+        assert tools.get_tool_effects(name).kinds == {"state"}
+        assert decide_tool_call(tools.get_tool_effects(name)).verdict == "allow"
+    groups = {tools.get_tool_group(name) for name in AGENT_TOOL_NAMES}
+    assert groups == {"default"}  # Always offered, no tool search needed.
+    schema = next(
+        item["function"] for item in tools.get_definitions() if item["function"]["name"] == "request_agent"
+    )
+    assert schema["parameters"]["required"] == ["task"]
+    assert set(schema["parameters"]["properties"]) == {"task", "effort"}
+
+
+def test_request_returns_at_once_with_host_context(tools):
+    requester = FakeRequester()
+    register_agent_tools(tools, requester, history=lambda: HISTORY, user_display_name=lambda: "Ann")
+    arguments = {"task": "Tidy the notes folder.", "effort": "light"}
+    payload = json.loads(tools.execute("request_agent", json.dumps(arguments)))
+    assert payload["ok"] and payload["taskId"] == "at-1" and payload["status"] == "queued"
+    sent = requester.requests[0]
+    assert (sent.task, sent.effort, sent.source_turn_id) == ("Tidy the notes folder.", "light", "turn-2")
+    context = {item.source: item.text for item in sent.context}
+    assert context[AGENT_CONTEXT_USER_UTTERANCE] == "please tidy my notes folder"
+    assert context[AGENT_CONTEXT_RECENT_DIALOGUE].splitlines() == [
+        "Ann: hi", "Mia: Hello!", "Ann: please tidy my notes folder",
+    ]
+    tools.execute("request_agent", json.dumps({"task": "Again."}))
+    assert requester.requests[1].request_id != sent.request_id
+    assert requester.requests[1].effort == "heavy"
+
+
+def test_bad_arguments_and_refusals_come_back_as_results():
+    requester = FakeRequester()
+    from ai.tools.agent_tools import AgentDelegationTools
+
+    tools = AgentDelegationTools(requester)
+    assert tools.request_agent("x", effort="huge")["ok"] is False
+    assert tools.request_agent("   ")["ok"] is False
+    assert requester.requests == []
+    refused = AgentDelegationTools(FakeRequester(error="CONFIRMATION_REQUIRED"))
+    answer = refused.answer_agent_question("at-1", "q-1", "yes")
+    assert answer == {"ok": False, "errorCode": "CONFIRMATION_REQUIRED", "error": "refused"}
+    assert tools.cancel_agent_task("at-1") == {"ok": True, "taskId": "at-1", "status": "cancelling"}
+    assert tools.answer_agent_question("at-1", "q-1", "the docs") == {
+        "ok": True, "taskId": "at-1", "status": "running",
+    }
+    assert requester.calls[-1] == ("answer", "at-1", "q-1", "the docs")
+
+
+def test_context_keeps_only_real_dialogue_and_the_latest_lines():
+    many = [
+        {"role": "user" if index % 2 == 0 else "assistant", "content": f"line {index}"}
+        for index in range(10)
+    ]
+    context, turn_id = delegation_context(many + [HISTORY[-1]], user_display_name="Ann")
+    lines = {item.source: item.text for item in context}[AGENT_CONTEXT_RECENT_DIALOGUE].splitlines()
+    assert lines == [
+        "Ann: line 4", "assistant: line 5", "Ann: line 6",
+        "assistant: line 7", "Ann: line 8", "assistant: line 9",
+    ]
+    assert turn_id is None
+    assert {item.source: item.text for item in context}[AGENT_CONTEXT_USER_UTTERANCE] == "line 8"
+    assert delegation_context([]) == ((), None)
+    long_words = [{"role": "user", "content": "w " * 3000}]
+    (utterance, _), _ = delegation_context(long_words)
+    assert len(utterance.text) <= 2000 and utterance.text.endswith("...")
