@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import math
 import secrets
 import threading
 from collections.abc import Callable, Iterator, Mapping
@@ -16,9 +17,14 @@ from typing import Any, List, Optional
 
 from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
+from application.runtime.playback_settlement import PlaybackSettlement
 from application.runtime.services import ApplicationServices
+from application.runtime.turn_cancel import CancelToken
 from sdk.agent import AgentRequester, NullAgentRequester
 from sdk.host.llm_runtime import set_llm_host_runtime
+
+TOOL_CONFIRMATION_TIMEOUT_SEC = 30.0
+"""How long a tool waits for the user's answer; none by then counts as a refusal."""
 
 
 @dataclass
@@ -103,6 +109,8 @@ class AppRuntime:
     turn_context_pipeline: Any = field(default=None, kw_only=True)
     outfit_controller: Any = field(default=None, kw_only=True)
     prepare_perception_turn: Callable[[str, str], bool] | None = field(default=None, kw_only=True)
+    playback: PlaybackSettlement = field(default_factory=PlaybackSettlement, kw_only=True)
+    """Which segments really reached the user; settles each turn once (see playback_settlement)."""
 
 
 _runtime: Optional[AppRuntime] = None
@@ -255,6 +263,11 @@ class _ApplicationLLMHostRuntime:
 
         controller = get_tool_confirmation_controller()
         prompt = controller.create(tool_name)
+        # The turn that asks: interrupting or closing it ends the wait as a refusal.
+        service = getattr(rt, "chat_turn_service", None)
+        current_turn = getattr(service, "current_turn", None)
+        turn = current_turn() if callable(current_turn) else None
+        cancel = CancelToken(getattr(turn, "cancelled", None))
         try:
             if hasattr(ui, "post_tool_confirmation"):
                 ui.post_tool_confirmation(
@@ -288,7 +301,7 @@ class _ApplicationLLMHostRuntime:
                         },
                     ]
                 )
-            resolved = prompt.event.wait(timeout=30.0)
+            resolved = cancel.wait(prompt.event, TOOL_CONFIRMATION_TIMEOUT_SEC)
         finally:
             controller.discard(prompt.confirmation_id)
             try:
@@ -298,6 +311,8 @@ class _ApplicationLLMHostRuntime:
                     ui.post_options([])
             except Exception:
                 pass
+        if resolved is None:  # the turn was interrupted or closed: no answer counts as a refusal
+            return False
         if not resolved:
             try:
                 from i18n import tr
@@ -346,6 +361,15 @@ class _ApplicationLLMHostRuntime:
         from application.reminders import manage_character_reminders
 
         return manage_character_reminders(request)
+
+    def set_do_not_disturb(self, minutes: int) -> dict[str, object]:
+        rt = try_get_app_runtime()
+        service = getattr(rt, "chat_turn_service", None) if rt is not None else None
+        if not callable(getattr(service, "set_quiet_for", None)):
+            return {"ok": False, "error": "chat runtime is not ready"}
+        service.set_quiet_for(minutes * 60 if minutes > 0 else None)
+        remaining = math.ceil(service.quiet_remaining() / 60)
+        return {"ok": True, "active": remaining > 0, "minutesRemaining": remaining}
 
     def get_agent_requester(self) -> AgentRequester:
         rt = try_get_app_runtime()

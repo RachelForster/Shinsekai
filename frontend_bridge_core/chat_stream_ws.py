@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from collections import OrderedDict
 from dataclasses import dataclass, field
 import hashlib
 import hmac
@@ -84,6 +85,9 @@ class _ChatStreamSession:
     pending_acks: CommandAckRegistry = field(default_factory=CommandAckRegistry, repr=False)
     active_asr_owner: str = ""
     created_at: float = field(default_factory=time.time)
+    stopped_playbacks: OrderedDict[str, str] = field(default_factory=OrderedDict, repr=False)
+    """Voices an event took off ``activePlayback`` (``tts.skip``, a newer ``tts.play``) before their
+    renderer's stop receipt came: ``playbackId`` -> the renderer that owned it, oldest first."""
 
 
 async def _send_ws_frame(writer: asyncio.StreamWriter, opcode: int, payload: bytes) -> None:

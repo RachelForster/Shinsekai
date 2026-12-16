@@ -19,6 +19,8 @@ class TurnAdmissionRequest:
     text: str = ""
     attachment_count: int = 0
     runtime: Any = None
+    turn_id: int | None = None
+    """``TurnHandle.id`` of the pipeline turn being admitted."""
 
 
 @dataclass(frozen=True, slots=True)

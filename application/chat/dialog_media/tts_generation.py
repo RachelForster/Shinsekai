@@ -8,7 +8,9 @@ from pathlib import Path
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import split_tts_sentences_preserving_tags
+from application.runtime.turn_cancel import current_cancel_token
 from sdk.host.voice_tags import extract_leading_voice_tone_tag
+from sdk.logging import get_logger
 from .models import TtsGenerationRequest
 from .tts_plan import (
     build_character_model_payload,
@@ -16,6 +18,8 @@ from .tts_plan import (
     plan_character_tts,
 )
 from .voice_routing import is_remote_gpt_sovits
+
+logger = get_logger(__name__)
 
 
 class TtsGenerationStrategy(ABC):
@@ -104,21 +108,49 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             yield ""
             return
 
+        cancelled = request.cancelled or current_cancel_token().is_set
         segment_paths = execute_tts_plan(
             plan,
             manager=manager,
             manage_session=False,
             text_processor=text_processor,
             pass_text_processor=True,
+            cancelled=cancelled,
         )
         if len(plan.segments) <= 1:
-            yield next(segment_paths, "")
-            return
-        for audio_path in segment_paths:
-            if not self._is_audio_file(audio_path):
-                yield ""
-                return
+            audio_path = next(segment_paths, "")
+            if not audio_path and not cancelled():
+                self._report_failure(request)
+            self._note_clip(request, audio_path, plan.segments[0].text)
             yield audio_path
+            return
+        # A clip that failed is marked and skipped; the rest of the line is still voiced.
+        reported = False
+        for segment, audio_path in zip(plan.segments, segment_paths):
+            if not self._is_audio_file(audio_path):
+                if not reported and not cancelled():
+                    self._report_failure(request)
+                    reported = True
+                yield ""
+                continue
+            self._note_clip(request, audio_path, segment.text)
+            yield audio_path
+
+    @staticmethod
+    def _note_clip(request: TtsGenerationRequest, audio_path: str, text: str) -> None:
+        """Tell the playback ledger which text this clip says (a partial line quotes only these)."""
+        note = getattr(getattr(request.runtime, "playback", None), "note_clip", None)
+        if audio_path and callable(note):
+            note(audio_path, text)
+
+    @staticmethod
+    def _report_failure(request: TtsGenerationRequest) -> None:
+        if request.on_failed is None:
+            return
+        try:
+            request.on_failed()
+        except Exception:  # noqa: BLE001 - a failed notice must not stop the line
+            logger.exception("Reporting a failed voice line raised")
 
     def _fallback_audio_path(self, request: TtsGenerationRequest) -> str:
         sprite = request.sprite

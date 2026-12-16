@@ -812,14 +812,14 @@ def test_perception_turn_provider_and_capability_commands(monkeypatch) -> None:
     coordinator.mark_proactive_turn_admitted.assert_not_called()
 
     admitted_proactive = provider.admit_turn(
-        TurnAdmissionRequest(history_turn_id="t2", source="perception")
+        TurnAdmissionRequest(history_turn_id="t2", source="perception", turn_id=7)
     )
     assert admitted_proactive == TurnAdmissionDecision(
         admitted=True,
         record_user_message=False,
     )
     coordinator.mark_proactive_turn_admitted.assert_called_once_with()
-    pause_asr.assert_called_once_with()
+    pause_asr.assert_called_once_with(7)  # the pause belongs to the admitted turn
 
     admitted_user = provider.admit_turn(
         TurnAdmissionRequest(history_turn_id="t3", source="user")
