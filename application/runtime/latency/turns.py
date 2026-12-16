@@ -2,16 +2,21 @@
 
 What a duration is measured from is part of its name, so that no figure passes for another:
 
-* the user's input: ``text_sent_to_*`` from the moment typed text was submitted, ``asr_final_to_*``
+* the user's input: ``input_sent_to_*`` from the moment typed text was submitted, ``asr_final_to_*``
   from the moment speech recognition committed its final text. The recognizers report neither the
   start nor the end of speech, so time spent speaking and waiting for the final text is not in
   any figure. An input is attributed only when exactly one was waiting when its turn began
   (``pending_inputs``); with several (batched or queued input) none is guessed;
-* the model: ``submit_to_first_token_ms`` to the first streamed chunk (reasoning included), or
-  ``submit_to_response_ms`` to the whole response when the request does not stream;
+* the model: ``submit_to_first_chunk_ms`` to the first streamed chunk (reasoning included), or
+  ``submit_to_answer_ms`` to the whole response when the request does not stream;
 * the reply: ``submit_to_first_item_ms`` to the first dialog item, which may be a stage direction
   (scene, CG, music, options; ``first_item_is_line`` says which), and ``submit_to_first_line_ms``
-  to the first character or narration line.
+  to the first character or narration line;
+* the stage: ``submit_to_first_present_ms`` to the first line the stage shows, voiced or not (the
+  only figure for what the user waits for when speech is off).
+
+The log redacts every field whose name holds a word such as ``text``, ``token`` or ``response``
+(:mod:`sdk.logging.redaction`), numbers included, so no name here uses one.
 
 A turn ends once, with one of the ``TURN_*`` outcomes. ``voiced`` in its record says whether a
 voice of the turn had started by then.
@@ -40,7 +45,7 @@ TURN_SUPERSEDED = "superseded"
 
 INPUT_KIND_TEXT = "text"
 INPUT_KIND_VOICE = "voice"
-INPUT_BASIS = {INPUT_KIND_TEXT: "text_sent", INPUT_KIND_VOICE: "asr_final"}
+INPUT_BASIS = {INPUT_KIND_TEXT: "input_sent", INPUT_KIND_VOICE: "asr_final"}
 """What an input duration is measured from, by input kind (the prefix of its field names)."""
 MAX_PENDING_INPUTS = 16
 
@@ -75,6 +80,7 @@ class TurnMarks:
     first_item_at: float | None = None
     first_item_is_line: bool | None = None
     first_line_at: float | None = None
+    first_present_at: float | None = None
     voiced: bool = False
     ended: bool = False
 
@@ -106,6 +112,10 @@ class TurnMarks:
         if line and self.first_line_at is None:
             self.first_line_at = now
 
+    def first_present(self, now: float) -> None:
+        if self.submitted_at is not None and self.first_present_at is None:
+            self.first_present_at = now
+
     def _fields(self) -> dict[str, Any]:
         return {
             "source": self.source,
@@ -129,13 +139,15 @@ class TurnMarks:
         fields = self._fields()
         fields.update(outcome=outcome, voiced=self.voiced, turn_ms=since(self.began_at, now))
         if self.streamed is not None:
-            model = "submit_to_first_token_ms" if self.streamed else "submit_to_response_ms"
+            model = "submit_to_first_chunk_ms" if self.streamed else "submit_to_answer_ms"
             fields[model] = since(self.submitted_at, self.first_token_at)
         fields["submit_to_first_item_ms"] = since(self.submitted_at, self.first_item_at)
         fields["first_item_is_line"] = self.first_item_is_line
         fields["submit_to_first_line_ms"] = since(self.submitted_at, self.first_line_at)
+        fields["submit_to_first_present_ms"] = since(self.submitted_at, self.first_present_at)
         if self.input_basis:
             fields[f"{self.input_basis}_to_first_line_ms"] = since(self.input_at, self.first_line_at)
+            fields[f"{self.input_basis}_to_first_present_ms"] = since(self.input_at, self.first_present_at)
         return fields
 
 

@@ -10,6 +10,8 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 
 from application.chat.dialog_media.tts_plan import PlannedTtsSegment, TtsPlan, execute_tts_plan
+from application.chat.presentation.handlers.presentation import get_ui_output_handlers
+from application.chat.presentation.replay import ReplayPresentationMessage
 from application.chat.runtime import stream_wiring
 from application.chat.runtime.turn_wiring import create_chat_turn_service
 from application.runtime.context import AppRuntime, emit_presentation_message, set_app_runtime
@@ -70,10 +72,10 @@ def test_turn_service_interrupt_is_reported_with_its_dispatch_time(caplog) -> No
 
     ui_worker.skip_speech.assert_called_once_with()
     [record] = _events(caplog, INTERRUPT_EVENT)
-    assert (record.turn_id, record.phase) == (turn.id, "generating")
+    assert (record.chat_turn_id, record.phase) == (turn.id, "generating")
     assert record.stop_dispatch_ms >= 0.0
     [ended] = _events(caplog, TURN_EVENT)
-    assert (ended.turn_id, ended.outcome) == (turn.id, "interrupted")
+    assert (ended.chat_turn_id, ended.outcome) == (turn.id, "interrupted")
 
 
 def _wiring(emit_user_text) -> stream_wiring._StreamingSessionWiring:
@@ -140,7 +142,7 @@ def test_llm_worker_marks_the_turn_its_request_and_first_line(monkeypatch, caplo
 
     assert item.text == "Hi"
     [record] = _events(caplog, FIRST_VOICE_EVENT)
-    assert (record.turn_id, record.playback_id) == (item.turn_id, "p1")
+    assert (record.chat_turn_id, record.playback_id) == (item.turn_id, "p1")
     assert (record.turn_seq, record.cold_start, record.source, record.overlapped) == (1, True, "user", False)
     assert record.input_kind == "text"
     assert record.submit_to_first_line_ms is not None and record.first_line_to_voice_ms is not None
@@ -174,6 +176,38 @@ def test_the_started_callback_of_a_dialog_voice_only_pauses_asr() -> None:
         playback.play_and_wait.call_args.kwargs["on_started"]()
 
     ui.post_pause_asr.assert_called_once_with()
+
+
+LINE = {"name": "Alice", "text": "Hi", "audio_path": "", "asset_id": None, "timeout": 0}
+NARRATION = {**LINE, "name": "NARR", "is_system_message": True}
+REPLAY = {"replay_id": "r", "epoch": 1, "index": 0}
+
+
+@pytest.mark.parametrize(
+    ("message", "shown"),
+    [
+        (PresentationMessage(**LINE), True),
+        (PresentationMessage(**NARRATION), True),
+        (PresentationMessage(**{**LINE, "text": "", "audio_path": "rest.wav"}), False),  # only more audio
+        (ReplayPresentationMessage(**LINE, **REPLAY), False),
+        (ReplayPresentationMessage(**NARRATION, **REPLAY), False),
+    ],
+)
+def test_a_line_that_reaches_the_stage_is_marked_once_shown(monkeypatch, message, shown) -> None:
+    module = "application.chat.presentation.handlers.presentation"
+    probe = Mock()
+    runtime = SimpleNamespace(
+        ui_update_manager=MagicMock(),
+        ui_playback=SimpleNamespace(playback_controller=MagicMock(), task_done_requested=None),
+    )
+    monkeypatch.setattr(f"{module}.latency_probe", probe)
+    monkeypatch.setattr(f"{module}.get_app_runtime", lambda: runtime)
+    monkeypatch.setattr(f"{module}.get_character_by_name", lambda _name: None)
+    handler = next(item for item in get_ui_output_handlers() if item.can_handle(message))
+
+    handler.handle(message)
+
+    assert probe.mark_first_present.call_count == int(shown)
 
 
 def test_the_presentation_worker_lets_the_probe_watch_its_playback_controller(monkeypatch) -> None:
@@ -235,7 +269,7 @@ def test_a_fully_presented_turn_is_recorded_as_completed_once(monkeypatch, caplo
     assert worker._finish_turn_if_drained(turn) is False
 
     [record] = _events(caplog, TURN_EVENT)
-    assert (record.turn_id, record.outcome) == (turn.id, "completed")
+    assert (record.chat_turn_id, record.outcome) == (turn.id, "completed")
 
 
 def test_each_synthesized_segment_is_timed_even_when_it_fails(caplog) -> None:

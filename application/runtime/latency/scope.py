@@ -28,8 +28,12 @@ class TimingIdentity:
     dialog_id: str = ""
 
     def fields(self) -> dict[str, Any]:
-        """The identifiers as log fields."""
-        return {"turn_id": self.turn_id, "dialog_id": self.dialog_id}
+        """The identifiers as log fields.
+
+        Not ``turn_id``: that name is the log context's correlation id (``LOG_CONTEXT_FIELDS``), which
+        the logging filter writes over a record's own field. Both are on a record, side by side.
+        """
+        return {"chat_turn_id": self.turn_id, "dialog_id": self.dialog_id}
 
 
 UNBOUND = TimingIdentity()

@@ -81,13 +81,13 @@ def test_first_voice_record_splits_the_wait_into_its_stages(probe, clock, caplog
 
     [record] = _records(caplog, FIRST_VOICE_EVENT)
     assert (record.input_basis, record.asr_final_to_voice_ms) == ("asr_final", 2000.0)
-    assert not hasattr(record, "text_sent_to_voice_ms")
+    assert not hasattr(record, "input_sent_to_voice_ms")
     assert record.submit_to_voice_ms == 1500.0
     assert record.submit_to_first_line_ms == 1000.0
     assert record.first_line_to_voice_ms == 500.0
     assert record.play_request_to_voice_ms == 100.0
     assert (record.source, record.input_kind, record.overlapped) == ("user", "voice", False)
-    assert (record.turn_id, record.dialog_id, record.playback_id) == (7, "d", "p7")
+    assert (record.chat_turn_id, record.dialog_id, record.playback_id) == (7, "d", "p7")
     assert (record.turn_seq, record.cold_start, record.schema) == (1, True, LATENCY_SCHEMA)
 
 
@@ -97,7 +97,7 @@ def test_only_the_first_turn_is_cold_and_each_turn_logs_its_first_voice_once(pro
     _run_user_turn(probe, clock, 2)
 
     records = _records(caplog, FIRST_VOICE_EVENT)
-    assert [(record.turn_id, record.turn_seq, record.cold_start) for record in records] == [(1, 1, True), (2, 2, False)]
+    assert [(record.chat_turn_id, record.turn_seq, record.cold_start) for record in records] == [(1, 1, True), (2, 2, False)]
 
 
 def test_a_voice_is_the_first_voice_of_its_own_turn_whatever_turn_began_last(probe, clock, caplog) -> None:
@@ -106,7 +106,7 @@ def test_a_voice_is_the_first_voice_of_its_own_turn_whatever_turn_began_last(pro
     probe.begin_turn(3, source="user", overlapped=True)
     clock.advance(0.3)
     _voice(probe, "old", 2)  # the leftover clip of turn 2 plays after turn 3 began
-    assert [record.turn_id for record in _records(caplog, FIRST_VOICE_EVENT)] == [2]
+    assert [record.chat_turn_id for record in _records(caplog, FIRST_VOICE_EVENT)] == [2]
 
     probe.mark_submitted(3)
     clock.advance(0.4)
@@ -148,7 +148,7 @@ def test_internal_turns_leave_the_pending_user_input_to_the_user_turn(probe, clo
 
     internal, user = _records(caplog, FIRST_VOICE_EVENT)
     assert (internal.source, internal.input_basis) == (source, "")
-    assert (user.source, user.input_basis, user.text_sent_to_voice_ms) == ("user", "text_sent", 2000.0)
+    assert (user.source, user.input_basis, user.input_sent_to_voice_ms) == ("user", "input_sent", 2000.0)
 
 
 def test_a_stale_user_input_mark_is_not_used(probe, clock, caplog) -> None:
@@ -174,9 +174,9 @@ def test_an_interrupt_names_the_voice_it_stopped_and_its_receipt_confirms_that_s
 
     [interrupt] = _records(caplog, INTERRUPT_EVENT)
     assert (interrupt.stop_dispatch_ms, interrupt.phase, interrupt.playback_id) == (50.0, "speaking", "p5")
-    assert (interrupt.start_to_stop_ms, interrupt.turn_id, interrupt.turn_seq) == (30.0, 5, 1)
+    assert (interrupt.start_to_stop_ms, interrupt.chat_turn_id, interrupt.turn_seq) == (30.0, 5, 1)
     [stop] = _records(caplog, PLAYBACK_STOP_EVENT)
-    assert (stop.playback_id, stop.turn_id, stop.voice_started) == ("p5", 5, True)
+    assert (stop.playback_id, stop.chat_turn_id, stop.voice_started) == ("p5", 5, True)
     [ack] = _records(caplog, STOP_ACK_EVENT)
     assert (ack.playback_id, ack.state, ack.stop_to_ack_ms) == ("p5", "interrupted", 220.0)
 
@@ -224,12 +224,12 @@ def test_tags_name_the_turn_they_belong_to_not_the_turn_in_progress(probe) -> No
 
     first = probe.tags_for(TimingIdentity(turn_id=1, dialog_id="d1"))
     assert first == {
-        "schema": LATENCY_SCHEMA, "turn_id": 1, "dialog_id": "d1", "turn_seq": 1, "cold_start": True,
+        "schema": LATENCY_SCHEMA, "chat_turn_id": 1, "dialog_id": "d1", "turn_seq": 1, "cold_start": True,
     }
     second = probe.tags_for(TimingIdentity(turn_id=2))
     assert (second["turn_seq"], second["cold_start"]) == (2, False)
     unknown = probe.tags_for(TimingIdentity(turn_id=9))
-    assert (unknown["turn_id"], unknown["turn_seq"], unknown["cold_start"]) == (9, None, None)
+    assert (unknown["chat_turn_id"], unknown["turn_seq"], unknown["cold_start"]) == (9, None, None)
     probe.reset()
     assert probe.tags_for(TimingIdentity(turn_id=1))["turn_seq"] is None
 
@@ -244,10 +244,10 @@ def test_timed_calls_carry_the_identity_of_their_scope_and_their_own_fields(prob
         log_timed_call(TTS_SEGMENT_EVENT, 0.5, ok=False)
 
     unbound, bound = _records(caplog, TTS_SEGMENT_EVENT)
-    assert (unbound.duration_ms, unbound.ok, unbound.turn_id, unbound.turn_seq, unbound.cold_start) == (
+    assert (unbound.duration_ms, unbound.ok, unbound.chat_turn_id, unbound.turn_seq, unbound.cold_start) == (
         123.4, True, None, None, None,
     )
-    assert (bound.duration_ms, bound.turn_id, bound.dialog_id, bound.turn_seq, bound.cold_start) == (
+    assert (bound.duration_ms, bound.chat_turn_id, bound.dialog_id, bound.turn_seq, bound.cold_start) == (
         500.0, 1, "d1", 1, True,
     )
     assert bound.schema == LATENCY_SCHEMA

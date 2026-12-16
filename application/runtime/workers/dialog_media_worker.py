@@ -15,7 +15,6 @@ from application.chat.presentation.handlers.registry import (
 )
 from sdk.graph import Port
 from sdk.logging import get_logger
-from sdk.logging.timing import tracker
 from sdk.messages import LLMDialogMessage, PresentationMessage
 
 from ..context import (
@@ -208,8 +207,7 @@ class DialogMediaWorker(ThreadDagNode):
                     continue
                 if turn.is_cancelled():
                     continue
-                with tracker.track("Dialog media dispatch"):
-                    self._dispatch_with_cancel(item, turn)
+                self._dispatch_with_cancel(item, turn)
                 if turn.is_cancelled():
                     self.presentation_queue.clear()
             except Exception:

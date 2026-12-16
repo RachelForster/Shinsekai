@@ -172,10 +172,10 @@ def test_consecutive_interrupts_pair_each_stop_receipt_with_its_own_voice(chat, 
     clock.advance(0.2)
     _receipt(chat, b, "interrupted")
 
-    acks = [(r.playback_id, r.turn_id, r.dialog_id, r.stop_to_ack_ms) for r in _events(caplog, STOP_ACK_EVENT)]
+    acks = [(r.playback_id, r.chat_turn_id, r.dialog_id, r.stop_to_ack_ms) for r in _events(caplog, STOP_ACK_EVENT)]
 
     assert acks == [(a, first.id, "d-1", 1300.0), (b, second.id, "d-2", 1000.0)]
-    interrupts = [(r.turn_id, r.playback_id, r.phase) for r in _events(caplog, INTERRUPT_EVENT)]
+    interrupts = [(r.chat_turn_id, r.playback_id, r.phase) for r in _events(caplog, INTERRUPT_EVENT)]
     assert interrupts == [(first.id, a, "speaking"), (second.id, b, "speaking")]
     assert stage.stopped == [a, b]
 
@@ -200,7 +200,7 @@ def test_a_foreign_receipt_confirms_nothing_and_a_late_one_only_its_own_stop(
     assert _receipt(chat, a, "interrupted") is False
     assert _receipt(chat, a, "interrupted") is False  # repeated
     [ack] = _events(caplog, STOP_ACK_EVENT)
-    assert (ack.playback_id, ack.turn_id, ack.state, ack.stop_to_ack_ms) == (a, turn.id, "interrupted", 400.0)
+    assert (ack.playback_id, ack.chat_turn_id, ack.state, ack.stop_to_ack_ms) == (a, turn.id, "interrupted", 400.0)
 
 
 def test_interleaved_turns_each_time_their_own_first_voice(chat, stage, clock, caplog) -> None:
@@ -224,7 +224,7 @@ def test_interleaved_turns_each_time_their_own_first_voice(chat, stage, clock, c
     voice.join(2)
 
     records = [
-        (r.turn_id, r.dialog_id, r.playback_id, r.submit_to_voice_ms, r.overlapped, r.cold_start)
+        (r.chat_turn_id, r.dialog_id, r.playback_id, r.submit_to_voice_ms, r.overlapped, r.cold_start)
         for r in _events(caplog, FIRST_VOICE_EVENT)
     ]
 
@@ -247,7 +247,7 @@ def test_a_stop_no_receipt_confirms_stays_unreceipted(chat, stage, clock, caplog
     _receipt(chat, a, "interrupted")  # too late to say when the voice stopped
 
     [stop] = _events(caplog, PLAYBACK_STOP_EVENT)
-    assert (stop.playback_id, stop.turn_id, stop.dialog_id, stop.voice_started) == (a, turn.id, "d-1", True)
+    assert (stop.playback_id, stop.chat_turn_id, stop.dialog_id, stop.voice_started) == (a, turn.id, "d-1", True)
     [interrupt] = _events(caplog, INTERRUPT_EVENT)
     assert (interrupt.playback_id, interrupt.start_to_stop_ms is not None) == (a, True)
     assert _events(caplog, STOP_ACK_EVENT) == []

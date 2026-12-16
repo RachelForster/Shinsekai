@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from queue import Queue
 from types import SimpleNamespace
@@ -13,13 +14,26 @@ from application.runtime.latency import probe as probe_module
 from application.runtime.context import AppRuntime, set_app_runtime
 from application.runtime.latency.probe import (
     FIRST_VOICE_EVENT,
+    INPUT_KIND_TEXT,
     INPUT_KIND_VOICE,
+    TTS_SEGMENT_EVENT,
     TURN_EVENT,
     TurnLatencyProbe,
 )
-from application.runtime.latency.scope import timing_scope_of
-from application.runtime.latency.turns import TURN_COMPLETED, TURN_FAILED, TURN_INTERRUPTED, TURN_SUPERSEDED
+from application.runtime.latency.scope import TimingIdentity, timing_scope, timing_scope_of
+from application.runtime.latency.stats import LATENCY_EVENTS, MEASURED_FIELDS, summarize_latency
+from application.runtime.latency.turns import (
+    INPUT_BASIS,
+    TURN_COMPLETED,
+    TURN_FAILED,
+    TURN_INTERRUPTED,
+    TURN_SUPERSEDED,
+)
 from application.runtime.workers import LLMWorker
+from sdk.logging.configure import _ContextFilter
+from sdk.logging.context import LOG_CONTEXT_FIELDS
+from sdk.logging.formatters import JsonLineFormatter
+from sdk.logging.redaction import redact_value
 from sdk.messages import UserInputMessage
 
 pytestmark = pytest.mark.unit
@@ -81,13 +95,13 @@ def test_the_first_item_the_first_line_and_the_first_chunk_are_separate_marks(pr
     probe.turn_ended(1, TURN_INTERRUPTED)  # a turn ends once
 
     [turn] = _events(caplog, TURN_EVENT)
-    assert (turn.submit_to_first_token_ms, turn.submit_to_first_item_ms, turn.submit_to_first_line_ms) == (
+    assert (turn.submit_to_first_chunk_ms, turn.submit_to_first_item_ms, turn.submit_to_first_line_ms) == (
         400.0, 700.0, 1200.0,
     )
     assert (turn.first_item_is_line, turn.streamed, turn.outcome, turn.voiced) == (False, True, "completed", False)
     assert (turn.input_basis, turn.asr_final_to_first_line_ms, turn.turn_ms) == ("asr_final", 1300.0, 1400.0)
-    assert (turn.turn_id, turn.turn_seq, turn.cold_start) == (1, 1, True)
-    assert not hasattr(turn, "submit_to_response_ms")
+    assert (turn.chat_turn_id, turn.turn_seq, turn.cold_start) == (1, 1, True)
+    assert not hasattr(turn, "submit_to_answer_ms")
 
 
 def test_a_request_that_does_not_stream_is_timed_to_its_whole_response(probe, clock, caplog) -> None:
@@ -101,8 +115,8 @@ def test_a_request_that_does_not_stream_is_timed_to_its_whole_response(probe, cl
     probe.turn_ended(SimpleNamespace(), TURN_FAILED)  # nor one without an id
 
     [turn] = _events(caplog, TURN_EVENT)
-    assert (turn.submit_to_response_ms, turn.first_item_is_line, turn.outcome) == (2000.0, True, "interrupted")
-    assert not hasattr(turn, "submit_to_first_token_ms")
+    assert (turn.submit_to_answer_ms, turn.first_item_is_line, turn.outcome) == (2000.0, True, "interrupted")
+    assert not hasattr(turn, "submit_to_first_chunk_ms")
     assert (turn.input_basis, turn.pending_inputs) == ("", 0)
 
 
@@ -119,7 +133,7 @@ def test_an_input_is_attributed_only_when_it_is_the_only_one_waiting(probe, cloc
 
     first, second = _events(caplog, TURN_EVENT)
     assert (first.pending_inputs, first.input_basis, first.input_kind) == (2, "", "")
-    assert (second.pending_inputs, second.input_basis, second.input_kind) == (1, "text_sent", "text")
+    assert (second.pending_inputs, second.input_basis, second.input_kind) == (1, "input_sent", "text")
 
 
 def test_a_turn_still_open_when_the_next_begins_is_superseded(probe, clock, caplog) -> None:
@@ -130,9 +144,32 @@ def test_a_turn_still_open_when_the_next_begins_is_superseded(probe, clock, capl
     probe.turn_ended(2, TURN_COMPLETED)
     probe.begin_turn(3, source="user")  # turn 2 ended before: nothing to supersede
 
-    assert [(r.turn_id, r.outcome, r.turn_ms) for r in _events(caplog, TURN_EVENT)] == [
+    assert [(r.chat_turn_id, r.outcome, r.turn_ms) for r in _events(caplog, TURN_EVENT)] == [
         (1, TURN_SUPERSEDED, 1000.0), (2, TURN_COMPLETED, 0.0),
     ]
+
+
+def test_the_first_line_shown_is_timed_for_its_own_turn_with_or_without_a_voice(probe, clock, caplog) -> None:
+    probe.mark_user_input()
+    clock.advance(0.1)
+    probe.begin_turn(1, source="user")
+    with timing_scope(TimingIdentity(turn_id=1)):
+        probe.mark_first_present()  # nothing was asked of the model yet
+    probe.mark_submitted(1)
+    clock.advance(0.5)
+    probe.mark_dialog_item(1, LINE)
+    probe.mark_first_present()  # shown for no known turn
+    with timing_scope(TimingIdentity(turn_id=9)):
+        probe.mark_first_present()
+    for _line in range(2):  # only the first line counts
+        clock.advance(0.2)
+        with timing_scope(TimingIdentity(turn_id=1)):
+            probe.mark_first_present()
+    probe.turn_ended(1, TURN_COMPLETED)
+
+    [turn] = _events(caplog, TURN_EVENT)
+    assert (turn.submit_to_first_line_ms, turn.submit_to_first_present_ms) == (500.0, 700.0)
+    assert (turn.input_sent_to_first_present_ms, turn.voiced) == (800.0, False)
 
 
 def _run_llm_worker(monkeypatch, probe, chat) -> Queue:
@@ -174,11 +211,12 @@ def test_llm_worker_marks_its_first_chunk_first_item_and_first_line(monkeypatch,
 
     [turn] = _events(caplog, TURN_EVENT)
     assert (scene.name, turn.streamed, turn.first_item_is_line) == ("SCENE", True, False)
-    assert (turn.submit_to_first_token_ms, turn.submit_to_first_item_ms, turn.submit_to_first_line_ms) == (
+    assert (turn.submit_to_first_chunk_ms, turn.submit_to_first_item_ms, turn.submit_to_first_line_ms) == (
         400.0, 700.0, 1200.0,
     )
     [voice] = _events(caplog, FIRST_VOICE_EVENT)
-    assert (voice.turn_id, voice.submit_to_first_line_ms, voice.first_line_to_voice_ms) == (line.turn_id, 1200.0, 0.0)
+    assert voice.chat_turn_id == line.turn_id
+    assert (voice.submit_to_first_line_ms, voice.first_line_to_voice_ms) == (1200.0, 0.0)
 
 
 @pytest.mark.parametrize("answer", ["", ConnectionError("no model")])
@@ -192,3 +230,51 @@ def test_a_request_that_fails_or_answers_without_dialog_is_a_failed_turn(monkeyp
 
     [turn] = _events(caplog, TURN_EVENT)
     assert (turn.outcome, turn.voiced, turn.submit_to_first_line_ms) == (TURN_FAILED, False, None)
+
+
+def test_the_log_context_of_the_worker_does_not_replace_the_turn_a_record_measures(monkeypatch, probe, caplog) -> None:
+    """The worker logs inside ``log_context(turn_id=...)``, whose fields the real filter writes on every record."""
+    context_filter = _ContextFilter("chat", "test", "session")
+    caplog.handler.addFilter(context_filter)
+    try:
+        probe.begin_turn(99, source="user")  # never ends: the worker's turn supersedes it
+        _run_llm_worker(monkeypatch, probe, lambda *_args, **_kwargs: iter([""]))
+    finally:
+        caplog.handler.removeFilter(context_filter)
+
+    superseded, failed = _events(caplog, TURN_EVENT)
+    assert (superseded.chat_turn_id, superseded.outcome) == (99, TURN_SUPERSEDED)
+    assert isinstance(failed.chat_turn_id, int) and failed.chat_turn_id != 99
+    assert failed.outcome == TURN_FAILED
+    assert failed.turn_id == superseded.turn_id and failed.turn_id.startswith("turn_")  # joins the turn's other logs
+    assert set(probe.tags_for(TimingIdentity())).isdisjoint(LOG_CONTEXT_FIELDS)
+
+
+@pytest.mark.parametrize("streamed", [True, False])
+@pytest.mark.parametrize("kind", [INPUT_KIND_TEXT, INPUT_KIND_VOICE])
+def test_the_log_file_keeps_every_figure(monkeypatch, probe, clock, caplog, kind, streamed) -> None:
+    """The formatter redacts fields by their name, so a badly named duration never reaches the statistics."""
+    monkeypatch.delenv("SHINSEKAI_LOG_CONTENT", raising=False)
+    probe.mark_user_input(kind)
+    probe.begin_turn(1, source="user")
+    probe.mark_submitted(1, streamed=streamed)
+    clock.advance(1.0)
+    probe.mark_first_token(1)
+    probe.mark_dialog_item(1, LINE)
+    with timing_scope(TimingIdentity(turn_id=1, dialog_id="d")):
+        probe.mark_first_present()
+        probe.playback_requested("p")
+    probe.playback_receipt("p", "started", True)
+    probe.interrupted(1, 0.0)
+    probe.playback_stop_requested("p")
+    probe.playback_receipt("p", "interrupted", False)
+    probe.turn_ended(1, TURN_INTERRUPTED)
+
+    logged = [json.loads(JsonLineFormatter().format(record)) for record in caplog.records]
+    assert {record["event"] for record in logged} == LATENCY_EVENTS - {TTS_SEGMENT_EVENT}
+    assert [(r["event"], key) for r in logged for key, value in r.items() if "redacted" in str(value)] == []
+    assert all(redact_value(1.0, key=name) == 1.0 for names in MEASURED_FIELDS.values() for name in names)
+    basis = INPUT_BASIS[kind]
+    fields = {row.field for row in summarize_latency(logged).rows}
+    assert {f"{basis}_to_voice_ms", f"{basis}_to_first_present_ms"} <= fields
+    assert ("submit_to_first_chunk_ms" if streamed else "submit_to_answer_ms") in fields

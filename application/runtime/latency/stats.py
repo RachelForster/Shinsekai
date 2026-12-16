@@ -42,16 +42,19 @@ from .turns import TURN_FAILED, TURN_INTERRUPTED
 
 MEASURED_FIELDS: Mapping[str, tuple[str, ...]] = {
     TURN_EVENT: (
-        "text_sent_to_first_line_ms",
+        "input_sent_to_first_line_ms",
         "asr_final_to_first_line_ms",
-        "submit_to_first_token_ms",
-        "submit_to_response_ms",
+        "input_sent_to_first_present_ms",
+        "asr_final_to_first_present_ms",
+        "submit_to_first_chunk_ms",
+        "submit_to_answer_ms",
         "submit_to_first_item_ms",
         "submit_to_first_line_ms",
+        "submit_to_first_present_ms",
         "turn_ms",
     ),
     FIRST_VOICE_EVENT: (
-        "text_sent_to_voice_ms",
+        "input_sent_to_voice_ms",
         "asr_final_to_voice_ms",
         "submit_to_voice_ms",
         "submit_to_first_line_ms",

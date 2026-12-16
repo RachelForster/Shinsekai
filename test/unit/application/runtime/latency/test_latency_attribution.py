@@ -85,7 +85,7 @@ def test_the_voice_timing_of_an_older_turn_keeps_its_identity(clock, caplog) -> 
 
     [clip] = _events(caplog, TTS_SEGMENT_EVENT)
     assert (clip.turn_seq, clip.cold_start) == (1, True)
-    assert (clip.turn_id, clip.dialog_id) == (1, "d-1")
+    assert (clip.chat_turn_id, clip.dialog_id) == (1, "d-1")
 
 
 def test_a_timing_outside_any_item_is_unbound_rather_than_the_current_turn(clock, caplog) -> None:
@@ -95,4 +95,4 @@ def test_a_timing_outside_any_item_is_unbound_rather_than_the_current_turn(clock
 
     [record] = _events(caplog, TTS_SEGMENT_EVENT)
     assert (record.turn_seq, record.cold_start) == (None, None)
-    assert record.turn_id is None
+    assert record.chat_turn_id is None

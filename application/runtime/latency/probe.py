@@ -1,12 +1,12 @@
 """Latency marks for the chat pipeline (a performance baseline).
 
 A process-wide probe notes when the user's input was committed, when the turn went to the model,
-when the model's first chunk, the turn's first dialog item and its first line came out and when
-its first voice clip started playing; when an interrupt was dispatched, which voice it stopped
-and, if the renderer confirms it, when that voice stopped. Each finished measurement becomes one
-structured log record whose ``event`` is one of the ``*_EVENT`` names below (a turn also gets one
-``chat.latency.turn`` record when it ends, with its outcome), next to the timing of each
-synthesized speech clip. What each duration is measured from is in its field name (see
+when the model's first chunk, the turn's first dialog item and its first line came out, when the
+first line reached the stage and when the first voice clip started playing; when an interrupt was
+dispatched, which voice it stopped and, if the renderer confirms it, when that voice stopped. Each
+finished measurement becomes one structured log record whose ``event`` is one of the ``*_EVENT``
+names below (a turn also gets one ``chat.latency.turn`` record when it ends, with its outcome), next
+to the timing of each synthesized speech clip. What each duration is measured from is in its field name (see
 :mod:`application.runtime.latency.turns`); a speech clip is timed whole
 (:data:`TTS_SYNTHESIS_MEASURE`).
 
@@ -127,6 +127,12 @@ class TurnLatencyProbe:
         """A dialog item of the turn was handed to the media stage: a line or a stage direction."""
         line = is_line(item)
         self._mark(turn_id, lambda marks, now: marks.dialog_item(now, line))
+
+    def mark_first_present(self) -> None:
+        """A line reached the stage; it belongs to the output whose timing scope is open."""
+        turn_id = current_timing_identity().turn_id
+        if turn_id is not None:
+            self._mark(turn_id, lambda marks, now: marks.first_present(now))
 
     def turn_ended(self, turn: Any, outcome: str) -> None:
         """``turn`` (its handle or id) ended with ``outcome`` (a ``TURN_*`` name).

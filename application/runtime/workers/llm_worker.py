@@ -24,7 +24,6 @@ from sdk.exception.presenter import format_llm_exception_message
 from sdk.exception.types import AppError, classify_exception
 from sdk.graph import Port
 from sdk.logging import get_logger, log_context, new_log_id
-from sdk.logging.timing import tracker
 from sdk.messages import LLMDialogMessage, UserInputMessage
 
 from ..context import get_app_runtime
@@ -170,7 +169,6 @@ class LLMWorker(ThreadDagNode):
                     turn = None
                     continue
                 latency_probe.begin_turn(turn.id, source=message_source, overlapped=pipeline_busy)
-                tracker.start_cross("e2e")
                 if admission.record_user_message:
                     self.ui_update_manager.post_notification(
                         tr_in_bundle("desktop.sending", turn_locale)
@@ -193,36 +191,35 @@ class LLMWorker(ThreadDagNode):
                 adapter_scope = turn_llm_adapter(self.llm_manager, message_source)
                 adapter_scope.__enter__()
                 is_streaming = get_app_runtime().config.config.api_config.is_streaming
-                with tracker.track("LLM chat total"):
-                    chat_kwargs = {
-                        "stream": is_streaming,
-                        "dialog_output_required": True,
-                        "history_turn_id": history_turn_id,
-                        "user_input_text": message.text,
-                        "user_attachments": [
-                            attachment.to_payload() for attachment in attachments
-                        ],
-                    }
-                    if message_source != "user":
-                        chat_kwargs["user_source"] = message_source
-                    prompt_envelope = turn_pipeline.collect_user_prompt(turn_request)
-                    if attachments or prompt_envelope.has_enrichment:
-                        chat_kwargs["user_display_text"] = prepared_input.display_text
-                    render_kwargs: dict[str, object] = {
-                        "background": prompt_envelope.background,
-                        "locale": resolve_template_locale(
-                            getattr(self, "config_manager", None)
-                        ),
-                    }
-                    if prompt_envelope.prefix:
-                        render_kwargs["prefix"] = prompt_envelope.prefix
-                    if prompt_envelope.suffix:
-                        render_kwargs["suffix"] = prompt_envelope.suffix
-                    latency_probe.mark_submitted(turn.id, streamed=bool(is_streaming))
-                    raw_response = self.llm_manager.chat(
-                        prepared_input.render_content(**render_kwargs),
-                        **chat_kwargs,
-                    )
+                chat_kwargs = {
+                    "stream": is_streaming,
+                    "dialog_output_required": True,
+                    "history_turn_id": history_turn_id,
+                    "user_input_text": message.text,
+                    "user_attachments": [
+                        attachment.to_payload() for attachment in attachments
+                    ],
+                }
+                if message_source != "user":
+                    chat_kwargs["user_source"] = message_source
+                prompt_envelope = turn_pipeline.collect_user_prompt(turn_request)
+                if attachments or prompt_envelope.has_enrichment:
+                    chat_kwargs["user_display_text"] = prepared_input.display_text
+                render_kwargs: dict[str, object] = {
+                    "background": prompt_envelope.background,
+                    "locale": resolve_template_locale(
+                        getattr(self, "config_manager", None)
+                    ),
+                }
+                if prompt_envelope.prefix:
+                    render_kwargs["prefix"] = prompt_envelope.prefix
+                if prompt_envelope.suffix:
+                    render_kwargs["suffix"] = prompt_envelope.suffix
+                latency_probe.mark_submitted(turn.id, streamed=bool(is_streaming))
+                raw_response = self.llm_manager.chat(
+                    prepared_input.render_content(**render_kwargs),
+                    **chat_kwargs,
+                )
 
                 if turn.is_cancelled():
                     # chat() returned early due to cancel — skip parse / persist
@@ -242,69 +239,81 @@ class LLMWorker(ThreadDagNode):
                 delivered_dialogs: list[LLMDialogMessage] = []
                 raw_chunks: list = []
 
-                with tracker.track("LLM stream parse"):
-                    for chunk in response_stream:
-                        latency_probe.mark_first_token(turn.id)  # only the first chunk counts
-                        if turn.is_cancelled():
-                            break
-                        if (
-                            isinstance(chunk, dict)
-                            and STREAM_REASONING_DELTA_KEY in chunk
-                        ):
-                            reasoning_shown += chunk[STREAM_REASONING_DELTA_KEY]
-                            preview = _busy_preview_reasoning(reasoning_shown)
-                            label = tr("desktop.thinking_busy_prefix")
-                            bar_text = f"{label} · {preview}" if preview else label
-                            self.ui_update_manager.post_busy_bar(bar_text, 0.0)
-                            continue
-                        if (
-                            isinstance(chunk, dict)
-                            and STREAM_DIALOG_REPAIR_KEY in chunk
-                        ):
-                            repaired_parser = dialog_format.create_stream_parser()
-                            repaired_messages = list(
-                                repaired_parser.feed(chunk[STREAM_DIALOG_REPAIR_KEY])
-                            )
-                            repaired_flush = getattr(repaired_parser, "flush", None)
-                            if callable(repaired_flush):
-                                repaired_messages.extend(repaired_flush())
-                            delivered_before_repair = message_count
-                            reconciliation = reconcile_dialog_repair(
-                                delivered_dialogs,
-                                repaired_messages,
-                            )
-                            appended_messages = 0
-                            for llm_dialog in reconciliation.messages_to_append:
-                                message_count += 1
-                                appended_messages += 1
-                                delivered_dialogs.append(llm_dialog)
-                                latency_probe.mark_dialog_item(turn.id, llm_dialog)
-                                self.dialog_queue.put(
-                                    llm_dialog.model_copy(update={
-                                        "turn_id": turn.id,
-                                        "dialog_id": dialog_identities.next(llm_dialog.model_dump(by_alias=True)),
-                                    })
-                                )
-                            logger.info(
-                                "Reconciled repaired dialogue with streamed messages",
-                                extra={
-                                    "event": "llm.dialog_format.repair_reconciled",
-                                    "streamed_messages": delivered_before_repair,
-                                    "repaired_messages": len(repaired_messages),
-                                    "appended_messages": appended_messages,
-                                    "streamed_prefix_matched": reconciliation.prefix_matched,
-                                },
-                            )
-                            continue
-                        chunk_message = (
-                            chunk
-                            if isinstance(chunk, str)
-                            else str(chunk)
-                            if chunk is not None
-                            else ""
+                for chunk in response_stream:
+                    latency_probe.mark_first_token(turn.id)  # only the first chunk counts
+                    if turn.is_cancelled():
+                        break
+                    if (
+                        isinstance(chunk, dict)
+                        and STREAM_REASONING_DELTA_KEY in chunk
+                    ):
+                        reasoning_shown += chunk[STREAM_REASONING_DELTA_KEY]
+                        preview = _busy_preview_reasoning(reasoning_shown)
+                        label = tr("desktop.thinking_busy_prefix")
+                        bar_text = f"{label} · {preview}" if preview else label
+                        self.ui_update_manager.post_busy_bar(bar_text, 0.0)
+                        continue
+                    if (
+                        isinstance(chunk, dict)
+                        and STREAM_DIALOG_REPAIR_KEY in chunk
+                    ):
+                        repaired_parser = dialog_format.create_stream_parser()
+                        repaired_messages = list(
+                            repaired_parser.feed(chunk[STREAM_DIALOG_REPAIR_KEY])
                         )
-                        raw_chunks.append(chunk_message)
-                        for llm_dialog in parser.feed(chunk_message):
+                        repaired_flush = getattr(repaired_parser, "flush", None)
+                        if callable(repaired_flush):
+                            repaired_messages.extend(repaired_flush())
+                        delivered_before_repair = message_count
+                        reconciliation = reconcile_dialog_repair(
+                            delivered_dialogs,
+                            repaired_messages,
+                        )
+                        appended_messages = 0
+                        for llm_dialog in reconciliation.messages_to_append:
+                            message_count += 1
+                            appended_messages += 1
+                            delivered_dialogs.append(llm_dialog)
+                            latency_probe.mark_dialog_item(turn.id, llm_dialog)
+                            self.dialog_queue.put(
+                                llm_dialog.model_copy(update={
+                                    "turn_id": turn.id,
+                                    "dialog_id": dialog_identities.next(llm_dialog.model_dump(by_alias=True)),
+                                })
+                            )
+                        logger.info(
+                            "Reconciled repaired dialogue with streamed messages",
+                            extra={
+                                "event": "llm.dialog_format.repair_reconciled",
+                                "streamed_messages": delivered_before_repair,
+                                "repaired_messages": len(repaired_messages),
+                                "appended_messages": appended_messages,
+                                "streamed_prefix_matched": reconciliation.prefix_matched,
+                            },
+                        )
+                        continue
+                    chunk_message = (
+                        chunk
+                        if isinstance(chunk, str)
+                        else str(chunk)
+                        if chunk is not None
+                        else ""
+                    )
+                    raw_chunks.append(chunk_message)
+                    for llm_dialog in parser.feed(chunk_message):
+                        message_count += 1
+                        delivered_dialogs.append(llm_dialog)
+                        latency_probe.mark_dialog_item(turn.id, llm_dialog)
+                        self.dialog_queue.put(
+                            llm_dialog.model_copy(update={
+                                "turn_id": turn.id,
+                                "dialog_id": dialog_identities.next(llm_dialog.model_dump(by_alias=True)),
+                            })
+                        )
+                if not turn.is_cancelled():
+                    flush_fn = getattr(parser, "flush", None)
+                    if callable(flush_fn):
+                        for llm_dialog in flush_fn():
                             message_count += 1
                             delivered_dialogs.append(llm_dialog)
                             latency_probe.mark_dialog_item(turn.id, llm_dialog)
@@ -314,19 +323,6 @@ class LLMWorker(ThreadDagNode):
                                     "dialog_id": dialog_identities.next(llm_dialog.model_dump(by_alias=True)),
                                 })
                             )
-                    if not turn.is_cancelled():
-                        flush_fn = getattr(parser, "flush", None)
-                        if callable(flush_fn):
-                            for llm_dialog in flush_fn():
-                                message_count += 1
-                                delivered_dialogs.append(llm_dialog)
-                                latency_probe.mark_dialog_item(turn.id, llm_dialog)
-                                self.dialog_queue.put(
-                                    llm_dialog.model_copy(update={
-                                        "turn_id": turn.id,
-                                        "dialog_id": dialog_identities.next(llm_dialog.model_dump(by_alias=True)),
-                                    })
-                                )
 
                 # --- Interrupted: write committed context, discard the rest ---
                 if turn.is_cancelled():

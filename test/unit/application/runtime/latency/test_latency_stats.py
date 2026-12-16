@@ -32,14 +32,14 @@ def _voice(ms: float, *, cold: bool | None = False, overlapped: bool = False, so
     record = {**V, "event": FIRST_VOICE_EVENT, "cold_start": cold, "overlapped": overlapped, "source": source}
     record["submit_to_voice_ms"] = ms - 100
     if source == "user":
-        record["text_sent_to_voice_ms"] = ms
+        record["input_sent_to_voice_ms"] = ms
     return record
 
 
 def _turn(outcome: str, *, cold: bool = False, overlapped: bool = False, first_line: float = 900.0) -> dict:
     return {
         **V, "event": TURN_EVENT, "cold_start": cold, "overlapped": overlapped, "source": "user",
-        "outcome": outcome, "submit_to_first_line_ms": first_line, "submit_to_first_token_ms": 300.0,
+        "outcome": outcome, "submit_to_first_line_ms": first_line, "submit_to_first_chunk_ms": 300.0,
     }
 
 
@@ -63,28 +63,28 @@ def test_cold_warm_unbound_source_and_overlapped_samples_are_separate_groups() -
 
     report = summarize_latency(records)
 
-    cold = _row(report, FIRST_VOICE_EVENT, "text_sent_to_voice_ms", "cold/user")
+    cold = _row(report, FIRST_VOICE_EVENT, "input_sent_to_voice_ms", "cold/user")
     assert (cold.count, cold.p50_ms, cold.p95_ms) == (1, 3000.0, 3000.0)
-    warm = _row(report, FIRST_VOICE_EVENT, "text_sent_to_voice_ms", "warm/user")
+    warm = _row(report, FIRST_VOICE_EVENT, "input_sent_to_voice_ms", "warm/user")
     assert (warm.count, warm.p50_ms, warm.p95_ms, warm.min_ms) == (20, 1900.0, 2800.0, 1000.0)
-    assert _row(report, FIRST_VOICE_EVENT, "text_sent_to_voice_ms", "warm/user/overlapped").count == 1
-    assert _row(report, FIRST_VOICE_EVENT, "text_sent_to_voice_ms", "unbound/user").count == 1
+    assert _row(report, FIRST_VOICE_EVENT, "input_sent_to_voice_ms", "warm/user/overlapped").count == 1
+    assert _row(report, FIRST_VOICE_EVENT, "input_sent_to_voice_ms", "unbound/user").count == 1
     assert _row(report, FIRST_VOICE_EVENT, "submit_to_voice_ms", "warm/plugin_prompt").count == 1
     assert not [row for row in report.rows if row.group == "warm/plugin_prompt" and row.field.startswith("text_")]
     lines = format_report(report).splitlines()
-    [cold_line] = [line for line in lines if "text_sent_to_voice_ms" in line and " cold/user " in line]
-    [warm_line] = [line for line in lines if "text_sent_to_voice_ms" in line and " warm/user " in line]
+    [cold_line] = [line for line in lines if "input_sent_to_voice_ms" in line and " cold/user " in line]
+    [warm_line] = [line for line in lines if "input_sent_to_voice_ms" in line and " warm/user " in line]
     assert " 1* " in cold_line and " 20 " in warm_line and "*" not in warm_line
     assert any("fewer than 20 samples" in line for line in lines)
 
 
 def test_records_of_another_layout_are_left_out_and_counted() -> None:
-    unversioned = {"event": FIRST_VOICE_EVENT, "cold_start": False, "text_sent_to_voice_ms": 900}
+    unversioned = {"event": FIRST_VOICE_EVENT, "cold_start": False, "input_sent_to_voice_ms": 900}
     newer = {**_voice(900), "schema": LATENCY_SCHEMA + 1}
     report = summarize_latency([unversioned, newer, _voice(1000)])
 
     assert report.skipped_records == 2
-    assert [row.count for row in report.rows if row.field == "text_sent_to_voice_ms"] == [1]
+    assert [row.count for row in report.rows if row.field == "input_sent_to_voice_ms"] == [1]
     assert "left out: 2 records of another layout version" in format_report(report)
 
 
@@ -102,7 +102,7 @@ def test_turn_outcomes_are_counted_and_failed_or_interrupted_turns_are_their_own
     completed = _row(report, TURN_EVENT, "submit_to_first_line_ms", "warm/user/completed")
     assert (completed.count, completed.p50_ms, completed.p95_ms) == (2, 900.0, 1500.0)
     assert _row(report, TURN_EVENT, "submit_to_first_line_ms", "warm/user/interrupted").p50_ms == 100.0
-    assert _row(report, TURN_EVENT, "submit_to_first_token_ms", "warm/user/failed").count == 1
+    assert _row(report, TURN_EVENT, "submit_to_first_chunk_ms", "warm/user/failed").count == 1
     assert _row(report, TURN_EVENT, "submit_to_first_line_ms", "warm/user/superseded").count == 1
     assert _row(report, TURN_EVENT, "submit_to_first_line_ms", "warm/user/overlapped/completed").count == 1
     assert "turns warm: n=5 (completed=2, failed=1, interrupted=1, superseded=1); failed 20.0%, interrupted 20.0%" in (
@@ -171,8 +171,8 @@ def test_command_line_reads_globbed_log_files(tmp_path: Path, capsys) -> None:
 
     payload = json.loads(capsys.readouterr().out)
     groups = {(row["field"], row["group"]): row["count"] for row in payload["rows"]}
-    assert groups[("text_sent_to_voice_ms", "warm/user")] == 3
-    assert groups[("text_sent_to_voice_ms", "cold/user")] == 1
+    assert groups[("input_sent_to_voice_ms", "warm/user")] == 3
+    assert groups[("input_sent_to_voice_ms", "cold/user")] == 1
     assert (payload["min_samples"], payload["stops"]["stops"], payload["skipped_records"]) == (20, 0, 0)
 
 
