@@ -33,11 +33,10 @@ from application.chat.capabilities.memory import (
     MemoryTurnContextProvider,
     is_memory_auto_enabled,
 )
-from application.chat.capabilities.outfit import (
-    OUTFIT_CONTEXT_MARKER,
+from application.chat.capabilities.outfit import OUTFIT_CONTEXT_MARKER, OutfitRuntimeController
+from application.chat.capabilities.outfit_session import (
     OutfitBeforeChatProvider,
     OutfitPersistenceProvider,
-    OutfitRuntimeController,
     OutfitSessionCapability,
 )
 from application.chat.capabilities.perception import (
@@ -58,6 +57,8 @@ from application.chat.capabilities.relation import (
     RelationSessionCapability,
     RelationTurnContextProvider,
 )
+from application.chat.capabilities.speak_check import SpeakCheckSessionCapability
+from application.chat.capabilities.stage_notes import StageNotesSessionCapability
 from application.chat.capabilities.tts_style import (
     TtsStyleSessionCapability,
     TtsStyleTurnContextProvider,
@@ -92,6 +93,8 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             VoiceReferenceSessionCapability(),
             PlaybackNoteSessionCapability(),
             CharacterStateSessionCapability(),
+            StageNotesSessionCapability(),
+            SpeakCheckSessionCapability(),
             AgentDelegationSessionCapability(behavior=behavior),  # reports wait while it runs
         ),
         default_turn_providers=(BackgroundTurnContextProvider(),),
@@ -140,6 +143,8 @@ __all__ = [
     "SessionCapability",
     "SessionCapabilitySet",
     "SessionRuntimeCapabilityContext",
+    "SpeakCheckSessionCapability",
+    "StageNotesSessionCapability",
     "StartupCapabilityContext",
     "StreamingWiringCapabilityContext",
     "TTS_STYLE_CONTEXT_MARKER",

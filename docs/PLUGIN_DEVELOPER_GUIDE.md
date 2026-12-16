@@ -614,6 +614,8 @@ Note that `LLMDialogMessage` exposes canonical fields `name` / `text` / `asset_i
 
 - `register_user_input_trigger(trigger)`: `trigger(emit_user_text)` receives `emit_user_text: Callable[[str], None]` to inject text from external sources (hotkeys, live danmaku, serial ports, etc.).
   - Text emitted this way is shown to the user as their own message. To send a **hidden instruction** to the LLM instead (proactive/heartbeat prompts, supervision nudges), call `emit_user_text(text, source=PLUGIN_PROMPT_SOURCE)` with `from sdk.messages import PLUGIN_PROMPT_SOURCE`. Hidden prompts are never echoed to the dialog box, the visible history, or memory ingestion, are never merged into a pending user batch, never interrupt a reply in progress, and skip every user-input processor. Only the explicit `source=` marks a prompt as hidden; the host never guesses from the text.
+  - `PLUGIN_PROMPT_SOURCE` means the character speaks up **on her own**. The host drops such a prompt under do-not-disturb and while the computer shows the user is busy (a call, a full-screen program, the system's do-not-disturb), and the character may decide to stay silent. `emit_user_text` then returns `False`: treat it as "not now" and try again later, not as an error.
+  - For something the user asked for (a study reminder, an alarm) use `PLUGIN_REQUEST_SOURCE` (`"plugin_request"`): hidden in the same way, but never held back.
   - Hosts released before `source=` existed reject the keyword with `TypeError`. A plugin that must also run there can fall back to the old call:
 
     ```python

@@ -328,7 +328,9 @@ def test_character_line_gets_its_cues_before_the_voice_and_the_sprite_motion(moc
     spoken = generation.generate.call_args.args[0].message
     assert spoken.voice_text == "[sighs] 真是的，又迟到了。"
     shown = mock_app_runtime.presentation_queue.get_nowait()
-    assert shown.text == LINE
+    # The action in front of the words is for the director; the user reads only the words.
+    assert shown.text == "真是的，又迟到了。"
+    assert LINE in llm.requests[0][-1]["content"]
     assert shown.motion == "sink"
 
 

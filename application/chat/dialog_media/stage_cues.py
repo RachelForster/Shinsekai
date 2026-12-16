@@ -56,6 +56,7 @@ from application.chat.dialog_media.tts_generation import API_TTS_MAX_CHARS
 from application.runtime.turn_latency import STAGE_CUES_CALL_EVENT, counted
 from core.messaging.dialog_tokens import NARR_ALIASES, normalize_character_name
 from core.messaging.stage_effects import normalize_character_motion
+from core.messaging.stage_notes import line_with_note
 from sdk.host.voice_tags import strip_voice_tone_tags
 from sdk.logging import get_logger
 from sdk.messages import LLMDialogMessage
@@ -256,7 +257,7 @@ class StageCuesPass:
             hint = sprite_key(message.asset_id)
             return render_stage_cues_prompts(
                 character_name=character_name,
-                line=str(message.text or ""),
+                line=line_with_note(message),
                 speech=speech,
                 cue_style=plan.cue_style,
                 inline_voice_tag_groups=plan.tag_groups,

@@ -19,6 +19,7 @@ from application.runtime.turn_latency import INPUT_KIND_TEXT, INPUT_KIND_VOICE, 
 from application.chat.dialog_media.replay import enqueue_latest_media_replay
 from application.chat.runtime.turn_input_pause import AsrTurnPause
 from core.media.chat_attachments import resolve_chat_attachments
+from sdk.messages import USER_INPUT_SOURCE
 
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,13 @@ class _StreamingSessionWiring:
         self.runtime_asr: Any | None = None
         self.asr_pause: AsrTurnPause | None = None
 
+    def _accept_plugin_input(self, text: str, **options: Any) -> object:
+        """User text as always; a host-initiated turn reports whether it may run (False: dropped)."""
+        source = options.get("source") or USER_INPUT_SOURCE
+        if source == USER_INPUT_SOURCE:
+            return self.chat_turn_service.submit(text, **options)
+        return self.chat_turn_service.schedule_turn(text, **options)
+
     def wire(self) -> StreamingSessionBindings:
         from sdk.desktop_only import is_mobile
 
@@ -119,7 +127,7 @@ class _StreamingSessionWiring:
 
                 self.emit_user_text = wire_user_input_plugins(
                     self.runtime.input_queue,
-                    sink=self.chat_turn_service.submit,
+                    sink=self._accept_plugin_input,
                 )
             except ModuleNotFoundError:
                 self.emit_user_text = self.chat_turn_service.submit

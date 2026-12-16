@@ -29,10 +29,8 @@ from ai.memory.extraction import (
 from ai.memory.hooks import MemoryAutoHooks
 from ai.memory.orchestrator import MemoryOrchestrator
 from ai.memory.queue import MemoryWriteQueue
-from application.chat.capabilities.outfit import (
-    OutfitBeforeChatProvider,
-    OutfitRuntimeController,
-)
+from application.chat.capabilities.outfit import OutfitRuntimeController
+from application.chat.capabilities.outfit_session import OutfitBeforeChatProvider
 from application.chat.capabilities.relation import RelationTurnContextProvider
 from application.knowledge.hooks import KnowledgeHooks
 from application.story.scene import ConfigSceneModel

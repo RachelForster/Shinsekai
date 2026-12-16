@@ -26,6 +26,7 @@ from ai.llm.template.session import (
 )
 from config.providers.llm_features import stage_director_enabled as _switch_on
 from application.runtime.turn_latency import counted
+from core.messaging.stage_notes import STAGE_NOTES_HIDDEN
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
@@ -79,6 +80,22 @@ def stage_director_enabled(config: Any) -> bool:
 def director_runs(tts_adapter: Any, config: Any) -> bool:
     """Whether lines voiced by ``tts_adapter`` go to the director at all."""
     return _declares(tts_adapter, "two_step_emotion_cues") or stage_director_enabled(config)
+
+
+def director_reads_notes(tts_adapter: Any, config: Any) -> bool:
+    """Whether a line's action note has a reader: it then goes to the director instead of the screen."""
+    return tts_adapter is not None and director_runs(tts_adapter, config)
+
+
+def stored_reply_marks(runtime: Any) -> dict[str, object]:
+    """Marks for the stored reply: whether the stage left out the notes in front of its lines."""
+    adapter = getattr(getattr(runtime, "tts_manager", None), "tts_adapter", None)
+    return {STAGE_NOTES_HIDDEN: True} if director_reads_notes(adapter, getattr(runtime, "config", None)) else {}
+
+
+def director_picks_expressions(tts_adapter: Any, config: Any) -> bool:
+    """Whether the director chooses the expression of voiced lines, so the reply needs no sprite number."""
+    return tts_adapter is not None and stage_director_enabled(config)
 
 
 def tag_groups_of(tts_adapter: Any) -> tuple[tuple[str, tuple[str, ...]], ...]:
@@ -188,9 +205,12 @@ __all__ = [
     "STAGE_CUES_SKIPPED_EVENT",
     "STAGE_CUE_SKIP_REASONS",
     "adapter_cue_style",
+    "director_picks_expressions",
+    "director_reads_notes",
     "director_runs",
     "director_voice_cue_style",
     "log_stage_cues_skipped",
+    "stored_reply_marks",
     "stage_director_enabled",
     "tag_groups_of",
 ]

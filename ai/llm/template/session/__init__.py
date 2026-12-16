@@ -12,7 +12,6 @@ from ai.llm.template.session.compact import (
 from ai.llm.template.session.context_blocks import (
     ALL_KNOWLEDGE_CONTEXT_MARKERS,
     ALL_MEMORY_CONTEXT_MARKERS,
-    ALL_OUTFIT_CONTEXT_MARKERS,
     ALL_RELATION_CONTEXT_MARKERS,
     ALL_STATE_CONTEXT_MARKERS,
     CHARACTER_STATE_CONTEXT_SPEC,
@@ -23,15 +22,10 @@ from ai.llm.template.session.context_blocks import (
     KnowledgeContextPromptContext,
     LEGACY_KNOWLEDGE_CONTEXT_MARKERS,
     LEGACY_MEMORY_CONTEXT_MARKERS,
-    LEGACY_OUTFIT_CONTEXT_MARKERS,
     LEGACY_RELATION_CONTEXT_MARKERS,
     MEMORY_CONTEXT_MARKER,
     MEMORY_CONTEXT_SPEC,
     MemoryContextPromptContext,
-    OUTFIT_CONTEXT_MARKER,
-    OUTFIT_CONTEXT_SPEC,
-    OutfitCharacterEntry,
-    OutfitContextPromptContext,
     RELATION_CONTEXT_MARKER,
     RELATION_CONTEXT_SPEC,
     RelationContextPromptContext,
@@ -39,7 +33,6 @@ from ai.llm.template.session.context_blocks import (
     build_character_state_context_section,
     build_knowledge_context_section,
     build_memory_context_section,
-    build_outfit_context_section,
     build_relation_context_section,
     character_state_line,
     contains_any_context_marker,
@@ -67,6 +60,15 @@ from ai.llm.template.session.novel_theater import (
     render_novel_compact_instruction,
     render_novel_director_prompt,
     render_novel_pure_dialog_system,
+)
+from ai.llm.template.session.outfit_context import (
+    ALL_OUTFIT_CONTEXT_MARKERS,
+    LEGACY_OUTFIT_CONTEXT_MARKERS,
+    OUTFIT_CONTEXT_MARKER,
+    OUTFIT_CONTEXT_SPEC,
+    OutfitCharacterEntry,
+    OutfitContextPromptContext,
+    build_outfit_context_section,
 )
 from ai.llm.template.session.reminder import (
     REMINDER_PROMPT_SPEC,

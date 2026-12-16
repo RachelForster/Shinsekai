@@ -14,11 +14,8 @@ from application.characters.sprite.transition_recommendations import (
     analyze_transition_recommendations,
 )
 from application.characters.sprite.transition_sprites import transition_identity
-from application.chat.capabilities.outfit import (
-    OutfitBeforeChatProvider,
-    OutfitPersistenceProvider,
-    OutfitRuntimeController,
-)
+from application.chat.capabilities.outfit import OutfitRuntimeController
+from application.chat.capabilities.outfit_session import OutfitBeforeChatProvider, OutfitPersistenceProvider
 from application.chat.dialog_media.catalogs import build_session_asset_catalogs
 from application.chat.dialog_media.replay import enqueue_latest_media_replay
 from application.chat.dialog_media.lookup import (

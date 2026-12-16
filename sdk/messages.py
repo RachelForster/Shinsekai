@@ -19,6 +19,14 @@ PLUGIN_PROMPT_SOURCE = "plugin_prompt"
 
 Text submitted with this source is sent to the LLM as a user-role turn but is
 never echoed to the dialog box, the visible chat history, or memory ingestion.
+The character speaks up on her own with it, so the host drops it under
+do-not-disturb and while the user is busy, and she may decide to stay silent.
+"""
+
+PLUGIN_REQUEST_SOURCE = "plugin_request"
+"""Source tag for a hidden plugin instruction the user asked for (a study reminder, an alarm).
+
+Hidden like :data:`PLUGIN_PROMPT_SOURCE`, but never held back: the user wants to hear it.
 """
 
 AGENT_REPORT_SOURCE = "agent_report"
@@ -120,6 +128,13 @@ class LLMDialogMessage(BaseModel):
         "",
         validation_alias=AliasChoices("voice_instruct", "voice_instruction", "instruct"),
         description="可选的语音演绎自然语言指导（仅当当前 TTS 适配器支持时使用）",
+    )
+    stage_note: str = Field(
+        "",
+        validation_alias=AliasChoices("stage_note", "act"),
+        exclude=True,
+        repr=False,
+        description="What the character does while saying the line; read by the stage director, never shown or voiced",
     )
     voice_text: str = Field(
         "",

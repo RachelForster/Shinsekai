@@ -48,7 +48,7 @@ def test_wiring_composes_plugins_asr_and_command_dispatcher(
         lambda queue, *, sink: (
             emit_user_text
             if queue is instance.runtime.input_queue
-            and sink is instance.chat_turn_service.submit
+            and sink == instance._accept_plugin_input
             else None
         ),
     )
@@ -72,6 +72,16 @@ def test_wiring_composes_plugins_asr_and_command_dispatcher(
     bind_asr.assert_called_once_with()
     instance.transport.bind_command_dispatcher.assert_called_once_with(dispatcher)
     instance.transport.bind_audio_chunk_handler.assert_called_once_with(runtime_asr.feed_audio)
+
+
+def test_plugins_learn_whether_a_hidden_prompt_may_run() -> None:
+    service = SimpleNamespace(submit=Mock(), schedule_turn=Mock(return_value=False))
+    instance = _create_wiring(chat_turn_service=service)
+
+    assert instance._accept_plugin_input("nudge", attachments=[], source="plugin_prompt") is False
+    service.schedule_turn.assert_called_once_with("nudge", attachments=[], source="plugin_prompt")
+    instance._accept_plugin_input("typed", attachments=[])
+    service.submit.assert_called_once_with("typed", attachments=[])
 
 
 def test_submit_runtime_text_resolves_attachments_and_tracks_last_message(

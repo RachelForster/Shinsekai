@@ -97,7 +97,7 @@ class TestStageDirectorInTheHandler:
         assert spoken.sprite.asset_id == "3" and spoken.sprite.path.endswith("teary.png")
         shown = mock_app_runtime.presentation_queue.get_nowait()
         assert shown.asset_id == "3" and shown.motion == "sink"
-        assert shown.text == "(smiles) Sure, go ahead."
+        assert shown.text == "Sure, go ahead."  # the note went to the director, not to the screen
 
     def test_a_timed_out_line_uses_the_written_voice_and_a_late_answer_changes_nothing(self, mock_app_runtime):
         generation = _directed_runtime(mock_app_runtime)

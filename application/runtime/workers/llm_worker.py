@@ -34,6 +34,7 @@ from ..context import get_app_runtime, try_get_app_runtime
 from ..turn_latency import latency_probe
 from .base import ThreadDagNode
 
+from application.chat.dialog_media.stage_director import stored_reply_marks
 from application.chat.runtime.feature_llm_adapters import turn_llm_adapter
 
 logger = get_logger(__name__)
@@ -213,10 +214,10 @@ class LLMWorker(ThreadDagNode):
 
                 dialog_identities = DialogIdentities(history_turn_id)
                 settlement = getattr(rt, "playback", None)
-                reply_marks: dict[str, object] = {}
+                reply_marks = stored_reply_marks(rt)
                 if settlement is not None and settlement.bound:  # only a live stage confirms what was heard
                     settlement.open_turn(turn.id, history_turn_id)
-                    reply_marks = {CHAT_TURN_ID: history_turn_id, PLAYBACK_PENDING: True}
+                    reply_marks |= {CHAT_TURN_ID: history_turn_id, PLAYBACK_PENDING: True}
                 # Host-initiated turns may use their own model (the secondary model serving "proactive");
                 # the scope stays open until the stream below is fully consumed.
                 adapter_scope = turn_llm_adapter(self.llm_manager, message_source)

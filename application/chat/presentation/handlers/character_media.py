@@ -28,6 +28,7 @@ from application.chat.dialog_media.direct_line import (
     sprite_choices_of,
 )
 from application.chat.dialog_media.stage_cues import StageCuesPass
+from application.chat.dialog_media.stage_director import director_reads_notes
 from application.chat.presentation.handlers.character_voice import (
     DirectedLine,
     audio_segments,
@@ -42,6 +43,7 @@ from config.sprites.groups import (
     resolve_default_sprite_group,
 )
 from ai.llm.template.integrations.localization import resolve_template_locale
+from core.messaging.stage_notes import take_leading_note
 from i18n import tr_in_bundle
 from sdk.handlers import MessageHandler
 from sdk.host.voice_tags import strip_voice_tone_tags
@@ -398,6 +400,10 @@ class CharacterMediaHandler(MessageHandler):
             not bool(getattr(rt, "read_player_speech", False))
             or not (str(msg.text or "").strip() or str(msg.translate or "").strip())
         )
+        if not (is_player or msg.scripted) and director_reads_notes(
+            getattr(rt.tts_manager, "tts_adapter", None), rt.config
+        ):
+            msg = take_leading_note(msg)  # an action in front of the words is the director's to read, not the user's
         release = (
             self._busy.show(
                 tr_in_bundle(

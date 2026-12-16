@@ -55,6 +55,11 @@ class FirstOutputGate(Protocol):
     def __call__(self, turn: Any, *, quiet: bool, claim: bool) -> bool: ...
 
 
+ChatterGate = Callable[[object], bool]
+"""Asked with the source whenever optional chatter is checked; False drops it, as do-not-disturb
+would. Called under the turn service's lock: it must answer at once."""
+
+
 @dataclass(frozen=True)
 class InputTicket:
     """A scheduled turn in the input queue, with what the claim compares against."""
@@ -74,10 +79,14 @@ class TurnAgenda:
     """
 
     def __init__(
-        self, clock: Callable[[], float] = time.monotonic, first_output_gate: FirstOutputGate | None = None
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        first_output_gate: FirstOutputGate | None = None,
+        chatter_gate: ChatterGate | None = None,
     ) -> None:
         self.clock = clock
         self._first_output_gate = first_output_gate
+        self._chatter_gate = chatter_gate
         self._pending: list[PendingTurn] = []
         self._quiet_until: float | None = None
         self._quiet_generation = 0  # moves on each time do-not-disturb starts or is extended
@@ -92,7 +101,18 @@ class TurnAgenda:
         return tuple(self._pending)
 
     def admits(self, source: object, expires_at: float | None) -> bool:
-        return schedule.admits(source, expires_at, now=self.clock(), quiet_until=self._quiet_until)
+        return schedule.admits(
+            source, expires_at, now=self.clock(), quiet_until=self._quiet_until
+        ) and self._good_moment(source)
+
+    def _good_moment(self, source: object) -> bool:
+        if self._chatter_gate is None or not schedule.is_quiet_sensitive(source):
+            return True
+        try:
+            return bool(self._chatter_gate(schedule.normalize_source(source)))
+        except Exception:
+            logger.warning("Chatter gate failed; the turn is admitted", exc_info=True)
+            return True
 
     def add(
         self,
@@ -103,7 +123,7 @@ class TurnAgenda:
         ttl_sec: float | None = None,
         dedupe_key: str | None = None,
     ) -> bool:
-        """Queue a turn; False when do-not-disturb or a spent lifetime drops it on arrival."""
+        """Queue a turn; False when do-not-disturb, the chatter gate or a spent lifetime drops it."""
         now = self.clock()
         turn = PendingTurn(
             text=text,
@@ -113,7 +133,7 @@ class TurnAgenda:
             expires_at=schedule.expiry_for(source, now=now, ttl_sec=ttl_sec),
             dedupe_key=dedupe_key or None,
         )
-        if not turn.admitted(now=now, quiet_until=self._quiet_until):
+        if not self.admits(turn.source, turn.expires_at):
             log_dropped_turn("submit", source)
             return False
         self._pending = schedule.enqueue(self._pending, turn)
@@ -268,4 +288,4 @@ class TurnAgenda:
         return 0.0 if until is None else max(0.0, until - self.clock())
 
 
-__all__ = ["FirstOutputGate", "InputTicket", "TurnAgenda", "log_dropped_turn"]
+__all__ = ["ChatterGate", "FirstOutputGate", "InputTicket", "TurnAgenda", "log_dropped_turn"]

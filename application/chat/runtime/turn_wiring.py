@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from application.chat.runtime.busy_gate import BusyUserGate
 from application.runtime.context import try_get_app_runtime
 from application.runtime.turn_latency import latency_probe
 from application.runtime.turn_output import clear_turn_output
@@ -98,6 +99,7 @@ def create_chat_turn_service(
         has_queued_input=has_queued_input,
         on_interrupted=report_interrupt,
         first_output_gate=agent_report_gate,
+        chatter_gate=BusyUserGate(),
     )
 
 

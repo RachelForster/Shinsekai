@@ -15,7 +15,7 @@ from typing import Any, Callable, Iterable
 
 from core.messaging import turn_schedule as schedule
 from core.messaging.chat_turn_types import BatchState, ChatTurnOptions, TurnHandle
-from core.messaging.turn_agenda import FirstOutputGate, TurnAgenda
+from core.messaging.turn_agenda import ChatterGate, FirstOutputGate, TurnAgenda
 from core.messaging.turn_identity import SessionEpoch
 from core.messaging.turn_lifecycle import BeginListener, EndListener, TurnLifecycle, TurnOutcome
 from core.messaging.user_batch import UserBatch
@@ -51,6 +51,7 @@ class ChatTurnService:
         on_interrupted: Callable[[TurnHandle, float], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         first_output_gate: FirstOutputGate | None = None,
+        chatter_gate: ChatterGate | None = None,
     ) -> None:
         self._sink = sink or (lambda *_args, **_kwargs: None)
         self.options = options or ChatTurnOptions(interrupt_enabled=False)
@@ -73,7 +74,7 @@ class ChatTurnService:
         self.epoch = SessionEpoch()
 
         self._batch = UserBatch()
-        self._agenda = TurnAgenda(clock, first_output_gate)  # host turns wait here for an idle pipeline
+        self._agenda = TurnAgenda(clock, first_output_gate, chatter_gate)  # host turns wait here until idle
         self._awaiting_pickup = False  # no input probe: delivered input not taken yet
         self._closed = False
 

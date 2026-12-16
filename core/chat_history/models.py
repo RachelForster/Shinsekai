@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from core.chat_history.identity import CHAT_OUTPUT_FORMAT, CHAT_TURN_ID, DialogIdentities
+from core.messaging.stage_notes import shown_speech
 from core.chat_history.text import (
     history_payload_to_plain_text,
     parse_assistant_dialog_content,
@@ -29,7 +30,7 @@ from sdk.adapters.session import (
 )
 
 from sdk.lang import normalize_lang
-from sdk.messages import AGENT_QUESTION_SOURCE, AGENT_REPORT_SOURCE, PLUGIN_PROMPT_SOURCE
+from sdk.messages import AGENT_QUESTION_SOURCE, AGENT_REPORT_SOURCE, PLUGIN_PROMPT_SOURCE, PLUGIN_REQUEST_SOURCE
 
 COMPACT_SUMMARY_SOURCE = "compact_summary"
 PERCEPTION_SOURCE = "perception"
@@ -39,6 +40,7 @@ SYNTHETIC_INTERNAL_SOURCES: frozenset[str] = frozenset(
         PERCEPTION_SOURCE,
         CHUNK_FEED_SOURCE,
         PLUGIN_PROMPT_SOURCE,
+        PLUGIN_REQUEST_SOURCE,
         AGENT_REPORT_SOURCE,
         AGENT_QUESTION_SOURCE,
     }
@@ -243,11 +245,12 @@ def render_messages_to_ui_history(
                 continue
             for item in dialog:
                 dialog_id = identities.next(item)
+                speech = shown_speech(message, item['character_name'], item['speech'])
                 identity = f" data-dialog-id='{dialog_id}'" if dialog_id else ""
                 rendered.append(
                     f"<p{identity} style='line-height: 135%; letter-spacing: 2px; color:white;'>"
                     f"<b style='color:white;'>{item['character_name']}</b>: "
-                    f"{item['speech']}</p>"
+                    f"{speech}</p>"
                 )
     return rendered
 
