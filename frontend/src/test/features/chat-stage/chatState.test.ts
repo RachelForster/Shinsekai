@@ -1406,6 +1406,11 @@ describe("chatStageReducer", () => {
     expect(chatStageSpriteAxisCenter([left, middle], left, 0)).toBeCloseTo(100 / 3);
     expect(chatStageSpriteAxisCenter([left, middle], middle, 1)).toBeCloseTo(200 / 3);
     expect(chatStageSpriteAxisCenter([left, middle, right], right, 2)).toBeCloseTo(250 / 3);
+    expect(chatStageSpriteAxisCenter([left, middle], left, 0, 2)).toBe(25);
+    expect(chatStageSpriteAxisCenter([left, middle], middle, 1, 2)).toBe(75);
+    const fourth = { avatarType: "static", modelUrl: "", id: "Sora", label: "Sora", path: "sora.png", slot: 3 };
+    expect(chatStageSpriteAxisCenter([left, middle, right, fourth], left, 0, 4)).toBe(12.5);
+    expect(chatStageSpriteAxisCenter([left, middle, right, fourth], fourth, 3, 4)).toBe(87.5);
   });
 
   it("ignores runtime status labels when building token usage text", () => {

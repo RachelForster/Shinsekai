@@ -92,6 +92,15 @@ class TestTrInBundle:
         s = tr_in_bundle("main.notify_tool_calling", "en", name="MyTool")
         assert "MyTool" in s
 
+    def test_another_loaded_language_does_not_hide_the_requested_one(self, monkeypatch):
+        import i18n
+
+        # ``tr`` loads only its own language and English.
+        monkeypatch.setattr(i18n, "_bundles", {})
+        with i18n.bind_language("zh_CN"):
+            assert tr("common.cancel")
+        assert tr_in_bundle("common.cancel", "ja") == i18n._load_json("ja")["common"]["cancel"]
+
 
 class TestSupportedLangs:
     def test_three_languages(self):
