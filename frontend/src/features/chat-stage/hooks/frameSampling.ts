@@ -89,6 +89,7 @@ export function encodeVideoFrameJpeg(
   if (!uploadCtx) {
     return null;
   }
+  uploadCtx.imageSmoothingQuality = "high";
   uploadCtx.drawImage(video, 0, 0, width, height);
   const dataUrl = uploadCanvas.toDataURL("image/jpeg", JPEG_QUALITY);
   const commaIdx = dataUrl.indexOf(",");

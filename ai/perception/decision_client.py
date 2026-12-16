@@ -27,10 +27,14 @@ from core.perception.models import (
     RawPerceptionSnapshot,
     ReflexDecision,
 )
+from core.perception.page_text import PAGE_TEXT_MAX_CHARS
 from core.perception.strategies.contracts import VlmRequestPlan
 from core.perception.strategies.vlm_perception import VlmPerceptionStrategy
 
 logger = logging.getLogger(__name__)
+
+# A full page takes a few seconds on the CPU; giving up earlier throws finished work away.
+_OCR_TIMEOUT_SEC = 8.0
 
 # A 64×64 PNG with three color blocks. The test never reads the shared screen.
 _TEST_IMAGE_BASE64 = (
@@ -54,7 +58,7 @@ def _check_inference_error(payload: dict[str, Any]) -> None:
 def _response_ocr_text(payload: dict[str, Any]) -> str:
     metadata = payload.get("shinsekai_perception")
     text = metadata.get("ocrText") if isinstance(metadata, dict) else None
-    return text.strip()[:320] if isinstance(text, str) else ""
+    return text.strip()[:PAGE_TEXT_MAX_CHARS] if isinstance(text, str) else ""
 
 
 def _chat_completions_url(base_url: str) -> str:
@@ -195,7 +199,7 @@ class PerceptionDecisionClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with self._open(req, timeout=min(4.0, config.request_timeout_sec)) as response:
+        with self._open(req, timeout=min(_OCR_TIMEOUT_SEC, config.request_timeout_sec)) as response:
             payload = json.load(response)
         _check_inference_error(payload)
         return _response_ocr_text(payload)

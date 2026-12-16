@@ -6,8 +6,10 @@ from collections import deque
 from collections.abc import Callable
 import re
 
-from core.perception.cache.tracks import observation_key
+from core.perception.cache.tracks import observation_key, text_source_label
 from core.perception.models import VisionEpisode, normalize_scene_mood
+
+_STAGED_PAGE_MAX_CHARS = 240
 
 
 def build_fallback_episode_summary(
@@ -84,6 +86,8 @@ class EpisodeArchive:
 
     def stage(self, timestamp: float, kind: str, text: str) -> None:
         clean = str(text or "").strip()
+        if kind == text_source_label("page"):
+            clean = clean[:_STAGED_PAGE_MAX_CHARS]
         if not clean:
             return
         if self.staging:

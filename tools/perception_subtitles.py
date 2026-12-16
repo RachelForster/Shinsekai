@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from core.perception.page_text import PAGE_TEXT_MAX_CHARS
+
 
 _PLAYER_LABELS = {
     "播放", "暂停", "倍速", "字幕", "全屏", "设置", "画质", "自动", "关闭弹幕", "开启弹幕",
@@ -10,6 +12,8 @@ _PLAYER_LABELS = {
 _CURSOR_CHROME_LABELS = _PLAYER_LABELS | {
     "点赞", "收藏", "投币", "分享", "转发", "回复", "评论", "关注", "已关注", "复制", "确定", "取消",
 }
+
+_PAGE_MIN_ROWS = 12
 
 
 @dataclass(frozen=True)
@@ -30,7 +34,54 @@ def select_screen_text(rows) -> str:
         if confidence >= 0.65 and text:
             xs, ys = zip(*box)
             lines.append((min(ys), min(xs), text[:120]))
-    return "\n".join(dict.fromkeys(text for _, _, text in sorted(lines)))[:360]
+    return _fit_page_lines(list(dict.fromkeys(text for _, _, text in sorted(lines))))
+
+
+def _fit_page_lines(lines: list[str]) -> str:
+    """Drop the shortest lines first (menu labels, icons), so a full page keeps its body text."""
+    excess = sum(len(line) + 1 for line in lines) - PAGE_TEXT_MAX_CHARS
+    dropped: set[int] = set()
+    for index in sorted(range(len(lines)), key=lambda i: (len(lines[i]), -i)):
+        if excess <= 0:
+            break
+        dropped.add(index)
+        excess -= len(lines[index]) + 1
+    return "\n".join(line for index, line in enumerate(lines) if index not in dropped)
+
+
+def is_text_page(boxes, *, width: int, height: int) -> bool:
+    """Detect a page: many lines sharing left edges. Floating comments and captions do not line up."""
+    if width <= 0 or height <= 0:
+        return False
+    lefts = []
+    for box in boxes:
+        xs, ys = zip(*box)
+        if max(xs) - min(xs) >= 1.5 * (max(ys) - min(ys)):  # a lone icon or letter is not a line
+            lefts.append(min(xs) / width)
+    if len(lefts) < _PAGE_MIN_ROWS:
+        return False
+    columns: list[list[float]] = []
+    for left in sorted(lefts):
+        if columns and left - columns[-1][0] <= 0.015:
+            columns[-1].append(left)
+        else:
+            columns.append([left])
+    return sum(len(column) for column in columns if len(column) >= 4) >= len(lefts) / 2
+
+
+def in_subtitle_area(box, *, width: int, height: int) -> bool:
+    """Return True for a line placed and sized like a subtitle or a dialogue box."""
+    if width <= 0 or height <= 0:
+        return False
+    xs, ys = zip(*box)
+    left, right = min(xs) / width, max(xs) / width
+    return (
+        0.18 <= (min(xs) + max(xs)) / (2 * width) <= 0.80
+        and left < 0.70
+        and right > 0.25
+        and 0.54 <= (min(ys) + max(ys)) / (2 * height) <= 0.96
+        and 0.012 <= (max(ys) - min(ys)) / height <= 0.12
+    )
 
 
 def select_subtitles(rows, *, width: int, height: int) -> str:
@@ -52,13 +103,7 @@ def select_subtitles(rows, *, width: int, height: int) -> str:
         x = (min(xs) + max(xs)) / (2 * width)
         y = (min(ys) + max(ys)) / (2 * height)
         line_height = (max(ys) - min(ys)) / height
-        if (
-            0.18 <= x <= 0.80
-            and left < 0.70
-            and right > 0.25
-            and 0.54 <= y <= 0.96
-            and 0.012 <= line_height <= 0.12
-        ):
+        if in_subtitle_area(box, width=width, height=height):
             candidates.append(_Line(text[:120], x, y, left, right, line_height))
 
     if not candidates:

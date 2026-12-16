@@ -8,17 +8,21 @@ import re
 from unicodedata import normalize
 
 from core.perception.models import SubtitleItem, TextObservationSource, VisualBeat
+from core.perception.page_text import PAGE_TEXT_MAX_CHARS
 
 TEXT_SOURCE_PRIORITY: dict[str, int] = {
     "highlight": 3,
     "subtitle": 2,
     "cursor": 1,
+    "page": 1,
 }
 TEXT_SOURCE_LABELS: dict[str, str] = {
     "highlight": "高亮",
     "subtitle": "字幕",
     "cursor": "手边文字",
+    "page": "屏幕文字",
 }
+_PAGE_LINE_SEPARATOR = " / "
 
 
 def text_source_priority(source: str) -> int:
@@ -151,6 +155,10 @@ def dedupe_incremental_visual_clauses(
     return "".join(kept).strip(" ，,；;\n")
 
 
+def _page_line_keys(page: str) -> set[str]:
+    return {key for line in page.split(_PAGE_LINE_SEPARATOR) if (key := observation_key(line))}
+
+
 class SubtitleTrack:
     """Chronological OCR subtitle / highlight / cursor-text buffer with priority merging."""
 
@@ -185,7 +193,7 @@ class SubtitleTrack:
         return {
             key
             for item in self.items[-recent:]
-            if len(key := observation_key(item.text)) >= 4
+            if item.source != "page" and len(key := observation_key(item.text)) >= 4
         }
 
     def record_text(
@@ -197,6 +205,10 @@ class SubtitleTrack:
         on_evict: Callable[[float, str, str], None],
         source: TextObservationSource = "subtitle",
     ) -> bool:
+        if source == "page":
+            return self._record_page(
+                raw_text, captured_at=captured_at, alloc_seq=alloc_seq, on_evict=on_evict
+            )
         trimmed = str(raw_text or "").strip()[:320]
         if not trimmed:
             self.last_raw_by_source[source] = ""
@@ -222,6 +234,37 @@ class SubtitleTrack:
             ):
                 changed = True
         return changed
+
+    def _record_page(
+        self,
+        raw_text: str,
+        *,
+        captured_at: float,
+        alloc_seq: Callable[[], int],
+        on_evict: Callable[[float, str, str], None],
+    ) -> bool:
+        """Keep only the latest page: a page read again replaces itself instead of piling up."""
+        lines = [" ".join(line.split()) for line in str(raw_text or "").splitlines()]
+        text = _PAGE_LINE_SEPARATOR.join(dict.fromkeys(filter(None, lines)))[:PAGE_TEXT_MAX_CHARS]
+        keys = _page_line_keys(text)
+        if not keys:
+            return False
+        previous = next((item for item in reversed(self.items) if item.source == "page"), None)
+        shared = 0.0
+        if previous is not None:
+            if previous.timestamp > captured_at:
+                return False
+            old_keys = _page_line_keys(previous.text)
+            shared = len(keys & old_keys) / max(1, len(keys | old_keys))
+            self.items.remove(previous)
+            if shared < 0.5:
+                on_evict(previous.timestamp, text_source_label("page"), previous.text)
+        # A clock or one misread character is not news; a scrolled or different page is.
+        same_page = previous is not None and shared >= 0.75
+        seq = previous.seq if same_page and previous is not None else alloc_seq()
+        self.items.append(SubtitleItem(seq=seq, timestamp=captured_at, text=text, source="page"))
+        self.items.sort(key=lambda item: (item.timestamp, item.seq))
+        return not same_page
 
     def _insert_line(
         self,
@@ -293,7 +336,9 @@ class SubtitleTrack:
 
     def recent_lines(self, *, now: float, limit: int = 4, max_age_sec: float = 45.0) -> list[str]:
         cutoff = now - max_age_sec if max_age_sec > 0 else 0.0
-        matching = [item.text for item in self.items if item.timestamp >= cutoff]
+        matching = [
+            item.text for item in self.items if item.source != "page" and item.timestamp >= cutoff
+        ]
         return matching[-max(1, int(limit)) :]
 
     def evict_older_than(
