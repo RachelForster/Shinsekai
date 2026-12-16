@@ -185,6 +185,7 @@ class LLMWorker(ThreadDagNode):
                     attachment_count=len(attachments),
                     runtime=rt,
                     turn_id=turn.id,
+                    turn_key=getattr(message, "turn_key", None),
                 )
                 admission = turn_pipeline.admit_turn(turn_request)
                 if not admission.admitted:
