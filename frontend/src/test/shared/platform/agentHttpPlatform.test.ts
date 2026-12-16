@@ -4,6 +4,22 @@ import { createHttpPlatform } from "../../../shared/platform/httpPlatform";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Agent HTTP transport", () => {
+  it("sends images only to the authenticated vision route", async () => {
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ description: "E42" }) }));
+    vi.stubGlobal("fetch", fetch);
+    const platform = createHttpPlatform("http://127.0.0.1:8787", "test-token");
+    await expect(platform.agent.describeImage?.("data:image/png;base64,abc", "read")).resolves.toEqual({
+      description: "E42",
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/ai/vision/describe",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "test-token" }),
+        body: JSON.stringify({ imageBase64: "data:image/png;base64,abc", prompt: "read" }),
+      }),
+    );
+  });
   it("uses the existing authenticated transport and sends only the message contract", async () => {
     const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ taskId: "task", status: "queued" }) }));
     vi.stubGlobal("fetch", fetch);
