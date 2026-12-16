@@ -21,6 +21,8 @@ from core.agent.permission_policy import PermissionScope, path_within
 _AMBIGUOUS = re.compile(r"[\x00-\x1f\x7f  -​    　﻿]")
 _HASH_CHUNK = 1024 * 1024
 _SCAN_LIMIT = 20000
+# stat.IO_REPARSE_TAG_MOUNT_POINT, which only Windows builds of Python define.
+_JUNCTION_TAG = 0xA0000003
 
 
 def canonical_path(raw: object, base: str | os.PathLike | None = None) -> str | None:
@@ -138,7 +140,13 @@ def read_bytes(path: str, limit: int) -> bytes | None:
 
 
 def _is_link(path: str) -> bool:
-    return os.path.islink(path) or os.path.isjunction(path)
+    """A symbolic link or a Windows junction (``os.path.isjunction`` needs Python 3.12)."""
+    if os.path.islink(path):
+        return True
+    try:
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == _JUNCTION_TAG
+    except FileNotFoundError:  # gone since the folder was listed
+        return False
 
 
 def links_leave_scope(directory: str, scope: PermissionScope) -> bool | None:

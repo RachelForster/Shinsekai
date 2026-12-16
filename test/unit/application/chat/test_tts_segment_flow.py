@@ -1,6 +1,7 @@
 """A cloud voice reads whole lines; the stage gets later clips of a split line ahead of their turn."""
 
 import dataclasses
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
@@ -307,6 +308,6 @@ def test_prefetch_url_spells_the_path_like_the_play_event() -> None:
     sink = SimpleNamespace(emit=lambda payload: events.append(dict(payload)))
     urls = SimpleNamespace(media_url=lambda raw: f"media://{raw}", avatar_url=lambda *_: "")
 
-    StreamingUIUpdateManager(sink, resource_urls=urls).post_tts_prefetch("cache\\audio\\3.wav")
+    StreamingUIUpdateManager(sink, resource_urls=urls).post_tts_prefetch(str(Path("cache/audio/3.wav")))
 
     assert events == [{"type": "tts.prefetch", "url": "media://cache/audio/3.wav"}]
