@@ -1,4 +1,6 @@
 export const platformZhCNMessages = {
+  "error.llm_flex_capacity_exhausted":
+    "Flex 节能档位暂时容量不足：已用 Flex 重试 {attempts} 次仍失败，本次请求未按原价发送。请稍后重试，或在 AI 服务 → LLM 中开启「容量不足时允许按原价」。",
   "error.character_card_charx_invalid": "CHARX 角色卡压缩包无效：{filename}。",
   "error.character_card_charx_missing_card": "CHARX 角色卡缺少 card.json：{filename}。",
   "error.character_card_invalid_payload": "角色卡元数据不是有效的 Character Card 格式：{filename}。",

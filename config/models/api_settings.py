@@ -8,6 +8,7 @@ from typing import Any, Dict, Union
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 from config.models.common import DefaultIfNone, clamp_compact_target_ratio
+from config.models.llm_routing import LlmRoutingSettings
 from config.providers.perception import (
     DEFAULT_PERCEPTION_MODEL,
     DEFAULT_SALIENCE_THRESHOLD,
@@ -187,8 +188,8 @@ def normalize_api_config_dict(value: Any) -> Any:
     return migrated
 
 
-class ApiConfig(BaseModel):
-    """API 相关的配置，如 GPT-SoVITS 和 LLM 的设置"""
+class ApiConfig(LlmRoutingSettings):
+    """API 相关的配置，如 GPT-SoVITS 和 LLM 的设置（含分功能模型路由，见 LlmRoutingSettings）"""
 
     gpt_sovits_api_path: DefaultIfNone[str] = Field(default="", description="TTS 服务启动目录（历史字段名）")
     gpt_sovits_url: DefaultIfNone[Union[HttpUrl, str]] = Field(

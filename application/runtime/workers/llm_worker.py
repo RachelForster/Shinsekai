@@ -2,6 +2,7 @@
 
 import re
 from queue import Queue
+from typing import Any
 from uuid import uuid4
 
 from ai.llm.template.integrations.localization import resolve_template_locale
@@ -20,7 +21,7 @@ from core.messaging.stream_events import (
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from i18n import tr, tr_in_bundle
 from sdk.exception.presenter import format_llm_exception_message
-from sdk.exception.types import classify_exception
+from sdk.exception.types import AppError, classify_exception
 from sdk.graph import Port
 from sdk.logging import get_logger, log_context, new_log_id
 from sdk.logging.timing import tracker
@@ -28,6 +29,8 @@ from sdk.messages import LLMDialogMessage, UserInputMessage
 
 from ..context import get_app_runtime
 from .base import ThreadDagNode
+
+from application.chat.runtime.feature_llm_adapters import turn_llm_adapter
 
 logger = get_logger(__name__)
 
@@ -92,6 +95,7 @@ class LLMWorker(ThreadDagNode):
         while self.running:
             got_item = False
             turn_scope = None
+            adapter_scope = None
             turn = None
             try:
                 message: UserInputMessage = self.user_input_queue.get()
@@ -179,6 +183,10 @@ class LLMWorker(ThreadDagNode):
                         self.ui_update_manager.chat_history.append(formatted_user_message)
 
                 dialog_identities = DialogIdentities(history_turn_id)
+                # Host-initiated turns may use their own model (the secondary model serving "proactive");
+                # the scope stays open until the stream below is fully consumed.
+                adapter_scope = turn_llm_adapter(self.llm_manager, message_source)
+                adapter_scope.__enter__()
                 is_streaming = get_app_runtime().config.config.api_config.is_streaming
                 with tracker.track("LLM chat total"):
                     chat_kwargs = {
@@ -392,7 +400,14 @@ class LLMWorker(ThreadDagNode):
                 try:
                     from sdk.messages import PresentationMessage
 
-                    _err = _format_llm_worker_error(e)
+                    error_code = ""
+                    error_params: dict[str, Any] = {}
+                    if isinstance(e, AppError) and e.error_code:
+                        _err = str(e)
+                        error_code = e.error_code
+                        error_params = dict(e.error_params)
+                    else:
+                        _err = _format_llm_worker_error(e)
                     get_app_runtime().presentation_queue.put(
                         PresentationMessage(
                             audio_path="",
@@ -401,11 +416,15 @@ class LLMWorker(ThreadDagNode):
                             text=_err,
                             is_system_message=True,
                             effect="",
+                            error_code=error_code,
+                            error_params=error_params,
                         )
                     )
                 except Exception:
                     pass
             finally:
+                if adapter_scope is not None:
+                    adapter_scope.__exit__(None, None, None)
                 if turn is not None:
                     get_app_runtime().chat_turn_service.mark_generation_complete(turn)
                 if turn_scope is not None:
