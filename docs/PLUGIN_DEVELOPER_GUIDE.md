@@ -577,6 +577,11 @@ from sdk.tool_registry import ToolNotReady, notify_tool_ready, tool
 )
 def example_lookup(query: str) -> dict:
     return {"query": query}
+
+
+@tool(name="example_read", group="example", paths=("file_path",))
+def example_read(file_path: str) -> dict:
+    ...
 ```
 
 `effects` (from `sdk.tool_effects`) says what a call does, and decides whether it runs directly or asks the user first:
@@ -590,6 +595,8 @@ def example_lookup(query: str) -> dict:
 | `cost` | may be billed | yes |
 
 A tool whose effects depend on one argument declares them per value with `OperationEffects("action", {"list": ToolEffects.of("read")}, otherwise=ToolEffects.of("write"))`. Without `effects` the host goes by `risk`: `low` runs directly, anything else asks. A `medium` or `high` risk is a floor: a call your `effects` would let run directly still asks.
+
+`paths` (optional) names the parameters that take a local file or folder path. When the desktop assistant calls the tool, the host resolves those values (relative ones against the app's working folder) and asks the user before a path outside the assistant's authorized folders is used; the tool then receives the checked absolute path. Undeclared parameters are only recognized conservatively (by a path-like name or an unmistakable local path value), so declare every path parameter. Imperatively registered tools can call `sdk.tool_registry.declare_tool_paths(func, ("file_path",))` before `register_function`.
 
 For imperative registration based on `plugin_root` or dynamic config:
 
