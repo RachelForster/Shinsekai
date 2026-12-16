@@ -1,5 +1,6 @@
-import { translateRuntimeMessage } from "../../../i18n/runtimeLanguage";
+import { getActiveFrontendLanguage } from "../../../i18n/runtimeLanguage";
 import type { Background, TemplateLaunchSession } from "../../slices/workspaceTypes";
+import { createStandaloneTemplateTranslator } from "../ai/standaloneTemplateLocales";
 import { importBgPackage } from "./bgPackageImport";
 import { fetchArchiveBytes } from "./fetchArchiveBytes";
 
@@ -14,8 +15,12 @@ export const STARTER_SCENES_PREFIX = "starter_scenes";
 const LEGACY_BACKGROUND_PREFIX = "starter_observatory";
 const LEGACY_BACKGROUND_NAME = "Starlight Observatory";
 
+function starterScenesTranslator() {
+  return createStandaloneTemplateTranslator(getActiveFrontendLanguage());
+}
+
 export function starterScenesName(): string {
-  return translateRuntimeMessage("plat.standalone.starterScenesName");
+  return starterScenesTranslator()("starter_background_name");
 }
 
 /** The group without pictures, for when the bundled archive cannot be read. */
@@ -36,10 +41,11 @@ export async function importStarterScenes(existing: Background[]): Promise<Backg
   try {
     const imported = await importBgPackage(bytes, existing);
     if (!imported.length) return null;
+    const translate = starterScenesTranslator();
     return imported.map((background) => ({
       ...background,
-      name: starterScenesName(),
-      bg_tags: translateRuntimeMessage("plat.standalone.starterScenesTags"),
+      name: translate("starter_background_name"),
+      bg_tags: translate("starter_background_tags"),
     }));
   } catch {
     return null;

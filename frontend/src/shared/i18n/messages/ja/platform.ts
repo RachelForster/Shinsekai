@@ -287,9 +287,6 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.preset.ollama": "Ollama（ローカル / LAN）",
   "plat.standalone.preset.qwen": "Alibaba Qwen（DashScope）",
   "plat.standalone.preset.siliconflow": "SiliconFlow（会話＋音声 1 キー共通）",
-  "plat.standalone.starterScenesName": "デフォルト背景",
-  "plat.standalone.starterScenesTags":
-    "シーン 1：オーロラの湖畔、冬の夜の雪原に囲まれた静かな湖、遠くの雪山の上に緑と紫のオーロラ\nシーン 2：海上の鳥居、晴れた朝の穏やかな海に立つ朱色の鳥居、後ろには霧のかかった島々\nシーン 3：新年の神社、夕暮れの薄雪の参道、灯籠が灯り、赤い鳥居の先に初詣の人たち\nシーン 4：雨夜のアパート、スタンドライトだけの薄暗い寝室、本棚とベッドがあり、窓の外は雨\nシーン 5：冬のクリスマス、夕焼けの雪の広場、明かりのついたツリーと屋台、テレビ塔\nシーン 6：晴れ空の桜、満開の桜に囲まれた都会の公園の芝生、青空の下に高い塔\nシーン 7：夏の海岸、草の茂る崖の下に広がる青い入り江、強い日差しと大きな白い雲\nシーン 8：駅前の光、夜にライトアップされた赤レンガの駅舎、手前に濡れた広い広場、後ろに高層ビル\nシーン 9：夕焼けの階段、金色の夕日の中、坂の石段が古い商店街へ下りていく\n",
   "plat.standalone.starterScenario": "星海観測台で穏やかで楽しい対話を繰り広げる。",
   "plat.standalone.starterTemplateName": "{name}の観測台",
   "plat.standalone.themeBuiltinOnly": "Standalone モードでは現在、組み込みテーマの切り替えのみ対応しています。",

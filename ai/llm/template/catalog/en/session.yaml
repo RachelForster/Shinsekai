@@ -138,3 +138,14 @@ voice_refs_channel_xml: |-
   Placement (bilingual XML): Put curly-brace tags on a listed speaker's `<say>` inside `<tr>...</tr>` at sentence start or mid-sentence (e.g. `{example_token}...`), keeping `<say>` clean; if `<tr>` is omitted, put it in `<say>` (tags are stripped from display).
 voice_refs_channel_custom: |-
   Placement: When using a TTS/translate channel (`translate`), place curly-brace tags for listed speakers at sentence start or mid-sentence in `translate` (e.g. `{example_token}...`); otherwise place them in the dialogue text (tags are stripped from display).
+starter_background_name: Default Scenes
+starter_background_tags: |
+  Scene 1: Aurora lake, a still lake ringed by snow on a winter night, green and purple aurora over distant snowy mountains
+  Scene 2: Torii on the sea, a vermilion torii standing in calm water on a clear morning, misty islands behind it
+  Scene 3: New Year shrine, a snow-dusted shrine path at dusk with lit stone lanterns, a red torii and people on their first visit of the year
+  Scene 4: Rainy night apartment, a dim bedroom with a desk lamp, bookshelf and bed, rain falling outside the window
+  Scene 5: Winter Christmas, a snowy city square at sunset with a lit Christmas tree, market stalls and a TV tower
+  Scene 6: Clear sky and cherry blossoms, a city park lawn framed by cherry trees in full bloom, a tall tower under a blue sky
+  Scene 7: Summer coast, a grassy cliff above a turquoise bay with big white clouds in strong daylight
+  Scene 8: Lights by the station, a red-brick station building lit up at night across a wide wet plaza, skyscrapers behind it
+  Scene 9: Sunset stairs, a hillside stairway leading down to an old shopping street in golden evening light

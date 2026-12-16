@@ -39,6 +39,8 @@ STANDALONE_SESSION_KEYS: tuple[str, ...] = (
     "standalone_compact_speaker_narrator",
     "standalone_compact_truncated_suffix",
     "standalone_checkpoint_context",
+    "starter_background_name",
+    "starter_background_tags",
 )
 STANDALONE_GENERATION_KEYS: tuple[str, ...] = (
     "character_brief_system",

@@ -253,9 +253,6 @@ export const platformZhCNMessages = {
   "plat.standalone.preset.ollama": "Ollama (本地 / 局域网)",
   "plat.standalone.preset.qwen": "阿里通义千问 (DashScope)",
   "plat.standalone.preset.siliconflow": "硅基流动 (SiliconFlow · 对话+语音一Key通用)",
-  "plat.standalone.starterScenesName": "默认背景",
-  "plat.standalone.starterScenesTags":
-    "场景 1：极光湖畔，冬夜的雪地围着平静的湖，绿紫色极光挂在远处雪山上空\n场景 2：海上鸟居，晴朗的早晨，朱红色鸟居立在平静的海水里，后面是雾气中的小岛\n场景 3：新年神社，傍晚落着薄雪的参道，灯笼亮着，红色鸟居后面有人来新年参拜\n场景 4：雨夜公寓，昏暗的卧室里开着台灯，有书架和床，窗外下着雨\n场景 5：冬日圣诞，日落时积雪的城市广场，有亮灯的圣诞树、小摊和电视塔\n场景 6：晴空樱花，城市公园的草坪，四周樱花盛开，蓝天下能看到高塔\n场景 7：夏日海岸，长满草的海崖，下面是碧蓝的海湾，阳光很强，天上有大朵白云\n场景 8：站前光影，夜里亮着灯的红砖车站，前面是宽阔湿润的广场，后面是高楼\n场景 9：夕阳阶梯，金色夕阳下，坡上的石阶通向一条老商店街\n",
   "plat.standalone.starterScenario": "在星海观测台展开温柔又轻松的互动对话。",
   "plat.standalone.starterTemplateName": "{name} 的观测台",
   "plat.standalone.themeBuiltinOnly": "Standalone 模式暂仅支持内置主题切换。",

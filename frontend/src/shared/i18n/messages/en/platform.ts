@@ -275,9 +275,6 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.preset.ollama": "Ollama (Local / LAN)",
   "plat.standalone.preset.qwen": "Alibaba Qwen (DashScope)",
   "plat.standalone.preset.siliconflow": "SiliconFlow (Chat + Voice single key)",
-  "plat.standalone.starterScenesName": "Default Scenes",
-  "plat.standalone.starterScenesTags":
-    "Scene 1: Aurora lake, a still lake ringed by snow on a winter night, green and purple aurora over distant snowy mountains\nScene 2: Torii on the sea, a vermilion torii standing in calm water on a clear morning, misty islands behind it\nScene 3: New Year shrine, a snow-dusted shrine path at dusk with lit stone lanterns, a red torii and people on their first visit of the year\nScene 4: Rainy night apartment, a dim bedroom with a desk lamp, bookshelf and bed, rain falling outside the window\nScene 5: Winter Christmas, a snowy city square at sunset with a lit Christmas tree, market stalls and a TV tower\nScene 6: Clear sky and cherry blossoms, a city park lawn framed by cherry trees in full bloom, a tall tower under a blue sky\nScene 7: Summer coast, a grassy cliff above a turquoise bay with big white clouds in strong daylight\nScene 8: Lights by the station, a red-brick station building lit up at night across a wide wet plaza, skyscrapers behind it\nScene 9: Sunset stairs, a hillside stairway leading down to an old shopping street in golden evening light\n",
   "plat.standalone.starterScenario": "Enjoy a warm, relaxed interactive conversation at the Starry Observatory.",
   "plat.standalone.starterTemplateName": "{name}'s Observatory",
   "plat.standalone.themeBuiltinOnly": "Standalone mode currently supports switching built-in themes only.",

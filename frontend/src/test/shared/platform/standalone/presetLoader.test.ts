@@ -1,6 +1,8 @@
 // @ts-ignore -- Vitest runs in Node; Node types may or may not be visible to the app tsconfig.
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setActiveFrontendLanguage } from "../../../../shared/i18n/runtimeLanguage";
 
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
 import type { Background, TemplateLaunchSession } from "../../../../shared/platform/slices/workspaceTypes";
@@ -53,9 +55,14 @@ const legacyObservatory: Background = {
 
 describe("bundled starter Hoshina & scenes presetLoader", () => {
   beforeEach(async () => {
+    setActiveFrontendLanguage("zh_CN");
     resetVfsRegistryForTests();
     await clearAllStandaloneStorage();
     vi.unstubAllGlobals();
+  });
+
+  afterEach(() => {
+    setActiveFrontendLanguage("zh_CN");
   });
 
   it("imports real bundled hoshina.char and scenes.bg archives into VFS with 10 sprites and denoised ref voice", async () => {
@@ -108,6 +115,21 @@ describe("bundled starter Hoshina & scenes presetLoader", () => {
     expect(bg.name).toBe("默认背景");
     expect(bg.sprite_prefix).toBe("starter_scenes");
     expect(bg.sprites).toEqual([]);
+  });
+
+  it("localizes starter scene name and tags via synced session template catalog", async () => {
+    stubBundledArchives();
+    setActiveFrontendLanguage("en");
+    const enScenes = (await loadBundledPresets([])).backgrounds[0];
+    expect(enScenes.name).toBe("Default Scenes");
+    expect(enScenes.bg_tags).toContain("Scene 1: Aurora lake");
+    expect(enScenes.bg_tags.split("\n").filter(Boolean)).toHaveLength(9);
+
+    setActiveFrontendLanguage("ja");
+    const jaScenes = (await loadBundledPresets([])).backgrounds[0];
+    expect(jaScenes.name).toBe("デフォルト背景");
+    expect(jaScenes.bg_tags).toContain("シーン 1：オーロラの湖畔");
+    expect(jaScenes.bg_tags.split("\n").filter(Boolean)).toHaveLength(9);
   });
 
   it("swaps the untouched legacy observatory for the scenes in place, once", async () => {

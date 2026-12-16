@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ai.llm.template.core import PROMPT_CATALOG
+from ai.llm.template.integrations.localization import resolve_template_locale
 from config.models import Background, Character
 from core.packaging import (
     resolve_name_conflict,
@@ -17,7 +19,7 @@ from core.packaging import (
     stage_character_package_import,
 )
 from core.paths import app_root, source_root
-from i18n import bind_language, tr
+from sdk.lang import normalize_lang
 
 if TYPE_CHECKING:
     from application.runtime.stores import AppStores
@@ -188,9 +190,17 @@ def seed_starter_presets_once(
                 bgm_upload_dir=stores.layout.media_dir("bgm"),
             )
             created_dirs.extend(staged_bg.created_dirs)
-            with bind_language(ui_language):
-                localized_name = tr("starter.background_name")
-                localized_tags = tr("starter.background_tags")
+            locale = (
+                normalize_lang(ui_language)
+                if ui_language
+                else resolve_template_locale(stores)
+            )
+            localized_name = PROMPT_CATALOG.translate(
+                "session.starter_background_name", locale=locale
+            )
+            localized_tags = PROMPT_CATALOG.translate(
+                "session.starter_background_tags", locale=locale
+            )
             starter_bg = staged_bg.backgrounds[0].model_copy(
                 update={
                     "id": STARTER_BACKGROUND_ID,
@@ -245,9 +255,16 @@ def seed_bridge_starter_presets(
             ),
             app_root(),
         ]
+        sys_cfg = getattr(
+            getattr(getattr(state, "config_manager", None), "config", None),
+            "system_config",
+            None,
+        )
+        ui_language = getattr(sys_cfg, "ui_language", None)
         seed_result = seed_starter_presets_once(
             state.stores,
             source_roots=candidate_roots,
+            ui_language=ui_language,
         )
         if seed_result.seeded:
             state.config_manager.reload()
