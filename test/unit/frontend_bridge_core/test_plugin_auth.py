@@ -352,21 +352,47 @@ def test_resolve_issued_plugin_cookie_header_and_cors_use_server_cookie() -> Non
 
 def test_plugin_route_allowlist_covers_ai_gateway_and_rejects_traversal() -> None:
     plugin_id = "com.doki.chat"
-    assert is_plugin_route_allowed("GET", "/api/ai/capabilities", plugin_id)
+    for get_path in (
+        "/api/ai/capabilities",
+        "/api/ai/asr/stream/sessions",
+        "/api/ai/asr/stream/sessions/asr_abc123",
+        "/api/ai/asr/stream/sessions/asr_abc123/events",
+        "/api/ai/vision/stream/sessions",
+        "/api/ai/vision/stream/sessions/vis_abc123",
+        "/api/ai/vision/stream/sessions/vis_abc123/events",
+    ):
+        assert is_plugin_route_allowed("GET", get_path, plugin_id), get_path
+
     for post_path in (
         "/api/ai/llm/chat/completions",
         "/api/ai/tts/synthesize",
         "/api/ai/vision/describe",
         "/api/ai/asr/transcribe",
         "/api/ai/t2i/generate",
+        "/api/ai/asr/stream/sessions",
+        "/api/ai/asr/stream/sessions/asr_abc123/audio",
+        "/api/ai/asr/stream/sessions/asr_abc123/flush",
+        "/api/ai/asr/stream/sessions/asr_abc123/finish",
+        "/api/ai/vision/stream/sessions",
+        "/api/ai/vision/stream/sessions/vis_abc123/frames",
+        "/api/ai/vision/stream/sessions/vis_abc123/stop",
     ):
         assert is_plugin_route_allowed("POST", post_path, plugin_id), post_path
+
+    for delete_path in (
+        "/api/ai/asr/stream/sessions/asr_abc123",
+        "/api/ai/vision/stream/sessions/vis_abc123",
+    ):
+        assert is_plugin_route_allowed("DELETE", delete_path, plugin_id), delete_path
 
     for denied_method, denied_path in (
         ("POST", "/api/ai/capabilities"),
         ("GET", "/api/ai/llm/chat/completions"),
         ("POST", "/api/ai/unknown"),
         ("DELETE", "/api/ai/llm/chat/completions"),
+        ("DELETE", "/api/ai/asr/stream/sessions"),
+        ("POST", "/api/ai/asr/stream/sessions/asr_abc123/unknown"),
+        ("GET", "/api/ai/vision/stream/sessions/vis_abc123/events/extra"),
         ("POST", "/api/ai/../config/api"),
     ):
         assert not is_plugin_route_allowed(denied_method, denied_path, plugin_id), (
