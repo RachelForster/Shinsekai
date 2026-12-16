@@ -8,6 +8,9 @@ export default function (pi: ExtensionAPI) {
   const definitions = JSON.parse(
     readFileSync(process.env.SHINSEKAI_PI_TOOLS!, "utf8"),
   );
+  const hostNames = new Set(
+    definitions.map((definition: any) => definition.nativeName),
+  );
   pi.on("session_start", async () => {
     const names = definitions.map((definition: any) => definition.nativeName);
     pi.setActiveTools([...new Set([...pi.getActiveTools(), ...names])]);
@@ -15,8 +18,57 @@ export default function (pi: ExtensionAPI) {
       kind: "ready",
       names,
       activeTools: pi.getActiveTools(),
+      gate: process.env.SHINSEKAI_PI_TOOL_GATE === "1",
     });
   });
+  if (process.env.SHINSEKAI_PI_TOOL_GATE === "1") {
+    // Built-in tools run only after the host checked (and pinned) their target.
+    // Pi awaits this handler before executing; a throw also blocks the call.
+    pi.on("tool_call", async (event: any) => {
+      if (hostNames.has(event.toolName)) return undefined;
+      let verdict: any;
+      try {
+        verdict = await requestHost({
+          kind: "check",
+          check: {
+            callId: event.toolCallId,
+            toolName: event.toolName,
+            arguments: event.input ?? {},
+            processId: process.pid,
+          },
+        });
+      } catch {
+        return { block: true, reason: "Host permission check is unavailable" };
+      }
+      if (!verdict || verdict.allow !== true)
+        return {
+          block: true,
+          reason: String(verdict?.reason || "Blocked by host policy"),
+        };
+      if (verdict.arguments && typeof verdict.arguments === "object") {
+        // The validated argument object itself is what Pi executes with.
+        for (const key of Object.keys(event.input)) delete event.input[key];
+        Object.assign(event.input, verdict.arguments);
+      }
+      return undefined;
+    });
+    pi.on("tool_result", async (event: any) => {
+      if (hostNames.has(event.toolName)) return undefined;
+      try {
+        await requestHost({
+          kind: "settle",
+          settlement: {
+            callId: event.toolCallId,
+            toolName: event.toolName,
+            isError: Boolean(event.isError),
+          },
+        });
+      } catch {
+        // The host verifies unsettled writes from the file content instead.
+      }
+      return undefined;
+    });
+  }
   for (const definition of definitions) {
     pi.registerTool({
       name: definition.nativeName,

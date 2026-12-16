@@ -22,6 +22,9 @@ from sdk.agent import (
     AgentHostToolResult,
     AgentInputAnswer,
     AgentInputRequest,
+    AgentNativeToolCheck,
+    AgentNativeToolSettlement,
+    AgentNativeToolVerdict,
     AgentSessionConfig,
     AgentTaskCompletion,
     AgentTaskExecution,
@@ -58,6 +61,33 @@ class _HostPort:
             timeout=3600,
         )
         return AgentInputAnswer.model_validate(result)
+
+    async def check_native_tool(
+        self, request: AgentNativeToolCheck
+    ) -> AgentNativeToolVerdict:
+        result = await asyncio.to_thread(
+            self.peer.request,
+            "host.native.check",
+            {
+                "taskId": self.task.task_id,
+                "attemptId": self.task.attempt_id,
+                "check": request.to_wire(),
+            },
+            timeout=3600,
+        )
+        return AgentNativeToolVerdict.model_validate(result)
+
+    async def settle_native_tool(self, request: AgentNativeToolSettlement) -> None:
+        await asyncio.to_thread(
+            self.peer.request,
+            "host.native.settle",
+            {
+                "taskId": self.task.task_id,
+                "attemptId": self.task.attempt_id,
+                "settlement": request.to_wire(),
+            },
+            timeout=60,
+        )
 
 
 class Worker:
