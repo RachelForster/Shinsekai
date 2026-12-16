@@ -4,8 +4,9 @@ The media stage prepares the next item while the one before it is still being vo
 ``workers.dialog_media_pipeline``). Line 2 must still never show before line 1, whichever is ready
 first. :class:`LineOrder` numbers the items as the stage takes them (:meth:`LineOrder.open`) and
 gives each its own writer. The oldest open item writes straight through; a later item's output is
-held until every item before it is closed, then released in order. The held output of a dropped
-item, or of an item whose turn was cancelled meanwhile, is discarded.
+held until every item before it is closed, then released in order. Output that outlives its turn
+(a CG made in the background) is never held. The held output of a dropped item, or of an item
+whose turn was cancelled meanwhile, is discarded.
 
 Two records count how this goes (identifiers and durations only, never text):
 
@@ -30,7 +31,7 @@ from sdk.logging import get_logger
 
 from .latency.probe import counted, milliseconds
 from .latency.scope import TimingIdentity
-from .turn_output import OutputLayer
+from .turn_output import OutputLayer, outlives_turn
 
 logger = get_logger(__name__)
 
@@ -67,7 +68,7 @@ class PresentedOrder:
         """Check ``out``, which is being presented; True (and logged) when it is out of order."""
         turn_id = getattr(out, "turn_id", None)
         dialog_id = str(getattr(out, "dialog_id", "") or "")
-        if not isinstance(turn_id, int) or not dialog_id:
+        if not isinstance(turn_id, int) or not dialog_id or outlives_turn(out):
             return False
         segment = getattr(out, "segment_index", None)
         with self._lock:
@@ -164,6 +165,8 @@ class LineOrder:
             return sum(len(slot.held) for slot in self._slots.values())
 
     def _put(self, slot: _Slot, item: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+        if outlives_turn(item):
+            return slot.queue.put(item, *args, **kwargs)
         with self._lock:
             if slot.state == _DROPPED:
                 return None

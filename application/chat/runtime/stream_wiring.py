@@ -251,7 +251,7 @@ class _StreamingSessionWiring:
 
     def _on_history_mutated(self, reason: str) -> None:
         # Clear, revert and reroll drop input that was submitted but not yet taken as a turn,
-        # and everything kept from the old history's output.
+        # and output still being made for the old history (a CG picture).
         self.asr_pause.drop_input()
         if reason in {"clear", "revert", "reroll"}:
             self.chat_turn_service.invalidate_output()

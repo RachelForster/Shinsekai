@@ -162,7 +162,7 @@ class PlaybackSettlement:
         """The presentation worker is about to show ``out``."""
         turn_id = getattr(out, "turn_id", None)
         dialog_id = str(getattr(out, "dialog_id", "") or "")
-        if turn_id is None or not dialog_id:
+        if turn_id is None or not dialog_id or getattr(out, "session_epoch", None) is not None:
             self._presenting = None
             return
         self._finish_superseded_before(int(turn_id))

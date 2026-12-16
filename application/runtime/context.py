@@ -190,8 +190,13 @@ def emit_presentation_message(
     error_code: str = "",
     error_params: Mapping[str, Any] | None = None,
     record_history: bool = True,
+    turn_id: int | None = None,
+    session_epoch: int | None = None,
 ) -> None:
-    """Emit one presentation-ready dialog media message."""
+    """Emit one presentation-ready dialog media message.
+
+    ``turn_id`` / ``session_epoch``: see ``PresentationMessage`` (a CG made in the background).
+    """
     from sdk.messages import PresentationMessage
 
     rt = get_app_runtime()
@@ -211,6 +216,8 @@ def emit_presentation_message(
         error_code=str(error_code or ""),
         error_params=dict(error_params or {}),
         record_history=bool(record_history),
+        turn_id=turn_id,
+        session_epoch=session_epoch,
     )
     rt.presentation_queue.put(out)
 
