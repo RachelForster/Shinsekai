@@ -19,7 +19,8 @@ export const chatThemeGuideZhCNMessages = {
   "chat.theme.guide.s03.item3": "toolbar / send / typewriter：工具栏位置与出现方式、发送按钮、打字机速度与音效。",
   "chat.theme.guide.s03.item4":
     "topTools：右上角连接标签。status：右侧状态提示条，含各类提示的颜色、是否流光（flow）、状态文案口吻（wording）。",
-  "chat.theme.guide.s03.item5": "panel：从舞台打开的面板（历史、设置等）的底色、边框、文字。",
+  "chat.theme.guide.s03.item5":
+    "panel：从舞台打开的所有窗口（菜单、历史、设置、Token、状态卡）的底色、边框、圆角、标题栏和按钮。",
   "chat.theme.guide.s03.item6": "tiers：按窗口大小单独覆盖，见下一节。",
   "chat.theme.guide.s04.title": "尺寸档位",
   "chat.theme.guide.s04.intro":

@@ -39,11 +39,6 @@
     background: var(--chat-top-tools-background, var(--chat-status-background, var(--stage-glass-strong)));
   }
 
-  .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
-    border-color: var(--chat-panel-border-color, rgba(255, 255, 255, 0.16));
-    background: var(--chat-panel-background, rgba(16, 18, 28, 0.94));
-  }
-
   /* The notices run in from the same edge, under whatever is open there (--stage-status-rail-top). */
   .chat-stage.chat-stage[data-phone-layout="true"] :is(.chat-stage__busy, .chat-stage__notification) {
     right: auto;
@@ -151,5 +146,57 @@
 
   .chat-stage[data-phone-layout="true"] .chat-stage__voice-meter .chat-stage__voice-meter-track {
     width: 104px;
+  }
+}
+
+/* --- Captions (toolbar.captions): the phone's row keeps its icons, each with its caption below. --- */
+@container style(--chat-toolbar-captions: on) {
+  .chat-stage.chat-stage[data-phone-layout="true"]
+    .input-layer__phone-bar
+    .dialog-stage-controls
+    .dialog-stage-controls__button.button {
+    flex-direction: column;
+    gap: 3px;
+    border-radius: 0;
+    color: var(--chat-toolbar-color, #fff);
+    filter: drop-shadow(0 0 2px var(--chat-toolbar-caption-glow, rgba(0, 0, 0, 0.6)));
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"]
+    .input-layer__phone-bar
+    .dialog-stage-controls__button
+    :is(.button__icon, svg) {
+    width: 19px !important;
+    min-width: 19px !important;
+    height: 19px !important;
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"]
+    .input-layer__phone-bar
+    .dialog-stage-controls
+    .dialog-stage-controls__rail
+    .button:has(.button__icon, svg)
+    .button__label {
+    position: static;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    clip-path: none;
+    font-family: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"]
+    .input-layer__phone-bar
+    .dialog-stage-controls
+    .dialog-stage-controls__button.button[data-active="true"] {
+    color: color-mix(in oklch, var(--stage-accent) 55%, #fff);
+    background: none;
   }
 }

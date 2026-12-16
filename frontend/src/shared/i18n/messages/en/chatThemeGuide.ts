@@ -20,7 +20,8 @@ export const chatThemeGuideEnMessages = {
     "toolbar / send / typewriter: toolbar placement and reveal, send button, typing speed and sound.",
   "chat.theme.guide.s03.item4":
     "topTools: the top-right connection pill. status: the status pills, with a colour per kind, flowing light (flow) and the wording of the state line (wording).",
-  "chat.theme.guide.s03.item5": "panel: panels opened from the stage (history, settings): background, border, text.",
+  "chat.theme.guide.s03.item5":
+    "panel: every window opened from the stage (menus, history, settings, tokens, stat cards): background, border, corners, title bar, buttons.",
   "chat.theme.guide.s03.item6": "tiers: per-size overrides, see the next section.",
   "chat.theme.guide.s04.title": "Size tiers",
   "chat.theme.guide.s04.intro":

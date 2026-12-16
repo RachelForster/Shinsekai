@@ -74,6 +74,13 @@
   backdrop-filter: none;
 }
 
+/* The page hangs outside the toolbar, so its buttons would fall back to the app's own white ones. */
+.mobile-stage-page .button {
+  border-color: color-mix(in oklch, currentColor 22%, transparent);
+  color: inherit;
+  background: color-mix(in oklch, currentColor 9%, transparent);
+}
+
 /* The page's own bar carries the title and the way back. */
 .mobile-stage-page .dialog-stage-controls__chat-settings-header {
   display: none;

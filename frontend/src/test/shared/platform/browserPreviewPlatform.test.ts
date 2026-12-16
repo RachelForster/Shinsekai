@@ -256,7 +256,7 @@ describe("browser preview platform chat themes", () => {
     ]);
 
     const windborneManifest = await platform.chat.getThemeManifest("windborne-adventure");
-    expect(windborneManifest.version).toBe("1.0.2");
+    expect(windborneManifest.version).toBe("1.0.3");
     expect(windborneManifest.tokens.global?.themeColor).toBe("#f3cf57");
     expect(windborneManifest.tokens.dialog?.chrome).toBe("none");
     expect(windborneManifest.tokens.input?.borderRadius).toBe("calc(var(--stage-input-height) / 2)");
@@ -271,7 +271,7 @@ describe("browser preview platform chat themes", () => {
     expect(neonManifest.tokens.dialog?.nameInputGapVh).toBe(20);
     expect(neonManifest.tokens.dialog?.offsetY).toBe(0);
     expect(neonManifest.tokens.dialog?.boxShadow).toContain("inset 0 1px 0");
-    expect(neonManifest.version).toBe("1.3.4");
+    expect(neonManifest.version).toBe("1.3.5");
     expect(neonManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
     expect(neonManifest.tokens.dialog?.frameImage).toBeUndefined();
     expect(neonManifest.tokens.dialog?.backgroundSlice).toBe(28);
@@ -298,7 +298,7 @@ describe("browser preview platform chat themes", () => {
     await expect(platform.chat.getActiveThemeId()).resolves.toBe("gemini-hydrogen-starglass");
 
     const spiritronManifest = await platform.chat.getThemeManifest("spiritron-command");
-    expect(spiritronManifest.version).toBe("1.0.1");
+    expect(spiritronManifest.version).toBe("1.0.2");
     expect(spiritronManifest.name.zh_CN).toBe("灵子指令");
     expect(spiritronManifest.tokens.global?.themeColor).toBe("#8eb9e8");
     expect(spiritronManifest.tokens.dialog?.frameImage).toBeUndefined();

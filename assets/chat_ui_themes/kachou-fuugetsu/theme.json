@@ -161,10 +161,17 @@
       "voiceMeter": true
     },
     "panel": {
-      "background": "rgba(72, 32, 50, 0.96)",
-      "borderColor": "rgba(255, 190, 208, 0.28)",
+      "background": "repeating-conic-gradient(rgba(255, 214, 226, 0.035) 0% 25%, rgba(0, 0, 0, 0) 0% 50%) 0 0 / 36px 36px, linear-gradient(180deg, rgba(84, 36, 57, 0.98) 0%, rgba(62, 26, 43, 0.98) 100%)",
+      "borderColor": "rgba(236, 200, 148, 0.5)",
+      "borderRadius": "4px",
       "boxShadow": "0 16px 40px rgba(40, 12, 24, 0.55)",
-      "color": "#FFF1F5"
+      "color": "#FFF1F5",
+      "accentColor": "#FFB3C4",
+      "headerBackground": "linear-gradient(90deg, rgba(226, 104, 122, 0.98) 0%, rgba(238, 132, 140, 0.96) 75%, rgba(244, 160, 160, 0.94) 100%)",
+      "headerColor": "#FFFFFF",
+      "titleFontFamily": "Georgia, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif",
+      "controlBackground": "rgba(255, 226, 234, 0.07)",
+      "controlRadius": "3px"
     },
     "typewriter": {
       "cps": 40
