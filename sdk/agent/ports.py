@@ -10,6 +10,7 @@ from sdk.agent.tasks import (
     AgentArtifactContent,
     AgentBackendConfig,
     AgentCancellationReceipt,
+    AgentDelegatedTaskPage,
     AgentDelegationRequest,
     AgentDelivery,
     AgentHostToolCall,
@@ -30,7 +31,6 @@ from sdk.agent.types import (
     AgentBackendDescriptor,
     AgentError,
     AgentErrorCode,
-    AgentOrigin,
     AgentRequestError,
     AgentTaskStatus,
 )
@@ -66,20 +66,37 @@ class AgentClient(Protocol):
 
 @runtime_checkable
 class AgentRequester(Protocol):
-    """Narrow, chat-bound delegation port; no backend or caller selection."""
+    """Narrow, chat-bound delegation port; no backend or caller selection.
+
+    The chat's credential fixes the origin; every call sees only that chat's
+    tasks. ``answer_agent_question`` answers in words only: an approval is
+    refused (``CONFIRMATION_REQUIRED``), and a question the task no longer waits
+    on is refused (``INPUT_STALE``).
+    """
 
     def request_agent(self, request: AgentDelegationRequest) -> AgentTaskReceipt: ...
     def get_agent_task(self, task_id: str) -> AgentTask: ...
     def cancel_agent_task(self, task_id: str) -> AgentTask: ...
+    def list_agent_tasks(self, *, recent: int = 10) -> AgentDelegatedTaskPage: ...
+    def answer_agent_question(
+        self, task_id: str, question_id: str, answer: str
+    ) -> AgentTask: ...
 
 
 @runtime_checkable
 class AgentDelegationInbox(Protocol):
-    """Chat lifecycle port, separate from tools visible to the role model."""
+    """Chat lifecycle port, separate from tools visible to the role model.
+
+    Reading never removes a delivery; ``ack_delivery`` does, and repeating it is
+    harmless. ``invalidate_origin`` names the chat's own conversation and branch:
+    their bound tasks are cancelled and unread deliveries dropped.
+    """
 
     def read_deliveries(self, *, limit: int = 100) -> tuple[AgentDelivery, ...]: ...
     def ack_delivery(self, delivery_id: str) -> None: ...
-    def invalidate_origin(self, origin: AgentOrigin, *, reason: str) -> None: ...
+    def invalidate_origin(
+        self, *, conversation_id: str, branch_id: str, reason: str
+    ) -> None: ...
 
 
 @runtime_checkable
@@ -128,4 +145,12 @@ class NullAgentRequester:
         raise self._unavailable()
 
     def cancel_agent_task(self, task_id: str) -> AgentTask:
+        raise self._unavailable()
+
+    def list_agent_tasks(self, *, recent: int = 10) -> AgentDelegatedTaskPage:
+        raise self._unavailable()
+
+    def answer_agent_question(
+        self, task_id: str, question_id: str, answer: str
+    ) -> AgentTask:
         raise self._unavailable()
