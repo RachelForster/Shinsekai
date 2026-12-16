@@ -14,9 +14,18 @@ import { useToast } from "../../../shared/ui";
 import { buildChatStageViewModel, chatStageReducer } from "../chatState";
 import { isRemoteMobileAccessPage } from "../chatStageUtils";
 import { resolveChatWindowTopBarVisibility } from "../components/ChatWindowTopBarSlot";
-import { resolveChatStageSpriteSlotCount, shouldApplyVnDialogAdaptation } from "../dialogViewportLayout";
+import {
+  isMobileStageViewport,
+  MOBILE_STAGE_MAX_WIDTH,
+  resolveChatStageSpriteSlotCount,
+  resolveStageAutoScale,
+  shouldApplyVnDialogAdaptation,
+} from "../dialogViewportLayout";
 import { useAndroidFloatingSync } from "../hooks/useAndroidFloatingSync";
 import { useChatStageCommands } from "../hooks/useChatStageCommands";
+import { useStageDockMetrics } from "../hooks/useStageDockMetrics";
+import { useStageRailMetrics } from "../hooks/useStageRailMetrics";
+import { useStageTier } from "../hooks/useStageTier";
 import { useStageViewport } from "../hooks/useStageViewport";
 import type { StageLayerDefinition } from "../layers/types";
 import { chatStageRuntimeStyle } from "../runtimeConfig";
@@ -63,6 +72,8 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const dialogToolbarLayerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const stageViewport = useStageViewport(stageRef);
+  useStageDockMetrics(stageRef);
+  useStageRailMetrics(stageRef);
 
   const remoteMobileAccess = isRemoteMobileAccessPage();
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
@@ -101,8 +112,12 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
     t,
   });
 
+  // Which of a theme's per-tier settings apply: the phone layout, or the stage's size tier.
+  const sizeTier = useStageTier(stageViewport);
+  const themeTier = !standaloneDesktopWindow && isMobileStageViewport(stageViewport) ? "phone" : sizeTier;
   const runtime = useChatStageRuntimeConfigController({
     sendCommand: micStream.sendCommand,
+    themeTier,
   });
 
   const historyReplay = useChatStageHistoryReplayController({
@@ -143,8 +158,14 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   const spriteSlotCount = resolveChatStageSpriteSlotCount({
     remoteMobileAccess,
     runtimeTarget: getRuntimeTarget(),
-    viewport: activeStageViewport,
+    // The standalone desktop window keeps the desktop layout however narrow the user makes it.
+    viewport: standaloneDesktopWindow ? null : activeStageViewport,
   });
+  const stageTier = useStageTier(activeStageViewport);
+  const desktopDockActive =
+    !miniAvatarActive && (standaloneDesktopWindow || stageViewport.width > MOBILE_STAGE_MAX_WIDTH);
+  // The phone layout (app/shell/mobile-chat-stage*.css) follows the stage's own width, not the window's.
+  const phoneLayoutActive = !miniAvatarActive && !standaloneDesktopWindow && isMobileStageViewport(stageViewport);
   const mobileStageActive = !miniAvatarActive && spriteSlotCount === CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT;
   const stageSprites = useMemo(
     () =>
@@ -305,9 +326,18 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
   });
 
   const vnDialogActive = shouldApplyVnDialogAdaptation(activeStageViewport);
+  // Only the standalone desktop window scales with its own size; embedded and phone stages keep their layouts.
+  const stageAutoScale = standaloneDesktopWindow ? resolveStageAutoScale(activeStageViewport) : 1;
   const stageStyle = useMemo(
-    () => chatStageRuntimeStyle(runtime.runtimeConfig, runtime.themeStyle, runtime.mainThemeColor, activeStageViewport),
-    [activeStageViewport, runtime.mainThemeColor, runtime.runtimeConfig, runtime.themeStyle],
+    () =>
+      chatStageRuntimeStyle(
+        runtime.runtimeConfig,
+        runtime.themeStyle,
+        runtime.mainThemeColor,
+        activeStageViewport,
+        stageAutoScale,
+      ),
+    [activeStageViewport, runtime.mainThemeColor, runtime.runtimeConfig, runtime.themeStyle, stageAutoScale],
   );
 
   useEffect(() => {
@@ -435,14 +465,17 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       dialogSurfaceVisible,
       dialogToolbarLayerRef,
       miniAvatarActive,
+      desktopDockActive,
       mobileStageActive,
       mobileTarget,
       modalOpen,
       openWorkspace,
+      phoneLayoutActive,
       pluginStageEmbedded,
       remoteMobileAccess,
       replayDisabled,
       spriteSlotCount,
+      stageTier,
       stageSprites,
       stageStyle,
       standalone,

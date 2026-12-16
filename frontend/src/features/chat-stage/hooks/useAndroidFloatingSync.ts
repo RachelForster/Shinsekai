@@ -3,14 +3,17 @@ import { useEffect } from "react";
 import { buildAndroidFloatingSprite } from "../../../shared/desktop/androidFloatingSprite";
 import {
   isAndroidNativeBridgeAvailable,
+  setAndroidChatStageActive,
   updateAndroidFloatingState,
 } from "../../../shared/desktop/androidNativeBridge";
+import type { PortraitCrop } from "../../../shared/platform/types";
 import { stageAssetUrl } from "../chatStageUtils";
 
 interface FloatingSpriteSource {
   characterName?: string | null;
   label?: string | null;
   path?: string | null;
+  portraitCrop?: PortraitCrop | null;
 }
 
 interface UseAndroidFloatingSyncOptions {
@@ -26,6 +29,19 @@ export function useAndroidFloatingSync({ dialogCharacterName, dialogText, sprite
     dialogCharacterName?.trim() || primary?.characterName?.trim() || primary?.label?.trim() || "Shinsekai";
   const spriteUrl = primary?.path ? stageAssetUrl(primary.path) : "";
   const speechText = (dialogText ?? "").trim();
+  const crop = primary?.portraitCrop ?? null;
+  const cropX = crop?.x;
+  const cropY = crop?.y;
+  const cropZoom = crop?.zoom;
+
+  // The overlay only stands in for a chat that is on screen: leaving from other pages shows nothing.
+  useEffect(() => {
+    if (!isAndroidNativeBridgeAvailable()) {
+      return;
+    }
+    setAndroidChatStageActive(true);
+    return () => setAndroidChatStageActive(false);
+  }, []);
 
   useEffect(() => {
     if (!isAndroidNativeBridgeAvailable()) {
@@ -34,7 +50,8 @@ export function useAndroidFloatingSync({ dialogCharacterName, dialogText, sprite
     let cancelled = false;
     // Push text right away; an empty sprite keeps the native side's previous image until the thumbnail is ready.
     updateAndroidFloatingState(characterName, "", speechText);
-    void buildAndroidFloatingSprite(spriteUrl).then((sprite) => {
+    const avatarCrop = { x: cropX, y: cropY, zoom: cropZoom };
+    void buildAndroidFloatingSprite(spriteUrl, avatarCrop).then((sprite) => {
       if (!cancelled && sprite) {
         updateAndroidFloatingState(characterName, sprite, speechText);
       }
@@ -42,5 +59,5 @@ export function useAndroidFloatingSync({ dialogCharacterName, dialogText, sprite
     return () => {
       cancelled = true;
     };
-  }, [characterName, speechText, spriteUrl]);
+  }, [characterName, cropX, cropY, cropZoom, speechText, spriteUrl]);
 }

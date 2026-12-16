@@ -15,6 +15,7 @@ import type { StageLayerDefinition } from "./types";
 
 function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn) {
   const {
+    attachments,
     commands,
     composer,
     desktop,
@@ -48,6 +49,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       autoOutfitSwitch={state.autoOutfitSwitch ?? true}
       behaviorId={viewModel.behavior?.behaviorId}
       bgmVolume={runtime.runtimeConfig.bgmVolume}
+      collapse={viewModel.layers.options}
       closeLabel={t(desktop.standaloneDesktopWindow ? "desktop.titlebar.close" : "chat.toolbar.close")}
       configOpen={modals.toolbarConfigOpen}
       effectVolume={runtime.runtimeConfig.effectVolume}
@@ -80,6 +82,16 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       onTurnOptionsChange={composer.updateTurnOptions}
       outfitCatalog={state.outfitCatalog}
       outfits={state.outfits}
+      phoneBar={
+        stage.phoneLayoutActive
+          ? {
+              disabled: viewModel.inputDisabled,
+              onPickAttachments: attachments.pickAttachments,
+              onTakePhoto: modals.openCameraCapture,
+              voice: !stage.standalone,
+            }
+          : undefined
+      }
       pluginContext={pluginContext}
       screenShareStarting={screenShare.screenShareStarting || screenShare.screenSharePreflightOpen}
       screenSharing={screenShare.screenSharing}
@@ -231,6 +243,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           disabled={Boolean(historyReplay.activeReplay) || viewModel.inputDisabled}
           hidden={hidden}
           inputLayout={runtime.inputLayout}
+          phoneRow={stage.phoneLayoutActive}
           locked={historyReplay.replaying}
           onChange={composer.setDraft}
           onCommand={commands.sendCommand}

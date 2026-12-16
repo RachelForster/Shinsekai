@@ -13,7 +13,16 @@ import { AssetSlotField, type PendingThemeAsset } from "./AssetFields";
 import { ColorAlphaField, FontFamilyField, RangeField } from "./SurfaceFields";
 import { generateThemePreviewSvgFile } from "./previewViewportStyle";
 
-export type EditableThemeBlock = "dialog" | "input" | "name" | "options" | "send" | "toolbar";
+export type EditableThemeBlock =
+  | "dialog"
+  | "input"
+  | "name"
+  | "options"
+  | "send"
+  | "toolbar"
+  | "topTools"
+  | "status"
+  | "panel";
 
 export interface EditorSectionContextProps {
   assets: ChatThemeAssetEntry[];

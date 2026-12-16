@@ -10,26 +10,18 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import java.net.HttpURLConnection
 import java.net.URL
@@ -46,6 +38,8 @@ class FloatingCompanionService : Service() {
     private const val TAG = "ShinsekaiFloating"
     private const val CHANNEL_ID = "shinsekai_floating_companion"
     private const val NOTIFICATION_ID = 41022
+    private const val EDGE_MARGIN_DP = 6
+    private const val BUBBLE_VISIBLE_MS = 12_000L
 
     const val ACTION_SHOW = "studio.shinsekai.action.FLOATING_SHOW"
     const val ACTION_UPDATE = "studio.shinsekai.action.FLOATING_UPDATE"
@@ -116,12 +110,13 @@ class FloatingCompanionService : Service() {
   }
 
   private var windowManager: WindowManager? = null
-  private var rootView: LinearLayout? = null
-  private var avatarView: ImageView? = null
-  private var bubbleView: TextView? = null
-  private var nameBadgeView: TextView? = null
+  private var overlay: FloatingBubbleView? = null
   private var layoutParams: WindowManager.LayoutParams? = null
   private var lastLoadedUrl: String = ""
+  private var lastSpeech: String = ""
+
+  /** The bubble folds away after a while; a new line brings it back. */
+  private val hideBubble = Runnable { overlay?.showBubble(false) }
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val imageExecutor = Executors.newSingleThreadExecutor()
@@ -192,7 +187,7 @@ class FloatingCompanionService : Service() {
   }
 
   private fun ensureOverlayView() {
-    if (rootView != null) return
+    if (overlay != null) return
     val wm = windowManager ?: return
 
     val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -210,100 +205,19 @@ class FloatingCompanionService : Service() {
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
       PixelFormat.TRANSLUCENT,
     ).apply {
+      // Docked to the right edge first; x always counts from the docked edge.
       gravity = Gravity.TOP or Gravity.END
-      x = dp(12)
+      x = dp(EDGE_MARGIN_DP)
       y = dp(140)
     }
 
-    val container = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.END
-      setPadding(dp(4), dp(4), dp(4), dp(4))
+    val view = FloatingBubbleView(this)
+    view.closeButton.setOnClickListener {
+      MainActivity.setFloatingCompanionEnabledFromNative(false)
+      removeOverlayView()
+      stopSelf()
     }
-
-    val bubble = TextView(this).apply {
-      setTextColor(Color.parseColor("#F4F7FF"))
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-      maxLines = 2
-      ellipsize = TextUtils.TruncateAt.END
-      maxWidth = dp(196)
-      setPadding(dp(10), dp(6), dp(10), dp(6))
-      background = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.argb(232, 20, 26, 68), Color.argb(242, 11, 15, 44)),
-      ).apply {
-        cornerRadius = dp(12).toFloat()
-        setStroke(dp(1), Color.argb(120, 162, 180, 255))
-      }
-      visibility = View.GONE
-    }
-
-    val avatarCard = FrameLayout(this).apply {
-      val size = dp(92)
-      layoutParams = LinearLayout.LayoutParams(size, dp(116)).apply {
-        topMargin = dp(6)
-      }
-      background = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(Color.argb(210, 26, 33, 84), Color.argb(226, 13, 18, 50)),
-      ).apply {
-        cornerRadius = dp(18).toFloat()
-        setStroke(dp(1), Color.argb(150, 167, 139, 250))
-      }
-      clipToOutline = true
-    }
-
-    val avatar = ImageView(this).apply {
-      layoutParams = FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT,
-        FrameLayout.LayoutParams.MATCH_PARENT,
-      )
-      scaleType = ImageView.ScaleType.CENTER_CROP
-      setImageResource(R.mipmap.ic_launcher)
-    }
-
-    val nameBadge = TextView(this).apply {
-      layoutParams = FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.WRAP_CONTENT,
-        FrameLayout.LayoutParams.WRAP_CONTENT,
-        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-      ).apply {
-        bottomMargin = dp(4)
-      }
-      setTextColor(Color.WHITE)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-      setPadding(dp(7), dp(2), dp(7), dp(2))
-      background = GradientDrawable().apply {
-        cornerRadius = dp(999).toFloat()
-        setColor(Color.argb(200, 66, 102, 224))
-      }
-      text = "Shinsekai"
-    }
-
-    val closeBtn = TextView(this).apply {
-      val sz = dp(20)
-      layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.END).apply {
-        topMargin = dp(4)
-        marginEnd = dp(4)
-      }
-      gravity = Gravity.CENTER
-      text = "×"
-      setTextColor(Color.WHITE)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-      background = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(Color.argb(170, 12, 16, 42))
-      }
-      setOnClickListener {
-        MainActivity.setFloatingCompanionEnabledFromNative(false)
-        removeOverlayView()
-        stopSelf()
-      }
-    }
-
-    avatarCard.addView(avatar)
-    avatarCard.addView(nameBadge)
-    avatarCard.addView(closeBtn)
+    view.bubble.setOnClickListener { bringAppToFront() }
 
     var downRawX = 0f
     var downRawY = 0f
@@ -311,7 +225,7 @@ class FloatingCompanionService : Service() {
     var startY = 0
     var dragged = false
 
-    avatarCard.setOnTouchListener { _, event ->
+    view.avatarFrame.setOnTouchListener { _, event ->
       val lp = layoutParams ?: return@setOnTouchListener false
       when (event.action) {
         MotionEvent.ACTION_DOWN -> {
@@ -328,17 +242,21 @@ class FloatingCompanionService : Service() {
           if (abs(dx) > dp(4) || abs(dy) > dp(4)) {
             dragged = true
           }
-          // Gravity is TOP|END so moving right reduces x.
-          lp.x = (startX - dx).coerceAtLeast(0)
+          // x counts from the docked edge: moving away from it grows x.
+          lp.x = (if (view.dockedLeft) startX + dx else startX - dx).coerceAtLeast(0)
           lp.y = (startY + dy).coerceAtLeast(0)
-          try {
-            wm.updateViewLayout(container, lp)
-          } catch (_: Throwable) {
-          }
+          updateLayout(view, lp)
           true
         }
-        MotionEvent.ACTION_UP -> {
-          if (!dragged) {
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          if (dragged) {
+            // Snap to the nearer edge; the bubble then opens toward the middle of the screen.
+            val left = event.rawX < resources.displayMetrics.widthPixels / 2f
+            view.setDockedLeft(left)
+            lp.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
+            lp.x = dp(EDGE_MARGIN_DP)
+            updateLayout(view, lp)
+          } else if (event.action == MotionEvent.ACTION_UP) {
             bringAppToFront()
           }
           true
@@ -347,17 +265,9 @@ class FloatingCompanionService : Service() {
       }
     }
 
-    bubble.setOnClickListener { bringAppToFront() }
-
-    container.addView(bubble)
-    container.addView(avatarCard)
-
     try {
-      wm.addView(container, params)
-      rootView = container
-      avatarView = avatar
-      bubbleView = bubble
-      nameBadgeView = nameBadge
+      wm.addView(view.root, params)
+      overlay = view
       layoutParams = params
       isVisible = true
     } catch (t: Throwable) {
@@ -366,15 +276,23 @@ class FloatingCompanionService : Service() {
     }
   }
 
+  private fun updateLayout(view: FloatingBubbleView, lp: WindowManager.LayoutParams) {
+    try {
+      windowManager?.updateViewLayout(view.root, lp)
+    } catch (_: Throwable) {
+    }
+  }
+
   private fun bindOverlayContent(characterName: String, spriteUrl: String, speechText: String) {
-    nameBadgeView?.text = characterName
+    val view = overlay ?: return
     val cleanSpeech = speechText.trim()
-    bubbleView?.apply {
+    view.setContent(characterName, cleanSpeech)
+    if (cleanSpeech != lastSpeech) {
+      lastSpeech = cleanSpeech
+      mainHandler.removeCallbacks(hideBubble)
+      view.showBubble(cleanSpeech.isNotEmpty())
       if (cleanSpeech.isNotEmpty()) {
-        text = cleanSpeech
-        visibility = View.VISIBLE
-      } else {
-        visibility = View.GONE
+        mainHandler.postDelayed(hideBubble, BUBBLE_VISIBLE_MS)
       }
     }
     if (spriteUrl.isNotBlank() && spriteUrl != lastLoadedUrl) {
@@ -405,7 +323,7 @@ class FloatingCompanionService : Service() {
             if (decoded != null) {
               val scaled = scaleDownBitmap(decoded, 256)
               mainHandler.post {
-                avatarView?.setImageBitmap(scaled)
+                overlay?.setAvatar(scaled)
               }
             }
           }
@@ -426,7 +344,7 @@ class FloatingCompanionService : Service() {
       val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
       val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
       val scaled = scaleDownBitmap(decoded, 256)
-      mainHandler.post { avatarView?.setImageBitmap(scaled) }
+      mainHandler.post { overlay?.setAvatar(scaled) }
     } catch (t: Throwable) {
       Log.d(TAG, "Floating sprite data URL skipped: ${t.message}")
     }
@@ -456,16 +374,15 @@ class FloatingCompanionService : Service() {
   }
 
   private fun removeOverlayView() {
-    val view = rootView
-    rootView = null
-    avatarView = null
-    bubbleView = null
-    nameBadgeView = null
+    val view = overlay
+    overlay = null
     layoutParams = null
+    lastSpeech = ""
     isVisible = false
+    mainHandler.removeCallbacks(hideBubble)
     if (view != null) {
       try {
-        windowManager?.removeView(view)
+        windowManager?.removeView(view.root)
       } catch (_: Throwable) {
       }
     }

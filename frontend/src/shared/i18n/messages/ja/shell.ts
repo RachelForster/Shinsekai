@@ -111,6 +111,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "common.cancel": "キャンセル",
   "common.chooseFile": "ファイルを選択",
   "common.chooseFolder": "フォルダを選択",
+  "common.back": "戻る",
   "common.close": "閉じる",
   "common.confirm": "確定",
   "common.create": "作成",

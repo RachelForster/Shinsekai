@@ -13,6 +13,13 @@ export {
   visualFramingMinRatio,
 } from "./framing";
 export type { VisualFraming } from "./framing";
+export {
+  FULL_HORIZONTAL_BOUNDS,
+  horizontalTrimSurfaceStyle,
+  isHorizontalTrimmed,
+  measureAlphaHorizontalBounds,
+} from "./spriteHorizontalBounds";
+export type { HorizontalBounds } from "./spriteHorizontalBounds";
 export type {
   ApplyMode,
   AvatarAttention,

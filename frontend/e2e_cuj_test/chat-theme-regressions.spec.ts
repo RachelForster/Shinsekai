@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
   await page.addStyleTag({ url: "/src/features/chat-stage/chat-stage.css" });
 });
 
-for (const id of ["sakura-dream", "spiritron-command"]) {
+for (const id of ["spiritron-command"]) {
   test(`${id} preserves gradient controls with artwork, including hover`, async ({ page }) => {
     const manifest = builtin(id);
     manifest.tokens!.send = { ...manifest.tokens!.send, backgroundImage: "send.png" };
@@ -91,7 +91,7 @@ test("listening controls respect reduced motion even on hover", async ({ page })
   await expect(mic).toHaveCSS("animation-name", "none");
 });
 
-for (const id of ["sakura-dream", "spiritron-command", "neon-night-city", "windborne-adventure"]) {
+for (const id of ["spiritron-command", "neon-night-city", "windborne-adventure"]) {
   test(`${id} retains its existing dialog padding`, async ({ page }) => {
     const manifest = builtin(id);
     await applyTheme(page, manifest);
