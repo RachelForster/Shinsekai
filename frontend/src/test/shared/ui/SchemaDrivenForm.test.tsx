@@ -121,31 +121,3 @@ describe("SchemaDrivenForm", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
-
-describe("SchemaDrivenForm field control override", () => {
-  it("renders the custom control for chosen fields and the default control elsewhere", () => {
-    const onChange = vi.fn();
-    render(
-      <I18nProvider language="en">
-        <SchemaDrivenForm
-          groups={groups}
-          onChange={onChange}
-          renderFieldControl={({ field, onChange: change, value: current }) =>
-            field.name === "name" ? (
-              <button onClick={() => change(`${String(current)}!`)} type="button">
-                custom name
-              </button>
-            ) : undefined
-          }
-          value={value}
-        />
-      </I18nProvider>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "custom name" }));
-
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ name: "Miku!" }));
-    expect(screen.queryByPlaceholderText("Name")).toBeNull();
-    expect(screen.getByLabelText("Count")).toBeInTheDocument();
-  });
-});

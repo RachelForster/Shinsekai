@@ -189,4 +189,44 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
     ]);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("preserves hand-authored custom credentials and names when re-opening and applying", () => {
+    const onApply = vi.fn();
+    const customEntry = {
+      api_key: "sk-dedicated-memory",
+      base_url: "https://dedicated.example/v1",
+      features: ["memory"],
+      flex: false,
+      flex_standard_fallback: false,
+      id: "dedicated-mem",
+      model: "gpt-4o-mini",
+      name: "Dedicated Memory",
+      provider: "ChatGPT",
+    };
+
+    render(
+      <I18nProvider language="zh_CN">
+        <ToastProvider>
+          <LlmFeatureRoutingDialog
+            disabled={false}
+            draft={{ ...baseDraft, llm_secondary_models: [customEntry] }}
+            onApply={onApply}
+            onClose={vi.fn()}
+            open
+            providerOptions={providerOptions}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+
+    const dialog = screen.getByTestId("llm-feature-routing-dialog");
+    const compactCard = dialog.querySelector('[data-feature="compact"]') as HTMLElement;
+    chooseCustomSelectOption(compactCard, "历史压缩 / 摘要", "Ollama");
+
+    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const saved = onApply.mock.calls[0][0].llm_secondary_models;
+    expect(saved).toContainEqual(customEntry);
+  });
 });

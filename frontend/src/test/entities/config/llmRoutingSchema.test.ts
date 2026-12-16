@@ -142,4 +142,78 @@ describe("llmRoutingSchema", () => {
       expect(allGemini[feature.id].model).toBe("gemini-2.5-flash-lite");
     }
   });
+
+  it("preserves hand-authored secondary model names, credentials, and standby entries across Apply", () => {
+    const customSecondary = [
+      {
+        api_key: "sk-custom-memory",
+        base_url: "https://custom-proxy.example/v1",
+        features: ["memory"],
+        flex: false,
+        flex_standard_fallback: false,
+        id: "custom-mem",
+        model: "gpt-4o-mini",
+        name: "My Memory Slot",
+        provider: "ChatGPT",
+      },
+      {
+        api_key: "sk-standby",
+        base_url: "https://standby.example/v1",
+        features: [],
+        flex: true,
+        flex_standard_fallback: false,
+        id: "standby-1",
+        model: "gemini-2.5-flash-lite",
+        name: "Standby Model",
+        provider: "Gemini",
+      },
+    ];
+    const draftWithCustom: ApiConfig = {
+      ...baseDraft,
+      llm_secondary_models: customSecondary,
+    };
+
+    // Unchanged round-trip keeps custom id, name, api_key, base_url, and standby entry intact.
+    const routes = buildFeatureRouteMap(draftWithCustom);
+    expect(routes.memory).toMatchObject({
+      apiKey: "sk-custom-memory",
+      baseUrl: "https://custom-proxy.example/v1",
+      name: "My Memory Slot",
+      provider: "ChatGPT",
+      sourceId: "custom-mem",
+    });
+    const roundTripped = buildSecondaryModelsFromFeatureRoutes(
+      routes,
+      "Deepseek",
+      false,
+      false,
+      draftWithCustom.llm_secondary_models,
+    );
+    expect(roundTripped).toEqual(customSecondary);
+
+    // Same-provider batch apply keeps custom credentials & metadata instead of wiping them.
+    const sameProviderBatch = applyProviderToAllFeatures(routes, "ChatGPT", "", "Deepseek", false, false);
+    expect(sameProviderBatch.memory).toMatchObject({
+      apiKey: "sk-custom-memory",
+      baseUrl: "https://custom-proxy.example/v1",
+      model: "gpt-4o-mini",
+      name: "My Memory Slot",
+      sourceId: "custom-mem",
+    });
+
+    // Switching memory to another provider keeps the superseded custom entry as standby (features: []).
+    const switchedBatch = applyProviderToAllFeatures(routes, "Ollama", "qwen2.5:7b", "Deepseek", false, false);
+    const afterSwitch = buildSecondaryModelsFromFeatureRoutes(
+      switchedBatch,
+      "Deepseek",
+      false,
+      false,
+      draftWithCustom.llm_secondary_models,
+    );
+    expect(afterSwitch).toContainEqual({
+      ...customSecondary[0],
+      features: [],
+    });
+    expect(afterSwitch).toContainEqual(customSecondary[1]);
+  });
 });

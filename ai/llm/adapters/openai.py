@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
-import time
+from collections.abc import Callable, Collection
+import threading
 from typing import Any
 
 from ai.llm.adapters.common import (
@@ -12,7 +12,7 @@ from ai.llm.adapters.common import (
     filter_adapter_chat_params,
     raise_if_http_client_error,
 )
-from ai.llm.adapters.service_tier import FLEX_REQUEST_TIMEOUT_SECONDS, send_with_service_tier
+from ai.llm.adapters.service_tier import send_with_service_tier, service_tier_timeout_seconds
 from ai.vision.message_content import normalize_openai_messages
 from core.adapters import builtin_adapter
 from sdk.adapters import LLMAdapter
@@ -80,9 +80,6 @@ class OpenAIAdapter(LLMAdapter):
         client_kwargs: dict[str, Any] = {"api_key": effective_api_key}
         if base_url:
             client_kwargs["base_url"] = base_url
-        if str(service_tier or "").strip():
-            # Flex requests may queue for minutes before the provider answers.
-            client_kwargs["timeout"] = FLEX_REQUEST_TIMEOUT_SECONDS
         self.client = OpenAI(**client_kwargs)
         self.model = model
         self._supports_streaming_tools_override = (
@@ -92,9 +89,10 @@ class OpenAIAdapter(LLMAdapter):
             None if unsupported_chat_params is None else frozenset(unsupported_chat_params)
         )
         # Optional processing tier (e.g. "flex"); see ``service_tier.py`` for
-        # the retry rules. The standard-price fallback is opt-in.
+        # the retry and per-request timeout rules. Standard-price fallback is opt-in.
         self.service_tier = str(service_tier or "").strip() or None
         self.flex_standard_fallback = bool(flex_standard_fallback)
+        self._cancel_event = threading.Event()
 
     @property
     def supports_streaming_tools(self) -> bool:
@@ -110,7 +108,10 @@ class OpenAIAdapter(LLMAdapter):
         return model.startswith(_NATIVE_VISION_MODEL_PREFIXES)
 
     def cancel(self) -> None:
-        """Close the active OpenAI stream/response to abort an in-flight request."""
+        """Abort any pending tier backoff wait and close active stream/response handles."""
+        cancel_event = getattr(self, "_cancel_event", None)
+        if cancel_event is not None:
+            cancel_event.set()
         close_active_stream(self)
 
     @classmethod
@@ -127,6 +128,9 @@ class OpenAIAdapter(LLMAdapter):
         **kwargs: Any,
     ) -> Any:
         """Send a chat completion request to the OpenAI-compatible provider."""
+        cancel_event = getattr(self, "_cancel_event", None)
+        if cancel_event is not None:
+            cancel_event.clear()
         try:
             filtered = filter_adapter_chat_params(self, kwargs)
             unsupported_override = getattr(
@@ -164,6 +168,8 @@ class OpenAIAdapter(LLMAdapter):
                 create_kwargs["response_format"] = response_format
 
             response = self._create_with_tier_fallback(create_kwargs)
+            if response is None:
+                return None
             if stream:
                 self._current_stream = response
             else:
@@ -178,16 +184,26 @@ class OpenAIAdapter(LLMAdapter):
             )
             return None
 
+    def _tier_completions_create(self, tier: str) -> Callable[..., Any]:
+        timeout = service_tier_timeout_seconds(tier)
+        with_options = getattr(self.client, "with_options", None)
+        if timeout is not None and callable(with_options):
+            return with_options(timeout=timeout).chat.completions.create
+        return self.client.chat.completions.create
+
     def _create_with_tier_fallback(self, create_kwargs: dict[str, Any]) -> Any:
         tier = getattr(self, "service_tier", None)
         if not tier:
             return self.client.chat.completions.create(**create_kwargs)
         response, tier_supported = send_with_service_tier(
-            self.client.chat.completions.create,
+            self._tier_completions_create(tier),
             create_kwargs,
+            fallback_create=self.client.chat.completions.create,
             tier=tier,
+            provider=str(getattr(self, "provider", "") or ""),
             standard_fallback=bool(getattr(self, "flex_standard_fallback", False)),
-            sleep=getattr(self, "_sleep", time.sleep),
+            sleep=getattr(self, "_sleep", None),
+            cancel_event=getattr(self, "_cancel_event", None),
         )
         if not tier_supported:
             self.service_tier = None

@@ -8,6 +8,7 @@ import {
   getConfiguredLlmProviders,
   LLM_ROUTED_FEATURES,
   providerSavedModel,
+  secondaryModelsOf,
   type LlmFeatureRouteState,
   type LlmRoutedFeature,
 } from "../../entities/config/llmRoutingSchema";
@@ -140,6 +141,10 @@ export function LlmFeatureRoutingDialog({
 
   const handleFeatureProviderChange = (featureId: LlmRoutedFeature, nextProvider: string) => {
     const clean = nextProvider.trim();
+    const currentRoute = routes[featureId];
+    if (clean === currentRoute.provider.trim()) {
+      return;
+    }
     if (!clean) {
       patchFeature(featureId, {
         apiKey: "",
@@ -148,12 +153,13 @@ export function LlmFeatureRoutingDialog({
         flexStandardFallback: mainSupportsFlex && mainFlex && mainFlexFallback,
         isCustomFlex: false,
         model: "",
+        name: "",
         provider: "",
+        sourceId: "",
       });
       return;
     }
     const supportsFlex = llmProviderSupportsFlexFromSpec(clean);
-    const currentRoute = routes[featureId];
     patchFeature(featureId, {
       apiKey: "",
       baseUrl: "",
@@ -161,7 +167,9 @@ export function LlmFeatureRoutingDialog({
       flexStandardFallback: supportsFlex && currentRoute.flex ? currentRoute.flexStandardFallback : false,
       isCustomFlex: false,
       model: "",
+      name: "",
       provider: clean,
+      sourceId: "",
     });
   };
 
@@ -202,7 +210,13 @@ export function LlmFeatureRoutingDialog({
       llm_main_flex: mainFlex,
       llm_main_flex_standard_fallback: mainFlexFallback,
       llm_model: localModels,
-      llm_secondary_models: buildSecondaryModelsFromFeatureRoutes(routes, mainProvider, mainFlex, mainFlexFallback),
+      llm_secondary_models: buildSecondaryModelsFromFeatureRoutes(
+        routes,
+        mainProvider,
+        mainFlex,
+        mainFlexFallback,
+        secondaryModelsOf(draft),
+      ),
     });
     onClose();
   };

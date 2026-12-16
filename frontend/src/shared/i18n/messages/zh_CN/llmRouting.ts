@@ -48,3 +48,5 @@ export const llmRoutingZhCNMessages = {
   "api.schema.llmRouting.resetAll": "全部跟随主对话",
   "api.schema.llmRouting.apply": "应用",
 } as const satisfies Record<string, string>;
+
+export type LlmRoutingMessageKey = keyof typeof llmRoutingZhCNMessages;

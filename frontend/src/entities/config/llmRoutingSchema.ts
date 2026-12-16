@@ -35,7 +35,9 @@ export interface LlmFeatureRouteState {
   flexStandardFallback: boolean;
   isCustomFlex: boolean;
   model: string;
+  name?: string;
   provider: string;
+  sourceId?: string;
 }
 
 export interface ConfiguredLlmProviderInfo {
@@ -144,17 +146,31 @@ export function featureRouteOf(draft: ApiConfig, featureId: LlmRoutedFeature): L
     flexStandardFallback,
     isCustomFlex: !provider && (flex !== mainFlex || flexStandardFallback !== mainFlexFallback),
     model: String(secondary.model ?? "").trim(),
+    name: String(secondary.name ?? "").trim(),
     provider,
+    sourceId: String(secondary.id ?? "").trim(),
   };
 }
 
 export function buildFeatureRouteMap(draft: ApiConfig): Record<LlmRoutedFeature, LlmFeatureRouteState> {
-  return {
-    compact: featureRouteOf(draft, "compact"),
-    memory: featureRouteOf(draft, "memory"),
-    perception: featureRouteOf(draft, "perception"),
-    proactive: featureRouteOf(draft, "proactive"),
-  };
+  return Object.fromEntries(LLM_ROUTED_FEATURES.map((spec) => [spec.id, featureRouteOf(draft, spec.id)])) as Record<
+    LlmRoutedFeature,
+    LlmFeatureRouteState
+  >;
+}
+
+function cleanText(raw: unknown): string {
+  return String(raw ?? "").trim();
+}
+
+function slotSignature(entry: { api_key?: unknown; base_url?: unknown; model?: unknown; provider?: unknown }): string {
+  return [cleanText(entry.provider), cleanText(entry.model), cleanText(entry.base_url), cleanText(entry.api_key)].join(
+    "\0",
+  );
+}
+
+function hasCustomIdentityOrCredentials(entry: LlmSecondaryModel): boolean {
+  return Boolean(cleanText(entry.name) || cleanText(entry.api_key) || cleanText(entry.base_url));
 }
 
 export function buildSecondaryModelsFromFeatureRoutes(
@@ -162,13 +178,40 @@ export function buildSecondaryModelsFromFeatureRoutes(
   mainProvider: string,
   mainFlex: boolean,
   mainFlexFallback: boolean,
+  existingSecondaryModels: readonly LlmSecondaryModel[] = [],
 ): LlmSecondaryModel[] {
   const mainSupportsFlex = llmProviderSupportsFlexFromSpec(mainProvider);
   const effectiveMainFlex = mainSupportsFlex && mainFlex;
   const effectiveMainFallback = effectiveMainFlex && mainFlexFallback;
+  const knownFeatureIds = new Set<string>(LLM_ROUTED_FEATURES.map((spec) => spec.id));
+
+  const existingBySignature = new Map<string, LlmSecondaryModel>();
+  for (const existing of existingSecondaryModels) {
+    const sig = slotSignature(existing);
+    if (!existingBySignature.has(sig) || (!cleanText(existingBySignature.get(sig)?.name) && cleanText(existing.name))) {
+      existingBySignature.set(sig, existing);
+    }
+  }
+
+  const usedIds = new Set<string>();
+  let serial = 1;
+  const allocateId = (preferredId?: string): string => {
+    const candidate = cleanText(preferredId);
+    if (candidate && !usedIds.has(candidate)) {
+      usedIds.add(candidate);
+      return candidate;
+    }
+    while (usedIds.has(`route-${serial}`)) {
+      serial += 1;
+    }
+    const generated = `route-${serial}`;
+    serial += 1;
+    usedIds.add(generated);
+    return generated;
+  };
 
   const grouped = new Map<string, LlmSecondaryModel>();
-  let serial = 1;
+  const activeSignatures = new Set<string>();
 
   for (const spec of LLM_ROUTED_FEATURES) {
     const route = routes[spec.id];
@@ -187,26 +230,77 @@ export function buildSecondaryModelsFromFeatureRoutes(
     const model = provider ? route.model.trim() : "";
     const groupKey = [provider, model, baseUrl, apiKey, flex ? "1" : "0", flexStandardFallback ? "1" : "0"].join("\0");
 
-    const existing = grouped.get(groupKey);
-    if (existing) {
-      existing.features.push(spec.id);
+    const existingGroup = grouped.get(groupKey);
+    if (existingGroup) {
+      existingGroup.features.push(spec.id);
+      if (!existingGroup.name && cleanText(route.name)) {
+        existingGroup.name = cleanText(route.name);
+      }
       continue;
     }
-    grouped.set(groupKey, {
+
+    const sig = slotSignature({ api_key: apiKey, base_url: baseUrl, model, provider });
+    const matchedExisting = existingBySignature.get(sig);
+    const preservedName = cleanText(route.name) || cleanText(matchedExisting?.name);
+    const entry: LlmSecondaryModel = {
       api_key: apiKey,
       base_url: baseUrl,
       features: [spec.id],
       flex,
       flex_standard_fallback: flexStandardFallback,
-      id: `route-${serial}`,
+      id: allocateId(route.sourceId),
       model,
-      name: "",
+      name: preservedName,
       provider,
-    });
-    serial += 1;
+    };
+    grouped.set(groupKey, entry);
+    activeSignatures.add(sig);
   }
 
-  return Array.from(grouped.values());
+  const result = Array.from(grouped.values());
+  const preservedSignatures = new Set<string>();
+
+  for (const existing of existingSecondaryModels) {
+    const sig = slotSignature(existing);
+    const unknownFeatures = (existing.features ?? []).filter((feature) => !knownFeatureIds.has(feature));
+    if (unknownFeatures.length > 0) {
+      result.push({
+        api_key: cleanText(existing.api_key),
+        base_url: cleanText(existing.base_url),
+        features: unknownFeatures,
+        flex: Boolean(existing.flex),
+        flex_standard_fallback: Boolean(existing.flex && existing.flex_standard_fallback),
+        id: cleanText(existing.id) ? allocateId(existing.id) : "",
+        model: cleanText(existing.model),
+        name: cleanText(existing.name),
+        provider: cleanText(existing.provider),
+      });
+      preservedSignatures.add(`${sig}\0${cleanText(existing.name)}`);
+      continue;
+    }
+
+    if (!hasCustomIdentityOrCredentials(existing) || activeSignatures.has(sig)) {
+      continue;
+    }
+    const dedupKey = `${sig}\0${cleanText(existing.name)}`;
+    if (preservedSignatures.has(dedupKey)) {
+      continue;
+    }
+    preservedSignatures.add(dedupKey);
+    result.push({
+      api_key: cleanText(existing.api_key),
+      base_url: cleanText(existing.base_url),
+      features: [],
+      flex: Boolean(existing.flex),
+      flex_standard_fallback: Boolean(existing.flex && existing.flex_standard_fallback),
+      id: cleanText(existing.id) ? allocateId(existing.id) : "",
+      model: cleanText(existing.model),
+      name: cleanText(existing.name),
+      provider: cleanText(existing.provider),
+    });
+  }
+
+  return result;
 }
 
 export function applyProviderToAllFeatures(
@@ -218,21 +312,25 @@ export function applyProviderToAllFeatures(
   mainFlexFallback: boolean,
 ): Record<LlmRoutedFeature, LlmFeatureRouteState> {
   const cleanProvider = provider.trim();
+  const cleanModel = model.trim();
   const effectiveProvider = cleanProvider || mainProvider;
   const supportsFlex = llmProviderSupportsFlexFromSpec(effectiveProvider);
   const next = { ...routes };
   for (const spec of LLM_ROUTED_FEATURES) {
     const current = routes[spec.id];
+    const keepsSameProvider = Boolean(cleanProvider) && current.provider.trim() === cleanProvider;
     const flex = cleanProvider ? supportsFlex && current.flex : supportsFlex && mainFlex;
     const flexStandardFallback = cleanProvider ? flex && current.flexStandardFallback : flex && mainFlexFallback;
     next[spec.id] = {
-      apiKey: "",
-      baseUrl: "",
+      apiKey: keepsSameProvider ? current.apiKey : "",
+      baseUrl: keepsSameProvider ? current.baseUrl : "",
       flex,
       flexStandardFallback,
       isCustomFlex: false,
-      model: cleanProvider ? model.trim() : "",
+      model: cleanProvider ? cleanModel || (keepsSameProvider ? current.model : "") : "",
+      name: keepsSameProvider ? (current.name ?? "") : "",
       provider: cleanProvider,
+      sourceId: keepsSameProvider ? (current.sourceId ?? "") : "",
     };
   }
   return next;

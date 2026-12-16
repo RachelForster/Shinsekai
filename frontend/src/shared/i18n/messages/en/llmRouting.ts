@@ -1,6 +1,4 @@
-import type { llmRoutingZhCNMessages } from "../zh_CN/llmRouting";
-
-export type LlmRoutingMessageKey = keyof typeof llmRoutingZhCNMessages;
+import type { LlmRoutingMessageKey } from "../zh_CN/llmRouting";
 
 export const llmRoutingEnMessages: Record<LlmRoutingMessageKey, string> = {
   "api.schema.llmRouting.trigger": "Model Routing",

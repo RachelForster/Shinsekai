@@ -1,4 +1,4 @@
-import type { LlmRoutingMessageKey } from "../en/llmRouting";
+import type { LlmRoutingMessageKey } from "../zh_CN/llmRouting";
 
 export const llmRoutingJaMessages: Record<LlmRoutingMessageKey, string> = {
   "api.schema.llmRouting.trigger": "モデル割当",

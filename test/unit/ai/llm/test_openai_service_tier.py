@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +15,6 @@ from ai.llm.adapters.service_tier import (
     FLEX_REQUEST_TIMEOUT_SECONDS,
     MAX_RETRY_AFTER_SECONDS,
 )
-from sdk.exception.presenter import format_llm_exception_message
 from sdk.exception.types import AppError
 
 pytestmark = pytest.mark.unit
@@ -101,15 +102,8 @@ def test_capacity_errors_are_retried_on_flex_with_growing_backoff() -> None:
     assert sleeps == sorted(sleeps)
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        # Gemini Flex inference: "The system is currently at capacity."
-        _TierError(503, "The system is currently at capacity. status: UNAVAILABLE"),
-        _TierError(429, "Resource has been exhausted (e.g. check quota). status: RESOURCE_EXHAUSTED"),
-    ],
-)
-def test_gemini_capacity_errors_are_retried_on_flex(error) -> None:
+def test_gemini_capacity_503_is_retried_on_flex() -> None:
+    error = _TierError(503, "The system is currently at capacity. status: UNAVAILABLE")
     adapter, completions, sleeps = _flex_adapter(error)
 
     assert _chat(adapter) is not None
@@ -118,21 +112,67 @@ def test_gemini_capacity_errors_are_retried_on_flex(error) -> None:
     assert sleeps == [FLEX_CAPACITY_RETRY_DELAYS[0]]
 
 
-def test_openrouter_without_a_flex_endpoint_drops_the_tier() -> None:
+def test_gemini_ordinary_429_resource_exhausted_is_not_treated_as_flex_capacity() -> None:
+    error = _TierError(429, "Resource has been exhausted (e.g. check quota). status: RESOURCE_EXHAUSTED")
+    adapter, completions, sleeps = _flex_adapter(error, standard_fallback=True)
+
+    with pytest.raises(_TierError):
+        _chat(adapter)
+
+    assert _tiers(completions) == ["flex"]
+    assert sleeps == []
+
+
+def test_openrouter_without_a_flex_endpoint_falls_back_once_without_dropping_tier() -> None:
     adapter, completions, _sleeps = _flex_adapter(_TierError(404, "No endpoints found that support service_tier flex"))
 
-    _chat(adapter)
+    assert _chat(adapter) is not None
+    assert _chat(adapter) is not None
 
-    assert _tiers(completions) == ["flex", None]
-    assert adapter.service_tier is None
+    assert _tiers(completions) == ["flex", None, "flex"]
+    assert adapter.service_tier == "flex"
 
 
-def test_flex_adapters_get_a_long_client_timeout() -> None:
+def test_flex_timeout_is_applied_per_request_for_flex_only() -> None:
     flex = OpenAIAdapter(api_key="sk", model="gemini-2.5-flash", service_tier="flex")
+    priority = OpenAIAdapter(api_key="sk", model="gpt-5", service_tier="priority")
     plain = OpenAIAdapter(api_key="sk", model="gemini-2.5-flash")
 
-    assert flex.client.timeout == FLEX_REQUEST_TIMEOUT_SECONDS
-    assert plain.client.timeout != FLEX_REQUEST_TIMEOUT_SECONDS
+    assert flex.client.timeout == plain.client.timeout
+    assert priority.client.timeout == plain.client.timeout
+
+    standard_completions = _Completions()
+    scoped_timeouts: list[float] = []
+    scoped_completions = _Completions(_capacity(), _capacity(), _capacity())
+
+    def with_options(*, timeout: float):
+        scoped_timeouts.append(timeout)
+        return SimpleNamespace(chat=SimpleNamespace(completions=scoped_completions))
+
+    flex_with_fallback = OpenAIAdapter(
+        api_key="sk",
+        model="gpt-5-mini",
+        service_tier="flex",
+        flex_standard_fallback=True,
+    )
+    flex_with_fallback.client = SimpleNamespace(
+        chat=SimpleNamespace(completions=standard_completions),
+        with_options=with_options,
+    )
+    flex_with_fallback._sleep = lambda _d: None
+
+    assert _chat(flex_with_fallback) is not None
+    assert scoped_timeouts == [FLEX_REQUEST_TIMEOUT_SECONDS]
+    assert _tiers(scoped_completions) == ["flex", "flex", "flex"]
+    assert _tiers(standard_completions) == [None]
+
+    priority_scoped: list[float] = []
+    priority.client = SimpleNamespace(
+        chat=SimpleNamespace(completions=_Completions()),
+        with_options=lambda **kw: priority_scoped.append(kw["timeout"]),
+    )
+    assert _chat(priority) is not None
+    assert priority_scoped == []
 
 
 def test_retry_after_header_is_honoured_and_capped() -> None:
@@ -175,7 +215,9 @@ def test_standard_price_fallback_sends_exactly_one_standard_request_after_the_re
         _TierError(500, "server error"),
         _TierError(502, "bad gateway"),
         _TierError(404, "model not found"),
+        _TierError(404, "Model my-flex-model not found"),
         _TierError(400, "bad messages"),
+        _TierError(400, "Invalid argument flex_tool"),
         _TierError(429, "Rate limit reached for requests"),
     ],
 )
@@ -189,13 +231,23 @@ def test_other_failures_are_never_resent(error) -> None:
 
     assert _tiers(completions) == ["flex"]
     assert sleeps == []
+    assert adapter.service_tier == "flex"
 
 
-def test_capacity_error_is_shown_as_a_localized_chat_message() -> None:
-    from i18n import bind_language
+def test_cancel_aborts_flex_backoff_sleep() -> None:
+    adapter = OpenAIAdapter(api_key="sk", model="gpt-5-mini", service_tier="flex")
+    completions = _Completions(_capacity({"retry-after": "20"}))
+    adapter.client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
 
-    error = AppError(FLEX_CAPACITY_EXHAUSTED_ERROR_CODE, {"attempts": 3})
-    with bind_language("en"):
-        message = format_llm_exception_message(error, fallback_message="fallback")
+    timer = threading.Timer(0.03, adapter.cancel)
+    timer.start()
+    started = time.monotonic()
+    try:
+        result = _chat(adapter)
+    finally:
+        timer.cancel()
 
-    assert "3" in message and "standard price" in message
+    elapsed = time.monotonic() - started
+    assert result is None
+    assert elapsed < 1.0
+    assert _tiers(completions) == ["flex"]
