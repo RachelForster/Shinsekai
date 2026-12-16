@@ -37,6 +37,12 @@ export const llmRoutingZhCNMessages = {
     "开启时，每句有配音的台词在合成语音前都会单独请求一次这里选的模型，结合最近的对话决定语气、表情和动作；回应太慢时这句按原样播放。关闭为兼容模式：只有豆包这类需要两步标记的语音才使用它。",
   "api.schema.llmRouting.stageDirectorFollowsMain":
     "现在用的是主模型，每句台词多一次请求。建议给它单独选一个快速便宜的模型。",
+  "api.schema.llmRouting.agentMainTitle": "执行任务",
+  "api.schema.llmRouting.agentMainDesc":
+    "执行任务时负责规划和多步骤工作的模型。任务需要及时完成，默认不跟随主对话的 Flex。",
+  "api.schema.llmRouting.agentQuickTitle": "快速小任务",
+  "api.schema.llmRouting.agentQuickDesc":
+    "执行只读查询和简单修改等轻量任务的模型。建议选快速便宜的模型，默认不跟随主对话的 Flex。",
   "api.schema.llmRouting.provider": "服务商",
   "api.schema.llmRouting.model": "模型",
   "api.schema.llmRouting.modelPlaceholder": "留空使用默认模型",

@@ -402,3 +402,66 @@ def test_isolated_adapter_is_new_even_when_the_feature_could_share_the_main_one(
     adapter = create_isolated_feature_llm_adapter(config, "stage_cues", factory=_recording_factory())
     assert adapter.kwargs["llm_provider"] == "ChatGPT"
     assert create_isolated_feature_llm_adapter(None, "stage_cues", factory=_recording_factory()) is None
+
+
+AGENT_FEATURES = ("agent_main", "agent_quick")
+
+
+@pytest.mark.parametrize("feature", AGENT_FEATURES)
+def test_task_execution_slots_are_routable_and_never_inherit_the_main_flex(feature: str) -> None:
+    assert feature in LLM_FEATURE_IDS
+    unrouted = _config(llm_provider="ChatGPT", llm_main_flex=True, llm_main_flex_standard_fallback=True)
+
+    # Not configured: the main chat model, at the standard tier.
+    kwargs = resolve_feature_llm_factory_kwargs(unrouted, feature)
+    assert (kwargs["llm_provider"], kwargs["model"]) == ("ChatGPT", "gpt-5-mini")
+    assert "service_tier" not in kwargs and "flex_standard_fallback" not in kwargs
+    assert secondary_model_for(unrouted, feature) is None
+    assert resolve_feature_llm_factory_kwargs(unrouted, "memory")["service_tier"] == "flex"
+
+    routed = _config(
+        llm_secondary_models=[{"features": [feature], "name": "strong", "provider": "ChatGPT", "model": "gpt-5"}]
+    )
+    kwargs = resolve_feature_llm_factory_kwargs(routed, feature)
+    assert (kwargs["llm_provider"], kwargs["model"], kwargs["api_key"]) == ("ChatGPT", "gpt-5", "oa-key")
+    assert feature_uses_dedicated_llm(routed, feature)
+
+
+def test_task_execution_slots_are_independent_of_each_other() -> None:
+    config = _config(
+        llm_secondary_models=[
+            {"features": ["agent_main"], "name": "strong", "provider": "ChatGPT", "model": "gpt-5"},
+            {"features": ["agent_quick", "agent_main"], "name": "light", "provider": "ChatGPT", "model": "gpt-5-nano"},
+        ]
+    )
+
+    assert resolve_feature_llm_factory_kwargs(config, "agent_main")["model"] == "gpt-5"
+    assert resolve_feature_llm_factory_kwargs(config, "agent_quick")["model"] == "gpt-5-nano"
+    # A feature belongs to the first model listing it, so the repeat on "light" is dropped.
+    assert config.llm_secondary_models[1].features == ["agent_quick"]
+
+
+def test_saved_configs_from_before_the_task_slots_still_load() -> None:
+    from config.models.api_settings import normalize_api_config_dict
+    from core.storage.codecs import PydanticYamlCodec
+
+    saved = b"""
+llm_provider: Deepseek
+llm_api_key: {Deepseek: ds-key}
+llm_model: {Deepseek: deepseek-chat}
+llm_secondary_models:
+  - id: route-1
+    name: ''
+    provider: Deepseek
+    model: deepseek-reasoner
+    features: [proactive, perception, translate]
+"""
+
+    config = PydanticYamlCodec(ApiConfig, pre_decode=normalize_api_config_dict).decode(saved)
+
+    # Known features are kept as saved; an unknown id is dropped, as before.
+    assert config.llm_secondary_models[0].features == ["proactive", "perception"]
+    for feature in AGENT_FEATURES:
+        assert secondary_model_for(config, feature) is None
+        kwargs = resolve_feature_llm_factory_kwargs(config, feature)
+        assert (kwargs["llm_provider"], kwargs["model"]) == ("Deepseek", "deepseek-chat")
