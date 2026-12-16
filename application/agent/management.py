@@ -12,6 +12,8 @@ lock and one ``AgentStore``:
 - ``limit_task_budget``: tool-call and wall-time budgets per profile policy;
 - ``escalate_task``: quick-to-deep handoff with verification;
 - ``dispatch_tasks``: the dispatch loop that starts and settles attempts;
+- ``bind_delegation_origin`` / ``deliver_task_reports``: role-chat origins,
+  delegated task views and the reports owed to the chat;
 - ``migrate_session_permissions``: the permission schema of stored sessions.
 """
 
@@ -39,11 +41,13 @@ from sdk.agent import (
     AgentTaskCompletion,
     AgentTaskStatus,
 )
+from application.agent.delegation.bind_delegation_origin import AgentDelegationOrigins
 from application.agent.permissions.check_host_tool_paths import AgentAppFolders
 from application.agent.permissions.check_native_tool import AgentNativeToolChecks
 from application.agent.execution.dispatch_tasks import AgentTaskDispatcher, _Execution
 from application.agent.execution.escalate_task import AgentTaskEscalation
 from application.agent.execute_host_tool import AgentHostTool
+from application.agent.delegation.deliver_task_reports import AgentTaskDeliveries
 from application.agent.execution.limit_task_budget import AgentTaskBudget
 from application.agent.permissions.migrate_session_permissions import (
     LEGACY_SIDE_EFFECT_REASON,
@@ -109,6 +113,8 @@ class AgentService(
     AgentTaskBudget,
     AgentTaskEscalation,
     AgentTaskDispatcher,
+    AgentDelegationOrigins,
+    AgentTaskDeliveries,
 ):
     """One application-owned queue and database, with caller-bound clients.
 
@@ -155,7 +161,8 @@ class AgentService(
             backend_id="mock", backend_version="1"
         )
         self.max_queued, self.cancel_grace_seconds = max_queued, cancel_grace_seconds
-        self.origin_valid = origin_valid or (lambda origin: origin.kind != "roleplay")
+        # A role origin is valid while it matches its branch's stored binding.
+        self.origin_valid = origin_valid or self._bound_origin_valid
         # User-authorized folders, read when a task's permission scope is first built.
         self.authorized_roots = authorized_roots or (lambda: ())
         # Where the app resolves character references and plugin tool paths;

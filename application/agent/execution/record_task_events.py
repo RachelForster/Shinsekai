@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -16,6 +17,7 @@ from sdk.agent import (
     AgentEventPage,
     AgentEventType,
     AgentHostToolResult,
+    AgentInputRequest,
     AgentOrigin,
     AgentRequestError,
     AgentResult,
@@ -128,6 +130,24 @@ class AgentTaskRecords:
         )
         return task
 
+    def _cancel(self, task: AgentTask, reason: str) -> None:
+        """Cancel a non-terminal task (caller's transaction); running work is asked to stop."""
+        held = task.status == "waiting_input" and task.attempt_id is None
+        if task.status == "queued" or held:
+            self._finish(task, AgentTaskCompletion(status="cancelled"))
+        elif task.status != "cancelling":
+            self._status(task, "cancelling", reason)
+            if self._active and self._active.task_id == task.task_id:
+                self._active.cancel_requested = time.monotonic()
+
+    def _chain_head(self, task: AgentTask) -> AgentTask:
+        """The task that carries the job on now: follow quick-to-deep handoffs."""
+        seen = {task.task_id}
+        while task.escalated_to and task.escalated_to not in seen:
+            seen.add(task.escalated_to)
+            task = self._task(task.escalated_to)
+        return task
+
     def _effects(self, task_id: str) -> tuple[AgentEffect, ...]:
         effects = []
         for row in self._store.tool_calls(task_id):
@@ -149,6 +169,51 @@ class AgentTaskRecords:
     def _declares_escalation(self, task: AgentTask, completion) -> bool:
         """Whether a completion is really a handoff request (escalation mixin)."""
         return False
+
+    def _on_task_finished(self, task: AgentTask, completion: AgentTaskCompletion) -> None:
+        """Hook inside the finishing transaction (role deliveries mixin)."""
+
+    def _on_input_requested(self, task: AgentTask, request: AgentInputRequest) -> None:
+        """Hook inside the transaction that starts waiting (role deliveries mixin)."""
+
+    def _void_deliveries(
+        self, conversation_id: str, branch_id: str, chat_instance_id: str
+    ) -> None:
+        """Drop a closed context's unread deliveries (role deliveries mixin)."""
+
+    def _await_input(
+        self, task: AgentTask, request: AgentInputRequest, *, hold: bool = False, message: str = ""
+    ) -> AgentTask:
+        """Record ``request`` as the one input the task now waits on (caller's transaction)."""
+        record = {"request": request.to_wire(), "answer": None}
+        self._store.put(
+            "input",
+            f"{task.task_id}:{request.input_request_id}",
+            {**record, "hold": True} if hold else record,
+        )
+        # A task waits on one request at a time; the newest one is current.
+        self._store.put(
+            "input_pending", task.task_id, {"inputRequestId": request.input_request_id}
+        )
+        self._append(task, "input.requested", request.to_wire())
+        task = self._status(task, "waiting_input", message)
+        self._on_input_requested(task, request)
+        return task
+
+    def _pending_input(self, task: AgentTask) -> AgentInputRequest | None:
+        """The unanswered, unexpired request a waiting task waits on now."""
+        if task.status != "waiting_input":
+            return None
+        pointer = self._store.get("input_pending", task.task_id)
+        record = pointer and self._store.get(
+            "input", f"{task.task_id}:{pointer['inputRequestId']}"
+        )
+        if not record or record["answer"] is not None:
+            return None
+        request = AgentInputRequest.model_validate(record["request"])
+        if request.expires_at is not None and request.expires_at <= _now():
+            return None
+        return request
 
     def _settle_open_writes(self, task: AgentTask) -> list[dict]:
         """Verify unreported writes from the file content (native tool gate)."""
@@ -210,6 +275,7 @@ class AgentTaskRecords:
         )
         self._append(task, "task.status", {"status": task.status.value})
         self._append(task, "task.completed", completion.to_wire())
+        self._on_task_finished(task, completion)
         self._pending_completion.pop(task.task_id, None)
         if self._active and self._active.task_id == task.task_id:
             self._active = None

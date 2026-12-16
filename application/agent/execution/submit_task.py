@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-
 from core.agent.ipc import fault
 from sdk.agent import (
     AgentCancellationReceipt,
@@ -11,7 +9,6 @@ from sdk.agent import (
     AgentSession,
     AgentSessionRequest,
     AgentTask,
-    AgentTaskCompletion,
     AgentTaskReceipt,
     AgentTaskRequest,
 )
@@ -153,12 +150,6 @@ class AgentTaskSubmission(AgentTaskRecords):
             task = self._authorize_task(task_id, client)
             if task.status.is_terminal:
                 return AgentCancellationReceipt(task=task, accepted=False)
-            held = task.status == "waiting_input" and task.attempt_id is None
-            if task.status == "queued" or held:
-                self._finish(task, AgentTaskCompletion(status="cancelled"))
-            elif task.status != "cancelling":
-                self._status(task, "cancelling", reason)
-                if self._active and self._active.task_id == task_id:
-                    self._active.cancel_requested = time.monotonic()
+            self._cancel(task, reason)
             self._cv.notify_all()
             return AgentCancellationReceipt(task=self._task(task_id), accepted=True)

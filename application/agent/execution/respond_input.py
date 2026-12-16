@@ -67,6 +67,50 @@ class AgentInputExchange(AgentTaskRecords):
             self._cv.notify_all()
             return task
 
+    def answer_role_question(
+        self, client, task_id: str, question_id: str, answer: str
+    ) -> AgentTask:
+        """The role passes on the user's spoken answer to the question it was told.
+
+        Only a text question, and only the one the task waits on now: an approval
+        stays on the task card (``CONFIRMATION_REQUIRED``), and an answer to an
+        earlier or already settled question is refused (``INPUT_STALE``) so it
+        cannot land on a newer question. Repeating an accepted answer is harmless.
+        """
+        with self._cv, self._store.transaction():
+            self._ensure_open()
+            task = self._authorize_task(task_id, client)
+            if client.origin.kind != "roleplay":
+                raise fault("AUTH_REQUIRED", "Only the role chat answers through this entry")
+            record = self._store.get("input", f"{task_id}:{question_id}")
+            if record is None:
+                raise fault("INPUT_STALE", "The task is not waiting on this question")
+            request = AgentInputRequest.model_validate(record["request"])
+            if request.kind != "question" or record.get("hold"):
+                raise fault(
+                    "CONFIRMATION_REQUIRED",
+                    "Only the user can approve this, on the task card",
+                )
+            value = AgentInputAnswer(input_request_id=question_id, value=answer)
+            if record["answer"] is not None:
+                if record.get("answeredBy") == "roleplay" and record["answer"] == value.to_wire():
+                    return task
+                raise fault("INPUT_STALE", "This question was already answered")
+            pending = self._pending_input(task)
+            if pending is None or pending.input_request_id != question_id:
+                raise fault("INPUT_STALE", "The task is not waiting on this question")
+            if request.options and answer not in [option.value for option in request.options]:
+                raise fault("INVALID_REQUEST", "Answer is not one of the offered options")
+            self._store.put(
+                "input",
+                f"{task_id}:{question_id}",
+                {**record, "answer": value.to_wire(), "answeredBy": "roleplay"},
+            )
+            self._append(task, "input.resolved", {"answer": value.to_wire()})
+            task = self._status(task, "running")
+            self._cv.notify_all()
+            return task
+
     def _request_input(
         self, task_id: str, request: AgentInputRequest
     ) -> AgentInputAnswer:
@@ -88,11 +132,7 @@ class AgentInputExchange(AgentTaskRecords):
             if self._store.get("input", key):
                 raise fault("IDEMPOTENCY_CONFLICT", "Input request ID was already used")
             with self._store.transaction():
-                self._store.put(
-                    "input", key, {"request": request.to_wire(), "answer": None}
-                )
-                self._append(task, "input.requested", request.to_wire())
-                self._status(task, "waiting_input")
+                self._await_input(task, request)
             while True:
                 record = self._store.get("input", key)
                 if record["answer"] is not None:
