@@ -35,7 +35,14 @@ export interface AgentResult {
   summary: string;
   data?: unknown;
   artifacts: AgentArtifact[];
-  effects: Array<{ callId: string; toolName: string; state: string; description: string }>;
+  effects: Array<{
+    callId: string;
+    toolName: string;
+    state: string;
+    description: string;
+    /** What the effect touched, e.g. the path of a written file. */
+    resourceRef?: string | null;
+  }>;
   warnings: string[];
 }
 export interface AgentTask {
@@ -48,6 +55,11 @@ export interface AgentTask {
   updatedAt: string;
   result: AgentResult | null;
   error: AgentError | null;
+  /** Set on a task that continues an escalated attempt. */
+  parentTaskId?: string | null;
+  rootTaskId?: string | null;
+  /** Set on an attempt that handed its work to a successor task. */
+  escalatedTo?: string | null;
 }
 export interface AgentInputRequest {
   inputRequestId: string;
@@ -55,6 +67,9 @@ export interface AgentInputRequest {
   question: string;
   options: Array<{ value: string; label: string }>;
   expiresAt: string | null;
+  /** Host-issued prompts carry a dictionary key; `question` is the English fallback. */
+  messageKey?: string | null;
+  messageParams?: Record<string, string>;
 }
 export interface AgentUsage {
   inputTokens: number | null;

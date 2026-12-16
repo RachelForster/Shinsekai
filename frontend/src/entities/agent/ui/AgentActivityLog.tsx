@@ -1,37 +1,10 @@
 import { useEffect, useState } from "react";
 import { Check, CircleAlert, LoaderCircle, Wrench } from "lucide-react";
-import { isTerminal, type AgentActivityEntry, type AgentTranscript } from "../../entities/agent/events";
-import type { AgentTask } from "../../shared/platform/agentTypes";
-import { useI18n, type MessageKey } from "../../shared/i18n";
-
-const labels: Record<string, MessageKey> = {
-  starting: "agent.activity.starting",
-  thinking: "agent.thinking",
-  responding: "agent.activity.responding",
-  retrying: "agent.activity.retrying",
-  compacting: "agent.activity.compacting",
-  read: "agent.activity.read",
-  write: "agent.activity.write",
-  edit: "agent.activity.edit",
-  bash: "agent.activity.command",
-  powershell: "agent.activity.command",
-  grep: "agent.activity.search",
-  find: "agent.activity.find",
-  ls: "agent.activity.listFiles",
-  "characters.list": "agent.activity.characterNames",
-  "characters.get": "agent.activity.character",
-  "characters.save": "agent.activity.saveCharacter",
-  "plugins.list": "agent.activity.plugins",
-  "plugins.registry": "agent.activity.registry",
-  "plugins.inspect": "agent.activity.plugin",
-  "plugins.install": "agent.activity.installPlugin",
-  "plugins.tools": "agent.activity.pluginTools",
-  playwright_search_web: "agent.activity.webSearch",
-  playwright_navigate: "agent.activity.webNavigate",
-  playwright_get_text: "agent.activity.webRead",
-  "app.config": "agent.activity.config",
-  "logs.read": "agent.activity.logs",
-};
+import { currentActivity, describeActivity } from "../activityLabels";
+import { isTerminal, type AgentActivityEntry, type AgentTranscript } from "../events";
+import type { AgentTask } from "../../../shared/platform/agentTypes";
+import { useI18n, type MessageKey } from "../../../shared/i18n";
+import "./AgentActivityLog.css";
 
 function statusFor(activity: AgentActivityEntry, task: AgentTask) {
   if (activity.status !== "running" || !isTerminal(task.status)) return activity.status;
@@ -56,19 +29,8 @@ export function AgentActivityLog({
     return () => window.clearInterval(timer);
   }, [enabled, terminal]);
   const activities = transcript?.activities ?? [];
-  const current = activities
-    .filter((activity) => activity.status === "running")
-    .sort((a, b) => b.eventSeq - a.eventSeq)[0];
-  const description = (activity: AgentActivityEntry) => {
-    const path = activity.target.replace(/\\/g, "/");
-    const skill = activity.name === "read" ? /\/skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1] : null;
-    return {
-      label: t(skill ? "agent.activity.skill" : (labels[activity.name] ?? "agent.activity.tool")),
-      target:
-        skill ??
-        (labels[activity.name] ? activity.target : `${activity.name}${activity.target ? ` · ${activity.target}` : ""}`),
-    };
-  };
+  const current = currentActivity(activities);
+  const description = (activity: AgentActivityEntry) => describeActivity(activity, t);
   const elapsed = (activity: AgentActivityEntry) => {
     const end =
       activity.status === "running" ? (terminal ? Date.parse(task.updatedAt) : now) : Date.parse(activity.updatedAt);
