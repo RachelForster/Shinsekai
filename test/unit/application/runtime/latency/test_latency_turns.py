@@ -16,6 +16,7 @@ from application.runtime.latency.probe import (
     FIRST_VOICE_EVENT,
     INPUT_KIND_TEXT,
     INPUT_KIND_VOICE,
+    STAGE_CUES_CALL_EVENT,
     TTS_SEGMENT_EVENT,
     TURN_EVENT,
     TurnLatencyProbe,
@@ -284,7 +285,7 @@ def test_the_log_file_keeps_every_figure(monkeypatch, probe, clock, caplog, kind
     probe.turn_ended(_turn(1), TurnOutcome.INTERRUPTED)
 
     logged = [json.loads(JsonLineFormatter().format(record)) for record in caplog.records]
-    assert {record["event"] for record in logged} == LATENCY_EVENTS - {TTS_SEGMENT_EVENT}
+    assert {record["event"] for record in logged} == LATENCY_EVENTS - {STAGE_CUES_CALL_EVENT, TTS_SEGMENT_EVENT}
     assert [(r["event"], key) for r in logged for key, value in r.items() if "redacted" in str(value)] == []
     assert all(redact_value(1.0, key=name) == 1.0 for names in MEASURED_FIELDS.values() for name in names)
     basis = INPUT_BASIS[kind]

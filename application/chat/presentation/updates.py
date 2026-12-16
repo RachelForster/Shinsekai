@@ -31,6 +31,7 @@ from .formatting import (
 )
 from .headless import HeadlessUIUpdateManager
 from .sprite_controller import StageSpriteController
+from .voice_controller import StageVoiceController
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,10 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
             visual_resolver=lambda ch, sid, urls: resolve_character_visual(ch, sid, urls),
         )
         self.max_sprite_slots = self._sprites.max_sprite_slots
+        self._voice = StageVoiceController(
+            emit=self._emit, media_url=self._media_url,
+            character_lookup=lambda name: get_character_by_name(name),
+        )
         self._ambient = StageAmbientController(emit=self._emit, media_url=self._media_url)
         self._effects = StageEffectController(
             emit=self._emit, media_url=self._media_url,
@@ -211,28 +216,13 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
         self, character_name: str, audio_path: str, *,
         playback_id: str = "", volume: float | None = None,
     ) -> None:
-        resolved_volume = volume
-        if resolved_volume is None:
-            resolved_volume = 1.0
-            try:
-                character = get_character_by_name(character_name)
-                if character is not None:
-                    resolved_volume = float(getattr(character, "speech_volume", 1.0) or 1.0)
-            except Exception:
-                pass
-        payload: dict[str, Any] = {
-            "type": "tts.play", "characterName": str(character_name or ""),
-            "url": self._media_url(audio_path), "volume": min(1.0, max(0.0, float(resolved_volume))),
-        }
-        if playback_id:
-            payload["playbackId"] = str(playback_id)
-        self._emit(payload)
+        self._voice.play(character_name, audio_path, playback_id=playback_id, volume=volume)
+
+    def post_tts_prefetch(self, audio_path: str) -> None:
+        self._voice.prefetch(audio_path)
 
     def post_tts_skip(self, *, playback_id: str = "") -> None:
-        payload = {"type": "tts.skip"}
-        if playback_id:
-            payload["playbackId"] = str(playback_id)
-        self._emit(payload)
+        self._voice.skip(playback_id=playback_id)
 
     def post_session_closed(self, reason: str = "聊天会话已结束。") -> None:
         self._emit({"type": "session.closed", "reason": str(reason or "聊天会话已结束。")})

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from ai.llm.template.session import TTS_STYLE_CONTEXT_MARKER
 from application.chat.capabilities.background import BackgroundTurnContextProvider
+from application.chat.capabilities.character_performance import CharacterPerformanceSessionCapability
 from application.chat.capabilities.contracts import (
     BaseSessionCapability,
     BaseTurnContextProvider,
@@ -54,6 +55,7 @@ from application.chat.capabilities.relation import (
     RelationTurnContextProvider,
 )
 from application.chat.capabilities.speak_check import SpeakCheckSessionCapability
+from application.chat.capabilities.stage_notes import StageNotesSessionCapability
 from application.chat.capabilities.tts_style import (
     TtsStyleSessionCapability,
     TtsStyleTurnContextProvider,
@@ -84,6 +86,8 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             TtsStyleSessionCapability(),
             VoiceReferenceSessionCapability(),
             PlaybackNoteSessionCapability(),
+            CharacterPerformanceSessionCapability(),
+            StageNotesSessionCapability(),
             SpeakCheckSessionCapability(),
         ),
         default_turn_providers=(BackgroundTurnContextProvider(),),
@@ -108,6 +112,7 @@ __all__ = [
     "BackgroundTurnContextProvider",
     "BaseSessionCapability",
     "BaseTurnContextProvider",
+    "CharacterPerformanceSessionCapability",
     "KnowledgeSessionCapability",
     "KnowledgeTurnContextProvider",
     "MemorySessionCapability",
@@ -131,6 +136,7 @@ __all__ = [
     "SessionCapabilitySet",
     "SessionRuntimeCapabilityContext",
     "SpeakCheckSessionCapability",
+    "StageNotesSessionCapability",
     "StartupCapabilityContext",
     "StreamingWiringCapabilityContext",
     "TTS_STYLE_CONTEXT_MARKER",

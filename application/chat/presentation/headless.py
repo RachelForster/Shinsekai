@@ -96,6 +96,9 @@ class HeadlessUIUpdateManager:
     ) -> None:
         pass
 
+    def post_tts_prefetch(self, audio_path: str) -> None:
+        pass
+
     def post_tts_skip(self, *, playback_id: str = "") -> None:
         pass
 

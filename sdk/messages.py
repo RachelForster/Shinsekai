@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr
 from typing import Any, Optional, Union
 
 
@@ -120,6 +120,19 @@ class LLMDialogMessage(BaseModel):
         validation_alias=AliasChoices("voice_instruct", "voice_instruction", "instruct"),
         description="可选的语音演绎自然语言指导（仅当当前 TTS 适配器支持时使用）",
     )
+    stage_note: str = Field(
+        "",
+        validation_alias=AliasChoices("stage_note", "act"),
+        exclude=True,
+        repr=False,
+        description="What the character does while saying the line; read by the stage director, never shown or voiced",
+    )
+    voice_text: str = Field(
+        "",
+        exclude=True,
+        repr=False,
+        description="TTS-only text with inline voice tags; never shown or saved, preferred over translate/text for speech",
+    )
     dialog_id: str = Field("", exclude=True, repr=False, description="Durable history dialog identity")
     turn_id: Optional[int] = Field(
         None,
@@ -127,6 +140,23 @@ class LLMDialogMessage(BaseModel):
         repr=False,
         description="Internal runtime turn identity",
     )
+    _scripted: bool = PrivateAttr(default=False)
+
+    @property
+    def scripted(self) -> bool:
+        """Whether the line comes from a fixed script (Novel Theater) whose performance was decided when it
+        was adapted; the per-line stage director leaves it alone.
+
+        Internal and never shown or saved. Only :meth:`as_scripted` sets it: no model output or saved
+        item can, and copies (``model_copy``) keep it.
+        """
+        return self._scripted
+
+    def as_scripted(self) -> LLMDialogMessage:
+        """A copy of this line marked as :attr:`scripted`."""
+        copied = self.model_copy()
+        copied._scripted = True
+        return copied
 
 
 class PresentationMessage(BaseModel):

@@ -213,6 +213,7 @@ class XmlTagsDialogFormat(DialogOutputFormat):
                         motion=item.motion,
                         effect=item.effect,
                         voice_instruct=item.voice_instruct,
+                        act=item.stage_note,
                     )
                     lines.append(f"<say{attrs}>{_xml_escape(speech)}{tr_part}</say>")
         return "\n".join(lines)

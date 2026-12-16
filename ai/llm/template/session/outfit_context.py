@@ -42,6 +42,8 @@ class OutfitContextPromptContext(TemplateContext):
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID
     custom_outfit_rule: str = ""
     custom_outfit_example: str = ""
+    director_picks_expressions: bool = False
+    """The stage director chooses the expressions, so no sprite numbers are listed or asked for."""
     failed_switch_names: tuple[str, ...] = ()
     """Characters whose outfit change in the last reply did not take effect."""
 
@@ -108,7 +110,11 @@ class _OutfitContextSection(Section[OutfitContextPromptContext]):
                 I18nSection(
                     id="sprite_rule",
                     priority=30,
-                    key="session.outfit_indexed_sprite_rule",
+                    key=(
+                        "session.outfit_director_sprite_rule"
+                        if context.director_picks_expressions
+                        else "session.outfit_indexed_sprite_rule"
+                    ),
                 )
             )
         auto_switch = bool(

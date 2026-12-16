@@ -28,6 +28,7 @@ MEDIA_EVENT_TYPES = {
     "effect.image.show",
     "sprite.show",
     "tts.play",
+    "tts.prefetch",
 }
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ai.llm.template.session import (
     ALL_OUTFIT_CONTEXT_MARKERS,
@@ -19,6 +19,7 @@ from application.chat.capabilities.contracts import (
     TurnContextProvider,
 )
 from application.chat.capabilities.outfit import OutfitRuntimeController
+from application.chat.capabilities.stage_notes import replies_leave_expressions_to_director
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 if TYPE_CHECKING:
@@ -66,8 +67,13 @@ class OutfitSessionCapability(BaseSessionCapability):
         self.controller = OutfitRuntimeController()
         self._before_provider = OutfitBeforeChatProvider(self.controller)
         self._persistence_provider: OutfitPersistenceProvider | None = None
+        self._tts_manager: Any = None
 
     def on_llm_ready(self, context: StartupCapabilityContext) -> None:
+        self._tts_manager = getattr(context, "tts_manager", None)
+        self.controller.director_picks_expressions = lambda: replies_leave_expressions_to_director(
+            context.args, getattr(self._tts_manager, "tts_adapter", None), context.config
+        )
         history_arg = str(getattr(context.args, "history", "") or "").strip()
         media_mode = str(
             getattr(context.args, "media_selection_mode", "indexed") or "indexed"
@@ -103,6 +109,7 @@ class OutfitSessionCapability(BaseSessionCapability):
         self,
         context: SessionRuntimeCapabilityContext,
     ) -> None:
+        self._tts_manager = self._tts_manager or getattr(context.runtime, "tts_manager", None)
         self.controller.bind_runtime(
             transport=context.transport if context.mode == "stream" else None,
             ui_updates=context.ui_updates,

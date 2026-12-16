@@ -6,7 +6,7 @@ first line reached the stage and when the first voice clip started playing; when
 dispatched, which voice it stopped and, if the renderer confirms it, when that voice stopped. Each
 finished measurement becomes one structured log record whose ``event`` is one of the ``*_EVENT``
 names below (a turn also gets one ``chat.latency.turn`` record when it ends, with its outcome), next
-to the timing of each synthesized speech clip. What each duration is measured from is in its field name (see
+to the timing of each stage director request and synthesized speech clip. What each duration is measured from is in its field name (see
 :mod:`application.runtime.latency.turns`); a speech clip is timed whole
 (:data:`TTS_SYNTHESIS_MEASURE`).
 
@@ -60,6 +60,7 @@ TURN_EVENT = "chat.latency.turn"
 INTERRUPT_EVENT = "chat.latency.interrupt"
 PLAYBACK_STOP_EVENT = "chat.latency.playback_stop"
 STOP_ACK_EVENT = "chat.latency.stop_ack"
+STAGE_CUES_CALL_EVENT = "stage_cues.call"
 TTS_SEGMENT_EVENT = "tts.segment.synthesized"
 
 TTS_SYNTHESIS_MEASURE = "whole_synthesis_ms"
@@ -271,7 +272,7 @@ latency_probe = TurnLatencyProbe()
 
 
 def log_timed_call(event: str, seconds: float, *, measure: str = "duration_ms", **fields: Any) -> None:
-    """Log one timed call (a synthesized speech clip); never raises.
+    """Log one timed call (a stage director request, a synthesized speech clip); never raises.
 
     The record is attributed to the dialog item whose :func:`~.scope.timing_scope` is open around
     the call; ``measure`` names the duration field.
@@ -284,6 +285,18 @@ def log_timed_call(event: str, seconds: float, *, measure: str = "duration_ms", 
         logger.debug("Could not log a timed call", exc_info=True)
 
 
+def counted(event: str, *, identity: TimingIdentity | None = None, **fields: Any) -> dict[str, Any]:
+    """``extra`` of a log record the statistics count: ``event``, the item's identity tags, ``fields``.
+
+    ``identity`` defaults to the dialog item whose timing scope is open; never raises.
+    """
+    try:
+        tags = latency_probe.tags_for(identity if identity is not None else current_timing_identity())
+    except Exception:  # noqa: BLE001 - a count must never break the work it counts
+        tags = {}
+    return {"event": event, **tags, **fields}
+
+
 __all__ = [
     "FIRST_VOICE_EVENT",
     "INPUT_KIND_TEXT",
@@ -291,12 +304,15 @@ __all__ = [
     "INTERRUPT_EVENT",
     "LATENCY_SCHEMA",
     "PLAYBACK_STOP_EVENT",
+    "STAGE_CUES_CALL_EVENT",
     "STOP_ACK_EVENT",
     "STOP_ACK_WINDOW_SECONDS",
     "TTS_SEGMENT_EVENT",
     "TTS_SYNTHESIS_MEASURE",
     "TURN_EVENT",
     "TurnLatencyProbe",
+    "counted",
     "latency_probe",
     "log_timed_call",
+    "milliseconds",
 ]
