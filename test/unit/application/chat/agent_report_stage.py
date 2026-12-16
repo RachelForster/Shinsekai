@@ -151,7 +151,7 @@ class ReportStage:
             )
             playback = f"pb{next(self._playbacks)}"
             self.settlement.presenting(out)
-            self.settlement.playback_began(playback)
+            self.settlement.playback_requested(playback)
             if failed:
                 self.settlement.playback_ended(playback, "failed")
             elif index >= heard:
