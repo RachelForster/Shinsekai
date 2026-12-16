@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from application.runtime.latency.probe import latency_probe
+from application.runtime.latency.turns import TURN_INTERRUPTED
 from core.messaging.chat_turn_service import (
     BatchState,
     ChatTurnOptions,
     ChatTurnService,
+    TurnHandle,
 )
 
 
@@ -62,6 +65,10 @@ def create_chat_turn_service(
     def has_pending_work() -> bool:
         return any(queue is not None and not queue.empty() for queue in (dialog_queue, presentation_queue))
 
+    def report_interrupt(turn: TurnHandle, dispatch_seconds: float) -> None:
+        latency_probe.interrupted(turn.id, dispatch_seconds)
+        latency_probe.turn_ended(turn, TURN_INTERRUPTED)
+
     return ChatTurnService(
         sink=deliver,
         options=options,
@@ -72,4 +79,5 @@ def create_chat_turn_service(
         stop_playback=getattr(ui_worker, "skip_speech", None),
         hide_status=getattr(ui_updates, "hide_busy_bar", None),
         has_pending_work=has_pending_work,
+        on_interrupted=report_interrupt,
     )
