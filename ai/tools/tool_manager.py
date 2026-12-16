@@ -14,7 +14,7 @@ from core.agent.permissions.tool_effects import (
     resolve_effects,
 )
 from sdk.logging import get_logger
-from sdk.tool_registry import ToolNotReady, get_declared_tool_effects
+from sdk.tool_registry import ToolNotReady, declared_tool_paths, get_declared_tool_effects
 
 
 DEFAULT_TOOL_GROUP_OVERRIDES: dict[str, str] = {
@@ -52,6 +52,7 @@ class ToolManager:
         self._tool_risks: Dict[str, str] = {}   # tool_name -> risk (low/medium/high)
         self._tool_timeouts: Dict[str, float] = {}  # tool_name -> its own time limit (seconds)
         self._tool_effects: Dict[str, DeclaredEffects] = {}  # tool_name -> declared effects
+        self._tool_paths: Dict[str, frozenset[str]] = {}  # tool_name -> local path parameters
         self.logger = get_logger(__name__)
         self._initialized = True
 
@@ -66,6 +67,7 @@ class ToolManager:
         self._tool_risks.pop(tool_name, None)
         self._tool_timeouts.pop(tool_name, None)
         self._tool_effects.pop(tool_name, None)
+        self._tool_paths.pop(tool_name, None)
 
     @staticmethod
     def _declared_effects(
@@ -174,6 +176,10 @@ class ToolManager:
             effects if effects is not None else get_declared_tool_effects(func),
         )
         self._tool_effects[tool_name] = declared
+        # ``@tool(paths=...)``; names that are not parameters of the function are ignored.
+        self._tool_paths[tool_name] = frozenset(
+            name for name in declared_tool_paths(func) if name in properties
+        )
         risk = risk or "low"
         self._tool_risks[tool_name] = "high" if risk == "low" and may_need_confirmation(declared) else risk
 
@@ -329,6 +335,10 @@ class ToolManager:
         if tool_name not in self._functions:
             return None
         return resolve_effects(self._tool_effects.get(tool_name), arguments)
+
+    def get_tool_paths(self, tool_name: str) -> frozenset[str]:
+        """Parameters the tool declared as local file or folder paths (``@tool(paths=...)``)."""
+        return self._tool_paths.get(tool_name, frozenset())
 
     def get_groups(self) -> List[str]:
         """Return list of all registered groups."""
