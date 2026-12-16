@@ -1,9 +1,9 @@
-"""The cancellation of the work that prepares one turn's output (speech synthesis).
+"""The cancellation of the work that prepares one turn's output (director, speech synthesis).
 
 The media worker opens a :func:`cancel_scope` around each dialog item it prepares: the token is
-set when the worker stops or the item's turn is cancelled. Speech synthesis reads it with
-:func:`current_cancel_token`, checks it before and after every call, sends nothing new once it is
-set, and discards what comes back late. In-flight network calls are not aborted beyond what the
+set when the worker stops or the item's turn is cancelled. The director and speech synthesis read
+it with :func:`current_cancel_token`, check it before and after every call, send nothing new once it
+is set, and discard what comes back late. In-flight network calls are not aborted beyond what the
 adapter's own ``cancel`` does.
 """
 

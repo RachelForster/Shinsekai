@@ -1,4 +1,9 @@
-"""Resolve dialog messages into presentation-ready media."""
+"""Resolve dialog messages into presentation-ready media.
+
+By default the worker runs in two stages (``dialog_media_pipeline``): the next line is directed
+while the one before it is voiced, and the output keeps item order. ``pipelined=False`` keeps the
+one-step loop: each item is prepared and voiced before the next is taken.
+"""
 
 import threading
 from dataclasses import replace
@@ -27,6 +32,7 @@ from ..latency.scope import timing_scope_of
 from ..turn_cancel import CancelToken, cancel_scope
 from ..turn_output import TurnOutputQueue
 from .base import ThreadDagNode
+from .dialog_media_pipeline import MediaStages
 
 logger = get_logger(__name__)
 
@@ -45,8 +51,10 @@ class DialogMediaWorker(ThreadDagNode):
         asset_lookup_strategy: AssetLookupStrategy | None = None,
         sprite_resolver: SpriteAssetResolver | None = None,
         tts_generation_strategy: TtsGenerationStrategy | None = None,
+        pipelined: bool = True,
     ):
         super().__init__(name, parent=parent)
+        self.pipelined = bool(pipelined)
         self._app_inited = False
         self.dialog_queue = input_queue
         self.presentation_queue = output_queue
@@ -122,12 +130,12 @@ class DialogMediaWorker(ThreadDagNode):
                 runtime_cancel_event is not None and runtime_cancel_event.is_set()
             )
 
-        # The voice stage reads it: nothing new is sent once the item's turn is cancelled or the
-        # worker stops, and what comes back late is dropped.
+        # The director and speech synthesis read it: nothing new is sent once the item's turn
+        # is cancelled or the worker stops, and what comes back late is dropped.
         token = CancelToken(self._cancel_event, runtime_cancel_event)
 
         def work():
-            # Voice timings taken here belong to this item, whatever turn is current.
+            # The director and voice timings taken here belong to this item, whatever turn is current.
             with cancel_scope(token), timing_scope_of(item):
                 dispatch()
 
@@ -174,6 +182,9 @@ class DialogMediaWorker(ThreadDagNode):
 
     def run(self):
         self._init_app()
+        if self.pipelined:
+            MediaStages(self).run()
+            return
         while self.running:
             item: Optional[LLMDialogMessage] = None
             turn = None

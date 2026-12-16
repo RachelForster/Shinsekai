@@ -11,6 +11,7 @@ import pytest
 from application.runtime.context import AppRuntime, set_app_runtime
 from application.runtime.workers import LLMWorker, PresentationWorker
 from core.chat_history.models import PERCEPTION_SOURCE
+from core.messaging.queue import ClearableQueue
 from core.messaging.chat_turn_service import ChatTurnService
 from sdk.messages import (
     AGENT_REPORT_SOURCE,
@@ -52,7 +53,7 @@ def _runtime(clock: Clock, **service_kwargs) -> AppRuntime:
         bgm_list=[],
         user_input_queue=Queue(),
         dialog_queue=Queue(),
-        presentation_queue=Queue(),
+        presentation_queue=ClearableQueue(),
         text_processor=MagicMock(),
         opencc=SimpleNamespace(convert=lambda value: value),
     )
