@@ -76,7 +76,7 @@ def test_the_tool_manager_keeps_only_declared_parameters_of_the_function():
     assert manager.get_tool_paths("read_note") == {"file_path"}
     assert manager.get_tool_paths("plain") == frozenset()  # Not declared: nothing assumed.
     assert manager.get_tool_paths("missing") == frozenset()
-    manager.unregister_function("read_note")
+    manager._drop_tool("read_note")
     assert manager.get_tool_paths("read_note") == frozenset()
 
 
