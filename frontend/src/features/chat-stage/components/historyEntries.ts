@@ -65,6 +65,15 @@ export function historyEntryLocalTime(entry: ChatHistoryEntry) {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
+/** The day of a message, for the heading between days; empty when its time is unknown. */
+export function historyEntryDay(entry: ChatHistoryEntry) {
+  const date = new Date(entry.createdAt ?? Number.NaN);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "long", weekday: "short", year: "numeric" });
+}
+
 export function splitHistoryEntryText(
   entry: ChatHistoryEntry,
   userDisplayName: string,

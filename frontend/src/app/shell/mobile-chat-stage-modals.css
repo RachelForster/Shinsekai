@@ -129,6 +129,27 @@
   outline-offset: -7px;
 }
 
+/* A message's buttons keep their 48px to tap, but not to look at: they reach over the row's padding and
+ * have no plate, so a message stays two lines high. */
+.chat-stage[data-phone-layout="true"] .chat-history-dialog .chat-history__actions {
+  margin: -13px -6px -13px 0;
+  gap: 0;
+}
+
+.chat-stage[data-phone-layout="true"] .chat-history-dialog .chat-history__actions .button {
+  background: none;
+}
+
+.chat-stage[data-phone-layout="true"] .chat-history-dialog .chat-stage-modal__header-actions {
+  gap: 6px;
+}
+
+.chat-stage[data-phone-layout="true"] .chat-history-dialog .chat-stage-modal__header-actions .button {
+  gap: 5px;
+  padding-inline: 9px;
+  font-size: 13px;
+}
+
 .chat-stage[data-phone-layout="true"] .screen-share-settings-dialog .segmented-radio__surface {
   min-height: 48px;
 }
