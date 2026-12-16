@@ -73,7 +73,7 @@ class StageCuePlan:
     def without_speech(self) -> StageCuePlan | None:
         """The plan for a line with nothing to voice: outputs that need words drop out."""
         kept = tuple((output, ask) for output, ask in self.entries if not output.needs_speech)
-        return StageCuePlan(kept) if kept else None
+        return StageCuePlan(kept) if any(output.triggers_request for output, _ask in kept) else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +107,8 @@ def plan_stage_cues(
     line = LineToDirect(message, tts_adapter, director_enabled, tuple(sprite_choices))
     entries: list[tuple[DirectorOutput, OutputAsk]] = []
     for output in outputs if outputs is not None else director_outputs():
+        if not output.triggers_request:
+            continue
         if voice_cue_only and not output.serves_scripted_lines:
             continue
         ask = output.ask(line)
@@ -125,6 +127,7 @@ class StageCuesPass:
         timeout: float = STAGE_CUES_TIMEOUT_SEC,
         breaker: DirectorCircuitBreaker | None = None,
         clock: Callable[[], float] = time.monotonic,
+        outputs: Sequence[DirectorOutput] | None = None,
     ) -> None:
         self.requests = DirectorRequests(
             name=STAGE_CUES_FEATURE,
@@ -135,6 +138,7 @@ class StageCuesPass:
             clock=clock,
         )
         self.breaker = breaker or DirectorCircuitBreaker()
+        self._outputs = tuple(outputs) if outputs is not None else None
 
     def apply(
         self,
@@ -142,17 +146,27 @@ class StageCuesPass:
         message: LLMDialogMessage,
         *,
         character_name: str,
+        character_id: str = "",
         sprite_choices: SpriteChoices = (),
         context: Callable[[], StageCueContext] | None = None,
         voice_cue_only: bool = False,
     ) -> LLMDialogMessage:
         """Return ``message`` as the director wants it performed, or ``message`` itself.
 
-        ``context`` is read only when a request is really sent. ``voice_cue_only`` asks for the
-        voice cue alone (see :func:`plan_stage_cues`).
+        ``context`` and ride-along outputs (``triggers_request = False``) are read only when a
+        request is really sent. ``voice_cue_only`` asks for the voice cue alone (see
+        :func:`plan_stage_cues`).
         """
         try:
-            return self._apply(runtime, message, character_name, tuple(sprite_choices), context, voice_cue_only)
+            return self._apply(
+                runtime,
+                message,
+                character_name,
+                character_id or character_name,
+                tuple(sprite_choices),
+                context,
+                voice_cue_only,
+            )
         except Exception:
             logger.warning(
                 "Stage cues failed; the line is kept as written",
@@ -166,6 +180,7 @@ class StageCuesPass:
         runtime: Any,
         message: LLMDialogMessage,
         character_name: str,
+        character_id: str,
         sprite_choices: SpriteChoices,
         context: Callable[[], StageCueContext] | None,
         voice_cue_only: bool = False,
@@ -179,12 +194,14 @@ class StageCuesPass:
         if not director_runs(tts_adapter, None, enabled=enabled):
             log_stage_cues_skipped(SKIP_COMPAT_MODE)
             return message
+        outputs = self._outputs if self._outputs is not None else director_outputs()
         plan = plan_stage_cues(
             tts_adapter,
             message,
             director_enabled=enabled,
             sprite_choices=sprite_choices,
             voice_cue_only=voice_cue_only,
+            outputs=outputs,
         )
         speech = ""
         if plan is not None and tts_adapter is None:
@@ -204,13 +221,43 @@ class StageCuesPass:
             log_stage_cues_skipped(SKIP_CIRCUIT_OPEN)
             return message
 
+        line = LineToDirect(
+            message,
+            tts_adapter,
+            enabled,
+            sprite_choices,
+            runtime=runtime,
+            character_id=character_id,
+        )
+        asked_plan: list[StageCuePlan] = []
+
         def prompts() -> tuple[str, str]:
             around = context() if context is not None else StageCueContext()
+            extras: list[tuple[DirectorOutput, OutputAsk]] = []
+            for output in outputs:
+                if output.triggers_request:
+                    continue
+                if voice_cue_only and not output.serves_scripted_lines:
+                    continue
+                if not speech and output.needs_speech:
+                    continue
+                ask = output.ask(line)
+                if ask is not None:
+                    extras.append((output, ask))
+            full_plan = (
+                StageCuePlan(
+                    tuple(sorted((*plan.entries, *extras), key=lambda pair: (pair[0].order, pair[0].output_id)))
+                )
+                if extras
+                else plan
+            )
+            asked_plan.clear()
+            asked_plan.append(full_plan)
             return render_stage_cues_prompts(
                 character_name=character_name,
                 line=line_with_note(message),
                 speech=speech,
-                parts=(*around.parts, *(part for _output, ask in plan.entries for part in ask.parts)),
+                parts=(*around.parts, *(part for _output, ask in full_plan.entries for part in ask.parts)),
                 locale=resolve_template_locale(config),
             )
 
@@ -226,7 +273,7 @@ class StageCuesPass:
                 extra=counted("stage_cues.bad_json"),
             )
             return message
-        return self._applied(message, payload, plan, speech)
+        return self._applied(message, payload, asked_plan[-1] if asked_plan else plan, speech)
 
     @staticmethod
     def _applied(

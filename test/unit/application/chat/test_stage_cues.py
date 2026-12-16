@@ -320,3 +320,29 @@ def test_character_line_gets_its_cues_before_the_voice_and_the_sprite_motion(moc
     assert shown.text == "真是的，又迟到了。"
     assert LINE in llm.requests[0][-1]["content"]
     assert shown.motion == "sink"
+
+
+def test_the_handler_looks_the_characters_state_up_by_its_stable_id(mock_app_runtime) -> None:
+    llm = _FakeLlm('{"voice_text": "[sighs] 真是的，又迟到了。", "mood": "sulky", "intensity": 0.6}')
+    stage_cues, _ = _pass(llm)
+    mock_app_runtime.tts_manager = SimpleNamespace(tts_adapter=DoubaoTtsAdapter(api_key="k"))
+    mock_app_runtime.text_processor = TextProcessor()
+    character = mock_app_runtime.config.get_character_by_name.return_value
+    seen: list[tuple[str, str]] = []
+    mock_app_runtime.character_state = SimpleNamespace(
+        director_state=lambda key: seen.append(("state", key)) or "",
+        mood_question=lambda key: (("calm", "sulky"), lambda line, mood, _i: seen.append(("mood", mood))),
+    )
+    mock_app_runtime.performances = None
+    resolver = MagicMock()
+    resolver.candidates.return_value = ()
+    resolver.resolve.return_value = ResolvedSpriteAsset(asset_id="7")
+    generation = MagicMock()
+    generation.generate.return_value = ["only.wav"]
+
+    CharacterMediaHandler(MagicMock(), generation, resolver, stage_cues=stage_cues).handle(
+        LLMDialogMessage(name=character.name, text=LINE, asset_id="1"),
+    )
+
+    assert character.id and character.id != character.name
+    assert seen == [("state", character.id), ("mood", "sulky")]

@@ -11,6 +11,7 @@ import pytest
 from ai.llm.text_processor import TextProcessor
 from ai.tts.adapters.doubao_tts import DoubaoTtsAdapter
 from ai.tts.adapters.doubao.voice_tags import DOUBAO_VOICE_TAG_GROUPS
+from application.chat.dialog_media.director.inputs.character_state import CharacterStateInput
 from application.chat.dialog_media.director.inputs.recent_dialogue import RecentDialogueInput
 from application.chat.dialog_media.stage_cues import StageCueContext, StageCuesPass, plan_stage_cues
 from application.chat.dialog_media.stage_director import (
@@ -180,7 +181,12 @@ def test_context_is_read_only_for_a_request_and_shown_to_the_director() -> None:
 
     def context() -> StageCueContext:
         reads.append(1)
-        return StageCueContext(parts=RecentDialogueInput.parts_for((("user", "Go on, then."),)))
+        return StageCueContext(
+            parts=(
+                *RecentDialogueInput.parts_for((("user", "Go on, then."),)),
+                *CharacterStateInput.parts_for("tired"),
+            )
+        )
 
     llm = _FakeLlm('{"motion": ""}')
     stage_cues = _pass(llm)
@@ -190,7 +196,7 @@ def test_context_is_read_only_for_a_request_and_shown_to_the_director() -> None:
     stage_cues.apply(_runtime(SimpleNamespace(), _config(True)), _line(), character_name="Ruri", context=context)
     assert reads == [1]
     user = llm.requests[-1][1]["content"]
-    assert '"text": "Go on, then."' in user
+    assert '"text": "Go on, then."' in user and "tired" in user
 
 
 class _Clock:

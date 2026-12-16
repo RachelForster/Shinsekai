@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+import json
 from typing import Any
 
 from ai.llm.template.core import (
@@ -40,6 +41,9 @@ ALL_RELATION_CONTEXT_MARKERS: tuple[str, ...] = (
     RELATION_CONTEXT_MARKER,
     *LEGACY_RELATION_CONTEXT_MARKERS,
 )
+
+STATE_CONTEXT_MARKER = "[Shinsekai:state]"
+ALL_STATE_CONTEXT_MARKERS: tuple[str, ...] = (STATE_CONTEXT_MARKER,)
 
 
 def contains_any_context_marker(
@@ -181,10 +185,73 @@ RELATION_CONTEXT_SPEC = PromptSpec(
     system_builder=build_relation_context_section,
 )
 
+
+@dataclass(frozen=True)
+class CharacterStateEntry:
+    """One character's mood (a fixed ASCII value), its intensity (0..1) and activity."""
+
+    name: str
+    mood: str
+    intensity: float
+    activity: str = ""
+
+
+def character_state_line(entry: CharacterStateEntry) -> str:
+    """The one-line JSON both the main reply and the stage director read for a character."""
+    payload: dict[str, Any] = {
+        "character": entry.name,
+        "mood": entry.mood,
+        "intensity": round(float(entry.intensity), 2),
+    }
+    if entry.activity.strip():
+        payload["activity"] = entry.activity.strip()
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+@dataclass(frozen=True)
+class CharacterStateContextPromptContext(TemplateContext):
+    entries: tuple[CharacterStateEntry, ...] = ()
+
+
+class _CharacterStateContextSection(Section[CharacterStateContextPromptContext]):
+    def _resolve_children(
+        self,
+        context: CharacterStateContextPromptContext,
+    ) -> tuple[Section[CharacterStateContextPromptContext], ...]:
+        if not context.entries:
+            return ()
+        return (
+            TextSection(
+                id="header",
+                priority=10,
+                text=lambda ctx: f"{STATE_CONTEXT_MARKER} {ctx.tr('session.character_state_header')}",
+            ),
+            I18nSection(id="guidance", priority=20, key="session.character_state_guidance"),
+            TextSection(
+                id="entries",
+                priority=30,
+                text=lambda ctx: "\n".join(character_state_line(entry) for entry in ctx.entries),
+            ),
+        )
+
+
+def build_character_state_context_section() -> Section[CharacterStateContextPromptContext]:
+    return _CharacterStateContextSection(id="session.context.character_state", separator="\n")
+
+
+CHARACTER_STATE_CONTEXT_SPEC = PromptSpec(
+    id="session.context.character_state",
+    system_builder=build_character_state_context_section,
+)
+
 __all__ = [
     "ALL_KNOWLEDGE_CONTEXT_MARKERS",
     "ALL_MEMORY_CONTEXT_MARKERS",
     "ALL_RELATION_CONTEXT_MARKERS",
+    "ALL_STATE_CONTEXT_MARKERS",
+    "CHARACTER_STATE_CONTEXT_SPEC",
+    "CharacterStateContextPromptContext",
+    "CharacterStateEntry",
     "KNOWLEDGE_CONTEXT_MARKER",
     "KNOWLEDGE_CONTEXT_SPEC",
     "KnowledgeContextPromptContext",
@@ -197,9 +264,12 @@ __all__ = [
     "RELATION_CONTEXT_MARKER",
     "RELATION_CONTEXT_SPEC",
     "RelationContextPromptContext",
+    "STATE_CONTEXT_MARKER",
+    "build_character_state_context_section",
     "build_knowledge_context_section",
     "build_memory_context_section",
     "build_relation_context_section",
+    "character_state_line",
     "contains_any_context_marker",
     "strip_system_messages_with_markers",
 ]

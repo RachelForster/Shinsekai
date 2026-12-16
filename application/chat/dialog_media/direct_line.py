@@ -11,8 +11,10 @@ that takes its tone only as tone spans (Doubao clone 2.0 voices). The dialog for
 those spans, so the adaptation cannot either; the director writes the spans and nothing else.
 
 What the director reads around the line comes from its registered inputs (``director.inputs``:
-the visible history, the character's last performance that was really heard), read only when a
-request is sent. ``performance_sink`` hands over how the line ends up performed. Characters are
+the visible history, this turn's character state, the character's last performance that was
+really heard), read only when a request is sent. Registered ride-along outputs such as
+``director.outputs.mood`` are asked on the same request and hand their answer straight to the
+session keeper; ``performance_sink`` hands over how the line ends up performed. Characters are
 looked up by their stable id, never by name.
 """
 
@@ -23,9 +25,19 @@ from typing import Any
 
 from ai.llm.template.session import STAGE_CUE_TONE_SEGMENTS
 from application.chat.dialog_media.director import DirectorInput, director_inputs
+from application.chat.dialog_media.director.inputs.character_state import (
+    no_character_state,
+    read_character_state,
+)
 from application.chat.dialog_media.director.inputs.previous_performance import (
     no_previous_performance,
     read_previous_performance,
+)
+from application.chat.dialog_media.director.outputs.mood import (
+    MoodQuestion,
+    MoodSink,
+    ask_character_mood,
+    no_mood_question,
 )
 from application.chat.dialog_media.stage_cue_answers import sprite_key
 from application.chat.dialog_media.stage_cues import (
@@ -135,6 +147,7 @@ class LineDirector:
         the semantic sprite lookup, so it is offered no expressions; otherwise the reply's sprite
         id is the hint and the fallback.
         """
+        resolved_id = character_id or character_name
         tts_adapter = getattr(getattr(runtime, "tts_manager", None), "tts_adapter", None)
         if message.scripted:
             if not voiced or fixed_recording or adapter_cue_style(tts_adapter) != STAGE_CUE_TONE_SEGMENTS:
@@ -144,8 +157,9 @@ class LineDirector:
                 runtime,
                 message,
                 character_name=character_name,
+                character_id=resolved_id,
                 voice_cue_only=True,
-                context=lambda: self._context(runtime, character_id or character_name),
+                context=lambda: self._context(runtime, resolved_id),
             )
         # Without a voice the director still picks the expression and motion, when it is on.
         if not voiced or (tts_adapter is None and not session_director_enabled(runtime)):
@@ -162,11 +176,12 @@ class LineDirector:
             runtime,
             message,
             character_name=character_name,
+            character_id=resolved_id,
             sprite_choices=choices,
-            context=lambda: self._context(runtime, character_id or character_name),
+            context=lambda: self._context(runtime, resolved_id),
         )
         try:
-            self._performance_sink(runtime, character_id or character_name, directed)
+            self._performance_sink(runtime, resolved_id, directed)
         except Exception:  # noqa: BLE001 - the record is a hint for later lines, never a reason to fail this one
             logger.warning("Performance not recorded", exc_info=True, extra={"event": "stage_cues.performance_dropped"})
         return directed
@@ -186,11 +201,17 @@ class LineDirector:
 __all__ = [
     "LineDirector",
     "MAX_SPRITE_LABEL_CHARS",
+    "MoodQuestion",
+    "MoodSink",
     "PerformanceSink",
+    "ask_character_mood",
+    "no_character_state",
+    "no_mood_question",
     "no_previous_performance",
     "note_performance",
-    "read_previous_performance",
     "plays_fixed_recording",
+    "read_character_state",
+    "read_previous_performance",
     "showable_sprite",
     "sprite_choices_of",
 ]
