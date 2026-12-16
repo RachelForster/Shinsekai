@@ -1,4 +1,10 @@
-"""Thin LLM tool wrappers around host filesystem services."""
+"""Thin LLM tool wrappers around host filesystem services.
+
+Role chat keeps only the read-only tools (group ``file``); they still pass the
+host permission check before running. Tools that change or open files live in
+``file_manage``, a hidden group the role chat never registers or activates:
+that work belongs to the Agent executor instead.
+"""
 
 from __future__ import annotations
 
@@ -20,6 +26,20 @@ from core.media.file_operations import (
     write_text_file,
 )
 from sdk.tool_registry import tool
+
+FILE_MANAGE_TOOL_GROUP = "file_manage"
+FILE_MANAGE_TOOL_NAMES = frozenset(
+    {
+        "file_open",
+        "file_move",
+        "file_copy",
+        "file_delete",
+        "file_extract",
+        "file_write",
+        "file_append",
+        "file_mkdir",
+    }
+)
 
 
 @tool(
@@ -83,7 +103,7 @@ def file_info(path: str) -> dict[str, Any]:
 
 @tool(
     name="file_open",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     description="Open a file or folder with the default system application.",
 )
 def file_open(path: str) -> dict[str, Any]:
@@ -113,7 +133,7 @@ def file_search_content(
 
 @tool(
     name="file_move",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="high",
     description=(
         "Move or rename a file/directory. source: original path. "
@@ -126,7 +146,7 @@ def file_move(source: str, dest: str) -> dict[str, Any]:
 
 @tool(
     name="file_copy",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="medium",
     description="Copy a file. source: original path. dest: destination path.",
 )
@@ -136,7 +156,7 @@ def file_copy(source: str, dest: str) -> dict[str, Any]:
 
 @tool(
     name="file_delete",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="high",
     description=(
         "Delete a file or empty directory. WARNING: this is permanent. "
@@ -149,7 +169,7 @@ def file_delete(path: str) -> dict[str, Any]:
 
 @tool(
     name="file_extract",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     description=(
         "Extract a zip or tar.gz archive to a directory. "
         "archive_path: the compressed file. extract_to: target directory "
@@ -162,7 +182,7 @@ def file_extract(archive_path: str, extract_to: str = "") -> dict[str, Any]:
 
 @tool(
     name="file_write",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="high",
     description=(
         "Create a new file or overwrite an existing file with text content. "
@@ -175,7 +195,7 @@ def file_write(path: str, content: str) -> dict[str, Any]:
 
 @tool(
     name="file_append",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="medium",
     description=(
         "Append text to an existing file. Creates the file if it doesn't exist. "
@@ -188,7 +208,7 @@ def file_append(path: str, content: str) -> dict[str, Any]:
 
 @tool(
     name="file_mkdir",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="medium",
     description=(
         "Create a new directory (and any missing parent directories). "

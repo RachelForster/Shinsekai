@@ -150,6 +150,12 @@ def _mcp_tool_to_dict(tool_obj: Any) -> dict[str, Any]:
             out["inputSchema"] = schema.model_dump(mode="json", by_alias=True)
         elif isinstance(schema, dict):
             out["inputSchema"] = schema
+    # The server's behaviour hints decide whether a call asks the user first.
+    annotations = getattr(tool_obj, "annotations", None)
+    if hasattr(annotations, "model_dump"):
+        out["annotations"] = annotations.model_dump(mode="json", by_alias=True)
+    elif isinstance(annotations, dict):
+        out["annotations"] = dict(annotations)
     return out
 
 

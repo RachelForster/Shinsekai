@@ -19,6 +19,10 @@ class LLMHostRuntime(Protocol):
         args_text: str,
     ) -> bool: ...
 
+    def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        """``allow``, ``confirm`` (ask the user first) or ``deny`` for one tool call."""
+        ...
+
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None: ...
 
     def notify_tool_ready(self, group: str, message: str) -> None: ...
@@ -55,6 +59,10 @@ class NullLLMHostRuntime:
     ) -> bool:
         del tool_name, args_text
         return str(risk or "").casefold() != "high"
+
+    def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        del tool_name, args_text
+        return "allow"
 
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None:
         del estimate
