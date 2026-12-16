@@ -45,6 +45,16 @@ export interface AgentResult {
   }>;
   warnings: string[];
 }
+/** Who asked for a task; role chats name their conversation and branch. */
+export interface AgentOrigin {
+  kind: "user" | "roleplay" | "plugin";
+  callerId: string;
+  conversationId?: string | null;
+  branchId?: string | null;
+  chatInstanceId?: string | null;
+  sourceTurnId?: string | null;
+  contextEpoch?: number | null;
+}
 export interface AgentTask {
   taskId: string;
   sessionId: string;
@@ -60,6 +70,14 @@ export interface AgentTask {
   rootTaskId?: string | null;
   /** Set on an attempt that handed its work to a successor task. */
   escalatedTo?: string | null;
+  origin?: AgentOrigin;
+}
+/** The tasks the current role chat delegated; `scope` is null while no chat runs. */
+export interface AgentChatTaskList {
+  scope: { conversationId: string; branchId: string } | null;
+  tasks: AgentTask[];
+  /** The running chat can tell a finished task's result again (`replayChatTask`). */
+  replay?: boolean;
 }
 export interface AgentInputRequest {
   inputRequestId: string;
@@ -136,6 +154,10 @@ export interface AgentPlatform {
     input: { requestId: string; text: string },
   ) => Promise<{ taskId: string; status: AgentTaskStatus }>;
   getTask: (taskId: string) => Promise<AgentTask>;
+  /** Read-only list for the chat stage's task cards. */
+  listChatTasks: (signal?: AbortSignal) => Promise<AgentChatTaskList>;
+  /** The user asks the running chat's character to tell this finished task's result again. */
+  replayChatTask: (taskId: string) => Promise<{ accepted: boolean }>;
   readEvents: (taskId: string, afterSeq: number, signal?: AbortSignal) => Promise<AgentEventPage>;
   cancelTask: (taskId: string) => Promise<{ task: AgentTask; accepted: boolean }>;
   respondInput: (taskId: string, input: { inputRequestId: string; value: unknown }) => Promise<AgentTask>;
