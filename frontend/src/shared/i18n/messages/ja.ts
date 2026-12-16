@@ -3,6 +3,7 @@ import { agentJaMessages } from "./ja/agent";
 import { characterJaMessages } from "./ja/character";
 import { chatJaMessages } from "./ja/chat";
 import { knowledgeJaMessages } from "./ja/knowledge";
+import { llmRoutingJaMessages } from "./ja/llmRouting";
 import { onboardingJaMessages } from "./ja/onboarding";
 import { operationsJaMessages } from "./ja/operations";
 import { perceptionJaMessages } from "./ja/perception";
@@ -20,6 +21,7 @@ import { workspaceJaMessages } from "./ja/workspace";
 export const jaMessageSlices = {
   shell: shellJaMessages,
   settings: settingsJaMessages,
+  llmRouting: llmRoutingJaMessages,
   chat: chatJaMessages,
   perception: perceptionJaMessages,
   character: characterJaMessages,
@@ -40,6 +42,7 @@ export const jaMessageSlices = {
 export const jaMessages: Record<MessageKey, string> = {
   ...shellJaMessages,
   ...settingsJaMessages,
+  ...llmRoutingJaMessages,
   ...chatJaMessages,
   ...perceptionJaMessages,
   ...characterJaMessages,
