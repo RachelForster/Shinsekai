@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   History,
@@ -50,7 +50,6 @@ export function ReplayControls({
   const [scrubIndex, setScrubIndex] = useState<number>();
   const scrubbing = useRef(false);
   const cancelTimer = useRef<number>();
-  const playerRef = useRef<HTMLDivElement>(null);
   const current = progress?.id === replay.snapshot.id ? progress : null;
   const index = current?.index ?? 0;
   const paused = current?.paused ?? false;
@@ -60,31 +59,6 @@ export function ReplayControls({
   const progressText = t("chat.replay.progress", { current: position + 1, total });
   const progressPercent = total > 1 ? (position / (total - 1)) * 100 : ended ? 100 : 0;
 
-  useLayoutEffect(() => {
-    const player = playerRef.current;
-    const stage = player?.closest<HTMLElement>(".chat-stage");
-    const input = stage?.querySelector<HTMLElement>(".input-layer");
-    if (!player || !stage || !input) return;
-    const measure = () => {
-      stage.style.setProperty(
-        "--chat-replay-input-top",
-        `${stage.getBoundingClientRect().bottom - input.getBoundingClientRect().top}px`,
-      );
-      stage.style.setProperty("--chat-replay-player-height", `${player.getBoundingClientRect().height}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(player);
-    observer.observe(input);
-    observer.observe(stage);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-      stage.style.removeProperty("--chat-replay-input-top");
-      stage.style.removeProperty("--chat-replay-player-height");
-    };
-  }, []);
   const control = useCallback(
     async (value: ChatReplayControl) => {
       try {
@@ -153,9 +127,9 @@ export function ReplayControls({
   return (
     <>
       <div
-        ref={playerRef}
         className="chat-replay-player"
         data-chat-stage-hitbox="true"
+        style={{ "--replay-progress": `${progressPercent}%` } as CSSProperties}
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
         onPointerEnter={(event) => {
@@ -183,6 +157,7 @@ export function ReplayControls({
         >
           <ChevronUp aria-hidden />
         </IconButton>
+        {expanded ? null : <span aria-hidden className="chat-replay-line" />}
         <div
           className="chat-replay-controls"
           id={panelId}
@@ -190,15 +165,31 @@ export function ReplayControls({
           aria-label={t("chat.replay.title")}
           hidden={!expanded}
         >
-          <div className="chat-replay-meta">
-            <span className="visually-hidden" role="status">
-              {t(ended ? "chat.replay.ended" : paused ? "chat.replay.paused" : "chat.replay.title")}
-              {(current?.waiting || current?.error) &&
-                t(current.error ? "chat.replay.voiceFailed" : "chat.replay.waiting")}
-            </span>
-            <span className="chat-replay-position" title={progressText}>
-              {position + 1}/{total}
-            </span>
+          <div className="chat-replay-primary">
+            <IconButton
+              className="chat-replay-icon"
+              label={t("chat.replay.previous")}
+              disabled={busy || index === 0}
+              onClick={() => void control({ action: "seek", index: index - 1 })}
+            >
+              <SkipBack aria-hidden />
+            </IconButton>
+            <IconButton
+              className="chat-replay-icon chat-replay-icon--play"
+              label={t(ended ? "chat.replay.restart" : paused ? "chat.replay.play" : "chat.replay.pause")}
+              disabled={busy}
+              onClick={togglePlayback}
+            >
+              {ended ? <RotateCcw aria-hidden /> : paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+            </IconButton>
+            <IconButton
+              className="chat-replay-icon"
+              label={t("chat.replay.next")}
+              disabled={busy || index >= total - 1}
+              onClick={() => void control({ action: "seek", index: index + 1 })}
+            >
+              <SkipForward aria-hidden />
+            </IconButton>
           </div>
           <input
             className="chat-replay-timeline"
@@ -209,7 +200,6 @@ export function ReplayControls({
             aria-label={t("chat.replay.timeline")}
             aria-valuetext={progressText}
             disabled={busy || total < 2}
-            style={{ "--replay-progress": `${progressPercent}%` } as CSSProperties}
             onPointerDown={() => {
               scrubbing.current = true;
             }}
@@ -228,77 +218,59 @@ export function ReplayControls({
               setScrubIndex(undefined);
             }}
           />
-          <div className="chat-replay-transport">
-            <div className="chat-replay-primary">
-              <IconButton
-                className="chat-replay-icon"
-                label={t("chat.replay.previous")}
-                disabled={busy || index === 0}
-                onClick={() => void control({ action: "seek", index: index - 1 })}
-              >
-                <SkipBack aria-hidden />
-              </IconButton>
-              <IconButton
-                className="chat-replay-icon chat-replay-icon--play"
-                label={t(ended ? "chat.replay.restart" : paused ? "chat.replay.play" : "chat.replay.pause")}
-                disabled={busy}
-                onClick={togglePlayback}
-              >
-                {ended ? <RotateCcw aria-hidden /> : paused ? <Play aria-hidden /> : <Pause aria-hidden />}
-              </IconButton>
-              <IconButton
-                className="chat-replay-icon"
-                label={t("chat.replay.next")}
-                disabled={busy || index >= total - 1}
-                onClick={() => void control({ action: "seek", index: index + 1 })}
-              >
-                <SkipForward aria-hidden />
-              </IconButton>
-            </div>
-            <div className="chat-replay-secondary">
-              {ended ? (
-                <>
-                  <IconButton
-                    className="chat-replay-icon"
-                    label={t("chat.replay.history")}
-                    disabled={busy}
-                    onClick={() => void exit(true)}
-                  >
-                    <History aria-hidden />
-                  </IconButton>
-                  <IconButton
-                    className="chat-replay-icon"
-                    label={t("chat.replay.chat")}
-                    disabled={busy}
-                    onClick={() => void exit(false)}
-                  >
-                    <MessageCircle aria-hidden />
-                  </IconButton>
-                </>
-              ) : (
-                <>
-                  <IconButton
-                    className="chat-replay-icon"
-                    label={t("chat.replay.locate")}
-                    disabled={busy}
-                    onClick={() => {
-                      void control({ action: "pause" });
-                      setLocating(true);
-                    }}
-                  >
-                    <LocateFixed aria-hidden />
-                  </IconButton>
-                  <IconButton
-                    className="chat-replay-icon"
-                    label={t("chat.replay.exit")}
-                    disabled={busy}
-                    onClick={() => void exit(true)}
-                  >
-                    <Square aria-hidden />
-                  </IconButton>
-                </>
-              )}
-            </div>
+          <div className="chat-replay-meta">
+            <span className="visually-hidden" role="status">
+              {t(ended ? "chat.replay.ended" : paused ? "chat.replay.paused" : "chat.replay.title")}
+              {(current?.waiting || current?.error) &&
+                t(current.error ? "chat.replay.voiceFailed" : "chat.replay.waiting")}
+            </span>
+            <span className="chat-replay-position" title={progressText}>
+              {position + 1}/{total}
+            </span>
+          </div>
+          <div className="chat-replay-secondary">
+            {ended ? (
+              <>
+                <IconButton
+                  className="chat-replay-icon"
+                  label={t("chat.replay.history")}
+                  disabled={busy}
+                  onClick={() => void exit(true)}
+                >
+                  <History aria-hidden />
+                </IconButton>
+                <IconButton
+                  className="chat-replay-icon"
+                  label={t("chat.replay.chat")}
+                  disabled={busy}
+                  onClick={() => void exit(false)}
+                >
+                  <MessageCircle aria-hidden />
+                </IconButton>
+              </>
+            ) : (
+              <>
+                <IconButton
+                  className="chat-replay-icon"
+                  label={t("chat.replay.locate")}
+                  disabled={busy}
+                  onClick={() => {
+                    void control({ action: "pause" });
+                    setLocating(true);
+                  }}
+                >
+                  <LocateFixed aria-hidden />
+                </IconButton>
+                <IconButton
+                  className="chat-replay-icon"
+                  label={t("chat.replay.exit")}
+                  disabled={busy}
+                  onClick={() => void exit(true)}
+                >
+                  <Square aria-hidden />
+                </IconButton>
+              </>
+            )}
           </div>
           {(current?.waiting || current?.error || error) && (
             <div className="chat-replay-notice">

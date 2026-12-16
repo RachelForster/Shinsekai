@@ -28,11 +28,6 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
     state,
     viewModel,
   } = controller;
-  if (historyReplay.activeReplay) {
-    return (
-      <ReplayControls onExit={historyReplay.exitReplay} progress={state.replay} replay={historyReplay.activeReplay} />
-    );
-  }
   const pluginContext: PluginActionRunContext = {
     entityId: state.sessionId || undefined,
     entityType: "chat-session",
@@ -208,7 +203,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           className={layerClassName("dialog-toolbar-layer", hidden)}
           data-chat-stage-hitbox="true"
           data-locked={modals.dialogControlsLocked ? "true" : "false"}
-          data-placement={historyReplay.activeReplay ? "input" : runtime.dialogToolbarPlacement}
+          data-placement={runtime.dialogToolbarPlacement}
           data-reveal={runtime.dialogToolbarReveal}
           hidden={hidden}
           ref={stage.dialogToolbarLayerRef}
@@ -221,7 +216,8 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       visible: ({ miniAvatarActive }) =>
         !miniAvatarActive &&
         !hideChatForVideoCall &&
-        (runtime.dialogToolbarDetached || Boolean(historyReplay.activeReplay)) &&
+        runtime.dialogToolbarDetached &&
+        !historyReplay.activeReplay &&
         stage.dialogSurfaceVisible,
     },
     {
@@ -267,6 +263,32 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       source: "builtin",
       visible: ({ miniAvatarActive }) =>
         !miniAvatarActive && !hideChatForVideoCall && (viewModel.layers.input || historyReplay.replaying),
+    },
+    {
+      builtinId: "replay-bar",
+      id: "builtin:replay-bar",
+      modes: { miniAvatar: false },
+      order: 60,
+      pointerMode: "hitbox",
+      render: () =>
+        historyReplay.activeReplay ? (
+          // It stands in for the toolbar, so it carries the toolbar's placement: the dock keeps its shape.
+          <div
+            className="chat-replay-layer"
+            data-chat-stage-hitbox="true"
+            data-placement={runtime.dialogToolbarPlacement}
+          >
+            <ReplayControls
+              onExit={historyReplay.exitReplay}
+              progress={state.replay}
+              replay={historyReplay.activeReplay}
+            />
+          </div>
+        ) : null,
+      slot: "controls",
+      source: "builtin",
+      visible: ({ miniAvatarActive }) =>
+        !miniAvatarActive && !hideChatForVideoCall && Boolean(historyReplay.activeReplay),
     },
     {
       builtinId: "mini-avatar",
