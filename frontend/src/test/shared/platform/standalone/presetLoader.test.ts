@@ -1,8 +1,6 @@
 // @ts-ignore -- Vitest runs in Node; Node types may or may not be visible to the app tsconfig.
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { setActiveFrontendLanguage } from "../../../../shared/i18n/runtimeLanguage";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
 import type { Background, TemplateLaunchSession } from "../../../../shared/platform/slices/workspaceTypes";
@@ -22,6 +20,7 @@ import {
 } from "../../../../shared/platform/standalone/packages/presetLoader";
 import {
   BUNDLED_STARTER_BG_PACKAGE_URL,
+  STARTER_BACKGROUND_NAME,
   createStarterBackground,
   replaceLegacyStarterBackground,
   retargetLegacyBackgroundSelection,
@@ -55,14 +54,9 @@ const legacyObservatory: Background = {
 
 describe("bundled starter Hoshina & scenes presetLoader", () => {
   beforeEach(async () => {
-    setActiveFrontendLanguage("zh_CN");
     resetVfsRegistryForTests();
     await clearAllStandaloneStorage();
     vi.unstubAllGlobals();
-  });
-
-  afterEach(() => {
-    setActiveFrontendLanguage("zh_CN");
   });
 
   it("imports real bundled hoshina.char and scenes.bg archives into VFS with 10 sprites and denoised ref voice", async () => {
@@ -90,13 +84,14 @@ describe("bundled starter Hoshina & scenes presetLoader", () => {
 
     expect(presets.backgrounds).toHaveLength(1);
     const scenes = presets.backgrounds[0];
-    expect(scenes.name).toBe("默认背景");
+    expect(scenes.name).toBe(STARTER_BACKGROUND_NAME);
     expect(scenes.sprite_prefix).toBe("starter_scenes");
     expect(scenes.sprites).toHaveLength(9);
     expect(scenes.sprites[0].path).toBe("vfs://backgrounds/starter_scenes/aurora-lake.webp");
     for (const sprite of scenes.sprites) {
       expect(await getVfsBlobAsync(sprite.path)).toBeDefined();
     }
+    expect(scenes.bg_tags).toContain("Scene 1: Aurora lake");
     expect(scenes.bg_tags.split("\n").filter(Boolean)).toHaveLength(9);
   });
 
@@ -112,24 +107,9 @@ describe("bundled starter Hoshina & scenes presetLoader", () => {
     expect(hoshina.prompt_lang).toBe("zh");
 
     const bg = createStarterBackground();
-    expect(bg.name).toBe("默认背景");
+    expect(bg.name).toBe(STARTER_BACKGROUND_NAME);
     expect(bg.sprite_prefix).toBe("starter_scenes");
     expect(bg.sprites).toEqual([]);
-  });
-
-  it("localizes starter scene name and tags via synced session template catalog", async () => {
-    stubBundledArchives();
-    setActiveFrontendLanguage("en");
-    const enScenes = (await loadBundledPresets([])).backgrounds[0];
-    expect(enScenes.name).toBe("Default Scenes");
-    expect(enScenes.bg_tags).toContain("Scene 1: Aurora lake");
-    expect(enScenes.bg_tags.split("\n").filter(Boolean)).toHaveLength(9);
-
-    setActiveFrontendLanguage("ja");
-    const jaScenes = (await loadBundledPresets([])).backgrounds[0];
-    expect(jaScenes.name).toBe("デフォルト背景");
-    expect(jaScenes.bg_tags).toContain("シーン 1：オーロラの湖畔");
-    expect(jaScenes.bg_tags.split("\n").filter(Boolean)).toHaveLength(9);
   });
 
   it("swaps the untouched legacy observatory for the scenes in place, once", async () => {
@@ -144,7 +124,7 @@ describe("bundled starter Hoshina & scenes presetLoader", () => {
 
     const launch = { background: "Starlight Observatory" } as TemplateLaunchSession;
     expect(retargetLegacyBackgroundSelection(launch)).toBe(true);
-    expect(launch.background).toBe("默认背景");
+    expect(launch.background).toBe(STARTER_BACKGROUND_NAME);
     expect(retargetLegacyBackgroundSelection({ background: "My room" } as TemplateLaunchSession)).toBe(false);
   });
 

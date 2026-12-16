@@ -80,7 +80,7 @@ import {
 import {
   replaceLegacyStarterBackground,
   retargetLegacyBackgroundSelection,
-  starterScenesName,
+  STARTER_BACKGROUND_NAME,
 } from "./packages/starterScenes";
 import { getKvConfig, setKvConfig } from "./storage/indexedDbStore";
 import {
@@ -619,7 +619,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         }
       } else {
         const starterChar = ctx.config.characters[0]?.name ?? STARTER_CHARACTER_NAME;
-        const starterBg = ctx.config.background_list[0]?.name ?? starterScenesName();
+        const starterBg = ctx.config.background_list[0]?.name ?? STARTER_BACKGROUND_NAME;
         const starterTemplateName = tr("plat.standalone.starterTemplateName", { name: starterChar });
         const currentTemplates = ctx.getTemplates();
         if (currentTemplates.length) {
@@ -818,7 +818,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     await ensureInitialized();
     turnDriver.cancelActiveTurn();
     const charName = payload?.characters?.[0] || ctx.config.characters[0]?.name || STARTER_CHARACTER_NAME;
-    const bgName = payload?.backgroundName || ctx.config.background_list[0]?.name || starterScenesName();
+    const bgName = payload?.backgroundName || ctx.config.background_list[0]?.name || STARTER_BACKGROUND_NAME;
     const effectivePayload: ChatLaunchPayload = payload ?? {
       templateId: "starter-template",
       templateName: tr("plat.standalone.starterTemplateName", { name: charName }),

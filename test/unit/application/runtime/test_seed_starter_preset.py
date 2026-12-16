@@ -52,7 +52,6 @@ def test_seed_starter_presets_imports_packages_on_empty_catalog_and_never_revive
         result = seed_starter_presets_once(
             stores,
             source_roots=(repo_root,),
-            ui_language="en",
         )
 
         assert result.seeded is True
@@ -200,7 +199,11 @@ def test_seed_starter_presets_skips_colliding_names_or_prefixes_without_overwrit
         assert stores_partial.characters.get(STARTER_CHARACTER_ID) is None
         assert len([c for c in stores_partial.characters.list_all() if not is_self_persona(c)]) == 1
         seeded_bg = stores_partial.backgrounds.get(STARTER_BACKGROUND_ID)
-        assert seeded_bg is not None and len(seeded_bg.sprites) == 9
+        assert (
+            seeded_bg is not None
+            and seeded_bg.name == STARTER_BACKGROUND_NAME
+            and len(seeded_bg.sprites) == 9
+        )
     finally:
         stores_partial.hub.close_all()
 
@@ -285,31 +288,26 @@ def _install_with_legacy_background(stores, **overrides) -> Path:
     return picture
 
 
-@pytest.mark.parametrize(
-    ("language", "name"),
-    [("zh_CN", "默认背景"), ("en", STARTER_BACKGROUND_NAME), ("ja", "デフォルト背景")],
-)
-def test_seed_replaces_the_untouched_legacy_background_once(
-    tmp_path: Path, language: str, name: str
-) -> None:
+def test_seed_replaces_the_untouched_legacy_background_once(tmp_path: Path) -> None:
     repo_root = _repo_root()
     stores = build_app_stores(tmp_path / "project", bind_globals=False)
     try:
         picture = _install_with_legacy_background(stores)
 
-        result = seed_starter_presets_once(
-            stores, source_roots=(repo_root,), ui_language=language
-        )
+        result = seed_starter_presets_once(stores, source_roots=(repo_root,))
 
         assert result.seeded is True
         assert result.character_id == ""
         assert [c for c in stores.characters.list_all() if not is_self_persona(c)] == []
         (background,) = stores.backgrounds.list_all()
-        assert (background.id, background.name) == (STARTER_BACKGROUND_ID, name)
+        assert (background.id, background.name) == (
+            STARTER_BACKGROUND_ID,
+            STARTER_BACKGROUND_NAME,
+        )
         tags = tag_contents(background.bg_tags, len(background.sprites))
         assert len(set(tags)) == 9 and all(tags)
         assert not picture.parent.exists()
-        assert stores.ui_state.get().template_last_launch["background"] == name
+        assert stores.ui_state.get().template_last_launch["background"] == STARTER_BACKGROUND_NAME
 
         stores.backgrounds.delete(STARTER_BACKGROUND_ID)
         assert seed_starter_presets_once(stores, source_roots=(repo_root,)).seeded is False
@@ -329,7 +327,7 @@ def test_seed_keeps_a_legacy_background_the_user_changed(
     try:
         picture = _install_with_legacy_background(stores, **overrides)
 
-        seed_starter_presets_once(stores, source_roots=(_repo_root(),), ui_language="en")
+        seed_starter_presets_once(stores, source_roots=(_repo_root(),))
 
         assert {bg.id for bg in stores.backgrounds.list_all()} == {
             LEGACY_BACKGROUND_ID,

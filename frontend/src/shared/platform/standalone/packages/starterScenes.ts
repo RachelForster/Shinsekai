@@ -1,6 +1,4 @@
-import { getActiveFrontendLanguage } from "../../../i18n/runtimeLanguage";
 import type { Background, TemplateLaunchSession } from "../../slices/workspaceTypes";
-import { createStandaloneTemplateTranslator } from "../ai/standaloneTemplateLocales";
 import { importBgPackage } from "./bgPackageImport";
 import { fetchArchiveBytes } from "./fetchArchiveBytes";
 
@@ -9,24 +7,17 @@ export const BUNDLED_STARTER_BG_PACKAGE_URL = new URL(
   import.meta.url,
 ).href;
 
+export const STARTER_BACKGROUND_NAME = "Default Scenes";
 export const STARTER_SCENES_PREFIX = "starter_scenes";
 
 /** The single-picture starter background shipped before the scene group replaced it. */
 const LEGACY_BACKGROUND_PREFIX = "starter_observatory";
 const LEGACY_BACKGROUND_NAME = "Starlight Observatory";
 
-function starterScenesTranslator() {
-  return createStandaloneTemplateTranslator(getActiveFrontendLanguage());
-}
-
-export function starterScenesName(): string {
-  return starterScenesTranslator()("starter_background_name");
-}
-
 /** The group without pictures, for when the bundled archive cannot be read. */
 export function createStarterBackground(): Background {
   return {
-    name: starterScenesName(),
+    name: STARTER_BACKGROUND_NAME,
     sprite_prefix: STARTER_SCENES_PREFIX,
     sprites: [],
     bg_tags: "",
@@ -40,13 +31,7 @@ export async function importStarterScenes(existing: Background[]): Promise<Backg
   if (!bytes) return null;
   try {
     const imported = await importBgPackage(bytes, existing);
-    if (!imported.length) return null;
-    const translate = starterScenesTranslator();
-    return imported.map((background) => ({
-      ...background,
-      name: translate("starter_background_name"),
-      bg_tags: translate("starter_background_tags"),
-    }));
+    return imported.length ? imported : null;
   } catch {
     return null;
   }
@@ -82,6 +67,6 @@ export async function replaceLegacyStarterBackground(backgrounds: Background[]):
 /** Point a saved template selection at the scene group after the old background is gone. */
 export function retargetLegacyBackgroundSelection(session: TemplateLaunchSession | null | undefined): boolean {
   if (session?.background !== LEGACY_BACKGROUND_NAME) return false;
-  session.background = starterScenesName();
+  session.background = STARTER_BACKGROUND_NAME;
   return true;
 }
