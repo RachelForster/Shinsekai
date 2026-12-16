@@ -10,7 +10,7 @@
 
 ## 运行期与退出
 
-`AppRuntime.services` 和 `BridgeState.services` 使用同一 `ApplicationServices` 生命周期接口。实际 Agent owner 是设置页 bridge 的 services；角色扮演进程的 AppRuntime 不启动第二份 Agent，也不接入角色委托。
+`AppRuntime.services` 和 `BridgeState.services` 使用同一 `ApplicationServices` 生命周期接口。实际 Agent owner 是设置页 bridge 的 services；角色扮演进程的 AppRuntime 不启动第二份 Agent，只用宿主签发的委托凭据把任务交给它，见 [系统设计](AGENT_SYSTEM_DESIGN_zh-CN.md) §5。
 
 bridge 完成配置和 HTTP server 装配后，调用 `services.start_agent()`。`AgentRuntime` 在后台读取现有模型配置、准备官方 Pi 运行包并启动任务调度。HTTP 的 runtime snapshot 提供阶段和进度，下载不阻塞 bridge 就绪。模型未配置或准备失败时，历史仍可读取；配置好模型后可在助手中重试。
 
