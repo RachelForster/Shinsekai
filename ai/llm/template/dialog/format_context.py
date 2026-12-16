@@ -24,6 +24,7 @@ def build_dialog_format_prompt_context(
         use_choice=bool(context.use_choice),
         use_stat=bool(context.use_stat),
         use_cg=bool(context.use_cg),
+        cg_by_director=bool(context.use_cg and context.cg_by_director),
         use_effect=bool(context.use_effect),
         use_llm_translation=bool(context.use_llm_translation),
         translation_mandatory=bool(context.translation_mandatory),
