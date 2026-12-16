@@ -19,6 +19,8 @@
   --color-accent-bg-intense: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
   --color-accent-border: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
   --color-accent-border-strong: color-mix(in oklch, var(--color-accent-primary) 64%, transparent);
+  --color-bg-input: color-mix(in oklch, var(--chat-stage-modal-color) 12%, transparent);
+  --color-border-hover: color-mix(in oklch, var(--chat-stage-modal-color) 34%, transparent);
   --color-text-primary: var(--chat-stage-modal-color);
   --color-text-secondary: color-mix(in oklch, var(--chat-stage-modal-color) 76%, transparent);
   --color-text-muted: color-mix(in oklch, var(--chat-stage-modal-color) 54%, transparent);
