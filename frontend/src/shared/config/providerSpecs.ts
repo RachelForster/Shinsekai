@@ -37,6 +37,7 @@ export interface LlmProviderSpec {
   label?: string;
   labelKey?: MessageKey;
   standaloneLabelKey?: MessageKey;
+  supportsFlexServiceTier: boolean;
 }
 
 export interface VisionProviderSpec {
@@ -154,6 +155,7 @@ export const LLM_PROVIDER_SPECS: readonly LlmProviderSpec[] = rawProviderSpecs.l
   placeholderModel: item.placeholderModel,
   requiresApiKey: item.requiresApiKey,
   standaloneLabelKey: toOptionalMessageKey(item.standaloneLabelKey),
+  supportsFlexServiceTier: item.supportsFlexServiceTier,
 }));
 
 export const VISION_PROVIDER_SPECS: readonly VisionProviderSpec[] = rawProviderSpecs.vision.map((item) => ({
@@ -245,6 +247,11 @@ export function getLlmProviderSpec(provider: string | undefined | null): LlmProv
 
 export function llmProviderRequiresApiKeyFromSpec(provider: string | undefined | null): boolean {
   return getLlmProviderSpec(provider)?.requiresApiKey ?? true;
+}
+
+/** True when the provider accepts `service_tier: "flex"` (see `config/specs/llm.py`). Unknown/plugin LLMs: false. */
+export function llmProviderSupportsFlexFromSpec(provider: string | undefined | null): boolean {
+  return getLlmProviderSpec(provider)?.supportsFlexServiceTier ?? false;
 }
 
 export function getVisionProviderSpec(provider: string | undefined | null): VisionProviderSpec | undefined {

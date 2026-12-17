@@ -55,6 +55,7 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
                 "label": spec.label,
                 "labelKey": spec.label_key,
                 "standaloneLabelKey": spec.standalone_label_key,
+                "supportsFlexServiceTier": spec.supports_flex_service_tier,
             }
             for spec in LLM_PROVIDER_SPECS
         ],

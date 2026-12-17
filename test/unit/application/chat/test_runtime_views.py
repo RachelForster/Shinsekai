@@ -261,6 +261,28 @@ def test_history_download_checks_file_after_capability_was_issued(state):
         chat._history_downloads.current_file(state)
 
 
+def test_history_download_and_copy_omit_hidden_plugin_prompts(state):
+    hidden = {"role": "user", "content": "[心跳·主动提问] 请自然地问候用户", "source": "plugin_prompt"}
+    messages = [
+        {"role": "user", "content": "hello"},
+        hidden,
+        {"role": "assistant", "content": "Hi there"},
+    ]
+    active = write_messages(state, messages)
+
+    exported = chat._history_downloads.current_file(state)
+
+    assert exported != active
+    exported_messages = json.loads(exported.read_text(encoding="utf-8"))
+    assert hidden not in exported_messages
+    assert [m["content"] for m in exported_messages] == ["hello", "Hi there"]
+    # The persisted timeline keeps the prompt as LLM context.
+    assert hidden in json.loads(active.read_text(encoding="utf-8"))
+    from core.chat_history.models import without_synthetic_internal_messages
+
+    assert without_synthetic_internal_messages({"messages": messages})["messages"] == exported_messages
+
+
 def _with_branch(state):
     write_messages(state, [])
     save_branch_state(

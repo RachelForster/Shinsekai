@@ -267,16 +267,18 @@ export function useApiLlmController(ctx: ApiSettingsPageContext) {
     });
   }, [activeApiKey, activeModel, ctx.draft.llm_base_url, ctx.draft.llm_provider, llmConnectionTestMutation, t]);
 
-  const llmProviderSelectOptions = useMemo(
+  // Built-in and plugin LLMs from the adapter catalog; also offered to the per-feature model slots.
+  const llmCatalogProviderOptions = useMemo(
     () =>
-      withCurrentOption(
-        catalogOptions(ctx.adapterCatalog?.llm, llmProviderOptions, t).map((option) => ({
-          ...option,
-          label: formatLlmProviderLabel(option.value, t) || option.label,
-        })),
-        ctx.draft.llm_provider,
-      ),
-    [ctx.adapterCatalog?.llm, ctx.draft.llm_provider, t],
+      catalogOptions(ctx.adapterCatalog?.llm, llmProviderOptions, t).map((option) => ({
+        ...option,
+        label: formatLlmProviderLabel(option.value, t) || option.label,
+      })),
+    [ctx.adapterCatalog?.llm, t],
+  );
+  const llmProviderSelectOptions = useMemo(
+    () => withCurrentOption(llmCatalogProviderOptions, ctx.draft.llm_provider),
+    [llmCatalogProviderOptions, ctx.draft.llm_provider],
   );
   const llmExtraSchema = adapterSchema(ctx.adapterCatalog?.llm, ctx.draft.llm_provider);
 
@@ -293,6 +295,7 @@ export function useApiLlmController(ctx: ApiSettingsPageContext) {
     handleTestLlmConnection,
     llmConnectionDialog,
     llmExtraSchema,
+    llmCatalogProviderOptions,
     llmProviderSelectOptions,
     modelCandidateListId: "llm-model-candidates",
     modelUnsupportedThinking: thinkingUnsupported(activeModel),
