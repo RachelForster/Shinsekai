@@ -220,7 +220,7 @@ application/diagnostics/     日志快照与诊断包用例
 application/effects/         特效配置与资源管理用例
 application/media/           媒体标注等跨领域共享能力
 application/model_assets/    模型与 TTS 资源下载用例
-application/runtime/         app runtime、workers、workflow、shutdown
+application/runtime/         app runtime、workers、workflow、shutdown、latency（对话耗时记录与统计）
 application/reminders/       日程校验、持久化、重复规则与投递状态管理
 application/story/           剧情会话、分支状态仓库、人物 readiness 与演出编排
 

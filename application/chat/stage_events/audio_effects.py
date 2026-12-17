@@ -150,9 +150,14 @@ def _fold_ambient_stop_all(
     next_snapshot["ambientEffects"] = []
 
 
+def _fold_tts_prefetch(_next_snapshot: SnapshotDict, _event: EventDict) -> None:
+    """A download hint for the stage; nothing to keep in the snapshot."""
+
+
 HANDLERS: dict[str, EventFoldSpec] = {
     "tts.play": EventFoldSpec(_fold_tts_play, clear_transient_notice=True),
     "tts.skip": EventFoldSpec(_fold_tts_skip),
+    "tts.prefetch": EventFoldSpec(_fold_tts_prefetch),
     "effect.play": EventFoldSpec(_fold_effect_play),
     "effect.image.show": EventFoldSpec(_fold_effect_image_show),
     "effect.loop.start": EventFoldSpec(_fold_effect_loop_start),

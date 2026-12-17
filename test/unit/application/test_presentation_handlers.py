@@ -234,8 +234,6 @@ class TestCharacterDialogUiHandler:
         ), patch(
             "application.chat.presentation.handlers.presentation.get_asr_log",
             return_value=MagicMock(),
-        ), patch(
-            "sdk.logging.timing.tracker.stop_cross", return_value=None
         ):
             handler.handle(out)
 
@@ -298,7 +296,7 @@ class TestCharacterDialogUiHandler:
         ), patch(
             "application.chat.presentation.handlers.presentation.get_asr_log",
             return_value=MagicMock(),
-        ), patch("sdk.logging.timing.tracker.stop_cross", return_value=None):
+        ):
             handler.handle(out)
 
         ui.update_dialog.assert_called_once_with("Alice", "Hello", "#abcdef", is_system=False, dialog_id="a" * 64)

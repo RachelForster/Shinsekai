@@ -5,9 +5,13 @@ from __future__ import annotations
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Protocol
+
+RECENT_PLAYBACKS = 64
+"""Ended playbacks remembered to recognize their late receipts."""
 
 
 class PlaybackState(str, Enum):
@@ -55,6 +59,19 @@ class VoicePlaybackBackend(Protocol):
     def stop(self, request: VoicePlaybackRequest) -> None: ...
 
 
+class PlaybackObserver(Protocol):
+    """Hears what happens to each playback attempt; it never changes playback."""
+
+    def playback_requested(self, playback_id: str) -> None:
+        """The attempt is about to be handed to the backend (on the presenting thread)."""
+
+    def playback_receipt(self, playback_id: str, state: PlaybackState, live: bool) -> None:
+        """The attempt's own renderer reported ``state``; ``live`` is False when the attempt had ended."""
+
+    def playback_stop_requested(self, playback_id: str) -> None:
+        """:meth:`VoicePlaybackController.interrupt` is stopping the attempt."""
+
+
 @dataclass
 class _ActivePlayback:
     request: VoicePlaybackRequest
@@ -75,12 +92,16 @@ class VoicePlaybackController:
         *,
         interrupt_event: threading.Event | None = None,
         default_timeout_seconds: float = 300.0,
+        observer: PlaybackObserver | None = None,
     ) -> None:
         self._backend = backend
+        self._observer = observer
         self._interrupt_event = interrupt_event or threading.Event()
         self._default_timeout_seconds = max(1.0, float(default_timeout_seconds))
         self._lock = threading.RLock()
         self._active: _ActivePlayback | None = None
+        self._ended: OrderedDict[str, str] = OrderedDict()
+        """Recently ended playback ids and the renderer that played each ("" when none said)."""
 
     @property
     def interrupt_event(self) -> threading.Event:
@@ -142,6 +163,7 @@ class VoicePlaybackController:
         started_at = time.monotonic()
         try:
             if not interrupted_before_start:
+                self._notify("playback_requested", request.playback_id)
                 try:
                     with self._lock:
                         if active.state not in TERMINAL_PLAYBACK_STATES:
@@ -186,6 +208,9 @@ class VoicePlaybackController:
             with self._lock:
                 if self._active is active:
                     self._active = None
+                self._ended[request.playback_id] = active.renderer_id
+                while len(self._ended) > RECENT_PLAYBACKS:
+                    self._ended.popitem(last=False)
 
         return PlaybackResult(
             playback_id=request.playback_id,
@@ -210,40 +235,51 @@ class VoicePlaybackController:
 
         callback: Callable[[], None] | None = None
         stop_request: VoicePlaybackRequest | None = None
+        playback_id = str(playback_id or "")
+        normalized_renderer_id = str(renderer_id or "").strip()
+        late_owner: str | None = None
+        live = False
         with self._lock:
             active = self._active
-            if active is None or active.request.playback_id != str(playback_id or ""):
-                return False
-            if active.state in TERMINAL_PLAYBACK_STATES:
-                return False
-            normalized_renderer_id = str(renderer_id or "").strip()
-            if normalized_renderer_id:
-                if (
-                    active.renderer_id
-                    and active.renderer_id != normalized_renderer_id
-                    and normalized_state is not PlaybackState.STARTED
-                ):
-                    return False
-                active.renderer_id = normalized_renderer_id
-            if normalized_state is PlaybackState.STARTED:
-                active.state = normalized_state
-                if not active.started_notified:
-                    active.started_notified = True
-                    callback = active.on_started
-            elif normalized_state in TERMINAL_PLAYBACK_STATES:
-                active.state = normalized_state
-                active.error = str(error or "")
-                if normalized_state is PlaybackState.INTERRUPTED:
-                    self._interrupt_event.set()
-                if normalized_state in {
-                    PlaybackState.FAILED,
-                    PlaybackState.INTERRUPTED,
-                }:
-                    stop_request = active.request
-                active.done.set()
+            if active is None or active.request.playback_id != playback_id:
+                late_owner = self._ended.get(playback_id)
+            elif active.state in TERMINAL_PLAYBACK_STATES:
+                late_owner = active.renderer_id
             else:
-                return False
+                live = True
+                if normalized_renderer_id:
+                    if (
+                        active.renderer_id
+                        and active.renderer_id != normalized_renderer_id
+                        and normalized_state is not PlaybackState.STARTED
+                    ):
+                        return False
+                    active.renderer_id = normalized_renderer_id
+                if normalized_state is PlaybackState.STARTED:
+                    active.state = normalized_state
+                    if not active.started_notified:
+                        active.started_notified = True
+                        callback = active.on_started
+                elif normalized_state in TERMINAL_PLAYBACK_STATES:
+                    active.state = normalized_state
+                    active.error = str(error or "")
+                    if normalized_state is PlaybackState.INTERRUPTED:
+                        self._interrupt_event.set()
+                    if normalized_state in {
+                        PlaybackState.FAILED,
+                        PlaybackState.INTERRUPTED,
+                    }:
+                        stop_request = active.request
+                    active.done.set()
+                else:
+                    return False
 
+        if not live:
+            # Too late to change anything, but it still says when the attempt's renderer stopped.
+            if late_owner is not None and _same_renderer(late_owner, normalized_renderer_id):
+                self._notify("playback_receipt", playback_id, normalized_state, False)
+            return False
+        self._notify("playback_receipt", playback_id, normalized_state, True)  # before the callbacks run
         if callback is not None:
             try:
                 callback()
@@ -265,6 +301,7 @@ class VoicePlaybackController:
             active.state = PlaybackState.INTERRUPTED
             active.done.set()
             request = active.request
+        self._notify("playback_stop_requested", request.playback_id)
         try:
             self._backend.stop(request)
         except Exception:
@@ -273,6 +310,14 @@ class VoicePlaybackController:
 
     def shutdown(self) -> None:
         self.interrupt()
+
+    def _notify(self, method: str, *args: object) -> None:
+        if self._observer is None:
+            return
+        try:
+            getattr(self._observer, method)(*args)
+        except Exception:
+            pass
 
     def _finish_active(
         self,
@@ -298,6 +343,10 @@ class VoicePlaybackController:
             except Exception:
                 pass
         return True
+
+
+def _same_renderer(owner: str, renderer_id: str) -> bool:
+    return not owner or not renderer_id or owner == renderer_id
 
 
 class FrontendVoicePlaybackBackend:
