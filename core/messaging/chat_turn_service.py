@@ -15,6 +15,8 @@ import threading
 import time
 from typing import Any, Callable, Iterable
 
+from sdk.messages import USER_INPUT_SOURCE
+
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +75,7 @@ class ChatTurnService:
         stop_playback: Callable[[], None] | None = None,
         hide_status: Callable[[], None] | None = None,
         has_pending_work: Callable[[], bool] | None = None,
+        on_interrupted: Callable[[TurnHandle, float], None] | None = None,
     ) -> None:
         self._sink = sink or (lambda _text: None)
         self.options = options or ChatTurnOptions(interrupt_enabled=False)
@@ -83,6 +86,8 @@ class ChatTurnService:
         self._stop_playback = stop_playback
         self._hide_status = hide_status
         self._has_pending_work = has_pending_work
+        # Observer only: told which turn was interrupted and how long dispatching the stop took.
+        self._on_interrupted = on_interrupted
 
         self._lock = threading.RLock()
         self._active = threading.Event()
@@ -90,23 +95,49 @@ class ChatTurnService:
         self._current_turn = TurnHandle(0, threading.Event(), threading.Event())
 
         self._batch: list[tuple[str, list[dict[str, Any]]]] = []
+        # Hidden internal prompts that arrived while a user batch was pending;
+        # they are delivered right after that batch so they never overtake it.
+        self._deferred_internal: list[tuple[str, list[dict[str, Any]], str]] = []
         self._batch_deadline: float | None = None
         self._batch_timer: threading.Timer | None = None
         self._batch_revision = 0
         self._typing = False
         self._closed = False
 
-    def submit(self, text: str, *, attachments: list[dict[str, Any]] | None = None) -> BatchState:
+    def submit(
+        self,
+        text: str,
+        *,
+        attachments: list[dict[str, Any]] | None = None,
+        source: str = USER_INPUT_SOURCE,
+    ) -> BatchState:
         """Accept one processed user message.
 
         When batching is disabled the message is delivered immediately.  In
         batch mode it is buffered and scheduled automatically, so non-Qt input
         sources do not require a UI timer to make progress.
+
+        Internal (non-``user``) sources such as hidden plugin prompts bypass
+        batching and never interrupt the active turn: merging them into a user
+        batch would leak the instruction into the visible user message. While a
+        user batch is pending they wait behind it, so a hidden turn cannot end
+        (and acknowledge) before the user's queued input.
         """
         value = str(text or "")
         attachment_payloads = list(attachments or [])
         if not value and not attachment_payloads:
             return self.batch_state()
+
+        normalized_source = str(source or USER_INPUT_SOURCE).strip() or USER_INPUT_SOURCE
+        if normalized_source != USER_INPUT_SOURCE:
+            with self._lock:
+                if self._closed:
+                    pass
+                elif self._batch:
+                    self._deferred_internal.append((value, attachment_payloads, normalized_source))
+                else:
+                    self._sink(value, attachments=attachment_payloads, source=normalized_source)
+                return self._batch_state_locked()
 
         if self.options.interrupt_enabled and self.is_active():
             self.interrupt()
@@ -168,6 +199,7 @@ class ChatTurnService:
             # mutating the active branch.
             if combined or combined_attachments:
                 self._deliver(combined, combined_attachments)
+            self._deliver_deferred_internal_locked()
             state = self._batch_state_locked()
         self._publish_state(state)
         return state
@@ -177,6 +209,7 @@ class ChatTurnService:
         with self._lock:
             self._cancel_batch_timer_locked()
             self._batch.clear()
+            self._deferred_internal.clear()
             self._typing = False
             if self._clear_buffered_delivery is not None:
                 try:
@@ -216,6 +249,8 @@ class ChatTurnService:
                 self._schedule_flush_locked()
             if combined or combined_attachments:
                 self._deliver(combined, combined_attachments)
+            if not self._batch:
+                self._deliver_deferred_internal_locked()
             state = self._batch_state_locked()
         self._publish_state(state)
         return state
@@ -266,6 +301,7 @@ class ChatTurnService:
 
     def interrupt(self) -> None:
         """Cancel the current turn and clear all downstream work."""
+        started = time.monotonic()
         with self._lock:
             turn = self._current_turn
             turn.cancelled.set()
@@ -284,18 +320,30 @@ class ChatTurnService:
             except Exception:
                 logger.debug("chat turn interrupt callback failed", exc_info=True)
         self.mark_idle(turn)
+        observer = self._on_interrupted
+        if observer is not None:
+            try:
+                observer(turn, time.monotonic() - started)
+            except Exception:
+                logger.debug("chat turn interrupt observer failed", exc_info=True)
 
     def close(self) -> None:
         """Stop pending timers and reject future batch scheduling."""
         with self._lock:
             self._closed = True
             self._cancel_batch_timer_locked()
+            self._deferred_internal.clear()
 
     def _deliver(self, text: str, attachments: list[dict[str, Any]]) -> None:
         if attachments:
             self._sink(text, attachments=attachments)
         else:
             self._sink(text)
+
+    def _deliver_deferred_internal_locked(self) -> None:
+        deferred, self._deferred_internal = self._deferred_internal, []
+        for text, attachments, source in deferred:
+            self._sink(text, attachments=attachments, source=source)
 
     def _publish_state(self, state: BatchState) -> None:
         callback = self._on_state_change
