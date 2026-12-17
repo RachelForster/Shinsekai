@@ -1,10 +1,16 @@
 import { createElement, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import type { AvatarAttention } from "../../../modules/character-visual";
 import { Portrait } from "../../../shared/components/Portrait";
 import type { PlayerPortrait, PluginActionRunContext } from "../../../shared/platform/types";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { ThemeFrame } from "../../../shared/ui";
 import { layerClassName } from "../chatStageUtils";
+import {
+  DialogSpeakerPortrait,
+  isRenderableSpeakerPortrait,
+  type DialogSpeakerPortraitValue,
+} from "./DialogSpeakerPortrait";
 import { SolidUiResizeGrips } from "./SolidUiResizeGrips";
 import type { DialogHtmlNode, DialogHtmlStyleProperty } from "../dialogTypewriter";
 
@@ -81,6 +87,7 @@ function renderDialogHtmlNodes(nodes: DialogHtmlNode[]) {
 export function DialogLayer({
   readOnly = false,
   playerPortrait,
+  speakerAttention = "idle",
   speakerPortrait,
   canAdvance,
   characterName,
@@ -97,8 +104,9 @@ export function DialogLayer({
 }: {
   readOnly?: boolean;
   playerPortrait?: PlayerPortrait | null;
-  /** The speaker's face; shown only when the theme turns on `dialog.speakerPortrait`. */
-  speakerPortrait?: PlayerPortrait | null;
+  speakerAttention?: AvatarAttention;
+  /** The speaker's portrait (static sprite or Live2D/3D model); shown when the theme enables `dialog.speakerPortrait`. */
+  speakerPortrait?: DialogSpeakerPortraitValue | null;
   canAdvance: boolean;
   characterName?: string;
   hidden: boolean;
@@ -125,7 +133,11 @@ export function DialogLayer({
     }
   };
   const renderedDirection = textDirection === "rtl" ? "ltr" : textDirection;
-  const themedSpeakerPortrait = playerPortrait?.url ? null : speakerPortrait?.url ? speakerPortrait : null;
+  const themedSpeakerPortrait = playerPortrait?.url
+    ? null
+    : isRenderableSpeakerPortrait(speakerPortrait)
+      ? speakerPortrait
+      : null;
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -166,17 +178,7 @@ export function DialogLayer({
           </div>
         ) : null}
         {themedSpeakerPortrait ? (
-          // A decorative copy of the speaker's sprite: the sprite and the name line already identify them.
-          <div aria-hidden className="dialog-layer__speaker-portrait" key={themedSpeakerPortrait.characterName}>
-            <Portrait
-              path={themedSpeakerPortrait.url}
-              crop={themedSpeakerPortrait.crop}
-              name={themedSpeakerPortrait.characterName}
-              alt=""
-              shape="fill"
-              active={!hidden}
-            />
-          </div>
+          <DialogSpeakerPortrait active={!hidden} attention={speakerAttention} portrait={themedSpeakerPortrait} />
         ) : null}
         {characterName ? (
           <p className="dialog-layer__name">

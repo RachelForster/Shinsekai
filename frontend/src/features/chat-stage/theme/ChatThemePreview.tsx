@@ -459,6 +459,7 @@ export function ChatThemePreview({
                       showSprite && mode !== "narration",
                       character.spriteUrl,
                       previewName,
+                      character.portraitCrop,
                     )}
                     text={shownText}
                     toolbar={toolbarDetached ? undefined : toolbarNode}

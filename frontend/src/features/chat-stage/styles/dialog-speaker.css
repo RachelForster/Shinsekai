@@ -82,6 +82,19 @@
     animation: dialog-speaker-portrait-in 260ms ease-out both;
   }
 
+  .chat-stage .dialog-layer__speaker-visual {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .chat-stage .dialog-layer__speaker-visual-surface.character-visual__model {
+    width: 100%;
+    height: 100%;
+  }
+
   .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__body,
   .chat-stage .dialog-layer-shell[data-speaker-portrait="true"] .dialog-layer__name {
     margin-left: max(
