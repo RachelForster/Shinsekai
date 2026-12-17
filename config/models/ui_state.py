@@ -23,7 +23,11 @@ class UiRuntimeState(BaseModel):
     )
     starter_preset_seeded: DefaultIfNone[bool] = Field(
         default=False,
-        description="是否已完成一次性内置示例预设（星奈与星海观测台）初始化（防止用户删除后重复写入）",
+        description="是否已完成一次性内置示例角色（星奈）初始化（防止用户删除后重复写入）",
+    )
+    starter_scenes_seeded: DefaultIfNone[bool] = Field(
+        default=False,
+        description="是否已写入一次性内置默认背景组，并替换掉旧版的星海观测台（防止用户删除后重复写入）",
     )
 
 
