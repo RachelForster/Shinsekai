@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import { useI18n } from "../i18n";
 import {
@@ -17,8 +17,21 @@ import { normalizeThemeColor } from "../theme/appTheme";
 import { FieldHelpTooltip } from "./FieldHelpTooltip";
 import { ColorInput, FilePicker, NumberInput, Select, TextArea, TextInput } from "./FormControls";
 import { Switch } from "./Switch";
+import "./SchemaDrivenForm.css";
 
 export type SchemaErrorMap<T extends object> = Partial<Record<keyof T, string>>;
+
+/**
+ * Optional per-field control override (e.g. a model picker with a fetch button).
+ * Return `undefined` to render the schema's default control.
+ */
+export type SchemaFieldControlRenderer<T extends object> = (input: {
+  disabled: boolean;
+  field: FormFieldSchema<T>;
+  onChange: (next: unknown) => void;
+  placeholder?: string;
+  value: unknown;
+}) => ReactNode | undefined;
 
 interface SchemaDrivenFormProps<T extends object> {
   collapsedGroupIds?: string[];
@@ -26,6 +39,7 @@ interface SchemaDrivenFormProps<T extends object> {
   errors?: SchemaErrorMap<T>;
   groups: Array<FormGroupSchema<T>>;
   onChange: (draft: T) => void;
+  renderFieldControl?: SchemaFieldControlRenderer<T>;
   sectionIdPrefix?: string;
   value: T;
 }
@@ -36,6 +50,7 @@ interface SchemaFieldGridProps<T extends object> {
   errors?: SchemaErrorMap<T>;
   group: FormGroupSchema<T>;
   onChange: (draft: T) => void;
+  renderFieldControl?: SchemaFieldControlRenderer<T>;
   value: T;
 }
 
@@ -64,6 +79,7 @@ export function SchemaFieldGrid<T extends object>({
   errors = {},
   group,
   onChange,
+  renderFieldControl,
   value,
 }: SchemaFieldGridProps<T>) {
   const { t } = useI18n();
@@ -81,6 +97,17 @@ export function SchemaFieldGrid<T extends object>({
       disabled: fieldDisabled,
       id: String(field.name),
     };
+
+    const custom = renderFieldControl?.({
+      disabled: fieldDisabled,
+      field,
+      onChange: (next) => update(field.name, next as T[keyof T]),
+      placeholder,
+      value: rawValue,
+    });
+    if (custom !== undefined) {
+      return custom;
+    }
 
     if (field.type === "checkbox") {
       return (
@@ -205,8 +232,14 @@ export function SchemaFieldGrid<T extends object>({
           const disabledReason = field.disabledWhen?.(value)
             ? resolveFormFieldDisabledReason(field, value, t)
             : undefined;
-          const fullWidth = field.span === "full" || field.type === "json" || field.type === "textarea";
-          const rowClassName = ["field-row", fullWidth ? "field-row--full" : ""].filter(Boolean).join(" ");
+          const fullWidth = field.span === "full" || field.nested || field.type === "json" || field.type === "textarea";
+          const rowClassName = [
+            "field-row",
+            fullWidth ? "field-row--full" : "",
+            field.nested ? "field-row--nested" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
           const fieldId = String(field.name);
           const descriptionId = `${String(field.name)}-description`;
           const errorId = `${String(field.name)}-error`;
@@ -250,6 +283,7 @@ export function SchemaDrivenForm<T extends object>({
   errors = {},
   groups,
   onChange,
+  renderFieldControl,
   sectionIdPrefix = "",
   value,
 }: SchemaDrivenFormProps<T>) {
@@ -264,7 +298,14 @@ export function SchemaDrivenForm<T extends object>({
           .filter(Boolean)
           .join(" ");
         const fields = (
-          <SchemaFieldGrid disabled={disabled} errors={errors} group={group} onChange={onChange} value={value} />
+          <SchemaFieldGrid
+            disabled={disabled}
+            errors={errors}
+            group={group}
+            onChange={onChange}
+            renderFieldControl={renderFieldControl}
+            value={value}
+          />
         );
 
         if (collapsedGroupIds.includes(group.id)) {

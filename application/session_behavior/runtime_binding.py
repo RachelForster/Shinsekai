@@ -113,8 +113,13 @@ class BehaviorTurnContextProvider(BaseTurnContextProvider):
         self,
         request: TurnAdmissionRequest,
     ) -> TurnAdmissionDecision | None:
+        from sdk.messages import PLUGIN_PROMPT_SOURCE
+
         source = str(request.source or "user").strip() or "user"
-        if source == "user" and not self._capability.is_free_text_allowed():
+        # Hidden plugin prompts stand in for free user text, so they obey the
+        # same policy even though they are never shown in the UI.
+        free_text_like = source in {"user", PLUGIN_PROMPT_SOURCE}
+        if free_text_like and not self._capability.is_free_text_allowed():
             return TurnAdmissionDecision(admitted=False, record_user_message=False)
         return None
 
