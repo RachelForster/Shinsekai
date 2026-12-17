@@ -21,6 +21,13 @@ class LlmProviderSpec:
     drop_repetition_penalty: bool = True
     drop_frequency_presence_on_reasoning: bool = False
     standalone_label_key: str | None = None
+    supports_flex_service_tier: bool = False
+    """Accepts a top-level ``service_tier="flex"`` (about half price, slower, best-effort
+    capacity) on OpenAI-compatible chat requests, per the provider's official docs:
+    OpenAI (Flex processing), Gemini (Flex inference on the OpenAI-compatible
+    endpoint) and OpenRouter (service tiers, forwarded to OpenAI / Google models).
+    Groq also accepts ``flex``, but there it is a same-price high-rate-limit tier,
+    not a saving, so it stays off."""
 
     price_table_prefixes: tuple[str, ...] = ()
     """Key prefixes under which this provider's models are listed in the public
@@ -59,6 +66,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         placeholder_model="gpt-4o-mini",
         drop_frequency_presence_on_reasoning=True,
         standalone_label_key="plat.standalone.preset.chatgpt",
+        supports_flex_service_tier=True,
     ),
     LlmProviderSpec(
         id="Gemini",
@@ -68,6 +76,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_models=("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"),
         label="Gemini",
         standalone_label_key="plat.standalone.preset.gemini",
+        supports_flex_service_tier=True,
     ),
     LlmProviderSpec(
         id="Claude",
@@ -148,6 +157,7 @@ LLM_PROVIDER_SPECS: tuple[LlmProviderSpec, ...] = (
         default_models=("openrouter/free", "openai/gpt-4o-mini"),
         label="OpenRouter",
         placeholder_model="openai/gpt-4o-mini",
+        supports_flex_service_tier=True,
     ),
     LlmProviderSpec(
         id="Groq",

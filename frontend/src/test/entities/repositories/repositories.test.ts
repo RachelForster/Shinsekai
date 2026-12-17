@@ -51,6 +51,7 @@ describe("entity repositories", () => {
         }),
         downloadTtsBundle: vi.fn().mockResolvedValue({ path: "/runtime", provider: "genie-tts" }),
         fetchLlmModels: vi.fn().mockResolvedValue([{ id: "deepseek-chat", tags: ["chat"] }]),
+        fetchTtsModels: vi.fn().mockResolvedValue([{ id: "seed-icl-2.0", tags: [] }]),
         testLlmConnection: vi.fn().mockResolvedValue({ message: "ok" }),
         testComfyuiConnection: vi.fn().mockResolvedValue({ ok: true, code: "connected" as const }),
         get: vi.fn().mockResolvedValue(sampleConfig),
@@ -88,6 +89,9 @@ describe("entity repositories", () => {
 
     await expect(config.getAppConfig()).resolves.toBe(sampleConfig);
     await config.fetchLlmModels({ apiKey: "key", baseUrl: "https://api.example.test", provider: "Deepseek" });
+    await expect(
+      config.fetchTtsModels({ config: { api_key: "key", voice: "S_1" }, provider: "doubao-tts" }),
+    ).resolves.toEqual([{ id: "seed-icl-2.0", tags: [] }]);
     await config.testComfyuiConnection({ baseUrl: "http://localhost:8189" });
     await config.testLlmConnection({
       apiKey: "key",
@@ -153,6 +157,10 @@ describe("entity repositories", () => {
       apiKey: "key",
       baseUrl: "https://api.example.test",
       provider: "Deepseek",
+    });
+    expect(platform.config.fetchTtsModels).toHaveBeenCalledWith({
+      config: { api_key: "key", voice: "S_1" },
+      provider: "doubao-tts",
     });
     expect(platform.config.testLlmConnection).toHaveBeenCalledWith({
       apiKey: "key",

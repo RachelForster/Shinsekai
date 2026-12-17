@@ -94,6 +94,7 @@ export function buildBuiltinSceneLayers(
           }
           runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
           runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtime.runtimeConfig, sprite, index)}
+          slotCount={stage.spriteSlotCount}
           speaker={viewModel.dialogCharacterName}
           spriteMotions={viewModel.spriteMotions}
           sprites={stage.stageSprites}
@@ -191,7 +192,12 @@ export function buildBuiltinSceneLayers(
       order: 50,
       pointerMode: "none",
       render: ({ hidden }) => (
-        <ReactionBubble hidden={hidden} reaction={viewModel.spriteReaction} sprites={stage.stageSprites} />
+        <ReactionBubble
+          hidden={hidden}
+          reaction={viewModel.spriteReaction}
+          slotCount={stage.spriteSlotCount}
+          sprites={stage.stageSprites}
+        />
       ),
       slot: "hud",
       source: "builtin",

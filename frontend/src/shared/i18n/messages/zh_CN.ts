@@ -2,6 +2,7 @@ import { agentZhCNMessages } from "./zh_CN/agent";
 import { characterZhCNMessages } from "./zh_CN/character";
 import { chatZhCNMessages } from "./zh_CN/chat";
 import { knowledgeZhCNMessages } from "./zh_CN/knowledge";
+import { llmRoutingZhCNMessages } from "./zh_CN/llmRouting";
 import { onboardingZhCNMessages } from "./zh_CN/onboarding";
 import { operationsZhCNMessages } from "./zh_CN/operations";
 import { perceptionZhCNMessages } from "./zh_CN/perception";
@@ -19,6 +20,7 @@ import { workspaceZhCNMessages } from "./zh_CN/workspace";
 export const zhCNMessageSlices = {
   shell: shellZhCNMessages,
   settings: settingsZhCNMessages,
+  llmRouting: llmRoutingZhCNMessages,
   chat: chatZhCNMessages,
   perception: perceptionZhCNMessages,
   character: characterZhCNMessages,
@@ -51,6 +53,7 @@ export type NoDuplicateMessageSliceKeys = AssertTrue<
 export const zhCNMessages = {
   ...shellZhCNMessages,
   ...settingsZhCNMessages,
+  ...llmRoutingZhCNMessages,
   ...chatZhCNMessages,
   ...perceptionZhCNMessages,
   ...characterZhCNMessages,

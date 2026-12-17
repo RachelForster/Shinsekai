@@ -1,10 +1,10 @@
-import { CheckCircle2, RefreshCw, Wifi } from "lucide-react";
+import { CheckCircle2, Layers, RefreshCw, Wifi } from "lucide-react";
 
 import type { LlmQuickPreset } from "../../entities/config/llmQuickPresets";
 import type { AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import type { LlmModelOption } from "../../shared/platform/types";
-import { AsyncButton, Select, Switch, TextInput } from "../../shared/ui";
+import { AsyncButton, Button, Select, Switch, TextInput } from "../../shared/ui";
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { EditableModelSelect, ModelCapabilityBadge } from "./EditableModelSelect";
 import { LlmQuickPresets } from "./LlmQuickPresets";
@@ -27,10 +27,13 @@ interface LlmConnectionSectionProps {
   onApplyQuickPreset?: (preset: LlmQuickPreset) => void;
   onDraftPatch: (patch: Partial<ApiConfig>) => void;
   onFetchModels: () => void;
+  onOpenRoutingDialog?: () => void;
   onTestConnection: () => void;
   onProviderChange: (provider: string) => void;
   onProviderMapChange: (key: "llm_api_key" | "llm_model", value: string) => void;
+  routingActiveCount?: number;
   selectedOption?: LlmModelOption;
+  showRoutingButton?: boolean;
 }
 
 export function LlmConnectionSection({
@@ -51,10 +54,13 @@ export function LlmConnectionSection({
   onApplyQuickPreset,
   onDraftPatch,
   onFetchModels,
+  onOpenRoutingDialog,
   onTestConnection,
   onProviderChange,
   onProviderMapChange,
+  routingActiveCount = 0,
   selectedOption,
+  showRoutingButton = false,
 }: LlmConnectionSectionProps) {
   const { t } = useI18n();
 
@@ -73,31 +79,52 @@ export function LlmConnectionSection({
             />
           ) : null}
         </div>
-        <AsyncButton
-          className={[
-            "api-page__llm-test-button",
-            connectionOk && !connectionTestPending ? "api-page__llm-test-button--connected" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          disabled={disabled}
-          icon={
-            connectionOk && !connectionTestPending ? (
-              <CheckCircle2 aria-hidden className="button__icon" />
-            ) : (
-              <Wifi aria-hidden className="button__icon" />
-            )
-          }
-          loading={connectionTestPending}
-          onClick={onTestConnection}
-          tooltip={t("api.llm.testConnection")}
-        >
-          {connectionTestPending
-            ? t("api.llm.testingConnection")
-            : connectionOk
-              ? t("api.llm.connected")
-              : t("api.llm.testConnection")}
-        </AsyncButton>
+        <div className="api-page__llm-header-actions">
+          {showRoutingButton && onOpenRoutingDialog ? (
+            <Button
+              className={[
+                "api-page__llm-routing-button",
+                routingActiveCount > 0 ? "api-page__llm-routing-button--active" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              disabled={disabled}
+              icon={<Layers aria-hidden className="button__icon" />}
+              onClick={onOpenRoutingDialog}
+              tooltip={t("api.schema.llmRouting.triggerTooltip")}
+            >
+              <span>{t("api.schema.llmRouting.trigger")}</span>
+              {routingActiveCount > 0 ? (
+                <span className="api-page__llm-routing-badge">{routingActiveCount}</span>
+              ) : null}
+            </Button>
+          ) : null}
+          <AsyncButton
+            className={[
+              "api-page__llm-test-button",
+              connectionOk && !connectionTestPending ? "api-page__llm-test-button--connected" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            disabled={disabled}
+            icon={
+              connectionOk && !connectionTestPending ? (
+                <CheckCircle2 aria-hidden className="button__icon" />
+              ) : (
+                <Wifi aria-hidden className="button__icon" />
+              )
+            }
+            loading={connectionTestPending}
+            onClick={onTestConnection}
+            tooltip={t("api.llm.testConnection")}
+          >
+            {connectionTestPending
+              ? t("api.llm.testingConnection")
+              : connectionOk
+                ? t("api.llm.connected")
+                : t("api.llm.testConnection")}
+          </AsyncButton>
+        </div>
       </div>
       <label className="field-row">
         <span className="field-row__label">{t("api.llm.provider")}</span>

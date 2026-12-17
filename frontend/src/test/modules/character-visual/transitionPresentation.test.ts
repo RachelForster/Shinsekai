@@ -29,3 +29,27 @@ it("bounds corrections and tolerates missing or unusable calibration", () => {
   expect(end.brightness).toBe(1);
   expect(Math.abs(end.y)).toBeLessThanOrEqual(0.08);
 });
+
+it("aligns horizontally trimmed bridge endpoints without drifting", () => {
+  const wideFrom: SpriteFramePresentation = {
+    width: 1000,
+    height: 1000,
+    bounds: [0.2, 0.05, 0.6, 1],
+    luma: 100,
+  };
+  const wideClip: SpriteFramePresentation = {
+    width: 1000,
+    height: 1000,
+    bounds: [0.25, 0.05, 0.65, 1],
+    luma: 100,
+  };
+  const widePresentation = { from: wideFrom, first: wideClip, last: wideClip, to: wideFrom };
+  const trim = {
+    from: { left: 0.2, right: 0.6 },
+    clip: { left: 0.2, right: 0.65 },
+    to: { left: 0.2, right: 0.6 },
+  };
+  const start = transitionAdjustment(widePresentation, 0, 0.45, trim);
+  expect(start.scale).toBeCloseTo(1);
+  expect(start.x).toBeLessThan(0);
+});

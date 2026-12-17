@@ -55,6 +55,11 @@ class TtsProviderSpec:
     opened from the cost page; empty when there is none to link to."""
     balance_api: str = ""
     """Balance lookup usable with the provider's API key (``core/usage/balance.py``)."""
+    known_models: tuple[str, ...] = ()
+    """Model / resource IDs the settings offer in the model field; any other can still be typed."""
+    model_probe: bool = False
+    """Whether ``ai/tts/model_listing.py`` can check which ``known_models`` an API key and voice
+    can use (with one short request to each)."""
 
     @property
     def is_cloud(self) -> bool:
@@ -135,6 +140,10 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         aliases=("doubao", "volcengine-tts"),
         default_cloud_base_url="https://openspeech.bytedance.com/api/v3/tts/unidirectional",
         default_model="seed-tts-2.0",
+        # 3.0 is its own API and model id; 1.0/2.0 official voices and voices cloned for them
+        # are resource IDs on the unidirectional API.
+        known_models=("doubao-seed-tts-3.0", "seed-tts-2.0", "seed-icl-2.0", "seed-tts-1.0", "seed-icl-1.0"),
+        model_probe=True,
     ),
     TtsProviderSpec(
         id="qwen-tts",
