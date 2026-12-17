@@ -137,6 +137,12 @@ class PresentationMessage(BaseModel):
         repr=False,
         description="Whether to append this message to persistent chat history",
     )
+    turn_id: Optional[int] = Field(
+        None,
+        exclude=True,
+        repr=False,
+        description="Chat turn that produced this output (TurnHandle.id); None when not turn-bound",
+    )
 
 
 # Public compatibility alias for plugins built against releases before the

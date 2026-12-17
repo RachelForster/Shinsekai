@@ -2,6 +2,7 @@ export const operationsZhCNMessages = {
   "ops.api.extra.providerTitle": "{provider} 扩展参数",
   "ops.api.extra.thinkingUnsupported": "该模型不支持思考模式。",
   "ops.api.extra.title": "扩展参数",
+  "ops.api.extra.advanced": "高级设置",
   "ops.api.llm.baseUrlNoQuotes": "LLM API 基础网址不能包含引号。",
   "ops.api.tts.default.pathDesc": "当 TTS 服务 URL 指向本机时必填，用于自动启动本地 TTS 服务。",
   "ops.api.tts.default.pathLabel": "TTS 服务启动路径",

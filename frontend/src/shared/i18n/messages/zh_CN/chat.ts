@@ -188,6 +188,7 @@ export const chatZhCNMessages = {
   "chat.config.effectVolume": "特效音量",
   "chat.audio.unlock": "启用声音",
   "chat.audio.unlockHint": "点击后在当前设备播放语音、音效和 BGM。",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "暂存连续发送的消息，并合并成一个回合提交给模型。",
   "chat.config.batchTimeout": "堆叠空闲等待时间",
   "chat.config.batchTimeoutValue": "{value} 秒",
