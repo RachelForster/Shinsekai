@@ -1,5 +1,7 @@
 export const chatUsageZhCNMessages = {
-  "chat.usage.title": "费用明细",
+  "chat.usage.title": "实际用量与费用",
+  "chat.usage.context": "当前上下文占用（估算）",
+  "chat.usage.contextHint": "发送前在本机估算，用来判断何时压缩历史；和下面服务商返回的实际用量不是同一个数。",
   "chat.usage.range.session": "本次",
   "chat.usage.range.today": "今日",
   "chat.usage.range.all": "全部",

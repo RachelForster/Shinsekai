@@ -1,5 +1,8 @@
 export const chatUsageEnMessages = {
-  "chat.usage.title": "Cost breakdown",
+  "chat.usage.title": "Actual usage and cost",
+  "chat.usage.context": "Current context size (estimate)",
+  "chat.usage.contextHint":
+    "Estimated on this device before sending, to decide when to compact the history. It is not the usage the providers report below.",
   "chat.usage.range.session": "Session",
   "chat.usage.range.today": "Today",
   "chat.usage.range.all": "All",

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   convertAmount,
   formatMoney,
-  isDisplayCurrency,
+  shownCurrency,
   sumInCurrency,
 } from "../../../features/chat-stage/components/usageCostFormat";
 
@@ -37,7 +37,11 @@ describe("usage cost currency helpers", () => {
     expect(formatMoney(-2.5, "CNY")).toBe("-¥2.50");
     expect(formatMoney(0.00042, "USD")).toBe("<$0.01");
     expect(formatMoney(0.2, "JPY")).toBe("<JP¥1");
-    expect(isDisplayCurrency("HKD")).toBe(true);
-    expect(isDisplayCurrency("XXX")).toBe(false);
+  });
+
+  it("offers only currencies the backend has a rate for", () => {
+    expect(shownCurrency("HKD", RATES)).toBe("HKD");
+    expect(shownCurrency("XXX", RATES)).toBe("CNY");
+    expect(shownCurrency("HKD", undefined)).toBe("HKD");
   });
 });

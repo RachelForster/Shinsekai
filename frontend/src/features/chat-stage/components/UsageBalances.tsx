@@ -3,13 +3,7 @@ import { useState } from "react";
 import { openExternal } from "../../../entities/files/repository";
 import { useI18n } from "../../../shared/i18n";
 import type { UsageBalance, UsagePrefilledBalance } from "../../../shared/platform/types";
-import {
-  DISPLAY_CURRENCIES,
-  type DisplayCurrency,
-  formatBalanceAmount,
-  formatMoney,
-  parsePriceInput,
-} from "./usageCostFormat";
+import { formatBalanceAmount, formatMoney, parsePriceInput } from "./usageCostFormat";
 import type { UsageTranslate } from "./usageLabels";
 
 type UsageBalancesProps = {
@@ -19,7 +13,9 @@ type UsageBalancesProps = {
   prefilled: UsagePrefilledBalance[];
   /** Providers seen in the usage rows; those without a reported balance can be filled in by hand. */
   providers: string[];
-  currency: DisplayCurrency;
+  /** Currencies an amount can be typed in. */
+  currencies: string[];
+  currency: string;
   loading: boolean;
   saving: boolean;
   onSavePrefilled: (provider: string, amount: number | null, currency: string) => Promise<void>;
@@ -38,11 +34,11 @@ function balanceText(t: UsageTranslate, balance: UsageBalance): string {
 
 /** Balances the providers report, plus the ones the user typed in for those that report none. */
 export function UsageBalances(props: UsageBalancesProps) {
-  const { balances, billingUrls, prefilled, providers, currency, loading, saving, onSavePrefilled } = props;
+  const { balances, billingUrls, currencies, prefilled, providers, currency, loading, saving, onSavePrefilled } = props;
   const { t } = useI18n();
   const [provider, setProvider] = useState("");
   const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState<string>(currency);
+  const [unit, setUnit] = useState(currency);
   const [copiedLink, setCopiedLink] = useState("");
   const prefilledProviders = new Set(prefilled.map((item) => item.provider));
   const reported = (balances ?? []).filter((item) => !prefilledProviders.has(item.provider));
@@ -165,7 +161,7 @@ export function UsageBalances(props: UsageBalancesProps) {
           <label className="usage-cost__field">
             <span>{t("chat.usage.price.currency")}</span>
             <select onChange={(event) => setUnit(event.target.value)} value={unit}>
-              {DISPLAY_CURRENCIES.map((code) => (
+              {currencies.map((code) => (
                 <option key={code} value={code}>
                   {code}
                 </option>

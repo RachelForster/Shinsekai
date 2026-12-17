@@ -182,24 +182,30 @@ export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; te
   const segments = tokenUsageSegments(text ?? "");
   return (
     <section className="token-usage-layer" data-chat-stage-hitbox="true" role="status">
-      <span className="token-usage-layer__title">{t("chat.toolbar.tokens")}</span>
-      <div className="token-usage-layer__content">
-        {segments.length > 1 ? (
-          segments.map((segment, index) => (
-            <span className="token-usage-layer__chip" key={`${segment}-${index}`}>
-              {segment}
-            </span>
-          ))
-        ) : text ? (
-          <span className="token-usage-layer__raw">{text}</span>
-        ) : null}
-      </div>
+      {text ? (
+        <>
+          <span className="token-usage-layer__title" title={t("chat.usage.contextHint")}>
+            {t("chat.usage.context")}
+          </span>
+          <div className="token-usage-layer__content">
+            {segments.length > 1 ? (
+              segments.map((segment, index) => (
+                <span className="token-usage-layer__chip" key={`${segment}-${index}`}>
+                  {segment}
+                </span>
+              ))
+            ) : (
+              <span className="token-usage-layer__raw">{text}</span>
+            )}
+          </div>
+        </>
+      ) : null}
       {onClose ? (
         <button aria-label={t("chat.usage.close")} className="token-usage-layer__close" onClick={onClose} type="button">
           ×
         </button>
       ) : null}
-      <UsageCostPanel refreshKey={text ?? ""} />
+      <UsageCostPanel />
     </section>
   );
 }

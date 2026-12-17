@@ -1,5 +1,8 @@
 export const chatUsageJaMessages = {
-  "chat.usage.title": "料金の内訳",
+  "chat.usage.title": "実際の使用量と費用",
+  "chat.usage.context": "現在のコンテキスト量（推定）",
+  "chat.usage.contextHint":
+    "送信前に端末で見積もった値で、履歴を圧縮するタイミングの判断に使います。下のプロバイダーが返す実際の使用量とは別の数値です。",
   "chat.usage.range.session": "今回",
   "chat.usage.range.today": "今日",
   "chat.usage.range.all": "すべて",

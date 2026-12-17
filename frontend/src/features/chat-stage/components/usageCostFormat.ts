@@ -1,9 +1,7 @@
 import type { UsageBalance, UsageKind, UsageMoney, UsageRow } from "../../../shared/platform/types";
 
-/** Currencies a cost can be shown in; every amount is converted from the one it was billed in. */
-export const DISPLAY_CURRENCIES = ["CNY", "JPY", "USD", "HKD", "EUR", "GBP", "KRW", "TWD", "SGD"] as const;
-export type DisplayCurrency = (typeof DISPLAY_CURRENCIES)[number];
-export const DEFAULT_DISPLAY_CURRENCY: DisplayCurrency = "CNY";
+/** Shown until the user picks another of the currencies the backend has a rate for. */
+export const DEFAULT_DISPLAY_CURRENCY = "CNY";
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   CNY: "¥",
@@ -19,8 +17,9 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 /** Currencies written without decimals; every other one gets two. */
 const WHOLE_UNIT_CURRENCIES = new Set(["JPY", "KRW", "TWD"]);
 
-export function isDisplayCurrency(value: unknown): value is DisplayCurrency {
-  return typeof value === "string" && (DISPLAY_CURRENCIES as readonly string[]).includes(value);
+/** The currency to show: the chosen one, or the default when the backend has no rate for it. */
+export function shownCurrency(chosen: string, rates: Record<string, number> | undefined): string {
+  return !rates || chosen in rates ? chosen : DEFAULT_DISPLAY_CURRENCY;
 }
 
 /** `amount` of `source` currency in `target`; `null` when a rate is missing. Rates are units per USD. */

@@ -5,7 +5,6 @@ import type { UsagePriceTarget, UsageRow, UsageSummary, UsageUserPrice } from ".
 import { UsagePriceForm } from "./UsagePriceForm";
 import {
   convertAmount,
-  type DisplayCurrency,
   formatMoney,
   formatTokenCount,
   groupUsageRows,
@@ -17,7 +16,7 @@ import { usageFeatureLabel, usageSourceLabel } from "./usageLabels";
 
 type UsageRowsTableProps = {
   summary: UsageSummary;
-  currency: DisplayCurrency;
+  currency: string;
   saving: boolean;
   onSavePrice: (target: UsagePriceTarget, price: UsageUserPrice | null) => Promise<void>;
 };

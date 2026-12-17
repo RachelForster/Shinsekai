@@ -1,11 +1,11 @@
 import { useI18n } from "../../../shared/i18n";
 import type { UsageExchangeRates, UsageFeatureTotal } from "../../../shared/platform/types";
-import { type DisplayCurrency, formatMoney, sumInCurrency } from "./usageCostFormat";
+import { formatMoney, sumInCurrency } from "./usageCostFormat";
 import { usageFeatureLabel } from "./usageLabels";
 
 type UsageFeatureBreakdownProps = {
   features: UsageFeatureTotal[];
-  currency: DisplayCurrency;
+  currency: string;
   rates: UsageExchangeRates;
 };
 

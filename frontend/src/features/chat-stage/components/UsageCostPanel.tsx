@@ -5,21 +5,23 @@ import { type UsageRange, useUsageCost } from "../hooks/useUsageCost";
 import { UsageBalances } from "./UsageBalances";
 import { UsageFeatureBreakdown } from "./UsageFeatureBreakdown";
 import { UsageRowsTable } from "./UsageRowsTable";
-import { DISPLAY_CURRENCIES, type DisplayCurrency, formatMoney, sumInCurrency } from "./usageCostFormat";
+import { formatMoney, shownCurrency, sumInCurrency } from "./usageCostFormat";
 
 const RANGES: UsageRange[] = ["session", "today", "all"];
 
 /** Cost by feature and by API, in one display currency, with balances and the user's own prices. */
-export function UsageCostPanel({ refreshKey }: { refreshKey: string }) {
+export function UsageCostPanel() {
   const { t } = useI18n();
-  const usage = useUsageCost(true, refreshKey);
-  const { summary, currency, loadBalances } = usage;
+  const usage = useUsageCost();
+  const { summary, loadBalances } = usage;
 
   useEffect(() => {
     void loadBalances();
   }, [loadBalances]);
 
   const rates = summary?.exchangeRates;
+  const currency = shownCurrency(usage.currency, rates?.rates);
+  const currencies = rates ? Object.keys(rates.rates) : [currency];
   const total = summary && rates ? sumInCurrency(summary.totals, currency, rates.rates) : null;
   const providers = [
     ...new Set([
@@ -44,6 +46,7 @@ export function UsageCostPanel({ refreshKey }: { refreshKey: string }) {
 
   return (
     <div className="usage-cost">
+      <h3 className="usage-cost__heading">{t("chat.usage.title")}</h3>
       <div className="usage-cost__bar">
         <div className="usage-cost__tabs" role="tablist">
           {RANGES.map((range) => (
@@ -63,11 +66,11 @@ export function UsageCostPanel({ refreshKey }: { refreshKey: string }) {
         <select
           aria-label={t("chat.usage.currency")}
           className="usage-cost__currency"
-          onChange={(event) => usage.setCurrency(event.target.value as DisplayCurrency)}
+          onChange={(event) => usage.setCurrency(event.target.value)}
           title={t("chat.usage.currency")}
           value={currency}
         >
-          {DISPLAY_CURRENCIES.map((code) => (
+          {currencies.map((code) => (
             <option key={code} value={code}>
               {code}
             </option>
@@ -97,6 +100,7 @@ export function UsageCostPanel({ refreshKey }: { refreshKey: string }) {
       <UsageBalances
         balances={usage.balances}
         billingUrls={summary?.billingUrls ?? {}}
+        currencies={currencies}
         currency={currency}
         loading={usage.balancesLoading}
         onSavePrefilled={usage.savePrefilled}

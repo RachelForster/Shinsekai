@@ -8,24 +8,19 @@ import type {
   UsageSummary,
   UsageUserPrice,
 } from "../../../shared/platform/types";
-import {
-  DEFAULT_DISPLAY_CURRENCY,
-  type DisplayCurrency,
-  isDisplayCurrency,
-  startOfToday,
-} from "../components/usageCostFormat";
+import { DEFAULT_DISPLAY_CURRENCY, startOfToday } from "../components/usageCostFormat";
 
 export type UsageRange = "session" | "today" | "all";
 
 /** When this window loaded: the start of "this session". */
 const SESSION_STARTED_AT = Date.now() / 1000;
-const REFRESH_DELAY_MS = 1200;
+/** How often the open panel asks for new figures: any feature may have used an API meanwhile. */
+const REFRESH_INTERVAL_MS = 5000;
 const CURRENCY_STORAGE_KEY = "shinsekai.usage.displayCurrency";
 
-function storedCurrency(): DisplayCurrency {
+function storedCurrency(): string {
   try {
-    const value = window.localStorage.getItem(CURRENCY_STORAGE_KEY);
-    return isDisplayCurrency(value) ? value : DEFAULT_DISPLAY_CURRENCY;
+    return window.localStorage.getItem(CURRENCY_STORAGE_KEY) || DEFAULT_DISPLAY_CURRENCY;
   } catch {
     return DEFAULT_DISPLAY_CURRENCY;
   }
@@ -36,16 +31,13 @@ function rangeStart(range: UsageRange): number {
   return range === "today" ? startOfToday() : 0;
 }
 
-/**
- * Usage and cost for the open panel. `refreshKey` changes whenever a turn ends
- * (the context-token line is re-sent), which reloads the summary shortly after.
- */
-export function useUsageCost(active: boolean, refreshKey: string) {
+/** Usage and cost for the open panel, kept up to date for as long as it is on screen. */
+export function useUsageCost() {
   const [range, setRange] = useState<UsageRange>("session");
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [balances, setBalances] = useState<UsageBalance[] | null>(null);
   const [prefilled, setPrefilled] = useState<UsagePrefilledBalance[]>([]);
-  const [currency, setCurrencyState] = useState<DisplayCurrency>(storedCurrency);
+  const [currency, setCurrencyState] = useState(storedCurrency);
   const [balancesLoading, setBalancesLoading] = useState(false);
   const [pricesRefreshing, setPricesRefreshing] = useState(false);
   const [pricesUnreachable, setPricesUnreachable] = useState(false);
@@ -63,12 +55,12 @@ export function useUsageCost(active: boolean, refreshKey: string) {
   }, [range]);
 
   useEffect(() => {
-    if (!active) return undefined;
-    const timer = window.setTimeout(() => void load(), summary ? REFRESH_DELAY_MS : 0);
-    return () => window.clearTimeout(timer);
-    // `summary` is read only to pick the first-load delay.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, load, refreshKey]);
+    void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, REFRESH_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [load]);
 
   const loadBalances = useCallback(async () => {
     setBalancesLoading(true);
@@ -110,7 +102,7 @@ export function useUsageCost(active: boolean, refreshKey: string) {
     [load],
   );
 
-  const setCurrency = useCallback((next: DisplayCurrency) => {
+  const setCurrency = useCallback((next: string) => {
     setCurrencyState(next);
     try {
       window.localStorage.setItem(CURRENCY_STORAGE_KEY, next);
