@@ -348,7 +348,7 @@ describe("BackgroundManagerPage", () => {
     );
 
     pickerState.paths = ["D:/backgrounds/school/theme.mp3"];
-    fireEvent.click(within(backgroundMusicSection()).getByRole("button", { name: "Upload background" }));
+    fireEvent.click(within(backgroundMusicSection()).getByRole("button", { name: "Upload music" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Select BGM files" })).getByText("Choose mocked paths"));
     await waitFor(() =>
       expect(mockUploadBackgroundBgm).toHaveBeenCalledWith({

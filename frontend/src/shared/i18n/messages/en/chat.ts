@@ -208,7 +208,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionFloating": "Floating window",
   "chat.config.floatingAutoOnLeave": "Show the floating window when leaving the app",
   "chat.config.floatingAutoOnLeaveHelp":
-    'Like a call bubble: after you leave the chat, the character\'s avatar and latest reply float over other apps; tap the avatar to come back. Needs the "Display over other apps" permission.',
+    'Like a call bubble: after you leave the chat, the character\'s avatar and latest reply float over other apps. Drag it anywhere and it snaps to the nearer edge. Tap the avatar to come back. It steps aside while you are in the app and only closes when you end the chat. Needs the "Display over other apps" permission.',
   "chat.config.sectionLayout": "Layout",
   "chat.config.sectionMenuAppearance": "Settings panel appearance",
   "chat.config.sectionSending": "Sending behavior",
