@@ -29,12 +29,13 @@ from sdk.adapters.session import (
 )
 
 from sdk.lang import normalize_lang
+from sdk.messages import PLUGIN_PROMPT_SOURCE
 
 COMPACT_SUMMARY_SOURCE = "compact_summary"
 PERCEPTION_SOURCE = "perception"
 CHUNK_FEED_SOURCE = "chunk_feed"
 SYNTHETIC_INTERNAL_SOURCES: frozenset[str] = frozenset(
-    {PERCEPTION_SOURCE, CHUNK_FEED_SOURCE}
+    {PERCEPTION_SOURCE, CHUNK_FEED_SOURCE, PLUGIN_PROMPT_SOURCE}
 )
 COMPACT_UP_TO_SEQ_KEY = "_compact_up_to_seq"
 SUMMARY_MARKERS: tuple[str, ...] = (
@@ -111,6 +112,21 @@ def is_synthetic_internal_message(message: Any) -> bool:
     if not isinstance(message, Mapping):
         return False
     return is_synthetic_internal_source(message.get("source"))
+
+
+def without_synthetic_internal_messages(payload: Any) -> Any:
+    """Return a user-facing copy of ``payload`` without synthetic internal messages.
+
+    Heartbeat/plugin trigger prompts, perception and chunk-feed inputs stay in
+    the persisted timeline (the LLM needs them as context) but never appear in
+    exports, clipboard copies or previews. Accepts a message list or a wrapper
+    mapping with a ``messages`` list; anything else is returned unchanged.
+    """
+    if isinstance(payload, list):
+        return [message for message in payload if not is_synthetic_internal_message(message)]
+    if isinstance(payload, Mapping) and isinstance(payload.get("messages"), list):
+        return {**payload, "messages": without_synthetic_internal_messages(payload["messages"])}
+    return payload
 
 
 def is_real_user_turn_message(message: Any) -> bool:

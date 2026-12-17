@@ -802,3 +802,35 @@ def test_ui_worker_exception_branch_keeps_original_wait_and_task_done(
     assert fake_event.wait_calls == [1.0]
     assert presentation_queue.task_done_calls == 2
     assert presentation_queue.unfinished_tasks == 0
+
+
+def test_llm_worker_forwards_structured_app_error_to_presentation_queue() -> None:
+    from sdk.exception.types import AppError
+
+    user_input_queue = CountingQueue()
+    dialog_queue = CountingQueue()
+    presentation_queue = CountingQueue()
+    user_input_queue.put(UserInputMessage(text="hello"))
+    user_input_queue.put(None)
+
+    runtime = _make_app_runtime(
+        dialog_queue=dialog_queue,
+        presentation_queue=presentation_queue,
+    )
+    runtime.config.config.api_config.is_streaming = False
+    runtime.llm_manager.chat.side_effect = AppError(
+        "llm_flex_capacity_exhausted",
+        {"attempts": 3},
+        "Flex capacity is unavailable after 3 attempts.",
+        http_status=429,
+    )
+
+    LLMWorker(user_input_queue, dialog_queue).run()
+
+    notice = presentation_queue.get_nowait()
+    assert isinstance(notice, PresentationMessage)
+    assert notice.is_system_message is True
+    assert notice.error_code == "llm_flex_capacity_exhausted"
+    assert notice.error_params == {"attempts": 3}
+    assert notice.text == "Flex capacity is unavailable after 3 attempts."
+    assert user_input_queue.unfinished_tasks == 0

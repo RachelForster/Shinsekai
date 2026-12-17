@@ -22,6 +22,9 @@ from ..audio_playback_controller import (
     VoicePlaybackController,
 )
 from ..context import get_app_runtime
+from ..latency.probe import latency_probe
+from ..latency.scope import timing_scope_of
+from ..latency.turns import TURN_COMPLETED
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
@@ -84,6 +87,7 @@ class PresentationWorker(ThreadDagNode):
         self.playback_controller = VoicePlaybackController(
             playback_backend,
             interrupt_event=self.task_done_requested,
+            observer=latency_probe,
         )
         self.replay.ui = self.ui_update_manager
         br.task_done_requested = self.task_done_requested
@@ -185,6 +189,7 @@ class PresentationWorker(ThreadDagNode):
             return False
         if not rt.chat_turn_service.mark_idle(turn):
             return False
+        latency_probe.turn_ended(turn, TURN_COMPLETED)
         self.ui_update_manager.post_llm_reply_finished()
         if callable(self._on_playback_idle):
             try:
@@ -254,7 +259,8 @@ class PresentationWorker(ThreadDagNode):
                 recorder = getattr(self.ui_update_manager, "replay_recorder", None)
                 if recorder is not None:
                     recorder.record_message(output_data)
-                self.ui_out_dispatcher.dispatch(output_data)
+                with timing_scope_of(output_data):  # a voice played meanwhile is timed as this output's
+                    self.ui_out_dispatcher.dispatch(output_data)
             except Exception as e:
                 logger.exception(
                     "Presentation worker task failed",
