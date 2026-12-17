@@ -140,6 +140,9 @@ export function resolveDialogTokens(style: ChatStageStyle, tokens: ChatThemeToke
   if (dialog?.bleed === true) {
     style["--chat-dock-bleed"] = "on";
   }
+  if (dialog?.speakerPortrait === true) {
+    style["--chat-dialog-speaker-portrait"] = "on";
+  }
   if (typeof dialog?.widthPct === "number") {
     style["--chat-dialog-width"] = `min(${clampNumber(dialog.widthPct, 86, 30, 100)}vw, 980px)`;
   }
@@ -306,6 +309,10 @@ export function resolveInputAndSendTokens(
   if (isSafeCssValue(input?.fieldBackground)) {
     style["--chat-input-field-background"] = input.fieldBackground;
   }
+  if (input?.fieldStyle === "line" || input?.fieldStyle === "soft" || input?.fieldStyle === "script") {
+    style["--chat-input-field-style"] = input.fieldStyle;
+  }
+  setStyleVar(style, "--chat-input-line-color", input?.lineColor);
   if (isSafeCssValue(input?.fieldBorderRadius)) {
     style["--chat-input-field-border-radius"] = input.fieldBorderRadius;
   }
@@ -334,6 +341,13 @@ export function resolveToolbarAndNameTokens(
   if (toolbar?.captions === true) {
     style["--chat-toolbar-captions"] = "on";
   }
+  if (toolbar?.captionAlign === "end") {
+    style["--chat-toolbar-caption-align"] = "end";
+  }
+  if (typeof toolbar?.captionSizePx === "number") {
+    setPxVar(style, "--chat-toolbar-caption-size", toolbar.captionSizePx, 16, 11, 20);
+  }
+  setStyleVar(style, "--chat-toolbar-caption-glow", toolbar?.captionGlow);
   if (toolbar?.placement === "dialog-top") {
     style["--chat-dialog-toolbar-placement"] = "dialog-top";
     style["--chat-dialog-toolbar-layer-bottom"] =
@@ -412,6 +426,14 @@ export function resolveToolbarAndNameTokens(
     style["--chat-name-border"] = "0 solid transparent";
     style["--chat-name-border-bottom"] = "0 solid transparent";
     style["--chat-name-decoration-color"] = "var(--chat-name-runtime-color, var(--chat-name-color))";
+    style["--chat-name-sheen"] = "none";
+  } else if (name?.decoration === "brackets") {
+    // The marks sit on the name text itself, so a bleeding dock can still use the name's own ::after.
+    style["--chat-name-brackets"] = "on";
+    style["--chat-name-before-display"] = "none";
+    style["--chat-name-before-content"] = "none";
+    style["--chat-name-border"] = "0 solid transparent";
+    style["--chat-name-border-bottom"] = "0 solid transparent";
     style["--chat-name-sheen"] = "none";
   } else if (name?.decoration === "arrow-fade") {
     style["--chat-name-after-background"] = "none";

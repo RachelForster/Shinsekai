@@ -2,6 +2,7 @@
 @import "./styles/stage-scale.css";
 @import "./styles/media-layers.css";
 @import "./styles/dialog-layer.css";
+@import "./styles/dialog-speaker.css";
 @import "./styles/dialog-plugin-output.css";
 @import "./styles/options-layer.css";
 @import "./styles/input-layer.css";
@@ -28,6 +29,8 @@
 @import "./styles/toolbar-pressed.css";
 @import "./styles/animations.css";
 @import "./styles/stage-entry.css";
+@import "./styles/stage-ribbon.css";
+@import "./styles/input-line.css";
 @import "./styles/theme-decor.css";
 @import "./styles/mini-avatar.css";
 @import "./styles/stage-effects.css";

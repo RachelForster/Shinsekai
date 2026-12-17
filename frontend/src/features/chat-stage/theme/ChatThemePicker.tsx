@@ -263,7 +263,7 @@ export function ChatThemeManager({
 }
 
 /** These themes lead the list, in this order; the rest follow as before. */
-const FEATURED_THEME_ORDER = ["gemini-hydrogen-starglass", "raging-loop-simple"];
+const FEATURED_THEME_ORDER = ["gemini-hydrogen-starglass", "kachou-fuugetsu", "werewolf-mystery"];
 
 function featuredRank(id: string): number {
   const index = FEATURED_THEME_ORDER.indexOf(id);
