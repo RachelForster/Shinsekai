@@ -1,4 +1,9 @@
-"""Volcengine Doubao TTS adapter (V3 unidirectional HTTP, single API key)."""
+"""Volcengine Doubao TTS adapter: 1.0/2.0 on the V3 unidirectional HTTP API, 3.0 on its own API.
+
+How a line's emotion is voiced depends on the model (see ``doubao_tts_schema``): 3.0 and
+official 2.0 voices read ``[tags]``, voices cloned for 2.0 read them out loud and instead take
+``<cot>`` tone spans, sent at most two per request and joined.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +26,42 @@ from ai.tts.adapters.cloud_http import (
     safe_log_token,
     write_audio_bytes,
 )
+from ai.tts.adapters.doubao.seed_tts3 import (
+    build_tts3_payload,
+    decode_tts3_body,
+    is_tts3_model,
+    pcm_to_wav,
+    tts3_url,
+)
+from ai.tts.adapters.doubao.tone_cues import (
+    EXPRESSIVE_MODEL,
+    can_join_audio,
+    format_tone_segments,
+    has_tone_segments,
+    join_audio,
+    split_tone_requests,
+    strip_tone_segments,
+)
+from ai.tts.adapters.doubao.schema import (
+    CLONE_V2_MODEL_PREFIXES,
+    DEFAULT_DOUBAO_TTS_BASE_URL,
+    DEFAULT_DOUBAO_TTS_MODEL,
+    DEFAULT_DOUBAO_TTS_VOICE,
+    RESPONSE_FORMATS,
+    SAMPLE_RATES,
+    TTS3_DEFAULT_SPEED_SCALE,
+    doubao_tts_config_schema,
+)
+from ai.tts.adapters.doubao.voice_tags import DOUBAO_VOICE_TAG_GROUPS, clean_doubao_voice_tags
 from ai.tts.adapters.fish_audio_wire import parse_character_reference_ids
+from config.providers.tts_emotion_cues import (
+    EMOTION_CUE_INLINE_TAGS,
+    EMOTION_CUE_OFF,
+    EMOTION_CUE_TONE_SEGMENTS,
+    EMOTION_CUE_VOICE_INSTRUCTION,
+    pick_emotion_cue_style,
+    resolve_emotion_cue_style,
+)
 from core.adapters import builtin_adapter
 from sdk.adapters import TTSAdapter
 from sdk.exception.types import AppError
@@ -29,16 +69,25 @@ from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
-DEFAULT_DOUBAO_TTS_BASE_URL = "https://openspeech.bytedance.com/api/v3/tts/unidirectional"
-DEFAULT_DOUBAO_TTS_MODEL = "seed-tts-2.0"
-DEFAULT_DOUBAO_TTS_VOICE = "zh_female_vv_uranus_bigtts"
 _ICL_RESOURCE_ID = "seed-icl-2.0"
-_RESPONSE_FORMATS = ("mp3", "wav", "ogg_opus")
-_SAMPLE_RATES = (24000, 32000, 16000, 48000)
 _PROVIDER_LABEL = "Doubao"
+_PROBE_TEXT = "1"
 _STREAM_DONE_CODE = 20000000
 # Base64 inflates audio by 4/3 and each V3 packet adds JSON framing, so the raw stream may exceed the audio cap.
 _MAX_RAW_STREAM_BYTES = MAX_CLOUD_AUDIO_BYTES * 2
+_TTS3, _CLONE_V2, _OFFICIAL_V2 = "tts3", "clone_v2", "official_v2"
+_STYLES_BY_KIND: dict[str, tuple[str, ...]] = {
+    _TTS3: (EMOTION_CUE_INLINE_TAGS, EMOTION_CUE_OFF),
+    _CLONE_V2: (EMOTION_CUE_TONE_SEGMENTS, EMOTION_CUE_OFF),
+    _OFFICIAL_V2: (EMOTION_CUE_INLINE_TAGS, EMOTION_CUE_VOICE_INSTRUCTION, EMOTION_CUE_OFF),
+}
+
+
+def _float(value: Any, default: float, low: float, high: float) -> float:
+    try:
+        return max(low, min(high, float(value)))
+    except (TypeError, ValueError):
+        return default
 
 
 def _audio_too_large() -> AppError:
@@ -93,7 +142,7 @@ def _decode_v3_body(raw: bytes) -> tuple[bytes, Any]:
 
 @builtin_adapter("doubao-tts", label="Doubao TTS", order=115)
 class DoubaoTtsAdapter(TTSAdapter):
-    """Cloud TTS adapter for Volcengine Doubao speech synthesis (Seed-TTS / Seed-ICL, V3 HTTP)."""
+    """Cloud TTS adapter for Volcengine Doubao speech synthesis (Seed-TTS 1.0-3.0 / Seed-ICL)."""
 
     SERVICE_NAME = "Doubao TTS"
     requires_ref_audio = False
@@ -107,10 +156,22 @@ class DoubaoTtsAdapter(TTSAdapter):
         character_voices: str | Mapping[str, Any] = "",
         response_format: str = "mp3",
         sample_rate: int = 24000,
-        enable_voice_instruction: bool = True,
+        emotion_cue_style: str = "",
         request_timeout: float = 60.0,
+        tts3_similarity_boost: bool = True,
+        tts3_shared_context: bool = True,
+        tts3_fidelity_boost: bool = False,
+        tts3_speed_scale: float = TTS3_DEFAULT_SPEED_SCALE,
+        tts3_pitch: int = 0,
+        tts3_volume: float = 1.0,
+        enable_voice_instruction: bool | None = None,
+        enable_inline_tags: bool | None = None,
         **_ignored: Any,
     ) -> None:
+        """Saved ``emotion_cue_two_step`` / ``stage_cue_motion`` keys of older configs land in ``_ignored``.
+
+        ``enable_voice_instruction`` / ``enable_inline_tags`` are the switches of older saved
+        configs; they only pick ``emotion_cue_style`` when it is not given."""
         self.api_key = str(api_key or os.environ.get("DOUBAO_TTS_API_KEY", "")).strip()
         self.base_url = normalize_cloud_tts_base_url(base_url, DEFAULT_DOUBAO_TTS_BASE_URL)
         self.model = str(model or DEFAULT_DOUBAO_TTS_MODEL).strip() or DEFAULT_DOUBAO_TTS_MODEL
@@ -118,83 +179,30 @@ class DoubaoTtsAdapter(TTSAdapter):
         self.character_voices = parse_character_reference_ids(character_voices)
         self._override_voice = ""
         clean_fmt = str(response_format or "mp3").strip().lower()
-        self.response_format = clean_fmt if clean_fmt in _RESPONSE_FORMATS else "mp3"
+        self.response_format = clean_fmt if clean_fmt in RESPONSE_FORMATS else "mp3"
         try:
             sr = int(sample_rate)
         except (TypeError, ValueError):
             sr = 24000
-        self.sample_rate = sr if sr in _SAMPLE_RATES else 24000
-        self.enable_voice_instruction = bool(enable_voice_instruction)
+        self.sample_rate = sr if sr in SAMPLE_RATES else 24000
+        self.emotion_cue_style = resolve_emotion_cue_style(
+            emotion_cue_style,
+            enable_inline_tags=enable_inline_tags,
+            enable_voice_instruction=enable_voice_instruction,
+        )
         self.request_timeout = max(5.0, float(request_timeout))
+        self.tts3_similarity_boost = bool(tts3_similarity_boost)
+        self.tts3_shared_context = bool(tts3_shared_context)
+        self.tts3_fidelity_boost = bool(tts3_fidelity_boost)
+        self.tts3_speed_scale = _float(tts3_speed_scale, TTS3_DEFAULT_SPEED_SCALE, 0.5, 2.0)
+        self.tts3_pitch = int(_float(tts3_pitch, 0, -12, 12))
+        self.tts3_volume = _float(tts3_volume, 1.0, 0.5, 2.0)
+        self._tts3_sessions: dict[str, str] = {}
         self._session = requests.Session()
 
     @classmethod
     def get_config_schema(cls) -> dict[str, dict[str, Any]]:
-        return {
-            "api_key": {
-                "type": "str",
-                "label": "API Key",
-                "labelKey": "api.tts.cloud.extra.apiKey",
-                "secret": True,
-                "default": "",
-            },
-            "model": {
-                "type": "str",
-                "label": "Resource ID / Model",
-                "labelKey": "api.tts.cloud.extra.model",
-                "default": DEFAULT_DOUBAO_TTS_MODEL,
-            },
-            "voice": {
-                "type": "str",
-                "label": "Default Speaker / Voice ID",
-                "labelKey": "api.tts.cloud.extra.voice",
-                "descriptionKey": "api.tts.cloud.extra.voiceDesc",
-                "default": DEFAULT_DOUBAO_TTS_VOICE,
-            },
-            "base_url": {
-                "type": "str",
-                "label": "API Endpoint URL",
-                "labelKey": "api.tts.cloud.extra.baseUrl",
-                "default": DEFAULT_DOUBAO_TTS_BASE_URL,
-            },
-            "character_voices": {
-                "type": "str",
-                "label": "Per-character Speaker IDs",
-                "labelKey": "api.tts.cloud.extra.characterVoices",
-                "descriptionKey": "api.tts.cloud.extra.characterVoicesDesc",
-                "default": "",
-            },
-            "response_format": {
-                "type": "str",
-                "label": "Audio Format",
-                "labelKey": "api.tts.cloud.extra.responseFormat",
-                "choices": list(_RESPONSE_FORMATS),
-                "default": "mp3",
-            },
-            "sample_rate": {
-                "type": "str",
-                "label": "Sample Rate",
-                "labelKey": "api.tts.cloud.extra.sampleRate",
-                "choices": [str(rate) for rate in _SAMPLE_RATES],
-                "default": "24000",
-            },
-            "enable_voice_instruction": {
-                "type": "bool",
-                "label": "Enable Voice Style Instructions",
-                "labelKey": "api.tts.cloud.extra.enableVoiceInstruction",
-                "default": True,
-            },
-            "request_timeout": {
-                "type": "float",
-                "label": "Request Timeout",
-                "labelKey": "api.tts.cloud.extra.requestTimeout",
-                "descriptionKey": "api.tts.cloud.extra.requestTimeoutDesc",
-                "default": 60.0,
-                "min": 5.0,
-                "max": 300.0,
-                "step": 5.0,
-            },
-        }
+        return doubao_tts_config_schema()
 
     @property
     def output_audio_extension(self) -> str:
@@ -202,9 +210,57 @@ class DoubaoTtsAdapter(TTSAdapter):
             return ".ogg"
         return audio_format_extension(self.response_format)
 
+    def _resource_for(self, voice: str, model: Any = None) -> str:
+        """The resource ID / model a request for ``voice`` goes to."""
+        resource_id = str(model or self.model).strip() or self.model
+        if voice.startswith("S_") and resource_id.lower().startswith("seed-tts") and not is_tts3_model(resource_id):
+            resource_id = _ICL_RESOURCE_ID
+        return resource_id
+
+    @staticmethod
+    def _kind(resource_id: str) -> str:
+        if is_tts3_model(resource_id):
+            return _TTS3
+        return _CLONE_V2 if resource_id.lower().startswith(CLONE_V2_MODEL_PREFIXES) else _OFFICIAL_V2
+
+    def _style_for(self, voice: str, resource_id: str) -> str:
+        """The saved style if this model can use it, else the model's own (see the schema)."""
+        return pick_emotion_cue_style(self.emotion_cue_style, _STYLES_BY_KIND[self._kind(resource_id)])
+
+    @property
+    def active_emotion_cue_style(self) -> str:
+        return self._style_for(self.voice, self._resource_for(self.voice))
+
     @property
     def supports_voice_instruction(self) -> bool:
-        return self.enable_voice_instruction
+        return self.active_emotion_cue_style == EMOTION_CUE_VOICE_INSTRUCTION
+
+    @property
+    def supports_inline_voice_tags(self) -> bool:
+        return self.active_emotion_cue_style == EMOTION_CUE_INLINE_TAGS
+
+    @property
+    def supports_tone_segments(self) -> bool:
+        return self.active_emotion_cue_style == EMOTION_CUE_TONE_SEGMENTS
+
+    @property
+    def inline_voice_tag_groups(self) -> Mapping[str, tuple[str, ...]]:
+        return DOUBAO_VOICE_TAG_GROUPS if self.supports_inline_voice_tags else {}
+
+    @staticmethod
+    def format_tone_segments(segments: list[tuple[str, str]]) -> str:
+        """The voiced text for ``(tone, text)`` spans, as ``generate_speech`` reads it."""
+        return format_tone_segments(segments)
+
+    @property
+    def two_step_emotion_cues(self) -> bool:
+        # Fixed: the two-step request is what Doubao always used by default (the removed switch defaulted on).
+        return True
+
+    @property
+    def two_step_sprite_motion(self) -> bool:
+        # Fixed: the removed ``stage_cue_motion`` switch defaulted on.
+        return True
 
     def stop_server(self) -> None:
         try:
@@ -217,57 +273,87 @@ class DoubaoTtsAdapter(TTSAdapter):
             raise ValueError("Doubao TTS API Key is required.")
         return None
 
-    def _build_payload(self, text: str, voice: str, speed_factor: float, instruct: str) -> dict[str, Any]:
-        speech_rate = max(-50, min(100, int(round((speed_factor - 1.0) * 100))))
-        additions: dict[str, Any] = {"disable_markdown_filter": True}
-        if instruct:
-            additions["context_texts"] = [instruct]
-        return {
-            "user": {"uid": "shinsekai"},
-            "req_params": {
-                "text": text,
-                "speaker": voice,
-                "audio_params": {
-                    "format": self.response_format,
-                    "sample_rate": self.sample_rate,
-                    "speech_rate": speech_rate,
-                },
-                "additions": json.dumps(additions, ensure_ascii=False),
-            },
-        }
-
     def generate_speech(
         self,
         text: str,
         file_path: str | None = None,
         **kwargs: Any,
     ) -> str | None:
-        clean_text = str(text or "").strip()
-        if not clean_text:
-            return None
-        if not self.api_key:
-            logger.warning("Doubao TTS API key is empty.")
-            return None
-
         active_voice = resolve_character_voice_from_map(
             kwargs,
             override_voice=self._override_voice,
             character_voices=self.character_voices,
             default_voice=self.voice,
         )
-        resource_id = str(kwargs.get("model") or self.model).strip() or self.model
-        if active_voice.startswith("S_") and resource_id.lower().startswith("seed-tts"):
-            resource_id = _ICL_RESOURCE_ID
+        resource_id = self._resource_for(active_voice, kwargs.get("model"))
+        style = self._style_for(active_voice, resource_id)
+        keep_tags = style == EMOTION_CUE_INLINE_TAGS
+        raw_text = str(text or "")
+        tone_text = ""
+        if style == EMOTION_CUE_TONE_SEGMENTS and has_tone_segments(raw_text):
+            tone_text = clean_doubao_voice_tags(raw_text, keep_tags=False)
+        clean_text = clean_doubao_voice_tags(strip_tone_segments(raw_text), keep_tags=keep_tags)
+        if not clean_text:
+            return None
+        if not self.api_key:
+            logger.warning("Doubao TTS API key is empty.")
+            return None
 
-        speed_factor = 1.0
-        raw_speed = kwargs.get("speed_factor")
-        if raw_speed is not None and raw_speed != "":
-            try:
-                speed_factor = max(0.5, min(2.0, float(raw_speed)))
-            except (TypeError, ValueError):
-                speed_factor = 1.0
-        instruct = str(kwargs.get("voice_instruct") or "").strip() if self.supports_voice_instruction else ""
+        speed_factor = _float(kwargs.get("speed_factor") or 1.0, 1.0, 0.5, 2.0)
+        instruct = str(kwargs.get("voice_instruct") or "").strip() if style == EMOTION_CUE_VOICE_INSTRUCTION else ""
 
+        if self._kind(resource_id) == _TTS3:
+            audio_bytes, error_code = self._request_tts3(clean_text, active_voice, resource_id, speed_factor, keep_tags)
+        else:
+            audio_bytes, error_code = None, None
+            if tone_text:
+                audio_bytes = self._tone_audio(tone_text, active_voice, resource_id, speed_factor)
+            if audio_bytes is None:
+                audio_bytes, error_code = self._request_v2(clean_text, active_voice, resource_id, speed_factor, instruct)
+        if audio_bytes is None:
+            return None
+        return self._write_audio(audio_bytes, error_code, file_path)
+
+    def _build_payload(
+        self,
+        text: str,
+        voice: str,
+        speed_factor: float,
+        instruct: str,
+        *,
+        tone_segments: bool = False,
+    ) -> dict[str, Any]:
+        speech_rate = max(-50, min(100, int(round((speed_factor - 1.0) * 100))))
+        additions: dict[str, Any] = {"disable_markdown_filter": True}
+        if instruct:
+            additions["context_texts"] = [instruct]
+        if tone_segments:
+            additions["use_tag_parser"] = True
+        req_params: dict[str, Any] = {
+            "text": text,
+            "speaker": voice,
+            "audio_params": {
+                "format": self.response_format,
+                "sample_rate": self.sample_rate,
+                "speech_rate": speech_rate,
+            },
+            "additions": json.dumps(additions, ensure_ascii=False),
+        }
+        if tone_segments:
+            req_params["model"] = EXPRESSIVE_MODEL
+        return {"user": {"uid": "shinsekai"}, "req_params": req_params}
+
+    def _request_v2(
+        self,
+        text: str,
+        voice: str,
+        resource_id: str,
+        speed_factor: float,
+        instruct: str,
+        *,
+        tone_segments: bool = False,
+    ) -> tuple[bytes | None, Any]:
+        """One request on the 1.0/2.0 API; ``(None, None)`` when the request itself failed."""
         headers = {
             "Content-Type": "application/json",
             "X-Api-Key": self.api_key,
@@ -280,15 +366,82 @@ class DoubaoTtsAdapter(TTSAdapter):
                 provider=_PROVIDER_LABEL,
                 headers=headers,
                 timeout=self.request_timeout,
-                json_payload=self._build_payload(clean_text, active_voice, speed_factor, instruct),
+                json_payload=self._build_payload(text, voice, speed_factor, instruct, tone_segments=tone_segments),
                 session=self._session,
                 max_bytes=_MAX_RAW_STREAM_BYTES,
             )
-            audio_bytes, error_code = _decode_v3_body(raw)
+            return _decode_v3_body(raw)
         except AppError as exc:
             logger.warning("Doubao TTS failed (%s)", exc.error_code)
-            return None
+            return None, None
 
+    def _tone_audio(self, text: str, voice: str, resource_id: str, speed_factor: float) -> bytes | None:
+        """A line of tone spans, at most two per request, joined; ``None`` to voice it plainly."""
+        pieces = split_tone_requests(text)
+        if len(pieces) > 1 and not can_join_audio(self.response_format):
+            pieces = [text]
+        parts: list[bytes] = []
+        for piece in pieces:
+            audio, _code = self._request_v2(piece, voice, resource_id, speed_factor, "", tone_segments=True)
+            if not audio:
+                logger.warning("Doubao tone span request failed; the line is voiced plainly")
+                return None
+            parts.append(audio)
+        return join_audio(parts, self.response_format)
+
+    def _request_tts3(
+        self,
+        text: str,
+        voice: str,
+        model: str,
+        speed_factor: float,
+        inline_tags: bool,
+    ) -> tuple[bytes | None, Any]:
+        """Synthesize on Seed-TTS 3.0; ``(None, None)`` when the request itself failed."""
+        headers = {
+            "Content-Type": "application/json",
+            "X-Api-Key": self.api_key,
+            "X-Request-Id": str(uuid.uuid4()),
+        }
+        session_id = ""
+        if self.tts3_shared_context:
+            session_id = self._tts3_sessions.setdefault(voice, str(uuid.uuid4()))
+        payload = build_tts3_payload(
+            text,
+            model=model,
+            response_format=self.response_format,
+            sample_rate=self.sample_rate,
+            speed_factor=speed_factor * self.tts3_speed_scale,
+            instruct="",
+            inline_tags=inline_tags,
+            pitch=self.tts3_pitch,
+            volume=self.tts3_volume,
+            similarity_boost=self.tts3_similarity_boost and voice.startswith(("S_", "icl_")),
+            fidelity_boost=self.tts3_fidelity_boost,
+            session_id=session_id,
+        )
+        try:
+            raw = post_tts_audio(
+                tts3_url(voice),
+                provider=_PROVIDER_LABEL,
+                headers=headers,
+                timeout=(min(10.0, self.request_timeout), self.request_timeout),
+                json_payload=payload,
+                session=self._session,
+                max_bytes=_MAX_RAW_STREAM_BYTES,
+            )
+            audio_bytes, error_code = decode_tts3_body(raw, max_bytes=MAX_CLOUD_AUDIO_BYTES)
+        except AppError as exc:
+            logger.warning("Doubao TTS failed (%s)", exc.error_code)
+            return None, None
+        except OverflowError:
+            logger.warning("Doubao TTS failed (%s)", _audio_too_large().error_code)
+            return None, None
+        if audio_bytes and self.response_format == "wav":
+            audio_bytes = pcm_to_wav(audio_bytes, self.sample_rate)
+        return audio_bytes, error_code
+
+    def _write_audio(self, audio_bytes: bytes, error_code: Any, file_path: str | None) -> str | None:
         if not audio_bytes:
             if error_code is not None:
                 # Only the numeric code is logged: provider messages can echo the requested dialogue.
@@ -309,6 +462,20 @@ class DoubaoTtsAdapter(TTSAdapter):
         except Exception as exc:
             logger.warning("Doubao TTS failed (%s)", type(exc).__name__)
             return None
+
+    def probe_model(self, model: str, voice: str = "") -> bool:
+        """Whether ``model`` gives audio for ``voice`` (default: the saved one) in one short request.
+
+        The model is sent as given: a cloned voice is not moved to the clone resource ID."""
+        active_voice = str(voice or self.voice).strip()
+        clean = str(model or "").strip()
+        if not (self.api_key and active_voice and clean):
+            return False
+        if is_tts3_model(clean):
+            audio, _code = self._request_tts3(_PROBE_TEXT, active_voice, clean, 1.0, False)
+        else:
+            audio, _code = self._request_v2(_PROBE_TEXT, active_voice, clean, 1.0, "")
+        return bool(audio)
 
     def switch_model(self, model_info: dict[str, Any] | None) -> None:
         if not isinstance(model_info, dict):

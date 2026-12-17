@@ -65,6 +65,56 @@ function extractVolcengineV3AudioBytes(rawBytes: Uint8Array, contentType: string
   return merged;
 }
 
+interface DoubaoAudioRequest {
+  apiKey: string;
+  endpoint: string;
+  fmt: string;
+  resourceId: string;
+  sampleRate: number;
+  signal?: AbortSignal;
+  speedFactor: number;
+  text: string;
+  timeoutMs: number;
+  voice: string;
+}
+
+/** One request on the 1.0/2.0 unidirectional API; the audio bytes, or `null` when there are none. */
+async function requestDoubaoAudio(request: DoubaoAudioRequest, http: StandaloneHttpClient): Promise<Uint8Array | null> {
+  const resp = await http({
+    url: request.endpoint,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Api-Key": request.apiKey,
+      "X-Api-Resource-Id": request.resourceId,
+      "X-Api-Request-Id": createRequestId(),
+    },
+    body: JSON.stringify({
+      user: { uid: "shinsekai" },
+      req_params: {
+        text: request.text,
+        speaker: request.voice,
+        audio_params: {
+          format: request.fmt,
+          sample_rate: request.sampleRate,
+          speech_rate: Math.max(-50, Math.min(100, Math.round((request.speedFactor - 1.0) * 100))),
+        },
+        additions: JSON.stringify({ disable_markdown_filter: true }),
+      },
+    }),
+    timeoutMs: request.timeoutMs,
+    signal: request.signal,
+  });
+  if (!resp.ok || resp.body.byteLength === 0) return null;
+  const contentType = resp.headers["content-type"] ?? resp.headers["Content-Type"] ?? "";
+  const bytes = extractVolcengineV3AudioBytes(new Uint8Array(resp.body), contentType);
+  return bytes && bytes.byteLength >= 64 ? bytes : null;
+}
+
+function doubaoEndpoint(extra: Record<string, unknown>): string {
+  return (strField(extra, "base_url", "base_api_url") || DEFAULT_ENDPOINT).replace(/\/+$/, "");
+}
+
 export const doubaoTtsAdapter: StandaloneTtsAdapter = {
   id: "doubao-tts",
   get label() {
@@ -134,50 +184,48 @@ export const doubaoTtsAdapter: StandaloneTtsAdapter = {
     const text = input.text.trim();
     if (!text || !apiKey) return null;
 
-    const endpoint = (strField(extra, "base_url", "base_api_url") || DEFAULT_ENDPOINT).replace(/\/+$/, "");
     const voice = resolveCharacterVoice(input, extra, DEFAULT_VOICE, "voice", "default_voice_id");
     let resourceId = strField(extra, "model") || DEFAULT_MODEL;
     if (voice.startsWith("S_") && resourceId.toLowerCase().startsWith("seed-tts")) {
       resourceId = "seed-icl-2.0";
     }
-
     const fmt = strField(extra, "response_format") || "mp3";
-    const sampleRate = Number(extra.sample_rate ?? 24000) || 24000;
-    const speedFactor = Math.max(0.5, Math.min(2.0, Number(input.speed ?? 1.0) || 1.0));
-
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      "X-Api-Key": apiKey,
-      "X-Api-Resource-Id": resourceId,
-      "X-Api-Request-Id": createRequestId(),
-    };
-    const payload = {
-      user: { uid: "shinsekai" },
-      req_params: {
+    const bytes = await requestDoubaoAudio(
+      {
+        apiKey,
+        endpoint: doubaoEndpoint(extra),
+        fmt,
+        resourceId,
+        sampleRate: Number(extra.sample_rate ?? 24000) || 24000,
+        signal: input.signal,
+        speedFactor: Math.max(0.5, Math.min(2.0, Number(input.speed ?? 1.0) || 1.0)),
         text,
-        speaker: voice,
-        audio_params: {
-          format: fmt,
-          sample_rate: sampleRate,
-          speech_rate: Math.max(-50, Math.min(100, Math.round((speedFactor - 1.0) * 100))),
-        },
-        additions: JSON.stringify({ disable_markdown_filter: true }),
+        timeoutMs: 60_000,
+        voice,
       },
-    };
-
-    const resp = await http({
-      url: endpoint,
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      timeoutMs: 60_000,
-      signal: input.signal,
-    });
-    if (!resp.ok || resp.body.byteLength === 0) return null;
-
-    const contentType = resp.headers["content-type"] ?? resp.headers["Content-Type"] ?? "";
-    const bytes = extractVolcengineV3AudioBytes(new Uint8Array(resp.body), contentType);
-    if (!bytes || bytes.byteLength < 64) return null;
-    return toSafeBlob(bytes, formatToMime(fmt));
+      http,
+    );
+    return bytes ? toSafeBlob(bytes, formatToMime(fmt)) : null;
+  },
+  async probeModel(model: string, extra: Record<string, unknown>, http: StandaloneHttpClient): Promise<boolean> {
+    const apiKey = strField(extra, "api_key");
+    const resourceId = model.trim();
+    // 3.0 is its own API, which this adapter does not speak: it cannot use 3.0 models.
+    if (!apiKey || !resourceId || /^(doubao-)?seed-tts-3/i.test(resourceId)) return false;
+    const bytes = await requestDoubaoAudio(
+      {
+        apiKey,
+        endpoint: doubaoEndpoint(extra),
+        fmt: "mp3",
+        resourceId,
+        sampleRate: 24000,
+        speedFactor: 1,
+        text: "1",
+        timeoutMs: 20_000,
+        voice: strField(extra, "voice", "default_voice_id") || DEFAULT_VOICE,
+      },
+      http,
+    );
+    return bytes !== null;
   },
 };

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cloud, DownloadCloud, Monitor, Sparkles, VolumeX, type LucideIcon } from "lucide-react";
 
-import type { SchemaErrorMap } from "../../entities/config/schema";
+import { defaultAdapterExtraValue, type SchemaErrorMap } from "../../entities/config/schema";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
 import type { Character } from "../../shared/platform/types";
@@ -9,6 +9,7 @@ import { Button, FieldHelpTooltip, FilePicker, Select, Switch, TextInput } from 
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { hasAdapterSchema } from "./apiSettingsUtils";
 import { TtsCharacterVoiceMapField } from "./TtsCharacterVoiceMapField";
+import { hasTtsModelList, TtsModelField } from "./TtsModelField";
 import { buildCharacterVoiceOptions, splitCharacterVoiceMapSchema } from "./ttsCharacterVoiceMap";
 import {
   normalizeTtsProvider,
@@ -117,6 +118,17 @@ export function TtsSetupSection({
     () => splitCharacterVoiceMapSchema(advancedExtraSchema),
     [advancedExtraSchema],
   );
+
+  // Each field's default under the saved values, so a condition on a field never saved (most often
+  // the model) sees the value the adapter uses.
+  const formValues = useMemo(() => {
+    const defaults: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(extraSchema)) {
+      defaults[key] = defaultAdapterExtraValue(field);
+    }
+    return { ...defaults, ...extraValues };
+  }, [extraSchema, extraValues]);
+  const modelListSchema = isCloud && hasTtsModelList(normalizedProvider) ? regularPrimarySchema.model : undefined;
 
   const isManagedCloud = isManagedCloudTtsProvider(normalizedProvider);
   const inheritedLlmProvider = ttsInheritedLlmProvider(normalizedProvider);
@@ -315,9 +327,21 @@ export function TtsSetupSection({
       {(isCloud || (isLocal && !desktopOnlyHidden)) && hasAdapterSchema(regularPrimarySchema) ? (
         <AdapterExtraForm
           disabled={disabled}
+          hiddenKeys={modelListSchema ? ["model"] : undefined}
           onChange={onAdapterExtraChange}
           schema={regularPrimarySchema}
-          values={extraValues}
+          values={formValues}
+        />
+      ) : null}
+
+      {modelListSchema ? (
+        <TtsModelField
+          disabled={disabled}
+          extraValues={extraValues}
+          onChange={(next) => onAdapterExtraChange("model", next)}
+          provider={normalizedProvider}
+          schema={modelListSchema}
+          value={String(extraValues.model ?? modelListSchema.default ?? "")}
         />
       ) : null}
 
@@ -389,7 +413,7 @@ export function TtsSetupSection({
               disabled={disabled}
               onChange={onAdapterExtraChange}
               schema={regularAdvancedSchema}
-              values={extraValues}
+              values={formValues}
             />
           ) : null}
 

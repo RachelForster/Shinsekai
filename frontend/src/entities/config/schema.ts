@@ -382,8 +382,11 @@ export const systemConfigFormSchema: Array<FormGroupSchema<SystemConfig>> = [
 ];
 
 export {
+  ADVANCED_ADAPTER_SECTION,
+  adapterConditionHolds,
   adapterExtraSchemaToFormGroup,
   defaultAdapterExtraValue,
+  effectiveAdapterChoice,
   type AdapterExtraFormGroupOptions,
   type AdapterExtraFormValues,
 } from "./adapterExtraSchema";
