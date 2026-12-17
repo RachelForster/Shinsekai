@@ -11,6 +11,7 @@ from ai.llm.adapters.common import (
     close_active_stream,
     filter_adapter_chat_params,
     raise_if_http_client_error,
+    send_with_stream_usage,
 )
 from ai.llm.adapters.service_tier import send_with_service_tier, service_tier_timeout_seconds
 from ai.vision.message_content import normalize_openai_messages
@@ -167,7 +168,7 @@ class OpenAIAdapter(LLMAdapter):
             if not use_tools:
                 create_kwargs["response_format"] = response_format
 
-            response = self._create_with_tier_fallback(create_kwargs)
+            response = send_with_stream_usage(self, self._create_with_tier_fallback, create_kwargs)
             if response is None:
                 return None
             if stream:

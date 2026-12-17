@@ -15,6 +15,7 @@ import {
 } from "./slices/configPreviewPlatform";
 import { createKnowledgePreviewPlatform } from "./slices/knowledgePreviewPlatform";
 import { createPerceptionPreviewPlatform } from "./slices/perceptionPreviewPlatform";
+import { createUsagePreviewPlatform } from "./slices/usagePreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "./slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext } from "./slices/previewContext";
 import { wrapPlatformWithPreviewFallback } from "./slices/previewFallback";
@@ -80,5 +81,6 @@ export function createBrowserPreviewPlatform(): ShinsekaiPlatform {
     templates: createTemplatesPreviewPlatform(ctx),
     tools: createToolsPreviewPlatform(),
     remote: createRemotePreviewPlatform(),
+    usage: createUsagePreviewPlatform(),
   });
 }

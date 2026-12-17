@@ -1,4 +1,6 @@
+import { isAndroidNativeBridgeAvailable, openAndroidExternalUrl } from "../../desktop/androidNativeBridge";
 import { isTauriDesktop, openDesktopExternalUrl } from "../../desktop/desktopApi";
+import { ExternalLinkUnsupportedError } from "../externalLink";
 import type { HttpTransport } from "../httpTransport";
 import type {
   DiagnosticBundleResult,
@@ -299,6 +301,13 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
       if (isTauriDesktop()) {
         await openDesktopExternalUrl(url);
         return;
+      }
+      if (isAndroidNativeBridgeAvailable()) {
+        // Inside the Android app `window.open` replaces the app with the site and Back cannot leave it.
+        const result = openAndroidExternalUrl(url);
+        if (result === "opened") return;
+        await navigator.clipboard?.writeText(url).catch(() => undefined);
+        throw new ExternalLinkUnsupportedError(url);
       }
       window.open(url, "_blank", "noopener,noreferrer");
     },
