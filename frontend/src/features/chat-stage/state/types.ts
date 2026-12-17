@@ -48,6 +48,7 @@ export type ChatAudioCommand =
       volume: number;
     }
   | { kind: "voice-stop"; playbackId: string; seq: number }
+  | { kind: "voice-prefetch"; seq: number; url: string }
   | { kind: "effect-play"; seq: number; url: string }
   | { key: string; kind: "effect-loop-start"; seq: number; url: string }
   | { key: string; kind: "effect-loop-stop"; seq: number }

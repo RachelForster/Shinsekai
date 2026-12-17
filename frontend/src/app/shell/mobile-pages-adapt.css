@@ -314,11 +314,6 @@
     gap: var(--mobile-space-2);
   }
 
-  .app-shell .background-bgm-list__header,
-  .app-shell .background-bgm-row {
-    min-width: 480px;
-  }
-
   .app-shell .asset-gallery-layout--background > .background-image-list {
     position: static;
     max-height: none;
@@ -346,5 +341,24 @@
     border-radius: var(--m3-shape-lg);
     background: var(--m3-card-bg);
     box-shadow: var(--m3-card-shadow);
+  }
+
+  /* The log page tints its switches; on a phone they look like every other switch (as on desktop). */
+  .app-shell .logs-page .switch__track {
+    border-color: var(--m3-field-border);
+    background: light-dark(color-mix(in oklab, var(--theme-accent) 10%, #ffffff), rgb(255 255 255 / 0.12));
+  }
+
+  .app-shell .logs-page .switch__thumb {
+    background: light-dark(#ffffff, rgb(255 255 255 / 0.78));
+  }
+
+  .app-shell .logs-page .switch__input:checked + .switch__track {
+    border-color: var(--m3-switch-checked-border);
+    background: var(--m3-switch-checked-bg);
+  }
+
+  .app-shell .logs-page .switch__input:checked + .switch__track > .switch__thumb {
+    background: var(--m3-switch-checked-thumb);
   }
 }

@@ -12,7 +12,12 @@ export interface ShinsekaiAndroidNativeBridge {
   isFloatingAutoOnLeave?(): boolean;
   /** Newer APKs only: the overlay only follows a chat that is on screen. */
   setChatStageActive?(active: boolean): void;
+  /** Newer APKs only: on-screen keyboard height in CSS px; changes arrive as {@link ANDROID_KEYBOARD_INSET_EVENT}. */
+  getKeyboardInset?(): number;
 }
+
+/** Fired on `window` by the APK when the on-screen keyboard height changes; `detail` is the height in CSS px. */
+export const ANDROID_KEYBOARD_INSET_EVENT = "shinsekai:keyboard-inset";
 
 declare global {
   interface Window {
@@ -95,4 +100,13 @@ export function setAndroidFloatingAutoOnLeave(enabled: boolean): boolean {
 
 export function setAndroidChatStageActive(active: boolean): void {
   callBridge(undefined, (bridge) => bridge.setChatStageActive?.(active));
+}
+
+/** Whether this APK reports the keyboard height itself (the WebView does not when the keyboard overlays the page). */
+export function isAndroidKeyboardInsetSupported(): boolean {
+  return callBridge(false, (bridge) => typeof bridge.getKeyboardInset === "function");
+}
+
+export function getAndroidKeyboardInset(): number {
+  return callBridge(0, (bridge) => Number(bridge.getKeyboardInset?.()) || 0);
 }

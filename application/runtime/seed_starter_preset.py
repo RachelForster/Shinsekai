@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 import logging
 import os
@@ -25,12 +25,17 @@ logger = logging.getLogger(__name__)
 STARTER_CHARACTER_ID = "starter_hoshina"
 STARTER_CHARACTER_PREFIX = "starter_hoshina"
 STARTER_CHARACTER_NAME = "Hoshina"
-STARTER_BACKGROUND_ID = "starter_observatory"
-STARTER_BACKGROUND_PREFIX = "starter_observatory"
-STARTER_BACKGROUND_NAME = "Starlight Observatory"
+STARTER_BACKGROUND_ID = "starter_scenes"
+STARTER_BACKGROUND_PREFIX = "starter_scenes"
+STARTER_BACKGROUND_NAME = "Default Scenes"
+
+# The single-picture starter background shipped before the scene group replaced it.
+LEGACY_BACKGROUND_ID = "starter_observatory"
+LEGACY_BACKGROUND_NAME = "Starlight Observatory"
+LEGACY_BACKGROUND_FILENAME = "observatory_bg.webp"
 
 STARTER_CHAR_PACKAGE_FILENAME = "hoshina.char"
-STARTER_BG_PACKAGE_FILENAME = "observatory.bg"
+STARTER_BG_PACKAGE_FILENAME = "scenes.bg"
 STARTER_REF_AUDIO_PROMPT_TEXT = "大家好，欢迎来到新世界程序。希望大家在这里玩得开心哦。"
 STARTER_REF_AUDIO_PROMPT_LANG = "zh"
 
@@ -78,36 +83,73 @@ def _find_starter_package_dir(
     return None
 
 
+def _find_untouched_legacy_background(backgrounds: Iterable[Background]) -> Background | None:
+    """Return the old starter background unless the user renamed it or added media to it."""
+    for bg in backgrounds:
+        if bg.id != LEGACY_BACKGROUND_ID or bg.name != LEGACY_BACKGROUND_NAME or bg.bgm_list:
+            continue
+        names = [Path(sprite.path.replace("\\", "/")).name for sprite in bg.sprites]
+        if names in ([], [LEGACY_BACKGROUND_FILENAME]):
+            return bg
+    return None
+
+
+def _remove_legacy_background_files(backgrounds_dir: Path) -> None:
+    legacy_dir = backgrounds_dir / LEGACY_BACKGROUND_ID
+    try:
+        (legacy_dir / LEGACY_BACKGROUND_FILENAME).unlink(missing_ok=True)
+        if legacy_dir.is_dir() and not any(legacy_dir.iterdir()):
+            legacy_dir.rmdir()
+    except OSError as exc:
+        logger.warning("Could not remove the old starter background files: %s", exc)
+
+
+def _mark_seeded(stores: AppStores, *, replaced_background: str = "", background: str = "") -> None:
+    """Record both seeds, and move the last launch off a background that no longer exists."""
+
+    def _update(state: Any) -> Any:
+        changes: dict[str, Any] = {"starter_preset_seeded": True, "starter_scenes_seeded": True}
+        launch = state.template_last_launch
+        if replaced_background and launch and launch.get("background") == replaced_background:
+            changes["template_last_launch"] = {**launch, "background": background}
+        return state.model_copy(update=changes)
+
+    stores.ui_state.update(_update)
+
+
 def seed_starter_presets_once(
     stores: AppStores,
     *,
     source_roots: Sequence[Path] | None = None,
     ui_language: str | None = None,
 ) -> StarterSeedResult:
-    """Import starter .char/.bg packages once without overwriting or reviving deleted items."""
+    """Import starter .char/.bg packages once without overwriting or reviving deleted items.
+
+    The background group has its own flag, so installs that were seeded with the old
+    single-picture background get the new group once, and the untouched old one goes away.
+    """
     del ui_language
-    if stores.ui_state.get().starter_preset_seeded:
+    ui_state = stores.ui_state.get()
+    if ui_state.starter_preset_seeded and ui_state.starter_scenes_seeded:
         return StarterSeedResult(seeded=False, reason="already_seeded")
 
     existing_chars = list(stores.characters.list_all())
     existing_bgs = list(stores.backgrounds.list_all())
 
-    has_starter_char = any(
+    has_starter_char = ui_state.starter_preset_seeded or any(
         char.id == STARTER_CHARACTER_ID
         or char.sprite_prefix.casefold() == STARTER_CHARACTER_PREFIX.casefold()
         or char.name.casefold() == STARTER_CHARACTER_NAME.casefold()
         for char in existing_chars
     )
-    has_starter_bg = any(
+    has_starter_bg = ui_state.starter_scenes_seeded or any(
         bg.id == STARTER_BACKGROUND_ID
         or bg.sprite_prefix.casefold() == STARTER_BACKGROUND_PREFIX.casefold()
         or bg.name.casefold() == STARTER_BACKGROUND_NAME.casefold()
         for bg in existing_bgs
     )
     if has_starter_char and has_starter_bg:
-        stores.ui_state.update(
-            lambda state: state.model_copy(update={"starter_preset_seeded": True})
-        )
+        _mark_seeded(stores)
         return StarterSeedResult(seeded=False, reason="already_present")
 
     package_dir = _find_starter_package_dir(stores.layout.project_root, source_roots)
@@ -120,6 +162,7 @@ def seed_starter_presets_once(
     created_dirs: list[Path] = []
     starter_char: Character | None = None
     starter_bg: Background | None = None
+    legacy_bg = None if has_starter_bg else _find_untouched_legacy_background(existing_bgs)
     try:
         if not has_starter_char:
             staged_char = stage_character_package_import(
@@ -154,13 +197,19 @@ def seed_starter_presets_once(
                 stores.characters.put(starter_char.id, starter_char)
             if starter_bg is not None:
                 stores.backgrounds.put(starter_bg.id, starter_bg)
+            if legacy_bg is not None:
+                stores.backgrounds.delete(legacy_bg.id)
     except BaseException:
         rollback_staged_assets(created_dirs)
         raise
 
-    stores.ui_state.update(
-        lambda state: state.model_copy(update={"starter_preset_seeded": True})
+    _mark_seeded(
+        stores,
+        replaced_background=legacy_bg.name if legacy_bg is not None else "",
+        background=starter_bg.name if starter_bg is not None else "",
     )
+    if legacy_bg is not None:
+        _remove_legacy_background_files(stores.layout.media_dir("backgrounds"))
     return StarterSeedResult(
         seeded=True,
         reason="seeded",
@@ -199,6 +248,9 @@ def seed_bridge_starter_presets(
 
 
 __all__ = [
+    "LEGACY_BACKGROUND_FILENAME",
+    "LEGACY_BACKGROUND_ID",
+    "LEGACY_BACKGROUND_NAME",
     "STARTER_BACKGROUND_ID",
     "STARTER_BACKGROUND_NAME",
     "STARTER_BACKGROUND_PREFIX",

@@ -28,10 +28,9 @@ class FloatingBubbleView(private val context: Context) {
   val root: LinearLayout = LinearLayout(context).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
-    setPadding(dp(4), dp(4), dp(4), dp(4))
   }
 
-  private val avatar = ImageView(context).apply {
+  private fun roundAvatar(): ImageView = ImageView(context).apply {
     layoutParams = FrameLayout.LayoutParams(avatarSize, avatarSize, Gravity.CENTER)
     scaleType = ImageView.ScaleType.CENTER_CROP
     background = GradientDrawable().apply {
@@ -43,7 +42,7 @@ class FloatingBubbleView(private val context: Context) {
   }
 
   /** A ring drawn over the picture, so the edge stays crisp whatever the avatar shows. */
-  private val ring = View(context).apply {
+  private fun ring(): View = View(context).apply {
     layoutParams = FrameLayout.LayoutParams(avatarSize, avatarSize, Gravity.CENTER)
     background = GradientDrawable().apply {
       shape = GradientDrawable.OVAL
@@ -52,25 +51,14 @@ class FloatingBubbleView(private val context: Context) {
     }
   }
 
-  val closeButton: TextView = TextView(context).apply {
-    gravity = Gravity.CENTER
-    text = "×"
-    setTextColor(Color.WHITE)
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-    background = GradientDrawable().apply {
-      shape = GradientDrawable.OVAL
-      setColor(Color.argb(210, 12, 16, 42))
-      setStroke(dp(1), Color.argb(140, 255, 255, 255))
-    }
-  }
+  private val avatar = roundAvatar()
 
-  /** The draggable, tappable part. */
+  /** The draggable, tappable avatar. */
   val avatarFrame: FrameLayout = FrameLayout(context).apply {
     val size = avatarSize + dp(8)
     layoutParams = LinearLayout.LayoutParams(size, size)
     addView(avatar)
-    addView(ring)
-    addView(closeButton)
+    addView(ring())
   }
 
   private val nameView = TextView(context).apply {
@@ -112,13 +100,15 @@ class FloatingBubbleView(private val context: Context) {
     bubble.background = bubbleBackground
     textView.maxWidth = dp(220)
     nameView.maxWidth = dp(220)
-    setDockedLeft(false)
+    setDock(left = false)
   }
 
-  /** Puts the bubble on the side away from the edge and points its tail corner at the avatar. */
-  fun setDockedLeft(left: Boolean) {
+  /** Lays the parts out for the side the avatar sits on: the bubble on the side towards the screen's middle. */
+  fun setDock(left: Boolean) {
     dockedLeft = left
     root.removeAllViews()
+    val pad = dp(4)
+    root.setPadding(pad, pad, pad, pad)
     val gap = dp(6)
     val bubbleParams = LinearLayout.LayoutParams(
       LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -142,12 +132,6 @@ class FloatingBubbleView(private val context: Context) {
     } else {
       floatArrayOf(round, round, tail, tail, round, round, round, round)
     }
-    val closeSize = dp(18)
-    closeButton.layoutParams = FrameLayout.LayoutParams(
-      closeSize,
-      closeSize,
-      Gravity.TOP or if (left) Gravity.END else Gravity.START,
-    )
   }
 
   fun setContent(characterName: String, speech: String) {
