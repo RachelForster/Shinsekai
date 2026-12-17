@@ -15,6 +15,7 @@ import {
 } from "./slices/configHttpPlatform";
 import { createKnowledgeHttpPlatform } from "./slices/knowledgeHttpPlatform";
 import { createPerceptionHttpPlatform } from "./slices/perceptionHttpPlatform";
+import { createUsageHttpPlatform } from "./slices/usageHttpPlatform";
 import { createMcpHttpPlatform, createPluginsHttpPlatform } from "./slices/pluginHttpPlatform";
 import { createRemoteHttpPlatform } from "./slices/remoteHttpPlatform";
 import {
@@ -55,5 +56,6 @@ export function createHttpPlatform(baseUrl: string, authToken = ""): ShinsekaiPl
     templates: createTemplatesHttpPlatform(transport),
     tools: createToolsHttpPlatform(transport),
     remote: createRemoteHttpPlatform(transport),
+    usage: createUsageHttpPlatform(transport),
   };
 }

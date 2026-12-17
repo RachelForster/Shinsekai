@@ -51,6 +51,7 @@ from .session import (
     StorySession,
     StoryTurnCancelledError,
 )
+from sdk.adapters.usage import usage_feature
 
 
 MAX_SCENE_TOOL_ROUNDS = 6
@@ -242,7 +243,8 @@ class ConfigSceneModel:
                 "scene.model_not_configured",
                 "scene LLM adapter is missing",
             )
-        response = adapter.chat(messages, stream=False, **chat_kwargs)
+        with usage_feature("story"):
+            response = adapter.chat(messages, stream=False, **chat_kwargs)
         if response is None:
             raise SceneProtocolError(
                 "scene.model_json",
