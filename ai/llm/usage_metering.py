@@ -11,14 +11,12 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from typing import Any
-from urllib.parse import urlsplit
 
-from sdk.adapters.usage import USAGE_KIND_LLM, UsageEvent, current_usage_feature, report_usage
+from sdk.adapters.usage import USAGE_KIND_LLM, UsageEvent, current_usage_feature, report_usage, usage_host
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
-USAGE_FEATURE_ATTR = "usage_feature"
 _METERED_ATTR = "_usage_metered"
 
 
@@ -202,19 +200,11 @@ class MeteredStream:
         return getattr(self._inner, name)
 
 
-def _host_of(base_url: Any) -> str:
-    try:
-        return (urlsplit(str(base_url or "")).hostname or "").lower()
-    except ValueError:
-        return ""
-
-
-def meter_llm_adapter(adapter: Any, *, base_url: Any = "", feature: str = "") -> Any:
+def meter_llm_adapter(adapter: Any, *, base_url: Any = "") -> Any:
     """Make ``adapter.chat`` report usage; returns the same adapter.
 
-    ``feature`` labels what the adapter is for (``memory``, ``compact`` ...). An
-    unlabelled adapter reports under the caller's ``usage_feature`` scope, or
-    ``chat``.
+    A request is filed under the ``usage_feature`` scope that ``chat`` is called
+    in. The label is read at that moment, so a stream may be consumed later.
     """
     if adapter is None or getattr(adapter, _METERED_ATTR, False):
         return adapter
@@ -222,9 +212,7 @@ def meter_llm_adapter(adapter: Any, *, base_url: Any = "", feature: str = "") ->
     if not callable(original_chat):
         return adapter
     try:
-        adapter.usage_base_host = _host_of(base_url)
-        if feature:
-            setattr(adapter, USAGE_FEATURE_ATTR, feature)
+        adapter.usage_base_host = usage_host(base_url)
     except Exception:
         return adapter
 
@@ -234,8 +222,7 @@ def meter_llm_adapter(adapter: Any, *, base_url: Any = "", feature: str = "") ->
         if response is None:
             return response
         try:
-            label = str(getattr(adapter, USAGE_FEATURE_ATTR, "") or "") or current_usage_feature()
-            observer = _UsageObserver(adapter, requested_tier, label)
+            observer = _UsageObserver(adapter, requested_tier, current_usage_feature())
             if not stream:
                 observer.see(response)
                 observer.finish()
@@ -256,4 +243,4 @@ def meter_llm_adapter(adapter: Any, *, base_url: Any = "", feature: str = "") ->
     return adapter
 
 
-__all__ = ["MeteredStream", "USAGE_FEATURE_ATTR", "meter_llm_adapter", "usage_counts"]
+__all__ = ["MeteredStream", "meter_llm_adapter", "usage_counts"]

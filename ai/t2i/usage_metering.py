@@ -6,22 +6,14 @@ Local engines (ComfyUI, Stable Diffusion WebUI) cost nothing and are not wrapped
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from config.specs.t2i import get_t2i_provider_spec
-from sdk.adapters.usage import USAGE_KIND_T2I, UsageEvent, current_usage_feature, report_usage
+from sdk.adapters.usage import USAGE_KIND_T2I, UsageEvent, current_usage_feature, report_usage, usage_host
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
 _METERED_ATTR = "_usage_metered"
-
-
-def _host_of(base_url: Any) -> str:
-    try:
-        return (urlsplit(str(base_url or "")).hostname or "").lower()
-    except ValueError:
-        return ""
 
 
 def meter_t2i_adapter(adapter: Any, provider: str) -> Any:
@@ -44,7 +36,7 @@ def meter_t2i_adapter(adapter: Any, provider: str) -> Any:
                         provider=spec.id,
                         model=str(getattr(adapter, "model", "") or "").strip(),
                         feature=current_usage_feature("image"),
-                        base_host=_host_of(getattr(adapter, "base_url", "")),
+                        base_host=usage_host(getattr(adapter, "base_url", "")),
                         images=images,
                     )
                 )

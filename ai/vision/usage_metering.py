@@ -1,32 +1,35 @@
 """Report the tokens a cloud image-understanding request consumed.
 
-Vision adapters call the provider themselves, so each one hands its raw response
-here. Usage is filed under the matching LLM provider (same models, same prices)
-with kind ``vision``. A model served from this machine (Ollama) is skipped.
+``ai.vision.adapters.cloud.CloudVisionAdapter`` hands every raw response here.
+Usage is filed under the matching LLM provider (same models, same prices) with
+kind ``vision``. A model served from this machine (Ollama) is skipped.
 """
 
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from ai.llm.usage_metering import usage_counts
 from config.specs.vision import get_vision_provider_spec, is_remote_vision_provider
-from sdk.adapters.usage import USAGE_KIND_VISION, UsageEvent, current_usage_feature, report_usage
+from sdk.adapters.usage import (
+    USAGE_KIND_VISION,
+    UsageEvent,
+    current_usage_feature,
+    is_loopback_host,
+    report_usage,
+    usage_host,
+)
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})  # noqa: S104
-
-
-def report_vision_usage(adapter: Any, response: Any, *, provider: str = "") -> None:
+def report_vision_usage(adapter: Any, response: Any) -> None:
     """Never raises: metering must not break an image description."""
     try:
-        provider = str(provider or getattr(adapter, "provider", "") or "").strip().lower()
-        host = (urlsplit(str(getattr(adapter, "base_url", "") or "")).hostname or "").lower()
-        if not is_remote_vision_provider(provider) or host in _LOOPBACK_HOSTS:
+        provider = str(getattr(adapter, "provider", "") or "").strip().lower()
+        host = usage_host(getattr(adapter, "base_url", ""))
+        if not is_remote_vision_provider(provider) or is_loopback_host(host):
             return
         usage = getattr(response, "usage", None)
         if usage is None and isinstance(response, dict):

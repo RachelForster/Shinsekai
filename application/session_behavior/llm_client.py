@@ -8,7 +8,7 @@ import inspect
 from typing import Any
 
 from ai.llm.adapters.common import filter_adapter_chat_params
-from sdk.adapters.usage import label_usage
+from sdk.adapters.usage import usage_feature
 
 
 def adapter_accepts_response_format(adapter: Any) -> bool:
@@ -112,7 +112,6 @@ def _prepare_llm_request(
             },
         )
     )
-    label_usage(adapter, "behavior")
     api_config = getattr(getattr(config, "config", None), "api_config", None)
     raw_params: dict[str, Any] = {}
     if extra_params:
@@ -155,7 +154,8 @@ def complete_runtime_llm(
         extra_params=extra_params,
         adapter_factory=adapter_factory,
     )
-    response = adapter.chat(payload_messages, stream=False, **filtered)
+    with usage_feature("behavior"):
+        response = adapter.chat(payload_messages, stream=False, **filtered)
     return extract_chat_completion_text(adapter, response)
 
 
@@ -185,7 +185,8 @@ def stream_runtime_llm(
     def _iter_chunks() -> Iterator[str]:
         if cancel_fn():
             return
-        response = adapter.chat(payload_messages, stream=True, **filtered)
+        with usage_feature("behavior"):
+            response = adapter.chat(payload_messages, stream=True, **filtered)
         if response is None:
             return
         if isinstance(response, str):

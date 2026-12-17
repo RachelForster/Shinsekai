@@ -7,14 +7,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import logging
 from typing import Any
-from urllib.parse import urlsplit
 
 from config.providers.llm import resolve_llm_base_url
 from config.providers.tts_cloud import resolve_cloud_tts_api_key, resolve_cloud_tts_base_url
 from config.specs.llm import LLM_PROVIDER_SPECS
 from config.specs.tts import get_tts_provider_spec
 from core.usage.balance import Balance, query_balance
-from sdk.adapters.usage import USAGE_KIND_LLM, USAGE_KIND_TTS
+from sdk.adapters.usage import USAGE_KIND_LLM, USAGE_KIND_TTS, usage_host
 
 logger = logging.getLogger(__name__)
 
@@ -37,15 +36,9 @@ class _Target:
     relay: bool
 
 
-def _host_of(url: str) -> str:
-    try:
-        return (urlsplit(str(url or "")).hostname or "").lower()
-    except ValueError:
-        return ""
-
-
 def _target(kind: str, provider: str, api: str, base_url: str, default_url: str, api_key: str) -> _Target:
-    relay = bool(_host_of(base_url)) and _host_of(base_url) != _host_of(default_url)
+    host = usage_host(base_url)
+    relay = bool(host) and host != usage_host(default_url)
     # A key pointed at another host is a relay key: the provider's own lookup would not know it.
     return _Target(kind, provider, RELAY_BALANCE_API if relay else api, base_url, api_key, relay)
 

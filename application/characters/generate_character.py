@@ -13,7 +13,7 @@ from ai.llm.template.integrations.localization import (
     LocaleInput,
     resolve_dynamic_locale,
 )
-from sdk.adapters.usage import label_usage
+from sdk.adapters.usage import usage_feature
 
 
 @dataclass
@@ -150,7 +150,6 @@ def generate_character(
         runtime = _runtime_for(character_creator)
         if runtime.manager is None or runtime.config_signature != signature:
             adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
-            label_usage(adapter, "character")
             runtime.manager = LLMManager(
                 adapter=adapter,
                 user_template=template,
@@ -161,15 +160,14 @@ def generate_character(
             runtime.manager.tools_enabled = False
 
         runtime.manager.set_user_template(template)
-        generated = str(
-            runtime.manager.chat(
+        with usage_feature("character"):
+            reply = runtime.manager.chat(
                 setting_user_prompt,
                 stream=False,
                 response_format={"type": "text"},
                 include_local_time=False,
             )
-            or ""
-        ).strip()
+        generated = str(reply or "").strip()
         if not generated:
             return GenerateCharacterResult(
                 "输出失败:角色设定生成结果为空",
@@ -206,14 +204,14 @@ def generate_character(
                 locale=effective_locale,
             )
             runtime.manager.set_user_template(brief_system)
-            generated_brief = normalize_character_brief(
-                runtime.manager.chat(
+            with usage_feature("character"):
+                brief_reply = runtime.manager.chat(
                     brief_user,
                     stream=False,
                     response_format={"type": "text"},
                     include_local_time=False,
                 )
-            )
+            generated_brief = normalize_character_brief(brief_reply)
             if not generated_brief:
                 raise ValueError("人物简介生成结果为空")
         except Exception as exc:

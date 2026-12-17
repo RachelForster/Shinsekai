@@ -7,23 +7,21 @@ and are not wrapped.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from config.specs.tts import get_tts_provider_spec
-from sdk.adapters.usage import USAGE_KIND_TTS, UsageEvent, current_usage_feature, report_usage
+from sdk.adapters.usage import (
+    USAGE_KIND_TTS,
+    UsageEvent,
+    current_usage_feature,
+    is_loopback_host,
+    report_usage,
+    usage_host,
+)
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
 _METERED_ATTR = "_usage_metered"
-_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})  # noqa: S104
-
-
-def _host_of(base_url: Any) -> str:
-    try:
-        return (urlsplit(str(base_url or "")).hostname or "").lower()
-    except ValueError:
-        return ""
 
 
 def meter_tts_adapter(adapter: Any, provider: str) -> Any:
@@ -38,9 +36,9 @@ def meter_tts_adapter(adapter: Any, provider: str) -> Any:
     def metered_generate_speech(text: Any, *args: Any, **kwargs: Any) -> Any:
         result = original(text, *args, **kwargs)
         try:
-            host = _host_of(getattr(adapter, "base_url", ""))
+            host = usage_host(getattr(adapter, "base_url", ""))
             characters = len(str(text or "").strip())
-            if result and characters and host not in _LOOPBACK_HOSTS:
+            if result and characters and not is_loopback_host(host):
                 model = str(kwargs.get("model") or getattr(adapter, "model", "") or "").strip()
                 report_usage(
                     UsageEvent(

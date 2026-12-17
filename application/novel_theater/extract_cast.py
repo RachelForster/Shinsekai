@@ -15,7 +15,7 @@ from application.chat.history.paths import _state_project_root
 from core.document import DocumentRepository
 from core.storage.layout import StorageLayout
 from sdk.exception.types import AppError
-from sdk.adapters.usage import label_usage
+from sdk.adapters.usage import usage_feature
 
 _VALID_ROLES = frozenset({"protagonist", "supporting", "antagonist"})
 
@@ -183,19 +183,19 @@ def extract_novel_cast(
             },
         )
         llm_adapter = LLMAdapterFactory.create_adapter(**factory_kwargs)
-        label_usage(llm_adapter, "novel")
 
     locale = resolve_template_locale(config_mgr)
     system_prompt, user_prompt = render_novel_cast_prompts(excerpts, locale=locale)
     try:
-        response = llm_adapter.chat(
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            stream=False,
-            tools=None,
-        )
+        with usage_feature("novel"):
+            response = llm_adapter.chat(
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                stream=False,
+                tools=None,
+            )
         raw_text = _decode_content(llm_adapter, response)
         rows = _parse_cast_json(raw_text)
     except AppError:

@@ -8,11 +8,12 @@ import pytest
 
 from ai.t2i.usage_metering import meter_t2i_adapter
 from ai.tts.usage_metering import meter_tts_adapter
+from ai.vision.adapters.cloud import CloudVisionAdapter
 from ai.vision.usage_metering import report_vision_usage
 from application.usage.summary import summarize_usage
 from core.usage.price_book import UserPrice, UserPriceBook
 from core.usage.price_table import PriceTableDocument, trim_price_table
-from sdk.adapters.usage import UsageEvent, bind_usage_sink, label_usage
+from sdk.adapters.usage import UsageEvent, bind_usage_sink, usage_feature
 
 
 @pytest.fixture
@@ -69,11 +70,21 @@ def test_cloud_speech_counts_characters_and_local_speech_does_not(events):
     assert [(event.kind, event.characters, event.feature) for event in events] == [("tts", 4, "speech")]
 
 
-def test_label_usage_tolerates_objects_that_reject_attributes():
-    label_usage(object(), "story")  # must not raise
-    adapter = SimpleNamespace()
-    label_usage(adapter, "story")
-    assert adapter.usage_feature == "story"
+def test_a_new_cloud_vision_adapter_is_metered_under_the_callers_feature(events):
+    class _Adapter(CloudVisionAdapter):
+        provider = "gemini"
+        model = "gemini-2.5-flash"
+        base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+        def _request(self, image_bytes, prompt):
+            return SimpleNamespace(text="a cat", usage={"prompt_tokens": 300, "completion_tokens": 40})
+
+        def _text(self, response):
+            return response.text
+
+    with usage_feature("plugin"):
+        assert _Adapter().describe(b"image", "") == "a cat"
+    assert [(event.kind, event.provider, event.feature) for event in events] == [("vision", "Gemini", "plugin")]
 
 
 def test_images_are_priced_per_picture_and_token_billed_ones_stay_unpriced():

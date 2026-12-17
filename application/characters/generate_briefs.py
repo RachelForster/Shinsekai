@@ -16,7 +16,7 @@ from ai.llm.template.integrations.localization import (
     LocaleInput,
     resolve_dynamic_locale,
 )
-from sdk.adapters.usage import label_usage
+from sdk.adapters.usage import usage_feature
 
 
 MAX_CHARACTER_BRIEF_LENGTH = 100
@@ -50,18 +50,16 @@ def chat_character_text(
             },
         )
     )
-    label_usage(adapter, "character")
     options = {} if tools_enabled is None else {"tools_enabled": tools_enabled}
     manager = LLMManager(adapter=adapter, user_template=system, **options)
-    return str(
-        manager.chat(
+    with usage_feature("character"):
+        reply = manager.chat(
             user,
             stream=False,
             response_format={"type": "text"},
             include_local_time=False,
         )
-        or ""
-    )
+    return str(reply or "")
 
 
 _chat = chat_character_text

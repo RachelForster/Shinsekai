@@ -506,12 +506,11 @@ class MemoryExtractor:
             locale=self._effective_locale(locale),
         )
         with usage_feature("memory"):
-            with usage_feature("memory"):
-                response = self.llm_adapter.chat(
-                    messages,
-                    stream=False,
-                    response_format={"type": "text"},
-                )
+            response = self.llm_adapter.chat(
+                messages,
+                stream=False,
+                response_format={"type": "text"},
+            )
         return parse_extracted_memories(
             response,
             default_character_name=default_character_name,

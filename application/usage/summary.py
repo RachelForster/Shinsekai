@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlsplit
 
 from config.specs.llm import LLM_PROVIDER_SPECS, get_llm_provider_spec
 from config.specs.t2i import T2I_PROVIDER_SPECS, get_t2i_provider_spec
@@ -16,11 +15,12 @@ from core.usage.price_table import PriceTableDocument
 from core.usage.pricing import (
     SOURCE_NONE,
     ModelPrice,
+    PricedCost,
     lookup_table_price,
     price_event,
     price_from_user_entry,
 )
-from sdk.adapters.usage import USAGE_KIND_T2I, USAGE_KIND_TTS, UsageEvent
+from sdk.adapters.usage import USAGE_KIND_T2I, USAGE_KIND_TTS, UsageEvent, usage_host
 
 _COUNT_FIELDS = (
     "input_tokens",
@@ -31,13 +31,6 @@ _COUNT_FIELDS = (
     "characters",
     "images",
 )
-
-
-def _host_of(url: str) -> str:
-    try:
-        return (urlsplit(str(url or "")).hostname or "").lower()
-    except ValueError:
-        return ""
 
 
 def _spec(kind: str, provider: str) -> Any:
@@ -53,7 +46,7 @@ def _official_host(kind: str, provider: str) -> str:
     spec = _spec(kind, provider)
     if spec is None:
         return ""
-    return _host_of(getattr(spec, "default_cloud_base_url", "") or getattr(spec, "default_base_url", ""))
+    return usage_host(getattr(spec, "default_cloud_base_url", "") or getattr(spec, "default_base_url", ""))
 
 
 def _table_prefixes(kind: str, provider: str) -> tuple[str, ...]:
@@ -122,6 +115,21 @@ class _PriceResolver:
         return user_price, table_price
 
 
+def _priced_events(
+    events: Iterable[UsageEvent], resolver: _PriceResolver
+) -> Iterator[tuple[UsageEvent, bool, PricedCost]]:
+    """Each event with whether it went to a relay and what it cost.
+
+    Both the cost summary and the prefilled balances read their figures here, so
+    they always agree.
+    """
+    for event in events:
+        official = _official_host(event.kind, event.provider)
+        relay = bool(event.base_host and official and event.base_host != official)
+        user_price, table_price = resolver.prices(event, relay=relay)
+        yield event, relay, price_event(event, user_price=user_price, table_price=table_price)
+
+
 def summarize_usage(
     events: list[UsageEvent],
     *,
@@ -134,11 +142,9 @@ def summarize_usage(
     totals: dict[str, float] = {}
     features: dict[str, dict[str, Any]] = {}
     unpriced = 0
-    for event in events:
+    for event, relay, cost in _priced_events(events, resolver):
         feature = features.setdefault(event.feature, {"requests": 0, "unpriced": 0, "totals": {}})
         feature["requests"] += 1
-        official = _official_host(event.kind, event.provider)
-        relay = bool(event.base_host and official and event.base_host != official)
         key = (event.kind, event.provider, event.model, event.tier, event.feature, relay)
         row = rows.get(key)
         if row is None:
@@ -147,8 +153,6 @@ def summarize_usage(
         row.last_at = max(row.last_at, event.created_at)
         for name in _COUNT_FIELDS:
             row.counts[name] += int(getattr(event, name))
-        user_price, table_price = resolver.prices(event, relay=relay)
-        cost = price_event(event, user_price=user_price, table_price=table_price)
         row.sources.add(cost.source)
         if cost.source == SOURCE_NONE or cost.amount is None or (row.currency and row.currency != cost.currency):
             # A row never mixes currencies in practice; a stray one is counted as unpriced.
@@ -216,13 +220,8 @@ def prefilled_balances(
     for provider, balance in sorted(book.balances.items()):
         spent = 0.0
         unpriced = 0
-        for event in events:
-            if event.provider != provider or event.created_at < balance.set_at:
-                continue
-            official = _official_host(event.kind, event.provider)
-            relay = bool(event.base_host and official and event.base_host != official)
-            user_price, table_price = resolver.prices(event, relay=relay)
-            cost = price_event(event, user_price=user_price, table_price=table_price)
+        since_set = (event for event in events if event.provider == provider and event.created_at >= balance.set_at)
+        for _event, _relay, cost in _priced_events(since_set, resolver):
             converted = (
                 None if cost.amount is None else convert_amount(cost.amount, cost.currency, balance.currency, rates)
             )

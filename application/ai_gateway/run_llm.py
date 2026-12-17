@@ -13,7 +13,7 @@ from application.session_behavior.llm_client import (
     extract_chat_completion_text,
 )
 from sdk.exception import AppError
-from sdk.adapters.usage import label_usage
+from sdk.adapters.usage import usage_feature
 
 _HOST_MODEL_SENTINELS = frozenset({"", "default", "auto", "__host__", "shinsekai-host"})
 
@@ -126,7 +126,6 @@ def _prepare_gateway_llm(
             extra_params=merged_extra,
             adapter_factory=factory,
         )
-        label_usage(adapter, "plugin")
     except ValueError as exc:
         raise AppError(
             "ai_gateway.llm_not_configured",
@@ -228,7 +227,8 @@ def complete_gateway_llm(
         extra_params=extra_params,
         adapter_factory=adapter_factory,
     )
-    response = adapter.chat(payload_messages, stream=False, **filtered)
+    with usage_feature("plugin"):
+        response = adapter.chat(payload_messages, stream=False, **filtered)
     content, reasoning = _extract_complete_response(adapter, response)
     return GatewayLLMResult(
         content=content,
@@ -264,7 +264,8 @@ def stream_gateway_llm(
     def _iter_deltas() -> Iterator[GatewayLLMDelta]:
         if cancel_fn():
             return
-        response = adapter.chat(payload_messages, stream=True, **filtered)
+        with usage_feature("plugin"):
+            response = adapter.chat(payload_messages, stream=True, **filtered)
         if response is None:
             raise AppError(
                 "ai_gateway.llm_empty_response",

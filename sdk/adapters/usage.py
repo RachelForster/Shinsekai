@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 import logging
 import threading
 import time
+from typing import Any
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,7 @@ USAGE_KIND_T2I = "t2i"
 USAGE_KIND_VISION = "vision"
 USAGE_KINDS = (USAGE_KIND_LLM, USAGE_KIND_TTS, USAGE_KIND_T2I, USAGE_KIND_VISION)
 DEFAULT_USAGE_FEATURE = "other"
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})  # noqa: S104
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,12 +105,17 @@ def usage_feature(feature: str, *, override: bool = True) -> Iterator[None]:
         _feature.reset(token)
 
 
-def label_usage(adapter: object, feature: str) -> None:
-    """Mark every request ``adapter`` issues as belonging to ``feature``."""
+def usage_host(url: Any) -> str:
+    """Lower-case host name of ``url``, as stored in :attr:`UsageEvent.base_host`."""
     try:
-        adapter.usage_feature = str(feature or "").strip()  # type: ignore[attr-defined]
-    except Exception:
-        logger.debug("Adapter does not accept a usage label", exc_info=True)
+        return (urlsplit(str(url or "")).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def is_loopback_host(host: str) -> bool:
+    """Whether ``host`` is this machine, whose models cost nothing."""
+    return host in _LOOPBACK_HOSTS
 
 
 __all__ = [
@@ -121,7 +129,8 @@ __all__ = [
     "UsageSink",
     "bind_usage_sink",
     "current_usage_feature",
-    "label_usage",
+    "is_loopback_host",
     "report_usage",
     "usage_feature",
+    "usage_host",
 ]
