@@ -193,6 +193,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.effectVolume": "効果音量",
   "chat.audio.unlock": "サウンドを有効化",
   "chat.audio.unlockHint": "タップすると、この端末で音声・効果音・BGMを再生します。",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "連続送信を保留し、1つのターンとしてモデルへ送信します。",
   "chat.config.batchTimeout": "まとめ送信の待機時間",
   "chat.config.batchTimeoutValue": "{value}秒",
