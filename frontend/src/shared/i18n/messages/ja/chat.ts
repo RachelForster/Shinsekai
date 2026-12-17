@@ -193,6 +193,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.effectVolume": "効果音量",
   "chat.audio.unlock": "サウンドを有効化",
   "chat.audio.unlockHint": "タップすると、この端末で音声・効果音・BGMを再生します。",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "連続送信を保留し、1つのターンとしてモデルへ送信します。",
   "chat.config.batchTimeout": "まとめ送信の待機時間",
   "chat.config.batchTimeoutValue": "{value}秒",
@@ -205,7 +206,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionFloating": "フローティング表示",
   "chat.config.floatingAutoOnLeave": "アプリを離れたらフローティング表示",
   "chat.config.floatingAutoOnLeaveHelp":
-    "通話のバブルのように、チャットを離れるとキャラクターのアイコンと最新の返信が他のアプリの上に浮かびます。アイコンをタップすると戻ります。「他のアプリの上に重ねて表示」の許可が必要です。",
+    "通話のバブルのように、チャットを離れるとキャラクターのアイコンと最新の返信が他のアプリの上に浮かびます。自由にドラッグでき、離すと近い方の端に寄ります。アイコンをタップすると戻ります。アプリにいる間は隠れ、アプリでチャットを終了したときだけ閉じます。「他のアプリの上に重ねて表示」の許可が必要です。",
   "chat.config.sectionLayout": "レイアウト",
   "chat.config.sectionMenuAppearance": "設定パネルの外観",
   "chat.config.sectionSending": "送信動作",

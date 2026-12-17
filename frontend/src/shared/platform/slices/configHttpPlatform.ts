@@ -40,6 +40,11 @@ export function createConfigHttpPlatform(transport: HttpTransport): ConfigPlatfo
         body: JSON.stringify(input),
         method: "POST",
       }),
+    fetchTtsModels: (input) =>
+      requestJson<LlmModelOption[]>("/api/config/tts-models", {
+        body: JSON.stringify(input),
+        method: "POST",
+      }),
     testLlmConnection: (input) =>
       requestJson<LlmConnectionTestResult>("/api/config/llm-connection-test", {
         body: JSON.stringify(input),

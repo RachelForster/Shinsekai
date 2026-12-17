@@ -1,5 +1,6 @@
 export type {
   AdapterCatalog,
+  AdapterExtraFieldCondition,
   AdapterExtraFieldSchema,
   AdapterOption,
   ApiConfig,

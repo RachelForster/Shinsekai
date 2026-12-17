@@ -15,7 +15,6 @@ from application.chat.presentation.handlers.registry import (
 )
 from sdk.graph import Port
 from sdk.logging import get_logger
-from sdk.logging.timing import tracker
 from sdk.messages import LLMDialogMessage, PresentationMessage
 
 from ..context import (
@@ -24,16 +23,21 @@ from ..context import (
     get_app_runtime,
     try_get_app_runtime,
 )
+from ..latency.scope import timing_scope_of
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
 
 
 class _CancelAwareQueue:
-    """Delegate queue operations, but drop new outputs after cancellation."""
+    """Delegate queue operations, but drop new outputs after cancellation.
 
-    def __init__(self, queue, *cancel_events: threading.Event | None) -> None:
+    Outputs are stamped with the turn of the dialog item they were prepared for.
+    """
+
+    def __init__(self, queue, *cancel_events: threading.Event | None, turn_id: int | None = None) -> None:
         self._queue = queue
+        self._turn_id = turn_id
         self._cancel_events = tuple(
             event for event in cancel_events if event is not None
         )
@@ -41,10 +45,12 @@ class _CancelAwareQueue:
     def _cancelled(self) -> bool:
         return any(event.is_set() for event in self._cancel_events)
 
-    def put(self, *args, **kwargs):
+    def put(self, item, *args, **kwargs):
         if self._cancelled():
             return None
-        return self._queue.put(*args, **kwargs)
+        if isinstance(item, PresentationMessage) and item.turn_id is None:
+            item.turn_id = self._turn_id
+        return self._queue.put(item, *args, **kwargs)
 
     def put_nowait(self, item):
         return self.put(item, block=False)
@@ -158,12 +164,14 @@ class DialogMediaWorker(ThreadDagNode):
                             rt.presentation_queue,
                             self._cancel_event,
                             runtime_cancel_event,
+                            turn_id=getattr(item, "turn_id", None),
                         ),
                     )
-                    with app_runtime_scope(scoped_rt):
+                    with app_runtime_scope(scoped_rt), timing_scope_of(item):
                         self.dialog_media_dispatcher.dispatch(item)
                 else:
-                    self.dialog_media_dispatcher.dispatch(item)
+                    with timing_scope_of(item):
+                        self.dialog_media_dispatcher.dispatch(item)
             except Exception as e:
                 if not cancelled():
                     error[0] = e
@@ -199,8 +207,7 @@ class DialogMediaWorker(ThreadDagNode):
                     continue
                 if turn.is_cancelled():
                     continue
-                with tracker.track("Dialog media dispatch"):
-                    self._dispatch_with_cancel(item, turn)
+                self._dispatch_with_cancel(item, turn)
                 if turn.is_cancelled():
                     self.presentation_queue.clear()
             except Exception:
