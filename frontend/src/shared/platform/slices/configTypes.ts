@@ -12,7 +12,18 @@ export interface NetworkProxyDetectionResult {
   source: string;
 }
 
+/** Holds while another field's value starts (case ignored) with one of ``prefixes`` and none of ``notPrefixes``. */
+export interface AdapterExtraFieldCondition {
+  field: string;
+  notPrefixes?: string[];
+  prefixes?: string[];
+}
+
 export interface AdapterExtraFieldSchema {
+  /** Message key per choice value; a value without one is shown as is. */
+  choiceLabelKeys?: Record<string, string>;
+  /** When each choice is offered; a choice without an entry always is. */
+  choiceWhen?: Record<string, AdapterExtraFieldCondition>;
   choices?: string[];
   default?: unknown;
   description?: string;
@@ -21,11 +32,17 @@ export interface AdapterExtraFieldSchema {
   labelKey?: string;
   max?: number;
   min?: number;
+  /** Key of the field this one belongs to: it is shown right under that field, indented. */
+  parentKey?: string;
   placeholder?: string;
   placeholderKey?: string;
+  /** ``advanced``: shown in the collapsed advanced settings under the other fields. */
+  section?: string;
   secret?: boolean;
   step?: number;
   type?: "bool" | "float" | "int" | "str" | string;
+  /** The field shows only while this holds. */
+  visibleWhen?: AdapterExtraFieldCondition;
 }
 
 export interface AdapterOption {
@@ -167,6 +184,8 @@ export interface ConfigPlatform {
     options?: TaskProgressOptions<TtsBundleDownloadResult>,
   ) => Promise<TtsBundleDownloadResult>;
   fetchLlmModels: (input: { apiKey: string; baseUrl: string; provider: string }) => Promise<LlmModelOption[]>;
+  /** The voice provider's known models that work with `config` (the form's API key, voice, endpoint). */
+  fetchTtsModels: (input: { config: Record<string, unknown>; provider: string }) => Promise<LlmModelOption[]>;
   testLlmConnection: (input: {
     apiKey: string;
     baseUrl: string;

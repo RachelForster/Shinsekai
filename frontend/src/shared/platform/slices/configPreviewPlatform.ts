@@ -87,6 +87,9 @@ export function createConfigPreviewPlatform(ctx: BrowserPreviewContext): ConfigP
     fetchLlmModels: async () => {
       throw new Error(tr("plat.preview.config.llmModelsBridgeRequired"));
     },
+    fetchTtsModels: async () => {
+      throw new Error(tr("plat.preview.config.llmModelsBridgeRequired"));
+    },
     testLlmConnection: async () => {
       throw new Error(tr("plat.preview.config.llmTestBridgeRequired"));
     },
