@@ -52,7 +52,7 @@ class TextProcessor:
     def remove_parentheses(self, text):
         """移除所有动作描写"""
         text = re.sub(r'\([^()]*\)', '', text)
-        text = re.sub(r'（[^()]*）', '', text)  # 处理中文括号
+        text = re.sub(r'（[^（）]*）', '', text)  # 处理中文括号（逐对删除，两对括号之间的台词要保留）
         text = re.sub(r'\*.*?\*', '', text, flags=re.DOTALL)
         return text.strip()
 
