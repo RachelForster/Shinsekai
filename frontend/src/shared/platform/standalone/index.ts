@@ -59,6 +59,7 @@ import { buildStandaloneAdapterCatalog, resolveLlmAdapter } from "./ai/adapters/
 import { migrateStandaloneTtsConfig } from "./ai/adapters/tts/migration";
 import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
+import { fetchStandaloneTtsModels } from "./ai/ttsModels";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
 import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
@@ -1483,6 +1484,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         const adapter = resolveLlmAdapter(input.provider);
         return adapter.fetchModels(input, standaloneHttpRequest);
       },
+      fetchTtsModels: (input) => fetchStandaloneTtsModels(input, standaloneHttpRequest),
       async testLlmConnection(input) {
         const adapter = resolveLlmAdapter(input.provider);
         return adapter.testConnection(input, standaloneHttpRequest);

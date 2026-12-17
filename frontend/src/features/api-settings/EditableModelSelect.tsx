@@ -93,6 +93,7 @@ export function EditableModelSelect({
           aria-expanded={open}
           aria-haspopup="listbox"
           disabled={disabled}
+          id={id}
           onBlur={onBlur}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => {
