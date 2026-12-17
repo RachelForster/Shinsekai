@@ -14,9 +14,10 @@ SPIRITRON_COMMAND_THEME_ID = "spiritron-command"
 RAGING_LOOP_SIMPLE_THEME_ID = "raging-loop-simple"
 HYDROGEN_STARGLASS_THEME_ID = "gemini-hydrogen-starglass"
 KACHOU_FUUGETSU_THEME_ID = "kachou-fuugetsu"
+WEREWOLF_MYSTERY_THEME_ID = "werewolf-mystery"
 
 # Shown first in the theme list, in this order, whoever owns the directory.
-FEATURED_THEME_ORDER = (HYDROGEN_STARGLASS_THEME_ID, KACHOU_FUUGETSU_THEME_ID, RAGING_LOOP_SIMPLE_THEME_ID)
+FEATURED_THEME_ORDER = (HYDROGEN_STARGLASS_THEME_ID, KACHOU_FUUGETSU_THEME_ID, WEREWOLF_MYSTERY_THEME_ID)
 
 # These themes were already built in before per-directory ownership markers
 # existed, so an unmarked directory with either ID is still managed by the
@@ -38,5 +39,6 @@ BUILTIN_THEME_IDS = frozenset(
         RAGING_LOOP_SIMPLE_THEME_ID,
         HYDROGEN_STARGLASS_THEME_ID,
         KACHOU_FUUGETSU_THEME_ID,
+        WEREWOLF_MYSTERY_THEME_ID,
     }
 )
