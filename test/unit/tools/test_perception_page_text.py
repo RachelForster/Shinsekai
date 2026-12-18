@@ -5,7 +5,7 @@ from __future__ import annotations
 from PIL import Image
 
 from core.perception.models import ScreenOcrScope
-from core.perception.page_text import PAGE_TEXT_MAX_CHARS, is_page_text
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy, is_page_text
 from tools import perception_screen_ocr
 from tools.perception_screen_ocr import ScreenOcr
 from tools.perception_subtitles import is_text_page, select_screen_text
@@ -110,10 +110,33 @@ def test_a_crowded_page_keeps_its_body_text_and_drops_short_labels() -> None:
     labels = [(_box(10, index * 5, 30), f"菜{index}", 0.95) for index in range(60)]
     body = [(_box(300, 100 + index * 15), f"第{index:02d}段：" + "正文" * 20, 0.95) for index in range(26)]
     text = select_screen_text([*labels, *body])
-    assert len(text) <= PAGE_TEXT_MAX_CHARS
+    assert len(text) <= DEFAULT_SCREEN_OCR_POLICY.page_text_max_chars
     assert all(f"第{index:02d}段" in text for index in range(26))
     assert "菜1\n" not in text
 
 
 def test_the_thread_count_leaves_room_for_the_game() -> None:
-    assert 2 <= perception_screen_ocr._thread_count() <= 6
+    assert (
+        DEFAULT_SCREEN_OCR_POLICY.min_threads
+        <= perception_screen_ocr._thread_count()
+        <= DEFAULT_SCREEN_OCR_POLICY.max_threads
+    )
+
+
+def test_custom_screen_ocr_policy_controls_frame_size_and_budget(monkeypatch) -> None:
+    custom = ScreenOcrPolicy(frame_max_side=640, page_text_max_chars=180, page_min_rows=25)
+    engine = _Engine(_page())
+    ocr = ScreenOcr(policy=custom)
+    ocr._engine = engine
+    texts = {id(box): text for text, box in _page().items()}
+    original = ocr._read_lines
+
+    def read_lines(image, boxes):
+        engine._pending = [texts.get(id(box), "正文内容") for box in boxes]
+        return original(image, boxes)
+
+    monkeypatch.setattr(ocr, "_read_lines", read_lines)
+    text = ocr.recognize(Image.new("RGB", (WIDTH, HEIGHT)), ScreenOcrScope(mode="full"))
+    assert engine.sizes == [(640, 400)]
+    assert len(text) <= 180
+    assert not is_text_page(list(_page().values()), width=WIDTH, height=HEIGHT, policy=custom)

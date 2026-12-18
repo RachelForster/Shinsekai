@@ -8,7 +8,7 @@ import re
 from unicodedata import normalize
 
 from core.perception.models import SubtitleItem, TextObservationSource, VisualBeat
-from core.perception.page_text import PAGE_TEXT_MAX_CHARS
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
 
 TEXT_SOURCE_PRIORITY: dict[str, int] = {
     "highlight": 3,
@@ -22,7 +22,6 @@ TEXT_SOURCE_LABELS: dict[str, str] = {
     "cursor": "手边文字",
     "page": "屏幕文字",
 }
-_PAGE_LINE_SEPARATOR = " / "
 
 
 def text_source_priority(source: str) -> int:
@@ -155,16 +154,27 @@ def dedupe_incremental_visual_clauses(
     return "".join(kept).strip(" ，,；;\n")
 
 
-def _page_line_keys(page: str) -> set[str]:
-    return {key for line in page.split(_PAGE_LINE_SEPARATOR) if (key := observation_key(line))}
+def _page_line_keys(
+    page: str,
+    *,
+    separator: str = DEFAULT_SCREEN_OCR_POLICY.page_line_separator,
+) -> set[str]:
+    return {key for line in page.split(separator) if (key := observation_key(line))}
 
 
 class SubtitleTrack:
     """Chronological OCR subtitle / highlight / cursor-text buffer with priority merging."""
 
-    def __init__(self, *, max_items: int, max_chars: int = 0) -> None:
+    def __init__(
+        self,
+        *,
+        max_items: int,
+        max_chars: int = 0,
+        ocr_policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+    ) -> None:
         self.max_items = max(4, int(max_items))
         self.max_chars = max(0, int(max_chars))
+        self.ocr_policy = ocr_policy
         self.items: list[SubtitleItem] = []
         self.last_raw_text: str = ""
         self.last_raw_by_source: dict[str, str] = {}
@@ -244,9 +254,11 @@ class SubtitleTrack:
         on_evict: Callable[[float, str, str], None],
     ) -> bool:
         """Keep only the latest page: a page read again replaces itself instead of piling up."""
+        ocr_policy = self.ocr_policy
+        separator = ocr_policy.page_line_separator
         lines = [" ".join(line.split()) for line in str(raw_text or "").splitlines()]
-        text = _PAGE_LINE_SEPARATOR.join(dict.fromkeys(filter(None, lines)))[:PAGE_TEXT_MAX_CHARS]
-        keys = _page_line_keys(text)
+        text = separator.join(dict.fromkeys(filter(None, lines)))[: ocr_policy.page_text_max_chars]
+        keys = _page_line_keys(text, separator=separator)
         if not keys:
             return False
         previous = next((item for item in reversed(self.items) if item.source == "page"), None)
@@ -254,13 +266,13 @@ class SubtitleTrack:
         if previous is not None:
             if previous.timestamp > captured_at:
                 return False
-            old_keys = _page_line_keys(previous.text)
+            old_keys = _page_line_keys(previous.text, separator=separator)
             shared = len(keys & old_keys) / max(1, len(keys | old_keys))
             self.items.remove(previous)
-            if shared < 0.5:
+            if shared < ocr_policy.page_evict_similarity:
                 on_evict(previous.timestamp, text_source_label("page"), previous.text)
         # A clock or one misread character is not news; a scrolled or different page is.
-        same_page = previous is not None and shared >= 0.75
+        same_page = previous is not None and shared >= ocr_policy.page_same_similarity
         seq = previous.seq if same_page and previous is not None else alloc_seq()
         self.items.append(SubtitleItem(seq=seq, timestamp=captured_at, text=text, source="page"))
         self.items.sort(key=lambda item: (item.timestamp, item.seq))

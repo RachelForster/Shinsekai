@@ -1,16 +1,21 @@
 import type { MutableRefObject } from "react";
 
+import { PERCEPTION_BOUNDS, PERCEPTION_DEFAULTS } from "../../../shared/config/perceptionDefaults";
+
 export const DIFF_GRID_WIDTH = 64;
 export const DIFF_GRID_HEIGHT = 36;
 export const DIFF_REGION_WIDTH = 16;
 export const DIFF_REGION_HEIGHT = 12;
 export const JPEG_QUALITY = 0.76;
 export const MAX_UNCHANGED_FRAME_INTERVAL_MS = 12_000;
-export const OCR_FRAME_MAX_SIDE = 1280;
+export const OCR_FRAME_MAX_SIDE = PERCEPTION_DEFAULTS.frameMaxSide;
 export const BLACK_FRAME_NOTICE_MS = 8_000;
 
 export function computeScaledDimensions(sourceWidth: number, sourceHeight: number, maxSide: number) {
-  const safeMax = Math.min(1280, Math.max(256, Math.round(maxSide || 512)));
+  const safeMax = Math.min(
+    PERCEPTION_BOUNDS.frameMaxSide.max,
+    Math.max(PERCEPTION_BOUNDS.frameMaxSide.min, Math.round(maxSide || PERCEPTION_DEFAULTS.frameMaxSide)),
+  );
   const longest = Math.max(sourceWidth, sourceHeight);
   if (longest <= 0) {
     return { height: 288, width: 512 };

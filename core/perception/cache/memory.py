@@ -87,10 +87,10 @@ class RPInputCache:
         )
 
         self._visual = VisualTrack(max_beats=self.policy.max_visual_track_beats)
-        self._subtitles = SubtitleTrack(max_items=self.policy.max_subtitle_track_items)
+        self._subtitles = SubtitleTrack(max_items=self.policy.max_subtitle_track_items, ocr_policy=self.policy.ocr)
         self._episodes = EpisodeArchive(
-            max_episodes=self.policy.max_archived_episodes,
-            batch_size=self.policy.archive_batch_size,
+            max_episodes=self.policy.max_archived_episodes, batch_size=self.policy.archive_batch_size,
+            ocr_policy=self.policy.ocr,
         )
         self._max_notable_events = self.policy.max_notable_events
 

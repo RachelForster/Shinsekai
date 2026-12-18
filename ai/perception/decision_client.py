@@ -27,14 +27,11 @@ from core.perception.models import (
     RawPerceptionSnapshot,
     ReflexDecision,
 )
-from core.perception.page_text import PAGE_TEXT_MAX_CHARS
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
 from core.perception.strategies.contracts import VlmRequestPlan
 from core.perception.strategies.vlm_perception import VlmPerceptionStrategy
 
 logger = logging.getLogger(__name__)
-
-# A full page takes a few seconds on the CPU; giving up earlier throws finished work away.
-_OCR_TIMEOUT_SEC = 8.0
 
 # A 64×64 PNG with three color blocks. The test never reads the shared screen.
 _TEST_IMAGE_BASE64 = (
@@ -55,10 +52,14 @@ def _check_inference_error(payload: dict[str, Any]) -> None:
         raise PerceptionInferenceError(str(detail or "Visual inference failed")[:300])
 
 
-def _response_ocr_text(payload: dict[str, Any]) -> str:
+def _response_ocr_text(
+    payload: dict[str, Any],
+    *,
+    max_chars: int = DEFAULT_SCREEN_OCR_POLICY.page_text_max_chars,
+) -> str:
     metadata = payload.get("shinsekai_perception")
     text = metadata.get("ocrText") if isinstance(metadata, dict) else None
-    return text.strip()[:PAGE_TEXT_MAX_CHARS] if isinstance(text, str) else ""
+    return text.strip()[:max_chars] if isinstance(text, str) else ""
 
 
 def _chat_completions_url(base_url: str) -> str:
@@ -82,9 +83,15 @@ def _models_url(base_url: str) -> str:
 class PerceptionDecisionClient:
     """HTTP/SSE transport client for local `Qwen3-VL-2B` inference and lightweight text tasks."""
 
-    def __init__(self, *, voice_style_cache_path: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        voice_style_cache_path: Path | str | None = None,
+        ocr_policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+    ) -> None:
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self._voice_styles = VoiceStyleStore(voice_style_cache_path)
+        self._ocr_policy = ocr_policy
 
     def _open(self, req: urllib.request.Request, timeout: float):
         host = urlsplit(req.full_url).hostname
@@ -186,9 +193,16 @@ class PerceptionDecisionClient:
                 "models": [],
             }
 
-    def read_screen_text(self, frame: PerceptionFrame, config: PerceptionConfig) -> str:
+    def read_screen_text(
+        self,
+        frame: PerceptionFrame,
+        config: PerceptionConfig,
+        *,
+        ocr_policy: ScreenOcrPolicy | None = None,
+    ) -> str:
         if not config.use_local_ocr:
             return ""
+        policy = ocr_policy or self._ocr_policy
         url = _models_url(config.base_url).removesuffix("/models") + "/perception/ocr"
         body: dict[str, Any] = {"image": frame.to_data_url()}
         if frame.ocr_scope is not None:
@@ -199,10 +213,10 @@ class PerceptionDecisionClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with self._open(req, timeout=min(_OCR_TIMEOUT_SEC, config.request_timeout_sec)) as response:
+        with self._open(req, timeout=min(policy.timeout_sec, config.request_timeout_sec)) as response:
             payload = json.load(response)
         _check_inference_error(payload)
-        return _response_ocr_text(payload)
+        return _response_ocr_text(payload, max_chars=policy.page_text_max_chars)
 
     def decide(
         self,

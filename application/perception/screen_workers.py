@@ -16,11 +16,8 @@ from application.perception.reflex_policy import comparison_text, short_reading_
 from application.perception.strategy_wiring import plan_frame_ingestion
 from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
 from core.perception.models import PerceptionConfig, ReflexDecision, ScreenOcrScope
-from core.perception.page_text import is_page_text
 
 logger = logging.getLogger(__name__)
-_MAX_OCR_PACE_SEC = 6.0
-_PAGE_RESULT_MAX_AGE_SEC = 12.0
 
 
 def run_ocr_loop(
@@ -45,6 +42,7 @@ def run_ocr_loop(
         cfg = coord.current_config()
         if not cfg.use_local_ocr:
             continue
+        ocr_policy = coord.rp_input_cache.policy.ocr
         with coord._lock:
             scope = coord._screen_generation, coord._analysis_epoch, coord._ocr_scope_revision
             if scope != previous_scope:
@@ -52,7 +50,11 @@ def run_ocr_loop(
             frame = coord._latest_screen_frame
             frame_diff = float(getattr(coord, "_latest_screen_frame_diff", 0.0))
             # A full page takes seconds to read, and a still screen sends no newer frame meanwhile.
-            max_frame_age = max(3.0, cfg.ocr_interval_sec * 2, last_cost * 3)
+            max_frame_age = max(
+                ocr_policy.frame_max_age_floor_sec,
+                cfg.ocr_interval_sec * 2,
+                last_cost * ocr_policy.frame_age_cost_multiplier,
+            )
             if (
                 not coord._screen_share_active
                 or frame is None
@@ -62,7 +64,7 @@ def run_ocr_loop(
                 continue
         pace = cfg.ocr_interval_sec
         if not coord.is_user_query_refresh_active(now_mono=monotonic_fn()):
-            pace = max(pace, min(_MAX_OCR_PACE_SEC, last_cost * 2))
+            pace = max(pace, min(ocr_policy.max_pace_sec, last_cost * ocr_policy.pace_cost_multiplier))
         delay = last_run + pace - monotonic_fn()
         if delay > 0:
             wake_timeout = delay
@@ -102,7 +104,7 @@ def run_ocr_loop(
             continue
         warned = False
         last_cost = max(0.0, monotonic_fn() - last_run)
-        page = text if is_page_text(text) else ""
+        page = text if ocr_policy.is_page_text(text) else ""
         if page:
             text = ""  # subtitle-only paths (bubbles, scene votes, the vision prompt) skip page text
         with coord._lock:
@@ -110,7 +112,7 @@ def run_ocr_loop(
                 scope != (coord._screen_generation, coord._analysis_epoch, coord._ocr_scope_revision)
                 or coord._stop_event.is_set()
                 or not coord.current_config().use_local_ocr
-                or time_fn() - frame.captured_at > (_PAGE_RESULT_MAX_AGE_SEC if page else max_frame_age)
+                or time_fn() - frame.captured_at > (ocr_policy.page_result_max_age_sec if page else max_frame_age)
             ):
                 continue
             had_subtitle = bool(comparison_text(coord._latest_ocr[1]))
