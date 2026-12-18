@@ -211,6 +211,7 @@ export type ChatStageEvent =
       volume?: number;
     })
   | (ChatEventBase & { type: "tts.skip"; playbackId?: string })
+  | (ChatEventBase & { type: "tts.prefetch"; url: string })
   | (ChatEventBase & { type: "effect.play"; url: string })
   | (ChatEventBase & { type: "effect.image.show"; durationMs: number; label: string; url: string })
   | (ChatEventBase & { type: "effect.loop.start"; key: string; url: string })

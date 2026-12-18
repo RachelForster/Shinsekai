@@ -50,23 +50,29 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     list(theme_index),
                     [
                         "gemini-hydrogen-starglass",
-                        "raging-loop-simple",
+                        "kachou-fuugetsu",
+                        "werewolf-mystery",
                         "neon-night-city",
+                        "raging-loop-simple",
                         "spiritron-command",
                         "windborne-adventure",
                     ],
                 )
                 self.assertEqual(theme_index["neon-night-city"]["source"], "builtin")
                 self.assertEqual(theme_index["raging-loop-simple"]["source"], "builtin")
+                self.assertEqual(theme_index["werewolf-mystery"]["source"], "builtin")
                 self.assertEqual(theme_index["gemini-hydrogen-starglass"]["source"], "builtin")
+                self.assertEqual(theme_index["kachou-fuugetsu"]["source"], "builtin")
                 self.assertEqual(theme_index["spiritron-command"]["source"], "builtin")
                 self.assertEqual(theme_index["windborne-adventure"]["source"], "builtin")
                 self.assertEqual(
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
                         "gemini-hydrogen-starglass": "1.5.4",
-                        "raging-loop-simple": "2.2.1",
+                        "kachou-fuugetsu": "1.1.1",
+                        "werewolf-mystery": "2.2.2",
                         "neon-night-city": "1.3.4",
+                        "raging-loop-simple": "1.0.0",
                         "spiritron-command": "1.0.1",
                         "windborne-adventure": "1.0.2",
                     },
@@ -88,6 +94,18 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 )
                 self.assertTrue(
                     (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "theme.json").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "preview.svg").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "select_bar_on.png").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "werewolf-mystery" / "theme.json").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "werewolf-mystery" / "preview.png").is_file()
                 )
                 self.assertTrue(
                     (Path(tempdir) / "data" / "chat_ui_themes" / "gemini-hydrogen-starglass" / "preview.png").is_file()
@@ -443,6 +461,10 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     delete_chat_theme(state, "neon-night-city")
                 with self.assertRaises(PermissionError):
                     delete_chat_theme(state, "gemini-hydrogen-starglass")
+                with self.assertRaises(PermissionError):
+                    delete_chat_theme(state, "werewolf-mystery")
+                with self.assertRaises(PermissionError):
+                    delete_chat_theme(state, "raging-loop-simple")
             finally:
                 os.chdir(previous_cwd)
 

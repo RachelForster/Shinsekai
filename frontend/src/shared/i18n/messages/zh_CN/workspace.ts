@@ -58,7 +58,7 @@ export const workspaceZhCNMessages = {
   "background.asset.selectImages": "选择背景图片或 MP4 / WebM 视频",
   "background.asset.selectedFiles": "已选择 {count} 个文件",
   "background.asset.tag": "标签描述",
-  "background.asset.uploadBgm": "上传背景",
+  "background.asset.uploadBgm": "上传音乐",
   "background.asset.uploadError": "资源上传失败。",
   "background.asset.uploadImages": "上传背景",
   "background.section.assets": "资源",

@@ -115,6 +115,10 @@ export function resolveDecorTokens(style: ChatStageStyle, tokens: ChatThemeToken
   if (typeof tokens.dialog?.overlayOpacity === "number") {
     style["--chat-dialog-overlay-opacity"] = String(clampNumber(tokens.dialog.overlayOpacity, 1, 0, 1));
   }
+  const emblem = cssUrl(tokens.status?.ribbonEmblem, assetUrl);
+  if (emblem) {
+    style["--chat-status-ribbon-emblem"] = emblem;
+  }
   const cursor = cssUrl(tokens.dialog?.ctcImage, assetUrl);
   if (cursor) {
     style["--chat-ctc-image"] = cursor;

@@ -1,5 +1,7 @@
 import type { Character } from "../../../../entities/config/types";
 import { isVideoMedia } from "../../../../shared/assets/visualMedia";
+import { defaultPortraitCrop, resolveSpritePortraitCrop } from "../../../../shared/components/Portrait";
+import type { PortraitCrop } from "../../../../shared/platform/types";
 
 /** Why a character cannot stand in the preview; null when it can. */
 export type PreviewCharacterProblem = "missing" | "no-sprites" | "load-failed" | null;
@@ -9,6 +11,8 @@ export interface PreviewCharacterCheck {
   /** Outfit groups that have at least one still picture, the default first. */
   groups: string[];
   name: string;
+  /** Saved portrait crop for the sprite shown for a group, falling back to character / default crop. */
+  portraitCrop: (group?: string) => PortraitCrop;
   problem: PreviewCharacterProblem;
   /** Still pictures usable in the preview. */
   spriteCount: number;
@@ -24,25 +28,44 @@ const DEFAULT_GROUP = "";
  */
 export function checkPreviewCharacter(character: Character | undefined, name: string): PreviewCharacterCheck {
   if (!character) {
-    return { groups: [], name, problem: "missing", spriteCount: 0, spritePath: () => null };
+    return {
+      groups: [],
+      name,
+      portraitCrop: () => defaultPortraitCrop,
+      problem: "missing",
+      spriteCount: 0,
+      spritePath: () => null,
+    };
   }
-  const stills = (character.sprites ?? []).filter((sprite) => sprite.path && !isVideoMedia(sprite.path));
-  const byGroup = new Map<string, string>();
+  const stills: Array<{ group: string; index: number; path: string }> = [];
+  (character.sprites ?? []).forEach((sprite, index) => {
+    if (sprite.path && !isVideoMedia(sprite.path)) {
+      stills.push({ group: sprite.group ?? DEFAULT_GROUP, index, path: sprite.path });
+    }
+  });
+  const byGroup = new Map<string, { index: number; path: string }>();
   for (const sprite of stills) {
-    const group = sprite.group ?? DEFAULT_GROUP;
-    if (!byGroup.has(group)) {
-      byGroup.set(group, sprite.path);
+    if (!byGroup.has(sprite.group)) {
+      byGroup.set(sprite.group, { index: sprite.index, path: sprite.path });
     }
   }
   const preferred = character.default_sprite_group ?? DEFAULT_GROUP;
   const groups = [...byGroup.keys()]
     .filter((group) => group !== DEFAULT_GROUP)
     .sort((a, b) => Number(b === preferred) - Number(a === preferred));
+  const resolveEntry = (group?: string) =>
+    byGroup.get(group ?? preferred) ??
+    byGroup.get(preferred) ??
+    (stills[0] ? { index: stills[0].index, path: stills[0].path } : null);
   return {
     groups,
     name: character.name,
+    portraitCrop: (group) => {
+      const entry = resolveEntry(group);
+      return entry ? resolveSpritePortraitCrop(character, entry.index) : defaultPortraitCrop;
+    },
     problem: stills.length > 0 ? null : "no-sprites",
     spriteCount: stills.length,
-    spritePath: (group) => byGroup.get(group ?? preferred) ?? byGroup.get(preferred) ?? stills[0]?.path ?? null,
+    spritePath: (group) => resolveEntry(group)?.path ?? null,
   };
 }

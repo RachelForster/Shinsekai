@@ -2,16 +2,12 @@ import type { Character } from "../../slices/characterTypes";
 import type { ChatStat } from "../../slices/chatTypes";
 import type { Background } from "../../slices/workspaceTypes";
 import { isVfsPath } from "../storage/vfsBlobRegistry";
-import { importBgPackage } from "./bgPackageImport";
 import { importCharPackage } from "./charPackageCodec";
+import { fetchArchiveBytes } from "./fetchArchiveBytes";
+import { createStarterBackground, hasStarterBackground, importStarterScenes } from "./starterScenes";
 
 export const BUNDLED_STARTER_CHAR_PACKAGE_URL = new URL(
   "../../../../../../assets/starter/hoshina/hoshina.char",
-  import.meta.url,
-).href;
-
-export const BUNDLED_STARTER_BG_PACKAGE_URL = new URL(
-  "../../../../../../assets/starter/hoshina/observatory.bg",
   import.meta.url,
 ).href;
 
@@ -31,7 +27,6 @@ const bundledPresetCharUrls = import.meta.glob<string>("../../../../../presets/*
 });
 
 export const STARTER_CHARACTER_NAME = "Hoshina";
-export const STARTER_BACKGROUND_NAME = "Starlight Observatory";
 
 const STARTER_EMOTION_TAGS = [
   "Sprite 1: Warm welcoming smile, raising her right hand in a gentle wave",
@@ -106,18 +101,6 @@ export function createStarterCharacter(): Character {
   };
 }
 
-export function createStarterBackground(): Background {
-  return {
-    name: STARTER_BACKGROUND_NAME,
-    sprite_prefix: "starter_observatory",
-    sprites: [],
-    bg_tags:
-      "Scene 1: Shinsekai Starlight Observatory, glass dome overlooking a luminous starry sky and astrolabe terrace\n",
-    bgm_list: [],
-    bgm_tags: "",
-  };
-}
-
 export function upgradeStarterPresetsInPlace(characters: Character[], backgrounds: Background[]): boolean {
   let mutated = false;
   const starterChar = createStarterCharacter();
@@ -151,26 +134,12 @@ export function upgradeStarterPresetsInPlace(characters: Character[], background
     }
   }
 
-  const observatory = backgrounds.find((b) => b.sprite_prefix === "starter_observatory");
-  if (!observatory) {
+  if (!hasStarterBackground(backgrounds)) {
     backgrounds.push(createStarterBackground());
     mutated = true;
   }
 
   return mutated;
-}
-
-async function fetchArchiveBytes(url: string): Promise<Uint8Array | null> {
-  if (typeof fetch !== "function" || !url) {
-    return null;
-  }
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    return new Uint8Array(await response.arrayBuffer());
-  } catch {
-    return null;
-  }
 }
 
 export async function loadBundledPresets(
@@ -215,22 +184,9 @@ export async function loadBundledPresets(
     }
   }
 
-  let backgrounds: Background[] = [];
-  const bgBytes = await fetchArchiveBytes(BUNDLED_STARTER_BG_PACKAGE_URL);
-  if (bgBytes) {
-    try {
-      backgrounds = await importBgPackage(bgBytes, existingBackgrounds);
-    } catch {
-      backgrounds = [createStarterBackground()];
-    }
-  }
-  if (!backgrounds.length) {
-    backgrounds = [createStarterBackground()];
-  }
-
   return {
     characters,
-    backgrounds,
+    backgrounds: (await importStarterScenes(existingBackgrounds)) ?? [createStarterBackground()],
   };
 }
 

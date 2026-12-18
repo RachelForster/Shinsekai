@@ -77,7 +77,10 @@ export type ChatThemeAnchor =
 
 /** Where an element sits. Offsets are px from its docked position, clamp -600–600. */
 export interface ElementLayout {
-  /** Docks the element to one of nine positions. Honoured by `topTools`; other elements keep their dock. */
+  /**
+   * Docks the element to one of nine positions. Honoured by `topTools`, and by `status` for `top-left` and
+   * `top-right`; other elements keep their dock.
+   */
   anchor?: ChatThemeAnchor;
   offsetX?: number;
   offsetY?: number;
@@ -132,6 +135,8 @@ export interface ChatThemeTokens {
       overlayOpacity?: number;
       /** Picture for the click-to-continue cursor, replacing the triangle. */
       ctcImage?: string;
+      /** Show the speaking character's face (cut from their sprite) at the dialog's lower left. */
+      speakerPortrait?: boolean;
       /** 对话区 chrome；none = 字幕模式，无背景框、无边框、无滚动限制。 */
       chrome?: "panel" | "none";
       /** 毛玻璃背景模糊度（px），clamp 0–32。 */
@@ -191,6 +196,15 @@ export interface ChatThemeTokens {
       microphoneImage?: string;
       fieldBackground?: string;
       fieldBorderRadius?: string;
+      /**
+       * "line": the field is a bare underline; "soft": a borderless capsule; "script": the field is the
+       * dialogue's last line, the player's own, with a 【name】 before it in the dialogue's type and the
+       * extra buttons shown only on hover or focus. Either way its buttons are bare icons, so the input
+       * reads as one more row of the dialogue band.
+       */
+      fieldStyle?: "box" | "line" | "soft" | "script";
+      /** Colour of that underline. */
+      lineColor?: string;
       layout?: "default" | "pill";
       maxWidthPx?: number;
       sendPlacement?: "outside" | "inside";
@@ -201,12 +215,19 @@ export interface ChatThemeTokens {
       reveal?: "always" | "hover";
       /** In the dock, the buttons become a centred row of large icon-and-text captions under the input field. */
       captions?: boolean;
+      /** Where the caption row sits: centred (default) or against the right edge. */
+      captionAlign?: "center" | "end";
+      /** Caption text size in px, clamp 11–20; icons follow it. Default 16. */
+      captionSizePx?: number;
+      /** Colour of the glow around the captions; the theme colour mixed with blue by default. */
+      captionGlow?: string;
     };
   send?: VisualBlock;
   name?: FrameVisualBlock &
     ElementPlacement & {
       align?: "left" | "center";
-      decoration?: "none" | "accent" | "arrow-fade" | "line-dots";
+      /** `brackets`: the name is a 【】 line inside the dialog, just above the text, with no plate. */
+      decoration?: "none" | "accent" | "arrow-fade" | "line-dots" | "brackets";
       sheen?: "default" | "none";
       fontFamily?: string;
       hideWhenStartOption?: boolean;
@@ -245,6 +266,12 @@ export interface ChatThemeTokens {
       wording?: "plain" | "character";
       /** Text size in px, clamp 11–20. */
       textSizePx?: number;
+      /** The status pills and the connection pill become ribbons: square on the left, an arrow on the right. */
+      ribbon?: boolean;
+      /** A small picture at the left end of each ribbon (theme asset path). */
+      ribbonEmblem?: string;
+      /** A VOICE bar that shows how far the playing voice has got, above the toolbar's right end. */
+      voiceMeter?: boolean;
     };
 }
 

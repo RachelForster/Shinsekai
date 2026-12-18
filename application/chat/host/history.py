@@ -18,6 +18,7 @@ from sdk.host.voice_tags import strip_voice_tone_tags
 from core.chat_history.models import (
     is_compact_summary_message,
     is_synthetic_internal_message,
+    without_synthetic_internal_messages,
 )
 from core.chat_history.storage import (
     chat_history_active_path,
@@ -227,14 +228,20 @@ class HistoryDownloads:
             raise FileNotFoundError("没有已关联的聊天历史文件。")
         history_path = self.resolve(state, history_raw)
         history_file = chat_history_active_path(history_path)
-        if not is_unc_history_path(history_path) and (
-            chat_history_db_path(history_path).is_file()
-            or Path(str(history_file) + ".tmp").is_file()
-            or (not history_file.is_file() and chat_history_branch_tree_path(history_path).is_file())
-        ):
-            # Leave the legacy snapshot intact until its journal is imported.
-            history_file = chat_history_download_path(history_path)
-            write_active_history_snapshot(history_file, read_active_chat_history(history_path))
+        if not is_unc_history_path(history_path):
+            messages = read_active_chat_history(history_path)
+            visible = without_synthetic_internal_messages(messages)
+            if (
+                len(visible) != len(messages)
+                or chat_history_db_path(history_path).is_file()
+                or Path(str(history_file) + ".tmp").is_file()
+                or (not history_file.is_file() and chat_history_branch_tree_path(history_path).is_file())
+            ):
+                # Export a user-facing copy: hidden trigger prompts stay only in the
+                # timeline, and the legacy snapshot is left intact until its journal
+                # is imported.
+                history_file = chat_history_download_path(history_path)
+                write_active_history_snapshot(history_file, visible)
         if not history_file.is_file():
             raise FileNotFoundError(history_file.as_posix())
         return history_file

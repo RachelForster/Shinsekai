@@ -8,6 +8,7 @@ import type { McpPlatform, PluginsPlatform } from "./slices/pluginTypes";
 import type { NovelPlatform } from "./slices/novelTypes";
 import type { FilesPlatform, LogsPlatform, RuntimePlatform, TasksPlatform } from "./slices/taskTypes";
 import type { RemotePlatform } from "./slices/remoteTypes";
+import type { UsagePlatform } from "./slices/usageTypes";
 import type { BackgroundsPlatform, EffectsPlatform, TemplatesPlatform, ToolsPlatform } from "./slices/workspaceTypes";
 
 export type * from "./slices/storyTypes";
@@ -22,6 +23,7 @@ export type * from "./slices/pluginTypes";
 export type * from "./slices/workspaceTypes";
 export type * from "./slices/configTypes";
 export type * from "./slices/chatTypes";
+export type * from "./slices/usageTypes";
 
 export interface ShinsekaiPlatform {
   agent: AgentPlatform;
@@ -47,4 +49,5 @@ export interface ShinsekaiPlatform {
   templates: TemplatesPlatform;
   tools: ToolsPlatform;
   remote: RemotePlatform;
+  usage: UsagePlatform;
 }

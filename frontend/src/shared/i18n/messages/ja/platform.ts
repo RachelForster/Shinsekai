@@ -1,6 +1,8 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformJaMessages: Record<PlatformMessageKey, string> = {
+  "error.llm_flex_capacity_exhausted":
+    "Flex 処理枠が混雑しています。Flex で {attempts} 回試行しましたが失敗したため、通常料金では送信していません。時間をおいて再試行するか、AI サービス → LLM で「容量不足時は通常料金を許可」をオンにしてください。",
   "error.character_card_charx_invalid": "CHARX キャラクターカードアーカイブが無効です：{filename}。",
   "error.character_card_charx_missing_card": "CHARX アーカイブ内に card.json がありません：{filename}。",
   "error.character_card_invalid_payload": "キャラクターカードのメタデータ形式が無効です：{filename}。",
@@ -66,6 +68,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.t2i_request_failed": "{provider} 画像生成リクエストに失敗しました（ステータス {status}）。",
   "error.t2i_timeout": "{provider} 画像生成リクエストがタイムアウトしました。しばらくしてから再試行してください。",
   "error.tts_api_key_required": "{provider} 音声合成の API キーが設定されていません。",
+  "error.tts_models_unsupported": "{provider} はモデル一覧を取得できません。手動で入力してください。",
   "error.tts_audio_too_large": "{provider} の音声データがサイズ上限（{maxMb} MB）を超えています。",
   "error.tts_auth_failed": "{provider} 音声合成の認証に失敗しました（HTTP {status}）。API キーを確認してください。",
   "error.tts_cloud_api_key_required": "クラウド音声合成には API キー（または対応する LLM API キー）が必要です。",
