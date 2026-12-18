@@ -25,7 +25,7 @@
   /* Bottom-up stack: input, dialog, then the action toolbar above the dialog and its name tag. */
   /* The measured heights come from useStageDockMetrics; the fixed values are the fallback. */
   --mobile-stage-dialog-bottom: calc(
-    var(--stage-safe-bottom) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px)) +
+    var(--stage-dock-floor) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px)) +
       var(--mobile-stage-stack-gap)
   );
   /* Above the highest of the dialog, its name tag and the choices (measured by useStageDockMetrics). */
