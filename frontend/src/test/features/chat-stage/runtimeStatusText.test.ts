@@ -18,13 +18,16 @@ const STATUSES = [
 ];
 
 describe("runtimeStatusText", () => {
-  it("gives every runtime status its own text in both wordings and each language", () => {
+  it("gives every runtime status its own text, except that a character between two lines is still thinking", () => {
     for (const messages of [zhCNMessages, enMessages, jaMessages] as Array<Record<string, string>>) {
       const t = (key: string) => messages[key] ?? key;
       for (const wording of ["plain", "character"] as const) {
         const texts = STATUSES.map((status) => runtimeStatusText(t, status, wording));
         expect(texts.every((text) => text.length > 0 && !text.startsWith("chat."))).toBe(true);
-        expect(new Set(texts).size).toBe(STATUSES.length);
+        const streaming = runtimeStatusText(t, "streaming", wording);
+        const generating = runtimeStatusText(t, "generating", wording);
+        expect(streaming === generating).toBe(wording === "character");
+        expect(new Set(texts).size).toBe(wording === "character" ? STATUSES.length - 1 : STATUSES.length);
       }
     }
   });

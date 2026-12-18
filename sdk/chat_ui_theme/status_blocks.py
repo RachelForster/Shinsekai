@@ -2,7 +2,7 @@
 
 ``topTools`` styles the top-right connection pill (transport label, state and its buttons), and
 ``status`` styles the status pills (reply, voice / audio, media, tool progress and notices),
-including one accent colour per status kind.
+including one accent colour per status kind, the ribbon shape both can take and the voice meter.
 """
 
 from __future__ import annotations
@@ -48,6 +48,13 @@ def validate_status_extras(out: Dict[str, Any], block: Dict[str, Any], errors: L
             out["flow"] = block["flow"]
         else:
             errors.append("tokens.status.flow 必须是布尔值")
+    for field_name in ("ribbon", "voiceMeter"):
+        if field_name not in block:
+            continue
+        if isinstance(block[field_name], bool):
+            out[field_name] = block[field_name]
+        else:
+            errors.append(f"tokens.status.{field_name} 必须是布尔值")
     if "wording" in block:
         if block["wording"] in STATUS_WORDINGS:
             out["wording"] = block["wording"]

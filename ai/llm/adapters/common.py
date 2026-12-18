@@ -51,6 +51,24 @@ def raise_if_http_client_error(exc: BaseException) -> None:
         raise exc
 
 
+def send_with_stream_usage(adapter: LLMAdapter, send: Any, create_kwargs: dict[str, Any]) -> Any:
+    """Send a chat request, asking a streamed one to end with its token usage.
+
+    ``stream_options.include_usage`` is what makes an OpenAI-compatible stream
+    report real usage. An endpoint that rejects the option is asked again without
+    it, and the adapter remembers not to send it there.
+    """
+    if not create_kwargs.get("stream") or getattr(adapter, "_stream_usage_unsupported", False):
+        return send(create_kwargs)
+    try:
+        return send({**create_kwargs, "stream_options": {"include_usage": True}})
+    except Exception as exc:
+        if "stream_options" not in str(exc).lower() and "include_usage" not in str(exc).lower():
+            raise
+        adapter._stream_usage_unsupported = True
+        return send(create_kwargs)
+
+
 def close_active_stream(adapter: LLMAdapter) -> None:
     """Best-effort close of active stream/response handles stored on an adapter."""
     stream = getattr(adapter, "_current_stream", None)

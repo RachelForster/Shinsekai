@@ -1814,7 +1814,8 @@ describe("ChatStagePage", () => {
 
     const tokenLayer = document.querySelector(".token-usage-layer") as HTMLElement;
     expect(tokenLayer).not.toBeNull();
-    expect(tokenLayer).toHaveTextContent(/TOKENS|Token usage/);
+    expect(tokenLayer).toHaveTextContent("Current context size (estimate)");
+    expect(tokenLayer).toHaveTextContent("Actual usage and cost");
     expect(tokenLayer).toHaveTextContent("idle / 2");
     expect(document.querySelector(".chat-stage")).toHaveAttribute("data-token-visible", "true");
 

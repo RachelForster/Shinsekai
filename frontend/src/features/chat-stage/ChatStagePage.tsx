@@ -9,6 +9,7 @@ import { ChatWindowTopBarSlot, type ChatWindowTopBarSlotRenderContext } from "./
 import { StandaloneDesktopResizeHandles } from "./components/StageLayers";
 import { useChatStagePageController } from "./controllers/useChatStagePageController";
 import { usePhoneKeyboardInset } from "./hooks/usePhoneKeyboardInset";
+import { useSpeakerPortraitCharacters } from "./hooks/useSpeakerPortraitCharacters";
 import { buildBuiltinOverlayLayers } from "./layers/builtinOverlayLayers";
 import { buildBuiltinSceneLayers } from "./layers/builtinSceneLayers";
 import { resolveStageLayers } from "./layers/resolver";
@@ -30,6 +31,7 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
   const { composer, desktop, dialogPlayback, historyReplay, layers, pluginOverlay, runtime, stage, state, viewModel } =
     controller;
   usePhoneKeyboardInset(composer.stageRef, stage.phoneLayoutActive);
+  const speakerPortraitCharacters = useSpeakerPortraitCharacters(runtime.speakerPortraitEnabled);
 
   const layerManager =
     layers.managedPluginLayers.length > 0 ? (
@@ -53,12 +55,20 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
             layerManagerOpen: layers.layerManagerOpen,
             t,
           }),
-          ...buildBuiltinOverlayLayers(controller, t),
+          ...buildBuiltinOverlayLayers(controller, t, speakerPortraitCharacters),
           ...layers.nonBuiltinLayers,
         ],
         layers.resolveCtx,
       ),
-    [controller, layerManager, layers.layerManagerOpen, layers.nonBuiltinLayers, layers.resolveCtx, t],
+    [
+      controller,
+      layerManager,
+      layers.layerManagerOpen,
+      layers.nonBuiltinLayers,
+      layers.resolveCtx,
+      speakerPortraitCharacters,
+      t,
+    ],
   );
 
   return (

@@ -4,6 +4,7 @@ export const operationsJaMessages: Record<OperationsMessageKey, string> = {
   "ops.api.extra.providerTitle": "{provider} 拡張パラメータ",
   "ops.api.extra.thinkingUnsupported": "このモデルは思考モードに対応していません。",
   "ops.api.extra.title": "拡張パラメータ",
+  "ops.api.extra.advanced": "詳細設定",
   "ops.api.llm.baseUrlNoQuotes": "LLM API ベース URL に引用符を含めることはできません。",
   "ops.api.tts.default.pathDesc": "TTS サービス URL がローカルを指す場合、自動起動のために必須です。",
   "ops.api.tts.default.pathLabel": "TTS サービス起動パス",
