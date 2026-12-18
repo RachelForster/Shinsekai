@@ -24,39 +24,11 @@ from ..context import (
     try_get_app_runtime,
 )
 from ..latency.scope import timing_scope_of
+from ..turn_cancel import CancelToken, cancel_scope
+from ..turn_output import TurnOutputQueue
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
-
-
-class _CancelAwareQueue:
-    """Delegate queue operations, but drop new outputs after cancellation.
-
-    Outputs are stamped with the turn of the dialog item they were prepared for.
-    """
-
-    def __init__(self, queue, *cancel_events: threading.Event | None, turn_id: int | None = None) -> None:
-        self._queue = queue
-        self._turn_id = turn_id
-        self._cancel_events = tuple(
-            event for event in cancel_events if event is not None
-        )
-
-    def _cancelled(self) -> bool:
-        return any(event.is_set() for event in self._cancel_events)
-
-    def put(self, item, *args, **kwargs):
-        if self._cancelled():
-            return None
-        if isinstance(item, PresentationMessage) and item.turn_id is None:
-            item.turn_id = self._turn_id
-        return self._queue.put(item, *args, **kwargs)
-
-    def put_nowait(self, item):
-        return self.put(item, block=False)
-
-    def __getattr__(self, name: str):
-        return getattr(self._queue, name)
 
 
 class DialogMediaWorker(ThreadDagNode):
@@ -150,7 +122,16 @@ class DialogMediaWorker(ThreadDagNode):
                 runtime_cancel_event is not None and runtime_cancel_event.is_set()
             )
 
+        # The voice stage reads it: nothing new is sent once the item's turn is cancelled or the
+        # worker stops, and what comes back late is dropped.
+        token = CancelToken(self._cancel_event, runtime_cancel_event)
+
         def work():
+            # Voice timings taken here belong to this item, whatever turn is current.
+            with cancel_scope(token), timing_scope_of(item):
+                dispatch()
+
+        def dispatch():
             try:
                 if cancelled():
                     return
@@ -160,18 +141,19 @@ class DialogMediaWorker(ThreadDagNode):
                     # a cancelled wrapper would swallow the next turn's output.
                     scoped_rt = replace(
                         rt,
-                        presentation_queue=_CancelAwareQueue(
+                        presentation_queue=TurnOutputQueue(
                             rt.presentation_queue,
                             self._cancel_event,
                             runtime_cancel_event,
+                            # Output is bound to the item's own turn and numbered per item.
                             turn_id=getattr(item, "turn_id", None),
+                            dialog_id=str(getattr(item, "dialog_id", "") or ""),
                         ),
                     )
-                    with app_runtime_scope(scoped_rt), timing_scope_of(item):
+                    with app_runtime_scope(scoped_rt):
                         self.dialog_media_dispatcher.dispatch(item)
                 else:
-                    with timing_scope_of(item):
-                        self.dialog_media_dispatcher.dispatch(item)
+                    self.dialog_media_dispatcher.dispatch(item)
             except Exception as e:
                 if not cancelled():
                     error[0] = e

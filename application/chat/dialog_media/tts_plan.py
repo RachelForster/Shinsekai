@@ -161,8 +161,16 @@ def execute_tts_plan(
     decide_language: Callable[[str], str] | None = None,
     before_switch: Callable[[], None] | None = None,
     before_segment: Callable[[int, PlannedTtsSegment], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> Iterator[str]:
-    """Execute a ``TtsPlan`` against ``manager`` and yield generated paths."""
+    """Execute a ``TtsPlan`` against ``manager`` and yield generated paths.
+
+    Once ``cancelled()`` is true no further segment is synthesized and a segment that comes back
+    after it is not yielded: the generator just ends.
+    """
+    def stop() -> bool:
+        return cancelled is not None and cancelled()
+
     adapter = getattr(manager, "tts_adapter", None)
     session_ctx = (
         tts_model_session(adapter, endpoint)
@@ -173,10 +181,14 @@ def execute_tts_plan(
         {"voice_instruct": plan.voice_instruct} if plan.voice_instruct else {}
     )
     with session_ctx:
+        if stop():
+            return
         if before_switch is not None:
             before_switch()
         manager.switch_model(plan.model_switch_payload)
         for index, segment in enumerate(plan.segments):
+            if stop():
+                return
             if before_segment is not None:
                 before_segment(index, segment)
             if decide_language is not None:
@@ -207,6 +219,8 @@ def execute_tts_plan(
                     clips=len(plan.segments),
                     ok=bool(audio_path),
                 )
+            if stop():
+                return
             yield audio_path or ""
 
 

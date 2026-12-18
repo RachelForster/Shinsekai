@@ -19,7 +19,25 @@ PLUGIN_PROMPT_SOURCE = "plugin_prompt"
 
 Text submitted with this source is sent to the LLM as a user-role turn but is
 never echoed to the dialog box, the visible chat history, or memory ingestion.
+The character speaks up on her own with it, so the host drops it under
+do-not-disturb and while the user is busy, and she may decide to stay silent.
 """
+
+PLUGIN_REQUEST_SOURCE = "plugin_request"
+"""Source tag for a hidden plugin instruction the user asked for (a study reminder, an alarm).
+
+Hidden like :data:`PLUGIN_PROMPT_SOURCE`, but never held back: the user wants to hear it.
+"""
+
+AGENT_REPORT_SOURCE = "agent_report"
+"""Source tag for a host-written prompt asking the character to report a finished task.
+
+Like plugin prompts, the prompt is sent to the LLM as a user-role turn but is not
+the user's own words: it is hidden from the visible history and memory extraction.
+"""
+
+AGENT_QUESTION_SOURCE = "agent_question"
+"""Source tag for a host-written prompt asking the character to relay a task's question."""
 
 
 class UserInputMessage(BaseModel):
@@ -35,6 +53,25 @@ class UserInputMessage(BaseModel):
         description=(
             "输入来源标识：user 表示真实用户输入；perception / plugin_prompt 等为宿主或插件"
             "注入的内部指令，只发给 LLM，不显示在 UI 与可见历史中"
+        ),
+    )
+    expires_at: Optional[float] = Field(
+        default=None,
+        exclude=True,
+        repr=False,
+        description=(
+            "Monotonic deadline (seconds) after which a host-initiated turn is stale and "
+            "is dropped before it reaches the model; None never expires."
+        ),
+    )
+    ticket_id: Optional[int] = Field(
+        default=None,
+        exclude=True,
+        repr=False,
+        description=(
+            "Claim ticket of a host-initiated turn handed to the input queue by the turn "
+            "scheduler; the input worker presents it when it takes the turn. None for input "
+            "that did not come from the scheduler."
         ),
     )
 
@@ -137,11 +174,23 @@ class PresentationMessage(BaseModel):
         repr=False,
         description="Whether to append this message to persistent chat history",
     )
+    voice_failed: bool = Field(
+        False,
+        exclude=True,
+        repr=False,
+        description="Speech was synthesized for this clip but produced no audio",
+    )
     turn_id: Optional[int] = Field(
         None,
         exclude=True,
         repr=False,
         description="Chat turn that produced this output (TurnHandle.id); None when not turn-bound",
+    )
+    segment_index: Optional[int] = Field(
+        None,
+        exclude=True,
+        repr=False,
+        description="Position of this message among its dialog item's presentation messages, from 0",
     )
 
 

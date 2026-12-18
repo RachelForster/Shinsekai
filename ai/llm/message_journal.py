@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from core.chat_history.turn_rewrite import rewrite_turn_message
 from core.chat_history.storage import (
     legacy_active_history_branch,
     open_session_store,
@@ -57,3 +58,10 @@ class HistoryFileJournal:
             if turn.seq > 0:
                 self.last_turn_seq = turn.seq
         return self.last_turn_seq
+
+    def rewrite(self, seq: int, message: dict) -> bool:
+        """Replace the stored message of row ``seq`` on the active branch (playback settlement)."""
+        store = self.session_store
+        if store is None:
+            return False
+        return rewrite_turn_message(store, seq=seq, branch_id=self.active_branch_id, message=message)

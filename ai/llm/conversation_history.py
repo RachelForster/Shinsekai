@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 import copy
 import json
 from typing import Any, Optional
 
+from ai.llm.folded_replies import FoldedReplies, settle_folded_reply
 from ai.llm.message_sanitizer import strip_orphaned_tool_calls
 from ai.llm.ports import HistoryCompactor, MessageJournal
+from core.chat_history.identity import CHAT_OUTPUT_FORMAT, CHAT_TURN_ID
+from core.chat_history.playback_marks import (
+    PLAYBACK_PENDING,
+    PLAYBACK_SPOKEN,
+    SettledReply,
+    said_message_view,
+)
 from core.chat_history.models import (
     COMPACT_UP_TO_SEQ_KEY,
     build_compact_summary_message,
@@ -36,6 +44,7 @@ class ConversationHistory:
         self.logger = logger
         self.messages: list[dict] = []
         self._seq_by_msg_id: dict[int, int] = {}
+        self._folded = FoldedReplies()
         self._bind_compactor_session_hooks()
 
     def _journal_session_id(self) -> str:
@@ -137,6 +146,7 @@ class ConversationHistory:
         self.messages = [{"role": "system", "content": template}]
         self.user_template = template
         self._seq_by_msg_id.clear()
+        self._folded.clear()
 
     def add_message(self, role: str, content: Optional[str], **kwargs):
         """
@@ -181,12 +191,14 @@ class ConversationHistory:
                 before_tokens,
                 after_tokens,
             )
+            self._folded.note(self.messages, compacted_messages, self.resolve_message_seq)
             self.messages = compacted_messages
             self._prune_seq_index()
 
     def clear_messages(self):
         self.messages = [{"role": "system", "content": self.user_template}]
         self._seq_by_msg_id.clear()
+        self._folded.clear()
 
     def _prepare_tool_result_for_history(self, result: Any) -> str:
         """Bound tool output before it becomes permanent prompt history."""
@@ -246,20 +258,66 @@ class ConversationHistory:
             or not self.hook_dispatcher.has_hooks(PluginHookEvent.BEFORE_CHAT)
         ):
             return BeforeChatContext(
-                messages=self.get_messages(),
+                messages=said_message_view(self.get_messages()),
                 tools=tools_defs,
                 generation_kwargs=generation_kwargs,
                 stream=stream,
             )
 
         context = BeforeChatContext(
-            messages=copy.deepcopy(self.get_messages()),
+            messages=copy.deepcopy(said_message_view(self.get_messages())),
             tools=copy.deepcopy(tools_defs) if tools_defs else None,
             generation_kwargs=copy.deepcopy(generation_kwargs),
             stream=stream,
         )
         self.hook_dispatcher.dispatch_before_chat(context)
         return context
+
+    def settle_pending_reply(
+        self,
+        history_turn_id: str,
+        said_content: Callable[[str, str | None], str],
+        *,
+        final: bool = True,
+    ) -> SettledReply | None:
+        """Record what playback confirmed of the pending reply ``history_turn_id``.
+
+        ``said_content(content, format_id)`` returns the reply as heard. The stored row is rewritten
+        first, then the in-memory message, so both stay identical. A final settlement drops the
+        pending mark and keeps ``_playbackSpoken`` only when it differs from the written text; a
+        provisional one keeps the mark. A reply compaction folded away while pending is settled from
+        its folded copy (``SettledReply.folded``, see ``ai.llm.folded_replies``) and stays out of the
+        live history. ``None`` when no pending reply of that turn is found (it was reverted, rerolled
+        or cleared, the branch changed, or a provisional settlement met a folded reply).
+        """
+        target = str(history_turn_id or "").strip()
+        message = next(
+            (
+                m for m in reversed(self.messages)
+                if isinstance(m, dict) and m.get("role") == "assistant"
+                and m.get(CHAT_TURN_ID) == target and m.get(PLAYBACK_PENDING)
+            ),
+            None,
+        ) if target else None
+        if message is None:
+            folded = self._folded.take(target) if final and target else None
+            return None if folded is None else settle_folded_reply(
+                folded, said_content, store=self._journal_session_store(), branch_id=self._journal_branch_id(),
+                rewrite=getattr(self.journal, "rewrite", None),
+            )
+        content = str(message.get("content") or "")
+        said = str(said_content(content, message.get(CHAT_OUTPUT_FORMAT)) or "")
+        updated = {k: v for k, v in message.items() if not (final and k == PLAYBACK_PENDING)}
+        updated.pop(PLAYBACK_SPOKEN, None)
+        if not final or said != content:
+            updated[PLAYBACK_SPOKEN] = said
+        seq = self.resolve_message_seq(message)
+        rewrite = getattr(self.journal, "rewrite", None)
+        if isinstance(seq, int) and seq > 0 and callable(rewrite):
+            rewrite(seq, updated)
+        message.clear()
+        message.update(updated)
+        return SettledReply(turn_seq=seq, said_content=said, message=copy.deepcopy(message))
 
     def get_messages(self):
         """Returns the current list of messages."""
@@ -298,6 +356,7 @@ class ConversationHistory:
     def set_messages(self, new_messages: list):
         """Sets the conversation history to a new list of messages."""
         if isinstance(new_messages, list):
+            self._folded.clear()
             self.messages = list(new_messages)
             if getattr(self, "use_current_template_for_history", False):
                 if self.messages and self.messages[0].get("role") == "system":

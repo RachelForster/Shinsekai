@@ -23,6 +23,7 @@ from application.chat.dialog_media import (
 )
 from application.chat.voice_archive import VoiceArchive
 from application.runtime.context import get_app_runtime as _context_get_app_runtime
+from application.runtime.turn_cancel import current_cancel_token
 from config.sprites.groups import (
     allows_default_group_fallback,
     has_multiple_sprite_groups,
@@ -144,6 +145,7 @@ class CharacterMediaHandler(MessageHandler):
         audio_paths: Iterable[str],
         voice_id: str = "",
         strip_tone_tags: bool = True,
+        voice_failed: Callable[[], bool] | None = None,
     ) -> Iterator[PresentationMessage]:
         speech = message.text or ""
         if sprite.voice_type == "preset" and sprite.voice_path:
@@ -174,6 +176,7 @@ class CharacterMediaHandler(MessageHandler):
                 is_system_message=False,
                 is_final_segment=is_final,
                 timeout=None if first else 0,
+                voice_failed=bool(not audio_path and voice_failed is not None and voice_failed()),
             )
 
     def _emit_unbound_npc_dialog(self, rt: Any, *, raw_name: str, msg: LLMDialogMessage, replaying: bool) -> None:
@@ -350,12 +353,16 @@ class CharacterMediaHandler(MessageHandler):
             replace(sprite, voice_type="reference")
             if is_player and sprite.voice_type == "preset" else sprite
         )
+        # Marked on the clip that came out empty, so the playback ledger knows it was never heard.
+        tts_failed: list[bool] = []
         generation_request = TtsGenerationRequest(
             runtime=rt,
             character=character_config,
             character_name=name_s,
             message=msg,
             sprite=speech_sprite,
+            on_failed=lambda: tts_failed.append(True),
+            cancelled=current_cancel_token().is_set,
         )
         player_silent = is_player and (
             not bool(getattr(rt, "read_player_speech", False))
@@ -410,6 +417,7 @@ class CharacterMediaHandler(MessageHandler):
                 audio_paths=track_audio(),
                 voice_id=voice_id,
                 strip_tone_tags=True,
+                voice_failed=lambda: bool(tts_failed),
             ):
                 rt.presentation_queue.put(output)
         finally:

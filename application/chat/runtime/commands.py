@@ -100,11 +100,15 @@ class ChatCommandDispatcher:
         replay: Any = None,
         capability_commands: Mapping[str, Callable[[object], None]] | None = None,
         on_history_mutated: Callable[[str], None] | None = None,
+        asr_pause: Any = None,
     ) -> None:
         self.bindings = bindings
         self.config = config
         self.llm_manager = llm_manager
         self.runtime_asr = runtime_asr
+        # Submitted input keeps recognition paused until the turn it starts ends (AsrTurnPause).
+        self._hold_asr_for_input = getattr(asr_pause, "hold_input", None) or (lambda: runtime_asr.pause_for_turn())
+        self._drop_asr_input = getattr(asr_pause, "drop_input", None) or (lambda: None)
         self.chat_turn_service = chat_turn_service
         self.chat_history = chat_history
         self.last_user_message = last_user_message
@@ -226,7 +230,7 @@ class ChatCommandDispatcher:
         for interceptor in tuple(self._user_input_interceptors):
             handled, next_text = interceptor(text, list(attachments))
             if handled:
-                self.runtime_asr.pause_for_turn()
+                self._hold_asr_for_input()
                 return True, text
             if next_text is not None:
                 text = str(next_text)
@@ -250,11 +254,10 @@ class ChatCommandDispatcher:
             return
 
         self._ensure_free_text_allowed()
-        self.runtime_asr.pause_for_turn()
-        if has_attachment_list or attachments:
-            self.bindings.submit_text(text, attachments=attachments, notify_key=None)
-            return
-        self.bindings.submit_text(text, notify_key=None)
+        self._hold_asr_for_input()
+        extra = {"attachments": attachments} if has_attachment_list or attachments else {}
+        if self.bindings.submit_text(text, **extra, notify_key=None) is False:
+            self._drop_asr_input()
 
     def _submit_option(self, payload: object) -> None:
         if isinstance(payload, Mapping) and payload.get("kind") == "tool-confirmation":
@@ -279,8 +282,9 @@ class ChatCommandDispatcher:
         if handled:
             return
         self._ensure_free_text_allowed()
-        self.runtime_asr.pause_for_turn()
-        self.bindings.submit_text(text)
+        self._hold_asr_for_input()
+        if self.bindings.submit_text(text) is False:
+            self._drop_asr_input()
 
     def _update_turn_options(self, payload: object) -> None:
         if not isinstance(payload, Mapping):
@@ -328,6 +332,7 @@ class ChatCommandDispatcher:
 
     def _cancel_input_batch(self, _payload: object) -> None:
         self.chat_turn_service.cancel_pending_batch()
+        self._drop_asr_input()
 
     def _handle_playback_signal(self, payload: object) -> None:
         if not isinstance(payload, Mapping):

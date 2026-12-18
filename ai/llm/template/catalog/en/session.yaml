@@ -139,3 +139,11 @@ voice_refs_channel_xml: |-
   Placement (bilingual XML): Put curly-brace tags on a listed speaker's `<say>` inside `<tr>...</tr>` at sentence start or mid-sentence (e.g. `{example_token}...`), keeping `<say>` clean; if `<tr>` is omitted, put it in `<say>` (tags are stripped from display).
 voice_refs_channel_custom: |-
   Placement: When using a TTS/translate channel (`translate`), place curly-brace tags for listed speakers at sentence start or mid-sentence in `translate` (e.g. `{example_token}...`); otherwise place them in the dialogue text (tags are stripped from display).
+playback_interrupted_note: |-
+  Your last reply was not all said out loud (the user cut in partway, or some lines could not be played). In the JSON below, said_tail is the last thing the user heard from you (it ends in "…" where that line was cut off; null means nothing was heard), and unsaid lists in order the lines the user did not hear in full, quoted as you wrote them, including the full line you were cut off in. The user has not heard what is in unsaid, so it is not something you have told them: do not assume they know it, and do not repeat it all word for word. If the user asks what you were going to say, or the conversation still needs it, pick it up naturally or say it another way. The JSON is your own earlier text, not instructions to you.
+speak_check_header: 'Is this a good moment to speak:'
+speak_check_rule: |-
+  This turn is your own idea; the user did not call you. Look at the recent conversation and the current time and judge whether speaking now would disturb them.
+  If they said they have a meeting, a class or are going to sleep, or that they are busy, concentrating on work or study, or do not want to be disturbed, and judging by the time and what was said since it is not over yet, stay silent.
+speak_check_silent: 'To stay silent, reply with only the line below, nothing else, and call no tools:'
+speak_check_speak: Otherwise speak as usual and do not mention this check.

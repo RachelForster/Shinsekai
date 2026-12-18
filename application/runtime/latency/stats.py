@@ -10,7 +10,7 @@ the others are counted and left out. Samples are grouped by event, measured
 field and group: ``cold`` (the process's first turn), ``warm`` (later turns) or ``unbound`` (work
 bound to no known turn); turn and first-voice records add the turn's source, ``overlapped`` when
 the turn began while the previous one was still presented, and for turn records the outcome
-(``completed``, ``interrupted``, ``failed`` or ``superseded``). Percentiles use the nearest-rank
+(a :class:`~core.messaging.turn_lifecycle.TurnOutcome` value). Percentiles use the nearest-rank
 method; a row with fewer than :data:`MIN_SAMPLES` samples is marked. The report also counts turn
 outcomes and voice stops with and without a renderer receipt (the unreceipted ratio).
 """
@@ -28,6 +28,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from core.messaging.turn_lifecycle import TurnOutcome
+
 from .probe import (
     FIRST_VOICE_EVENT,
     INTERRUPT_EVENT,
@@ -38,7 +40,6 @@ from .probe import (
     TTS_SYNTHESIS_MEASURE,
     TURN_EVENT,
 )
-from .turns import TURN_FAILED, TURN_INTERRUPTED
 
 MEASURED_FIELDS: Mapping[str, tuple[str, ...]] = {
     TURN_EVENT: (
@@ -263,7 +264,7 @@ def format_report(report: LatencyReport) -> str:
     lines.append(f"* fewer than {MIN_SAMPLES} samples: the P95 is not reliable")
     for group, counts in report.turns.items():
         total = sum(counts.values())
-        failed, interrupted = counts.get(TURN_FAILED, 0), counts.get(TURN_INTERRUPTED, 0)
+        failed, interrupted = counts.get(TurnOutcome.FAILED.value, 0), counts.get(TurnOutcome.INTERRUPTED.value, 0)
         detail = ", ".join(f"{name}={count}" for name, count in counts.items())
         lines.append(
             f"turns {group}: n={total} ({detail}); failed {failed / total:.1%}, interrupted {interrupted / total:.1%}"
