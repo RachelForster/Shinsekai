@@ -21,13 +21,13 @@ def _reply(*speeches: str) -> str:
     return json.dumps({"dialog": [{"character_name": "Mika", "sprite": "0", "speech": s} for s in speeches]})
 
 
-def _hooks(tmp_path) -> MemoryAutoHooks:
+def _hooks(tmp_path, *, extract_interval_turns: int = 99) -> MemoryAutoHooks:
     return MemoryAutoHooks(
         llm_adapter=MockLLMAdapter(),
         character_names=["Mika"],
         queue=MemoryWriteQueue(path=tmp_path / "queue.json", remember_func=lambda *_args: {"ok": True}),
         search_func=lambda *_a, **_k: {"memories": []},
-        extract_interval_turns=99,
+        extract_interval_turns=extract_interval_turns,
     )
 
 
@@ -54,12 +54,10 @@ def test_a_pending_reply_is_held_back_and_learned_as_heard_in_history_order(tmp_
     assert "Heard." in _buffered(hooks)[1][2] and "UNHEARD" not in json.dumps(hooks._buffer)
 
 
-def test_nothing_heard_or_already_extracted_is_not_learned(tmp_path):
+def test_nothing_heard_is_not_learned(tmp_path):
     hooks = _hooks(tmp_path)
     assert hooks.playback_settled(2, {"role": "assistant", "content": ""}) is False
     assert hooks.playback_settled(2, {"role": "assistant", "content": "x", PLAYBACK_PENDING: True}) is False
-    hooks._last_extracted_seq = 5
-    assert hooks.playback_settled(4, {"role": "assistant", "content": _reply("late")}) is False
     assert hooks._buffer == []
 
 
@@ -99,6 +97,23 @@ def test_a_reply_compaction_folded_is_extracted_at_once_and_only_as_heard(tmp_pa
     [extracted] = seen
     assert "Heard." in extracted and "speech" not in extracted  # the said text, not the stored payload
     assert hooks._buffer == [] and hooks._last_extracted_seq == 5
+
+
+def test_a_reply_an_extraction_passed_while_pending_is_extracted_alone_as_heard(tmp_path):
+    hooks = _hooks(tmp_path, extract_interval_turns=1)
+    seen = _extractions(hooks)
+    _added(hooks, "user", "hello", 9)
+    _added(hooks, "assistant", _reply("Heard.", "UNHEARD"), 10, **{PLAYBACK_PENDING: True})
+    _added(hooks, "user", "next", 11)
+    _added(hooks, "assistant", _reply("Later."), 12)  # its periodic extraction runs up to 12
+    hooks.wait_for_idle()
+    assert hooks._last_extracted_seq == 12 and len(seen) == 1 and "Heard." not in seen[0]
+
+    assert hooks.playback_settled(10, {"role": "assistant", "content": _reply("Heard.")}) is True
+    hooks.wait_for_idle()
+
+    assert len(seen) == 2 and "Heard." in seen[1] and "UNHEARD" not in seen[1]
+    assert hooks._last_extracted_seq == 12
 
 
 def test_a_folded_reply_from_before_the_memory_scope_or_unheard_is_not_extracted(tmp_path):

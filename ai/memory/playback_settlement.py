@@ -3,14 +3,18 @@
 A dialog reply is stored pending (``_playbackPending``) the moment it is generated. Memory does
 not buffer or extract from it then; once the turn settles, the reply as heard is fed back in as
 if it had just been added, at its original history position. A reply nobody heard is never fed.
-A reply already folded into an extraction (``turn_seq`` at or before the last extracted one) is
-not fed again.
 
-The exception is a reply that automatic compaction folded away while it was still pending
-(``folded``): the compaction summary and the extraction run just before it (``before_compact``)
-read none of it, or only its provisional snapshot. What was heard is extracted on its own then. It
-cannot wait in the buffer: its ``turn_seq`` is already at or before the compaction anchor, so the
-next compaction would drop it from the buffer unextracted. Only the heard text is ever given.
+Two replies are extracted on their own instead, as they cannot wait in the buffer:
+
+* one that automatic compaction folded away while it was still pending (``folded``): the
+  compaction summary and the extraction run just before it (``before_compact``) read none of it,
+  or only its provisional snapshot, and its ``turn_seq`` is already at or before the compaction
+  anchor, so the next compaction would drop it from the buffer unextracted;
+* one that an extraction passed by while it was pending (its ``turn_seq`` at or before the last
+  extracted one, e.g. a later reply's periodic extraction): that extraction could not read it,
+  since pending replies are never buffered, and the next one starts after it.
+
+Only the heard text is ever given.
 """
 
 from __future__ import annotations
@@ -38,11 +42,10 @@ def feed_settled_reply(
     content = message.get("content")
     if message.get(PLAYBACK_PENDING) or not isinstance(content, str) or not content.strip():
         return False
-    if folded:
-        return _extract_folded_reply(hooks, turn_seq, message)
     with hooks._lock:
-        if turn_seq is not None and int(turn_seq) <= int(hooks._last_extracted_seq or 0):
-            return False
+        passed = turn_seq is not None and int(turn_seq) <= int(hooks._last_extracted_seq or 0)
+    if folded or passed:
+        return _extract_alone(hooks, turn_seq, message, reason="folded" if folded else "late")
     hooks.message_added(
         MessageAddedContext(
             role="assistant",
@@ -57,7 +60,7 @@ def feed_settled_reply(
     return True
 
 
-def _extract_folded_reply(hooks: Any, turn_seq: int | None, message: Mapping[str, Any]) -> bool:
+def _extract_alone(hooks: Any, turn_seq: int | None, message: Mapping[str, Any], *, reason: str) -> bool:
     text = history_payload_to_plain_text([dict(message)], user_display_name="user").strip()
     text = text[:MAX_REPLY_CHARS].rstrip()
     if not text:
@@ -70,7 +73,7 @@ def _extract_folded_reply(hooks: Any, turn_seq: int | None, message: Mapping[str
         session_id, epoch = str(hooks.session_id or ""), hooks._rollback_epoch
     hooks._start_extraction(
         [{"role": "assistant", "content": text, "turn_seq": seq}],
-        source=f"playback_folded:{seq if seq is not None else 'unknown'}",
+        source=f"playback_{reason}:{seq if seq is not None else 'unknown'}",
         session_id=session_id,
         turn_seq=seq,
         epoch=epoch,
