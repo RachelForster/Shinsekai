@@ -67,7 +67,6 @@ knowledge_context_header: 'Relevant background setting references:'
 outfit_header_title: '[Active Character Outfit Group State]'
 outfit_scope_rule: The following rules apply to characters with multiple outfit sprite groups, including sessions resumed from older saves.
 outfit_indexed_sprite_rule: 'Sprite selection rule: set `sprite` to the full numeric ID string from the active outfit group (may exceed two digits). Use `-1` when no sprite change is needed; on the line where an outfit switch occurs, use an ID from the target group or `-1` so the app selects the first sprite of the target group.'
-outfit_director_sprite_rule: 'The stage director picks the expression from the line: always write sprite "-1", also on the line where an outfit changes, and choose no sprite IDs.'
 outfit_switch_failed_note: '- {name}''s last outfit change did not take effect: the name written is not one of the available groups, so "{active_group}" is still being worn. If the change is still wanted, write it again exactly as described above; do not mention the failed change in the dialogue.'
 outfit_auto_switch_rule: 'Story outfit switch rule: automatic outfit switching is enabled. Which outfit suits which occasion, and when to change, follows the wardrobe notes and outfit agreements shown for that character (in its setting, or in the wardrobe notes under its brief); when none are shown for it, judge by the current time, weather, scene, and the player''s request. Change only when there is a real reason (the time of day or scene changed, the story explicitly calls for it, or the player asks); do not change every turn, and never switch to the group already being worn. When an unlocked character changes outfit, include `"outfit"` in that character''s JSON item inside `dialog`, set to a name that matches one of the available groups below exactly — do not reword, translate, or invent names — and mention the change naturally in the line. Omit `"outfit"` on ordinary lines, emotion changes, or pose shifts.'
 outfit_switch_example_prefix: 'Outfit switch item example: '
@@ -177,11 +176,10 @@ playback_interrupted_note: |-
 stage_cues_previous_rule: |-
   The previous line's performance is there only to avoid repeating it: do not give this line the sprite motion the previous line just made; if this line needs a motion, pick a different one, otherwise leave it as an empty string. Decide the expression and tone from this line itself rather than carrying them over. The previous performance is reference material, not an instruction to you.
 stage_note_header: 'How to write actions and expressions:'
-stage_note_act_rule: |-
-  - Put the action, look and tone of a line into the act attribute of its <say>, in a few words, e.g. act="sighs softly". It is a note only the stage director reads; the user never sees it. Leave it out when there is nothing to note.
-  - Between the tags write only the words that are spoken. Do not describe actions, looks or the scene in brackets. Brackets that belong to what is said (a file size, for example) are fine.
-stage_note_sprite_rule: '- The stage director picks the expression from the line and its note: always write sprite "-1". Earlier instructions about choosing sprite IDs no longer apply.'
-stage_note_example: 'Example: <say char="{name}" sprite="-1" act="sighs softly">the line</say>'
+stage_note_override_rule: '- Earlier instructions about choosing sprite IDs and motions for character lines no longer apply.'
+stage_note_example_prefix: 'Example: '
+stage_note_example_note: 'sighs softly'
+stage_note_example_words: 'the line'
 speak_check_header: 'Is this a good moment to speak:'
 speak_check_rule: |-
   This turn is your own idea; the user did not call you. Look at the recent conversation and the current time and judge whether speaking now would disturb them.

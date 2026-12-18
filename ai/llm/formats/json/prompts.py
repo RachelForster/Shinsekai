@@ -254,11 +254,10 @@ def render_json_outfit_hint(context: DialogOutfitHintContext) -> DialogOutfitHin
         )
     example_line = ""
     if context.example_character and context.example_target_group:
-        media = (
-            {"vibe": context.example_vibe}
-            if context.media_selection_mode == "semantic"
-            else {"sprite": "-1"}
-        )
+        if context.media_selection_mode == "semantic":
+            media = {"vibe": context.example_vibe}
+        else:
+            media = {} if context.directed_lines else {"sprite": "-1"}
         payload = {
             "character_name": context.example_character,
             **media,

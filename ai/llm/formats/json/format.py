@@ -135,11 +135,9 @@ class JsonDialogFormat(DialogOutputFormat):
     def serialize(self, items: Sequence[LLMDialogMessage]) -> str | None:
         serialized_items: list[dict[str, Any]] = []
         for item in items:
-            payload: dict[str, Any] = {
-                "character_name": item.name,
-                "speech": item.text or "",
-                "sprite": item.asset_id if item.asset_id is not None else "-1",
-            }
+            payload: dict[str, Any] = {"character_name": item.name, "speech": item.text or ""}
+            if item.asset_id is not None:  # None: a line that leaves its sprite to the stage director
+                payload["sprite"] = item.asset_id
             if item.vibe:
                 payload["vibe"] = item.vibe
             if item.translate:

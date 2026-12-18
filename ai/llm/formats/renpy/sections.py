@@ -284,10 +284,14 @@ def render_renpy_outfit_hint(context: DialogOutfitHintContext) -> DialogOutfitHi
         RenpyOutfitContext(locale=normalize_lang(context.locale), auto_switch_enabled=bool(context.auto_switch_enabled))
     )
     if context.auto_switch_enabled and context.example_character and context.example_target_group:
-        media_attr = f"vibe={quote_dsl_string(context.example_vibe)}" if context.media_selection_mode == "semantic" else 'sprite="-1"'
+        if context.media_selection_mode == "semantic":
+            media_attr = f"vibe={quote_dsl_string(context.example_vibe)}"
+        else:
+            media_attr = "" if context.directed_lines else 'sprite="-1"'
+        attrs = ", ".join(part for part in (media_attr, f"outfit={quote_dsl_string(context.example_target_group)}") if part)
         example = (
             f"{format_renpy_speaker(context.example_character)} "
-            f"[{media_attr}, outfit={quote_dsl_string(context.example_target_group)}] "
+            f"[{attrs}] "
             f"{quote_dsl_string(context.example_speech)}"
         )
         return DialogOutfitHint(rule_text=rule_text, example_line=example)

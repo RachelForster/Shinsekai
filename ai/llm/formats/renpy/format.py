@@ -226,7 +226,8 @@ class RenpyDslDialogFormat(DialogOutputFormat):
                 else:
                     attrs = _format_bracket_attrs(
                         [
-                            ("sprite", asset_str or "-1"),
+                            # None: a line that leaves its sprite to the stage director
+                            ("sprite", None if item.asset_id is None else asset_str or "-1"),
                             ("vibe", item.vibe),
                             ("outfit", item.outfit),
                             ("motion", item.motion),

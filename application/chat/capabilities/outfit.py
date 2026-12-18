@@ -44,6 +44,7 @@ class OutfitRuntimeController:
         self._transport: Any | None = None
         self._ui_updates: Any | None = None
         self.director_picks_expressions: Callable[[], bool] = lambda: False
+        self.player_name = ""  # keeps choosing its own sprite while the director picks the others'
         self._unknown_outfits: set[str] = set()  # characters whose change named no outfit they have
         self._failed_switches: frozenset[str] = frozenset()  # the same, of the reply before this turn
 
@@ -489,6 +490,7 @@ class OutfitRuntimeController:
                 auto_switch=self.auto_outfit_switch,
                 states=dict(self._states),
                 director_picks_expressions=self.director_picks_expressions(),
+                player_name=self.player_name,
                 failed_switches=self._failed_switches,
             )
         return render_outfit_block(view)

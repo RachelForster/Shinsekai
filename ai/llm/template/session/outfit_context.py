@@ -43,7 +43,7 @@ class OutfitContextPromptContext(TemplateContext):
     custom_outfit_rule: str = ""
     custom_outfit_example: str = ""
     director_picks_expressions: bool = False
-    """The stage director chooses the expressions, so no sprite numbers are listed or asked for."""
+    """The stage director chooses the expressions: only the player's sprite numbers are listed and asked for."""
     failed_switch_names: tuple[str, ...] = ()
     """Characters whose outfit change in the last reply did not take effect."""
 
@@ -105,18 +105,10 @@ class _OutfitContextSection(Section[OutfitContextPromptContext]):
                 key="session.outfit_scope_rule",
             ),
         ]
-        if context.media_selection_mode != "semantic":
-            children.append(
-                I18nSection(
-                    id="sprite_rule",
-                    priority=30,
-                    key=(
-                        "session.outfit_director_sprite_rule"
-                        if context.director_picks_expressions
-                        else "session.outfit_indexed_sprite_rule"
-                    ),
-                )
-            )
+        if context.media_selection_mode != "semantic" and (
+            not context.director_picks_expressions or any(item.sprite_tag_items for item in context.entries)
+        ):
+            children.append(I18nSection(id="sprite_rule", priority=30, key="session.outfit_indexed_sprite_rule"))
         auto_switch = bool(
             context.switch_example_character and context.switch_example_target_group
         )
@@ -132,6 +124,7 @@ class _OutfitContextSection(Section[OutfitContextPromptContext]):
                 example_target_group=context.switch_example_target_group,
                 example_vibe=context.tr("session.outfit_example_vibe"),
                 example_speech=context.tr("session.outfit_example_speech"),
+                directed_lines=context.director_picks_expressions,
             )
             hint = fmt.render_outfit_hint(hint_ctx)
             if hint is None and fmt.format_id != DEFAULT_DIALOG_FORMAT_ID:

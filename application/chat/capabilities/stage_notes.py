@@ -1,8 +1,9 @@
 """Session capability: she writes the lines and a short action note, the stage director the rest.
 
 While the director picks the expressions (``DirectorMode.directed_lines``), the request's copy of her
-past lines is shown the way she should write now: a bracket in front of a line becomes a short
-``act`` note, and the sprite number ``-1``. Models copy the form of their own earlier lines much more
+past lines is shown the way she should write now, in the format each reply was written in: a
+bracket in front of a line becomes a short ``act`` note, and a character line loses its sprite number
+and motion. The player's lines keep theirs. Models copy the form of their own earlier lines much more
 closely than they follow a rule, so without this the brackets and the old numbers keep coming back.
 The stored history is never changed (hooks get a copy). When the system prompt does not ask for this
 itself (edited by hand, or saved before), every request also carries one ``[Shinsekai:stage_notes]``
@@ -12,10 +13,11 @@ block that does.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-import html
+import logging
 import re
 from typing import TYPE_CHECKING, Any
 
+from ai.llm.template.core import PROMPT_CATALOG
 from ai.llm.template.integrations.localization import resolve_template_locale
 from ai.llm.template.session import strip_system_messages_with_markers
 from ai.llm.template.session.stage_notes import (
@@ -32,19 +34,29 @@ from application.chat.capabilities.contracts import (
 )
 from application.chat.dialog_media.director_mode import director_mode_of
 from application.chat.dialog_media.stage_director import director_picks_expressions
+from core.chat_history.identity import CHAT_OUTPUT_FORMAT
+from core.messaging.dialog_tokens import CHOICE_ALIASES, SYSTEM_HISTORY_NAMES, normalize_character_name
+from core.messaging.formats import (
+    detect_dialog_format,
+    get_dialog_format,
+    resolve_dialog_format,
+    writes_directed_lines,
+)
 from core.messaging.stage_notes import short_note, split_leading_note
-from core.messaging.formats import writes_directed_lines
-from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID, XML_DIALOG_FORMAT_ID, DialogOutputFormat
+from sdk.messages import LLMDialogMessage
 
 if TYPE_CHECKING:
     from sdk.hooks import BeforeChatContext
 
-_SAY_RE = re.compile(
-    r"""<say(?P<attrs>(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*>(?P<words>.*?)</say\s*>""",
+logger = logging.getLogger(__name__)
+
+_NOT_CHARACTERS = SYSTEM_HISTORY_NAMES | CHOICE_ALIASES
+_SPRITE_NUMBER_RE = re.compile(r"\s*-?\d+\s*")
+_XML_SAY_RE = re.compile(
+    r"""<say(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*>.*?</say\s*>""",
     re.IGNORECASE | re.DOTALL,
 )
-_SPRITE_RE = re.compile(r"""(\ssprite\s*=\s*)(?:"\s*\d+\s*"|'\s*\d+\s*')""", re.IGNORECASE)
-_ACT_RE = re.compile(r"""\s+act\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 
 
 def replies_leave_expressions_to_director(args: Any, tts_adapter: Any, config: Any) -> bool:
@@ -70,27 +82,101 @@ def stage_notes_block_needed(args: Any, tts_adapter: Any, config: Any) -> bool:
     return replies_leave_expressions_to_director(args, tts_adapter, config)
 
 
-def _restaged(line: re.Match[str]) -> str:
-    """One past line in the current form; ``""`` for a line that is nothing but a note."""
-    attrs = _SPRITE_RE.sub(r'\1"-1"', line["attrs"])
-    act = _ACT_RE.search(attrs)
-    written = (act.group(1) or act.group(2) or "") if act is not None else ""
-    note, words = split_leading_note(line["words"])
+def _directed_line(item: LLMDialogMessage, player_name: str) -> bool:
+    """A character's line whose expression the director picks (not the player's, not a stage item)."""
+    name = str(item.name or "").strip()
+    return bool(name) and normalize_character_name(name) not in _NOT_CHARACTERS and name != player_name
+
+
+def _restaged_line(item: LLMDialogMessage, player_name: str) -> LLMDialogMessage | None:
+    """One past line as she would write it now; ``None`` for a line that is nothing but a note."""
+    if not _directed_line(item, player_name):
+        return item
+    note, words = split_leading_note(item.text)
     if note and not words.strip():
-        return ""
-    short = short_note(html.unescape(written)) or short_note(html.unescape(note))
-    attrs = _ACT_RE.sub("", attrs)
-    if short:
-        attrs += f' act="{html.escape(short)}"'
-    return f"<say{attrs}>{words}</say>"
+        return None
+    update: dict[str, Any] = {"motion": "", "stage_note": short_note(item.stage_note) or short_note(note)}
+    if note:
+        update["text"] = words
+    if item.asset_id is not None and _SPRITE_NUMBER_RE.fullmatch(str(item.asset_id)):
+        update["asset_id"] = None  # leaving (``LEAVE``) stays
+    return item.model_copy(update=update)
 
 
-def restage_reply(content: str) -> str:
-    """A past reply as she would write it now; unchanged when it is nothing but notes."""
-    if "<say" not in content:
+def _parsed(content: str, written_format: str) -> tuple[DialogOutputFormat | None, list[LLMDialogMessage]]:
+    fmt = get_dialog_format(written_format) if written_format else None
+    items = fmt.parse_complete(content) if fmt is not None else []
+    if not items:
+        fmt = detect_dialog_format(content)
+        items = fmt.parse_complete(content) if fmt is not None else []
+    return fmt, list(items or [])
+
+
+def _restaged_say_tags(content: str, fmt: DialogOutputFormat, player_name: str) -> str | None:
+    """XML: only the ``<say>`` tags are written again; everything else stays exactly as written."""
+    changed = kept = False
+
+    def _one(match: re.Match[str]) -> str:
+        nonlocal changed, kept
+        items = fmt.parse_complete(match.group(0))
+        if len(items) != 1:
+            kept = True
+            return match.group(0)
+        line = _restaged_line(items[0], player_name)
+        if line is None:
+            changed = True
+            return ""
+        kept = kept or _directed_line(line, player_name)
+        if line == items[0]:
+            return match.group(0)
+        changed = True
+        return fmt.serialize([line]) or match.group(0)
+
+    restaged = _XML_SAY_RE.sub(_one, content)
+    return restaged if changed and kept else None
+
+
+def _restaged_reply(items: list[LLMDialogMessage], fmt: DialogOutputFormat, player_name: str) -> str | None:
+    lines = [line for item in items if (line := _restaged_line(item, player_name)) is not None]
+    if lines == items:
+        return None
+    if len(lines) < len(items) and not any(_directed_line(line, player_name) for line in lines):
+        return None  # nothing but notes from her: no line of hers would be left
+    return fmt.serialize(lines) or None
+
+
+def restage_reply(content: str, *, written_format: str = "", player_name: str = "") -> str:
+    """A past reply as she would write it now, in the format it was written in.
+
+    Unchanged when nothing would change, or when nothing but notes would be left of her lines.
+    """
+    if not isinstance(content, str) or not content.strip():
         return content
-    restaged = _SAY_RE.sub(_restaged, content)
-    return restaged if "<say" in restaged else content
+    player = str(player_name or "").strip()
+    try:
+        fmt, items = _parsed(content, str(written_format or "").strip().lower())
+        if fmt is None or not items:
+            return content
+        if fmt.format_id == XML_DIALOG_FORMAT_ID:
+            restaged = _restaged_say_tags(content, fmt, player)
+        else:
+            restaged = _restaged_reply(items, fmt, player)
+    except Exception:  # noqa: BLE001 - a reply that cannot be read again is sent as it was written
+        logger.warning("Past reply not restaged", exc_info=True, extra={"event": "stage_notes.restage_failed"})
+        return content
+    return restaged if restaged is not None else content
+
+
+def _example_line(output_format: str, character: str, locale: str) -> str:
+    if not character:
+        return ""
+    line = LLMDialogMessage(
+        name=character,
+        text=PROMPT_CATALOG.translate("session.stage_note_example_words", locale=locale),
+        asset_id=None,
+        stage_note=PROMPT_CATALOG.translate("session.stage_note_example_note", locale=locale),
+    )
+    return resolve_dialog_format(output_format).serialize([line]) or ""
 
 
 class StageNotesTurnContextProvider(BaseTurnContextProvider):
@@ -105,25 +191,38 @@ class StageNotesTurnContextProvider(BaseTurnContextProvider):
         active: Callable[[], bool],
         example_character: str = "",
         block_needed: Callable[[], bool] | None = None,
+        output_format: str = DEFAULT_DIALOG_FORMAT_ID,
+        player_name: str = "",
     ) -> None:
         self._config = config
         self._active = active
         self._block_needed = block_needed if block_needed is not None else active
         self._example_character = example_character
+        self._output_format = output_format
+        self._player_name = str(player_name or "").strip()
 
     def before_chat(self, context: BeforeChatContext) -> None:
         strip_system_messages_with_markers(context.messages, ALL_STAGE_NOTES_CONTEXT_MARKERS)
         if not self._active():
             return
         for message in context.messages:
-            if message.get("role") == "assistant" and isinstance(message.get("content"), str):
-                message["content"] = restage_reply(message["content"])
+            if message.get("role") != "assistant" or message.get("tool_calls"):
+                continue
+            if isinstance(message.get("content"), str):
+                message["content"] = restage_reply(
+                    message["content"],
+                    written_format=str(message.get(CHAT_OUTPUT_FORMAT) or ""),
+                    player_name=self._player_name,
+                )
         if not self._block_needed():
             return
+        locale = resolve_template_locale(self._config)
         block = STAGE_NOTES_SPEC.render_system(
             StageNotesPromptContext(
-                example_character=self._example_character,
-                locale=resolve_template_locale(self._config),
+                output_format=self._output_format,
+                player_name=self._player_name,
+                example_line=_example_line(self._output_format, self._example_character, locale),
+                locale=locale,
             )
         )
         context.messages.append({"role": "system", "content": block})
@@ -140,7 +239,8 @@ class StageNotesSessionCapability(BaseSessionCapability):
 
     def on_llm_ready(self, context: StartupCapabilityContext) -> None:
         self._tts_manager = getattr(context, "tts_manager", None)
-        names = context.primary_character_names or context.character_names
+        player = str(getattr(context.args, "player_character", "") or "").strip()
+        names = [str(name) for name in (context.primary_character_names or context.character_names) if name]
         self._provider = StageNotesTurnContextProvider(
             config=context.config,
             active=lambda: replies_leave_expressions_to_director(
@@ -149,7 +249,9 @@ class StageNotesSessionCapability(BaseSessionCapability):
             block_needed=lambda: stage_notes_block_needed(
                 context.args, getattr(self._tts_manager, "tts_adapter", None), context.config
             ),
-            example_character=str(names[0]) if names else "",
+            example_character=next((name for name in names if name != player), ""),
+            output_format=str(getattr(context.args, "output_format", "") or DEFAULT_DIALOG_FORMAT_ID),
+            player_name=player,
         )
 
     def configure_session_runtime(self, context: SessionRuntimeCapabilityContext) -> None:

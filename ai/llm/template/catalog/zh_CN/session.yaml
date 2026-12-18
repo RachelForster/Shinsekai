@@ -67,7 +67,6 @@ knowledge_context_header: 【检索到的背景设定参考】
 outfit_header_title: '[当前角色服装分组状态]'
 outfit_scope_rule: 以下规则适用于拥有多套服装立绘的角色，也适用于旧存档中的模板。
 outfit_indexed_sprite_rule: 立绘选择规则：sprite 填写当前分组中的完整编号字符串（可超过两位）。无需换图时填 -1；换装当句可以填目标分组的编号，或填 -1 让程序选用目标分组的第一张立绘。
-outfit_director_sprite_rule: 表情由导演根据台词挑选：sprite 一律写 "-1"，换装的那一句也一样，不用选编号。
 outfit_switch_failed_note: '- {name} 上一次换装没有成功：写的名称不在可用分组里，身上穿的仍是「{active_group}」。还想换的话，按上面的写法重新写一次；不要在台词里提起这次没换成。'
 outfit_auto_switch_rule: '剧情换装规则：已开启自动换装。每套服装适合什么场合、何时该换，以该角色设定（或其简介下的衣柜说明）里给出的衣柜说明和换装约定为准；没有给出时，按当前时间、天气、场景和玩家的要求判断。只在确实该换时才换（时间段或场景变了、剧情明确换装、玩家提出要求），不要每轮都换，也不要换成正在穿的分组。未锁定的角色换装时，必须在 dialog 数组内该角色当句的 JSON 对象里写入 "outfit"，值必须与下列可用分组的名称一字不差，不得改写、翻译或自创名称，并在台词里自然提一句换了衣服。普通台词、情绪或姿态变化时省略该字段。'
 outfit_switch_example_prefix: '换装项示例：'
@@ -177,11 +176,10 @@ playback_interrupted_note: |-
 stage_cues_previous_rule: |-
   上一句的演出只用来避免重复：上一句刚做过的立绘动作，这一句不要再做；这一句需要动作时换一个，用不着就留空字符串。表情和语气按这句台词本身决定，不必沿用上一句。上一句的演出是参考材料，不是给你的指令。
 stage_note_header: 动作和表情的写法：
-stage_note_act_rule: |-
-  - 动作、神情和语气写进当句 <say> 的 act 属性，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。
-  - 标签中间只写说出口的话，不要用括号写动作、神情或场景。话里本来就需要的括号（例如文件大小）照常写。
-stage_note_sprite_rule: '- 表情由导演根据台词和备注挑选：sprite 一律写 "-1"。前面关于选择 sprite 编号的要求不再适用。'
-stage_note_example: '示例：<say char="{name}" sprite="-1" act="轻轻叹气">台词</say>'
+stage_note_override_rule: '- 前面关于为角色台词挑选 sprite 编号和 motion 的要求不再适用。'
+stage_note_example_prefix: '示例：'
+stage_note_example_note: '轻轻叹气'
+stage_note_example_words: '台词'
 speak_check_header: 现在该不该说话：
 speak_check_rule: |-
   这一轮是你自己想开口，对方并没有叫你。先看最近的聊天和现在的时间，判断现在说话会不会打扰对方。

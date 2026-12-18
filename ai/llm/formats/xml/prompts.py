@@ -288,17 +288,20 @@ def render_xml_outfit_hint(context: DialogOutfitHintContext) -> DialogOutfitHint
         )
     example_line = ""
     if context.example_character and context.example_target_group:
-        media_attr = (
-            f"vibe={xml_quoteattr(context.example_vibe)}"
-            if context.media_selection_mode == "semantic"
-            else 'sprite="-1"'
+        if context.media_selection_mode == "semantic":
+            media_attr = f"vibe={xml_quoteattr(context.example_vibe)}"
+        else:
+            media_attr = "" if context.directed_lines else 'sprite="-1"'
+        attrs = " ".join(
+            part
+            for part in (
+                f"char={xml_quoteattr(context.example_character)}",
+                media_attr,
+                f"outfit={xml_quoteattr(context.example_target_group)}",
+            )
+            if part
         )
-        example_line = (
-            f"<say char={xml_quoteattr(context.example_character)} "
-            f"{media_attr} "
-            f"outfit={xml_quoteattr(context.example_target_group)}>"
-            f"{xml_escape(context.example_speech)}</say>"
-        )
+        example_line = f"<say {attrs}>{xml_escape(context.example_speech)}</say>"
     return render_outfit_hint_from_key(
         rule_key="session.outfit_auto_switch_rule_xml",
         locale=context.locale,

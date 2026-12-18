@@ -208,7 +208,8 @@ class XmlTagsDialogFormat(DialogOutputFormat):
                 else:
                     attrs = _fmt_attrs(
                         char=item.name,
-                        sprite=asset_str or "-1",
+                        # None: a line that leaves its sprite to the stage director
+                        sprite=None if item.asset_id is None else asset_str or "-1",
                         vibe=item.vibe,
                         outfit=item.outfit,
                         motion=item.motion,

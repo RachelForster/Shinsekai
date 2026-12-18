@@ -74,6 +74,7 @@ class OutfitSessionCapability(BaseSessionCapability):
         self.controller.director_picks_expressions = lambda: replies_leave_expressions_to_director(
             context.args, getattr(self._tts_manager, "tts_adapter", None), context.config
         )
+        self.controller.player_name = str(getattr(context.args, "player_character", "") or "").strip()
         history_arg = str(getattr(context.args, "history", "") or "").strip()
         media_mode = str(
             getattr(context.args, "media_selection_mode", "indexed") or "indexed"

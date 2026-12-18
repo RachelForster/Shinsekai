@@ -48,7 +48,8 @@ class OutfitPromptView:
     auto_switch: bool
     states: Mapping[str, OutfitState] = field(default_factory=dict)
     director_picks_expressions: bool = False
-    """The stage director chooses the expressions: no sprite numbers are listed or asked for."""
+    """The stage director chooses the expressions: only the player's sprite numbers are listed."""
+    player_name: str = ""
     failed_switches: frozenset[str] = frozenset()
     """Characters whose outfit change in the last reply named no outfit they have."""
 
@@ -82,7 +83,9 @@ def render_outfit_block(view: OutfitPromptView) -> str:
                 group for group in groups if group != active_group
             )
         sprite_tag_items: list[tuple[int, str]] = []
-        if view.media_selection_mode != "semantic" and not view.director_picks_expressions:
+        if view.media_selection_mode != "semantic" and (
+            not view.director_picks_expressions or cname == view.player_name
+        ):
             assets = get_character_assets(
                 char, getattr(char, "avatar_type", "static")
             )
@@ -116,6 +119,7 @@ def render_outfit_block(view: OutfitPromptView) -> str:
         ),
         example_character=switch_example_character,
         example_target_group=switch_example_target_group,
+        directed_lines=view.director_picks_expressions,
     )
     return OUTFIT_CONTEXT_SPEC.render_system(
         OutfitContextPromptContext(

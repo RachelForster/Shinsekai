@@ -54,6 +54,8 @@ class DialogOutfitHintContext:
     example_target_group: str = ""
     example_vibe: str = ""
     example_speech: str = ""
+    directed_lines: bool = False
+    """The stage director picks the character's expression: the example line carries no sprite."""
 
 
 @dataclass(frozen=True, slots=True)
