@@ -108,6 +108,7 @@ rp_subtitles_header: "- Screen Dialogue / Text (chronological; OCR may contain t
 source_highlight: "Highlight"
 source_subtitle: "Subtitle"
 source_cursor: "Cursor text"
+source_page: "Screen text"
 rp_no_new_changes_hint: "- Note: All visuals and text above appeared before the previous turn and the screen has not changed since; refer to them only if the user asks, and do not repeat topics already discussed."
 rp_fresh_delta_hint: "- New Since Last Turn: Only \"{preview}\" is new since you last spoke; the rest is prior context—do not repeat earlier remarks."
 rp_player_busy: "- The player is actively engaged in controls."

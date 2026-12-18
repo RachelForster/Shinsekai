@@ -115,9 +115,11 @@
   border: 1px solid color-mix(in oklch, var(--stage-accent) 32%, rgba(255, 255, 255, 0.2));
   border-radius: 14px;
   color: var(--chat-toolbar-color, #fffaf0);
+  /* Layered, not mixed: a theme's toolbar may be a gradient, which color-mix() throws away with the whole
+   * background, and the window is left see-through. */
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.1), transparent 52%),
-    color-mix(in oklch, var(--chat-dialog-actions-background) 92%, var(--stage-accent) 8%);
+    linear-gradient(145deg, rgba(255, 255, 255, 0.1), color-mix(in oklch, var(--stage-accent) 8%, transparent) 52%),
+    var(--chat-dialog-actions-background);
   box-shadow:
     0 18px 46px color-mix(in oklch, var(--stage-shadow-heavy) 82%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -167,12 +169,12 @@
   order: 2;
   flex: 0 0 auto;
   border-color: color-mix(in oklch, var(--stage-accent) 28%, rgba(255, 255, 255, 0.26));
-  background: color-mix(in oklch, var(--chat-dialog-actions-background) 76%, rgba(255, 255, 255, 0.1));
+  background: color-mix(in oklch, var(--chat-toolbar-color, #fffaf0) 8%, transparent);
 }
 
 .dialog-stage-controls__chat-setting .switch__input:checked + .switch__track {
   border-color: color-mix(in oklch, var(--stage-accent) 68%, rgba(255, 255, 255, 0.34));
-  background: color-mix(in oklch, var(--stage-accent) 58%, var(--chat-dialog-actions-background));
+  background: color-mix(in oklch, var(--stage-accent) 62%, transparent);
 }
 
 .dialog-stage-controls__chat-setting .switch__thumb {

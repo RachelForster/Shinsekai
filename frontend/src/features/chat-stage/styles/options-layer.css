@@ -119,6 +119,15 @@
   overflow-wrap: anywhere;
 }
 
+/* A tool call's arguments: two lines at most, then an ellipsis; the summary is in the title. */
+.options-layer__detail--summary {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .options-layer__button::before {
   position: absolute;
   top: 50%;

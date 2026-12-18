@@ -53,9 +53,41 @@
   white-space: nowrap;
 }
 
+.api-page__llm-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.api-page__llm-routing-button {
+  flex: 0 0 auto;
+}
+
+.api-page__llm-routing-button--active {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-primary);
+  background: var(--color-accent-bg-hover);
+}
+
+.api-page__llm-routing-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-accent-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .api-page__llm-test-button {
   flex: 0 0 auto;
-  margin-left: auto;
 }
 
 .api-page__llm-test-button--connected {
@@ -439,6 +471,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .api-page__llm-routing-button,
   .api-page__llm-test-button {
     padding-inline: 9px;
   }

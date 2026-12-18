@@ -63,7 +63,7 @@ export const workspaceEnMessages: Record<WorkspaceMessageKey, string> = {
   "background.asset.selectImages": "Select images or MP4 / WebM videos",
   "background.asset.selectedFiles": "{count} files selected",
   "background.asset.tag": "Tag",
-  "background.asset.uploadBgm": "Upload background",
+  "background.asset.uploadBgm": "Upload music",
   "background.asset.uploadError": "Resource upload failed.",
   "background.asset.uploadImages": "Upload background",
   "background.section.assets": "Resources",

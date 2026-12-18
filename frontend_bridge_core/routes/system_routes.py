@@ -4,6 +4,7 @@ from http import HTTPStatus
 
 from application.model_assets.tts_bundle import _tts_bundle_recommendation
 from application.model_providers.connectivity import check_comfyui_connection
+from application.model_providers.list_tts_models import list_tts_models
 from application.runtime.state import plugin_load_snapshot
 from application.runtime.tasks import _get_task, _request_task_cancel
 from frontend_bridge_core.config import (
@@ -104,6 +105,11 @@ def _fetch_llm_models_route(request: ApiRequest) -> JsonResponse:
         )
 
 
+def _list_tts_models_route(request: ApiRequest) -> JsonResponse:
+    api_config = getattr(getattr(request.state.config_manager, "config", None), "api_config", None)
+    return JsonResponse(list_tts_models(request.body, api_config))
+
+
 def _test_llm_connection_route(request: ApiRequest) -> JsonResponse:
     try:
         return JsonResponse(_test_llm_connection(request.body))
@@ -181,6 +187,12 @@ SYSTEM_ROUTES = (
         pattern="/api/config/llm-models",
         handler=_fetch_llm_models_route,
         name="config.llm_models",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/config/tts-models",
+        handler=_list_tts_models_route,
+        name="config.tts_models",
     ),
     Route(
         methods=frozenset({"POST"}),

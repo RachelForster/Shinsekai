@@ -65,4 +65,6 @@ export interface StandaloneTtsAdapter {
     extraConfig: Record<string, unknown>,
     http: StandaloneHttpClient,
   ) => Promise<Blob | null>;
+  /** Whether `model` gives audio for the configured voice, asked with one short request. */
+  probeModel?: (model: string, extraConfig: Record<string, unknown>, http: StandaloneHttpClient) => Promise<boolean>;
 }

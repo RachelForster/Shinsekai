@@ -3,6 +3,7 @@ import { agentEnMessages } from "./en/agent";
 import { characterEnMessages } from "./en/character";
 import { chatEnMessages } from "./en/chat";
 import { knowledgeEnMessages } from "./en/knowledge";
+import { llmRoutingEnMessages } from "./en/llmRouting";
 import { onboardingEnMessages } from "./en/onboarding";
 import { operationsEnMessages } from "./en/operations";
 import { perceptionEnMessages } from "./en/perception";
@@ -20,6 +21,7 @@ import { workspaceEnMessages } from "./en/workspace";
 export const enMessageSlices = {
   shell: shellEnMessages,
   settings: settingsEnMessages,
+  llmRouting: llmRoutingEnMessages,
   chat: chatEnMessages,
   perception: perceptionEnMessages,
   character: characterEnMessages,
@@ -40,6 +42,7 @@ export const enMessageSlices = {
 export const enMessages: Record<MessageKey, string> = {
   ...shellEnMessages,
   ...settingsEnMessages,
+  ...llmRoutingEnMessages,
   ...chatEnMessages,
   ...perceptionEnMessages,
   ...characterEnMessages,

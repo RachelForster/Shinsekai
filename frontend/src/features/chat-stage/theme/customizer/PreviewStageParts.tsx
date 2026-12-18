@@ -14,7 +14,7 @@ import { DialogStageControls } from "../../components/DialogStageControls";
 import { InputLayer } from "../../components/InputLayer";
 import { TopStageTools } from "../../components/TopStageTools";
 
-const HOSHINA_PREVIEW_SPRITE_URL = new URL(
+export const HOSHINA_PREVIEW_SPRITE_URL = new URL(
   "../../../../../../assets/starter/hoshina/hoshina_01_greeting.webp",
   import.meta.url,
 ).href;

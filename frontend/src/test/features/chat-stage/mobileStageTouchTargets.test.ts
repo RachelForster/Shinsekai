@@ -41,7 +41,7 @@ describe("mobile chat stage >= 48x48 touch targets and mobile template layout", 
     expect(readVarPx(tokensCss, "--mobile-stage-option-font")).toBeGreaterThanOrEqual(17);
   });
 
-  it("enforces >= 48x48px touch targets on stage HUD, input, toolbar, options, replay, and modals", () => {
+  it("enforces >= 48x48px touch targets on stage HUD, input, toolbar, options, and modals (replay bar: replayBar.test)", () => {
     expect(mobileStageCss).toContain("--chat-input-button-size: 48px !important;");
     expect(mobileStageCss).toContain(".top-stage-tools__button");
     expect(mobileStageCss).toContain("width: 48px;");

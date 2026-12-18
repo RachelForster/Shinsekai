@@ -357,7 +357,8 @@ details > .field-row + .field-row {
   width: max-content;
   max-width: min(280px, calc(100vw - 48px));
   padding: 7px 9px;
-  transform: translate(-50%, 4px);
+  /* --tooltip-shift (set when shown) keeps the bubble inside the window. */
+  transform: translate(calc(-50% + var(--tooltip-shift, 0px)), 4px);
   transition:
     opacity 100ms ease,
     transform 100ms ease,
@@ -387,12 +388,12 @@ details > .field-row + .field-row {
   border-bottom: 1px solid var(--color-tooltip-border);
   background: var(--color-tooltip-bg);
   content: "";
-  transform: translate(-50%, -4px) rotate(45deg);
+  transform: translate(calc(-50% - var(--tooltip-shift, 0px)), -4px) rotate(45deg);
 }
 
 .field-row__tooltip:hover .field-row__tooltip-bubble,
 .field-row__tooltip:focus-within .field-row__tooltip-bubble {
-  transform: translate(-50%, 0);
+  transform: translate(calc(-50% + var(--tooltip-shift, 0px)), 0);
   transition-delay: 80ms, 80ms, 0s;
   opacity: 1;
   visibility: visible;

@@ -1,5 +1,8 @@
 {
   "apiConfig": {
+    "llm_main_flex": false,
+    "llm_main_flex_standard_fallback": false,
+    "llm_secondary_models": [],
     "gpt_sovits_api_path": "",
     "gpt_sovits_url": "http://127.0.0.1:9880",
     "tts_provider": "gpt-sovits",
@@ -22,7 +25,7 @@
     "is_streaming": true,
     "vision_provider": "auto",
     "vision_model": {},
-    "vision_config_version": 1,
+    "vision_config_version": 2,
     "interrupt_enabled": true,
     "is_batch_input_enabled": false,
     "batch_input_timeout": 5.0,
@@ -52,7 +55,7 @@
     "perception_interval_sec": 2.0,
     "perception_capture_interval_sec": 0.5,
     "perception_ocr_interval_sec": 1.0,
-    "perception_frame_max_side": 512,
+    "perception_frame_max_side": 1280,
     "perception_diff_threshold": 0.06,
     "perception_ocr_enabled": true,
     "perception_reflex_enabled": true,

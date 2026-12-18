@@ -1,3 +1,4 @@
+import type { Character } from "../../../entities/config/types";
 import type { TranslateFn } from "../../../shared/i18n";
 import type { PluginActionRunContext } from "../../../shared/platform/types";
 import { DialogStageControls } from "../components/DialogStageControls";
@@ -10,6 +11,7 @@ import type { ChatStagePageController } from "../controllers/useChatStagePageCon
 import { ReplayControls } from "../replay/ReplayControls";
 import { runtimeSpriteFraming } from "../runtimeConfig";
 import { playerPortraitForDialog } from "../state/text";
+import { speakerPortraitForDialog } from "../state/speakerPortrait";
 import { buildBuiltinDrawerModalLayers } from "./builtinDrawerModalLayers";
 import type { StageLayerDefinition } from "./types";
 
@@ -28,11 +30,6 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
     state,
     viewModel,
   } = controller;
-  if (historyReplay.activeReplay) {
-    return (
-      <ReplayControls onExit={historyReplay.exitReplay} progress={state.replay} replay={historyReplay.activeReplay} />
-    );
-  }
   const pluginContext: PluginActionRunContext = {
     entityId: state.sessionId || undefined,
     entityType: "chat-session",
@@ -105,7 +102,11 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
   );
 }
 
-export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t: TranslateFn): StageLayerDefinition[] {
+export function buildBuiltinOverlayLayers(
+  controller: ChatStagePageController,
+  t: TranslateFn,
+  speakerPortraitCharacters: readonly Character[] = [],
+): StageLayerDefinition[] {
   const {
     attachments,
     commands,
@@ -183,6 +184,32 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
                 )}
                 pluginContext={pluginContext}
                 readOnly={historyReplay.replaying}
+                speakerAttention={
+                  viewModel.status === "speaking" || viewModel.status === "streaming" || dialogPlayback.typingDialog
+                    ? "responding"
+                    : viewModel.thinkingCharacterName &&
+                        viewModel.thinkingCharacterName === viewModel.dialogCharacterName
+                      ? "thinking"
+                      : "idle"
+                }
+                speakerPortrait={
+                  runtime.speakerPortraitEnabled
+                    ? speakerPortraitForDialog(
+                        stage.stageSprites.length < viewModel.sprites.length
+                          ? [
+                              ...stage.stageSprites,
+                              ...viewModel.sprites.filter((candidate) => !stage.stageSprites.includes(candidate)),
+                            ]
+                          : stage.stageSprites,
+                        viewModel.dialogCharacterName,
+                        {
+                          characters: speakerPortraitCharacters,
+                          runtimeFramingForSprite: (sprite, index) =>
+                            runtimeSpriteFraming(runtime.runtimeConfig, sprite, index),
+                        },
+                      )
+                    : null
+                }
                 text={dialogPlayback.typingDialog ? dialogPlayback.displayedDialog.text : viewModel.dialogText}
                 textDirection={runtime.dialogTextDirection}
                 toolbar={runtime.dialogToolbarDetached || historyReplay.activeReplay ? undefined : dialogToolbar}
@@ -208,7 +235,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           className={layerClassName("dialog-toolbar-layer", hidden)}
           data-chat-stage-hitbox="true"
           data-locked={modals.dialogControlsLocked ? "true" : "false"}
-          data-placement={historyReplay.activeReplay ? "input" : runtime.dialogToolbarPlacement}
+          data-placement={runtime.dialogToolbarPlacement}
           data-reveal={runtime.dialogToolbarReveal}
           hidden={hidden}
           ref={stage.dialogToolbarLayerRef}
@@ -221,7 +248,8 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       visible: ({ miniAvatarActive }) =>
         !miniAvatarActive &&
         !hideChatForVideoCall &&
-        (runtime.dialogToolbarDetached || Boolean(historyReplay.activeReplay)) &&
+        runtime.dialogToolbarDetached &&
+        !historyReplay.activeReplay &&
         stage.dialogSurfaceVisible,
     },
     {
@@ -267,6 +295,32 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       source: "builtin",
       visible: ({ miniAvatarActive }) =>
         !miniAvatarActive && !hideChatForVideoCall && (viewModel.layers.input || historyReplay.replaying),
+    },
+    {
+      builtinId: "replay-bar",
+      id: "builtin:replay-bar",
+      modes: { miniAvatar: false },
+      order: 60,
+      pointerMode: "hitbox",
+      render: () =>
+        historyReplay.activeReplay ? (
+          // It stands in for the toolbar, so it carries the toolbar's placement: the dock keeps its shape.
+          <div
+            className="chat-replay-layer"
+            data-chat-stage-hitbox="true"
+            data-placement={runtime.dialogToolbarPlacement}
+          >
+            <ReplayControls
+              onExit={historyReplay.exitReplay}
+              progress={state.replay}
+              replay={historyReplay.activeReplay}
+            />
+          </div>
+        ) : null,
+      slot: "controls",
+      source: "builtin",
+      visible: ({ miniAvatarActive }) =>
+        !miniAvatarActive && !hideChatForVideoCall && Boolean(historyReplay.activeReplay),
     },
     {
       builtinId: "mini-avatar",
