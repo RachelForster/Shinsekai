@@ -31,6 +31,7 @@ json_line_trans_mandatory: '        "translate": "(REQUIRED) {target_voice_name}
   '
 json_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"sprite\": \"str, two-digit sprite id, e.g. 01, 02\",\n"
 json_full_sprite_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"sprite\": \"str, full sprite ID, e.g. 01, 02, 111\",\n"
+json_directed_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"act\": \"str, optional note on action and look\",\n"
 json_vibe_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"vibe\": \"brief words describing expression, action, scene, or atmosphere\",\n"
 json_speech_line: '        "speech": "{example}",
 
@@ -112,6 +113,7 @@ r_cname: 'character_name: Must be one of: {names} or other in-story names, or th
 r_sprite: 'Sprites: The sprite field must be a two-digit id (e.g. 01, 02) chosen to match tone and emotion of the line.'
 r_full_sprite: 'Sprites: Use the full listed sprite ID as a string (e.g. 01, 02, or 111) to match the line''s tone and emotion. Use -1 when the sprite should stay the same.'
 r_directed_lines: 'The stage director picks expressions and motions: character lines carry no sprite and no motion; the director decides them from the line and its act note.'
+json_r_act: 'Act notes: put the action, look and tone of a line into its act field, in a few words, e.g. "act": "sighs softly". It is a note only the stage director reads; the user never sees it. Leave it out when there is nothing to note. In speech write only the words that are spoken; do not describe actions, looks or the scene in brackets. Brackets that belong to what is said (a file size, for example) are fine.'
 directed_lines_player: 'This does not apply to the player {name}: to update the player''s expression, still write sprite as the player rules above say.'
 directed_recordings_for: |
   {name} has these sprites with a fixed recording; to play one of the recordings, put its ID in that line's sprite (the only time a line carries a sprite): 
@@ -283,6 +285,7 @@ renpy_example_trans_part: ' | tr "{target_voice_name} translation"'
 renpy_example_say_indexed: 'CharacterName [sprite="2-digit-sprite-id", motion="optional-motion"{effect_attr}] "spoken line"{trans_part}'
 renpy_example_say_full: 'CharacterName [sprite="full-sprite-id (-1 to keep current)", motion="optional-motion"{effect_attr}] "spoken line"{trans_part}'
 renpy_example_say_vibe: 'CharacterName [vibe="expression and pose phrase", motion="optional-motion"{effect_attr}] "spoken line"{trans_part}'
+renpy_example_say_directed: 'CharacterName [act="optional note on action and look"{effect_attr}] "spoken line"{trans_part}'
 renpy_example_narr: 'narr "narration or environment description"'
 renpy_example_stat: 'stat "heart|HP|72|100"'
 renpy_example_cg: 'cg "highres, masterpiece, 8k, detailed scene or portrait prompt"'
@@ -292,6 +295,7 @@ renpy_line_trans: 'Bilingual output: append `| tr "{target_voice_name} translati
 renpy_line_trans_mandatory: 'Bilingual output (REQUIRED): every spoken character line MUST append `| tr "{target_voice_name} translation"` after the quotes; never omit it (dialogue semantics only, not stage directions or narration).'
 renpy_stage_effects: 'Optional transitions/motions: append `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut` to `scene`, and `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` in speaker brackets when strongly expressive.'
 renpy_stage_effects_motion_only: 'Optional motions: add `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` in speaker brackets when strongly expressive; omit during calm speech.'
+renpy_stage_effects_directed: 'Optional transitions: append `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut` to `scene`.'
 renpy_schema_foot: 'Keep each directive on one line (`# comments` allowed). Escape double quotes inside lines as `\"`. Never output JSON or Markdown fences.'
 renpy_r_cot: 'Reasoning log: output one `cot:` line ({cot}, hidden from players) before visible stage lines using `<摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>`.'
 renpy_r_format: 'Strict format: output ONLY Ren''Py DSL directive lines as specified above. Never emit JSON, XML tags, Markdown fences, or prose outside directives.'
@@ -320,6 +324,7 @@ renpy_r_translate_mandatory: 'Translation (MANDATORY): Every spoken character li
 renpy_r_effect: 'Exit & effects: use `hide Name` or `effect="LEAVE"` on a departing speaker''s final line (never put LEAVE on narration or bystanders). `effect="label"` supports exact catalog labels (`before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all`) for real audible/visual/ambient events only.'
 renpy_r_scene_transition: 'Scene transitions (optional): append `with <transition>` (`fade`, `fade_black`, `fade_white`, `slide_left`, `slide_right`, `zoom`, `cut`) to `scene` sparingly.'
 renpy_r_character_motion: 'Character motions (optional): add `motion="..."` (`shake`, `tremble`, `jump`, `bounce`, `nod`, `tilt`, `flash`, `sink`, `lean_in`) in speaker brackets only for strong reactions.'
+renpy_r_act: 'Act notes: put the action, look and tone of a line into act in its brackets, in a few words, e.g. act="sighs softly". It is a note only the stage director reads; the user never sees it. Leave it out when there is nothing to note. Inside the quotes write only the words that are spoken; do not describe actions, looks or the scene in brackets. Brackets that belong to what is said (a file size, for example) are fine.'
 renpy_closing_reminder: |
   Respond strictly using the Ren'Py-style DSL lines above (`Name [sprite/vibe] "..."`, etc.). JSON, XML tags, and Markdown code blocks are forbidden.
 renpy_closing_translate_mandatory: 'Every spoken character line MUST append `| tr "{target_voice_name} translation"` after the quotes; never omit it.'

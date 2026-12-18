@@ -31,6 +31,7 @@ json_line_trans_mandatory: '        "translate": "（必須）セリフの{targe
   '
 json_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"sprite\": \"str, 2桁の立ち絵ID 例 01, 02\",\n"
 json_full_sprite_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"sprite\": \"str, 立ち絵 ID の全桁 例 01, 02, 111\",\n"
+json_directed_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"act\": \"str, 任意の動作・表情メモ\",\n"
 json_vibe_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"vibe\": \"表情・動作・シーン・雰囲気を表す短い語句\",\n"
 json_speech_line: '        "speech": "{example}",
 
@@ -115,6 +116,7 @@ r_cname: character_name は {names} または劇中の他名、固定トーク�
 r_sprite: 立ち絵：sprite は 2 桁 ID（例 01, 02）。台詞の感情に合うものを選ぶ。
 r_full_sprite: 立ち絵：sprite には一覧の ID を桁を省略せず文字列で指定する（例 01、02、111）。台詞の感情に合わせ、変更が不要なら -1 を指定する。
 r_directed_lines: '表情と動作は演出担当が選びます：キャラクターの台詞には sprite も motion も書かず、演出担当が台詞と act メモから決めます。'
+json_r_act: 'act メモ：動作・表情・口調はその台詞の act フィールドに、十文字前後で書いてください（例："act": "小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ省略してかまいません。speech には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。'
 directed_lines_player: '主控「{name}」は例外です：主控の表情を更新するときは、上記の主控のルールどおり sprite を書いてください。'
 directed_recordings_for: |
   {name}には固定録音つきの立ち絵があります。その録音を流したいときは、その台詞の sprite に番号を書いてください（sprite を書くのはこのときだけです）：
@@ -286,6 +288,7 @@ renpy_example_trans_part: ' | tr "{target_voice_name}訳"'
 renpy_example_say_indexed: 'キャラ名 [sprite="2桁立ち絵ID", motion="任意モーション"{effect_attr}] "セリフ本文"{trans_part}'
 renpy_example_say_full: 'キャラ名 [sprite="完全立ち絵ID（変更不要時は -1）", motion="任意モーション"{effect_attr}] "セリフ本文"{trans_part}'
 renpy_example_say_vibe: 'キャラ名 [vibe="表情と動作のフレーズ", motion="任意モーション"{effect_attr}] "セリフ本文"{trans_part}'
+renpy_example_say_directed: 'キャラ名 [act="任意の動作・表情メモ"{effect_attr}] "セリフ本文"{trans_part}'
 renpy_example_narr: 'narr "地の文・情景描写"'
 renpy_example_stat: 'stat "heart|HP|72|100"'
 renpy_example_cg: 'cg "highres, masterpiece, 8k, 背景またはキャラクターCGプロンプト"'
@@ -295,6 +298,7 @@ renpy_line_trans: '二言語翻訳：対象の音声言語に合わせてセリ�
 renpy_line_trans_mandatory: '二言語翻訳（必須）：台詞があるすべてのキャラ行の引用符の後に必ず `| tr "{target_voice_name}訳"` を追記してください（省略禁止）。台詞の意味のみ翻訳し、ト書きや地の文は含めないこと。'
 renpy_stage_effects: '任意効果：`scene` 末尾に `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut`、話者行の `[...]` 内に `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` を必要時のみ指定。'
 renpy_stage_effects_motion_only: '任意モーション：強い感情表現時のみ話者行の `[...]` 内に `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` を指定（通常時は省略）。'
+renpy_stage_effects_directed: '任意効果：`scene` 末尾に `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut` を指定可能。'
 renpy_schema_foot: '1行1ディレクティブで出力し（`# コメント` 可）、セリフ内の二重引用符は `\"` でエスケープしてください。JSON や Markdown コードブロックは禁止です。'
 renpy_r_cot: '思考ログ：本編行の前に 1 行だけ `cot:`（{cot}、非表示ログ）を出力し、`<摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>` を含めてください。'
 renpy_r_format: '書式厳守：出力は上記の Ren''Py 風 DSL 行のみで構成してください。JSON、XML タグ、Markdown コードブロック、形式外の説明文は禁止です。'
@@ -323,6 +327,7 @@ renpy_r_translate_mandatory: '翻訳付記（必須）：台詞があるすべ�
 renpy_r_effect: '退場とエフェクト：明確な退場時は `hide キャラ名` または最終行に `effect="LEAVE"` を指定（地の文や他キャラには付けないこと）。`effect="ラベル"`（before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all 対応）は実際に発生した音・環境・画像のみ記入します。'
 renpy_r_scene_transition: '場面転換効果（任意）：`scene` 末尾に `with <効果>`（fade、fade_black、fade_white、slide_left、slide_right、zoom、cut）を控えめに指定できます。'
 renpy_r_character_motion: 'キャラクター動効果（任意）：強い感情・動きの瞬間のみ話者 `[...]` に `motion="..."`（shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in）を指定してください。'
+renpy_r_act: 'act メモ：動作・表情・口調は台詞の角括弧内の act に、十文字前後で書いてください（例：act="小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ書かなくてかまいません。引用符の中には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。'
 renpy_closing_reminder: |
   必ず上記の Ren'Py 風 DSL 行（`キャラ名 [sprite/vibe] "セリフ"` 等）のみで応答してください。JSON・XML・Markdown コードブロックは禁止です。
 renpy_closing_translate_mandatory: '台詞があるすべてのキャラ行の引用符の後に必ず `| tr "{target_voice_name}訳"` を付けてください（省略禁止）。'

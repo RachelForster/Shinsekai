@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from ai.llm.formats import JsonDialogFormat
 from ai.llm.template.dialog import DialogTemplateContext, DialogTemplateSection
 from ai.llm.template.dialog.directed_lines import template_writes_directed_lines
 from ai.llm.template.integrations.localization import translate_template
@@ -59,8 +60,9 @@ def _prompt(locale: str = "zh_CN", *, directed: bool, output_format: str = "xml_
         (True, "xml_v1", "indexed", True),
         (False, "xml_v1", "indexed", False),
         (True, "xml_v1", "semantic", False),
-        (True, "json_v1", "indexed", False),
-        (True, "no_such_format", "indexed", False),
+        (True, "json_v1", "indexed", True),
+        (True, "renpy_v1", "indexed", True),
+        (True, "no_such_format", "indexed", True),  # read as the default format, JSON
     ],
 )
 def test_replies_leave_expressions_to_the_director_only_where_the_format_can(
@@ -107,8 +109,10 @@ def test_without_a_player_there_is_no_player_rule_and_without_recordings_no_spri
     assert translate_template("sprites_header", locale="zh_CN").strip() not in alone
 
 
-def test_a_format_that_cannot_write_it_keeps_its_prompt_whatever_it_is_told() -> None:
+def test_a_format_that_cannot_write_it_keeps_its_prompt_whatever_it_is_told(monkeypatch) -> None:
+    monkeypatch.setattr(JsonDialogFormat, "writes_directed_lines", False)
     assert _prompt(directed=True, output_format="json_v1") == _prompt(directed=False, output_format="json_v1")
+    assert not writes_directed_lines(director_enabled=True, output_format="json_v1", media_selection_mode="indexed")
 
 
 @pytest.mark.parametrize(
@@ -139,7 +143,7 @@ def test_a_saved_prompt_for_the_other_mode_is_stale_and_an_empty_one_is_not() ->
     assert not system_prompt_mode_stale(_config(True), directed, **kwargs)
     assert not system_prompt_mode_stale(_config(False), reply, **kwargs)
     assert not system_prompt_mode_stale(_config(True), "", **kwargs)
-    assert not system_prompt_mode_stale(_config(True), reply, output_format="json_v1", media_selection_mode="indexed")
+    assert not system_prompt_mode_stale(_config(True), reply, output_format="xml_v1", media_selection_mode="semantic")
 
 
 def test_the_switch_as_the_session_started_wins_over_the_switch_as_it_is() -> None:
@@ -182,7 +186,7 @@ def test_a_saved_conversation_is_checked_with_its_own_prompt_format_and_media_mo
     launch = {"system": _prompt(directed=False), "outputFormat": "xml_v1", "mediaSelectionMode": "indexed"}
 
     assert launch_system_mode_stale(state, launch)
-    assert not launch_system_mode_stale(state, {**launch, "outputFormat": "json_v1"})
+    assert launch_system_mode_stale(state, {**launch, "outputFormat": "renpy_v1"})
     assert not launch_system_mode_stale(state, {**launch, "mediaSelectionMode": "semantic"})
     assert launch_system_mode_stale(state, {"editorSession": {"system": launch["system"], "outputFormat": "xml_v1"}})
     assert not launch_system_mode_stale(state, None)

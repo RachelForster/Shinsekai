@@ -23,6 +23,7 @@ from ai.llm.template.integrations.localization import LocaleInput
 from ai.llm.tool_session import FIRST_USER_TURN_TOOL_CALL_LIMIT, ToolSession
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import CHUNK_FEED_SOURCE
+from core.messaging.dialog_output import characters_need_no_media
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.adapters.llm import LLMAdapter
 from ai.llm.formats import resolve_dialog_format
@@ -113,6 +114,7 @@ class LLMManager:
         tools: ToolCatalog | None = None, executor: ToolRunner | None = None,
         host: ChatHost | None = None, journal: MessageJournal | None = None,
         compactor: HistoryCompactor | None = None, locale: LocaleInput = None,
+        characters_need_media: bool = True,
     ) -> None:
         if tools is not None and executor is None:
             raise ValueError("An injected tool catalog requires a matching executor")
@@ -122,6 +124,8 @@ class LLMManager:
         self._chat_depth = 0
         self._cancel_requested = False
         self._history_file = history_file
+        # Replies that leave expressions to the stage director write no sprite for a character.
+        self._default_media_policy = None if characters_need_media else characters_need_no_media
         compactor = compactor if compactor is not None else CompactManager(
             adapter, int(max_tokens), compact_threshold,
             compact_target_ratio=compact_target_ratio,
@@ -160,6 +164,7 @@ class LLMManager:
             logger=self.logger,
             locale=locale,
             output_format=output_format,
+            speaker_requires_media=self._default_media_policy,
         )
         self.set_user_template(user_template)
         self.tools_definitions = self.tools_manager.get_definitions(groups="default") if tools_enabled else []
@@ -229,8 +234,13 @@ class LLMManager:
         speaker_requires_media: Callable[[str], bool] | None,
         bound_speakers: Sequence[str] = (),
     ) -> None:
-        """Configure selective per-speaker media validation and repair context."""
-        self._loop.speaker_requires_media = speaker_requires_media
+        """Configure selective per-speaker media validation and repair context.
+
+        ``None`` restores the session's own rule (``characters_need_media``).
+        """
+        self._loop.speaker_requires_media = (
+            speaker_requires_media if speaker_requires_media is not None else self._default_media_policy
+        )
         self._loop.bound_speakers = tuple(bound_speakers)
 
     def add_message(self, role: str, content: Optional[str], **kwargs) -> None:

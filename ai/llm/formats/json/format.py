@@ -13,6 +13,7 @@ from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
 )
+from core.messaging.stage_notes import clean_note
 from core.messaging.stream_parser import LlmResponseStreamParser
 from sdk.adapters.dialog_format import (
     DEFAULT_DIALOG_FORMAT_ID,
@@ -57,6 +58,8 @@ def _normalize_item(raw_item: dict[str, Any]) -> LLMDialogMessage:
         msg.transition = normalize_scene_transition(msg.transition)
     if msg.motion:
         msg.motion = normalize_character_motion(msg.motion)
+    if msg.stage_note:
+        msg.stage_note = clean_note(msg.stage_note)
     return msg
 
 
@@ -68,6 +71,7 @@ class JsonDialogFormat(DialogOutputFormat):
     label = "JSON"
     order = 30
     api_response_format = {"type": "json_object"}
+    writes_directed_lines = True
 
     def render_label(self, *, locale: str = "zh_CN") -> str:
         return render_json_label(locale=locale)
@@ -148,6 +152,8 @@ class JsonDialogFormat(DialogOutputFormat):
                 payload["transition"] = item.transition
             if item.motion:
                 payload["motion"] = item.motion
+            if item.stage_note:
+                payload["act"] = item.stage_note
             if item.voice_instruct:
                 payload["voice_instruct"] = item.voice_instruct
             serialized_items.append(payload)

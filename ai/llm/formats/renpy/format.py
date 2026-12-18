@@ -93,6 +93,7 @@ class RenpyDslDialogFormat(DialogOutputFormat):
     label = "Ren'Py Script DSL"
     order = 20
     api_response_format = {"type": "text"}
+    writes_directed_lines = True
 
     def render_label(self, *, locale: str = "zh_CN") -> str:
         return render_renpy_label(locale=locale)
@@ -229,6 +230,7 @@ class RenpyDslDialogFormat(DialogOutputFormat):
                             ("vibe", item.vibe),
                             ("outfit", item.outfit),
                             ("motion", item.motion),
+                            ("act", item.stage_note),
                             ("effect", item.effect),
                             ("voice_instruct", item.voice_instruct),
                         ]

@@ -49,6 +49,12 @@ class RenpyOutfitContext(TemplateContext):
     auto_switch_enabled: bool = True
 
 
+def _stage_effects_key(prompt: DialogFormatPromptContext) -> str:
+    if prompt.directed_lines:
+        return "dialog.renpy_stage_effects_directed"
+    return "dialog.renpy_stage_effects" if prompt.has_real_background else "dialog.renpy_stage_effects_motion_only"
+
+
 class _RenpySchemaSection(Section[RenpySchemaContext]):
     def _resolve_children(
         self,
@@ -64,7 +70,7 @@ class _RenpySchemaSection(Section[RenpySchemaContext]):
             I18nSection(
                 "say",
                 priority=40,
-                key=f"dialog.renpy_example_say_{variant}",
+                key="dialog.renpy_example_say_directed" if prompt.directed_lines else f"dialog.renpy_example_say_{variant}",
                 params=lambda ctx: {
                     "effect_attr": ctx.tr("dialog.renpy_example_effect_attr") if ctx.effect_enabled else "",
                     "trans_part": (
@@ -93,7 +99,8 @@ class _RenpySchemaSection(Section[RenpySchemaContext]):
             I18nSection(
                 "stage_effects",
                 priority=80,
-                key="dialog.renpy_stage_effects" if prompt.has_real_background else "dialog.renpy_stage_effects_motion_only",
+                enabled=prompt.has_real_background or not prompt.directed_lines,
+                key=_stage_effects_key(prompt),
             ),
             I18nSection("foot", priority=90, key="dialog.renpy_schema_foot"),
         )

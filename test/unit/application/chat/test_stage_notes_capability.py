@@ -29,6 +29,7 @@ def _provider(
     output_format: str = "xml_v1",
     adapter: object | None = SimpleNamespace(),
     mode: DirectorMode | None = None,
+    media: str = "indexed",
 ):
     config = SimpleNamespace(
         config=SimpleNamespace(
@@ -39,7 +40,7 @@ def _provider(
     capability = StageNotesSessionCapability()
     capability.on_llm_ready(
         StartupCapabilityContext(
-            args=SimpleNamespace(output_format=output_format, media_selection_mode="indexed", director_mode=mode),
+            args=SimpleNamespace(output_format=output_format, media_selection_mode=media, director_mode=mode),
             config=config,
             llm_adapter=None,
             llm_manager=None,
@@ -87,7 +88,7 @@ def test_the_block_is_added_once_however_many_rounds_the_turn_takes() -> None:
     assert "（轻轻叹气" not in request.messages[1]["content"]
 
 
-@pytest.mark.parametrize("options", [{"director": False}, {"output_format": "json_v1"}])
+@pytest.mark.parametrize("options", [{"director": False}, {"media": "semantic"}])
 def test_without_a_director_to_read_them_nothing_changes(options) -> None:
     request = _request()
     _provider(**options).before_chat(request)
