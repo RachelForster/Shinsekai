@@ -20,7 +20,7 @@
 
 .chat-history__list[data-multi] .chat-history__entry[data-history-selected="true"] {
   border-color: color-mix(in oklch, var(--history-accent) 66%, var(--history-border));
-  background: color-mix(in oklch, var(--history-accent) 14%, var(--history-panel));
+  background: color-mix(in oklch, var(--history-accent) 14%, transparent);
 }
 
 .chat-history__checkbox {
@@ -34,7 +34,7 @@
   padding: 0;
   border: 1px solid var(--history-border);
   border-radius: 50%;
-  color: var(--history-panel);
+  color: var(--history-on-accent);
   background: var(--history-surface);
   cursor: pointer;
 }
@@ -60,7 +60,7 @@
   gap: 9px 14px;
   padding: 12px 16px;
   border-top: 1px solid var(--history-border);
-  background: color-mix(in oklch, var(--history-panel) 95%, var(--history-accent));
+  background: color-mix(in oklch, var(--history-accent) 5%, transparent);
   box-shadow: 0 -9px 22px #0002;
 }
 
@@ -106,7 +106,7 @@
 
 .chat-history-dialog .chat-history-selection .chat-history-selection__primary:not(:disabled) {
   border-color: var(--history-accent);
-  color: var(--history-panel);
+  color: var(--history-on-accent);
   background: var(--history-accent);
 }
 
@@ -117,7 +117,7 @@
   border-color: color-mix(in oklch, var(--history-accent) 58%, var(--history-border));
   border-radius: 999px;
   color: var(--history-accent);
-  background: color-mix(in oklch, var(--history-panel) 92%, var(--history-accent));
+  background: color-mix(in oklch, var(--history-on-accent) 92%, var(--history-accent));
   box-shadow: 0 5px 14px #0005;
 }
 
