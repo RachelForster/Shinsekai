@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from sdk.messages import LLMDialogMessage
+from core.messaging.outfit_cue import PendingOutfit, json_outfit_cue
 from core.messaging.dialog_tokens import (
     BGM_ALIASES,
     CG_ALIASES,
@@ -79,7 +80,12 @@ def parse_and_validate_dialog_output(
         else "sprite"
     )
     validated: list[dict[str, Any]] = []
+    pending_outfit = PendingOutfit()
     for item in dialog:
+        cue = json_outfit_cue(item) if isinstance(item, dict) else None
+        if cue is not None:
+            pending_outfit.request(*cue)
+            continue
         if not isinstance(item, dict) or not _REQUIRED_DIALOG_FIELDS.issubset(item):
             return False, []
         raw_speaker = str(item.get("character_name") or "").strip()
@@ -109,11 +115,12 @@ def parse_and_validate_dialog_output(
             elif required_media_field not in item:
                 return False, []
         try:
-            LLMDialogMessage.model_validate(item)
+            line = LLMDialogMessage.model_validate(item)
         except (TypeError, ValueError):
             return False, []
-        validated.append(dict(item))
-    return True, validated
+        outfit = pending_outfit.take(line.name, line.effect)
+        validated.append(dict(item) if not outfit or line.outfit else {**item, "outfit": outfit})
+    return bool(validated), validated
 
 
 def has_valid_json_dialog_output(
