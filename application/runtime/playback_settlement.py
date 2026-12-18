@@ -16,6 +16,11 @@ final settlement follows when the presentation moves on to a newer turn or goes 
 Consumers call :meth:`PlaybackSettlement.subscribe` (pushed once per turn, on the thread that
 settled it) or :meth:`PlaybackSettlement.settlement` (the last few turns). Novel theater turns are
 not opened here and settle as ``origin="external"`` without a reply.
+
+When the session closes, :meth:`PlaybackSettlement.hold` comes before the turns end, so none
+settles while its voice may still be playing; once the workers have stopped,
+:meth:`PlaybackSettlement.finish` settles every open turn on what was heard, before the history is
+saved, and later reports are ignored.
 """
 
 from __future__ import annotations
@@ -66,6 +71,8 @@ class PlaybackSettlement:
         self._history: Any = None
         self._service: Any = None
         self._remove_listener: Callable[[], None] | None = None
+        self._holding = False  # the session is closing: turns settle in ``finish``
+        self._finished = False
 
     # -- wiring ---------------------------------------------------------------------------
     @property
@@ -102,10 +109,35 @@ class PlaybackSettlement:
         with self._lock:
             return self._settled.get(int(turn_id))
 
+    # -- session close --------------------------------------------------------------------
+    def hold(self) -> None:
+        """The session is closing: turns that end from now on wait for :meth:`finish`."""
+        with self._lock:
+            self._holding = True
+
+    def finish(self) -> None:
+        """Settle every open turn on what was heard; call once the workers stopped playing.
+
+        Nothing more is generated or played for them, so each counts as generated and one that
+        never ended counts as closed. Reports arriving later are ignored.
+        """
+        with self._lock:
+            if self._finished:
+                return
+            self._holding = self._finished = True
+            self._presenting = None
+            for track in self._turns.values():
+                track.generation_done = True
+                track.outcome = track.outcome or TurnOutcome.CLOSED
+            waiting = [tid for tid, track in self._turns.items() if not track.settled]
+        for tid in waiting:
+            self._settle(tid, final=True)
+
     # -- producers ------------------------------------------------------------------------
     def open_turn(self, turn_id: int, history_turn_id: str) -> None:
         with self._lock:
-            self._turn(int(turn_id)).history_turn_id = str(history_turn_id or "")
+            if not self._finished:
+                self._turn(int(turn_id)).history_turn_id = str(history_turn_id or "")
 
     def generation_done(self, turn_id: int) -> None:
         with self._lock:
@@ -195,11 +227,14 @@ class PlaybackSettlement:
 
     def _on_begin(self, turn: Any) -> None:
         with self._lock:
-            self._turn(int(turn.id))
+            if not self._finished:
+                self._turn(int(turn.id))
 
     def _on_end(self, turn: Any, outcome: TurnOutcome) -> None:
         turn_id = int(turn.id)
         with self._lock:
+            if self._finished:
+                return
             track = self._turn(turn_id)
             track.outcome = outcome
             if getattr(getattr(turn, "generation_complete", None), "is_set", lambda: False)():
@@ -223,6 +258,8 @@ class PlaybackSettlement:
         with self._lock:
             track = self._turns.get(turn_id)
             if track is None or track.settled or track.outcome is None or not track.generation_done:
+                return
+            if self._holding:  # ``finish`` settles it once playback has stopped
                 return
             if track.outcome is TurnOutcome.SUPERSEDED and self._presenting_turn() == turn_id:
                 return

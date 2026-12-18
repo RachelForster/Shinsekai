@@ -14,6 +14,7 @@ def shutdown_chat_runtime(
     workflow: Any | None = None,
     services: Any | None = None,
     pre_shutdown: Callable[[], None] | None = None,
+    settle_playback: Callable[[], None] | None = None,
     plugin_shutdown: Callable[[], None] | None = None,
     tts_shutdown: Callable[[], None] | None = None,
     save_history: Callable[[], None] | None = None,
@@ -25,8 +26,10 @@ def shutdown_chat_runtime(
     """Run chat runtime shutdown steps in a resilient, testable sequence.
 
     ``pre_shutdown`` quiesces event producers before session closure is
-    published. Each step is attempted even if an earlier one fails. Callers may
-    provide an ``on_error`` hook for logging.
+    published. ``settle_playback`` runs once the workers (and with them playback)
+    have stopped, before runtimes close and the history is saved. Each step is
+    attempted even if an earlier one fails. Callers may provide an ``on_error``
+    hook for logging.
     """
 
     steps: list[tuple[str, Callable[[], None]]] = []
@@ -36,6 +39,8 @@ def shutdown_chat_runtime(
         steps.append(("emit_session_closed", emit_session_closed))
     if workflow is not None and hasattr(workflow, "stop"):
         steps.append(("workflow_stop", workflow.stop))
+    if settle_playback is not None:
+        steps.append(("settle_playback", settle_playback))
     close_runtimes = (
         getattr(services, "close_runtimes", None) if services is not None else None
     )

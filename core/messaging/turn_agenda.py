@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 def log_dropped_turn(checkpoint: str, source: object = "", *, count: int = 1) -> None:
     """One log line per drop; ``checkpoint`` is submit, queue, quiet, dequeue, revoked,
-    superseded or presentation."""
+    superseded, presentation or closed."""
     logger.info(
         "Scheduled chat turn dropped",
         extra={

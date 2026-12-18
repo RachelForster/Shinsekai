@@ -262,3 +262,20 @@ def test_option_update_reschedules_pending_batch_with_new_timeout() -> None:
 
     assert state.scheduled
     wait_until(lambda: delivered == ["one"])
+
+
+def test_close_drops_queued_input_and_stops_generation() -> None:
+    calls: list[str] = []
+
+    def failing_clear() -> None:
+        calls.append("clear")
+        raise RuntimeError("queue gone")
+
+    service = ChatTurnService(clear_buffered_delivery=failing_clear, cancel_current=lambda: calls.append("cancel"))
+    turn = service.begin_turn()
+    assert service.admit_dequeued() is True
+
+    service.close()
+
+    assert calls == ["clear", "cancel"] and turn.is_cancelled()
+    assert service.admit_dequeued() is False  # user input the worker takes off the queue after close

@@ -15,12 +15,11 @@ from typing import Any, Callable, Iterable
 
 from core.messaging import turn_schedule as schedule
 from core.messaging.chat_turn_types import BatchState, ChatTurnOptions, TurnHandle
-from core.messaging.turn_agenda import ChatterGate, TurnAgenda
+from core.messaging.turn_agenda import ChatterGate, TurnAgenda, log_dropped_turn
 from core.messaging.turn_identity import SessionEpoch
 from core.messaging.turn_lifecycle import BeginListener, EndListener, TurnLifecycle, TurnOutcome
 from core.messaging.user_batch import UserBatch
 from sdk.messages import USER_INPUT_SOURCE
-
 
 logger = logging.getLogger(__name__)
 
@@ -178,9 +177,13 @@ class ChatTurnService:
         A turn that expired in the queue, or chatter that met do-not-disturb, is dropped. A
         scheduled turn presents its ``ticket_id`` and is checked again as a whole (see
         :meth:`TurnAgenda.claim`): it may also have been revoked, or yield to user input.
+        Nothing runs once the session closed, user input left in the queue included.
         """
         with self._lock:
             self._awaiting_pickup = False
+            if self._closed:
+                log_dropped_turn("closed", source)
+                return False
             return self._agenda.claim(source, expires_at, ticket_id)
 
     def admit_presentation(self, turn: TurnHandle, *, reply_line: bool = True) -> bool:
@@ -405,19 +408,7 @@ class ChatTurnService:
                 turn.discarded.set()
             turn.cancelled.set()
 
-        callbacks = (
-            self._cancel_current,
-            *self._clear_pending,
-            self._stop_playback,
-            self._hide_status,
-        )
-        for callback in callbacks:
-            if callback is None:
-                continue
-            try:
-                callback()
-            except Exception:
-                logger.debug("chat turn interrupt callback failed", exc_info=True)
+        self._call_each("interrupt", self._cancel_current, *self._clear_pending, self._stop_playback, self._hide_status)
         outcome = TurnOutcome.EXPIRED if discard else TurnOutcome.INTERRUPTED
         self._mark_idle(turn, dispatch=dispatch, outcome=outcome)
         observer = self._on_interrupted if observe else None
@@ -430,7 +421,8 @@ class ChatTurnService:
     def close(self) -> None:
         """Stop pending timers, reject future scheduling and end the open turn as closed.
 
-        The current turn's handle is cancelled, so work for it stops sending.
+        The current turn is cancelled and its generation stopped; input still queued is dropped.
+        Playback stops with the workers, which then settle what was heard (``PlaybackSettlement``).
         """
         with self._lock:
             self._closed = True
@@ -440,6 +432,15 @@ class ChatTurnService:
             self.epoch.advance()
             notices = self._lifecycle.end_open(TurnOutcome.CLOSED)
         self._lifecycle.publish(notices)
+        self._call_each("close", self._clear_buffered_delivery, self._cancel_current)
+
+    @staticmethod
+    def _call_each(purpose: str, *callbacks: Callable[[], None] | None) -> None:
+        for callback in filter(None, callbacks):
+            try:
+                callback()
+            except Exception:
+                logger.debug("chat turn %s callback failed", purpose, exc_info=True)
 
     def _deliver(self, text: str, attachments: list[dict[str, Any]]) -> None:
         with self._lock:
