@@ -107,7 +107,9 @@ export function ToolConfirmationLayer({
             <Button autoFocus={index === 0} className="options-layer__button" onClick={() => onResolve(choice.action)}>
               <span>{choice.label}</span>
               {choice.action === "confirm" && confirmation.detail ? (
-                <small className="options-layer__detail">{confirmation.detail}</small>
+                <small className="options-layer__detail options-layer__detail--summary" title={confirmation.detail}>
+                  {confirmation.detail}
+                </small>
               ) : null}
             </Button>
           </div>
