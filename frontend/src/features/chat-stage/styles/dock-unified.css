@@ -70,16 +70,23 @@
  * bar. The corners that touch nothing keep the theme's rounding: the dialog's top left, the whole
  * name tag, the tab's top and the input bar's bottom. */
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
-    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]
   )
   .dialog-layer {
-  border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
 
+/* Only where the tab is: during a replay there is none. */
 .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
     .dialog-toolbar-layer[data-placement="dialog-top"]
+  )
+  .dialog-layer {
+  border-top-right-radius: 0;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
+    :is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]
   )
   .input-layer {
   border-top-left-radius: 0 !important;

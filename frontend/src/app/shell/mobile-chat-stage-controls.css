@@ -220,45 +220,62 @@
   font-size: 13px;
 }
 
-/* Replay Controls: >= 48x48px touch transport buttons */
+/* Replay bar: one 44px row under the input bar, with 40x40px buttons so the slider keeps some length. It
+ * stands on --stage-safe-bottom, so it clears the safe area and rises with the keyboard. */
+.chat-stage[data-phone-layout="true"]:has(.chat-replay-layer) {
+  --chat-replay-bar-height: 44px;
+  --chat-replay-bar-scale: 1;
+}
+
+.chat-stage[data-phone-layout="true"] .chat-replay-layer {
+  width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
+}
+
 .chat-stage[data-phone-layout="true"] .chat-replay-player {
-  min-height: 56px;
+  gap: 0;
+  padding: 0 2px;
 }
 
 .chat-stage[data-phone-layout="true"] .chat-replay-controls {
+  gap: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px 6px;
-  padding-inline-end: 58px;
-  gap: 4px;
+  scrollbar-width: none;
 }
 
 .chat-stage[data-phone-layout="true"]
   .chat-replay-player
-  :is(.chat-replay-handle, .chat-replay-controls .chat-replay-icon, .chat-replay-controls .chat-replay-icon--play) {
-  flex: 0 0 48px;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  min-height: 48px;
+  :is(.chat-replay-handle, .chat-replay-controls .chat-replay-icon) {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
 }
 
-.chat-stage[data-phone-layout="true"]
-  .chat-replay-player
-  :is(.chat-replay-handle svg, .chat-replay-icon svg, .chat-replay-icon--play svg) {
+.chat-stage[data-phone-layout="true"] .chat-replay-player :is(.chat-replay-handle svg, .chat-replay-icon svg) {
   width: 20px;
   height: 20px;
 }
 
 .chat-stage[data-phone-layout="true"] .chat-replay-timeline {
-  height: 48px;
+  height: 40px;
+}
+
+/* A voice that failed adds two buttons: the slider and the counter give up their margins for them. */
+.chat-stage[data-phone-layout="true"]
+  .chat-replay-controls:has(.chat-replay-notice)
+  :is(.chat-replay-timeline, .chat-replay-position) {
+  min-width: 18px;
+  margin-inline: 0;
+  padding-inline: 0;
 }
 
 /* Themes that put the toolbar above the dialog: dialog and input bar form one block, as in the desktop
  * dock, and the toolbar rests on the dialog's top edge, to the right of the name tag. */
-.chat-stage[data-phone-layout="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) {
+.chat-stage[data-phone-layout="true"]:has(:is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]) {
   --mobile-stage-dialog-bottom: calc(
-    var(--stage-safe-bottom) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px))
+    var(--stage-dock-floor) + max(var(--mobile-stage-input-height), var(--chat-stage-input-actual-height, 0px))
   );
   --mobile-stage-toolbar-bottom: calc(
     var(--chat-dock-body-top-offset, calc(var(--chat-dock-top-offset, 0px) + var(--mobile-stage-stack-gap))) - 1px
