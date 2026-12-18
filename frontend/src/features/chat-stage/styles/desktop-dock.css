@@ -19,7 +19,7 @@
   );
   /* The dialog clears the input bar as it is actually rendered, whatever the UI scale. */
   --stage-control-stack-height: calc(
-    var(--stage-safe-bottom) + var(--chat-stage-input-actual-height, var(--stage-input-height))
+    var(--stage-dock-floor) + var(--chat-stage-input-actual-height, var(--stage-input-height))
   );
   --chat-dock-right: max(var(--stage-safe-x), calc((100vw - var(--chat-dock-width)) / 2));
 }
@@ -114,12 +114,14 @@
 /* --- Dialog-top toolbar: one block with the dialog and the input bar --- */
 /* The toolbar sits above the dialog, so nothing has to fit between the dialog and the input bar: the
  * dialog rests directly on it (a theme's dialog offset still lifts it). The live stage wraps the
- * dialog in a .chat-stage__slot-layer, so this matches any descendant, not only a direct child. */
-.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) {
+ * dialog in a .chat-stage__slot-layer, so this matches any descendant, not only a direct child. During a
+ * replay the toolbar is away and the replay bar carries its placement, so the dock keeps its shape. */
+.chat-stage[data-desktop-dock="true"]:has(:is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]) {
   --chat-dialog-toolbar-reserved-height: 0px;
 }
 
-.chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) .dialog-stack {
+.chat-stage[data-desktop-dock="true"]:has(:is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"])
+  .dialog-stack {
   bottom: max(
     var(--stage-control-stack-height),
     calc(var(--stage-control-stack-height) - var(--chat-dialog-offset-y, 0px))

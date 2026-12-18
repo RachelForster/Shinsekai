@@ -1,7 +1,7 @@
 .input-layer {
   position: absolute;
   left: 50%;
-  bottom: var(--stage-safe-bottom);
+  bottom: var(--stage-dock-floor);
   z-index: 7;
   display: grid;
   width: var(--chat-input-resolved-width);
