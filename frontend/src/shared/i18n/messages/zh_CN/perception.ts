@@ -1,6 +1,7 @@
 export const perceptionZhCNMessages = {
   "chat.perception.screenSettings": "识屏设置",
   "chat.perception.screenPreview": "共享画面预览",
+  "chat.perception.ocrAuto": "自动",
   "chat.perception.ocrBottom": "底部字幕",
   "chat.perception.ocrFull": "全屏文字",
   "chat.perception.ocrRegion": "已使用框选范围",

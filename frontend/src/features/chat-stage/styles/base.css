@@ -25,7 +25,9 @@
   --stage-token-offset-top: calc(var(--stage-safe-top) + 168px);
   --stage-notification-top: calc(var(--stage-safe-top) + 58px);
   --stage-status-rail-top: calc(var(--stage-safe-top) + 52px);
-  --stage-control-stack-height: calc(var(--stage-safe-bottom) + var(--stage-input-height));
+  /* The line the input bar stands on; the replay bar (replay/replay.css) raises it and lies below it. */
+  --stage-dock-floor: var(--stage-safe-bottom);
+  --stage-control-stack-height: calc(var(--stage-dock-floor) + var(--stage-input-height));
   /* Accent-tinted warm dark, harmonized with the main app's --theme-accent seed. */
   --stage-accent: var(--chat-theme-color, var(--color-accent-primary, #d4788e));
   /* A theme's `global.surfaceColor` replaces the warm near-black under every stage surface. */
