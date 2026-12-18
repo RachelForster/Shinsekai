@@ -4,6 +4,7 @@ import { it, expect, vi } from "vitest";
 import { I18nProvider, type FrontendLanguage } from "../../../shared/i18n";
 import { useAgentComposer } from "../../../features/agent/AgentComposer";
 import { UserMessage } from "../../../features/agent/UserMessage";
+import { loadAgentImage } from "./loadAgentImage";
 
 const api = vi.hoisted(() => ({ describeImage: vi.fn(), submitTask: vi.fn() }));
 vi.mock("../../../entities/agent/repository", () => ({ agentApi: () => api }));
@@ -39,6 +40,7 @@ it.each([
     expect(screen.getByRole("button", { name: add })).toBeEnabled();
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file()] } });
     await screen.findByRole("button", { name: remove });
+    loadAgentImage(screen.getByRole("img", { name: add }));
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
     await waitFor(() => expect(api.submitTask).toHaveBeenCalledTimes(1));
     expect(api.describeImage.mock.calls[0][1]).toContain(prompt);
@@ -51,7 +53,7 @@ it("translates an existing failure without resending or exposing details", async
   const change = editor("en");
   const box = screen.getByRole("textbox");
   fireEvent.paste(box, { clipboardData: { files: [file()] } });
-  await screen.findByRole("button", { name: "Remove image" });
+  loadAgentImage(await screen.findByRole("img", { name: "Attach image" }));
   fireEvent.keyDown(box, { key: "Enter" });
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not read");
   change("ja");

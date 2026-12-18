@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadAgentImage } from "./loadAgentImage";
 import { AgentPanel } from "../../../features/agent/AgentPanel";
 import { AgentDrawer } from "../../../features/agent/AgentDrawer";
 import { createAgentPreviewPlatform } from "../../../shared/platform/agentPreviewPlatform";
@@ -44,15 +45,18 @@ describe("Agent conversation", () => {
       "shot.png",
       { type: "image/png" },
     );
-  async function pasteScreenshot() {
+  async function pasteScreenshot(load = true) {
     await api.createSession();
     renderPanel();
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.paste(box, { clipboardData: { files: [screenshot()] } });
-    await screen.findByRole("img", { name: "Attach image" });
+    const img = await screen.findByRole("img", { name: "Attach image" });
     const send = screen.getByRole("button", { name: "Send" });
-    await waitFor(() => expect(send).toBeEnabled());
-    return { box, send };
+    if (load) {
+      loadAgentImage(img);
+      await waitFor(() => expect(send).toBeEnabled());
+    }
+    return { box, send, img };
   }
 
   it("keeps paste local, supports removal and isolates image drafts", async () => {
@@ -80,9 +84,11 @@ describe("Agent conversation", () => {
   it("retries image-only tasks using the same description and request ID", async () => {
     api.describeImage = vi.fn().mockResolvedValue({ description: "Error E42" });
     vi.mocked(api.submitTask).mockRejectedValueOnce(new Error("secret"));
-    const { send } = await pasteScreenshot();
+    const { send, box } = await pasteScreenshot();
     fireEvent.click(send);
     await screen.findByText(/Could not send/);
+    fireEvent.change(box, { target: { value: "temporary edit" } });
+    fireEvent.change(box, { target: { value: "" } });
     fireEvent.click(send);
     await waitFor(() => expect(api.submitTask).toHaveBeenCalledTimes(2));
     const calls = vi.mocked(api.submitTask).mock.calls;
@@ -92,32 +98,41 @@ describe("Agent conversation", () => {
     expect(api.describeImage).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole("img", { name: "Attach image" })).toBeNull());
   });
+  it("sends a new request when the question actually changes after failure", async () => {
+    api.describeImage = vi.fn().mockResolvedValue({ description: "Error E42" });
+    vi.mocked(api.submitTask).mockRejectedValueOnce(new Error("secret"));
+    const { send, box } = await pasteScreenshot();
+    fireEvent.click(send);
+    await screen.findByText(/Could not send/);
+    fireEvent.change(box, { target: { value: "How do I fix this?" } });
+    fireEvent.click(send);
+    await waitFor(() => expect(api.submitTask).toHaveBeenCalledTimes(2));
+    const [first, second] = vi.mocked(api.submitTask).mock.calls;
+    expect(second[1].requestId).not.toBe(first[1].requestId);
+    expect(second[1].text).toContain("How do I fix this?");
+  });
   it("collapses image context, formats escaped lines and keeps previews local", async () => {
     api.describeImage = vi
       .fn()
       .mockResolvedValue({ description: "### Error\n\n**E42**\n\n![tracking](https://example.org/pixel)" });
-    const { send, box } = await pasteScreenshot();
-    const img = screen.getByRole("img", { name: "Attach image" });
-    Object.defineProperties(img, { naturalWidth: { value: 640 }, naturalHeight: { value: 480 } });
-    const draw = vi
-      .spyOn(HTMLCanvasElement.prototype, "getContext")
-      .mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
-    const encode = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/webp;base64,thumb");
-    try {
-      fireEvent.change(box, { target: { value: "Why?" } });
-      fireEvent.click(send);
-      const summary = await screen.findByText("Image description");
-      expect(summary.closest("details")).not.toHaveAttribute("open");
-      expect(screen.getByText("Why?")).toBeVisible();
-      expect(screen.getByRole("img", { name: "Sent image" })).toHaveAttribute("src", "data:image/webp;base64,thumb");
-      fireEvent.click(summary);
-      expect(screen.getByText("E42").tagName).toBe("STRONG");
-      expect(screen.queryByAltText("tracking")).toBeNull();
-      expect(vi.mocked(api.submitTask).mock.calls[0][1].text).not.toContain("base64");
-    } finally {
-      draw.mockRestore();
-      encode.mockRestore();
-    }
+    const { send, box, img } = await pasteScreenshot(false);
+    fireEvent.change(box, { target: { value: "Why?" } });
+    expect(send).toBeDisabled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.submit(box.closest("form")!);
+    expect(api.describeImage).not.toHaveBeenCalled();
+    loadAgentImage(img);
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    const summary = await screen.findByText("Image description");
+    expect(api.describeImage).toHaveBeenCalledTimes(1);
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("Why?")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Sent image" })).toHaveAttribute("src", "data:image/webp;base64,thumb");
+    fireEvent.click(summary);
+    expect(screen.getByText("E42").tagName).toBe("STRONG");
+    expect(screen.queryByAltText("tracking")).toBeNull();
+    expect(vi.mocked(api.submitTask).mock.calls[0][1].text).not.toContain("base64");
   });
   it("rejects unsupported and oversized drops before reading them", async () => {
     await api.createSession();

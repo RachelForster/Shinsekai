@@ -16,17 +16,17 @@ class ImageSendError extends Error {
 interface Draft {
   text: string;
   image?: string;
+  // Undefined while decoding, null if the browser cannot encode a thumbnail.
+  thumbnail?: string | null;
   error?: MessageKey;
 }
 interface Request {
   id: string;
   draft: Draft;
-  thumbnail?: string;
   message?: string;
 }
 // Keep a small in-memory preview only. The original never enters task history.
-function makeThumbnail(image: HTMLImageElement | null) {
-  if (!image?.naturalWidth || !image.naturalHeight) return;
+function makeThumbnail(image: HTMLImageElement) {
   try {
     const canvas = document.createElement("canvas");
     const scale = Math.min(1, 240 / Math.max(image.naturalWidth, image.naturalHeight));
@@ -45,7 +45,6 @@ const empty: Draft = { text: "" };
 export function useAgentComposer(selected: string, refresh: () => Promise<void>) {
   const { t, language } = useI18n();
   const composer = useRef<HTMLTextAreaElement>(null);
-  const preview = useRef<HTMLImageElement>(null);
   const [thumbnails, setThumbnails] = useState(new Map<string, string>());
   const picker = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -54,7 +53,6 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
   const [reading, setReading] = useState<Record<string, boolean>>({});
   const draft = drafts[selected] ?? empty;
   function update(session: string, patch: Partial<Draft>) {
-    requests.current.delete(session);
     setDrafts((all) => ({ ...all, [session]: { ...(all[session] ?? empty), error: undefined, ...patch } }));
   }
   function forget(session: string) {
@@ -101,7 +99,7 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
       }
     },
     onSuccess: async ({ taskId }, { session, request }) => {
-      const thumbnail = request.thumbnail;
+      const thumbnail = request.draft.thumbnail;
       if (thumbnail)
         setThumbnails((current) => new Map([...current.entries(), [taskId, thumbnail] as const].slice(-32)));
       forget(session);
@@ -135,19 +133,20 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
         /^(data:image\/png;base64,iVBORw0KGg|data:image\/jpeg;base64,\/9j\/|data:image\/webp;base64,UklGR.{6}XRUJQ)/.test(
           reader.result,
         )
-      )
-        update(selected, { image: reader.result });
-      else update(selected, { error: "agent.image.invalid" });
+      ) {
+        if (reader.result !== draft.image) update(selected, { image: reader.result, thumbnail: undefined });
+      } else update(selected, { error: "agent.image.invalid" });
     };
     reader.readAsDataURL(file);
   }
   function form(available: boolean) {
-    const canSend = available && !disabled && !!(draft.text.trim() || draft.image);
+    const canSend = available && !disabled && (draft.image ? draft.thumbnail !== undefined : !!draft.text.trim());
     function submit() {
       if (!canSend) return;
       let request = requests.current.get(selected);
-      if (!request) {
-        request = { draft, thumbnail: makeThumbnail(preview.current), id: crypto.randomUUID() };
+      // Compare at submission so undoing edits preserves retries after a lost acknowledgement.
+      if (!request || request.draft.text.trim() !== draft.text.trim() || request.draft.image !== draft.image) {
+        request = { draft, id: crypto.randomUUID() };
         requests.current.set(selected, request);
       }
       send.mutate({ session: selected, request });
@@ -190,10 +189,13 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
         {draft.image && (
           <div className="agent-image">
             <img
-              ref={preview}
               alt={t("agent.image.attach")}
               src={draft.image}
-              onError={() => update(selected, { image: undefined, error: "agent.image.invalid" })}
+              onLoad={({ currentTarget }) => {
+                if (draft.thumbnail === undefined && currentTarget.naturalWidth && currentTarget.naturalHeight)
+                  update(selected, { thumbnail: makeThumbnail(currentTarget) ?? null });
+              }}
+              onError={() => update(selected, { image: undefined, thumbnail: undefined, error: "agent.image.invalid" })}
             />
             <small>{t("agent.image.privacy")}</small>
             <Button
@@ -202,7 +204,7 @@ export function useAgentComposer(selected: string, refresh: () => Promise<void>)
               disabled={disabled}
               onClick={() => {
                 send.reset();
-                update(selected, { image: undefined });
+                update(selected, { image: undefined, thumbnail: undefined });
               }}
             >
               <X size={16} />
