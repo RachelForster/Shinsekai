@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from core.messaging.outfit_cue import OUTFIT_CUES
+
 from .errors import RenpyParseError, renpy_error
 
 _ESCAPES: dict[str, str] = {
@@ -51,7 +53,7 @@ RESERVED_SPEAKER_KEYWORDS: frozenset[str] = frozenset(
         "show",
         "play",
     }
-)
+) | OUTFIT_CUES  # a speaker named like an outfit statement is written in quotes
 
 
 def format_renpy_speaker(name: str) -> str:

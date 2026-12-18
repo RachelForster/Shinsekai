@@ -34,6 +34,7 @@ import threading
 import time
 from typing import Any
 
+from core.messaging.turn_lifecycle import TurnOutcome
 from sdk.logging import get_logger
 
 from .attempts import PlaybackAttempt, PlaybackAttempts
@@ -42,7 +43,6 @@ from .turns import (
     INPUT_KIND_TEXT,
     INPUT_KIND_VOICE,
     MAX_PENDING_INPUTS,
-    TURN_SUPERSEDED,
     USER_SOURCE,
     TurnMarks,
     is_line,
@@ -82,7 +82,6 @@ class TurnLatencyProbe:
         self._lock = threading.Lock()
         self._seq = 0
         self._turns: OrderedDict[int, TurnMarks] = OrderedDict()
-        self._latest: TurnMarks | None = None
         self._pending_inputs: list[tuple[str, float]] = []
         self._attempts = PlaybackAttempts()
 
@@ -95,25 +94,19 @@ class TurnLatencyProbe:
             del self._pending_inputs[:-MAX_PENDING_INPUTS]
 
     def begin_turn(self, turn_id: int, *, source: str, overlapped: bool = False) -> None:
-        """A turn was admitted. ``overlapped``: the previous turn was still being presented.
-
-        A previous turn that has not ended by now never will (the turn service only ends the
-        current one): it is recorded as superseded.
-        """
+        """A turn was admitted. ``overlapped``: the previous turn was still being presented."""
         now = self._clock()
         normalized = str(source or USER_SOURCE).strip() or USER_SOURCE
         with self._lock:
-            superseded = self._end_locked(self._latest, TURN_SUPERSEDED, now)
             self._seq += 1
             marks = TurnMarks(int(turn_id), self._seq, normalized, bool(overlapped), now)
             if normalized == USER_SOURCE:
                 marks.bind_input(self._pending_inputs, now, USER_INPUT_MAX_AGE_SECONDS)
                 self._pending_inputs.clear()
-            self._turns[marks.turn_id] = self._latest = marks
+            self._turns[marks.turn_id] = marks
             self._turns.move_to_end(marks.turn_id)
             while len(self._turns) > RECENT_TURNS:
                 self._turns.popitem(last=False)
-        self._log_end(superseded)
 
     def mark_submitted(self, turn_id: int, *, streamed: bool = False) -> None:
         """The turn's request is about to go to the model; ``streamed``: it answers chunk by chunk."""
@@ -134,17 +127,20 @@ class TurnLatencyProbe:
         if turn_id is not None:
             self._mark(turn_id, lambda marks, now: marks.first_present(now))
 
-    def turn_ended(self, turn: Any, outcome: str) -> None:
-        """``turn`` (its handle or id) ended with ``outcome`` (a ``TURN_*`` name).
-
-        The first end of a turn this probe began is logged; any other is ignored.
-        """
+    def turn_ended(self, turn: Any, outcome: TurnOutcome) -> None:
+        """``ChatTurnService`` ended ``turn``: one record per turn this probe began."""
         now = self._clock()
-        turn_id = getattr(turn, "id", turn)
         with self._lock:
-            marks = self._turns.get(turn_id) if isinstance(turn_id, int) else None
-            record = self._end_locked(marks, outcome, now)
-        self._log_end(record)
+            marks = self._turns.get(int(turn.id))
+            if marks is None or marks.ended_at is not None:
+                return
+            marks.ended_at = now
+            record = {
+                "event": TURN_EVENT,
+                **self._tags_locked(TimingIdentity(turn_id=marks.turn_id)),
+                **marks.turn_fields(now, outcome.value),
+            }
+        logger.info("Turn ended", extra=record)
 
     def interrupted(self, turn_id: int, dispatch_seconds: float) -> None:
         """``ChatTurnService`` finished dispatching an interrupt of ``turn_id`` after ``dispatch_seconds``.
@@ -159,7 +155,9 @@ class TurnLatencyProbe:
         with self._lock:
             stopped = self._attempts.link_interrupt(started, now)
             marks = self._turns.get(int(turn_id))
-            phase = "speaking" if stopped else "generating" if marks is not None and not marks.ended else "idle"
+            # The interrupt itself has ended the turn by now; only an earlier end means it was idle.
+            was_open = marks is not None and (marks.ended_at is None or marks.ended_at >= started)
+            phase = "speaking" if stopped else "generating" if was_open else "idle"
             tags = self._tags_locked(TimingIdentity(turn_id=int(turn_id)))
         voice = stopped[0] if stopped else None
         logger.info(
@@ -231,7 +229,6 @@ class TurnLatencyProbe:
         with self._lock:
             self._seq = 0
             self._turns.clear()
-            self._latest = None
             self._pending_inputs.clear()
             self._attempts.clear()
 
@@ -241,22 +238,6 @@ class TurnLatencyProbe:
             marks = self._turns.get(int(turn_id))
             if marks is not None:
                 apply(marks, now)
-
-    def _end_locked(self, marks: TurnMarks | None, outcome: str, now: float) -> dict[str, Any] | None:
-        """The turn's end record, the first time it ends."""
-        if marks is None or marks.ended:
-            return None
-        marks.ended = True
-        return {
-            "event": TURN_EVENT,
-            **self._tags_locked(TimingIdentity(turn_id=marks.turn_id)),
-            **marks.turn_fields(now, str(outcome or "")),
-        }
-
-    @staticmethod
-    def _log_end(record: dict[str, Any] | None) -> None:
-        if record is not None:
-            logger.info("Turn ended", extra=record)
 
     def _tags_locked(self, identity: TimingIdentity) -> dict[str, Any]:
         marks = self._turns.get(identity.turn_id) if identity.turn_id is not None else None

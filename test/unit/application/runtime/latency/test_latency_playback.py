@@ -98,7 +98,7 @@ def stage() -> Stage:
 @pytest.fixture
 def chat(stage: Stage):
     """The presentation worker with a real controller, and the turn service that interrupts it."""
-    controller = VoicePlaybackController(stage, default_timeout_seconds=5, observer=latency_probe)
+    controller = VoicePlaybackController(stage, default_timeout_seconds=5, observers=(latency_probe,))
     runtime = AppRuntime(
         config=MagicMock(), ui_update_manager=MagicMock(chat_history=[]), llm_manager=MagicMock(),
         tts_manager=None, t2i_manager=None, bgm_list=[], user_input_queue=Queue(), dialog_queue=ClearableQueue(),
