@@ -113,8 +113,12 @@ def test_wiring_clears_flushed_batch_delivery_when_batch_is_cancelled() -> None:
     assert input_queue.empty()
 
 
-def test_wiring_holds_host_turns_until_the_input_worker_finished_its_turn() -> None:
+def test_wiring_holds_host_turns_until_the_input_worker_finished_its_turn(monkeypatch) -> None:
+    from application.chat.runtime import busy_gate
+    from application.perception.user_busy import NullUserBusyProbe
     from sdk.messages import AGENT_REPORT_SOURCE, PLUGIN_PROMPT_SOURCE
+
+    monkeypatch.setattr(busy_gate, "create_user_busy_probe", NullUserBusyProbe)
 
     input_queue = ClearableQueue()
     service = create_chat_turn_service(
