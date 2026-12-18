@@ -93,7 +93,7 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         help=(
             "Run without the desktop window. "
             "Defaults to assets/system/workflow/headless.yaml "
-            "(LLM→TTS→headless sink; no pygame audio). "
+            "(LLM→TTS→headless sink; no audio playback). "
             "Override with --workflow to supply a custom workflow."
         ),
     )

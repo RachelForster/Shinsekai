@@ -163,7 +163,6 @@ def _presentation_worker(runtime: AppRuntime, dispatched: list) -> PresentationW
     worker = PresentationWorker(runtime.presentation_queue)
     worker._init_app = lambda: None
     worker.ui_update_manager = runtime.ui_update_manager
-    worker.dialog_channel = None
     worker.ui_out_dispatcher = SimpleNamespace(dispatch=dispatched.append)
     return worker
 
