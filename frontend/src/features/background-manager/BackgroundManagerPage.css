@@ -511,7 +511,8 @@
       "inspector";
   }
 
-  .asset-gallery-layout--background > .image-asset-gallery {
+  /* Small cards in a grid that scrolls; the chosen one is shown large in the inspector below. */
+  .asset-gallery-layout--background .background-image-list > .image-asset-gallery {
     position: static;
     max-height: 300px;
     grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));

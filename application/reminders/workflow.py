@@ -21,6 +21,7 @@ from ai.llm.template.reminder import (
 from core.messaging.dialog_output import has_valid_dialog_output
 from core.messaging.stream_parser import LlmResponseStreamParser
 from sdk.messages import LLMDialogMessage
+from sdk.adapters.usage import usage_feature
 
 
 REMINDER_STYLE_KEYS = (
@@ -142,12 +143,13 @@ class ReminderDialogWorkflow:
                     "max_tokens": 1024,
                 },
             )
-            return manager.chat(
-                user_input,
-                stream=False,
-                dialog_output_required=True,
-                include_local_time=False,
-            )
+            with usage_feature("reminder"):
+                return manager.chat(
+                    user_input,
+                    stream=False,
+                    dialog_output_required=True,
+                    include_local_time=False,
+                )
         finally:
             close = getattr(getattr(adapter, "client", None), "close", None)
             if callable(close):

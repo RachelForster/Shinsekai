@@ -35,6 +35,7 @@ class ToolManager:
         self._functions: Dict[str, Callable[..., Any]] = {}
         self._tool_groups: Dict[str, str] = {}  # tool_name -> group
         self._tool_risks: Dict[str, str] = {}   # tool_name -> risk (low/medium/high)
+        self._tool_timeouts: Dict[str, float] = {}  # tool_name -> its own time limit (seconds)
         self.logger = get_logger(__name__)
         self._initialized = True
 
@@ -47,6 +48,7 @@ class ToolManager:
         self._functions.pop(tool_name, None)
         self._tool_groups.pop(tool_name, None)
         self._tool_risks.pop(tool_name, None)
+        self._tool_timeouts.pop(tool_name, None)
 
     def _schema_type_for_param(self, annotation: Any) -> str:
         if annotation is inspect.Parameter.empty:
@@ -140,6 +142,7 @@ class ToolManager:
         invoke: Callable[[str, Dict[str, Any]], Any],
         name_prefix: str = "",
         group: str = "mcp",
+        timeout: float | None = None,
     ) -> None:
         """
         注册来自 MCP ``tools/list`` 的工具条目（``name`` / ``description`` / ``inputSchema``）。
@@ -149,6 +152,7 @@ class ToolManager:
 
         ``name_prefix`` 用于隔离多套 MCP 工具，避免与内置工具名冲突。
         ``group`` 为 MCP 工具分组，默认 "mcp"。
+        ``timeout`` 为该服务器配置的调用超时（秒）；不给时用执行器的默认值。
         """
         prefix = name_prefix.strip()
         grp = (group or "mcp").strip()
@@ -193,6 +197,8 @@ class ToolManager:
             self._tools_definitions.append(definition)
             self._functions[tool_name] = _make_runner(tool_name, invoke)
             self._tool_groups[tool_name] = grp
+            if timeout is not None and timeout > 0:
+                self._tool_timeouts[tool_name] = float(timeout)
 
     def tool(self, func: Callable[..., Any] = None, *, group: str | None = None, risk: str = "low") -> Callable[..., Any]:
         """
@@ -260,6 +266,10 @@ class ToolManager:
     def get_tool_risk(self, tool_name: str) -> str:
         """Return the risk level for a tool (low/medium/high)."""
         return self._tool_risks.get(tool_name, "low")
+
+    def get_tool_timeout(self, tool_name: str) -> float | None:
+        """The time limit this tool was registered with; ``None`` uses the executor's default."""
+        return self._tool_timeouts.get(tool_name)
 
     def get_groups(self) -> List[str]:
         """Return list of all registered groups."""

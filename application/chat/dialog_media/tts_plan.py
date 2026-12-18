@@ -6,10 +6,12 @@ from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
+import time
 from typing import Any
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import strip_inline_voice_tags
+from application.runtime.latency.probe import TTS_SEGMENT_EVENT, TTS_SYNTHESIS_MEASURE, log_timed_call
 from sdk.host.voice_tags import strip_voice_tone_tags
 from .voice_routing import (
     build_voice_tone_tts_calls,
@@ -190,7 +192,21 @@ def execute_tts_plan(
             }
             if pass_text_processor:
                 call_kwargs["text_processor"] = text_processor
-            audio_path = manager.generate_tts(segment.text, **call_kwargs)
+            started = time.monotonic()
+            audio_path = ""
+            try:
+                audio_path = manager.generate_tts(segment.text, **call_kwargs)
+            finally:
+                log_timed_call(
+                    TTS_SEGMENT_EVENT,
+                    time.monotonic() - started,
+                    measure=TTS_SYNTHESIS_MEASURE,
+                    adapter=type(adapter).__name__ if adapter is not None else "",
+                    chars=len(segment.text),
+                    clip_index=index,
+                    clips=len(plan.segments),
+                    ok=bool(audio_path),
+                )
             yield audio_path or ""
 
 

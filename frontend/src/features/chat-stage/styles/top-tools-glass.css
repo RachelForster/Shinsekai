@@ -124,8 +124,9 @@
     animation: top-tools-listen 1.3s ease-out infinite;
   }
 
-  /* generating: three dots that hop in turn. */
-  .top-stage-tools__state[data-runtime-status="generating"] > [data-wording="character"]::after {
+  /* generating, and streaming between two lines: three dots that hop in turn. */
+  .top-stage-tools__state[data-runtime-status="generating"] > [data-wording="character"]::after,
+  .top-stage-tools__state[data-runtime-status="streaming"] > [data-wording="character"]::after {
     width: 3px;
     height: 3px;
     flex: none;
@@ -133,22 +134,6 @@
     border-radius: 50%;
     content: "";
     animation: top-tools-think 1.2s ease-in-out infinite;
-  }
-
-  /* streaming: light runs through the words as the text appears. */
-  .top-stage-tools__state[data-runtime-status="streaming"] > [data-wording="character"] {
-    background: linear-gradient(
-        90deg,
-        currentColor 0%,
-        currentColor 35%,
-        var(--top-tools-accent, var(--stage-accent)) 50%,
-        currentColor 65%,
-        currentColor 100%
-      )
-      0 0 / 220% 100%;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: top-tools-stream 1.8s linear infinite;
   }
 
   /* paused: quiet, nothing moves. */
@@ -222,16 +207,6 @@
       0 0 0 currentColor,
       5px 0 0 currentColor,
       10px -3px 0 currentColor;
-  }
-}
-
-@keyframes top-tools-stream {
-  from {
-    background-position: 100% 0;
-  }
-
-  to {
-    background-position: -120% 0;
   }
 }
 
