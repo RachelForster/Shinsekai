@@ -2,7 +2,7 @@
 
 /* Zone 5A: Bottom input bar (>= 48x48px controls for both pill & default layouts) */
 .chat-stage[data-phone-layout="true"] .input-layer {
-  bottom: var(--stage-safe-bottom);
+  bottom: var(--stage-dock-floor);
   width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
   max-width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
   min-height: var(--mobile-stage-input-height);

@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 
 from config.models.api_settings import ApiConfig
+from config.providers import DEFAULT_FRAME_MAX_SIDE
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PERCEPTION_DEFAULTS_TS = REPO_ROOT / "frontend" / "src" / "shared" / "config" / "perceptionDefaults.ts"
@@ -144,3 +146,13 @@ def test_frontend_perception_consumers_do_not_reintroduce_drifted_literals() -> 
         assert "0.035" not in text, f"Stale 0.035 literal found in {path.relative_to(REPO_ROOT)}"
         assert "0.78" not in text, f"Stale 0.78 literal found in {path.relative_to(REPO_ROOT)}"
         assert '"EMPTY"' not in text, f"Stale EMPTY literal found in {path.relative_to(REPO_ROOT)}"
+
+
+def test_screen_ocr_policy_aligns_with_api_config_frame_max_side() -> None:
+    assert DEFAULT_SCREEN_OCR_POLICY.frame_max_side == DEFAULT_FRAME_MAX_SIDE
+    assert DEFAULT_SCREEN_OCR_POLICY.frame_max_side == ApiConfig().perception_frame_max_side
+    frame_sampling = (
+        REPO_ROOT / "frontend" / "src" / "features" / "chat-stage" / "hooks" / "frameSampling.ts"
+    ).read_text(encoding="utf-8")
+    assert "PERCEPTION_DEFAULTS.frameMaxSide" in frame_sampling
+    assert "PERCEPTION_BOUNDS.frameMaxSide" in frame_sampling

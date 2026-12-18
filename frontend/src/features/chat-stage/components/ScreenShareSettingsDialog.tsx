@@ -133,6 +133,7 @@ export function ScreenShareSettingsDialog({
             disabled={!ocrEnabled}
             onChange={(mode) => onScopeChange({ mode })}
             options={[
+              { label: t("chat.perception.ocrAuto"), value: "auto" },
               { label: t("chat.perception.ocrBottom"), value: "bottom" },
               { label: t("chat.perception.ocrFull"), value: "full" },
             ]}

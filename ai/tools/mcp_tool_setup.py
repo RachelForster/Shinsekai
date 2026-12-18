@@ -346,6 +346,7 @@ async def _register_one_server(
         invoke=_invoke,
         name_prefix=name_prefix,
         group=grp,
+        timeout=timeout,
     )
     for td in tool_dicts:
         n = td.get("name")

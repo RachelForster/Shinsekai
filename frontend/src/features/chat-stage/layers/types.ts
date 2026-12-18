@@ -33,6 +33,7 @@ export type BuiltinStageLayerId =
   | "dialog-stack"
   | "dialog-toolbar"
   | "input"
+  | "replay-bar"
   | "busy"
   | "notification"
   | "stats"
