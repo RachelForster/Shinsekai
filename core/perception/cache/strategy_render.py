@@ -59,6 +59,7 @@ _SOURCE_TAG_KEY_MAP: dict[str, str] = {
     "highlight": "perception.source_highlight",
     "subtitle": "perception.source_subtitle",
     "cursor": "perception.source_cursor",
+    "page": "perception.source_page",
 }
 
 
@@ -400,7 +401,7 @@ def collect_pending_proactive_candidates(
     if include_stopped_fallback and not candidates:
         subtitles = getattr(cache, "_subtitles")
         for item in reversed(subtitles.items):
-            if item.seq > consumed_seq and item.timestamp >= cutoff:
+            if item.source != "page" and item.seq > consumed_seq and item.timestamp >= cutoff:
                 candidates.append(
                     ProactiveCandidate(
                         event_id=f"sub:{item.seq}",

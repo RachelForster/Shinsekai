@@ -8,6 +8,7 @@ from typing import Any, Literal, Mapping
 from urllib.parse import urlsplit
 
 from config.providers.perception import (
+    DEFAULT_FRAME_MAX_SIDE,
     DEFAULT_PERCEPTION_MODEL,
     DEFAULT_SALIENCE_THRESHOLD,
     GGUF_MODEL_ID,
@@ -23,7 +24,7 @@ class PerceptionConfig:
     api_key: str = "EMPTY"
     model: str = DEFAULT_PERCEPTION_MODEL
     interval_sec: float = 2.0
-    frame_max_side: int = 512
+    frame_max_side: int = DEFAULT_FRAME_MAX_SIDE
     diff_threshold: float = 0.06
     reflex_enabled: bool = True
     reflex_cooldown_sec: float = 15.0
@@ -65,7 +66,13 @@ class PerceptionConfig:
             ),
             frame_max_side=max(
                 256,
-                min(1280, int(getattr(api_config, "perception_frame_max_side", 512) or 512)),
+                min(
+                    1280,
+                    int(
+                        getattr(api_config, "perception_frame_max_side", DEFAULT_FRAME_MAX_SIDE)
+                        or DEFAULT_FRAME_MAX_SIDE
+                    ),
+                ),
             ),
             diff_threshold=max(
                 0.0,
@@ -107,14 +114,16 @@ class PerceptionConfig:
         )
 
 
-TextObservationSource = Literal["subtitle", "highlight", "cursor"]
+TextObservationSource = Literal["subtitle", "highlight", "cursor", "page"]
 ScreenPlaybackAudio = Literal["unavailable", "playing", "quiet", "stopped"]
 URGENT_SCREEN_SALIENCE = 0.95
 
 
 @dataclass(frozen=True, slots=True)
 class ScreenOcrScope:
-    mode: Literal["bottom", "full", "region", "cursor"] = "bottom"
+    """Which text to read. `auto` reads the whole page on text pages and the subtitles otherwise."""
+
+    mode: Literal["auto", "bottom", "full", "region", "cursor"] = "bottom"
     region: tuple[float, float, float, float] | None = None
 
     @classmethod
@@ -124,7 +133,7 @@ class ScreenOcrScope:
         if not isinstance(value, Mapping):
             raise ValueError("OCR scope must be an object")
         mode = value.get("mode")
-        if mode in ("bottom", "full", "cursor"):
+        if mode in ("auto", "bottom", "full", "cursor"):
             return cls(mode=mode)
         region = value.get("region")
         if mode != "region" or not isinstance(region, Mapping):
@@ -301,7 +310,7 @@ class VisualBeat:
 
 @dataclass(slots=True)
 class SubtitleItem:
-    """One deduplicated subtitle / highlight / cursor-adjacent text line ordered chronologically."""
+    """One subtitle / highlight / cursor-adjacent text line, or the latest page of screen text."""
 
     seq: int
     timestamp: float

@@ -54,7 +54,7 @@ export function useScreenShareCapture({
 }: UseScreenShareCaptureOptions) {
   const [sharing, setSharing] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [ocrScope, setOcrScope] = useState<ScreenOcrScope>({ mode: "bottom" });
+  const [ocrScope, setOcrScope] = useState<ScreenOcrScope>({ mode: "auto" });
   const [playbackAudio, setPlaybackAudio] = useState<ScreenPlaybackAudioState>("unavailable");
 
   const streamRef = useRef<MediaStream | null>(null);
@@ -275,9 +275,9 @@ export function useScreenShareCapture({
       videoRef.current = video;
       lastMotionAtRef.current = performance.now();
       if (configRef.current.ocrScope.mode === "region") {
-        const bottomScope: ScreenOcrScope = { mode: "bottom" };
-        configRef.current.ocrScope = bottomScope;
-        setOcrScope(bottomScope);
+        const autoScope: ScreenOcrScope = { mode: "auto" };
+        configRef.current.ocrScope = autoScope;
+        setOcrScope(autoScope);
       }
       activeRef.current = true;
       setSharing(true);

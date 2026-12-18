@@ -307,7 +307,7 @@ def apply_digest_decision(
                 (
                     item.text
                     for item in reversed(cache._subtitles.items)
-                    if item.seq > cache._consumed_seq
+                    if item.source != "page" and item.seq > cache._consumed_seq
                 ),
                 "",
             )

@@ -154,6 +154,7 @@ class _RpPerceptionBodySection(Section[RpPerceptionContext]):
                 "highlight": context.tr("perception.source_highlight"),
                 "subtitle": context.tr("perception.source_subtitle"),
                 "cursor": context.tr("perception.source_cursor"),
+                "page": context.tr("perception.source_page"),
             }
             sub_lines = "\n".join(
                 f"  * [{source_map.get(src, source_map['subtitle'])}] {text}"
@@ -245,6 +246,7 @@ _SOURCE_TAG_KEY_MAP: dict[str, str] = {
     "highlight": "perception.source_highlight",
     "subtitle": "perception.source_subtitle",
     "cursor": "perception.source_cursor",
+    "page": "perception.source_page",
 }
 
 

@@ -9,6 +9,9 @@ import sys
 DEFAULT_PERCEPTION_MODEL = "Qwen/Qwen3-VL-2B-Instruct"
 GGUF_MODEL_ID = "Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M"
 DEFAULT_SALIENCE_THRESHOLD = 0.85
+# Text on a shared screen stays readable at this size; at the former 512 most of it is lost.
+DEFAULT_FRAME_MAX_SIDE = 1280
+LEGACY_DEFAULT_FRAME_MAX_SIDE = 512
 
 _PYTHON_EXECUTABLES = frozenset({"python", "python3", "python.exe", "python3.exe"})
 
