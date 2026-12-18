@@ -5,6 +5,11 @@ export function createAgentHttpPlatform(request: <T>(path: string, init?: Reques
     request<T>(`/api/agent${path}`, { method: "POST", body: JSON.stringify(body) });
   const id = encodeURIComponent;
   return {
+    describeImage: (imageBase64, prompt) =>
+      request("/api/ai/vision/describe", {
+        method: "POST",
+        body: JSON.stringify({ imageBase64, prompt }),
+      }),
     runtime: (signal) => request("/api/agent/runtime", { signal }),
     start: () => post("/runtime/start"),
     resumeQueue: () => post("/queue/resume"),

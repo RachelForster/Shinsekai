@@ -100,6 +100,7 @@ export interface AgentBackendDescriptor {
   capabilities: Record<string, boolean>;
 }
 export interface AgentPlatform {
+  describeImage?: (imageBase64: string, prompt: string) => Promise<{ description: string }>;
   runtime: (signal?: AbortSignal) => Promise<AgentRuntimeSnapshot>;
   start: () => Promise<AgentRuntimeSnapshot>;
   resumeQueue: () => Promise<AgentRuntimeSnapshot>;
