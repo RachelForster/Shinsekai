@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 import secrets
 import threading
@@ -19,6 +18,7 @@ from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
 from application.runtime.playback_settlement import PlaybackSettlement
 from application.runtime.services import ApplicationServices
+from application.runtime.summarize_tool_arguments import summarize_tool_arguments
 from application.runtime.turn_cancel import CancelToken
 from sdk.agent import AgentRequester, NullAgentRequester
 from sdk.host.llm_runtime import set_llm_host_runtime
@@ -243,23 +243,7 @@ class _ApplicationLLMHostRuntime:
         if rt is None:
             return str(risk or "").casefold() != "high"
         ui = rt.ui_update_manager
-        detail = ""
-        try:
-            args_obj = (
-                json.loads(args_text)
-                if isinstance(args_text, str)
-                else args_text
-            )
-            if isinstance(args_obj, dict):
-                parts = []
-                for key, value in args_obj.items():
-                    if key in {"content", "keyword"}:
-                        parts.append(f"{key}={str(value)[:60]}")
-                    else:
-                        parts.append(f"{key}={value}")
-                detail = " · ".join(parts[:6])
-        except Exception:
-            detail = args_text[:120] if args_text else ""
+        detail = summarize_tool_arguments(args_text)
 
         controller = get_tool_confirmation_controller()
         prompt = controller.create(tool_name)

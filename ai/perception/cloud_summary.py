@@ -18,6 +18,7 @@ from core.perception.cache.episodes import (
     merge_fallback_overall_summary,
 )
 from core.perception.models import VisionEpisode, normalize_scene_mood
+from sdk.adapters.usage import usage_feature
 from sdk.lang import normalize_lang
 
 logger = logging.getLogger(__name__)
@@ -243,11 +244,12 @@ def create_cloud_text_completer(
                 cached_adapter = LLMAdapterFactory.create_adapter(**dict(kwargs))
                 cached_sig = sig
             adapter = cached_adapter
-        response = adapter.chat(
-            messages,
-            stream=False,
-            response_format={"type": "text"},
-        )
+        with usage_feature("perception"):
+            response = adapter.chat(
+                messages,
+                stream=False,
+                response_format={"type": "text"},
+            )
         return extract_cloud_response_text(adapter, response)
 
     return complete

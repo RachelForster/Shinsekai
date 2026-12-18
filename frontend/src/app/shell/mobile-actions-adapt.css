@@ -1,0 +1,394 @@
+/*
+ * Phone: how groups of buttons line up.
+ *
+ * A row of buttons sized by their own text ends at a different place on every line. Here a group is
+ * two equal columns: the main action first, deleting last, and a button left over fills its line.
+ */
+
+@media (max-width: 760px) {
+  /* ── Any group of two or more buttons ── */
+
+  .app-shell
+    :is(
+      .page__actions,
+      .section__actions,
+      .inline-actions,
+      .asset-inspector__actions,
+      .sprite-group-actions,
+      .sprite-batch-bar__selection,
+      .api-page__llm-header-actions,
+      .chat-theme-manager__toolbar
+    ):has(> .button ~ .button) {
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--mobile-space-2);
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .app-shell
+    :is(
+      .page__actions,
+      .section__actions,
+      .inline-actions,
+      .asset-inspector__actions,
+      .sprite-group-actions,
+      .sprite-batch-bar__selection,
+      .api-page__llm-header-actions,
+      .chat-theme-manager__toolbar
+    ):has(> .button ~ .button)
+    > .button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+
+  /* A page header's main action is shown in the top bar and hidden here, so it does not count. */
+  .app-shell
+    :is(.page__header, .logs-header)
+    > .page__actions:has(> .button):not(:has(> .button:not(.button--primary) ~ .button:not(.button--primary))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A long name wraps inside its half of the line; the button beside it grows to match. */
+  .app-shell
+    :is(
+      .page__actions,
+      .section__actions,
+      .inline-actions,
+      .asset-inspector__actions,
+      .sprite-group-actions,
+      .sprite-batch-bar__selection,
+      .api-page__llm-header-actions,
+      .chat-theme-manager__toolbar
+    ):has(> .button ~ .button)
+    .button__label,
+  .app-shell
+    :is(
+      .character-page__toolbar,
+      .background-page__primary-actions,
+      .effect-page__primary-actions,
+      .relation-tabs,
+      .character-relation-section > .section__header > .page__actions
+    )
+    .button__label {
+    min-width: 0;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
+  .app-shell
+    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions, .chat-theme-manager__toolbar)
+    > .button--primary {
+    order: -1;
+  }
+
+  .app-shell
+    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions, .sprite-group-actions)
+    > .button--danger {
+    order: 1;
+  }
+
+  /* An odd number of buttons: the main action fills the first line, or else the last button its own. */
+  .app-shell
+    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions):has(
+      > .button:nth-child(odd of .button):nth-last-child(1 of .button)
+    )
+    > .button--primary,
+  .app-shell
+    :is(.page__actions, .section__actions, .inline-actions, .asset-inspector__actions):has(
+      > .button:nth-child(odd of .button):nth-last-child(1 of .button)
+    ):not(:has(> .button--primary))
+    > .button--danger:nth-last-child(1 of .button--danger),
+  .app-shell
+    :is(.page__actions, .section__actions, .inline-actions, .sprite-group-actions):not(
+      :has(> :is(.button--primary, .button--danger))
+    )
+    > .button:nth-child(odd of .button):nth-last-child(1 of .button) {
+    grid-column: 1 / -1;
+  }
+
+  /* Counts, "select all" and switches in a group get a line of their own. */
+  .app-shell
+    :is(.page__actions, .section__actions, .sprite-group-actions, .sprite-batch-bar__selection):has(> .button ~ .button)
+    > :is(.entity-list__meta, .effect-image-batch-select, .switch, .inline-status) {
+    grid-column: 1 / -1;
+  }
+
+  .app-shell .page__actions > .entity-list__meta:empty {
+    display: none;
+  }
+
+  .app-shell .section__actions > .effect-image-batch-select {
+    order: 2;
+    min-height: 40px;
+  }
+
+  /* A single button stays beside its heading while both fit. */
+  .app-shell
+    .section__header:has(> .button, > :is(.page__actions, .section__actions) > .button:only-child)
+    > :first-child {
+    min-width: min(100%, 96px);
+  }
+
+  .app-shell .section__header > :is(.page__actions, .section__actions):has(> .button:only-child) {
+    width: auto;
+  }
+
+  /* ── Characters, backgrounds and effects: the card at the top of the page ── */
+
+  .app-shell :is(.character-page__toolbar, .background-page__primary-actions, .effect-page__primary-actions) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell
+    :is(
+      .character-page__toolbar-group,
+      .background-page__resource-actions,
+      .background-page__package-actions,
+      .effect-page__resource-actions,
+      .effect-page__package-actions
+    ) {
+    display: contents;
+  }
+
+  /* Which one is being edited comes first, then what to do with it, then the links out. */
+  .app-shell :is(.character-page__select, .background-page__group-select, .effect-page__group-select) {
+    order: -2;
+    grid-column: 1 / -1;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions)
+    > :is(.button, .plugin-slot) {
+    order: -1;
+    grid-column: span 2;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions)
+    > :is(.button--ghost, .plugin-slot) {
+    grid-column: 1 / -1;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar-group--links, .background-page__resource-actions, .effect-page__resource-actions)
+    > .button {
+    grid-column: span 3;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar, .background-page__primary-actions, .effect-page__primary-actions)
+    .button:not(.autosave-status__retry) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  /* The save state sits beside the name it is about; a failed save takes a line for its retry button. */
+  .app-shell
+    :is(.character-page__toolbar, .background-page__primary-actions, .effect-page__primary-actions):has(
+      .autosave-status:not(.autosave-status--error)
+    )
+    > :is(.character-page__select, .background-page__group-select, .effect-page__group-select) {
+    grid-column: span 4;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar, .background-page__primary-actions, .effect-page__primary-actions)
+    .autosave-status {
+    order: -2;
+    grid-column: span 2;
+    align-self: center;
+    justify-content: center;
+    height: auto;
+    min-height: 32px;
+    padding-inline: 4px;
+    border-color: transparent;
+    background: transparent;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar, .background-page__primary-actions, .effect-page__primary-actions)
+    .autosave-status--error {
+    grid-column: 1 / -1;
+  }
+
+  /* The section right below says the same. */
+  .app-shell .character-page__toolbar > .character-builtin-badge {
+    display: none;
+  }
+
+  /* ── Character page ── */
+
+  .app-shell .sprite-group-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .sprite-group-tab {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+
+  .app-shell .sprite-group-actions > .switch {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .app-shell .sprite-batch-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .sprite-batch-bar__move {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .app-shell .memory-search-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-shell .memory-search-row__input {
+    grid-column: 1 / -1;
+  }
+
+  /* Relations: the two views are one switch across the card, then add and save, then upkeep. */
+  .app-shell .character-relation-section > .section__header > :first-child {
+    flex: 1 0 100%;
+  }
+
+  .app-shell .relation-header-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .relation-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--m3-inner-border);
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-inner-bg);
+  }
+
+  .app-shell .relation-header-title > .relation-tabs > .button[role="tab"][aria-selected] {
+    width: 100%;
+    min-height: 40px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .app-shell .relation-header-title > .relation-tabs > .button[role="tab"][aria-selected="true"] {
+    border-color: var(--m3-primary-container-border);
+    color: var(--m3-on-primary-container);
+    background: var(--m3-primary-container);
+  }
+
+  .app-shell .character-relation-section > .section__header > .page__actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .app-shell .character-relation-section > .section__header > .page__actions .button {
+    grid-column: span 3;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .app-shell .character-relation-section > .section__header > .page__actions .button--ghost {
+    order: 1;
+  }
+
+  .app-shell
+    .character-relation-section
+    > .section__header
+    > .page__actions:has(.relation-action-slot .button--ghost)
+    .button--ghost,
+  .app-shell
+    .character-relation-section
+    > .section__header
+    > .page__actions:not(:has(.relation-action-slot .button--ghost))
+    .button:not(.button--ghost) {
+    grid-column: span 2;
+  }
+
+  /* ── AI services, themes, guide ── */
+
+  .app-shell .resource-links__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .resource-links__grid .button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .app-shell .resource-links__grid .button__label {
+    line-height: 1.3;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .app-shell .chat-theme-picker__actions > .button:first-child {
+    flex: 1 1 auto;
+  }
+
+  .app-shell .onboarding-header-tools > .onboarding-compact-button.button {
+    align-self: center;
+    min-height: 40px;
+  }
+
+  /* Seven short tools of uneven length: each line is filled, so both edges line up. */
+  .app-shell .chat-theme-customizer-page__actions > .button {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  /* ── Plugins and logs ── */
+
+  .app-shell .plugin-page__actions > .plugin-page__tabs {
+    order: -1;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    max-width: none;
+  }
+
+  .app-shell .plugin-page__tabs > .segmented-tabs__tab {
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+
+  .app-shell .logs-page .logs-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .logs-page .logs-header__actions > .button {
+    border-radius: var(--m3-shape-full);
+  }
+
+  /* A page header that held only its title has nothing left to show: the top bar has the title. */
+  .app-shell .page__header:has(> :only-child > .page__title:only-child) {
+    display: none;
+  }
+}

@@ -185,8 +185,8 @@
     background: none;
     box-shadow: none;
     gap: 8px;
-    filter: drop-shadow(0 0 2px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff))
-      drop-shadow(0 0 6px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff));
+    filter: drop-shadow(0 0 2px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)))
+      drop-shadow(0 0 6px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)));
   }
 
   .chat-stage[data-desktop-dock="true"]
@@ -200,17 +200,18 @@
     color: #fff;
     background: none;
     box-shadow: none;
-    filter: drop-shadow(0 0 3px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff))
-      drop-shadow(0 0 10px color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)) brightness(1.15);
+    filter: drop-shadow(0 0 3px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)))
+      drop-shadow(0 0 10px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)))
+      brightness(1.15);
   }
 
   .chat-stage[data-desktop-dock="true"]
     .dialog-toolbar-layer[data-placement="dialog-top"]
     .dialog-stage-controls__button
     :is(.button__icon, svg) {
-    width: 21px !important;
-    min-width: 21px !important;
-    height: 21px !important;
+    width: calc(var(--chat-toolbar-caption-size, 16px) * 1.3) !important;
+    min-width: calc(var(--chat-toolbar-caption-size, 16px) * 1.3) !important;
+    height: calc(var(--chat-toolbar-caption-size, 16px) * 1.3) !important;
     stroke-width: 2.4;
   }
 
@@ -219,7 +220,7 @@
     .dialog-stage-controls__button
     .button__label {
     font-family: Georgia, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
-    font-size: 16px;
+    font-size: var(--chat-toolbar-caption-size, 16px);
     font-weight: 700;
     letter-spacing: 0.04em;
   }
@@ -231,6 +232,20 @@
     color: color-mix(in oklch, var(--stage-accent) 55%, #fff);
     background: none;
     box-shadow: none;
+  }
+}
+
+/* tokens.toolbar.captionAlign = "end": the caption row runs against the right edge of the dock. */
+@container style(--chat-toolbar-caption-align: end) {
+  .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+    justify-content: flex-end !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__rail {
+    justify-content: flex-end;
+    gap: 18px !important;
   }
 }
 

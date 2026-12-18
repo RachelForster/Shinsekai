@@ -17,6 +17,10 @@ from application.agent.skills import bundled_skill_paths
 from sdk.agent import AgentBackendConfig
 
 _COMPATIBLE_PROVIDERS = {"ChatGPT", "Deepseek", "Gemini", "豆包", "通义千问", "Ollama"}
+_GOOGLE_API_HOST = "generativelanguage.googleapis.com"
+_OPENAI_API_HOST = "api.openai.com"
+# A job often writes a whole file in one tool call, which counts as output.
+_DEFAULT_OUTPUT_TOKENS = {"Deepseek": 16384, "Gemini": 32768}
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,11 @@ def resolve_pi_model(config_manager, *, provider: str | None = None) -> PiModelB
         raise fault(
             "INVALID_REQUEST", "Configure a model and a plain LLM API base URL first"
         )
+    if api == "openai-completions" and url.hostname == _GOOGLE_API_HOST:
+        # Google's own API: its OpenAI-compatible endpoint wants each tool call's thought
+        # signature back, which Pi only keeps on the native one.
+        api = "google-generative-ai"
+        base_url = base_url.rstrip("/").removesuffix("/openai")
     api_key = str(api_key or "").strip()
     if not api_key and provider == "Ollama":
         api_key = "ollama"
@@ -67,7 +76,7 @@ def resolve_pi_model(config_manager, *, provider: str | None = None) -> PiModelB
     )
     extra_configs = getattr(config_manager.config.api_config, "llm_extra_configs", {}) or {}
     extra = extra_configs.get(provider, {}) or {}
-    default_output = min(16384 if provider == "Deepseek" else 4096, context_window // 4)
+    default_output = min(_DEFAULT_OUTPUT_TOKENS.get(provider, 4096), context_window // 4)
     max_tokens = extra.get("max_completion_tokens", extra.get("max_tokens", default_output))
     if type(max_tokens) is not int or max_tokens <= 0 or max_tokens > context_window:
         raise fault(
@@ -106,6 +115,10 @@ def resolve_pi_model(config_manager, *, provider: str | None = None) -> PiModelB
     fingerprint = hashlib.sha256(
         json.dumps([provider, model], sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()[:24]
+    if api == "openai-completions" and url.hostname != _OPENAI_API_HOST:
+        # Pi sends ``store`` to every endpoint it does not know, and some refuse the whole request
+        # over it. Added after the fingerprint: sessions begun without it keep their model.
+        model["compat"] = {**model.get("compat", {}), "supportsStore": False}
     return PiModelBinding("config:llm:" + fingerprint, provider, model, api_key)
 
 

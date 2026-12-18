@@ -229,6 +229,27 @@ def test_publish_directory_recovers_orphaned_backup_and_handles_concurrency(
     assert not list(tmp_path.glob(".vn_out.bak.*"))
 
 
+def test_publish_lock_does_not_depend_on_how_the_swapped_target_resolves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core.packaging import vn_export_package as module
+
+    out_dir = tmp_path / "vn_out"
+    real_realpath = os.path.realpath
+
+    def realpath(path, *args, **kwargs):
+        resolved = real_realpath(path, *args, **kwargs)
+        # Windows may spell a briefly missing path with a \\?\ prefix while another export swaps it.
+        return "\\\\?\\" + resolved if Path(path).name == out_dir.name and not Path(path).exists() else resolved
+
+    monkeypatch.setattr(module.os.path, "realpath", realpath)
+    lock_while_missing = module._publish_lock_for(out_dir)
+    out_dir.mkdir()
+    (tmp_path / "sub").mkdir()
+    assert module._publish_lock_for(out_dir) is lock_while_missing
+    assert module._publish_lock_for(tmp_path / "sub" / ".." / "vn_out") is lock_while_missing
+
+
 def test_export_preserves_sparse_slots_and_player_sorts_slots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
