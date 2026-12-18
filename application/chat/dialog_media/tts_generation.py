@@ -51,7 +51,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
     def _generate(self, request: TtsGenerationRequest) -> Iterator[str]:
         manager = request.runtime.tts_manager
         if manager is None:
-            yield self._fallback_audio_path(request)
+            audio_path = self._fallback_audio_path(request)
+            self._note_clip(request, audio_path, self._recorded_text(request))
+            yield audio_path
             return
 
         sprite = request.sprite
@@ -71,7 +73,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
                     path_resolver=self._absolute,
                 )
             )
-            yield self._absolute(sprite.voice_path)
+            audio_path = self._absolute(sprite.voice_path)
+            self._note_clip(request, audio_path, self._recorded_text(request))
+            yield audio_path
             return
 
         speech_text, text_processor = self._speech_input(request)
@@ -142,6 +146,14 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
         note = getattr(getattr(request.runtime, "playback", None), "note_clip", None)
         if audio_path and callable(note):
             note(audio_path, text)
+
+    @staticmethod
+    def _recorded_text(request: TtsGenerationRequest) -> str:
+        """What a fixed recording says: its own line for a preset (as the stage shows), else the message."""
+        sprite = request.sprite
+        if sprite.voice_type == "preset" and sprite.voice_path and sprite.voice_text:
+            return sprite.voice_text
+        return str(request.message.text or "")
 
     @staticmethod
     def _report_failure(request: TtsGenerationRequest) -> None:
