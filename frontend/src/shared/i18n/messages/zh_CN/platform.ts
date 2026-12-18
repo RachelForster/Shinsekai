@@ -56,6 +56,7 @@ export const platformZhCNMessages = {
   "error.t2i_request_failed": "{provider} 图像生成请求失败（状态 {status}）。",
   "error.t2i_timeout": "{provider} 图像生成请求超时，请稍后重试。",
   "error.tts_api_key_required": "{provider} 语音合成未配置 API Key。",
+  "error.tts_models_unsupported": "{provider} 不能自动获取模型，请手动填写。",
   "error.tts_audio_too_large": "{provider} 返回的语音音频超过大小限制（{maxMb} MB）。",
   "error.tts_auth_failed": "{provider} 语音合成鉴权失败（HTTP {status}），请检查 API Key。",
   "error.tts_cloud_api_key_required": "云端语音合成需要填写有效的 API Key，或先配置对应的 LLM API Key。",

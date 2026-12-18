@@ -229,9 +229,9 @@ export function ChatLauncherPage() {
   };
 
   const launchMutation = useMutation({
-    mutationFn: async (payload: ChatLaunchPayload) => {
+    // The click passes the session in: this function can still belong to the render before the one on screen.
+    mutationFn: async ({ payload, session }: { payload: ChatLaunchPayload; session: TemplateLaunchSession }) => {
       return runChatInitialization(async (options) => {
-        const session = buildSession();
         const savedSession = await saveTemplateSession(session);
         queryClient.setQueryData([...templatesQueryKey, "session"], savedSession);
         const snapshot = await launchChat(synchronizeChatLaunchPayloadWithSession(payload, savedSession), options);
@@ -279,7 +279,7 @@ export function ChatLauncherPage() {
       showToast({ kind: "error", message: t("launch.emptyBody"), title: t("launch.toast.failed") });
       return;
     }
-    launchMutation.mutate({
+    const payload: ChatLaunchPayload = {
       backgroundName,
       characters: selectedCharacters,
       effectNames: selectedEffects.length ? selectedEffects : undefined,
@@ -294,7 +294,8 @@ export function ChatLauncherPage() {
       templateId: activeTemplateId,
       templateName: selectedTemplate.name,
       useCg,
-    });
+    };
+    launchMutation.mutate({ payload, session: buildSession() });
   };
 
   return (

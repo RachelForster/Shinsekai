@@ -1,5 +1,11 @@
 import { useEffect, type RefObject } from "react";
 
+import {
+  ANDROID_KEYBOARD_INSET_EVENT,
+  getAndroidKeyboardInset,
+  isAndroidKeyboardInsetSupported,
+} from "../../../shared/desktop/androidNativeBridge";
+
 /** Height the on-screen keyboard covers at the bottom of the phone stage. */
 export const PHONE_KEYBOARD_INSET_VAR = "--phone-keyboard-inset";
 
@@ -16,7 +22,8 @@ function virtualKeyboardOf(nav: Navigator): VirtualKeyboardLike | null {
 /**
  * On the phone layout the keyboard lays over the page instead of shrinking or panning it, so only the
  * dock (dialog and input) moves up by the keyboard's height; the sprites and background stay put.
- * Where the VirtualKeyboard API is missing, the inset comes from the visual viewport.
+ * The height comes from the APK where it reports one (the Android WebView honours `overlaysContent` but
+ * leaves the keyboard's geometry empty), else from the VirtualKeyboard API, else from the visual viewport.
  */
 export function usePhoneKeyboardInset(stageRef: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
@@ -32,32 +39,41 @@ export function usePhoneKeyboardInset(stageRef: RefObject<HTMLElement | null>, e
         stage.style.removeProperty(PHONE_KEYBOARD_INSET_VAR);
       }
     };
+    const cleanups: Array<() => void> = [];
 
     const keyboard = virtualKeyboardOf(window.navigator);
     if (keyboard) {
       const previous = keyboard.overlaysContent;
       keyboard.overlaysContent = true;
-      const onGeometry = () => setInset(keyboard.boundingRect.height);
-      keyboard.addEventListener("geometrychange", onGeometry);
-      onGeometry();
-      return () => {
-        keyboard.removeEventListener("geometrychange", onGeometry);
+      cleanups.push(() => {
         keyboard.overlaysContent = previous;
-        setInset(0);
-      };
+      });
     }
 
-    const viewport = window.visualViewport;
-    if (!viewport) {
-      return undefined;
+    if (isAndroidKeyboardInsetSupported()) {
+      const onNative = (event: Event) => setInset(Number((event as CustomEvent<unknown>).detail) || 0);
+      window.addEventListener(ANDROID_KEYBOARD_INSET_EVENT, onNative);
+      cleanups.push(() => window.removeEventListener(ANDROID_KEYBOARD_INSET_EVENT, onNative));
+      setInset(getAndroidKeyboardInset());
+    } else if (keyboard) {
+      const onGeometry = () => setInset(keyboard.boundingRect.height);
+      keyboard.addEventListener("geometrychange", onGeometry);
+      cleanups.push(() => keyboard.removeEventListener("geometrychange", onGeometry));
+      onGeometry();
+    } else if (window.visualViewport) {
+      const viewport = window.visualViewport;
+      const onViewport = () => setInset(window.innerHeight - viewport.height - viewport.offsetTop);
+      viewport.addEventListener("resize", onViewport);
+      viewport.addEventListener("scroll", onViewport);
+      cleanups.push(() => {
+        viewport.removeEventListener("resize", onViewport);
+        viewport.removeEventListener("scroll", onViewport);
+      });
+      onViewport();
     }
-    const onViewport = () => setInset(window.innerHeight - viewport.height - viewport.offsetTop);
-    viewport.addEventListener("resize", onViewport);
-    viewport.addEventListener("scroll", onViewport);
-    onViewport();
+
     return () => {
-      viewport.removeEventListener("resize", onViewport);
-      viewport.removeEventListener("scroll", onViewport);
+      for (const cleanup of cleanups.reverse()) cleanup();
       setInset(0);
     };
   }, [enabled, stageRef]);

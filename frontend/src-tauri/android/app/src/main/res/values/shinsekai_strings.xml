@@ -3,7 +3,7 @@
     <string name="shinsekai_floating_channel_name">Shinsekai floating companion</string>
     <string name="shinsekai_floating_channel_desc">Shows the floating character overlay while Shinsekai runs in the background</string>
     <string name="shinsekai_floating_notification_title">%1$s is keeping you company</string>
-    <string name="shinsekai_floating_notification_text">Tap the floating character or this notification to return to the chat</string>
+    <string name="shinsekai_floating_notification_text">Tap the floating avatar or this notification to return to the chat; drag it anywhere and it settles against the nearer edge. It closes when you end the chat</string>
     <string name="shinsekai_p2p_channel_name">Shinsekai P2P keepalive</string>
     <string name="shinsekai_p2p_channel_desc">Keeps the encrypted P2P connection to your PC alive in the background</string>
     <string name="shinsekai_p2p_notification_text">Keeping the P2P connection to your PC alive in the background</string>
@@ -11,4 +11,8 @@
     <string name="shinsekai_p2p_peer_fallback">your PC</string>
     <string name="shinsekai_p2p_notification_text_direct">Keeping the encrypted P2P connection to your PC alive (direct)</string>
     <string name="shinsekai_p2p_notification_text_relay">Keeping the encrypted P2P connection to your PC alive (relay)</string>
+    <string name="shinsekai_floating_ask_title">Keep the character floating?</string>
+    <string name="shinsekai_floating_ask_message">The character stays above other apps and the connection stays up. It steps aside while you are in the app and closes when you end the chat.</string>
+    <string name="shinsekai_floating_ask_float">Floating window</string>
+    <string name="shinsekai_floating_ask_back">Just go back</string>
 </resources>

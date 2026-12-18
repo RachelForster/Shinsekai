@@ -16,6 +16,7 @@ from i18n import tr as tr_i18n
 from ai.asr.asr_adapter import get_asr_log
 from application.chat.presentation.replay import ReplayPresentationMessage
 from application.runtime.context import get_app_runtime
+from application.runtime.latency.probe import latency_probe
 from core.messaging.dialog_tokens import (
     SYSTEM_UI_SKIP,
     match_bgm_name,
@@ -161,6 +162,8 @@ class SystemMiscUiHandler(UIOutputMessageHandler):
         extra_kwargs: dict[str, Any] = {}
         if replay is not None:
             extra_kwargs["animate"] = replay.animate
+        elif out.text:
+            latency_probe.mark_first_present()
         message_key = str(getattr(out, "message_key", "") or "").strip()
         if message_key:
             extra_kwargs["message_key"] = message_key
@@ -248,8 +251,7 @@ class CharacterDialogUiHandler(UIOutputMessageHandler):
         is_continuation = not speech  # 非首段，仅播放音频
 
         if not is_continuation and replay is None:
-            from sdk.logging.timing import tracker
-            tracker.stop_cross("e2e")
+            latency_probe.mark_first_present()
 
         character_config = get_character_by_name(character_name)
         if character_config and not is_player and replay is not None and replay.restore_sprite:

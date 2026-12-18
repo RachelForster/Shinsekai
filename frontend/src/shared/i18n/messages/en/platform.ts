@@ -62,6 +62,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.t2i_request_failed": "{provider} image generation request failed (status {status}).",
   "error.t2i_timeout": "{provider} image generation request timed out. Please try again later.",
   "error.tts_api_key_required": "{provider} TTS API key is missing.",
+  "error.tts_models_unsupported": "{provider} cannot list its models; enter the model by hand.",
   "error.tts_audio_too_large": "{provider} TTS audio exceeded the {maxMb} MB size limit.",
   "error.tts_auth_failed": "{provider} TTS authentication failed (HTTP {status}). Check your API key.",
   "error.tts_cloud_api_key_required":

@@ -267,3 +267,50 @@
     transform-origin: bottom right !important;
   }
 }
+
+/*
+ * The status rail (tokens.status.dock.anchor) sits on the right by default; `top-left` moves it to the
+ * upper left corner, under the connection pill's row and beside the stats panel when that is open, and
+ * turns its entrance and accent edge.
+ */
+@container style(--chat-status-anchor: top-left) {
+  .chat-stage :is(.chat-stage__busy, .chat-stage__notification) {
+    --stage-entry-x: calc(var(--stage-entry-distance) * -1);
+    --stage-entry-y: 0px;
+    right: auto;
+    left: var(--stage-safe-x);
+    border-right-width: 1px;
+    border-left: 3px solid var(--status-accent);
+    border-radius: var(--chat-status-border-radius, 4px 14px 14px 14px);
+  }
+
+  .chat-stage .chat-stage__notification {
+    top: calc(var(--stage-safe-top) + 52px);
+  }
+
+  .chat-stage .chat-stage__busy {
+    top: calc(var(--stage-safe-top) + 52px + var(--stage-status-notification-offset, 0px));
+  }
+
+  .chat-stage[data-stat-visible="true"] :is(.chat-stage__busy, .chat-stage__notification) {
+    left: calc(var(--stage-safe-x) + min(320px, calc(100vw - 48px)) + 12px);
+  }
+
+  /* In the desktop window the dock's left edge stands in for the window's (desktop-dock.css). */
+  .chat-stage[data-desktop-dock="true"][data-desktop-window="true"] :is(.chat-stage__busy, .chat-stage__notification) {
+    right: auto;
+    left: var(--chat-dock-right);
+  }
+
+  .chat-stage[data-desktop-dock="true"][data-desktop-window="true"][data-stat-visible="true"]
+    :is(.chat-stage__busy, .chat-stage__notification) {
+    left: calc(var(--chat-dock-right) + min(320px, calc(100vw - 48px)) * var(--chat-ui-chrome-scale, 1) + 12px);
+  }
+}
+
+/* With the connection pill in the upper left corner, the stats panel starts under it. */
+@container style(--chat-top-tools-anchor: top-left) {
+  .chat-stage .stat-layer {
+    top: calc(var(--stage-safe-top) + 52px);
+  }
+}

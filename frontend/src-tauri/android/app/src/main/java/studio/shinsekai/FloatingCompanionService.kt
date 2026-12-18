@@ -18,32 +18,32 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
-import android.util.TypedValue
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 /**
  * Android system-overlay floating companion service (TYPE_APPLICATION_OVERLAY).
  * Keeps a draggable miniature character avatar + latest reply bubble floating above other apps
- * while Shinsekai is in the background.
+ * while Shinsekai is in the background. It has no close control of its own and it does not end when
+ * the user comes back: the overlay is only parked while the app is on screen, the service (and so the
+ * app's process) staying in the foreground. It ends when the chat is ended in the app
+ * (see [MainActivity]). It can be dragged anywhere and settles against the nearer screen edge.
  */
 class FloatingCompanionService : Service() {
   companion object {
     private const val TAG = "ShinsekaiFloating"
     private const val CHANNEL_ID = "shinsekai_floating_companion"
     private const val NOTIFICATION_ID = 41022
-    private const val EDGE_MARGIN_DP = 6
     private const val BUBBLE_VISIBLE_MS = 12_000L
 
     const val ACTION_SHOW = "studio.shinsekai.action.FLOATING_SHOW"
     const val ACTION_UPDATE = "studio.shinsekai.action.FLOATING_UPDATE"
     const val ACTION_HIDE = "studio.shinsekai.action.FLOATING_HIDE"
+    const val ACTION_PARK = "studio.shinsekai.action.FLOATING_PARK"
 
     const val EXTRA_CHARACTER_NAME = "character_name"
     const val EXTRA_SPRITE_URL = "sprite_url"
@@ -51,6 +51,11 @@ class FloatingCompanionService : Service() {
 
     @Volatile
     var isVisible: Boolean = false
+      private set
+
+    /** The service is up (overlay shown or parked) and already in the foreground. */
+    @Volatile
+    var isRunning: Boolean = false
       private set
 
     /**
@@ -76,13 +81,24 @@ class FloatingCompanionService : Service() {
         putExtra(EXTRA_SPEECH_TEXT, speechText)
       }
       try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        // Already in the foreground (parked): a plain start brings the overlay back.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isRunning) {
           context.startForegroundService(intent)
         } else {
           context.startService(intent)
         }
       } catch (t: Throwable) {
         Log.w(TAG, "Unable to start FloatingCompanionService", t)
+      }
+    }
+
+    /** Takes the overlay off the screen while the app is in front; the service stays in the foreground. */
+    fun park(context: Context) {
+      if (!isRunning) return
+      try {
+        context.startService(Intent(context, FloatingCompanionService::class.java).apply { action = ACTION_PARK })
+      } catch (t: Throwable) {
+        Log.w(TAG, "Unable to park the floating overlay", t)
       }
     }
 
@@ -111,12 +127,20 @@ class FloatingCompanionService : Service() {
 
   private var windowManager: WindowManager? = null
   private var overlay: FloatingBubbleView? = null
-  private var layoutParams: WindowManager.LayoutParams? = null
   private var lastLoadedUrl: String = ""
+
+  /** The avatar last loaded, put back on the overlay when it shows again after being parked. */
+  private var lastAvatar: Bitmap? = null
   private var lastSpeech: String = ""
+
 
   /** The bubble folds away after a while; a new line brings it back. */
   private val hideBubble = Runnable { overlay?.showBubble(false) }
+
+  private var dock: FloatingDockController? = null
+
+  /** A line arrived, or the bubble was out, while the overlay was being dragged: show it after the drop. */
+  private var bubbleAfterDrag: Boolean = false
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val imageExecutor = Executors.newSingleThreadExecutor()
@@ -136,6 +160,10 @@ class FloatingCompanionService : Service() {
         stopSelf()
         return START_NOT_STICKY
       }
+      ACTION_PARK -> {
+        mainHandler.post { removeOverlayView() }
+        return START_STICKY
+      }
       ACTION_UPDATE -> if (!acceptingUpdates) {
         // An update queued before hide() must not resurrect the overlay.
         stopSelf()
@@ -153,7 +181,11 @@ class FloatingCompanionService : Service() {
 
     try {
       val notification = buildNotification(charName)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      if (isRunning) {
+        // Already in the foreground (the overlay was parked): only the notification changes. Starting it again
+        // could be refused in the background, which used to stop the service and end floating mode.
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
       } else {
         startForeground(NOTIFICATION_ID, notification)
@@ -163,6 +195,7 @@ class FloatingCompanionService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    isRunning = true
 
     mainHandler.post {
       ensureOverlayView()
@@ -173,17 +206,10 @@ class FloatingCompanionService : Service() {
 
   override fun onDestroy() {
     isVisible = false
+    isRunning = false
     mainHandler.post { removeOverlayView() }
     imageExecutor.shutdownNow()
     super.onDestroy()
-  }
-
-  private fun dp(value: Int): Int {
-    return TypedValue.applyDimension(
-      TypedValue.COMPLEX_UNIT_DIP,
-      value.toFloat(),
-      resources.displayMetrics,
-    ).toInt()
   }
 
   private fun ensureOverlayView() {
@@ -205,70 +231,26 @@ class FloatingCompanionService : Service() {
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
       PixelFormat.TRANSLUCENT,
     ).apply {
-      // Docked to the right edge first; x always counts from the docked edge.
       gravity = Gravity.TOP or Gravity.END
-      x = dp(EDGE_MARGIN_DP)
-      y = dp(140)
     }
 
     val view = FloatingBubbleView(this)
-    view.closeButton.setOnClickListener {
-      MainActivity.setFloatingCompanionEnabledFromNative(false)
-      removeOverlayView()
-      stopSelf()
-    }
-    view.bubble.setOnClickListener { bringAppToFront() }
-
-    var downRawX = 0f
-    var downRawY = 0f
-    var startX = 0
-    var startY = 0
-    var dragged = false
-
-    view.avatarFrame.setOnTouchListener { _, event ->
-      val lp = layoutParams ?: return@setOnTouchListener false
-      when (event.action) {
-        MotionEvent.ACTION_DOWN -> {
-          downRawX = event.rawX
-          downRawY = event.rawY
-          startX = lp.x
-          startY = lp.y
-          dragged = false
-          true
-        }
-        MotionEvent.ACTION_MOVE -> {
-          val dx = (event.rawX - downRawX).toInt()
-          val dy = (event.rawY - downRawY).toInt()
-          if (abs(dx) > dp(4) || abs(dy) > dp(4)) {
-            dragged = true
-          }
-          // x counts from the docked edge: moving away from it grows x.
-          lp.x = (if (view.dockedLeft) startX + dx else startX - dx).coerceAtLeast(0)
-          lp.y = (startY + dy).coerceAtLeast(0)
-          updateLayout(view, lp)
-          true
-        }
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-          if (dragged) {
-            // Snap to the nearer edge; the bubble then opens toward the middle of the screen.
-            val left = event.rawX < resources.displayMetrics.widthPixels / 2f
-            view.setDockedLeft(left)
-            lp.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
-            lp.x = dp(EDGE_MARGIN_DP)
-            updateLayout(view, lp)
-          } else if (event.action == MotionEvent.ACTION_UP) {
-            bringAppToFront()
-          }
-          true
-        }
-        else -> false
-      }
+    dock = FloatingDockController(
+      this,
+      view,
+      params,
+      relayout = { updateLayout(view, params) },
+      openApp = ::bringAppToFront,
+      onDragChanged = ::onDragChanged,
+    ).apply {
+      restore()
+      attach()
     }
 
     try {
       wm.addView(view.root, params)
       overlay = view
-      layoutParams = params
+      lastAvatar?.let(view::setAvatar)
       isVisible = true
     } catch (t: Throwable) {
       Log.e(TAG, "Failed to attach floating overlay view", t)
@@ -289,16 +271,37 @@ class FloatingCompanionService : Service() {
     view.setContent(characterName, cleanSpeech)
     if (cleanSpeech != lastSpeech) {
       lastSpeech = cleanSpeech
-      mainHandler.removeCallbacks(hideBubble)
-      view.showBubble(cleanSpeech.isNotEmpty())
-      if (cleanSpeech.isNotEmpty()) {
-        mainHandler.postDelayed(hideBubble, BUBBLE_VISIBLE_MS)
-      }
+      revealBubble(view, cleanSpeech.isNotEmpty())
     }
     if (spriteUrl.isNotBlank() && spriteUrl != lastLoadedUrl) {
       lastLoadedUrl = spriteUrl
       loadSpriteBitmapAsync(spriteUrl)
     }
+  }
+
+  private fun revealBubble(view: FloatingBubbleView, visible: Boolean) {
+    mainHandler.removeCallbacks(hideBubble)
+    if (dock?.dragging == true) {
+      bubbleAfterDrag = visible
+      return
+    }
+    view.showBubble(visible)
+    if (visible) {
+      mainHandler.postDelayed(hideBubble, BUBBLE_VISIBLE_MS)
+    }
+  }
+
+  private fun onDragChanged(dragging: Boolean) {
+    val view = overlay ?: return
+    if (dragging) {
+      mainHandler.removeCallbacks(hideBubble)
+      bubbleAfterDrag = view.bubble.isShown
+      view.showBubble(false)
+      return
+    }
+    val show = bubbleAfterDrag
+    bubbleAfterDrag = false
+    if (show) revealBubble(view, true)
   }
 
   private fun loadSpriteBitmapAsync(urlString: String) {
@@ -323,7 +326,7 @@ class FloatingCompanionService : Service() {
             if (decoded != null) {
               val scaled = scaleDownBitmap(decoded, 256)
               mainHandler.post {
-                overlay?.setAvatar(scaled)
+                applyAvatar(scaled)
               }
             }
           }
@@ -344,10 +347,15 @@ class FloatingCompanionService : Service() {
       val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
       val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
       val scaled = scaleDownBitmap(decoded, 256)
-      mainHandler.post { overlay?.setAvatar(scaled) }
+      mainHandler.post { applyAvatar(scaled) }
     } catch (t: Throwable) {
       Log.d(TAG, "Floating sprite data URL skipped: ${t.message}")
     }
+  }
+
+  private fun applyAvatar(bitmap: Bitmap) {
+    lastAvatar = bitmap
+    overlay?.setAvatar(bitmap)
   }
 
   private fun scaleDownBitmap(src: Bitmap, maxDim: Int): Bitmap {
@@ -376,8 +384,9 @@ class FloatingCompanionService : Service() {
   private fun removeOverlayView() {
     val view = overlay
     overlay = null
-    layoutParams = null
+    dock = null
     lastSpeech = ""
+    bubbleAfterDrag = false
     isVisible = false
     mainHandler.removeCallbacks(hideBubble)
     if (view != null) {
