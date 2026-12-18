@@ -7,7 +7,9 @@
 }
 
 .chat-history-dialog {
-  --history-accent: var(--chat-name-runtime-color, var(--stage-accent, #cfc7ff));
+  /* Not the name's colour: many themes write the name in white, and checked marks would be white on white. */
+  --history-accent: color-mix(in oklch, var(--stage-accent, #cfc7ff) 62%, var(--history-text));
+  --history-on-accent: var(--chat-stage-surface, #17141a);
   --history-assistant-accent: var(--chat-name-runtime-color, var(--history-accent));
   --history-border: var(--chat-toolbar-border-color, var(--stage-line, rgba(255, 255, 255, 0.18)));
   --history-muted: color-mix(in oklch, var(--history-text) 62%, transparent);
@@ -20,6 +22,10 @@
   max-height: min(90vh, 1080px);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   font-family: var(--font-chat);
+}
+
+.chat-history-dialog .chat-stage-modal__title {
+  color: var(--history-text);
 }
 
 /* One line across the top: the title with the count beside it, then the actions. */
