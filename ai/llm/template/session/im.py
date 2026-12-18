@@ -28,6 +28,8 @@ class ImContextPromptContext(TemplateContext):
     call_mode: str = ""
     caller: str = ""
     topic: str = ""
+    needs_voice_translation: bool = False
+    target_voice_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,17 @@ class _ImContextSection(Section[ImContextPromptContext]):
                     params=lambda _ctx, caller=caller_name: {"caller": caller},
                 )
             )
+            if context.needs_voice_translation and context.target_voice_name:
+                children.append(
+                    I18nSection(
+                        id="call_tr_rule",
+                        priority=45,
+                        key="session.im_call_tr_rule",
+                        params=lambda _ctx, target=context.target_voice_name: {
+                            "target_voice_name": target,
+                        },
+                    )
+                )
             children.append(
                 I18nSection(
                     id="output_contract",
@@ -140,6 +153,17 @@ class _ImContextSection(Section[ImContextPromptContext]):
                 key=f"session.im_voice_rule_{voice_freq}",
             )
         )
+        if voice_freq != "off" and context.needs_voice_translation and context.target_voice_name:
+            children.append(
+                I18nSection(
+                    id="voice_tr_rule",
+                    priority=45,
+                    key="session.im_voice_tr_rule",
+                    params=lambda _ctx, target=context.target_voice_name: {
+                        "target_voice_name": target,
+                    },
+                )
+            )
         children.append(
             I18nSection(
                 id="call_rule",
@@ -149,6 +173,13 @@ class _ImContextSection(Section[ImContextPromptContext]):
                     if context.proactive_allow_calls
                     else "session.im_call_rule_disabled"
                 ),
+            )
+        )
+        children.append(
+            I18nSection(
+                id="silence_rule",
+                priority=55,
+                key="session.im_silence_rule",
             )
         )
         children.append(

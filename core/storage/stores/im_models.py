@@ -12,6 +12,13 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from core.storage.stores.im_segments import (
+    derive_alt_message,
+    derive_segments_from_legacy,
+    normalize_onebot_segments,
+    sync_legacy_fields_from_segments,
+)
+
 IM_CHAT_TYPES: tuple[str, ...] = ("dm", "group")
 IM_VOICE_FREQUENCIES: tuple[str, ...] = ("off", "rare", "occasional", "frequent")
 IM_MESSAGE_TYPES: tuple[str, ...] = ("text", "voice", "call_record")
@@ -47,10 +54,17 @@ def clamp_im_proactive_interval(
     return max(MIN_IM_PROACTIVE_INTERVAL_SEC, min(MAX_IM_PROACTIVE_INTERVAL_SEC, parsed))
 
 
-def format_im_message_preview(message_type: str, content: str, duration_ms: int = 0) -> str:
+def format_im_message_preview(
+    message_type: str,
+    content: str,
+    duration_ms: int = 0,
+    *,
+    alt_message: str = "",
+) -> str:
     """Derive a concise sidebar preview line for an IM message."""
     kind = str(message_type or "text").strip().lower()
-    clean = " ".join(str(content or "").split())
+    raw = str(content or "").strip() or str(alt_message or "").strip()
+    clean = " ".join(raw.split())
     if kind == "voice":
         secs = max(1, round(int(duration_ms or 0) / 1000))
         return f'[语音 {secs}"] {clean}'.strip()[:140]
@@ -85,28 +99,6 @@ class ImThread(BaseModel):
     )
     updated_at: float = Field(default_factory=time.time)
 
-    def to_summary_dict(self) -> dict[str, Any]:
-        """Project thread row for HTTP bridge payloads."""
-        return {
-            "id": self.id,
-            "title": self.title,
-            "chatType": normalize_im_chat_type(self.chat_type, self.characters),
-            "characters": list(self.characters),
-            "playerCharacter": self.player_character,
-            "templateId": self.template_id,
-            "templateName": self.template_name,
-            "systemPrompt": self.system_prompt,
-            "topic": self.topic,
-            "voiceFrequency": normalize_im_voice_frequency(self.voice_frequency),
-            "proactiveEnabled": bool(self.proactive_enabled),
-            "proactiveIntervalSec": clamp_im_proactive_interval(self.proactive_interval_sec),
-            "proactiveAllowCalls": bool(self.proactive_allow_calls),
-            "preview": self.last_message_preview,
-            "unreadCount": max(0, int(self.unread_count or 0)),
-            "createdAt": self.created_at,
-            "updatedAt": int(round(float(self.updated_at or 0.0) * 1000)),
-        }
-
 
 class ImMessage(BaseModel):
     """Persistent message row in the isolated ``im_messages`` table."""
@@ -125,33 +117,8 @@ class ImMessage(BaseModel):
     voice_duration_ms: int = Field(default=0)
     voice_read: bool = Field(default=False)
     attachments: list[dict[str, Any]] = Field(default_factory=list)
+    segments: list[dict[str, Any]] = Field(default_factory=list)
     created_at: float = Field(default_factory=time.time)
-
-    def to_message_dict(self) -> dict[str, Any]:
-        """Project message row for HTTP bridge payloads."""
-        item: dict[str, Any] = {
-            "id": self.id,
-            "threadId": self.thread_id,
-            "seq": int(self.seq),
-            "role": self.role,
-            "speaker": self.speaker,
-            "content": self.content,
-            "messageType": self.message_type if self.message_type in IM_MESSAGE_TYPES else "text",
-            "timestampMs": int(round(float(self.created_at or 0.0) * 1000)),
-        }
-        if self.voice_id:
-            item["voiceId"] = self.voice_id
-        if self.voice_url:
-            item["voiceUrl"] = self.voice_url
-        if self.voice_duration_ms > 0:
-            item["voiceDurationMs"] = int(self.voice_duration_ms)
-        if self.message_type == "voice" or self.voice_id:
-            item["voiceRead"] = bool(self.voice_read)
-        if self.attachments:
-            item["attachments"] = [
-                dict(att) for att in self.attachments if isinstance(att, Mapping)
-            ]
-        return item
 
 
 class ImCompactCheckpoint(BaseModel):
@@ -237,26 +204,111 @@ def thread_to_row_params(item: ImThread) -> tuple[Any, ...]:
     )
 
 
+def normalize_im_message(message: ImMessage) -> ImMessage:
+    """Ensure OneBot 12 segments and legacy scalar columns remain consistent on write."""
+    normalized_segs = normalize_onebot_segments(message.segments)
+    if normalized_segs:
+        synced = sync_legacy_fields_from_segments(
+            normalized_segs,
+            fallback_content=message.content,
+        )
+        return message.model_copy(
+            update={
+                "segments": normalized_segs,
+                "content": synced["content"],
+                "message_type": synced["message_type"],
+                "voice_id": synced["voice_id"],
+                "voice_url": synced["voice_url"],
+                "voice_duration_ms": synced["voice_duration_ms"],
+                "voice_read": synced["voice_read"],
+                "attachments": synced["attachments"],
+            }
+        )
+    derived = derive_segments_from_legacy(
+        content=message.content,
+        message_type=message.message_type,
+        voice_id=message.voice_id,
+        voice_url=message.voice_url,
+        voice_duration_ms=message.voice_duration_ms,
+        voice_read=message.voice_read,
+        attachments=message.attachments,
+        speaker=message.speaker,
+    )
+    return message.model_copy(update={"segments": derived})
+
+
 def message_from_row(row: sqlite3.Row | Mapping[str, Any]) -> ImMessage:
-    """Decode one ``im_messages`` SQLite row into ``ImMessage``."""
+    """Decode one ``im_messages`` SQLite row into ``ImMessage`` with OneBot 12 fallback."""
+    keys = set(row.keys())
     try:
         attachments = json.loads(row["attachments_json"] or "[]")
     except (TypeError, ValueError):
         attachments = []
+    clean_attachments = attachments if isinstance(attachments, list) else []
+
+    raw_segments: Any = []
+    if "segments_json" in keys:
+        try:
+            raw_segments = json.loads(row["segments_json"] or "[]")
+        except (TypeError, ValueError):
+            raw_segments = []
+    segments = normalize_onebot_segments(raw_segments)
+
+    content = str(row["content"] or "")
+    message_type = str(row["message_type"] or "text")
+    voice_id = str(row["voice_id"] or "")
+    voice_url = str(row["voice_url"] or "")
+    voice_duration_ms = int(row["voice_duration_ms"] or 0)
+    voice_read = bool(row["voice_read"])
+    speaker = str(row["speaker"] or "")
+
+    if not segments:
+        segments = derive_segments_from_legacy(
+            content=content,
+            message_type=message_type,
+            voice_id=voice_id,
+            voice_url=voice_url,
+            voice_duration_ms=voice_duration_ms,
+            voice_read=voice_read,
+            attachments=clean_attachments,
+            speaker=speaker,
+        )
+
     return ImMessage(
         id=str(row["id"]),
         thread_id=str(row["thread_id"]),
         seq=int(row["seq"] or 0),
         role=str(row["role"] or "assistant"),
-        speaker=str(row["speaker"] or ""),
-        content=str(row["content"] or ""),
-        message_type=str(row["message_type"] or "text"),
-        voice_id=str(row["voice_id"] or ""),
-        voice_url=str(row["voice_url"] or ""),
-        voice_duration_ms=int(row["voice_duration_ms"] or 0),
-        voice_read=bool(row["voice_read"]),
-        attachments=attachments if isinstance(attachments, list) else [],
+        speaker=speaker,
+        content=content,
+        message_type=message_type,
+        voice_id=voice_id,
+        voice_url=voice_url,
+        voice_duration_ms=voice_duration_ms,
+        voice_read=voice_read,
+        attachments=clean_attachments,
+        segments=segments,
         created_at=float(row["created_at"] or 0.0),
+    )
+
+
+def message_to_row_params(item: ImMessage) -> tuple[Any, ...]:
+    """Encode an ``ImMessage`` into the 14-column SQL parameter tuple."""
+    return (
+        item.id,
+        item.thread_id,
+        int(item.seq),
+        item.role,
+        item.speaker,
+        item.content,
+        item.message_type,
+        item.voice_id,
+        item.voice_url,
+        int(item.voice_duration_ms or 0),
+        1 if item.voice_read else 0,
+        json.dumps(item.attachments, ensure_ascii=False),
+        json.dumps(item.segments, ensure_ascii=False),
+        float(item.created_at),
     )
 
 
@@ -295,6 +347,13 @@ ON CONFLICT(id) DO UPDATE SET
     unread_count = excluded.unread_count,
     last_memory_extracted_seq = excluded.last_memory_extracted_seq,
     updated_at = excluded.updated_at
+"""
+
+INSERT_IM_MESSAGE_SQL = """
+INSERT INTO im_messages (
+    id, thread_id, seq, role, speaker, content, message_type,
+    voice_id, voice_url, voice_duration_ms, voice_read, attachments_json, segments_json, created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 
@@ -352,11 +411,17 @@ def ensure_im_tables(connection: sqlite3.Connection) -> None:
             voice_duration_ms INTEGER NOT NULL DEFAULT 0,
             voice_read        INTEGER NOT NULL DEFAULT 0,
             attachments_json  TEXT NOT NULL DEFAULT '[]',
+            segments_json     TEXT NOT NULL DEFAULT '[]',
             created_at        REAL NOT NULL,
             UNIQUE(thread_id, seq)
         )
         """
     )
+    msg_cols = {row[1] for row in connection.execute("PRAGMA table_info(im_messages)").fetchall()}
+    if "segments_json" not in msg_cols:
+        connection.execute(
+            "ALTER TABLE im_messages ADD COLUMN segments_json TEXT NOT NULL DEFAULT '[]'"
+        )
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS im_compact_checkpoints (
@@ -391,6 +456,7 @@ __all__ = [
     "IM_CHAT_TYPES",
     "IM_MESSAGE_TYPES",
     "IM_VOICE_FREQUENCIES",
+    "INSERT_IM_MESSAGE_SQL",
     "ImCompactCheckpoint",
     "ImMessage",
     "ImThread",
@@ -400,7 +466,9 @@ __all__ = [
     "ensure_im_tables",
     "format_im_message_preview",
     "message_from_row",
+    "message_to_row_params",
     "normalize_im_chat_type",
+    "normalize_im_message",
     "normalize_im_thread",
     "normalize_im_voice_frequency",
     "thread_from_row",

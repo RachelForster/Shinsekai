@@ -1,14 +1,18 @@
-"""Automatic template binding, prompt assembly, and LLM response parsing for IM."""
+"""Automatic template binding, prompt assembly, and XML history formatting for IM."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-import json
+import html
 from pathlib import Path
-import re
 from typing import Any
 
+from ai.llm.template.integrations.localization import (
+    _target_voice_display_name,
+    _ui_voice_same_lang,
+    translate_template,
+)
 from ai.llm.template.session.im import (
     IM_CALL_ACCEPTED_SPEC,
     IM_CONTEXT_SPEC,
@@ -21,12 +25,23 @@ from application.chat.templates.serialization import (
     _parse_stored_template,
     _template_dir,
 )
+from application.im.xml_protocol import (
+    ParsedImCallInvite,
+    ParsedImReplyItem,
+    parse_im_llm_reply,
+)
 from core.chat_history.models import build_compact_summary_message
 from core.storage.stores.im_models import ImCompactCheckpoint, ImMessage, ImThread
+from core.storage.stores.im_segments import (
+    derive_alt_message,
+    find_voice_segment,
+    is_call_record_segments,
+    is_voice_only_segments,
+    normalize_onebot_segments,
+)
 from sdk.host.path_utils import safe_child_path
 from sdk.lang import normalize_lang
 
-_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
 _CALL_MARKER_PREFIX = "[Shinsekai:call|"
 _MAX_IM_HISTORY_MESSAGES = 24
 
@@ -39,24 +54,6 @@ class ImTemplateBinding:
     template_name: str = ""
     scenario: str = ""
     system: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class ParsedImReplyItem:
-    """Normalized reply bubble produced by the LLM for an IM turn."""
-
-    speaker: str
-    text: str
-    message_type: str = "text"
-
-
-@dataclass(frozen=True, slots=True)
-class ParsedImCallInvite:
-    """Optional incoming call decision emitted alongside a reply."""
-
-    mode: str
-    caller: str
-    reason: str = ""
 
 
 def resolve_ui_locale(state: Any) -> str:
@@ -131,7 +128,7 @@ def _generate_default_character_system(
                 player_character=player_character,
                 read_player_speech=False,
                 allow_player_dialogue=True,
-                output_format="json_v1",
+                output_format="xml_v1",
             )
             if isinstance(content, str) and content.strip():
                 return content.strip()
@@ -145,23 +142,120 @@ def _generate_default_character_system(
         for name in characters:
             char = getter(name)
             setting = str(getattr(char, "setting", "") or "").strip()
-            if setting:
-                lines.append(f"[{name}]\n{setting}")
-            else:
-                lines.append(f"[{name}]")
+            lines.append(f"[{name}]\n{setting}" if setting else f"[{name}]")
     else:
         for name in characters:
             lines.append(f"[{name}]")
     return "\n\n".join(lines)
 
 
-def _format_user_attachments(attachments: Sequence[dict[str, Any]]) -> str:
+def _escape_xml_text(value: str) -> str:
+    return (
+        str(value or "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+
+def _resolve_im_voice_translation_context(
+    state: Any,
+    characters: Sequence[str],
+    locale: str,
+) -> tuple[bool, str]:
+    cfg_mgr = getattr(state, "config_manager", None)
+    cfg = getattr(cfg_mgr, "config", None)
+    if cfg_mgr is None or cfg is None:
+        return False, ""
+    getter = getattr(cfg_mgr, "get_character_by_name", None)
+    char_pairs = [
+        (name, getter(name) if callable(getter) else None)
+        for name in characters
+    ]
+    if _ui_voice_same_lang(cfg_mgr, char_pairs):
+        return False, ""
+    target_name = _target_voice_display_name(
+        cfg_mgr,
+        lambda key, **kw: translate_template(key, locale=locale, **kw),
+        char_pairs,
+    )
+    return bool(target_name), str(target_name or "")
+
+
+def _segments_to_xml_body(entry: ImMessage) -> tuple[bool, str]:
+    segs = normalize_onebot_segments(entry.segments)
+    voice_seg = find_voice_segment(segs)
+    voice_data = voice_seg.get("data") if isinstance(voice_seg, Mapping) else {}
+    tr_text = (
+        str(voice_data.get("translate") or "").strip()
+        if isinstance(voice_data, Mapping)
+        else ""
+    )
+    tr_suffix = f"<tr>{_escape_xml_text(tr_text)}</tr>" if tr_text else ""
+
+    if is_voice_only_segments(segs) or entry.message_type == "voice":
+        voice_text = (
+            str(voice_data.get("text") or "").strip()
+            if isinstance(voice_data, Mapping)
+            else ""
+        )
+        spoken = voice_text or derive_alt_message(segs) or str(entry.content or "").strip()
+        return (True, f"{_escape_xml_text(spoken)}{tr_suffix}") if spoken else (True, "")
+
+    if segs:
+        parts: list[str] = []
+        for seg in segs:
+            seg_type = seg.get("type")
+            data = seg.get("data") if isinstance(seg.get("data"), Mapping) else {}
+            if seg_type == "text":
+                parts.append(_escape_xml_text(str(data.get("text") or "")))
+            elif seg_type == "mention":
+                target = str(data.get("name") or data.get("user_id") or "").strip()
+                if target:
+                    parts.append(f'<at target="{html.escape(target, quote=True)}"/>')
+            elif seg_type == "mention_all":
+                parts.append("<mention_all/>")
+        joined = "".join(parts).strip()
+        if joined:
+            return False, f"{joined}{tr_suffix}"
+
+    body_text = _escape_xml_text(str(entry.content or "").strip())
+    return (False, f"{body_text}{tr_suffix}") if body_text else (False, "")
+
+
+def format_im_assistant_history_xml(
+    entries: Sequence[ImMessage],
+    *,
+    default_speaker: str = "Assistant",
+) -> str:
+    """Serialize consecutive assistant IM messages into clean ``<say>`` XML."""
+    lines: list[str] = []
+    for entry in entries:
+        is_voice, xml_body = _segments_to_xml_body(entry)
+        if not xml_body:
+            continue
+        speaker = html.escape(
+            str(entry.speaker or default_speaker or "Assistant").strip(),
+            quote=True,
+        )
+        voice_attr = ' voice="true"' if is_voice else ""
+        lines.append(f'<say from="{speaker}"{voice_attr}>{xml_body}</say>')
+    return "\n".join(lines)
+
+
+def format_im_user_message_for_llm(entry: ImMessage) -> str:
+    """Format one user IM message (from OneBot 12 segments or legacy columns) for LLM input."""
+    segs = normalize_onebot_segments(entry.segments)
+    if segs:
+        return derive_alt_message(segs)
+    text = str(entry.content or "").strip()
     labels = [
         f"[{str(item.get('kind') or 'file')}: {str(item.get('name') or 'attachment')}]"
-        for item in attachments
-        if isinstance(item, dict)
+        for item in (entry.attachments or ())
+        if isinstance(item, Mapping)
     ]
-    return " ".join(labels)
+    att_text = " ".join(labels)
+    return "\n".join(part for part in (text, att_text) if part).strip()
 
 
 def build_im_ephemeral_prompt(
@@ -232,6 +326,11 @@ def build_im_llm_messages(
             player_character=thread.player_character,
         )
 
+    needs_tr, target_voice_name = _resolve_im_voice_translation_context(
+        state,
+        characters,
+        locale,
+    )
     im_rules = IM_CONTEXT_SPEC.render_system(
         ImContextPromptContext(
             locale=locale,
@@ -243,6 +342,8 @@ def build_im_llm_messages(
             call_mode=call_mode,
             caller=caller,
             topic=thread.topic,
+            needs_voice_translation=needs_tr,
+            target_voice_name=target_voice_name,
         )
     )
 
@@ -271,25 +372,62 @@ def build_im_llm_messages(
     else:
         entries = list(history)[-_MAX_IM_HISTORY_MESSAGES:]
 
-    for entry in entries:
-        if entry.message_type == "call_record" or entry.content.startswith(_CALL_MARKER_PREFIX):
-            continue
-        text = str(entry.content or "").strip()
-        msg_item: dict[str, Any] | None = None
-        if entry.role == "user":
-            att_text = _format_user_attachments(entry.attachments)
-            joined = "\n".join(part for part in (text, att_text) if part).strip()
-            if joined:
-                msg_item = {"role": "user", "content": joined}
-        elif entry.role == "assistant" and text:
-            if len(characters) > 1 and entry.speaker:
-                msg_item = {"role": "assistant", "content": f"[{entry.speaker}]: {text}"}
-            else:
-                msg_item = {"role": "assistant", "content": text}
-        if msg_item is not None:
-            if include_seq_metadata and int(entry.seq) > 0:
-                msg_item["_turn_seq"] = int(entry.seq)
+    pending_role: str | None = None
+    pending_user_parts: list[str] = []
+    pending_assistant_entries: list[ImMessage] = []
+    pending_max_seq = 0
+    default_speaker = characters[0] if characters else "Assistant"
+
+    def _flush_pending() -> None:
+        nonlocal pending_role, pending_user_parts, pending_assistant_entries, pending_max_seq
+        if pending_role == "user" and pending_user_parts:
+            msg_item: dict[str, Any] = {"role": "user", "content": "\n".join(pending_user_parts)}
+            if include_seq_metadata and pending_max_seq > 0:
+                msg_item["_turn_seq"] = pending_max_seq
             messages.append(msg_item)
+        elif pending_role == "assistant" and pending_assistant_entries:
+            rendered = format_im_assistant_history_xml(
+                pending_assistant_entries,
+                default_speaker=default_speaker,
+            )
+            if rendered:
+                msg_item = {"role": "assistant", "content": rendered}
+                if include_seq_metadata and pending_max_seq > 0:
+                    msg_item["_turn_seq"] = pending_max_seq
+                messages.append(msg_item)
+        pending_role = None
+        pending_user_parts = []
+        pending_assistant_entries = []
+        pending_max_seq = 0
+
+    for entry in entries:
+        if (
+            is_call_record_segments(entry.segments)
+            or entry.message_type == "call_record"
+            or entry.content.startswith(_CALL_MARKER_PREFIX)
+        ):
+            continue
+        if entry.role == "user":
+            joined = format_im_user_message_for_llm(entry)
+            if joined:
+                if pending_role != "user":
+                    _flush_pending()
+                    pending_role = "user"
+                pending_user_parts.append(joined)
+                pending_max_seq = max(pending_max_seq, int(entry.seq or 0))
+        elif entry.role == "assistant":
+            has_body = bool(
+                str(entry.content or "").strip()
+                or derive_alt_message(normalize_onebot_segments(entry.segments))
+            )
+            if has_body:
+                if pending_role != "assistant":
+                    _flush_pending()
+                    pending_role = "assistant"
+                pending_assistant_entries.append(entry)
+                pending_max_seq = max(pending_max_seq, int(entry.seq or 0))
+
+    _flush_pending()
 
     if include_ephemeral_prompt:
         ephemeral = build_im_ephemeral_prompt(
@@ -302,110 +440,26 @@ def build_im_llm_messages(
             proactive_allow_calls=proactive_allow_calls,
         )
         if ephemeral is not None:
-            messages.append(ephemeral)
+            if messages and messages[-1].get("role") == "user":
+                prev_text = str(messages[-1].get("content") or "").strip()
+                ephem_text = str(ephemeral.get("content") or "").strip()
+                messages[-1]["content"] = (
+                    f"{prev_text}\n\n{ephem_text}" if prev_text else ephem_text
+                )
+            else:
+                messages.append(ephemeral)
 
     return messages, binding
-
-
-def _match_allowed_speaker(candidate: str, allowed_speakers: Sequence[str]) -> str:
-    clean = str(candidate or "").strip()
-    if not allowed_speakers:
-        return clean
-    if clean in allowed_speakers:
-        return clean
-    low = clean.casefold()
-    for name in allowed_speakers:
-        if name.casefold() == low:
-            return name
-    return allowed_speakers[0]
-
-
-def _extract_json_payload(raw_text: str) -> Any:
-    stripped = str(raw_text or "").strip()
-    if not stripped:
-        return None
-    fenced = _JSON_FENCE_RE.search(stripped)
-    if fenced:
-        stripped = fenced.group(1).strip()
-    try:
-        return json.loads(stripped)
-    except ValueError:
-        pass
-    first_brace = stripped.find("{")
-    last_brace = stripped.rfind("}")
-    if first_brace != -1 and last_brace > first_brace:
-        try:
-            return json.loads(stripped[first_brace : last_brace + 1])
-        except ValueError:
-            pass
-    return None
-
-
-def parse_im_llm_reply(
-    raw_text: str,
-    *,
-    allowed_speakers: Sequence[str],
-    allow_calls: bool = True,
-) -> tuple[list[ParsedImReplyItem], ParsedImCallInvite | None]:
-    """Parse structured IM JSON response or fall back gracefully to chat text."""
-    fallback_speaker = allowed_speakers[0] if allowed_speakers else "Assistant"
-    payload = _extract_json_payload(raw_text)
-
-    raw_items: list[dict[str, Any]] = []
-    if isinstance(payload, dict):
-        dialog = payload.get("dialog")
-        if isinstance(dialog, list):
-            raw_items = [row for row in dialog if isinstance(row, dict)]
-        elif any(k in payload for k in ("text", "speech", "call_invite")):
-            raw_items = [payload]
-    elif isinstance(payload, list):
-        raw_items = [row for row in payload if isinstance(row, dict)]
-
-    parsed_items: list[ParsedImReplyItem] = []
-    call_invite: ParsedImCallInvite | None = None
-
-    for row in raw_items[:4]:
-        speaker = _match_allowed_speaker(
-            str(row.get("name") or row.get("character_name") or row.get("speaker") or ""),
-            allowed_speakers,
-        )
-        raw_body = str(row.get("text") if "text" in row else row.get("speech") or "").strip()
-        raw_type = str(row.get("message_type") or row.get("messageType") or "text").strip().lower()
-        msg_type = "voice" if raw_type == "voice" else "text"
-
-        if allow_calls and call_invite is None:
-            raw_call = str(row.get("call_invite") or "").strip().lower()
-            if raw_call in {"voice", "video"}:
-                call_invite = ParsedImCallInvite(
-                    mode=raw_call,
-                    caller=speaker or fallback_speaker,
-                    reason=str(row.get("call_reason") or "").strip()[:240],
-                )
-
-        if raw_body:
-            parsed_items.append(
-                ParsedImReplyItem(
-                    speaker=speaker or fallback_speaker,
-                    text=raw_body,
-                    message_type=msg_type,
-                )
-            )
-
-    if not parsed_items and call_invite is None:
-        cleaned = str(raw_text or "").strip()
-        if cleaned:
-            parsed_items.append(
-                ParsedImReplyItem(speaker=fallback_speaker, text=cleaned, message_type="text")
-            )
-
-    return parsed_items, call_invite
 
 
 __all__ = [
     "ImTemplateBinding",
     "ParsedImCallInvite",
     "ParsedImReplyItem",
+    "build_im_ephemeral_prompt",
     "build_im_llm_messages",
+    "format_im_assistant_history_xml",
+    "format_im_user_message_for_llm",
     "parse_im_llm_reply",
     "resolve_thread_template_context",
     "resolve_ui_locale",

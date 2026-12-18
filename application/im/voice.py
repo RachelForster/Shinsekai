@@ -14,6 +14,7 @@ from uuid import uuid4
 from application.ai_gateway.synthesize_tts import synthesize_gateway_tts
 from application.ai_gateway.tts_runtime import resolve_tts_runtime_config, warmup_gateway_tts
 from application.im.config import IM_AUDIO_EXTENSIONS, resolve_project_root_path
+from application.im.wire_models import ImWarmupResultDto
 from core.storage.layout import StorageLayout
 from sdk.exception import AppError
 from sdk.host.file_io import durable_mkdir, durable_rename
@@ -54,7 +55,7 @@ def warmup_im_voice(state: Any, *, background: bool = True) -> dict[str, Any]:
     global _WARMUP_IN_PROGRESS
     configured, provider = is_tts_configured(state)
     if not configured:
-        return {"configured": False, "provider": "", "started": False}
+        return ImWarmupResultDto(configured=False, provider="", started=False).to_wire()
 
     cfg_mgr = getattr(state, "config_manager", None)
     project_root = resolve_project_root_path(state)
@@ -71,15 +72,25 @@ def warmup_im_voice(state: Any, *, background: bool = True) -> dict[str, Any]:
 
     if not background:
         _run()
-        return {"configured": True, "provider": provider, "started": True}
+        return ImWarmupResultDto(configured=True, provider=provider, started=True).to_wire()
 
     with _WARMUP_LOCK:
         if _WARMUP_IN_PROGRESS:
-            return {"configured": True, "provider": provider, "started": False, "warming": True}
+            return ImWarmupResultDto(
+                configured=True,
+                provider=provider,
+                started=False,
+                warming=True,
+            ).to_wire()
         _WARMUP_IN_PROGRESS = True
         thread = threading.Thread(target=_run, name="shinsekai-im-tts-warmup", daemon=True)
         thread.start()
-    return {"configured": True, "provider": provider, "started": True, "warming": True}
+    return ImWarmupResultDto(
+        configured=True,
+        provider=provider,
+        started=True,
+        warming=True,
+    ).to_wire()
 
 
 def should_synthesize_im_voice(

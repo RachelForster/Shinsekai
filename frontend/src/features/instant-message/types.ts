@@ -7,6 +7,7 @@ import type {
   ImCallRecordOutcome,
   ImCallState,
   ImMessage,
+  ImMessageSegment,
   ImThreadContext,
   ImThreadSummary,
   PortraitCrop,
@@ -56,6 +57,7 @@ export interface ImControllerContext {
   togglePopover: (id: ImPopoverId) => void;
   toggleScreenShare: () => void;
   toggleVoiceInput: () => Promise<void>;
+  typingSpeaker?: string | null;
   uploadFiles: (files: File[]) => Promise<void>;
 }
 
@@ -106,6 +108,7 @@ export type ImTimelineItem =
       localTime: string;
       messageType?: "text" | "voice";
       role: "user" | "assistant" | "system";
+      segments?: readonly ImMessageSegment[];
       senderName: string;
       seq?: number;
       type: "message";

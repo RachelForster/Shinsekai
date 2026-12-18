@@ -68,22 +68,26 @@ def test_im_http_routes_and_isolated_voice_serving(
         project_root_dir=str(tmp_path),
     )
 
+    tts_texts: list[str] = []
     monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
     monkeypatch.setattr(
         im_send_module,
         "complete_gateway_llm",
         lambda **_kw: SimpleNamespace(
-            content='{"dialog": [{"name": "七海", "text": "语音条收到！", "message_type": "voice"}]}'
+            content='<say from="七海" voice="true">语音条收到！<tr>ボイスメッセージ届いたよ！</tr></say>'
         ),
     )
     monkeypatch.setattr(
         im_voice_module,
         "synthesize_gateway_tts",
-        lambda **_kw: SimpleNamespace(
-            audio_bytes=_wav_bytes(),
-            extension=".wav",
-            duration_seconds=1.5,
-            provider="mock-tts",
+        lambda **kw: (
+            tts_texts.append(str(kw.get("text") or ""))
+            or SimpleNamespace(
+                audio_bytes=_wav_bytes(),
+                extension=".wav",
+                duration_seconds=1.5,
+                provider="mock-tts",
+            )
         ),
     )
 
@@ -100,7 +104,12 @@ def test_im_http_routes_and_isolated_voice_serving(
             body={"title": "七海", "characters": ["七海"]},
         )
         assert status == HTTPStatus.OK
-        tid = created["thread"]["id"]
+        created_thread = created["thread"]
+        tid = created_thread["id"]
+        assert created_thread["lastPreview"] == ""
+        assert isinstance(created_thread["createdAt"], int) and created_thread["createdAt"] > 0
+        assert isinstance(created_thread["updatedAt"], int) and created_thread["updatedAt"] > 0
+        assert created_thread["lastMessageAt"] == 0
 
         # Normal chat conversation store remains untouched / unpolluted.
         assert stores.conversations.list_all() == ()
@@ -109,11 +118,47 @@ def test_im_http_routes_and_isolated_voice_serving(
             f"{base}/api/im/threads/{tid}/messages",
             method="POST",
             token=token,
-            body={"text": "在吗"},
+            body={"message": [{"type": "text", "data": {"text": "在吗"}}]},
         )
         assert status == HTTPStatus.OK
-        voice_url = sent["appendedMessages"][0]["voiceUrl"]
+        sent_thread = sent["thread"]
+        assert sent_thread["lastPreview"]
+        assert isinstance(sent_thread["lastMessageAt"], int) and sent_thread["lastMessageAt"] > 0
+
+        user_msg = sent["userMessage"]
+        assert user_msg["sender"]
+        assert user_msg["detailType"] == "private"
+        assert user_msg["userId"] == user_msg["sender"]
+        assert user_msg["message"] == [{"type": "text", "data": {"text": "在吗"}}]
+        assert user_msg["altMessage"] == "在吗"
+        assert isinstance(user_msg["createdAt"], int) and user_msg["createdAt"] > 0
+        assert "speaker" not in user_msg and "content" not in user_msg and "timestampMs" not in user_msg
+        assert "text" not in user_msg and "voiceUrl" not in user_msg and "attachments" not in user_msg
+
+        assert tts_texts == ["ボイスメッセージ届いたよ！"]
+        ai_msg = sent["appendedMessages"][0]
+        assert ai_msg["sender"] == "七海"
+        assert ai_msg["detailType"] == "private"
+        assert ai_msg["altMessage"] == "语音条收到！"
+        assert ai_msg["message"][0]["type"] == "voice"
+        assert ai_msg["message"][0]["data"]["text"] == "语音条收到！"
+        assert ai_msg["message"][0]["data"]["translate"] == "ボイスメッセージ届いたよ！"
+        assert ai_msg["message"][0]["data"]["read"] is False
+        assert isinstance(ai_msg["createdAt"], int) and ai_msg["createdAt"] > 0
+        voice_url = ai_msg["message"][0]["data"]["url"]
         assert voice_url.startswith(f"/api/im/threads/{tid}/voice/")
+
+        status, fetched = _http_json(
+            f"{base}/api/im/threads/{tid}",
+            method="GET",
+            token=token,
+        )
+        assert status == HTTPStatus.OK
+        assert fetched["thread"]["lastPreview"] == sent_thread["lastPreview"]
+        assert len(fetched["messages"]) == 2
+        assert fetched["messages"][0]["altMessage"] == "在吗"
+        assert fetched["messages"][1]["sender"] == "七海"
+        assert fetched["messages"][1]["message"][0]["data"]["url"] == voice_url
 
         req = Request(f"{base}{voice_url}", headers={"X-Shinsekai-Bridge-Token": token})
         with urlopen(req, timeout=5) as audio_resp:

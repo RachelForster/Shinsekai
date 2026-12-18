@@ -7,7 +7,10 @@ const composerRerollController: ImActionController = {
     await ctx.rerollLastTurn();
   },
   getState: (ctx) => ({
-    disabled: !ctx.activeThread || ctx.sending || !ctx.messages.some((item) => item.role === "assistant"),
+    disabled:
+      !ctx.activeThread ||
+      ctx.sending ||
+      !ctx.messages.some((item) => item.role === "assistant" || item.role === "user"),
   }),
   icon: RotateCcw,
   id: "composer-reroll",

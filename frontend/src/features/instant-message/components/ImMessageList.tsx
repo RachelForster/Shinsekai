@@ -1,13 +1,53 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, Check, Copy, FileText, Image as ImageIcon, Phone, Square, Video, Volume2 } from "lucide-react";
 
 import { Portrait, resolveSpritePortraitCrop } from "../../../shared/components/Portrait";
 import { useI18n } from "../../../shared/i18n";
-import type { Character, ImThreadContext, ImThreadSummary } from "../../../shared/platform/types";
+import type {
+  Character,
+  ImMentionAllSegment,
+  ImMentionSegment,
+  ImTextSegment,
+  ImThreadContext,
+  ImThreadSummary,
+} from "../../../shared/platform/types";
 import { formatCallRecordLabel } from "../callRecord";
 import type { ImTimelineItem } from "../types";
 import { ImVoiceBubble } from "./ImVoiceBubble";
 import "./ImMessageList.css";
+
+function renderBubbleBody(item: Extract<ImTimelineItem, { type: "message" }>) {
+  const inlineSegments = (item.segments ?? []).filter(
+    (seg): seg is ImTextSegment | ImMentionSegment | ImMentionAllSegment =>
+      seg.type === "text" || seg.type === "mention" || seg.type === "mention_all",
+  );
+  const hasMention = inlineSegments.some((seg) => seg.type === "mention" || seg.type === "mention_all");
+  if (!hasMention) {
+    return item.body ? <div className="im-bubble__text">{item.body}</div> : null;
+  }
+  return (
+    <div className="im-bubble__text">
+      {inlineSegments.map((seg, idx) => {
+        if (seg.type === "text") {
+          return <Fragment key={idx}>{seg.data.text}</Fragment>;
+        }
+        if (seg.type === "mention_all") {
+          return (
+            <span className="im-bubble__mention" key={idx}>
+              @all
+            </span>
+          );
+        }
+        const label = (seg.data.name || seg.data.user_id || "").trim();
+        return label ? (
+          <span className="im-bubble__mention" key={idx}>
+            @{label}
+          </span>
+        ) : null;
+      })}
+    </div>
+  );
+}
 
 const PLAYED_VOICES_STORAGE_KEY = "shinsekai:im-played-voices";
 
@@ -30,6 +70,7 @@ export interface ImMessageListProps {
   playingVoiceId: string | null;
   sending: boolean;
   timelineItems: readonly ImTimelineItem[];
+  typingSpeaker?: string | null;
 }
 
 export function ImMessageList({
@@ -41,6 +82,7 @@ export function ImMessageList({
   playingVoiceId,
   sending,
   timelineItems,
+  typingSpeaker = null,
 }: ImMessageListProps) {
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -76,11 +118,13 @@ export function ImMessageList({
     setShowJumpToLatest(false);
   }, [activeThread?.id]);
 
+  const isTyping = sending || Boolean(typingSpeaker);
+
   useLayoutEffect(() => {
     if (stickToBottomRef.current) {
       scrollToBottom("auto");
     }
-  }, [activeThread?.id, scrollToBottom, sending, timelineItems.length]);
+  }, [activeThread?.id, isTyping, scrollToBottom, timelineItems.length, typingSpeaker]);
 
   const handleScroll = () => {
     const element = scrollRef.current;
@@ -102,6 +146,9 @@ export function ImMessageList({
   const primaryCharacter = activeThread
     ? characters.find((item) => activeThread.characters.includes(item.name))
     : undefined;
+  const typingCharacter = typingSpeaker
+    ? characters.find((item) => item.name === typingSpeaker) || primaryCharacter
+    : primaryCharacter;
   const multiCharacter = (activeThread?.characters.length ?? 0) > 1 || activeThread?.chatType === "group";
   const memoryStatusText = t(
     context?.sharedMemoryAvailable === false ? "im.header.sharedMemoryOff" : "im.header.sharedMemoryOn",
@@ -115,7 +162,7 @@ export function ImMessageList({
             <h3>{t("im.header.selectConversation")}</h3>
             <p>{t("im.thread.emptyHintNew")}</p>
           </div>
-        ) : timelineItems.length === 0 && !sending ? (
+        ) : timelineItems.length === 0 && !isTyping ? (
           <div className="im-thread__empty-card">
             <Portrait
               active={false}
@@ -234,7 +281,7 @@ export function ImMessageList({
                               ))}
                             </div>
                           ) : null}
-                          {item.body ? <div className="im-bubble__text">{item.body}</div> : null}
+                          {renderBubbleBody(item)}
                         </div>
                       )}
 
@@ -285,24 +332,27 @@ export function ImMessageList({
               );
             })}
 
-            {sending ? (
+            {isTyping ? (
               <div className="im-msg-row im-msg-row--assistant" aria-live="polite">
                 <Portrait
                   active={false}
-                  alt={primaryCharacter?.name || ""}
+                  alt={typingCharacter?.name || typingSpeaker || ""}
                   className="im-msg-row__avatar"
-                  crop={resolveSpritePortraitCrop(primaryCharacter, 0)}
-                  name={primaryCharacter?.name || activeThread.title || "?"}
-                  path={primaryCharacter?.sprites[0]?.path}
+                  crop={resolveSpritePortraitCrop(typingCharacter, 0)}
+                  name={typingCharacter?.name || typingSpeaker || activeThread.title || "?"}
+                  path={typingCharacter?.sprites[0]?.path}
                   shape="circle"
                   size={36}
                 />
-                <div className="im-bubble im-bubble--assistant im-bubble--typing" aria-label={t("im.header.typing")}>
-                  <span className="im-typing-dots" aria-hidden>
-                    <i />
-                    <i />
-                    <i />
-                  </span>
+                <div className="im-msg-row__stack">
+                  {multiCharacter && typingSpeaker ? <span className="im-msg-row__sender">{typingSpeaker}</span> : null}
+                  <div className="im-bubble im-bubble--assistant im-bubble--typing" aria-label={t("im.header.typing")}>
+                    <span className="im-typing-dots" aria-hidden>
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </div>
                 </div>
               </div>
             ) : null}

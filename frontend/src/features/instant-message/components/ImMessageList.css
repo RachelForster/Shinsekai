@@ -254,6 +254,16 @@
   font-size: 12px;
 }
 
+.im-bubble__mention {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--theme-accent) 18%, transparent);
+  color: var(--m3-primary, var(--color-accent-primary));
+  font-weight: 560;
+}
+
 .im-msg-row__hover-tools {
   display: inline-flex;
   align-items: center;

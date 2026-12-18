@@ -2,10 +2,18 @@ import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAct
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
-import { imThreadDetailQueryKey, rerollImLastTurn, sendImMessage } from "../../entities/im/repository";
+import { rerollImLastTurn, sendImMessage } from "../../entities/im/repository";
 import { useI18n } from "../../shared/i18n";
-import type { ImAttachment, ImMessage, ImThreadDetail, ImVoiceFrequency } from "../../shared/platform/types";
+import { formatPlatformError } from "../../shared/platform/errors";
+import {
+  buildUserMessageSegments,
+  getMessageAltText,
+  getMessageVoiceSegment,
+} from "../../shared/platform/slices/imSegments";
+import type { ImAttachment, ImMessage, ImVoiceFrequency } from "../../shared/platform/types";
 import { useToast } from "../../shared/ui";
+import { buildRevealedThreadSummary } from "./imPacing";
+import { markImMessageVoiceReadInCache, stripTrailingAssistantMessages } from "./imThreadCache";
 import { buildImTimelineItems, type OptimisticImMessage } from "./messageModel";
 import type { ImControllerContext, ImPopoverId, ImSendKeyMode } from "./types";
 import { useImAttachmentDraft } from "./useImAttachmentDraft";
@@ -62,11 +70,12 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
   }, []);
 
   const handleCallSpeechReply = useCallback((appended: readonly ImMessage[]) => {
-    const spoken = [...appended].reverse().find((msg) => msg.role === "assistant" && msg.text.trim());
+    const spoken = [...appended].reverse().find((msg) => msg.role === "assistant" && getMessageAltText(msg).trim());
     if (spoken) {
-      setCallSubtitle({ speaker: spoken.sender, text: spoken.text });
-      if (spoken.voiceId && spoken.voiceUrl) {
-        void callPlayRef.current(spoken.voiceId, spoken.voiceUrl);
+      setCallSubtitle({ speaker: spoken.sender, text: getMessageAltText(spoken) });
+      const voiceSeg = getMessageVoiceSegment(spoken);
+      if (voiceSeg?.data.file_id && voiceSeg.data.url) {
+        void callPlayRef.current(voiceSeg.data.file_id, voiceSeg.data.url);
       }
     }
   }, []);
@@ -105,25 +114,21 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
     activeThread,
     appendTurnToCache,
     callState,
+    cancelPendingReplies,
     characters,
     clearActiveMessages,
+    deliverAssistantTurn,
+    flushPendingReplies,
     hangUpCall,
     startCall,
     threads,
     triggerProactiveNow,
+    typingSpeaker,
     updateActiveThread,
   } = lifecycle;
 
   const handleVoiceMarkedRead = useCallback(
-    (updated: ImMessage) => {
-      client.setQueryData<ImThreadDetail | undefined>(imThreadDetailQueryKey(updated.threadId), (prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          messages: prev.messages.map((item) => (item.id === updated.id ? { ...item, voiceRead: true } : item)),
-        };
-      });
-    },
+    (updated: ImMessage) => markImMessageVoiceReadInCache(client, updated),
     [client],
   );
 
@@ -193,6 +198,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
 
     const targetThreadId = activeThread.id;
     const inCall = callState.status === "active";
+    flushPendingReplies({ suppressIncomingCall: true, threadId: targetThreadId });
     closePopovers();
     setSending(true);
     if (explicitText === undefined) {
@@ -213,17 +219,29 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
       const result = await sendImMessage(targetThreadId, {
         attachments: attached,
         ...(inCall ? { caller: callState.caller || undefined, callMode: callState.mode } : {}),
+        message: buildUserMessageSegments(text, attached),
         text,
       });
       setOptimisticPending(null);
-      appendTurnToCache(result.thread, result.appendedMessages, result.userMessage);
+      if (result.appendedMessages.length > 0 && !inCall) {
+        if (result.userMessage) {
+          appendTurnToCache(
+            buildRevealedThreadSummary(result.thread, result.userMessage, false),
+            [],
+            result.userMessage,
+          );
+        }
+        deliverAssistantTurn(result, { immediate: false });
+      } else {
+        appendTurnToCache(result.thread, result.appendedMessages, result.userMessage);
+        if (result.incomingCall) {
+          lifecycle.handleIncomingInvite(result.incomingCall);
+        } else if (inCall) {
+          handleCallSpeechReply(result.appendedMessages);
+        }
+      }
       if (result.voiceWarning) {
         showToast({ kind: "info", message: result.voiceWarning, title: t("im.header.ttsUnavailable") });
-      }
-      if (result.incomingCall) {
-        lifecycle.handleIncomingInvite(result.incomingCall);
-      } else if (inCall) {
-        handleCallSpeechReply(result.appendedMessages);
       }
     } catch (error) {
       setOptimisticPending(null);
@@ -233,7 +251,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
       }
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : undefined,
+        message: formatPlatformError(error, t),
         title: t("common.operationFailed"),
       });
     } finally {
@@ -247,32 +265,22 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
 
   const rerollLastTurn = useCallback(async () => {
     if (!activeThread || sending) return;
+    cancelPendingReplies(activeThread.id);
     setSending(true);
     try {
       const detail = await rerollImLastTurn(activeThread.id);
-      client.setQueryData<ImThreadDetail | undefined>(imThreadDetailQueryKey(activeThread.id), (prev) => {
-        if (!prev) return prev;
-        const kept = [...prev.messages];
-        while (kept.length > 0 && kept[kept.length - 1].role === "assistant") {
-          kept.pop();
-        }
-        return {
-          ...prev,
-          messages: [...kept, ...detail.appendedMessages],
-          thread: detail.thread,
-        };
-      });
-      lifecycle.applyProactiveResult(detail);
+      stripTrailingAssistantMessages(client, activeThread.id);
+      deliverAssistantTurn(detail, { immediate: callState.status === "active" });
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : undefined,
+        message: formatPlatformError(error, t),
         title: t("common.operationFailed"),
       });
     } finally {
       setSending(false);
     }
-  }, [activeThread, client, lifecycle, sending, showToast, t]);
+  }, [activeThread, callState.status, cancelPendingReplies, client, deliverAssistantTurn, sending, showToast, t]);
 
   const handleCopyMessage = useCallback(
     (text: string) => {
@@ -285,7 +293,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
   );
 
   const handleCopyAllHistory = useCallback(() => {
-    const serialized = activeMessages.map((msg) => `${msg.sender}: ${msg.text}`).join("\n");
+    const serialized = activeMessages.map((msg) => `${msg.sender ?? ""}: ${getMessageAltText(msg)}`).join("\n");
     if (!serialized) return;
     void navigator.clipboard?.writeText(serialized).then(
       () => showToast({ kind: "info", title: t("im.thread.copied") }),
@@ -305,10 +313,20 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
     if (!query) return threads;
     return threads.filter(
       (item) =>
-        item.title.toLowerCase().includes(query) ||
-        item.templateName.toLowerCase().includes(query) ||
-        item.lastPreview.toLowerCase().includes(query) ||
-        item.characters.some((name) => name.toLowerCase().includes(query)),
+        String(item.title ?? "")
+          .toLowerCase()
+          .includes(query) ||
+        String(item.templateName ?? "")
+          .toLowerCase()
+          .includes(query) ||
+        String(item.lastPreview ?? "")
+          .toLowerCase()
+          .includes(query) ||
+        (item.characters ?? []).some((name) =>
+          String(name ?? "")
+            .toLowerCase()
+            .includes(query),
+        ),
     );
   }, [search, threads]);
 
@@ -369,6 +387,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
       togglePopover,
       toggleScreenShare: media.toggleScreenShare,
       toggleVoiceInput: media.toggleVoiceInput,
+      typingSpeaker,
       uploadFiles,
     }),
     [
@@ -396,6 +415,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
       startCall,
       t,
       togglePopover,
+      typingSpeaker,
       uploadFiles,
     ],
   );
@@ -448,6 +468,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
     threadSettingsOpen,
     timelineItems,
     triggerProactiveNow,
+    typingSpeaker,
     updateVoiceFrequency,
     uploadFiles,
     uploadingFiles,

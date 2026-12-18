@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { uploadImAttachments } from "../../entities/im/repository";
 import type { TranslateFn } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type { ImAttachment } from "../../shared/platform/types";
 import type { ToastPayload } from "../../shared/ui";
 
@@ -40,7 +41,7 @@ export function useImAttachmentDraft({
       } catch (error) {
         showToast({
           kind: "error",
-          message: error instanceof Error ? error.message : undefined,
+          message: formatPlatformError(error, t),
           title: t("common.operationFailed"),
         });
       } finally {

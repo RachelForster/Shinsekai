@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { markImVoiceRead, resolveImVoiceUrl } from "../../entities/im/repository";
 import type { TranslateFn } from "../../shared/i18n";
+import { getMessageVoiceSegment } from "../../shared/platform/slices/imSegments";
 import type { ImMessage } from "../../shared/platform/types";
 import type { ToastPayload } from "../../shared/ui";
 
@@ -76,13 +77,14 @@ export function useVoiceClipPlayer({ messages, onVoiceMarkedRead, showToast, t, 
         stopVoicePlayback();
         return;
       }
-      const target = messages.find((item) => item.voiceId === voiceId);
-      const rawUrl = target?.voiceUrl || "";
+      const target = messages.find((item) => getMessageVoiceSegment(item)?.data.file_id === voiceId);
+      const voiceSeg = getMessageVoiceSegment(target);
+      const rawUrl = voiceSeg?.data.url || "";
       if (!rawUrl) {
         showToast({ kind: "error", title: t("chat.history.voiceExpired") });
         return;
       }
-      if (threadId && target && !target.voiceRead) {
+      if (threadId && target && !voiceSeg?.data.read) {
         void markImVoiceRead(threadId, target.id)
           .then((updated) => onVoiceMarkedRead?.(updated))
           .catch(() => undefined);

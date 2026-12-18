@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 import logging
-import re
 import threading
 import time
 from typing import Any
@@ -15,10 +14,16 @@ from application.ai_gateway.run_llm import complete_gateway_llm
 from application.chat.runtime.feature_llm_adapters import create_feature_llm_adapter
 from application.im.compact_im_history import GatewayLlmAdapter
 from application.im.memory_bridge import is_shared_memory_available
+from application.im.xml_protocol import unpack_im_assistant_history_to_lines
 from config.models import is_self_persona
 from config.providers.llm_features import feature_uses_dedicated_llm
 from core.chat_history.models import is_compact_summary_message
 from core.storage.stores.im_models import ImMessage, ImThread
+from core.storage.stores.im_segments import (
+    derive_alt_message,
+    is_call_record_segments,
+    normalize_onebot_segments,
+)
 from core.storage.stores.im_store import SqliteImStore
 from sdk.adapters.memory import ExtractionWindow, MemoryDraft
 from sdk.adapters.session import MEMORY_MODE_SHARED
@@ -27,7 +32,6 @@ from sdk.lang import normalize_lang
 
 logger = logging.getLogger(__name__)
 _CALL_MARKER_PREFIX = "[Shinsekai:call|"
-_GROUP_PREFIX_RE = re.compile(r"^\[([^\]]{1,64})\]:\s*(.+)$", re.DOTALL)
 DEFAULT_IM_MEMORY_INTERVAL_TURNS = 5
 DEFAULT_IM_MEMORY_BUFFER_MESSAGES = 16
 
@@ -173,9 +177,10 @@ def _filter_unextracted_messages(
     for item in messages:
         if item.role not in {"user", "assistant"}:
             continue
-        if item.message_type == "call_record":
+        segs = normalize_onebot_segments(item.segments)
+        if is_call_record_segments(segs) or item.message_type == "call_record":
             continue
-        text = str(item.content or "").strip()
+        text = (derive_alt_message(segs) or str(item.content or "")).strip()
         if not text or text.startswith(_CALL_MARKER_PREFIX):
             continue
         out.append(item)
@@ -188,7 +193,8 @@ def _format_im_message_for_extraction(
     thread: ImThread,
     self_persona_name: str,
 ) -> dict[str, Any]:
-    text = str(item.content or "").strip()
+    segs = normalize_onebot_segments(item.segments)
+    text = (derive_alt_message(segs) or str(item.content or "")).strip()
     if item.role == "user":
         speaker = str(item.speaker or thread.player_character or self_persona_name or "user").strip()
     else:
@@ -296,6 +302,10 @@ def schedule_im_memory_extraction(
     return worker
 
 
+def _format_assistant_compact_content(text: str, fallback_speaker: str) -> str:
+    return unpack_im_assistant_history_to_lines(text, fallback_speaker)
+
+
 def extract_im_memories_before_compact(
     state: Any,
     *,
@@ -338,11 +348,7 @@ def extract_im_memories_before_compact(
             if role == "user":
                 formatted_content = f"{user_label}: {text}"
             else:
-                match = _GROUP_PREFIX_RE.match(text)
-                if match:
-                    formatted_content = f"{match.group(1).strip()}: {match.group(2).strip()}"
-                else:
-                    formatted_content = f"{fallback_speaker}: {text}"
+                formatted_content = _format_assistant_compact_content(text, fallback_speaker)
             window_messages.append({"role": role, "content": formatted_content, "turn_seq": msg_seq})
             seqs.append(msg_seq)
 

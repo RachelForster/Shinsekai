@@ -17,6 +17,7 @@ import {
 } from "../../entities/im/repository";
 import { listTemplates, templatesQueryKey } from "../../entities/template/repository";
 import type { TranslateFn } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type {
   ImCallMode,
   ImCallRecordOutcome,
@@ -31,6 +32,8 @@ import type {
   ImWarmupResult,
 } from "../../shared/platform/types";
 import type { ToastPayload } from "../../shared/ui";
+import { appendImMessagesToCache, applyImDetailUpdate, upsertImThreadSummary } from "./imThreadCache";
+import { useImMessagePacing } from "./useImMessagePacing";
 
 export const IDLE_CALL_STATE: ImCallState = {
   caller: "",
@@ -69,21 +72,9 @@ export function useImSessionLifecycle({
   const proactiveInFlightRef = useRef(false);
   const lastActivityMsRef = useRef(Date.now());
 
-  const threadsQuery = useQuery({
-    queryKey: imThreadsQueryKey,
-    queryFn: listImThreads,
-    staleTime: 0,
-  });
-
-  const charactersQuery = useQuery({
-    queryKey: charactersQueryKey,
-    queryFn: listCharacters,
-  });
-
-  const templatesQuery = useQuery({
-    queryKey: templatesQueryKey,
-    queryFn: listTemplates,
-  });
+  const threadsQuery = useQuery({ queryKey: imThreadsQueryKey, queryFn: listImThreads, staleTime: 0 });
+  const charactersQuery = useQuery({ queryKey: charactersQueryKey, queryFn: listCharacters });
+  const templatesQuery = useQuery({ queryKey: templatesQueryKey, queryFn: listTemplates });
 
   const threads = useMemo(() => threadsQuery.data ?? [], [threadsQuery.data]);
   const characters = useMemo(() => charactersQuery.data ?? [], [charactersQuery.data]);
@@ -116,45 +107,71 @@ export function useImSessionLifecycle({
     [activeThreadId, detailQuery.data],
   );
 
+  const activeThreadIdRef = useRef<string | null>(null);
+  activeThreadIdRef.current = activeThreadId;
+  const callStatusRef = useRef(callState.status);
+  callStatusRef.current = callState.status;
+
   const upsertThreadSummary = useCallback(
-    (summary: ImThreadSummary) => {
-      client.setQueryData<ImThreadSummary[]>(imThreadsQueryKey, (current = []) => {
-        const exists = current.some((item) => item.id === summary.id);
-        const updated = exists
-          ? current.map((item) => (item.id === summary.id ? summary : item))
-          : [summary, ...current];
-        return [...updated].sort((a, b) => (b.lastMessageAt || b.updatedAt) - (a.lastMessageAt || a.updatedAt));
-      });
+    (summary: ImThreadSummary) => upsertImThreadSummary(client, summary),
+    [client],
+  );
+
+  const applyDetailUpdate = useCallback((detail: ImThreadDetail) => applyImDetailUpdate(client, detail), [client]);
+
+  const appendTurnToCache = useCallback(
+    (thread: ImThreadSummary, extraMessages: readonly ImMessage[], userMessage?: ImMessage | null) => {
+      appendImMessagesToCache(client, thread, extraMessages, userMessage);
+      lastActivityMsRef.current = Date.now();
     },
     [client],
   );
 
-  const applyDetailUpdate = useCallback(
-    (detail: ImThreadDetail) => {
-      client.setQueryData<ImThreadDetail>(imThreadDetailQueryKey(detail.thread.id), detail);
-      upsertThreadSummary(detail.thread);
+  const handleIncomingInvite = useCallback(
+    (invite: ImIncomingCallInvite | null | undefined) => {
+      if (!invite) return;
+      setCallState({
+        caller: invite.caller || activeThread?.characters[0] || activeThread?.title || "",
+        mode: invite.mode === "video" ? "video" : "voice",
+        reason: invite.reason || "",
+        startedAtMs: Date.now(),
+        status: "ringing",
+      });
     },
-    [client, upsertThreadSummary],
+    [activeThread?.characters, activeThread?.title],
   );
 
-  const appendTurnToCache = useCallback(
-    (thread: ImThreadSummary, extraMessages: readonly ImMessage[], userMessage?: ImMessage | null) => {
-      const additions = [userMessage, ...extraMessages].filter((m): m is ImMessage => Boolean(m));
-      client.setQueryData<ImThreadDetail | undefined>(imThreadDetailQueryKey(thread.id), (prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const byId = new Map(prev.messages.map((m) => [m.id, m]));
-        for (const msg of additions) {
-          byId.set(msg.id, msg);
-        }
-        const merged = [...byId.values()].sort((a, b) => a.seq - b.seq);
-        return { ...prev, thread, messages: merged };
-      });
-      upsertThreadSummary(thread);
+  const { cancelPending, enqueueMessages, flushPending, typingState } = useImMessagePacing({
+    onIncomingInvite: handleIncomingInvite,
+    onRevealMessage: (stepThread, message) => appendTurnToCache(stepThread, [message]),
+    onTouchActivity: () => {
       lastActivityMsRef.current = Date.now();
     },
-    [client, upsertThreadSummary],
+    onUpsertThread: upsertThreadSummary,
+  });
+
+  const deliverAssistantTurn = useCallback(
+    (
+      result: Pick<ImProactiveResult, "thread" | "appendedMessages" | "incomingCall">,
+      options?: { immediate?: boolean },
+    ) => {
+      const isBackgroundThread = result.thread.id !== activeThreadIdRef.current;
+      if (isBackgroundThread) {
+        if (result.appendedMessages.length > 0) {
+          appendTurnToCache(result.thread, result.appendedMessages);
+        } else {
+          upsertThreadSummary(result.thread);
+        }
+        return;
+      }
+      enqueueMessages({
+        immediate: Boolean(options?.immediate || callStatusRef.current === "active"),
+        incomingCall: result.incomingCall ?? null,
+        messages: result.appendedMessages,
+        thread: result.thread,
+      });
+    },
+    [appendTurnToCache, enqueueMessages, upsertThreadSummary],
   );
 
   const triggerSilentWarmup = useCallback(async () => {
@@ -191,12 +208,24 @@ export function useImSessionLifecycle({
     }
   }, [activeThread, upsertThreadSummary]);
 
+  const notifyError = useCallback(
+    (error: unknown) => {
+      showToast({
+        kind: "error",
+        message: formatPlatformError(error, t),
+        title: t("common.operationFailed"),
+      });
+    },
+    [showToast, t],
+  );
+
   const selectThread = useCallback(
     (threadId: string) => {
       if (threadId === activeThreadId) {
         setMobileView("thread");
         return;
       }
+      flushPending({ suppressIncomingCall: true });
       setSelectedThreadId(threadId);
       setMobileView("thread");
       lastActivityMsRef.current = Date.now();
@@ -206,7 +235,7 @@ export function useImSessionLifecycle({
         onStopMediaOnHangup?.();
       }
     },
-    [activeThreadId, callState.status, onResetComposerOnSwitch, onStopMediaOnHangup],
+    [activeThreadId, callState.status, flushPending, onResetComposerOnSwitch, onStopMediaOnHangup],
   );
 
   const createAndSelectThread = useCallback(
@@ -214,6 +243,7 @@ export function useImSessionLifecycle({
       setCreatingThread(true);
       try {
         const created = await createImThread(input);
+        flushPending({ suppressIncomingCall: true });
         applyDetailUpdate(created);
         setSelectedThreadId(created.thread.id);
         setMobileView("thread");
@@ -221,17 +251,13 @@ export function useImSessionLifecycle({
         onResetComposerOnSwitch?.();
         return created;
       } catch (error) {
-        showToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : undefined,
-          title: t("common.operationFailed"),
-        });
+        notifyError(error);
         return null;
       } finally {
         setCreatingThread(false);
       }
     },
-    [applyDetailUpdate, onResetComposerOnSwitch, showToast, t],
+    [applyDetailUpdate, flushPending, notifyError, onResetComposerOnSwitch],
   );
 
   const updateActiveThread = useCallback(
@@ -243,17 +269,13 @@ export function useImSessionLifecycle({
         applyDetailUpdate(updated);
         return updated;
       } catch (error) {
-        showToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : undefined,
-          title: t("common.operationFailed"),
-        });
+        notifyError(error);
         return null;
       } finally {
         setSavingSettings(false);
       }
     },
-    [activeThread, applyDetailUpdate, showToast, t],
+    [activeThread, applyDetailUpdate, notifyError],
   );
 
   const deleteActiveThread = useCallback(async () => {
@@ -262,6 +284,7 @@ export function useImSessionLifecycle({
     setSavingSettings(true);
     try {
       await deleteImThread(deletedId);
+      cancelPending(deletedId);
       client.setQueryData<ImThreadSummary[]>(imThreadsQueryKey, (current = []) =>
         current.filter((item) => item.id !== deletedId),
       );
@@ -273,60 +296,25 @@ export function useImSessionLifecycle({
       showToast({ kind: "success", title: t("im.threadSettings.deleted") });
       return true;
     } catch (error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : undefined,
-        title: t("common.operationFailed"),
-      });
+      notifyError(error);
       return false;
     } finally {
       setSavingSettings(false);
     }
-  }, [activeThread, client, onStopMediaOnHangup, showToast, t]);
+  }, [activeThread, cancelPending, client, notifyError, onStopMediaOnHangup, showToast, t]);
 
   const clearActiveMessages = useCallback(
     async (afterSeq?: number) => {
       if (!activeThread) return;
       try {
+        cancelPending(activeThread.id);
         const updated = await clearImMessages(activeThread.id, afterSeq);
         applyDetailUpdate(updated);
       } catch (error) {
-        showToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : undefined,
-          title: t("common.operationFailed"),
-        });
+        notifyError(error);
       }
     },
-    [activeThread, applyDetailUpdate, showToast, t],
-  );
-
-  const handleIncomingInvite = useCallback(
-    (invite: ImIncomingCallInvite | null | undefined) => {
-      if (!invite) return;
-      setCallState({
-        caller: invite.caller || activeThread?.characters[0] || activeThread?.title || "",
-        mode: invite.mode === "video" ? "video" : "voice",
-        reason: invite.reason || "",
-        startedAtMs: Date.now(),
-        status: "ringing",
-      });
-    },
-    [activeThread?.characters, activeThread?.title],
-  );
-
-  const applyProactiveResult = useCallback(
-    (result: ImProactiveResult) => {
-      if (result.appendedMessages.length > 0) {
-        appendTurnToCache(result.thread, result.appendedMessages);
-      } else {
-        upsertThreadSummary(result.thread);
-      }
-      if (result.incomingCall) {
-        handleIncomingInvite(result.incomingCall);
-      }
-    },
-    [appendTurnToCache, handleIncomingInvite, upsertThreadSummary],
+    [activeThread, applyDetailUpdate, cancelPending, notifyError],
   );
 
   const triggerProactiveNow = useCallback(async () => {
@@ -338,17 +326,13 @@ export function useImSessionLifecycle({
         allowCalls: activeThread.proactiveAllowCalls,
         idleMinutes,
       });
-      applyProactiveResult(result);
+      deliverAssistantTurn(result);
     } catch (error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : undefined,
-        title: t("common.operationFailed"),
-      });
+      notifyError(error);
     } finally {
       proactiveInFlightRef.current = false;
     }
-  }, [activeThread, applyProactiveResult, showToast, t]);
+  }, [activeThread, deliverAssistantTurn, notifyError]);
 
   useEffect(() => {
     if (!activeThread || !activeThread.proactiveEnabled || callState.status !== "idle") {
@@ -371,6 +355,7 @@ export function useImSessionLifecycle({
   const startCall = useCallback(
     async (mode: ImCallMode) => {
       if (!activeThread) return;
+      flushPending({ suppressIncomingCall: true });
       void triggerSilentWarmup();
       const now = Date.now();
       const caller = activeThread.characters[0] || activeThread.title;
@@ -386,11 +371,12 @@ export function useImSessionLifecycle({
         onStartVideoCamera?.();
       }
     },
-    [activeThread, onStartVideoCamera, triggerSilentWarmup],
+    [activeThread, flushPending, onStartVideoCamera, triggerSilentWarmup],
   );
 
   const acceptIncomingCall = useCallback(async () => {
     if (!activeThread || callState.status !== "ringing") return;
+    flushPending({ suppressIncomingCall: true });
     void triggerSilentWarmup();
     const mode = callState.mode;
     const caller = callState.caller || activeThread.characters[0] || activeThread.title;
@@ -415,7 +401,15 @@ export function useImSessionLifecycle({
     } catch {
       // Keep the call active even if greeting synthesis fails.
     }
-  }, [activeThread, appendTurnToCache, callState, onCallSpeechReply, onStartVideoCamera, triggerSilentWarmup]);
+  }, [
+    activeThread,
+    appendTurnToCache,
+    callState,
+    flushPending,
+    onCallSpeechReply,
+    onStartVideoCamera,
+    triggerSilentWarmup,
+  ]);
 
   const hangUpCall = useCallback(
     async (outcome: ImCallRecordOutcome = "ended") => {
@@ -446,6 +440,8 @@ export function useImSessionLifecycle({
     [activeThread, appendTurnToCache, callState, onStopMediaOnHangup],
   );
 
+  const typingSpeaker = typingState && typingState.threadId === activeThreadId ? typingState.speaker : null;
+
   return {
     acceptIncomingCall,
     activeContext,
@@ -454,15 +450,18 @@ export function useImSessionLifecycle({
     activeThreadId,
     appendTurnToCache,
     applyDetailUpdate,
-    applyProactiveResult,
+    applyProactiveResult: deliverAssistantTurn,
     callState,
+    cancelPendingReplies: cancelPending,
     characters,
     clearActiveMessages,
     createAndSelectThread,
     creatingThread,
     deleteActiveThread,
+    deliverAssistantTurn,
     detailError: detailQuery.error,
     detailLoading: detailQuery.isLoading,
+    flushPendingReplies: flushPending,
     hangUpCall,
     handleIncomingInvite,
     mobileView,
@@ -478,6 +477,7 @@ export function useImSessionLifecycle({
     triggerProactiveNow,
     triggerSilentWarmup,
     ttsWarming,
+    typingSpeaker,
     updateActiveThread,
     warmupInfo,
   };

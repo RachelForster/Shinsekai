@@ -1,12 +1,15 @@
 import { translateRuntimeMessage } from "../../i18n/runtimeLanguage";
 import type { MessageValues } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages";
+import { buildInitialImPreviewThreads, buildPreviewVoiceDataUrl, summarizeImMessagePreview } from "./imPreviewSeed";
 import {
-  buildCallRecordText,
-  buildInitialImPreviewThreads,
-  buildPreviewVoiceDataUrl,
-  summarizeImMessagePreview,
-} from "./imPreviewSeed";
+  buildCallRecordSegments,
+  buildUserMessageSegments,
+  buildVoiceNoteSegments,
+  deriveAltMessageFromSegments,
+  markVoiceSegmentsRead,
+  normalizeImSegments,
+} from "./imSegments";
 import type {
   ImCallMode,
   ImCreateThreadInput,
@@ -30,9 +33,7 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
   let proactiveToggle = 0;
 
   const ensureSeeded = () => {
-    if (threads.size > 0) {
-      return;
-    }
+    if (threads.size > 0) return;
     for (const seeded of buildInitialImPreviewThreads(ctx, tr)) {
       threads.set(seeded.thread.id, seeded);
     }
@@ -80,24 +81,28 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
         (thread.voiceFrequency === "frequent" || (thread.voiceFrequency === "occasional" && seq % 2 === 1)));
     const voiceId = shouldVoice ? `preview-v-${seqCounter}` : undefined;
     const durationMs = shouldVoice ? Math.max(1400, Math.min(8000, text.length * 140)) : undefined;
+    const sender = opts?.caller || thread.characters[seq % Math.max(1, thread.characters.length)] || thread.title;
+    const segs = voiceId
+      ? buildVoiceNoteSegments({
+          duration_ms: durationMs,
+          file_id: voiceId,
+          read: false,
+          text,
+          url: buildPreviewVoiceDataUrl((durationMs ?? 2000) / 1000),
+        })
+      : [{ type: "text" as const, data: { text } }];
+
     return {
-      id: `im-msg-${seqCounter}`,
-      threadId: thread.id,
-      seq,
-      role: "assistant",
-      sender: opts?.caller || thread.characters[seq % Math.max(1, thread.characters.length)] || thread.title,
-      text,
-      messageType: shouldVoice ? "voice" : "text",
-      attachments: [],
-      ...(voiceId
-        ? {
-            voiceId,
-            voiceDurationMs: durationMs,
-            voiceRead: false,
-            voiceUrl: buildPreviewVoiceDataUrl((durationMs ?? 2000) / 1000),
-          }
-        : {}),
+      altMessage: text,
       createdAt: Date.now(),
+      detailType: thread.chatType === "group" ? "group" : "private",
+      id: `im-msg-${seqCounter}`,
+      message: segs,
+      role: "assistant",
+      sender,
+      seq,
+      threadId: thread.id,
+      userId: sender,
     };
   };
 
@@ -145,14 +150,7 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
     getThread: async (threadId) => {
       const record = getRecordOrThrow(threadId);
       record.thread = { ...record.thread, unreadCount: 0 };
-      return delay(
-        {
-          thread: record.thread,
-          messages: record.messages,
-          context: buildContext(record.thread),
-        },
-        40,
-      );
+      return delay({ thread: record.thread, messages: record.messages, context: buildContext(record.thread) }, 40);
     },
     updateThread: async (threadId, patch: ImUpdateThreadInput) => {
       const record = getRecordOrThrow(threadId);
@@ -170,14 +168,7 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
           patch.templateName !== undefined ? patch.templateName : matchedTemplate?.name || record.thread.templateName,
         updatedAt: Date.now(),
       };
-      return delay(
-        {
-          thread: record.thread,
-          messages: record.messages,
-          context: buildContext(record.thread),
-        },
-        40,
-      );
+      return delay({ thread: record.thread, messages: record.messages, context: buildContext(record.thread) }, 40);
     },
     deleteThread: async (threadId) => {
       ensureSeeded();
@@ -186,22 +177,27 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
     },
     sendMessage: async (threadId, input: ImSendMessageInput) => {
       const record = getRecordOrThrow(threadId);
+      const incomingSegs = normalizeImSegments(input.message);
       const text = (input.text ?? "").trim();
       const attachments = input.attachments ?? [];
+      const userSegs = incomingSegs.length > 0 ? incomingSegs : buildUserMessageSegments(text, attachments);
+      const altMessage = deriveAltMessageFromSegments(userSegs) || text;
+      const userSender = record.thread.playerCharacter || "User";
       const userMessage: ImMessage = {
-        id: `im-msg-${++seqCounter}`,
-        threadId,
-        seq: nextSeq(record.messages),
-        role: "user",
-        sender: record.thread.playerCharacter || "User",
-        text,
-        messageType: "text",
-        attachments,
+        altMessage,
         createdAt: Date.now(),
+        detailType: record.thread.chatType === "group" ? "group" : "private",
+        id: `im-msg-${++seqCounter}`,
+        message: userSegs,
+        role: "user",
+        sender: userSender,
+        seq: nextSeq(record.messages),
+        threadId,
+        userId: userSender,
       };
       record.messages.push(userMessage);
       const replyText = tr(input.callMode ? "im.preview.replyCallText" : "im.preview.replyText", {
-        input: text || attachments.map((a) => a.name).join(", ") || "...",
+        input: altMessage || "...",
       });
       const assistantMessage = makeAssistantMessage(record.thread, record.messages, replyText, {
         allowVoice: !input.callMode,
@@ -253,12 +249,7 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
         updatedAt: reply.createdAt,
       };
       return delay(
-        {
-          thread: record.thread,
-          appendedMessages: [reply],
-          recalledMemoryCount: 1,
-          incomingCall: null,
-        },
+        { thread: record.thread, appendedMessages: [reply], recalledMemoryCount: 1, incomingCall: null },
         120,
       );
     },
@@ -289,11 +280,7 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
             thread: record.thread,
             appendedMessages: [],
             recalledMemoryCount: 1,
-            incomingCall: {
-              mode: callMode,
-              caller,
-              reason: tr("im.preview.proactiveCallReason"),
-            },
+            incomingCall: { mode: callMode, caller, reason: tr("im.preview.proactiveCallReason") },
           },
           80,
         );
@@ -314,16 +301,23 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
     recordCall: async (threadId, input) => {
       const record = getRecordOrThrow(threadId);
       const caller = input.caller || record.thread.characters[0] || record.thread.title;
+      const segs = buildCallRecordSegments({
+        caller,
+        duration_sec: input.durationSec,
+        mode: input.mode,
+        outcome: input.outcome,
+      });
       const msg: ImMessage = {
+        altMessage: deriveAltMessageFromSegments(segs),
+        createdAt: Date.now(),
+        detailType: record.thread.chatType === "group" ? "group" : "private",
         id: `im-msg-${++seqCounter}`,
-        threadId,
-        seq: nextSeq(record.messages),
+        message: segs,
         role: "system",
         sender: caller,
-        text: buildCallRecordText(input.mode, input.outcome, input.durationSec, caller),
-        messageType: "call_record",
-        attachments: [],
-        createdAt: Date.now(),
+        seq: nextSeq(record.messages),
+        threadId,
+        userId: caller,
       };
       record.messages.push(msg);
       record.thread = {
@@ -336,12 +330,16 @@ export function createImPreviewPlatform(ctx: BrowserPreviewContext): ImPlatform 
     },
     markVoiceRead: async (threadId, messageId) => {
       const record = getRecordOrThrow(threadId);
-      const target = record.messages.find((item) => item.id === messageId);
-      if (!target) {
+      const idx = record.messages.findIndex((item) => item.id === messageId);
+      if (idx < 0) {
         throw new Error(`Message not found: ${messageId}`);
       }
-      target.voiceRead = true;
-      return delay(target, 20);
+      const updated: ImMessage = {
+        ...record.messages[idx],
+        message: markVoiceSegmentsRead(record.messages[idx].message),
+      };
+      record.messages[idx] = updated;
+      return delay(updated, 20);
     },
     warmupVoice: async () => delay({ configured: true, provider: "preview-tts", started: true, warming: false }, 40),
     uploadAttachments: async (files) =>

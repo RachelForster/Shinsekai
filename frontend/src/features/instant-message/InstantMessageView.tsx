@@ -70,6 +70,7 @@ export function InstantMessageView({
     timelineItems,
     triggerProactiveNow,
     ttsWarming,
+    typingSpeaker,
     updateActiveThread,
     updateVoiceFrequency,
     uploadFiles,
@@ -182,6 +183,7 @@ export function InstantMessageView({
           playingVoiceId={voicePlayer.playingVoiceId}
           sending={sending}
           timelineItems={timelineItems}
+          typingSpeaker={typingSpeaker}
         />
 
         <ImComposer

@@ -57,11 +57,16 @@ def test_im_store_persists_in_main_db_tables_and_isolates_from_conversations(tmp
             increment_unread=True,
         )
         assert (user_msg.seq, ai_voice.seq) == (1, 2)
+        assert user_msg.segments == [{"type": "text", "data": {"text": "早安"}}]
+        assert ai_voice.segments == [
+            {"type": "voice", "data": {"file_id": "imv_abc123", "read": False, "duration_ms": 2400, "text": "早安呀~"}}
+        ]
         assert stores.im_threads.get_thread("im_001").unread_count == 1
         assert [m.id for m in stores.im_threads.list_messages("im_001", after_seq=1)] == ["m2"]
 
         read_msg = stores.im_threads.mark_voice_read("im_001", "m2")
         assert read_msg is not None and read_msg.voice_read is True
+        assert read_msg.segments[0]["data"]["read"] is True
 
         cleared = stores.im_threads.mark_thread_read("im_001")
         assert cleared is not None and cleared.unread_count == 0
@@ -161,9 +166,10 @@ def test_im_memory_extracted_watermark_monotonic_rollback_and_defensive_alter(
     finally:
         engine.close()
 
-    # Defensive ALTER TABLE adds last_memory_extracted_seq on legacy v3 dev table missing the column.
+    # Defensive ALTER TABLE adds missing columns on legacy dev tables and derives legacy segments cleanly.
     legacy_db = tmp_path / "legacy_im.db"
     conn = sqlite3.connect(str(legacy_db))
+    conn.row_factory = sqlite3.Row
     try:
         conn.execute(
             """
@@ -188,8 +194,46 @@ def test_im_memory_extracted_watermark_monotonic_rollback_and_defensive_alter(
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE im_messages (
+                id TEXT PRIMARY KEY,
+                thread_id TEXT NOT NULL,
+                seq INTEGER NOT NULL,
+                role TEXT NOT NULL,
+                speaker TEXT NOT NULL DEFAULT '',
+                content TEXT NOT NULL DEFAULT '',
+                message_type TEXT NOT NULL DEFAULT 'text',
+                voice_id TEXT NOT NULL DEFAULT '',
+                voice_url TEXT NOT NULL DEFAULT '',
+                voice_duration_ms INTEGER NOT NULL DEFAULT 0,
+                voice_read INTEGER NOT NULL DEFAULT 0,
+                attachments_json TEXT NOT NULL DEFAULT '[]',
+                created_at REAL NOT NULL
+            )
+            """
+        )
+        conn.execute("INSERT INTO im_threads (id, created_at, updated_at) VALUES ('t_leg', '2026-01-01', 1.0)")
+        conn.execute(
+            """
+            INSERT INTO im_messages (
+                id, thread_id, seq, role, speaker, content, message_type,
+                voice_id, voice_url, voice_duration_ms, voice_read, attachments_json, created_at
+            ) VALUES ('m_leg', 't_leg', 1, 'assistant', '七海', '旧语音', 'voice', 'imv_leg1', '', 1500, 0, '[]', 2.0)
+            """
+        )
         ensure_im_tables(conn)
-        cols = {row[1] for row in conn.execute("PRAGMA table_info(im_threads)").fetchall()}
-        assert "last_memory_extracted_seq" in cols
+        thread_cols = {row[1] for row in conn.execute("PRAGMA table_info(im_threads)").fetchall()}
+        msg_cols = {row[1] for row in conn.execute("PRAGMA table_info(im_messages)").fetchall()}
+        assert "last_memory_extracted_seq" in thread_cols
+        assert "segments_json" in msg_cols
+
+        from core.storage.stores.im_models import message_from_row
+
+        row = conn.execute("SELECT * FROM im_messages WHERE id = 'm_leg'").fetchone()
+        decoded = message_from_row(row)
+        assert decoded.segments == [
+            {"type": "voice", "data": {"file_id": "imv_leg1", "read": False, "duration_ms": 1500, "text": "旧语音"}}
+        ]
     finally:
         conn.close()

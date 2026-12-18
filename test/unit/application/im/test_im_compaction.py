@@ -16,6 +16,7 @@ from application.im import (
     trigger_im_proactive,
 )
 from application.runtime.stores import build_app_stores
+from sdk.adapters.usage import current_usage_feature
 
 im_memory_module = importlib.import_module("application.im.memory_bridge")
 im_send_module = importlib.import_module("application.im.send_im_message")
@@ -71,7 +72,7 @@ def test_im_send_triggers_compact_manager_saves_checkpoint_and_preserves_ui_hist
 ) -> None:
     state, stores = _make_state(
         tmp_path,
-        max_context_tokens=2000,
+        max_context_tokens=2600,
         compact_threshold=0.5,
         compact_target_ratio=0.35,
         history_recent_messages=2,
@@ -96,19 +97,14 @@ def test_im_send_triggers_compact_manager_saves_checkpoint_and_preserves_ui_hist
 
         def _fake_llm(**kwargs):
             llm_calls.append({"messages": kwargs["messages"], "extra": kwargs.get("extra_params")})
-            if kwargs.get("extra_params", {}).get("response_format") == {"type": "text"}:
+            if current_usage_feature() == "compact":
                 return SimpleNamespace(content="之前聊了早安和午饭计划。")
-            return SimpleNamespace(
-                content=json.dumps(
-                    {"dialog": [{"name": "七海", "text": "好呀，下午继续聊。", "message_type": "text"}]},
-                    ensure_ascii=False,
-                )
-            )
+            return SimpleNamespace(content='<say from="七海">好呀，下午继续聊。</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_llm)
 
-        # Turn 1 + Turn 2 push [system + history] well above 0.5 * 2000 = 1000 tokens on Turn 3,
-        # while post-compaction [system + summary + Turn 3 + Turn 4] (~774 tokens) stays below 1000.
+        # Turn 1 + Turn 2 push [system + history] above 0.5 * 2600 = 1300 tokens on Turn 3,
+        # while post-compaction [system + summary + Turn 3 + Turn 4] stays below 1300.
         stores.im_threads.append_message(
             tid,
             ImMessage(
@@ -141,10 +137,10 @@ def test_im_send_triggers_compact_manager_saves_checkpoint_and_preserves_ui_hist
 
         send_im_message(state, tid, {"text": "第三句话：放学以后我们一起去车站旁边的甜品店坐坐吧！"})
 
-        # Compaction ran first (response_format=text), then IM reply ran with compacted clean payload.
+        # Compaction ran first, then IM reply ran with compacted clean payload.
         assert len(llm_calls) == 2
         assert llm_calls[0]["extra"] == {"response_format": {"type": "text"}}
-        assert llm_calls[1]["extra"] == {"response_format": {"type": "json_object"}}
+        assert llm_calls[1]["extra"] == {"response_format": {"type": "text"}}
 
         reply_messages = llm_calls[1]["messages"]
         assert all("_turn_seq" not in msg and "_compact_up_to_seq" not in msg and "source" not in msg for msg in reply_messages)
@@ -155,7 +151,7 @@ def test_im_send_triggers_compact_manager_saves_checkpoint_and_preserves_ui_hist
         # UI history keeps every raw message intact, while checkpoint anchors compacted prefix.
         full_history = get_im_thread(state, tid)["messages"]
         assert len(full_history) == 6
-        assert any("第一句话" in m["content"] for m in full_history)
+        assert any("第一句话" in m["altMessage"] for m in full_history)
 
         cp = stores.im_threads.get_latest_compact_checkpoint(tid)
         assert cp is not None
@@ -206,12 +202,10 @@ def test_im_proactive_compacts_persisted_turns_without_folding_ephemeral_prompt(
         compact_prompts: list[str] = []
 
         def _fake_llm(**kwargs):
-            if kwargs.get("extra_params", {}).get("response_format") == {"type": "text"}:
+            if current_usage_feature() == "compact":
                 compact_prompts.append(str(kwargs["messages"][-1]["content"]))
                 return SimpleNamespace(content="约定周末看动画电影。")
-            return SimpleNamespace(
-                content='{"dialog": [{"name": "七海", "text": "票买好啦！", "message_type": "text"}]}'
-            )
+            return SimpleNamespace(content='<say from="七海">票买好啦！</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_llm)
         trigger_im_proactive(state, tid, {"idleMinutes": 15, "allowCalls": False})
@@ -234,9 +228,7 @@ def test_im_clear_and_reroll_invalidate_compaction_checkpoints_beyond_cutoff(
         monkeypatch.setattr(
             im_send_module,
             "complete_gateway_llm",
-            lambda **_kw: SimpleNamespace(
-                content='{"dialog": [{"name": "七海", "text": "重写回复", "message_type": "text"}]}'
-            ),
+            lambda **_kw: SimpleNamespace(content='<say from="七海">重写回复</say>'),
         )
 
         tid = create_im_thread(

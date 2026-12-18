@@ -15,6 +15,7 @@ from application.im import (
 )
 from application.runtime.stores import build_app_stores
 from core.storage.stores import ImMessage
+from sdk.adapters.usage import current_usage_feature
 
 im_extract_module = importlib.import_module("application.im.extract_im_memories")
 im_memory_module = importlib.import_module("application.im.memory_bridge")
@@ -94,11 +95,11 @@ def test_im_skips_memory_extraction_when_memory_auto_disabled(
             lambda *args, **kw: im_extract_module.schedule_im_memory_extraction(*args, **{**kw, "sync": True}),
         )
 
-        def _fake_llm(*, messages, **kw):
-            if kw.get("extra_params", {}).get("response_format") == {"type": "text"}:
+        def _fake_llm(*, messages, **_kw):
+            if current_usage_feature() == "memory":
                 extract_calls.append(messages)
                 return SimpleNamespace(content="[]")
-            return SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "在呢", "message_type": "text"}]}')
+            return SimpleNamespace(content='<say from="七海">在呢</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_llm)
         tid = create_im_thread(state, {"characters": ["七海"], "templateId": "mem.txt", "voiceFrequency": "off"})["thread"]["id"]
@@ -132,8 +133,8 @@ def test_im_periodic_extraction_uses_memory_extractor_and_advances_watermark(
             lambda *args, **kw: im_extract_module.schedule_im_memory_extraction(*args, **{**kw, "sync": True}),
         )
 
-        def _fake_llm(*, messages, **kw):
-            if kw.get("extra_params", {}).get("response_format") == {"type": "text"}:
+        def _fake_llm(*, messages, **_kw):
+            if current_usage_feature() == "memory":
                 extract_prompts.append(messages)
                 return SimpleNamespace(
                     content=json.dumps(
@@ -152,7 +153,7 @@ def test_im_periodic_extraction_uses_memory_extractor_and_advances_watermark(
                         ensure_ascii=False,
                     )
                 )
-            return SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "记下来了！", "message_type": "text"}]}')
+            return SimpleNamespace(content='<say from="七海">记下来了！</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_llm)
         tid = create_im_thread(state, {"characters": ["七海"], "templateId": "mem.txt", "voiceFrequency": "off"})["thread"]["id"]
@@ -188,7 +189,7 @@ def test_im_extracts_memories_before_compact_even_when_periodic_interval_is_high
         tmp_path,
         memory_auto_enabled=True,
         memory_extract_interval_turns=10,
-        max_context_tokens=2000,
+        max_context_tokens=2600,
         compact_threshold=0.5,
     )
     try:
@@ -236,18 +237,17 @@ def test_im_extracts_memories_before_compact_even_when_periodic_interval_is_high
             ImMessage(id="m4", thread_id=tid, role="assistant", speaker="七海", content="九点准时督促你~"),
         )
 
-        def _fake_llm(*, messages, **kw):
-            extra = kw.get("extra_params") or {}
-            if extra.get("response_format") == {"type": "text"}:
-                if _is_extraction_prompt(messages):
-                    call_order.append("extract")
-                    return SimpleNamespace(
-                        content='[{"character_name": "user", "detail": "用户下个月准备参加日语N1考试。", "gist": "备考日语N1", "kind": "episodic", "importance": 0.9}]'
-                    )
+        def _fake_llm(*, messages, **_kw):
+            if current_usage_feature() == "memory":
+                call_order.append("extract")
+                return SimpleNamespace(
+                    content='[{"character_name": "user", "detail": "用户下个月准备参加日语N1考试。", "gist": "备考日语N1", "kind": "episodic", "importance": 0.9}]'
+                )
+            if current_usage_feature() == "compact":
                 call_order.append("compact")
                 return SimpleNamespace(content="之前在讨论备考日语N1与每日打卡计划。")
             call_order.append("reply")
-            return SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "继续加油哦！", "message_type": "text"}]}')
+            return SimpleNamespace(content='<say from="七海">继续加油哦！</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_llm)
         send_im_message(state, tid, {"text": "今晚也一起复习吧！"})
@@ -286,10 +286,10 @@ def test_im_empty_smalltalk_error_retry_and_rollback_behavior(
         tid = create_im_thread(state, {"characters": ["七海"], "templateId": "mem.txt", "voiceFrequency": "off"})["thread"]["id"]
 
         # 1. Extraction failure keeps watermark unchanged.
-        def _failing_extract(*, messages, **kw):
-            if kw.get("extra_params", {}).get("response_format") == {"type": "text"}:
+        def _failing_extract(*, messages, **_kw):
+            if current_usage_feature() == "memory":
                 raise RuntimeError("llm unavailable")
-            return SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "嗯嗯", "message_type": "text"}]}')
+            return SimpleNamespace(content='<say from="七海">嗯嗯</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _failing_extract)
         send_im_message(state, tid, {"text": "你好"})
@@ -299,10 +299,10 @@ def test_im_empty_smalltalk_error_retry_and_rollback_behavior(
         monkeypatch.setattr(
             im_send_module,
             "complete_gateway_llm",
-            lambda **kw: (
+            lambda **_kw: (
                 SimpleNamespace(content="[]")
-                if kw.get("extra_params", {}).get("response_format") == {"type": "text"}
-                else SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "在哦", "message_type": "text"}]}')
+                if current_usage_feature() == "memory"
+                else SimpleNamespace(content='<say from="七海">在哦</say>')
             ),
         )
         send_im_message(state, tid, {"text": "早"})
@@ -331,7 +331,7 @@ def test_im_usage_feature_attribution_preserves_chat_proactive_compact_and_memor
         tmp_path,
         memory_auto_enabled=True,
         memory_extract_interval_turns=10,
-        max_context_tokens=2000,
+        max_context_tokens=2600,
         compact_threshold=0.5,
     )
     try:
@@ -399,12 +399,13 @@ def test_im_usage_feature_attribution_preserves_chat_proactive_compact_and_memor
         def _fake_gateway(**kw):
             # Mimic run_llm.py's ``with usage_feature("plugin", override=False):`` contract.
             with usage_feature("plugin", override=False):
-                recorded_features.append(current_usage_feature())
-                if (kw.get("extra_params") or {}).get("response_format") == {"type": "text"}:
-                    if _is_extraction_prompt(kw["messages"]):
-                        return SimpleNamespace(content="[]")
+                feature = current_usage_feature()
+                recorded_features.append(feature)
+                if feature == "memory":
+                    return SimpleNamespace(content="[]")
+                if feature == "compact":
                     return SimpleNamespace(content="压缩摘要。")
-                return SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "在呢", "message_type": "text"}]}')
+                return SimpleNamespace(content='<say from="七海">在呢</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_gateway)
         send_im_message(state, tid, {"text": "晚上好"})

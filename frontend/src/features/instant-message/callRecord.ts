@@ -13,8 +13,8 @@ export interface ImCallRecordData {
 const CALL_RECORD_PATTERN =
   /^\s*(?:[^：:\n]{1,36}[：:]\s*)?\[Shinsekai:call\|(voice|video)\|(ended|missed|declined|cancelled)\|(\d+)\|([^\]]*)\]\s*$/;
 
-export function parseImCallRecord(text: string): ImCallRecordData | null {
-  const match = text.match(CALL_RECORD_PATTERN);
+export function parseImCallRecord(text: string | null | undefined): ImCallRecordData | null {
+  const match = String(text ?? "").match(CALL_RECORD_PATTERN);
   if (!match) {
     return null;
   }

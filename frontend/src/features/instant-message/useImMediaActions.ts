@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { transcribeImAudio } from "../../entities/im/repository";
 import type { TranslateFn } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type { ToastPayload } from "../../shared/ui";
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -66,7 +67,7 @@ export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMedi
         if (!(error instanceof DOMException && (error.name === "AbortError" || error.name === "NotAllowedError"))) {
           showToast({
             kind: "error",
-            message: error instanceof Error ? error.message : undefined,
+            message: formatPlatformError(error, t),
             title: t("common.operationFailed"),
           });
         }
@@ -167,13 +168,14 @@ export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMedi
           audioDataUrl,
           filename: blob.type.includes("ogg") ? "voice.ogg" : blob.type.includes("wav") ? "voice.wav" : "voice.webm",
         });
-        if (result.text.trim()) {
-          onTranscribedText(result.text.trim());
+        const spokenText = String(result.text ?? "").trim();
+        if (spokenText) {
+          onTranscribedText(spokenText);
         }
       } catch (error) {
         showToast({
           kind: "error",
-          message: error instanceof Error ? error.message : undefined,
+          message: formatPlatformError(error, t),
           title: t("common.operationFailed"),
         });
       } finally {
@@ -203,7 +205,7 @@ export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMedi
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : undefined,
+        message: formatPlatformError(error, t),
         title: t("common.operationFailed"),
       });
     }

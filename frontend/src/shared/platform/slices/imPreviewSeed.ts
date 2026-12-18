@@ -1,6 +1,14 @@
 import type { MessageValues } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages";
-import type { ImCallMode, ImCallRecordOutcome, ImMessage, ImThreadSummary } from "./imTypes";
+import {
+  buildVoiceNoteSegments,
+  deriveAltMessageFromSegments,
+  getMessageAttachmentSegments,
+  getMessageCallRecordSegment,
+  getMessageVoiceSegment,
+  isVoiceOnlyMessage,
+} from "./imSegments";
+import type { ImMessage, ImMessageSegment, ImThreadSummary } from "./imTypes";
 import type { BrowserPreviewContext } from "./previewContext";
 
 export function encodeBase64(bytes: Uint8Array): string {
@@ -39,33 +47,26 @@ export function buildPreviewVoiceDataUrl(durationSec = 2): string {
   return `data:audio/wav;base64,${encodeBase64(new Uint8Array(buffer))}`;
 }
 
-export function buildCallRecordText(
-  mode: ImCallMode,
-  outcome: ImCallRecordOutcome,
-  durationSec: number,
-  caller: string,
-): string {
-  const cleanCaller = caller.replace(/[\[\]\|\r\n]/g, "").trim();
-  const safeDuration = Math.max(0, Math.round(durationSec));
-  return `[Shinsekai:call|${mode}|${outcome}|${safeDuration}|${cleanCaller}]`;
-}
-
 export function summarizeImMessagePreview(
   message: ImMessage,
   tr: (key: MessageKey, values?: MessageValues) => string,
 ): string {
-  if (message.messageType === "voice") {
-    const seconds = Math.max(1, Math.min(60, Math.round((message.voiceDurationMs ?? 2000) / 1000)));
+  const callSeg = getMessageCallRecordSegment(message);
+  if (callSeg) {
+    return callSeg.data.mode === "video" ? tr("im.preview.callVideo") : tr("im.preview.callVoice");
+  }
+  const voiceSeg = getMessageVoiceSegment(message);
+  if (voiceSeg && isVoiceOnlyMessage(message)) {
+    const seconds = Math.max(1, Math.min(60, Math.round((voiceSeg.data.duration_ms ?? 2000) / 1000)));
     return tr("im.preview.voiceNote", { seconds });
   }
-  if (message.messageType === "call_record") {
-    return message.text.includes("|video|") ? tr("im.preview.callVideo") : tr("im.preview.callVoice");
+  const alt = deriveAltMessageFromSegments(message.message) || message.altMessage;
+  if (alt.trim()) {
+    return alt.trim().slice(0, 80);
   }
-  if (message.text.trim()) {
-    return message.text.trim().slice(0, 80);
-  }
-  if (message.attachments.length > 0) {
-    return message.attachments.map((att) => `[${att.kind}: ${att.name}]`).join(" ");
+  const atts = getMessageAttachmentSegments(message);
+  if (atts.length > 0) {
+    return atts.map((att) => `[${att.type}: ${att.data.name || att.data.file_id}]`).join(" ");
   }
   return "";
 }
@@ -85,57 +86,72 @@ export function buildInitialImPreviewThreads(
   const dmId = "im-preview-dm";
   const groupId = "im-preview-group";
 
+  const dmText = tr("im.preview.dmGreeting1");
+  const dmVoiceText = tr("im.preview.dmGreeting2");
+  const dmVoiceSegs = buildVoiceNoteSegments({
+    duration_ms: 2200,
+    file_id: "preview-v-1",
+    read: false,
+    text: dmVoiceText,
+    url: buildPreviewVoiceDataUrl(2.2),
+  });
   const dmMessages: ImMessage[] = [
     {
+      altMessage: dmText,
+      createdAt: now - 10 * 60_000,
+      detailType: "private",
       id: "im-msg-1",
-      threadId: dmId,
-      seq: 1,
+      message: [{ type: "text", data: { text: dmText } }],
       role: "assistant",
       sender: primaryChar,
-      text: tr("im.preview.dmGreeting1"),
-      messageType: "text",
-      attachments: [],
-      createdAt: now - 10 * 60_000,
+      seq: 1,
+      threadId: dmId,
+      userId: primaryChar,
     },
     {
+      altMessage: dmVoiceText,
+      createdAt: now - 5 * 60_000,
+      detailType: "private",
       id: "im-msg-2",
-      threadId: dmId,
-      seq: 2,
+      message: dmVoiceSegs,
       role: "assistant",
       sender: primaryChar,
-      text: tr("im.preview.dmGreeting2"),
-      messageType: "voice",
-      attachments: [],
-      voiceId: "preview-v-1",
-      voiceDurationMs: 2200,
-      voiceRead: false,
-      voiceUrl: buildPreviewVoiceDataUrl(2.2),
-      createdAt: now - 5 * 60_000,
+      seq: 2,
+      threadId: dmId,
+      userId: primaryChar,
     },
   ];
 
+  const gText1 = tr("im.preview.groupGreeting1");
+  const gText2 = tr("im.preview.groupGreeting2");
+  const gSegs2: ImMessageSegment[] = [
+    { type: "mention", data: { user_id: primaryChar } },
+    { type: "text", data: { text: ` ${gText2}` } },
+  ];
   const groupMessages: ImMessage[] = [
     {
+      altMessage: gText1,
+      createdAt: now - 25 * 60_000,
+      detailType: "group",
       id: "im-msg-10",
-      threadId: groupId,
-      seq: 1,
+      message: [{ type: "text", data: { text: gText1 } }],
       role: "assistant",
       sender: primaryChar,
-      text: tr("im.preview.groupGreeting1"),
-      messageType: "text",
-      attachments: [],
-      createdAt: now - 25 * 60_000,
+      seq: 1,
+      threadId: groupId,
+      userId: primaryChar,
     },
     {
+      altMessage: deriveAltMessageFromSegments(gSegs2),
+      createdAt: now - 20 * 60_000,
+      detailType: "group",
       id: "im-msg-11",
-      threadId: groupId,
-      seq: 2,
+      message: gSegs2,
       role: "assistant",
       sender: secondChar,
-      text: tr("im.preview.groupGreeting2"),
-      messageType: "text",
-      attachments: [],
-      createdAt: now - 20 * 60_000,
+      seq: 2,
+      threadId: groupId,
+      userId: secondChar,
     },
   ];
 
@@ -172,7 +188,7 @@ export function buildInitialImPreviewThreads(
         playerCharacter: playerChar,
         templateId: secondTemplate?.id || "",
         templateName: secondTemplate?.name || "",
-        topic: tr("im.preview.groupGreeting1"),
+        topic: gText1,
         systemPrompt: "",
         voiceFrequency: "occasional",
         proactiveEnabled: true,

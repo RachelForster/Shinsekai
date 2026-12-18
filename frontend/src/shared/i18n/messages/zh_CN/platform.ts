@@ -33,6 +33,7 @@ export const platformZhCNMessages = {
   "error.chat_voice_record_invalid": "语音记录无效",
   "error.files_stage_upload_failed": "暂存上传文件失败，请检查磁盘空间或读写权限后重试。",
   "error.files_stage_upload_invalid": "上传的文件无效或不存在，请重新选择后再试。",
+  "error.ai_gateway.llm_empty_response": "模型返回了空回复，请重试。",
   "error.llm_config_incomplete": "LLM 配置不完整，请先在 API 设置中配置供应商、模型与 API Key。",
   "error.local_app_required": "该功能需要连接本机新世界应用。",
   "error.lorebook_empty": "世界书文件中不包含可用的有效词条：{filename}。",

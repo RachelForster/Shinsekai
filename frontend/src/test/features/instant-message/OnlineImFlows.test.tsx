@@ -143,30 +143,59 @@ const groupDetail: ImThreadDetail = {
   },
   messages: [
     {
-      attachments: [],
+      altMessage: "Hey, sending a quick voice note!",
       createdAt: new Date(2026, 5, 10, 21, 0).getTime(),
+      detailType: "group",
       id: "v1",
-      messageType: "voice",
+      message: [
+        {
+          type: "voice",
+          data: {
+            duration_ms: 5600,
+            file_id: "preview-voice-1",
+            read: false,
+            text: "Hey, sending a quick voice note!",
+            url: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=",
+          },
+        },
+      ],
       role: "assistant",
       sender: "Nanami",
       seq: 1,
-      text: "Hey, sending a quick voice note!",
       threadId: "im-group-1",
-      voiceDurationMs: 5600,
-      voiceId: "preview-voice-1",
-      voiceRead: false,
-      voiceUrl: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=",
+      userId: "Nanami",
     },
     {
-      attachments: [],
-      createdAt: new Date(2026, 5, 10, 21, 1).getTime(),
-      id: "c1",
-      messageType: "call_record",
-      role: "system",
+      altMessage: "@Alice let's meet at 3pm",
+      createdAt: new Date(2026, 5, 10, 21, 0, 30).getTime(),
+      detailType: "group",
+      id: "m-mention",
+      message: [
+        { type: "mention", data: { user_id: "Alice" } },
+        { type: "text", data: { text: " let's meet at 3pm" } },
+      ],
+      role: "assistant",
       sender: "Nanami",
       seq: 2,
-      text: "[Shinsekai:call|voice|ended|75|Nanami]",
       threadId: "im-group-1",
+      userId: "Nanami",
+    },
+    {
+      altMessage: "[Shinsekai:call|voice|ended|75|Nanami]",
+      createdAt: new Date(2026, 5, 10, 21, 1).getTime(),
+      detailType: "group",
+      id: "c1",
+      message: [
+        {
+          type: "shinsekai.call_record",
+          data: { caller: "Nanami", duration_sec: 75, mode: "voice", outcome: "ended" },
+        },
+      ],
+      role: "system",
+      sender: "Nanami",
+      seq: 3,
+      threadId: "im-group-1",
+      userId: "Nanami",
     },
   ],
   thread: groupThread,
@@ -198,20 +227,45 @@ describe("Online IM flows", () => {
     mocks.characters.mockResolvedValue(testCharacters);
     mocks.templates.mockResolvedValue(testTemplates);
     mocks.warmupVoice.mockResolvedValue({ configured: true, provider: "gpt_sovits", started: true });
-    mocks.markVoiceRead.mockImplementation(async () => ({ ...groupDetail.messages[0], voiceRead: true }));
+    mocks.markVoiceRead.mockImplementation(async () => ({
+      ...groupDetail.messages[0],
+      message: [
+        {
+          type: "voice",
+          data: {
+            duration_ms: 5600,
+            file_id: "preview-voice-1",
+            read: true,
+            text: "Hey, sending a quick voice note!",
+            url: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=",
+          },
+        },
+      ],
+    }));
     mocks.createThread.mockResolvedValue(groupDetail);
     mocks.updateThread.mockResolvedValue(groupDetail);
     mocks.recordCall.mockImplementation(async (_id, input) => ({
       message: {
-        attachments: [],
+        altMessage: `[Shinsekai:call|${input.mode}|${input.outcome}|${input.durationSec}|${input.caller || "Nanami"}]`,
         createdAt: Date.now(),
+        detailType: "group",
         id: "call-end-1",
-        messageType: "call_record",
+        message: [
+          {
+            type: "shinsekai.call_record",
+            data: {
+              caller: input.caller || "Nanami",
+              duration_sec: input.durationSec,
+              mode: input.mode,
+              outcome: input.outcome,
+            },
+          },
+        ],
         role: "system",
         sender: input.caller || "Nanami",
         seq: 5,
-        text: `[Shinsekai:call|${input.mode}|${input.outcome}|${input.durationSec}|${input.caller || "Nanami"}]`,
         threadId: "im-group-1",
+        userId: input.caller || "Nanami",
       },
       thread: groupThread,
     }));
@@ -220,15 +274,16 @@ describe("Online IM flows", () => {
         return {
           appendedMessages: [
             {
-              attachments: [],
+              altMessage: "Glad you picked up!",
               createdAt: Date.now(),
+              detailType: "group",
               id: "call-hello-1",
-              messageType: "text",
+              message: [{ type: "text", data: { text: "Glad you picked up!" } }],
               role: "assistant",
               sender: "Nanami",
               seq: 4,
-              text: "Glad you picked up!",
               threadId: "im-group-1",
+              userId: "Nanami",
             },
           ],
           recalledMemoryCount: 1,
@@ -254,6 +309,7 @@ describe("Online IM flows", () => {
     expect(document.querySelector(".im-sidebar__group-avatar")).toBeInTheDocument();
 
     expect(await screen.findByText('6"')).toBeVisible();
+    expect(screen.getByText("@Alice")).toBeVisible();
     expect(screen.getAllByText("Voice call · 01:15").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByLabelText("Unread voice note")).toBeInTheDocument();
     expect(screen.queryByText("Hey, sending a quick voice note!")).not.toBeInTheDocument();
@@ -364,8 +420,10 @@ describe("Online IM flows", () => {
     expect(created.context.templateName).toBeTruthy();
 
     const sent = await platform.im.sendMessage(created.thread.id, { text: "Check voice" });
-    expect(sent.appendedMessages[0].messageType).toBe("voice");
-    expect(sent.appendedMessages[0].voiceUrl).toMatch(/^data:audio\/wav;base64,/);
+    expect(sent.appendedMessages[0].message[0].type).toBe("voice");
+    if (sent.appendedMessages[0].message[0].type === "voice") {
+      expect(sent.appendedMessages[0].message[0].data.url).toMatch(/^data:audio\/wav;base64,/);
+    }
 
     const recorded = await platform.im.recordCall(created.thread.id, {
       caller: "Nanami",
@@ -373,6 +431,10 @@ describe("Online IM flows", () => {
       mode: "video",
       outcome: "ended",
     });
-    expect(recorded.message.text).toBe("[Shinsekai:call|video|ended|45|Nanami]");
+    expect(recorded.message.message[0]).toEqual({
+      type: "shinsekai.call_record",
+      data: { caller: "Nanami", duration_sec: 45, mode: "video", outcome: "ended" },
+    });
+    expect(recorded.message.altMessage).toBe("[Shinsekai:call|video|ended|45|Nanami]");
   });
 });

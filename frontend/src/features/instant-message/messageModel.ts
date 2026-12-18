@@ -1,5 +1,14 @@
 import { resolveSpritePortraitCrop } from "../../shared/components/Portrait";
 import type { TranslateFn } from "../../shared/i18n";
+import {
+  buildUserMessageSegments,
+  deriveAltMessageFromSegments,
+  getMessageAltText,
+  getMessageAttachmentSegments,
+  getMessageCallRecordSegment,
+  getMessageVoiceSegment,
+  isVoiceOnlyMessage,
+} from "../../shared/platform/slices/imSegments";
 import type { Character, ImAttachment, ImMessage } from "../../shared/platform/types";
 import { findSelfPersona, isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import { formatCallRecordLabel, parseImCallRecord } from "./callRecord";
@@ -8,15 +17,15 @@ import type { ImAvatarInfo, ImMessageAttachment, ImTimelineItem } from "./types"
 const TIMESTAMP_GAP_MS = 5 * 60 * 1000;
 const ATTACHMENT_MARKER_PATTERN = /\[(image|file):\s*([^\]]+)\]/gi;
 
-export function parseMessageAttachments(rawBody: string): {
+export function parseMessageAttachments(rawBody: string | null | undefined): {
   attachments: ImMessageAttachment[];
   cleanBody: string;
 } {
   const attachments: ImMessageAttachment[] = [];
-  const cleanBody = rawBody
+  const cleanBody = String(rawBody ?? "")
     .replace(ATTACHMENT_MARKER_PATTERN, (_full, rawKind: string, rawName: string) => {
       const kind = rawKind.toLowerCase() === "image" ? "image" : "file";
-      const name = rawName.trim();
+      const name = String(rawName ?? "").trim();
       if (name) {
         attachments.push({ kind, name });
       }
@@ -59,10 +68,10 @@ function isCrossDay(prevMs: number | undefined, nextMs: number | undefined): boo
 
 export function resolveAvatarForSender(
   role: "user" | "assistant" | "system",
-  senderName: string,
+  senderName: string | null | undefined,
   characters: readonly Character[],
 ): ImAvatarInfo {
-  const cleanName = senderName.trim();
+  const cleanName = String(senderName ?? "").trim();
   if (role === "user") {
     const selfCharacter = findSelfPersona(characters);
     if (selfCharacter) {
@@ -139,18 +148,35 @@ export function buildImTimelineItems({
   };
 
   for (const msg of messages) {
-    if (msg.messageType === "call_record") {
-      const parsedRecord = parseImCallRecord(msg.text) ?? {
-        mode: "voice" as const,
-        outcome: "ended" as const,
-        durationSec: 0,
-        caller: msg.sender,
-      };
+    const segs = Array.isArray(msg.message) ? msg.message : [];
+    const callSeg = getMessageCallRecordSegment(msg);
+    const altText = getMessageAltText(msg);
+
+    if (callSeg) {
       pushDividerIfNeeded(msg.createdAt, msg.id);
       timeline.push({
         createdAt: msg.createdAt,
         id: msg.id,
-        record: parsedRecord,
+        record: {
+          caller: callSeg.data.caller || msg.sender || "",
+          durationSec: Math.max(0, Number(callSeg.data.duration_sec) || 0),
+          mode: callSeg.data.mode === "video" ? "video" : "voice",
+          outcome: callSeg.data.outcome,
+        },
+        type: "call_record",
+      });
+      prevRole = "system";
+      prevSender = "";
+      continue;
+    }
+
+    const legacyCall = segs.length === 0 ? parseImCallRecord(altText) : null;
+    if (legacyCall) {
+      pushDividerIfNeeded(msg.createdAt, msg.id);
+      timeline.push({
+        createdAt: msg.createdAt,
+        id: msg.id,
+        record: legacyCall,
         type: "call_record",
       });
       prevRole = "system";
@@ -159,17 +185,41 @@ export function buildImTimelineItems({
     }
 
     pushDividerIfNeeded(msg.createdAt, msg.id);
-    const { attachments: inlineAtts, cleanBody } = parseMessageAttachments(msg.text);
-    const structuredAtts: ImMessageAttachment[] = (msg.attachments ?? []).map((att) => ({
-      kind: att.kind === "image" ? "image" : "file",
-      name: att.name,
+    const senderName = String(msg.sender ?? "");
+    const voiceSeg = getMessageVoiceSegment(msg);
+    const voiceOnly = isVoiceOnlyMessage(msg);
+    const inlineSegs = segs.filter(
+      (seg) => seg.type === "text" || seg.type === "mention" || seg.type === "mention_all",
+    );
+    const structuredAtts: ImMessageAttachment[] = getMessageAttachmentSegments(msg).map((seg) => ({
+      kind: seg.type === "image" ? "image" : "file",
+      name: seg.data.name || seg.data.file_id || "attachment",
     }));
-    const mergedAttachments = structuredAtts.length > 0 ? structuredAtts : inlineAtts;
-    const isGroupedWithPrev = msg.role !== "system" && msg.role === prevRole && msg.sender === prevSender;
+
+    let cleanBody = "";
+    let mergedAttachments = structuredAtts;
+    if (voiceOnly) {
+      cleanBody = String(voiceSeg?.data.text ?? altText).trim();
+    } else if (inlineSegs.length > 0) {
+      const inlineText = deriveAltMessageFromSegments(inlineSegs);
+      if (structuredAtts.length === 0 && inlineSegs.every((s) => s.type === "text")) {
+        const parsed = parseMessageAttachments(inlineText);
+        mergedAttachments = parsed.attachments;
+        cleanBody = parsed.cleanBody;
+      } else {
+        cleanBody = inlineText;
+      }
+    } else if (structuredAtts.length === 0) {
+      const parsed = parseMessageAttachments(altText);
+      mergedAttachments = parsed.attachments;
+      cleanBody = parsed.cleanBody;
+    }
+
+    const isGroupedWithPrev = msg.role !== "system" && msg.role === prevRole && senderName === prevSender;
 
     timeline.push({
       attachments: mergedAttachments,
-      avatar: resolveAvatarForSender(msg.role, msg.sender, characters),
+      avatar: resolveAvatarForSender(msg.role, senderName, characters),
       body: cleanBody,
       createdAt: msg.createdAt,
       id: msg.id,
@@ -177,19 +227,20 @@ export function buildImTimelineItems({
       localTime: msg.createdAt
         ? new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         : "",
-      messageType: msg.messageType === "voice" ? "voice" : "text",
+      messageType: voiceOnly ? "voice" : "text",
       role: msg.role,
-      senderName: msg.sender || (msg.role === "user" ? playerCharacterName || "User" : "Assistant"),
+      segments: segs,
+      senderName: senderName || (msg.role === "user" ? playerCharacterName || "User" : "Assistant"),
       seq: msg.seq,
       type: "message",
-      voiceDurationMs: msg.voiceDurationMs,
-      voiceId: msg.voiceId,
-      voiceRead: msg.voiceRead,
-      voiceUrl: msg.voiceUrl,
+      voiceDurationMs: voiceSeg?.data.duration_ms,
+      voiceId: voiceSeg?.data.file_id,
+      voiceRead: voiceSeg?.data.read,
+      voiceUrl: voiceSeg?.data.url,
     });
 
     prevRole = msg.role;
-    prevSender = msg.sender;
+    prevSender = senderName;
   }
 
   if (optimisticPending) {
@@ -221,6 +272,7 @@ export function buildImTimelineItems({
         localTime: new Date(optimisticPending.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         messageType: "text",
         role: "user",
+        segments: buildUserMessageSegments(cleanText, optimisticPending.attachments),
         senderName: sender,
         type: "message",
       });
@@ -230,12 +282,13 @@ export function buildImTimelineItems({
   return timeline;
 }
 
-export function formatImPreviewText(rawPreview: string, t: TranslateFn): string {
-  const parsed = parseImCallRecord(rawPreview);
+export function formatImPreviewText(rawPreview: string | null | undefined, t: TranslateFn): string {
+  const safePreview = String(rawPreview ?? "");
+  const parsed = parseImCallRecord(safePreview);
   if (parsed) {
     return formatCallRecordLabel(parsed, t);
   }
-  return rawPreview.trim();
+  return safePreview.trim();
 }
 
 export function formatImTimelinePreview(item: ImTimelineItem | undefined, t: TranslateFn): string {
@@ -249,5 +302,5 @@ export function formatImTimelinePreview(item: ImTimelineItem | undefined, t: Tra
     const seconds = Math.max(1, Math.min(60, Math.round((item.voiceDurationMs ?? 3000) / 1000)));
     return t("im.preview.voiceNote", { seconds });
   }
-  return item.body.trim();
+  return String(item.body ?? "").trim();
 }

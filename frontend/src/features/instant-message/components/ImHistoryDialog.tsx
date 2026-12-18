@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Copy, RotateCcw, Search, Square, Volume2 } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
+import { getMessageAltText, getMessageVoiceSegment } from "../../../shared/platform/slices/imSegments";
 import type { ImMessage } from "../../../shared/platform/types";
 import { Button, Dialog, TextInput } from "../../../shared/ui";
 
@@ -34,9 +35,14 @@ export function ImHistoryDialog({
     return messages
       .filter((msg) => {
         if (!normalizedQuery) return true;
-        return msg.sender.toLowerCase().includes(normalizedQuery) || msg.text.toLowerCase().includes(normalizedQuery);
+        return (
+          String(msg.sender ?? "")
+            .toLowerCase()
+            .includes(normalizedQuery) || getMessageAltText(msg).toLowerCase().includes(normalizedQuery)
+        );
       })
       .map((msg) => ({
+        altText: getMessageAltText(msg),
         localTime: msg.createdAt
           ? new Date(msg.createdAt).toLocaleString([], {
               day: "numeric",
@@ -47,6 +53,7 @@ export function ImHistoryDialog({
           : "",
         msg,
         speaker: msg.sender || (msg.role === "user" ? userDisplayName || "User" : "Assistant"),
+        voiceId: getMessageVoiceSegment(msg)?.data.file_id ?? "",
       }));
   }, [messages, normalizedQuery, userDisplayName]);
 
@@ -79,18 +86,18 @@ export function ImHistoryDialog({
         <p className="im-history-dialog__status">{t("im.history.empty")}</p>
       ) : (
         <div className="im-history-dialog__list">
-          {rows.map(({ localTime, msg, speaker }) => {
-            const voicePlaying = Boolean(msg.voiceId && playingVoiceId === msg.voiceId);
+          {rows.map(({ altText, localTime, msg, speaker, voiceId }) => {
+            const voicePlaying = Boolean(voiceId && playingVoiceId === voiceId);
             return (
               <article className="im-history-dialog__row" key={msg.id}>
                 <header className="im-history-dialog__row-head">
                   <strong>{speaker}</strong>
                   <span>{localTime}</span>
                 </header>
-                <p className="im-history-dialog__row-body">{msg.text}</p>
-                {msg.voiceId || msg.role === "user" ? (
+                <p className="im-history-dialog__row-body">{altText}</p>
+                {voiceId || msg.role === "user" ? (
                   <div className="im-history-dialog__row-actions">
-                    {msg.voiceId ? (
+                    {voiceId ? (
                       <Button
                         icon={
                           voicePlaying ? (
@@ -99,7 +106,7 @@ export function ImHistoryDialog({
                             <Volume2 aria-hidden className="button__icon" />
                           )
                         }
-                        onClick={() => onToggleVoice(msg.voiceId!)}
+                        onClick={() => onToggleVoice(voiceId)}
                       >
                         {t(voicePlaying ? "im.thread.stopVoice" : "im.thread.playVoice")}
                       </Button>

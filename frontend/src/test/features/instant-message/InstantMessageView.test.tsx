@@ -112,27 +112,31 @@ const nanamiDetail: ImThreadDetail = {
   },
   messages: [
     {
-      attachments: [],
+      altMessage: "Welcome back!",
       createdAt: new Date(2026, 5, 10, 21, 40).getTime(),
+      detailType: "private",
       id: "m1",
-      messageType: "text",
+      message: [
+        { type: "text", data: { text: "Welcome back!" } },
+        { type: "voice", data: { file_id: "voice-1" } },
+      ],
       role: "assistant",
       sender: "Nanami",
       seq: 1,
-      text: "Welcome back!",
       threadId: "im-nanami",
-      voiceId: "voice-1",
+      userId: "Nanami",
     },
     {
-      attachments: [],
+      altMessage: "Good evening!",
       createdAt: new Date(2026, 5, 10, 21, 41).getTime(),
+      detailType: "private",
       id: "m2",
-      messageType: "text",
+      message: [{ type: "text", data: { text: "Good evening!" } }],
       role: "user",
       sender: "Player",
       seq: 2,
-      text: "Good evening!",
       threadId: "im-nanami",
+      userId: "Player",
     },
   ],
   thread: nanamiThread,
@@ -151,15 +155,16 @@ const aliceDetail: ImThreadDetail = {
   },
   messages: [
     {
-      attachments: [],
+      altMessage: "See you tomorrow",
       createdAt: new Date(2026, 5, 10, 20, 10).getTime(),
+      detailType: "private",
       id: "a1",
-      messageType: "text",
+      message: [{ type: "text", data: { text: "See you tomorrow" } }],
       role: "assistant",
       sender: "Alice",
       seq: 1,
-      text: "See you tomorrow",
       threadId: "im-alice",
+      userId: "Alice",
     },
   ],
   thread: { ...aliceThread, unreadCount: 0 },
@@ -199,44 +204,47 @@ describe("InstantMessageView (isolated IM backend)", () => {
     mocks.sendMessage.mockImplementation(async (_threadId, input) => ({
       appendedMessages: [
         {
-          attachments: [],
+          altMessage: `Echo: ${input.text}`,
           createdAt: Date.now(),
+          detailType: "private",
           id: "m-reply",
-          messageType: "text",
+          message: [{ type: "text", data: { text: `Echo: ${input.text}` } }],
           role: "assistant",
           sender: "Nanami",
           seq: 4,
-          text: `Echo: ${input.text}`,
           threadId: "im-nanami",
+          userId: "Nanami",
         },
       ],
       incomingCall: null,
       recalledMemoryCount: 1,
       thread: { ...nanamiThread, lastPreview: `Echo: ${input.text}` },
       userMessage: {
-        attachments: [],
+        altMessage: input.text,
         createdAt: Date.now(),
+        detailType: "private",
         id: "m-user",
-        messageType: "text",
+        message: input.message ?? [{ type: "text", data: { text: input.text ?? "" } }],
         role: "user",
         sender: "Player",
         seq: 3,
-        text: input.text,
         threadId: "im-nanami",
+        userId: "Player",
       },
     }));
     mocks.reroll.mockResolvedValue({
       appendedMessages: [
         {
-          attachments: [],
+          altMessage: "Alternate reply",
           createdAt: Date.now(),
+          detailType: "private",
           id: "m-reroll",
-          messageType: "text",
+          message: [{ type: "text", data: { text: "Alternate reply" } }],
           role: "assistant",
           sender: "Nanami",
           seq: 2,
-          text: "Alternate reply",
           threadId: "im-nanami",
+          userId: "Nanami",
         },
       ],
       incomingCall: null,
@@ -289,10 +297,16 @@ describe("InstantMessageView (isolated IM backend)", () => {
     await waitFor(() =>
       expect(mocks.sendMessage).toHaveBeenCalledWith(
         "im-nanami",
-        expect.objectContaining({ attachments: [], text: "Hello via Enter" }),
+        expect.objectContaining({
+          attachments: [],
+          message: [{ type: "text", data: { text: "Hello via Enter" } }],
+          text: "Hello via Enter",
+        }),
       ),
     );
-    expect((await screen.findAllByText("Echo: Hello via Enter")).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText("Echo: Hello via Enter", {}, { timeout: 3000 })).length).toBeGreaterThanOrEqual(
+      1,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Send shortcut options" }));
     const menu = screen.getByRole("menu", { name: "Send shortcut options" });
@@ -352,5 +366,110 @@ describe("InstantMessageView (isolated IM backend)", () => {
     // Close returns cleanly to workspace tab without end-session confirmation dialog
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onCloseTab).toHaveBeenCalledTimes(1);
+  });
+
+  it("staggers multi-bubble assistant replies with character-length delay and live typing indicator", async () => {
+    const delayedSecondText = "Longer second reply arriving naturally after a typing pause";
+    mocks.sendMessage.mockResolvedValueOnce({
+      appendedMessages: [
+        {
+          altMessage: "Hi",
+          createdAt: Date.now(),
+          detailType: "private",
+          id: "m-pace-1",
+          message: [{ type: "text", data: { text: "Hi" } }],
+          role: "assistant",
+          sender: "Nanami",
+          seq: 4,
+          threadId: "im-nanami",
+          userId: "Nanami",
+        },
+        {
+          altMessage: delayedSecondText,
+          createdAt: Date.now() + 1,
+          detailType: "private",
+          id: "m-pace-2",
+          message: [{ type: "text", data: { text: delayedSecondText } }],
+          role: "assistant",
+          sender: "Nanami",
+          seq: 5,
+          threadId: "im-nanami",
+          userId: "Nanami",
+        },
+      ],
+      incomingCall: null,
+      recalledMemoryCount: 1,
+      thread: { ...nanamiThread, lastPreview: delayedSecondText },
+      userMessage: {
+        altMessage: "Knock knock",
+        createdAt: Date.now(),
+        detailType: "private",
+        id: "m-pace-user",
+        message: [{ type: "text", data: { text: "Knock knock" } }],
+        role: "user",
+        sender: "Player",
+        seq: 3,
+        threadId: "im-nanami",
+        userId: "Player",
+      },
+    });
+
+    renderView();
+    await screen.findByText("Welcome back!");
+
+    const textarea = screen.getByRole("textbox", { name: "Type a message…" });
+    fireEvent.change(textarea, { target: { value: "Knock knock" } });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledTimes(1));
+    expect((await screen.findAllByText("Hi", {}, { timeout: 2000 })).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Knock knock").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(delayedSecondText)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Typing…")).toBeVisible();
+    expect(screen.getByText("Typing…")).toBeVisible();
+
+    expect((await screen.findAllByText(delayedSecondText, {}, { timeout: 5000 })).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByLabelText("Typing…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Typing…")).not.toBeInTheDocument();
+  }, 10_000);
+
+  it("supports silent character turns (appendedMessages: []) without error and allows follow-up messages", async () => {
+    mocks.sendMessage.mockResolvedValueOnce({
+      appendedMessages: [],
+      incomingCall: null,
+      recalledMemoryCount: 0,
+      thread: { ...nanamiThread, lastPreview: "Goodnight" },
+      userMessage: {
+        altMessage: "Goodnight",
+        createdAt: Date.now(),
+        detailType: "private",
+        id: "m-silent-user",
+        message: [{ type: "text", data: { text: "Goodnight" } }],
+        role: "user",
+        sender: "Player",
+        seq: 3,
+        threadId: "im-nanami",
+        userId: "Player",
+      },
+    });
+
+    renderView();
+    await screen.findByText("Welcome back!");
+
+    const textarea = screen.getByRole("textbox", { name: "Type a message…" });
+    fireEvent.change(textarea, { target: { value: "Goodnight" } });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getAllByText("Goodnight").length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByLabelText("Typing…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Operation failed")).not.toBeInTheDocument();
+
+    fireEvent.change(textarea, { target: { value: "Morning!" } });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith("im-nanami", expect.objectContaining({ text: "Morning!" })),
+    );
+    expect((await screen.findAllByText("Echo: Morning!", {}, { timeout: 3000 })).length).toBeGreaterThanOrEqual(1);
   });
 });

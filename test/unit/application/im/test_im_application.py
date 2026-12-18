@@ -23,6 +23,7 @@ from application.im import (
     warmup_im_voice,
 )
 from application.runtime.stores import build_app_stores
+from sdk.adapters.usage import current_usage_feature
 
 im_manage_module = importlib.import_module("application.im.manage_threads")
 im_memory_module = importlib.import_module("application.im.memory_bridge")
@@ -164,14 +165,18 @@ def test_send_reroll_proactive_voice_synthesis_and_shared_memory(
         )
 
         # Silent TTS synthesis succeeds for voice bubble & degrades cleanly when missing
+        tts_calls: list[str] = []
         monkeypatch.setattr(
             im_voice_module,
             "synthesize_gateway_tts",
-            lambda **_kw: SimpleNamespace(
-                audio_bytes=_make_wav_bytes(0.8),
-                extension=".wav",
-                duration_seconds=2.2,
-                provider="mock-tts",
+            lambda **kw: (
+                tts_calls.append(str(kw.get("text") or ""))
+                or SimpleNamespace(
+                    audio_bytes=_make_wav_bytes(0.8),
+                    extension=".wav",
+                    duration_seconds=2.2,
+                    provider="mock-tts",
+                )
             ),
         )
 
@@ -179,19 +184,17 @@ def test_send_reroll_proactive_voice_synthesis_and_shared_memory(
         responses = iter(
             [
                 SimpleNamespace(
-                    content='{"dialog": [{"name": "七海", "text": "下课去买草莓蛋糕吧！", "message_type": "voice"}]}'
+                    content='<say from="七海" voice="true">下课去买草莓蛋糕吧！<tr>放課後イチゴケーキ買いに行こう！</tr></say>'
                 ),
+                SimpleNamespace(content='<say from="七海">还是喝奶茶好了</say>'),
                 SimpleNamespace(
-                    content='{"dialog": [{"name": "七海", "text": "还是喝奶茶好了", "message_type": "text"}]}'
-                ),
-                SimpleNamespace(
-                    content='{"dialog": [{"name": "七海", "text": "突然想听你声音", "call_invite": "voice", "call_reason": "想聊天"}]}'
+                    content='<say from="七海">突然想听你声音</say><call from="七海" mode="voice" reason="想聊天" />'
                 ),
             ]
         )
 
-        def _fake_llm(*, messages, **kw):
-            if (kw.get("extra_params") or {}).get("response_format") == {"type": "text"}:
+        def _fake_llm(*, messages, **_kw):
+            if current_usage_feature() == "memory":
                 return SimpleNamespace(
                     content='{"memories": [{"character_name": "七海", "kind": "promise", "gist": "放学一起吃草莓蛋糕", "detail": "和七海约好放学后一起去买草莓蛋糕。", "topics": ["甜点"], "entities": ["七海"], "importance": 0.8}]}'
                 )
@@ -208,9 +211,17 @@ def test_send_reroll_proactive_voice_synthesis_and_shared_memory(
 
         sent = send_im_message(state, tid, {"text": "放学一起吃甜点吗？"})
         assert sent["userMessage"]["role"] == "user"
-        assert sent["appendedMessages"][0]["messageType"] == "voice"
-        assert sent["appendedMessages"][0]["voiceDurationMs"] == 2200
-        voice_id = sent["appendedMessages"][0]["voiceId"]
+        assert sent["userMessage"]["detailType"] == "private"
+        assert sent["userMessage"]["message"] == [{"type": "text", "data": {"text": "放学一起吃甜点吗？"}}]
+        assert sent["userMessage"]["altMessage"] == "放学一起吃甜点吗？"
+        assert tts_calls == ["放課後イチゴケーキ買いに行こう！"]
+        ai_voice_seg = sent["appendedMessages"][0]["message"][0]
+        assert ai_voice_seg["type"] == "voice"
+        assert ai_voice_seg["data"]["duration_ms"] == 2200
+        assert ai_voice_seg["data"]["text"] == "下课去买草莓蛋糕吧！"
+        assert ai_voice_seg["data"]["translate"] == "放課後イチゴケーキ買いに行こう！"
+        assert sent["appendedMessages"][0]["altMessage"] == "下课去买草莓蛋糕吧！"
+        voice_id = ai_voice_seg["data"]["file_id"]
         assert resolve_im_voice_file(state, tid, voice_id).is_file()
         assert sent["recalledMemoryCount"] == 1
         assert recalled_inputs[0] == (("七海",), "shared")
@@ -224,18 +235,26 @@ def test_send_reroll_proactive_voice_synthesis_and_shared_memory(
         assert stores.im_threads.get_thread(tid).last_memory_extracted_seq > 0
 
         marked = mark_im_voice_read(state, tid, sent["appendedMessages"][0]["id"])
-        assert marked["message"]["voiceRead"] is True
+        assert marked["message"]["message"][0]["data"]["read"] is True
 
         rerolled = reroll_im_message(state, tid)
-        assert rerolled["appendedMessages"][0]["content"] == "还是喝奶茶好了"
+        assert rerolled["appendedMessages"][0]["altMessage"] == "还是喝奶茶好了"
+        assert rerolled["appendedMessages"][0]["message"] == [
+            {"type": "text", "data": {"text": "还是喝奶茶好了"}}
+        ]
 
         proactive = trigger_im_proactive(state, tid, {"idleMinutes": 5})
         assert proactive["incomingCall"]["mode"] == "voice"
         assert proactive["incomingCall"]["caller"] == "七海"
 
         call_rec = record_im_call(state, tid, {"mode": "voice", "outcome": "ended", "durationSec": 42, "caller": "七海"})
-        assert call_rec["message"]["messageType"] == "call_record"
-        assert "[Shinsekai:call|voice|ended|42|七海]" in call_rec["message"]["content"]
+        assert call_rec["message"]["message"] == [
+            {
+                "type": "shinsekai.call_record",
+                "data": {"mode": "voice", "outcome": "ended", "duration_sec": 42, "caller": "七海"},
+            }
+        ]
+        assert call_rec["message"]["altMessage"] == "[Shinsekai:call|voice|ended|42|七海]"
 
         cleared = clear_im_messages(state, tid)
         assert cleared["messages"] == []
@@ -366,7 +385,9 @@ def test_im_context_rendering_fallbacks_and_parsing(tmp_path: Path) -> None:
         assert "GENERATED_GROUP_SYSTEM" in msgs[0]["content"]
         assert binding.scenario == ""
         assert any("[image: a.png]" in m["content"] for m in msgs)
-        assert any("[七海]: 好可爱！" == m["content"] for m in msgs)
+        assistant_msgs = [m for m in msgs if m["role"] == "assistant"]
+        assert len(assistant_msgs) == 1
+        assert assistant_msgs[0]["content"] == '<say from="七海">好可爱！</say>'
 
         accepted_msgs, _ = build_im_llm_messages(
             state,
@@ -432,7 +453,7 @@ def test_im_manage_threads_edge_cases_and_delete(tmp_path: Path) -> None:
         )
         partial = clear_im_messages(state, tid, after_seq=1)
         assert len(partial["messages"]) == 1
-        assert partial["messages"][0]["content"] == "第一条"
+        assert partial["messages"][0]["altMessage"] == "第一条"
 
         with pytest.raises(AppError) as missing_msg:
             mark_im_voice_read(state, tid, "no_such_msg")
@@ -512,7 +533,7 @@ def test_im_voice_memory_and_send_edge_cases(
             send_im_message(state, tid, {"text": "  "})
         assert empty_send.value.error_code == "im.empty_message"
 
-        # Active video call mode keeps messageType="text" & voiceRead=True while attaching voice audio
+        # Active video call mode attaches BOTH text and read=True voice segment
         monkeypatch.setattr(
             im_voice_module,
             "synthesize_gateway_tts",
@@ -523,7 +544,7 @@ def test_im_voice_memory_and_send_edge_cases(
         monkeypatch.setattr(
             im_send_module,
             "complete_gateway_llm",
-            lambda **_kw: SimpleNamespace(content='{"dialog": [{"name": "七海", "text": "正在视频呢"}]}'),
+            lambda **_kw: SimpleNamespace(content='<say from="七海">正在视频呢</say>'),
         )
         call_reply = send_im_message(
             state,
@@ -531,8 +552,10 @@ def test_im_voice_memory_and_send_edge_cases(
             {"text": "看看周围", "attachments": [{"kind": "image", "name": "cam.png", "path": "/tmp/c.png"}], "callMode": "video", "caller": "七海"},
         )
         msg = call_reply["appendedMessages"][0]
-        assert msg["messageType"] == "text"
-        assert msg["voiceRead"] is True
-        assert msg["voiceId"]
+        assert msg["detailType"] == "private"
+        assert msg["message"][0] == {"type": "text", "data": {"text": "正在视频呢"}}
+        assert msg["message"][1]["type"] == "voice"
+        assert msg["message"][1]["data"]["read"] is True
+        assert msg["message"][1]["data"]["file_id"]
     finally:
         stores.close()

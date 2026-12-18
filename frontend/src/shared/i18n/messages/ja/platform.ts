@@ -40,6 +40,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
     "アップロードファイルの一時保存に失敗しました。ディスク容量や権限を確認してください。",
   "error.files_stage_upload_invalid":
     "アップロードされたファイルが無効または見つかりません。もう一度選択してください。",
+  "error.ai_gateway.llm_empty_response": "モデルから空の応答が返されました。もう一度お試しください。",
   "error.llm_config_incomplete":
     "LLM 設定が不完全です。先に API 設定でプロバイダー・モデル・API キーを設定してください。",
   "error.local_app_required": "この機能を利用するにはローカルの Shinsekai デスクトップアプリへの接続が必要です。",

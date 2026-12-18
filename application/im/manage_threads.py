@@ -20,6 +20,14 @@ from application.im.config import (
 from application.im.context import resolve_thread_template_context
 from application.im.memory_bridge import is_shared_memory_available
 from application.im.voice import is_tts_configured, warmup_im_voice
+from application.im.wire_models import (
+    ImDetailType,
+    ImMessageDto,
+    ImRecordCallResultDto,
+    ImThreadContextDto,
+    ImThreadDetailDto,
+    ImThreadSummaryDto,
+)
 from core.storage.layout import StorageLayout
 from core.storage.stores.im_models import (
     ImMessage,
@@ -28,31 +36,35 @@ from core.storage.stores.im_models import (
     normalize_im_chat_type,
     normalize_im_voice_frequency,
 )
+from core.storage.stores.im_segments import make_call_record_segment
 from sdk.exception import AppError
 
 
 def list_im_threads(state: Any) -> dict[str, Any]:
-    """List all standalone IM threads stored in ``data/im.db``."""
+    """List all standalone IM threads stored in ``data/shinsekai.db``."""
     store = get_im_store(state)
     return {
-        "threads": [thread.to_summary_dict() for thread in store.list_threads()],
+        "threads": [
+            ImThreadSummaryDto.from_thread(thread).to_wire()
+            for thread in store.list_threads()
+        ],
     }
 
 
-def _build_thread_context_payload(state: Any, thread: ImThread) -> dict[str, Any]:
+def _build_thread_context_dto(state: Any, thread: ImThread) -> ImThreadContextDto:
     binding = resolve_thread_template_context(state, thread)
     mem_ready, mem_status = is_shared_memory_available(start_loading=False)
     tts_ready, tts_provider = is_tts_configured(state)
-    return {
-        "templateId": binding.template_id,
-        "templateName": binding.template_name or thread.template_name,
-        "templateScenario": binding.scenario,
-        "hasCustomSystemPrompt": bool(str(thread.system_prompt or "").strip()),
-        "sharedMemoryAvailable": mem_ready,
-        "sharedMemoryStatus": mem_status,
-        "ttsConfigured": tts_ready,
-        "ttsProvider": tts_provider,
-    }
+    return ImThreadContextDto(
+        templateId=binding.template_id,
+        templateName=binding.template_name or thread.template_name,
+        templateScenario=binding.scenario,
+        hasCustomSystemPrompt=bool(str(thread.system_prompt or "").strip()),
+        sharedMemoryAvailable=mem_ready,
+        sharedMemoryStatus=mem_status,
+        ttsConfigured=tts_ready,
+        ttsProvider=tts_provider,
+    )
 
 
 def get_im_thread(state: Any, thread_id: str) -> dict[str, Any]:
@@ -63,15 +75,19 @@ def get_im_thread(state: Any, thread_id: str) -> dict[str, Any]:
         updated = store.mark_thread_read(thread.id)
         if updated is not None:
             thread = updated
-    messages = [msg.to_message_dict() for msg in store.list_messages(thread.id)]
-    context = _build_thread_context_payload(state, thread)
-    if thread.voice_frequency != "off" and context["ttsConfigured"]:
+    detail_type: ImDetailType = "group" if thread.chat_type == "group" else "private"
+    messages = [
+        ImMessageDto.from_message(msg, detail_type=detail_type)
+        for msg in store.list_messages(thread.id)
+    ]
+    context = _build_thread_context_dto(state, thread)
+    if thread.voice_frequency != "off" and context.ttsConfigured:
         warmup_im_voice(state, background=True)
-    return {
-        "thread": thread.to_summary_dict(),
-        "messages": messages,
-        "context": context,
-    }
+    return ImThreadDetailDto(
+        thread=ImThreadSummaryDto.from_thread(thread),
+        messages=messages,
+        context=context,
+    ).to_wire()
 
 
 def create_im_thread(state: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -225,7 +241,7 @@ def clear_im_messages(
 def mark_im_voice_read(state: Any, thread_id: str, message_id: str) -> dict[str, Any]:
     """Persist voice-note playback state into the isolated IM message table."""
     store = get_im_store(state)
-    require_thread(store, thread_id)
+    thread = require_thread(store, thread_id)
     updated = store.mark_voice_read(thread_id, message_id)
     if updated is None:
         raise AppError(
@@ -234,7 +250,8 @@ def mark_im_voice_read(state: Any, thread_id: str, message_id: str) -> dict[str,
             fallback_message=f"IM message not found: {message_id}",
             http_status=404,
         )
-    return {"ok": True, "message": updated.to_message_dict()}
+    detail_type: ImDetailType = "group" if thread.chat_type == "group" else "private"
+    return {"ok": True, "message": ImMessageDto.from_message(updated, detail_type=detail_type).to_wire()}
 
 
 def record_im_call(
@@ -257,14 +274,16 @@ def record_im_call(
         speaker=caller,
         content=marker,
         message_type="call_record",
+        segments=[make_call_record_segment(mode, outcome, duration_sec, caller)],
         created_at=time.time(),
     )
     stored = store.append_message(thread.id, msg, preview=marker)
     refreshed = require_thread(store, thread.id)
-    return {
-        "thread": refreshed.to_summary_dict(),
-        "message": stored.to_message_dict(),
-    }
+    detail_type: ImDetailType = "group" if refreshed.chat_type == "group" else "private"
+    return ImRecordCallResultDto(
+        thread=ImThreadSummaryDto.from_thread(refreshed),
+        message=ImMessageDto.from_message(stored, detail_type=detail_type),
+    ).to_wire()
 
 
 __all__ = [

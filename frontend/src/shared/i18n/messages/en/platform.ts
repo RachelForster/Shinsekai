@@ -37,6 +37,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.chat_voice_record_invalid": "Voice record is invalid.",
   "error.files_stage_upload_failed": "Failed to stage uploaded files. Check disk space and write permissions.",
   "error.files_stage_upload_invalid": "The uploaded files are invalid or missing. Please select them again.",
+  "error.ai_gateway.llm_empty_response": "The language model returned an empty reply. Please try again.",
   "error.llm_config_incomplete": "LLM settings are incomplete. Configure your provider, model, and API key first.",
   "error.local_app_required": "This feature requires connecting to the local Shinsekai desktop app.",
   "error.lorebook_empty": "No active entries were found in the Lorebook file: {filename}.",

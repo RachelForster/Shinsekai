@@ -59,15 +59,16 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
     hasSwitchableOutfits: true,
     messages: [
       {
-        attachments: [],
+        altMessage: "Hi there!",
         createdAt: 1000,
+        detailType: "private",
         id: "m1",
-        messageType: "text",
+        message: [{ type: "text", data: { text: "Hi there!" } }],
         role: "assistant",
         sender: "Nanami",
         seq: 1,
-        text: "Hi there!",
         threadId: "im-1",
+        userId: "Nanami",
       },
     ],
     openHistory: vi.fn(),
@@ -172,6 +173,29 @@ describe("instant-message controller registry", () => {
     expect(activeCtx.rerollLastTurn).toHaveBeenCalledTimes(1);
     expect(activeCtx.toggleVoiceInput).toHaveBeenCalledTimes(1);
     expect(activeCtx.openHistory).toHaveBeenCalledTimes(1);
+
+    const reroll = getImControllersBySlot("composer-left").find((c) => c.id === "composer-reroll")!;
+    expect(reroll.getState?.(createMockContext({ messages: [] })).disabled).toBe(true);
+    expect(
+      reroll.getState?.(
+        createMockContext({
+          messages: [
+            {
+              altMessage: "Goodnight",
+              createdAt: 1000,
+              detailType: "private",
+              id: "u1",
+              message: [{ type: "text", data: { text: "Goodnight" } }],
+              role: "user",
+              sender: "Player",
+              seq: 1,
+              threadId: "im-1",
+              userId: "Player",
+            },
+          ],
+        }),
+      ).disabled,
+    ).toBe(false);
   });
 
   it("dispatches call accept and hangup from header controllers based on call state", async () => {

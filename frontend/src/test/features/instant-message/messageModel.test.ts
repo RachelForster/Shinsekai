@@ -69,45 +69,56 @@ describe("instant-message messageModel", () => {
     expect(formatTimelineDividerLabel(Number.NaN, now)).toBe("");
   });
 
-  it("projects timestamps, grouped messages, avatars, attachments, and optimistic messages", () => {
+  it("projects timestamps, grouped messages, mentions, attachments, and optimistic messages from OneBot 12", () => {
     const t0 = new Date(2026, 5, 10, 21, 0).getTime();
     const t1 = t0 + 60_000;
     const t2 = t0 + 10 * 60_000;
 
     const messages: ImMessage[] = [
       {
-        attachments: [],
+        altMessage: "Line one",
         createdAt: t0,
+        detailType: "private",
         id: "m1",
-        messageType: "text",
+        message: [
+          { type: "text", data: { text: "Line one" } },
+          { type: "voice", data: { file_id: "v1" } },
+        ],
         role: "assistant",
         sender: "Nanami",
         seq: 1,
-        text: "Line one",
         threadId: "t1",
-        voiceId: "v1",
+        userId: "Nanami",
       },
       {
-        attachments: [],
+        altMessage: "@Player Line two",
         createdAt: t1,
+        detailType: "group",
         id: "m2",
-        messageType: "text",
+        message: [
+          { type: "mention", data: { user_id: "Player" } },
+          { type: "text", data: { text: " Line two" } },
+        ],
         role: "assistant",
         sender: "Nanami",
         seq: 2,
-        text: "Line two",
         threadId: "t1",
+        userId: "Nanami",
       },
       {
-        attachments: [{ kind: "image", name: "pic.png", path: "/tmp/pic.png" }],
+        altMessage: "Hello [image: pic.png]",
         createdAt: t2,
+        detailType: "private",
         id: "m3",
-        messageType: "text",
+        message: [
+          { type: "text", data: { text: "Hello" } },
+          { type: "image", data: { file_id: "/tmp/pic.png", name: "pic.png", path: "/tmp/pic.png" } },
+        ],
         role: "user",
         sender: "Player",
         seq: 3,
-        text: "Hello",
         threadId: "t1",
+        userId: "Player",
       },
     ];
 
@@ -142,6 +153,8 @@ describe("instant-message messageModel", () => {
     expect(m1.voiceId).toBe("v1");
     expect(m1.isGroupedWithPrev).toBe(false);
     expect(m2.isGroupedWithPrev).toBe(true);
+    expect(m2.body).toBe("@Player Line two");
+    expect(m2.segments?.[0]).toEqual({ type: "mention", data: { user_id: "Player" } });
     expect(m3.attachments).toEqual([{ kind: "image", name: "pic.png" }]);
     expect(m3.avatar.path).toBe("/sprites/self.png");
     expect(optimistic.isOptimistic).toBe(true);
@@ -154,15 +167,16 @@ describe("instant-message messageModel", () => {
       characters: [],
       messages: [
         {
-          attachments: [],
+          altMessage: "Same text",
           createdAt: now,
+          detailType: "private",
           id: "u1",
-          messageType: "text",
+          message: [{ type: "text", data: { text: "Same text" } }],
           role: "user",
           sender: "You",
           seq: 1,
-          text: "Same text",
           threadId: "t1",
+          userId: "You",
         },
       ],
       now,
@@ -180,7 +194,7 @@ describe("instant-message messageModel", () => {
     expect(messages[0].id).toBe("u1");
   });
 
-  it("parses IM call records and preserves voice note metadata", () => {
+  it("parses IM call records and preserves OneBot 12 voice note metadata", () => {
     expect(parseImCallRecord("[Shinsekai:call|video|ended|82|Nanami]")).toEqual({
       caller: "Nanami",
       durationSec: 82,
@@ -201,30 +215,44 @@ describe("instant-message messageModel", () => {
       characters,
       messages: [
         {
-          attachments: [],
+          altMessage: "Voice transcript",
           createdAt: t0,
+          detailType: "private",
           id: "voice-1",
-          messageType: "voice",
+          message: [
+            {
+              type: "voice",
+              data: {
+                duration_ms: 5600,
+                file_id: "v-note-1",
+                read: false,
+                text: "Voice transcript",
+                url: "/api/im/threads/t1/voice/v-note-1",
+              },
+            },
+          ],
           role: "assistant",
           sender: "Nanami",
           seq: 1,
-          text: "Voice transcript",
           threadId: "t1",
-          voiceDurationMs: 5600,
-          voiceId: "v-note-1",
-          voiceRead: false,
-          voiceUrl: "/api/im/threads/t1/voice/v-note-1",
+          userId: "Nanami",
         },
         {
-          attachments: [],
+          altMessage: "[Shinsekai:call|voice|ended|82|Nanami]",
           createdAt: t0 + 1000,
+          detailType: "private",
           id: "call-1",
-          messageType: "call_record",
+          message: [
+            {
+              type: "shinsekai.call_record",
+              data: { mode: "voice", outcome: "ended", duration_sec: 82, caller: "Nanami" },
+            },
+          ],
           role: "system",
           sender: "Nanami",
           seq: 2,
-          text: "[Shinsekai:call|voice|ended|82|Nanami]",
           threadId: "t1",
+          userId: "Nanami",
         },
       ],
       now: t0 + 2000,
@@ -244,5 +272,33 @@ describe("instant-message messageModel", () => {
       "im.callRecord.videoDeclined:{}",
     );
     expect(formatImTimelinePreview(voiceMsg, fakeT)).toBe('im.preview.voiceNote:{"seconds":6}');
+  });
+
+  it("defends against undefined wire fields or malformed segments without throwing", () => {
+    expect(parseMessageAttachments(undefined)).toEqual({ attachments: [], cleanBody: "" });
+    expect(formatImPreviewText(undefined, (() => "") as unknown as Parameters<typeof formatImPreviewText>[1])).toBe("");
+
+    const malformed = {
+      altMessage: undefined,
+      createdAt: 1_750_000_000_000,
+      detailType: "private",
+      id: "m-undef",
+      message: undefined,
+      role: "assistant",
+      sender: undefined,
+      seq: 1,
+      threadId: "t-undef",
+      userId: "",
+    } as unknown as ImMessage;
+
+    const timeline = buildImTimelineItems({
+      characters,
+      messages: [malformed],
+      now: 1_750_000_000_000,
+    });
+    const entry = timeline.find((item) => item.type === "message");
+    expect(entry).toBeDefined();
+    expect(entry?.body).toBe("");
+    expect(entry?.attachments).toEqual([]);
   });
 });

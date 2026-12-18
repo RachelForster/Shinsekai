@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from core.storage.sqlite_engine import SqliteEngine
 from core.storage.stores.im_models import (
+    INSERT_IM_MESSAGE_SQL,
     ImCompactCheckpoint,
     ImMessage,
     ImThread,
@@ -18,10 +19,13 @@ from core.storage.stores.im_models import (
     ensure_im_tables,
     format_im_message_preview,
     message_from_row,
+    message_to_row_params,
+    normalize_im_message,
     normalize_im_thread,
     thread_from_row,
     thread_to_row_params,
 )
+from core.storage.stores.im_segments import derive_alt_message, mark_voice_segments_read
 from sdk.adapters.storage import BackendStatus
 
 
@@ -191,41 +195,24 @@ class SqliteImStore:
                 (clean_thread_id,),
             ).fetchone()
             next_seq = int(max_seq_row["max_seq"]) + 1
-            stored = message.model_copy(
-                update={
-                    "thread_id": clean_thread_id,
-                    "seq": next_seq,
-                    "created_at": now,
-                }
+            stored = normalize_im_message(
+                message.model_copy(
+                    update={
+                        "thread_id": clean_thread_id,
+                        "seq": next_seq,
+                        "created_at": now,
+                    }
+                )
             )
-            connection.execute(
-                """
-                INSERT INTO im_messages (
-                    id, thread_id, seq, role, speaker, content, message_type,
-                    voice_id, voice_url, voice_duration_ms, voice_read, attachments_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    stored.id,
-                    stored.thread_id,
-                    stored.seq,
-                    stored.role,
-                    stored.speaker,
-                    stored.content,
-                    stored.message_type,
-                    stored.voice_id,
-                    stored.voice_url,
-                    int(stored.voice_duration_ms or 0),
-                    1 if stored.voice_read else 0,
-                    json.dumps(stored.attachments, ensure_ascii=False),
-                    stored.created_at,
-                ),
-            )
+            connection.execute(INSERT_IM_MESSAGE_SQL, message_to_row_params(stored))
             next_preview = (
                 preview
                 if preview is not None
                 else format_im_message_preview(
-                    stored.message_type, stored.content, stored.voice_duration_ms
+                    stored.message_type,
+                    stored.content,
+                    stored.voice_duration_ms,
+                    alt_message=derive_alt_message(stored.segments),
                 )
             )
             next_unread = int(thread_row["unread_count"] or 0) + (1 if increment_unread else 0)
@@ -241,18 +228,23 @@ class SqliteImStore:
             return stored
 
     def mark_voice_read(self, thread_id: str, message_id: str) -> ImMessage | None:
+        clean_thread = str(thread_id or "").strip()
+        clean_msg = str(message_id or "").strip()
         with self._engine.write_connection() as connection:
-            cursor = connection.execute(
-                "UPDATE im_messages SET voice_read = 1 WHERE thread_id = ? AND id = ?",
-                (str(thread_id or "").strip(), str(message_id or "").strip()),
-            )
-            if not cursor.rowcount:
-                return None
             row = connection.execute(
                 "SELECT * FROM im_messages WHERE thread_id = ? AND id = ?",
-                (str(thread_id or "").strip(), str(message_id or "").strip()),
+                (clean_thread, clean_msg),
             ).fetchone()
-            return None if row is None else message_from_row(row)
+            if row is None:
+                return None
+            current = message_from_row(row)
+            updated_segs = mark_voice_segments_read(current.segments)
+            connection.execute(
+                "UPDATE im_messages SET voice_read = 1, segments_json = ? WHERE thread_id = ? AND id = ?",
+                (json.dumps(updated_segs, ensure_ascii=False), clean_thread, clean_msg),
+            )
+            self._bump_revision_locked(connection)
+            return current.model_copy(update={"voice_read": True, "segments": updated_segs})
 
     def mark_thread_read(self, thread_id: str) -> ImThread | None:
         return self.update_thread(
@@ -462,14 +454,19 @@ class SqliteImStore:
     @staticmethod
     def _refresh_thread_preview(connection: sqlite3.Connection, thread_id: str) -> None:
         tail = connection.execute(
-            "SELECT message_type, content, voice_duration_ms FROM im_messages WHERE thread_id = ? ORDER BY seq DESC LIMIT 1",
+            "SELECT * FROM im_messages WHERE thread_id = ? ORDER BY seq DESC LIMIT 1",
             (thread_id,),
         ).fetchone()
-        preview = (
-            format_im_message_preview(tail["message_type"], tail["content"], tail["voice_duration_ms"])
-            if tail is not None
-            else ""
-        )
+        if tail is not None:
+            msg = message_from_row(tail)
+            preview = format_im_message_preview(
+                msg.message_type,
+                msg.content,
+                msg.voice_duration_ms,
+                alt_message=derive_alt_message(msg.segments),
+            )
+        else:
+            preview = ""
         connection.execute(
             "UPDATE im_threads SET last_message_preview = ? WHERE id = ?",
             (preview, thread_id),

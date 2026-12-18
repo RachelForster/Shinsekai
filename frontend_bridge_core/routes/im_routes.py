@@ -33,14 +33,29 @@ from frontend_bridge_core.routes.router import (
 def _enrich_message(thread_id: str, raw: Any) -> Any:
     if not isinstance(raw, dict):
         return raw
-    voice_id = str(raw.get("voiceId") or "").strip()
     effective_tid = str(raw.get("threadId") or thread_id).strip()
-    if voice_id and effective_tid and not raw.get("voiceUrl"):
-        return {
-            **raw,
-            "voiceUrl": f"/api/im/threads/{quote(effective_tid, safe='')}/voice/{quote(voice_id, safe='')}",
-        }
-    return raw
+    segments = raw.get("message")
+    if not effective_tid or not isinstance(segments, list):
+        return raw
+    enriched_segments: list[Any] = []
+    changed = False
+    for seg in segments:
+        if (
+            isinstance(seg, dict)
+            and seg.get("type") == "voice"
+            and isinstance(seg.get("data"), dict)
+        ):
+            data = dict(seg["data"])
+            voice_id = str(data.get("file_id") or "").strip()
+            if voice_id and not data.get("url"):
+                data["url"] = (
+                    f"/api/im/threads/{quote(effective_tid, safe='')}/voice/{quote(voice_id, safe='')}"
+                )
+                changed = True
+                enriched_segments.append({**seg, "data": data})
+                continue
+        enriched_segments.append(seg)
+    return {**raw, "message": enriched_segments} if changed else raw
 
 
 def _enrich_payload(thread_id: str, payload: dict[str, Any]) -> dict[str, Any]:

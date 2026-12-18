@@ -47,7 +47,7 @@ export function ImHeader({
 }: ImHeaderProps) {
   const { t } = useI18n();
   const headerControllers = getImControllersBySlot("header");
-  const { asrRecording, asrTranscribing, callState, screenSharing, sending } = controllerContext;
+  const { asrRecording, asrTranscribing, callState, screenSharing, sending, typingSpeaker } = controllerContext;
 
   const statusText = !activeThread
     ? ""
@@ -57,7 +57,7 @@ export function ImHeader({
         ? t(callState.mode === "video" ? "im.call.videoTitle" : "im.call.voiceTitle")
         : screenSharing
           ? t("im.header.sharingScreen")
-          : sending
+          : sending || Boolean(typingSpeaker)
             ? t("im.header.typing")
             : asrRecording || asrTranscribing
               ? t("im.header.listening")
