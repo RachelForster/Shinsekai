@@ -11,6 +11,7 @@ from core.storage.stores.media_stores import (
 )
 from core.storage.stores.paired_device_store import YamlPairedDeviceStore
 from core.storage.stores.reminder_store import UnifiedReminderStore
+from core.storage.stores.usage_store import SqliteUsageStore
 
 __all__ = [
     "BackgroundCatalogPort",
@@ -22,6 +23,7 @@ __all__ = [
     "SqliteConversationStore",
     "SqliteEffectCatalog",
     "SqliteKnowledgeBindingStore",
+    "SqliteUsageStore",
     "UnifiedReminderStore",
     "YamlPairedDeviceStore",
 ]

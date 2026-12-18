@@ -13,6 +13,7 @@ from application.session_behavior.llm_client import (
 )
 from config.providers.vision import resolve_vision_model, resolve_vision_provider
 from sdk.exception import AppError
+from sdk.adapters.usage import usage_feature
 
 MAX_VISION_IMAGE_BYTES = 16 * 1024 * 1024
 
@@ -124,7 +125,8 @@ def describe_gateway_vision(
                 chat_kwargs: dict[str, Any] = {}
                 if adapter_accepts_response_format(adapter):
                     chat_kwargs["response_format"] = {"type": "text"}
-                response = adapter.chat(messages, stream=False, **chat_kwargs)
+                with usage_feature("plugin"):
+                    response = adapter.chat(messages, stream=False, **chat_kwargs)
                 text = extract_chat_completion_text(adapter, response).strip()
                 if not text:
                     raise AppError(
@@ -169,7 +171,8 @@ def describe_gateway_vision(
         resolved_provider = getattr(manager, "provider", None) or resolve_vision_provider(api_config)
 
     try:
-        description = str(manager.describe(image_bytes, resolved_prompt) or "").strip()
+        with usage_feature("plugin"):
+            description = str(manager.describe(image_bytes, resolved_prompt) or "").strip()
     except ImportError as exc:
         raise AppError(
             "ai_gateway.vision_unavailable",

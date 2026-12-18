@@ -3,49 +3,64 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
-import type { Background } from "../../../../shared/platform/slices/workspaceTypes";
+import type { Background, TemplateLaunchSession } from "../../../../shared/platform/slices/workspaceTypes";
 import {
-  BUNDLED_STARTER_BG_PACKAGE_URL,
   BUNDLED_STARTER_CHAR_PACKAGE_URL,
   BUNDLED_STARTER_SPRITE_URL,
-  STARTER_BACKGROUND_NAME,
   STARTER_CHARACTER_NAME,
   STARTER_HOSHINA_PORTRAIT_CROP,
   STARTER_REF_AUDIO_PROMPT_LANG,
   STARTER_REF_AUDIO_PROMPT_TEXT,
   advancePrologueStep,
   createInitialPrologueState,
-  createStarterBackground,
   createStarterCharacter,
   loadBundledPresets,
   resolveBundledStarterAssetUrl,
   upgradeStarterPresetsInPlace,
 } from "../../../../shared/platform/standalone/packages/presetLoader";
+import {
+  BUNDLED_STARTER_BG_PACKAGE_URL,
+  STARTER_BACKGROUND_NAME,
+  createStarterBackground,
+  replaceLegacyStarterBackground,
+  retargetLegacyBackgroundSelection,
+} from "../../../../shared/platform/standalone/packages/starterScenes";
 import { clearAllStandaloneStorage } from "../../../../shared/platform/standalone/storage/indexedDbStore";
 import {
   getVfsBlobAsync,
   resetVfsRegistryForTests,
 } from "../../../../shared/platform/standalone/storage/vfsBlobRegistry";
 
-describe("bundled starter Hoshina & Observatory presetLoader", () => {
+function stubBundledArchives() {
+  const charBytes = new Uint8Array(readFileSync("../assets/starter/hoshina/hoshina.char"));
+  const bgBytes = new Uint8Array(readFileSync("../assets/starter/hoshina/scenes.bg"));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const data = String(input).endsWith("scenes.bg") ? bgBytes : charBytes;
+      return new Response(data, { status: 200 });
+    }),
+  );
+}
+
+const legacyObservatory: Background = {
+  name: "Starlight Observatory",
+  sprite_prefix: "starter_observatory",
+  sprites: [{ path: "vfs://backgrounds/starter_observatory/observatory_bg.webp" }],
+  bg_tags: "Scene 1: observatory\n",
+  bgm_list: [],
+  bgm_tags: "",
+};
+
+describe("bundled starter Hoshina & scenes presetLoader", () => {
   beforeEach(async () => {
     resetVfsRegistryForTests();
     await clearAllStandaloneStorage();
     vi.unstubAllGlobals();
   });
 
-  it("imports real bundled hoshina.char and observatory.bg archives into VFS with 10 sprites and denoised ref voice", async () => {
-    const charBytes = new Uint8Array(readFileSync("../assets/starter/hoshina/hoshina.char"));
-    const bgBytes = new Uint8Array(readFileSync("../assets/starter/hoshina/observatory.bg"));
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        const data = url.endsWith("observatory.bg") ? bgBytes : charBytes;
-        return new Response(data, { status: 200 });
-      }),
-    );
+  it("imports real bundled hoshina.char and scenes.bg archives into VFS with 10 sprites and denoised ref voice", async () => {
+    stubBundledArchives();
 
     const presets = await loadBundledPresets([]);
     expect(presets.characters).toHaveLength(1);
@@ -68,17 +83,21 @@ describe("bundled starter Hoshina & Observatory presetLoader", () => {
     expect(hoshina.emotion_tags.split("\n").filter(Boolean)).toHaveLength(10);
 
     expect(presets.backgrounds).toHaveLength(1);
-    const observatory = presets.backgrounds[0];
-    expect(observatory.name).toBe("Starlight Observatory");
-    expect(observatory.sprite_prefix).toBe("starter_observatory");
-    expect(observatory.sprites).toHaveLength(1);
-    expect(observatory.sprites[0].path).toBe("vfs://backgrounds/starter_observatory/observatory_bg.webp");
-    expect(await getVfsBlobAsync(observatory.sprites[0].path)).toBeDefined();
+    const scenes = presets.backgrounds[0];
+    expect(scenes.name).toBe(STARTER_BACKGROUND_NAME);
+    expect(scenes.sprite_prefix).toBe("starter_scenes");
+    expect(scenes.sprites).toHaveLength(9);
+    expect(scenes.sprites[0].path).toBe("vfs://backgrounds/starter_scenes/aurora-lake.webp");
+    for (const sprite of scenes.sprites) {
+      expect(await getVfsBlobAsync(sprite.path)).toBeDefined();
+    }
+    expect(scenes.bg_tags).toContain("Scene 1: Aurora lake");
+    expect(scenes.bg_tags.split("\n").filter(Boolean)).toHaveLength(9);
   });
 
   it("builds English fallback starter metadata cleanly when archive fetch is unavailable", () => {
     expect(BUNDLED_STARTER_CHAR_PACKAGE_URL).toContain("hoshina.char");
-    expect(BUNDLED_STARTER_BG_PACKAGE_URL).toContain("observatory.bg");
+    expect(BUNDLED_STARTER_BG_PACKAGE_URL).toContain("scenes.bg");
 
     const hoshina = createStarterCharacter();
     expect(hoshina.name).toBe(STARTER_CHARACTER_NAME);
@@ -89,8 +108,36 @@ describe("bundled starter Hoshina & Observatory presetLoader", () => {
 
     const bg = createStarterBackground();
     expect(bg.name).toBe(STARTER_BACKGROUND_NAME);
-    expect(bg.sprite_prefix).toBe("starter_observatory");
-    expect(bg.bg_tags).toContain("Starlight Observatory");
+    expect(bg.sprite_prefix).toBe("starter_scenes");
+    expect(bg.sprites).toEqual([]);
+  });
+
+  it("swaps the untouched legacy observatory for the scenes in place, once", async () => {
+    stubBundledArchives();
+    const custom: Background = { ...legacyObservatory, name: "My room", sprite_prefix: "room" };
+    const backgrounds = [{ ...legacyObservatory }, custom];
+
+    expect(await replaceLegacyStarterBackground(backgrounds)).toBe(true);
+    expect(backgrounds.map((b) => b.sprite_prefix)).toEqual(["starter_scenes", "room"]);
+    expect(backgrounds[0].sprites).toHaveLength(9);
+    expect(await replaceLegacyStarterBackground(backgrounds)).toBe(false);
+
+    const launch = { background: "Starlight Observatory" } as TemplateLaunchSession;
+    expect(retargetLegacyBackgroundSelection(launch)).toBe(true);
+    expect(launch.background).toBe(STARTER_BACKGROUND_NAME);
+    expect(retargetLegacyBackgroundSelection({ background: "My room" } as TemplateLaunchSession)).toBe(false);
+  });
+
+  it("keeps the legacy observatory when the user changed it or the archive is unavailable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+    const untouched = [{ ...legacyObservatory }];
+    expect(await replaceLegacyStarterBackground(untouched)).toBe(false);
+    expect(untouched).toEqual([legacyObservatory]);
+
+    stubBundledArchives();
+    const renamed = [{ ...legacyObservatory, name: "My observatory" }];
+    expect(await replaceLegacyStarterBackground(renamed)).toBe(false);
+    expect(renamed[0].name).toBe("My observatory");
   });
 
   it("repairs stale non-VFS starter sprites while preserving custom VFS assets and user characters", () => {

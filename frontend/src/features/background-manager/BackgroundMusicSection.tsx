@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Music, Tags, Trash2, Upload } from "lucide-react";
 
 import { fileUrl } from "../../entities/files/repository";
 import { baseName } from "../../shared/assets/assetText";
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
 import {
   AsyncButton,
@@ -16,9 +17,10 @@ import {
 } from "../../shared/ui";
 import type { BackgroundBgmItem, BgmSortDirection, BgmSortKey } from "./backgroundUtils";
 
-const BGM_ROW_HEIGHT = 60;
+const BGM_ROWS = { height: 60, visible: 8 };
+/** On a phone a track takes two lines: its name, then its tag and player (see mobile-lists-adapt.css). */
+const PHONE_BGM_ROWS = { height: 104, visible: 5 };
 const VIRTUAL_OVERSCAN_ROWS = 4;
-const VIRTUAL_BGM_ROWS = 8;
 
 /* ── Virtual scroll hook ── */
 
@@ -173,7 +175,8 @@ const BackgroundBgmRows = memo(function BackgroundBgmRows({
   sortKey,
   tagLabel,
 }: BackgroundBgmRowsProps) {
-  const virtual = useVirtualRange(items.length, BGM_ROW_HEIGHT, VIRTUAL_BGM_ROWS);
+  const rowLayout = useIsPhoneViewport() ? PHONE_BGM_ROWS : BGM_ROWS;
+  const virtual = useVirtualRange(items.length, rowLayout.height, rowLayout.visible);
   const visibleItems = items.slice(virtual.startIndex, virtual.endIndex);
   const indexAriaSort = sortKey === "index" ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
   const filenameAriaSort = sortKey === "filename" ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
@@ -227,7 +230,7 @@ const BackgroundBgmRows = memo(function BackgroundBgmRows({
             <div
               className="background-bgm-list__slot"
               key={`${item.path}-${item.originalIndex}`}
-              style={{ height: BGM_ROW_HEIGHT }}
+              style={{ height: rowLayout.height }}
             >
               <BackgroundBgmRow
                 deleting={deleting}

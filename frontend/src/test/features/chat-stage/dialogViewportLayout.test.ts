@@ -129,6 +129,13 @@ describe("dialogViewportLayout", () => {
       {
         id: "raging-loop-simple",
         expectedWidth: 1920,
+        baseHeight: 226,
+        expectedOptionFont: 24,
+        expectedOptionMinHeight: 60,
+      },
+      {
+        id: "werewolf-mystery",
+        expectedWidth: 1920,
         baseHeight: 128,
         expectedOptionFont: 24,
         expectedOptionMinHeight: 60,

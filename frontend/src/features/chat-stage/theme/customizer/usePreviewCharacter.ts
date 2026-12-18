@@ -3,7 +3,12 @@ import { useCallback, useMemo, useState } from "react";
 
 import { charactersQueryKey, listCharacters } from "../../../../entities/character/repository";
 import { fileUrl } from "../../../../entities/files/repository";
-import type { CharacterOutfitCatalogEntry, CharacterOutfitState, ChatCommand } from "../../../../shared/platform/types";
+import type {
+  CharacterOutfitCatalogEntry,
+  CharacterOutfitState,
+  ChatCommand,
+  PortraitCrop,
+} from "../../../../shared/platform/types";
 import { checkPreviewCharacter, type PreviewCharacterCheck } from "./previewCharacter";
 
 export interface PreviewCharacterState {
@@ -14,6 +19,8 @@ export interface PreviewCharacterState {
   outfit: string;
   outfitCatalog: Record<string, CharacterOutfitCatalogEntry>;
   outfits: Record<string, CharacterOutfitState>;
+  /** Saved portrait crop for the chosen character's current sprite, or null for the built-in character. */
+  portraitCrop: PortraitCrop | null;
   reportLoadFailure: () => void;
   select: (name: string | null) => void;
   selected: string | null;
@@ -47,6 +54,7 @@ export function usePreviewCharacter(): PreviewCharacterState {
 
   const usable = check !== null && check.problem === null;
   const path = usable ? check.spritePath(outfit || undefined) : null;
+  const portraitCrop = usable ? check.portraitCrop(outfit || undefined) : null;
   const activeGroup = outfit || check?.groups[0] || "";
 
   const select = useCallback((name: string | null) => {
@@ -71,6 +79,7 @@ export function usePreviewCharacter(): PreviewCharacterState {
         ? { [check.name]: { defaultGroup: check.groups[0], fallbackToDefaultGroup: true, groups: check.groups } }
         : {},
     outfits: usable ? { [check.name]: { activeGroup, characterName: check.name, locked: false } } : {},
+    portraitCrop,
     reportLoadFailure: () => setFailed(`${selected}/${outfit}`),
     select,
     selected,

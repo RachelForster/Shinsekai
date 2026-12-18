@@ -4,6 +4,8 @@
   scroll-margin-top: var(--customizer-header-offset, 108px);
   display: grid;
   min-width: 0;
+  /* One column no wider than the panel, so a wide child wraps instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   border: 1px solid var(--color-border);
   border-radius: 8px;

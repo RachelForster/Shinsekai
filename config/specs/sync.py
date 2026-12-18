@@ -55,6 +55,7 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
                 "label": spec.label,
                 "labelKey": spec.label_key,
                 "standaloneLabelKey": spec.standalone_label_key,
+                "supportsFlexServiceTier": spec.supports_flex_service_tier,
             }
             for spec in LLM_PROVIDER_SPECS
         ],
@@ -114,6 +115,8 @@ def build_frontend_provider_specs_payload() -> dict[str, Any]:
                 "allowLoopbackWithoutApiKey": spec.allow_loopback_without_api_key,
                 "serverCopyPrefix": spec.server_copy_prefix,
                 "pathDisabledReasonKey": spec.path_disabled_reason_key,
+                "knownModels": list(spec.known_models),
+                "modelProbe": spec.model_probe,
             }
             for spec in TTS_PROVIDER_SPECS
         ],

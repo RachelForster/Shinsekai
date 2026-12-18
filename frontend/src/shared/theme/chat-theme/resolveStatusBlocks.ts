@@ -48,5 +48,11 @@ export function resolveStatusTokens(style: ChatStageStyle, tokens: ChatThemeToke
     if (typeof status.textSizePx === "number") {
       style["--chat-status-font-size"] = `${clampNumber(status.textSizePx, 13, 11, 20)}px`;
     }
+    if (status.ribbon === true) {
+      style["--chat-status-ribbon"] = "on";
+    }
+    if (status.voiceMeter === true) {
+      style["--chat-voice-meter"] = "on";
+    }
   }
 }

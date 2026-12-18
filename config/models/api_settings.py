@@ -8,6 +8,7 @@ from typing import Any, Dict, Union
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 from config.models.common import DefaultIfNone, clamp_compact_target_ratio
+from config.models.llm_routing import LlmRoutingSettings
 from config.providers.perception import (
     DEFAULT_PERCEPTION_MODEL,
     DEFAULT_SALIENCE_THRESHOLD,
@@ -23,6 +24,7 @@ from config.providers.tts_server import (
     supports_tts_work_path,
     uses_shared_tts_server_config,
 )
+from config.providers.tts_emotion_cues import migrate_emotion_cue_extras
 
 _FISH_AUDIO_CLOUD_FIELDS = frozenset(
     {
@@ -150,6 +152,24 @@ def _migrate_legacy_tts_config(migrated: dict[str, Any]) -> None:
         migrated["tts_extra_configs"] = extras
 
 
+def _migrate_emotion_cue_switches(migrated: dict[str, Any]) -> None:
+    """Doubao's two cue switches became one ``emotion_cue_style`` choice."""
+    raw_extras = migrated.get("tts_extra_configs")
+    if not isinstance(raw_extras, Mapping):
+        return
+    extras = dict(raw_extras)
+    changed = False
+    for slug, bucket in raw_extras.items():
+        if normalize_tts_provider(str(slug or "")) != "doubao-tts" or not isinstance(bucket, Mapping):
+            continue
+        upgraded = migrate_emotion_cue_extras(bucket)
+        if upgraded != dict(bucket):
+            extras[slug] = upgraded
+            changed = True
+    if changed:
+        migrated["tts_extra_configs"] = extras
+
+
 def normalize_api_config_dict(value: Any) -> Any:
     """Upgrade legacy ApiConfig mappings at codec/model boundaries without disk I/O."""
     if not isinstance(value, Mapping):
@@ -172,6 +192,7 @@ def normalize_api_config_dict(value: Any) -> Any:
         migrated["perception_model"] = DEFAULT_PERCEPTION_MODEL
         migrated["perception_use_gguf"] = True
     _migrate_legacy_tts_config(migrated)
+    _migrate_emotion_cue_switches(migrated)
     url_map = normalize_tts_provider_map(migrated.get("tts_server_urls"), kaggle_allowed=True)
     path_map = normalize_tts_provider_map(migrated.get("tts_work_paths"), kaggle_allowed=False)
     active_tts = normalize_tts_provider(str(migrated.get("tts_provider") or ""))
@@ -187,8 +208,8 @@ def normalize_api_config_dict(value: Any) -> Any:
     return migrated
 
 
-class ApiConfig(BaseModel):
-    """API 相关的配置，如 GPT-SoVITS 和 LLM 的设置"""
+class ApiConfig(LlmRoutingSettings):
+    """API 相关的配置，如 GPT-SoVITS 和 LLM 的设置（含分功能模型路由，见 LlmRoutingSettings）"""
 
     gpt_sovits_api_path: DefaultIfNone[str] = Field(default="", description="TTS 服务启动目录（历史字段名）")
     gpt_sovits_url: DefaultIfNone[Union[HttpUrl, str]] = Field(
