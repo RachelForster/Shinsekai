@@ -164,3 +164,25 @@ def test_dialogue_and_labels_are_never_format_expanded() -> None:
     assert '{"speaker": "{speaker}", "text": "{text}"}' in user
     assert '"1":"{label}"' in user and "{hint}" in user
     assert "{emotion}" not in system
+
+
+@pytest.mark.parametrize("locale", ["zh_CN", "en", "ja"])
+def test_the_director_gets_the_tag_list_but_not_the_reply_s_advice_to_drop_words(locale: str) -> None:
+    # The reply is told not to write "haha" after [laughs]; the director must copy every word, so
+    # that advice would only get its tags thrown away.
+    usage = _catalog_text(locale, "tts_style_inline_tags_usage")
+    system, _user = _render(locale, "inline_tags", False)
+
+    assert "[sighs] [clears throat]" in system
+    assert usage not in system
+
+
+@pytest.mark.parametrize("locale", ["zh_CN", "en", "ja"])
+def test_material_rules_come_only_with_their_material(locale: str) -> None:
+    dialogue_rule = _catalog_text(locale, "stage_cues_context_rule")
+    with_dialogue, _user = _director(locale)
+    previous_only, _user = _director(locale, recent_dialogue=(), previous_performance='{"motion":"nod"}')
+
+    assert dialogue_rule in with_dialogue
+    assert dialogue_rule not in previous_only
+    assert _catalog_text(locale, "stage_cues_previous_rule") in previous_only

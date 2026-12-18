@@ -38,12 +38,16 @@ STAGE_CUE_NONE = "off"
 
 @dataclass(frozen=True, slots=True)
 class DirectorRule:
-    """One catalog entry of the system prompt, in ``priority`` order; ``params`` are trusted values."""
+    """One catalog entry of the system prompt, in ``priority`` order.
+
+    ``params`` are trusted values; ``catalog_params`` name a param and the catalog entry it is.
+    """
 
     id: str
     key: str
     priority: int
     params: tuple[tuple[str, str], ...] = ()
+    catalog_params: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +110,10 @@ def _output_shape(ctx: StageCuesPromptContext) -> str:
 
 
 def _rule(rule: DirectorRule) -> Section[StageCuesPromptContext]:
-    return I18nSection(rule.id, priority=rule.priority, key=rule.key, params=dict(rule.params))
+    def params(ctx: StageCuesPromptContext) -> dict[str, str]:
+        return {**dict(rule.params), **{name: ctx.tr(key) for name, key in rule.catalog_params}}
+
+    return I18nSection(rule.id, priority=rule.priority, key=rule.key, params=params)
 
 
 class _StageCuesSystemSection(Section[StageCuesPromptContext]):

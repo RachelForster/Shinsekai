@@ -245,6 +245,7 @@ xml_r_translate_mandatory: '翻译标签（强制必填）：每句包含台词�
 xml_r_effect: '离场与特效：角色明确退场时，用 <leave char="角色名" /> 或在其最后一句 <say> 上加 effect="LEAVE"（切勿把 LEAVE 标在旁白或同行角色身上）。effect="标签" 仅填运行时特效目录中的精确标签或别名（支持 before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all），有真实声响、环境或图片出现时标注，比喻或回忆不标。'
 xml_r_cot: '思维链：正式舞台输出前先输出 1 个 <cot> 标签（对应 {cot}，仅后台记录不展示给玩家），内部必须包含 <摘要>...</摘要><动机>当前各个人物真实动机：...</动机><剧情走向>...</剧情走向> 三部分。'
 xml_r_scene_transition: '切场效果（可选）：切换 <scene> 时可加 transition="..."，仅限以下值之一：fade（柔和淡入淡出）、fade_black（黑场渐变转场）、fade_white（白屏闪白转场）、slide_left（向左滑动切场）、slide_right（向右滑动切场）、zoom（推镜放大转场）、cut（瞬间硬切）。普通微调无需每轮滥用。'
+character_motion_values: 'shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）'
 xml_r_character_motion: '人物动效（可选）：角色受惊、颤抖、跳跃、点头、受击等强烈情绪或肢体瞬间，可在 <say> 上加 motion="..."，仅限以下值之一：shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）。普通平稳对话省略该属性。'
 closing_xml_reminder: |
   必须严格使用上文规定的 XML/HTML 舞台标签回复：标签 <say> 才是角色说话（不要用 <speak> 等其他标签），禁止输出 JSON 或 Markdown 代码块。

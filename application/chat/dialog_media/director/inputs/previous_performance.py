@@ -6,7 +6,6 @@ from collections.abc import Callable
 from typing import Any
 
 from ai.llm.template.session import DirectorMaterial, DirectorPromptPart, DirectorRule
-from application.chat.dialog_media.director.inputs.recent_dialogue import CONTEXT_RULE
 from application.chat.dialog_media.director.registry import DirectorInput, director_input
 from application.chat.dialog_media.performance_record import Performance, performance_line
 
@@ -42,7 +41,6 @@ class PreviousPerformanceInput(DirectorInput):
         if not performance.strip():
             return ()
         return (
-            CONTEXT_RULE,
             DirectorRule("previous_rule", "session.stage_cues_previous_rule", 56),
             DirectorMaterial("previous", "session.stage_cues_user_previous", performance.strip(), 30),
         )

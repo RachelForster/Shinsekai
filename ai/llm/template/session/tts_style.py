@@ -75,17 +75,20 @@ class _TtsStyleContextSection(Section[TtsStyleContextPromptContext]):
         return tuple(children)
 
 
-FIXED_INLINE_TAGS_RULE_KEY = "session.tts_style_inline_tags_fixed_rule"
+INLINE_TAGS_LIST_KEY = "session.tts_style_inline_tags_list"
+"""The engine's exact tags by kind and how far each reaches: shared by the reply and the director."""
+INLINE_TAGS_USAGE_KEY = "session.tts_style_inline_tags_usage"
+"""How the reply places tags while it writes the line; never shown to the director, who must copy the words."""
 
 
 def _tag_list(groups: dict[str, tuple[str, ...]], kind: str) -> str:
     return " ".join(f"[{tag}]" for tag in groups.get(kind, ()))
 
 
-def fixed_inline_tags_rule_params(
+def inline_tags_list_params(
     tag_groups: tuple[tuple[str, tuple[str, ...]], ...],
 ) -> dict[str, str]:
-    """Params of ``FIXED_INLINE_TAGS_RULE_KEY``: each kind's tags, written as they must be copied."""
+    """Params of ``INLINE_TAGS_LIST_KEY``: each kind's tags, written as they must be copied."""
     groups = dict(tag_groups)
     return {kind: _tag_list(groups, kind) for kind in ("emotion", "delivery", "sound")}
 
@@ -93,11 +96,19 @@ def fixed_inline_tags_rule_params(
 def _inline_tags_rule(context: TtsStyleContextPromptContext) -> Section[TtsStyleContextPromptContext]:
     if not context.inline_voice_tag_groups:
         return I18nSection(id="inline_tags_rule", priority=20, key="session.tts_style_inline_tags_rule")
-    return I18nSection(
-        id="inline_tags_rule",
+    return Section(
+        "inline_tags_rule",
         priority=20,
-        key=FIXED_INLINE_TAGS_RULE_KEY,
-        params=fixed_inline_tags_rule_params(context.inline_voice_tag_groups),
+        separator="\n",
+        children=(
+            I18nSection(
+                id="list",
+                priority=10,
+                key=INLINE_TAGS_LIST_KEY,
+                params=inline_tags_list_params(context.inline_voice_tag_groups),
+            ),
+            I18nSection(id="usage", priority=20, key=INLINE_TAGS_USAGE_KEY),
+        ),
     )
 
 
@@ -114,10 +125,11 @@ TTS_STYLE_CONTEXT_SPEC = PromptSpec(
 
 __all__ = [
     "ALL_TTS_STYLE_CONTEXT_MARKERS",
-    "FIXED_INLINE_TAGS_RULE_KEY",
+    "INLINE_TAGS_LIST_KEY",
+    "INLINE_TAGS_USAGE_KEY",
     "TTS_STYLE_CONTEXT_MARKER",
     "TTS_STYLE_CONTEXT_SPEC",
     "TtsStyleContextPromptContext",
     "build_tts_style_context_section",
-    "fixed_inline_tags_rule_params",
+    "inline_tags_list_params",
 ]

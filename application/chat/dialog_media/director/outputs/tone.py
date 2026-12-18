@@ -22,7 +22,7 @@ from ai.llm.template.session import (
     DirectorPromptPart,
     DirectorRule,
 )
-from ai.llm.template.session.tts_style import FIXED_INLINE_TAGS_RULE_KEY, fixed_inline_tags_rule_params
+from ai.llm.template.session.tts_style import INLINE_TAGS_LIST_KEY, inline_tags_list_params
 from ai.tts.voice_tags import INLINE_VOICE_TAG_RE
 from application.chat.dialog_media.director.registry import (
     DirectorOutput,
@@ -57,9 +57,7 @@ def tone_parts(cue_style: str, tag_groups: TagGroups = ()) -> tuple[DirectorProm
     """The prompt parts that ask for ``cue_style``."""
     if cue_style == STAGE_CUE_INLINE_TAGS and tag_groups:
         return (
-            DirectorRule(
-                "tag_list", FIXED_INLINE_TAGS_RULE_KEY, 20, tuple(fixed_inline_tags_rule_params(tag_groups).items())
-            ),
+            DirectorRule("tag_list", INLINE_TAGS_LIST_KEY, 20, tuple(inline_tags_list_params(tag_groups).items())),
             DirectorRule("tags_rule", "session.stage_cues_tags_rule", 30),
             DirectorAnswerField("voice_text", 20, lambda tr: tr("session.stage_cues_output_voice_text_hint")),
         )

@@ -19,8 +19,13 @@ from application.chat.dialog_media.director.registry import (
 from core.messaging.stage_effects import normalize_character_motion
 from sdk.messages import LLMDialogMessage
 
+CHARACTER_MOTION_VALUES_KEY = "dialog.character_motion_values"
+"""The motions a sprite can make, each with what it shows: one entry for every prompt that offers them."""
+
 MOTION_PARTS: tuple[DirectorPromptPart, ...] = (
-    DirectorRule("motion_rule", "session.stage_cues_motion_rule", 50),
+    DirectorRule(
+        "motion_rule", "session.stage_cues_motion_rule", 50, catalog_params=(("motions", CHARACTER_MOTION_VALUES_KEY),)
+    ),
     DirectorAnswerField("motion", 50),
 )
 
@@ -48,4 +53,4 @@ class MotionOutput(DirectorOutput):
         return {"motion": motion} if motion else {}
 
 
-__all__ = ["MOTION_PARTS", "MotionOutput"]
+__all__ = ["CHARACTER_MOTION_VALUES_KEY", "MOTION_PARTS", "MotionOutput"]

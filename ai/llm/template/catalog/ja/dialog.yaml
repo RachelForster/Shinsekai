@@ -249,6 +249,7 @@ xml_r_translate_mandatory: '翻訳タグ（必須）：台詞を含むすべて�
 xml_r_effect: '退場とエフェクト：明確に退場する際は <leave char="キャラ名" /> または最後の <say> に effect="LEAVE" を指定（地の文や他キャラに付けないこと）。effect="ラベル"（before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all 対応）は実際に発生した音・環境・画像のみ記入します。'
 xml_r_cot: '思考ログ：本編タグの前に 1 つだけ <cot>（{cot}、非表示ログ）を出力し、内部に <摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向> を必ず含めてください。'
 xml_r_scene_transition: '場面転換効果（任意）：<scene> 切替時に transition="..." を指定可能（fade、fade_black、fade_white、slide_left、slide_right、zoom、cut のみ）。重要な切替時に控えめに使ってください。'
+character_motion_values: 'shake（激しい揺れ・衝撃）、tremble（小刻みな震え）、jump（驚いて跳ねる）、bounce（軽く弾む）、nod（頷く）、tilt（首をかしげて傾く）、flash（驚きの明滅）、sink（落ち込んで沈む）、lean_in（ぐっと身を乗り出す）'
 xml_r_character_motion: 'キャラクター動効果（任意）：驚愕・震え・跳躍・頷きなど強い感情や動きの瞬間にのみ、<say> に motion="..."（shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in のみ）を指定してください。通常の会話では省略します。'
 closing_xml_reminder: |
   必ず上記で規定された XML/HTML 舞台タグのみで応答してください。キャラクターの発言には <say> タグを使い（<speak> 等の別タグは禁止）、JSON や Markdown コードブロックは出力しないでください。
