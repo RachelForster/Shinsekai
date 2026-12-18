@@ -63,7 +63,7 @@ export const workspaceJaMessages: Record<WorkspaceMessageKey, string> = {
   "background.asset.selectImages": "画像または MP4 / WebM 動画を選択",
   "background.asset.selectedFiles": "{count} 件を選択中",
   "background.asset.tag": "タグ",
-  "background.asset.uploadBgm": "背景をアップロード",
+  "background.asset.uploadBgm": "音楽をアップロード",
   "background.asset.uploadError": "リソースのアップロードに失敗しました。",
   "background.asset.uploadImages": "背景をアップロード",
   "background.section.assets": "リソース",

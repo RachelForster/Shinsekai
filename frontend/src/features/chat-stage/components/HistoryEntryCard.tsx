@@ -85,6 +85,7 @@ export function HistoryEntryCard({
                 className="chat-history__voice-button"
                 icon={<Play aria-hidden className="button__icon" />}
                 onClick={() => onReplayVoice(entry.voiceId!)}
+                title={t("chat.history.replayVoice")}
               >
                 {t("chat.history.replayVoice")}
               </Button>
@@ -92,6 +93,7 @@ export function HistoryEntryCard({
                 className="chat-history__voice-button"
                 icon={<Save aria-hidden className="button__icon" />}
                 onClick={() => onSaveVoice(entry.voiceId!)}
+                title={t("chat.history.saveVoice")}
               >
                 {t("chat.history.saveVoice")}
               </Button>
@@ -102,6 +104,7 @@ export function HistoryEntryCard({
               className="chat-history__revert"
               icon={<RotateCcw aria-hidden className="button__icon" />}
               onClick={() => onRevert(entry.revertUserIndex!)}
+              title={t("chat.history.revert")}
             >
               {t("chat.history.revert")}
             </Button>
