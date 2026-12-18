@@ -14,7 +14,8 @@
       "dropFrequencyPresenceOnReasoning": true,
       "label": "Deepseek",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "ChatGPT",
@@ -31,7 +32,8 @@
       "dropFrequencyPresenceOnReasoning": true,
       "label": "ChatGPT",
       "labelKey": null,
-      "standaloneLabelKey": "plat.standalone.preset.chatgpt"
+      "standaloneLabelKey": "plat.standalone.preset.chatgpt",
+      "supportsFlexServiceTier": true
     },
     {
       "id": "Gemini",
@@ -48,7 +50,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Gemini",
       "labelKey": null,
-      "standaloneLabelKey": "plat.standalone.preset.gemini"
+      "standaloneLabelKey": "plat.standalone.preset.gemini",
+      "supportsFlexServiceTier": true
     },
     {
       "id": "Claude",
@@ -65,7 +68,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Claude",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "豆包",
@@ -82,7 +86,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.doubao",
-      "standaloneLabelKey": "plat.standalone.preset.doubao"
+      "standaloneLabelKey": "plat.standalone.preset.doubao",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "通义千问",
@@ -98,7 +103,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.qwen",
-      "standaloneLabelKey": "plat.standalone.preset.qwen"
+      "standaloneLabelKey": "plat.standalone.preset.qwen",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "硅基流动",
@@ -114,7 +120,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.siliconflow",
-      "standaloneLabelKey": "plat.standalone.preset.siliconflow"
+      "standaloneLabelKey": "plat.standalone.preset.siliconflow",
+      "supportsFlexServiceTier": false
     },
     {
       "id": "智谱",
@@ -130,7 +137,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.zhipu",
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "ModelScope",
@@ -146,7 +154,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.modelscope",
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "Moonshot",
@@ -162,7 +171,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Moonshot",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "OpenRouter",
@@ -178,7 +188,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "OpenRouter",
       "labelKey": null,
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": true
     },
     {
       "id": "Groq",
@@ -194,7 +205,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": null,
       "labelKey": "domain.llmProvider.groq",
-      "standaloneLabelKey": null
+      "standaloneLabelKey": null,
+      "supportsFlexServiceTier": false
     },
     {
       "id": "Ollama",
@@ -207,7 +219,8 @@
       "dropFrequencyPresenceOnReasoning": false,
       "label": "Ollama",
       "labelKey": null,
-      "standaloneLabelKey": "plat.standalone.preset.ollama"
+      "standaloneLabelKey": "plat.standalone.preset.ollama",
+      "supportsFlexServiceTier": false
     }
   ],
   "vision": [
@@ -399,7 +412,9 @@
       "inheritsLlmBaseUrl": true,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "openai-tts",
@@ -427,7 +442,9 @@
       "inheritsLlmBaseUrl": true,
       "allowLoopbackWithoutApiKey": true,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "doubao-tts",
@@ -453,7 +470,15 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [
+        "doubao-seed-tts-3.0",
+        "seed-tts-2.0",
+        "seed-icl-2.0",
+        "seed-tts-1.0",
+        "seed-icl-1.0"
+      ],
+      "modelProbe": true
     },
     {
       "id": "qwen-tts",
@@ -481,7 +506,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "minimax-tts",
@@ -508,7 +535,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "fish-audio-cloud",
@@ -534,7 +563,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "elevenlabs-tts",
@@ -559,7 +590,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "cosyvoice",
@@ -585,7 +618,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "genie-tts",
@@ -610,7 +645,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "genie",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "gpt-sovits",
@@ -635,7 +672,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "gptSovits",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "qwen3-tts-gguf",
@@ -663,7 +702,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "qwen3Gguf",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "fish-audio-gguf",
@@ -688,7 +729,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "fishAudioGguf",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "fish-audio-local",
@@ -713,7 +756,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "fishAudioLocal",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "index-tts",
@@ -736,7 +781,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "indexTts",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "kaggle-gpt-sovits",
@@ -763,7 +810,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "kaggle",
-      "pathDisabledReasonKey": "ops.api.tts.kaggle.pathDisabledReason"
+      "pathDisabledReasonKey": "ops.api.tts.kaggle.pathDisabledReason",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "gpt-sovits-api",
@@ -786,7 +835,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     },
     {
       "id": "browser-speech",
@@ -809,7 +860,9 @@
       "inheritsLlmBaseUrl": false,
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
-      "pathDisabledReasonKey": ""
+      "pathDisabledReasonKey": "",
+      "knownModels": [],
+      "modelProbe": false
     }
   ],
   "ttsNoneAliases": [

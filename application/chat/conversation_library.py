@@ -13,6 +13,7 @@ from typing import Any
 
 from application.chat.history.paths import resolve_history_path_for_project
 from core.chat_history.models import MEMORY_MODE_ISOLATED, normalize_memory_mode
+from core.chat_history.models import without_synthetic_internal_messages
 from core.chat_history.sqlite_session_store import (
     borrow_session_store_for_dir,
     read_session_preferences_readonly,
@@ -287,7 +288,7 @@ def _details(record: dict) -> dict:
     path = Path(record["historyPath"])
     active = chat_history_active_path(path)
     messages = _history_messages(active)
-    turns = chat_history_to_turns(messages) if messages else []
+    turns = chat_history_to_turns(without_synthetic_internal_messages(messages)) if messages else []
     launch = record.get("launch")
     launch = launch if isinstance(launch, dict) else {}
     candidates = launch.get("characters") or [

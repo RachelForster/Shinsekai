@@ -11,6 +11,7 @@ from core.chat_history.storage import (
     chat_history_active_path,
     remove_chat_history_storage,
 )
+from core.chat_history.models import without_synthetic_internal_messages
 from core.chat_history.text import history_payload_to_plain_text
 from core.media.chat_attachments import (
     resolve_chat_attachments,
@@ -211,7 +212,9 @@ class HistoryCommands:
             history_file = chat_history_active_path(history_path)
             if not history_file.exists():
                 raise FileNotFoundError(history_file.as_posix())
-            text = history_payload_to_plain_text(self.history.read(history_file))
+            text = history_payload_to_plain_text(
+                without_synthetic_internal_messages(self.history.read(history_file))
+            )
             opened_path = history_file.as_posix()
         return ctx.snapshot(
             state,

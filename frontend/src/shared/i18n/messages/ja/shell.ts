@@ -281,6 +281,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "nav.subnav.systemAria": "システムサブナビゲーション",
   "nav.subnav.systemSettings": "システム設定",
   "nav.subnav.chatThemes": "チャットテーマ",
+  "nav.subnav.plugins": "プラグイン",
   "nav.subnav.logs": "実行ログ",
   "domain.ttsProvider.openai-tts": "OpenAI Speech（互換 API）",
   "domain.ttsProvider.siliconflow-tts": "SiliconFlow 音声 (CosyVoice2)",

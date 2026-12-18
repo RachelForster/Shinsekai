@@ -34,6 +34,8 @@ export interface FormFieldSchema<T extends object> {
   max?: NumericBound<T>;
   min?: NumericBound<T>;
   name: keyof T;
+  /** Shown as an indented, full-width child of the field listed before it. */
+  nested?: boolean;
   options?: FormOption[];
   pathKind?: "directory" | "file";
   placeholder?: string;

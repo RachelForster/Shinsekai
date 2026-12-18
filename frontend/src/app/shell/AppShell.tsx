@@ -38,6 +38,7 @@ const SYSTEM_SUBNAV: MobileSubnavSchema = {
   items: [
     { end: true, labelKey: "nav.subnav.systemSettings", to: "/settings/system" },
     { end: false, labelKey: "nav.subnav.chatThemes", to: "/settings/system/chat-themes" },
+    { end: true, labelKey: "nav.subnav.plugins", to: "/settings/plugins" },
     { end: false, labelKey: "nav.subnav.logs", to: "/settings/logs" },
   ],
 };

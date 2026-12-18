@@ -37,6 +37,7 @@ export interface LlmProviderSpec {
   label?: string;
   labelKey?: MessageKey;
   standaloneLabelKey?: MessageKey;
+  supportsFlexServiceTier: boolean;
 }
 
 export interface VisionProviderSpec {
@@ -92,6 +93,10 @@ export interface TtsProviderSpec {
   defaultServerUrl: string;
   defaultCloudBaseUrl: string;
   defaultModel: string;
+  /** Model IDs offered in the model field; any other can still be typed. */
+  knownModels: readonly string[];
+  /** Whether the bridge can check which `knownModels` an API key and voice can use. */
+  modelProbe: boolean;
   llmProvider: string;
   llmKeyAliases: readonly string[];
   inheritsLlmBaseUrl: boolean;
@@ -150,6 +155,7 @@ export const LLM_PROVIDER_SPECS: readonly LlmProviderSpec[] = rawProviderSpecs.l
   placeholderModel: item.placeholderModel,
   requiresApiKey: item.requiresApiKey,
   standaloneLabelKey: toOptionalMessageKey(item.standaloneLabelKey),
+  supportsFlexServiceTier: item.supportsFlexServiceTier,
 }));
 
 export const VISION_PROVIDER_SPECS: readonly VisionProviderSpec[] = rawProviderSpecs.vision.map((item) => ({
@@ -189,9 +195,11 @@ export const TTS_PROVIDER_SPECS: readonly TtsProviderSpec[] = rawProviderSpecs.t
   isBackendCloud: item.isBackendCloud,
   isCloud: item.isCloud,
   isManagedCloud: item.isManagedCloud,
+  knownModels: item.knownModels,
   labelKey: toRequiredMessageKey(item.labelKey),
   llmKeyAliases: item.llmKeyAliases,
   llmProvider: item.llmProvider,
+  modelProbe: item.modelProbe,
   pathDisabledReasonKey: toOptionalMessageKey(item.pathDisabledReasonKey),
   requiresWorkPath: item.requiresWorkPath,
   serverCopyPrefix: toTtsServerCopyPrefix(item.serverCopyPrefix),
@@ -239,6 +247,11 @@ export function getLlmProviderSpec(provider: string | undefined | null): LlmProv
 
 export function llmProviderRequiresApiKeyFromSpec(provider: string | undefined | null): boolean {
   return getLlmProviderSpec(provider)?.requiresApiKey ?? true;
+}
+
+/** True when the provider accepts `service_tier: "flex"` (see `config/specs/llm.py`). Unknown/plugin LLMs: false. */
+export function llmProviderSupportsFlexFromSpec(provider: string | undefined | null): boolean {
+  return getLlmProviderSpec(provider)?.supportsFlexServiceTier ?? false;
 }
 
 export function getVisionProviderSpec(provider: string | undefined | null): VisionProviderSpec | undefined {

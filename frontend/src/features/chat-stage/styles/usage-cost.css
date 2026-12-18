@@ -1,0 +1,406 @@
+/* Cost breakdown inside the token-usage panel (see status-overlays.css). */
+.token-usage-layer {
+  flex-wrap: wrap;
+  max-height: min(56vh, 420px);
+}
+
+.usage-cost {
+  display: grid;
+  flex: 1 1 100%;
+  min-width: 0;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--stage-line);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.usage-cost__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.usage-cost__tabs {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--stage-line);
+  border-radius: 6px;
+}
+
+.usage-cost__tab,
+.usage-cost__button,
+.usage-cost__cost {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-cost__tab {
+  padding: 4px 10px;
+}
+
+.usage-cost__tab[data-active="true"] {
+  color: var(--stage-accent);
+  background: var(--stage-glass-soft);
+  font-weight: 700;
+}
+
+.usage-cost__total {
+  margin-inline: auto 4px;
+}
+
+.usage-cost__total strong {
+  color: var(--stage-accent);
+  font-size: 14px;
+}
+
+.usage-cost__button {
+  padding: 4px 8px;
+  border: 1px solid var(--stage-line);
+  border-radius: 6px;
+  background: var(--stage-glass-soft);
+}
+
+.usage-cost__button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.usage-cost__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.usage-cost__table th {
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.7;
+  text-align: right;
+}
+
+.usage-cost__table td {
+  padding: 5px 6px;
+  border-top: 1px solid color-mix(in oklch, var(--stage-line) 60%, transparent);
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.usage-cost__table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.usage-cost__model {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.usage-cost__meta {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.usage-cost__tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--stage-line);
+  border-radius: 4px;
+  font-style: normal;
+}
+
+.usage-cost__cost {
+  padding: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.usage-cost__cost small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.usage-cost__cost[data-unpriced="true"] {
+  color: var(--stage-accent);
+  font-weight: 400;
+  text-decoration: underline dotted;
+}
+
+.usage-cost__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.usage-cost__field {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.usage-cost__field :is(input, select) {
+  width: 92px;
+  padding: 3px 6px;
+  border: 1px solid var(--stage-line);
+  border-radius: 5px;
+  color: inherit;
+  background: var(--stage-glass-soft);
+  font: inherit;
+}
+
+.usage-cost__field select option {
+  color: #111;
+}
+
+.usage-cost__hint {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.usage-cost__balances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.usage-cost__balance {
+  display: inline-flex;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--stage-glass-soft);
+}
+
+.usage-cost__balance:not([data-status="ok"]) b {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.usage-cost__group :is(th, td) {
+  padding-top: 8px;
+  border-top: 1px solid var(--stage-line);
+  color: var(--stage-accent);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.usage-cost__group th {
+  text-align: left;
+}
+
+.usage-cost__section {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.usage-cost__heading {
+  margin: 0;
+  color: var(--stage-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.usage-cost__currency {
+  padding: 4px 6px;
+  border: 1px solid var(--stage-line);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--stage-glass-soft);
+  font: inherit;
+}
+
+.usage-cost__currency option {
+  color: #111;
+}
+
+.usage-cost__features {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-cost__feature {
+  display: grid;
+  grid-template-columns: minmax(64px, 0.9fr) minmax(40px, 2fr) auto minmax(72px, auto);
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-cost__feature-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.usage-cost__feature-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--stage-glass-soft);
+}
+
+.usage-cost__feature-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--stage-accent);
+}
+
+.usage-cost__feature-meta {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.usage-cost__feature-cost {
+  text-align: right;
+}
+
+.usage-cost__feature-cost[data-unpriced="true"] {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.usage-cost__clear {
+  padding: 0 2px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.token-usage-layer__close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.token-usage-layer__content {
+  padding-right: 24px;
+}
+
+/* Phone: the cost page takes the whole screen instead of a strip under the top bar. */
+.chat-stage[data-phone-layout="true"] .token-usage-layer {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 60;
+  width: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  align-content: flex-start;
+  padding: calc(var(--stage-safe-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in oklch, var(--stage-bg, #10131c) 94%, #000);
+  backdrop-filter: none;
+  overscroll-behavior: contain;
+}
+
+.chat-stage[data-phone-layout="true"] .token-usage-layer__close {
+  top: calc(var(--stage-safe-top, 0px) + 10px);
+  right: 10px;
+  width: 40px;
+  height: 40px;
+  font-size: 26px;
+}
+
+.chat-stage[data-phone-layout="true"] .token-usage-layer__content {
+  padding-right: 44px;
+}
+
+.chat-stage[data-phone-layout="true"] .usage-cost {
+  gap: 14px;
+  font-size: 14px;
+}
+
+.chat-stage[data-phone-layout="true"] :is(.usage-cost__heading, .usage-cost__group :is(th, td)) {
+  font-size: 14px;
+}
+
+.chat-stage[data-phone-layout="true"] :is(.usage-cost__tab, .usage-cost__button, .usage-cost__currency) {
+  min-height: 36px;
+  padding-inline: 12px;
+}
+
+.chat-stage[data-phone-layout="true"] .usage-cost__field :is(input, select) {
+  width: 108px;
+  min-height: 36px;
+}
+
+/* Narrow screens: token counts move under the model name so the table never scrolls sideways. */
+.chat-stage[data-phone-layout="true"] .usage-cost__table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+  padding-inline: 3px;
+  font-size: 12px;
+}
+
+/* Slots stack by their own order; lift the one holding the cost page above the top bar and tools. */
+.chat-stage[data-phone-layout="true"] .chat-stage__slot-layer:has(.token-usage-layer) {
+  z-index: 1080 !important; /* the slot order is an inline style */
+}
+
+.usage-cost__balance--manual {
+  border: 1px dashed var(--stage-line);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-cost__balance--manual[data-active="true"] {
+  border-color: var(--stage-accent);
+}
+
+.usage-cost__balance-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.usage-cost__billing-link {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--stage-accent);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.usage-cost__billing-link:hover {
+  background: var(--stage-glass-soft);
+}
+
+.chat-stage[data-phone-layout="true"] .usage-cost__billing-link {
+  min-height: 32px;
+  font-size: 13px;
+}

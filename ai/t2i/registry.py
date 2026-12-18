@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ai.t2i.usage_metering import meter_t2i_adapter
 from core.adapters import AdapterRegistration, AdapterRegistry, discover_builtin_adapters
 from sdk.adapters.t2i import T2IAdapter
 
@@ -95,4 +96,4 @@ def create_t2i_adapter(
 ) -> T2IAdapter:
     """Construct a ``T2IAdapter`` instance for ``adapter_name``."""
     target = registry if registry is not None else _DEFAULT_REGISTRY
-    return target.create(adapter_name, **kwargs)
+    return meter_t2i_adapter(target.create(adapter_name, **kwargs), adapter_name)

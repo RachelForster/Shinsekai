@@ -11,6 +11,7 @@ from ai.llm.template.generation.field_translation import (
     render_character_field_translation_prompts,
 )
 from config.providers.llm import resolve_llm_api_credentials, resolve_llm_factory_kwargs
+from sdk.adapters.usage import usage_feature
 
 
 def _parse_json_object(text: str) -> dict[str, Any]:
@@ -44,9 +45,10 @@ def _llm_one_shot(config: Any, system: str, user: str) -> str:
         )
     )
     manager = LLMManager(adapter=llm_adapter, user_template=system)
-    return manager.chat(
-        user, stream=False, response_format={"type": "text"}, include_local_time=False
-    )
+    with usage_feature("translate"):
+        return manager.chat(
+            user, stream=False, response_format={"type": "text"}, include_local_time=False
+        )
 
 
 def translate_character_name_and_tags(

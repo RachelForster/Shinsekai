@@ -23,6 +23,7 @@ from core.chat_history.models import (
     build_compact_summary_message,
     is_compact_summary_message,
 )
+from sdk.adapters.usage import usage_feature
 from sdk.hooks import BeforeCompactContext, PluginHookDispatcher, PluginHookEvent
 from sdk.lang import LocaleCode
 
@@ -457,7 +458,8 @@ class CompactManager:
         ]
 
         # 调用LLM
-        response = self.llm_adapter.chat(compact_messages, stream=False, response_format={'type': 'text'})
+        with usage_feature("compact"):
+            response = self.llm_adapter.chat(compact_messages, stream=False, response_format={'type': 'text'})
 
         if response:
             try:
