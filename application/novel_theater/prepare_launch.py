@@ -215,6 +215,7 @@ def build_novel_system_template(
         output_format=output_format,
         include_character_profiles=False,
         character_entries=character_entries,
+        stage_director=False,
     )
     return str(content or "")
 

@@ -40,8 +40,10 @@ from application.chat.dialog_media.stage_director import (
     SKIP_TEXT_ONLY,
     adapter_cue_style,
     log_stage_cues_skipped,
+    session_director_enabled,
 )
 from application.runtime.latency.probe import counted
+from config.sprites.voice import plays_fixed_recording
 from sdk.logging import get_logger
 from sdk.messages import LLMDialogMessage
 
@@ -58,15 +60,6 @@ def note_performance(runtime: Any, character_id: str, line: LLMDialogMessage) ->
     note = getattr(getattr(runtime, "performances", None), "note", None)
     if callable(note):
         note(line, character_id)
-
-
-def _field(item: Any, key: str) -> Any:
-    return item.get(key) if isinstance(item, dict) else getattr(item, key, None)
-
-
-def plays_fixed_recording(sprite: Any) -> bool:
-    """Whether showing ``sprite`` plays its recorded line instead of a voice made from the reply."""
-    return _field(sprite, "voice_type") == "preset" and bool(str(_field(sprite, "voice_path") or "").strip())
 
 
 def sprite_choices_of(candidates: Iterable[Any]) -> SpriteChoices:
@@ -154,7 +147,8 @@ class LineDirector:
                 voice_cue_only=True,
                 context=lambda: self._context(runtime, character_id or character_name),
             )
-        if not voiced or tts_adapter is None:
+        # Without a voice the director still picks the expression and motion, when it is on.
+        if not voiced or (tts_adapter is None and not session_director_enabled(runtime)):
             log_stage_cues_skipped(SKIP_TEXT_ONLY)
             return message
         if player_line:

@@ -77,6 +77,7 @@ class XmlTagsDialogFormat(DialogOutputFormat):
     label = "XML / HTML Tags"
     order = 10
     api_response_format = {"type": "text"}
+    writes_directed_lines = True
 
     def render_label(self, *, locale: str = "zh_CN") -> str:
         return render_xml_label(locale=locale)

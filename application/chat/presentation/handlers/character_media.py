@@ -28,7 +28,7 @@ from application.chat.dialog_media.direct_line import (
     sprite_choices_of,
 )
 from application.chat.dialog_media.stage_cues import StageCuesPass
-from application.chat.dialog_media.stage_director import director_reads_notes
+from application.chat.dialog_media.stage_director import director_reads_notes, session_director_enabled
 from application.chat.presentation.handlers.character_voice import (
     DirectedLine,
     audio_segments,
@@ -401,7 +401,7 @@ class CharacterMediaHandler(MessageHandler):
             or not (str(msg.text or "").strip() or str(msg.translate or "").strip())
         )
         if not (is_player or msg.scripted) and director_reads_notes(
-            getattr(rt.tts_manager, "tts_adapter", None), rt.config
+            getattr(rt.tts_manager, "tts_adapter", None), rt.config, enabled=session_director_enabled(rt)
         ):
             msg = take_leading_note(msg)  # an action in front of the words is the director's to read, not the user's
         release = (

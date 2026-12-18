@@ -24,6 +24,7 @@ from ai.llm.template.session import (
     STAGE_CUE_TONE_SEGMENTS,
     STAGE_CUE_VOICE_INSTRUCTION,
 )
+from application.chat.dialog_media.director_mode import director_mode_of
 from config.providers.llm_features import stage_director_enabled as _switch_on
 from application.runtime.latency.probe import counted
 from core.messaging.stage_notes import STAGE_NOTES_HIDDEN
@@ -77,25 +78,42 @@ def stage_director_enabled(config: Any) -> bool:
     return _switch_on(config)
 
 
-def director_runs(tts_adapter: Any, config: Any) -> bool:
-    """Whether lines voiced by ``tts_adapter`` go to the director at all."""
-    return _declares(tts_adapter, "two_step_emotion_cues") or stage_director_enabled(config)
+def session_director_enabled(runtime: Any) -> bool:
+    """The switch for this session: as decided when it started (``DirectorMode``), else as it is now."""
+    mode = director_mode_of(runtime)
+    return mode.enabled if mode is not None else stage_director_enabled(getattr(runtime, "config", None))
 
 
-def director_reads_notes(tts_adapter: Any, config: Any) -> bool:
-    """Whether a line's action note has a reader: it then goes to the director instead of the screen."""
-    return tts_adapter is not None and director_runs(tts_adapter, config)
+def _switch(config: Any, enabled: bool | None) -> bool:
+    return stage_director_enabled(config) if enabled is None else enabled is True
+
+
+def director_runs(tts_adapter: Any, config: Any, *, enabled: bool | None = None) -> bool:
+    """Whether lines voiced by ``tts_adapter`` go to the director at all.
+
+    ``enabled`` is the session's switch (``session_director_enabled``); ``None`` reads ``config``.
+    """
+    return _declares(tts_adapter, "two_step_emotion_cues") or _switch(config, enabled)
+
+
+def director_reads_notes(tts_adapter: Any, config: Any, *, enabled: bool | None = None) -> bool:
+    """Whether a line's action note has a reader: it then goes to the director instead of the screen.
+
+    The director reads every line while it is on, voiced or not; a two-step engine only voiced ones.
+    """
+    return _switch(config, enabled) or (tts_adapter is not None and director_runs(tts_adapter, config, enabled=False))
 
 
 def stored_reply_marks(runtime: Any) -> dict[str, object]:
     """Marks for the stored reply: whether the stage left out the notes in front of its lines."""
     adapter = getattr(getattr(runtime, "tts_manager", None), "tts_adapter", None)
-    return {STAGE_NOTES_HIDDEN: True} if director_reads_notes(adapter, getattr(runtime, "config", None)) else {}
+    enabled = session_director_enabled(runtime)
+    return {STAGE_NOTES_HIDDEN: True} if director_reads_notes(adapter, None, enabled=enabled) else {}
 
 
-def director_picks_expressions(tts_adapter: Any, config: Any) -> bool:
-    """Whether the director chooses the expression of voiced lines, so the reply needs no sprite number."""
-    return tts_adapter is not None and stage_director_enabled(config)
+def director_picks_expressions(tts_adapter: Any, config: Any, *, enabled: bool | None = None) -> bool:
+    """Whether the director chooses the expression of its characters' lines, voiced or not."""
+    return _switch(config, enabled)
 
 
 def tag_groups_of(tts_adapter: Any) -> tuple[tuple[str, tuple[str, ...]], ...]:
@@ -123,13 +141,13 @@ def adapter_cue_style(tts_adapter: Any) -> str:
     return STAGE_CUE_NONE
 
 
-def director_voice_cue_style(tts_adapter: Any, config: Any) -> str:
+def director_voice_cue_style(tts_adapter: Any, config: Any, *, enabled: bool | None = None) -> str:
     """The voice cue the director writes for this engine's lines; ``off`` when it writes none.
 
     The main reply is then not asked for that cue (``tts_style``); it keeps any other cue the
     engine takes, so turning the director on never loses a cue the reply used to write.
     """
-    if tts_adapter is None or not director_runs(tts_adapter, config):
+    if tts_adapter is None or not director_runs(tts_adapter, config, enabled=enabled):
         return STAGE_CUE_NONE
     return adapter_cue_style(tts_adapter)
 
@@ -211,6 +229,7 @@ __all__ = [
     "director_voice_cue_style",
     "log_stage_cues_skipped",
     "stored_reply_marks",
+    "session_director_enabled",
     "stage_director_enabled",
     "tag_groups_of",
 ]

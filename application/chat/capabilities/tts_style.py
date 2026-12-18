@@ -16,6 +16,7 @@ from application.chat.capabilities.contracts import (
     StartupCapabilityContext,
     TurnContextProvider,
 )
+from application.chat.dialog_media.director_mode import DirectorMode, director_mode_of
 from application.chat.dialog_media.reply_voice_cues import reply_voice_cue_guidance
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
@@ -34,10 +35,12 @@ class TtsStyleTurnContextProvider(BaseTurnContextProvider):
         config: Any,
         tts_adapter_getter: Callable[[], Any | None],
         output_format_id: str = DEFAULT_DIALOG_FORMAT_ID,
+        director_mode: DirectorMode | None = None,
     ) -> None:
         self._config = config
         self._tts_adapter_getter = tts_adapter_getter
         self._output_format_id = str(output_format_id or DEFAULT_DIALOG_FORMAT_ID)
+        self._director_enabled = director_mode.enabled if director_mode is not None else None
 
     def before_chat(self, context: BeforeChatContext) -> None:
         strip_system_messages_with_markers(
@@ -49,6 +52,7 @@ class TtsStyleTurnContextProvider(BaseTurnContextProvider):
             self._tts_adapter_getter(),
             config=self._config,
             output_format_id=self._output_format_id,
+            director_enabled=self._director_enabled,
         )
         if rendered:
             context.messages.append({"role": "system", "content": rendered})
@@ -76,6 +80,7 @@ class TtsStyleSessionCapability(BaseSessionCapability):
             config=context.config,
             tts_adapter_getter=self._active_tts_adapter,
             output_format_id=output_format_id,
+            director_mode=director_mode_of(context.args),
         )
 
         dispatcher = context.hook_dispatcher
@@ -105,6 +110,7 @@ class TtsStyleSessionCapability(BaseSessionCapability):
                 config=context.config,
                 tts_adapter_getter=self._active_tts_adapter,
                 output_format_id=output_format_id,
+                director_mode=director_mode_of(context.args),
             )
 
     def turn_context_providers(self) -> Sequence[TurnContextProvider]:

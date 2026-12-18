@@ -30,13 +30,13 @@ from application.chat.dialog_media.stage_director import director_voice_cue_styl
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 
-def _director_style(tts_adapter: Any, config: Any, *, directed: bool) -> str | None:
+def _director_style(tts_adapter: Any, config: Any, *, directed: bool, enabled: bool | None) -> str | None:
     """The cue the director writes for this engine's lines; ``None`` when it writes all of them."""
     if not directed:
         return STAGE_CUE_NONE
     if getattr(tts_adapter, "two_step_emotion_cues", False) is True:
         return None
-    return director_voice_cue_style(tts_adapter, config)
+    return director_voice_cue_style(tts_adapter, config, enabled=enabled)
 
 
 def reply_voice_cue_guidance(
@@ -45,11 +45,15 @@ def reply_voice_cue_guidance(
     config: Any,
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID,
     directed: bool = True,
+    director_enabled: bool | None = None,
 ) -> str:
-    """The voice-style section for the reply, or ``""`` when the reply writes no voice cue."""
+    """The voice-style section for the reply, or ``""`` when the reply writes no voice cue.
+
+    ``director_enabled`` is the session's director switch; ``None`` reads ``config`` as it is now.
+    """
     if tts_adapter is None:
         return ""
-    director_style = _director_style(tts_adapter, config, directed=directed)
+    director_style = _director_style(tts_adapter, config, directed=directed, enabled=director_enabled)
     if director_style is None:
         return ""
     supports_inline = bool(getattr(tts_adapter, "supports_inline_voice_tags", False)) and director_style not in (

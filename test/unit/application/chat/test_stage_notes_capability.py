@@ -9,6 +9,7 @@ import pytest
 from application.chat.capabilities.contracts import StartupCapabilityContext
 from application.chat.capabilities.outfit import OutfitRuntimeController
 from application.chat.capabilities.stage_notes import StageNotesSessionCapability, restage_reply
+from application.chat.dialog_media.director_mode import DirectorMode
 from config.models import ApiConfig, Character, Sprite
 from sdk.hooks import BeforeChatContext
 
@@ -22,7 +23,13 @@ PAST = (
 )
 
 
-def _provider(*, director: bool = True, output_format: str = "xml_v1", adapter: object | None = SimpleNamespace()):
+def _provider(
+    *,
+    director: bool = True,
+    output_format: str = "xml_v1",
+    adapter: object | None = SimpleNamespace(),
+    mode: DirectorMode | None = None,
+):
     config = SimpleNamespace(
         config=SimpleNamespace(
             api_config=ApiConfig(stage_director_enabled=director),
@@ -32,7 +39,7 @@ def _provider(*, director: bool = True, output_format: str = "xml_v1", adapter: 
     capability = StageNotesSessionCapability()
     capability.on_llm_ready(
         StartupCapabilityContext(
-            args=SimpleNamespace(output_format=output_format, media_selection_mode="indexed"),
+            args=SimpleNamespace(output_format=output_format, media_selection_mode="indexed", director_mode=mode),
             config=config,
             llm_adapter=None,
             llm_manager=None,
@@ -80,11 +87,39 @@ def test_the_block_is_added_once_however_many_rounds_the_turn_takes() -> None:
     assert "（轻轻叹气" not in request.messages[1]["content"]
 
 
-@pytest.mark.parametrize("options", [{"director": False}, {"output_format": "json_v1"}, {"adapter": None}])
+@pytest.mark.parametrize("options", [{"director": False}, {"output_format": "json_v1"}])
 def test_without_a_director_to_read_them_nothing_changes(options) -> None:
     request = _request()
     _provider(**options).before_chat(request)
     assert [m["content"] for m in request.messages] == ["嗨", PAST]
+
+
+@pytest.mark.parametrize(
+    ("mode", "block", "restaged"),
+    [
+        (DirectorMode(enabled=True, directed_lines=True, prompt_directed=False), True, True),
+        (DirectorMode(enabled=True, directed_lines=True, prompt_directed=True), False, True),
+        (DirectorMode(enabled=True), False, False),
+    ],
+)
+def test_the_session_mode_decides_the_block_and_the_restaging_not_the_switch_as_it_is(
+    mode: DirectorMode, block: bool, restaged: bool
+) -> None:
+    # The switch is now off; the session started with the director (or a prompt written for it).
+    request = _request()
+    _provider(director=False, mode=mode).before_chat(request)
+
+    blocks = [m for m in request.messages if m["role"] == "system"]
+    assert len(blocks) == (1 if block else 0)  # a prompt that says it itself needs no block
+    assert ("（轻轻叹气" not in request.messages[1]["content"]) is restaged
+
+
+def test_without_a_voice_the_director_still_reads_the_notes() -> None:
+    # It picks the expression and motion of lines that are not voiced, too.
+    request = _request()
+    _provider(adapter=None).before_chat(request)
+    assert request.messages[-1]["content"].startswith("[Shinsekai:stage_notes]")
+    assert "（轻轻叹气" not in request.messages[1]["content"]
 
 
 def test_a_failed_outfit_change_is_told_once_and_numbers_are_left_out(tmp_path) -> None:

@@ -1,10 +1,12 @@
 """Session capability: she writes the lines and a short action note, the stage director the rest.
 
-While the director picks the expressions, every request carries one ``[Shinsekai:stage_notes]``
-block, and the request's copy of her past lines is shown the way she should write now: a bracket in
-front of a line becomes a short ``act`` note, and the sprite number ``-1``. Models copy the form of
-their own earlier lines much more closely than they follow a rule, so without this the brackets and
-the old numbers keep coming back. The stored history is never changed (hooks get a copy).
+While the director picks the expressions (``DirectorMode.directed_lines``), the request's copy of her
+past lines is shown the way she should write now: a bracket in front of a line becomes a short
+``act`` note, and the sprite number ``-1``. Models copy the form of their own earlier lines much more
+closely than they follow a rule, so without this the brackets and the old numbers keep coming back.
+The stored history is never changed (hooks get a copy). When the system prompt does not ask for this
+itself (edited by hand, or saved before), every request also carries one ``[Shinsekai:stage_notes]``
+block that does.
 """
 
 from __future__ import annotations
@@ -28,9 +30,11 @@ from application.chat.capabilities.contracts import (
     StartupCapabilityContext,
     TurnContextProvider,
 )
+from application.chat.dialog_media.director_mode import director_mode_of
 from application.chat.dialog_media.stage_director import director_picks_expressions
 from core.messaging.stage_notes import short_note, split_leading_note
-from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID, XML_DIALOG_FORMAT_ID
+from core.messaging.formats import writes_directed_lines
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 if TYPE_CHECKING:
     from sdk.hooks import BeforeChatContext
@@ -44,14 +48,26 @@ _ACT_RE = re.compile(r"""\s+act\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 
 
 def replies_leave_expressions_to_director(args: Any, tts_adapter: Any, config: Any) -> bool:
-    """Whether this session's replies use action notes and leave the sprite number to the director."""
-    output_format = str(getattr(args, "output_format", "") or DEFAULT_DIALOG_FORMAT_ID).strip().lower()
-    media_mode = str(getattr(args, "media_selection_mode", "") or "indexed").strip().lower()
-    return (
-        output_format == XML_DIALOG_FORMAT_ID
-        and media_mode == "indexed"
-        and director_picks_expressions(tts_adapter, config)
+    """Whether this session's replies use action notes and leave the sprite number to the director.
+
+    The session decided it when it started (``DirectorMode``); without that, from the switch as it is.
+    """
+    mode = director_mode_of(args)
+    if mode is not None:
+        return mode.directed_lines
+    return writes_directed_lines(
+        director_enabled=director_picks_expressions(tts_adapter, config),
+        output_format=str(getattr(args, "output_format", "") or DEFAULT_DIALOG_FORMAT_ID),
+        media_selection_mode=str(getattr(args, "media_selection_mode", "") or "indexed"),
     )
+
+
+def stage_notes_block_needed(args: Any, tts_adapter: Any, config: Any) -> bool:
+    """Whether each request must say how to write lines: the system prompt does not say it itself."""
+    mode = director_mode_of(args)
+    if mode is not None:
+        return mode.needs_prompt_block
+    return replies_leave_expressions_to_director(args, tts_adapter, config)
 
 
 def _restaged(line: re.Match[str]) -> str:
@@ -82,9 +98,17 @@ class StageNotesTurnContextProvider(BaseTurnContextProvider):
 
     capability_id = "stage_notes"
 
-    def __init__(self, *, config: Any, active: Callable[[], bool], example_character: str = "") -> None:
+    def __init__(
+        self,
+        *,
+        config: Any,
+        active: Callable[[], bool],
+        example_character: str = "",
+        block_needed: Callable[[], bool] | None = None,
+    ) -> None:
         self._config = config
         self._active = active
+        self._block_needed = block_needed if block_needed is not None else active
         self._example_character = example_character
 
     def before_chat(self, context: BeforeChatContext) -> None:
@@ -94,6 +118,8 @@ class StageNotesTurnContextProvider(BaseTurnContextProvider):
         for message in context.messages:
             if message.get("role") == "assistant" and isinstance(message.get("content"), str):
                 message["content"] = restage_reply(message["content"])
+        if not self._block_needed():
+            return
         block = STAGE_NOTES_SPEC.render_system(
             StageNotesPromptContext(
                 example_character=self._example_character,
@@ -120,6 +146,9 @@ class StageNotesSessionCapability(BaseSessionCapability):
             active=lambda: replies_leave_expressions_to_director(
                 context.args, getattr(self._tts_manager, "tts_adapter", None), context.config
             ),
+            block_needed=lambda: stage_notes_block_needed(
+                context.args, getattr(self._tts_manager, "tts_adapter", None), context.config
+            ),
             example_character=str(names[0]) if names else "",
         )
 
@@ -136,4 +165,5 @@ __all__ = [
     "StageNotesTurnContextProvider",
     "replies_leave_expressions_to_director",
     "restage_reply",
+    "stage_notes_block_needed",
 ]

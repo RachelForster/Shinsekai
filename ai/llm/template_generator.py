@@ -10,6 +10,8 @@ from typing import Any
 
 from ai.llm.formats import resolve_dialog_format
 from config.config_manager import ConfigManager, character_name_key
+from config.providers.llm_features import stage_director_enabled
+from core.messaging.formats import writes_directed_lines
 from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
@@ -204,7 +206,9 @@ class TemplateGenerator:
         output_format: str = DEFAULT_DIALOG_FORMAT_ID,
         include_character_profiles: bool = True,
         character_entries: Sequence[tuple[str, str]] | None = None,
+        stage_director: bool | None = None,
     ):
+        """Render the system prompt; ``stage_director`` defaults to the director switch as it is now."""
         if character_entries is not None:
             resolved_pairs: list[tuple[str, Any]] = []
             seen_display: set[str] = set()
@@ -315,6 +319,14 @@ class TemplateGenerator:
         has_background = bool(bg_name) and not is_transparent_background(bg_name)
         resolved_locale = resolve_template_locale(config_manager)
         resolved_format = resolve_dialog_format(output_format).format_id
+        resolved_media_mode = "semantic" if media_selection_mode == "semantic" else "indexed"
+        directed_lines = writes_directed_lines(
+            director_enabled=(
+                stage_director_enabled(config_manager) if stage_director is None else stage_director is True
+            ),
+            output_format=resolved_format,
+            media_selection_mode=resolved_media_mode,
+        )
         voice_characters = list(characters)
         if (
             player is not None
@@ -371,10 +383,9 @@ class TemplateGenerator:
             use_stat=use_stat,
             max_speech_chars=max_speech_chars,
             max_dialog_items=max_dialog_items,
-            media_selection_mode=(
-                "semantic" if media_selection_mode == "semantic" else "indexed"
-            ),
+            media_selection_mode=resolved_media_mode,
             include_character_profiles=include_character_profiles,
             output_format_id=resolved_format,
+            directed_lines=directed_lines,
         )
         return DialogTemplateSection().render(context), ""

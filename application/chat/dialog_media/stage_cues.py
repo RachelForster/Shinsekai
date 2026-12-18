@@ -45,7 +45,7 @@ from application.chat.dialog_media.stage_director import (
     DirectorCircuitBreaker,
     director_runs,
     log_stage_cues_skipped,
-    stage_director_enabled,
+    session_director_enabled,
 )
 from application.runtime.latency.probe import STAGE_CUES_CALL_EVENT, counted
 from core.messaging.dialog_tokens import NARR_ALIASES, normalize_character_name
@@ -175,18 +175,21 @@ class StageCuesPass:
             return message
         config = getattr(runtime, "config", None)
         tts_adapter = getattr(getattr(runtime, "tts_manager", None), "tts_adapter", None)
-        if not director_runs(tts_adapter, config):
+        enabled = session_director_enabled(runtime)
+        if not director_runs(tts_adapter, None, enabled=enabled):
             log_stage_cues_skipped(SKIP_COMPAT_MODE)
             return message
         plan = plan_stage_cues(
             tts_adapter,
             message,
-            director_enabled=stage_director_enabled(config),
+            director_enabled=enabled,
             sprite_choices=sprite_choices,
             voice_cue_only=voice_cue_only,
         )
         speech = ""
-        if plan is not None:
+        if plan is not None and tts_adapter is None:
+            plan = plan.without_speech()  # nothing is voiced: only the expression and motion are asked
+        elif plan is not None:
             processor = getattr(runtime, "text_processor", None)
             base = str(message.translate or "").strip() or str(message.text or "")
             unvoiced = processor.remove_parentheses(base) if processor is not None else base
