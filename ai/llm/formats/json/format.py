@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from core.messaging.dialog_output import has_valid_json_dialog_output
+from core.messaging.outfit_cue import PendingOutfit, json_outfit_cue
 from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
@@ -96,9 +97,14 @@ class JsonDialogFormat(DialogOutputFormat):
         elif isinstance(parsed, dict) and "character_name" in parsed:
             items = [parsed]
         out: list[LLMDialogMessage] = []
+        pending_outfit = PendingOutfit()
         for item in items:
+            cue = json_outfit_cue(item)
+            if cue is not None:
+                pending_outfit.request(*cue)
+                continue
             try:
-                out.append(_normalize_item(item))
+                out.append(pending_outfit.dress(_normalize_item(item)))
             except Exception:
                 continue
         return out

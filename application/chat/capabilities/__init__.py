@@ -29,11 +29,10 @@ from application.chat.capabilities.memory import (
     MemoryTurnContextProvider,
     is_memory_auto_enabled,
 )
-from application.chat.capabilities.outfit import (
-    OUTFIT_CONTEXT_MARKER,
+from application.chat.capabilities.outfit import OUTFIT_CONTEXT_MARKER, OutfitRuntimeController
+from application.chat.capabilities.outfit_session import (
     OutfitBeforeChatProvider,
     OutfitPersistenceProvider,
-    OutfitRuntimeController,
     OutfitSessionCapability,
 )
 from application.chat.capabilities.perception import (
