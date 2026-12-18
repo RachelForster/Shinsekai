@@ -113,6 +113,8 @@ class AppRuntime:
     """Which segments really reached the user; settles each turn once (see playback_settlement)."""
     performances: Any = field(default=None, kw_only=True)
     """The session's ``PerformanceRecord``: how the characters' heard lines were performed."""
+    shown_sprites: Any = field(default=None, kw_only=True)
+    """The session's ``ShownSprites``: which sprite each character shows, counted once it came on."""
     director_mode: Any = field(default=None, kw_only=True)
     """The session's ``DirectorMode``, decided when it started; ``None`` reads the switch as it is."""
 

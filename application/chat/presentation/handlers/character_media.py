@@ -27,6 +27,7 @@ from application.chat.dialog_media.direct_line import (
     showable_sprite,
     sprite_choices_of,
 )
+from application.chat.dialog_media.shown_sprites import ShownSprites
 from application.chat.dialog_media.stage_cues import StageCuesPass
 from application.chat.dialog_media.stage_director import director_reads_notes, session_director_enabled
 from application.chat.presentation.handlers.character_voice import (
@@ -37,6 +38,7 @@ from application.chat.presentation.handlers.character_voice import (
 )
 from application.chat.presentation.handlers.prepared import PreparedItem
 from application.runtime.context import get_app_runtime as _context_get_app_runtime
+from application.runtime.turn_cancel import current_cancel_token
 from config.sprites.groups import (
     allows_default_group_fallback,
     has_multiple_sprite_groups,
@@ -165,7 +167,7 @@ class CharacterMediaHandler(MessageHandler):
             else tts_generation_strategy
         )
         self.casting_map_provider = casting_map_provider
-        self._last_sprite_by_character: dict[str, str] = {}
+        self._own_sprites = ShownSprites()  # a runtime without the session's record (``shown_sprites``)
         self._sprite_catalog_by_character: dict[str, tuple[tuple[str, str, str], ...]] = {}
         self._busy = _VoiceBusy()
 
@@ -231,6 +233,10 @@ class CharacterMediaHandler(MessageHandler):
         )
         return tuple(candidates), f"sprite:{name_s}:{active_group}", active_group, outfit_switched
 
+    def _shown_sprites(self, rt: Any) -> ShownSprites:
+        record = getattr(rt, "shown_sprites", None)
+        return record if isinstance(record, ShownSprites) else self._own_sprites
+
     def _lookup_sprite(
         self,
         msg: LLMDialogMessage,
@@ -238,13 +244,13 @@ class CharacterMediaHandler(MessageHandler):
         name_s: str,
         candidates: tuple[Any, ...],
         *,
+        previous: str,
         sprite_scope: str,
         active_group: str | None,
         outfit_switched: bool,
         replaying: bool,
     ) -> ResolvedSpriteAsset:
-        """The sprite ``msg`` asks for, with the outfit-group fallbacks."""
-        previous = self._last_sprite_by_character.get(name_s, "")
+        """The sprite ``msg`` asks for, with the outfit-group fallbacks; ``previous`` is the one showing."""
         lookup_result = self.asset_lookup_strategy.lookup(
             lookup_request(msg, scope=sprite_scope, candidates=candidates, previous_asset_id=previous)
         )
@@ -366,22 +372,24 @@ class CharacterMediaHandler(MessageHandler):
             (candidate.asset_id, candidate.path, candidate.tags)
             for candidate in candidates
         )
+        shown_sprites = self._shown_sprites(rt)
         if self._sprite_catalog_by_character.get(name_s) != current_catalog:
-            self._last_sprite_by_character.pop(name_s, None)
+            shown_sprites.forget(name_s)
             self._sprite_catalog_by_character[name_s] = current_catalog
         sprite = self._lookup_sprite(
             msg,
             character_config,
             name_s,
             candidates,
+            previous=shown_sprites.previous(name_s, turn_id=getattr(msg, "turn_id", None)),
             sprite_scope=sprite_scope,
             active_group=active_group,
             outfit_switched=outfit_switched,
             replaying=replaying,
         )
-        if sprite.found:
-            self._last_sprite_by_character[name_s] = sprite.asset_id
         if replaying:
+            if sprite.found:
+                shown_sprites.shown(name_s, sprite.asset_id)
             rt.presentation_queue.put(
                 PresentationMessage(
                     audio_path="",
@@ -432,8 +440,11 @@ class CharacterMediaHandler(MessageHandler):
         except BaseException:
             release()
             raise
-        if sprite.found:
-            self._last_sprite_by_character[name_s] = sprite.asset_id
+        # A line given up while it was directed (its turn was cancelled) will not come on screen.
+        if sprite.found and not current_cancel_token().is_set():
+            shown_sprites.note(
+                name_s, sprite.asset_id, turn_id=getattr(msg, "turn_id", None), dialog_id=str(msg.dialog_id or "")
+            )
         line = DirectedLine(
             runtime=rt,
             message=msg,
