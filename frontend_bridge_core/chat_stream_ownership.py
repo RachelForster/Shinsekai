@@ -158,13 +158,16 @@ def validate_audio_playback_command_locked(
     an event took off (see :func:`note_stopped_playback_locked`) still lets its owner's one stop
     receipt through, so the playback controller can confirm the stop it asked for; whether a late
     receipt means anything is the controller's to decide. Anything else is refused: another
-    renderer, a ``started`` for a stopped voice, a second stop receipt, an unknown voice.
+    renderer, a ``started`` for a stopped voice, a second stop receipt (also one that comes while
+    the first is still being sent), an unknown voice.
     """
     if str(command.get("type") or "") != "audio-playback-signal":
         return True
     payload = command.get("payload")
     if not isinstance(payload, dict):
         return False
+    if str(payload.get("playbackId") or "") in session.receipts_in_flight:
+        return False  # its stop receipt is already on its way (see claim_playback_receipt_locked)
     active = session.snapshot.get("activePlayback")
     if isinstance(active, dict):
         renderer_id = remember_renderer_locked(
@@ -196,6 +199,53 @@ def clear_completed_playback_locked(
     stopped = _stopped_voice_of(session, payload)
     if stopped:
         session.stopped_playbacks.pop(stopped, None)  # its one stop receipt went out
+
+
+def _stop_receipt_voice(command: dict[str, Any]) -> str | None:
+    """The ``playbackId`` a stop receipt (a terminal playback signal) is for, else ``None``."""
+    if str(command.get("type") or "") != "audio-playback-signal":
+        return None
+    payload = command.get("payload")
+    if not isinstance(payload, dict):
+        return None
+    if str(payload.get("state") or "") not in TERMINAL_PLAYBACK_SIGNALS:
+        return None
+    return str(payload.get("playbackId") or "")
+
+
+def claim_playback_receipt_locked(
+    session: _ChatStreamSession,
+    command: dict[str, Any],
+) -> None:
+    """Hold the voice of a stop receipt that just passed validation while it is being sent.
+
+    Call it under the same lock as :func:`validate_audio_playback_command_locked`: the send
+    happens outside the lock, and a copy of the receipt validated meanwhile would go out too.
+    """
+    playback_id = _stop_receipt_voice(command)
+    if playback_id is not None:
+        session.receipts_in_flight.add(playback_id)
+
+
+def settle_playback_receipt_locked(
+    session: _ChatStreamSession,
+    command: dict[str, Any],
+    *,
+    delivered: bool,
+) -> None:
+    """Release what :func:`claim_playback_receipt_locked` held; a delivered receipt uses its voice up.
+
+    A send that failed or was cancelled leaves the voice as it was, so a retry (the stage's or
+    ``ChatStreamService.send_command``'s own) can still deliver the receipt. A failed send most
+    likely never reached the runtime, and a lost receipt leaves its playback controller waiting
+    out the timeout, which costs more than the rare repeat of a receipt that got through anyway.
+    """
+    playback_id = _stop_receipt_voice(command)
+    if playback_id is None:
+        return
+    session.receipts_in_flight.discard(playback_id)
+    if delivered:
+        clear_completed_playback_locked(session, command)
 
 
 def update_asr_owner_for_command_locked(

@@ -88,6 +88,9 @@ class _ChatStreamSession:
     stopped_playbacks: OrderedDict[str, str] = field(default_factory=OrderedDict, repr=False)
     """Voices an event took off ``activePlayback`` (``tts.skip``, a newer ``tts.play``) before their
     renderer's stop receipt came: ``playbackId`` -> the renderer that owned it, oldest first."""
+    receipts_in_flight: set[str] = field(default_factory=set, repr=False)
+    """``playbackId`` of each voice whose stop receipt is being sent to the runtime right now; every
+    other receipt for it is refused until that send settles."""
 
 
 async def _send_ws_frame(writer: asyncio.StreamWriter, opcode: int, payload: bytes) -> None:

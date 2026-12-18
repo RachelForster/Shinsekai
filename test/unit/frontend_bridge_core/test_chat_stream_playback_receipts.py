@@ -3,9 +3,11 @@
 ``tts.skip`` takes the voice off the stream snapshot's ``activePlayback`` before the stage can
 report that it fell silent. The bridge keeps the stopped voice (and the renderer that owned it)
 so that one stop receipt from that renderer still reaches the runtime, where the playback
-controller decides what a late receipt means. The end-to-end cases run the real stream service,
-the real controller with its frontend backend and the process latency probe on a fake clock, and
-summarize the logged records as the latency report does.
+controller decides what a late receipt means. A receipt is held while it is being sent, so a copy
+posted at the same moment is refused, and a send that fails leaves it deliverable for a retry. The
+end-to-end cases run the real stream service, the real controller with its frontend backend and
+the process latency probe on a fake clock, and summarize the logged records as the latency report
+does.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import logging
 import threading
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -94,13 +97,17 @@ def _active(bridge: SimpleNamespace) -> dict | None:
     return bridge.service.get_snapshot(bridge.session_id)["activePlayback"]
 
 
-def _signal(bridge: SimpleNamespace, playback_id: str, state: str, renderer: str = DESKTOP) -> bool:
-    """The stage posts a receipt as the bridge's command handler normalized it; True when forwarded."""
-    command = {
+def _receipt(playback_id: str, state: str, renderer: str = DESKTOP) -> dict:
+    """A receipt as the bridge's command handler normalized it."""
+    return {
         "type": "audio-playback-signal",
         "payload": {"playbackId": playback_id, "rendererId": renderer, "state": state, "error": ""},
     }
-    return asyncio.run(bridge.service._send_command(bridge.session_id, command))
+
+
+def _signal(bridge: SimpleNamespace, playback_id: str, state: str, renderer: str = DESKTOP) -> bool:
+    """The stage posts a receipt; True when the bridge forwarded it."""
+    return asyncio.run(bridge.service._send_command(bridge.session_id, _receipt(playback_id, state, renderer)))
 
 
 # -- the bridge alone ------------------------------------------------------------------------
@@ -170,6 +177,135 @@ def test_the_bridge_forgets_the_oldest_stopped_voices() -> None:
 
     assert _signal(bridge, "voice-0", "interrupted") is False
     assert _signal(bridge, f"voice-{MAX_STOPPED_PLAYBACKS}", "interrupted") is True
+
+
+# -- receipts whose sends overlap, fail, or never happen ------------------------------------
+
+
+class _GatedProducer(_Producer):
+    """A runtime end whose sends wait at a gate, so receipts posted together are in flight together."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.gate = asyncio.Event()
+        self.sending = 0
+
+    async def send_json(self, payload: dict) -> None:
+        self.sending += 1
+        await self.gate.wait()
+        await super().send_json(payload)
+
+
+class _DroppingProducer(_Producer):
+    """A runtime end whose first send breaks, as a dropped connection does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.drops = 1
+
+    async def send_json(self, payload: dict) -> None:
+        if self.drops:
+            self.drops -= 1
+            raise ConnectionResetError("the runtime went away")
+        await super().send_json(payload)
+
+
+def _voice_to_receipt(bridge: SimpleNamespace, stopped: bool) -> None:
+    _play(bridge, "voice-1")
+    if stopped:
+        _skip(bridge, "voice-1")
+
+
+VOICE_STATES = pytest.mark.parametrize("stopped", [True, False], ids=["stopped-voice", "live-voice"])
+
+
+@VOICE_STATES
+def test_two_stop_receipts_in_flight_together_forward_only_one(stopped: bool) -> None:
+    bridge = _bridge()
+    _voice_to_receipt(bridge, stopped)
+    producer = bridge.session.producer = _GatedProducer()
+
+    async def post_both() -> list[bool]:
+        sends = [
+            asyncio.create_task(bridge.service._send_command(bridge.session_id, _receipt("voice-1", state)))
+            for state in ("interrupted", "finished")
+        ]
+        for _ in range(5):
+            await asyncio.sleep(0)  # both run as far as they can while the first send waits
+        assert producer.sending == 1
+        producer.gate.set()
+        return list(await asyncio.gather(*sends))
+
+    assert asyncio.run(post_both()) == [True, False]
+    [forwarded] = producer.take()
+    assert forwarded["payload"]["state"] == "interrupted"
+    assert _active(bridge) is None
+    assert _signal(bridge, "voice-1", "finished") is False  # the voice had its one stop receipt
+    assert producer.commands == []
+
+
+@VOICE_STATES
+def test_a_stop_receipt_whose_send_failed_can_be_sent_again(stopped: bool) -> None:
+    bridge = _bridge()
+    _voice_to_receipt(bridge, stopped)
+    producer = bridge.session.producer = _DroppingProducer()
+
+    with pytest.raises(ConnectionResetError):
+        _signal(bridge, "voice-1", "interrupted")
+    assert producer.commands == []
+    assert (_active(bridge) or {}).get("playbackId") == (None if stopped else "voice-1")
+
+    assert _signal(bridge, "voice-1", "interrupted") is True
+    assert len(producer.take()) == 1
+    assert _signal(bridge, "voice-1", "interrupted") is False
+
+
+def test_a_stop_receipt_whose_send_was_cancelled_can_be_sent_again() -> None:
+    bridge = _bridge()
+    _voice_to_receipt(bridge, stopped=True)
+    gated = bridge.session.producer = _GatedProducer()
+
+    async def cancel_while_sending() -> None:
+        send = asyncio.create_task(bridge.service._send_command(bridge.session_id, _receipt("voice-1", "interrupted")))
+        while not gated.sending:
+            await asyncio.sleep(0)
+        send.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await send
+
+    asyncio.run(cancel_while_sending())
+    bridge.session.producer = bridge.producer
+    assert _signal(bridge, "voice-1", "interrupted") is True
+    assert len(bridge.producer.take()) == 1 and gated.commands == []
+
+
+class _UnansweredFuture:
+    def result(self, timeout=None):
+        raise TimeoutError
+
+
+def _never_published(coroutine, _loop) -> _UnansweredFuture:
+    coroutine.close()  # the stream loop never got to it before close_session stopped waiting
+    return _UnansweredFuture()
+
+
+@pytest.mark.parametrize("stream_loop", ["not-running", "publish-timed-out"])
+def test_closing_the_session_without_publishing_keeps_the_stopped_voices_receipt(stream_loop: str) -> None:
+    bridge = _bridge()
+    _play(bridge, "voice-1")
+    if stream_loop == "publish-timed-out":
+        bridge.service._loop = object()
+        with patch("frontend_bridge_core.chat_stream.asyncio.run_coroutine_threadsafe", _never_published):
+            bridge.service.close_session(bridge.session_id, reason="closing for test")
+    else:
+        bridge.service.close_session(bridge.session_id, reason="closing for test")
+
+    snapshot = bridge.service.get_snapshot(bridge.session_id)
+    assert (snapshot["sessionClosedReason"], snapshot["activePlayback"]) == ("closing for test", None)
+    assert _signal(bridge, "voice-1", "interrupted", renderer=MOBILE) is False
+    assert _signal(bridge, "voice-1", "interrupted") is True
+    assert _signal(bridge, "voice-1", "interrupted") is False
+    assert len(bridge.producer.take()) == 1
 
 
 # -- end to end: the controller asks for the stop, the stage confirms it through the bridge --
