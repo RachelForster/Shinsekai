@@ -65,6 +65,23 @@ class RuntimeShutdownTests(unittest.TestCase):
             ],
         )
 
+    def test_playback_settles_after_the_workers_stop_and_before_anything_closes_or_saves(self):
+        calls = []
+
+        shutdown_chat_runtime(
+            workflow=_WorkflowStub(calls),
+            services=SimpleNamespace(
+                close_runtimes=lambda: calls.append("close_runtimes"), close=lambda: calls.append("close")
+            ),
+            pre_shutdown=lambda: calls.append("pre_shutdown"),
+            settle_playback=lambda: calls.append("settle_playback"),
+            save_history=lambda: calls.append("save_history"),
+        )
+
+        self.assertEqual(
+            calls[:5], ["pre_shutdown", "workflow_stop", "settle_playback", "close_runtimes", "save_history"]
+        )
+
     def test_shutdown_continues_after_failure_and_reports_errors(self):
         calls = []
         errors = []

@@ -252,8 +252,8 @@ def test_the_media_worker_stamps_its_output_with_the_turn_it_was_made_for() -> N
 def test_a_fully_presented_turn_is_recorded_as_completed_once(monkeypatch, caplog) -> None:
     caplog.set_level(logging.INFO, logger=probe_module.__name__)
     probe = TurnLatencyProbe()
-    monkeypatch.setattr("application.runtime.workers.presentation_worker.latency_probe", probe)
     service = ChatTurnService()
+    service.add_turn_listener(on_end=probe.turn_ended)  # as create_chat_turn_service does
     runtime = SimpleNamespace(
         dialog_queue=Queue(), presentation_queue=Queue(), ui_playback=SimpleNamespace(), chat_turn_service=service
     )

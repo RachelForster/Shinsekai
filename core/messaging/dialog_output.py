@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID, XML_DIALOG_FORMAT_ID
 from sdk.messages import LLMDialogMessage
 from core.messaging.dialog_tokens import (
     BGM_ALIASES,
@@ -151,6 +153,43 @@ def _validate_non_json_format(
             return bool(fmt.validate(content, media_selection_mode=media_selection_mode))
         except TypeError:
             return bool(fmt.validate(content))
+
+
+_SILENT_JSON_PAYLOADS: tuple[Any, ...] = ([], {}, {"dialog": []})
+_SILENT_XML_RE = re.compile(
+    r"(?:```(?:xml)?\s*)?(?:<dialog\s*/>|<dialog\s*>\s*(?:<silent\s*/>\s*)?</dialog\s*>|<silent\s*/>)\s*(?:```)?",
+    re.IGNORECASE,
+)
+_SILENT_REPLIES: dict[str, str] = {DEFAULT_DIALOG_FORMAT_ID: '{"dialog": []}', XML_DIALOG_FORMAT_ID: "<silent/>"}
+
+
+def silent_dialog_reply(format_id: str | None) -> str:
+    """What a reply of this format looks like when it says nothing; ``""`` when there is no such form."""
+    return _SILENT_REPLIES.get(str(format_id or DEFAULT_DIALOG_FORMAT_ID).strip().lower(), "")
+
+
+def is_silent_dialog_output(content: Any, *, format_id: str | None = None) -> bool:
+    """Return whether *content* deliberately says nothing.
+
+    That is an empty reply in any format, an empty ``[]`` / ``{}`` / ``{"dialog": []}`` in the
+    JSON format, and ``<silent/>`` or an empty ``<dialog>`` in the XML format. Only turns that may stay silent (optional
+    host-initiated chatter) treat this as a finished reply rather than an error.
+    """
+    if not isinstance(content, str):
+        return False
+    text = content.strip()
+    if not text:
+        return True
+    fmt_key = str(format_id or "").strip().lower()
+    if fmt_key == XML_DIALOG_FORMAT_ID:
+        return _SILENT_XML_RE.fullmatch(text) is not None
+    if fmt_key and fmt_key != "json_v1":
+        return False
+    try:
+        payload = json.loads(text)
+    except (TypeError, ValueError):
+        return False
+    return any(payload == silent for silent in _SILENT_JSON_PAYLOADS)
 
 
 def has_valid_dialog_output(

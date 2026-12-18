@@ -8,6 +8,8 @@ from typing import Any, Optional
 from application.chat.presentation.handlers.registry import (
     default_presentation_handler_chain,
 )
+from core.messaging.dialog_tokens import is_reply_line
+from core.messaging.turn_lifecycle import CANCELLED_OUTCOMES
 from sdk.desktop_only import is_mobile
 from sdk.graph import Port
 from sdk.logging import get_logger
@@ -17,14 +19,13 @@ from application.chat.presentation.replay import ReplayPresentation, ReplayPrese
 from ..audio_playback_controller import (
     FrontendVoicePlaybackBackend,
     PlaybackState,
-    PygameVoicePlaybackBackend,
     UnavailableVoicePlaybackBackend,
     VoicePlaybackController,
 )
 from ..context import get_app_runtime
 from ..latency.probe import latency_probe
 from ..latency.scope import timing_scope_of
-from ..latency.turns import TURN_COMPLETED
+from ..pygame_voice_playback import PygameVoicePlaybackBackend
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
@@ -84,11 +85,14 @@ class PresentationWorker(ThreadDagNode):
             )
         else:
             playback_backend = UnavailableVoicePlaybackBackend()
+        settlement = getattr(rt, "playback", None)
         self.playback_controller = VoicePlaybackController(
             playback_backend,
             interrupt_event=self.task_done_requested,
-            observer=latency_probe,
+            observers=[latency_probe] if settlement is None else [latency_probe, settlement],
         )
+        if settlement is not None:  # only a running stage can confirm what was heard
+            settlement.bind(rt.chat_turn_service, rt.llm_manager)
         self.replay.ui = self.ui_update_manager
         br.task_done_requested = self.task_done_requested
         br.dialog_channel = self.dialog_channel
@@ -138,6 +142,9 @@ class PresentationWorker(ThreadDagNode):
             active_dialog = self._dialog_active
             if not controller.is_active() and not active_dialog:
                 return
+            settlement = getattr(runtime, "playback", None)
+            if settlement is not None:
+                settlement.skip_requested()
             controller.interrupt()
             self.current_audio_path = None
             playback.current_audio_path = None
@@ -189,7 +196,6 @@ class PresentationWorker(ThreadDagNode):
             return False
         if not rt.chat_turn_service.mark_idle(turn):
             return False
-        latency_probe.turn_ended(turn, TURN_COMPLETED)
         self.ui_update_manager.post_llm_reply_finished()
         if callable(self._on_playback_idle):
             try:
@@ -200,6 +206,55 @@ class PresentationWorker(ThreadDagNode):
                     extra={"event": "presentation.playback_idle.failed"},
                 )
         return True
+
+    @staticmethod
+    def _may_present(turn, out) -> bool:
+        """Judge ``out`` by the turn that produced it (``out.turn_id``), not by the current one.
+
+        An older turn's leftover output plays unless that turn was cancelled. The current
+        turn's output passes the last scheduling checkpoint before a bubble, subtitle,
+        expression or voice: optional chatter that expired or met do-not-disturb while it
+        was generated and voiced is discarded here, before any of it is shown. Only a reply
+        line counts as the turn's first output; stage directions and notices do not.
+        """
+        service = get_app_runtime().chat_turn_service
+        source = getattr(out, "turn_id", None)
+        if source is not None and source != turn.id:
+            outcome_of = getattr(service, "turn_outcome", None)
+            return not callable(outcome_of) or outcome_of(source) not in CANCELLED_OUTCOMES
+        if turn.is_cancelled():
+            return False
+        admit = getattr(service, "admit_presentation", None)
+        if not callable(admit):
+            return True
+        reply_line = is_reply_line(out.name, is_system_message=bool(out.is_system_message))
+        return bool(admit(turn, reply_line=reply_line))
+
+    def _dispatch_settled(self, out) -> None:
+        """Show ``out`` and tell the playback ledger the segment began and how it ended.
+
+        A voice played meanwhile is timed as ``out``'s turn and dialog item.
+        """
+        settlement = getattr(get_app_runtime(), "playback", None)
+        with timing_scope_of(out):
+            if settlement is None:
+                self.ui_out_dispatcher.dispatch(out)
+                return
+            settlement.presenting(out)
+            try:
+                self.ui_out_dispatcher.dispatch(out)
+            finally:
+                controller = getattr(get_app_runtime().ui_playback, "playback_controller", None)
+                event = getattr(controller, "interrupt_event", None) or self.task_done_requested
+                settlement.presented(out, interrupted=bool(event.is_set()))
+
+    def _poll_scheduled_turns(self, rt) -> None:
+        """Deliver a host-initiated turn that waited for the pipeline, if a trigger was missed."""
+        if getattr(getattr(self, "replay", None), "active", False):
+            return
+        poll = getattr(rt.chat_turn_service, "poll", None)
+        if callable(poll):
+            poll()
 
     def run(self):
         self._init_app()
@@ -243,6 +298,9 @@ class PresentationWorker(ThreadDagNode):
                                 self._finish_turn_if_drained(
                                     rt.chat_turn_service.current_turn()
                                 )
+                                if getattr(rt, "playback", None) is not None:
+                                    rt.playback.presentation_idle()
+                                self._poll_scheduled_turns(rt)
                                 idle_count = 0
                     continue
 
@@ -253,14 +311,13 @@ class PresentationWorker(ThreadDagNode):
                     self.replay.present(output_data)
                     continue
                 turn = get_app_runtime().chat_turn_service.current_turn()
-                if turn.is_cancelled():
+                if not self._may_present(turn, output_data):
                     continue
                 self._dialog_active = True
                 recorder = getattr(self.ui_update_manager, "replay_recorder", None)
                 if recorder is not None:
                     recorder.record_message(output_data)
-                with timing_scope_of(output_data):  # a voice played meanwhile is timed as this output's
-                    self.ui_out_dispatcher.dispatch(output_data)
+                self._dispatch_settled(output_data)
             except Exception as e:
                 logger.exception(
                     "Presentation worker task failed",
