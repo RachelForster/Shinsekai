@@ -45,6 +45,7 @@ from frontend_bridge_core.routes.novel_routes import NOVEL_ROUTES
 from frontend_bridge_core.routes.story_routes import STORY_ROUTES
 from frontend_bridge_core.routes.template_routes import TEMPLATE_ROUTES
 from frontend_bridge_core.routes.transfer_routes import TRANSFER_ROUTES
+from frontend_bridge_core.routes.usage_routes import USAGE_ROUTES
 from frontend_bridge_core.routes.utility_routes import UTILITY_ROUTES
 
 __all__ = [
@@ -78,6 +79,7 @@ _API_ROUTER = Router(
         *PLUGIN_ROUTES,
         *REMOTE_ROUTES,
         *TRANSFER_ROUTES,
+        *USAGE_ROUTES,
         *UTILITY_ROUTES,
     ]
 )

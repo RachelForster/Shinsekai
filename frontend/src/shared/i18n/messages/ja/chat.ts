@@ -1,5 +1,6 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerJaMessages } from "./chatThemeCustomizer";
+import { chatUsageJaMessages } from "./chatUsage";
 import { chatThemeGuideJaMessages } from "./chatThemeGuide";
 import { chatVnExportJaMessages } from "./chatVnExport";
 
@@ -193,6 +194,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.effectVolume": "効果音量",
   "chat.audio.unlock": "サウンドを有効化",
   "chat.audio.unlockHint": "タップすると、この端末で音声・効果音・BGMを再生します。",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "連続送信を保留し、1つのターンとしてモデルへ送信します。",
   "chat.config.batchTimeout": "まとめ送信の待機時間",
   "chat.config.batchTimeoutValue": "{value}秒",
@@ -205,7 +207,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.config.sectionFloating": "フローティング表示",
   "chat.config.floatingAutoOnLeave": "アプリを離れたらフローティング表示",
   "chat.config.floatingAutoOnLeaveHelp":
-    "通話のバブルのように、チャットを離れるとキャラクターのアイコンと最新の返信が他のアプリの上に浮かびます。アイコンをタップすると戻ります。「他のアプリの上に重ねて表示」の許可が必要です。",
+    "通話のバブルのように、チャットを離れるとキャラクターのアイコンと最新の返信が他のアプリの上に浮かびます。自由にドラッグでき、離すと近い方の端に寄ります。アイコンをタップすると戻ります。アプリにいる間は隠れ、アプリでチャットを終了したときだけ閉じます。「他のアプリの上に重ねて表示」の許可が必要です。",
   "chat.config.sectionLayout": "レイアウト",
   "chat.config.sectionMenuAppearance": "設定パネルの外観",
   "chat.config.sectionSending": "送信動作",
@@ -293,6 +295,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.input.imagePickerTitle": "画像を添付",
   "chat.input.moreActions": "入力操作をさらに表示",
   "chat.input.placeholder": "台詞を入力",
+  "chat.input.scriptLabel": "あなた",
   "chat.input.removeAttachment": "添付ファイル {name} を削除",
   "chat.input.send": "送信",
   "chat.input.settings": "チャット設定",
@@ -309,7 +312,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.runtimeStatus.character.paused": "ちょっと待ってね",
   "chat.runtimeStatus.character.replaying": "思い出をめくってる",
   "chat.runtimeStatus.character.speaking": "お話し中",
-  "chat.runtimeStatus.character.streaming": "聞いててね…",
+  "chat.runtimeStatus.character.streaming": "ちょっと考えるね…",
   "chat.runtimeStatus.plain.error": "エラー",
   "chat.runtimeStatus.plain.generating": "生成中",
   "chat.runtimeStatus.plain.idle": "待機中",
@@ -482,6 +485,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.command.speechSkipped": "現在の音声をスキップしました。",
   "chat.command.rerollRequested": "再生成をリクエスト中…",
   ...chatThemeCustomizerJaMessages,
+  ...chatUsageJaMessages,
   ...chatThemeGuideJaMessages,
   ...chatVnExportJaMessages,
 };

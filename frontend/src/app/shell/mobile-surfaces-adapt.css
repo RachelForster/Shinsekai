@@ -248,6 +248,16 @@
     line-height: 1.3;
   }
 
+  /* An on/off row reads as one line, the name on the left and its switch on the right. */
+  .app-shell .field-row:has(> .field-row__control > .switch:only-child) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .app-shell .field-row:has(> .field-row__control > .switch:only-child) > .field-row__control {
+    justify-self: end;
+  }
+
   .app-shell .api-page__model-control {
     display: flex;
     flex-wrap: wrap;

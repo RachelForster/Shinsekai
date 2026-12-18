@@ -11,6 +11,7 @@ import {
   FilePicker,
   NumberInput,
   PathPickerDialog,
+  placeTooltipBubble,
   resolveTaskMessage,
   TaskProgress,
 } from "../../shared/ui";
@@ -91,7 +92,7 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
           <span className="character-voice-refs__count">
             {t("character.voiceRefs.count", { count: ctrl.voiceReferences.length })}
           </span>
-          <span className="field-row__tooltip">
+          <span className="field-row__tooltip" onFocus={placeTooltipBubble} onPointerEnter={placeTooltipBubble}>
             <span aria-describedby="voice-refs-usage-tooltip" className="field-row__tooltip-trigger" tabIndex={0}>
               <CircleHelp aria-hidden className="field-row__tooltip-icon" />
             </span>

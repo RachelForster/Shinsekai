@@ -110,10 +110,12 @@ EXTRA_BLOCK_PROPS: Dict[str, frozenset[str]] = {
             "errorColor",
             "flow",
             "mediaColor",
+            "ribbon",
             "systemColor",
             "textSizePx",
             "toolColor",
             "voiceColor",
+            "voiceMeter",
             "wording",
         }
     ),
@@ -147,6 +149,7 @@ ASSET_REF_FIELDS = (
     "overlayImage",
     "overlayImage2",
     "ctcImage",
+    "ribbonEmblem",
 )
 
 NUMERIC_BOUNDS: Dict[str, tuple[float, float]] = {

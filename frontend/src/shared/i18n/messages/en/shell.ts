@@ -281,6 +281,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "nav.subnav.systemAria": "System subnavigation",
   "nav.subnav.systemSettings": "System settings",
   "nav.subnav.chatThemes": "Chat themes",
+  "nav.subnav.plugins": "Plugins",
   "nav.subnav.logs": "Logs",
   "domain.ttsProvider.openai-tts": "OpenAI Speech (Compatible)",
   "domain.ttsProvider.siliconflow-tts": "SiliconFlow Speech (CosyVoice2)",

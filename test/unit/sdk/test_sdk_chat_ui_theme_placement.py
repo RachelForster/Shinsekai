@@ -92,6 +92,51 @@ def test_decor_and_panel_are_validated():
     assert tokens["panel"] == {"background": "rgba(1, 2, 3, 0.9)"}
 
 
+def test_speaker_portrait_and_bracketed_name_are_kept() -> None:
+    result = validate_manifest(
+        _manifest({"dialog": {"speakerPortrait": True}, "name": {"decoration": "brackets"}})
+    )
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["dialog"] == {"speakerPortrait": True}
+    assert result.normalized["tokens"]["name"]["decoration"] == "brackets"
+
+
+def test_speaker_portrait_must_be_a_boolean() -> None:
+    result = validate_manifest(_manifest({"dialog": {"speakerPortrait": "yes"}}))
+    assert not result.ok
+    assert any("speakerPortrait" in error for error in result.errors)
+
+
+def test_toolbar_caption_look_is_kept_and_clamped() -> None:
+    result = validate_manifest(
+        _manifest({"toolbar": {"captionAlign": "end", "captionSizePx": 40, "captionGlow": "rgba(150, 40, 80, 0.8)"}})
+    )
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["toolbar"] == {
+        "captionAlign": "end",
+        "captionSizePx": 20,
+        "captionGlow": "rgba(150, 40, 80, 0.8)",
+    }
+    assert not validate_manifest(_manifest({"toolbar": {"captionAlign": "left"}})).ok
+
+
+def test_status_ribbon_emblem_and_voice_meter_are_kept() -> None:
+    result = validate_manifest(
+        _manifest({"status": {"ribbon": True, "voiceMeter": True, "ribbonEmblem": "emblem.svg"}})
+    )
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["status"] == {"ribbon": True, "voiceMeter": True, "ribbonEmblem": "emblem.svg"}
+    assert not validate_manifest(_manifest({"status": {"ribbon": "yes"}})).ok
+    assert not validate_manifest(_manifest({"status": {"ribbonEmblem": "../x.svg"}})).ok
+
+
+def test_input_line_field_style_is_kept() -> None:
+    result = validate_manifest(_manifest({"input": {"fieldStyle": "script", "lineColor": "rgba(255, 232, 238, 0.6)"}}))
+    assert result.ok, result.errors
+    assert result.normalized["tokens"]["input"]["fieldStyle"] == "script"
+    assert not validate_manifest(_manifest({"input": {"fieldStyle": "dotted"}})).ok
+
+
 def test_theme_dir_warns_for_missing_decor_pictures(tmp_path: Path) -> None:
     tokens = {
         "dialog": {"overlayImage": "assets/petals.svg", "overlayImage2": "assets/haze.svg", "ctcImage": "assets/ctc.png"},

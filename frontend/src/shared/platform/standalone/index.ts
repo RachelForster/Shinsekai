@@ -7,8 +7,10 @@ import { createChatPreviewPlatform } from "../slices/chatPreviewPlatform";
 import { createNovelPreviewPlatform } from "../slices/novelPreviewPlatform";
 import { createKnowledgePreviewPlatform } from "../slices/knowledgePreviewPlatform";
 import { createPerceptionPreviewPlatform } from "../slices/perceptionPreviewPlatform";
+import { createUsagePreviewPlatform } from "../slices/usagePreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
+import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
 import {
   createAvatarRuntimesPreviewPlatform,
@@ -75,10 +77,14 @@ import {
 import {
   loadBundledPresets,
   resolveBundledStarterAssetUrl,
-  STARTER_BACKGROUND_NAME,
   STARTER_CHARACTER_NAME,
   upgradeStarterPresetsInPlace,
 } from "./packages/presetLoader";
+import {
+  replaceLegacyStarterBackground,
+  retargetLegacyBackgroundSelection,
+  STARTER_BACKGROUND_NAME,
+} from "./packages/starterScenes";
 import { getKvConfig, setKvConfig } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
@@ -547,12 +553,16 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
           }
           await persistAppConfig();
         } else {
+          const replacedBackground = await replaceLegacyStarterBackground(ctx.config.background_list);
           const upgradedStarter = upgradeStarterPresetsInPlace(ctx.config.characters, ctx.config.background_list);
           const selfPersonaMigration = migrateStandaloneSelfPersonaDisplayName(
             ctx.config.characters,
             savedTemplateSession,
           );
           let migratedTemplateSessionChanged = selfPersonaMigration.templateSessionChanged;
+          if (replacedBackground && retargetLegacyBackgroundSelection(savedTemplateSession)) {
+            migratedTemplateSessionChanged = true;
+          }
           if (selfPersonaMigration.renamedFrom && selfPersonaMigration.renamedTo) {
             const cascaded = cascadeStandaloneCharacterRename({
               oldName: selfPersonaMigration.renamedFrom,
@@ -575,7 +585,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (upgradedStarter || selfPersonaMigration.configChanged) {
+          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -814,7 +824,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     const bgName = payload?.backgroundName || ctx.config.background_list[0]?.name || STARTER_BACKGROUND_NAME;
     const effectivePayload: ChatLaunchPayload = payload ?? {
       templateId: "starter-template",
-      templateName: STARTER_BACKGROUND_NAME,
+      templateName: tr("plat.standalone.starterTemplateName", { name: charName }),
       characters: [charName],
       primaryCharacters: [charName],
       backgroundName: bgName,
@@ -1129,8 +1139,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
           break;
         }
         case "audio-playback-signal": {
-          const payload = (command.payload ?? {}) as { playbackId?: string; status?: string };
-          turnDriver.handlePlaybackSignal(payload);
+          const signal = readVoicePlaybackSignal(command.payload);
+          if (signal) turnDriver.handlePlaybackSignal(signal);
           break;
         }
         case "dialog-advance":
@@ -1449,6 +1459,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       () => {},
     ),
     tasks: createTasksPreviewPlatform(),
+    usage: createUsagePreviewPlatform(),
     tools: createToolsPreviewPlatform(),
     remote: createRemotePreviewPlatform(),
     files: {
