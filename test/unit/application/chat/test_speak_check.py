@@ -27,23 +27,28 @@ class _Probe:
         return self.reason
 
 
+def _at_once(look) -> None:
+    look()  # the gate's look, run on this thread so the test sees it at once
+
+
 def test_the_gate_holds_back_plugin_prompts_only_and_looks_once_per_turn() -> None:
     now, probe = [0.0], _Probe("microphone")
-    gate = BusyUserGate(probe, clock=lambda: now[0])
+    gate = BusyUserGate(probe, clock=lambda: now[0], refresh=_at_once)
+    assert probe.looks == 1  # the first look starts with the gate
 
     assert [gate(source) for source in (USER_INPUT_SOURCE, PERCEPTION_SOURCE, PLUGIN_REQUEST_SOURCE)] == [True] * 3
-    assert probe.looks == 0
     assert (gate(PLUGIN_PROMPT_SOURCE), gate(PLUGIN_PROMPT_SOURCE)) == (False, False)
     assert probe.looks == 1
     probe.reason, now[0] = "", 5.0
     assert gate(PLUGIN_PROMPT_SOURCE) is True
+    assert probe.looks == 2
 
 
 def _service(probe: _Probe, delivered: list) -> ChatTurnService:
     return ChatTurnService(
         sink=lambda text, **options: delivered.append((text, options)),
         options=ChatTurnOptions(),
-        chatter_gate=BusyUserGate(probe, clock=iter(range(0, 1000, 10)).__next__),
+        chatter_gate=BusyUserGate(probe, clock=iter(range(0, 1000, 10)).__next__, refresh=_at_once),
     )
 
 
