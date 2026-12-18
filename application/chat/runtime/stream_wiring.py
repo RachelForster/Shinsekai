@@ -15,6 +15,7 @@ from application.chat.history.state import chat_history
 from core.chat_history.storage import legacy_active_history_branch, read_active_chat_history
 from application.chat.presentation.assets import StreamingHistoryPresenter
 from application.runtime.context import resolve_pending_tool_confirmation
+from application.runtime.latency.probe import INPUT_KIND_TEXT, INPUT_KIND_VOICE, latency_probe
 from application.chat.dialog_media.replay import enqueue_latest_media_replay
 from core.media.chat_attachments import resolve_chat_attachments
 
@@ -144,6 +145,7 @@ class _StreamingSessionWiring:
         attachments: list[dict[str, object]] | None = None,
         ignore_unavailable_attachments: bool = False,
         notify_key: str | None = "main.notify_submitted",
+        input_kind: str = INPUT_KIND_TEXT,
     ) -> bool:
         value = str(text or "").strip()
         try:
@@ -166,6 +168,8 @@ class _StreamingSessionWiring:
             if notify_key:
                 self.ui_updates.post_notification(self.translate("main.notify_chat"))
             return False
+        # Marked before delivery: the LLM worker may start the turn before emit returns.
+        latency_probe.mark_user_input(input_kind)
         accepted = self.emit_user_text(value, attachments=payloads)
         if accepted is False:
             return False
@@ -186,7 +190,7 @@ class _StreamingSessionWiring:
         )
 
     def _submit_asr_text(self, text: str) -> bool:
-        accepted = self.submit_runtime_text(text, notify_key=None)
+        accepted = self.submit_runtime_text(text, notify_key=None, input_kind=INPUT_KIND_VOICE)
         if not accepted:
             return False
         if self.chat_turn_service.options.batch_enabled:

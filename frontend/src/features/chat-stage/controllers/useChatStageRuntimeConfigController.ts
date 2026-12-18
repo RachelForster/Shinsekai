@@ -71,6 +71,7 @@ export function useChatStageRuntimeConfigController({
   const dialogToolbarReveal: "hover" | "always" =
     themeStyle["--chat-dialog-toolbar-reveal"] === "hover" ? "hover" : "always";
   const inputLayout: "pill" | "default" = themeStyle["--chat-input-layout"] === "pill" ? "pill" : "default";
+  const speakerPortraitEnabled = themeStyle["--chat-dialog-speaker-portrait"] === "on";
   const dialogTextDirection = effectiveDialogText.direction ?? "ltr";
   const typewriterCps = runtimeConfig.typewriterCps ?? theme?.resolved?.typewriter.cps ?? DEFAULT_TYPEWRITER_CPS;
 
@@ -207,6 +208,7 @@ export function useChatStageRuntimeConfigController({
     runtimeConfig,
     setAuto,
     setRuntimeConfig,
+    speakerPortraitEnabled,
     themeStyle,
     toggleAuto,
     typewriterCps,

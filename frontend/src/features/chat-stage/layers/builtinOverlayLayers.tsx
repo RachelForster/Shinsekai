@@ -1,3 +1,4 @@
+import type { Character } from "../../../entities/config/types";
 import type { TranslateFn } from "../../../shared/i18n";
 import type { PluginActionRunContext } from "../../../shared/platform/types";
 import { DialogStageControls } from "../components/DialogStageControls";
@@ -10,6 +11,7 @@ import type { ChatStagePageController } from "../controllers/useChatStagePageCon
 import { ReplayControls } from "../replay/ReplayControls";
 import { runtimeSpriteFraming } from "../runtimeConfig";
 import { playerPortraitForDialog } from "../state/text";
+import { speakerPortraitForDialog } from "../state/speakerPortrait";
 import { buildBuiltinDrawerModalLayers } from "./builtinDrawerModalLayers";
 import type { StageLayerDefinition } from "./types";
 
@@ -105,7 +107,11 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
   );
 }
 
-export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t: TranslateFn): StageLayerDefinition[] {
+export function buildBuiltinOverlayLayers(
+  controller: ChatStagePageController,
+  t: TranslateFn,
+  speakerPortraitCharacters: readonly Character[] = [],
+): StageLayerDefinition[] {
   const {
     attachments,
     commands,
@@ -183,6 +189,32 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
                 )}
                 pluginContext={pluginContext}
                 readOnly={historyReplay.replaying}
+                speakerAttention={
+                  viewModel.status === "speaking" || viewModel.status === "streaming" || dialogPlayback.typingDialog
+                    ? "responding"
+                    : viewModel.thinkingCharacterName &&
+                        viewModel.thinkingCharacterName === viewModel.dialogCharacterName
+                      ? "thinking"
+                      : "idle"
+                }
+                speakerPortrait={
+                  runtime.speakerPortraitEnabled
+                    ? speakerPortraitForDialog(
+                        stage.stageSprites.length < viewModel.sprites.length
+                          ? [
+                              ...stage.stageSprites,
+                              ...viewModel.sprites.filter((candidate) => !stage.stageSprites.includes(candidate)),
+                            ]
+                          : stage.stageSprites,
+                        viewModel.dialogCharacterName,
+                        {
+                          characters: speakerPortraitCharacters,
+                          runtimeFramingForSprite: (sprite, index) =>
+                            runtimeSpriteFraming(runtime.runtimeConfig, sprite, index),
+                        },
+                      )
+                    : null
+                }
                 text={dialogPlayback.typingDialog ? dialogPlayback.displayedDialog.text : viewModel.dialogText}
                 textDirection={runtime.dialogTextDirection}
                 toolbar={runtime.dialogToolbarDetached || historyReplay.activeReplay ? undefined : dialogToolbar}

@@ -1,5 +1,8 @@
 {
   "apiConfig": {
+    "llm_main_flex": false,
+    "llm_main_flex_standard_fallback": false,
+    "llm_secondary_models": [],
     "gpt_sovits_api_path": "",
     "gpt_sovits_url": "http://127.0.0.1:9880",
     "tts_provider": "gpt-sovits",

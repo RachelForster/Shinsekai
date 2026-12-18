@@ -51,6 +51,7 @@ def test_official_pi_stream_tool_and_session_resume(tmp_path, behavior):
             requests.append(body)
             assert self.headers["Authorization"] == "Bearer fixture-api-key"
             assert self.path == "/v1/chat/completions"
+            assert "store" not in body  # Google and others refuse a request that has it
             if behavior.startswith("deepseek-"):
                 enabled = behavior != "deepseek-off"
                 assert body["thinking"] == {"type": "enabled" if enabled else "disabled"}

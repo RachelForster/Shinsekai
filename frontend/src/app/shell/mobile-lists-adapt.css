@@ -1,0 +1,169 @@
+/*
+ * Phone: lists and their rows. A row made for a wide table is laid out on two or three lines, so
+ * nothing in it has to be reached by scrolling sideways.
+ */
+
+@media (max-width: 760px) {
+  /* ── Background music: each track on two lines instead of a table wider than the screen ── */
+
+  .app-shell .background-bgm-list__header {
+    display: flex;
+  }
+
+  .app-shell .background-bgm-list__header-button {
+    width: auto;
+    min-height: 36px;
+    padding-inline: 8px;
+  }
+
+  .app-shell .background-bgm-list__header-meta {
+    display: none;
+  }
+
+  .app-shell .background-bgm-row {
+    grid-template-areas:
+      "select index file file remove"
+      "tag tag tag preview preview";
+    grid-template-rows: 36px 44px;
+    grid-template-columns: 30px 18px minmax(0, 1fr) 100px 36px;
+    align-content: center;
+    gap: 6px;
+  }
+
+  .app-shell .background-bgm-row__select {
+    grid-area: select;
+  }
+
+  .app-shell .background-bgm-row__index {
+    grid-area: index;
+  }
+
+  .app-shell .background-bgm-row__file {
+    grid-area: file;
+  }
+
+  .app-shell .background-bgm-row__path {
+    display: none;
+  }
+
+  .app-shell .background-bgm-row__tag {
+    grid-area: tag;
+  }
+
+  .app-shell .background-bgm-row__preview {
+    grid-area: preview;
+  }
+
+  .app-shell .background-bgm-row__actions {
+    grid-area: remove;
+  }
+
+  /* ── Effects: picture and name, then the prompt, then three equal buttons ── */
+
+  .app-shell .effect-page .effect-image-row__image {
+    flex-direction: row;
+    grid-column: 2 / -1;
+    gap: var(--mobile-space-3);
+    width: auto;
+  }
+
+  .app-shell .effect-page .effect-image-row--ambient .effect-image-row__image {
+    grid-column: 1 / -1;
+  }
+
+  .app-shell .effect-page .effect-image-row__image figcaption {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    font-size: var(--text-sm);
+    text-align: start;
+  }
+
+  .app-shell .effect-page .effect-image-row__controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--mobile-space-2);
+    justify-content: stretch;
+  }
+
+  .app-shell .effect-page .effect-image-row__controls > * {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .app-shell .effect-page .effect-image-row__controls > :not(.button, .input) {
+    order: 1;
+    width: 100%;
+  }
+
+  .app-shell .effect-page .effect-image-row__controls > .button {
+    order: 2;
+    grid-column: auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+
+  /* Three to a line leaves no room for icons beside the names. */
+  .app-shell .effect-page .effect-image-row__controls .button__icon {
+    display: none;
+  }
+
+  .app-shell .effect-page .effect-image-row__controls .button__label {
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .app-shell .effect-page .effect-image-row__controls > .button--danger {
+    order: 3;
+  }
+
+  /* Effects: names above their fields, as on every other page. */
+  .app-shell .effect-page #effect-info .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell .effect-page .effect-color-control {
+    flex-wrap: nowrap;
+  }
+
+  .app-shell .effect-page .effect-color-control > .input {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .app-shell .effect-page .form-grid--two,
+  .app-shell .effect-page .field-row__control .input {
+    max-width: none;
+  }
+
+  /* ── Plugins ── */
+
+  /* Search on its own line; sorting, the count and the pager share the next. */
+  .app-shell .plugin-page .plugin-list-controls {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .app-shell .plugin-list-controls__search {
+    flex: 1 0 100%;
+  }
+
+  .app-shell .plugin-list-controls__after-search,
+  .app-shell .plugin-catalog-sort {
+    flex: 1 1 110px;
+    min-width: 0;
+  }
+
+  .app-shell .plugin-catalog-sort .custom-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-shell .plugin-list-controls__pager {
+    margin-left: auto;
+  }
+}

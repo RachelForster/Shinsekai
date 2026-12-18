@@ -243,9 +243,12 @@ class MemorySessionCapability(BaseSessionCapability):
             k: v for k, v in candidate_kwargs.items() if has_var_kw or k in params
         }
 
+        from application.chat.runtime.feature_llm_adapters import create_feature_llm_adapter
+
+        memory_adapter = create_feature_llm_adapter(context.config, "memory") or context.llm_adapter
         hooks = installer(
             context.hook_dispatcher,
-            llm_adapter=context.llm_adapter,
+            llm_adapter=memory_adapter,
             character_names=list(context.character_names),
             **extra_kwargs,
         )

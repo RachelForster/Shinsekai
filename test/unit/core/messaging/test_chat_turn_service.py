@@ -65,6 +65,45 @@ def test_submit_interrupts_active_turn_before_delivery() -> None:
     assert events == ["cancel", "clear", "stop", "send:next"]
 
 
+def test_interrupt_observer_hears_the_turn_and_dispatch_time_after_the_stop() -> None:
+    events: list[object] = []
+
+    def stop_playback() -> None:
+        time.sleep(0.01)
+        events.append("stop")
+
+    def broken_cancel() -> None:
+        raise RuntimeError("boom")
+
+    service = ChatTurnService(
+        cancel_current=broken_cancel,
+        stop_playback=stop_playback,
+        on_interrupted=lambda turn, seconds: events.append((turn.id, seconds)),
+    )
+    turn = service.begin_turn()
+
+    service.interrupt()
+
+    assert events[0] == "stop"
+    observed_turn, seconds = events[1]
+    assert observed_turn == turn.id
+    assert seconds > 0
+    assert not service.is_active()
+
+
+def test_a_failing_interrupt_observer_does_not_break_the_interrupt() -> None:
+    def broken(_turn, _seconds) -> None:
+        raise RuntimeError("boom")
+
+    service = ChatTurnService(on_interrupted=broken)
+    turn = service.begin_turn()
+
+    service.interrupt()
+
+    assert turn.is_cancelled()
+    assert not service.is_active()
+
+
 def test_interrupt_option_is_honored() -> None:
     cancelled: list[bool] = []
     service = ChatTurnService(

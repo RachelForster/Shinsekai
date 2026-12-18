@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ai.tts.usage_metering import meter_tts_adapter
 from core.adapters import AdapterRegistration, AdapterRegistry, discover_builtin_adapters
 from sdk.adapters.tts import TTSAdapter
 from sdk.desktop_only import is_mobile
@@ -152,4 +153,4 @@ def create_tts_adapter(
             if callable(stop_server):
                 stop_server()
             raise
-    return adapter
+    return meter_tts_adapter(adapter, resolved_name)
