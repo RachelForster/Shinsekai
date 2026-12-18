@@ -3,6 +3,7 @@ import type { PerceptionMessageKey } from "../zh_CN/perception";
 export const perceptionEnMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.screenSettings": "Screen Perception",
   "chat.perception.screenPreview": "Shared screen preview",
+  "chat.perception.ocrAuto": "Automatic",
   "chat.perception.ocrBottom": "Bottom subtitles",
   "chat.perception.ocrFull": "Full-screen text",
   "chat.perception.ocrRegion": "Custom area active",

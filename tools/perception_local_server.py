@@ -42,8 +42,8 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core.perception.models import ScreenOcrScope
+from tools.perception_screen_ocr import ScreenOcr
 from tools.perception_server_io import PerceptionThreadingHTTPServer, start_stdin_eof_watchdog
-from tools.perception_subtitles import select_cursor_text, select_screen_text, select_subtitles
 
 torch: Any = None
 try_to_load_from_cache: Any = None
@@ -184,49 +184,6 @@ def _convert_openai_messages(raw_messages: list[dict[str, Any]]) -> tuple[list[d
     return converted, images
 
 
-class _ScreenOcr:
-    """Run optional CPU text recognition inside the bundled perception service."""
-
-    def __init__(self) -> None:
-        self._engine: Any = None
-        self._unavailable = False
-        self._warned = False
-
-    def recognize(self, image: Image.Image, scope: ScreenOcrScope = ScreenOcrScope()) -> str:
-        if self._unavailable:
-            return ""
-        if self._engine is None:
-            try:
-                from rapidocr_onnxruntime import RapidOCR
-
-                self._engine = RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
-                print("[perception-server] RapidOCR ready (CPU)")
-            except Exception as exc:
-                self._unavailable = True
-                print(f"[perception-server] RapidOCR unavailable: {exc}")
-                return ""
-        if scope.region is not None:
-            x, y, width, height = scope.region
-            left, top = round(x * image.width), round(y * image.height)
-            right, bottom = round((x + width) * image.width), round((y + height) * image.height)
-            if right <= left or bottom <= top:
-                return ""
-            image = image.crop((left, top, right, bottom))
-        try:
-            rows, _ = self._engine(image, use_cls=False)
-        except Exception as exc:
-            if not self._warned:
-                print(f"[perception-server] RapidOCR frame failed: {exc}")
-                self._warned = True
-            return ""
-        self._warned = False
-        if scope.mode == "bottom":
-            return select_subtitles(rows, width=image.width, height=image.height)
-        if scope.mode == "cursor":
-            return select_cursor_text(rows, width=image.width, height=image.height)
-        return select_screen_text(rows)
-
-
 def _candidate_hf_hub_dirs() -> list[Path]:
     """Return candidate HuggingFace hub cache directories across user home and app dirs."""
     raw_candidates: list[Path] = [
@@ -272,7 +229,7 @@ class _RuntimeHolder:
         self.model_id = model_id
         self.infer_lock = threading.Lock()
         self.ocr_lock = threading.Lock()
-        self.screen_ocr = _ScreenOcr()
+        self.screen_ocr = ScreenOcr()
         attn_impl = "sdpa"
         try:
             import flash_attn  # noqa: F401
@@ -353,7 +310,7 @@ class _GgufRuntime:
 
     def __init__(self, model_id: str, files: list[str]) -> None:
         self.model_id = model_id
-        self.screen_ocr = _ScreenOcr()
+        self.screen_ocr = ScreenOcr()
         self.ocr_lock = threading.Lock()
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with socket.socket() as listener:
@@ -437,7 +394,7 @@ class _GgufRuntime:
         # Preload RapidOCR models before advertising readiness so the first live
         # OCR request does not pay the cold-start cost and hit the 4s timeout.
         try:
-            self.screen_ocr.recognize(Image.new("RGB", (64, 64)))
+            self.screen_ocr.warm_up()
         except Exception as exc:
             print(f"[perception-server] RapidOCR warm-up failed: {exc}")
 
@@ -537,7 +494,6 @@ def _make_handler(holder: _RuntimeHolder | _GgufRuntime):
                 if ocr_request:
                     image = _decode_data_url_image(body["image"])
                     scope = ScreenOcrScope.from_payload(body.get("ocrScope"))
-                    image.thumbnail((512, 512), Image.Resampling.LANCZOS)
                     with holder.ocr_lock:
                         ocr_text = holder.screen_ocr.recognize(image, scope)
                     self._send_json({"shinsekai_perception": {"ocrText": ocr_text}})

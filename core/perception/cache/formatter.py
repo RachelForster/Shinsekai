@@ -43,6 +43,7 @@ _DEFAULT_RP_TEMPLATES: dict[str, str] = {
     "perception.source_highlight": "高亮",
     "perception.source_subtitle": "字幕",
     "perception.source_cursor": "手边文字",
+    "perception.source_page": "屏幕文字",
     "perception.rp_no_new_changes_hint": (
         "- 提示：以上画面与文字均在上轮对话前出现过，当前屏幕尚无新变化；"
         "仅在用户追问时参考，请勿主动重复提及已聊过的内容。"
@@ -283,7 +284,7 @@ def render_rp_context(
             if translate is not None:
                 src_key = (
                     f"perception.source_{item.source}"
-                    if item.source in {"highlight", "subtitle", "cursor"}
+                    if item.source in {"highlight", "subtitle", "cursor", "page"}
                     else "perception.source_subtitle"
                 )
                 tag = translate(src_key)

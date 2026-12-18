@@ -30,7 +30,8 @@ export interface ScreenOcrRegion {
   height: number;
 }
 
-export type ScreenOcrScope = { mode: "bottom" | "full" } | { mode: "region"; region: ScreenOcrRegion };
+/** `auto` reads the whole page when the screen shows one, otherwise only the subtitles. */
+export type ScreenOcrScope = { mode: "auto" | "bottom" | "full" } | { mode: "region"; region: ScreenOcrRegion };
 
 export type ScreenPlaybackAudioState = "unavailable" | "playing" | "quiet" | "stopped";
 
