@@ -6,7 +6,11 @@ import threading
 import time
 from typing import Any
 
+from application.perception.hooks import PerceptionAutoHooks
+from core.chat_history.identity import CHAT_TURN_ID
+from core.perception.cache import PERCEPTION_CONTEXT_MARKER
 from core.perception.models import PerceptionDigestResult, ReflexDecision
+from sdk.hooks import BeforeChatContext
 from test.unit.application.perception.privacy_fakes import (
     SHARED_WINDOW,
     FakeClient,
@@ -172,3 +176,87 @@ def test_stopping_clearing_or_turning_reactions_off_are_not_a_pause() -> None:
     share(coord)
     coord.ingest(_frame_payload())
     assert coord._latest_screen_frame is not None  # a new share starts unpaused
+
+
+def test_pausing_clears_completed_visual_context_before_next_manual_message() -> None:
+    coord, _probe, _applied, _proactive = _setup()
+    coord.rp_input_cache.record_decision(
+        PerceptionDigestResult(
+            digest="DIGEST-4410 private banking dashboard",
+            visual_change="cut",
+            salience=0.92,
+            created_at=time.time(),
+        )
+    )
+    assert "DIGEST-4410" in _context(coord)
+
+    hooks = PerceptionAutoHooks(
+        rp_input_cache=coord.rp_input_cache,
+        gatekeeper=coord.gatekeeper,
+        is_enabled=coord.is_effectively_enabled,
+        proactive_threshold=coord.proactive_turn_threshold,
+        ensure_freshness=lambda src, query: coord.ensure_turn_freshness(source=src, user_query=query),
+    )
+    _pause(coord)
+
+    assert coord.rp_input_cache.current_digest == ""
+    assert coord.rp_input_cache.scene_anchor == ""
+    assert _context(coord) == ""
+
+    assert hooks.prepare_turn("manual-after-pause", "user", user_query="hey") is True
+    manual_ctx = BeforeChatContext(
+        messages=[{"role": "user", "content": "hey", CHAT_TURN_ID: "manual-after-pause"}],
+        tools=[],
+        generation_kwargs={},
+        stream=False,
+    )
+    hooks.before_chat(manual_ctx)
+    assert manual_ctx.messages[0]["content"] == "hey"
+    assert PERCEPTION_CONTEXT_MARKER not in str(manual_ctx.messages[0]["content"])
+
+    direct_ctx = BeforeChatContext(
+        messages=[{"role": "user", "content": "hello"}],
+        tools=[],
+        generation_kwargs={},
+        stream=False,
+    )
+    hooks.before_chat(direct_ctx)
+    assert direct_ctx.messages[0]["content"] == "hello"
+
+
+def test_pausing_invalidates_frozen_unsubmitted_turn_context() -> None:
+    coord, _probe, _applied, _proactive = _setup()
+    coord.rp_input_cache.record_decision(
+        PerceptionDigestResult(
+            digest="DIGEST-8821 confidential invoice",
+            visual_change="cut",
+            salience=0.9,
+            created_at=time.time(),
+        )
+    )
+    hooks = PerceptionAutoHooks(
+        rp_input_cache=coord.rp_input_cache,
+        gatekeeper=coord.gatekeeper,
+        is_enabled=coord.is_effectively_enabled,
+        proactive_threshold=coord.proactive_turn_threshold,
+    )
+    assert hooks.prepare_turn("frozen-before-pause", "user") is True
+    assert "DIGEST-8821" in coord.rp_input_cache.take_turn_context(
+        turn_id="frozen-before-pause", allow_consumed_context=True
+    )
+
+    _pause(coord)
+
+    assert (
+        coord.rp_input_cache.take_turn_context(turn_id="frozen-before-pause", allow_consumed_context=True)
+        == ""
+    )
+    chat_ctx = BeforeChatContext(
+        messages=[{"role": "user", "content": "send later", CHAT_TURN_ID: "frozen-before-pause"}],
+        tools=[],
+        generation_kwargs={},
+        stream=False,
+    )
+    hooks.before_chat(chat_ctx)
+    assert chat_ctx.messages[0]["content"] == "send later"
+    assert "DIGEST-8821" not in str(chat_ctx.messages[0]["content"])

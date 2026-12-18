@@ -30,6 +30,7 @@ from application.perception.ingestion import (
     ingest_perception_payload,
 )
 from application.perception.live_channels import (
+    apply_privacy_settings_change,
     clear_coordinator,
     reset_live_observation_state_locked,
     set_capture_paused,
@@ -159,6 +160,7 @@ class PerceptionCoordinator:
         self._screen_share_active = False
         self._video_call_active = False
         self._screen_generation = 0
+        self._cursor_generation = 0
         self._screen_audio: ScreenPlaybackAudio = "unavailable"
         self._screen_audio_at = 0.0
         self._playback_stopped_at = 0.0
@@ -261,6 +263,18 @@ class PerceptionCoordinator:
 
     def set_capture_paused(self, paused: bool) -> dict[str, Any]:
         return set_capture_paused(self, paused)
+
+    def apply_privacy_settings_change(
+        self,
+        *,
+        exclusions_changed: bool = True,
+        cursor_reading_changed: bool = False,
+    ) -> dict[str, Any]:
+        return apply_privacy_settings_change(
+            self,
+            exclusions_changed=exclusions_changed,
+            cursor_reading_changed=cursor_reading_changed,
+        )
 
     def wait_for_buffered_context(self, timeout: float = 1.8) -> None:
         """Wait for the current raw revision to finish without changing its schedule."""

@@ -156,7 +156,7 @@ def step_cursor_once(
     with coord._lock:
         if coord._stop_event.is_set() or not coord._screen_share_active or coord._capture_paused:
             return None
-        scope = (coord._screen_generation, coord._analysis_epoch)
+        scope = (coord._screen_generation, coord._analysis_epoch, coord._cursor_generation)
         subtitles_active = coord._are_subtitles_active_locked(mono)
         policy = coord.rp_input_cache.policy
         share_target = coord._share_target
@@ -191,7 +191,9 @@ def step_cursor_once(
         if (
             coord._stop_event.is_set()
             or not coord._screen_share_active
-            or scope != (coord._screen_generation, coord._analysis_epoch)
+            or coord._capture_paused
+            or not coord.privacy_settings().cursor_reading_enabled
+            or scope != (coord._screen_generation, coord._analysis_epoch, coord._cursor_generation)
         ):
             return None
         check_mono = monotonic_fn() if now_mono is None else mono

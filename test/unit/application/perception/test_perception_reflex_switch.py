@@ -103,6 +103,62 @@ def test_app_stores_load_api_yaml_with_the_right_reflex_default(
         stores.close()
 
 
+@pytest.mark.parametrize(
+    ("saved", "expected"),
+    [
+        (None, False),
+        ("", False),
+        ("perception_enabled: true\nperception_reflex_cooldown_sec: 12.0\n", True),
+        ("perception_enabled: true\nperception_reflex_enabled: false\n", False),
+        ("perception_enabled: true\nperception_reflex_enabled: null\n", False),
+        ("perception_enabled: true\nperception_reflex_enabled: true\n", True),
+    ],
+    ids=[
+        "fresh-install",
+        "empty-file",
+        "saved-before-the-switch-existed",
+        "explicit-off",
+        "explicit-null",
+        "explicit-on",
+    ],
+)
+def test_yaml_fallback_and_chat_startup_apply_the_same_reflex_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, saved: str | None, expected: bool,
+) -> None:
+    from application.chat.runtime.startup import load_chat_config_with_stores
+    from config.config_manager import ConfigManager
+    from config.yaml_fallback import load_yaml_app_config, load_yaml_file
+
+    config_dir = tmp_path / "data" / "config"
+    if saved is not None:
+        config_dir.mkdir(parents=True)
+        (config_dir / "api.yaml").write_text(saved, encoding="utf-8")
+
+    fallback = load_yaml_app_config(
+        load_yaml_file,
+        api_path=config_dir / "api.yaml",
+        system_path=config_dir / "system_config.yaml",
+        characters_path=config_dir / "characters.yaml",
+        background_path=config_dir / "background.yaml",
+        effect_path=config_dir / "effect.yaml",
+    )
+    assert fallback.api_config.perception_reflex_enabled is expected
+
+    # Chat startup retains the YAML fallback when neither shinsekai.db nor characters.yaml exists.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SHINSEKAI_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setattr(ConfigManager, "_instance", None)
+    monkeypatch.setattr(ConfigManager, "_backends_by_root", {})
+    config_manager, stores = load_chat_config_with_stores()
+    try:
+        assert stores is None
+        assert config_manager.active_backend is None
+        assert config_manager.config.api_config.perception_reflex_enabled is expected
+    finally:
+        if stores is not None:
+            stores.close()
+
+
 class _SnowResponse(io.BytesIO):
     """A local model reply that offers a bark even when told not to."""
 

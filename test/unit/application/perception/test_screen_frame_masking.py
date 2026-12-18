@@ -5,16 +5,22 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 import io
+import threading
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from PIL import Image
 
+from application.chat.capabilities.contracts import SessionRuntimeCapabilityContext
+from application.chat.capabilities.perception import PerceptionSessionCapability
+from application.perception.coordinator import PerceptionCoordinator
 from application.perception.privacy.capture_privacy import ShareTarget
 from application.perception.privacy.frame_privacy import FramePrivacyGuard
 from application.perception.privacy.window_inventory import WindowInfo
 from config.models import ApiConfig, normalize_saved_api_config_dict
+from core.perception.models import PerceptionDigestResult
 from test.unit.application.perception.privacy_fakes import (
     SHARED_WINDOW,
     FakeClient,
@@ -200,3 +206,122 @@ def test_the_setting_defaults_to_nothing_and_old_saves_load() -> None:
     restored = ApiConfig.model_validate(normalize_saved_api_config_dict({"perception_enabled": True}))
     assert restored.perception_excluded_windows == [] and restored.perception_cursor_reading_enabled is False
     assert ApiConfig(perception_excluded_windows=None).perception_excluded_windows == []  # type: ignore[arg-type]
+
+
+def _capability_with_coordinator(
+    *,
+    desktop: FakeDesktop,
+    client: FakeClient,
+    capture_requests: list[str],
+    excluded_windows: list[str] | None = None,
+) -> tuple[PerceptionSessionCapability, PerceptionCoordinator]:
+    config = SimpleNamespace(
+        config=SimpleNamespace(
+            api_config=ApiConfig(
+                perception_ocr_enabled=True,
+                perception_ocr_interval_sec=0.5,
+                perception_cursor_reading_enabled=True,
+                perception_excluded_windows=list(excluded_windows or []),
+            )
+        )
+    )
+    coord = PerceptionCoordinator(
+        get_api_config=lambda: config.config.api_config,
+        resolve_character=lambda: SimpleNamespace(name="Nanami", sprites=[], emotion_tags=""),
+        is_chat_busy=lambda: False,
+        apply_reflex=lambda *_args: None,
+        enqueue_proactive_turn=lambda _prompt: False,
+        decision_client=client,  # type: ignore[arg-type]
+        window_inventory=desktop,
+        request_fresh_capture=capture_requests.append,
+    )
+    capability = PerceptionSessionCapability()
+    capability._context = SessionRuntimeCapabilityContext(
+        mode="stream",
+        args=SimpleNamespace(),
+        config=config,
+        startup=SimpleNamespace(),
+        transport=SimpleNamespace(),
+        runtime=SimpleNamespace(),
+        ui_updates=SimpleNamespace(),
+        chat_turn_service=SimpleNamespace(),
+        app_runtime=SimpleNamespace(),
+    )
+    capability.coordinator = coord
+    return capability, coord
+
+
+def test_adding_exclusion_during_share_drops_queued_unmasked_frame_and_resamples() -> None:
+    desktop = FakeDesktop((VAULT, SHARED_WINDOW), focused=SHARED_WINDOW.handle)
+    client = FakeClient()
+    capture_requests: list[str] = []
+    capability, coord = _capability_with_coordinator(
+        desktop=desktop, client=client, capture_requests=capture_requests
+    )
+    share(coord, surface="monitor", handle=None)
+
+    _ingest(coord, _two_tone_frame())
+    assert coord.raw_buffer.has_dirty() and coord._latest_screen_frame is not None
+
+    # Unrelated config sync keeps the queued frame and does not trigger a resample.
+    capability._handle_config_sync({"perception_salience_threshold": 0.9})
+    assert coord.raw_buffer.has_dirty() and capture_requests == []
+
+    # Adding an exclusion rule invalidates queued screen_share work and asks for a fresh capture.
+    capability._handle_config_sync({"perception_excluded_windows": RULES})
+    assert not coord.raw_buffer.has_dirty()
+    assert coord._latest_screen_frame is None
+    assert coord._latest_visual_screen_frame is None
+    assert coord._previous_vision_frame is None
+    assert capture_requests == ["privacy_rules_changed"]
+
+    # Starting the workers uploads nothing from the pre-rule frame; the resampled frame is masked.
+    _run_until_uploaded(coord, client, timeout=0.4)
+    assert _uploads(client) == []
+
+    _ingest(coord, _two_tone_frame())
+    _run_until_uploaded(coord, client)
+    uploads = _uploads(client)
+    assert client.decisions and client.ocr_inputs
+    for image in uploads:
+        assert _is_black(_pixel(image, 700, 270))
+        assert _pixel(image, 300, 270) > (240, 240, 240)
+
+
+def test_adding_exclusion_during_share_discards_in_flight_decision_and_respects_pause() -> None:
+    gate = threading.Event()
+    entered = threading.Event()
+
+    class _GatedClient(FakeClient):
+        def decide(self, snapshot: Any, _cfg: Any, **kwargs: Any) -> PerceptionDigestResult:
+            entered.set()
+            gate.wait(timeout=5.0)
+            self.decisions.append({"frame": snapshot.frame, **kwargs})
+            return PerceptionDigestResult(digest="UNMASKED-VAULT-DIGEST", salience=0.95)
+
+    desktop = FakeDesktop((VAULT, SHARED_WINDOW), focused=SHARED_WINDOW.handle)
+    client = _GatedClient()
+    capture_requests: list[str] = []
+    capability, coord = _capability_with_coordinator(
+        desktop=desktop, client=client, capture_requests=capture_requests
+    )
+    share(coord, surface="monitor", handle=None)
+    _ingest(coord, _two_tone_frame())
+
+    coord.start()
+    try:
+        assert entered.wait(timeout=5.0)
+        capability._handle_config_sync({"perception_excluded_windows": RULES})
+        gate.set()
+        time.sleep(0.4)
+    finally:
+        coord.stop()
+
+    assert "UNMASKED-VAULT-DIGEST" not in coord.rp_input_cache.current_digest
+    assert capture_requests == ["privacy_rules_changed"]
+
+    # When capture is paused, changing exclusions does not request a fresh capture.
+    coord.set_capture_paused(True)
+    capture_requests.clear()
+    capability._handle_config_sync({"perception_excluded_windows": ["keepass", "1password"]})
+    assert capture_requests == []

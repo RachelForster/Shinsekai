@@ -71,6 +71,32 @@ def resolve_probe_scope(
     return None
 
 
+def _focused_handle_in_scope(
+    scope: ProbeScope,
+    inventory: WindowInventory,
+    rules: tuple[str, ...],
+    x: int,
+    y: int,
+) -> int | None:
+    """Return the focused window handle when it owns `(x, y)` and belongs to the shared surface."""
+    if not rect_contains(scope.bounds, x, y):
+        return None
+    focused = inventory.foreground_handle()
+    if not focused or inventory.root_handle_at(x, y) != focused:
+        return None
+    if scope.shared_handle is not None:
+        return focused if focused == scope.shared_handle else None
+    window = find_window(inventory.windows(), focused)
+    if (
+        window is None
+        or window.minimized
+        or window.is_self
+        or window_is_excluded(window, rules)
+    ):
+        return None
+    return focused
+
+
 def focus_in_scope(
     scope: ProbeScope,
     inventory: WindowInventory,
@@ -79,24 +105,11 @@ def focus_in_scope(
     y: int,
 ) -> bool:
     """True when the focused window owns the point and belongs to the shared surface."""
-    if not rect_contains(scope.bounds, x, y):
-        return False
-    focused = inventory.foreground_handle()
-    if not focused or inventory.root_handle_at(x, y) != focused:
-        return False
-    if scope.shared_handle is not None:
-        return focused == scope.shared_handle
-    window = find_window(inventory.windows(), focused)
-    return (
-        window is not None
-        and not window.minimized
-        and not window.is_self
-        and not window_is_excluded(window, rules)
-    )
+    return _focused_handle_in_scope(scope, inventory, rules, x, y) is not None
 
 
 class ScopedCursorProbe:
-    """Cursor probe wrapper that re-checks the share binding right before every local read."""
+    """Cursor probe wrapper that re-checks the share binding around every local read."""
 
     def __init__(
         self,
@@ -120,16 +133,33 @@ class ScopedCursorProbe:
     def close(self) -> None:
         """The wrapped probe belongs to the coordinator, which closes it."""
 
-    def _scope_at(self, x: int, y: int) -> ProbeScope | None:
+    def _scope_and_focus_at(self, x: int, y: int) -> tuple[ProbeScope, int] | None:
         scope = resolve_probe_scope(self._target, self._inventory, self._rules)
-        if scope is None or not focus_in_scope(scope, self._inventory, self._rules, x, y):
+        if scope is None:
             return None
-        return scope
+        focused = _focused_handle_in_scope(scope, self._inventory, self._rules, x, y)
+        if focused is None:
+            return None
+        return scope, focused
 
     def read_selected_text(self, x: int, y: int) -> str:
-        if self._scope_at(x, y) is None:
+        before = self._scope_and_focus_at(x, y)
+        if before is None:
             return ""
-        return self._probe.read_selected_text(x, y)
+        text = self._probe.read_selected_text(x, y)
+        if not text:
+            return ""
+        # UIA reads `GetFocusedElement` at call time; discard if focus or pointer left the same window.
+        after = self._scope_and_focus_at(x, y)
+        if after is None or after[1] != before[1]:
+            return ""
+        live_sample = self._probe.sample()
+        if live_sample is None or live_sample.over_self_window:
+            return ""
+        live = self._scope_and_focus_at(live_sample.x, live_sample.y)
+        if live is None or live[1] != before[1]:
+            return ""
+        return text
 
     def capture_patch(
         self,
@@ -140,13 +170,22 @@ class ScopedCursorProbe:
     ) -> CursorPatch | None:
         center_x = (bbox[0] + bbox[2]) // 2
         center_y = (bbox[1] + bbox[3]) // 2
-        scope = self._scope_at(center_x, center_y)
-        if scope is None:
+        before = self._scope_and_focus_at(center_x, center_y)
+        if before is None:
             return None
+        scope, focused = before
         clipped = rect_intersection(bbox, scope.bounds)
         if clipped is None or any(rect_intersection(clipped, rect) for rect in scope.blocked):
             return None
-        return self._probe.capture_patch(clipped, mode=mode, captured_at=captured_at)
+        patch = self._probe.capture_patch(clipped, mode=mode, captured_at=captured_at)
+        if patch is None:
+            return None
+        after = self._scope_and_focus_at(center_x, center_y)
+        if after is None or after[1] != focused:
+            return None
+        if any(rect_intersection(clipped, rect) for rect in after[0].blocked):
+            return None
+        return patch
 
 
 __all__ = ["ProbeScope", "ScopedCursorProbe", "focus_in_scope", "resolve_probe_scope"]

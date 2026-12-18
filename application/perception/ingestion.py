@@ -62,12 +62,13 @@ def _ingest_structured_events(
                     )
 
 
-def _apply_frame_privacy(coord: Any, image_b64: str) -> str:
+def _apply_frame_privacy(coord: Any, image_b64: str, *, rules: tuple[str, ...] | None = None) -> str:
     """Mask or drop a screen-share frame per the excluded windows; returns "" to drop it."""
     with coord._lock:
         target = coord._share_target
+    active_rules = coord.privacy_settings().excluded_windows if rules is None else rules
     verdict = coord._frame_privacy.filter(
-        image_b64, target=target, rules=coord.privacy_settings().excluded_windows
+        image_b64, target=target, rules=active_rules
     )
     status = {"blocked": verdict.image_base64 is None, "reason": verdict.reason, "maskedRegions": verdict.masked}
     with coord._lock:
@@ -143,8 +144,15 @@ def ingest_perception_payload(
                 _ingest_structured_events(coord, payload, source=source, game=game)
 
     image_b64 = str(payload.get("imageBase64") or "").strip()
+    was_screen_active = False
+    pre_privacy_scope: tuple[int, int] | None = None
+    checked_rules: tuple[str, ...] | None = None
     if image_b64 and source == "screen_share":
-        image_b64 = _apply_frame_privacy(coord, image_b64)
+        with coord._lock:
+            was_screen_active = coord._screen_share_active
+            pre_privacy_scope = (coord._screen_generation, coord._analysis_epoch)
+            checked_rules = coord.privacy_settings().excluded_windows
+        image_b64 = _apply_frame_privacy(coord, image_b64, rules=checked_rules)
     if image_b64:
         received_at = time_fn()
         captured_at_ms = payload.get("capturedAtMs")
@@ -169,6 +177,19 @@ def ingest_perception_payload(
             ),
         )
         with coord._lock:
+            if source == "screen_share" and (
+                coord._capture_paused
+                or (
+                    was_screen_active
+                    and pre_privacy_scope is not None
+                    and pre_privacy_scope != (coord._screen_generation, coord._analysis_epoch)
+                )
+                or (
+                    checked_rules is not None
+                    and coord.privacy_settings().excluded_windows != checked_rules
+                )
+            ):
+                return coord.status_snapshot()
             now_mono = time.monotonic()
             is_user_query = bool(payload.get("forUserQuery")) or coord.is_user_query_refresh_active(now_mono=now_mono)
             raw_diff = payload.get("frameDiff")

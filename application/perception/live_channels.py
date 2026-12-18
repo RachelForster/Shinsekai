@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def reset_live_observation_state_locked(coord: Any) -> None:
@@ -40,6 +43,7 @@ def clear_coordinator(coord: Any) -> dict[str, Any]:
         coord.gatekeeper.reset()
         coord.strategy_runtime.reset(clear_pin=False)
         coord._analysis_epoch += 1
+        coord._cursor_generation += 1
         reset_live_observation_state_locked(coord)
         coord._processed_revision = coord.raw_buffer.stats()["revision"]
         coord._last_infer_monotonic = 0.0
@@ -65,10 +69,10 @@ def set_capture_paused(coord: Any, paused: bool) -> dict[str, Any]:
             if target:
                 coord._screen_generation += 1
                 coord._analysis_epoch += 1
+                coord._cursor_generation += 1
                 reset_live_observation_state_locked(coord)
                 coord.raw_buffer.discard_frame("screen_share")
-                coord.rp_input_cache.clear_screen_text(preserve_highlights=False)
-                coord.rp_input_cache.mark_consumed()
+                coord.rp_input_cache.discard_live_window_for_pause()
                 if not coord.raw_buffer.has_dirty():
                     coord._processed_revision = coord.raw_buffer.stats()["revision"]
                 coord._analysis_progress.notify_all()
@@ -97,6 +101,7 @@ def toggle_live_channel(coord: Any, channel: str, active: bool) -> dict[str, Any
         coord._video_call_active = next_video
         if changed:
             coord._screen_generation += 1
+            coord._cursor_generation += 1
             coord._capture_paused = False
             coord._share_target = None
             coord._frame_privacy.reset()
@@ -122,4 +127,52 @@ def toggle_live_channel(coord: Any, channel: str, active: bool) -> dict[str, Any
         coord._ocr_wake_event.set()
         coord._cursor_wake_event.set()
         coord._emit_state()
+    return coord.status_snapshot()
+
+
+def apply_privacy_settings_change(
+    coord: Any,
+    *,
+    exclusions_changed: bool = True,
+    cursor_reading_changed: bool = False,
+) -> dict[str, Any]:
+    """Invalidate pending `screen_share` work after privacy rules change and resample if active."""
+    should_resample = False
+    wake_workers = False
+    with coord._analysis_progress:
+        if exclusions_changed:
+            coord._frame_privacy.reset()
+            coord._frame_privacy_status = {"blocked": False, "reason": "", "maskedRegions": 0}
+            coord.raw_buffer.discard_frame("screen_share")
+            if coord._screen_share_active:
+                coord._screen_generation += 1
+                coord._analysis_epoch += 1
+                coord._cursor_generation += 1
+                coord._latest_screen_frame = None
+                coord._latest_visual_screen_frame = None
+                coord._previous_vision_frame = None
+                coord._cursor_tracker.reset()
+                coord._last_infer_monotonic = 0.0
+                should_resample = not coord._capture_paused
+                wake_workers = True
+            if not coord.raw_buffer.has_dirty():
+                coord._processed_revision = coord.raw_buffer.stats()["revision"]
+            coord._analysis_progress.notify_all()
+        elif cursor_reading_changed:
+            coord._cursor_generation += 1
+            coord._cursor_tracker.reset()
+            if coord._screen_share_active:
+                wake_workers = True
+    if wake_workers:
+        coord._wake_event.set()
+        coord._ocr_wake_event.set()
+        coord._cursor_wake_event.set()
+    if should_resample:
+        requester = getattr(coord, "_request_fresh_capture", None)
+        if callable(requester):
+            try:
+                requester("privacy_rules_changed")
+            except Exception:
+                logger.debug("privacy-change fresh capture request failed", exc_info=True)
+    coord._emit_state()
     return coord.status_snapshot()

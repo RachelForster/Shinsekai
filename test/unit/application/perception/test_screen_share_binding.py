@@ -12,6 +12,7 @@ import time
 
 import pytest
 
+from application.perception.cursor_reader import CursorSample
 from application.perception.privacy.capture_privacy import ShareTarget
 from application.perception.privacy.cursor_scope import resolve_probe_scope
 from application.perception.privacy.window_inventory import NullWindowInventory, WindowInfo
@@ -213,3 +214,76 @@ def test_the_main_screen_ocr_only_sees_the_shared_stream(caplog: pytest.LogCaptu
         coord.stop()
     assert client.decisions, "the shared frame should still reach the model"
     _assert_secret_absent(coord, client, caplog)
+
+
+def test_focus_switch_to_unshared_window_during_uia_selection_read_is_discarded(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    desktop = FakeDesktop(focused=SHARED_WINDOW.handle)
+    client = FakeClient()
+
+    class _FocusRacingProbe(FakeProbe):
+        def read_selected_text(self, x: int, y: int) -> str:
+            # Simulate focus changing to the unshared window between pre-check and GetFocusedElement.
+            self.desktop.focused = OTHER_WINDOW.handle
+            return super().read_selected_text(x, y)
+
+    probe = _FocusRacingProbe(desktop, {SHARED_WINDOW.handle: SHARED_TEXT, OTHER_WINDOW.handle: SECRET})
+    coord = make_coordinator(api_config(), desktop=desktop, probe=probe, client=client)
+    share(coord, surface="window", handle=SHARED_WINDOW.handle)
+
+    assert drag_select(coord, probe, (100, 400), (400, 404), at=100.0) is None
+    assert probe.selection_calls == [(400, 404)]
+    assert probe.patch_calls == []
+    _assert_secret_absent(coord, client, caplog)
+
+
+def test_pointer_or_focus_leaving_window_during_monitor_uia_read_is_discarded(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    desktop = FakeDesktop(focused=SHARED_WINDOW.handle)
+    client = FakeClient()
+
+    class _PointerAndFocusRacingProbe(FakeProbe):
+        def __init__(self, *args, switch_focus: bool = False, move_pointer_to: tuple[int, int] | None = None) -> None:
+            super().__init__(*args)
+            self._switch_focus = switch_focus
+            self._move_pointer_to = move_pointer_to
+
+        def read_selected_text(self, x: int, y: int) -> str:
+            if self._switch_focus:
+                self.desktop.focused = OTHER_WINDOW.handle
+            if self._move_pointer_to is not None:
+                self.current = CursorSample(x=self._move_pointer_to[0], y=self._move_pointer_to[1], left_down=False)
+            return super().read_selected_text(x, y)
+
+    # Case 1: Focus and pointer both jump onto another window on the shared monitor during UIA read.
+    probe_focus = _PointerAndFocusRacingProbe(
+        desktop,
+        {SHARED_WINDOW.handle: SHARED_TEXT, OTHER_WINDOW.handle: SECRET},
+        switch_focus=True,
+        move_pointer_to=(1200, 404),
+    )
+    coord = make_coordinator(api_config(), desktop=desktop, probe=probe_focus, client=client)
+    share(coord, surface="monitor", handle=None)
+    assert drag_select(coord, probe_focus, (100, 400), (400, 404), at=100.0) is None
+    _assert_secret_absent(coord, client, caplog)
+
+    # Case 2: Focus stays on the shared window, but the pointer moves onto another window during UIA read.
+    desktop.focused = SHARED_WINDOW.handle
+    probe_pointer = _PointerAndFocusRacingProbe(
+        desktop,
+        {SHARED_WINDOW.handle: SECRET, OTHER_WINDOW.handle: SECRET},
+        switch_focus=False,
+        move_pointer_to=(1200, 404),
+    )
+    coord2 = make_coordinator(
+        api_config(perception_ocr_enabled=False), desktop=desktop, probe=probe_pointer, client=client
+    )
+    share(coord2, surface="monitor", handle=None)
+    assert drag_select(coord2, probe_pointer, (100, 400), (400, 404), at=100.0) is None
+    assert probe_pointer.selection_calls == [(400, 404)]
+    assert probe_pointer.patch_calls == []
+    _assert_secret_absent(coord2, client, caplog)

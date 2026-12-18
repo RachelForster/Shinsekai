@@ -50,7 +50,11 @@ class PerceptionAutoHooks:
         self._locale: LocaleInput = locale
         self._turn_id = ""
         self._turn_context = ""
+        self._turn_context_generation = 0
         wire_cache_i18n(self.rp_input_cache, self._active_locale)
+
+    def _cache_context_generation(self) -> int:
+        return int(getattr(self.rp_input_cache, "context_generation", 0))
 
     def _active_locale(self) -> str:
         return resolve_dynamic_locale(self._locale)
@@ -85,6 +89,7 @@ class PerceptionAutoHooks:
         if self._is_enabled() or (not proactive and self.rp_input_cache.has_context()):
             threshold = self._proactive_threshold() if proactive else 0.0
             if threshold is not None:
+                self._turn_context_generation = self._cache_context_generation()
                 self._turn_context = self.rp_input_cache.take_turn_context(
                     turn_id=turn_id,
                     proactive=proactive,
@@ -114,7 +119,12 @@ class PerceptionAutoHooks:
             return
         turn_id = user.get(CHAT_TURN_ID)
         if turn_id:
-            block = self._turn_context if turn_id == self._turn_id else ""
+            block = (
+                self._turn_context
+                if turn_id == self._turn_id
+                and self._cache_context_generation() == self._turn_context_generation
+                else ""
+            )
         elif (self._is_enabled() or self.rp_input_cache.has_context()) and user.get("source") != "perception":
             block = self.rp_input_cache.take_turn_context(
                 allow_consumed_context=True,
