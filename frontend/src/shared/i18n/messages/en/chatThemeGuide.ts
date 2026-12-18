@@ -100,9 +100,9 @@ export const chatThemeGuideEnMessages = {
   "chat.theme.guide.s12.item2":
     "There are two wordings. plain is ordinary descriptive text and is the default for every theme. character speaks as the character and is used only when a theme sets status.wording to character.",
   "chat.theme.guide.s12.item3":
-    "The character wording is short and warm: idle “I'm right here”, listening “I'm listening”, generating “Let me think…”, streaming “Listen…”, speaking shows a moving sound wave instead of words, paused “Just a moment”, replaying “Looking back”, error “Lost my train of thought”.",
+    "The character wording is short and warm: idle “I'm right here”, listening “I'm listening”, generating and between lines “Let me think…”, speaking shows a moving sound wave instead of words, paused “Just a moment”, replaying “Looking back”, error “Lost my train of thought”.",
   "chat.theme.guide.s12.item4":
-    "With the character wording each state has a small sign: a breathing dot, rings spreading out, three hopping dots, light running through the words, a faded pause, a replay arrow, a gentle error tint.",
+    "With the character wording each state has a small sign: a breathing dot, rings spreading out, three hopping dots, a faded pause, a replay arrow, a gentle error tint.",
   "chat.theme.guide.s13.title": "The preview must match the real thing",
   "chat.theme.guide.s13.item1":
     "The preview renders the same components as the live chat window. Do not give the preview a look of its own; preview-only styles may isolate it from the settings page, never change how the stage looks.",

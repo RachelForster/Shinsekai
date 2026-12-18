@@ -86,9 +86,10 @@
   cursor: grabbing;
 }
 
+/* The history takes the room it can get: it is there to be read. */
 .chat-history-dialog.chat-stage-modal--floating {
-  width: min(640px, calc(100vw - 24px));
-  max-height: min(74vh, 720px);
+  width: min(1080px, calc(100vw - 24px));
+  max-height: min(90vh, 1080px);
 }
 
 .chat-config-dialog.chat-stage-modal--floating {

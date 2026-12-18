@@ -225,7 +225,8 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       viewModel.behavior?.stagePolicy?.windowTopbar,
     ],
   );
-  const tokenUsageVisible = tokenUsageOpen && Boolean(viewModel.tokenUsageText);
+  // The cost page has figures of its own, so it opens even before a context-token line arrives.
+  const tokenUsageVisible = tokenUsageOpen;
   const attachments = useChatStageAttachmentsController({
     dispatch,
     inputAttachments: state.inputAttachments,
@@ -345,12 +346,6 @@ export function useChatStagePageController(options?: UseChatStagePageControllerO
       setToolbarConfigOpen(false);
     }
   }, [viewModel.layers.dialog]);
-
-  useEffect(() => {
-    if (!viewModel.tokenUsageText) {
-      setTokenUsageOpen(false);
-    }
-  }, [viewModel.tokenUsageText]);
 
   useEffect(() => {
     if (managedPluginLayers.length === 0) {

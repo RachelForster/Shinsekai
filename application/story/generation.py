@@ -41,6 +41,7 @@ from core.story import (
     canonical_json,
     parse_story_project,
 )
+from sdk.adapters.usage import usage_feature
 
 
 MAX_SYNOPSIS_CHARS = 20_000
@@ -165,7 +166,8 @@ class ConfigStoryAuthorModel:
         chat_kwargs: dict[str, Any] = {}
         if type(adapter).__name__ in _NATIVE_JSON_ADAPTERS:
             chat_kwargs["response_format"] = {"type": "json_object"}
-        response = adapter.chat(messages, stream=False, **chat_kwargs)
+        with usage_feature("story"):
+            response = adapter.chat(messages, stream=False, **chat_kwargs)
         return _parse_json_mapping(_adapter_text_content(response))
 
     def _llm_manager(self) -> Any:
