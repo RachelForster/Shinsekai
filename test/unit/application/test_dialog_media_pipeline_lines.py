@@ -13,7 +13,10 @@ import pytest
 
 from application.chat.dialog_media.performance_record import PerformanceRecord
 from application.chat.dialog_media import ResolvedSpriteAsset
+from ai.llm.template.session import DirectorMaterial
 from application.chat.dialog_media.direct_line import LineDirector
+from application.chat.dialog_media.director.inputs.previous_performance import PreviousPerformanceInput
+from application.chat.dialog_media.director.inputs.recent_dialogue import RecentDialogueInput
 from application.chat.presentation.handlers.dialog_media import CharacterMediaHandler, get_dialog_media_handlers
 from application.chat.presentation.handlers.registry import DialogMediaDispatcher
 from application.novel_theater.turn_delivery import deliver_dialogs_to_stage
@@ -136,7 +139,8 @@ class _StageCues:
         self.directed: dict[str, threading.Event] = {}
 
     def apply(self, _runtime: Any, message: LLMDialogMessage, *, context: Any, **_kwargs: Any) -> LLMDialogMessage:
-        self.previous[message.text] = context().previous_performance
+        shown = context().parts
+        self.previous[message.text] = next((part.text for part in shown if isinstance(part, DirectorMaterial) and part.id == "previous"), "")
         motion, sprite = {"one": ("nod", "1"), "two": ("jump", "2"), "three": ("tilt", "9")}[message.text]
         self.directed.setdefault(message.text, threading.Event()).set()
         return message.model_copy(update={"motion": motion, "asset_id": sprite})
@@ -149,7 +153,7 @@ def _performing(runtime: Any, record: PerformanceRecord, heard: set[str]) -> tup
     voice = _Voice()
     director = LineDirector(
         _StageCues(),
-        recent_dialogue=lambda _runtime: (),
+        inputs=(RecentDialogueInput(reader=lambda _runtime: ()), PreviousPerformanceInput()),
     )
     return CharacterMediaHandler(tts_generation_strategy=voice, sprite_resolver=_Resolver(), director=director), voice
 

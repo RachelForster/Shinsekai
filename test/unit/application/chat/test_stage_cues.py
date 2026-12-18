@@ -256,7 +256,7 @@ def test_the_removed_one_step_and_no_motion_keys_of_old_configs_do_not_switch_th
 
 def test_a_voice_direction_already_written_is_kept() -> None:
     plan = plan_stage_cues(DoubaoTtsAdapter(api_key="k", emotion_cue_style="voice_instruction"), _line(voice_instruct="轻声"))
-    assert plan is not None and plan.cue_style == "off" and plan.include_motion is True
+    assert plan is not None and plan.ask_of("tone") is None and plan.ask_of("motion") is not None
 
 
 def test_a_line_that_is_only_an_action_asks_for_motion_alone() -> None:

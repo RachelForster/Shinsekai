@@ -10,19 +10,23 @@ A Novel Theater line keeps the performance its adaptation decided, with one exce
 that takes its tone only as tone spans (Doubao clone 2.0 voices). The dialog formats cannot write
 those spans, so the adaptation cannot either; the director writes the spans and nothing else.
 
-What the director reads around the line comes from two seams, each a single call:
-``recent_dialogue`` (the visible history) and ``previous_performance`` (the character's last
-performance that was really heard). ``performance_sink`` hands over how the line ends up
-performed. The character seams look characters up by their stable id, never by name.
+What the director reads around the line comes from its registered inputs (``director.inputs``:
+the visible history, the character's last performance that was really heard), read only when a
+request is sent. ``performance_sink`` hands over how the line ends up performed. Characters are
+looked up by their stable id, never by name.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from ai.llm.template.session import STAGE_CUE_TONE_SEGMENTS
-from application.chat.dialog_media.performance_record import Performance, performance_line
+from application.chat.dialog_media.director import DirectorInput, director_inputs
+from application.chat.dialog_media.director.inputs.previous_performance import (
+    no_previous_performance,
+    read_previous_performance,
+)
 from application.chat.dialog_media.stage_cue_answers import sprite_key
 from application.chat.dialog_media.stage_cues import (
     SpriteChoices,
@@ -37,7 +41,6 @@ from application.chat.dialog_media.stage_director import (
     adapter_cue_style,
     log_stage_cues_skipped,
 )
-from application.chat.history.recent_dialogue import RecentDialogueReader, read_recent_dialogue
 from application.runtime.latency.probe import counted
 from sdk.logging import get_logger
 from sdk.messages import LLMDialogMessage
@@ -46,23 +49,8 @@ logger = get_logger(__name__)
 
 MAX_SPRITE_LABEL_CHARS = 60
 
-CharacterReader = Callable[[Any, str], str]
-"""``reader(runtime, character_id) -> text`` for one character."""
-
 PerformanceSink = Callable[[Any, str, LLMDialogMessage], None]
 """``sink(runtime, character_id, line)`` takes a directed line as it will be performed."""
-
-
-def no_previous_performance(_runtime: Any, _character_name: str) -> str:
-    """The director reads no earlier performance."""
-    return ""
-
-
-def read_previous_performance(runtime: Any, character_id: str) -> str:
-    """The character's last heard performance (one JSON line); empty without one."""
-    read = getattr(getattr(runtime, "performances", None), "previous", None)
-    performance = read(character_id) if callable(read) else None
-    return performance_line(performance) if isinstance(performance, Performance) else ""
 
 
 def note_performance(runtime: Any, character_id: str, line: LLMDialogMessage) -> None:
@@ -128,13 +116,11 @@ class LineDirector:
         self,
         stage_cues: StageCuesPass | None = None,
         *,
-        recent_dialogue: RecentDialogueReader = read_recent_dialogue,
-        previous_performance: CharacterReader = read_previous_performance,
+        inputs: Sequence[DirectorInput] | None = None,
         performance_sink: PerformanceSink = note_performance,
     ) -> None:
         self.stage_cues = stage_cues or StageCuesPass()
-        self._recent_dialogue = recent_dialogue
-        self._previous_performance = previous_performance
+        self._inputs = tuple(inputs) if inputs is not None else None
         self._performance_sink = performance_sink
 
     def direct(
@@ -198,11 +184,9 @@ class LineDirector:
         except Exception:  # noqa: BLE001 - the record is a hint for later lines, never a reason to fail this one
             logger.warning("Performance not recorded", exc_info=True, extra={"event": "stage_cues.performance_dropped"})
 
-    def _context(self, runtime: Any, character_name: str) -> StageCueContext:
-        return StageCueContext(
-            recent_dialogue=tuple(self._recent_dialogue(runtime)),
-            previous_performance=str(self._previous_performance(runtime, character_name) or ""),
-        )
+    def _context(self, runtime: Any, character_id: str) -> StageCueContext:
+        inputs = self._inputs if self._inputs is not None else director_inputs()
+        return StageCueContext(parts=tuple(part for item in inputs for part in item.read(runtime, character_id)))
 
 
 __all__ = [

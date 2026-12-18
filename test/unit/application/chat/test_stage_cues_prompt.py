@@ -1,13 +1,19 @@
-"""The stage-cue prompt asks for exactly the chosen cues, in every locale."""
+"""The director's request asks for exactly the cues its outputs chose, in every locale."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from ai.llm.template.session import render_stage_cues_prompts
+from application.chat.dialog_media.director.inputs.previous_performance import PreviousPerformanceInput
+from application.chat.dialog_media.director.inputs.recent_dialogue import RecentDialogueInput
+from application.chat.dialog_media.director.outputs.expression import expression_parts
+from application.chat.dialog_media.director.outputs.motion import MOTION_PARTS
+from application.chat.dialog_media.director.outputs.tone import tone_parts
 
 pytestmark = pytest.mark.unit
 
@@ -16,9 +22,8 @@ GROUPS = (("emotion", ("happy", "sad")), ("delivery", ("whispering",)), ("sound"
 
 def _render(locale: str, style: str, motion: bool, **overrides: str) -> tuple[str, str]:
     values = {"character_name": "Ruri", "line": "(sighs) Late again.", "speech": "Late again.", **overrides}
-    return render_stage_cues_prompts(
-        cue_style=style, inline_voice_tag_groups=GROUPS, include_motion=motion, locale=locale, **values
-    )
+    parts = (*tone_parts(style, GROUPS), *(MOTION_PARTS if motion else ()))
+    return render_stage_cues_prompts(parts=parts, locale=locale, **values)
 
 
 def _shape(system: str) -> set[str]:
@@ -68,20 +73,25 @@ CHOICES = (("1", "smile"), ("4", "pout"), ("7", "teary"))
 
 
 def _director(locale: str, **overrides: object) -> tuple[str, str]:
-    values: dict[str, object] = {
-        "character_name": "Ruri",
-        "line": "Sure, go ahead.",
-        "speech": "Sure, go ahead.",
+    values: dict[str, Any] = {
         "cue_style": "voice_instruction",
         "include_motion": True,
         "include_expression": True,
         "sprite_choices": CHOICES,
         "sprite_hint": "4",
         "recent_dialogue": DIALOGUE,
-        "locale": locale,
+        "previous_performance": "",
         **overrides,
     }
-    return render_stage_cues_prompts(**values)  # type: ignore[arg-type]
+    parts = (
+        *RecentDialogueInput.parts_for(values["recent_dialogue"]),
+        *PreviousPerformanceInput.parts_for(values["previous_performance"]),
+        *tone_parts(values["cue_style"]),
+        *(MOTION_PARTS if values["include_motion"] else ()),
+        *(expression_parts(values["sprite_choices"], values["sprite_hint"]) if values["include_expression"] else ()),
+    )
+    line = "Sure, go ahead."
+    return render_stage_cues_prompts(character_name="Ruri", line=line, speech=line, parts=parts, locale=locale)
 
 
 @pytest.mark.parametrize("locale", ["zh_CN", "en", "ja"])

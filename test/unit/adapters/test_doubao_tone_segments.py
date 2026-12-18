@@ -50,7 +50,7 @@ def test_a_cloned_2_0_voice_uses_tone_spans_and_offers_nothing_else() -> None:
     assert adapter.supports_inline_voice_tags is False
     assert adapter.supports_voice_instruction is False
     plan = plan_stage_cues(adapter, LLMDialogMessage(name="琉璃", text="诶？", asset_id="1"))
-    assert plan is not None and plan.cue_style == "tone_segments"
+    assert plan is not None and plan.ask_of("tone").data.cue_style == "tone_segments"
 
 
 def test_spans_go_out_two_per_request_on_the_expressive_model_and_are_joined(tmp_path: Path) -> None:

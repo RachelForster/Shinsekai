@@ -213,8 +213,8 @@ def test_tone_span_planning_for_a_novel_line_asks_for_the_voice_cue_alone() -> N
 
     plan = plan_stage_cues(_tone_span_engine(), line, director_enabled=True, sprite_choices=choices, voice_cue_only=True)
 
-    assert plan is not None and plan.cue_style == "tone_segments"
-    assert plan.include_motion is False and plan.include_expression is False and plan.sprite_choices == ()
+    assert plan is not None and plan.ask_of("tone").data.cue_style == "tone_segments"
+    assert plan.ask_of("motion") is None and plan.ask_of("expression") is None
     assert plan_stage_cues(SimpleNamespace(), line, director_enabled=True, sprite_choices=choices, voice_cue_only=True) is None
 
 

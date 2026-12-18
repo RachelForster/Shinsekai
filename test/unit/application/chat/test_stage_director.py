@@ -11,6 +11,7 @@ import pytest
 from ai.llm.text_processor import TextProcessor
 from ai.tts.adapters.doubao_tts import DoubaoTtsAdapter
 from ai.tts.adapters.doubao.voice_tags import DOUBAO_VOICE_TAG_GROUPS
+from application.chat.dialog_media.director.inputs.recent_dialogue import RecentDialogueInput
 from application.chat.dialog_media.stage_cues import StageCueContext, StageCuesPass, plan_stage_cues
 from application.chat.dialog_media.stage_director import (
     STAGE_CUE_SKIP_REASONS,
@@ -179,7 +180,7 @@ def test_context_is_read_only_for_a_request_and_shown_to_the_director() -> None:
 
     def context() -> StageCueContext:
         reads.append(1)
-        return StageCueContext(recent_dialogue=(("user", "Go on, then."),))
+        return StageCueContext(parts=RecentDialogueInput.parts_for((("user", "Go on, then."),)))
 
     llm = _FakeLlm('{"motion": ""}')
     stage_cues = _pass(llm)
@@ -263,7 +264,7 @@ def test_engine_cue_styles_for_the_director() -> None:
 def test_with_the_switch_on_motion_is_asked_whenever_the_line_has_none() -> None:
     doubao = DoubaoTtsAdapter(api_key="k", stage_cue_motion=False)  # removed key: ignored
 
-    assert plan_stage_cues(doubao, _line()).include_motion is True
+    assert plan_stage_cues(doubao, _line()).ask_of("motion") is not None
     plan = plan_stage_cues(doubao, _line(), director_enabled=True, sprite_choices=CHOICES)
-    assert plan.include_motion is True and plan.include_expression is True and plan.sprite_choices == CHOICES
+    assert plan.ask_of("motion") is not None and plan.ask_of("expression").data == CHOICES
     assert plan_stage_cues(SimpleNamespace(), _line(motion="nod"), director_enabled=True, sprite_choices=CHOICES[:1]) is None
