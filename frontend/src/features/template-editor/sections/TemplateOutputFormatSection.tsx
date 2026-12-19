@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 
 import { useI18n } from "../../../shared/i18n";
-import { Select, type PageSectionProps } from "../../../shared/ui";
+import { definePageSection, Select, type PageSectionProps } from "../../../shared/ui";
 import { SemanticMediaSwitch } from "../SemanticMediaSwitch";
 import { resolveDialogFormatLabel } from "../SystemPromptDialog";
-import type { TemplateEditorContext } from "../templateContext";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 import { DEFAULT_NEW_OUTPUT_FORMAT, FALLBACK_DIALOG_FORMATS } from "../templateFlow";
 
 export function TemplateOutputFormatSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
@@ -51,3 +51,10 @@ export function TemplateOutputFormatSection({ ctx }: PageSectionProps<TemplateEd
     </section>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateOutputFormatSection,
+  id: "output-format",
+  order: 35,
+  slot: "main",
+});

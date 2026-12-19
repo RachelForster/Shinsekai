@@ -1,5 +1,6 @@
 import { useI18n } from "../../../shared/i18n";
-import type { PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { KnowledgeManagerPage } from "../../knowledge-manager/KnowledgeManagerPage";
 import type { BackgroundPageContext } from "../backgroundContext";
 
@@ -12,3 +13,11 @@ export function BackgroundKnowledgeSection({ id }: PageSectionProps<BackgroundPa
     </section>
   );
 }
+
+export const pageSection = definePageSection<BackgroundPageContext>({
+  Component: BackgroundKnowledgeSection,
+  id: "background-knowledge",
+  isVisible: () => !isDesktopOnlyFeaturesHidden(),
+  navLabelKey: "knowledge.title",
+  order: 40,
+});

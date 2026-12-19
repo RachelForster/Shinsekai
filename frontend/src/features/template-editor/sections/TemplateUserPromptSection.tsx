@@ -1,8 +1,8 @@
 import { RotateCcw } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import { Button, TextArea, type PageSectionProps } from "../../../shared/ui";
-import type { TemplateEditorContext } from "../templateContext";
+import { Button, definePageSection, TextArea, type PageSectionProps } from "../../../shared/ui";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 
 export function TemplateUserPromptSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
@@ -46,3 +46,10 @@ export function TemplateUserPromptSection({ ctx }: PageSectionProps<TemplateEdit
     </section>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateUserPromptSection,
+  id: "user-prompt",
+  order: 40,
+  slot: "main",
+});

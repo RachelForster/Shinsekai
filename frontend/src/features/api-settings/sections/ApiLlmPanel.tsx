@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { countActiveLlmRoutingOverrides } from "../../../entities/config/llmRoutingSchema";
 import { useI18n } from "../../../shared/i18n";
 import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
-import { Button, Dialog, SchemaDrivenForm, type PageSectionProps } from "../../../shared/ui";
+import { Button, Dialog, SchemaDrivenForm, definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { LlmConnectionSection } from "../LlmConnectionSection";
 import { LlmFeatureRoutingDialog } from "../LlmFeatureRoutingDialog";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
@@ -83,3 +83,10 @@ export function ApiLlmPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
     </>
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiLlmPanel,
+  id: "api-llm",
+  navLabelKey: "api.nav.llm",
+  order: 20,
+});

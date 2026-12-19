@@ -2,9 +2,9 @@ import type { CSSProperties } from "react";
 
 import { TRANSPARENT_BACKGROUND_NAME } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
-import { SegmentedRadio, Select, Switch, type PageSectionProps } from "../../../shared/ui";
+import { definePageSection, SegmentedRadio, Select, Switch, type PageSectionProps } from "../../../shared/ui";
 import { templateVoiceLanguages } from "../templateFlow";
-import type { TemplateEditorContext } from "../templateContext";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 
 export function TemplateStageSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
@@ -73,3 +73,10 @@ export function TemplateStageSection({ ctx }: PageSectionProps<TemplateEditorCon
     </>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateStageSection,
+  id: "stage",
+  order: 10,
+  slot: "sidebar",
+});

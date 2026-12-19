@@ -2,7 +2,15 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import { Button, FilePicker, IconButton, PathDisplay, type PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import {
+  Button,
+  definePageSection,
+  FilePicker,
+  IconButton,
+  PathDisplay,
+  type PageSectionProps,
+} from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
 /** Folders the assistant and the role chat's read-only file tools may use without asking. */
@@ -72,3 +80,11 @@ export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSe
     </section>
   );
 }
+
+export const pageSection = definePageSection<SystemSettingsPageContext>({
+  Component: SystemAgentFoldersSection,
+  id: "system-agent-folders",
+  isVisible: () => !isDesktopOnlyFeaturesHidden(),
+  navLabelKey: "agent.folders.title",
+  order: 65,
+});

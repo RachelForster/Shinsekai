@@ -1,6 +1,8 @@
 import { useI18n } from "../../../shared/i18n";
 import { isTauriDesktop } from "../../../shared/desktop/desktopApi";
+import { definePageSection } from "../../../shared/ui";
 import { P2pPairingPanel } from "../../mobile-access/P2pPairingPanel";
+import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
 export function DesktopRemoteAccessSection() {
   const { t } = useI18n();
@@ -19,3 +21,11 @@ export function DesktopRemoteAccessSection() {
     </section>
   );
 }
+
+export const pageSection = definePageSection<SystemSettingsPageContext>({
+  Component: DesktopRemoteAccessSection,
+  id: "system-remote-access",
+  isVisible: () => isTauriDesktop(),
+  navLabelKey: "remoteP2p.section.navTitle",
+  order: 25,
+});

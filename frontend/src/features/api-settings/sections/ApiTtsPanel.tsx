@@ -1,4 +1,4 @@
-import type { PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { TtsBundleSection } from "../TtsBundleSection";
 import { TtsSetupSection } from "../TtsSetupSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
@@ -60,3 +60,10 @@ export function ApiTtsPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
     </>
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiTtsPanel,
+  id: "api-tts",
+  navLabelKey: "api.nav.tts",
+  order: 30,
+});
