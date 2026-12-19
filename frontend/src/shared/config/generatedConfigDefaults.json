@@ -192,5 +192,32 @@
       "min": 3.0,
       "max": 600.0
     }
-  }
+  },
+  "llmTiers": [
+    {
+      "id": "tier_save",
+      "name": "省",
+      "features": [
+        "proactive",
+        "memory",
+        "compact"
+      ]
+    },
+    {
+      "id": "tier_fast",
+      "name": "快",
+      "features": [
+        "stage_cues",
+        "perception",
+        "agent_quick"
+      ]
+    },
+    {
+      "id": "tier_strong",
+      "name": "强",
+      "features": [
+        "agent_main"
+      ]
+    }
+  ]
 }
