@@ -18,12 +18,14 @@ from config.providers.llm_features import (
     main_llm_tier_kwargs,
     resolve_feature_llm_factory_kwargs,
 )
-from core.chat_history.models import PERCEPTION_SOURCE
+from sdk.adapters.usage import usage_feature
 from sdk.messages import PLUGIN_PROMPT_SOURCE
 
 logger = logging.getLogger(__name__)
 
-PROACTIVE_TURN_SOURCES: frozenset[str] = frozenset({PERCEPTION_SOURCE, PLUGIN_PROMPT_SOURCE})
+# Only idle / plugin-initiated prompts ("nobody is talking") use the proactive model.
+# Turns triggered by screen perception answer what is on screen, so they stay on the main chat model.
+PROACTIVE_TURN_SOURCES: frozenset[str] = frozenset({PLUGIN_PROMPT_SOURCE})
 PROACTIVE_ADAPTER_ATTR = "proactive_llm_adapter"
 
 
@@ -107,17 +109,22 @@ def bind_feature_llm_adapters(config: Any, llm_manager: Any, *, factory: Any = N
 @contextmanager
 def turn_llm_adapter(llm_manager: Any, source: str) -> Iterator[None]:
     """Use the proactive adapter for host-initiated turns, then restore the main one."""
-    adapter = getattr(llm_manager, PROACTIVE_ADAPTER_ATTR, None)
-    if adapter is None or str(source or "") not in PROACTIVE_TURN_SOURCES:
+    if str(source or "") not in PROACTIVE_TURN_SOURCES:
         yield
         return
-    main_adapter = llm_manager.llm_adapter
-    adapter.set_user_template(getattr(main_adapter, "user_template", ""))
-    llm_manager.llm_adapter = adapter
-    try:
-        yield
-    finally:
-        llm_manager.llm_adapter = main_adapter
+    adapter = getattr(llm_manager, PROACTIVE_ADAPTER_ATTR, None)
+    # Usage is counted under "proactive" whichever model answers the turn.
+    with usage_feature("proactive"):
+        if adapter is None:
+            yield
+            return
+        main_adapter = llm_manager.llm_adapter
+        adapter.set_user_template(getattr(main_adapter, "user_template", ""))
+        llm_manager.llm_adapter = adapter
+        try:
+            yield
+        finally:
+            llm_manager.llm_adapter = main_adapter
 
 
 __all__ = [
