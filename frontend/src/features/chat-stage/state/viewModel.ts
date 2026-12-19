@@ -54,9 +54,19 @@ export function buildChatStageViewModel(state: ChatStageState, t?: TranslateFn):
     : state.systemMessageText?.trim()
       ? (resolvedStructuredDialog ?? state.systemMessageText.trim())
       : undefined;
+  const resolvedNotificationText = state.notificationMessageKey
+    ? resolveStructuredMessage(
+        {
+          fallback: state.notificationText,
+          messageKey: state.notificationMessageKey,
+          messageParams: state.notificationMessageParams,
+        },
+        t,
+      )
+    : state.notificationText;
   const notificationText = pendingBatchText
     ? undefined
-    : state.notificationText || systemMessageText || systemPromptText;
+    : resolvedNotificationText || systemMessageText || systemPromptText;
   const layers = {
     ...state.layers,
     dialog:

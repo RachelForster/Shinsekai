@@ -12,6 +12,7 @@ from .snapshot import (
     EventHandler,
     SnapshotDict,
     make_empty_chat_snapshot,
+    sanitize_message_params,
 )
 
 _CHAT_INIT_TASK_TEXT_FIELDS = (
@@ -168,6 +169,14 @@ def _fold_notification_change(
     next_snapshot: SnapshotDict, event: EventDict
 ) -> None:
     next_snapshot["notificationText"] = str(event.get("text") or "")
+    next_snapshot.pop("notificationMessageKey", None)
+    next_snapshot.pop("notificationMessageParams", None)
+    message_key = str(event.get("messageKey") or "").strip()[:200]
+    if message_key:
+        next_snapshot["notificationMessageKey"] = message_key
+        params = sanitize_message_params(event.get("messageParams"))
+        if params:
+            next_snapshot["notificationMessageParams"] = params
 
 
 _REPLY_ACTIVE_STATUSES = frozenset({"generating", "streaming", "speaking"})
@@ -194,6 +203,8 @@ def _fold_session_closed(
     next_snapshot["busyKind"] = ""
     next_snapshot["loopingEffects"] = []
     next_snapshot["notificationText"] = reason
+    next_snapshot.pop("notificationMessageKey", None)
+    next_snapshot.pop("notificationMessageParams", None)
     next_snapshot["options"] = []
     next_snapshot["perception"] = None
     next_snapshot["pluginBehaviorEvents"] = []

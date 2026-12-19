@@ -485,6 +485,7 @@ export const chatJaMessages: Record<ChatMessageKey, string> = {
   "chat.command.optionSelected": "選択：{text}",
   "chat.command.speechSkipped": "現在の音声をスキップしました。",
   "chat.command.rerollRequested": "再生成をリクエスト中…",
+  "chat.stage.ttsFailed": "「{name}」のこのセリフの音声合成に失敗しました",
   ...chatThemeCustomizerJaMessages,
   ...chatUsageJaMessages,
   ...chatThemeGuideJaMessages,
