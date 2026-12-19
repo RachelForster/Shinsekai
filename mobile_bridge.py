@@ -2,7 +2,7 @@
 
 Called from Kotlin via ``Python.getInstance().getModule("mobile_bridge")``.
 This module must stay importable with only the ``mobile-ai`` pure-Python
-dependency set (no numpy/onnxruntime/huggingface/tiktoken/pygame).
+dependency set (no numpy/onnxruntime/huggingface/tiktoken).
 """
 
 from __future__ import annotations

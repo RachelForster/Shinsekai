@@ -16,7 +16,7 @@
   Python 侧只产出 `PresentationMessage` 数据事件，渲染/动画/切场仍由 React
   负责（复用桌面前端 renderer）。
 - **依赖**：只用 `mobile-ai` profile 的纯 Python 集（无 numpy/onnxruntime/
-  huggingface/tiktoken/pygame）；存储用 `SqliteSessionStore` +
+  huggingface/tiktoken）；存储用 `SqliteSessionStore` +
   `NoopMemoryRepository`（numpy-free）。
 
 ## 2. 目标架构
@@ -54,7 +54,7 @@ application.runtime.workflow 跑 headless.yaml
 
 ### 3.3 音频
 `DialogMediaWorker` 只做 TTS 调度 + 产出 `audio_path` 文件；播放交给安卓
-`MediaPlayer`/`AudioTrack`（`PresentationWorker`/pygame 不参与）。TTS 后端
+`MediaPlayer`/`AudioTrack`（`PresentationWorker` 不参与）。TTS 后端
 只启用 **HTTP-only** 适配器（`cosyvoice`/`index_tts`/`local_http`），禁用
 `server_process`（subprocess）。
 

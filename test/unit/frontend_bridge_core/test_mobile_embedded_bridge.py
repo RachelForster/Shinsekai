@@ -120,7 +120,6 @@ def test_mobile_bridge_starts_in_isolated_subprocess_without_desktop_packages(
             "plugin_system",
             "plugin_system.host",
             "pyaudio",
-            "pygame",
             "sherpa_onnx",
             "tiktoken",
             "torch",
@@ -163,11 +162,10 @@ def test_mobile_bridge_starts_in_isolated_subprocess_without_desktop_packages(
     assert "SUBPROCESS_MOBILE_BRIDGE_OK" in result.stdout
 
 
-def test_presentation_worker_runs_on_mobile_without_pygame(
+def test_presentation_worker_runs_on_mobile(
     monkeypatch,
 ) -> None:
     monkeypatch.setenv("SHINSEKAI_RUNTIME_TARGET", "mobile")
-    monkeypatch.setitem(sys.modules, "pygame", None)
     monkeypatch.setitem(sys.modules, "plugin_system.host", None)
 
     from application.runtime.workers.presentation_worker import PresentationWorker
@@ -206,7 +204,6 @@ def test_presentation_worker_runs_on_mobile_without_pygame(
     worker = PresentationWorker(input_queue=presentation_queue)
     with app_runtime_scope(runtime):
         worker._init_app()
-        assert worker.dialog_channel is None
         worker.ui_out_dispatcher.init_handlers()
         worker.ui_out_dispatcher.dispatch(
             PresentationMessage(
@@ -231,7 +228,6 @@ def test_in_process_chat_runs_and_stops_cleanly(
     monkeypatch.setenv("EASYAI_PROJECT_ROOT", str(tmp_path))
     monkeypatch.setitem(sys.modules, "plugin_system", None)
     monkeypatch.setitem(sys.modules, "plugin_system.host", None)
-    monkeypatch.setitem(sys.modules, "pygame", None)
 
     from application.chat.runtime.launch_args import CHAT_LAUNCH_CONFIG_ENV
     from frontend_bridge_core.chat_stream import ChatStreamService

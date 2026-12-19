@@ -10,10 +10,10 @@ from .base import ThreadDagNode
 
 
 class HeadlessSinkNode(ThreadDagNode):
-    """Consumes presentation messages silently; no audio, no UI, no pygame.
+    """Consumes presentation messages silently; no audio, no UI.
 
     Intended as the terminal node in ``headless.yaml`` so that
-    ``--headless`` mode avoids dragging in PresentationWorker / pygame audio channels.
+    ``--headless`` mode avoids dragging in PresentationWorker and its voice playback.
     """
 
     PORT_PRESENTATION = "presentation"

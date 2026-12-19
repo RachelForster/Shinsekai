@@ -32,7 +32,6 @@ const DEFAULT_REQUIRED_IMPORTS: &[&str] = &[
     "anthropic",
     "tiktoken",
     "PIL",
-    "pygame",
 ];
 const DEFAULT_REQUIREMENTS_FILE: &str = "requirements-runtime-core.txt";
 const FALLBACK_REQUIREMENTS_FILE: &str = "requirements.txt";
