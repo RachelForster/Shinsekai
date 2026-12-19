@@ -32,8 +32,6 @@ class UiPlaybackBridge:
     """由 presentation worker 写入，供输出 handler 做对话音轨与跳过。"""
 
     task_done_requested: Any = None
-    dialog_channel: Any = None
-    current_audio_path: Any = None
     playback_controller: Any = None
 
 

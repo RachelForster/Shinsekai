@@ -389,7 +389,7 @@ class FrontendVoicePlaybackBackend:
 
 
 class UnavailableVoicePlaybackBackend:
-    """Fail immediately when the configured native audio channel is unavailable."""
+    """Fail every voice at once: without a frontend stage this runtime cannot play audio."""
 
     def start(
         self,

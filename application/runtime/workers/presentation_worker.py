@@ -10,7 +10,6 @@ from application.chat.presentation.handlers.registry import (
 )
 from core.messaging.dialog_tokens import is_reply_line
 from core.messaging.turn_lifecycle import CANCELLED_OUTCOMES
-from sdk.desktop_only import is_mobile
 from sdk.graph import Port
 from sdk.logging import get_logger
 from sdk.messages import PresentationMessage
@@ -20,12 +19,12 @@ from ..audio_playback_controller import (
     FrontendVoicePlaybackBackend,
     PlaybackState,
     UnavailableVoicePlaybackBackend,
+    VoicePlaybackBackend,
     VoicePlaybackController,
 )
 from ..context import get_app_runtime
 from ..latency.probe import latency_probe
 from ..latency.scope import timing_scope_of
-from ..pygame_voice_playback import PygameVoicePlaybackBackend
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
@@ -33,7 +32,6 @@ logger = get_logger(__name__)
 
 class PresentationWorker(ThreadDagNode):
     PORT_PRESENTATION = "presentation"
-    DIALOG_CHANNEL_ID = 7
 
     def __init__(
         self,
@@ -48,9 +46,6 @@ class PresentationWorker(ThreadDagNode):
         self.presentation_queue = input_queue
         self.task_done_requested = threading.Event()
         self._dialog_active = False
-        self.current_audio_path = None
-        self.dialog_channel = None
-        self.DIALOG_CHANNEL_ID = 7
         self.ui_out_dispatcher = default_presentation_handler_chain()
         self.replay = ReplayPresentation(self, None)
         self._on_playback_idle = on_playback_idle
@@ -68,26 +63,10 @@ class PresentationWorker(ThreadDagNode):
         rt = get_app_runtime()
         self.ui_update_manager = rt.ui_update_manager
         self.presentation_queue = self.inq(self.PORT_PRESENTATION)
-        self._init_channel()
-        br = get_app_runtime().ui_playback
-        if (
-            getattr(self.ui_update_manager, "audio_playback_owner", "backend")
-            == "frontend"
-        ):
-            playback_backend = FrontendVoicePlaybackBackend(self.ui_update_manager)
-        elif self.dialog_channel is not None:
-            import pygame
-
-            playback_backend = PygameVoicePlaybackBackend(
-                channel=self.dialog_channel,
-                sound_factory=pygame.mixer.Sound,
-                ui_updates=self.ui_update_manager,
-            )
-        else:
-            playback_backend = UnavailableVoicePlaybackBackend()
+        br = rt.ui_playback
         settlement = getattr(rt, "playback", None)
         self.playback_controller = VoicePlaybackController(
-            playback_backend,
+            self._voice_playback_backend(),
             interrupt_event=self.task_done_requested,
             observers=[latency_probe] if settlement is None else [latency_probe, settlement],
         )
@@ -95,7 +74,6 @@ class PresentationWorker(ThreadDagNode):
             settlement.bind(rt.chat_turn_service, rt.llm_manager)
         self.replay.ui = self.ui_update_manager
         br.task_done_requested = self.task_done_requested
-        br.dialog_channel = self.dialog_channel
         br.playback_controller = self.playback_controller
         self.ui_out_dispatcher.init_handlers()
         self._app_inited = True
@@ -106,70 +84,26 @@ class PresentationWorker(ThreadDagNode):
     def outputs(self) -> dict[str, Port]:
         return {}
 
-    def _init_channel(self):
+    def _voice_playback_backend(self) -> VoicePlaybackBackend:
+        """Dialog voices play on the React stage; a runtime without one cannot play them."""
         if (
             getattr(self.ui_update_manager, "audio_playback_owner", "backend")
             == "frontend"
         ):
-            self.dialog_channel = None
-            print("UIWorker: React runtime delegates audio playback to the frontend.")
-            return
-        if is_mobile():
-            self.dialog_channel = None
-            print("UIWorker: Mobile runtime disables native pygame audio playback.")
-            return
-        try:
-            import pygame
-
-            pygame.mixer.init()
-            if pygame.mixer.get_num_channels() < self.DIALOG_CHANNEL_ID + 1:
-                pygame.mixer.set_num_channels(self.DIALOG_CHANNEL_ID + 1)
-            self.dialog_channel = pygame.mixer.Channel(
-                self.DIALOG_CHANNEL_ID
-            )
-            print(
-                f"PresentationWorker: 对话播放通道初始化成功，使用通道 {self.DIALOG_CHANNEL_ID}"
-            )
-        except Exception as e:
-            print(f"PresentationWorker: Pygame Mixer 初始化或通道获取失败: {e}")
-            self.dialog_channel = None
+            return FrontendVoicePlaybackBackend(self.ui_update_manager)
+        return UnavailableVoicePlaybackBackend()
 
     def skip_speech(self):
         runtime = get_app_runtime()
-        playback = runtime.ui_playback
-        controller = getattr(playback, "playback_controller", None)
-        if controller is not None:
-            active_dialog = self._dialog_active
-            if not controller.is_active() and not active_dialog:
-                return
-            settlement = getattr(runtime, "playback", None)
-            if settlement is not None:
-                settlement.skip_requested()
-            controller.interrupt()
-            self.current_audio_path = None
-            playback.current_audio_path = None
+        controller = getattr(runtime.ui_playback, "playback_controller", None)
+        if controller is None:
+            return  # the worker has not started: nothing is shown or playing yet
+        if not controller.is_active() and not self._dialog_active:
             return
-        current_audio_path = self.current_audio_path or getattr(
-            playback, "current_audio_path", None
-        )
-        dialog_channel_busy = bool(
-            self.dialog_channel and self.dialog_channel.get_busy()
-        )
-        active_dialog = self._dialog_active and not self.task_done_requested.is_set()
-        audio_active = dialog_channel_busy or bool(current_audio_path)
-        if not audio_active and not active_dialog:
-            return
-        if dialog_channel_busy:
-            self.dialog_channel.stop()
-        if audio_active:
-            self.current_audio_path = None
-            playback.current_audio_path = None
-            ui_updates = (
-                getattr(self, "ui_update_manager", None) or runtime.ui_update_manager
-            )
-            if hasattr(ui_updates, "post_tts_skip"):
-                ui_updates.post_tts_skip()
-        self.task_done_requested.set()
+        settlement = getattr(runtime, "playback", None)
+        if settlement is not None:
+            settlement.skip_requested()
+        controller.interrupt()
 
     @staticmethod
     def _queue_drained(queue) -> bool:
@@ -191,8 +125,6 @@ class PresentationWorker(ThreadDagNode):
             return False
         controller = getattr(rt.ui_playback, "playback_controller", None)
         if controller is not None and controller.is_active():
-            return False
-        if self.dialog_channel is not None and self.dialog_channel.get_busy():
             return False
         if not rt.chat_turn_service.mark_idle(turn):
             return False
@@ -289,11 +221,6 @@ class PresentationWorker(ThreadDagNode):
                             busy = bool(
                                 controller is not None and controller.is_active()
                             )
-                            if not busy:
-                                busy = (
-                                    self.dialog_channel is not None
-                                    and self.dialog_channel.get_busy()
-                                )
                             if not busy:
                                 self._finish_turn_if_drained(
                                     rt.chat_turn_service.current_turn()

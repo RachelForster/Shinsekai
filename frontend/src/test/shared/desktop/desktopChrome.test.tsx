@@ -451,7 +451,7 @@ describe("DesktopChrome", () => {
           kind: "managed",
           label: "Shinsekai bundled runtime",
           managed: true,
-          missingImports: ["pygame"],
+          missingImports: ["tiktoken"],
           missingPackages: ["pyyaml"],
           path: "/opt/Shinsekai/runtime/bin/python3",
           repairActions: ["installRuntimeDeps"],

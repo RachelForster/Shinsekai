@@ -10,7 +10,6 @@ use std::os::windows::process::CommandExt;
 pub(super) fn configure_python_command(command: &mut Command, python: &Path) {
     sanitize_python_environment(command);
     command.env("PYTHONUTF8", "1");
-    command.env("PYGAME_HIDE_SUPPORT_PROMPT", "1");
     hide_python_child_window(command);
     configure_certifi_bundle(command, python);
 }
@@ -229,10 +228,6 @@ mod tests {
         assert!(configured_envs.contains(&("PYTHONHOME".to_string(), None)));
         assert!(configured_envs.contains(&("PYTHONPATH".to_string(), None)));
         assert!(configured_envs.contains(&("PYTHONUTF8".to_string(), Some("1".to_string()))));
-        assert!(configured_envs.contains(&(
-            "PYGAME_HIDE_SUPPORT_PROMPT".to_string(),
-            Some("1".to_string())
-        )));
 
         let _ = fs::remove_dir_all(temp_root);
     }

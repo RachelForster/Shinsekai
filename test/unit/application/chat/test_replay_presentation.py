@@ -259,7 +259,6 @@ def test_normal_worker_consumes_replay_even_when_the_previous_live_turn_was_canc
     worker.playback_controller = VoicePlaybackController(SimpleNamespace(), interrupt_event=worker.task_done_requested)
     worker.ui_update_manager = ui
     worker.ui_out_dispatcher = Mock()
-    worker.dialog_channel = None
     worker.running = True
     worker._init_app = lambda: None
     worker.replay = ReplayPresentation(worker, ui)

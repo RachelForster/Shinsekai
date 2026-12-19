@@ -372,8 +372,8 @@ mod tests {
         }
 
         let noisy = concat!(
-            "pygame 2.6.1 (SDL 2.28.4, Python 3.10.18)\n",
-            "Hello from the pygame community. https://www.pygame.org/contribute.html\n",
+            "examplelib 2.6.1 (native 2.28.4, Python 3.10.18)\n",
+            "Hello from the examplelib community. https://example.invalid/contribute.html\n",
             "{\"version\": \"3.10.18\"}\n",
         );
         let parsed = parse_json_line::<ProbeSample>(noisy).unwrap();

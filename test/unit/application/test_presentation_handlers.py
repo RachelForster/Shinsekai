@@ -205,8 +205,6 @@ class TestCharacterDialogUiHandler:
                 is_set=lambda: False,
                 wait=lambda timeout=None: False,
             ),
-            dialog_channel=MagicMock(),
-            current_audio_path=None,
             playback_controller=controller,
         )
         runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=playback)
@@ -266,8 +264,6 @@ class TestCharacterDialogUiHandler:
                 is_set=lambda: False,
                 wait=lambda timeout=None: False,
             ),
-            dialog_channel=None,
-            current_audio_path=None,
             playback_controller=controller,
         )
         runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=playback)
