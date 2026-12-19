@@ -1,6 +1,8 @@
 # Shinsekai 宿主 AI 能力与插件前端接口规范（HTTP / CSS / JS）
 
+> **状态**：生效（面向第三方插件与外部应用的对外接口契约）
 > **适用对象**：Shinsekai（新世界）第三方插件开发者、以及希望以插件或独立客户端形式接入 Shinsekai 宿主能力的外部项目维护者（例如 Doki-Chat 等独立应用）。
+> **宿主维护者参考**：若需了解宿主插件平台内部加载、R2/GitHub 安装流水线、`requirements.txt` 隔离与 `shp1.` 令牌实现，请阅读 [`PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md`](PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md)。
 >
 > **核心目标**：在不重复配置 API Key、不重复导入角色资产的前提下，让插件或外部客户端直接复用用户在 Shinsekai 中配置好的 **LLM / TTS / Vision / ASR / T2I** 能力与 **宿主角色库**；同时各应用的业务数据（对话历史、记忆、好感度、排行榜等）保持各自独立存储。
 

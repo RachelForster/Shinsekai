@@ -1,8 +1,12 @@
 # Shinsekai 项目结构迁移台账
 
-> 基线提交：`87d9f4b8`
-> 建立日期：2026-07-27
-> 稳定结构约定：见 [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md)
+> **状态**：历史归档（O1–O10 已全部完成，`test_import_boundaries.py` 中 `ALLOWED_VIOLATIONS` 已永久清零）
+> **基线提交**：`87d9f4b8`
+> **建立日期**：2026-07-27
+> **现行结构规范**：见 [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md) 与 [`SYSTEM_ARCHITECTURE_OVERVIEW_zh-CN.md`](SYSTEM_ARCHITECTURE_OVERVIEW_zh-CN.md)
+
+> [!NOTE]
+> 本文仅作为 O1–O10 目录重构的历史台账归档保留；文中部分阶段记录保留了当时的时态表述。当前仓库目录职责与架构红线一律以 [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md) 与 [`AGENTS.md`](../../AGENTS.md) 为准。
 
 本文记录阶段性状态、兼容路径、PR 边界和可量化 OKR。O1 → O5 完成首次目录迁移；
 O6 锁定 `core/` 与 `application/` 的语义边界，O7 按该边界迁移现存的高置信度

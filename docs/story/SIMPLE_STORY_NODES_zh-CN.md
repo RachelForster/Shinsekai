@@ -1,5 +1,11 @@
 # 简化剧情节点协议
 
+> **状态**：生效（现行剧本协议与运行时规范）
+> **对应源码目录**：`core/story/`（纯确定性零 I/O）、`application/story/`（`generation.py`、`prompt_runtime.py`、`prompt_turns.py`、`editor.py`）、`ai/llm/template/story/`、`frontend_bridge_core/routes/story_routes.py`
+> **单一事实源（SSOT）**：`core/story/models.py`（`StoryNodeType`）与 `application/story/prompt_runtime.py`（`StoryPromptHooks`）
+> **关联架构守卫测试**：`test/unit/architecture/test_import_boundaries.py`（强制 `core/story/` 零文件/YAML/资源 I/O）、`test/unit/ai/llm/template/test_story_prompts.py`
+> **与 `SessionBehavior` 的关系**：简化剧情模式采用独立轨道 **`StoryPromptHooks`**（在聊天启动期通过 `BEFORE_CHAT` 注入 `STORY_GUIDANCE_SPEC`，在 `MESSAGE_ADDED` 后异步运行 `STORY_ASSESSMENT_SPEC` 并写入 `story-session.json` / `PromptTurnJournal`），**不依赖** `sdk/session_behavior.py` 或 `BehaviorStateStore`（后者用于 Novel Theater 与插件自定义玩法模式，详见 [`DOCUMENT_STAGE_AND_BEHAVIOR_SDK_PLAN_zh-CN.md`](../architecture/DOCUMENT_STAGE_AND_BEHAVIOR_SDK_PLAN_zh-CN.md)）。早期重型引擎草案见 [`AI_STORY_SYSTEM_DESIGN_zh-CN.md`](AI_STORY_SYSTEM_DESIGN_zh-CN.md)（历史归档）。
+
 剧情由少量节点组成。节点描述“这一段演什么”和“满足什么情况后去哪里”，
 对白使用普通模板聊天链路，剧本只注入当前剧情提示；对白完成后另行判断节点跳转。
 
