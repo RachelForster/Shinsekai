@@ -18,6 +18,7 @@ from application.im import (
 from application.runtime.stores import build_app_stores
 from sdk.adapters.usage import current_usage_feature
 
+im_extract_module = importlib.import_module("application.im.history.extract_im_memories")
 im_memory_module = importlib.import_module("application.im.history.memory_bridge")
 im_send_module = importlib.import_module("application.im.send_im_message")
 
@@ -81,6 +82,7 @@ def test_im_send_triggers_compact_manager_saves_checkpoint_and_preserves_ui_hist
         from core.storage.stores import ImMessage
 
         monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
+        monkeypatch.setattr(im_extract_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
 
         created = create_im_thread(
             state,
@@ -176,6 +178,7 @@ def test_im_proactive_compacts_persisted_turns_without_folding_ephemeral_prompt(
     state, stores = _make_state(tmp_path, max_context_tokens=150, compact_threshold=0.4)
     try:
         monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
+        monkeypatch.setattr(im_extract_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
 
         tid = create_im_thread(
             state,
@@ -225,6 +228,7 @@ def test_im_clear_and_reroll_invalidate_compaction_checkpoints_beyond_cutoff(
     state, stores = _make_state(tmp_path, max_context_tokens=128000)
     try:
         monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
+        monkeypatch.setattr(im_extract_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
         monkeypatch.setattr(
             im_send_module,
             "complete_gateway_llm",

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Sparkles } from "lucide-react";
 
-import * as screenshotHelper from "../../../features/instant-message/model/captureScreenshotFile";
 import {
   buildImControllerRegistry,
   getImControllersBySlot,
@@ -25,6 +24,7 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
       lastPreview: "Hi",
       playerCharacter: "Player",
       proactiveAllowCalls: true,
+      memoryEnabled: true,
       proactiveEnabled: true,
       proactiveIntervalSec: 180,
       systemPrompt: "",
@@ -54,6 +54,7 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
       templateScenario: "Relaxed weekend morning.",
       ttsConfigured: true,
       ttsProvider: "gpt_sovits",
+      defaultBackgroundPath: "",
     },
     hangUpCall: vi.fn().mockResolvedValue(undefined),
     messages: [
@@ -72,7 +73,7 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
     ],
     openHistory: vi.fn(),
     openPopover: null,
-    openTemplateStudio: vi.fn(),
+    openScreenshot: vi.fn(),
     openThreadSettings: vi.fn(),
     pickAttachments: vi.fn(),
     rerollLastTurn: vi.fn().mockResolvedValue(undefined),
@@ -92,13 +93,12 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
 }
 
 describe("instant-message controller registry", () => {
-  it("auto-registers all 13 controllers in deterministic slot order", () => {
-    expect(getRegisteredImControllers()).toHaveLength(13);
+  it("auto-registers all 12 controllers in deterministic slot order", () => {
+    expect(getRegisteredImControllers()).toHaveLength(12);
     expect(getImControllersBySlot("header").map((c) => c.id)).toEqual([
       "header-voice-call",
       "header-video-call",
       "header-screen-share",
-      "header-open-stage",
       "header-conversation-settings",
       "header-more",
     ]);
@@ -161,7 +161,6 @@ describe("instant-message controller registry", () => {
     expect(activeCtx.startCall).toHaveBeenCalledWith("voice");
     expect(activeCtx.startCall).toHaveBeenCalledWith("video");
     expect(activeCtx.toggleScreenShare).toHaveBeenCalledTimes(1);
-    expect(activeCtx.openTemplateStudio).toHaveBeenCalledTimes(1);
     expect(activeCtx.openThreadSettings).toHaveBeenCalledTimes(1);
     expect(activeCtx.togglePopover).toHaveBeenCalledWith("more");
     expect(activeCtx.togglePopover).toHaveBeenCalledWith("emoji");
@@ -214,41 +213,13 @@ describe("instant-message controller registry", () => {
     expect(activeVideoCtx.hangUpCall).toHaveBeenCalledWith("ended");
   });
 
-  it("handles screenshot capture success, cancellation, unsupported, and failure states", async () => {
+  it("opens the shared region screenshot dialog from the screenshot controller", async () => {
     const screenshot = getImControllersBySlot("composer-left").find((c) => c.id === "composer-screenshot")!;
     const ctx = createMockContext();
-    const fakeFile = new File(["png"], "shot.png", { type: "image/png" });
 
-    const spy = vi.spyOn(screenshotHelper, "captureScreenshotFile");
-    spy.mockResolvedValueOnce(fakeFile);
     await screenshot.execute(ctx);
-    expect(ctx.uploadFiles).toHaveBeenCalledWith([fakeFile]);
-
-    spy.mockRejectedValueOnce(new screenshotHelper.ScreenshotCaptureError("cancelled"));
-    await screenshot.execute(ctx);
-    expect(ctx.showToast).not.toHaveBeenCalled();
-
-    spy.mockRejectedValueOnce(new screenshotHelper.ScreenshotCaptureError("unsupported"));
-    await screenshot.execute(ctx);
-    expect(ctx.showToast).toHaveBeenCalledWith({
-      kind: "error",
-      title: "Screen capture is not supported in this environment.",
-    });
-
-    spy.mockRejectedValueOnce(new screenshotHelper.ScreenshotCaptureError("failed"));
-    await screenshot.execute(ctx);
-    expect(ctx.showToast).toHaveBeenCalledWith({
-      kind: "error",
-      title: "Failed to capture screenshot. Please try again.",
-    });
-
-    spy.mockRejectedValueOnce(new Error("boom"));
-    await screenshot.execute(ctx);
-    expect(ctx.showToast).toHaveBeenCalledWith({
-      kind: "error",
-      message: "boom",
-      title: "Failed to capture screenshot. Please try again.",
-    });
-    spy.mockRestore();
+    expect(ctx.openScreenshot).toHaveBeenCalledTimes(1);
+    expect(screenshot.getState?.(createMockContext({ activeThread: null })).disabled).toBe(true);
+    expect(screenshot.getState?.(createMockContext({ sending: true })).disabled).toBe(true);
   });
 });

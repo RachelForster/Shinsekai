@@ -83,6 +83,7 @@ describe("IM HTTP platform adapter", () => {
               sharedMemoryStatus: "ready",
               ttsConfigured: true,
               ttsProvider: "gpt_sovits",
+              defaultBackgroundPath: "",
             },
           }),
         };
@@ -235,6 +236,7 @@ describe("IM HTTP platform adapter", () => {
               sharedMemoryStatus: "disabled",
               ttsConfigured: false,
               ttsProvider: "",
+              defaultBackgroundPath: "",
             },
           }),
         };
@@ -254,6 +256,7 @@ describe("IM HTTP platform adapter", () => {
 
     const platform = createHttpPlatform("http://127.0.0.1:8787", "tok");
     const detail = await platform.im.getThread("im_legacy");
+    expect(detail.thread.memoryEnabled).toBe(true);
     expect(detail.thread.lastPreview).toBe("Old preview");
     expect(detail.thread.lastMessageAt).toBe(1_700_000_050_000);
     expect(detail.thread.createdAt).toBe(Date.parse("2026-12-18T00:00:00Z"));
@@ -266,5 +269,91 @@ describe("IM HTTP platform adapter", () => {
 
     const asr = await platform.im.transcribeAudio({ audioDataUrl: "data:audio/wav;base64,AAAA" });
     expect(asr).toEqual({ provider: "sensevoice", text: "Recognized speech" });
+  });
+
+  it("posts forwardMessages and normalizes shinsekai.forward segments", async () => {
+    const mockFetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/im/threads/im_dst/forward") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        expect(body).toEqual({
+          sourceThreadId: "im_src",
+          messageIds: ["m1", "m2"],
+          mode: "merged",
+          comment: "Look",
+        });
+        return {
+          ok: true,
+          json: async () => ({
+            thread: {
+              id: "im_dst",
+              title: "Alice",
+              chatType: "dm",
+              characters: ["Alice"],
+              lastPreview: "Got it",
+              createdAt: 1_700_000_000_000,
+              updatedAt: 1_700_000_200_000,
+              lastMessageAt: 1_700_000_200_000,
+            },
+            forwardedMessages: [
+              {
+                id: "fm1",
+                threadId: "im_dst",
+                seq: 1,
+                role: "user",
+                detailType: "private",
+                userId: "Player",
+                sender: "Player",
+                message: [
+                  {
+                    type: "shinsekai.forward",
+                    data: {
+                      title: "Nanami",
+                      source_thread_id: "im_src",
+                      items: [{ sender: "Nanami", text: "Hi there", created_at: 1_700_000_050_000 }],
+                    },
+                  },
+                ],
+                altMessage: "[Forward: Nanami]",
+                createdAt: 1_700_000_190_000,
+              },
+            ],
+            appendedMessages: [
+              {
+                id: "am1",
+                threadId: "im_dst",
+                seq: 2,
+                role: "assistant",
+                detailType: "private",
+                userId: "Alice",
+                sender: "Alice",
+                message: [{ type: "text", data: { text: "Got it" } }],
+                altMessage: "Got it",
+                createdAt: 1_700_000_200_000,
+              },
+            ],
+            recalledMemoryCount: 0,
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787", "tok");
+    const res = await platform.im.forwardMessages("im_dst", {
+      sourceThreadId: "im_src",
+      messageIds: ["m1", "m2"],
+      mode: "merged",
+      comment: "Look",
+    });
+    expect(res.forwardedMessages[0].message[0]).toEqual({
+      type: "shinsekai.forward",
+      data: {
+        title: "Nanami",
+        source_thread_id: "im_src",
+        items: [{ sender: "Nanami", text: "Hi there", created_at: 1_700_000_050_000 }],
+      },
+    });
+    expect(res.appendedMessages[0].altMessage).toBe("Got it");
   });
 });

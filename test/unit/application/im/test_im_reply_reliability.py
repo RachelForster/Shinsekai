@@ -256,6 +256,7 @@ def test_send_im_message_uses_text_mode_retries_and_raises_502_on_empty(
     state, stores = _make_state(tmp_path)
     try:
         monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
+        monkeypatch.setattr(im_extract_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
         calls: list[dict] = []
 
         def _retry_succeeds(**kw):
@@ -412,6 +413,7 @@ def test_im_silent_reply_protocol_and_end_to_end_turns(
     state, stores = _make_state(tmp_path)
     try:
         monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
+        monkeypatch.setattr(im_extract_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
         tid = create_im_thread(state, {"characters": ["冲田总悟"], "voiceFrequency": "off"})["thread"]["id"]
         thread = stores.im_threads.get_thread(tid)
         assert thread is not None

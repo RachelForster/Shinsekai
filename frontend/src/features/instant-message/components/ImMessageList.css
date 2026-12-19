@@ -86,9 +86,11 @@
 }
 
 .im-thread__list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 100%;
 }
 
 .im-timestamp {
@@ -200,6 +202,10 @@
   align-items: center;
   gap: 6px;
   max-width: 100%;
+}
+
+.im-msg-row--user .im-msg-row__bubble-wrap {
+  justify-content: flex-end;
 }
 
 .im-bubble {

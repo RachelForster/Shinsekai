@@ -86,7 +86,12 @@ def test_thread_switching_automatically_switches_template_context_and_memory(
 ) -> None:
     state, stores = _make_state(tmp_path)
     try:
-        monkeypatch.setattr(im_manage_module, "is_shared_memory_available", lambda **_kw: (True, "ready"))
+        mem_calls: list[bool] = []
+        monkeypatch.setattr(
+            im_memory_module,
+            "is_shared_memory_available",
+            lambda **kw: (mem_calls.append(bool(kw.get("start_loading"))) or (True, "ready")),
+        )
         monkeypatch.setattr(im_manage_module, "is_tts_configured", lambda _st: (False, ""))
 
         res_a = create_im_thread(
@@ -117,6 +122,16 @@ def test_thread_switching_automatically_switches_template_context_and_memory(
         assert loaded_a["context"]["templateId"] == "campus.txt"
         assert loaded_a["context"]["templateScenario"] == "午休的天台"
         assert loaded_a["context"]["sharedMemoryAvailable"] is True
+        assert loaded_a["thread"]["memoryEnabled"] is True
+        assert True in mem_calls
+
+        mem_calls.clear()
+        updated_off = update_im_thread(state, tid_a, {"memoryEnabled": False})
+        assert updated_off["thread"]["memoryEnabled"] is False
+        assert updated_off["context"]["sharedMemoryAvailable"] is False
+        assert updated_off["context"]["sharedMemoryStatus"] == "disabled"
+        assert mem_calls == []
+        update_im_thread(state, tid_a, {"memoryEnabled": True})
 
         loaded_b = get_im_thread(state, tid_b)
         assert loaded_b["context"]["templateId"] == "cyber.txt"
@@ -294,6 +309,7 @@ def test_im_config_and_patch_validation(tmp_path: Path) -> None:
     state, stores = _make_state(tmp_path)
     try:
         created = create_im_thread(state, {"characters": ["七海"], "title": "Init"})
+        assert created["thread"]["memoryEnabled"] is True
         tid = created["thread"]["id"]
         thread_obj = stores.im_threads.get_thread(tid)
         assert thread_obj is not None
@@ -317,6 +333,7 @@ def test_im_config_and_patch_validation(tmp_path: Path) -> None:
                 "proactiveEnabled": False,
                 "proactiveIntervalSec": 120,
                 "proactiveAllowCalls": False,
+                "memoryEnabled": False,
             },
             config_manager=state.config_manager,
         )
@@ -324,6 +341,7 @@ def test_im_config_and_patch_validation(tmp_path: Path) -> None:
         assert patched.proactive_interval_sec == 120
         assert patched.system_prompt == "短句回复"
         assert patched.topic == "夜宵"
+        assert patched.memory_enabled is False
     finally:
         stores.close()
 

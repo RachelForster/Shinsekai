@@ -1,12 +1,18 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useI18n } from "../../shared/i18n";
+import { useToast } from "../../shared/ui";
 import { ImActiveCallOverlay } from "./components/call/ImActiveCallOverlay";
 import { ImCallOverlays } from "./components/call/ImCallOverlays";
+import { ImForwardDialog } from "./components/dialogs/ImForwardDialog";
+import { ImForwardPreviewDialog } from "./components/dialogs/ImForwardPreviewDialog";
 import { ImComposer } from "./components/ImComposer";
 import { ImHeader } from "./components/ImHeader";
 import { ImMessageList } from "./components/ImMessageList";
+import { ImSelectionBar } from "./components/ImSelectionBar";
 import { ImSidebar } from "./components/ImSidebar";
+import { useImMessageSelection } from "./hooks/useImMessageSelection";
 import { useInstantMessageSession } from "./hooks/useInstantMessageSession";
 import "./InstantMessageView.css";
 
@@ -26,8 +32,19 @@ export function InstantMessageView({
   workspaceSwitcher,
 }: InstantMessageViewProps) {
   const { t } = useI18n();
+  const { showToast } = useToast();
+  const client = useQueryClient();
   const shellRef = useRef<HTMLDivElement | null>(null);
   const session = useInstantMessageSession({ initialCreateTitle });
+  const selection = useImMessageSelection({
+    activeMessages: session.activeMessages,
+    activeThreadId: session.activeThreadId,
+    client,
+    deliverAssistantTurn: session.deliverAssistantTurn,
+    showToast,
+    t,
+    threads: session.threads,
+  });
 
   const {
     activeContext,
@@ -53,6 +70,7 @@ export function InstantMessageView({
     search,
     selectThread,
     sendKeyMode,
+    sendMessageText,
     sending,
     setCallMinimized,
     setConfirmClearHistory,
@@ -74,6 +92,7 @@ export function InstantMessageView({
     updateVoiceFrequency,
     uploadFiles,
     uploadingFiles,
+    videoStage,
     voicePlayer,
     warmupInfo,
   } = session;
@@ -154,12 +173,16 @@ export function InstantMessageView({
           cameraEnabled={media.cameraEnabled}
           cameraStarting={media.cameraStarting}
           characters={characters}
-          isSpeaking={Boolean(voicePlayer.playingVoiceId)}
+          isSpeaking={Boolean(voicePlayer.playingVoiceId || videoStage.playingVoiceId)}
           micActive={media.asrRecording}
           minimized={callMinimized}
           onHangUp={() => void session.hangUpCall("ended")}
           onMinimizedChange={setCallMinimized}
-          onSkipSpeech={voicePlayer.stopVoicePlayback}
+          onSendMessage={sendMessageText}
+          onSkipSpeech={() => {
+            voicePlayer.stopVoicePlayback();
+            videoStage.stopCallVoice();
+          }}
           onSwitchMode={(mode) => {
             if (mode === "video") {
               media.startCamera();
@@ -170,50 +193,82 @@ export function InstantMessageView({
           }}
           onToggleMic={() => void media.toggleVoiceInput()}
           onToggleSelfCamera={media.toggleCamera}
+          sending={sending}
           subtitle={callSubtitle}
+          videoStage={videoStage}
         />
 
         <ImMessageList
           activeThread={activeThread}
           characters={characters}
-          context={activeContext}
+          listRef={selection.listRef}
+          marqueeRect={selection.marqueeRect}
           onCopyMessage={handleCopyMessage}
+          onEnterSelectionMode={selection.enterSelectionMode}
+          onForwardSingle={(messageId) => selection.openForwardModal("single", [messageId])}
+          onOpenForwardPreview={selection.setForwardPreview}
+          onPointerDown={selection.handlePointerDown}
+          onToggleSelectMessage={selection.toggleSelectMessage}
           onToggleVoice={(voiceId) => void voicePlayer.toggleVoicePlayback(voiceId)}
           playingVoiceId={voicePlayer.playingVoiceId}
+          scrollRefExternal={selection.scrollRef}
+          selectedIds={selection.selectedIds}
+          selectionMode={selection.selectionMode}
           sending={sending}
           timelineItems={timelineItems}
           typingSpeaker={typingSpeaker}
         />
 
-        <ImComposer
-          asrRecording={media.asrRecording}
-          asrTranscribing={media.asrTranscribing}
-          attachments={attachments}
-          canSubmit={canSubmit}
-          controllerContext={controllerContext}
-          disabled={composerDisabled}
-          fileInputRef={fileInputRef}
-          imageInputRef={imageInputRef}
-          onCloseAction={() => {
-            if (onCloseTab) {
-              onCloseTab();
-            } else {
-              setMobileView("list");
-            }
-          }}
-          onDraftChange={setDraft}
-          onDropFiles={uploadFiles}
-          onPickedFiles={onPickedFiles}
-          onRemoveAttachment={removeAttachment}
-          onSendKeyModeChange={setSendKeyMode}
-          onSubmit={submitComposer}
-          previousMessages={recentInputs}
-          sendKeyMode={sendKeyMode}
-          value={draft}
-        />
+        {selection.selectionMode ? (
+          <ImSelectionBar
+            onCancel={selection.clearSelection}
+            onCopy={selection.copySelectedMessages}
+            onForwardMerged={() => selection.openForwardModal("merged")}
+            onForwardSingle={() => selection.openForwardModal("single")}
+            selectedCount={selection.selectedIds.size}
+          />
+        ) : (
+          <ImComposer
+            asrRecording={media.asrRecording}
+            asrTranscribing={media.asrTranscribing}
+            attachments={attachments}
+            canSubmit={canSubmit}
+            controllerContext={controllerContext}
+            disabled={composerDisabled}
+            fileInputRef={fileInputRef}
+            imageInputRef={imageInputRef}
+            onCloseAction={() => {
+              if (onCloseTab) {
+                onCloseTab();
+              } else {
+                setMobileView("list");
+              }
+            }}
+            onDraftChange={setDraft}
+            onDropFiles={uploadFiles}
+            onPickedFiles={onPickedFiles}
+            onRemoveAttachment={removeAttachment}
+            onSendKeyModeChange={setSendKeyMode}
+            onSubmit={submitComposer}
+            previousMessages={recentInputs}
+            sendKeyMode={sendKeyMode}
+            value={draft}
+          />
+        )}
       </main>
 
       <ImCallOverlays session={session} />
+      <ImForwardDialog
+        characters={characters}
+        messageCount={selection.forwardModal?.messageIds.length ?? 0}
+        mode={selection.forwardModal?.mode ?? "merged"}
+        onClose={() => selection.setForwardModal(null)}
+        onConfirm={selection.submitForward}
+        open={Boolean(selection.forwardModal)}
+        submitting={selection.submittingForward}
+        threads={session.threads}
+      />
+      <ImForwardPreviewDialog data={selection.forwardPreview} onClose={() => selection.setForwardPreview(null)} />
     </div>
   );
 }

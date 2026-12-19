@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -69,6 +70,8 @@ export function ImComposer({
   const [height, setHeight] = useState(DEFAULT_COMPOSER_HEIGHT);
   const [dragActive, setDragActive] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pendingRefocusRef = useRef(false);
   const historyIndexRef = useRef(-1);
   const resizeRef = useRef<{ startHeight: number; startY: number } | null>(null);
 
@@ -78,6 +81,46 @@ export function ImComposer({
   useEffect(() => {
     historyIndexRef.current = -1;
   }, [previousMessages]);
+
+  useEffect(() => {
+    pendingRefocusRef.current = false;
+  }, [controllerContext.activeThread?.id]);
+
+  const focusTextareaIfIdle = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el || el.disabled) {
+      return;
+    }
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== el && active !== submitBtnRef.current) {
+      return;
+    }
+    el.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!disabled && pendingRefocusRef.current) {
+      pendingRefocusRef.current = false;
+      window.requestAnimationFrame(() => {
+        focusTextareaIfIdle();
+      });
+    }
+  }, [disabled, focusTextareaIfIdle]);
+
+  const handleSubmit = () => {
+    if (!canSubmit) {
+      return;
+    }
+    pendingRefocusRef.current = true;
+    void onSubmit().finally(() => {
+      window.requestAnimationFrame(() => {
+        if (pendingRefocusRef.current && !textareaRef.current?.disabled) {
+          pendingRefocusRef.current = false;
+          focusTextareaIfIdle();
+        }
+      });
+    });
+  };
 
   const handleChange = (nextText: string) => {
     historyIndexRef.current = -1;
@@ -118,7 +161,7 @@ export function ImComposer({
     }
     event.preventDefault();
     if (canSubmit) {
-      void onSubmit();
+      handleSubmit();
     }
   };
 
@@ -284,7 +327,13 @@ export function ImComposer({
         </Button>
 
         <div className="im-send-split">
-          <button className="im-send-split__submit" disabled={!canSubmit} onClick={() => void onSubmit()} type="button">
+          <button
+            className="im-send-split__submit"
+            disabled={!canSubmit}
+            onClick={handleSubmit}
+            ref={submitBtnRef}
+            type="button"
+          >
             {t("im.composer.send")}
           </button>
           <span aria-hidden className="im-send-split__divider" />

@@ -21,6 +21,7 @@ import {
   TextArea,
   TextInput,
 } from "../../../../shared/ui";
+import { ImProactiveIntervalControl } from "../ImProactiveIntervalControl";
 import "./ImQuickCreateDialog.css";
 
 const VOICE_FREQUENCY_OPTIONS: ReadonlyArray<{
@@ -67,7 +68,9 @@ export function ImThreadSettingsDialog({
   const [topic, setTopic] = useState("");
   const [systemPrompt, setSystemPrompt] = useState("");
   const [voiceFrequency, setVoiceFrequency] = useState<ImVoiceFrequency>("occasional");
+  const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [proactiveEnabled, setProactiveEnabled] = useState(true);
+  const [proactiveIntervalSec, setProactiveIntervalSec] = useState(180);
   const [proactiveAllowCalls, setProactiveAllowCalls] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -79,7 +82,9 @@ export function ImThreadSettingsDialog({
     setTopic(thread.topic);
     setSystemPrompt(thread.systemPrompt);
     setVoiceFrequency(thread.voiceFrequency);
+    setMemoryEnabled(thread.memoryEnabled !== false);
     setProactiveEnabled(thread.proactiveEnabled);
+    setProactiveIntervalSec(thread.proactiveIntervalSec ?? 180);
     setProactiveAllowCalls(thread.proactiveAllowCalls);
     setConfirmDelete(false);
   }, [open, thread]);
@@ -104,8 +109,10 @@ export function ImThreadSettingsDialog({
     void onSave({
       characters: selectedNames,
       chatType: selectedNames.length > 1 ? "group" : "dm",
+      memoryEnabled,
       proactiveAllowCalls: proactiveEnabled && proactiveAllowCalls,
       proactiveEnabled,
+      proactiveIntervalSec,
       systemPrompt: systemPrompt.trim(),
       templateId,
       templateName: matchedTemplate?.name || "",
@@ -243,6 +250,13 @@ export function ImThreadSettingsDialog({
 
           <div className="im-quick-create__switches">
             <Switch
+              checked={memoryEnabled}
+              id="im-edit-memory"
+              onChange={(event) => setMemoryEnabled(event.currentTarget.checked)}
+            >
+              {t("im.header.sharedMemoryOn")}
+            </Switch>
+            <Switch
               checked={proactiveEnabled}
               id="im-edit-proactive"
               onChange={(event) => setProactiveEnabled(event.currentTarget.checked)}
@@ -250,13 +264,24 @@ export function ImThreadSettingsDialog({
               {t("im.create.proactiveLabel")}
             </Switch>
             {proactiveEnabled ? (
-              <Switch
-                checked={proactiveAllowCalls}
-                id="im-edit-proactive-calls"
-                onChange={(event) => setProactiveAllowCalls(event.currentTarget.checked)}
-              >
-                {t("im.create.proactiveAllowCalls")}
-              </Switch>
+              <>
+                <div className="im-quick-create__field">
+                  <span className="im-quick-create__label">{t("im.settings.proactiveInterval")}</span>
+                  <ImProactiveIntervalControl
+                    applyMode="controlled"
+                    idPrefix="im-edit"
+                    onChange={setProactiveIntervalSec}
+                    valueSec={proactiveIntervalSec}
+                  />
+                </div>
+                <Switch
+                  checked={proactiveAllowCalls}
+                  id="im-edit-proactive-calls"
+                  onChange={(event) => setProactiveAllowCalls(event.currentTarget.checked)}
+                >
+                  {t("im.create.proactiveAllowCalls")}
+                </Switch>
+              </>
             ) : null}
           </div>
         </div>

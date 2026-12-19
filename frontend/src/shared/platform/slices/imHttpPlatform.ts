@@ -5,6 +5,7 @@ import type {
   ImAsrResult,
   ImChatType,
   ImDetailType,
+  ImForwardResult,
   ImMessage,
   ImPlatform,
   ImProactiveResult,
@@ -111,6 +112,7 @@ export function createImHttpPlatform(transport: HttpTransport): ImPlatform {
       proactiveEnabled: Boolean(raw.proactiveEnabled ?? true),
       proactiveIntervalSec,
       proactiveAllowCalls: Boolean(raw.proactiveAllowCalls ?? true),
+      memoryEnabled: raw.memoryEnabled !== false,
       lastPreview,
       unreadCount,
       createdAt,
@@ -198,6 +200,18 @@ export function createImHttpPlatform(transport: HttpTransport): ImPlatform {
         method: "POST",
       });
       return normalizeTurnResult(response);
+    },
+    forwardMessages: async (threadId, input) => {
+      const response = await requestJson<ImForwardResult>(`/api/im/threads/${encodePath(threadId)}/forward`, {
+        body: JSON.stringify(input),
+        method: "POST",
+      });
+      return {
+        ...response,
+        thread: normalizeThread(response.thread ?? {}),
+        forwardedMessages: (response.forwardedMessages ?? []).map(normalizeMessage),
+        appendedMessages: (response.appendedMessages ?? []).map(normalizeMessage),
+      };
     },
     clearMessages: async (threadId, afterSeq) => {
       const suffix = afterSeq != null ? `?afterSeq=${encodeURIComponent(String(afterSeq))}` : "";

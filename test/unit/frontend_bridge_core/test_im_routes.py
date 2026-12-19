@@ -167,6 +167,30 @@ def test_im_http_routes_and_isolated_voice_serving(
 
         status, _warm = _http_json(f"{base}/api/im/voice/warmup", method="POST", token=token, body={"background": False})
         assert status == HTTPStatus.OK
+
+        status, target_created = _http_json(
+            f"{base}/api/im/threads",
+            method="POST",
+            token=token,
+            body={"title": "Forward Target", "characters": ["七海"]},
+        )
+        assert status == HTTPStatus.OK
+        target_tid = target_created["thread"]["id"]
+        status, forwarded = _http_json(
+            f"{base}/api/im/threads/{target_tid}/forward",
+            method="POST",
+            token=token,
+            body={
+                "sourceThreadId": tid,
+                "messageIds": [user_msg["id"]],
+                "mode": "merged",
+                "comment": "看这条",
+            },
+        )
+        assert status == HTTPStatus.OK
+        assert len(forwarded["forwardedMessages"]) == 2
+        assert forwarded["forwardedMessages"][0]["message"][0]["type"] == "shinsekai.forward"
+        assert forwarded["forwardedMessages"][1]["altMessage"] == "看这条"
     finally:
         server.shutdown()
         server.server_close()

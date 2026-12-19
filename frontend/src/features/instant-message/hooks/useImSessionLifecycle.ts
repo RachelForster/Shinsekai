@@ -425,9 +425,10 @@ export function useImSessionLifecycle({
         effectiveOutcome === "ended" && current.answeredAtMs
           ? Math.max(1, Math.round((Date.now() - current.answeredAtMs) / 1000))
           : 0;
+      const caller = current.caller || activeThread.characters[0] || activeThread.title;
       try {
         const res = await recordImCall(activeThread.id, {
-          caller: current.caller || activeThread.characters[0] || activeThread.title,
+          caller,
           durationSec: elapsedSec,
           mode: current.mode,
           outcome: effectiveOutcome,
@@ -436,8 +437,19 @@ export function useImSessionLifecycle({
       } catch {
         // Non-blocking call record persistence.
       }
+      if (effectiveOutcome === "declined") {
+        try {
+          const reply = await triggerImProactive(activeThread.id, {
+            declinedCallMode: current.mode,
+            declinedCaller: caller,
+          });
+          deliverAssistantTurn(reply, { immediate: false });
+        } catch {
+          // Non-blocking character reaction after declined call.
+        }
+      }
     },
-    [activeThread, appendTurnToCache, callState, onStopMediaOnHangup],
+    [activeThread, appendTurnToCache, callState, deliverAssistantTurn, onStopMediaOnHangup],
   );
 
   const typingSpeaker = typingState && typingState.threadId === activeThreadId ? typingState.speaker : null;

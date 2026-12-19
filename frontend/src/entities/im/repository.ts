@@ -1,5 +1,10 @@
 import { getPlatform } from "../../shared/platform/platform";
-import type { ImCreateThreadInput, ImSendMessageInput, ImUpdateThreadInput } from "../../shared/platform/types";
+import type {
+  ImCreateThreadInput,
+  ImForwardMessagesInput,
+  ImSendMessageInput,
+  ImUpdateThreadInput,
+} from "../../shared/platform/types";
 
 export const imThreadsQueryKey = ["im", "threads"] as const;
 
@@ -31,6 +36,10 @@ export function sendImMessage(threadId: string, input: ImSendMessageInput) {
   return getPlatform().im.sendMessage(threadId, input);
 }
 
+export function forwardImMessages(threadId: string, input: ImForwardMessagesInput) {
+  return getPlatform().im.forwardMessages(threadId, input);
+}
+
 export function clearImMessages(threadId: string, afterSeq?: number) {
   return getPlatform().im.clearMessages(threadId, afterSeq);
 }
@@ -46,6 +55,8 @@ export function triggerImProactive(
     allowCalls?: boolean;
     acceptedCallMode?: "voice" | "video";
     acceptedCaller?: string;
+    declinedCallMode?: "voice" | "video";
+    declinedCaller?: string;
   },
 ) {
   return getPlatform().im.triggerProactive(threadId, options);

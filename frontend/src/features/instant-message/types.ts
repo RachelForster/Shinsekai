@@ -40,7 +40,7 @@ export interface ImControllerContext {
   messages: readonly ImMessage[];
   openHistory: () => void;
   openPopover: ImPopoverId | null;
-  openTemplateStudio: () => void;
+  openScreenshot: () => void;
   openThreadSettings: () => void;
   pickAttachments: (kind: "image" | "file") => void;
   rerollLastTurn: () => Promise<void>;

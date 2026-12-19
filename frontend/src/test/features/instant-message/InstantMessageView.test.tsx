@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   clearMessages: vi.fn(),
   createThread: vi.fn(),
   deleteThread: vi.fn(),
+  forwardMessages: vi.fn(),
   getThread: vi.fn(),
   listThreads: vi.fn(),
   markVoiceRead: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("../../../entities/im/repository", () => ({
   clearImMessages: mocks.clearMessages,
   createImThread: mocks.createThread,
   deleteImThread: mocks.deleteThread,
+  forwardImMessages: mocks.forwardMessages,
   getImThread: mocks.getThread,
   imThreadDetailQueryKey: (id: string) => ["im", "threads", id],
   imThreadsQueryKey: ["im", "threads"],
@@ -66,6 +68,7 @@ const nanamiThread: ImThreadSummary = {
   lastPreview: "Welcome back!",
   playerCharacter: "Player",
   proactiveAllowCalls: true,
+  memoryEnabled: true,
   proactiveEnabled: true,
   proactiveIntervalSec: 180,
   systemPrompt: "",
@@ -87,6 +90,7 @@ const aliceThread: ImThreadSummary = {
   lastPreview: "See you tomorrow",
   playerCharacter: "Player",
   proactiveAllowCalls: false,
+  memoryEnabled: true,
   proactiveEnabled: false,
   proactiveIntervalSec: 180,
   systemPrompt: "",
@@ -109,6 +113,7 @@ const nanamiDetail: ImThreadDetail = {
     templateScenario: "Casual walk home after class.",
     ttsConfigured: true,
     ttsProvider: "gpt_sovits",
+    defaultBackgroundPath: "",
   },
   messages: [
     {
@@ -152,6 +157,7 @@ const aliceDetail: ImThreadDetail = {
     templateScenario: "Orbital relay check-in.",
     ttsConfigured: false,
     ttsProvider: "",
+    defaultBackgroundPath: "",
   },
   messages: [
     {
@@ -265,8 +271,12 @@ describe("InstantMessageView (isolated IM backend)", () => {
     renderView();
     expect(await screen.findByText("Welcome back!")).toBeVisible();
     expect(screen.getByText("Good evening!")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Template: Daily Chat" })).toBeVisible();
-    expect(screen.getByText("Shared memory")).toBeVisible();
+    // Header and sidebar stay clean like a friend chat — no template, memory, or TTS badges under the name
+    expect(screen.queryByRole("button", { name: "Template: Daily Chat" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Shared memory")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Voice ready/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Daily Chat")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sci-Fi Mode")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Voice call (continuous ASR)" })).toBeEnabled();
 
     await waitFor(() => expect(mocks.warmupVoice).toHaveBeenCalledTimes(1));
@@ -280,10 +290,11 @@ describe("InstantMessageView (isolated IM backend)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByRole("option", { name: /Nanami/ })).toBeVisible();
 
-    // Switching threads immediately switches messages and bound template context with zero boot step
+    // Switching threads immediately switches messages with zero boot step and clean empty-thread card
     fireEvent.click(screen.getByRole("option", { name: /Alice/ }));
-    expect(await screen.findByRole("button", { name: "Template: Sci-Fi Mode" })).toBeVisible();
-    expect(screen.getAllByText("See you tomorrow").length).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByRole("heading", { level: 2, name: "Alice" })).toBeVisible();
+    await waitFor(() => expect(screen.getAllByText("See you tomorrow").length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByText("Casual walk home after class.")).not.toBeInTheDocument();
   });
 
   it("supports Enter vs Ctrl+Enter send shortcut modes and submits directly to isolated IM API", async () => {
@@ -332,16 +343,20 @@ describe("InstantMessageView (isolated IM backend)", () => {
     fireEvent.click(within(emojiDialog).getByRole("button", { name: "(^_^)" }));
     expect(screen.getByRole("textbox", { name: "Type a message…" })).toHaveValue("(^_^)");
 
-    // Switch template right from thread settings dialog
-    fireEvent.click(screen.getByRole("button", { name: "Template: Daily Chat" }));
+    // Switch template and toggle shared memory right from thread settings dialog
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    const moreMenu = screen.getByRole("dialog", { name: "Session controls" });
+    expect(within(moreMenu).getByRole("checkbox", { name: "Shared memory" })).toBeChecked();
+    fireEvent.click(within(moreMenu).getByRole("button", { name: "Edit chat & template context" }));
     const editDialog = screen.getByRole("dialog", { name: "Edit chat & template context" });
+    expect(within(editDialog).getByRole("checkbox", { name: "Shared memory" })).toBeChecked();
     fireEvent.click(within(editDialog).getByRole("combobox", { name: "Prompt template (auto-loaded on switch)" }));
     fireEvent.click(screen.getByRole("option", { name: "Sci-Fi Mode" }));
     fireEvent.click(within(editDialog).getByRole("button", { name: "Save settings" }));
     await waitFor(() =>
       expect(mocks.updateThread).toHaveBeenCalledWith(
         "im-nanami",
-        expect.objectContaining({ templateId: "tpl-sci", templateName: "Sci-Fi Mode" }),
+        expect.objectContaining({ memoryEnabled: true, templateId: "tpl-sci", templateName: "Sci-Fi Mode" }),
       ),
     );
 

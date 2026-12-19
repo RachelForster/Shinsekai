@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   clearMessages: vi.fn(),
   createThread: vi.fn(),
   deleteThread: vi.fn(),
+  forwardMessages: vi.fn(),
   getThread: vi.fn(),
   listThreads: vi.fn(),
   markVoiceRead: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock("../../../entities/im/repository", () => ({
   clearImMessages: mocks.clearMessages,
   createImThread: mocks.createThread,
   deleteImThread: mocks.deleteThread,
+  forwardImMessages: mocks.forwardMessages,
   getImThread: mocks.getThread,
   imThreadDetailQueryKey: (id: string) => ["im", "threads", id],
   imThreadsQueryKey: ["im", "threads"],
@@ -118,6 +120,7 @@ const groupThread: ImThreadSummary = {
   lastPreview: "[Shinsekai:call|voice|ended|75|Nanami]",
   playerCharacter: "Player",
   proactiveAllowCalls: true,
+  memoryEnabled: true,
   proactiveEnabled: true,
   proactiveIntervalSec: 180,
   systemPrompt: "",
@@ -140,6 +143,7 @@ const groupDetail: ImThreadDetail = {
     templateScenario: "Weekend hangout at the cafe.",
     ttsConfigured: true,
     ttsProvider: "gpt_sovits",
+    defaultBackgroundPath: "",
   },
   messages: [
     {
@@ -322,7 +326,7 @@ describe("Online IM flows", () => {
     expect(screen.queryByLabelText("Unread voice note")).not.toBeInTheDocument();
   });
 
-  it("opens Quick Create dialog, binds a template, and creates an isolated Group Chat", async () => {
+  it("opens minimal friend-chat Quick Create dialog and creates an isolated Group Chat with memory enabled", async () => {
     renderIm();
     await screen.findByText("Group · 2");
 
@@ -330,15 +334,20 @@ describe("Online IM flows", () => {
     const dialog = screen.getByRole("dialog", { name: "New instant message chat" });
 
     expect(within(dialog).queryByRole("button", { name: "Player" })).not.toBeInTheDocument();
+    // Advanced template, topic, system prompt, voice frequency, and proactive controls stay hidden in Quick Create
+    expect(
+      within(dialog).queryByRole("combobox", { name: "Prompt template (auto-loaded on switch)" }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Chat title (optional)")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Context / topic (optional)")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Custom system prompt (optional)")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Manage prompt templates…" })).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("radio", { name: /Group chat/ }));
     expect(within(dialog).getByText("Select at least 2 characters for a group")).toBeVisible();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Alice" }));
-    fireEvent.click(within(dialog).getByRole("combobox", { name: "Prompt template (auto-loaded on switch)" }));
-    fireEvent.click(screen.getByRole("option", { name: "Weekend Cafe" }));
     fireEvent.change(within(dialog).getByLabelText("Chat title (optional)"), { target: { value: "Study Room" } });
-    fireEvent.change(within(dialog).getByLabelText("Context / topic (optional)"), { target: { value: "Finals prep" } });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Start chatting" }));
     await waitFor(() =>
@@ -346,11 +355,13 @@ describe("Online IM flows", () => {
         expect.objectContaining({
           characters: ["Nanami", "Alice"],
           chatType: "group",
+          memoryEnabled: true,
           playerCharacter: "Player",
-          templateId: "tpl-cafe",
-          templateName: "Weekend Cafe",
+          systemPrompt: "",
+          templateId: "",
+          templateName: "",
           title: "Study Room",
-          topic: "Finals prep",
+          topic: "",
           voiceFrequency: "occasional",
         }),
       ),
@@ -418,6 +429,9 @@ describe("Online IM flows", () => {
     });
     expect(created.context.templateId).toBe("default");
     expect(created.context.templateName).toBeTruthy();
+    expect(created.thread.memoryEnabled).toBe(true);
+    expect(created.context.sharedMemoryAvailable).toBe(true);
+    expect(created.context.sharedMemoryStatus).toBe("shared");
 
     const sent = await platform.im.sendMessage(created.thread.id, { text: "Check voice" });
     expect(sent.appendedMessages[0].message[0].type).toBe("voice");

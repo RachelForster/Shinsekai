@@ -242,6 +242,8 @@
 }
 
 .im-call-stage .chat-stage__background,
+.im-call-stage .ambient-layer,
+.im-call-stage .effect-image-layer,
 .im-call-stage .sprite-layer {
   position: absolute;
   inset: 0;
@@ -251,6 +253,33 @@
 
 .im-call-stage .chat-stage__background {
   z-index: 0;
+}
+
+.im-call-stage .ambient-layer[data-layer="back"] {
+  z-index: 1;
+}
+
+.im-call-stage .ambient-layer[data-layer="front"] {
+  z-index: 3;
+}
+
+.im-call-stage .effect-image-layer {
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.im-call-stage .effect-image-layer img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.im-call-stage .ambient-layer__media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .im-call-stage .chat-stage__background img,
@@ -291,6 +320,22 @@
   translate: calc(-50% + var(--chat-sprite-runtime-offset-x) + var(--sprite-offset-x))
     calc(var(--chat-sprite-runtime-offset-y) + var(--sprite-offset-y));
   scale: var(--sprite-scale);
+}
+
+.im-call-stage .sprite-layer__image.character-visual__model {
+  aspect-ratio: 1;
+}
+
+.im-call-stage .sprite-layer__figure[data-dim="true"] .sprite-layer__image {
+  filter: brightness(0.6) saturate(0.82);
+}
+
+.im-call-stage .sprite-layer__figure[data-speaking="true"] {
+  z-index: 100;
+}
+
+.im-call-stage .sprite-layer__figure[data-speaking="true"] .sprite-layer__image {
+  filter: brightness(1.06) saturate(1.04);
 }
 
 .im-call-stage [data-load-state="error"] {
@@ -345,6 +390,30 @@
   font-size: 13px;
   line-height: 1.45;
   text-align: center;
+}
+
+.im-call-overlay__quick-input {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100% - 32px));
+  margin: 0 auto 8px;
+}
+
+.im-call-overlay__quick-input input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: var(--m3-shape-full, 9999px);
+  background: color-mix(in oklab, var(--m3-card-bg, #161922) 86%, transparent);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
 }
 
 .im-call-overlay__dock {

@@ -1,7 +1,5 @@
-import { useNavigate } from "react-router-dom";
-
 import { useI18n } from "../../../../shared/i18n";
-import { AlertDialog } from "../../../../shared/ui";
+import { AlertDialog, RegionScreenshotDialog } from "../../../../shared/ui";
 import type { InstantMessageSession } from "../../hooks/useInstantMessageSession";
 import { ImHistoryDialog } from "../dialogs/ImHistoryDialog";
 import { ImIncomingCallModal } from "./ImIncomingCallModal";
@@ -14,7 +12,6 @@ export interface ImCallOverlaysProps {
 
 export function ImCallOverlays({ session }: ImCallOverlaysProps) {
   const { t } = useI18n();
-  const navigate = useNavigate();
 
   const {
     acceptIncomingCall,
@@ -31,6 +28,7 @@ export function ImCallOverlays({ session }: ImCallOverlaysProps) {
     deleteActiveThread,
     hangUpCall,
     historyOpen,
+    media,
     quickCreateOpen,
     quickCreateTitle,
     savingSettings,
@@ -43,6 +41,7 @@ export function ImCallOverlays({ session }: ImCallOverlaysProps) {
     templates,
     threadSettingsOpen,
     updateActiveThread,
+    uploadFiles,
     voicePlayer,
   } = session;
 
@@ -70,13 +69,7 @@ export function ImCallOverlays({ session }: ImCallOverlaysProps) {
             setQuickCreateTitle("");
           }
         }}
-        onOpenTemplates={() => {
-          setQuickCreateOpen(false);
-          setQuickCreateTitle("");
-          navigate("/settings/templates");
-        }}
         open={quickCreateOpen}
-        templates={templates}
       />
 
       <ImThreadSettingsDialog
@@ -133,6 +126,19 @@ export function ImCallOverlays({ session }: ImCallOverlaysProps) {
         open={confirmRevertSeq != null}
         title={t("chat.history.revertConfirmTitle")}
       />
+
+      {media.screenshotOpen ? (
+        <RegionScreenshotDialog
+          externalStream={media.screenSharing ? media.screenShareStream : null}
+          initialCapture={media.initialScreenshotCapture}
+          onClose={media.closeScreenshot}
+          onConfirm={(file) => {
+            media.closeScreenshot();
+            void uploadFiles([file]);
+          }}
+          open={media.screenshotOpen}
+        />
+      ) : null}
     </>
   );
 }

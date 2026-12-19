@@ -217,16 +217,14 @@ def extract_im_memories_for_thread(
     force: bool = False,
 ) -> int:
     """Run ``MemoryExtractor`` over unextracted IM turns and persist shared memories."""
-    auto_enabled, interval_turns, recent_buffer, _, _, self_persona_name = (
+    _, interval_turns, recent_buffer, _, _, self_persona_name = (
         _resolve_memory_extraction_settings(state)
     )
-    if not auto_enabled and not force:
-        return 0
 
     complete_fn = llm_complete or complete_gateway_llm
     with _lock_for_thread(thread_id):
         thread = store.get_thread(thread_id)
-        if thread is None or not thread.characters:
+        if thread is None or not thread.characters or (not thread.memory_enabled and not force):
             return 0
         raw_unextracted = store.list_messages(
             thread.id,
@@ -265,11 +263,9 @@ def schedule_im_memory_extraction(
     sync: bool = False,
 ) -> threading.Thread | int | None:
     """Trigger periodic ``MemoryExtractor`` run in a daemon thread when due."""
-    auto_enabled, interval_turns, _, _, _, _ = _resolve_memory_extraction_settings(state)
-    if not auto_enabled:
-        return None
+    _, interval_turns, _, _, _, _ = _resolve_memory_extraction_settings(state)
     thread = store.get_thread(thread_id)
-    if thread is None or not thread.characters:
+    if thread is None or not thread.characters or not thread.memory_enabled:
         return None
     unextracted = _filter_unextracted_messages(
         store.list_messages(thread.id, after_seq=thread.last_memory_extracted_seq)
@@ -286,6 +282,10 @@ def schedule_im_memory_extraction(
             thread_id=thread_id,
             llm_complete=complete_fn,
         )
+
+    available, _ = is_shared_memory_available(start_loading=False)
+    if not available:
+        return None
 
     worker = threading.Thread(
         target=extract_im_memories_for_thread,
@@ -315,14 +315,12 @@ def extract_im_memories_before_compact(
     llm_complete: Callable[..., Any] | None = None,
 ) -> int:
     """Extract unpersisted IM memories from ``older_messages`` before compaction."""
-    auto_enabled, _, _, _, _, self_persona_name = _resolve_memory_extraction_settings(state)
-    if not auto_enabled:
-        return 0
+    _, _, _, _, _, self_persona_name = _resolve_memory_extraction_settings(state)
 
     complete_fn = llm_complete or complete_gateway_llm
     with _lock_for_thread(thread_id):
         thread = store.get_thread(thread_id)
-        if thread is None or not thread.characters:
+        if thread is None or not thread.characters or not thread.memory_enabled:
             return 0
         fallback_speaker = thread.characters[0] if thread.characters else "Assistant"
         user_label = str(thread.player_character or self_persona_name or "user").strip() or "user"

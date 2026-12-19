@@ -30,6 +30,7 @@ class ImContextPromptContext(TemplateContext):
     topic: str = ""
     needs_voice_translation: bool = False
     target_voice_name: str = ""
+    video_stage_catalog: str = ""
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,14 @@ class ImProactivePromptContext(TemplateContext):
 @dataclass(frozen=True)
 class ImCallAcceptedPromptContext(TemplateContext):
     """Prompt rendering inputs right after user answers an IM call."""
+
+    call_mode: str = "voice"
+    caller: str = ""
+
+
+@dataclass(frozen=True)
+class ImCallDeclinedPromptContext(TemplateContext):
+    """Prompt rendering inputs right after user declines an IM call."""
 
     call_mode: str = "voice"
     caller: str = ""
@@ -123,6 +132,23 @@ class _ImContextSection(Section[ImContextPromptContext]):
                     params=lambda _ctx, caller=caller_name: {"caller": caller},
                 )
             )
+            if context.call_mode == "video":
+                children.append(
+                    I18nSection(
+                        id="video_stage_rules",
+                        priority=42,
+                        key="session.im_video_stage_rules",
+                    )
+                )
+                catalog_text = str(context.video_stage_catalog or "").strip()
+                if catalog_text:
+                    children.append(
+                        TextSection(
+                            id="video_stage_catalog",
+                            priority=43,
+                            text=catalog_text,
+                        )
+                    )
             if context.needs_voice_translation and context.target_voice_name:
                 children.append(
                     I18nSection(
@@ -237,6 +263,19 @@ def build_im_call_accepted_section() -> Section[ImCallAcceptedPromptContext]:
     )
 
 
+def build_im_call_declined_section() -> Section[ImCallDeclinedPromptContext]:
+    """Return the synthetic trigger prompt after the user declines an IM call."""
+    return TextSection(
+        id="session.im.call_declined",
+        text=lambda ctx: ctx.tr(
+            "session.im_call_declined_video"
+            if ctx.call_mode == "video"
+            else "session.im_call_declined_voice",
+            caller=ctx.caller,
+        ),
+    )
+
+
 IM_CONTEXT_SPEC = PromptSpec(
     id="session.context.im",
     system_builder=build_im_context_section,
@@ -249,18 +288,25 @@ IM_CALL_ACCEPTED_SPEC = PromptSpec(
     id="session.im.call_accepted",
     user_builder=build_im_call_accepted_section,
 )
+IM_CALL_DECLINED_SPEC = PromptSpec(
+    id="session.im.call_declined",
+    user_builder=build_im_call_declined_section,
+)
 
 
 __all__ = [
     "ALL_IM_CONTEXT_MARKERS",
     "IM_CALL_ACCEPTED_SPEC",
+    "IM_CALL_DECLINED_SPEC",
     "IM_CONTEXT_MARKER",
     "IM_CONTEXT_SPEC",
     "IM_PROACTIVE_SPEC",
     "ImCallAcceptedPromptContext",
+    "ImCallDeclinedPromptContext",
     "ImContextPromptContext",
     "ImProactivePromptContext",
     "build_im_call_accepted_section",
+    "build_im_call_declined_section",
     "build_im_context_section",
     "build_im_proactive_user_section",
 ]

@@ -25,7 +25,7 @@ IM_MESSAGE_TYPES: tuple[str, ...] = ("text", "voice", "call_record")
 
 DEFAULT_IM_PROACTIVE_INTERVAL_SEC = 180
 MIN_IM_PROACTIVE_INTERVAL_SEC = 30
-MAX_IM_PROACTIVE_INTERVAL_SEC = 3600
+MAX_IM_PROACTIVE_INTERVAL_SEC = 86400
 
 
 def normalize_im_chat_type(value: Any, characters: Sequence[str] = ()) -> str:
@@ -91,6 +91,7 @@ class ImThread(BaseModel):
     proactive_enabled: bool = Field(default=True)
     proactive_interval_sec: int = Field(default=DEFAULT_IM_PROACTIVE_INTERVAL_SEC)
     proactive_allow_calls: bool = Field(default=True)
+    memory_enabled: bool = Field(default=True)
     last_message_preview: str = Field(default="")
     unread_count: int = Field(default=0)
     last_memory_extracted_seq: int = Field(default=0, ge=0)
@@ -167,6 +168,7 @@ def thread_from_row(row: sqlite3.Row | Mapping[str, Any]) -> ImThread:
         proactive_enabled=bool(row["proactive_enabled"]),
         proactive_interval_sec=int(row["proactive_interval_sec"] or DEFAULT_IM_PROACTIVE_INTERVAL_SEC),
         proactive_allow_calls=bool(row["proactive_allow_calls"]),
+        memory_enabled=bool(row["memory_enabled"]) if "memory_enabled" in row.keys() else True,
         last_message_preview=str(row["last_message_preview"] or ""),
         unread_count=int(row["unread_count"] or 0),
         last_memory_extracted_seq=max(
@@ -181,7 +183,7 @@ def thread_from_row(row: sqlite3.Row | Mapping[str, Any]) -> ImThread:
 
 
 def thread_to_row_params(item: ImThread) -> tuple[Any, ...]:
-    """Encode an ``ImThread`` into the 18-column SQL parameter tuple for upsert queries."""
+    """Encode an ``ImThread`` into the 19-column SQL parameter tuple for upsert queries."""
     return (
         item.id,
         item.title,
@@ -196,6 +198,7 @@ def thread_to_row_params(item: ImThread) -> tuple[Any, ...]:
         1 if item.proactive_enabled else 0,
         int(item.proactive_interval_sec),
         1 if item.proactive_allow_calls else 0,
+        1 if item.memory_enabled else 0,
         item.last_message_preview,
         max(0, int(item.unread_count or 0)),
         max(0, int(item.last_memory_extracted_seq or 0)),
@@ -327,9 +330,9 @@ UPSERT_IM_THREAD_SQL = """
 INSERT INTO im_threads (
     id, title, chat_type, characters_json, player_character, template_id, template_name,
     system_prompt, topic, voice_frequency, proactive_enabled, proactive_interval_sec,
-    proactive_allow_calls, last_message_preview, unread_count, last_memory_extracted_seq,
-    created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    proactive_allow_calls, memory_enabled, last_message_preview, unread_count,
+    last_memory_extracted_seq, created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     title = excluded.title,
     chat_type = excluded.chat_type,
@@ -343,6 +346,7 @@ ON CONFLICT(id) DO UPDATE SET
     proactive_enabled = excluded.proactive_enabled,
     proactive_interval_sec = excluded.proactive_interval_sec,
     proactive_allow_calls = excluded.proactive_allow_calls,
+    memory_enabled = excluded.memory_enabled,
     last_message_preview = excluded.last_message_preview,
     unread_count = excluded.unread_count,
     last_memory_extracted_seq = excluded.last_memory_extracted_seq,
@@ -383,6 +387,7 @@ def ensure_im_tables(connection: sqlite3.Connection) -> None:
             proactive_enabled         INTEGER NOT NULL DEFAULT 1,
             proactive_interval_sec    INTEGER NOT NULL DEFAULT 180,
             proactive_allow_calls     INTEGER NOT NULL DEFAULT 1,
+            memory_enabled            INTEGER NOT NULL DEFAULT 1,
             last_message_preview      TEXT NOT NULL DEFAULT '',
             unread_count              INTEGER NOT NULL DEFAULT 0,
             last_memory_extracted_seq INTEGER NOT NULL DEFAULT 0,
@@ -395,6 +400,10 @@ def ensure_im_tables(connection: sqlite3.Connection) -> None:
     if "last_memory_extracted_seq" not in cols:
         connection.execute(
             "ALTER TABLE im_threads ADD COLUMN last_memory_extracted_seq INTEGER NOT NULL DEFAULT 0"
+        )
+    if "memory_enabled" not in cols:
+        connection.execute(
+            "ALTER TABLE im_threads ADD COLUMN memory_enabled INTEGER NOT NULL DEFAULT 1"
         )
     connection.execute(
         """

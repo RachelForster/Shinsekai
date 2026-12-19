@@ -8,6 +8,7 @@ import type {
   ImWarmupResult,
 } from "../../../../shared/platform/types";
 import { Button, IconButton, SegmentedRadio, Switch } from "../../../../shared/ui";
+import { ImProactiveIntervalControl } from "../ImProactiveIntervalControl";
 
 const IM_VOICE_FREQ_ITEMS: ReadonlyArray<{
   labelKey:
@@ -23,8 +24,6 @@ const IM_VOICE_FREQ_ITEMS: ReadonlyArray<{
   { labelKey: "im.settings.voiceFreq.frequent", value: "frequent" },
 ];
 
-const IM_INTERVAL_MINUTES = [1, 3, 5, 10] as const;
-
 export interface ImSettingsPopoverProps {
   activeThread: ImThreadSummary;
   context: ImThreadContext | null;
@@ -33,6 +32,7 @@ export interface ImSettingsPopoverProps {
   onOpenThreadSettings: () => void;
   onTriggerProactive: () => void;
   onUpdateProactive: (patch: {
+    memoryEnabled?: boolean;
     proactiveAllowCalls?: boolean;
     proactiveEnabled?: boolean;
     proactiveIntervalSec?: number;
@@ -55,13 +55,6 @@ export function ImSettingsPopover({
   warmupInfo,
 }: ImSettingsPopoverProps) {
   const { t } = useI18n();
-  const closestIntervalMin = IM_INTERVAL_MINUTES.reduce(
-    (best, candidate) => {
-      const currentMin = Math.round((activeThread.proactiveIntervalSec ?? 180) / 60);
-      return Math.abs(candidate - currentMin) < Math.abs(best - currentMin) ? candidate : best;
-    },
-    3 as (typeof IM_INTERVAL_MINUTES)[number],
-  );
 
   const ttsStatusText = ttsWarming
     ? t("im.header.ttsWarming")
@@ -115,6 +108,14 @@ export function ImSettingsPopover({
           </div>
 
           <Switch
+            checked={activeThread.memoryEnabled !== false}
+            id="im-settings-memory"
+            onChange={(event) => onUpdateProactive({ memoryEnabled: event.currentTarget.checked })}
+          >
+            {t("im.header.sharedMemoryOn")}
+          </Switch>
+
+          <Switch
             checked={activeThread.proactiveEnabled}
             id="im-settings-proactive"
             onChange={(event) => onUpdateProactive({ proactiveEnabled: event.currentTarget.checked })}
@@ -126,17 +127,11 @@ export function ImSettingsPopover({
             <>
               <div className="im-settings-popover__memory">
                 <span className="im-popover__section-label">{t("im.settings.proactiveInterval")}</span>
-                <SegmentedRadio<string>
-                  ariaLabel={t("im.settings.proactiveInterval")}
-                  onChange={(minutes) =>
-                    onUpdateProactive({ proactiveIntervalSec: Math.max(60, Number(minutes) * 60) })
-                  }
-                  options={IM_INTERVAL_MINUTES.map((minutes) => ({
-                    label: t("im.settings.proactiveIntervalMin", { minutes }),
-                    value: String(minutes),
-                  }))}
-                  size="sm"
-                  value={String(closestIntervalMin)}
+                <ImProactiveIntervalControl
+                  applyMode="immediate"
+                  idPrefix="im-popover"
+                  onChange={(intervalSec) => onUpdateProactive({ proactiveIntervalSec: intervalSec })}
+                  valueSec={activeThread.proactiveIntervalSec ?? 180}
                 />
               </div>
               <Switch

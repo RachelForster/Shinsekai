@@ -288,6 +288,10 @@ export function formatImPreviewText(rawPreview: string | null | undefined, t: Tr
   if (parsed) {
     return formatCallRecordLabel(parsed, t);
   }
+  const fwdMatch = safePreview.match(/^\s*\[Forward:\s*([^\]]*)\]\s*$/i);
+  if (fwdMatch) {
+    return `[${t("im.forward.cardTitle", { title: fwdMatch[1]?.trim() || "" })}]`;
+  }
   return safePreview.trim();
 }
 

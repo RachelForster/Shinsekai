@@ -89,7 +89,7 @@ export function ImSidebar({
             const displayTitle = thread.title || thread.characters.join(" · ") || t("conversation.untitled");
             const timeStamp = thread.lastMessageAt || thread.updatedAt;
             const timeLabel = formatTimelineDividerLabel(timeStamp);
-            const rawPreview = thread.lastPreview || thread.topic || thread.templateName || "";
+            const rawPreview = thread.lastPreview || thread.topic || "";
             const previewText = formatImPreviewText(rawPreview, t) || t("im.thread.noHistoryYet");
 
             return (
@@ -153,11 +153,6 @@ export function ImSidebar({
                         <span className="im-sidebar__tag" title={thread.characters.join(", ")}>
                           <Users aria-hidden size={10} />
                           <span>{t("im.sidebar.groupTag", { count: thread.characters.length })}</span>
-                        </span>
-                      ) : null}
-                      {thread.templateName ? (
-                        <span className="im-sidebar__tag im-sidebar__tag--template" title={thread.templateName}>
-                          {thread.templateName}
                         </span>
                       ) : null}
                     </div>

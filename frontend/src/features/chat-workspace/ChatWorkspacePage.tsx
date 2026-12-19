@@ -121,10 +121,10 @@ export function ChatWorkspacePage() {
   const createHint = selectedCreateBehavior
     ? selectedCreateBehavior.description || t("launch.sessionBehaviorHint")
     : t(`conversation.${(createChoice as ConversationSummary["kind"]) || "normal"}Hint`);
-  const renderWorkspaceTabs = (surface: "header" | "im") => (
+  const renderWorkspaceTabs = () => (
     <SegmentedTabs<"recent" | "im">
       ariaLabel={t("im.tab.ariaLabel")}
-      className={surface === "im" ? "chat-workspace__tabs chat-workspace__tabs--im" : "chat-workspace__tabs"}
+      className="chat-workspace__tabs"
       idPrefix="chat-workspace-tab"
       items={[
         { icon: <LayoutList aria-hidden size={14} />, id: "recent", label: t("im.tab.chats") },
@@ -134,9 +134,10 @@ export function ChatWorkspacePage() {
       value={workspaceTab}
     />
   );
+  const isLibraryView = !configuring && workspaceTab === "recent";
   return (
     <div
-      className={`chat-workspace${isNormalEditor ? " chat-workspace--normal-editor" : ""}${isInstantMessage ? " chat-workspace--instant-message" : ""}`}
+      className={`chat-workspace${isNormalEditor ? " chat-workspace--normal-editor" : ""}${isInstantMessage ? " chat-workspace--instant-message" : ""}${isLibraryView ? " chat-workspace--library" : ""}`}
     >
       {configuring ? (
         <>
@@ -217,14 +218,14 @@ export function ChatWorkspacePage() {
               initialCreateTitle={initialImCreateTitle}
               onCloseTab={back}
               onConsumeAutoCreate={consumeAutoImCreate}
-              workspaceSwitcher={renderWorkspaceTabs("im")}
+              workspaceSwitcher={renderWorkspaceTabs()}
             />
           </Suspense>
         </div>
       ) : (
         <div aria-labelledby="chat-workspace-tab-recent" id="chat-workspace-tab-panel-recent" role="tabpanel">
           <ConversationLibrary
-            headerAccessory={renderWorkspaceTabs("header")}
+            headerAccessory={renderWorkspaceTabs()}
             onCreate={openCreateDialog}
             onEdit={openEditConversation}
           />

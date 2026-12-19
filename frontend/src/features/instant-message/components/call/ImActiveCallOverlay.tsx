@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Camera,
   CameraOff,
@@ -8,6 +8,7 @@ import {
   Minimize2,
   Phone,
   PhoneOff,
+  Send,
   SkipForward,
   Video,
 } from "lucide-react";
@@ -16,7 +17,9 @@ import { Portrait, resolveSpritePortraitCrop } from "../../../../shared/componen
 import { useI18n } from "../../../../shared/i18n";
 import type { Character, ImCallMode, ImCallState, ImThreadSummary } from "../../../../shared/platform/types";
 import { Button, IconButton } from "../../../../shared/ui";
+import type { ImVideoStageState } from "../../hooks/useImVideoStage";
 import { formatCallDuration } from "../../model/callRecord";
+import { ImVideoCallStage } from "./ImVideoCallStage";
 import "./ImCallUi.css";
 
 export interface ImActiveCallOverlayProps {
@@ -32,11 +35,14 @@ export interface ImActiveCallOverlayProps {
   minimized: boolean;
   onHangUp: () => void;
   onMinimizedChange: (next: boolean) => void;
+  onSendMessage?: (text: string) => Promise<void>;
   onSkipSpeech: () => void;
   onSwitchMode: (mode: ImCallMode) => void;
   onToggleMic: () => void;
   onToggleSelfCamera: () => void;
+  sending?: boolean;
   subtitle: { speaker: string; text: string } | null;
+  videoStage: ImVideoStageState;
 }
 
 export function ImActiveCallOverlay({
@@ -52,15 +58,30 @@ export function ImActiveCallOverlay({
   minimized,
   onHangUp,
   onMinimizedChange,
+  onSendMessage,
   onSkipSpeech,
   onSwitchMode,
   onToggleMic,
   onToggleSelfCamera,
+  sending = false,
   subtitle,
+  videoStage,
 }: ImActiveCallOverlayProps) {
   const { t } = useI18n();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [quickText, setQuickText] = useState("");
+  const quickInputRef = useRef<HTMLInputElement | null>(null);
   const isActive = callState.status === "active";
+
+  const handleQuickSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = quickText.trim();
+    if (!text || sending || !onSendMessage) return;
+    setQuickText("");
+    void onSendMessage(text).finally(() => {
+      window.requestAnimationFrame(() => quickInputRef.current?.focus({ preventScroll: true }));
+    });
+  };
 
   useEffect(() => {
     if (!isActive) return;
@@ -137,43 +158,17 @@ export function ImActiveCallOverlay({
       </header>
 
       {isVideo ? (
-        <div className="im-call-stage">
-          <div className="im-call-stage__fallback-portraits">
-            {participants.slice(0, 4).map((member) => {
-              const charObj = "sprites" in member ? (member as Character) : undefined;
-              const speakingThis = isSpeaking && (!subtitleSpeaker || subtitleSpeaker === member.name);
-              return (
-                <div
-                  className="im-call-voice-stage__member"
-                  data-speaking={speakingThis ? "true" : "false"}
-                  key={member.name}
-                >
-                  <div className="im-call-voice-stage__ring" aria-hidden />
-                  <Portrait
-                    active={speakingThis}
-                    alt={member.name}
-                    crop={resolveSpritePortraitCrop(charObj, 0)}
-                    name={member.name}
-                    path={charObj?.sprites?.[0]?.path}
-                    shape="circle"
-                    size={participants.length > 1 ? 84 : 112}
-                  />
-                  <span className="im-call-voice-stage__name">{member.name}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {cameraActive || cameraStarting ? (
-            <div className="im-call-stage__self-pip" data-camera-off={cameraEnabled ? "false" : "true"}>
-              {cameraEnabled ? (
-                <video autoPlay muted playsInline ref={bindPreviewVideo} />
-              ) : (
-                <span>{t("im.call.selfCameraOff")}</span>
-              )}
-            </div>
-          ) : null}
-        </div>
+        <ImVideoCallStage
+          bindPreviewVideo={bindPreviewVideo}
+          cameraActive={cameraActive}
+          cameraEnabled={cameraEnabled}
+          cameraStarting={cameraStarting}
+          isSpeaking={isSpeaking}
+          participants={participants}
+          subtitleSpeaker={subtitleSpeaker}
+          thinking={sending}
+          videoStage={videoStage}
+        />
       ) : (
         <div className="im-call-voice-stage">
           <div className="im-call-voice-stage__avatars" data-speaking={isSpeaking ? "true" : "false"}>
@@ -211,6 +206,24 @@ export function ImActiveCallOverlay({
           {subtitleSpeaker ? <strong>{subtitleSpeaker}: </strong> : null}
           <span>{subtitleText}</span>
         </div>
+      ) : null}
+
+      {onSendMessage ? (
+        <form className="im-call-overlay__quick-input" onSubmit={handleQuickSubmit}>
+          <input
+            aria-label={t("im.composer.placeholder")}
+            disabled={sending}
+            onChange={(event) => setQuickText(event.target.value)}
+            placeholder={t("im.composer.placeholder")}
+            ref={quickInputRef}
+            type="text"
+            value={quickText}
+          />
+          <Button disabled={sending || !quickText.trim()} type="submit" variant="primary">
+            <Send aria-hidden size={14} />
+            {t("im.composer.send")}
+          </Button>
+        </form>
       ) : null}
 
       <footer className="im-call-overlay__dock" role="toolbar">

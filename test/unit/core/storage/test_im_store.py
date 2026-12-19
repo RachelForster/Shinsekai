@@ -34,8 +34,22 @@ def test_im_store_persists_in_main_db_tables_and_isolates_from_conversations(tmp
             )
         )
         assert thread.id == "im_001"
+        assert thread.memory_enabled is True
         assert stores.conversations.list_all() == ()
         assert layout.main_db_path.is_file()
+
+        t_off = stores.im_threads.create_thread(
+            ImThread(
+                id="im_002",
+                title="No Memory DM",
+                chat_type="dm",
+                characters=["七海"],
+                memory_enabled=False,
+                updated_at=time.time(),
+            )
+        )
+        assert t_off.memory_enabled is False
+        assert stores.im_threads.get_thread("im_002").memory_enabled is False
 
         user_msg = stores.im_threads.append_message(
             "im_001",
@@ -226,9 +240,13 @@ def test_im_memory_extracted_watermark_monotonic_rollback_and_defensive_alter(
         thread_cols = {row[1] for row in conn.execute("PRAGMA table_info(im_threads)").fetchall()}
         msg_cols = {row[1] for row in conn.execute("PRAGMA table_info(im_messages)").fetchall()}
         assert "last_memory_extracted_seq" in thread_cols
+        assert "memory_enabled" in thread_cols
         assert "segments_json" in msg_cols
 
-        from core.storage.stores.im_models import message_from_row
+        from core.storage.stores.im_models import message_from_row, thread_from_row
+
+        thread_row = conn.execute("SELECT * FROM im_threads WHERE id = 't_leg'").fetchone()
+        assert thread_from_row(thread_row).memory_enabled is True
 
         row = conn.execute("SELECT * FROM im_messages WHERE id = 'm_leg'").fetchone()
         decoded = message_from_row(row)

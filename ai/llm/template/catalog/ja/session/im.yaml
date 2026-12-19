@@ -32,3 +32,17 @@ im_proactive_user_dm: '【システム：チャット無操作リマインド】
 im_proactive_user_group: '【システム：グループ静寂リマインド】グループ（{character_names}）が約{idle_minutes}分間静かです。誰か1〜2人が自然に話題を振ったり掛け合いを始めたりしてください。{allow_call_hint} 今は誰も発言しない方が自然なら、`<silent/>` のみ出力しても構いません。'
 im_call_accepted_voice: '【システム：通話接続完了】ユーザーが{caller}からの音声通話に応答しました。出た瞬間の自然な第一声を話しかけてください。'
 im_call_accepted_video: '【システム：ビデオ接続完了】ユーザーが{caller}からのビデオ通話に応答しました。カメラ越しに自然な第一声を話しかけてください。'
+im_call_declined_voice: '【システム：通話拒否】ユーザーが{caller}からの音声通話を拒否しました。キャラクターらしく自然にメッセージで反応してください（忙しいのか気遣う、軽く拗ねるなど）。直後に再び `<call>` を発信しないでください。今はそっとしておく方が自然なら `<silent/>` のみ出力しても構いません。'
+im_call_declined_video: '【システム：ビデオ通話拒否】ユーザーが{caller}からのビデオ通話を拒否しました。キャラクターらしく自然にメッセージで反応してください（カメラが都合悪いのかなと気遣う、軽くからかうなど）。直後に再び `<call>` を発信しないでください。今はそっとしておく方が自然なら `<silent/>` のみ出力しても構いません。'
+im_video_stage_rules: |-
+  ビデオ通話の埋め込みステージ演出指示（リアルタイムビデオ通話中のみ）：
+  返答と一緒に任意のステージ演出タグ・属性を使って画面を動かせます：
+  1. `<say>` の任意属性：`<say from="キャラ名" sprite="立ち絵番号" motion="動作" effect="エフェクト">セリフ</say>`；
+     - `sprite`：下の立ち絵リストから現在の表情に合う番号（1始まり）を指定。変更不要なら省略；
+     - `motion`：`shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in` のいずれか。落ち着いた発言は省略；
+     - `effect`：下のエフェクト一覧にあるラベルまたは別名（`loop:ラベル`、`stop:ラベル`、`ambient:ラベル`、`ambient-stop:ラベル`、`ambient-stop-all`、`LEAVE` 対応）。
+  2. 背景シーン切替：`<scene sprite="シーン番号" transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" />`；
+  3. キャラがカメラから一時離脱する場合：`<leave from="キャラ名" />`。
+im_video_stage_sprites_header: '利用可能な立ち絵・表情（番号: 説明）：'
+im_video_stage_scenes_header: '利用可能な背景シーン（番号: 説明）：'
+im_video_stage_effects_header: '利用可能なエフェクト一覧：'

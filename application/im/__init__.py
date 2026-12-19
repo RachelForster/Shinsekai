@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from application.im.forward_im_messages import forward_im_messages
 from application.im.manage_threads import (
     clear_im_messages,
     create_im_thread,
@@ -23,6 +24,7 @@ __all__ = [
     "clear_im_messages",
     "create_im_thread",
     "delete_im_thread",
+    "forward_im_messages",
     "get_im_thread",
     "list_im_threads",
     "mark_im_voice_read",

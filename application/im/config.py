@@ -19,6 +19,13 @@ from core.storage.stores.im_models import (
     normalize_im_chat_type,
     normalize_im_voice_frequency,
 )
+from core.storage.stores.im_segments import (
+    derive_alt_message,
+    make_file_segment,
+    make_image_segment,
+    make_text_segment,
+    normalize_onebot_segments,
+)
 from core.storage.stores.im_store import SqliteImStore
 from sdk.exception import AppError
 
@@ -230,7 +237,64 @@ def apply_im_thread_patch(
             else patch.get("proactive_allow_calls")
         )
         updates["proactive_allow_calls"] = bool(raw_ac)
+    if "memoryEnabled" in patch or "memory_enabled" in patch:
+        raw_me = (
+            patch.get("memoryEnabled")
+            if "memoryEnabled" in patch
+            else patch.get("memory_enabled")
+        )
+        if raw_me is not None:
+            updates["memory_enabled"] = bool(raw_me)
     return current.model_copy(update=updates)
+
+
+def normalize_im_attachments(raw: Any) -> list[dict[str, Any]]:
+    """Normalize uploaded image/file attachment descriptors for an IM turn."""
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
+        return []
+    out: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            continue
+        kind = "image" if str(item.get("kind") or "").lower() == "image" else "file"
+        entry = {
+            "kind": kind,
+            "name": str(item.get("name") or "attachment").strip(),
+            "path": str(item.get("path") or "").strip(),
+        }
+        if item.get("mimeType"):
+            entry["mimeType"] = str(item["mimeType"])
+        out.append(entry)
+    return out
+
+
+def build_im_user_segments(
+    payload: Mapping[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
+    """Extract canonical OneBot 12 user segments, attachments, and alt text."""
+    raw_segments = normalize_onebot_segments(payload.get("message"))
+    attachments = normalize_im_attachments(payload.get("attachments"))
+    text = str(payload.get("text") or "").strip()
+
+    if raw_segments:
+        alt_text = derive_alt_message(raw_segments)
+        return raw_segments, attachments, alt_text
+
+    segments: list[dict[str, Any]] = []
+    if text:
+        segments.append(make_text_segment(text))
+    for att in attachments:
+        name = str(att.get("name") or "").strip()
+        path = str(att.get("path") or "").strip()
+        file_id = path or name
+        if not file_id:
+            continue
+        if att.get("kind") == "image":
+            segments.append(make_image_segment(file_id, name=name or file_id, path=path))
+        else:
+            segments.append(make_file_segment(file_id, name=name or file_id, path=path))
+    alt_text = text or derive_alt_message(segments)
+    return segments, attachments, alt_text
 
 
 __all__ = [
@@ -239,9 +303,11 @@ __all__ = [
     "IM_CALL_MODES",
     "IM_CALL_OUTCOMES",
     "apply_im_thread_patch",
+    "build_im_user_segments",
     "filter_ai_characters",
     "format_im_call_record",
     "get_im_store",
+    "normalize_im_attachments",
     "require_thread",
     "resolve_player_character_name",
     "resolve_project_root_path",

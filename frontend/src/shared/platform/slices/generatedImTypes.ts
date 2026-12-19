@@ -10,6 +10,19 @@ export type ImCallMode = "voice" | "video";
 
 export type ImCallRecordOutcome = "ended" | "missed" | "declined" | "cancelled";
 
+export type ImForwardMode = "single" | "merged";
+
+export type ImStageEffectMode =
+  | "once"
+  | "loop"
+  | "stop"
+  | "ambient"
+  | "ambient_stop"
+  | "ambient_stop_all"
+  | "expose"
+  | "shelter"
+  | "leave";
+
 export type ImMessageSegment =
   | ImTextSegment
   | ImMentionSegment
@@ -18,7 +31,9 @@ export type ImMessageSegment =
   | ImFileSegment
   | ImVoiceSegment
   | ImReplySegment
-  | ImCallRecordSegment;
+  | ImCallRecordSegment
+  | ImForwardSegment
+  | ImStageActionSegment;
 
 export interface ImAttachment {
   kind: "file" | "image";
@@ -69,6 +84,42 @@ export interface ImCallRecordSegmentData {
   caller: string;
 }
 
+export interface ImForwardItem {
+  sender: string;
+  text: string;
+  created_at?: number;
+  forward?: ImForwardSegmentData;
+}
+
+export interface ImForwardSegmentData {
+  title: string;
+  items: ImForwardItem[];
+  source_thread_id?: string;
+}
+
+export interface ImStageEffectAction {
+  mode: ImStageEffectMode;
+  keyword?: string;
+  audio_url?: string;
+  image_url?: string;
+  image_duration_ms?: number;
+  ambient_key?: string;
+  ambient_url?: string;
+  ambient_layer?: "back" | "front";
+  ambient_audio_url?: string;
+}
+
+export interface ImStageActionSegmentData {
+  speaker?: string;
+  sprite_index?: number;
+  motion?: string;
+  motion_duration_ms?: number;
+  background_path?: string;
+  background_transition?: string;
+  effect?: ImStageEffectAction;
+  leave_speakers?: string[];
+}
+
 export interface ImTextSegment {
   type: "text";
   data: ImTextSegmentData;
@@ -109,6 +160,16 @@ export interface ImCallRecordSegment {
   data: ImCallRecordSegmentData;
 }
 
+export interface ImForwardSegment {
+  type: "shinsekai.forward";
+  data: ImForwardSegmentData;
+}
+
+export interface ImStageActionSegment {
+  type: "shinsekai.stage_action";
+  data: ImStageActionSegmentData;
+}
+
 export interface ImThreadSummary {
   id: string;
   title: string;
@@ -123,6 +184,7 @@ export interface ImThreadSummary {
   proactiveEnabled: boolean;
   proactiveIntervalSec: number;
   proactiveAllowCalls: boolean;
+  memoryEnabled: boolean;
   lastPreview: string;
   unreadCount: number;
   createdAt: number;
@@ -152,6 +214,7 @@ export interface ImThreadContext {
   sharedMemoryStatus: string;
   ttsConfigured: boolean;
   ttsProvider: string;
+  defaultBackgroundPath: string;
 }
 
 export interface ImThreadDetail {
@@ -183,6 +246,15 @@ export interface ImProactiveResult {
   voiceWarning?: string;
 }
 
+export interface ImForwardResult {
+  thread: ImThreadSummary;
+  forwardedMessages: ImMessage[];
+  appendedMessages: ImMessage[];
+  recalledMemoryCount: number;
+  incomingCall?: ImIncomingCallInvite | null;
+  voiceWarning?: string;
+}
+
 export interface ImRecordCallResult {
   thread: ImThreadSummary;
   message: ImMessage;
@@ -201,6 +273,7 @@ export interface ImCreateThreadInput {
   proactiveEnabled?: boolean;
   proactiveIntervalSec?: number;
   proactiveAllowCalls?: boolean;
+  memoryEnabled?: boolean;
 }
 
 export interface ImUpdateThreadInput {
@@ -216,6 +289,7 @@ export interface ImUpdateThreadInput {
   proactiveEnabled?: boolean;
   proactiveIntervalSec?: number;
   proactiveAllowCalls?: boolean;
+  memoryEnabled?: boolean;
   unreadCount?: number;
 }
 
@@ -225,6 +299,13 @@ export interface ImSendMessageInput {
   attachments?: ImAttachment[];
   callMode?: ImCallMode;
   caller?: string;
+}
+
+export interface ImForwardMessagesInput {
+  sourceThreadId: string;
+  messageIds: string[];
+  mode?: ImForwardMode;
+  comment?: string;
 }
 
 export interface ImRecordCallInput {

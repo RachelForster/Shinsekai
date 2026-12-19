@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 
 import { rerollImLastTurn, sendImMessage } from "../../../entities/im/repository";
 import { useI18n } from "../../../shared/i18n";
@@ -8,9 +7,15 @@ import { formatPlatformError } from "../../../shared/platform/errors";
 import {
   buildUserMessageSegments,
   getMessageAltText,
+  getMessageStageActionSegment,
   getMessageVoiceSegment,
 } from "../../../shared/platform/slices/imSegments";
-import type { ImAttachment, ImMessage, ImVoiceFrequency } from "../../../shared/platform/types";
+import type {
+  ImAttachment,
+  ImMessage,
+  ImStageActionSegmentData,
+  ImVoiceFrequency,
+} from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
 import { buildRevealedThreadSummary } from "../model/imPacing";
 import { markImMessageVoiceReadInCache, stripTrailingAssistantMessages } from "../model/imThreadCache";
@@ -19,6 +24,7 @@ import type { ImControllerContext, ImPopoverId, ImSendKeyMode } from "../types";
 import { useImAttachmentDraft } from "./useImAttachmentDraft";
 import { useImMediaActions } from "./useImMediaActions";
 import { useImSessionLifecycle } from "./useImSessionLifecycle";
+import { useImVideoStage } from "./useImVideoStage";
 import { useVoiceClipPlayer } from "./useVoiceClipPlayer";
 
 const SEND_KEY_STORAGE_KEY = "shinsekai.im.sendKeyMode";
@@ -39,7 +45,6 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
   const { t } = useI18n();
   const { showToast } = useToast();
   const client = useQueryClient();
-  const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
@@ -58,23 +63,38 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
   const [confirmRevertSeq, setConfirmRevertSeq] = useState<number | null>(null);
 
   const voiceStopRef = useRef<() => void>(() => undefined);
+  const stageActionRef = useRef<(action: ImStageActionSegmentData) => void>(() => undefined);
+  const callVideoPlayRef = useRef<(voiceId: string, url: string, speaker: string) => void>(() => undefined);
+  const callVideoStopRef = useRef<() => void>(() => undefined);
+  const callModeRef = useRef<"voice" | "video" | "">("");
   const setAttachmentsRef = useRef<Dispatch<SetStateAction<ImAttachment[]>>>(() => undefined);
   const callPlayRef = useRef<(voiceId: string, url?: string) => Promise<void>>(async () => undefined);
   const sendDirectFromAsrRef = useRef<(text: string) => void>(() => undefined);
 
   const handleStopMediaOnHangup = useCallback(() => {
     voiceStopRef.current();
+    callVideoStopRef.current();
     setCallSubtitle(null);
     setCallMinimized(false);
   }, []);
 
   const handleCallSpeechReply = useCallback((appended: readonly ImMessage[]) => {
+    for (const msg of appended) {
+      if (msg.role === "assistant") {
+        const stageAction = getMessageStageActionSegment(msg);
+        if (stageAction) stageActionRef.current(stageAction.data);
+      }
+    }
     const spoken = [...appended].reverse().find((msg) => msg.role === "assistant" && getMessageAltText(msg).trim());
     if (spoken) {
       setCallSubtitle({ speaker: spoken.sender, text: getMessageAltText(spoken) });
       const voiceSeg = getMessageVoiceSegment(spoken);
       if (voiceSeg?.data.file_id && voiceSeg.data.url) {
-        void callPlayRef.current(voiceSeg.data.file_id, voiceSeg.data.url);
+        if (callModeRef.current === "video") {
+          callVideoPlayRef.current(voiceSeg.data.file_id, voiceSeg.data.url, spoken.sender);
+        } else {
+          void callPlayRef.current(voiceSeg.data.file_id, voiceSeg.data.url);
+        }
       }
     }
   }, []);
@@ -93,7 +113,8 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
     setOptimisticPending(null);
     setOpenPopover(null);
     setCallSubtitle(null);
-  }, []);
+    media.closeScreenshot();
+  }, [media.closeScreenshot]);
 
   const lifecycle = useImSessionLifecycle({
     onCallSpeechReply: handleCallSpeechReply,
@@ -139,8 +160,18 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
     threadId: activeThread?.id,
   });
 
+  const videoStage = useImVideoStage({
+    active: callState.status === "active" && callState.mode === "video",
+    activeThreadId: activeThread?.id,
+    defaultBackgroundPath: activeContext?.defaultBackgroundPath ?? "",
+  });
+
   voiceStopRef.current = voicePlayer.stopVoicePlayback;
   callPlayRef.current = voicePlayer.playDirectVoice;
+  stageActionRef.current = videoStage.applyStageAction;
+  callVideoPlayRef.current = videoStage.playCallVoice;
+  callVideoStopRef.current = videoStage.stopCallVoice;
+  callModeRef.current = callState.status === "active" ? callState.mode : "";
 
   sendDirectFromAsrRef.current = (spokenText: string) => {
     if (callState.status === "active" && activeThread) {
@@ -358,9 +389,9 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
         setHistoryOpen(true);
       },
       openPopover,
-      openTemplateStudio: () => {
+      openScreenshot: () => {
         closePopovers();
-        navigate("/settings/templates");
+        media.openScreenshot();
       },
       openThreadSettings: () => {
         closePopovers();
@@ -391,12 +422,12 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
       lifecycle.acceptIncomingCall,
       media.asrRecording,
       media.asrTranscribing,
+      media.openScreenshot,
       media.screenShareStarting,
       media.screenShareStream,
       media.screenSharing,
       media.toggleScreenShare,
       media.toggleVoiceInput,
-      navigate,
       openPopover,
       pickAttachments,
       rerollLastTurn,
@@ -459,6 +490,7 @@ export function useInstantMessageSession({ initialCreateTitle = "" }: UseInstant
     updateVoiceFrequency,
     uploadFiles,
     uploadingFiles,
+    videoStage,
     voicePlayer,
   };
 }

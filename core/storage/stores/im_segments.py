@@ -6,20 +6,20 @@ from collections.abc import Mapping, Sequence
 import re
 from typing import Any
 
+from core.storage.stores.im_forward_segments import (
+    ONEBOT_FORWARD_SEGMENT_TYPE, find_forward_segment, format_forward_alt,
+    format_forward_for_llm, make_forward_segment, normalize_forward_segment_data,
+)
+from core.storage.stores.im_stage_segments import (
+    ONEBOT_STAGE_ACTION_SEGMENT_TYPE, find_stage_action_segment,
+    make_stage_action_segment, normalize_stage_action_data,
+)
+
 ONEBOT_CALL_RECORD_SEGMENT_TYPE = "shinsekai.call_record"
 ONEBOT_CALL_MODES: frozenset[str] = frozenset({"voice", "video"})
 ONEBOT_CALL_OUTCOMES: frozenset[str] = frozenset({"ended", "missed", "declined", "cancelled"})
 ONEBOT_SEGMENT_TYPES: frozenset[str] = frozenset(
-    {
-        "text",
-        "mention",
-        "mention_all",
-        "image",
-        "voice",
-        "file",
-        "reply",
-        ONEBOT_CALL_RECORD_SEGMENT_TYPE,
-    }
+    {"text", "mention", "mention_all", "image", "voice", "file", "reply", ONEBOT_CALL_RECORD_SEGMENT_TYPE, ONEBOT_FORWARD_SEGMENT_TYPE, ONEBOT_STAGE_ACTION_SEGMENT_TYPE}
 )
 
 _CALL_RECORD_RE = re.compile(
@@ -208,12 +208,13 @@ def _normalize_single_segment(raw: Any) -> dict[str, Any] | None:
             dur_sec = int(data.get("duration_sec") or 0)
         except (TypeError, ValueError):
             dur_sec = 0
-        return make_call_record_segment(
-            str(data.get("mode") or "voice"),
-            str(data.get("outcome") or "ended"),
-            dur_sec,
-            str(data.get("caller") or ""),
-        )
+        return make_call_record_segment(str(data.get("mode") or "voice"), str(data.get("outcome") or "ended"), dur_sec, str(data.get("caller") or ""))
+    if seg_type == ONEBOT_FORWARD_SEGMENT_TYPE:
+        fwd = normalize_forward_segment_data(data)
+        return {"type": ONEBOT_FORWARD_SEGMENT_TYPE, "data": fwd} if fwd is not None else None
+    if seg_type == ONEBOT_STAGE_ACTION_SEGMENT_TYPE:
+        stage_data = normalize_stage_action_data(data)
+        return {"type": ONEBOT_STAGE_ACTION_SEGMENT_TYPE, "data": stage_data} if stage_data is not None else None
     return None
 
 
@@ -360,17 +361,16 @@ def derive_alt_message(segments: Sequence[Mapping[str, Any]]) -> str:
     """Render OneBot 12 ``alt_message`` plain-text fallback from segments."""
     inline_text, media_labels, voice_data, call_data = _derive_inline_and_media_parts(segments)
     if call_data is not None:
-        return format_call_record_alt(
-            str(call_data.get("mode") or "voice"),
-            str(call_data.get("outcome") or "ended"),
-            int(call_data.get("duration_sec") or 0),
-            str(call_data.get("caller") or ""),
-        )
+        return format_call_record_alt(str(call_data.get("mode") or "voice"), str(call_data.get("outcome") or "ended"), int(call_data.get("duration_sec") or 0), str(call_data.get("caller") or ""))
     parts: list[str] = []
     if inline_text:
         parts.append(inline_text)
     if media_labels:
         parts.append(" ".join(media_labels))
+    if not parts:
+        fwd = find_forward_segment(segments)
+        if fwd is not None:
+            return format_forward_alt(fwd["data"])
     if not parts and voice_data is not None:
         transcript = str(voice_data.get("text") or "").strip()
         return transcript or "[voice]"
@@ -450,7 +450,8 @@ def sync_legacy_fields_from_segments(
     voice_duration_ms = int(voice_data.get("duration_ms") or 0) if voice_data else 0
     voice_read = bool(voice_data.get("read", False)) if voice_data else False
     voice_text = str(voice_data.get("text") or "").strip() if voice_data else ""
-    content = inline_text or voice_text or (str(fallback_content or "") if not attachments else "")
+    fwd = find_forward_segment(segments) if not (inline_text or voice_text or attachments) else None
+    content = inline_text or voice_text or (format_forward_alt(fwd["data"]) if fwd is not None else "") or (str(fallback_content or "") if not attachments else "")
     return {
         "content": content,
         "message_type": "voice" if voice_only else "text",
@@ -466,19 +467,27 @@ __all__ = [
     "ONEBOT_CALL_MODES",
     "ONEBOT_CALL_OUTCOMES",
     "ONEBOT_CALL_RECORD_SEGMENT_TYPE",
+    "ONEBOT_FORWARD_SEGMENT_TYPE",
+    "ONEBOT_STAGE_ACTION_SEGMENT_TYPE",
     "ONEBOT_SEGMENT_TYPES",
     "derive_alt_message",
     "derive_segments_from_legacy",
+    "find_forward_segment",
+    "find_stage_action_segment",
     "find_voice_segment",
     "format_call_record_alt",
+    "format_forward_alt",
+    "format_forward_for_llm",
     "is_call_record_segments",
     "is_voice_only_segments",
     "make_call_record_segment",
     "make_file_segment",
+    "make_forward_segment",
     "make_image_segment",
     "make_mention_all_segment",
     "make_mention_segment",
     "make_reply_segment",
+    "make_stage_action_segment",
     "make_text_segment",
     "make_voice_segment",
     "mark_voice_segments_read",

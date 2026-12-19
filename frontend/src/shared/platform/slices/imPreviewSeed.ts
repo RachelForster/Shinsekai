@@ -5,10 +5,11 @@ import {
   deriveAltMessageFromSegments,
   getMessageAttachmentSegments,
   getMessageCallRecordSegment,
+  getMessageForwardSegment,
   getMessageVoiceSegment,
   isVoiceOnlyMessage,
 } from "./imSegments";
-import type { ImMessage, ImMessageSegment, ImThreadSummary } from "./imTypes";
+import type { ImForwardItem, ImMessage, ImMessageSegment, ImThreadSummary } from "./imTypes";
 import type { BrowserPreviewContext } from "./previewContext";
 
 export function encodeBase64(bytes: Uint8Array): string {
@@ -69,6 +70,27 @@ export function summarizeImMessagePreview(
     return atts.map((att) => `[${att.type}: ${att.data.name || att.data.file_id}]`).join(" ");
   }
   return "";
+}
+
+export function buildPreviewMergedForwardItems(
+  selected: readonly ImMessage[],
+  fallbackSender: string,
+): ImForwardItem[] {
+  return selected
+    .map((m) => {
+      const fwd = getMessageForwardSegment(m);
+      if (fwd) {
+        return {
+          sender: m.sender || fallbackSender,
+          text: deriveAltMessageFromSegments(m.message) || m.altMessage || `[Forward: ${fwd.data.title}]`,
+          created_at: m.createdAt,
+          forward: fwd.data,
+        };
+      }
+      const text = deriveAltMessageFromSegments(m.message) || m.altMessage;
+      return { sender: m.sender || fallbackSender, text: text.trim(), created_at: m.createdAt };
+    })
+    .filter((item) => Boolean(item.text));
 }
 
 export function buildInitialImPreviewThreads(
@@ -171,6 +193,7 @@ export function buildInitialImPreviewThreads(
         proactiveEnabled: true,
         proactiveIntervalSec: 180,
         proactiveAllowCalls: true,
+        memoryEnabled: true,
         lastPreview: summarizeImMessagePreview(dmMessages[dmMessages.length - 1], tr),
         unreadCount: 1,
         createdAt: now - 3600_000,
@@ -194,6 +217,7 @@ export function buildInitialImPreviewThreads(
         proactiveEnabled: true,
         proactiveIntervalSec: 300,
         proactiveAllowCalls: false,
+        memoryEnabled: true,
         lastPreview: summarizeImMessagePreview(groupMessages[groupMessages.length - 1], tr),
         unreadCount: 0,
         createdAt: now - 7200_000,

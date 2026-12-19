@@ -18,7 +18,8 @@ from application.im.config import (
     resolve_project_root_path,
 )
 from application.im.history.context import resolve_thread_template_context
-from application.im.history.memory_bridge import is_shared_memory_available
+from application.im.history import memory_bridge
+from application.im.stage_directives import resolve_default_thread_background_path
 from application.im.voice import is_tts_configured, warmup_im_voice
 from application.im.protocol.wire_models import (
     ImDetailType,
@@ -51,9 +52,19 @@ def list_im_threads(state: Any) -> dict[str, Any]:
     }
 
 
-def _build_thread_context_dto(state: Any, thread: ImThread) -> ImThreadContextDto:
+def _build_thread_context_dto(
+    state: Any,
+    thread: ImThread,
+    *,
+    start_memory_loading: bool = False,
+) -> ImThreadContextDto:
     binding = resolve_thread_template_context(state, thread)
-    mem_ready, mem_status = is_shared_memory_available(start_loading=False)
+    if not thread.memory_enabled:
+        mem_ready, mem_status = False, "disabled"
+    else:
+        mem_ready, mem_status = memory_bridge.is_shared_memory_available(
+            start_loading=start_memory_loading
+        )
     tts_ready, tts_provider = is_tts_configured(state)
     return ImThreadContextDto(
         templateId=binding.template_id,
@@ -64,6 +75,7 @@ def _build_thread_context_dto(state: Any, thread: ImThread) -> ImThreadContextDt
         sharedMemoryStatus=mem_status,
         ttsConfigured=tts_ready,
         ttsProvider=tts_provider,
+        defaultBackgroundPath=resolve_default_thread_background_path(state, thread),
     )
 
 
@@ -80,7 +92,11 @@ def get_im_thread(state: Any, thread_id: str) -> dict[str, Any]:
         ImMessageDto.from_message(msg, detail_type=detail_type)
         for msg in store.list_messages(thread.id)
     ]
-    context = _build_thread_context_dto(state, thread)
+    context = _build_thread_context_dto(
+        state,
+        thread,
+        start_memory_loading=bool(thread.memory_enabled),
+    )
     if thread.voice_frequency != "off" and context.ttsConfigured:
         warmup_im_voice(state, background=True)
     return ImThreadDetailDto(
@@ -150,6 +166,12 @@ def create_im_thread(state: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
         if "proactiveAllowCalls" in payload
         else payload.get("proactive_allow_calls", True)
     )
+    raw_mem = (
+        payload.get("memoryEnabled")
+        if "memoryEnabled" in payload
+        else payload.get("memory_enabled")
+    )
+    memory_enabled = True if raw_mem is None else bool(raw_mem)
 
     draft = ImThread(
         id=f"im_{uuid4().hex[:16]}",
@@ -165,6 +187,7 @@ def create_im_thread(state: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
         proactive_enabled=proactive_enabled,
         proactive_interval_sec=proactive_interval,
         proactive_allow_calls=proactive_allow_calls,
+        memory_enabled=memory_enabled,
         updated_at=time.time(),
     )
     if template_id and not draft.template_name:

@@ -32,3 +32,17 @@ im_proactive_user_dm: '[System: Online idle check-in] About {idle_minutes} minut
 im_proactive_user_group: '[System: Group chat idle check-in] The group ({character_names}) has been quiet for about {idle_minutes} minute(s). Have one or two active members naturally pop up with a new thought, meme, or banter. {allow_call_hint} If nobody would chime in right now, output `<silent/>` alone.'
 im_call_accepted_voice: '[System: Call connected] The user just answered the voice call from {caller}. Greet them naturally on the line right away.'
 im_call_accepted_video: '[System: Video connected] The user just answered the video call from {caller}. Greet them warmly on camera right away.'
+im_call_declined_voice: '[System: Call declined] The user just declined the voice call from {caller}. React naturally in character via chat (e.g. ask if they are busy, tease lightly, or be understanding), and do NOT immediately place another `<call>`. If staying quiet fits the character best right now, you may output `<silent/>` alone.'
+im_call_declined_video: '[System: Video call declined] The user just declined the video call from {caller}. React naturally in character via chat (e.g. check if camera is inconvenient right now, pout lightly, or be understanding), and do NOT immediately place another `<call>`. If staying quiet fits the character best right now, you may output `<silent/>` alone.'
+im_video_stage_rules: |-
+  Embedded video-call stage directives (live video calls only):
+  You may optionally control the embedded stage alongside your spoken lines:
+  1. Optional attributes on `<say>`: `<say from="CharacterName" sprite="SpriteID" motion="Motion" effect="EffectLabel">Line</say>`;
+     - `sprite`: pick an expression/state ID (1-based) from the sprite list below; omit when unchanged;
+     - `motion`: only one of `shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in`; omit for calm lines;
+     - `effect`: exact label or alias from the effect catalog below (supports `loop:label`, `stop:label`, `ambient:label`, `ambient-stop:label`, `ambient-stop-all`, `LEAVE`).
+  2. To switch the video-call scene background: `<scene sprite="SceneID" transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" />`;
+  3. When a character leaves the frame: `<leave from="CharacterName" />`.
+im_video_stage_sprites_header: 'Available sprites/expressions (id: description):'
+im_video_stage_scenes_header: 'Available scene backgrounds (id: description):'
+im_video_stage_effects_header: 'Available stage effects:'

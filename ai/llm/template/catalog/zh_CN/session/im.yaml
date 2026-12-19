@@ -32,3 +32,17 @@ im_proactive_user_dm: '【系统：线上闲置提示】距离上次聊天已过
 im_proactive_user_group: '【系统：群聊冷场提示】群里（{character_names}）已安静约 {idle_minutes} 分钟。请安排一两位群友自然冒泡开启新话题或相互接话活跃气氛，{allow_call_hint} 若群内此刻没人适合发言，也可单独输出 `<silent/>`。'
 im_call_accepted_voice: '【系统：通话已接通】用户刚刚接听了{caller}发起的语音通话，请自然地说出接通后的第一声招呼。'
 im_call_accepted_video: '【系统：视频已接通】用户刚刚接听了{caller}发起的视频通话，请自然地面对镜头说出第一声招呼。'
+im_call_declined_voice: '【系统：通话被拒绝】用户刚刚挂断/拒绝了{caller}发起的语音通话。请贴合角色性格自然地发消息回应这件事（例如轻声询问是在忙吗、嘴硬吐槽或体贴安慰），不要立刻再次拨打 `<call>`；如果此刻沉默更贴合人设，也可以单独输出 `<silent/>`。'
+im_call_declined_video: '【系统：视频通话被拒绝】用户刚刚挂断/拒绝了{caller}发起的视频通话。请贴合角色性格自然地发消息回应这件事（例如体贴问对方是不是不方便露面、轻声撒娇或打趣），不要立刻再次拨打 `<call>`；如果此刻沉默更贴合人设，也可以单独输出 `<silent/>`。'
+im_video_stage_rules: |-
+  视频内嵌舞台动作指令（仅限当前实时视频通话）：
+  你可以在回复中可选地使用以下舞台指令驱动画面表现：
+  1. 在 `<say>` 上附加属性：`<say from="角色名" sprite="立绘编号" motion="可选动效" effect="可选特效">台词</say>`；
+     - `sprite`：从下方立绘清单中选择最贴合此刻神情的编号（1 起），无需换图可省略；
+     - `motion`：仅限 `shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in`，普通平稳说话省略；
+     - `effect`：仅填写下方特效目录中的精确标签或别名（支持 `loop:标签`、`stop:标签`、`ambient:标签`、`ambient-stop:标签`、`ambient-stop-all`、`LEAVE`）。
+  2. 切换背景场景时可输出自闭合标签：`<scene sprite="场景编号" transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" />`；
+  3. 角色暂时离开镜头时可输出：`<leave from="角色名" />`。
+im_video_stage_sprites_header: "可用立绘/表情（编号: 描述）："
+im_video_stage_scenes_header: "可用场景背景（编号: 描述）："
+im_video_stage_effects_header: "可用特效目录："

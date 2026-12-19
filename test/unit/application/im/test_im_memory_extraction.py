@@ -75,7 +75,7 @@ def _is_extraction_prompt(messages: list[dict]) -> bool:
     return "长期记忆" in combined or "memories" in combined or "character_name" in combined
 
 
-def test_im_skips_memory_extraction_when_memory_auto_disabled(
+def test_im_extracts_by_default_even_when_global_memory_auto_disabled_and_skips_when_thread_disabled(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -83,8 +83,16 @@ def test_im_skips_memory_extraction_when_memory_auto_disabled(
     try:
         writes: list[dict] = []
         extract_calls: list[list[dict]] = []
-        monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (False, "idle"))
+        recalled_calls: list[tuple[tuple[str, ...], str]] = []
+        monkeypatch.setattr(im_memory_module, "is_shared_memory_available", lambda **_kw: (True, "ready"))
         monkeypatch.setattr(im_extract_module, "is_shared_memory_available", lambda **_kw: (True, "ready"))
+        monkeypatch.setattr(
+            "ai.memory.operations.memory_recall_turn",
+            lambda turn_input, **_kw: (
+                recalled_calls.append((turn_input.active_character_names, turn_input.memory_mode))
+                or {"ok": True, "rendered": "[Shinsekai:memory]\n- 热拿铁", "recalled_ids": ["mem-1"]}
+            ),
+        )
         monkeypatch.setattr(
             "ai.memory.operations.memory_remember",
             lambda content, char, **kw: writes.append({"content": content, "char": char, **kw}) or {"ok": True},
@@ -102,13 +110,28 @@ def test_im_skips_memory_extraction_when_memory_auto_disabled(
             return SimpleNamespace(content='<say from="七海">在呢</say>')
 
         monkeypatch.setattr(im_send_module, "complete_gateway_llm", _fake_llm)
-        tid = create_im_thread(state, {"characters": ["七海"], "templateId": "mem.txt", "voiceFrequency": "off"})["thread"]["id"]
-        send_im_message(state, tid, {"text": "我喜欢喝热拿铁。"})
-        send_im_message(state, tid, {"text": "周末去书店吧。"})
 
+        # Default thread enables shared memory recall + extraction even when global memory_auto_enabled=False.
+        tid_default = create_im_thread(state, {"characters": ["七海"], "templateId": "mem.txt", "voiceFrequency": "off"})["thread"]["id"]
+        assert stores.im_threads.get_thread(tid_default).memory_enabled is True
+        send_im_message(state, tid_default, {"text": "我喜欢喝热拿铁。"})
+        assert len(recalled_calls) == 1
+        assert len(extract_calls) == 1
+        assert stores.im_threads.get_thread(tid_default).last_memory_extracted_seq == 2
+
+        # Per-thread memoryEnabled=False skips both recall and extraction.
+        recalled_calls.clear()
+        extract_calls.clear()
+        tid_off = create_im_thread(
+            state,
+            {"characters": ["七海"], "templateId": "mem.txt", "voiceFrequency": "off", "memoryEnabled": False},
+        )["thread"]["id"]
+        send_im_message(state, tid_off, {"text": "周末去书店吧。"})
+
+        assert recalled_calls == []
         assert extract_calls == []
         assert writes == []
-        assert stores.im_threads.get_thread(tid).last_memory_extracted_seq == 0
+        assert stores.im_threads.get_thread(tid_off).last_memory_extracted_seq == 0
     finally:
         stores.close()
 

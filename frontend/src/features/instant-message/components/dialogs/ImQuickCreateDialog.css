@@ -6,6 +6,10 @@
   overflow: hidden;
 }
 
+.dialog.im-quick-create-dialog--compact {
+  width: min(460px, calc(100vw - 28px));
+}
+
 .dialog.im-quick-create-dialog > .dialog__body {
   overflow-y: auto;
 }
@@ -142,6 +146,10 @@
   flex-wrap: wrap;
   gap: 8px;
   width: 100%;
+}
+
+.im-quick-create__footer--end {
+  justify-content: flex-end;
 }
 
 .im-quick-create__footer-actions {

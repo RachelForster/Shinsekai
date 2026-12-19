@@ -18,6 +18,10 @@ from application.im.protocol.onebot_models import (
     ImEmptySegmentData,
     ImFileSegmentDataDto,
     ImFileSegmentDto,
+    ImForwardItemDto,
+    ImForwardMode,
+    ImForwardSegmentDataDto,
+    ImForwardSegmentDto,
     ImImageSegmentDataDto,
     ImImageSegmentDto,
     ImMentionAllSegmentDto,
@@ -28,6 +32,10 @@ from application.im.protocol.onebot_models import (
     ImMessageSegmentUnion,
     ImReplySegmentDataDto,
     ImReplySegmentDto,
+    ImStageActionSegmentDataDto,
+    ImStageActionSegmentDto,
+    ImStageEffectActionDto,
+    ImStageEffectMode,
     ImTextSegmentDataDto,
     ImTextSegmentDto,
     ImVoiceFrequency,
@@ -109,6 +117,7 @@ class ImThreadSummaryDto(_ImWireModel):
     proactiveEnabled: bool
     proactiveIntervalSec: int
     proactiveAllowCalls: bool
+    memoryEnabled: bool = True
     lastPreview: str
     unreadCount: int
     createdAt: int
@@ -143,6 +152,7 @@ class ImThreadSummaryDto(_ImWireModel):
             proactiveEnabled=bool(thread.proactive_enabled),
             proactiveIntervalSec=clamp_im_proactive_interval(thread.proactive_interval_sec),
             proactiveAllowCalls=bool(thread.proactive_allow_calls),
+            memoryEnabled=bool(thread.memory_enabled),
             lastPreview=last_preview,
             unreadCount=max(0, int(thread.unread_count or 0)),
             createdAt=created_ms,
@@ -221,6 +231,7 @@ class ImThreadContextDto(_ImWireModel):
     sharedMemoryStatus: str
     ttsConfigured: bool
     ttsProvider: str
+    defaultBackgroundPath: str = ""
 
 
 class ImThreadDetailDto(_ImWireModel):
@@ -270,6 +281,7 @@ class ImCreateThreadInputDto(_ImWireModel):
     proactiveEnabled: bool | None = None
     proactiveIntervalSec: int | None = None
     proactiveAllowCalls: bool | None = None
+    memoryEnabled: bool | None = None
 
 
 class ImUpdateThreadInputDto(_ImWireModel):
@@ -285,6 +297,7 @@ class ImUpdateThreadInputDto(_ImWireModel):
     proactiveEnabled: bool | None = None
     proactiveIntervalSec: int | None = None
     proactiveAllowCalls: bool | None = None
+    memoryEnabled: bool | None = None
     unreadCount: int | None = None
 
 
@@ -310,6 +323,22 @@ class ImWarmupResultDto(_ImWireModel):
     warming: bool | None = None
 
 
+class ImForwardMessagesInputDto(_ImWireModel):
+    sourceThreadId: str
+    messageIds: list[str]
+    mode: ImForwardMode = "merged"
+    comment: str | None = None
+
+
+class ImForwardResultDto(_ImWireModel):
+    thread: ImThreadSummaryDto
+    forwardedMessages: list[ImMessageDto]
+    appendedMessages: list[ImMessageDto]
+    recalledMemoryCount: int
+    incomingCall: ImIncomingCallInviteDto | None = None
+    voiceWarning: str | None = None
+
+
 __all__ = [
     "DEFAULT_IM_PROACTIVE_INTERVAL_SEC",
     "ImAttachmentDto",
@@ -324,6 +353,12 @@ __all__ = [
     "ImEmptySegmentData",
     "ImFileSegmentDataDto",
     "ImFileSegmentDto",
+    "ImForwardItemDto",
+    "ImForwardMessagesInputDto",
+    "ImForwardMode",
+    "ImForwardResultDto",
+    "ImForwardSegmentDataDto",
+    "ImForwardSegmentDto",
     "ImImageSegmentDataDto",
     "ImImageSegmentDto",
     "ImIncomingCallInviteDto",
@@ -341,6 +376,10 @@ __all__ = [
     "ImReplySegmentDto",
     "ImSendMessageInputDto",
     "ImSendResultDto",
+    "ImStageActionSegmentDataDto",
+    "ImStageActionSegmentDto",
+    "ImStageEffectActionDto",
+    "ImStageEffectMode",
     "ImTextSegmentDataDto",
     "ImTextSegmentDto",
     "ImThreadContextDto",

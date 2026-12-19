@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpenText, Brain, Volume2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type {
@@ -23,6 +23,7 @@ export interface ImHeaderProps {
   onTriggerProactive: () => void;
   onUpdateVoiceFrequency: (value: ImVoiceFrequency) => void;
   onUpdateProactive: (patch: {
+    memoryEnabled?: boolean;
     proactiveAllowCalls?: boolean;
     proactiveEnabled?: boolean;
     proactiveIntervalSec?: number;
@@ -66,10 +67,12 @@ export function ImHeader({
   const title = activeThread
     ? activeThread.title || activeThread.characters.join(" · ") || t("conversation.untitled")
     : t("im.header.selectConversation");
-
-  const templateLabel = context?.templateName || activeThread?.templateName || "";
-  const ttsProviderLabel = warmupInfo?.provider || context?.ttsProvider || "";
-  const ttsConfigured = Boolean(warmupInfo?.configured ?? context?.ttsConfigured);
+  const charactersLabel = activeThread?.characters.join(" · ") || "";
+  const showCharactersLabel = Boolean(
+    activeThread &&
+    charactersLabel &&
+    (activeThread.chatType === "group" || activeThread.characters.length > 1 || charactersLabel !== title),
+  );
 
   return (
     <header className="im-header">
@@ -88,43 +91,7 @@ export function ImHeader({
             <div className="im-header__status-row">
               <span aria-hidden className="im-header__status-dot" data-online="true" />
               <span className="im-header__status-text">{statusText}</span>
-              {activeThread.characters.length > 0 ? (
-                <span className="im-header__characters">{activeThread.characters.join(" · ")}</span>
-              ) : null}
-              <button
-                className="im-header__context-chip"
-                onClick={onOpenThreadSettings}
-                title={context?.templateScenario || t("im.threadSettings.title")}
-                type="button"
-              >
-                <BookOpenText aria-hidden size={11} />
-                <span>
-                  {templateLabel ? t("im.header.templateBadge", { name: templateLabel }) : t("im.header.noTemplate")}
-                </span>
-              </button>
-              <span
-                className="im-header__meta-chip"
-                data-enabled={context?.sharedMemoryAvailable !== false ? "true" : "false"}
-                title={t("im.settings.sharedMemoryHint")}
-              >
-                <Brain aria-hidden size={11} />
-                <span>
-                  {t(
-                    context?.sharedMemoryAvailable === false ? "im.header.sharedMemoryOff" : "im.header.sharedMemoryOn",
-                  )}
-                </span>
-              </span>
-              {ttsWarming ? (
-                <span className="im-header__meta-chip" data-enabled="true">
-                  <Volume2 aria-hidden size={11} />
-                  <span>{t("im.header.ttsWarming")}</span>
-                </span>
-              ) : ttsConfigured && ttsProviderLabel ? (
-                <span className="im-header__meta-chip" data-enabled="true">
-                  <Volume2 aria-hidden size={11} />
-                  <span>{t("im.header.ttsReady", { provider: ttsProviderLabel })}</span>
-                </span>
-              ) : null}
+              {showCharactersLabel ? <span className="im-header__characters">{charactersLabel}</span> : null}
             </div>
           ) : null}
         </div>

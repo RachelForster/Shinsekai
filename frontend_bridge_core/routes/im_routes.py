@@ -11,6 +11,7 @@ from application.im import (
     clear_im_messages,
     create_im_thread,
     delete_im_thread,
+    forward_im_messages,
     get_im_thread,
     list_im_threads,
     mark_im_voice_read,
@@ -60,7 +61,7 @@ def _enrich_message(thread_id: str, raw: Any) -> Any:
 
 def _enrich_payload(thread_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     out = dict(payload)
-    for key in ("messages", "appendedMessages"):
+    for key in ("messages", "appendedMessages", "forwardedMessages"):
         if isinstance(out.get(key), list):
             out[key] = [_enrich_message(thread_id, item) for item in out[key]]
     for key in ("message", "userMessage"):
@@ -96,6 +97,11 @@ def _delete_thread(request: ApiRequest) -> JsonResponse:
 def _send_message(request: ApiRequest) -> JsonResponse:
     tid = request.params["thread_id"]
     return JsonResponse(_enrich_payload(tid, send_im_message(request.state, tid, request.body)))
+
+
+def _forward_messages(request: ApiRequest) -> JsonResponse:
+    tid = request.params["thread_id"]
+    return JsonResponse(_enrich_payload(tid, forward_im_messages(request.state, tid, request.body)))
 
 
 def _reroll_message(request: ApiRequest) -> JsonResponse:
@@ -174,6 +180,12 @@ IM_ROUTES = (
         pattern="/api/im/threads/{thread_id}/messages",
         handler=_send_message,
         name="im.messages.send",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/im/threads/{thread_id}/forward",
+        handler=_forward_messages,
+        name="im.messages.forward",
     ),
     Route(
         methods=frozenset({"DELETE"}),

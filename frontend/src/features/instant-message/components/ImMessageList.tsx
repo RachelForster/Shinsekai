@@ -1,18 +1,30 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, Check, Copy, FileText, Image as ImageIcon, Phone, Square, Video, Volume2 } from "lucide-react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { ArrowDown, Check, FileText, Image as ImageIcon, Phone, Video } from "lucide-react";
 
 import { Portrait, resolveSpritePortraitCrop } from "../../../shared/components/Portrait";
 import { useI18n } from "../../../shared/i18n";
 import type {
   Character,
+  ImForwardSegmentData,
   ImMentionAllSegment,
   ImMentionSegment,
   ImTextSegment,
-  ImThreadContext,
   ImThreadSummary,
 } from "../../../shared/platform/types";
+import type { MarqueeRect } from "../hooks/useImMessageSelection";
 import { formatCallRecordLabel } from "../model/callRecord";
 import type { ImTimelineItem } from "../types";
+import { ImForwardCard } from "./ImForwardCard";
+import { ImMessageHoverTools } from "./ImMessageHoverTools";
 import { ImVoiceBubble } from "./ImVoiceBubble";
 import "./ImMessageList.css";
 
@@ -64,10 +76,19 @@ function loadPlayedVoiceIds(): ReadonlySet<string> {
 export interface ImMessageListProps {
   activeThread: ImThreadSummary | null;
   characters: readonly Character[];
-  context: ImThreadContext | null;
+  listRef?: MutableRefObject<HTMLDivElement | null>;
+  marqueeRect?: MarqueeRect | null;
   onCopyMessage: (text: string) => void;
+  onEnterSelectionMode?: (messageId: string) => void;
+  onForwardSingle?: (messageId: string) => void;
+  onOpenForwardPreview?: (data: ImForwardSegmentData) => void;
+  onPointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onToggleSelectMessage?: (messageId: string) => void;
   onToggleVoice: (voiceId: string) => void;
   playingVoiceId: string | null;
+  scrollRefExternal?: MutableRefObject<HTMLDivElement | null>;
+  selectedIds?: ReadonlySet<string>;
+  selectionMode?: boolean;
   sending: boolean;
   timelineItems: readonly ImTimelineItem[];
   typingSpeaker?: string | null;
@@ -76,16 +97,34 @@ export interface ImMessageListProps {
 export function ImMessageList({
   activeThread,
   characters,
-  context,
+  listRef,
+  marqueeRect = null,
   onCopyMessage,
+  onEnterSelectionMode,
+  onForwardSingle,
+  onOpenForwardPreview,
+  onPointerDown,
+  onToggleSelectMessage,
   onToggleVoice,
   playingVoiceId,
+  scrollRefExternal,
+  selectedIds,
+  selectionMode = false,
   sending,
   timelineItems,
   typingSpeaker = null,
 }: ImMessageListProps) {
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const assignScrollRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      scrollRef.current = node;
+      if (scrollRefExternal) {
+        scrollRefExternal.current = node;
+      }
+    },
+    [scrollRefExternal],
+  );
   const stickToBottomRef = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -150,13 +189,16 @@ export function ImMessageList({
     ? characters.find((item) => item.name === typingSpeaker) || primaryCharacter
     : primaryCharacter;
   const multiCharacter = (activeThread?.characters.length ?? 0) > 1 || activeThread?.chatType === "group";
-  const memoryStatusText = t(
-    context?.sharedMemoryAvailable === false ? "im.header.sharedMemoryOff" : "im.header.sharedMemoryOn",
-  );
 
   return (
     <div className="im-thread">
-      <div aria-label={t("im.thread.ariaLabel")} className="im-thread__scroll" onScroll={handleScroll} ref={scrollRef}>
+      <div
+        aria-label={t("im.thread.ariaLabel")}
+        className="im-thread__scroll"
+        onPointerDown={onPointerDown}
+        onScroll={handleScroll}
+        ref={assignScrollRef}
+      >
         {!activeThread ? (
           <div className="im-thread__empty-card">
             <h3>{t("im.header.selectConversation")}</h3>
@@ -176,10 +218,22 @@ export function ImMessageList({
               size={64}
             />
             <h3>{activeThread.title || activeThread.characters.join(" · ") || t("conversation.untitled")}</h3>
-            <p>{context?.templateScenario || t("im.thread.noHistoryReady", { memory: memoryStatusText })}</p>
+            <p>{t("im.thread.noHistoryYet")}</p>
           </div>
         ) : (
-          <div className="im-thread__list">
+          <div className={`im-thread__list${selectionMode ? " im-thread__list--selecting" : ""}`} ref={listRef}>
+            {marqueeRect && (marqueeRect.width > 2 || marqueeRect.height > 2) ? (
+              <div
+                aria-hidden
+                className="im-thread__marquee"
+                style={{
+                  height: marqueeRect.height,
+                  left: marqueeRect.left,
+                  top: marqueeRect.top,
+                  width: marqueeRect.width,
+                }}
+              />
+            ) : null}
             {timelineItems.map((item) => {
               if (item.type === "timestamp") {
                 return (
@@ -209,14 +263,16 @@ export function ImMessageList({
               const isUser = item.role === "user";
               const isVoicePlaying = Boolean(item.voiceId && playingVoiceId === item.voiceId);
               const isVoiceBubble = !isUser && item.messageType === "voice" && Boolean(item.voiceId);
+              const forwardSeg = (item.segments ?? []).find((seg) => seg.type === "shinsekai.forward");
               const showSenderName = !isUser && (multiCharacter || !item.isGroupedWithPrev);
               const voiceUnread = Boolean(item.voiceId && !item.voiceRead && !playedVoiceIds.has(item.voiceId));
+              const selectable = !item.isOptimistic;
+              const isSelected = Boolean(selectedIds?.has(item.id));
 
-              return (
+              const rowBody = (
                 <div
                   className={`im-msg-row ${isUser ? "im-msg-row--user" : "im-msg-row--assistant"}`}
                   data-grouped={item.isGroupedWithPrev ? "true" : "false"}
-                  key={item.id}
                 >
                   {!isUser ? (
                     <Portrait
@@ -235,23 +291,22 @@ export function ImMessageList({
                   <div className="im-msg-row__stack">
                     {showSenderName ? <span className="im-msg-row__sender">{item.senderName}</span> : null}
                     <div className="im-msg-row__bubble-wrap">
-                      {isUser ? (
-                        <div className="im-msg-row__hover-tools">
-                          {item.body ? (
-                            <button
-                              aria-label={t("im.thread.copyMessage")}
-                              className="im-msg-row__mini-btn"
-                              onClick={() => handleCopy(item.id, item.body)}
-                              title={t("im.thread.copyMessage")}
-                              type="button"
-                            >
-                              {copiedId === item.id ? <Check aria-hidden size={13} /> : <Copy aria-hidden size={13} />}
-                            </button>
-                          ) : null}
-                        </div>
+                      {isUser && !selectionMode && selectable ? (
+                        <ImMessageHoverTools
+                          body={item.body}
+                          copied={copiedId === item.id}
+                          isUser
+                          isVoiceBubble={isVoiceBubble}
+                          isVoicePlaying={isVoicePlaying}
+                          onCopy={() => handleCopy(item.id, item.body)}
+                          onEnterSelectionMode={onEnterSelectionMode ? () => onEnterSelectionMode(item.id) : undefined}
+                          onForwardSingle={onForwardSingle ? () => onForwardSingle(item.id) : undefined}
+                        />
                       ) : null}
 
-                      {isVoiceBubble && item.voiceId ? (
+                      {forwardSeg && forwardSeg.type === "shinsekai.forward" ? (
+                        <ImForwardCard data={forwardSeg.data} onOpen={(data) => onOpenForwardPreview?.(data)} />
+                      ) : isVoiceBubble && item.voiceId ? (
                         <ImVoiceBubble
                           body={item.body}
                           durationMs={item.voiceDurationMs}
@@ -285,32 +340,19 @@ export function ImMessageList({
                         </div>
                       )}
 
-                      {!isUser ? (
-                        <div className="im-msg-row__hover-tools">
-                          {item.voiceId && !isVoiceBubble ? (
-                            <button
-                              aria-label={t(isVoicePlaying ? "im.thread.stopVoice" : "im.thread.playVoice")}
-                              className="im-msg-row__mini-btn im-msg-row__mini-btn--visible"
-                              data-playing={isVoicePlaying ? "true" : "false"}
-                              onClick={() => onToggleVoice(item.voiceId!)}
-                              title={t(isVoicePlaying ? "im.thread.stopVoice" : "im.thread.playVoice")}
-                              type="button"
-                            >
-                              {isVoicePlaying ? <Square aria-hidden size={12} /> : <Volume2 aria-hidden size={13} />}
-                            </button>
-                          ) : null}
-                          {item.body ? (
-                            <button
-                              aria-label={t("im.thread.copyMessage")}
-                              className="im-msg-row__mini-btn"
-                              onClick={() => handleCopy(item.id, item.body)}
-                              title={t("im.thread.copyMessage")}
-                              type="button"
-                            >
-                              {copiedId === item.id ? <Check aria-hidden size={13} /> : <Copy aria-hidden size={13} />}
-                            </button>
-                          ) : null}
-                        </div>
+                      {!isUser && !selectionMode && selectable ? (
+                        <ImMessageHoverTools
+                          body={item.body}
+                          copied={copiedId === item.id}
+                          isUser={false}
+                          isVoiceBubble={isVoiceBubble}
+                          isVoicePlaying={isVoicePlaying}
+                          onCopy={() => handleCopy(item.id, item.body)}
+                          onEnterSelectionMode={onEnterSelectionMode ? () => onEnterSelectionMode(item.id) : undefined}
+                          onForwardSingle={onForwardSingle ? () => onForwardSingle(item.id) : undefined}
+                          onToggleVoice={item.voiceId ? () => onToggleVoice(item.voiceId!) : undefined}
+                          voiceId={item.voiceId}
+                        />
                       ) : null}
                     </div>
                   </div>
@@ -328,6 +370,29 @@ export function ImMessageList({
                       size={36}
                     />
                   ) : null}
+                </div>
+              );
+
+              return (
+                <div
+                  aria-selected={selectionMode && selectable ? isSelected : undefined}
+                  className="im-select-row"
+                  data-selectable-msg-id={selectable ? item.id : undefined}
+                  data-selected={isSelected ? "true" : "false"}
+                  data-selection-mode={selectionMode ? "true" : "false"}
+                  key={item.id}
+                  onClick={(event) => {
+                    if (!selectionMode || !selectable) return;
+                    if ((event.target as HTMLElement | null)?.closest("button, a")) return;
+                    onToggleSelectMessage?.(item.id);
+                  }}
+                >
+                  {selectionMode && selectable ? (
+                    <span aria-hidden className="im-select-row__check" data-selected={isSelected ? "true" : "false"}>
+                      {isSelected ? <Check size={12} /> : null}
+                    </span>
+                  ) : null}
+                  <div className="im-select-row__content">{rowBody}</div>
                 </div>
               );
             })}

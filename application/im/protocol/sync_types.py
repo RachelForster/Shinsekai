@@ -22,6 +22,12 @@ from application.im.protocol.wire_models import (
     ImEmptySegmentData,
     ImFileSegmentDataDto,
     ImFileSegmentDto,
+    ImForwardItemDto,
+    ImForwardMessagesInputDto,
+    ImForwardMode,
+    ImForwardResultDto,
+    ImForwardSegmentDataDto,
+    ImForwardSegmentDto,
     ImImageSegmentDataDto,
     ImImageSegmentDto,
     ImAttachmentDto,
@@ -39,6 +45,10 @@ from application.im.protocol.wire_models import (
     ImReplySegmentDto,
     ImSendMessageInputDto,
     ImSendResultDto,
+    ImStageActionSegmentDataDto,
+    ImStageActionSegmentDto,
+    ImStageEffectActionDto,
+    ImStageEffectMode,
     ImTextSegmentDataDto,
     ImTextSegmentDto,
     ImThreadContextDto,
@@ -62,6 +72,8 @@ EXPORTED_IM_ALIASES: tuple[tuple[str, Any], ...] = (
     ("ImVoiceFrequency", ImVoiceFrequency),
     ("ImCallMode", ImCallMode),
     ("ImCallRecordOutcome", ImCallRecordOutcome),
+    ("ImForwardMode", ImForwardMode),
+    ("ImStageEffectMode", ImStageEffectMode),
     ("ImMessageSegment", ImMessageSegmentDto),
 )
 
@@ -74,6 +86,10 @@ EXPORTED_IM_MODELS: tuple[tuple[type[BaseModel], str], ...] = (
     (ImVoiceSegmentDataDto, "ImVoiceSegmentData"),
     (ImReplySegmentDataDto, "ImReplySegmentData"),
     (ImCallRecordSegmentDataDto, "ImCallRecordSegmentData"),
+    (ImForwardItemDto, "ImForwardItem"),
+    (ImForwardSegmentDataDto, "ImForwardSegmentData"),
+    (ImStageEffectActionDto, "ImStageEffectAction"),
+    (ImStageActionSegmentDataDto, "ImStageActionSegmentData"),
     (ImTextSegmentDto, "ImTextSegment"),
     (ImMentionSegmentDto, "ImMentionSegment"),
     (ImMentionAllSegmentDto, "ImMentionAllSegment"),
@@ -82,6 +98,8 @@ EXPORTED_IM_MODELS: tuple[tuple[type[BaseModel], str], ...] = (
     (ImVoiceSegmentDto, "ImVoiceSegment"),
     (ImReplySegmentDto, "ImReplySegment"),
     (ImCallRecordSegmentDto, "ImCallRecordSegment"),
+    (ImForwardSegmentDto, "ImForwardSegment"),
+    (ImStageActionSegmentDto, "ImStageActionSegment"),
     (ImThreadSummaryDto, "ImThreadSummary"),
     (ImMessageDto, "ImMessage"),
     (ImThreadContextDto, "ImThreadContext"),
@@ -89,10 +107,12 @@ EXPORTED_IM_MODELS: tuple[tuple[type[BaseModel], str], ...] = (
     (ImIncomingCallInviteDto, "ImIncomingCallInvite"),
     (ImSendResultDto, "ImSendResult"),
     (ImProactiveResultDto, "ImProactiveResult"),
+    (ImForwardResultDto, "ImForwardResult"),
     (ImRecordCallResultDto, "ImRecordCallResult"),
     (ImCreateThreadInputDto, "ImCreateThreadInput"),
     (ImUpdateThreadInputDto, "ImUpdateThreadInput"),
     (ImSendMessageInputDto, "ImSendMessageInput"),
+    (ImForwardMessagesInputDto, "ImForwardMessagesInput"),
     (ImRecordCallInputDto, "ImRecordCallInput"),
     (ImWarmupResultDto, "ImWarmupResult"),
 )
@@ -105,8 +125,36 @@ NON_NULLABLE_OPTIONAL_FIELDS: dict[type[BaseModel], frozenset[str]] = {
     ImImageSegmentDataDto: frozenset({"name", "path", "url"}),
     ImFileSegmentDataDto: frozenset({"name", "path", "url"}),
     ImVoiceSegmentDataDto: frozenset({"url", "duration_ms", "text", "translate", "read"}),
+    ImForwardItemDto: frozenset({"created_at", "forward"}),
+    ImForwardSegmentDataDto: frozenset({"source_thread_id"}),
+    ImStageEffectActionDto: frozenset(
+        {
+            "keyword",
+            "audio_url",
+            "image_url",
+            "image_duration_ms",
+            "ambient_key",
+            "ambient_url",
+            "ambient_layer",
+            "ambient_audio_url",
+        }
+    ),
+    ImStageActionSegmentDataDto: frozenset(
+        {
+            "speaker",
+            "sprite_index",
+            "motion",
+            "motion_duration_ms",
+            "background_path",
+            "background_transition",
+            "effect",
+            "leave_speakers",
+        }
+    ),
     ImSendResultDto: frozenset({"voiceWarning"}),
     ImProactiveResultDto: frozenset({"voiceWarning"}),
+    ImForwardResultDto: frozenset({"voiceWarning"}),
+    ImForwardMessagesInputDto: frozenset({"mode", "comment"}),
     ImWarmupResultDto: frozenset({"warming"}),
     ImCreateThreadInputDto: frozenset(
         {
@@ -121,6 +169,7 @@ NON_NULLABLE_OPTIONAL_FIELDS: dict[type[BaseModel], frozenset[str]] = {
             "proactiveEnabled",
             "proactiveIntervalSec",
             "proactiveAllowCalls",
+            "memoryEnabled",
         }
     ),
     ImUpdateThreadInputDto: frozenset(
@@ -137,6 +186,7 @@ NON_NULLABLE_OPTIONAL_FIELDS: dict[type[BaseModel], frozenset[str]] = {
             "proactiveEnabled",
             "proactiveIntervalSec",
             "proactiveAllowCalls",
+            "memoryEnabled",
             "unreadCount",
         }
     ),
@@ -148,6 +198,7 @@ NON_NULLABLE_OPTIONAL_FIELDS: dict[type[BaseModel], frozenset[str]] = {
 NULLABLE_OPTIONAL_FIELDS: dict[type[BaseModel], frozenset[str]] = {
     ImSendResultDto: frozenset({"userMessage", "incomingCall"}),
     ImProactiveResultDto: frozenset({"incomingCall"}),
+    ImForwardResultDto: frozenset({"incomingCall"}),
 }
 
 

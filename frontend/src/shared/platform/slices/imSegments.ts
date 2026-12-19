@@ -4,11 +4,17 @@ import type {
   ImCallRecordOutcome,
   ImCallRecordSegment,
   ImFileSegment,
+  ImForwardItem,
+  ImForwardSegment,
+  ImForwardSegmentData,
   ImImageSegment,
   ImMessage,
   ImMessageSegment,
   ImVoiceSegment,
 } from "./imTypes";
+import { getMessageStageActionSegment, normalizeStageActionData } from "./imStageSegments";
+
+export { getMessageStageActionSegment };
 
 type RawRecord = Record<string, unknown>;
 
@@ -114,6 +120,7 @@ export function deriveAltMessageFromSegments(segments: readonly ImMessageSegment
   const mediaLabels: string[] = [];
   let voiceData: ImVoiceSegment["data"] | null = null;
   let callData: ImCallRecordSegment["data"] | null = null;
+  let forwardData: ImForwardSegment["data"] | null = null;
 
   for (const seg of segments) {
     if (seg.type === "text") {
@@ -135,6 +142,8 @@ export function deriveAltMessageFromSegments(segments: readonly ImMessageSegment
       voiceData = seg.data;
     } else if (seg.type === "shinsekai.call_record" && !callData) {
       callData = seg.data;
+    } else if (seg.type === "shinsekai.forward" && !forwardData) {
+      forwardData = seg.data;
     }
   }
 
@@ -145,10 +154,67 @@ export function deriveAltMessageFromSegments(segments: readonly ImMessageSegment
   const inlineText = inlineParts.join("").trim();
   if (inlineText) parts.push(inlineText);
   if (mediaLabels.length > 0) parts.push(mediaLabels.join(" "));
+  if (parts.length === 0 && forwardData) {
+    return `[Forward: ${forwardData.title || "Chat History"}]`;
+  }
   if (parts.length === 0 && voiceData) {
     return String(voiceData.text ?? "").trim() || "[voice]";
   }
   return parts.join(" ").trim();
+}
+
+const MAX_FORWARD_DEPTH = 4;
+
+function normalizeForwardData(raw: unknown, depth = 0): ImForwardSegmentData | null {
+  if (!raw || typeof raw !== "object") return null;
+  const rec = raw as RawRecord;
+  if (!Array.isArray(rec.items)) return null;
+  const items: ImForwardItem[] = [];
+  for (const rawItem of rec.items) {
+    if (items.length >= 100) break;
+    if (!rawItem || typeof rawItem !== "object") continue;
+    const recItem = rawItem as RawRecord;
+    const nestedForward =
+      depth < MAX_FORWARD_DEPTH && recItem.forward ? normalizeForwardData(recItem.forward, depth + 1) : null;
+    const text = String(recItem.text ?? "").trim() || (nestedForward ? `[Forward: ${nestedForward.title}]` : "");
+    if (!text) continue;
+    const createdAt =
+      typeof recItem.created_at === "number" && Number.isFinite(recItem.created_at) && recItem.created_at > 0
+        ? Math.round(recItem.created_at)
+        : undefined;
+    items.push({
+      sender: String(recItem.sender ?? "").trim() || "Unknown",
+      text,
+      ...(createdAt !== undefined ? { created_at: createdAt } : {}),
+      ...(nestedForward ? { forward: nestedForward } : {}),
+    });
+  }
+  if (items.length === 0) return null;
+  const sourceId = typeof rec.source_thread_id === "string" ? rec.source_thread_id.trim() : "";
+  return {
+    title: String(rec.title ?? "").trim() || "Chat History",
+    items,
+    ...(sourceId ? { source_thread_id: sourceId } : {}),
+  };
+}
+
+export function buildForwardSegments(input: {
+  items: readonly ImForwardItem[];
+  source_thread_id?: string;
+  title: string;
+}): ImMessageSegment[] {
+  const data = normalizeForwardData({
+    title: input.title,
+    items: input.items,
+    source_thread_id: input.source_thread_id,
+  });
+  return data ? [{ type: "shinsekai.forward", data }] : [];
+}
+
+export function getMessageForwardSegment(
+  msg: Pick<ImMessage, "message"> | null | undefined,
+): ImForwardSegment | undefined {
+  return msg?.message?.find((seg): seg is ImForwardSegment => seg.type === "shinsekai.forward");
 }
 
 export function getMessageVoiceSegment(msg: Pick<ImMessage, "message"> | null | undefined): ImVoiceSegment | undefined {
@@ -259,6 +325,16 @@ export function normalizeImSegments(raw: unknown, resolveVoiceUrl?: (url?: strin
           caller: String(data.caller ?? "").trim(),
         },
       });
+    } else if (segType === "shinsekai.forward") {
+      const normalized = normalizeForwardData(data);
+      if (normalized) {
+        out.push({ type: "shinsekai.forward", data: normalized });
+      }
+    } else if (segType === "shinsekai.stage_action") {
+      const stageData = normalizeStageActionData(data);
+      if (stageData) {
+        out.push({ type: "shinsekai.stage_action", data: stageData });
+      }
     }
   }
   return out;

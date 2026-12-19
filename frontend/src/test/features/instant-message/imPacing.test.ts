@@ -18,6 +18,7 @@ const baseThread: ImThreadSummary = {
   lastPreview: "Final preview",
   playerCharacter: "Player",
   proactiveAllowCalls: true,
+  memoryEnabled: true,
   proactiveEnabled: true,
   proactiveIntervalSec: 180,
   systemPrompt: "",

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { transcribeImAudio } from "../../../entities/im/repository";
 import type { TranslateFn } from "../../../shared/i18n";
+import { canAttemptDirectScreenCapture } from "../../../shared/media/directScreenCapture";
+import { hasLiveVideoTrack, revokeScreenFrame } from "../../../shared/media/screenCapture";
 import { formatPlatformError } from "../../../shared/platform/errors";
-import type { ToastPayload } from "../../../shared/ui";
+import { createInitialDisplayCapture, type InitialDisplayCapture, type ToastPayload } from "../../../shared/ui";
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -23,6 +25,8 @@ export interface UseImMediaActionsOptions {
 export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMediaActionsOptions) {
   const [screenShareStarting, setScreenShareStarting] = useState(false);
   const [screenShareStream, setScreenShareStream] = useState<MediaStream | null>(null);
+  const [screenshotOpen, setScreenshotOpen] = useState(false);
+  const [initialScreenshotCapture, setInitialScreenshotCapture] = useState<InitialDisplayCapture | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraEnabled, setCameraEnabled] = useState(true);
@@ -30,11 +34,39 @@ export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMedi
   const [asrTranscribing, setAsrTranscribing] = useState(false);
 
   const screenStreamRef = useRef<MediaStream | null>(null);
+  const pendingScreenshotCaptureRef = useRef<InitialDisplayCapture | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderStreamRef = useRef<MediaStream | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+
+  const discardPendingScreenshotCapture = useCallback(() => {
+    const previous = pendingScreenshotCaptureRef.current;
+    pendingScreenshotCaptureRef.current = null;
+    setInitialScreenshotCapture(null);
+    if (previous && !previous.claimed) {
+      void previous.promise.then(
+        (frame) => revokeScreenFrame(frame),
+        () => undefined,
+      );
+    }
+  }, []);
+
+  const openScreenshot = useCallback(() => {
+    discardPendingScreenshotCapture();
+    if (!hasLiveVideoTrack(screenStreamRef.current) && !canAttemptDirectScreenCapture()) {
+      const next = createInitialDisplayCapture();
+      pendingScreenshotCaptureRef.current = next;
+      setInitialScreenshotCapture(next);
+    }
+    setScreenshotOpen(true);
+  }, [discardPendingScreenshotCapture]);
+
+  const closeScreenshot = useCallback(() => {
+    setScreenshotOpen(false);
+    discardPendingScreenshotCapture();
+  }, [discardPendingScreenshotCapture]);
 
   const stopScreenShare = useCallback(() => {
     screenStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -213,11 +245,12 @@ export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMedi
 
   useEffect(
     () => () => {
+      discardPendingScreenshotCapture();
       stopScreenShare();
       stopCamera();
       stopVoiceRecordingOnly();
     },
-    [stopCamera, stopScreenShare, stopVoiceRecordingOnly],
+    [discardPendingScreenshotCapture, stopCamera, stopScreenShare, stopVoiceRecordingOnly],
   );
 
   return {
@@ -227,9 +260,13 @@ export function useImMediaActions({ onTranscribedText, showToast, t }: UseImMedi
     cameraActive,
     cameraEnabled,
     cameraStarting,
+    closeScreenshot,
+    initialScreenshotCapture,
+    openScreenshot,
     screenShareStarting,
     screenShareStream,
     screenSharing: Boolean(screenShareStream),
+    screenshotOpen,
     startCamera,
     stopCamera,
     stopScreenShare,

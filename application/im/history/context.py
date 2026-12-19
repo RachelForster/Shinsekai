@@ -15,9 +15,11 @@ from ai.llm.template.integrations.localization import (
 )
 from ai.llm.template.session.im import (
     IM_CALL_ACCEPTED_SPEC,
+    IM_CALL_DECLINED_SPEC,
     IM_CONTEXT_SPEC,
     IM_PROACTIVE_SPEC,
     ImCallAcceptedPromptContext,
+    ImCallDeclinedPromptContext,
     ImContextPromptContext,
     ImProactivePromptContext,
 )
@@ -34,7 +36,9 @@ from core.chat_history.models import build_compact_summary_message
 from core.storage.stores.im_models import ImCompactCheckpoint, ImMessage, ImThread
 from core.storage.stores.im_segments import (
     derive_alt_message,
+    find_forward_segment,
     find_voice_segment,
+    format_forward_for_llm,
     is_call_record_segments,
     is_voice_only_segments,
     normalize_onebot_segments,
@@ -247,6 +251,12 @@ def format_im_user_message_for_llm(entry: ImMessage) -> str:
     """Format one user IM message (from OneBot 12 segments or legacy columns) for LLM input."""
     segs = normalize_onebot_segments(entry.segments)
     if segs:
+        fwd = find_forward_segment(segs)
+        if fwd is not None:
+            non_fwd = [s for s in segs if str(s.get("type") or "").lower() != "shinsekai.forward"]
+            prefix = derive_alt_message(non_fwd) if non_fwd else ""
+            fwd_text = format_forward_for_llm(fwd["data"])
+            return f"{prefix}\n{fwd_text}".strip() if prefix else fwd_text
         return derive_alt_message(segs)
     text = str(entry.content or "").strip()
     labels = [
@@ -264,16 +274,26 @@ def build_im_ephemeral_prompt(
     characters: Sequence[str],
     locale: str,
     call_accepted_mode: str = "",
+    call_declined_mode: str = "",
     caller: str = "",
     proactive_idle_minutes: int | None = None,
     proactive_allow_calls: bool | None = None,
 ) -> dict[str, str] | None:
-    """Build transient proactive/call-greeting user turn excluded from saved checkpoints."""
+    """Build transient proactive/call-event user turn excluded from saved checkpoints."""
     if call_accepted_mode in {"voice", "video"}:
         prompt = IM_CALL_ACCEPTED_SPEC.render_user(
             ImCallAcceptedPromptContext(
                 locale=locale,
                 call_mode=call_accepted_mode,
+                caller=caller or (characters[0] if characters else ""),
+            )
+        )
+        return {"role": "user", "content": prompt} if prompt else None
+    if call_declined_mode in {"voice", "video"}:
+        prompt = IM_CALL_DECLINED_SPEC.render_user(
+            ImCallDeclinedPromptContext(
+                locale=locale,
+                call_mode=call_declined_mode,
                 caller=caller or (characters[0] if characters else ""),
             )
         )
@@ -309,9 +329,11 @@ def build_im_llm_messages(
     proactive_idle_minutes: int | None = None,
     proactive_allow_calls: bool | None = None,
     call_accepted_mode: str = "",
+    call_declined_mode: str = "",
     checkpoint: ImCompactCheckpoint | None = None,
     include_seq_metadata: bool = False,
     include_ephemeral_prompt: bool = True,
+    video_stage_catalog: str = "",
 ) -> tuple[list[dict[str, Any]], ImTemplateBinding]:
     """Assemble LLM chat completion messages for one stateless IM turn."""
     locale = resolve_ui_locale(state)
@@ -344,6 +366,7 @@ def build_im_llm_messages(
             topic=thread.topic,
             needs_voice_translation=needs_tr,
             target_voice_name=target_voice_name,
+            video_stage_catalog=video_stage_catalog,
         )
     )
 
@@ -435,6 +458,7 @@ def build_im_llm_messages(
             characters=characters,
             locale=locale,
             call_accepted_mode=call_accepted_mode,
+            call_declined_mode=call_declined_mode,
             caller=caller,
             proactive_idle_minutes=proactive_idle_minutes,
             proactive_allow_calls=proactive_allow_calls,

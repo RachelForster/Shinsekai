@@ -9,6 +9,12 @@ import type {
   ImDetailType,
   ImFileSegment,
   ImFileSegmentData,
+  ImForwardItem,
+  ImForwardMessagesInput,
+  ImForwardMode,
+  ImForwardResult,
+  ImForwardSegment,
+  ImForwardSegmentData,
   ImImageSegment,
   ImImageSegmentData,
   ImIncomingCallInvite,
@@ -24,6 +30,10 @@ import type {
   ImReplySegmentData,
   ImSendMessageInput,
   ImSendResult,
+  ImStageActionSegment,
+  ImStageActionSegmentData,
+  ImStageEffectAction,
+  ImStageEffectMode,
   ImTextSegment,
   ImTextSegmentData,
   ImThreadContext,
@@ -47,6 +57,12 @@ export type {
   ImDetailType,
   ImFileSegment,
   ImFileSegmentData,
+  ImForwardItem,
+  ImForwardMessagesInput,
+  ImForwardMode,
+  ImForwardResult,
+  ImForwardSegment,
+  ImForwardSegmentData,
   ImImageSegment,
   ImImageSegmentData,
   ImIncomingCallInvite,
@@ -62,6 +78,10 @@ export type {
   ImReplySegmentData,
   ImSendMessageInput,
   ImSendResult,
+  ImStageActionSegment,
+  ImStageActionSegmentData,
+  ImStageEffectAction,
+  ImStageEffectMode,
   ImTextSegment,
   ImTextSegmentData,
   ImThreadContext,
@@ -97,6 +117,7 @@ export interface ImPlatform {
   updateThread(threadId: string, patch: ImUpdateThreadInput): Promise<ImThreadDetail>;
   deleteThread(threadId: string): Promise<void>;
   sendMessage(threadId: string, input: ImSendMessageInput): Promise<ImSendResult>;
+  forwardMessages(threadId: string, input: ImForwardMessagesInput): Promise<ImForwardResult>;
   clearMessages(threadId: string, afterSeq?: number): Promise<ImThreadDetail>;
   rerollLastTurn(threadId: string): Promise<ImProactiveResult>;
   triggerProactive(
@@ -106,6 +127,8 @@ export interface ImPlatform {
       allowCalls?: boolean;
       acceptedCallMode?: ImCallMode;
       acceptedCaller?: string;
+      declinedCallMode?: ImCallMode;
+      declinedCaller?: string;
     },
   ): Promise<ImProactiveResult>;
   recordCall(threadId: string, input: ImRecordCallInput): Promise<ImRecordCallResult>;

@@ -3,30 +3,10 @@ import { Check, MessageCircle, Search, Users } from "lucide-react";
 
 import { Portrait, resolveSpritePortraitCrop } from "../../../../shared/components/Portrait";
 import { useI18n } from "../../../../shared/i18n";
-import type {
-  Character,
-  ImChatType,
-  ImCreateThreadInput,
-  ImVoiceFrequency,
-  TemplateSummary,
-} from "../../../../shared/platform/types";
+import type { Character, ImChatType, ImCreateThreadInput } from "../../../../shared/platform/types";
 import { findSelfPersona, isSelfPersonaCharacter } from "../../../../shared/playerCharacterOptions";
-import { Button, Dialog, SegmentedRadio, Select, Switch, TextArea, TextInput } from "../../../../shared/ui";
+import { Button, Dialog, SegmentedRadio, TextInput } from "../../../../shared/ui";
 import "./ImQuickCreateDialog.css";
-
-const VOICE_FREQUENCY_OPTIONS: ReadonlyArray<{
-  labelKey:
-    | "im.settings.voiceFreq.off"
-    | "im.settings.voiceFreq.rare"
-    | "im.settings.voiceFreq.occasional"
-    | "im.settings.voiceFreq.frequent";
-  value: ImVoiceFrequency;
-}> = [
-  { labelKey: "im.settings.voiceFreq.off", value: "off" },
-  { labelKey: "im.settings.voiceFreq.rare", value: "rare" },
-  { labelKey: "im.settings.voiceFreq.occasional", value: "occasional" },
-  { labelKey: "im.settings.voiceFreq.frequent", value: "frequent" },
-];
 
 export interface ImQuickCreateDialogProps {
   characters: readonly Character[];
@@ -34,9 +14,7 @@ export interface ImQuickCreateDialogProps {
   initialTitle?: string;
   onClose: () => void;
   onCreateThread: (input: ImCreateThreadInput) => Promise<void> | void;
-  onOpenTemplates: () => void;
   open: boolean;
-  templates: readonly TemplateSummary[];
 }
 
 export function ImQuickCreateDialog({
@@ -45,9 +23,7 @@ export function ImQuickCreateDialog({
   initialTitle = "",
   onClose,
   onCreateThread,
-  onOpenTemplates,
   open,
-  templates,
 }: ImQuickCreateDialogProps) {
   const { t } = useI18n();
   const selectableCharacters = useMemo(() => characters.filter((item) => !isSelfPersonaCharacter(item)), [characters]);
@@ -57,26 +33,14 @@ export function ImQuickCreateDialog({
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [title, setTitle] = useState(initialTitle);
-  const [templateId, setTemplateId] = useState("");
-  const [topic, setTopic] = useState("");
-  const [systemPrompt, setSystemPrompt] = useState("");
-  const [voiceFrequency, setVoiceFrequency] = useState<ImVoiceFrequency>("occasional");
-  const [proactiveEnabled, setProactiveEnabled] = useState(true);
-  const [proactiveAllowCalls, setProactiveAllowCalls] = useState(true);
 
   useEffect(() => {
     if (!open) return;
     setChatType("dm");
     setSearch("");
     setTitle(initialTitle);
-    setTemplateId(templates[0]?.id ?? "");
-    setTopic("");
-    setSystemPrompt("");
-    setVoiceFrequency("occasional");
-    setProactiveEnabled(true);
-    setProactiveAllowCalls(true);
     setSelectedNames(selectableCharacters[0]?.name ? [selectableCharacters[0].name] : []);
-  }, [initialTitle, open, selectableCharacters, templates]);
+  }, [initialTitle, open, selectableCharacters]);
 
   const filteredCharacters = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -101,44 +65,47 @@ export function ImQuickCreateDialog({
     );
   };
 
-  const minRequired = chatType === "group" ? 2 : 1;
-  const isValidSelection = selectedNames.length >= minRequired;
-
-  const handleSubmit = () => {
-    if (!isValidSelection || creating) return;
-    const matchedTemplate = templates.find((item) => item.id === templateId);
-    const resolvedTitle = title.trim() || selectedNames.slice(0, 3).join(" · ");
+  const submitThread = (names: string[]) => {
+    if (creating) return;
+    const minReq = chatType === "group" ? 2 : 1;
+    if (names.length < minReq) return;
+    const resolvedTitle = title.trim() || names.slice(0, 3).join(" · ");
     void onCreateThread({
-      characters: selectedNames,
+      characters: names,
       chatType,
+      memoryEnabled: true,
       playerCharacter: selfPersona?.name || "",
-      proactiveAllowCalls: proactiveEnabled && proactiveAllowCalls,
-      proactiveEnabled,
+      proactiveAllowCalls: true,
+      proactiveEnabled: true,
       proactiveIntervalSec: 180,
-      systemPrompt: systemPrompt.trim(),
-      templateId: templateId || "",
-      templateName: matchedTemplate?.name || "",
+      systemPrompt: "",
+      templateId: "",
+      templateName: "",
       title: resolvedTitle,
-      topic: topic.trim(),
-      voiceFrequency,
+      topic: "",
+      voiceFrequency: "occasional",
     });
   };
 
+  const minRequired = chatType === "group" ? 2 : 1;
+  const isValidSelection = selectedNames.length >= minRequired;
+  const showTitleInput = chatType === "group" || Boolean(initialTitle.trim());
+
   return (
     <Dialog
-      className="im-quick-create-dialog"
+      className="im-quick-create-dialog im-quick-create-dialog--compact"
       closeLabel={t("common.close")}
       footer={
-        <div className="im-quick-create__footer">
-          <Button onClick={onOpenTemplates} variant="ghost">
-            {t("im.create.manageTemplates")}
+        <div className="im-quick-create__footer im-quick-create__footer--end">
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button
+            disabled={!isValidSelection}
+            loading={creating}
+            onClick={() => submitThread(selectedNames)}
+            variant="primary"
+          >
+            {t("im.create.submit")}
           </Button>
-          <div className="im-quick-create__footer-actions">
-            <Button onClick={onClose}>{t("common.cancel")}</Button>
-            <Button disabled={!isValidSelection} loading={creating} onClick={handleSubmit} variant="primary">
-              {t("im.create.submit")}
-            </Button>
-          </div>
         </div>
       }
       onClose={onClose}
@@ -203,6 +170,11 @@ export function ImQuickCreateDialog({
                     data-selected={selected ? "true" : "false"}
                     key={char.name}
                     onClick={() => toggleCharacter(char.name)}
+                    onDoubleClick={() => {
+                      if (chatType === "dm") {
+                        submitThread([char.name]);
+                      }
+                    }}
                     type="button"
                   >
                     <Portrait
@@ -233,86 +205,17 @@ export function ImQuickCreateDialog({
           ) : null}
         </div>
 
-        <label className="im-quick-create__field">
-          <span className="im-quick-create__label">{t("im.create.templateLabel")}</span>
-          <Select
-            aria-label={t("im.create.templateLabel")}
-            onChange={(e) => setTemplateId(e.target.value)}
-            value={templateId}
-          >
-            <option value="">{t("im.create.templateDefault")}</option>
-            {templates.map((tpl) => (
-              <option key={tpl.id} value={tpl.id}>
-                {tpl.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-
-        <label className="im-quick-create__field">
-          <span className="im-quick-create__label">{t("im.create.titleLabel")}</span>
-          <TextInput
-            maxLength={120}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={t("im.create.titlePlaceholder")}
-            value={title}
-          />
-        </label>
-
-        <label className="im-quick-create__field">
-          <span className="im-quick-create__label">{t("im.create.topicLabel")}</span>
-          <TextInput
-            maxLength={240}
-            onChange={(event) => setTopic(event.target.value)}
-            placeholder={t("im.create.topicPlaceholder")}
-            value={topic}
-          />
-        </label>
-
-        <label className="im-quick-create__field">
-          <span className="im-quick-create__label">{t("im.create.systemPromptLabel")}</span>
-          <TextArea
-            maxLength={1000}
-            onChange={(event) => setSystemPrompt(event.target.value)}
-            placeholder={t("im.create.systemPromptPlaceholder")}
-            rows={2}
-            value={systemPrompt}
-          />
-        </label>
-
-        <div className="im-quick-create__field">
-          <span className="im-quick-create__label">{t("im.create.voiceFreqLabel")}</span>
-          <SegmentedRadio<ImVoiceFrequency>
-            ariaLabel={t("im.create.voiceFreqLabel")}
-            name="im-create-voice-freq"
-            onChange={setVoiceFrequency}
-            options={VOICE_FREQUENCY_OPTIONS.map((item) => ({
-              label: t(item.labelKey),
-              value: item.value,
-            }))}
-            size="sm"
-            value={voiceFrequency}
-          />
-        </div>
-
-        <div className="im-quick-create__switches">
-          <Switch
-            checked={proactiveEnabled}
-            id="im-create-proactive"
-            onChange={(event) => setProactiveEnabled(event.currentTarget.checked)}
-          >
-            {t("im.create.proactiveLabel")}
-          </Switch>
-          {proactiveEnabled ? (
-            <Switch
-              checked={proactiveAllowCalls}
-              id="im-create-proactive-calls"
-              onChange={(event) => setProactiveAllowCalls(event.currentTarget.checked)}
-            >
-              {t("im.create.proactiveAllowCalls")}
-            </Switch>
-          ) : null}
-        </div>
+        {showTitleInput ? (
+          <label className="im-quick-create__field">
+            <span className="im-quick-create__label">{t("im.create.titleLabel")}</span>
+            <TextInput
+              maxLength={120}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={t("im.create.titlePlaceholder")}
+              value={title}
+            />
+          </label>
+        ) : null}
       </div>
     </Dialog>
   );

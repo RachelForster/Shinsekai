@@ -12,7 +12,7 @@ from application.im.history.compact_im_history import (
     compact_im_messages_if_needed,
     sanitize_im_llm_payload,
 )
-from application.im.config import get_im_store, require_thread
+from application.im.config import build_im_user_segments, get_im_store, require_thread
 from application.im.history.context import (
     build_im_ephemeral_prompt,
     build_im_llm_messages,
@@ -34,11 +34,13 @@ from application.im.protocol.wire_models import (
     ImThreadSummaryDto,
 )
 from application.im.protocol.xml_protocol import parse_im_llm_reply_result
+from application.im.stage_directives import (
+    build_im_video_stage_catalog,
+    resolve_im_stage_action_segment,
+)
 from core.storage.stores.im_models import ImMessage, ImThread
 from core.storage.stores.im_segments import (
     derive_alt_message,
-    make_file_segment,
-    make_image_segment,
     make_text_segment,
     make_voice_segment,
     normalize_onebot_segments,
@@ -60,54 +62,7 @@ def _previous_assistant_text(history: Sequence[ImMessage]) -> str:
     return ""
 
 
-def _normalize_attachments(raw: Any) -> list[dict[str, Any]]:
-    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
-        return []
-    out: list[dict[str, Any]] = []
-    for item in raw:
-        if not isinstance(item, Mapping):
-            continue
-        kind = "image" if str(item.get("kind") or "").lower() == "image" else "file"
-        entry = {
-            "kind": kind,
-            "name": str(item.get("name") or "attachment").strip(),
-            "path": str(item.get("path") or "").strip(),
-        }
-        if item.get("mimeType"):
-            entry["mimeType"] = str(item["mimeType"])
-        out.append(entry)
-    return out
-
-
-def _build_user_segments(
-    payload: Mapping[str, Any],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
-    raw_segments = normalize_onebot_segments(payload.get("message"))
-    attachments = _normalize_attachments(payload.get("attachments"))
-    text = str(payload.get("text") or "").strip()
-
-    if raw_segments:
-        alt_text = derive_alt_message(raw_segments)
-        return raw_segments, attachments, alt_text
-
-    segments: list[dict[str, Any]] = []
-    if text:
-        segments.append(make_text_segment(text))
-    for att in attachments:
-        name = str(att.get("name") or "").strip()
-        path = str(att.get("path") or "").strip()
-        file_id = path or name
-        if not file_id:
-            continue
-        if att.get("kind") == "image":
-            segments.append(make_image_segment(file_id, name=name or file_id, path=path))
-        else:
-            segments.append(make_file_segment(file_id, name=name or file_id, path=path))
-    alt_text = text or derive_alt_message(segments)
-    return segments, attachments, alt_text
-
-
-def _generate_im_replies(
+def generate_im_replies(
     state: Any,
     *,
     thread: ImThread,
@@ -117,6 +72,7 @@ def _generate_im_replies(
     proactive_idle_minutes: int | None = None,
     proactive_allow_calls: bool | None = None,
     call_accepted_mode: str = "",
+    call_declined_mode: str = "",
     sync_memory_write: bool = False,
     user_message: ImMessage | None = None,
 ) -> dict[str, Any]:
@@ -130,14 +86,23 @@ def _generate_im_replies(
     if not prev_assistant and checkpoint is not None:
         prev_assistant = _previous_assistant_text(store.list_messages(thread.id, limit=6))
 
-    memory_block, recalled_ids = recall_shared_im_memory(
-        state,
-        characters=thread.characters,
-        user_text=user_text,
-        previous_assistant_text=prev_assistant,
-    )
+    if thread.memory_enabled:
+        memory_block, recalled_ids = recall_shared_im_memory(
+            state,
+            characters=thread.characters,
+            user_text=user_text,
+            previous_assistant_text=prev_assistant,
+        )
+    else:
+        memory_block, recalled_ids = "", []
 
     call_status = "active" if call_mode in {"voice", "video"} else "idle"
+    locale = resolve_ui_locale(state)
+    video_stage_catalog = (
+        build_im_video_stage_catalog(state, thread, locale=locale)
+        if call_status == "active" and call_mode == "video"
+        else None
+    )
     base_messages, _binding = build_im_llm_messages(
         state,
         thread,
@@ -149,6 +114,7 @@ def _generate_im_replies(
         checkpoint=checkpoint,
         include_seq_metadata=True,
         include_ephemeral_prompt=False,
+        video_stage_catalog=video_stage_catalog.catalog_text if video_stage_catalog else "",
     )
     compacted_messages, _compacted = compact_im_messages_if_needed(
         state,
@@ -156,13 +122,17 @@ def _generate_im_replies(
         thread_id=thread.id,
         messages=base_messages,
         llm_complete=complete_gateway_llm,
-        on_before_compact=lambda ctx: extract_im_memories_before_compact(
-            state,
-            store=store,
-            thread_id=thread.id,
-            context=ctx,
-            llm_complete=complete_gateway_llm,
-        ),
+        on_before_compact=(
+            lambda ctx: extract_im_memories_before_compact(
+                state,
+                store=store,
+                thread_id=thread.id,
+                context=ctx,
+                llm_complete=complete_gateway_llm,
+            )
+        )
+        if thread.memory_enabled
+        else None,
     )
     llm_messages = sanitize_im_llm_payload(compacted_messages)
     ephemeral = build_im_ephemeral_prompt(
@@ -170,6 +140,7 @@ def _generate_im_replies(
         characters=thread.characters,
         locale=resolve_ui_locale(state),
         call_accepted_mode=call_accepted_mode,
+        call_declined_mode=call_declined_mode,
         caller=caller,
         proactive_idle_minutes=proactive_idle_minutes,
         proactive_allow_calls=proactive_allow_calls,
@@ -189,9 +160,10 @@ def _generate_im_replies(
         if proactive_allow_calls is None
         else bool(proactive_allow_calls)
     )
-    if call_status == "active" or call_accepted_mode:
+    if call_status == "active" or call_accepted_mode or call_declined_mode:
         allow_calls = False
     allow_silent = not (call_status == "active" or bool(call_accepted_mode))
+    allow_stage_directives = video_stage_catalog is not None
 
     reply_feature = "proactive" if proactive_idle_minutes is not None else "chat"
     with usage_feature(reply_feature):
@@ -204,6 +176,7 @@ def _generate_im_replies(
             result.content,
             allowed_speakers=thread.characters,
             allow_calls=allow_calls,
+            allow_stage_directives=allow_stage_directives,
         )
         parsed_items = list(parsed.items)
         call_invite = parsed.call_invite
@@ -232,6 +205,7 @@ def _generate_im_replies(
                 result.content,
                 allowed_speakers=thread.characters,
                 allow_calls=allow_calls,
+                allow_stage_directives=allow_stage_directives,
             )
             parsed_items = list(parsed.items)
             call_invite = parsed.call_invite
@@ -318,6 +292,11 @@ def _generate_im_replies(
             elif warning:
                 voice_warnings.append(warning)
 
+        if video_stage_catalog is not None:
+            stage_seg = resolve_im_stage_action_segment(item, catalog=video_stage_catalog)
+            if stage_seg is not None:
+                msg_segments = [*msg_segments, stage_seg]
+
         row = ImMessage(
             id=f"imm_{uuid4().hex[:20]}",
             thread_id=thread.id,
@@ -333,7 +312,7 @@ def _generate_im_replies(
         )
         appended.append(store.append_message(thread.id, row))
 
-    if appended:
+    if appended and thread.memory_enabled:
         schedule_im_memory_extraction(
             state,
             store=store,
@@ -383,7 +362,7 @@ def send_im_message(
     """Append a user message (OneBot 12 segments or shorthand) and run one stateless turn."""
     store = get_im_store(state)
     thread = require_thread(store, thread_id)
-    segments, attachments, alt_text = _build_user_segments(payload)
+    segments, attachments, alt_text = build_im_user_segments(payload)
     if not segments:
         raise AppError(
             "im.empty_message",
@@ -409,7 +388,7 @@ def send_im_message(
         created_at=time.time(),
     )
     saved_user = store.append_message(thread.id, user_msg)
-    return _generate_im_replies(
+    return generate_im_replies(
         state,
         thread=thread,
         user_text=alt_text,
@@ -431,7 +410,7 @@ def reroll_im_message(state: Any, thread_id: str) -> dict[str, Any]:
             http_status=400,
         )
     user_text = derive_alt_message(normalize_onebot_segments(last_user.segments)) or last_user.content
-    return _generate_im_replies(
+    return generate_im_replies(
         state,
         thread=thread,
         user_text=user_text,
@@ -443,7 +422,7 @@ def trigger_im_proactive(
     thread_id: str,
     payload: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Generate a proactive check-in or call-accepted greeting on an IM thread."""
+    """Generate a proactive check-in, call-accepted greeting, or declined-call reaction."""
     body = payload if isinstance(payload, Mapping) else {}
     store = get_im_store(state)
     thread = require_thread(store, thread_id)
@@ -456,7 +435,7 @@ def trigger_im_proactive(
     ).strip()
 
     if accepted_mode in {"voice", "video"}:
-        return _generate_im_replies(
+        return generate_im_replies(
             state,
             thread=thread,
             user_text="",
@@ -464,12 +443,27 @@ def trigger_im_proactive(
             call_accepted_mode=accepted_mode,
         )
 
+    declined_mode = str(
+        body.get("declinedCallMode") or body.get("declined_call_mode") or ""
+    ).strip().lower()
+    declined_caller = str(
+        body.get("declinedCaller") or body.get("declined_caller") or ""
+    ).strip()
+    if declined_mode in {"voice", "video"}:
+        return generate_im_replies(
+            state,
+            thread=thread,
+            user_text="",
+            caller=declined_caller,
+            call_declined_mode=declined_mode,
+        )
+
     raw_allow = (
         body.get("allowCalls") if "allowCalls" in body else body.get("allow_calls")
     )
     allow_calls = bool(thread.proactive_allow_calls) if raw_allow is None else bool(raw_allow)
     idle_minutes = max(1, int(body.get("idleMinutes") or 3))
-    return _generate_im_replies(
+    return generate_im_replies(
         state,
         thread=thread,
         user_text="",
@@ -479,6 +473,7 @@ def trigger_im_proactive(
 
 
 __all__ = [
+    "generate_im_replies",
     "reroll_im_message",
     "send_im_message",
     "trigger_im_proactive",
