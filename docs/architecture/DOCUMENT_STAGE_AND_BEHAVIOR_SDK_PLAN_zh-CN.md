@@ -3,7 +3,7 @@
 > 状态：草案
 > 日期：2026-11-21
 > 追踪 Issue：#447
-> 相关规范：[`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)、[`AI_STORY_SYSTEM_DESIGN_zh-CN.md`](../story/AI_STORY_SYSTEM_DESIGN_zh-CN.md)、[`SIMPLE_STORY_NODES_zh-CN.md`](../story/SIMPLE_STORY_NODES_zh-CN.md)、[`PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md)
+> 相关规范：[`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md)、[`AI_STORY_SYSTEM_DESIGN_zh-CN.md`](../story/AI_STORY_SYSTEM_DESIGN_zh-CN.md)、[`SIMPLE_STORY_NODES_zh-CN.md`](../story/SIMPLE_STORY_NODES_zh-CN.md)、[`PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md)
 
 ---
 
@@ -82,7 +82,7 @@ Shinsekai 目前已经具备完整的多角色声画舞台底座（静态立绘 
 
 ### 3.1 依赖方向
 
-严格遵守 [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md) 与 `test/unit/architecture/test_import_boundaries.py` 守护的单向依赖规则，不新增任何架构例外：
+严格遵守 [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md) 与 `test/unit/architecture/test_import_boundaries.py` 守护的单向依赖规则，不新增任何架构例外：
 
 ```text
 frontend (新建向导 / 选角映射表 / 舞台章节目录抽屉 / 无输入连播控制)

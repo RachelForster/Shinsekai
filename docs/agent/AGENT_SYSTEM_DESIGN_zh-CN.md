@@ -3,7 +3,7 @@
 > 状态：任务核心、Pi Adapter、运行包管理、配置复用、应用生命周期、HTTP、助手聊天 UI、首批 skills、HTTP 业务工具与浏览器插件工具入口已实现；角色委托也已接入；媒体专用能力待后续接入。技能加载与范围见 [Agent Skills](AGENT_SKILLS_zh-CN.md)。
 > 更新日期：2026-10-06。
 > 范围：通用接口、独立进程、后端适配、宿主工具，以及角色扮演委托 Agent 的完整调用流程。
-> 依赖边界遵循 [项目结构](../architecture/PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent/](../../sdk/agent/__init__.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
+> 依赖边界遵循 [项目结构](../PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent/](../../sdk/agent/__init__.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
 
 ## 1. 目标与设计决定
 
@@ -568,4 +568,4 @@ except AgentRequestError as exc:
 - [Pi CLI Integration](https://pi.dev/docs/latest/cli-integration)：独立进程 RPC 的首个后端参考；实现时锁定具体发行版本。
 - [Pi SDK](https://pi.dev/docs/latest/sdk)：SDK 型后端同样可以封装为独立 worker。
 - [Pi Extensions](https://pi.dev/docs/latest/extensions) 与 [Skills](https://pi.dev/docs/latest/skills)：首个 adapter 的工具及资源接入方式。
-- [Shinsekai 项目结构](../architecture/PROJECT_STRUCTURE.md)、[插件开发指南](../plugins/PLUGIN_DEVELOPER_GUIDE.md)：宿主依赖与业务扩展约束。
+- [Shinsekai 项目结构](../PROJECT_STRUCTURE.md)、[插件开发指南](../plugins/PLUGIN_DEVELOPER_GUIDE.md)：宿主依赖与业务扩展约束。

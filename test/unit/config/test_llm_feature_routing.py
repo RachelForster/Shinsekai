@@ -394,16 +394,6 @@ def test_stage_cues_with_its_own_model_uses_that_models_flex_switch() -> None:
     assert resolve_feature_llm_factory_kwargs(main_model_with_flex, "stage_cues")["service_tier"] == "flex"
 
 
-def test_isolated_adapter_is_new_even_when_the_feature_could_share_the_main_one() -> None:
-    config = _config(llm_provider="ChatGPT")
-
-    assert not feature_uses_dedicated_llm(config, "stage_cues")
-    assert create_feature_llm_adapter(config, "stage_cues", factory=_recording_factory()) is None
-    adapter = create_isolated_feature_llm_adapter(config, "stage_cues", factory=_recording_factory())
-    assert adapter.kwargs["llm_provider"] == "ChatGPT"
-    assert create_isolated_feature_llm_adapter(None, "stage_cues", factory=_recording_factory()) is None
-
-
 AGENT_FEATURES = ("agent_main", "agent_quick")
 
 
@@ -454,14 +444,24 @@ llm_secondary_models:
     name: ''
     provider: Deepseek
     model: deepseek-reasoner
-    features: [proactive, perception, translate]
+    features: [proactive, perception, stage_cues, translate]
 """
 
     config = PydanticYamlCodec(ApiConfig, pre_decode=normalize_api_config_dict).decode(saved)
 
     # Known features are kept as saved; an unknown id is dropped, as before.
-    assert config.llm_secondary_models[0].features == ["proactive", "perception"]
+    assert config.llm_secondary_models[0].features == ["proactive", "perception", "stage_cues"]
     for feature in AGENT_FEATURES:
         assert secondary_model_for(config, feature) is None
         kwargs = resolve_feature_llm_factory_kwargs(config, feature)
         assert (kwargs["llm_provider"], kwargs["model"]) == ("Deepseek", "deepseek-chat")
+
+
+def test_isolated_adapter_is_new_even_when_the_feature_could_share_the_main_one() -> None:
+    config = _config(llm_provider="ChatGPT")
+
+    assert not feature_uses_dedicated_llm(config, "stage_cues")
+    assert create_feature_llm_adapter(config, "stage_cues", factory=_recording_factory()) is None
+    adapter = create_isolated_feature_llm_adapter(config, "stage_cues", factory=_recording_factory())
+    assert adapter.kwargs["llm_provider"] == "ChatGPT"
+    assert create_isolated_feature_llm_adapter(None, "stage_cues", factory=_recording_factory()) is None

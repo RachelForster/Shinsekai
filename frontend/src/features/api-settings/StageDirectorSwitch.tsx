@@ -4,18 +4,18 @@ import { FieldHelpTooltip, Switch } from "../../shared/ui";
 interface StageDirectorSwitchProps {
   checked: boolean;
   disabled: boolean;
-  /** The feature has no model of its own, so the stage director runs on the main chat model. */
+  /** Its tier has no model, so the stage director runs on the main chat model. */
   followsMain: boolean;
   onChange: (checked: boolean) => void;
 }
 
-/** The stage director's global switch, shown on the card of the voice cues and motion feature. */
+/** The stage director's global switch, shown on the tier that holds the voice cues and motion feature. */
 export function StageDirectorSwitch({ checked, disabled, followsMain, onChange }: StageDirectorSwitchProps) {
   const { t } = useI18n();
   const label = t("api.schema.llmRouting.stageDirector");
 
   return (
-    <div className="llm-routing-feature-card__sub" data-testid="llm-routing-stage-director">
+    <div className="llm-tier-card__sub" data-testid="llm-routing-stage-director">
       <div className="llm-routing-flex-inline llm-routing-flex-inline--sub">
         <span className="llm-routing-flex-inline__label">{label}</span>
         <FieldHelpTooltip id="llm-routing-stage-director-help" text={t("api.schema.llmRouting.stageDirectorDesc")} />
@@ -27,7 +27,7 @@ export function StageDirectorSwitch({ checked, disabled, followsMain, onChange }
         />
       </div>
       {checked && followsMain ? (
-        <span className="llm-routing-feature-card__desc">{t("api.schema.llmRouting.stageDirectorFollowsMain")}</span>
+        <span className="llm-tier-card__desc">{t("api.schema.llmRouting.stageDirectorFollowsMain")}</span>
       ) : null}
     </div>
   );

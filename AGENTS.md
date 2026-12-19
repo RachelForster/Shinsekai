@@ -1,6 +1,6 @@
 # AGENTS.md — Shinsekai 开发与架构约束
 
-> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/architecture/PROJECT_STRUCTURE.md`](docs/architecture/PROJECT_STRUCTURE.md)、[`docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
+> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
 
 ---
 
@@ -58,7 +58,7 @@ frontend_bridge_core
 - **禁止扩大例外基线**：`test/unit/architecture/test_import_boundaries.py` 中 `ALLOWED_VIOLATIONS` 已清零并永久锁定，任何提交不得新增或重新引入跨层依赖。
 - **禁止重建已退役路径**：不得在仓库根目录重新引入 `llm/`、`asr/`、`tts/`、`t2i/`、`ui/`，或 `core/plugins/`、`core/runtime/`；`main.py` 必须保持 `<= 150` 行纯装配入口。
 - **禁止手改构建/生成产物**：`frontend/src-tauri/resources/*`（由 `pnpm prepare:tauri-resources` 生成）、`frontend/dist/`、`frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`（由同步脚本生成）、`frontend/src/shared/config/generatedProviderSpecs.json`（由 `python -m config.specs.sync` 生成）、`frontend/src/shared/config/generatedConfigTypes.ts` 与 `frontend/src/shared/config/generatedConfigDefaults.json`（由 `python -m config.models.sync` 生成）一律禁止手工编辑。
-- **禁止随意新建顶层目录**：新能力必须按 `docs/architecture/PROJECT_STRUCTURE.md` 归位，未在设计文档确认前不得新增顶层业务目录。
+- **禁止随意新建顶层目录**：新能力必须按 `docs/PROJECT_STRUCTURE.md` 归位，未在设计文档确认前不得新增顶层业务目录。
 
 ---
 

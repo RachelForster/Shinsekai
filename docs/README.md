@@ -5,10 +5,11 @@
 - 项目英文主页：[README.md](../README.md)
 - 项目简体中文主页：[README_zh-CN.md](README_zh-CN.md)
 - 开发与架构约束：[AGENTS.md](../AGENTS.md)
+- 项目结构与依赖边界：[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)
 - 贡献指南：[CONTRIBUTING.md](../CONTRIBUTING.md)
 - 更新日志：[CHANGELOG.md](../CHANGELOG.md)
 
-> **注**：`docs/` 根目录保留 GitHub Pages 静态站入口（`index.html`、`resources.html`、`robots.txt`、`.nojekyll`）与简体中文 `README_zh-CN.md`，以保持项目主页与外部链接兼容。
+> **注**：`docs/` 根目录保留 GitHub Pages 静态站入口（`index.html`、`resources.html`、`robots.txt`、`.nojekyll`）、简体中文 `README_zh-CN.md` 与 `PROJECT_STRUCTURE.md`（供自动化审查策略与外部链接固定引用）。
 
 ---
 
@@ -76,7 +77,7 @@
 
 ## `architecture/` — 核心架构与工程规范
 
-- [Shinsekai 项目结构与依赖边界](architecture/PROJECT_STRUCTURE.md)
+- [Shinsekai 项目结构与依赖边界](PROJECT_STRUCTURE.md)（位于 `docs/` 根目录）
 - [Shinsekai 项目结构迁移台账](architecture/PROJECT_STRUCTURE_MIGRATION.md)
 - [统一存储架构与 ConfigManager 重构方案](architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md)
 - [统一提示词（Prompt）与全栈国际化（i18n）架构方案](architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)

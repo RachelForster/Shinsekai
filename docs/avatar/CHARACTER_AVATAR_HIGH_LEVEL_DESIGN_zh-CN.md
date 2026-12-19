@@ -1,6 +1,6 @@
 Shinsekai 多形态角色：高层设计与协作契约
 
-状态：本 PR 交付 PR 0 共享 API 基础与设计契约，不宣称运行时已支持 L2D / VRM。需求与示例见 [实现方案](CHARACTER_AVATAR_IMPLEMENTATION_PLAN_zh-CN.md)，目录依赖遵守 [项目结构](../architecture/PROJECT_STRUCTURE.md)。本文确定 adapter、前后端边界和协作接口；具体 SDK 参数处理由各格式实现维护。
+状态：本 PR 交付 PR 0 共享 API 基础与设计契约，不宣称运行时已支持 L2D / VRM。需求与示例见 [实现方案](CHARACTER_AVATAR_IMPLEMENTATION_PLAN_zh-CN.md)，目录依赖遵守 [项目结构](../PROJECT_STRUCTURE.md)。本文确定 adapter、前后端边界和协作接口；具体 SDK 参数处理由各格式实现维护。
 
 设计原则：角色负责选择使用哪套资源，资源列表负责编号和标签，格式 adapter 负责解释某种格式。共享层理解“选择第几项”，不理解“这个参数怎样让角色微笑”。
 

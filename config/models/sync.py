@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal, Union, get_args, get_origin
 from pydantic import BaseModel, HttpUrl
 
 from config.models.api_settings import ApiConfig
-from config.models.llm_routing import LlmSecondaryModel
+from config.models.llm_routing import LLM_TIERS, LlmSecondaryModel
 from config.models.remote_access import RemoteAccessConfig
 from config.models.system_settings import SystemConfig
 
@@ -138,6 +138,7 @@ def build_frontend_config_defaults_payload() -> dict[str, Any]:
         "systemConfig": SystemConfig().model_dump(mode="json"),
         "remoteAccess": RemoteAccessConfig().model_dump(mode="json"),
         "apiBounds": extract_numeric_bounds(ApiConfig),
+        "llmTiers": [{**spec._asdict(), "features": list(spec.features)} for spec in LLM_TIERS],
     }
 
 

@@ -20,9 +20,15 @@ model lists uses the main chat model.
 for the main chat model. Flex only applies on providers whose spec supports it
 (see ``config/specs/llm.py``).
 
+The settings window presents the secondary models as tiers (``LLM_TIERS``): each tier is
+one secondary model with a fixed ``id`` and ``name``. A tier whose model was never
+chosen still lists its features, so the window remembers where each one belongs, and
+those features use the main chat model as if no secondary model listed them.
+
 To add a routable feature, add one entry to ``LLM_FEATURES`` (and its label in
-the frontend's ``llmRoutingSchema.ts``); the settings UI then offers it as one
-more checkbox and ``config.providers.llm_features`` resolves it.
+the frontend's ``llmRoutingSchema.ts``), list it under its default tier in
+``LLM_TIERS`` and run ``python -m config.models.sync``; the settings UI then offers
+it and ``config.providers.llm_features`` resolves it.
 """
 
 from __future__ import annotations
@@ -52,7 +58,7 @@ LLM_FEATURES: tuple[LlmFeatureSpec, ...] = (
     LlmFeatureSpec("compact", "conversation history compaction / summaries"),
     LlmFeatureSpec(
         "proactive",
-        "host-initiated turns (screen perception proactive speech and hidden plugin prompts such as heartbeat questions)",
+        "proactive speech while nobody is talking: idle / plugin-initiated hidden prompts such as heartbeat questions",
     ),
     LlmFeatureSpec("perception", "cloud summaries of shared-screen perception"),
     LlmFeatureSpec(
@@ -69,6 +75,27 @@ LLM_FEATURE_IDS: tuple[str, ...] = tuple(spec.id for spec in LLM_FEATURES)
 LLM_FEATURES_WITHOUT_MAIN_FLEX: frozenset[str] = frozenset(
     spec.id for spec in LLM_FEATURES if not spec.inherits_main_flex
 )
+
+
+class LlmTierSpec(NamedTuple):
+    """One tier of the settings window: the secondary model with this ``id``.
+
+    ``name`` is stored with the model and also recognizes one the user named by hand.
+    ``features`` is the default share; every feature can be moved to another tier or to
+    the main chat model.
+    """
+
+    id: str
+    name: str
+    features: tuple[str, ...]
+
+
+LLM_TIERS: tuple[LlmTierSpec, ...] = (
+    LlmTierSpec("tier_save", "省", ("proactive", "memory", "compact")),
+    LlmTierSpec("tier_fast", "快", ("stage_cues", "perception", "agent_quick")),
+    LlmTierSpec("tier_strong", "强", ("agent_main",)),
+)
+LLM_TIER_IDS: frozenset[str] = frozenset(spec.id for spec in LLM_TIERS)
 
 _FLEX = "Flex 节能：在支持的服务商上使用 service_tier=flex（更便宜、更慢），不支持时自动忽略"
 _FALLBACK = "Flex 容量不足且多次重试仍失败时，允许按原价（标准档位）发送一次；默认关闭，关闭时直接报错"
@@ -113,6 +140,11 @@ class LlmRoutingSettings(BaseModel):
         return self
 
 
+def _is_unset_tier(model: LlmSecondaryModel) -> bool:
+    """True for a tier without a model or a Flex switch of its own: it only records which features it holds."""
+    return model.id in LLM_TIER_IDS and not model.provider.strip() and not model.flex
+
+
 def secondary_model_for(api_config: object, feature: str) -> LlmSecondaryModel | None:
     """Return the secondary model serving ``feature``; ``None`` when it uses the main chat model."""
     if feature not in LLM_FEATURE_IDS:
@@ -122,7 +154,7 @@ def secondary_model_for(api_config: object, feature: str) -> LlmSecondaryModel |
         return None
     for model in models:
         if isinstance(model, LlmSecondaryModel) and feature in model.features:
-            return model
+            return None if _is_unset_tier(model) else model
     return None
 
 
@@ -130,8 +162,11 @@ __all__ = [
     "LLM_FEATURES",
     "LLM_FEATURE_IDS",
     "LLM_FEATURES_WITHOUT_MAIN_FLEX",
+    "LLM_TIERS",
+    "LLM_TIER_IDS",
     "LlmFeatureSpec",
     "LlmRoutingSettings",
     "LlmSecondaryModel",
+    "LlmTierSpec",
     "secondary_model_for",
 ]
