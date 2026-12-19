@@ -2,7 +2,7 @@
 
 > 日期：2026-11-21
 > 分支：`feat/prompt-i18n-architecture`（基于 `origin/main`：`a52142d17`）
-> 相关基线文档：[`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)、[`PROJECT_STRUCTURE_MIGRATION.md`](PROJECT_STRUCTURE_MIGRATION.md)、[`ai/llm/template/README.md`](../../ai/llm/template/README.md)
+> 相关基线文档：[`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md)、[`PROJECT_STRUCTURE_MIGRATION.md`](PROJECT_STRUCTURE_MIGRATION.md)、[`ai/llm/template/README.md`](../../ai/llm/template/README.md)
 
 本文档定义 Shinsekai 内置提示词体系与全栈（Python / Bridge / React / Standalone）国际化的统一目标架构、依赖边界、自动化防回退门禁（Guardrails），以及分阶段可验证迁移路线图（P0–P6）。当前阶段仅完成架构设计与迁移规划，尚未开始业务代码重构。
 
@@ -86,7 +86,7 @@
    - 在架构内部，所有提示词渲染均通过上下文显式传入 `locale` / `Translator`（`LocalizedContext` / `DialogTemplateContext`），彻底废除模块导入期 `.render()` 全局字符串常量与对进程全局状态 `i18n._current` 的隐式依赖，保证后台异步任务与多线程请求互不串语种。
 
 3. **严格遵守 AST 包依赖边界（零 `ALLOWED_VIOLATIONS`）**
-   - 延续 [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md) 与 [`test/unit/architecture/test_import_boundaries.py`](../../test/unit/architecture/test_import_boundaries.py) 规则：
+   - 延续 [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md) 与 [`test/unit/architecture/test_import_boundaries.py`](../../test/unit/architecture/test_import_boundaries.py) 规则：
      - `sdk/lang.py` 仅依赖 Python 标准库；
      - `ai/llm/template/core/` 与 `ai/llm/template/story/` 不反向依赖 `application`、`core`、`config`、`frontend_bridge_core`（同时兼容 [`test_story_prompts.py`](../../test/unit/ai/llm/template/test_story_prompts.py) 的 AST 守卫）；
      - **关键分层修正**：[`core/perception/cache/formatter.py`](../../core/perception/cache/formatter.py) 位于 `core/` 层（`FORBIDDEN_IMPORTS["core"]` 严禁导入 `ai`），因此应将 `core/perception/cache/` 收敛为纯状态与序列窗口投影数据结构（`VisualTrack` / `SubtitleTrack` / `EpisodeArchive` 去重与 `consumed_seq` 计算，返回结构化 `RpPerceptionSnapshot`），RP 提示词文本渲染统一上移至 `ai/llm/template/perception/rp_context.py`（或通过 `sdk.lang.Translator` 窄契约注入 `core`）。

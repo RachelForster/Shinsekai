@@ -2,7 +2,7 @@
 
 > 基线提交：`87d9f4b8`
 > 建立日期：2026-07-27
-> 稳定结构约定：见 [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)
+> 稳定结构约定：见 [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md)
 
 本文记录阶段性状态、兼容路径、PR 边界和可量化 OKR。O1 → O5 完成首次目录迁移；
 O6 锁定 `core/` 与 `application/` 的语义边界，O7 按该边界迁移现存的高置信度
