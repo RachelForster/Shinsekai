@@ -3,6 +3,7 @@ import type { PlatformMessageKey } from "../zh_CN/platform";
 export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.llm_flex_capacity_exhausted":
     'Flex processing is out of capacity: {attempts} attempts on Flex failed and the request was not sent at the standard price. Try again later, or turn on "Allow standard price when capacity is short" in AI services → LLM.',
+  "error.agent_report_replay_unavailable": "This task has no result the character can say again.",
   "error.character_card_charx_invalid": "Invalid CHARX character card archive: {filename}.",
   "error.character_card_charx_missing_card": "Missing card.json inside CHARX archive: {filename}.",
   "error.character_card_invalid_payload": "Invalid Character Card JSON payload in {filename}.",

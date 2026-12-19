@@ -15,7 +15,7 @@ from typing import Any, Callable, Iterable
 
 from core.messaging import turn_schedule as schedule
 from core.messaging.chat_turn_types import BatchState, ChatTurnOptions, TurnHandle
-from core.messaging.turn_agenda import ChatterGate, TurnAgenda, log_dropped_turn
+from core.messaging.turn_agenda import ChatterGate, FirstOutputGate, TurnAgenda, log_dropped_turn
 from core.messaging.turn_identity import SessionEpoch
 from core.messaging.turn_lifecycle import BeginListener, EndListener, TurnLifecycle, TurnOutcome
 from core.messaging.user_batch import UserBatch
@@ -49,6 +49,7 @@ class ChatTurnService:
         has_queued_input: Callable[[], bool] | None = None,
         on_interrupted: Callable[[TurnHandle, float], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        first_output_gate: FirstOutputGate | None = None,
         chatter_gate: ChatterGate | None = None,
     ) -> None:
         self._sink = sink or (lambda *_args, **_kwargs: None)
@@ -72,7 +73,7 @@ class ChatTurnService:
         self.epoch = SessionEpoch()
 
         self._batch = UserBatch()
-        self._agenda = TurnAgenda(clock, chatter_gate)  # host turns wait here until idle
+        self._agenda = TurnAgenda(clock, first_output_gate, chatter_gate)  # host turns wait here until idle
         self._awaiting_pickup = False  # no input probe: delivered input not taken yet
         self._closed = False
 
@@ -190,9 +191,9 @@ class ChatTurnService:
         """Third checkpoint, right before the turn's first bubble, subtitle, expression or voice.
 
         Optional chatter that expired or met do-not-disturb while its reply and voice were
-        prepared is discarded whole; any other turn passes. Stage directions and notices
-        (``reply_line=False``) are checked without counting as the first output, so the
-        turn's first real line is still checked.
+        prepared is discarded whole; task turns ask ``first_output_gate``, user turns pass. Stage
+        directions and notices (``reply_line=False``) are checked without counting
+        as the first output, so the turn's first real line is still checked.
         """
         with self._lock:
             if self._agenda.admit_first_output(turn, current=self._current_turn, mark=reply_line):
@@ -458,7 +459,7 @@ class ChatTurnService:
         if ticket is None:
             return
         turn = ticket.turn
-        extra = {} if turn.expires_at is None else {"expires_at": turn.expires_at}
+        extra = {k: v for k, v in (("expires_at", turn.expires_at), ("turn_key", turn.dedupe_key)) if v is not None}
         self._awaiting_pickup = True
         self._sink(turn.text, attachments=list(turn.attachments), source=turn.source, ticket_id=ticket.id, **extra)
 

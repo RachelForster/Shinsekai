@@ -96,6 +96,10 @@ class AgentErrorCode(str, Enum):
     LIMIT_EXCEEDED = "LIMIT_EXCEEDED"
     WORKER_LOST = "WORKER_LOST"
     PROTOCOL_MISMATCH = "PROTOCOL_MISMATCH"
+    CONFIRMATION_REQUIRED = "CONFIRMATION_REQUIRED"
+    """Only the real user can answer this request, on the task card."""
+    INPUT_STALE = "INPUT_STALE"
+    """The answer names a question the task no longer waits on."""
 
 
 class AgentError(AgentContract):

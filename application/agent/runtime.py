@@ -11,6 +11,7 @@ from typing import Any, Callable, Iterator
 from application.agent.permissions.check_host_tool_paths import AgentAppFolders
 from application.agent.execute_host_tool import AgentHostTool
 from application.agent.management import AgentProfile, AgentService
+from application.agent.delegation.delegate_task import AgentDelegations
 from application.agent.execution.dispatch_task import dispatch_task
 from application.agent.pi_configuration import (
     prepare_pi_agent,
@@ -27,6 +28,7 @@ from core.agent.ipc import fault
 from sdk.agent import (
     AgentBackendConfig,
     AgentClient,
+    AgentDelegationRequest,
     AgentError,
     AgentLimits,
     AgentOrigin,
@@ -109,6 +111,8 @@ class AgentRuntime:
         self._progress = 0.0
         self._error: AgentError | None = None
         self._storage_hub: Any = None
+        # Role-chat delegation: credentials, submission and reports.
+        self.delegations = AgentDelegations(self)
 
     def bind_storage_hub(self, hub: Any) -> None:
         """Bind an instance-scoped ``StorageHub`` to track the owned ``AgentStore``."""
@@ -275,28 +279,37 @@ class AgentRuntime:
         if self._stop.is_set():
             raise fault("BACKEND_UNAVAILABLE", "Agent runtime is shutting down")
 
+    def _available_service(self, ready: bool) -> AgentService:
+        self._ensure_open()
+        if self._service is None:
+            raise AgentRequestError(
+                AgentError(
+                    code="BACKEND_UNAVAILABLE",
+                    message="Agent history is initializing",
+                    retryable=True,
+                )
+            )
+        if ready and self._status != "ready":
+            raise AgentRequestError(
+                self._error
+                or AgentError(
+                    code="BACKEND_UNAVAILABLE",
+                    message="Agent runtime is preparing",
+                    retryable=True,
+                )
+            )
+        return self._service
+
     @contextmanager
     def access(self, *, ready: bool = False) -> Iterator[AgentClient]:
         with self._lock:
-            self._ensure_open()
-            if self._service is None:
-                raise AgentRequestError(
-                    AgentError(
-                        code="BACKEND_UNAVAILABLE",
-                        message="Agent history is initializing",
-                        retryable=True,
-                    )
-                )
-            if ready and self._status != "ready":
-                raise AgentRequestError(
-                    self._error
-                    or AgentError(
-                        code="BACKEND_UNAVAILABLE",
-                        message="Agent runtime is preparing",
-                        retryable=True,
-                    )
-                )
-            yield self._service.bind(UI_ORIGIN, administrator=True)
+            yield self._available_service(ready).bind(UI_ORIGIN, administrator=True)
+
+    @contextmanager
+    def role_service(self, *, ready: bool = False) -> Iterator[AgentService]:
+        """The service for role-chat calls; callers bind their own role origin."""
+        with self._lock:
+            yield self._available_service(ready)
 
     def snapshot(self) -> dict:
         with self._lock:
@@ -357,6 +370,26 @@ class AgentRuntime:
                 text=text,
                 request_id=request_id,
                 context=context,
+            )
+
+    def delegate_task(
+        self, conversation_id: str, branch_id: str, request: AgentDelegationRequest
+    ) -> AgentTaskReceipt:
+        """Queue a role chat's job on the quick or deep executor, bound to its context."""
+        with self._lock:
+            service = self._available_service(True)
+            snapshot = self.snapshot()
+            if snapshot["configurationChanged"] or snapshot["queuePaused"]:
+                raise fault(
+                    "SESSION_BUSY",
+                    "Apply the model configuration or resume the queue in the Agent panel first",
+                )
+            return service.delegate_task(
+                conversation_id,
+                branch_id,
+                request,
+                backend_id=self._setup.backend.backend_id,
+                model_refs=self._model_refs(self._setup),
             )
 
     def resume_queue(self) -> None:

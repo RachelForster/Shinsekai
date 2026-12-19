@@ -16,6 +16,7 @@ from sdk.agent import (
     AgentClient,
     AgentContext,
     AgentInput,
+    AgentRequestError,
     AgentSessionRequest,
     AgentTaskReceipt,
     AgentTaskRequest,
@@ -49,16 +50,21 @@ def dispatch_task(
             backend_id=backend_id, profile_id=profile_id, model_ref=model_ref
         )
     )
-    return client.submit_task(
-        AgentTaskRequest(
-            request_id=request_id,
-            session_id=session.session_id,
-            origin=origin,
-            input=AgentInput(text=text),
-            context=tuple(context),
-            lifetime="origin-bound" if origin.kind == "roleplay" else "detached",
+    try:
+        return client.submit_task(
+            AgentTaskRequest(
+                request_id=request_id,
+                session_id=session.session_id,
+                origin=origin,
+                input=AgentInput(text=text),
+                context=tuple(context),
+                lifetime="origin-bound" if origin.kind == "roleplay" else "detached",
+            )
         )
-    )
+    except AgentRequestError:
+        # A refused task must not leave its fresh executor session behind.
+        client.close_session(session.session_id)
+        raise
 
 
 __all__ = ["Effort", "dispatch_task", "profile_for_effort"]

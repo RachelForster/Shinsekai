@@ -1,6 +1,6 @@
 # Pi Adapter 接入
 
-本阶段实现通用 Agent 的 Pi backend。宿主仍使用 `AgentClient` / `AgentService`，Pi 类型和原生 RPC 命令止于 worker 内的 adapter。应用生命周期、HTTP 和助手 UI 已接入，见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。桌面业务工具已复用现有 HTTP routes；网页、媒体能力及角色委托待后续接入。
+本阶段实现通用 Agent 的 Pi backend。宿主仍使用 `AgentClient` / `AgentService`，Pi 类型和原生 RPC 命令止于 worker 内的 adapter。应用生命周期、HTTP 和助手 UI 已接入，见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。桌面业务工具已复用现有 HTTP routes；网页和媒体能力待后续接入。
 
 ## 运行
 

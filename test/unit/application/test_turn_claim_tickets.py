@@ -107,7 +107,7 @@ def test_a_report_that_yielded_to_a_question_goes_right_after_it_without_an_outs
 
     _run_llm_worker(runtime, *_queued(runtime))  # the report yields: the question outranks it
     question = _queued(runtime)
-    assert [item.text for item in question] == ["which folder?"]
+    assert [(item.text, item.turn_key) for item in question] == [("which folder?", "ad_2#1")]
     _run_llm_worker(runtime, *question)
     _finish_current(runtime)  # the question's turn ends: the report is handed out again at once
     _run_llm_worker(runtime, *_queued(runtime))
@@ -162,7 +162,7 @@ def test_a_requeued_report_does_not_displace_a_newer_one_with_its_key():
     assert _asked(runtime) == ["hello", "attempt 7: done"]
 
 
-def test_turn_admission_hears_which_turn_it_admits():
+def test_turn_admission_hears_the_attempt_key_a_task_report_was_scheduled_with():
     from application.chat.capabilities.pipeline import TurnContextPipeline
 
     class Spy:
@@ -190,4 +190,7 @@ def test_turn_admission_hears_which_turn_it_admits():
     service.submit("hello")
     _run_llm_worker(runtime, *_queued(runtime))
 
-    assert [(r.source, r.turn_id) for r in spy.requests] == [(AGENT_REPORT_SOURCE, 1), ("user", 2)]
+    assert [(r.source, r.turn_key, r.turn_id) for r in spy.requests] == [
+        (AGENT_REPORT_SOURCE, "ad_1#1", 1),
+        ("user", None, 2),
+    ]

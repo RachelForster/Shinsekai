@@ -23,7 +23,7 @@ from application.runtime.turn_cancel import CancelToken
 from sdk.agent import AgentRequester, NullAgentRequester
 from sdk.host.llm_runtime import set_llm_host_runtime
 
-TOOL_CONFIRMATION_TIMEOUT_SEC = 30.0
+TOOL_CONFIRMATION_TIMEOUT_SEC = 120.0
 """How long a tool waits for the user's answer; none by then counts as a refusal."""
 
 
@@ -117,6 +117,8 @@ class AppRuntime:
     """The session's ``ShownSprites``: which sprite each character shows, counted once it came on."""
     director_mode: Any = field(default=None, kw_only=True)
     """The session's ``DirectorMode``, decided when it started; ``None`` reads the switch as it is."""
+    agent_reports: Any = field(default=None, kw_only=True)
+    """Delegated-task reporter of a role chat (``first_output_gate``); None without delegation."""
 
 
 _runtime: Optional[AppRuntime] = None

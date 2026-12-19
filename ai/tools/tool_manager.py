@@ -25,7 +25,7 @@ DEFAULT_TOOL_GROUP_OVERRIDES: dict[str, str] = {
 # Scene tools are registered for the story runtime only. Regular chat must
 # not discover or activate them through search_tools / list_tool_groups.
 # ``file_manage`` (write/delete/move/copy/mkdir/extract/open) is kept out of
-# role chat entirely; file changes belong to the Agent executor.
+# role chat entirely; file changes are delegated to the Agent executor.
 HIDDEN_TOOL_GROUPS: frozenset[str] = frozenset({"story", "file_manage"})
 
 # Built-in tools declare their effects on ``@tool``; one that does not is
@@ -68,6 +68,10 @@ class ToolManager:
         self._tool_timeouts.pop(tool_name, None)
         self._tool_effects.pop(tool_name, None)
         self._tool_paths.pop(tool_name, None)
+
+    def unregister_function(self, tool_name: str) -> None:
+        """Withdraw a tool registered with ``register_function``; unknown names are ignored."""
+        self._drop_tool(tool_name)
 
     @staticmethod
     def _declared_effects(

@@ -223,13 +223,9 @@ class AgentTaskEscalation(AgentTaskRecords):
             message_key="agent.handoff.reviewUnknown",
             message_params={"paths": paths},
         )
-        self._store.put(
-            "input",
-            f"{child.task_id}:{request.input_request_id}",
-            {"request": request.to_wire(), "answer": None, "hold": True},
+        self._await_input(
+            child, request, hold=True, message="Waiting for the user to check the files"
         )
-        self._append(child, "input.requested", request.to_wire())
-        self._status(child, "waiting_input", "Waiting for the user to check the files")
 
 
 __all__ = ["AgentTaskEscalation", "ESCALATE_MARKER", "escalation_marker"]

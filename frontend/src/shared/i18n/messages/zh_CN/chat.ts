@@ -122,6 +122,7 @@ export const chatZhCNMessages = {
   "chat.stats.label": "角色状态",
   "chat.options.label": "对话选项",
   "chat.toolConfirmation.confirm": "确认执行 {tool}",
+  "chat.toolConfirmation.confirmHandOff": "把这件事交给助手",
   "chat.toolConfirmation.label": "工具执行确认",
   "chat.clear.confirmAction": "清空",
   "chat.clear.confirmBody": "确认清空当前会话历史？这个操作会删除已关联的历史文件。",

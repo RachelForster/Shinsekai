@@ -266,6 +266,15 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
         if matched is None:
             return False
 
+        auth_delegation = (
+            self._agent_delegation_grant(path)
+            if hasattr(self, "_agent_delegation_grant")
+            else None
+        )
+        if auth_delegation is not None and not matched.route.name.startswith(
+            "agent.delegation."
+        ):
+            raise PermissionError("invalid Agent delegation authorization")
         uploads: UploadedFiles | None = None
         try:
             if matched.route.body_kind is BodyKind.JSON:
@@ -297,6 +306,7 @@ class BridgeHttpHandler(BridgeHttpAuthMixin, BaseHTTPRequestHandler):
                 uploads=uploads,
                 auth_plugin_id=auth_plugin_id,
                 is_local_desktop=is_local_desktop,
+                auth_delegation=auth_delegation,
             )
             response = matched.route.handler(request)
             if isinstance(response, TaskResponse):

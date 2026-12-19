@@ -12,6 +12,7 @@ from application.chat.history.state import (
     pop_last_assistant_turn_payload,
     revert_chat_history,
 )
+from application.chat.runtime.history_edit_guard import HistoryEditGuards, guarded_history_edit
 from application.runtime.context import try_get_app_runtime
 from core.chat_history.storage import (
     chat_history_active_path,
@@ -122,6 +123,7 @@ class ChatCommandDispatcher:
             [on_history_mutated] if callable(on_history_mutated) else []
         )
         self._free_text_guards: list[Callable[[], None]] = []
+        self.history_edit_guards = HistoryEditGuards()  # entered around revert and clear
         self._user_input_interceptors: list[
             Callable[[str, list[dict[str, Any]]], tuple[bool, str | None]]
         ] = []
@@ -423,6 +425,7 @@ class ChatCommandDispatcher:
             )
             self.bindings.ui.notify(self.bindings.translate("main.notify_reroll"))
 
+    @guarded_history_edit("clear")
     def _clear_history(self, _payload: object) -> None:
         if self.presentation_queue is None:
             raise RuntimeError("聊天历史清理队列未就绪。")
@@ -465,6 +468,7 @@ class ChatCommandDispatcher:
             )
         )
 
+    @guarded_history_edit("revert")
     def _revert_history(self, payload: object) -> None:
         index = int(payload)
         self.chat_turn_service.cancel_pending_batch()

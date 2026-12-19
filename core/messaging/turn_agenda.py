@@ -9,6 +9,10 @@ Consecutive user inputs keep their order, one turn each, as before (merging them
 batch mode; none replaces another). Scheduled turns yield to them: optional chatter that user input
 overtook is dropped, while task reports and questions go back to the agenda and wait for the next
 idle pipeline.
+
+Right before a task report or question shows its first line, an optional host gate
+(:class:`FirstOutputGate`) is asked once: its owner may refuse a turn that went stale meanwhile
+(its question was answered, its context reverted, do-not-disturb began) and claim the rest.
 """
 
 from __future__ import annotations
@@ -17,7 +21,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 import logging
 import time
-from typing import Any
+from typing import Any, Protocol
 
 from core.messaging import turn_schedule as schedule
 from core.messaging.turn_schedule import PendingTurn
@@ -38,6 +42,17 @@ def log_dropped_turn(checkpoint: str, source: object = "", *, count: int = 1) ->
             "count": int(count),
         },
     )
+
+
+class FirstOutputGate(Protocol):
+    """Asked once per task turn before its first output; False discards the turn unseen.
+
+    ``quiet`` tells whether do-not-disturb is on; ``claim`` is False for a stage direction or
+    notice, which is checked without counting as the first line. Called under the turn
+    service's lock: it must not block or call back into the service.
+    """
+
+    def __call__(self, turn: Any, *, quiet: bool, claim: bool) -> bool: ...
 
 
 ChatterGate = Callable[[object], bool]
@@ -66,9 +81,11 @@ class TurnAgenda:
     def __init__(
         self,
         clock: Callable[[], float] = time.monotonic,
+        first_output_gate: FirstOutputGate | None = None,
         chatter_gate: ChatterGate | None = None,
     ) -> None:
         self.clock = clock
+        self._first_output_gate = first_output_gate
         self._chatter_gate = chatter_gate
         self._pending: list[PendingTurn] = []
         self._quiet_until: float | None = None
@@ -215,13 +232,16 @@ class TurnAgenda:
     def admit_first_output(self, turn: Any, *, current: Any, mark: bool = True) -> bool:
         """Third checkpoint: may ``turn`` show its first output now? Marks it ``presented`` if so.
 
-        Only optional chatter is checked here, once: after its first output it plays to the end.
+        Optional chatter is checked here, once: after its first output it plays to the end. A task
+        turn asks the first-output gate instead (also once); user turns always pass.
         ``mark=False`` (a stage direction or notice) checks without marking.
         """
         source = getattr(turn, "source", USER_INPUT_SOURCE)
         presented = getattr(turn, "presented", None)
-        if presented is None or presented.is_set() or not schedule.is_quiet_sensitive(source):
+        if presented is None or presented.is_set():
             return True
+        if not schedule.is_quiet_sensitive(source):
+            return self._ask_gate(turn, source, presented, mark)
         live = turn.id == current.id and not turn.is_cancelled()
         if live and self.admits(source, getattr(turn, "expires_at", None)):
             if mark:
@@ -229,6 +249,23 @@ class TurnAgenda:
             return True
         log_dropped_turn("presentation", source)
         return False
+
+    def _ask_gate(self, turn: Any, source: object, presented: Any, mark: bool) -> bool:
+        gate = self._first_output_gate
+        if gate is None or schedule.normalize_source(source) == USER_INPUT_SOURCE:
+            return True
+        quiet = schedule.quiet_active(self._quiet_until, now=self.clock())
+        try:
+            allowed = bool(gate(turn, quiet=quiet, claim=mark))
+        except Exception:
+            logger.warning("First-output gate failed; the turn is shown", exc_info=True)
+            allowed = True
+        if not allowed:
+            log_dropped_turn("presentation", source)
+            return False
+        if mark:
+            presented.set()
+        return True
 
     @staticmethod
     def stops_for_quiet(turn: Any) -> bool:
@@ -251,4 +288,4 @@ class TurnAgenda:
         return 0.0 if until is None else max(0.0, until - self.clock())
 
 
-__all__ = ["ChatterGate", "InputTicket", "TurnAgenda", "log_dropped_turn"]
+__all__ = ["ChatterGate", "FirstOutputGate", "InputTicket", "TurnAgenda", "log_dropped_turn"]

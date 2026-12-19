@@ -149,3 +149,36 @@ def test_wiring_holds_host_turns_until_the_input_worker_finished_its_turn(monkey
     # Each scheduled turn carries its own claim ticket; like the deadline it stays out of dumps.
     assert (report.ticket_id, nudge.ticket_id) == (1, 2)
     assert "ticket_id" not in nudge.model_dump()
+
+
+def test_wiring_hands_a_task_turn_key_to_the_worker_and_asks_the_session_reporter() -> None:
+    from application.runtime import context as runtime_context
+    from sdk.messages import AGENT_REPORT_SOURCE
+
+    input_queue = ClearableQueue()
+    service = create_chat_turn_service(
+        config=make_config(interrupt_enabled=True),
+        user_input_queue=input_queue,
+        dialog_queue=ClearableQueue(),
+        presentation_queue=ClearableQueue(),
+        llm_manager=MagicMock(),
+        ui_worker=MagicMock(),
+        ui_updates=MagicMock(),
+    )
+    service.schedule_turn("report", source=AGENT_REPORT_SOURCE, dedupe_key="ad_1#1")
+    message = input_queue.get_nowait()
+    assert message.turn_key == "ad_1#1" and "turn_key" not in message.model_dump()
+    assert service.admit_dequeued(source=message.source, ticket_id=message.ticket_id)
+    turn = service.begin_turn(source=message.source)
+
+    asked: list[tuple[int, bool, bool]] = []
+    reporter = SimpleNamespace(
+        first_output_gate=lambda t, *, quiet, claim: asked.append((t.id, quiet, claim)) or False
+    )
+    previous = runtime_context._runtime
+    runtime_context.set_app_runtime(SimpleNamespace(agent_reports=reporter))
+    try:
+        assert not service.admit_presentation(turn)
+    finally:
+        runtime_context.set_app_runtime(previous)
+    assert asked == [(turn.id, False, True)] and turn.is_cancelled()
