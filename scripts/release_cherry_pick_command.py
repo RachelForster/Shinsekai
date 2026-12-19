@@ -30,7 +30,7 @@ ALLOWED_SUBCOMMANDS = {
 }
 RELEASE_PROCESS_LINK = (
     f"https://github.com/{REPO}/blob/main/"
-    "docs/RELEASE_PROCESS_zh-CN.md#5-bug-修复与-cherry-pick"
+    "docs/releases/RELEASE_PROCESS_zh-CN.md#5-bug-修复与-cherry-pick"
 )
 INPUT_HINT = (
     "Expected command examples: `/cherry-pick <commit-sha>`, "

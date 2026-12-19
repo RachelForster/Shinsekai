@@ -217,7 +217,7 @@ L2D 使用模型的嘴眼参数，VRM 使用已有嘴型 / 眨眼 expression；�
 
 7. 总体文件架构：在原模块接入，少建新层
 
-下面只列本功能相关文件。带“新增”的文件按实现需要建立，不创建空壳 Service、Repository 或独立 SDK 契约包。遵守现有 [项目依赖边界](PROJECT_STRUCTURE.md)。注意“每个格式一个目录 + 一行注册”是稳定形态，新增格式只往 `core/media/avatar/` 与 `adapters/` 下加目录，不动共享文件。
+下面只列本功能相关文件。带“新增”的文件按实现需要建立，不创建空壳 Service、Repository 或独立 SDK 契约包。遵守现有 [项目依赖边界](../architecture/PROJECT_STRUCTURE.md)。注意“每个格式一个目录 + 一行注册”是稳定形态，新增格式只往 `core/media/avatar/` 与 `adapters/` 下加目录，不动共享文件。
 
 ```text
 Shinsekai/

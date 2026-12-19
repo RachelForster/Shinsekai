@@ -271,7 +271,7 @@ React 组件命名：
 
 ## 7. 聊天主题扩展
 
-聊天皮肤以 `data/chat_ui_themes/<id>/theme.json` 和主题目录内的静态资源定义。主题扩展只能影响白名单内的视觉声明和受控布局参数，不应改变布局稳定性。完整契约见 [`docs/CHAT_UI_THEME_GUIDE_zh-CN.md`](docs/CHAT_UI_THEME_GUIDE_zh-CN.md)。
+聊天皮肤以 `data/chat_ui_themes/<id>/theme.json` 和主题目录内的静态资源定义。主题扩展只能影响白名单内的视觉声明和受控布局参数，不应改变布局稳定性。完整契约见 [`docs/guides/CHAT_UI_THEME_GUIDE_zh-CN.md`](docs/guides/CHAT_UI_THEME_GUIDE_zh-CN.md)。
 
 允许：
 

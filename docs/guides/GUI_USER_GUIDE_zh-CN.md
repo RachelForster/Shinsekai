@@ -73,7 +73,7 @@
 
 若您暂时不让 AI 在对话里「出图」，可以先不填 ComfyUI 地址与工作流。需要时按软件内**资源说明**或视频教程一步步来。
 
-需要在人物设定里使用「立绘智能生成」时，请阅读[立绘生成与 MiniMax H3 接入指南](CHARACTER_SPRITE_GENERATION_zh-CN.md)。首次使用 H3，建议先在 ComfyUI 单独生成一段视频，再按指南连接新世界；也可以使用其他已配置的图像生成服务。
+需要在人物设定里使用「立绘智能生成」时，请阅读[立绘生成与 MiniMax H3 接入指南](../avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md)。首次使用 H3，建议先在 ComfyUI 单独生成一段视频，再按指南连接新世界；也可以使用其他已配置的图像生成服务。
 
 ---
 
@@ -114,7 +114,7 @@
 
 - **管理插件：** 看到一张张卡片，可 **启用/禁用**；修改清单后一般要 **关掉设置程序再重新打开** 才加载完整。  
 - **发现插件：** 从列表里 **下载** 扩展（需能上网）；按屏幕提示操作后同样建议 **重启** 程序。  
-- **MCP：** 给高级用户连接外部工具用；若提示安装额外软件或失败，可先跳过，或阅读项目 [`README_zh-CN.md`](README_zh-CN.md) 里 MCP 小节。
+- **MCP：** 给高级用户连接外部工具用；若提示安装额外软件或失败，可先跳过，或阅读项目 [`README_zh-CN.md`](../README_zh-CN.md) 里 MCP 小节。
 
 ---
 
@@ -141,8 +141,8 @@
 
 ## 11. 想了解更多
 
-- 项目总说明（功能列表、下载）：[`README_zh-CN.md`](README_zh-CN.md)  
+- 项目总说明（功能列表、下载）：[`README_zh-CN.md`](../README_zh-CN.md)  
 - 制作聊天皮肤：[`CHAT_UI_THEME_GUIDE_zh-CN.md`](CHAT_UI_THEME_GUIDE_zh-CN.md)
-- 插件开发（面向会编程的用户）：[`PLUGIN_DEVELOPER_GUIDE.md`](PLUGIN_DEVELOPER_GUIDE.md)
+- 插件开发（面向会编程的用户）：[`PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md)
 
 若界面与本文略有出入，以您安装的 **版本界面文字** 为准。

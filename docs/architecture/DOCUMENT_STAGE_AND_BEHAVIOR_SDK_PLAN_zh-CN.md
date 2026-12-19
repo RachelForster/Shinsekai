@@ -3,7 +3,7 @@
 > 状态：草案
 > 日期：2026-11-21
 > 追踪 Issue：#447
-> 相关规范：[`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)、[`AI_STORY_SYSTEM_DESIGN_zh-CN.md`](AI_STORY_SYSTEM_DESIGN_zh-CN.md)、[`SIMPLE_STORY_NODES_zh-CN.md`](SIMPLE_STORY_NODES_zh-CN.md)、[`PLUGIN_DEVELOPER_GUIDE.md`](PLUGIN_DEVELOPER_GUIDE.md)
+> 相关规范：[`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)、[`AI_STORY_SYSTEM_DESIGN_zh-CN.md`](../story/AI_STORY_SYSTEM_DESIGN_zh-CN.md)、[`SIMPLE_STORY_NODES_zh-CN.md`](../story/SIMPLE_STORY_NODES_zh-CN.md)、[`PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md)
 
 ---
 
@@ -29,7 +29,7 @@ Shinsekai 目前已经具备完整的多角色声画舞台底座（静态立绘 
 
 1. **先内后外**：在协议未经极端场景充分验证前，**不急于向公开 `sdk/` 锁定稳定签名**；先在 `core/` 与 `application/` 内部定型 `SessionBehavior` 接口。
 2. **双极端样板校验**：先以 **「小说剧场」（零交互流式连播，Phase 1～3 MVP）** 与 **「Galgame 讲堂」（强交互出题闯关，Phase 4）** 两个相反象限的内置模式验证接口完备性，确认无死角后再升格暴露至 `sdk/` 供社区插件注册。
-3. **兼容既有会话**：现有普通自由聊天、简化节点 `story` 剧本（[`SIMPLE_STORY_NODES_zh-CN.md`](SIMPLE_STORY_NODES_zh-CN.md)）与旧存档格式保持 100% 兼容。
+3. **兼容既有会话**：现有普通自由聊天、简化节点 `story` 剧本（[`SIMPLE_STORY_NODES_zh-CN.md`](../story/SIMPLE_STORY_NODES_zh-CN.md)）与旧存档格式保持 100% 兼容。
 
 ---
 
@@ -64,7 +64,7 @@ Shinsekai 目前已经具备完整的多角色声画舞台底座（静态立绘 
 ### 2.3 缺口 ③：缺少随聊天回档 / 分支原子恢复的会话状态槽
 
 - **现状**：
-  - 如 [`PLUGIN_DEVELOPER_GUIDE.md`](PLUGIN_DEVELOPER_GUIDE.md) 所述，当前插件内部状态通常自行读写 `data/plugins/` 下的文件。
+  - 如 [`PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md) 所述，当前插件内部状态通常自行读写 `data/plugins/` 下的文件。
   - 现有 `SqliteSessionStore.append_turn()` 对每条 turn 单独 `commit()`，而分支身份与分支树元数据写入独立且直接覆写的 `branches.json`（`core/chat_history/storage.py` 中 `save_branch_state()`）。
 - **痛点**：仅在 `history.db` 旁额外建表无法防止跨语句/跨文件崩溃分裂——若在 `chunk_feed`、assistant turn、状态快照或 `branches.json` 的相邻写入间发生崩溃，恢复后会出现“新对话历史配旧章节游标或错误分支身份”；执行 `revert_chat_history` 或切换分支时，状态也必须按单一权威提交/恢复协议同步回退或迁移。
 
@@ -390,7 +390,7 @@ class SessionBehavior(Protocol):
 ### Phase 4：第二样板验证与公开插件 `sdk/` 升格（后续规划）
 
 1. **「🎓 Galgame 讲堂」内置验证**：复用 Phase 1～3 全部共有底座，仅实现讲堂行为策略（`pick_actors` 选 1～2 名老师/学伴；`hideInputLayer = False`、`useChoice = True`、`useStat = True`；`NARR` 充当黑板展示公式/代码避免 TTS 误读；出题后 `phase="awaiting_input"` 并附稳定 `optionId`，`on_command` 校验 `expectedBehaviorRevision` 与选项身份，答对 `advance`，答错 `stay` 换例重讲；压缩摘要保留已学概念与错题薄弱项）。
-2. **正式升格进 `sdk/`**：待上述双模式跑通并收敛接口变更后，将稳定的行为契约抽象进 `sdk/` 并在 `sdk/register/`（`PluginCapabilityRegistry`）增加行为模式注册入口，同步更新 [`PLUGIN_DEVELOPER_GUIDE.md`](PLUGIN_DEVELOPER_GUIDE.md) 供社区插件作者使用。
+2. **正式升格进 `sdk/`**：待上述双模式跑通并收敛接口变更后，将稳定的行为契约抽象进 `sdk/` 并在 `sdk/register/`（`PluginCapabilityRegistry`）增加行为模式注册入口，同步更新 [`PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md) 供社区插件作者使用。
 
 ---
 

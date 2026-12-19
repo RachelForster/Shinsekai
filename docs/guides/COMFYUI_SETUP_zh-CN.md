@@ -30,7 +30,7 @@
 3. 按“H3 模型下载页”和“H3 安装教程”放置模型，上传自己的参考图，然后运行。
 4. 若提示缺少 `MiniMaxH3…` 原生节点，检查并更新实际启动的 ComfyUI 内核；仅更新启动器或界面不一定更新内核。遵循所用整合包的更新方法。
 
-模型文件、放置目录、显存设置及立绘操作见[立绘与 H3 指南](CHARACTER_SPRITE_GENERATION_zh-CN.md)和[ComfyUI 官方 H3 教程](https://docs.comfy.org/tutorials/video/minimax/minimax-h3-native)。新世界不会自动安装这些模型和节点。
+模型文件、放置目录、显存设置及立绘操作见[立绘与 H3 指南](../avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md)和[ComfyUI 官方 H3 教程](https://docs.comfy.org/tutorials/video/minimax/minimax-h3-native)。新世界不会自动安装这些模型和节点。
 
 ## 3. 准备 API 工作流 JSON
 
@@ -57,7 +57,7 @@
 
 检测连接成功仅代表标准 ComfyUI 状态 API 可用，不代表工作流、H3 节点、模型或显存配置已经验证。修改地址后旧检测结果会清除，需再次检测。检测从新世界后端发起；远程使用新世界时，`localhost` 指运行新世界后端的那台电脑。
 
-内置 H3 的具体映射：提示词 `131`，输出 `92`，参考图 `114`；`text_only_workflow_path` 选择 `minimax_h3_t2v_api.json`，`generation_timeout` 可设 `2400`。这些值仅适用于随附工作流，完整参数见[H3 配置表](CHARACTER_SPRITE_GENERATION_zh-CN.md#2-在新世界连接同一个服务)。
+内置 H3 的具体映射：提示词 `131`，输出 `92`，参考图 `114`；`text_only_workflow_path` 选择 `minimax_h3_t2v_api.json`，`generation_timeout` 可设 `2400`。这些值仅适用于随附工作流，完整参数见[H3 配置表](../avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md#2-在新世界连接同一个服务)。
 
 “补全缺失的默认值”会保留已设置的本机端口和节点 ID；通用默认节点值并不适用于所有工作流，尤其不能代替上面的 H3 映射。
 

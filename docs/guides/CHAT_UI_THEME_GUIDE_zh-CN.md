@@ -2,7 +2,7 @@
 
 本文定义 Shinsekai 聊天皮肤的目录结构、`theme.json` 字段、资源规则、SVG 九宫格边框以及校验和安装流程。
 
-代码中使用的正式名称是“聊天主题”（chat UI theme）；本文中的“皮肤”和“主题”含义相同。当前清单版本为 `schema: 1`，权威校验实现位于 [`sdk/chat_ui_theme/`](../sdk/chat_ui_theme/)。若文档与校验器出现差异，以当前版本的校验器为准。
+代码中使用的正式名称是“聊天主题”（chat UI theme）；本文中的“皮肤”和“主题”含义相同。当前清单版本为 `schema: 1`，权威校验实现位于 [`sdk/chat_ui_theme/`](../../sdk/chat_ui_theme/)。若文档与校验器出现差异，以当前版本的校验器为准。
 
 ## 1. 设计边界
 
@@ -332,8 +332,8 @@ SVG 边框不是全局皮肤层，每个组件单独配置：
 
 当前内置主题已按这一规则区分九宫格背景与独立边框。霓虹夜城和樱色梦境的聊天面板通过 `backgroundImage` 引用下列素材，让装饰位于文字下方：
 
-- [`frame-dialog.svg`](../assets/chat_ui_themes/neon-night-city/frame-dialog.svg)：`128 × 128`，`slice 28 / width 28 / outset 2`；
-- [`frame-name.svg`](../assets/chat_ui_themes/neon-night-city/frame-name.svg)：`96 × 64`，`slice 16 / width 16 / outset 2`。
+- [`frame-dialog.svg`](../../assets/chat_ui_themes/neon-night-city/frame-dialog.svg)：`128 × 128`，`slice 28 / width 28 / outset 2`；
+- [`frame-name.svg`](../../assets/chat_ui_themes/neon-night-city/frame-name.svg)：`96 × 64`，`slice 16 / width 16 / outset 2`。
 
 ## 8. Token 定义
 
@@ -538,9 +538,9 @@ global, fonts, dialog, options, input, toolbar, send, name, typewriter
 
 ## 13. 完整参考主题
 
-- 赛博朋克与独立 SVG frame：[`assets/chat_ui_themes/neon-night-city/theme.json`](../assets/chat_ui_themes/neon-night-city/theme.json)
-- 无 SVG frame 的 ADV 主题：[`assets/chat_ui_themes/windborne-adventure/theme.json`](../assets/chat_ui_themes/windborne-adventure/theme.json)
-- 前端类型与运行时解析：[`frontend/src/shared/theme/chatTheme.ts`](../frontend/src/shared/theme/chatTheme.ts)
-- 权威校验与打包工具：[`sdk/chat_ui_theme/`](../sdk/chat_ui_theme/)
+- 赛博朋克与独立 SVG frame：[`assets/chat_ui_themes/neon-night-city/theme.json`](../../assets/chat_ui_themes/neon-night-city/theme.json)
+- 无 SVG frame 的 ADV 主题：[`assets/chat_ui_themes/windborne-adventure/theme.json`](../../assets/chat_ui_themes/windborne-adventure/theme.json)
+- 前端类型与运行时解析：[`frontend/src/shared/theme/chatTheme.ts`](../../frontend/src/shared/theme/chatTheme.ts)
+- 权威校验与打包工具：[`sdk/chat_ui_theme/`](../../sdk/chat_ui_theme/)
 
 发布主题前，至少执行一次 `validate`，在宽屏和窄屏中分别查看对话框、长姓名、多行输入和多选项场景，并确认所有资源警告已经处理。

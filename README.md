@@ -170,7 +170,7 @@ Release updater builds require `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_P
 
 Shinsekai officially supports **Android (`arm64-v8a`)**:
 
-- **Official Android APK**: Built with **Tauri v2 + Chaquopy (embedded Python 3.13)**, supporting standalone mobile AI character dialogue, cloud TTS, and visual-novel stage performance — plus **Iroh P2P encrypted remote PC companion** and **LAN mobile QR access** to connect to your desktop instance. Download `Shinsekai-<version>_android-arm64.apk` from [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) or the [Project Homepage](https://rachelforster.github.io/Shinsekai/) (see [Android APK Build & Release](docs/RELEASE_PROCESS_zh-CN.md) for local build steps).
+- **Official Android APK**: Built with **Tauri v2 + Chaquopy (embedded Python 3.13)**, supporting standalone mobile AI character dialogue, cloud TTS, and visual-novel stage performance — plus **Iroh P2P encrypted remote PC companion** and **LAN mobile QR access** to connect to your desktop instance. Download `Shinsekai-<version>_android-arm64.apk` from [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) or the [Project Homepage](https://rachelforster.github.io/Shinsekai/) (see [Android APK Build & Release](docs/releases/RELEASE_PROCESS_zh-CN.md) for local build steps).
 - **Community Port**: You can also explore the community-maintained Kotlin/Jetpack Compose port **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)** by [@Asriel-cute](https://github.com/Asriel-cute).
 
 ---
@@ -203,7 +203,7 @@ Register plugins in **`data/config/plugins.yaml`** with source under **`plugins/
 - **GUI**: Settings → **Plugins** — enable/disable, discover & install from the registry, and `pip install` plugin dependencies using the active interpreter.
 - **Plugin Registry**: [Shinsekai-Plugin-Registry](https://github.com/RachelForster/Shinsekai-Plugin-Registry)
 - **Scaffold**: `python -m sdk.cli create --package your_plugin_name`
-- **Developer Guide**: [docs/PLUGIN_DEVELOPER_GUIDE.md](docs/PLUGIN_DEVELOPER_GUIDE.md)
+- **Developer Guide**: [docs/plugins/PLUGIN_DEVELOPER_GUIDE.md](docs/plugins/PLUGIN_DEVELOPER_GUIDE.md)
 
 Restart the app after editing the plugin manifest to reload plugins.
 
@@ -229,15 +229,16 @@ Independent of the plugin system: wire external capabilities through YAML alone 
 | **Portable Bundles (Global / China)** | [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) · [ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) |
 | **Android Version (Official APK / Community Port)** | [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) · [Project Homepage](https://rachelforster.github.io/Shinsekai/) · [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **简体中文 README** | [docs/README_zh-CN.md](docs/README_zh-CN.md) |
+| **Documentation Index** | [docs/README.md](docs/README.md) |
 | **Changelog & Latest Release Notes** | [CHANGELOG.md](CHANGELOG.md) · [2.8.0 Release notes](docs/releases/2.8.0.md) |
-| **Plugin Developer Guide** | [docs/PLUGIN_DEVELOPER_GUIDE.md](docs/PLUGIN_DEVELOPER_GUIDE.md) |
-| **GUI User Guide (Chinese)** | [docs/GUI_USER_GUIDE_zh-CN.md](docs/GUI_USER_GUIDE_zh-CN.md) |
-| **AI Sprite & MiniMax H3 Guide (Chinese)** | [docs/CHARACTER_SPRITE_GENERATION_zh-CN.md](docs/CHARACTER_SPRITE_GENERATION_zh-CN.md) |
-| **ComfyUI Setup Guide (Chinese)** | [docs/COMFYUI_SETUP_zh-CN.md](docs/COMFYUI_SETUP_zh-CN.md) |
-| **MMD & Live2D Guides (Chinese)** | [docs/MMD_INTEGRATION_zh-CN.md](docs/MMD_INTEGRATION_zh-CN.md) · [docs/LIVE2D_INTEGRATION_zh-CN.md](docs/LIVE2D_INTEGRATION_zh-CN.md) |
-| **Chat Theme Guide (Chinese)** | [docs/CHAT_UI_THEME_GUIDE_zh-CN.md](docs/CHAT_UI_THEME_GUIDE_zh-CN.md) |
-| **Replay & Export Guide (Chinese)** | [docs/CHAT_REPLAY_CUJ_zh-CN.md](docs/CHAT_REPLAY_CUJ_zh-CN.md) |
-| **Agent, Tray & Story Mode Guides (Chinese)** | [docs/AGENT_APP_INTEGRATION_zh-CN.md](docs/AGENT_APP_INTEGRATION_zh-CN.md) · [docs/DESKTOP_TRAY_zh-CN.md](docs/DESKTOP_TRAY_zh-CN.md) · [docs/STORY_MODE_WORKSPACE_zh-CN.md](docs/STORY_MODE_WORKSPACE_zh-CN.md) |
+| **Plugin Developer Guide** | [docs/plugins/PLUGIN_DEVELOPER_GUIDE.md](docs/plugins/PLUGIN_DEVELOPER_GUIDE.md) |
+| **GUI User Guide (Chinese)** | [docs/guides/GUI_USER_GUIDE_zh-CN.md](docs/guides/GUI_USER_GUIDE_zh-CN.md) |
+| **AI Sprite & MiniMax H3 Guide (Chinese)** | [docs/avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md](docs/avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md) |
+| **ComfyUI Setup Guide (Chinese)** | [docs/guides/COMFYUI_SETUP_zh-CN.md](docs/guides/COMFYUI_SETUP_zh-CN.md) |
+| **MMD & Live2D Guides (Chinese)** | [docs/avatar/MMD_INTEGRATION_zh-CN.md](docs/avatar/MMD_INTEGRATION_zh-CN.md) · [docs/avatar/LIVE2D_INTEGRATION_zh-CN.md](docs/avatar/LIVE2D_INTEGRATION_zh-CN.md) |
+| **Chat Theme Guide (Chinese)** | [docs/guides/CHAT_UI_THEME_GUIDE_zh-CN.md](docs/guides/CHAT_UI_THEME_GUIDE_zh-CN.md) |
+| **Replay & Export Guide (Chinese)** | [docs/guides/CHAT_REPLAY_CUJ_zh-CN.md](docs/guides/CHAT_REPLAY_CUJ_zh-CN.md) |
+| **Agent, Tray & Story Mode Guides (Chinese)** | [docs/agent/AGENT_APP_INTEGRATION_zh-CN.md](docs/agent/AGENT_APP_INTEGRATION_zh-CN.md) · [docs/guides/DESKTOP_TRAY_zh-CN.md](docs/guides/DESKTOP_TRAY_zh-CN.md) · [docs/story/STORY_MODE_WORKSPACE_zh-CN.md](docs/story/STORY_MODE_WORKSPACE_zh-CN.md) |
 | **Repository** | [github.com/RachelForster/Shinsekai](https://github.com/RachelForster/Shinsekai) |
 
 ---
