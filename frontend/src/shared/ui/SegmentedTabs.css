@@ -9,6 +9,11 @@
 }
 
 .segmented-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
   min-height: 31px;
   padding: 5px 12px;
   border: 0;
@@ -16,6 +21,18 @@
   color: var(--color-text-primary);
   background: transparent;
   cursor: pointer;
+}
+
+.segmented-tabs__icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.segmented-tabs__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .segmented-tabs__tab:hover {

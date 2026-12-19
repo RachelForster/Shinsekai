@@ -11,6 +11,13 @@
   justify-content: space-between;
   margin-bottom: var(--space-5);
 }
+.conversation-library__title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
 .conversation-library__header h1 {
   margin: 0;
   font-size: 1.35rem;

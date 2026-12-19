@@ -4,14 +4,15 @@
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  min-width: 0;
-  min-height: 460px;
+  width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--m3-card-border, var(--color-border));
-  border-radius: var(--m3-shape-card-desktop, 18px);
+  border: 0;
+  border-radius: 0;
   background: var(--m3-card-bg, var(--color-bg-panel));
-  box-shadow: var(--m3-card-shadow);
+  box-shadow: none;
 }
 
 .im-main {
@@ -29,6 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  height: 58px;
   min-height: 58px;
   padding: 6px 16px;
   flex: 0 0 auto;
@@ -276,6 +278,11 @@
 }
 
 @media (max-width: 760px) {
+  .im-header {
+    height: auto;
+    min-height: 54px;
+  }
+
   .im-header__back-btn {
     display: inline-flex;
   }

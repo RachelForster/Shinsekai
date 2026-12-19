@@ -1,3 +1,4 @@
+import type React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,13 +52,16 @@ vi.mock("../../../features/template-editor/PluginSessionSetupHost", () => ({
 }));
 vi.mock("../../../features/chat-workspace/ConversationLibrary", () => ({
   ConversationLibrary: ({
+    headerAccessory,
     onCreate,
     onEdit,
   }: {
+    headerAccessory?: React.ReactNode;
     onCreate: () => void;
     onEdit: (id: string, kind: string, behaviorId?: string) => void;
   }) => (
     <>
+      <div data-testid="library-header-accessory">{headerAccessory}</div>
       <button onClick={onCreate}>New chat</button>
       <button onClick={() => onEdit("old-story", "story")}>Edit story</button>
       <button onClick={() => onEdit("conv-ww", "normal", "werewolf")}>Edit werewolf</button>
@@ -80,17 +84,20 @@ vi.mock("../../../features/instant-message", () => ({
     initialCreateTitle,
     onCloseTab,
     onConsumeAutoCreate,
+    workspaceSwitcher,
   }: {
     autoOpenCreate?: boolean;
     initialCreateTitle?: string;
     onCloseTab?: () => void;
     onConsumeAutoCreate?: () => void;
+    workspaceSwitcher?: React.ReactNode;
   }) => (
     <div
       data-auto-create={autoOpenCreate ? "true" : "false"}
       data-create-title={initialCreateTitle ?? ""}
       data-testid="instant-message-view"
     >
+      <div data-testid="im-workspace-switcher">{workspaceSwitcher}</div>
       {onConsumeAutoCreate ? <button onClick={onConsumeAutoCreate}>Consume auto create</button> : null}
       {onCloseTab ? <button onClick={onCloseTab}>IM Close tab</button> : null}
     </div>
@@ -230,12 +237,20 @@ describe("chat workspace", () => {
 
   it("switches between Chats and Instant Message tabs and returns cleanly", async () => {
     renderPage();
+    expect(within(screen.getByTestId("library-header-accessory")).getByRole("tablist")).toBeVisible();
     const imTab = screen.getByRole("tab", { name: "Instant Message" });
     fireEvent.click(imTab);
     expect(await screen.findByTestId("instant-message-view")).toBeVisible();
+    expect(within(screen.getByTestId("im-workspace-switcher")).getByRole("tablist")).toBeVisible();
     expect(document.querySelector(".chat-workspace")).toHaveClass("chat-workspace--instant-message");
-    expect(imTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Instant Message" })).toHaveAttribute("aria-selected", "true");
 
+    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+    expect(screen.getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("instant-message-view")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Instant Message" }));
+    expect(await screen.findByTestId("instant-message-view")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "IM Close tab" }));
     expect(screen.getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByTestId("instant-message-view")).not.toBeInTheDocument();

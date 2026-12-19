@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Plus, Search, Users, X } from "lucide-react";
 
 import { Portrait, resolveSpritePortraitCrop } from "../../../shared/components/Portrait";
@@ -9,6 +10,7 @@ import "./ImSidebar.css";
 export interface ImSidebarProps {
   activeThreadId: string | null;
   characters: readonly Character[];
+  headerSwitcher?: ReactNode;
   loading?: boolean;
   onOpenQuickCreate: (prefill?: string) => void;
   onSearchChange: (value: string) => void;
@@ -20,6 +22,7 @@ export interface ImSidebarProps {
 export function ImSidebar({
   activeThreadId,
   characters,
+  headerSwitcher,
   loading = false,
   onOpenQuickCreate,
   onSearchChange,
@@ -31,6 +34,7 @@ export function ImSidebar({
 
   return (
     <aside aria-label={t("im.sidebar.ariaLabel")} className="im-sidebar">
+      {headerSwitcher ? <div className="im-sidebar__switcher-bar">{headerSwitcher}</div> : null}
       <div className="im-sidebar__top">
         <label className="im-sidebar__search">
           <Search aria-hidden className="im-sidebar__search-icon" size={14} />
@@ -57,6 +61,7 @@ export function ImSidebar({
         <button
           aria-label={t("im.sidebar.newChat")}
           className="im-sidebar__add-btn"
+          data-im-mobile-primary=""
           onClick={() => onOpenQuickCreate(search.trim())}
           title={t("im.sidebar.newChat")}
           type="button"

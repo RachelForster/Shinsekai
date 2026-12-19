@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useId, useState } from "react";
-import { ArrowLeft, BookOpen, Gamepad2, MessageCircle, ScrollText } from "lucide-react";
+import { ArrowLeft, BookOpen, Gamepad2, LayoutList, MessageCircle, ScrollText } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import type { ConversationSummary } from "../../shared/platform/types";
 import { useI18n } from "../../shared/i18n";
@@ -121,6 +121,19 @@ export function ChatWorkspacePage() {
   const createHint = selectedCreateBehavior
     ? selectedCreateBehavior.description || t("launch.sessionBehaviorHint")
     : t(`conversation.${(createChoice as ConversationSummary["kind"]) || "normal"}Hint`);
+  const renderWorkspaceTabs = (surface: "header" | "im") => (
+    <SegmentedTabs<"recent" | "im">
+      ariaLabel={t("im.tab.ariaLabel")}
+      className={surface === "im" ? "chat-workspace__tabs chat-workspace__tabs--im" : "chat-workspace__tabs"}
+      idPrefix="chat-workspace-tab"
+      items={[
+        { icon: <LayoutList aria-hidden size={14} />, id: "recent", label: t("im.tab.chats") },
+        { icon: <MessageCircle aria-hidden size={14} />, id: "im", label: t("im.tab.instantMessage") },
+      ]}
+      onChange={(nextTab) => setParams(nextTab === "im" ? { tab: "im" } : { tab: "recent" })}
+      value={workspaceTab}
+    />
+  );
   return (
     <div
       className={`chat-workspace${isNormalEditor ? " chat-workspace--normal-editor" : ""}${isInstantMessage ? " chat-workspace--instant-message" : ""}`}
@@ -191,43 +204,31 @@ export function ChatWorkspacePage() {
             )}
           </Suspense>
         </>
-      ) : (
-        <>
-          <div className="chat-workspace__tabs-row">
-            <SegmentedTabs<"recent" | "im">
-              ariaLabel={t("im.tab.ariaLabel")}
-              className="chat-workspace__tabs"
-              idPrefix="chat-workspace-tab"
-              items={[
-                { id: "recent", label: t("im.tab.chats") },
-                { id: "im", label: t("im.tab.instantMessage") },
-              ]}
-              onChange={(nextTab) => setParams(nextTab === "im" ? { tab: "im" } : { tab: "recent" })}
-              value={workspaceTab}
+      ) : workspaceTab === "im" ? (
+        <div
+          aria-labelledby="chat-workspace-tab-im"
+          className="chat-workspace__im-panel"
+          id="chat-workspace-tab-panel-im"
+          role="tabpanel"
+        >
+          <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
+            <InstantMessageView
+              autoOpenCreate={autoOpenImCreate}
+              initialCreateTitle={initialImCreateTitle}
+              onCloseTab={back}
+              onConsumeAutoCreate={consumeAutoImCreate}
+              workspaceSwitcher={renderWorkspaceTabs("im")}
             />
-          </div>
-          {workspaceTab === "im" ? (
-            <div
-              aria-labelledby="chat-workspace-tab-im"
-              className="chat-workspace__im-panel"
-              id="chat-workspace-tab-panel-im"
-              role="tabpanel"
-            >
-              <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
-                <InstantMessageView
-                  autoOpenCreate={autoOpenImCreate}
-                  initialCreateTitle={initialImCreateTitle}
-                  onCloseTab={back}
-                  onConsumeAutoCreate={consumeAutoImCreate}
-                />
-              </Suspense>
-            </div>
-          ) : (
-            <div aria-labelledby="chat-workspace-tab-recent" id="chat-workspace-tab-panel-recent" role="tabpanel">
-              <ConversationLibrary onCreate={openCreateDialog} onEdit={openEditConversation} />
-            </div>
-          )}
-        </>
+          </Suspense>
+        </div>
+      ) : (
+        <div aria-labelledby="chat-workspace-tab-recent" id="chat-workspace-tab-panel-recent" role="tabpanel">
+          <ConversationLibrary
+            headerAccessory={renderWorkspaceTabs("header")}
+            onCreate={openCreateDialog}
+            onEdit={openEditConversation}
+          />
+        </div>
       )}
       <ChatInitializationDialog
         error={initialization.initializationError}

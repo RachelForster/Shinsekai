@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import { ImActiveCallOverlay } from "./components/call/ImActiveCallOverlay";
@@ -15,6 +15,7 @@ export interface InstantMessageViewProps {
   initialCreateTitle?: string;
   onCloseTab?: () => void;
   onConsumeAutoCreate?: () => void;
+  workspaceSwitcher?: ReactNode;
 }
 
 export function InstantMessageView({
@@ -22,6 +23,7 @@ export function InstantMessageView({
   initialCreateTitle,
   onCloseTab,
   onConsumeAutoCreate,
+  workspaceSwitcher,
 }: InstantMessageViewProps) {
   const { t } = useI18n();
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -113,6 +115,7 @@ export function InstantMessageView({
       <ImSidebar
         activeThreadId={activeThreadId}
         characters={characters}
+        headerSwitcher={workspaceSwitcher}
         loading={threadsLoading}
         onOpenQuickCreate={(prefill) => {
           setQuickCreateTitle(prefill ?? "");

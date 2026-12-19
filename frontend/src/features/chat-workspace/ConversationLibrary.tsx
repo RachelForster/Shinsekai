@@ -1,7 +1,7 @@
 import { isTauriDesktop } from "../../shared/desktop/desktopApi";
 import { useSearchParams } from "react-router-dom";
 import { runPluginSlotContribution, listPluginSlotContributions } from "../../entities/plugin/repository";
-import { type MouseEvent as ReactMouseEvent, useEffect, useId, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { BookOpen, Pencil, Settings, Trash2 } from "lucide-react";
 import { VnExportDialog } from "../chat-stage/replay/VnExportDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,9 +32,11 @@ import { PluginSlot } from "../../shared/plugin/PluginSlot";
 import "./ConversationLibrary.css";
 
 export function ConversationLibrary({
+  headerAccessory,
   onCreate,
   onEdit,
 }: {
+  headerAccessory?: ReactNode;
   onCreate: () => void;
   onEdit: (id: string, kind?: ConversationSummary["kind"], behaviorId?: string) => void;
 }) {
@@ -152,7 +154,10 @@ export function ConversationLibrary({
   return (
     <section className="conversation-library">
       <div className="conversation-library__header">
-        <h1>{t("conversation.workspace")}</h1>
+        <div className="conversation-library__title-group">
+          <h1>{t("conversation.workspace")}</h1>
+          {headerAccessory}
+        </div>
         <div className="conversation-library__toolbar">
           <div className="conversation-library__mobile-access" title={t("mobileAccess.launchHint")}>
             <Switch
