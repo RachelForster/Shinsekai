@@ -56,6 +56,8 @@ class DialogTemplateContext(TemplateContext):
     include_character_profiles: bool = True
     output_format_id: str = DEFAULT_DIALOG_FORMAT_ID
     translation_mandatory: bool = False
+    directed_lines: bool = False
+    """Replies leave ordinary characters' expression and motion to the stage director."""
 
     @property
     def names(self) -> str:
@@ -64,6 +66,15 @@ class DialogTemplateContext(TemplateContext):
     @property
     def uses_vibe(self) -> bool:
         return self.media_selection_mode == "semantic"
+
+    @property
+    def leaves_sprites_to_director(self) -> bool:
+        """Director mode in a format that can write it (``writes_directed_lines``), sprites by number."""
+        if not self.directed_lines or self.uses_vibe:
+            return False
+        from core.messaging.formats import resolve_dialog_format
+
+        return resolve_dialog_format(self.output_format_id).writes_directed_lines is True
 
     @property
     def uses_full_sprite_ids(self) -> bool:

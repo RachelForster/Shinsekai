@@ -69,6 +69,19 @@ from ai.llm.template.session.reminder import (
     build_reminder_system_section,
     build_reminder_user_section,
 )
+from ai.llm.template.session.stage_cues import (
+    DirectorAnswerField,
+    DirectorMaterial,
+    DirectorPromptPart,
+    DirectorRule,
+    STAGE_CUES_SPEC,
+    STAGE_CUE_INLINE_TAGS,
+    STAGE_CUE_NONE,
+    STAGE_CUE_TONE_SEGMENTS,
+    STAGE_CUE_VOICE_INSTRUCTION,
+    StageCuesPromptContext,
+    render_stage_cues_prompts,
+)
 from ai.llm.template.session.tts_style import (
     ALL_TTS_STYLE_CONTEXT_MARKERS,
     TTS_STYLE_CONTEXT_MARKER,
@@ -125,6 +138,16 @@ __all__ = [
     "REMINDER_PROMPT_SPEC",
     "RelationContextPromptContext",
     "ReminderContext",
+    "DirectorAnswerField",
+    "DirectorMaterial",
+    "DirectorPromptPart",
+    "DirectorRule",
+    "STAGE_CUES_SPEC",
+    "STAGE_CUE_INLINE_TAGS",
+    "STAGE_CUE_NONE",
+    "STAGE_CUE_TONE_SEGMENTS",
+    "STAGE_CUE_VOICE_INSTRUCTION",
+    "StageCuesPromptContext",
     "TTS_STYLE_CONTEXT_MARKER",
     "TTS_STYLE_CONTEXT_SPEC",
     "TtsStyleContextPromptContext",
@@ -155,5 +178,6 @@ __all__ = [
     "render_novel_director_prompt",
     "render_novel_pure_dialog_system",
     "render_omitted_history_notice",
+    "render_stage_cues_prompts",
     "strip_system_messages_with_markers",
 ]

@@ -31,6 +31,7 @@ json_line_trans_mandatory: '        "translate": "（必填）该句台词的{ta
   '
 json_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"sprite\": \"str, 对应的立绘ID字符串，例如 01, 02\",\n"
 json_full_sprite_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"sprite\": \"str, 完整的立绘 ID 字符串，例如 01, 02, 111\",\n"
+json_directed_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"act\": \"str, 可选的动作神态备注\",\n"
 json_vibe_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"vibe\": \"表达人物表情、动作、场景或氛围的简短词语\",\n"
 json_speech_line: '        "speech": "{example}",
 
@@ -114,6 +115,11 @@ r_user_display_name_tool: 用户名牌：若用户情景或系统设定明确给
 r_cname: 角色名限制：character_name 字段只能是以下之一：{names} 以及其他可能出现的人物名, 或者固定关键字：{cot_part}{fixed_roles}{opt_scene}{opt_bgm}{opt_cg}。
 r_sprite: 立绘规范：sprite 字段必须填写一个两位数字代号（例如 01, 02），并根据当前台词语气和情绪自动选择最合适的立绘。
 r_full_sprite: 立绘规范：sprite 填写资源列表中的完整编号字符串（例如 01、02 或 111），根据台词语气和情绪选择。无需变化时填 -1。
+r_directed_lines: '表情和动作由导演挑选：角色台词不写 sprite 和 motion，导演会根据台词和 act 备注来定。'
+json_r_act: 'act 备注：动作、神情和语气写进当句的 act 字段，十个字左右，例如 "act": "轻轻叹气"。这是只给导演看的备注，用户看不到；没有就省略。speech 里只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
+directed_lines_player: '主控「{name}」不受此限：需要更新主控表情时，仍按上文主控的写法写 sprite。'
+directed_recordings_for: |
+  {name}有这些带固定录音的立绘，要播放其中一段录音时，在那句台词的 sprite 写它的编号（只有这时才写 sprite）：
 r_vibe: 氛围描述：vibe 必须使用简短、具体的词语描述当前人物的表情和动作，或场景、音乐的情绪与氛围；不得填写资源编号。
 r_non_sprite: 非立绘角色：当 character_name 为 {fixed_roles_non_sprite} 之一时，sprite 字段必须固定为 -1。
 r_non_vibe: 非媒体角色：当 character_name 为 {fixed_roles_non_sprite} 之一时，vibe 使用空字符串。
@@ -193,6 +199,7 @@ xml_example_trans_tag: '<tr>该句台词的{target_voice_name}译文</tr>'
 xml_example_say_indexed: '<say char="角色名" sprite="两位数字立绘ID" motion="可选动作特效"{effect_attr}>台词正文{trans_tag}</say>'
 xml_example_say_full: '<say char="角色名" sprite="完整立绘ID（无需换图填 -1）" motion="可选动作特效"{effect_attr}>台词正文{trans_tag}</say>'
 xml_example_say_vibe: '<say char="角色名" vibe="角色神态与动作短语" motion="可选动作特效"{effect_attr}>台词正文{trans_tag}</say>'
+xml_example_say_directed: '<say char="角色名" act="可选的动作神态备注"{effect_attr}>台词正文{trans_tag}</say>'
 xml_example_narr: '<narr>旁白与环境描写</narr>'
 xml_example_stat: '<stat>heart|生命|72|100</stat>'
 xml_example_cg: '<cg>highres, masterpiece, 8k, 场景或角色立绘画面描述</cg>'
@@ -202,6 +209,7 @@ xml_line_trans: '双语翻译标签：在每句需要跨语种配音的 <say>...
 xml_line_trans_mandatory: '双语翻译标签（必填）：每句包含台词的 <say>...</say> 末尾都必须附上 <tr>该句台词的{target_voice_name}译文</tr>，严禁省略（只翻译角色说出的台词，不翻译动作或旁白）。'
 xml_stage_effects: '可选舞台表现属性：<scene> 可加 transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" 控制切场过渡；<say> 可加 motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in" 表达立绘动态。'
 xml_stage_effects_motion_only: '可选舞台表现属性：<say> 可加 motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in" 表达立绘动态。'
+xml_stage_effects_directed: '可选舞台表现属性：<scene> 可加 transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" 控制切场过渡。'
 xml_foot: '请直接输出上述 XML/HTML 舞台标签流；不要输出 JSON，不要使用 Markdown 代码块（如 ```xml）。'
 xml_player_speech_contract: '朗读主控输入时，在头像标签前添加一个 <say> 标签：<say char="{name}" {speech_media}>用户本轮实际说出的原文<tr>该原文的{target_voice_name}译文</tr></say>。正文只能逐字复述用户实际说出的话，去掉括号、方括号、星号中的动作与明确标出的内心活动，不得补写或改写。'
 xml_player_ai_control: '
@@ -245,7 +253,9 @@ xml_r_translate_mandatory: '翻译标签（强制必填）：每句包含台词�
 xml_r_effect: '离场与特效：角色明确退场时，用 <leave char="角色名" /> 或在其最后一句 <say> 上加 effect="LEAVE"（切勿把 LEAVE 标在旁白或同行角色身上）。effect="标签" 仅填运行时特效目录中的精确标签或别名（支持 before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all），有真实声响、环境或图片出现时标注，比喻或回忆不标。'
 xml_r_cot: '思维链：正式舞台输出前先输出 1 个 <cot> 标签（对应 {cot}，仅后台记录不展示给玩家），内部必须包含 <摘要>...</摘要><动机>当前各个人物真实动机：...</动机><剧情走向>...</剧情走向> 三部分。'
 xml_r_scene_transition: '切场效果（可选）：切换 <scene> 时可加 transition="..."，仅限以下值之一：fade（柔和淡入淡出）、fade_black（黑场渐变转场）、fade_white（白屏闪白转场）、slide_left（向左滑动切场）、slide_right（向右滑动切场）、zoom（推镜放大转场）、cut（瞬间硬切）。普通微调无需每轮滥用。'
+character_motion_values: 'shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）'
 xml_r_character_motion: '人物动效（可选）：角色受惊、颤抖、跳跃、点头、受击等强烈情绪或肢体瞬间，可在 <say> 上加 motion="..."，仅限以下值之一：shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）。普通平稳对话省略该属性。'
+xml_r_act: 'act 备注：动作、神情和语气写进当句 <say> 的 act 属性，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。标签中间只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
 closing_xml_reminder: |
   必须严格使用上文规定的 XML/HTML 舞台标签回复：标签 <say> 才是角色说话（不要用 <speak> 等其他标签），禁止输出 JSON 或 Markdown 代码块。
 xml_closing_translate_mandatory: '每句包含台词的 <say> 末尾都必须附带 <tr>{target_voice_name}译文</tr>，绝对不可省略。'
@@ -274,6 +284,7 @@ renpy_example_trans_part: ' | tr "该句台词的{target_voice_name}译文"'
 renpy_example_say_indexed: '角色名 [sprite="两位数字立绘ID", motion="可选动作特效"{effect_attr}] "台词正文"{trans_part}'
 renpy_example_say_full: '角色名 [sprite="完整立绘ID（无需换图填 -1）", motion="可选动作特效"{effect_attr}] "台词正文"{trans_part}'
 renpy_example_say_vibe: '角色名 [vibe="角色神态与动作短语", motion="可选动作特效"{effect_attr}] "台词正文"{trans_part}'
+renpy_example_say_directed: '角色名 [act="可选的动作神态备注"{effect_attr}] "台词正文"{trans_part}'
 renpy_example_narr: 'narr "旁白与环境描写"'
 renpy_example_stat: 'stat "heart|生命|72|100"'
 renpy_example_cg: 'cg "highres, masterpiece, 8k, 场景或角色立绘画面描述"'
@@ -283,6 +294,7 @@ renpy_line_trans: '双语翻译：角色台词引号后附 `| tr "该句台词�
 renpy_line_trans_mandatory: '双语翻译（必填）：每句包含台词的角色行引号后都必须附加 `| tr "该句台词的{target_voice_name}译文"`，严禁省略；仅包含{target_voice_name}台词语义，不翻译动作与旁白。'
 renpy_stage_effects: '可选转场/动效：`scene` 末尾可加 `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut`；角色台词方括号可加 `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"`，无明显动效时省略。'
 renpy_stage_effects_motion_only: '可选动效：角色台词方括号可加 `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"`，无明显动效时省略。'
+renpy_stage_effects_directed: '可选转场：`scene` 末尾可加 `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut`。'
 renpy_schema_foot: '严格每条指令占一行（可用 `# 注释`），台词中的双引号请转义为 `\"`；请勿包裹 JSON 或 Markdown 代码块。'
 renpy_r_cot: '思维链：正式剧本行前先输出 1 行 `cot:`（{cot}，仅后台记录不展示给玩家），内容必须按 `<摘要>...</摘要><动机>当前各个人物真实动机：...</动机><剧情走向>...</剧情走向>` 格式填写。'
 renpy_r_format: '格式严格：输出内容必须仅由上述 Ren''Py 风格 DSL 指令行组成，禁止输出 JSON、XML 标签、Markdown 代码块或指令外闲聊说明。'
@@ -311,6 +323,7 @@ renpy_r_translate_mandatory: '双语翻译（强制必填）：每句包含台�
 renpy_r_effect: '离场与特效：角色明确退场时，使用 `hide 角色名` 或在其最后一句方括号加 `effect="LEAVE"`（切勿标注到旁白或其他角色身上）。`effect="标签"` 仅填写特效目录中的精确标签/别名（支持 before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all），仅在真实出现声响、环境或图片时标注。'
 renpy_r_scene_transition: '切场效果（可选）：切换 `scene` 时末尾可加 `with <效果>`，仅限：fade、fade_black、fade_white、slide_left、slide_right、zoom、cut。普通微调无需每轮使用。'
 renpy_r_character_motion: '人物动效（可选）：角色强烈情绪或动作瞬间可在方括号加 `motion="..."`，仅限：shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in。平稳对话省略。'
+renpy_r_act: 'act 备注：动作、神情和语气写进台词方括号里的 act，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。引号里只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
 renpy_closing_reminder: |
   必须严格使用上文规定的 Ren'Py 风格 DSL 指令行（`角色名 [sprite/vibe] "台词"` 等）回复，禁止输出 JSON、XML 标签或 Markdown 代码块。
 renpy_closing_translate_mandatory: '每句包含台词的角色行引号后都必须附带 `| tr "{target_voice_name}译文"`，绝对不可省略。'

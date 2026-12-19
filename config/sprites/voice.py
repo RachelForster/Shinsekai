@@ -8,6 +8,15 @@ from typing import Any, MutableMapping
 VALID_SPRITE_VOICE_TYPES = {"fallback", "preset", "reference"}
 
 
+def _field(sprite: Any, key: str) -> Any:
+    return sprite.get(key) if isinstance(sprite, dict) else getattr(sprite, key, None)
+
+
+def plays_fixed_recording(sprite: Any) -> bool:
+    """Whether showing ``sprite`` plays its recorded line instead of a voice made from the reply."""
+    return _field(sprite, "voice_type") == "preset" and bool(str(_field(sprite, "voice_path") or "").strip())
+
+
 def normalize_sprite_voice_types(character_data: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
     """Normalize legacy sprite voice semantics while reading characters."""
     sprites = character_data.get("sprites")

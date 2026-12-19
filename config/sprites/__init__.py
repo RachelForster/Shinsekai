@@ -33,6 +33,7 @@ from config.sprites.mouth import (
 from config.sprites.voice import (
     VALID_SPRITE_VOICE_TYPES,
     normalize_sprite_voice_types,
+    plays_fixed_recording,
 )
 
 __all__ = [
@@ -53,6 +54,7 @@ __all__ = [
     "normalize_sprite_group",
     "normalize_sprite_group_list",
     "normalize_sprite_voice_types",
+    "plays_fixed_recording",
     "raw_sprite_group",
     "read_manifest",
     "resolve_default_sprite_group",

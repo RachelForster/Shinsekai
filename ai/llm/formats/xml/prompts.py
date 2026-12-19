@@ -81,7 +81,7 @@ def render_xml_schema_hint(
     )
     lines.append(
         translate_dialog(
-            f"xml_example_say_{variant}",
+            "xml_example_say_directed" if prompt.directed_lines else f"xml_example_say_{variant}",
             locale=loc,
             translate=tr,
             effect_attr=effect_attr,
@@ -111,16 +111,20 @@ def render_xml_schema_hint(
             )
             + "\n"
         )
-    lines.append(
-        translate_dialog(
-            "xml_stage_effects"
-            if prompt.has_real_background
-            else "xml_stage_effects_motion_only",
-            locale=loc,
-            translate=tr,
+    if prompt.directed_lines:
+        if prompt.has_real_background:
+            lines.append(translate_dialog("xml_stage_effects_directed", locale=loc, translate=tr) + "\n")
+    else:
+        lines.append(
+            translate_dialog(
+                "xml_stage_effects"
+                if prompt.has_real_background
+                else "xml_stage_effects_motion_only",
+                locale=loc,
+                translate=tr,
+            )
+            + "\n"
         )
-        + "\n"
-    )
     lines.append(translate_dialog("xml_foot", locale=loc, translate=tr) + "\n")
     return "".join(lines)
 
@@ -174,10 +178,12 @@ def render_xml_requirements(context: DialogFormatPromptContext) -> list[Requirem
         (
             "r_sprite",
             30,
-            not context.uses_vibe,
+            not context.uses_vibe and not context.directed_lines,
             "r_full_sprite" if context.uses_full_sprite_ids else "r_sprite",
             dict,
         ),
+        ("r_directed_lines", 30, context.directed_lines, "r_directed_lines", dict),
+        ("r_act", 32, context.directed_lines, "xml_r_act", dict),
         ("r_vibe", 30, context.uses_vibe, "r_vibe", dict),
         (
             "r_scene",
@@ -252,7 +258,7 @@ def render_xml_requirements(context: DialogFormatPromptContext) -> list[Requirem
             "xml_r_scene_transition",
             dict,
         ),
-        ("r_character_motion", 174, True, "xml_r_character_motion", dict),
+        ("r_character_motion", 174, not context.directed_lines, "xml_r_character_motion", dict),
     )
 
     specs: list[RequirementSpec] = []
@@ -282,17 +288,20 @@ def render_xml_outfit_hint(context: DialogOutfitHintContext) -> DialogOutfitHint
         )
     example_line = ""
     if context.example_character and context.example_target_group:
-        media_attr = (
-            f"vibe={xml_quoteattr(context.example_vibe)}"
-            if context.media_selection_mode == "semantic"
-            else 'sprite="-1"'
+        if context.media_selection_mode == "semantic":
+            media_attr = f"vibe={xml_quoteattr(context.example_vibe)}"
+        else:
+            media_attr = "" if context.directed_lines else 'sprite="-1"'
+        attrs = " ".join(
+            part
+            for part in (
+                f"char={xml_quoteattr(context.example_character)}",
+                media_attr,
+                f"outfit={xml_quoteattr(context.example_target_group)}",
+            )
+            if part
         )
-        example_line = (
-            f"<say char={xml_quoteattr(context.example_character)} "
-            f"{media_attr} "
-            f"outfit={xml_quoteattr(context.example_target_group)}>"
-            f"{xml_escape(context.example_speech)}</say>"
-        )
+        example_line = f"<say {attrs}>{xml_escape(context.example_speech)}</say>"
     return render_outfit_hint_from_key(
         rule_key="session.outfit_auto_switch_rule_xml",
         locale=context.locale,

@@ -23,6 +23,7 @@
     "llm_model": {},
     "llm_provider": "Deepseek",
     "is_streaming": true,
+    "stage_director_enabled": true,
     "vision_provider": "auto",
     "vision_model": {},
     "vision_config_version": 2,

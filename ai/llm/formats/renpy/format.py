@@ -93,6 +93,7 @@ class RenpyDslDialogFormat(DialogOutputFormat):
     label = "Ren'Py Script DSL"
     order = 20
     api_response_format = {"type": "text"}
+    writes_directed_lines = True
 
     def render_label(self, *, locale: str = "zh_CN") -> str:
         return render_renpy_label(locale=locale)
@@ -225,10 +226,12 @@ class RenpyDslDialogFormat(DialogOutputFormat):
                 else:
                     attrs = _format_bracket_attrs(
                         [
-                            ("sprite", asset_str or "-1"),
+                            # None: a line that leaves its sprite to the stage director
+                            ("sprite", None if item.asset_id is None else asset_str or "-1"),
                             ("vibe", item.vibe),
                             ("outfit", item.outfit),
                             ("motion", item.motion),
+                            ("act", item.stage_note),
                             ("effect", item.effect),
                             ("voice_instruct", item.voice_instruct),
                         ]

@@ -14,6 +14,7 @@ from application.chat.capabilities import (
     StartupCapabilityContext,
     build_default_session_capabilities,
 )
+from application.chat.dialog_media.director_mode import decide_director_mode
 from application.chat.runtime.provider_factories import (
     ChatStartupProviders,
     MissingLlmProviderError,
@@ -179,6 +180,12 @@ def create_chat_startup_context(
                 args, translate=translate, output=output
             )
 
+    args.director_mode = decide_director_mode(
+        config,
+        user_template,
+        output_format=getattr(args, "output_format", None),
+        media_selection_mode=getattr(args, "media_selection_mode", None),
+    )
     character_names = _session_character_names(args, config)
     primary_character_names = _session_primary_character_names(args)
     hook_dispatcher = (

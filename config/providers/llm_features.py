@@ -14,7 +14,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from config.models.llm_routing import LLM_FEATURE_IDS, LlmSecondaryModel, secondary_model_for
+from config.models.llm_routing import (
+    LLM_FEATURE_IDS,
+    LLM_FEATURES_WITHOUT_MAIN_FLEX,
+    LlmSecondaryModel,
+    secondary_model_for,
+)
 from config.providers.llm import (
     extract_llm_api_credentials,
     llm_provider_requires_api_key,
@@ -44,6 +49,12 @@ def api_config_of(source: Any) -> Any | None:
     if hasattr(source, "llm_provider"):
         return source
     return None
+
+
+def stage_director_enabled(source: Any) -> bool:
+    """``ApiConfig.stage_director_enabled`` behind ``source``; off when no ``ApiConfig`` can be read."""
+    api_config = api_config_of(source)
+    return api_config is not None and getattr(api_config, "stage_director_enabled", None) is True
 
 
 def _text(model: LlmSecondaryModel | None, name: str) -> str:
@@ -100,9 +111,15 @@ def feature_follows_main(api_config: Any, feature: str) -> bool:
 
 
 def _feature_flex(api_config: Any, feature: str) -> tuple[bool, bool]:
-    """``(flex, standard-price fallback)`` for ``feature``: its secondary model's, else the main chat's."""
+    """``(flex, standard-price fallback)`` for ``feature``: its secondary model's, else the main chat's.
+
+    A feature that does not inherit the main chat's Flex (``LLM_FEATURES_WITHOUT_MAIN_FLEX``)
+    runs at the standard tier until a secondary model of its own says otherwise.
+    """
     model = secondary_model_for(api_config, feature)
     if model is None:
+        if feature in LLM_FEATURES_WITHOUT_MAIN_FLEX:
+            return False, False
         return _flag(api_config, "llm_main_flex"), _flag(api_config, "llm_main_flex_standard_fallback")
     return model.flex is True, model.flex_standard_fallback is True
 
@@ -206,4 +223,5 @@ __all__ = [
     "main_llm_service_tier",
     "main_llm_tier_kwargs",
     "resolve_feature_llm_factory_kwargs",
+    "stage_director_enabled",
 ]

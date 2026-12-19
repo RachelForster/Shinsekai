@@ -172,6 +172,7 @@ def build_app_runtime(
         background=getattr(runtime.presentation_assets, "background", None),
         chat_turn_service=chat_turn_service,
         turn_context_pipeline=turn_context_pipeline,
+        director_mode=getattr(args, "director_mode", None),
     )
     return services, app_runtime
 

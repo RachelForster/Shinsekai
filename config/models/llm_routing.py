@@ -35,10 +35,16 @@ from config.models.common import DefaultIfNone
 
 
 class LlmFeatureSpec(NamedTuple):
-    """One AI feature that issues its own LLM requests and can be routed separately."""
+    """One AI feature that issues its own LLM requests and can be routed separately.
+
+    ``inherits_main_flex`` off: with no secondary model of its own the feature uses the
+    main chat model at the standard tier, whatever ``llm_main_flex`` says. For requests
+    a waiting line depends on, where Flex's slow queue would hold the stage.
+    """
 
     id: str
     description: str
+    inherits_main_flex: bool = True
 
 
 LLM_FEATURES: tuple[LlmFeatureSpec, ...] = (
@@ -49,9 +55,17 @@ LLM_FEATURES: tuple[LlmFeatureSpec, ...] = (
         "host-initiated turns (screen perception proactive speech and hidden plugin prompts such as heartbeat questions)",
     ),
     LlmFeatureSpec("perception", "cloud summaries of shared-screen perception"),
+    LlmFeatureSpec(
+        "stage_cues",
+        "stage director: tone, expression and motion of each voiced line, decided after the reply",
+        inherits_main_flex=False,
+    ),
 )
 
 LLM_FEATURE_IDS: tuple[str, ...] = tuple(spec.id for spec in LLM_FEATURES)
+LLM_FEATURES_WITHOUT_MAIN_FLEX: frozenset[str] = frozenset(
+    spec.id for spec in LLM_FEATURES if not spec.inherits_main_flex
+)
 
 _FLEX = "Flex 节能：在支持的服务商上使用 service_tier=flex（更便宜、更慢），不支持时自动忽略"
 _FALLBACK = "Flex 容量不足且多次重试仍失败时，允许按原价（标准档位）发送一次；默认关闭，关闭时直接报错"
@@ -112,6 +126,7 @@ def secondary_model_for(api_config: object, feature: str) -> LlmSecondaryModel |
 __all__ = [
     "LLM_FEATURES",
     "LLM_FEATURE_IDS",
+    "LLM_FEATURES_WITHOUT_MAIN_FLEX",
     "LlmFeatureSpec",
     "LlmRoutingSettings",
     "LlmSecondaryModel",

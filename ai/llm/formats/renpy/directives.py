@@ -9,6 +9,7 @@ from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
 )
+from core.messaging.stage_notes import clean_note
 from sdk.messages import LLMDialogMessage
 
 from .errors import RenpyParseError, renpy_error
@@ -378,6 +379,7 @@ def parse_say_line(
             effect=effect,
             outfit=(attrs.get("outfit") or "").strip(),
             motion=normalize_character_motion(attrs.get("motion")),
+            stage_note=clean_note(attrs.get("act")),
             voice_instruct=(
                 attrs.get("voice_instruct")
                 or attrs.get("voice_instruction")

@@ -12,7 +12,8 @@ bound to no known turn); turn and first-voice records add the turn's source, ``o
 the turn began while the previous one was still presented, and for turn records the outcome
 (a :class:`~core.messaging.turn_lifecycle.TurnOutcome` value). Percentiles use the nearest-rank
 method; a row with fewer than :data:`MIN_SAMPLES` samples is marked. The report also counts turn
-outcomes and voice stops with and without a renderer receipt (the unreceipted ratio).
+outcomes, voice stops with and without a renderer receipt (the unreceipted ratio), and what the
+stage director and the line order did (:mod:`~.counts`).
 """
 
 from __future__ import annotations
@@ -30,11 +31,13 @@ from typing import Any
 
 from core.messaging.turn_lifecycle import TurnOutcome
 
+from .counts import COUNTED_EVENTS, MediaCounts, format_counts, summarize_counts
 from .probe import (
     FIRST_VOICE_EVENT,
     INTERRUPT_EVENT,
     LATENCY_SCHEMA,
     PLAYBACK_STOP_EVENT,
+    STAGE_CUES_CALL_EVENT,
     STOP_ACK_EVENT,
     TTS_SEGMENT_EVENT,
     TTS_SYNTHESIS_MEASURE,
@@ -62,6 +65,7 @@ MEASURED_FIELDS: Mapping[str, tuple[str, ...]] = {
         "first_line_to_voice_ms",
         "play_request_to_voice_ms",
     ),
+    STAGE_CUES_CALL_EVENT: ("duration_ms",),
     TTS_SEGMENT_EVENT: (TTS_SYNTHESIS_MEASURE,),
     INTERRUPT_EVENT: ("stop_dispatch_ms", "start_to_stop_ms", "interrupt_to_ack_ms"),
     STOP_ACK_EVENT: ("stop_to_ack_ms",),
@@ -107,6 +111,8 @@ class LatencyReport:
     stops: StopSummary = field(default_factory=StopSummary)
     skipped_records: int = 0
     """Latency records of another layout version, left out."""
+    counts: MediaCounts = field(default_factory=MediaCounts)
+    """Stage director requests, skips and rejections, and line order."""
 
 
 def nearest_rank(values: Sequence[float], fraction: float) -> float:
@@ -190,6 +196,7 @@ def _stops(records: Sequence[Mapping[str, Any]]) -> tuple[StopSummary, dict[str,
 def summarize_latency(records: Iterable[Mapping[str, Any]]) -> LatencyReport:
     """Group the latency fields of ``records`` and compute their P50 and P95."""
     current: list[Mapping[str, Any]] = []
+    counted: list[Mapping[str, Any]] = []
     skipped = 0
     first: float | None = None
     last: float | None = None
@@ -198,6 +205,8 @@ def summarize_latency(records: Iterable[Mapping[str, Any]]) -> LatencyReport:
         if stamp is not None:
             first = stamp if first is None else min(first, stamp)
             last = stamp if last is None else max(last, stamp)
+        if record.get("event") in COUNTED_EVENTS:
+            counted.append(record)
         if record.get("event") not in LATENCY_EVENTS:
             continue
         if record.get("schema") == LATENCY_SCHEMA:
@@ -242,6 +251,7 @@ def summarize_latency(records: Iterable[Mapping[str, Any]]) -> LatencyReport:
         turns={key: dict(sorted(counts.items())) for key, counts in sorted(turns.items())},
         stops=stops,
         skipped_records=skipped,
+        counts=summarize_counts(counted),
     )
 
 
@@ -275,6 +285,7 @@ def format_report(report: LatencyReport) -> str:
         f"voice stops: {stops.stops} ({stops.voiced_stops} after the voice started); "
         f"confirmed by a receipt {stops.acked}, unreceipted {stops.unreceipted} ({ratio})"
     )
+    lines.extend(format_counts(report.counts))
     lines.append(f"log span: {report.span_seconds / 3600.0:.3f} h ({report.span_seconds:.0f} s)")
     if report.skipped_records:
         lines.append(f"left out: {report.skipped_records} records of another layout version")
@@ -312,6 +323,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "stops": asdict(report.stops),
             "span_seconds": report.span_seconds,
             "skipped_records": report.skipped_records,
+            "media_counts": asdict(report.counts),
         }
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:

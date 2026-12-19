@@ -391,6 +391,7 @@ def build_llm_manager(
         ),
         output_format=str(getattr(args, "output_format", "json_v1") or "json_v1"),
         locale=lambda: resolve_template_locale(config),
+        characters_need_media=not _leaves_expressions_to_director(args),
         **(
             {"use_current_template_for_history": True}
             if getattr(args, "use_current_template_for_history", False)
@@ -401,6 +402,13 @@ def build_llm_manager(
 
     bind_feature_llm_adapters(config, llm_manager, factory=llm_factory)
     return llm_adapter, llm_manager
+
+
+def _leaves_expressions_to_director(args: Any) -> bool:
+    from application.chat.dialog_media.director_mode import director_mode_of
+
+    mode = director_mode_of(args)
+    return mode is not None and mode.directed_lines
 
 
 def load_chat_inputs(

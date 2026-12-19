@@ -274,6 +274,13 @@ class ApiConfig(LlmRoutingSettings):
     )
     llm_provider: DefaultIfNone[str] = Field(default="Deepseek", description="LLM 服务器商名字")
     is_streaming: DefaultIfNone[bool] = Field(default=True, description="是否使用流式响应")
+    stage_director_enabled: DefaultIfNone[bool] = Field(
+        default=True,
+        description=(
+            "Stage director: a separate request before each voiced line picks its tone, expression and "
+            "motion (model slot stage_cues). Off is compatibility mode: only two-step voices such as Doubao use it"
+        ),
+    )
 
     vision_provider: DefaultIfNone[str] = Field(
         default="auto",

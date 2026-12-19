@@ -33,4 +33,5 @@ def build_dialog_format_prompt_context(
         max_dialog_items=int(context.max_dialog_items or 0),
         removed_optional_fields=removed,
         translate=context.translate,
+        directed_lines=bool(context.leaves_sprites_to_director),
     )

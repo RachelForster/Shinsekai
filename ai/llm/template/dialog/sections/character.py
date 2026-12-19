@@ -10,6 +10,7 @@ from config.sprites.groups import (
     list_character_sprite_groups,
     resolve_default_sprite_group,
 )
+from config.sprites.voice import plays_fixed_recording
 from core.media.asset_tags import tag_contents
 
 from ...core import Section, TextSection
@@ -50,6 +51,53 @@ def _character_sprite_catalog_text(
         )
         + f"{filtered_tags}\n\n"
     )
+
+
+def _is_player(context: DialogTemplateContext, name: str, character: Any) -> bool:
+    if context.player_character is None:
+        return False
+    return character is context.player_character or name == str(context.player_name or "").strip()
+
+
+def _recording_sprites_text(name: str, character: Any) -> str:
+    """The character's sprites that play a fixed recording, as ``id:description "recorded words"``."""
+    assets = get_character_assets(character, getattr(character, "avatar_type", "static"))
+    count = len(assets.sprites)
+    indices = (
+        filter_sprite_indices_for_group(character, resolve_default_sprite_group(character))
+        if has_multiple_sprite_groups(character)
+        else range(count)
+    )
+    tags = tag_contents(assets.emotion_tags, count)
+    entries = []
+    for idx in indices:
+        if not 0 <= idx < count or not plays_fixed_recording(assets.sprites[idx]):
+            continue
+        words = " ".join(str(getattr(assets.sprites[idx], "voice_text", "") or "").split())
+        entries.append(f"{idx + 1:02d}:{tags[idx]}" + (f' "{words}"' if words else ""))
+    return ", ".join(entries)
+
+
+def _directed_sprite_node(
+    context: DialogTemplateContext, index: int, name: str, character: Any
+) -> TextSection[DialogTemplateContext]:
+    """In director mode only the player's sprites are listed, and others' fixed recordings."""
+    if _is_player(context, name, character):
+        return TextSection(f"sprite.{index}", text=_character_sprite_catalog_text(context, name, character))
+    recordings = _recording_sprites_text(name, character)
+    return TextSection(
+        f"sprite.{index}",
+        enabled=bool(recordings),
+        text=lambda ctx: ctx.translate("directed_recordings_for", name=name) + f"{recordings}\n\n",
+    )
+
+
+def _sprite_node(
+    context: DialogTemplateContext, index: int, name: str, character: Any
+) -> TextSection[DialogTemplateContext]:
+    if context.leaves_sprites_to_director:
+        return _directed_sprite_node(context, index, name, character)
+    return TextSection(f"sprite.{index}", text=_character_sprite_catalog_text(context, name, character))
 
 
 def _with_self_persona_note(
@@ -139,17 +187,15 @@ class CharacterSection(Section[DialogTemplateContext]):
                 if name not in primary_names
             )
         )
+        sprite_nodes = tuple(
+            _sprite_node(context, index, name, character)
+            for index, (name, character) in enumerate(context.characters)
+        )
         sprites = TextSection(
             "sprites",
-            enabled=not context.uses_vibe,
+            enabled=not context.uses_vibe and any(node.enabled for node in sprite_nodes),
             text=context.translate("sprites_header"),
-            children=tuple(
-                TextSection(
-                    f"sprite.{index}",
-                    text=_character_sprite_catalog_text(context, name, character),
-                )
-                for index, (name, character) in enumerate(context.characters)
-            ),
+            children=sprite_nodes,
         )
         profiles = TextSection(
             "profiles",

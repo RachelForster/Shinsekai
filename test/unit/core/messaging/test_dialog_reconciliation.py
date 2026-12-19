@@ -131,6 +131,8 @@ def test_delivery_key_covers_every_delivery_field_on_llm_dialog_message() -> Non
         transition="fade",
         motion="nod",
         voice_instruct="softly",
+        voice_text="[soft]Hi",
+        stage_note="waves",
     )
     baseline_key = _dialog_delivery_key(baseline)
     assert len(baseline_key) == len(delivery_fields)
@@ -142,10 +144,12 @@ def test_delivery_key_covers_every_delivery_field_on_llm_dialog_message() -> Non
         "vibe": "happy",
         "translate": "嗨",
         "effect": "flash",
+        "stage_note": "bows",
         "outfit": "casual",
         "transition": "cut",
         "motion": "shake",
         "voice_instruct": "loudly",
+        "voice_text": "[loud]Hi",
     }
     assert set(mutations) == delivery_fields
     for field_name, updated_value in mutations.items():

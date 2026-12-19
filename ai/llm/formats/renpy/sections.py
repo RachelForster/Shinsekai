@@ -49,6 +49,12 @@ class RenpyOutfitContext(TemplateContext):
     auto_switch_enabled: bool = True
 
 
+def _stage_effects_key(prompt: DialogFormatPromptContext) -> str:
+    if prompt.directed_lines:
+        return "dialog.renpy_stage_effects_directed"
+    return "dialog.renpy_stage_effects" if prompt.has_real_background else "dialog.renpy_stage_effects_motion_only"
+
+
 class _RenpySchemaSection(Section[RenpySchemaContext]):
     def _resolve_children(
         self,
@@ -64,7 +70,7 @@ class _RenpySchemaSection(Section[RenpySchemaContext]):
             I18nSection(
                 "say",
                 priority=40,
-                key=f"dialog.renpy_example_say_{variant}",
+                key="dialog.renpy_example_say_directed" if prompt.directed_lines else f"dialog.renpy_example_say_{variant}",
                 params=lambda ctx: {
                     "effect_attr": ctx.tr("dialog.renpy_example_effect_attr") if ctx.effect_enabled else "",
                     "trans_part": (
@@ -93,7 +99,8 @@ class _RenpySchemaSection(Section[RenpySchemaContext]):
             I18nSection(
                 "stage_effects",
                 priority=80,
-                key="dialog.renpy_stage_effects" if prompt.has_real_background else "dialog.renpy_stage_effects_motion_only",
+                enabled=prompt.has_real_background or not prompt.directed_lines,
+                key=_stage_effects_key(prompt),
             ),
             I18nSection("foot", priority=90, key="dialog.renpy_schema_foot"),
         )
@@ -277,10 +284,14 @@ def render_renpy_outfit_hint(context: DialogOutfitHintContext) -> DialogOutfitHi
         RenpyOutfitContext(locale=normalize_lang(context.locale), auto_switch_enabled=bool(context.auto_switch_enabled))
     )
     if context.auto_switch_enabled and context.example_character and context.example_target_group:
-        media_attr = f"vibe={quote_dsl_string(context.example_vibe)}" if context.media_selection_mode == "semantic" else 'sprite="-1"'
+        if context.media_selection_mode == "semantic":
+            media_attr = f"vibe={quote_dsl_string(context.example_vibe)}"
+        else:
+            media_attr = "" if context.directed_lines else 'sprite="-1"'
+        attrs = ", ".join(part for part in (media_attr, f"outfit={quote_dsl_string(context.example_target_group)}") if part)
         example = (
             f"{format_renpy_speaker(context.example_character)} "
-            f"[{media_attr}, outfit={quote_dsl_string(context.example_target_group)}] "
+            f"[{attrs}] "
             f"{quote_dsl_string(context.example_speech)}"
         )
         return DialogOutfitHint(rule_text=rule_text, example_line=example)

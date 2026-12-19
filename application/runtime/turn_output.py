@@ -14,7 +14,23 @@ from typing import Any
 from sdk.messages import PresentationMessage
 
 
-class TurnOutputQueue:
+class OutputLayer:
+    """A view of the presentation queue that decides what ``put`` does; the rest passes through."""
+
+    def __init__(self, queue: Any) -> None:
+        self._queue = queue
+
+    def put(self, item: Any, *args: Any, **kwargs: Any) -> Any:
+        return self._queue.put(item, *args, **kwargs)
+
+    def put_nowait(self, item: Any) -> Any:
+        return self.put(item, block=False)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._queue, name)
+
+
+class TurnOutputQueue(OutputLayer):
     """Delegate queue operations; stamp turn and segment on new output, drop it after cancellation."""
 
     def __init__(
@@ -24,7 +40,7 @@ class TurnOutputQueue:
         turn_id: int | None = None,
         dialog_id: str = "",
     ) -> None:
-        self._queue = queue
+        super().__init__(queue)
         self._cancel_events = tuple(event for event in cancel_events if event is not None)
         self._turn_id = turn_id
         self._dialog_id = str(dialog_id or "")
@@ -39,12 +55,6 @@ class TurnOutputQueue:
             return None
         return self._queue.put(self._stamped(item), *args, **kwargs)
 
-    def put_nowait(self, item: Any) -> Any:
-        return self.put(item, block=False)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._queue, name)
-
     def _stamped(self, item: Any) -> Any:
         if not isinstance(item, PresentationMessage):
             return item
@@ -58,4 +68,4 @@ class TurnOutputQueue:
         return item.model_copy(update=update) if update else item
 
 
-__all__ = ["TurnOutputQueue"]
+__all__ = ["OutputLayer", "TurnOutputQueue"]

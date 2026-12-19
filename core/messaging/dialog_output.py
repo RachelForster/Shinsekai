@@ -39,6 +39,14 @@ def _has_non_empty_media_value(item: dict[str, Any], field: str) -> bool:
     return True
 
 
+def characters_need_no_media(_speaker: str) -> bool:
+    """Speaker rule of replies that leave expressions to the stage director.
+
+    A character's line needs no sprite (the director picks it); scene and BGM items still need theirs.
+    """
+    return False
+
+
 def parse_and_validate_dialog_output(
     content: Any,
     *,

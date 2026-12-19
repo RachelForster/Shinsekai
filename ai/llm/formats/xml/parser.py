@@ -11,6 +11,7 @@ from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
 )
+from core.messaging.stage_notes import clean_note
 from sdk.messages import LLMDialogMessage
 
 STAGE_TAGS: frozenset[str] = frozenset(
@@ -233,6 +234,7 @@ def _build_dialog_message(
                     or attrs.get("instruct")
                     or ""
                 ).strip(),
+                stage_note=clean_note(attrs.get("act")),
                 **extra_fields,
             ),
             "",

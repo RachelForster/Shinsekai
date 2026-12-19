@@ -131,7 +131,7 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
     });
     fireEvent.click(within(drawer).getByRole("button", { name: "添加" }));
 
-    // Batch-apply Gemini to all 4 features in one click.
+    // Batch-apply Gemini to every feature in one click.
     fireEvent.click(within(dialog).getByRole("button", { name: "应用到全部功能" }));
 
     // Customize memory model + Flex.
@@ -178,7 +178,7 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
       {
         api_key: "",
         base_url: "",
-        features: ["perception"],
+        features: ["perception", "stage_cues"],
         flex: false,
         flex_standard_fallback: false,
         id: "route-3",

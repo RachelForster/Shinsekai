@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import replace
+import itertools
 import sys
-import traceback
+import threading
 from typing import Any
-import uuid
 
 from application.chat.dialog_media import (
     AssetIdMatch,
@@ -18,10 +19,24 @@ from application.chat.dialog_media import (
     MessageAssetIdLookupStrategy,
     ResolvedSpriteAsset,
     SpriteAssetResolver,
-    TtsGenerationRequest,
     TtsGenerationStrategy,
 )
-from application.chat.voice_archive import VoiceArchive
+from application.chat.dialog_media.direct_line import (
+    LineDirector,
+    plays_fixed_recording,
+    showable_sprite,
+    sprite_choices_of,
+)
+from application.chat.dialog_media.shown_sprites import ShownSprites
+from application.chat.dialog_media.stage_cues import StageCuesPass
+from application.chat.dialog_media.stage_director import director_reads_notes, session_director_enabled
+from application.chat.presentation.handlers.character_voice import (
+    DirectedLine,
+    audio_segments,
+    presentation_messages,
+    voice_and_show,
+)
+from application.chat.presentation.handlers.prepared import PreparedItem
 from application.runtime.context import get_app_runtime as _context_get_app_runtime
 from application.runtime.turn_cancel import current_cancel_token
 from config.sprites.groups import (
@@ -30,7 +45,7 @@ from config.sprites.groups import (
     resolve_default_sprite_group,
 )
 from ai.llm.template.integrations.localization import resolve_template_locale
-from core.messaging.stage_effects import normalize_character_motion
+from core.messaging.stage_notes import take_leading_note
 from i18n import tr_in_bundle
 from sdk.handlers import MessageHandler
 from sdk.host.voice_tags import strip_voice_tone_tags
@@ -59,6 +74,40 @@ def _hide_media_busy() -> None:
         _resolve_app_runtime().ui_update_manager.hide_busy_bar()
     except Exception:
         pass
+
+
+class _VoiceBusy:
+    """The voice busy indicator of the lines in progress; it names the oldest one.
+
+    A line shows it when it is prepared and lets go of it once voiced or dropped. One line at a
+    time that is show, then hide, as it always was; while a line is prepared ahead and the one
+    before it is voiced, the older line hands the indicator over instead of hiding it.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._texts: OrderedDict[int, str] = OrderedDict()
+        self._keys = itertools.count()
+
+    def show(self, text: str) -> Callable[[], None]:
+        with self._lock:
+            key = next(self._keys)
+            self._texts[key] = text
+            if len(self._texts) == 1:
+                _post_media_busy(text)
+
+        def release() -> None:
+            with self._lock:
+                if key not in self._texts:
+                    return
+                oldest = next(iter(self._texts)) == key
+                del self._texts[key]
+                if not self._texts:
+                    _hide_media_busy()
+                elif oldest:
+                    _post_media_busy(next(iter(self._texts.values())))
+
+        return release
 
 
 def _cc():
@@ -102,7 +151,10 @@ class CharacterMediaHandler(MessageHandler):
         tts_generation_strategy: TtsGenerationStrategy | None = None,
         sprite_resolver: SpriteAssetResolver | None = None,
         casting_map_provider: Callable[[], Any] | None = None,
+        stage_cues: StageCuesPass | None = None,
+        director: LineDirector | None = None,
     ) -> None:
+        self.director = director or LineDirector(stage_cues)
         self.asset_lookup_strategy = (
             MessageAssetIdLookupStrategy()
             if asset_lookup_strategy is None
@@ -115,69 +167,16 @@ class CharacterMediaHandler(MessageHandler):
             else tts_generation_strategy
         )
         self.casting_map_provider = casting_map_provider
-        self._last_sprite_by_character: dict[str, str] = {}
+        self._own_sprites = ShownSprites()  # a runtime without the session's record (``shown_sprites``)
         self._sprite_catalog_by_character: dict[str, tuple[tuple[str, str, str], ...]] = {}
+        self._busy = _VoiceBusy()
 
     def can_handle(self, msg: LLMDialogMessage) -> bool:
         return True
 
-    @staticmethod
-    def _audio_segments(audio_paths: Iterable[str]) -> Iterator[tuple[str, bool]]:
-        iterator = iter(audio_paths)
-        try:
-            current = next(iterator)
-        except StopIteration:
-            yield "", True
-            return
-
-        for following in iterator:
-            yield current, False
-            current = following
-        yield current, True
-
-    @staticmethod
-    def _presentation_messages(
-        *,
-        character_name: str,
-        display_name: str = "",
-        message: LLMDialogMessage,
-        sprite: ResolvedSpriteAsset,
-        audio_paths: Iterable[str],
-        voice_id: str = "",
-        strip_tone_tags: bool = True,
-        voice_failed: Callable[[], bool] | None = None,
-    ) -> Iterator[PresentationMessage]:
-        speech = message.text or ""
-        if sprite.voice_type == "preset" and sprite.voice_path:
-            speech = sprite.voice_text or speech
-        elif strip_tone_tags and speech:
-            speech = strip_voice_tone_tags(speech)
-
-        for index, (audio_path, is_final) in enumerate(
-            CharacterMediaHandler._audio_segments(audio_paths)
-        ):
-            first = index == 0
-            yield PresentationMessage(
-                audio_path=audio_path or "",
-                voice_id=voice_id,
-                dialog_id=message.dialog_id,
-                name=character_name,
-                display_name=display_name,
-                text=speech if first else "",
-                asset_id=sprite.asset_id,
-                effect=(message.effect or "") if (
-                    is_final if str(message.effect or "").strip().upper() == "LEAVE" else first
-                ) else "",
-                motion=(
-                    normalize_character_motion(getattr(message, "motion", ""))
-                    if first
-                    else ""
-                ),
-                is_system_message=False,
-                is_final_segment=is_final,
-                timeout=None if first else 0,
-                voice_failed=bool(not audio_path and voice_failed is not None and voice_failed()),
-            )
+    # The voice step lives in ``character_voice``; these names stay for existing callers.
+    _audio_segments = staticmethod(audio_segments)
+    _presentation_messages = staticmethod(presentation_messages)
 
     def _emit_unbound_npc_dialog(self, rt: Any, *, raw_name: str, msg: LLMDialogMessage, replaying: bool) -> None:
         if replaying:
@@ -197,7 +196,145 @@ class CharacterMediaHandler(MessageHandler):
             )
         )
 
+    def _sprite_candidates(
+        self,
+        rt: Any,
+        msg: LLMDialogMessage,
+        character_config: Any,
+        name_s: str,
+        *,
+        replaying: bool,
+    ) -> tuple[tuple[Any, ...], str, str | None, bool]:
+        """Sprites of the active outfit group: ``(candidates, scope, active_group, outfit_switched)``."""
+        if not has_multiple_sprite_groups(character_config):
+            return tuple(self.sprite_resolver.candidates(character_config)), f"sprite:{name_s}", None, False
+        outfit_controller = getattr(rt, "outfit_controller", None)
+        outfit_switched = False
+        if outfit_controller is not None and not replaying:
+            outfit_switched, active_group = outfit_controller.apply_streamed_outfit_switch(
+                character_config,
+                getattr(msg, "outfit", ""),
+            )
+            if not active_group:
+                active_group = outfit_controller.active_group_for(
+                    character_config
+                ) or resolve_default_sprite_group(character_config)
+        elif outfit_controller is not None:
+            active_group = outfit_controller.active_group_for(
+                character_config
+            ) or resolve_default_sprite_group(character_config)
+        else:
+            active_group = resolve_default_sprite_group(character_config)
+        candidates_for_group = getattr(self.sprite_resolver, "candidates_for_group", None)
+        candidates = (
+            candidates_for_group(character_config, active_group)
+            if callable(candidates_for_group)
+            else self.sprite_resolver.candidates(character_config)
+        )
+        return tuple(candidates), f"sprite:{name_s}:{active_group}", active_group, outfit_switched
+
+    def _shown_sprites(self, rt: Any) -> ShownSprites:
+        record = getattr(rt, "shown_sprites", None)
+        return record if isinstance(record, ShownSprites) else self._own_sprites
+
+    def _lookup_sprite(
+        self,
+        msg: LLMDialogMessage,
+        character_config: Any,
+        name_s: str,
+        candidates: tuple[Any, ...],
+        *,
+        previous: str,
+        sprite_scope: str,
+        active_group: str | None,
+        outfit_switched: bool,
+        replaying: bool,
+    ) -> ResolvedSpriteAsset:
+        """The sprite ``msg`` asks for, with the outfit-group fallbacks; ``previous`` is the one showing."""
+        lookup_result = self.asset_lookup_strategy.lookup(
+            lookup_request(msg, scope=sprite_scope, candidates=candidates, previous_asset_id=previous)
+        )
+        sprite = self.sprite_resolver.resolve(character_config, candidates, lookup_result)
+        default_group = resolve_default_sprite_group(character_config) if active_group is not None else None
+        if (
+            not sprite.found
+            and not replaying
+            and default_group is not None
+            and active_group != default_group
+            and str(msg.vibe or "").strip()
+            and allows_default_group_fallback(character_config)
+        ):
+            candidates_for_group = getattr(self.sprite_resolver, "candidates_for_group", None)
+            default_candidates = (
+                candidates_for_group(character_config, default_group)
+                if callable(candidates_for_group)
+                else ()
+            )
+            if default_candidates:
+                fb_result = self.asset_lookup_strategy.lookup(
+                    lookup_request(
+                        msg,
+                        scope=f"sprite:{name_s}:{default_group}",
+                        candidates=default_candidates,
+                        previous_asset_id=previous,
+                    )
+                )
+                sprite = self.sprite_resolver.resolve(character_config, default_candidates, fb_result)
+        # The saved group can differ from the group that supplied the old sprite ID.
+        if not sprite.found and candidates and (outfit_switched or (replaying and active_group is not None)):
+            sprite = self.sprite_resolver.resolve(
+                character_config,
+                candidates,
+                AssetLookupResult(matches=(AssetIdMatch(asset_id=candidates[0].asset_id),)),
+            )
+        return sprite
+
+    def _direct(
+        self,
+        rt: Any,
+        msg: LLMDialogMessage,
+        sprite: ResolvedSpriteAsset,
+        *,
+        character_config: Any,
+        candidates: tuple[Any, ...],
+        character_name: str,
+        character_id: str,
+        player_line: bool,
+        voiced: bool,
+    ) -> tuple[LLMDialogMessage, ResolvedSpriteAsset]:
+        """The line as the director wants it, and the sprite it is shown with."""
+        directed = self.director.direct(
+            rt,
+            msg,
+            character_name=character_name,
+            character_id=character_id,
+            sprite_choices=sprite_choices_of(candidates),
+            voiced=voiced,
+            player_line=player_line,
+            fixed_recording=plays_fixed_recording(sprite),
+        )
+        shown, sprite = showable_sprite(
+            directed,
+            msg,
+            sprite,
+            lambda asset_id: self.sprite_resolver.resolve(
+                character_config, candidates, AssetLookupResult(matches=(AssetIdMatch(asset_id=asset_id),))
+            ),
+        )
+        if shown is not directed:  # the director's expression was dropped: record the one shown
+            self.director.amend(rt, character_id, shown)
+        return shown, sprite
+
     def handle(self, msg: LLMDialogMessage) -> None:
+        prepared = self.prepare(msg)
+        if prepared is not None:
+            prepared.run()
+
+    def prepare(self, msg: LLMDialogMessage) -> PreparedItem | None:
+        """Look the line's sprite up and direct it; the returned item voices and shows it.
+
+        ``None`` when the line is already done: an unbound NPC's line or a replayed sprite.
+        """
         rt = _resolve_app_runtime()
         raw_name = str(msg.name or "")
         replaying = bool(getattr(msg, "_presentation_replay", False))
@@ -215,7 +352,7 @@ class CharacterMediaHandler(MessageHandler):
                 self._emit_unbound_npc_dialog(
                     rt, raw_name=raw_name, msg=msg, replaying=replaying
                 )
-                return
+                return None
             lookup_name = binding.character_name
             display_name = casting_map.resolve_display_name(raw_name, binding, cc=cc)
 
@@ -228,112 +365,31 @@ class CharacterMediaHandler(MessageHandler):
         if character_config is None:
             raise ValueError(f"未找到角色配置: {name_s}")
 
-        if has_multiple_sprite_groups(character_config):
-            outfit_controller = getattr(rt, "outfit_controller", None)
-            if outfit_controller is not None and not replaying:
-                outfit_switched, active_group = (
-                    outfit_controller.apply_streamed_outfit_switch(
-                        character_config,
-                        getattr(msg, "outfit", ""),
-                    )
-                )
-                if not active_group:
-                    active_group = (
-                        outfit_controller.active_group_for(character_config)
-                        or resolve_default_sprite_group(character_config)
-                    )
-            elif outfit_controller is not None:
-                outfit_switched = False
-                active_group = (
-                    outfit_controller.active_group_for(character_config)
-                    or resolve_default_sprite_group(character_config)
-                )
-            else:
-                outfit_switched = False
-                active_group = resolve_default_sprite_group(character_config)
-            candidates_for_group = getattr(
-                self.sprite_resolver, "candidates_for_group", None
-            )
-            candidates = (
-                candidates_for_group(character_config, active_group)
-                if callable(candidates_for_group)
-                else self.sprite_resolver.candidates(character_config)
-            )
-            sprite_scope = f"sprite:{name_s}:{active_group}"
-        else:
-            outfit_switched = False
-            active_group = None
-            candidates = self.sprite_resolver.candidates(character_config)
-            sprite_scope = f"sprite:{name_s}"
-
+        candidates, sprite_scope, active_group, outfit_switched = self._sprite_candidates(
+            rt, msg, character_config, name_s, replaying=replaying
+        )
         current_catalog = tuple(
             (candidate.asset_id, candidate.path, candidate.tags)
             for candidate in candidates
         )
+        shown_sprites = self._shown_sprites(rt)
         if self._sprite_catalog_by_character.get(name_s) != current_catalog:
-            self._last_sprite_by_character.pop(name_s, None)
+            shown_sprites.forget(name_s)
             self._sprite_catalog_by_character[name_s] = current_catalog
-        lookup_result = self.asset_lookup_strategy.lookup(
-            lookup_request(
-                msg,
-                scope=sprite_scope,
-                candidates=candidates,
-                previous_asset_id=self._last_sprite_by_character.get(name_s, ""),
-            )
-        )
-        sprite = self.sprite_resolver.resolve(
+        sprite = self._lookup_sprite(
+            msg,
             character_config,
+            name_s,
             candidates,
-            lookup_result,
+            previous=shown_sprites.previous(name_s, turn_id=getattr(msg, "turn_id", None)),
+            sprite_scope=sprite_scope,
+            active_group=active_group,
+            outfit_switched=outfit_switched,
+            replaying=replaying,
         )
-        default_group = resolve_default_sprite_group(character_config) if active_group is not None else None
-        if (
-            not sprite.found
-            and not replaying
-            and default_group is not None
-            and active_group != default_group
-            and str(msg.vibe or "").strip()
-            and allows_default_group_fallback(character_config)
-        ):
-            candidates_for_group = getattr(
-                self.sprite_resolver, "candidates_for_group", None
-            )
-            default_candidates = (
-                candidates_for_group(character_config, default_group)
-                if callable(candidates_for_group)
-                else ()
-            )
-            if default_candidates:
-                fb_result = self.asset_lookup_strategy.lookup(
-                    lookup_request(
-                        msg,
-                        scope=f"sprite:{name_s}:{default_group}",
-                        candidates=default_candidates,
-                        previous_asset_id=self._last_sprite_by_character.get(
-                            name_s, ""
-                        ),
-                    )
-                )
-                sprite = self.sprite_resolver.resolve(
-                    character_config,
-                    default_candidates,
-                    fb_result,
-                )
-        # The saved group can differ from the group that supplied the old sprite ID.
-        if (
-            not sprite.found and candidates
-            and (outfit_switched or (replaying and active_group is not None))
-        ):
-            sprite = self.sprite_resolver.resolve(
-                character_config,
-                candidates,
-                AssetLookupResult(
-                    matches=(AssetIdMatch(asset_id=candidates[0].asset_id),)
-                ),
-            )
-        if sprite.found:
-            self._last_sprite_by_character[name_s] = sprite.asset_id
         if replaying:
+            if sprite.found:
+                shown_sprites.shown(name_s, sprite.asset_id)
             rt.presentation_queue.put(
                 PresentationMessage(
                     audio_path="",
@@ -346,83 +402,65 @@ class CharacterMediaHandler(MessageHandler):
                     timeout=0,
                 )
             )
-            return
+            return None
         is_player = name_s == str(getattr(rt, "player_character", "") or "")
-        # A portrait's fixed recording must not replace a newly written reply.
-        speech_sprite = (
-            replace(sprite, voice_type="reference")
-            if is_player and sprite.voice_type == "preset" else sprite
-        )
-        # Marked on the clip that came out empty, so the playback ledger knows it was never heard.
-        tts_failed: list[bool] = []
-        generation_request = TtsGenerationRequest(
-            runtime=rt,
-            character=character_config,
-            character_name=name_s,
-            message=msg,
-            sprite=speech_sprite,
-            on_failed=lambda: tts_failed.append(True),
-            cancelled=current_cancel_token().is_set,
-        )
         player_silent = is_player and (
             not bool(getattr(rt, "read_player_speech", False))
             or not (str(msg.text or "").strip() or str(msg.translate or "").strip())
         )
-        show_busy = rt.tts_manager is not None and not player_silent
-        if show_busy:
-            _post_media_busy(
+        if not (is_player or msg.scripted) and director_reads_notes(
+            getattr(rt.tts_manager, "tts_adapter", None), rt.config, enabled=session_director_enabled(rt)
+        ):
+            msg = take_leading_note(msg)  # an action in front of the words is the director's to read, not the user's
+        release = (
+            self._busy.show(
                 tr_in_bundle(
                     "desktop.tts_busy_synthesizing",
                     resolve_template_locale(rt.config),
                     name=(display_name or name_s),
                 )
             )
+            if rt.tts_manager is not None and not player_silent
+            else _no_busy
+        )
         try:
-            audio_paths = (
-                ("",) if player_silent
-                else self.tts_generation_strategy.generate(generation_request)
+            # Before the voice is made and the sprite is final: the director changes how the line
+            # is spoken, how the sprite moves and which expression it shows.
+            msg, sprite = self._direct(
+                rt,
+                msg,
+                sprite,
+                character_config=character_config,
+                candidates=candidates,
+                character_name=display_name or name_s,
+                character_id=str(getattr(character_config, "id", "") or name_s),
+                player_line=is_player,
+                voiced=not player_silent,
             )
-            archive = getattr(rt.ui_update_manager, "voice_archive", None)
-            if not isinstance(archive, VoiceArchive):
-                archive = None
-            voice_id = uuid.uuid4().hex if archive is not None else ""
+        except BaseException:
+            release()
+            raise
+        # A line given up while it was directed (its turn was cancelled) will not come on screen.
+        if sprite.found and not current_cancel_token().is_set():
+            shown_sprites.note(
+                name_s, sprite.asset_id, turn_id=getattr(msg, "turn_id", None), dialog_id=str(msg.dialog_id or "")
+            )
+        line = DirectedLine(
+            runtime=rt,
+            message=msg,
+            # A portrait's fixed recording must not replace a newly written reply.
+            sprite=replace(sprite, voice_type="reference") if is_player and sprite.voice_type == "preset" else sprite,
+            character=character_config,
+            character_name=name_s,
+            display_name=display_name,
+            silent=player_silent,
+        )
+        generation = self.tts_generation_strategy
+        return PreparedItem(lambda: voice_and_show(line, generation), release=release)
 
-            def track_audio() -> Iterator[str]:
-                all_recorded = True
-                for path in audio_paths:
-                    if archive is not None and path:
-                        try:
-                            all_recorded = archive.record(
-                                voice_id, path, dialog_id=msg.dialog_id,
-                            ) and all_recorded
-                        except OSError:
-                            all_recorded = False
-                            traceback.print_exc()
-                    elif archive is not None:
-                        all_recorded = False
-                    yield path
-                if archive is not None and all_recorded:
-                    try:
-                        archive.complete(voice_id)
-                    except OSError:
-                        traceback.print_exc()
-                    else:
-                        rt.ui_update_manager.sync_history_entries()
 
-            for output in self._presentation_messages(
-                character_name=name_s,
-                display_name=display_name,
-                message=msg,
-                sprite=speech_sprite,
-                audio_paths=track_audio(),
-                voice_id=voice_id,
-                strip_tone_tags=True,
-                voice_failed=lambda: bool(tts_failed),
-            ):
-                rt.presentation_queue.put(output)
-        finally:
-            if show_busy:
-                _hide_media_busy()
+def _no_busy() -> None:
+    return None
 
 
 __all__ = ["CharacterMediaHandler", "lookup_request"]

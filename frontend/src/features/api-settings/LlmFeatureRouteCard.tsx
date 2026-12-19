@@ -1,9 +1,11 @@
-import { Archive, Brain, Monitor, RefreshCw, Sparkles } from "lucide-react";
+import { Archive, Brain, Clapperboard, Monitor, RefreshCw, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
 
-import type {
-  ConfiguredLlmProviderInfo,
-  LlmFeatureRouteState,
-  LlmRoutedFeature,
+import {
+  inheritedFlex,
+  type ConfiguredLlmProviderInfo,
+  type LlmFeatureRouteState,
+  type LlmRoutedFeature,
 } from "../../entities/config/llmRoutingSchema";
 import { llmProviderSupportsFlexFromSpec } from "../../shared/config/providerSpecs";
 import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
@@ -17,9 +19,12 @@ const FEATURE_ICONS: Record<LlmRoutedFeature, typeof Brain> = {
   memory: Brain,
   perception: Monitor,
   proactive: Sparkles,
+  stage_cues: Clapperboard,
 };
 
 interface LlmFeatureRouteCardProps {
+  /** A setting of the feature itself, shown under its route. */
+  children?: ReactNode;
   configuredProviders: readonly ConfiguredLlmProviderInfo[];
   disabled: boolean;
   feature: { description: MessageKey; id: LlmRoutedFeature; title: MessageKey };
@@ -40,6 +45,7 @@ interface LlmFeatureRouteCardProps {
 }
 
 export function LlmFeatureRouteCard({
+  children,
   configuredProviders,
   disabled,
   feature,
@@ -62,6 +68,7 @@ export function LlmFeatureRouteCard({
   const Icon = FEATURE_ICONS[feature.id];
   const effectiveProvider = route.provider.trim() || mainProvider;
   const supportsFlex = llmProviderSupportsFlexFromSpec(effectiveProvider);
+  const inherited = inheritedFlex(feature.id, mainSupportsFlex && mainFlex, mainFlexFallback);
 
   return (
     <div
@@ -117,7 +124,7 @@ export function LlmFeatureRouteCard({
                 onPatchRoute({
                   flex: checked,
                   flexStandardFallback: checked ? route.flexStandardFallback : false,
-                  isCustomFlex: !route.provider && checked !== (mainSupportsFlex && mainFlex),
+                  isCustomFlex: !route.provider && checked !== inherited.flex,
                 });
               }}
             />
@@ -167,8 +174,7 @@ export function LlmFeatureRouteCard({
                     flexStandardFallback: event.target.checked,
                     isCustomFlex:
                       !route.provider &&
-                      (route.flex !== (mainSupportsFlex && mainFlex) ||
-                        event.target.checked !== (mainSupportsFlex && mainFlex && mainFlexFallback)),
+                      (route.flex !== inherited.flex || event.target.checked !== inherited.flexStandardFallback),
                   })
                 }
               />
@@ -179,6 +185,7 @@ export function LlmFeatureRouteCard({
           ) : null}
         </div>
       ) : null}
+      {children}
     </div>
   );
 }

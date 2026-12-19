@@ -25,6 +25,7 @@ from ..audio_playback_controller import (
 from ..context import get_app_runtime
 from ..latency.probe import latency_probe
 from ..latency.scope import timing_scope_of
+from ..line_order import presented_order
 from .base import ThreadDagNode
 
 logger = get_logger(__name__)
@@ -240,6 +241,7 @@ class PresentationWorker(ThreadDagNode):
                 turn = get_app_runtime().chat_turn_service.current_turn()
                 if not self._may_present(turn, output_data):
                     continue
+                presented_order.presented(output_data)
                 self._dialog_active = True
                 recorder = getattr(self.ui_update_manager, "replay_recorder", None)
                 if recorder is not None:

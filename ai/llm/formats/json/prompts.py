@@ -49,7 +49,9 @@ def render_json_schema_hint(
     tr = prompt.translate
     removed = set(prompt.removed_optional_fields)
 
-    if prompt.uses_vibe:
+    if prompt.directed_lines:
+        head_key = "json_directed_head_top"
+    elif prompt.uses_vibe:
         head_key = "json_vibe_head_top"
     elif prompt.uses_full_sprite_ids:
         head_key = "json_full_sprite_head_top"
@@ -145,15 +147,17 @@ def render_json_requirements(context: DialogFormatPromptContext) -> list[Require
         (
             "r_sprite",
             30,
-            not context.uses_vibe,
+            not context.uses_vibe and not context.directed_lines,
             "r_full_sprite" if context.uses_full_sprite_ids else "r_sprite",
             dict,
         ),
+        ("r_directed_lines", 30, context.directed_lines, "r_directed_lines", dict),
+        ("r_act", 32, context.directed_lines, "json_r_act", dict),
         ("r_vibe", 30, context.uses_vibe, "r_vibe", dict),
         (
             "r_non_sprite",
             40,
-            True,
+            not context.directed_lines,
             "r_non_vibe" if context.uses_vibe else "r_non_sprite",
             lambda: {"fixed_roles_non_sprite": _fixed_roles_text()},
         ),
@@ -250,11 +254,10 @@ def render_json_outfit_hint(context: DialogOutfitHintContext) -> DialogOutfitHin
         )
     example_line = ""
     if context.example_character and context.example_target_group:
-        media = (
-            {"vibe": context.example_vibe}
-            if context.media_selection_mode == "semantic"
-            else {"sprite": "-1"}
-        )
+        if context.media_selection_mode == "semantic":
+            media = {"vibe": context.example_vibe}
+        else:
+            media = {} if context.directed_lines else {"sprite": "-1"}
         payload = {
             "character_name": context.example_character,
             **media,
