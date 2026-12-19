@@ -80,6 +80,7 @@ class SessionEpoch:
 
     Close, revert, reroll and clear advance it. Whoever keeps something made from that output (the
     note about a reply's unheard lines) records the value and drops it once the value moved on.
+    Work that outlives its turn on purpose (a CG picture) does the same.
     """
 
     def __init__(self) -> None:

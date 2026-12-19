@@ -28,6 +28,7 @@ from config.models import (
     UiRuntimeState,
     UserPromptPresetLibrary,
     normalize_api_config_dict,
+    normalize_saved_api_config_dict,
     normalize_system_config_dict,
     normalize_user_prompt_presets_dict,
 )
@@ -214,7 +215,7 @@ def build_app_stores(
         FileDocumentStore(
             "settings.api",
             layout.config_file("api.yaml"),
-            PydanticYamlCodec(ApiConfig, pre_decode=normalize_api_config_dict),
+            PydanticYamlCodec(ApiConfig, pre_decode=normalize_saved_api_config_dict),
         )
     )
     system_settings = hub.register(

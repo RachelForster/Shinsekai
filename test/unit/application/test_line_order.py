@@ -7,6 +7,7 @@ from queue import Queue
 import pytest
 
 from application.runtime.line_order import LineOrder, PresentedOrder
+from application.runtime.turn_output import TurnOutputQueue, detached_queue
 from sdk.messages import LLMDialogMessage, PresentationMessage
 from test.unit.application.test_turn_schedule_workers import (  # noqa: F401 - autouse isolation
     Clock,
@@ -57,6 +58,16 @@ def test_the_oldest_item_writes_through_and_a_later_one_waits_for_it(order) -> N
     assert _texts(queue) == ["three"] and order.held_count() == 0
 
 
+def test_output_that_outlives_its_turn_is_never_held(order) -> None:
+    queue: Queue = Queue()
+    order.open(_item("one"), queue)
+    second = order.open(_item("cg"), queue)
+
+    second.put(_out("cg", session_epoch=3))
+
+    assert _texts(queue) == ["cg"]
+
+
 def test_a_dropped_item_discards_what_it_held_and_what_it_puts_later(order) -> None:
     queue: Queue = Queue()
     first = order.open(_item("one"), queue)
@@ -93,6 +104,13 @@ def test_a_closed_item_s_late_output_goes_straight_through_once_nothing_before_i
     assert _texts(queue) == ["one-late"]
 
 
+def test_detaching_a_turn_bound_writer_reaches_the_real_queue(order) -> None:
+    queue: Queue = Queue()
+    writer = order.open(_item("one"), queue)
+
+    assert detached_queue(TurnOutputQueue(writer, turn_id=1, dialog_id="d-one")) is queue
+
+
 def test_outputs_presented_in_item_order_are_not_reported(order) -> None:
     watch = PresentedOrder()
     for seq, name in enumerate(("one", "two"), start=1):
@@ -101,6 +119,7 @@ def test_outputs_presented_in_item_order_are_not_reported(order) -> None:
     flags = [watch.presented(out) for out in (_out("one", segment_index=0), _out("one", segment_index=1), _out("two"))]
 
     assert flags == [False, False, False]
+    assert watch.presented(_out("cg", session_epoch=2)) is False  # a background picture is never checked
 
 
 def test_an_earlier_item_or_segment_presented_late_is_reported() -> None:

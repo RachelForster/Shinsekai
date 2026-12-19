@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from application.chat.runtime.busy_gate import BusyUserGate
 from application.runtime.latency.probe import latency_probe
+from application.runtime.turn_output import clear_turn_output
 from core.messaging.chat_turn_service import (
     BatchState,
     ChatTurnOptions,
@@ -87,7 +88,8 @@ def create_chat_turn_service(
         on_state_change=on_state_change,
         cancel_current=getattr(llm_manager, "cancel_current_chat", None),
         clear_buffered_delivery=clear_queue(user_input_queue),
-        clear_pending=(clear_queue(dialog_queue), clear_queue(presentation_queue)),
+        # A CG still on its way outlives an interrupt; only close, revert, reroll and clear drop it.
+        clear_pending=(clear_queue(dialog_queue), lambda: clear_turn_output(presentation_queue)),
         stop_playback=getattr(ui_worker, "skip_speech", None),
         hide_status=getattr(ui_updates, "hide_busy_bar", None),
         has_pending_work=has_pending_work,

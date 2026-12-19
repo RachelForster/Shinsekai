@@ -16,6 +16,7 @@ import {
   sampleLumaFromVideo,
 } from "./frameSampling";
 import { createScreenPlaybackDetector, measureAudioLevel } from "./screenPlaybackAudio";
+import { describeShareSurface, type ScreenShareDescription } from "./shareSurface";
 
 export interface UseScreenShareCaptureOptions {
   captureRequestSeq?: number;
@@ -56,6 +57,8 @@ export function useScreenShareCapture({
   const [starting, setStarting] = useState(false);
   const [ocrScope, setOcrScope] = useState<ScreenOcrScope>({ mode: "auto" });
   const [playbackAudio, setPlaybackAudio] = useState<ScreenPlaybackAudioState>("unavailable");
+  const [capturePaused, setCapturePausedState] = useState(false);
+  const pausedRef = useRef(false);
 
   const streamRef = useRef<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -74,6 +77,7 @@ export function useScreenShareCapture({
   const activeRef = useRef(false);
   const captureGenerationRef = useRef(0);
   const observedRequestSeqRef = useRef<number | undefined>(captureRequestSeq);
+  const shareDescriptionRef = useRef<ScreenShareDescription>({ shareSurface: "unknown" });
 
   const configRef = useRef({ diffThreshold, frameMaxSide, ocrEnabled, ocrScope });
   configRef.current = { diffThreshold, frameMaxSide, ocrEnabled, ocrScope };
@@ -84,6 +88,8 @@ export function useScreenShareCapture({
   const teardownLocalMedia = useCallback((notifyBackend: boolean, emitCallback: boolean) => {
     const wasActive = activeRef.current;
     activeRef.current = false;
+    pausedRef.current = false;
+    setCapturePausedState(false);
     captureGenerationRef.current += 1;
     lastFrameRef.current = null;
     blackFrameRef.current = null;
@@ -131,7 +137,7 @@ export function useScreenShareCapture({
   }, []);
 
   const captureOnce = useCallback(async (force = false, ocrOnly = false, forUserQuery = false) => {
-    if (!activeRef.current || pendingRequestRef.current) {
+    if (!activeRef.current || pausedRef.current || pendingRequestRef.current) {
       return;
     }
     const video = videoRef.current;
@@ -187,6 +193,7 @@ export function useScreenShareCapture({
       mimeType: "image/jpeg",
       ...(ocrOnly ? { ocrOnly: true } : {}),
       ...(captureForOcr ? { ocrScope: configRef.current.ocrScope } : {}),
+      ...shareDescriptionRef.current,
       screenShareActive: true,
       source: "screen_share",
       width: encoded.width,
@@ -234,6 +241,38 @@ export function useScreenShareCapture({
     [captureOnce],
   );
 
+  /** Pause: the tracks go dark and silent, nothing is sent, and the backend drops what it queued. */
+  const setCapturePaused = useCallback((paused: boolean) => {
+    const stream = streamRef.current;
+    if (!activeRef.current || !stream || pausedRef.current === paused) return;
+    pausedRef.current = paused;
+    setCapturePausedState(paused);
+    lastFrameRef.current = null;
+    blackFrameRef.current = null;
+    for (const track of stream.getTracks()) {
+      track.enabled = !paused;
+    }
+    const generation = captureGenerationRef.current;
+    const request = Promise.resolve(pendingRequestRef.current)
+      .catch(() => {})
+      .then(() =>
+        generation === captureGenerationRef.current
+          ? ingestPerception({
+              capturePaused: paused,
+              ...shareDescriptionRef.current,
+              screenShareActive: true,
+              source: "screen_share",
+            })
+          : undefined,
+      );
+    pendingRequestRef.current = request;
+    void request
+      .catch(() => {})
+      .finally(() => {
+        if (pendingRequestRef.current === request) pendingRequestRef.current = null;
+      });
+  }, []);
+
   const stopSharing = useCallback(() => {
     teardownLocalMedia(true, true);
   }, [teardownLocalMedia]);
@@ -273,6 +312,7 @@ export function useScreenShareCapture({
 
       streamRef.current = stream;
       videoRef.current = video;
+      shareDescriptionRef.current = describeShareSurface(videoTrack);
       lastMotionAtRef.current = performance.now();
       if (configRef.current.ocrScope.mode === "region") {
         const autoScope: ScreenOcrScope = { mode: "auto" };
@@ -368,7 +408,7 @@ export function useScreenShareCapture({
     let shownState: ScreenPlaybackAudioState = "unavailable";
     let sentAt = 0;
     const timer = window.setInterval(() => {
-      if (!activeRef.current || streamRef.current !== stream) return;
+      if (!activeRef.current || pausedRef.current || streamRef.current !== stream) return;
       const now = performance.now();
       const settings = playbackAudioSettingsRef.current;
       const available = settings && audioContext.state === "running" && track.readyState === "live" && !track.muted;
@@ -384,6 +424,7 @@ export function useScreenShareCapture({
       const request = ingestPerception({
         capturedAtMs: Date.now(),
         screenPlaybackAudio: state,
+        ...shareDescriptionRef.current,
         screenShareActive: true,
         source: "screen_share",
       });
@@ -429,9 +470,11 @@ export function useScreenShareCapture({
   );
 
   return {
+    capturePaused,
     changeOcrScope,
     ocrScope,
     playbackAudio,
+    setCapturePaused,
     sharing,
     stream: sharing ? streamRef.current : null,
     startSharing,

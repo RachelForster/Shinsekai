@@ -13,12 +13,14 @@ from application.perception.server_launcher import (
     get_perception_server_manager,
     shutdown_perception_local_server,
 )
+from application.perception.privacy.window_inventory import create_default_window_inventory
 
 __all__ = [
     "PerceptionAutoHooks",
     "PerceptionCoordinator",
     "PerceptionLocalServerManager",
     "create_default_cursor_probe",
+    "create_default_window_inventory",
     "discover_perception_python",
     "get_perception_server_manager",
     "install_perception_hooks",

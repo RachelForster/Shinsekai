@@ -45,7 +45,7 @@ from ..context import app_runtime_scope, get_app_runtime, try_get_app_runtime
 from ..line_order import LineOrder, LineWriter
 from ..turn_cancel import CancelToken, cancel_scope
 from ..latency.scope import timing_scope_of
-from ..turn_output import TurnOutputQueue
+from ..turn_output import TurnOutputQueue, clear_turn_output
 
 logger = get_logger(__name__)
 
@@ -222,7 +222,7 @@ class MediaStages:
         finally:
             cancelled = staged.turn.is_cancelled()
             if ran and cancelled:  # before the next items' held output is released
-                self._worker.presentation_queue.clear()
+                clear_turn_output(self._worker.presentation_queue)
             self._order.close(staged.writer, dropped=dropped or cancelled)
 
     def _skipped(self, staged: _Staged) -> bool:

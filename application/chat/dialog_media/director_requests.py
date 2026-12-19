@@ -1,9 +1,10 @@
-"""Requests to the stage director's own model.
+"""Requests to the stage director's own model, shared by the director's two tasks.
 
-A director task (today the per-line stage cues, ``stage_cues``) sends one small non-streaming JSON
-request at a time on the ``stage_cues`` model through a ``DirectorRequests`` of its own, so it has
-its own adapter and a timed-out request never cancels another task's. What a task asks and how it
-reads the answer stay with the task.
+The director writes the per-line stage cues (``stage_cues``) and the CG image prompts
+(``cg_prompt_director``). Each task sends one small non-streaming JSON request at a time on the
+``stage_cues`` model through a ``DirectorRequests`` of its own, so each has its own adapter and a
+timed-out request of one never cancels the other's. What a task asks and how it reads the answer
+stay with the task.
 
 :meth:`DirectorRequests.ask` is the single way in. It finds the adapter, sends the request on a
 daemon thread, waits at most ``timeout`` seconds, logs the call timed with its outcome and cancels

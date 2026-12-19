@@ -12,6 +12,7 @@ from typing import Any
 from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
+from application.perception.privacy.cursor_scope import ScopedCursorProbe
 from application.perception.reflex_policy import comparison_text, short_reading_focus
 from application.perception.strategy_wiring import plan_frame_ingestion
 from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
@@ -57,6 +58,7 @@ def run_ocr_loop(
             )
             if (
                 not coord._screen_share_active
+                or coord._capture_paused
                 or frame is None
                 or frame is previous_frame
                 or time_fn() - frame.captured_at > max_frame_age
@@ -173,18 +175,25 @@ def step_cursor_once(
     mono = monotonic_fn() if now_mono is None else float(now_mono)
     wall = time_fn() if now_wall is None else float(now_wall)
     with coord._lock:
-        if coord._stop_event.is_set() or not coord._screen_share_active:
+        if coord._stop_event.is_set() or not coord._screen_share_active or coord._capture_paused:
             return None
-        scope = (coord._screen_generation, coord._analysis_epoch)
+        scope = (coord._screen_generation, coord._analysis_epoch, coord._cursor_generation)
         subtitles_active = coord._are_subtitles_active_locked(mono)
         policy = coord.rp_input_cache.policy
+        share_target = coord._share_target
 
+    privacy = coord.privacy_settings()
+    if not privacy.cursor_reading_enabled:
+        return None
+    scoped_probe = ScopedCursorProbe(
+        probe, target=share_target, inventory=coord._window_inventory, rules=privacy.excluded_windows
+    )
     cfg = coord.current_config()
     try:
         sample = probe.sample()
         obs = coord._cursor_tracker.step(
             sample=sample,
-            probe=probe,
+            probe=scoped_probe,
             ocr_fn=lambda patch_frame: coord.decision_client.read_screen_text(patch_frame, cfg),
             use_local_ocr=cfg.use_local_ocr,
             subtitles_active=subtitles_active,
@@ -203,7 +212,9 @@ def step_cursor_once(
         if (
             coord._stop_event.is_set()
             or not coord._screen_share_active
-            or scope != (coord._screen_generation, coord._analysis_epoch)
+            or coord._capture_paused
+            or not coord.privacy_settings().cursor_reading_enabled
+            or scope != (coord._screen_generation, coord._analysis_epoch, coord._cursor_generation)
         ):
             return None
         check_mono = monotonic_fn() if now_mono is None else mono
@@ -257,7 +268,7 @@ def run_cursor_loop(coord: Any) -> None:
         logger.debug("cursor probe thread init failed", exc_info=True)
     while not coord._stop_event.is_set():
         with coord._lock:
-            active = coord._screen_share_active
+            active = coord._screen_share_active and not coord._capture_paused
         if not active:
             coord._cursor_wake_event.wait(timeout=1.0)
             coord._cursor_wake_event.clear()

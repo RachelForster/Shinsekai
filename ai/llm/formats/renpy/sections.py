@@ -82,7 +82,12 @@ class _RenpySchemaSection(Section[RenpySchemaContext]):
             ),
             I18nSection("narr", priority=50, enabled=prompt.use_narration, key="dialog.renpy_example_narr"),
             I18nSection("stat", priority=55, enabled=prompt.use_stat, key="dialog.renpy_example_stat"),
-            I18nSection("cg", priority=60, enabled=prompt.use_cg, key="dialog.renpy_example_cg"),
+            I18nSection(
+                "cg",
+                priority=60,
+                enabled=prompt.use_cg,
+                key="dialog.renpy_example_cg_scene" if prompt.cg_by_director else "dialog.renpy_example_cg",
+            ),
             I18nSection("choice", priority=65, enabled=prompt.use_choice, key="dialog.renpy_example_choice"),
             I18nSection("effect_note", priority=70, enabled=context.effect_enabled, key="dialog.renpy_line_effect"),
             I18nSection(

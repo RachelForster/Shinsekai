@@ -222,6 +222,16 @@ class PresentationMessage(BaseModel):
         repr=False,
         description="Position of this message among its dialog item's presentation messages, from 0",
     )
+    session_epoch: Optional[int] = Field(
+        None,
+        exclude=True,
+        repr=False,
+        description=(
+            "Set on output that outlives its turn (a CG picture made in the background and its "
+            "notices): shown after the turn ended or was interrupted, unless the session was "
+            "closed, reverted or cleared since (its epoch moved on). None: bound to its turn."
+        ),
+    )
 
 
 # Public compatibility alias for plugins built against releases before the

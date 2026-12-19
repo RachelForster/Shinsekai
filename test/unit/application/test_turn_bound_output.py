@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from application.runtime.turn_output import TurnOutputQueue
+from application.runtime.turn_output import TurnOutputQueue, detached_queue
 from application.runtime.workers import DialogMediaWorker
 from application.runtime.context import get_app_runtime
 from core.chat_history.models import PERCEPTION_SOURCE
@@ -108,7 +108,7 @@ def test_an_interrupted_turns_late_output_is_dropped():
     assert _present(runtime, _line("late").model_copy(update={"turn_id": old.id})) == []
 
 
-def test_the_turn_output_queue_drops_after_cancellation():
+def test_the_turn_output_queue_drops_after_cancellation_and_unwraps():
     raw = []
     cancelled = threading.Event()
     queue = TurnOutputQueue(SimpleNamespace(put=lambda item, *a, **k: raw.append(item)), cancelled, turn_id=3)
@@ -118,3 +118,4 @@ def test_the_turn_output_queue_drops_after_cancellation():
     queue.put(_line("late"))
 
     assert raw == ["not a presentation message"]
+    assert detached_queue(TurnOutputQueue(queue)) is queue.detached

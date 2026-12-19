@@ -41,6 +41,9 @@ class DialogFormatPromptContext:
     translation_mandatory: bool = False
     directed_lines: bool = False
     """Replies leave ordinary characters' expression and motion to the stage director."""
+    cg_by_director: bool = False
+    """With ``use_cg``: the reply describes the CG scene in plain words and the stage director
+    writes the image prompt, so the CG rule and example ask for a description, not a tag list."""
 
 
 @dataclass(frozen=True, slots=True)

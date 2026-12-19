@@ -1,6 +1,7 @@
 """The director's model: a failed build is tried again after a short wait, a new route at once.
 
-A director task goes through ``DirectorRequests``; each case runs through its public entry point.
+Both director tasks (the per-line stage cues and the CG prompt) go through ``DirectorRequests``,
+so each case runs for both through their public entry points.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from typing import Any
 import pytest
 
 from ai.llm.text_processor import TextProcessor
+from application.chat.dialog_media.cg_prompt_director import CgPromptDirector
 from application.chat.dialog_media.director_requests import ADAPTER_RETRY_SEC, NO_MODEL, DirectorRequests
 from application.chat.dialog_media.stage_cues import StageCuesPass
 from application.chat.dialog_media.stage_director import DirectorCircuitBreaker
@@ -18,6 +20,8 @@ from config.models import ApiConfig
 from sdk.messages import LLMDialogMessage
 
 pytestmark = pytest.mark.unit
+
+SCENE = "Ruri on the rooftop under the fireworks."
 
 
 class _Clock:
@@ -84,7 +88,21 @@ class _StageCues:
         return self.task.apply(runtime, line, character_name="Ruri").motion == "nod"
 
 
-TASKS = pytest.mark.parametrize("task", [_StageCues], ids=["stage_cues"])
+class _CgPrompt:
+    """The CG prompt director: directed means the answer's prompt replaced the description."""
+
+    answer = '{"prompt": "highres, 1girl, rooftop, fireworks"}'
+
+    def __init__(self, factory: _Factory, clock: _Clock) -> None:
+        self.task = CgPromptDirector(
+            adapter_factory=factory, timeout=2.0, cast=lambda _runtime: (), recent_dialogue=lambda _runtime: (), clock=clock
+        )
+
+    def directed(self, config: Any) -> bool:
+        return self.task.write_prompt(SimpleNamespace(config=config), SCENE) != SCENE
+
+
+TASKS = pytest.mark.parametrize("task", [_StageCues, _CgPrompt], ids=["stage_cues", "cg_prompt"])
 
 
 @TASKS

@@ -45,6 +45,7 @@ class DialogTemplateContext(TemplateContext):
     output_contract_patches: tuple[OutputContractPatch, ...] = ()
     use_effect: bool = False
     use_cg: bool = False
+    cg_by_director: bool = False
     use_llm_translation: bool = False
     use_cot: bool = False
     use_choice: bool = True

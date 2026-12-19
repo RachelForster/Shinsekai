@@ -55,6 +55,7 @@ export const perceptionZhCNMessages = {
   "api.perception.remoteOnlyHint": "移动端无法运行本地视觉服务，请配置远程 OpenAI 兼容多模态接口（或连接桌面端）。",
   "api.perception.remoteOnlyStatus": "远程接口模式（移动端仅使用云端/PC 视觉服务）",
   "api.perception.testConnection": "测试连接",
+  "api.perception.fetchModels": "获取可用模型",
   "error.perception_local_server_unsupported": "当前设备不支持本机启动视觉服务，请在设置中填写远程多模态 API 地址。",
   "api.perception.enabled": "游戏与插件接入",
   "api.perception.baseUrl": "服务地址",
@@ -69,6 +70,8 @@ export const perceptionZhCNMessages = {
   "api.perception.ocrEnabled": "本地 OCR",
   "api.perception.ocrEnabledHelp": "识别字幕和游戏文字。需内置本地服务与 RapidOCR。",
   "api.perception.reflexEnabled": "表情与气泡",
+  "api.perception.reflexEnabledHelp":
+    "开启后，本地视觉模型会直接给角色换表情、弹出无语音的短句气泡。关闭后屏幕反应统一由角色本人说；想让角色主动开口，请同时开启「主动发言」。",
   "api.perception.useGguf": "使用 Q4 GGUF",
   "api.perception.reflexCooldownSec": "气泡冷却（秒）",
   "api.perception.proactiveEnabled": "主动发言",
@@ -121,6 +124,25 @@ export const perceptionZhCNMessages = {
   "api.perception.modelConnection": "模型连接",
   "api.perception.captureAndReactions": "采样与反应",
   "api.perception.serverLog": "最近日志",
+  "api.perception.privacyTitle": "隐私",
+  "api.perception.cursorReadingEnabled": "读取光标附近与选中的文字",
+  "api.perception.cursorReadingHelp":
+    "仅限 Windows，默认关闭。只有焦点所在的窗口就是你共享的窗口（或在只有一台显示器时共享整个屏幕）才会读取；共享浏览器标签页、多显示器共享整个屏幕或在手机上共享时不会读取。",
+  "api.perception.excludedWindows": "永不捕获的程序或窗口",
+  "api.perception.excludedWindowsPlaceholder": "例如 KeePass.exe",
+  "api.perception.excludedWindowsHelp":
+    "每行一项：程序文件名（如 KeePass.exe）或窗口标题中的文字。共享整个屏幕（单显示器）时，这些窗口在识别和上传前会被涂黑；无法确定它们位置时（多显示器、浏览器标签页、手机或非 Windows 系统），只要这类程序开着，就不发送屏幕画面。",
+  "chat.perception.framesMasked": "排除的窗口会在发送前被涂黑。",
+  "chat.perception.framesBlocked.excluded_window_shared": "共享的窗口在排除列表中，不会发送任何画面。",
+  "chat.perception.framesBlocked.cannot_place_windows":
+    "有被排除的程序开着，且无法确定它在这次共享中的位置，暂不发送屏幕画面。",
+  "chat.perception.framesBlocked.cannot_check_windows":
+    "这次共享无法检查打开的窗口，而你设置了排除项，因此不发送屏幕画面。",
+  "chat.perception.framesBlocked.unreadable_frame": "有一帧画面无法检查，已跳过。",
+  "chat.perception.pauseCapture": "暂停采集",
+  "chat.perception.resumeCapture": "继续采集",
+  "chat.perception.pauseCaptureHint": "暂停后立即丢弃尚未处理的画面和文字，不再读取、识别或发言，直到继续。",
+  "chat.perception.capturePausedHint": "采集已暂停：共享仍在进行，但不会读取、识别或发送任何画面和文字。",
 } satisfies Record<string, string>;
 
 export type PerceptionMessageKey = keyof typeof perceptionZhCNMessages;

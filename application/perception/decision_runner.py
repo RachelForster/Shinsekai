@@ -12,6 +12,7 @@ from ai.llm.template.integrations.localization import resolve_dynamic_locale
 from ai.llm.template.perception import render_focus_guidance_hint
 from ai.perception.decision_client import PerceptionInferenceError
 from ai.perception.parser import InvalidPerceptionDecision
+from application.perception.privacy.log_redaction import text_fingerprint
 from application.perception.reflex_policy import comparison_text, observation_bark
 from application.perception.strategy_wiring import (
     effective_vlm_interval_sec,
@@ -40,6 +41,8 @@ def run_decision_loop(
             break
 
         cfg = coord.current_config()
+        if coord._capture_paused:
+            continue  # no inference, summaries or proactive turns while capture is paused
         if not (cfg.enabled or coord._screen_share_active or coord._video_call_active):
             coord._maybe_schedule_cloud_summary()
             continue
@@ -303,7 +306,7 @@ def run_decision_loop(
                 result = replace(result, scene="camera_call", player_busy=False, game="")
             log_fn = logger.info if (live_video_call or bool(result.digest)) else logger.debug
             log_fn(
-                "Perception decision (source=%s, scene=%s, importance=%s, salience=%.2f, change=%s, latency_ms=%.0f, sprite_id=%s, bark=%r, digest=%r)",
+                "Perception decision (source=%s, scene=%s, importance=%s, salience=%.2f, change=%s, latency_ms=%.0f, sprite_id=%s, bark=%s, digest=%s)",
                 frame.source if frame else "game_event",
                 result.scene or "auto",
                 result.importance or "-",
@@ -311,8 +314,8 @@ def run_decision_loop(
                 result.visual_change or "",
                 result.latency_ms,
                 result.reflex.sprite_id,
-                result.reflex.bark,
-                result.digest[:48],
+                text_fingerprint(result.reflex.bark),
+                text_fingerprint(result.digest),
                 extra={
                     "event": "perception.reflex.decision",
                     "scene": result.scene or "auto",

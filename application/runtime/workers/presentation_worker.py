@@ -151,6 +151,10 @@ class PresentationWorker(ThreadDagNode):
         line counts as the turn's first output; stage directions and notices do not.
         """
         service = get_app_runtime().chat_turn_service
+        epoch = getattr(out, "session_epoch", None)
+        if epoch is not None:  # a CG made in the background: shown until close, revert or clear
+            current_epoch = getattr(getattr(service, "epoch", None), "current", None)
+            return not callable(current_epoch) or current_epoch() == epoch
         source = getattr(out, "turn_id", None)
         if source is not None and source != turn.id:
             outcome_of = getattr(service, "turn_outcome", None)
