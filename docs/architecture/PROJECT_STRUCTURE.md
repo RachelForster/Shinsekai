@@ -160,6 +160,14 @@ Shinsekai/
   assets/
   data/
   docs/
+    agent/
+    android/
+    architecture/
+    avatar/
+    guides/
+    plugins/
+    releases/
+    story/
   scripts/
   test/
 ```

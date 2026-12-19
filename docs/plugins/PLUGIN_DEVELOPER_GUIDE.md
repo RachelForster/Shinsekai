@@ -419,7 +419,7 @@ python -m sdk.chat_ui_theme validate ./my-theme
 python -m sdk.chat_ui_theme pack ./my-theme -o my-theme.zip
 ```
 
-See [docs/CHAT_UI_THEME_GUIDE_zh-CN.md](CHAT_UI_THEME_GUIDE_zh-CN.md) for manifest fields and token bounds.
+See [docs/guides/CHAT_UI_THEME_GUIDE_zh-CN.md](../guides/CHAT_UI_THEME_GUIDE_zh-CN.md) for manifest fields and token bounds.
 
 ### Deprecated Qt registration methods
 

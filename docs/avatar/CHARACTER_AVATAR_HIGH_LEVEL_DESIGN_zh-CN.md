@@ -1,6 +1,6 @@
 Shinsekai 多形态角色：高层设计与协作契约
 
-状态：本 PR 交付 PR 0 共享 API 基础与设计契约，不宣称运行时已支持 L2D / VRM。需求与示例见 [实现方案](CHARACTER_AVATAR_IMPLEMENTATION_PLAN_zh-CN.md)，目录依赖遵守 [项目结构](PROJECT_STRUCTURE.md)。本文确定 adapter、前后端边界和协作接口；具体 SDK 参数处理由各格式实现维护。
+状态：本 PR 交付 PR 0 共享 API 基础与设计契约，不宣称运行时已支持 L2D / VRM。需求与示例见 [实现方案](CHARACTER_AVATAR_IMPLEMENTATION_PLAN_zh-CN.md)，目录依赖遵守 [项目结构](../architecture/PROJECT_STRUCTURE.md)。本文确定 adapter、前后端边界和协作接口；具体 SDK 参数处理由各格式实现维护。
 
 设计原则：角色负责选择使用哪套资源，资源列表负责编号和标签，格式 adapter 负责解释某种格式。共享层理解“选择第几项”，不理解“这个参数怎样让角色微笑”。
 
@@ -104,7 +104,7 @@ def get_character_assets(character, avatar_type: str) -> ModelSprites:
 
 static 继续使用原图片实现；只有动态格式实现模型 adapter。注册表按 id 索引，**新增格式加一行注册**，不建立插件发现、全局模型管理器或通用参数语言。
 
-后端 adapter 是无角色、无会话状态的文件能力。公共 ABC 与数据类型从 `sdk.adapters` 导出（实现见 [SDK 契约](../sdk/adapters/avatar.py)），内置实现放在 `core/media/avatar/`。这些类型不写入 Character，也不新增 manifest；注册表可以复用无状态 adapter 实例：
+后端 adapter 是无角色、无会话状态的文件能力。公共 ABC 与数据类型从 `sdk.adapters` 导出（实现见 [SDK 契约](../../sdk/adapters/avatar.py)），内置实现放在 `core/media/avatar/`。这些类型不写入 Character，也不新增 manifest；注册表可以复用无状态 adapter 实例：
 
 ```python
 from dataclasses import dataclass
@@ -144,7 +144,7 @@ class ModelAssetAdapter(ABC):
         ...
 ```
 
-注册实现见 [后端注册表](../core/media/avatar/registry.py) 与 [SDK 注册入口](../sdk/register/providers.py)（由 [sdk/register/](../sdk/register/__init__.py) 重导出）。注册名是唯一依据；adapter 的 format_id 必须与其规范化后相同，不一致时记录错误并跳过该贡献，不能改名注册。SDK 拒绝重复注册；宿主合并时保留首个有效贡献、报告冲突，内置格式优先。一个插件失败不能阻断其他格式。priority 只用于贡献排序，不授权覆盖同名格式。
+注册实现见 [后端注册表](../../core/media/avatar/registry.py) 与 [SDK 注册入口](../../sdk/register/providers.py)（由 [sdk/register/](../../sdk/register/__init__.py) 重导出）。注册名是唯一依据；adapter 的 format_id 必须与其规范化后相同，不一致时记录错误并跳过该贡献，不能改名注册。SDK 拒绝重复注册；宿主合并时保留首个有效贡献、报告冲突，内置格式优先。一个插件失败不能阻断其他格式。priority 只用于贡献排序，不授权覆盖同名格式。
 
 内置 adapter 必须在运行时组合入口显式 import / 注册，不依赖从未加载的模块副作用。Python 插件由已有 PluginManager 初始化，宿主调用 configure_registered_formats；工厂在这一步创建轻量 adapter，耗时模型加载留给操作。后端注册只提供文件能力，不会把 React 渲染代码装进浏览器。
 
@@ -206,11 +206,11 @@ export interface AvatarFormat<S, C> {
 }
 ```
 
-注册表按规范化 id 存描述符，拒绝空值、static 与同名覆盖。因为 S/C 因格式而异，注册表内部擦除泛型；格式模块负责从 unknown 校验成自己的 S，共享层不解释状态。实现见 [前端注册表](../frontend/src/modules/character-visual/registry.ts)。
+注册表按规范化 id 存描述符，拒绝空值、static 与同名覆盖。因为 S/C 因格式而异，注册表内部擦除泛型；格式模块负责从 unknown 校验成自己的 S，共享层不解释状态。实现见 [前端注册表](../../frontend/src/modules/character-visual/registry.ts)。
 
 领域层与渲染模块独立：`entities/character/assets.ts` 创建和选择通用资源银行，`entities/character/modelStateRepository.ts` 负责状态地址与读取。`AvatarFormat` 不再提供 `createEmpty()`，渲染契约不依赖 `Character` / `ModelSprites`；格式只提供元数据与模块加载。业务页面通过 `modules/character-visual/index.ts` 消费公开渲染接口，由 `app` 注册具体实现。公共模块不反向依赖业务层，也不直接引入任何具体 SDK；各格式只依赖公共契约和自己的实现。
 
-应用启动时，[avatarFormats.ts](../frontend/src/app/avatarFormats.ts) 收集 `adapters/*/format.ts` 的 default export 并统一注册。format.ts 只含轻量元数据，类型使用 type import，load() 内使用动态 import 加载 SDK / renderer / Editor。注册本身不触发 load；并发 load 共用 Promise，失败清除缓存，后续创建可以重试。这个入口只包含随当前前端构建交付的格式；第三方 Python 插件若没有对应前端描述符，应显示不可用。运行时分发第三方 JS 不属于本 PR 的插件承诺。
+应用启动时，[avatarFormats.ts](../../frontend/src/app/avatarFormats.ts) 收集 `adapters/*/format.ts` 的 default export 并统一注册。format.ts 只含轻量元数据，类型使用 type import，load() 内使用动态 import 加载 SDK / renderer / Editor。注册本身不触发 load；并发 load 共用 Promise，失败清除缓存，后续创建可以重试。这个入口只包含随当前前端构建交付的格式；第三方 Python 插件若没有对应前端描述符，应显示不可用。运行时分发第三方 JS 不属于本 PR 的插件承诺。
 
 L2D 模块提供 L2DState、参数 / 动作编辑描述与自己的 Editor；VRM 模块提供 VrmState、表情 / 人形骨骼编辑描述与自己的 Editor；未来格式同理。共享 ModelStateEditor 只管理“当前编号、草稿、保存、标签”，等待 load() 后通过 `module.Editor` 展示格式专属控件。编辑描述 C 不强求一致，避免为了统一滑条把各模型的能力都压成一种格式。
 

@@ -7,15 +7,15 @@
 
 ## 1. 三线程 = 三个 DAG 节点
 
-工作流由 `sdk.graph.Dag` 按 YAML 编排（[workflow.py](application/runtime/workflow.py)）：
+工作流由 `sdk.graph.Dag` 按 YAML 编排（[workflow.py](../../application/runtime/workflow.py)）：
 
 | 节点 | 文件 | 职责 | 桌面 default.yaml | headless.yaml |
 |---|---|---|---|---|
-| ① `LLMWorker` | [llm_worker.py](application/runtime/workers/llm_worker.py) | 对话/旁白生成（LLM 流、解析、工具、旁白对白事件） | ✅ | ✅ |
-| ② `DialogMediaWorker` | [dialog_media_worker.py](application/runtime/workers/dialog_media_worker.py) | TTS 合成调度 + 立绘/媒体解析 | ✅ | ✅ |
-| ③ 呈现节点 | [presentation_worker.py](application/runtime/workers/presentation_worker.py)（桌面）/ [headless_sink.py](application/runtime/workers/headless_sink.py)（headless） | 音频播放 + UI 呈现 / 静默 sink | `presentation_worker` | `headless_sink` |
+| ① `LLMWorker` | [llm_worker.py](../../application/runtime/workers/llm_worker.py) | 对话/旁白生成（LLM 流、解析、工具、旁白对白事件） | ✅ | ✅ |
+| ② `DialogMediaWorker` | [dialog_media_worker.py](../../application/runtime/workers/dialog_media_worker.py) | TTS 合成调度 + 立绘/媒体解析 | ✅ | ✅ |
+| ③ 呈现节点 | [presentation_worker.py](../../application/runtime/workers/presentation_worker.py)（桌面）/ [headless_sink.py](../../application/runtime/workers/headless_sink.py)（headless） | 音频播放 + UI 呈现 / 静默 sink | `presentation_worker` | `headless_sink` |
 
-公共基类：[base.py](application/runtime/workers/base.py)（`ThreadDagNode`，每节点一条 stdlib 线程）。
+公共基类：[base.py](../../application/runtime/workers/base.py)（`ThreadDagNode`，每节点一条 stdlib 线程）。
 
 ---
 
