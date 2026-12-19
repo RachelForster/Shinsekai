@@ -1,6 +1,6 @@
 # AGENTS.md — Shinsekai 开发与架构约束
 
-> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
+> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；动手改造具体子系统前，请按 **`AGENTS.md` → [`docs/architecture/SYSTEM_ARCHITECTURE_OVERVIEW_zh-CN.md`](docs/architecture/SYSTEM_ARCHITECTURE_OVERVIEW_zh-CN.md)（全局总览与复用速查）→ [`docs/README.md`](docs/README.md)（全模块设计文档索引）** 定位既有抽象与边界，避免重复造轮子或偏离原设计。核心基础规范见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
 
 ---
 
@@ -13,6 +13,7 @@
 5. **Provider 规格只改单一事实源**：新增或调整任意内置 AI Provider（LLM / TTS / ASR / T2I / Vision 的 ID、别名、默认 URL/模型、云端/本地分类、能力标记）**只允许修改 `config/specs/<domain>.py` 一处**，然后运行 `python -m config.specs.sync` 同步 `frontend/src/shared/config/generatedProviderSpecs.json`；严禁在前端、Standalone 适配器、Onboarding 或其他后端模块中重复硬编码 provider 列表或分类判断。
 6. **单文件必须 `<= 500` 行**：`.py`、`.ts`、`.tsx`、`.rs`、`.css` 源码文件不得超过 500 行；接近或超过时按职责拆分，禁止无意义拆分或堆积 `utils.py`/`helpers.py`。
 7. **必须过测试与格式检查**：提交与提 PR 前必须通过 `pytest`、前端 `pnpm format:check`、`pnpm lint:types`、`pnpm test`（及变更涉及时的覆盖率门禁与 Rust 检查）；提 PR 时必须在描述中说明需手动测试的部分。
+8. **代码与设计文档同步演进**：当模块边界、状态机或跨层契约发生实质变更时，必须在同一 PR 中同步更新对应的 `docs/` 模块设计文档，并保持 [`docs/README.md`](docs/README.md) 索引一致。
 
 ---
 
@@ -40,15 +41,15 @@ frontend_bridge_core
 
 ### 1.2 各层职责与禁止导入约束
 
-以下边界由 `test/unit/architecture/`（`test_import_boundaries.py`、`test_bridge_resource_boundaries.py`、`test_chat_runtime_boundaries.py`、`test_llm_boundaries.py`）和 `frontend/src/test/architecture/characterVisualBoundaries.test.ts` 通过 AST 自动强制检查：
+以下边界由 `test/unit/architecture/`（`test_import_boundaries.py`、`test_bridge_resource_boundaries.py`、`test_chat_runtime_boundaries.py`、`test_config_layout_boundaries.py`、`test_llm_boundaries.py`、`test_i18n_boundaries.py`、`test_mobile_boundary.py`、`test_system_config_contract.py`、`test_perception_config_contract.py`、`test_remote_error_i18n_contract.py`）和 `frontend/src/test/architecture/` 通过 AST 与契约测试自动强制检查：
 
 | 目录 / 层级             | 核心职责                                                                                   | 允许依赖                                            | 严格禁止                                                                                                                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sdk/`                  | 插件与跨层稳定公共契约（Protocol、异常、路径/IO 原语、语言代码）                           | 标准库、基础三方库、`sdk/`                          | 导入 `ai`、`application`、`config`、`core`、`frontend_bridge_core`、`plugin_system`、`ui` 或任何旧顶层包                                                                                                        |
 | `config/`               | 配置纯内存 Pydantic 模型（`config/models/`）、`ConfigBackendPort`、`ConfigManager` 门面    | 标准库、Pydantic、`sdk/`                            | 导入 `ai`、`application`、`core`、`frontend_bridge_core`、`plugin_system`、`ui`（含动态 `importlib` 绕过）                                                                                                      |
 | `core/`                 | 可复用宿主基础能力（Host Capability：输入输出明确、无应用会话状态）                        | 标准库、三方库、`config/`、`sdk/`                   | 导入 `application`、`ai`、`frontend_bridge_core`、`ui`；禁止引用 `AppRuntime`、`BridgeState`、`get_app_runtime`、`llm_manager`、`ui_worker` 等应用对象；`core/story/` 必须保持确定性且无资源/文件 I/O           |
-| `ai/`                   | AI 能力域（`llm`、`memory`、`knowledge`、`tts`、`asr`、`t2i`、`vision`、`story`、`tools`） | `core/`、`config/`、`sdk/`                          | 导入 `application`、`frontend_bridge_core`、`ui`；`ai/tools/` 只做薄包装；`ai/llm/{llm_manager,chat_loop,request_runner,tool_session,conversation_history}.py` 不得耦合具体 Provider Adapter 或 `ConfigManager` |
-| `plugin_system/`        | 宿主插件平台（加载、安装、更新、发布、依赖、贡献解析）                                     | `core/`、`config/`、`sdk/`                          | 导入 `ai`、`application`、`frontend_bridge_core`、`ui`；宿主源码不得迁入用户插件目录 `plugins/`                                                                                                                 |
+| `ai/`                   | AI 能力域（`llm`、`memory`、`knowledge`、`tts`、`asr`、`t2i`、`vision`、`perception`、`agent`、`tools`） | `core/`、`config/`、`sdk/`                          | 导入 `application`、`frontend_bridge_core`、`ui`；`ai/tools/` 只做薄包装；`ai/llm/{llm_manager,chat_loop,request_runner,tool_session,conversation_history}.py` 不得耦合具体 Provider Adapter 或 `ConfigManager` |
+| `plugin_system/`        | 宿主插件平台（加载、注册表、安装、更新、发布、依赖管理）                                   | `core/`、`config/`、`sdk/`                          | 导入 `ai`、`application`、`frontend_bridge_core`、`ui`；宿主源码不得迁入用户插件目录 `plugins/`                                                                                                                 |
 | `application/`          | 跨领域用例编排（Use Case）与进程/会话生命周期、依赖装配根                                  | `ai/`、`core/`、`config/`、`plugin_system/`、`sdk/` | 导入 `frontend_bridge_core`、`ui`、具体传输模块（`http`/`socket`/`websocket`/`websockets`）或 `webbrowser`；禁止返回 `/api/...` URL                                                                             |
 | `frontend_bridge_core/` | HTTP/WebSocket 传输、鉴权、DTO 转换、路由分发、调用 Use Case                               | `application/`、简单配置契约、传输工具              | 导入 `ai`、`core`、`plugin_system`、`ui`、`subprocess`、`tarfile`、`zipfile`；禁止承载下载/解压/配置/业务编排                                                                                                   |
 | `frontend/`             | React UI 与 Tauri 桌面壳（`app -> features -> entities -> shared`）                        | 前端自身各层与 bridge 协议                          | `modules/character-visual` 禁止依赖 `entities`/`features`/`app`/`shared/platform`/`shared/desktop`，外部仅通过 `index.ts` 与 `app/avatarFormats.ts` 接入；禁止前端直接读写本地配置文件                          |
@@ -84,6 +85,7 @@ frontend_bridge_core
      - `SqliteConversationStore`
      - `SqliteKnowledgeBindingStore`
      - `UnifiedReminderStore`
+     - `SqliteUsageStore`（`usage_events`）与 `YamlPairedDeviceStore`（`paired_devices.yaml`）
    - **生命周期总线与装配根**：`StorageHub`（`core/storage/hub.py`）与 `AppStores`（`application/runtime/stores.py`）负责注册全部后端、启动期顺序 `migrate_all()`、健康诊断 `statuses()` 与关闭期逆序 `close_all()`。
    - **单元测试替身**：单测优先使用 `InMemoryDocumentStore`、`InMemoryCatalogStore`、`NoopUnitOfWork`（`core/storage/in_memory.py`），零磁盘副作用。
 3. **统一资产打包层（`core/packaging/`）**：
@@ -92,7 +94,7 @@ frontend_bridge_core
 ### 2.2 Storage 使用禁令
 
 - **禁止绕过存储层做直接文件 I/O**：在 `application/`、`ai/`、`config/`、`frontend_bridge_core/`、`plugin_system/` 中，不得使用裸 `open()`、`Path.read_text/write_text`、`yaml.safe_dump`、`json.dump` 或手写 `sqlite3.connect` 来读写业务配置、角色/背景/特效目录、会话索引、提醒或绑定数据；若需扩展存储，应新增或扩展 `DocumentStore` / `CatalogStore` / `core/storage/stores/`，并通过窄 `Protocol` 注入。
-- **禁止把 `StorageHub` / `ConfigManager` 当全局单例扩散**：`StorageHub` 与 `AppStores` 只驻留在装配根（`application/runtime/` / `application/bootstrap/`）；下游消费方应接收窄端口（如 `ReadableDocument[ApiConfig]`、`CharacterCatalogPort`、`EffectCatalogPort`），而非直接全局导入 `ConfigManager` 或 `StorageHub`。
+- **禁止把 `StorageHub` / `ConfigManager` 当全局单例扩散**：`StorageHub` 与 `AppStores` 只驻留在装配根（`application/runtime/`）；下游消费方应接收窄端口（如 `ReadableDocument[ApiConfig]`、`CharacterCatalogPort`、`EffectCatalogPort`），而非直接全局导入 `ConfigManager` 或 `StorageHub`。
 - **保持 Model 纯净**：`config/models/` 下所有模型不得导入 `sqlite3`/`yaml`/`core.storage`、不得使用会触发磁盘 `os.stat` 的 `pydantic.FilePath`、不得修改 `os.environ`；只读摘要投影（如 `CharacterSummary`）使用 `ConfigDict(frozen=True)`。旧字段兼容清洗放进 `Codec.decode()`；主库索引列或表结构变更按序追加到 `core/storage/migrations/main_db.py` 的 `MAIN_DB_MIGRATIONS`。
 - **底层文件原语**：`core/` 内部确实需要写入本地媒体/缓存/模型文件时，必须使用 `sdk/host/path_utils.py` 校验路径边界，并通过临时文件 `fsync` + `sdk/host/file_io.py:durable_rename(..., replace=True)` 原子发布。
 
@@ -134,7 +136,7 @@ frontend_bridge_core
 
 ### 4.1 前端 UI 唯一事实源（`frontend/src/shared/i18n/`）
 
-- **三语切片字典**：所有前端用户可见文案放在 `frontend/src/shared/i18n/messages/{zh_CN,en,ja}/*.ts`（15 个域切片在 `zh_CN.ts`/`en.ts`/`ja.ts` 汇总并由 `messages.ts` 导出 `MessageKey`）。`frontend/src/test/shared/i18n/i18n.test.ts` 强制校验三语域集合、key 集合（跨切片无重名）与 `{param}` 占位符完全一致。
+- **三语切片字典**：所有前端用户可见文案放在 `frontend/src/shared/i18n/messages/{zh_CN,en,ja}/*.ts`（18 个顶层域切片在 `zh_CN.ts`/`en.ts`/`ja.ts` 汇总并由 `messages.ts` 导出 `MessageKey`）。`frontend/src/test/shared/i18n/i18n.test.ts` 强制校验三语域集合、key 集合（跨切片无重名）与 `{param}` 占位符完全一致。
 - **统一消费方式**：
   - React 组件通过 `useI18n()` / `useOptionalI18n()` 调用 `t(key, values)`；
   - 表单 Schema（`frontend/src/shared/form-schema.ts` + `frontend/src/entities/config/schema.ts`）使用 `*Key`（`labelKey`、`descriptionKey`、`placeholderKey`、`disabledReasonKey`、`titleKey`、`FormOption.labelKey`），由 `SchemaDrivenForm.tsx` 统一翻译；

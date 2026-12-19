@@ -1,9 +1,10 @@
 # Shinsekai 通用 Agent 系统设计
 
-> 状态：任务核心、Pi Adapter、运行包管理、配置复用、应用生命周期、HTTP、助手聊天 UI、首批 skills、HTTP 业务工具与浏览器插件工具入口已实现；角色委托也已接入；媒体专用能力待后续接入。技能加载与范围见 [Agent Skills](AGENT_SKILLS_zh-CN.md)。
-> 更新日期：2026-10-06。
-> 范围：通用接口、独立进程、后端适配、宿主工具，以及角色扮演委托 Agent 的完整调用流程。
-> 依赖边界遵循 [项目结构](../PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent/](../../sdk/agent/__init__.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
+> **状态**：生效（核心任务循环、Pi Adapter、共享权限与授权目录、quick/deep 档位与原生工具闸门、HTTP 业务工具、角色委托与舞台任务卡片均已合入主线）
+> **对应源码目录**：`sdk/agent/`、`sdk/tool_effects.py`、`core/agent/`（含 `permissions/`）、`ai/agent/backends/`、`ai/tools/agent_tools.py`、`application/agent/`（含 `execution/`、`permissions/`、`delegation/`）、`application/chat/{capabilities/agent_delegation.py,delegation/,host/delegation_launch.py}`、`frontend_bridge_core/{routes/agent*.py,transport/agent_*.py}`、`frontend/src/{entities/agent/,features/agent/,features/chat-stage/task-cards/,features/system-settings/sections/SystemAgentFoldersSection.tsx}`
+> **单一事实源（SSOT）**：`sdk/agent/`（wire 协议与端口）、`core/agent/permissions/`（共享权限策略）、`application/agent/execution/task_profiles.py`（`quick`/`deep` 档位）
+> **关联架构守卫测试**：`test/unit/sdk/test_agent_contracts.py`、`test/unit/sdk/test_agent_delegation_contracts.py`、`test/unit/application/agent/`、`test/unit/core/agent/`
+> **专题配套**：任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)，技能加载见 [Agent Skills](AGENT_SKILLS_zh-CN.md)。
 
 ## 1. 目标与设计决定
 
@@ -123,9 +124,13 @@ AgentService 提供以下用例。React、角色请求端口和未来插件均�
 
 `requestId` 在调用方命名空间内去重。同一 ID 和相同请求返回原 `taskId`；同一 ID 携带不同内容返回 `IDEMPOTENCY_CONFLICT`。提交连接断开后，重试不得重复创建人物或执行插件安装。
 
-用户界面通过 `/api/agent/` 下的 HTTP API 使用这些用例：
+用户界面通过 `/api/agent/` 下的 HTTP API 使用这些用例（17 个端点，另含角色进程专用的 8 个 `/api/agent/delegations*` 端点）：
 
 ```text
+GET  /api/agent/runtime
+POST /api/agent/runtime/start
+POST /api/agent/runtime/stop
+POST /api/agent/queue/resume
 GET  /api/agent/backends
 GET  /api/agent/sessions
 POST /api/agent/sessions
@@ -138,7 +143,11 @@ POST /api/agent/tasks/{taskId}/cancel
 POST /api/agent/tasks/{taskId}/input
 POST /api/agent/tasks/{taskId}/detach
 GET  /api/agent/artifacts/{artifactId}
+GET  /api/agent/chat/tasks
+POST /api/agent/chat/tasks/{taskId}/replay
 ```
+
+角色进程使用独立鉴权头 `X-Shinsekai-Agent-Delegation` 访问 `/api/agent/delegations` 8 个端点：`POST /api/agent/delegations`、`GET /api/agent/delegations`、`GET /api/agent/delegations/deliveries`、`POST /api/agent/delegations/deliveries/{deliveryId}/ack`、`POST /api/agent/delegations/invalidate`、`GET /api/agent/delegations/{taskId}`、`POST /api/agent/delegations/{taskId}/cancel`、`POST /api/agent/delegations/{taskId}/answer`。
 
 首版事件通过有游标的短轮询获取；任务运行时前端刷新增量文本、工具活动和状态，终态后停止轮询。以后增加 WebSocket 推送只改变传输方式，仍使用相同事件和重放接口。
 
@@ -169,6 +178,8 @@ GET  /api/agent/artifacts/{artifactId}
 | worker → 宿主 | `task.event`（通知） | 输出标准事件，带 `attemptId` 与单调递增的 `workerSeq` |
 | worker → 宿主 | `host.tools.invoke` | 调用当前任务允许的宿主工具 |
 | worker → 宿主 | `host.input.request` | 请求补充信息，返回与 `inputRequestId` 关联的回答 |
+| worker → 宿主 | `host.native.check` | 原生工具调用前权限闸门校验（返回放行/改写规范路径或拒绝） |
+| worker → 宿主 | `host.native.settle` | 原生工具执行后核对写入结果与 `AgentEffect` 结算 |
 
 握手独立协商 `protocolVersion` 和 `eventSchemaVersion`；大版本不匹配时在执行前报错，小版本只增加可选字段。未知事件可以跳过并记录，未知状态、必需能力或方法不能被解释成成功。
 
@@ -208,7 +219,7 @@ class AgentHostPort(Protocol):
 | 能力 | 处理规则 |
 | --- | --- |
 | `hostTools` | 新世界业务 profile 的必需能力；后端能把自定义工具调用交还宿主执行 |
-| `toolPolicyEnforcement` | 能控制允许的原生和宿主工具集合；当前 Pi 明确启用八个原生工具及 profile 的宿主工具，宿主权限、预算和操作记录仅覆盖宿主调用 |
+| `toolPolicyEnforcement` | 能控制允许的原生和宿主工具集合；当前 Pi 通过 `tool_call` / `tool_result` 钩子经 `host.native.check` / `host.native.settle`（`sdk/agent/native_tools.py:AgentNativeToolGate`）将八个原生工具全部纳入宿主共享权限策略、预算与写前核对，详见 §12.4 |
 | `streamingText` | 可选；不支持时发送完整消息事件 |
 | `activityReporting` | 可选；报告模型、运行期和原生工具的可观察活动，前端使用统一进度契约 |
 | `nativeSessionResume` | 可选；不支持时可用宿主整理的交接内容创建新会话 |
@@ -254,7 +265,7 @@ task.status
 message.delta / message.completed
 tool.started / tool.completed
 activity.updated
-input.requested / input.resolved
+input.requested / input.resolved / input.expired
 artifact.created
 usage.updated
 task.completed
@@ -272,9 +283,9 @@ task.completed
 
 应用重启后恢复任务、结果和事件；此前未收尾的运行任务标记 `interrupted`，排队任务保留但不自动启动。用户继续工作时创建新任务，并明确引用上一次的已知结果。协议握手和只读探测可以重试，包含写操作的任务不因 worker 重启自动重试。
 
-标准错误码包括 `BACKEND_UNAVAILABLE`、`CAPABILITY_UNSUPPORTED`、`AUTH_REQUIRED`、`INVALID_REQUEST`、`SESSION_BUSY`、`IDEMPOTENCY_CONFLICT`、`TOOL_DENIED`、`INPUT_EXPIRED`、`LIMIT_EXCEEDED`、`WORKER_LOST`、`PROTOCOL_MISMATCH`。错误可带 `retryable` 提示，但重试仍需遵守操作幂等性。
+标准错误码共 15 项（定义于 `sdk/agent/types.py:AgentErrorCode`）：`BACKEND_UNAVAILABLE`、`CAPABILITY_UNSUPPORTED`、`AUTH_REQUIRED`、`INVALID_REQUEST`、`SESSION_BUSY`、`SESSION_BACKEND_MISMATCH`、`SESSION_RESUME_UNAVAILABLE`、`IDEMPOTENCY_CONFLICT`、`TOOL_DENIED`、`INPUT_EXPIRED`、`LIMIT_EXCEEDED`、`WORKER_LOST`、`PROTOCOL_MISMATCH`、`CONFIRMATION_REQUIRED`、`INPUT_STALE`（另含运行时升级交接状态码 `ESCALATED` 与 `HANDOFF_BLOCKED`）。错误可带 `retryable` 提示，但重试仍需遵守操作幂等性。
 
-调度采用有界 FIFO 队列；profile 限制单个调用方的排队数，防止角色反复委托占满队列。`waiting_input` 在首版仍占用执行槽，UI 显示正在等待哪个任务，允许用户取消或回答；不隐藏这一限制。输入等待有独立期限，墙钟总时限包含等待时间。
+调度采用有界 FIFO 队列（升级交接任务优先于普通排队任务）；profile 限制单个调用方的排队数，防止角色反复委托占满队列。`waiting_input` 在首版仍占用执行槽，UI 显示正在等待哪个任务，允许用户取消或回答；不隐藏这一限制。输入等待有独立期限（`EXECUTOR_INPUT_TIMEOUT_MS = 10 min`）；宿主权限/预算确认卡片的等待耗时会自动补偿回 `extra_wall_ms`，不扣除任务墙钟预算。
 
 ## 8. 宿主工具、skills 与系统行为
 
@@ -417,17 +428,16 @@ Agent 的工具集合不包含 `request_agent`，也不允许主动命令角色�
 
 ## 10. 运行资源、配置与持久化
 
-建议存储结构如下，根目录通过现有数据目录解析规则获取，不依赖安装目录可写：
+现行存储布局如下（不另建独立 `agent.yaml`，模型槽位与授权目录分别复用 `api.yaml` 与 `system_config.yaml`）：
 
 ```text
 data/
-  config/agent.yaml                    # 启用状态、后端、模型引用、profile 和默认限额
+  config/api.yaml                      # llm_feature_configs 中的 agent_main / agent_quick 模型槽位
+  config/system_config.yaml            # agent_authorized_dirs 授权目录白名单
   agent/
-    agent.sqlite                      # sessions / tasks / events / deliveries / tool_calls
-    runtimes/<backendId>/<version>/    # 下载并校验后的运行包
-    backend-state/<backendId>/         # 仅 adapter 解释的原生 session / 配置
-    workspaces/<sessionId>/            # 插件创作等可编辑工作目录
-    artifacts/<artifactId>/            # diff、诊断报告和生成文件
+    agent.sqlite                       # sessions / tasks / events / deliveries / tool_calls / records
+    runtimes/pi/                       # 下载并校验后的官方 Pi v1.0.4 运行包
+    pi-sessions/<sessionId>/           # Pi 原生配置、技能快照、会话与默认 workspace/
 ```
 
 AgentService 是 `agent.sqlite` 的唯一写入者；角色自己的 inbox 接收记录与聊天历史一起持久化。原生后端历史由 adapter 管理，不作为公共接口或角色历史的事实来源。
@@ -444,41 +454,39 @@ worker 按需启动，在应用退出时先停止接收任务、处理取消，�
 
 需要继续旧工作时，使用标准结果、artifact、未解决问题及已执行操作清单形成交接内容；不能把 Pi 原生 JSONL 填给另一个后端并宣称无损恢复。旧 session 保留后端版本绑定，其历史仍可查看。下载管理、后端切换和恢复队列由用户配置用例调用 `prepare_runtime`、`activate_backend`、`resume_queue`，不暴露给角色模型；恢复队列前重新验证 origin 和 session 绑定。
 
-## 11. 拟议代码布局与依赖
+## 11. 现行代码布局与依赖
 
 ```text
-sdk/
-  agent.py                            # 共享值类型、AgentRequester、AgentBackend、AgentHostPort
-application/agent/
-  management.py                       # AgentService 唯一稳定用例入口
-  supervise_worker.py                 # worker 生命周期、队列执行与进程树清理
-  worker.py                           # Python worker 组合入口，可替换为其他语言 worker
-  submit_task.py / cancel_task.py
-  execute_host_tool.py                 # ToolBroker 与业务用例装配
-  deliver_results.py                  # 角色委托投递与去重策略
-  prepare_runtime.py                  # 下载、校验与版本选择编排
-application/chat/
-  delegate_agent.py                   # 聊天 origin、取消绑定、结果 inbox 与回合装配
-ai/agent/
-  backends/pi.py                     # 已实现：Pi Adapter 与资源转换
-  backends/pi_rpc.py                 # 已实现：Pi 原生 JSONL transport
-  backends/pi_host_tools.ts          # 已实现：Pi 专用宿主工具 extension
-  backends/mock.py                   # 已实现：无外部模型的契约验证后端
+sdk/agent/                            # 公共契约包：types / tasks / events / native_tools / ports
+sdk/tool_effects.py                   # 统一工具副作用声明 (EffectKind / ToolEffects / OperationEffects)
 core/agent/
-  ipc.py                             # JSONL 编解码、相关 ID 与消息边界
-  storage.py                         # SQLite 读写、事务和 schema 迁移
-config/
-  agent.py                           # Agent 配置 schema、默认值与读写
+  ipc.py / pi_runtime.py / storage.py # JSONL IPC、Pi v1.0.4 运行包管理、AgentStore SQLite
+  permissions/                        # 共享权限策略内核 (permission_policy / file_identity / tool_effects / edit_preview 等)
+ai/agent/backends/
+  pi.py / pi_command.py / pi_events.py / pi_rpc.py / pi_ui_requests.py / pi_host_tools.ts
+  mock.py                             # 无外部模型的契约验证后端
+ai/tools/agent_tools.py               # 角色可调用的三个窄委托工具 (request_agent / cancel_agent_task / answer_agent_question)
+application/agent/
+  management.py / runtime.py / pi_configuration.py / skills.py / client.py / execute_host_tool.py / supervise_worker.py / worker.py
+  execution/                          # task_profiles (quick/deep) / dispatch_task(s) / escalate_task / handoff / budget / events / input
+  permissions/                        # check_native_tool / verify_native_writes / resolve_task_scope / check_host_tool_paths / validate_host_tool_call
+  delegation/                         # delegate_task / bind_delegation_origin / deliver_task_reports / list_chat_tasks / replay_chat_task
+application/chat/
+  capabilities/agent_delegation.py    # 聊天会话委托能力装配
+  delegation/                         # reporter / report_poller / report_replay / report_text / report_verdict
+  host/delegation_launch.py           # 启动期委托凭据签发与注入
 frontend_bridge_core/
-  routes/agent_routes.py              # HTTP 鉴权和 DTO 投影
-  transport/agent_client.py           # 角色进程的限权客户端与结果查询适配
-ai/tools/
-  agent_tools.py                     # 角色可调用的三个窄工具
+  routes/agent_routes.py              # 17 个助手与舞台任务卡 HTTP 路由
+  routes/agent_delegation_routes.py   # 8 个角色进程专用委托路由 (X-Shinsekai-Agent-Delegation)
+  transport/agent_http_tools.py       # 宿主 HTTP 业务工具适配
+  transport/agent_delegation_http.py  # 角色进程的限权客户端与投递 inbox 适配
 frontend/src/
-  entities/agent/                    # 公共 DTO、API repository 和事件归并
-  features/agent-assistant/           # 助手会话、任务、工具活动与 artifact UI
+  entities/agent/                     # 公共 DTO、API repository、事件归并及 ui/ 共享确认/活动组件
+  features/agent/                     # 助手会话抽屉、任务、工具活动与输入卡片 UI
+  features/chat-stage/task-cards/     # 聊天舞台委托任务卡片层 (TaskCardLayer / TaskCard / TaskReplayButton)
+  features/system-settings/sections/SystemAgentFoldersSection.tsx  # 授权目录设置
 assets/agent/
-  system-policy.md / skills/ / references/
+  system-policy.md / policy-quick.md / policy-deep.md / skills/
 ```
 
 `core/agent/` 提供无应用全局状态的协议和存储能力，任务状态转换、当前运行任务和业务调度属于 application。`ai/agent/` 只能依赖 SDK 窄端口及下层能力，不得导入 application 或 bridge。后端注册表由 worker 组合入口构建，bridge 读取静态后端描述时不导入后端 SDK。
@@ -509,14 +517,14 @@ assets/agent/
 10. **配置与资源**：人物保存冲突可报告；运行包下载中断不损坏旧版本；打包后的 skills 和参考资料可实际读取。
 11. **输入与背压**：待答期间仍可取消；过期回答被拒绝；大量输出不会无限增长内存或丢失终态。
 
-当前已交付阶段 A 的任务核心、阶段 B 的 Pi Adapter、官方运行包管理、配置解析与宿主工具 extension，以及阶段 C 的 React 助手、skills 和首批 HTTP 业务工具。已用真实子进程验证任务语义，并用官方 Pi binary 和本地模型测试服务验证流式文本、真实 bridge 工具调用、会话恢复、取消和认证失败。角色委托与投递见 §5 与 §9.2。完整人物素材流水线仍是后续验收目标。
+当前已全面交付阶段 A–D（任务核心、Pi Adapter、共享权限与授权目录、quick/deep 档位与原生工具闸门、React 助手、skills、HTTP 业务工具、角色委托、回报投递与聊天舞台任务卡片）。
 
 ### 12.1 已实现的公共接口
 
 - `sdk.agent.AgentClient`：完整的调用方任务 API，由实现绑定真实调用方身份。
-- `AgentRequester`：角色的提交、查询与取消端口；`AgentDelegationRequest` 只允许任务文字与资源引用。
+- `AgentRequester`：角色的提交、查询、列举、回答与取消端口（`request_agent`、`get_agent_task`、`cancel_agent_task`、`list_agent_tasks`、`answer_agent_question`）；`AgentDelegationRequest` 支持 `task`、`effort`（`light`/`heavy`）、`context_refs`、`request_id`、`source_turn_id` 与受限上下文片段 `context`（仅允许 `chat:user_utterance` / `chat:recent_dialogue`）。
 - `AgentDelegationInbox`：聊天生命周期使用的投递读取、确认与上下文失效端口，不注册为角色工具。
-- `AgentBackend` / `AgentHostPort`：worker 内的异步后端、宿主工具和补充输入契约；后端 session handle 不进入公共 JSON。
+- `AgentBackend` / `AgentHostPort` / `AgentNativeToolGate`：worker 内的异步后端、宿主工具、原生工具闸门与补充输入契约；后端 session handle 不进入公共 JSON。
 - `AgentTask` / `AgentEvent` 等 DTO：Python 字段为 snake_case，使用 `to_wire()` 生成 camelCase JSON，使用 `model_validate()` 或 `model_validate_json()` 校验输入。时间统一转换为 UTC，未知用量保留 `null`。
 - `AgentRequestError`：短接口请求失败时携带 `AgentError`；已受理任务的执行失败通过任务终态报告。未启用的 `NullAgentRequester` 抛出 `BACKEND_UNAVAILABLE`，调用方适配层将其投影为工具或 HTTP 错误。
 
@@ -544,7 +552,7 @@ except AgentRequestError as exc:
 
 会话创建时固定 profile、工具名单和限额快照；默认情况下任务请求只能收紧快照中的限额。可信宿主可通过 `AgentProfile(use_current_limits=True)` 让新任务采用当前 profile 的执行限额，交互式助手使用该策略且不设墙钟上限，旧会话后续任务也适用。已有任务限额、提交幂等、模型、工具及技能快照保持不变。宿主工具使用 Pydantic 输入、输出模型生成 schema，并检查真实调用结果。工具记录的 `(taskId, callId)` 负责幂等，最终结果中的操作事实和 artifact 来自宿主存储。
 
-任务快照、事件、提交幂等记录和终态在 SQLite 事务中保存。数据库使用操作系统文件锁限制唯一 owner。恢复排队任务后需显式 `resume_queue()`；不具备原生恢复能力的旧 session 返回 `SESSION_RESUME_UNAVAILABLE`。角色来源有效性由组合根注入，尚未接入实际聊天生命周期和 inbox。
+任务快照、事件、提交幂等记录和终态在 SQLite 事务中保存。数据库使用操作系统文件锁限制唯一 owner。恢复排队任务后需显式 `resume_queue()`；不具备原生恢复能力的旧 session 返回 `SESSION_RESUME_UNAVAILABLE`。角色来源有效性默认由 `AgentService._bound_origin_valid` 校验，并已接入聊天生命周期、委托投递 inbox 与舞台任务卡片。
 
 取消期间已有宿主写操作正常收尾时保留真实 effect；无法在期限内核对时进入 `interrupted`，保留 `unknown`。未收尾的宿主回调继续占用执行槽，`close()` 超时会返回 `SESSION_BUSY` 并保留数据库 ownership，避免另一个实例重放写操作。
 

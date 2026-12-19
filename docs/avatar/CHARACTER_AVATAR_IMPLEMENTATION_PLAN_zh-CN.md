@@ -1,10 +1,17 @@
-Shinsekai 多形态人物形象实现方案（简化版）
+# Shinsekai 多形态人物形象实现方案（参考）
 
-日期：2026-09-27。本文替换此前的统一演出预设方案，按“一个角色选择一种形象，各类型独立编号、独立标注”设计。目前仅完成方案，未实施运行代码。
+> **状态**：生效（核心多形态方案已全面落地，包含 `static` 图/MP4/WebM、`l2d`、`mmd`、`vrm`；现行权威架构与精确 API 契约以 [`CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md`](CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md) 为准）
+> **对应源码目录**：`config/models/character.py`、`config/sprites/assets.py`、`core/media/avatar/`、`core/packaging/character_package*.py`、`application/characters/`、`frontend/src/modules/character-visual/`
+> **单一事实源（SSOT）**：[`CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md`](CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md)
 
-本文说明需求、资源结构与用户操作；adapter 的完整签名、前后端命令、能力标志和并行协作边界以 [高层设计与协作契约](CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md) 为准。
+> [!NOTE]
+> 本文最初撰写于 2026-09-27，保留了“一个角色选择一种形象、格式是数据而非字段、各类型独立编号与标注”的产品需求与交互示例。后续实现中已完成以下演进（阅读下文早期示例时请以现行契约为准）：
+> - 已内置支持 **`l2d`、`mmd`、`vrm`** 三类动态模型格式及 **`static`（图片 + MP4/WebM）**；
+> - 角色数据模型已迁至 `config/models/character.py`（原 `config/schema.py` / `character_config.py` / `character_manager.py` 已退役），引入不可变主键 `Character.id` 与历史状态授权列表 `avatar_state_history`，`Sprite.path` 改为纯 `str`；
+> - 资源获取入口迁至 `config/sprites/assets.py:get_character_assets()`，`.char` 打包迁至 `core/packaging/character_package*.py`；
+> - 现行模型路由为 `/api/characters/model/{import,state,states/import,states/delete}` 与 `/api/avatar/runtime/{format}/{status,prepare,install}`（未采用早期草案中的 `GENERATE_MODEL_STATES`）。
 
-核心是复用 Character 和 Sprite：人物仍以 character_name 唯一识别（对应现有 Character.name），角色卡在 `static` 与已注册的模型格式（首期 l2d、vrm）之间选择；每种类型有自己的资源列表和 emotion_tags。运行时只使用当前选中类型的列表。静态的 3 号与 L2D 的 3 号没有对应关系，也不要求它们表达相同情绪。
+核心是复用 `Character` 和 `Sprite`：角色卡在 `static` 与已注册的模型格式（现已内置 `l2d`、`mmd`、`vrm`）之间选择；每种类型有自己的资源列表和 `emotion_tags`。运行时只使用当前选中类型的列表。静态的 3 号与动态模型的 3 号没有对应关系，也不要求它们表达相同情绪。
 
 关键复用决策：**格式是数据而不是字段**。Character 只加 `avatar_type` 和一个 `avatars` 键控映射，每个格式不再占一个字段；新增格式 = 一个目录 + 一行注册（见第 8 节配方）。首期 l2d / vrm 只是“同一配方跑两次”的两个实例。
 

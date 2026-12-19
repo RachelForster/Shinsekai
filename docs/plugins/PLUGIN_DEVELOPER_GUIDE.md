@@ -1,6 +1,8 @@
 # Plugin Developer Guide
 
+> **Status**: Active (Third-party plugin developer guide for `sdk/`)
 > **中文版完整文档**: [Shinsekai 插件开发规范](https://plugins.shinsekai.studio/docs/plugin) · [宿主 AI 能力与插件前端接口规范（HTTP / CSS / JS）](HOST_AI_AND_PLUGIN_API_zh-CN.md)
+> **Host Maintainers / AI Agents**: For internal host plugin platform architecture (`plugin_system/`, `application/plugins/`, `plugin_auth.py`), see [`PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md`](PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md).
 
 This guide covers the public Shinsekai plugin SDK and stays aligned with `PluginCapabilityRegistry` in `sdk/register/`. If documentation and source ever drift, treat the modules under `sdk/` as the source of truth.
 

@@ -1,6 +1,11 @@
-# Live2D 集成试验（开发中）
+# Live2D 集成说明
 
-本分支基于 PR 366，补齐模型文件受控访问、模型导入与手动状态保存、当前类型资源选择、语音所属角色路由，再实现独立的 `l2d` 文件 adapter 和前端模块。未实现 VRM、AI 自动设计或动态视觉采样；采样能力如实声明为 `none`。完整发布前还需要当前会话资源冻结、完整编辑器资源操作和发布矩阵验收。
+> **状态**：生效（现行 `l2d` 格式集成与用户侧 Cubism 5-r.4 运行时安装规范）
+> **对应源码目录**：`core/media/avatar/{l2d.py,l2d_sdk.py,state_dependencies.py}`、`frontend/src/modules/character-visual/adapters/l2d/`、`frontend_bridge_core/routes/avatar_runtime_routes.py`
+> **单一事实源（SSOT）**：高层跨格式契约与 `.char` 打包见 [`CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md`](CHARACTER_AVATAR_HIGH_LEVEL_DESIGN_zh-CN.md)；同体系的 MMD 与 VRM 分别见 [`MMD_INTEGRATION_zh-CN.md`](MMD_INTEGRATION_zh-CN.md) 与 [`VRM_INTEGRATION_zh-CN.md`](VRM_INTEGRATION_zh-CN.md)。
+> **关联架构守卫测试**：`frontend/src/test/architecture/characterVisualBoundaries.test.ts`、`test/unit/core/media/`
+
+本文档说明 `l2d` 格式的官方 Cubism SDK 5-r.4 用户安装/本地准备、模型与状态校验、生命周期过渡及口型微动实现细节。`l2d` 适配器声明 `capabilities = { mouth: true, blink: true, motion: true, sampling: "none" }`（同体系中 `vrm` 已支持 `"single"` 单帧预览采样，详见 [`VRM_INTEGRATION_zh-CN.md`](VRM_INTEGRATION_zh-CN.md)）。
 
 ## SDK 与样例
 
@@ -65,7 +70,7 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 - 前端渲染已独立到 `modules/character-visual`：契约、注册表、公共宿主与格式 adapter 不依赖角色实体或业务页面；业务消费者经 `index.ts` 使用渲染 API，`app/avatarFormats.ts` 统一发现格式。`entities/character` 只承担资源银行规则与状态 repository，默认资源银行不再由格式描述符创建。
 - 前端 architecture 测试禁止实体/共享层依赖渲染、渲染反向依赖业务层、公共代码直连具体格式、格式间交叉依赖及描述符提前加载 SDK；移除 L2D 注册后，独立 `demo` 格式仍可使用通用编辑器完成选择、导入、新建及保存不透明状态。
 - 该分层调整已通过 434 项相关前端回归、类型检查和生产构建；新目录下真实 Haru 冒烟测试保持连续中间姿态、采样帧无空白、资源重载 0 次及销毁后 canvas 为 0。不修改后端协议、角色配置结构或状态文件格式。
-- `config.character_assets.get_character_assets(character)` 默认读取当前形象银行；静态图片保留原存储结构。初始资源选择、对话资源解析均复用此入口。识别旧启动路径时可遍历所有银行，但非当前银行的路径只用于判断失效，不能作为当前状态下标使用。
+- `config.sprites.assets.get_character_assets(character)` 默认读取当前形象银行；静态图片保留原存储结构。初始资源选择、对话资源解析均复用此入口。识别旧启动路径时可遍历所有银行，但非当前银行的路径只用于判断失效，不能作为当前状态下标使用。
 - `application.chat.presentation.character_visual.resolve_character_visual` 是舞台资源投影入口。初始快照与实时事件共用它；事件累计出的重连快照保留同一组形象字段。共享层只处理模型入口和状态引用，不解释具体格式的状态内容。
 - `application.media.resource_urls.ResourceUrls` 是独立于事件发送的资源地址接口，通过运行时组装注入展示层。`BridgeResourceUrls` 统一实现鉴权、普通媒体地址及模型目录内的资源地址；HTTP bridge 和 WebSocket producer 复用同一实现。传输类原有 URL 方法仅作兼容委托。
 - `StreamingUIUpdateManager` 明确要求完整的资源地址接口，不再用 `hasattr` 将缺失的模型能力静默降为图片 URL。尚未组装传输的默认地址实现只支持本地静态图片，模型请求会明确报错。

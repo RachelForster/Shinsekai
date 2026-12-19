@@ -1,6 +1,15 @@
-# 安卓内嵌 Python —— AI 核心边界审计（zh-CN）
+# 安卓内嵌 Python —— AI 核心边界审计（历史归档）
 
-> 目标：在「不重写一遍 Python 逻辑」的前提下，划出可在安卓端内嵌的最小纯 Python
+> **状态**：历史归档（前期边界评估；最终架构决策已落地并由 `test/unit/architecture/test_mobile_boundary.py` 永久锁定）
+> **现行架构基准**：见 [`ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md`](ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md)
+>
+> [!NOTE]
+> **落地后已修正的早期判断**：
+> - `SqliteSessionStore`（`core/chat_history/sqlite_session_store.py`）与 `application/chat/runtime/*`、`capabilities/{memory,outfit}.py` **已在 Android 端完整复用**（位于 `MOBILE_CORE_FILES`），搭配 `NoopMemoryRepository` 避免 `numpy`，无需另写 IndexedDB 后端。
+> - `ai/llm/compact_manager.py` 已改为在 `__init__` 内懒导入 `tiktoken` 并提供 `len(text) / 1.5` 回退。
+> - `requirements-runtime-mobile-ai.txt` 已正式落地（10 个纯 Python 包，不含 `mcp` 与 `numpy`，配合 `scripts/build_android_wheels.py` 交叉编译 `pydantic-core` 与 `jiter` arm64 wheel），并在 `runtime_manifest.json` 注册 `mobile-ai` Profile。
+
+> 原审计目标：在「不重写一遍 Python 逻辑」的前提下，划出可在安卓端内嵌的最小纯 Python
 > 切片，覆盖 **LLM compact、消息存储、历史消息存储、`application/chat` 消息处理**，
 > 并明确哪些依赖必须替换 / 砍掉（`tiktoken` 明确不要，`onnxruntime` / `torch` /
 > 桌面 Qt 等不在范围内）。

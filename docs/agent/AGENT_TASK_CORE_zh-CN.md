@@ -1,6 +1,8 @@
 # Agent 通用任务核心
 
-本阶段实现 [系统设计](AGENT_SYSTEM_DESIGN_zh-CN.md) 的阶段 A。公共 API 与具体 backend 分离，执行循环在独立 worker 进程中运行。当前 `mock` backend 用于验证任务和工具契约。
+> **状态**：生效（核心任务服务已拆分为 `application/agent/{execution,permissions,delegation}/`，并与 Pi、HTTP 工具、共享权限闸门、quick/deep 档位及角色委托全面合入）
+
+本文说明 [系统设计](AGENT_SYSTEM_DESIGN_zh-CN.md) 的通用任务核心。公共 API 与具体 backend 分离，执行循环在独立 worker 进程中运行；`mock` backend 持续用于无外部模型的任务、权限与工具契约测试。
 
 ## 运行一个任务
 
@@ -38,7 +40,7 @@ with AgentService("data/agent/agent.sqlite") as service:
 
 实际应用应在启动组合根持有 service，应用退出时调用 `close()`。上下文管理器适合独立运行和测试。关闭会取消正在执行的任务；排队任务保留以便下次恢复。
 
-`bind()` 的身份、允许的 profiles 和 administrator 标志必须由可信宿主选择。只有用户来源可获得管理员客户端，用于助手面板查看、接管不同调用方的任务。角色来源默认不可用，组合根接入真实聊天状态后提供 `origin_valid` 回调。
+`bind()` 的身份、允许的 profiles 和 administrator 标志必须由可信宿主选择。只有用户来源可获得管理员客户端，用于助手面板查看、接管不同调用方的任务。角色来源默认经 `AgentService._bound_origin_valid` 校验，并可在组合根接入真实聊天上下文失效回调。
 
 ## 注册宿主工具
 
@@ -59,7 +61,8 @@ with AgentService("data/agent/agent.sqlite") as service:
 - backend 通过 `AgentHostPort` 请求工具和用户输入。工具活动、输入状态、artifact 及最终操作事实由宿主记录。
 - backend 可以报告与宿主当前状态一致的 `task.status` 进度，不能自行改变任务生命周期。`task.completed` 等待 backend 迭代器结束后才发布。
 - 相同 worker 事件只入库一次；未知事件保存后在公共读取时跳过，并推进游标。晚到的旧 attempt 或终态事件不会重复完成任务。
-- 墙钟时限包含输入等待；工具预算计算唯一调用，也包括被拒绝的调用。不支持的 token 限额返回明确的能力错误。
+- 墙钟时限针对明确设置上限的 profile 生效，其中宿主权限与预算确认卡的等待耗时自动记入 `extra_wall_ms` 不扣除执行预算；工具预算计算唯一调用（含被拒绝调用）。不支持的 token 限额返回明确的能力错误。
+- 原生工具执行经 `host.native.check` / `host.native.settle` 与 `application/agent/permissions/` 共享权限闸门校验，并支持 `quick`（120s / 12 次 / 单写入目标 / 耗尽自动升级）到 `deep`（30m / 80 次 / 全工具）的单向升级接力（`application/agent/execution/`）。
 - 取消先阻止新工具，再请求 worker 停止。已经开始的写操作仍需核对；未知结果报告 `interrupted`，不报告撤销。
 - Windows 使用隐藏进程和 Job Object 管理进程树；其他平台使用进程组。宿主退出或 supervisor 关闭会清理执行进程。
 
@@ -75,4 +78,4 @@ python -m pytest test/unit/application/agent test/unit/core/agent test/unit/sdk/
 
 测试使用真实 worker 子进程，覆盖提交、串行队列、幂等、事件重放、取消、输入、宿主写入竞争、进程崩溃、数据库 owner 和恢复暂停。
 
-Pi adapter、运行包下载与校验、现有配置复用、session 映射及工具 extension 已接入，见 [Pi 接入说明](AGENT_PI_zh-CN.md)。应用生命周期、HTTP 与 React 助手入口也已实现，见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。实际人物与诊断工具、业务 skills 和角色 inbox 按后续阶段接入。
+Pi adapter、运行包下载与校验、现有配置复用、session 映射、原生工具权限闸门及工具 extension 已接入，见 [Pi 接入说明](AGENT_PI_zh-CN.md)。应用生命周期、HTTP、React 助手入口、角色委托、舞台任务卡片、业务工具与技能均已接入，详见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md) 与 [系统设计](AGENT_SYSTEM_DESIGN_zh-CN.md)。
