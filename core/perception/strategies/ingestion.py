@@ -7,8 +7,8 @@ from typing import Literal, Protocol, runtime_checkable
 from core.perception.strategies.contracts import IngestionContext, IngestionPlan
 from core.perception.strategies.registry import StrategyRegistry
 
-OcrScopeMode = Literal["bottom", "full", "region", "cursor"]
-_VALID_OCR_MODES: frozenset[str] = frozenset({"bottom", "full", "region", "cursor"})
+OcrScopeMode = Literal["auto", "bottom", "full", "region", "cursor"]
+_VALID_OCR_MODES: frozenset[str] = frozenset({"auto", "bottom", "full", "region", "cursor"})
 
 
 def _normalize_ocr_mode(mode: str, fallback: OcrScopeMode = "bottom") -> OcrScopeMode:

@@ -56,6 +56,22 @@ const repository = vi.hoisted(() => ({
   getChatThemeManifest: vi.fn(),
 }));
 
+/** Resolves one level of `var(--x, fallback)` against the preview stage's inline custom properties. */
+function resolvedStageVar(stage: HTMLElement, name: `--${string}`) {
+  const raw = stage.style.getPropertyValue(name).trim();
+  const match = raw.match(/^var\((--[\w-]+),\s*(.+)\)$/);
+  if (!match) {
+    return raw;
+  }
+  return stage.style.getPropertyValue(match[1] ?? "").trim() || (match[2] ?? "").trim();
+}
+
+function previewStage(container: HTMLElement) {
+  const stage = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
+  expect(stage).not.toBeNull();
+  return stage!;
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((next) => {
@@ -380,5 +396,76 @@ describe("ChatThemeCustomizerPage", () => {
       const preview = container.querySelector<HTMLElement>(".chat-theme-customizer__preview-stage");
       expect(preview?.getAttribute("data-option-preview-state")).toBe("active");
     });
+  });
+
+  it("reflects dialog and name alignment choices in the preview like the live stage", async () => {
+    const { container } = renderPage();
+    await screen.findByDisplayValue("windborne-adventure-custom");
+
+    // Theme text tokens must be bound through the same runtime text layer as the live stage.
+    await waitFor(() => {
+      const stage = previewStage(container);
+      expect(resolvedStageVar(stage, "--chat-dialog-text-align")).toBe("center");
+      expect(resolvedStageVar(stage, "--chat-dialog-text-runtime-font-size")).toBe("24px");
+      expect(resolvedStageVar(stage, "--chat-name-runtime-font-size")).toBe("20px");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "对话框" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "对齐方式" }));
+    fireEvent.click(screen.getByRole("option", { name: "右对齐" }));
+    await waitFor(() => expect(resolvedStageVar(previewStage(container), "--chat-dialog-text-align")).toBe("right"));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "对齐方式" }));
+    fireEvent.click(screen.getByRole("option", { name: "左对齐" }));
+    await waitFor(() => expect(resolvedStageVar(previewStage(container), "--chat-dialog-text-align")).toBe("left"));
+
+    fireEvent.click(screen.getByRole("tab", { name: "角色名牌" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "对齐方式" }));
+    fireEvent.click(screen.getByRole("option", { name: "居中" }));
+    await waitFor(() => {
+      const stage = previewStage(container);
+      expect(stage.style.getPropertyValue("--chat-name-text-align")).toBe("center");
+      expect(stage.style.getPropertyValue("--chat-name-transform")).toBe("translateX(-50%)");
+    });
+  });
+
+  it("edits a tier, the panel and the dialog decoration, tracks the tier edit, and saves them all", async () => {
+    repository.getChatThemeManifest.mockImplementation(async (id: string) => ({
+      ...structuredClone(baseManifest),
+      id,
+      tokens: {
+        ...structuredClone(baseManifest.tokens),
+        panel: { background: "#101018" },
+        tiers: { compact: { input: { layout: "default" } } },
+      },
+    }));
+    const { container } = renderPage();
+    await screen.findByDisplayValue("windborne-adventure-custom");
+
+    fireEvent.click(screen.getByRole("tab", { name: "弹出面板" }));
+    expect(screen.getByLabelText("边框颜色", { selector: "input.input" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "对话框" }));
+    for (const label of ["叠加图案", "第二层叠加图案", "叠加图案不透明度", "继续箭头图案"]) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-edit-tier="phone"]')!);
+    fireEvent.change(screen.getByLabelText("继续箭头 (CTC) 颜色", { selector: "input.input" }), {
+      target: { value: "#33ddff" },
+    });
+    const dialogTab = screen.getByRole("tab", { name: /^对话框/ });
+    await waitFor(() => expect(dialogTab.querySelector(".chat-theme-customizer__tab-dot")).not.toBeNull());
+    expect(screen.getByRole("button", { name: "还原此分区" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "保存并应用" }));
+    await waitFor(() => expect(themeContext.saveTheme).toHaveBeenCalled());
+    const saved = themeContext.saveTheme.mock.calls[0]?.[0] as { manifest: ChatThemeManifest };
+    expect(saved.manifest.tokens.panel).toEqual({ background: "#101018" });
+    expect(saved.manifest.tokens.tiers).toEqual({
+      compact: { input: { layout: "default" } },
+      phone: { dialog: { ctcColor: "#33ddff" } },
+    });
+    expect(saved.manifest.tokens.dialog?.ctcColor).toBeUndefined();
   });
 });

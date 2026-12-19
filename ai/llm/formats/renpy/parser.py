@@ -5,17 +5,20 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from core.messaging.outfit_cue import PendingOutfit
 from sdk.messages import LLMDialogMessage
 
 from .directives import (
     AT_MOTION_RE,
     NUMERIC_OR_ID_RE,
+    OUTFIT_CUE_RE,
     parse_bare_or_quoted_say,
     parse_bgm_directive,
     parse_cg_directive,
     parse_choice_inline,
     parse_menu_option_item,
     parse_narr_directive,
+    parse_outfit_cue,
     parse_say_line,
     parse_scene_directive,
     parse_stat_directive,
@@ -52,6 +55,7 @@ class RenpyDslStreamParser:
         self._in_menu = False
         self._menu_options: list[str] = []
         self._pending_show: dict[str, dict[str, str]] = {}
+        self._pending_outfit = PendingOutfit()
 
     @property
     def has_errors(self) -> bool:
@@ -188,7 +192,7 @@ class RenpyDslStreamParser:
 
         msg = self._parse_directive_or_dialogue(line, eof=eof)
         if msg is not None:
-            emitted.append(msg)
+            emitted.append(self._pending_outfit.dress(msg))
         return emitted
 
     def _parse_directive_or_dialogue(
@@ -208,6 +212,10 @@ class RenpyDslStreamParser:
                 self._record_error(renpy_error("empty_cot"))
                 return None
             return LLMDialogMessage(character_name="COT", sprite="-1", speech=body)
+
+        if m_outfit := OUTFIT_CUE_RE.match(line):
+            self._pending_outfit.request(*parse_outfit_cue(m_outfit.group(1)))
+            return None
 
         if m_scene := re.match(r"^scene(?=\s|\[|$)(.*)$", line, re.IGNORECASE):
             return self._emit_or_fail(parse_scene_directive(m_scene.group(1)))

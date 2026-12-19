@@ -205,8 +205,6 @@ class TestCharacterDialogUiHandler:
                 is_set=lambda: False,
                 wait=lambda timeout=None: False,
             ),
-            dialog_channel=MagicMock(),
-            current_audio_path=None,
             playback_controller=controller,
         )
         runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=playback)
@@ -234,8 +232,6 @@ class TestCharacterDialogUiHandler:
         ), patch(
             "application.chat.presentation.handlers.presentation.get_asr_log",
             return_value=MagicMock(),
-        ), patch(
-            "sdk.logging.timing.tracker.stop_cross", return_value=None
         ):
             handler.handle(out)
 
@@ -268,8 +264,6 @@ class TestCharacterDialogUiHandler:
                 is_set=lambda: False,
                 wait=lambda timeout=None: False,
             ),
-            dialog_channel=None,
-            current_audio_path=None,
             playback_controller=controller,
         )
         runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=playback)
@@ -298,7 +292,7 @@ class TestCharacterDialogUiHandler:
         ), patch(
             "application.chat.presentation.handlers.presentation.get_asr_log",
             return_value=MagicMock(),
-        ), patch("sdk.logging.timing.tracker.stop_cross", return_value=None):
+        ):
             handler.handle(out)
 
         ui.update_dialog.assert_called_once_with("Alice", "Hello", "#abcdef", is_system=False, dialog_id="a" * 64)

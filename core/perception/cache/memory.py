@@ -9,14 +9,9 @@ import time
 from typing import Any
 
 from core.perception.cache.activity import (
-    apply_digest_decision,
-    build_activity_signals,
-    build_summary_job_payload,
-    record_screen_text_state,
-    reset_activity_tracking,
-    resolve_cache_policy,
-    resolve_cache_translator,
-    stage_live_window_to_episodes,
+    apply_digest_decision, build_activity_signals, build_summary_job_payload,
+    discard_live_window_state, record_screen_text_state, reset_activity_tracking,
+    resolve_cache_policy, resolve_cache_translator, stage_live_window_to_episodes,
     sweep_expired_live_window,
 )
 from core.perception.cache.episodes import EpisodeArchive
@@ -27,26 +22,14 @@ from core.perception.cache.strategy_render import (
 )
 from core.perception.cache.tracks import SubtitleTrack, VisualTrack
 from core.perception.cache.turn_snapshot import (
-    build_cache_status_dict,
-    build_proactive_trigger_prompt,
-    format_cache_rp_context,
-    has_recent_pending_observations_in_cache,
-    take_turn_context_snapshot,
+    build_cache_status_dict, build_proactive_trigger_prompt, format_cache_rp_context,
+    has_recent_pending_observations_in_cache, take_turn_context_snapshot,
 )
 from core.perception.models import (
-    CachedPerceptionEvent,
-    PerceptionConfig,
-    PerceptionDigestResult,
-    ReflexDecision,
-    SceneType,
-    TextObservationSource,
-    VisionEpisode,
+    CachedPerceptionEvent, PerceptionConfig, PerceptionDigestResult,
+    ReflexDecision, SceneType, TextObservationSource, VisionEpisode,
 )
-from core.perception.pacing import (
-    AdaptivePacingProfile,
-    SceneActivitySignals,
-    compute_adaptive_pacing,
-)
+from core.perception.pacing import AdaptivePacingProfile, SceneActivitySignals, compute_adaptive_pacing
 from core.perception.policy import PerceptionMemoryPolicy
 from core.perception.strategies.contracts import ProactiveCandidate, ResolvedStrategyBundle
 from core.perception.strategy_runtime import PerceptionStrategyRuntime
@@ -87,15 +70,16 @@ class RPInputCache:
         )
 
         self._visual = VisualTrack(max_beats=self.policy.max_visual_track_beats)
-        self._subtitles = SubtitleTrack(max_items=self.policy.max_subtitle_track_items)
+        self._subtitles = SubtitleTrack(max_items=self.policy.max_subtitle_track_items, ocr_policy=self.policy.ocr)
         self._episodes = EpisodeArchive(
-            max_episodes=self.policy.max_archived_episodes,
-            batch_size=self.policy.archive_batch_size,
+            max_episodes=self.policy.max_archived_episodes, batch_size=self.policy.archive_batch_size,
+            ocr_policy=self.policy.ocr,
         )
         self._max_notable_events = self.policy.max_notable_events
 
         self._next_seq: int = 0
         self._consumed_seq: int = 0
+        self._context_generation: int = 0
         self._frozen_turns: OrderedDict[str, str] = OrderedDict()
 
         self._current_mood: str = "unclear"
@@ -461,10 +445,16 @@ class RPInputCache:
             self, consume=consume, translate=translate, now=time.time(),
         )
 
+    @property
+    def context_generation(self) -> int:
+        with self._lock:
+            return self._context_generation
+
     def clear(self) -> None:
         with self._lock:
             self._next_seq = 0
             self._consumed_seq = 0
+            self._context_generation += 1
             self._frozen_turns.clear()
             self._visual.clear()
             self._subtitles.clear()
@@ -478,14 +468,14 @@ class RPInputCache:
             self.mark_consumed()
             self._subtitles.reset_raw_tracking()
 
+    def discard_live_window_for_pause(self) -> None:
+        with self._lock:
+            discard_live_window_state(self, clear_staging=True)
+
     def reset_working_window_preserving_episodes(self) -> None:
         with self._lock:
             stage_live_window_to_episodes(self)
-            self._visual.clear()
-            self._subtitles.clear()
-            self._frozen_turns.clear()
-            reset_activity_tracking(self, preserve_episodes=True)
-            self.mark_consumed()
+            discard_live_window_state(self, clear_staging=False)
 
     def clear_screen_text(self, *, preserve_highlights: bool = False) -> None:
         with self._lock:

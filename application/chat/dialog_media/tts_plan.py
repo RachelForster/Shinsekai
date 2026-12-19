@@ -6,10 +6,12 @@ from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
+import time
 from typing import Any
 
 from ai.tts.model_session import tts_model_session
 from ai.tts.voice_tags import strip_inline_voice_tags
+from application.runtime.latency.probe import TTS_SEGMENT_EVENT, TTS_SYNTHESIS_MEASURE, log_timed_call
 from sdk.host.voice_tags import strip_voice_tone_tags
 from .voice_routing import (
     build_voice_tone_tts_calls,
@@ -159,8 +161,16 @@ def execute_tts_plan(
     decide_language: Callable[[str], str] | None = None,
     before_switch: Callable[[], None] | None = None,
     before_segment: Callable[[int, PlannedTtsSegment], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> Iterator[str]:
-    """Execute a ``TtsPlan`` against ``manager`` and yield generated paths."""
+    """Execute a ``TtsPlan`` against ``manager`` and yield generated paths.
+
+    Once ``cancelled()`` is true no further segment is synthesized and a segment that comes back
+    after it is not yielded: the generator just ends.
+    """
+    def stop() -> bool:
+        return cancelled is not None and cancelled()
+
     adapter = getattr(manager, "tts_adapter", None)
     session_ctx = (
         tts_model_session(adapter, endpoint)
@@ -171,10 +181,14 @@ def execute_tts_plan(
         {"voice_instruct": plan.voice_instruct} if plan.voice_instruct else {}
     )
     with session_ctx:
+        if stop():
+            return
         if before_switch is not None:
             before_switch()
         manager.switch_model(plan.model_switch_payload)
         for index, segment in enumerate(plan.segments):
+            if stop():
+                return
             if before_segment is not None:
                 before_segment(index, segment)
             if decide_language is not None:
@@ -190,7 +204,23 @@ def execute_tts_plan(
             }
             if pass_text_processor:
                 call_kwargs["text_processor"] = text_processor
-            audio_path = manager.generate_tts(segment.text, **call_kwargs)
+            started = time.monotonic()
+            audio_path = ""
+            try:
+                audio_path = manager.generate_tts(segment.text, **call_kwargs)
+            finally:
+                log_timed_call(
+                    TTS_SEGMENT_EVENT,
+                    time.monotonic() - started,
+                    measure=TTS_SYNTHESIS_MEASURE,
+                    adapter=type(adapter).__name__ if adapter is not None else "",
+                    chars=len(segment.text),
+                    clip_index=index,
+                    clips=len(plan.segments),
+                    ok=bool(audio_path),
+                )
+            if stop():
+                return
             yield audio_path or ""
 
 

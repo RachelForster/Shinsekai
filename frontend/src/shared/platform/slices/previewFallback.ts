@@ -41,6 +41,7 @@ type OptionalCapabilitiesRegistry = {
 
 // Keep in sync with optional (`?:`) members on ShinsekaiPlatform slices so capability checks stay `undefined`.
 const OPTIONAL_PLATFORM_CAPABILITIES: OptionalCapabilitiesRegistry = {
+  agent: { describeImage: true },
   characters: {
     annotateModelPreview: true,
     cancelModelPreviewAnnotation: true,

@@ -11,9 +11,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any, TypeVar
 
+from sdk.tool_effects import DeclaredEffects, OperationEffects, ToolEffects
 from sdk.tool_protocol import ToolManager
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+_EFFECTS_ATTRIBUTE = "__shinsekai_tool_effects__"
 
 
 class ToolNotReady(Exception):
@@ -51,6 +54,7 @@ def tool(
     description: str | None = None,
     group: str | None = None,
     risk: str = "low",
+    effects: DeclaredEffects | None = None,
 ) -> F | Callable[[F], F]:
     """
     将函数登记到全局表，供宿主注入 ToolManager。
@@ -59,15 +63,28 @@ def tool(
     - ``@tool(name=..., description=...)``：覆盖对外暴露的名称与说明。
     - ``group``：工具分组，默认 "default"。
     - ``risk``：风险等级 "low" / "medium" / "high"，默认 "low"。
+    - ``effects``: what a call does (:mod:`sdk.tool_effects`), read back with
+      :func:`get_declared_tool_effects`. Without it the host judges a plugin tool by ``risk``;
+      a ``medium`` or ``high`` risk still asks the user even when ``effects`` say less.
     """
+    if effects is not None and not isinstance(effects, (ToolEffects, OperationEffects)):
+        raise TypeError("effects must be a ToolEffects or OperationEffects")
 
     def _decorator(fn: F) -> F:
+        if effects is not None:
+            setattr(fn, _EFFECTS_ATTRIBUTE, effects)
         _Entries.append((fn, name, description, group or "default", risk or "low"))
         return fn
 
     if func is None:
         return _decorator
     return _decorator(func)
+
+
+def get_declared_tool_effects(fn: Callable[..., Any]) -> DeclaredEffects | None:
+    """The effects ``@tool(effects=...)`` declared for ``fn``; ``None`` when it declared none."""
+    effects = getattr(fn, _EFFECTS_ATTRIBUTE, None)
+    return effects if isinstance(effects, (ToolEffects, OperationEffects)) else None
 
 
 def iter_registered_tools() -> Iterator[tuple[Callable[..., Any], str | None, str | None, str | None, str | None]]:

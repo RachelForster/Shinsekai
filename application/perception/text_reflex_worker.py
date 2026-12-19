@@ -53,6 +53,7 @@ def maybe_schedule_text_micro_reflex(
         if (
             coord._stop_event.is_set()
             or not coord._screen_share_active
+            or coord._capture_paused
             or coord._video_call_active
             or state.inflight
             or coord._is_chat_busy()

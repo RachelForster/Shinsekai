@@ -1,4 +1,6 @@
 import { chatThemeCustomizerZhCNMessages } from "./chatThemeCustomizer";
+import { chatUsageZhCNMessages } from "./chatUsage";
+import { chatThemeGuideZhCNMessages } from "./chatThemeGuide";
 import { chatVnExportZhCNMessages } from "./chatVnExport";
 
 export const chatZhCNMessages = {
@@ -187,6 +189,7 @@ export const chatZhCNMessages = {
   "chat.config.effectVolume": "特效音量",
   "chat.audio.unlock": "启用声音",
   "chat.audio.unlockHint": "点击后在当前设备播放语音、音效和 BGM。",
+  "chat.audio.voiceMeter": "VOICE",
   "chat.config.batchHelp": "暂存连续发送的消息，并合并成一个回合提交给模型。",
   "chat.config.batchTimeout": "堆叠空闲等待时间",
   "chat.config.batchTimeoutValue": "{value} 秒",
@@ -196,6 +199,10 @@ export const chatZhCNMessages = {
   "chat.config.sectionImmersive": "沉浸模式",
   "chat.config.sectionWindow": "窗口置顶",
   "chat.config.alwaysOnTop": "窗口置顶",
+  "chat.config.sectionFloating": "悬浮窗",
+  "chat.config.floatingAutoOnLeave": "切出应用时自动显示悬浮窗",
+  "chat.config.floatingAutoOnLeaveHelp":
+    "像通话悬浮窗一样：离开聊天后，角色头像和最新回复会浮在其他应用上。可以随意拖动，松手后贴到较近的一边；点头像回到聊天。回到应用时悬浮窗暂时隐藏，只有在应用里结束对话才会关闭。需要允许“显示在其他应用上层”。",
   "chat.config.sectionLayout": "布局",
   "chat.config.sectionMenuAppearance": "设置面板外观",
   "chat.config.sectionSending": "发送行为",
@@ -281,6 +288,7 @@ export const chatZhCNMessages = {
   "chat.input.imagePickerTitle": "添加图片",
   "chat.input.moreActions": "更多输入操作",
   "chat.input.placeholder": "输入对白",
+  "chat.input.scriptLabel": "你",
   "chat.input.removeAttachment": "移除附件 {name}",
   "chat.input.send": "发送",
   "chat.input.settings": "聊天设置",
@@ -289,6 +297,24 @@ export const chatZhCNMessages = {
   "chat.toast.historyCleared": "历史已清空",
   "chat.toast.historyCopied": "历史已复制",
   "chat.toast.historyOpened": "历史已打开",
+  "chat.runtimeStatus.character.error": "走神啦",
+  "chat.runtimeStatus.character.generating": "让我想想…",
+  "chat.runtimeStatus.character.idle": "随时都在哦",
+  "chat.runtimeStatus.character.initializing": "马上就来…",
+  "chat.runtimeStatus.character.listening": "我在听呢",
+  "chat.runtimeStatus.character.paused": "等我一下下",
+  "chat.runtimeStatus.character.replaying": "翻翻我们的聊天",
+  "chat.runtimeStatus.character.speaking": "正在说话",
+  "chat.runtimeStatus.character.streaming": "让我想想…",
+  "chat.runtimeStatus.plain.error": "出错",
+  "chat.runtimeStatus.plain.generating": "生成中",
+  "chat.runtimeStatus.plain.idle": "空闲",
+  "chat.runtimeStatus.plain.initializing": "准备中",
+  "chat.runtimeStatus.plain.listening": "聆听中",
+  "chat.runtimeStatus.plain.paused": "已暂停",
+  "chat.runtimeStatus.plain.replaying": "回放中",
+  "chat.runtimeStatus.plain.speaking": "朗读中",
+  "chat.runtimeStatus.plain.streaming": "输出中",
   "chat.transport.connected": "实时连接",
   "chat.transport.connecting": "正在连接",
   "chat.transport.polling": "轮询回退",
@@ -451,6 +477,8 @@ export const chatZhCNMessages = {
   "chat.command.speechSkipped": "已跳过当前语音。",
   "chat.command.rerollRequested": "正在请求重新生成。",
   ...chatThemeCustomizerZhCNMessages,
+  ...chatUsageZhCNMessages,
+  ...chatThemeGuideZhCNMessages,
   ...chatVnExportZhCNMessages,
 } satisfies Record<string, string>;
 

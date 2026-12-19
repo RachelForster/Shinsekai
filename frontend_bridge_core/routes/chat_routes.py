@@ -44,6 +44,7 @@ from frontend_bridge_core.chat_themes import (
     save_chat_theme,
     set_active_chat_theme,
 )
+from frontend_bridge_core.routes.perception_routes import stamp_share_locality
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
@@ -118,7 +119,11 @@ def _close(request: ApiRequest) -> JsonResponse:
 
 
 def _command(request: ApiRequest) -> JsonResponse:
-    return JsonResponse(_handle_chat_command(request.state, request.body))
+    body = request.body
+    if isinstance(body, dict) and body.get("type") == "perception-ingest":
+        payload = body.get("payload") if isinstance(body.get("payload"), dict) else {}
+        body = {**body, "payload": stamp_share_locality(payload, local_desktop=False)}
+    return JsonResponse(_handle_chat_command(request.state, body))
 
 
 def _behavior_command(request: ApiRequest) -> JsonResponse:

@@ -18,7 +18,7 @@ import { buildVnExportSelectionSnapshot, type VnExportSelectionSnapshot } from "
 import { Button, Switch } from "../../../shared/ui";
 import { useI18n } from "../../../shared/i18n";
 import { ChatStageModal } from "./ChatStageModal";
-import { HistoryEntryCard } from "./HistoryEntryCard";
+import { HistoryEntryList } from "./HistoryEntryList";
 import { HistorySelectionFooter, type HistoryClip } from "./HistorySelectionFooter";
 import {
   historyEntryLocalTime,
@@ -274,7 +274,6 @@ export function HistoryDialog({
   );
   const hiddenOlderCount = Math.max(0, visibleEntries.length - visibleLimit);
   const renderedEntries = visibleEntries.slice(hiddenOlderCount);
-  const moreEntriesAvailable = hiddenOlderCount > 0;
   const videoAvailable = canCaptureReplay();
 
   const toggleMulti = () => {
@@ -324,7 +323,6 @@ export function HistoryDialog({
         closeLabel={t("common.close")}
         dialogClassName="chat-history-dialog"
         floating
-        eyebrow={t("chat.actionBar.history")}
         headerActions={
           <>
             {!multi && (
@@ -374,6 +372,22 @@ export function HistoryDialog({
         summary={t("chat.history.count", { count: visibleEntries.length })}
         title={t("chat.history.title")}
       >
+        <div className="chat-history__filters">
+          <input
+            aria-label={t("chat.history.search")}
+            className="chat-history__search"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("chat.history.search")}
+            type="search"
+            value={query}
+          />
+          <span className="chat-history__visible-count">
+            {t("chat.history.visibleCount", {
+              total: visibleEntries.length,
+              visible: Math.min(renderedEntries.length, visibleEntries.length),
+            })}
+          </span>
+        </div>
         <div
           className="chat-stage-modal__body chat-history-dialog__body"
           ref={bodyRef}
@@ -381,66 +395,33 @@ export function HistoryDialog({
             scrollRef.current = event.currentTarget.scrollTop;
           }}
         >
-          <div className="chat-history__filters">
-            <input
-              aria-label={t("chat.history.search")}
-              className="chat-history__search"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("chat.history.search")}
-              type="search"
-              value={query}
-            />
-            <span className="chat-history__visible-count">
-              {t("chat.history.visibleCount", {
-                total: visibleEntries.length,
-                visible: Math.min(renderedEntries.length, visibleEntries.length),
-              })}
-            </span>
-          </div>
           {loading ? <p className="chat-history__empty">{t("chat.history.loading")}</p> : null}
           {!loading && visibleEntries.length === 0 ? (
             <p className="chat-history__empty">{t("chat.history.empty")}</p>
           ) : null}
           {!loading && visibleEntries.length > 0 ? (
-            <div
-              className="chat-history__list"
-              data-multi={multi || undefined}
-              {...(multi && !clip && !preparing ? selection.pointerHandlers : {})}
-            >
-              {moreEntriesAvailable ? (
-                <Button
-                  className="chat-history__show-more"
-                  onClick={() => setVisibleLimit((current) => current + historyRenderBatchSize)}
-                >
-                  {t("chat.history.showMore", { count: hiddenOlderCount })}
-                </Button>
-              ) : null}
-              {renderedEntries.map(({ dialog, entry, localTime, originalIndex }) => (
-                <HistoryEntryCard
-                  anchored={multi && selection.anchor === entry.id}
-                  checked={selection.selected.has(entry.id)}
-                  dialog={dialog}
-                  disabled={preparing || Boolean(clip)}
-                  entry={entry}
-                  key={entry.id}
-                  localTime={localTime}
-                  multi={multi}
-                  onReplayVoice={onReplayVoice}
-                  onRevert={onRevert}
-                  onSaveVoice={onSaveVoice}
-                  onSelect={
-                    multi && !clip && !preparing
-                      ? (event, entryId) => {
-                          if (feedback) setFeedback(undefined);
-                          selection.click(event, entryId);
-                        }
-                      : undefined
-                  }
-                  originalIndex={originalIndex}
-                  roleLabel={roleLabels[entry.role]}
-                />
-              ))}
-            </div>
+            <HistoryEntryList
+              anchorId={multi ? selection.anchor : undefined}
+              disabled={preparing || Boolean(clip)}
+              hiddenOlderCount={hiddenOlderCount}
+              listProps={multi && !clip && !preparing ? selection.pointerHandlers : undefined}
+              multi={multi}
+              onReplayVoice={onReplayVoice}
+              onRevert={onRevert}
+              onSaveVoice={onSaveVoice}
+              onSelect={
+                multi && !clip && !preparing
+                  ? (event, entryId) => {
+                      if (feedback) setFeedback(undefined);
+                      selection.click(event, entryId);
+                    }
+                  : undefined
+              }
+              onShowMore={() => setVisibleLimit((current) => current + historyRenderBatchSize)}
+              roleLabels={roleLabels}
+              rows={renderedEntries}
+              selected={selection.selected}
+            />
           ) : null}
         </div>
         {multi ? (
@@ -481,6 +462,7 @@ export function HistoryDialog({
         onClose={() => setVnExportSnapshot(null)}
         open={open && Boolean(vnExportSnapshot)}
         rangeCount={vnExportSnapshot?.rangeCount}
+        stage
         selectedEntryAnchors={vnExportSnapshot?.selectedEntryAnchors}
         selectedEntryIds={vnExportSnapshot?.selectedEntryIds}
         startEntryId={vnExportSnapshot?.startEntryId}

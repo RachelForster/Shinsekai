@@ -11,6 +11,7 @@ import uuid
 
 from ai.llm.llm_manager import LLMAdapterFactory
 from ai.llm.template.integrations.localization import resolve_template_locale
+from application.chat.dialog_media.reply_voice_cues import reply_voice_cue_guidance
 from application.chat.history.paths import _state_project_root
 from application.novel_theater.behavior import NovelTheaterBehavior
 from application.novel_theater.import_document import build_chapter_toc_entries
@@ -53,6 +54,28 @@ def _adapter_factory_from_config(config_manager: Any) -> Callable[[], Any]:
         return LLMAdapterFactory.create_adapter(**kwargs)
 
     return _create
+
+
+def voice_style_provider(config_manager: Any, *holders: Any) -> Callable[[str], str]:
+    """The voice-cue section for beat generation, for the TTS engine active when a beat is made.
+
+    Beats are generated outside the chat loop, so the ``tts_style`` before-chat section never
+    reaches them. Their lines skip the stage director, so the adaptation writes every voice cue
+    the engine takes, two-step engines included. ``holders`` are searched for ``tts_manager``.
+    """
+
+    def _render(output_format_id: str) -> str:
+        tts_adapter = None
+        for holder in holders:
+            manager = getattr(holder, "tts_manager", None) if holder is not None else None
+            tts_adapter = getattr(manager, "tts_adapter", None) if manager is not None else None
+            if tts_adapter is not None:
+                break
+        return reply_voice_cue_guidance(
+            tts_adapter, config=config_manager, output_format_id=output_format_id, directed=False
+        )
+
+    return _render
 
 
 def _resolve_project_root(
@@ -212,6 +235,7 @@ def attach_novel_theater_if_bound(
         locale_provider=locale_fn,
         opencc_provider=_get_opencc,
         commit_async=_commit_async,
+        voice_style_provider=voice_style_provider(config_manager, runtime, startup, app_runtime),
     )
     def _rebuild_system_prompt(
         entries: Sequence[Mapping[str, Any]],
@@ -322,4 +346,5 @@ def kickoff_novel_theater_if_fresh(capability: Any) -> None:
 __all__ = [
     "attach_novel_theater_if_bound",
     "kickoff_novel_theater_if_fresh",
+    "voice_style_provider",
 ]

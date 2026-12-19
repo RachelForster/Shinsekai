@@ -89,7 +89,8 @@ def build_requirement_sections(
 ) -> tuple[_RequirementRuleSection, ...]:
     format_id = str(context.output_format_id or DEFAULT_DIALOG_FORMAT_ID).strip().lower()
     fmt = resolve_dialog_format(format_id)
-    format_specs = fmt.render_requirements(build_dialog_format_prompt_context(context))
+    format_context = build_dialog_format_prompt_context(context)
+    format_specs = fmt.render_requirements(format_context)
     if format_specs:
         sections = [
             _RequirementRuleSection(
@@ -100,6 +101,16 @@ def build_requirement_sections(
             )
             for spec in format_specs
         ]
+        if format_context.directed_lines and context.player_character is not None and context.player_name:
+            sections.append(
+                _RequirementRuleSection(
+                    id="r_directed_player",
+                    priority=31,
+                    enabled=True,
+                    translation_key="directed_lines_player",
+                    arguments={"name": str(context.player_name).strip()},
+                )
+            )
         if not any(spec.id == "r_user_display_name_tool" for spec in format_specs):
             sections.append(
                 _RequirementRuleSection(

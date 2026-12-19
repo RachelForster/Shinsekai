@@ -36,6 +36,8 @@ PERCEPTION_CONFIG_KEYS: tuple[str, ...] = (
     "perception_proactive_enabled",
     "perception_salience_threshold",
     "perception_proactive_cooldown_sec",
+    "perception_cursor_reading_enabled",
+    "perception_excluded_windows",
 )
 
 
@@ -50,13 +52,14 @@ class PerceptionTurnContextProvider(BaseTurnContextProvider):
         *,
         hooks: Any,
         coordinator: Any,
-        pause_asr: Callable[[], None] | None = None,
+        pause_asr: Callable[[int | None], Any] | None = None,
     ) -> None:
         self.hooks = hooks
         self.coordinator = coordinator
         self._pause_asr = pause_asr
 
-    def set_pause_asr(self, pause_asr: Callable[[], None] | None) -> None:
+    def set_pause_asr(self, pause_asr: Callable[[int | None], Any] | None) -> None:
+        """``pause_asr(turn_id)`` keeps recognition paused until that turn ends, however it ends."""
         self._pause_asr = pause_asr
 
     def admit_turn(
@@ -83,7 +86,7 @@ class PerceptionTurnContextProvider(BaseTurnContextProvider):
         if source == "perception":
             self.coordinator.mark_proactive_turn_admitted()
             if callable(self._pause_asr):
-                self._pause_asr()
+                self._pause_asr(request.turn_id)
             return TurnAdmissionDecision(
                 admitted=True,
                 record_user_message=False,
@@ -122,6 +125,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
         from application.perception import (
             PerceptionCoordinator,
             create_default_cursor_probe,
+            create_default_window_inventory,
             install_perception_hooks,
         )
         from sdk.desktop_only import is_mobile
@@ -147,6 +151,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
             notify_once=getattr(context.ui_updates, "post_notification", None),
             cloud_complete=create_cloud_text_completer(context.config),
             cursor_probe=create_default_cursor_probe(),
+            window_inventory=create_default_window_inventory(),
             locale=locale_provider,
         )
         dispatcher = getattr(context.startup.llm_manager, "hook_dispatcher", None)
@@ -173,7 +178,9 @@ class PerceptionSessionCapability(BaseSessionCapability):
             try:
                 from plugin_system.host import bind_perception_runtime
 
-                bind_perception_runtime(self.coordinator.ingest)
+                coordinator = self.coordinator
+                # Plugin pushes never stand for this desktop's own screen share.
+                bind_perception_runtime(lambda payload: coordinator.ingest({**payload, "localDesktop": False}))
                 self._plugin_runtime_bound = True
             except ModuleNotFoundError:
                 self._plugin_runtime_bound = False
@@ -184,9 +191,8 @@ class PerceptionSessionCapability(BaseSessionCapability):
     ) -> None:
         if self._provider is None:
             return
-        runtime_asr = getattr(context.bindings, "runtime_asr", None)
-        pause_fn = getattr(runtime_asr, "pause_for_turn", None)
-        self._provider.set_pause_asr(pause_fn if callable(pause_fn) else None)
+        hold = getattr(getattr(context.bindings, "asr_pause", None), "hold_for_turn", None)
+        self._provider.set_pause_asr(hold if callable(hold) else None)
 
     def on_session_ready(self) -> None:
         if self.coordinator is not None:
@@ -243,14 +249,32 @@ class PerceptionSessionCapability(BaseSessionCapability):
     def _handle_config_sync(self, payload: object) -> None:
         if self._context is None or not isinstance(payload, Mapping):
             return
+        from application.perception.privacy.capture_privacy import CapturePrivacySettings
+
         config = self._context.config
+        previous_privacy = CapturePrivacySettings.from_api_config(config.config.api_config)
         api_config = config.config.api_config.model_copy(deep=True)
         for key in PERCEPTION_CONFIG_KEYS:
             if key in payload:
                 setattr(api_config, key, payload[key])
         config.config.api_config = api_config
-        if self.coordinator is not None:
-            self.coordinator._emit_state()
+        if self.coordinator is None:
+            return
+        next_privacy = CapturePrivacySettings.from_api_config(api_config)
+        exclusions_changed = frozenset(previous_privacy.excluded_windows) != frozenset(
+            next_privacy.excluded_windows
+        )
+        cursor_reading_changed = (
+            previous_privacy.cursor_reading_enabled != next_privacy.cursor_reading_enabled
+        )
+        apply_privacy_change = getattr(self.coordinator, "apply_privacy_settings_change", None)
+        if (exclusions_changed or cursor_reading_changed) and callable(apply_privacy_change):
+            apply_privacy_change(
+                exclusions_changed=exclusions_changed,
+                cursor_reading_changed=cursor_reading_changed,
+            )
+            return
+        self.coordinator._emit_state()
 
     def _resolve_perception_character(self) -> Any | None:
         ctx = self._context
@@ -347,18 +371,21 @@ class PerceptionSessionCapability(BaseSessionCapability):
             ctx.ui_updates.post_sprite_reaction(character_name, bark)
 
     def _enqueue_proactive_perception_turn(self, prompt: str) -> bool:
-        from sdk.messages import UserInputMessage
+        """Hand a proactive screen turn to the turn scheduler; False when it is not taken.
+
+        The busy gate still comes first, so perception never queues up behind a
+        conversation; the scheduler then applies its lifetime and do-not-disturb.
+        """
+        from core.chat_history.models import PERCEPTION_SOURCE
+        from core.messaging.turn_schedule import PERCEPTION_TTL_SEC
 
         ctx = self._context
         if ctx is None or ctx.runtime is None or ctx.runtime.input_queue is None:
             return False
-        if self._is_chat_busy_for_perception():
+        if ctx.chat_turn_service is None or self._is_chat_busy_for_perception():
             return False
-        ctx.runtime.input_queue.put(
-            UserInputMessage(
-                text=prompt,
-                attachments=[],
-                source="perception",
-            )
+        return ctx.chat_turn_service.schedule_turn(
+            prompt,
+            source=PERCEPTION_SOURCE,
+            ttl_sec=PERCEPTION_TTL_SEC,
         )
-        return True

@@ -71,8 +71,14 @@ def snapshot_messages_with_chunk(
     chunk_prompt: str,
     *,
     history_lock: threading.RLock,
+    voice_style: Callable[[], str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Copy committed LLM history messages and append an ephemeral chunk feed turn."""
+    """Copy committed LLM history messages and append an ephemeral chunk feed turn.
+
+    ``voice_style()`` is the voice-cue section for the adaptation (``reply_voice_cue_guidance``):
+    novel lines skip the per-line stage director, so the adaptation writes their voice cues. It goes
+    in as an ephemeral system message before the chunk feed and is never committed.
+    """
     with history_lock:
         raw = (
             llm_manager.get_messages()
@@ -80,6 +86,14 @@ def snapshot_messages_with_chunk(
             else []
         )
         copied = [copy.deepcopy(dict(m)) for m in raw if isinstance(m, Mapping)]
+    guidance = ""
+    if callable(voice_style):
+        try:
+            guidance = str(voice_style() or "").strip()
+        except Exception:
+            logger.warning("Novel Theater voice style guidance failed", exc_info=True)
+    if guidance:
+        copied.append({"role": "system", "content": guidance})
     copied.append({"role": "user", "source": CHUNK_FEED_SOURCE, "content": chunk_prompt})
     return copied
 
@@ -274,7 +288,7 @@ def deliver_dialogs_to_stage(
                     "turn_id": getattr(turn, "id", None),
                     "dialog_id": identities.next(msg.model_dump(by_alias=True)),
                 }
-            )
+            ).as_scripted()  # adapted with the source passage in view: the stage director leaves it alone
             if dialog_queue is not None:
                 dialog_queue.put(copied)
                 emitted += 1

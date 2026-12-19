@@ -4,16 +4,26 @@
   display: grid;
   place-items: center;
   padding: var(--stage-safe-top) var(--stage-safe-x);
-  background:
-    radial-gradient(circle at 78% 16%, color-mix(in oklch, var(--stage-accent) 12%, transparent), transparent 34%),
-    linear-gradient(180deg, rgba(5, 8, 12, 0.4), rgba(5, 8, 12, 0.58));
-  backdrop-filter: blur(14px) saturate(1.1);
+  /* No dimming or blur behind a panel: the stage stays as clear as it was. */
+  background: none;
 }
 
 .chat-stage-modal {
   --chat-stage-modal-accent: var(--stage-accent);
   --chat-stage-modal-color: var(--chat-dialog-color, #fffaf0);
   --chat-stage-modal-surface: var(--chat-dialog-background, rgba(13, 18, 25, 0.92));
+  /* Shared controls inside (switches, sliders, inputs, buttons) take the stage's colours, not the app's. */
+  --color-accent-primary: var(--chat-config-accent, var(--stage-accent));
+  --color-accent-bg: color-mix(in oklch, var(--color-accent-primary) 16%, transparent);
+  --color-accent-bg-hover: color-mix(in oklch, var(--color-accent-primary) 24%, transparent);
+  --color-accent-bg-intense: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
+  --color-accent-border: color-mix(in oklch, var(--color-accent-primary) 38%, transparent);
+  --color-accent-border-strong: color-mix(in oklch, var(--color-accent-primary) 64%, transparent);
+  --color-bg-input: color-mix(in oklch, var(--chat-stage-modal-color) 12%, transparent);
+  --color-border-hover: color-mix(in oklch, var(--chat-stage-modal-color) 34%, transparent);
+  --color-text-primary: var(--chat-stage-modal-color);
+  --color-text-secondary: color-mix(in oklch, var(--chat-stage-modal-color) 76%, transparent);
+  --color-text-muted: color-mix(in oklch, var(--chat-stage-modal-color) 54%, transparent);
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -76,9 +86,10 @@
   cursor: grabbing;
 }
 
+/* The history takes the room it can get: it is there to be read. */
 .chat-history-dialog.chat-stage-modal--floating {
-  width: min(640px, calc(100vw - 24px));
-  max-height: min(74vh, 720px);
+  width: min(1080px, calc(100vw - 24px));
+  max-height: min(90vh, 1080px);
 }
 
 .chat-config-dialog.chat-stage-modal--floating {
@@ -104,6 +115,13 @@
 
 .screen-share-settings__modes {
   display: grid;
+  gap: 8px;
+}
+
+.screen-share-settings__pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

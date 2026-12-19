@@ -151,10 +151,8 @@ def is_operation_error_message(message: object) -> bool:
 
 def tr_in_bundle(key: str, bundle: str, **kwargs: Any) -> str:
     """从指定语言包取文案（如 ``zh_CN``），不改变当前界面语言。缺失则回退英文再 key。"""
-    if not _bundles:
-        for code in SUPPORTED_LANGS:
-            _bundles[code] = _load_json(code)
     code = bundle if bundle in SUPPORTED_LANGS else normalize_lang(bundle)
+    _ensure_bundles(code)
     s = _resolve(key, code) or _resolve(key, "en")
     if s is None or s == "":
         s = key

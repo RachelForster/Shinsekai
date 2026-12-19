@@ -1,0 +1,357 @@
+/*
+ * A theme's own decoration (tokens.dialog.overlayImage / ctcImage, tokens.input.topLine) and the
+ * `panel` block that skins what opens from the stage. Each part applies only when the theme sets it.
+ */
+
+/* Pictures over the dialog, clipped to its shape and under its text. */
+@container style(--chat-dialog-overlay: on) {
+  .chat-stage .dialog-layer::before,
+  .chat-stage .dialog-layer::after {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    content: "";
+    opacity: var(--chat-dialog-overlay-opacity, 1);
+    pointer-events: none;
+  }
+
+  .chat-stage .dialog-layer::before {
+    background-image: var(--chat-dialog-overlay-image);
+  }
+
+  .chat-stage .dialog-layer::after {
+    background-image: var(--chat-dialog-overlay-image-2, none);
+  }
+
+  .chat-stage .dialog-layer__body {
+    position: relative;
+    z-index: 2;
+  }
+}
+
+/* In the dock the dialog rests on the input bar, and the pictures are one canvas over both: each part
+ * shows its own slice of it, so whatever moves in the picture crosses the seam instead of stopping at
+ * it. Both draw the same image at the same size. useStageDockMetrics measures how far the canvas reaches
+ * past each part, in that part's own pixels: the two are scaled by different transforms. */
+@container style(--chat-dialog-overlay: on) {
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer::before,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer::after {
+    background-position: center top;
+    background-size: 100% calc(100% + var(--chat-dock-canvas-below-dialog, 0px));
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.dialog-layer) .input-layer::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background-image: var(--chat-dialog-overlay-image-2, none), var(--chat-dialog-overlay-image);
+    background-position: var(--chat-dock-canvas-input-left, 50%) 100%;
+    background-repeat: no-repeat;
+    background-size: var(--chat-dock-canvas-input-width, 100%) calc(100% + var(--chat-dock-canvas-above-input, 0px));
+    content: "";
+    opacity: var(--chat-dialog-overlay-opacity, 1);
+    pointer-events: none;
+  }
+}
+
+/* tokens.dialog.bleed: in the dock the dialog, the name strip and the input bar paint their backgrounds
+ * from one edge of the stage to the other, like a band across the picture, while their content keeps
+ * the dock's column. The name strip runs in from the left edge and fades out past the name. A theme
+ * that bleeds should not also set overlay pictures: both use the dialog's ::before. */
+@container style(--chat-dock-bleed: on) {
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .input-layer,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__name {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer::before,
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .input-layer::after {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: -100vw;
+    bottom: 0;
+    left: -100vw;
+    content: "";
+    pointer-events: none;
+    backdrop-filter: var(--chat-dialog-backdrop-filter, none);
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer::before {
+    background: var(--chat-dialog-runtime-background, var(--chat-dialog-background));
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .input-layer::after {
+    background: var(--chat-input-background);
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__name {
+    isolation: isolate;
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__name::after {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: -96px;
+    bottom: 0;
+    left: -100vw;
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    background: var(--chat-name-background);
+    content: "";
+    pointer-events: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 160px), transparent);
+  }
+
+  /* The toolbar tab has no plate of its own on a band: its buttons are bare labels with a cool glow. */
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__surface {
+    border-color: transparent;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__button.button {
+    filter: drop-shadow(0 0 5px color-mix(in oklch, var(--stage-accent) 78%, transparent))
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+  }
+}
+
+/* tokens.toolbar.captions: in the desktop dock (a phone keeps its own bar of icons) the toolbar is a centred row of large icon-and-text captions on
+ * the bottom edge of the stage, under the input field, which keeps room for it. The captions have no
+ * plate: white, with a cool glow, and a pressed one is tinted and underlined instead of filled. */
+@container style(--chat-toolbar-captions: on) {
+  .chat-stage[data-desktop-dock="true"]:has(.dialog-toolbar-layer[data-placement="dialog-top"]) .input-layer {
+    padding-bottom: 50px;
+  }
+
+  .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+    --chat-dialog-toolbar-layer-width: var(--chat-dialog-toolbar-available-width);
+    --chat-dialog-toolbar-layer-max-width: 10000px;
+    bottom: 6px !important;
+    z-index: 8;
+    justify-content: center !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__surface {
+    padding: 0 !important;
+    border-color: transparent;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  /* The rail keeps its own width (useDialogControlsDensity measures it); the layer centres it. */
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__rail {
+    justify-content: center;
+    gap: 26px !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls:is([data-density="tight"], [data-density="compact"], [data-folded="rest"])
+    .dialog-stage-controls__rail {
+    gap: 12px !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+    height: 38px !important;
+    padding: 0 6px;
+    border-color: transparent;
+    color: var(--chat-toolbar-color, #fff);
+    background: none;
+    box-shadow: none;
+    gap: 8px;
+    filter: drop-shadow(0 0 2px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)))
+      drop-shadow(0 0 6px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)));
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(
+      .dialog-stage-controls__button.button,
+      .plugin-slot__icon-button.button,
+      .plugin-slot__more > .button
+    ):hover:not(:disabled) {
+    border-color: transparent;
+    color: #fff;
+    background: none;
+    box-shadow: none;
+    filter: drop-shadow(0 0 3px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)))
+      drop-shadow(0 0 10px var(--chat-toolbar-caption-glow, color-mix(in oklch, var(--stage-accent) 45%, #0a6cff)))
+      brightness(1.15);
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__button
+    :is(.button__icon, svg) {
+    width: calc(var(--chat-toolbar-caption-size, 16px) * 1.3) !important;
+    min-width: calc(var(--chat-toolbar-caption-size, 16px) * 1.3) !important;
+    height: calc(var(--chat-toolbar-caption-size, 16px) * 1.3) !important;
+    stroke-width: 2.4;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__button
+    .button__label {
+    font-family: Georgia, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+    font-size: var(--chat-toolbar-caption-size, 16px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button)[data-active="true"] {
+    border-color: transparent;
+    color: color-mix(in oklch, var(--stage-accent) 55%, #fff);
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* tokens.toolbar.captionAlign = "end": the caption row runs against the right edge of the dock. */
+@container style(--chat-toolbar-caption-align: end) {
+  .chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+    justify-content: flex-end !important;
+  }
+
+  .chat-stage[data-desktop-dock="true"]
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+    .dialog-stage-controls__rail {
+    justify-content: flex-end;
+    gap: 18px !important;
+  }
+}
+
+/* A picture as the click-to-continue cursor. */
+@container style(--chat-ctc: image) {
+  .chat-stage .dialog-layer__ctc {
+    width: 0.96em;
+    height: 0.96em;
+    margin-left: 0.42em;
+    vertical-align: -0.14em;
+    border: 0;
+    background: var(--chat-ctc-image) center / contain no-repeat;
+    filter: none;
+    animation: chat-ctc-image-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes chat-ctc-image-pulse {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(0.88) rotate(0deg);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.16) rotate(12deg);
+  }
+}
+
+/* A line along the top edge of the input bar. */
+@container style(--chat-input-top-line) {
+  .chat-stage .input-layer::after {
+    position: absolute;
+    z-index: 2;
+    top: -1px;
+    right: 14%;
+    left: 14%;
+    height: 1px;
+    background: var(--chat-input-top-line);
+    content: "";
+    pointer-events: none;
+  }
+}
+
+/* The panel skin: toolbar popovers, stage dialogs and phone pages. */
+@container style(--chat-panel-background) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    background: var(--chat-panel-background);
+  }
+}
+
+@container style(--chat-panel-border-color) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    border-color: var(--chat-panel-border-color);
+  }
+}
+
+@container style(--chat-panel-color) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    color: var(--chat-panel-color);
+  }
+}
+
+@container style(--chat-panel-box-shadow) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page
+    ),
+  .chat-stage-modal {
+    box-shadow: var(--chat-panel-box-shadow);
+  }
+}
+
+@container style(--chat-panel-border-radius) {
+  .chat-stage
+    :is(
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu
+    ),
+  .chat-stage-modal {
+    border-radius: var(--chat-panel-border-radius);
+  }
+}

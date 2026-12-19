@@ -3,6 +3,7 @@
 import json
 from typing import Iterator
 
+from core.messaging.outfit_cue import PendingOutfit, json_outfit_cue
 from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
@@ -60,6 +61,7 @@ class LlmResponseStreamParser:
         self.accumulated_text = ""
         self.parse_failures = 0
         self.last_error: str = ""
+        self._pending_outfit = PendingOutfit()
 
     @property
     def has_errors(self) -> bool:
@@ -109,8 +111,7 @@ class LlmResponseStreamParser:
                 self._buffer = self._buffer[end_index:].strip()
                 break
 
-    @staticmethod
-    def _dialog_messages(dialog_item: object) -> list[LLMDialogMessage]:
+    def _dialog_messages(self, dialog_item: object) -> list[LLMDialogMessage]:
         """Turn one parsed JSON object into dialogue messages.
 
         The output contract wraps utterances in ``{"dialog": [ {...}, ... ]}``.
@@ -119,6 +120,8 @@ class LlmResponseStreamParser:
         response instead delivers the whole wrapper in a single chunk, so unwrap
         it here into its utterances; both paths then yield the same messages.
         The ``dialog`` key matches ``parse_assistant_dialog_content``.
+        An outfit cue of its own (``core.messaging.outfit_cue``) yields nothing
+        and dresses a later line instead.
         """
         if isinstance(dialog_item, dict) and isinstance(dialog_item.get("dialog"), list):
             items = [item for item in dialog_item["dialog"] if isinstance(item, dict)]
@@ -126,10 +129,14 @@ class LlmResponseStreamParser:
             items = [dialog_item]
         messages: list[LLMDialogMessage] = []
         for item in items:
+            cue = json_outfit_cue(item) if isinstance(item, dict) else None
+            if cue is not None:
+                self._pending_outfit.request(*cue)
+                continue
             msg = LLMDialogMessage(**item)
             if msg.transition:
                 msg.transition = normalize_scene_transition(msg.transition)
             if msg.motion:
                 msg.motion = normalize_character_motion(msg.motion)
-            messages.append(msg)
+            messages.append(self._pending_outfit.dress(msg))
         return messages

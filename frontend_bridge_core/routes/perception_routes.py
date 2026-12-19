@@ -51,9 +51,19 @@ def _forward_perception_command(
     return bool(ok), perception_state
 
 
+def stamp_share_locality(payload: dict[str, Any], *, local_desktop: bool) -> dict[str, Any]:
+    """Overwrite the client's claim about where a screen share comes from.
+
+    Only a share captured by the desktop app's own page lets perception read this
+    computer's cursor and selection; plugins and remote pages never may.
+    """
+    return {**payload, "localDesktop": bool(local_desktop)}
+
+
 def forward_plugin_perception_from_bridge(state: Any, payload: dict[str, Any]) -> bool:
     """Forward bridge-hosted plugin perception payloads to the active Chat runtime."""
-    ok, _ = _forward_perception_command(state, "perception-ingest", payload)
+    stamped = stamp_share_locality(payload, local_desktop=False)
+    ok, _ = _forward_perception_command(state, "perception-ingest", stamped)
     return ok
 
 
@@ -140,10 +150,11 @@ def _perception_ingest(request: ApiRequest) -> JsonResponse:
     body = request.body
     if not isinstance(body, dict) or not body:
         raise ValueError("perception ingest body must be a non-empty JSON object")
+    local_desktop = request.is_local_desktop and request.auth_plugin_id is None
     accepted, runtime_state = _forward_perception_command(
         request.state,
         "perception-ingest",
-        body,
+        stamp_share_locality(body, local_desktop=local_desktop),
     )
     if not accepted:
         return JsonResponse(

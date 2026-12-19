@@ -72,7 +72,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         standaloneDesktopWindow={desktop.standaloneDesktopWindow}
         status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
         themePickerOpen={modals.themePickerOpen}
-        tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
+        tokenUsageAvailable
         tokenUsageOpen={modals.tokenUsageOpen}
         transportMode={viewModel.transportMode}
         transportState={viewModel.transportState}
@@ -114,6 +114,7 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
         onDragStart={desktop.standaloneDesktopWindow ? desktop.handleWindowDrag : undefined}
         runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtime.runtimeConfig, sprite, index)}
         runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
+        slotCount={stage.spriteSlotCount}
         speaker={viewModel.dialogCharacterName}
         responding={viewModel.status === "speaking" || viewModel.status === "streaming" || dialogPlayback.typingDialog}
         spriteMotions={viewModel.spriteMotions}
@@ -132,11 +133,16 @@ export function ChatStageScene({ controller }: ChatStageSceneProps) {
           dialogPlayback.typingDialog
         }
         reaction={viewModel.spriteReaction}
+        slotCount={stage.spriteSlotCount}
         sprites={stage.stageSprites}
       />
       {!stage.miniAvatarActive ? <StatLayer stats={viewModel.stats} /> : null}
       {!stage.miniAvatarActive ? <StoryDebugPanel story={viewModel.story} /> : null}
-      <TokenUsageLayer hidden={!stage.tokenUsageVisible || stage.miniAvatarActive} text={viewModel.tokenUsageText} />
+      <TokenUsageLayer
+        hidden={!stage.tokenUsageVisible || stage.miniAvatarActive}
+        onClose={() => modals.setTokenUsageOpen(false)}
+        text={viewModel.tokenUsageText}
+      />
       <BusyLayer
         hidden={!viewModel.layers.busy || stage.miniAvatarActive}
         kind={viewModel.busyKind}

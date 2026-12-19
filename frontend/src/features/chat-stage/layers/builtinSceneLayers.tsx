@@ -94,6 +94,7 @@ export function buildBuiltinSceneLayers(
           }
           runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
           runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtime.runtimeConfig, sprite, index)}
+          slotCount={stage.spriteSlotCount}
           speaker={viewModel.dialogCharacterName}
           spriteMotions={viewModel.spriteMotions}
           sprites={stage.stageSprites}
@@ -173,7 +174,13 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 40,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <TokenUsageLayer hidden={hidden} text={viewModel.tokenUsageText} />,
+      render: ({ hidden }) => (
+        <TokenUsageLayer
+          hidden={hidden}
+          onClose={() => modals.setTokenUsageOpen(false)}
+          text={viewModel.tokenUsageText}
+        />
+      ),
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => stage.tokenUsageVisible && !miniAvatarActive,
@@ -185,7 +192,12 @@ export function buildBuiltinSceneLayers(
       order: 50,
       pointerMode: "none",
       render: ({ hidden }) => (
-        <ReactionBubble hidden={hidden} reaction={viewModel.spriteReaction} sprites={stage.stageSprites} />
+        <ReactionBubble
+          hidden={hidden}
+          reaction={viewModel.spriteReaction}
+          slotCount={stage.spriteSlotCount}
+          sprites={stage.stageSprites}
+        />
       ),
       slot: "hud",
       source: "builtin",
@@ -244,6 +256,7 @@ export function buildBuiltinSceneLayers(
           onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
           onThemePickerOpenChange={modals.setThemePickerOpen}
           onTokenUsageOpenChange={modals.setTokenUsageOpen}
+          phoneLayout={stage.phoneLayoutActive}
           pluginContext={{
             entityId: state.sessionId || undefined,
             entityType: "chat-session",
@@ -256,7 +269,7 @@ export function buildBuiltinSceneLayers(
           standaloneDesktopWindow={desktop.standaloneDesktopWindow}
           status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
           themePickerOpen={modals.themePickerOpen}
-          tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
+          tokenUsageAvailable
           tokenUsageOpen={modals.tokenUsageOpen}
           transportMode={viewModel.transportMode}
           transportState={viewModel.transportState}

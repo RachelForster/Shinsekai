@@ -28,6 +28,7 @@ from config.models import (
     UiRuntimeState,
     UserPromptPresetLibrary,
     normalize_api_config_dict,
+    normalize_saved_api_config_dict,
     normalize_system_config_dict,
     normalize_user_prompt_presets_dict,
 )
@@ -45,9 +46,11 @@ from core.storage.stores import (
     SqliteConversationStore,
     SqliteEffectCatalog,
     SqliteKnowledgeBindingStore,
+    SqliteUsageStore,
     YamlPairedDeviceStore,
 )
 from sdk.adapters.storage import ManagedBackend
+from sdk.adapters.usage import bind_usage_sink
 
 
 class _SystemConfigYamlCodec(PydanticYamlCodec[SystemConfig]):
@@ -82,6 +85,7 @@ class AppStores:
     knowledge_bindings: SqliteKnowledgeBindingStore
     paired_devices: YamlPairedDeviceStore
     reminders: ReminderStore
+    usage: SqliteUsageStore
     migrator: LegacyDataMigrator
     bound_globals: bool = False
 
@@ -93,6 +97,7 @@ class AppStores:
             bind_character_tool_catalog(None)
             bind_memory_api_settings(None)
             bind_presentation_character_catalog(None)
+            bind_usage_sink(None)
             ConfigManager.unbind_backend(self.layout.project_root)
             bind_knowledge_binding_store(None)
             self.bound_globals = False
@@ -210,7 +215,7 @@ def build_app_stores(
         FileDocumentStore(
             "settings.api",
             layout.config_file("api.yaml"),
-            PydanticYamlCodec(ApiConfig, pre_decode=normalize_api_config_dict),
+            PydanticYamlCodec(ApiConfig, pre_decode=normalize_saved_api_config_dict),
         )
     )
     system_settings = hub.register(
@@ -272,6 +277,8 @@ def build_app_stores(
         )
     )
 
+    usage = hub.register(SqliteUsageStore(main_db))
+
     reminders = ReminderStore(layout.project_root, engine=main_db)
     if reminders._unified is not None:
         hub.register(reminders._unified)
@@ -318,6 +325,7 @@ def build_app_stores(
         knowledge_bindings=knowledge_bindings,
         paired_devices=paired_devices,
         reminders=reminders,
+        usage=usage,
         migrator=migrator,
         bound_globals=bind_globals,
     )
@@ -329,6 +337,7 @@ def build_app_stores(
         bind_character_tool_catalog(characters)
         bind_memory_api_settings(api_settings, layout=layout)
         bind_presentation_character_catalog(characters)
+        bind_usage_sink(usage.record)
         set_memory_store_observer(_hub_backend_observer(hub, "db.memory"))
         set_knowledge_store_observer(_hub_backend_observer(hub, "db.knowledge"))
 

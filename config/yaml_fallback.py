@@ -11,7 +11,15 @@ from typing import Any
 
 import yaml
 
-from config.models import ApiConfig, AppConfig, Background, Character, Effect, SystemConfig
+from config.models import (
+    ApiConfig,
+    AppConfig,
+    Background,
+    Character,
+    Effect,
+    SystemConfig,
+    normalize_saved_api_config_dict,
+)
 from config.sprites.voice import normalize_sprite_voice_types
 from sdk.host.file_io import durable_mkdir, durable_rename
 
@@ -161,6 +169,13 @@ def dump_effects_for_yaml(effects: Sequence[Effect]) -> list[dict[str, Any]]:
     return [ef.model_dump(mode="json", by_alias=True) for ef in effects]
 
 
+def load_api_yaml_data(raw: Any, *, file_exists: bool = True) -> ApiConfig:
+    """Validate raw ``api.yaml`` data, applying saved-file migrations only for files on disk."""
+    if not file_exists or raw is None:
+        return ApiConfig()
+    return ApiConfig.model_validate(normalize_saved_api_config_dict(raw))
+
+
 def load_yaml_app_config(
     load_yaml_fn: Callable[[Path], Any],
     *,
@@ -171,8 +186,9 @@ def load_yaml_app_config(
     effect_path: Path,
 ) -> AppConfig:
     """Load and validate a full ``AppConfig`` snapshot from fallback YAML files."""
+    raw_api = load_yaml_fn(api_path)
     return AppConfig(
-        api_config=ApiConfig.model_validate(load_yaml_fn(api_path)),
+        api_config=load_api_yaml_data(raw_api, file_exists=api_path.is_file() or bool(raw_api)),
         system_config=SystemConfig.model_validate(load_yaml_fn(system_path)),
         characters=load_characters_yaml_data(load_yaml_fn(characters_path)),
         background_list=load_backgrounds_yaml_data(load_yaml_fn(background_path)),

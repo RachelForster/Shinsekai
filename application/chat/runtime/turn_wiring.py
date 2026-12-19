@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from application.chat.runtime.busy_gate import BusyUserGate
+from application.runtime.latency.probe import latency_probe
+from application.runtime.turn_output import clear_turn_output
 from core.messaging.chat_turn_service import (
     BatchState,
     ChatTurnOptions,
     ChatTurnService,
+    TurnHandle,
 )
 
 
@@ -31,12 +35,27 @@ def create_chat_turn_service(
         batch_separator=str(getattr(api_config, "batch_input_separator", "\n---\n")),
     )
 
-    def deliver(text: str, *, attachments: list[dict[str, object]] | None = None) -> None:
+    def deliver(
+        text: str,
+        *,
+        attachments: list[dict[str, object]] | None = None,
+        source: str | None = None,
+        expires_at: float | None = None,
+        ticket_id: int | None = None,
+    ) -> None:
         if user_input_queue is None:
             return
-        from sdk.messages import UserInputMessage
+        from sdk.messages import USER_INPUT_SOURCE, UserInputMessage
 
-        user_input_queue.put(UserInputMessage(text=text, attachments=list(attachments or [])))
+        user_input_queue.put(
+            UserInputMessage(
+                text=text,
+                attachments=list(attachments or []),
+                source=str(source or USER_INPUT_SOURCE),
+                expires_at=expires_at,
+                ticket_id=ticket_id,
+            )
+        )
 
     def clear_queue(queue: object | None) -> Callable[[], None]:
         def clear() -> None:
@@ -51,14 +70,32 @@ def create_chat_turn_service(
     def has_pending_work() -> bool:
         return any(queue is not None and not queue.empty() for queue in (dialog_queue, presentation_queue))
 
-    return ChatTurnService(
+    def has_queued_input() -> bool:
+        """Input delivered but not finished by the LLM worker (it calls task_done after generating)."""
+        if user_input_queue is None:
+            return False
+        unfinished = getattr(user_input_queue, "unfinished_tasks", None)
+        if isinstance(unfinished, int):
+            return unfinished > 0
+        return not user_input_queue.empty()
+
+    def report_interrupt(turn: TurnHandle, dispatch_seconds: float) -> None:
+        latency_probe.interrupted(turn.id, dispatch_seconds)
+
+    service = ChatTurnService(
         sink=deliver,
         options=options,
         on_state_change=on_state_change,
         cancel_current=getattr(llm_manager, "cancel_current_chat", None),
         clear_buffered_delivery=clear_queue(user_input_queue),
-        clear_pending=(clear_queue(dialog_queue), clear_queue(presentation_queue)),
+        # A CG still on its way outlives an interrupt; only close, revert, reroll and clear drop it.
+        clear_pending=(clear_queue(dialog_queue), lambda: clear_turn_output(presentation_queue)),
         stop_playback=getattr(ui_worker, "skip_speech", None),
         hide_status=getattr(ui_updates, "hide_busy_bar", None),
         has_pending_work=has_pending_work,
+        has_queued_input=has_queued_input,
+        on_interrupted=report_interrupt,
+        chatter_gate=BusyUserGate(),
     )
+    service.add_turn_listener(on_end=latency_probe.turn_ended)
+    return service

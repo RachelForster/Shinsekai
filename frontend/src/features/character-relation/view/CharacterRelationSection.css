@@ -180,9 +180,85 @@
   opacity: 0.4;
   cursor: default;
 }
+/* Column names sit in the header row; the phone card shows them beside each field instead. */
+.relation-row__inline-label {
+  display: none;
+}
+
 @media (max-width: 800px) {
   .relation-row {
     grid-template-columns: 24px minmax(0, 1fr) 28px minmax(0, 1fr) minmax(0, 1.5fr) minmax(56px, 0.6fr);
+  }
+}
+
+/* On a phone each relation is a small card: who to whom, then what, then how warm. */
+@media (max-width: 760px) {
+  .relation-row--header {
+    display: none;
+  }
+
+  .relation-row {
+    grid-template-columns: 24px minmax(0, 1fr) 28px minmax(0, 1fr);
+    grid-template-areas:
+      "number source swap target"
+      "number relation relation relation"
+      "number temperature temperature temperature";
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+  }
+
+  .relation-row__number {
+    grid-area: number;
+  }
+
+  .relation-row__field--source {
+    grid-area: source;
+  }
+
+  .relation-row__swap {
+    grid-area: swap;
+    align-self: end;
+  }
+
+  .relation-row__field--target {
+    grid-area: target;
+  }
+
+  .relation-row__description {
+    grid-area: relation;
+  }
+
+  .relation-row__field--temperature {
+    grid-area: temperature;
+    grid-template-columns: auto minmax(72px, 96px);
+    align-items: center;
+    justify-content: start;
+    gap: var(--space-2);
+  }
+
+  .relation-row__inline-label {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  .relation-row__field .textarea {
+    height: 60px;
+    min-height: 60px;
+    max-height: 120px;
+    resize: vertical;
+  }
+
+  /* The phone field padding would squeeze the picker's arrow to nothing. */
+  .relation-row .relation-person-select__button.custom-select__button {
+    width: 36px;
+    height: 100%;
+    padding: 0;
+  }
+
+  .relation-row .relation-person-select > .input {
+    margin-right: calc(36px + var(--space-1));
   }
 }
 

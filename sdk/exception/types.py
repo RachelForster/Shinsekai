@@ -116,7 +116,6 @@ MODULE_PACKAGE_MAP = {
     "opencc": "opencc-python-reimplemented",
     "pandas": "pandas",
     "perception": "torch",
-    "pygame": "pygame",
     "rapidocr_onnxruntime": "rapidocr-onnxruntime",
     "requests": "requests",
     "sentence_transformers": "sentence-transformers",

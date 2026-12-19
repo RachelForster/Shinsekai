@@ -16,12 +16,14 @@ from application.runtime.event_sink import (
 )
 from frontend_bridge_core.chat_stream_ownership import (
     approve_media_path_locked,
+    claim_playback_receipt_locked,
     claim_renderer_locked,
-    clear_completed_playback_locked,
     detach_connection_locked,
     extract_event_media_path,
     format_ack_result,
+    note_stopped_playback_locked,
     select_renderer_locked,
+    settle_playback_receipt_locked,
     update_asr_owner_for_command_locked,
     update_asr_owner_for_event_locked,
     validate_audio_playback_command_locked,
@@ -201,7 +203,6 @@ class ChatStreamService:
             from frontend_bridge_core.i18n_helpers import bridge_tr
 
             reason = bridge_tr(None, "chat.session_ended")
-        event: dict[str, Any] | None = None
         with self._lock:
             session = self._sessions.get(session_id)
             if session is None:
@@ -211,29 +212,27 @@ class ChatStreamService:
         pending_acks.cancel_all(reason)
 
         loop = self._loop
-        if loop is None:
-            with self._lock:
-                session = self._sessions.get(session_id)
-                if session is None or event is None:
-                    return
-                session.last_seq = max(session.last_seq, int(event.get("seq") or 0))
-                session.snapshot = fold_event_into_snapshot(session.snapshot, event)
-                session.snapshot["sessionId"] = session_id
-                session.snapshot["wsUrl"] = self.ws_base
-            return
+        if loop is not None:
+            future = asyncio.run_coroutine_threadsafe(self._publish_event(session_id, event), loop)
+            try:
+                future.result(timeout=0.35)
+                return
+            except Exception:
+                pass  # not published in time: fold it here, as publishing would have
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session is None:
+                return
+            session.last_seq = max(session.last_seq, int(event.get("seq") or 0))
+            self._fold_event_locked(session, event)
 
-        future = asyncio.run_coroutine_threadsafe(self._publish_event(session_id, event), loop)
-        try:
-            future.result(timeout=0.35)
-        except Exception:
-            with self._lock:
-                session = self._sessions.get(session_id)
-                if session is None:
-                    return
-                session.last_seq = max(session.last_seq, int(event.get("seq") or 0))
-                session.snapshot = fold_event_into_snapshot(session.snapshot, event)
-                session.snapshot["sessionId"] = session_id
-                session.snapshot["wsUrl"] = self.ws_base
+    def _fold_event_locked(self, session: _ChatStreamSession, event: dict[str, Any]) -> None:
+        """Fold ``event`` into the snapshot; a voice it takes off keeps its one stop receipt."""
+        previous_playback = session.snapshot.get("activePlayback")
+        session.snapshot = fold_event_into_snapshot(session.snapshot, event)
+        note_stopped_playback_locked(session, previous_playback)
+        session.snapshot["sessionId"] = session.session_id
+        session.snapshot["wsUrl"] = self.ws_base
 
     def update_session_snapshot(self, session_id: str, snapshot: dict[str, Any]) -> None:
         with self._lock:
@@ -389,9 +388,7 @@ class ChatStreamService:
             if str(normalized_event.get("type") or "") == "tts.play":
                 normalized_event["rendererId"] = select_renderer_locked(session)
             session.last_seq = int(normalized_event["seq"])
-            session.snapshot = fold_event_into_snapshot(session.snapshot, normalized_event)
-            session.snapshot["sessionId"] = session_id
-            session.snapshot["wsUrl"] = self.ws_base
+            self._fold_event_locked(session, normalized_event)
             update_asr_owner_for_event_locked(session, normalized_event)
             pending_acks = (
                 session.pending_acks
@@ -436,20 +433,25 @@ class ChatStreamService:
             producer = session.producer if session is not None else None
             if session is not None and not validate_audio_playback_command_locked(session, command):
                 return False
-            if session is not None and producer is not None:
-                update_asr_owner_for_command_locked(session, command)
-        if producer is None:
-            return False
-        await producer.send_json(
-            {
-                "v": 1,
-                "ts": int(time.time() * 1000),
-                "type": "command",
-                "command": command,
-            }
-        )
-        with self._lock:
-            clear_completed_playback_locked(self._sessions.get(session_id), command)
+            if session is None or producer is None:
+                return False
+            update_asr_owner_for_command_locked(session, command)
+            # Same lock as the check: a copy of a stop receipt validated during the send is refused.
+            claim_playback_receipt_locked(session, command)
+        delivered = False
+        try:
+            await producer.send_json(
+                {
+                    "v": 1,
+                    "ts": int(time.time() * 1000),
+                    "type": "command",
+                    "command": command,
+                }
+            )
+            delivered = True
+        finally:  # an undelivered stop receipt stays deliverable for a retry
+            with self._lock:
+                settle_playback_receipt_locked(session, command, delivered=delivered)
         return True
 
     async def _detach(self, connection: _WebSocketConnection) -> None:

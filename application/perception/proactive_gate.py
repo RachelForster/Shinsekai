@@ -76,6 +76,8 @@ def maybe_trigger_proactive_turn(
 ) -> None:
     """Evaluate RP Gatekeeper and enqueue a proactive RP turn when appropriate."""
     with coord._lock:
+        if coord._capture_paused:
+            return
         effective_cfg = (
             replace(cfg, enabled=True)
             if (coord._screen_share_active or coord._video_call_active) and not cfg.enabled
@@ -151,6 +153,8 @@ def maybe_trigger_proactive_turn(
 def compute_proactive_turn_threshold(coord: Any) -> float | None:
     """Recheck settings when a queued proactive event reaches the chat worker."""
     with coord._lock:
+        if coord._capture_paused:
+            return None
         cfg = replace(coord.current_config(), enabled=coord.is_effectively_enabled())
         screen_audio = coord._screen_audio_for_proactive()
         verdict = coord.gatekeeper.evaluate(

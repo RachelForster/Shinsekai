@@ -77,6 +77,7 @@ class XmlTagsDialogFormat(DialogOutputFormat):
     label = "XML / HTML Tags"
     order = 10
     api_response_format = {"type": "text"}
+    writes_directed_lines = True
 
     def render_label(self, *, locale: str = "zh_CN") -> str:
         return render_xml_label(locale=locale)
@@ -207,12 +208,14 @@ class XmlTagsDialogFormat(DialogOutputFormat):
                 else:
                     attrs = _fmt_attrs(
                         char=item.name,
-                        sprite=asset_str or "-1",
+                        # None: a line that leaves its sprite to the stage director
+                        sprite=None if item.asset_id is None else asset_str or "-1",
                         vibe=item.vibe,
                         outfit=item.outfit,
                         motion=item.motion,
                         effect=item.effect,
                         voice_instruct=item.voice_instruct,
+                        act=item.stage_note,
                     )
                     lines.append(f"<say{attrs}>{_xml_escape(speech)}{tr_part}</say>")
         return "\n".join(lines)

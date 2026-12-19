@@ -1,12 +1,14 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Check, Clock, Coins, Gauge, Heart, Shield, Sparkles, Star, Target, Zap, type LucideIcon } from "lucide-react";
 
-import { startDesktopWindowResize, type DesktopResizeDirection } from "../../../shared/desktop/desktopApi";
+import { startDesktopWindowAspectResize, type DesktopResizeCorner } from "../../../shared/desktop/desktopApi";
 import { useI18n } from "../../../shared/i18n";
+import { UsageCostPanel } from "./UsageCostPanel";
 import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared/platform/types";
 import { Button, ThemeFrame } from "../../../shared/ui";
 import { classNames, layerClassName } from "../chatStageUtils";
 import { chatOptionKey } from "../state/behaviorCommands";
+import { measureWindowChromeHeight } from "./windowChromeHeight";
 
 export { BusyLayer, NotificationLayer } from "./StageStatusPills";
 
@@ -105,7 +107,9 @@ export function ToolConfirmationLayer({
             <Button autoFocus={index === 0} className="options-layer__button" onClick={() => onResolve(choice.action)}>
               <span>{choice.label}</span>
               {choice.action === "confirm" && confirmation.detail ? (
-                <small className="options-layer__detail">{confirmation.detail}</small>
+                <small className="options-layer__detail options-layer__detail--summary" title={confirmation.detail}>
+                  {confirmation.detail}
+                </small>
               ) : null}
             </Button>
           </div>
@@ -172,35 +176,44 @@ function tokenUsageSegments(text: string) {
     .filter(Boolean);
 }
 
-export function TokenUsageLayer({ hidden, text }: { hidden: boolean; text?: string }) {
+export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; text?: string; onClose?: () => void }) {
   const { t } = useI18n();
-  if (hidden || !text) {
+  if (hidden) {
     return null;
   }
-  const segments = tokenUsageSegments(text);
+  const segments = tokenUsageSegments(text ?? "");
   return (
     <section className="token-usage-layer" data-chat-stage-hitbox="true" role="status">
-      <span className="token-usage-layer__title">{t("chat.toolbar.tokens")}</span>
-      <div className="token-usage-layer__content">
-        {segments.length > 1 ? (
-          segments.map((segment, index) => (
-            <span className="token-usage-layer__chip" key={`${segment}-${index}`}>
-              {segment}
-            </span>
-          ))
-        ) : (
-          <span className="token-usage-layer__raw">{text}</span>
-        )}
-      </div>
+      {text ? (
+        <>
+          <span className="token-usage-layer__title" title={t("chat.usage.contextHint")}>
+            {t("chat.usage.context")}
+          </span>
+          <div className="token-usage-layer__content">
+            {segments.length > 1 ? (
+              segments.map((segment, index) => (
+                <span className="token-usage-layer__chip" key={`${segment}-${index}`}>
+                  {segment}
+                </span>
+              ))
+            ) : (
+              <span className="token-usage-layer__raw">{text}</span>
+            )}
+          </div>
+        </>
+      ) : null}
+      {onClose ? (
+        <button aria-label={t("chat.usage.close")} className="token-usage-layer__close" onClick={onClose} type="button">
+          ×
+        </button>
+      ) : null}
+      <UsageCostPanel />
     </section>
   );
 }
 
-const desktopResizeHandles: Array<{ className: string; direction: DesktopResizeDirection }> = [
-  { className: "desktop-resize-handle--n", direction: "North" },
-  { className: "desktop-resize-handle--e", direction: "East" },
-  { className: "desktop-resize-handle--s", direction: "South" },
-  { className: "desktop-resize-handle--w", direction: "West" },
+// Corners only: the window keeps its proportions, so the stage always scales as one piece.
+const desktopResizeHandles: Array<{ className: string; direction: DesktopResizeCorner }> = [
   { className: "desktop-resize-handle--ne", direction: "NorthEast" },
   { className: "desktop-resize-handle--nw", direction: "NorthWest" },
   { className: "desktop-resize-handle--se", direction: "SouthEast" },
@@ -212,13 +225,13 @@ export function StandaloneDesktopResizeHandles({ hidden }: { hidden: boolean }) 
     return null;
   }
 
-  const handleResizeStart = (direction: DesktopResizeDirection) => (event: MouseEvent<HTMLDivElement>) => {
+  const handleResizeStart = (direction: DesktopResizeCorner) => (event: MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
-    void startDesktopWindowResize(direction).catch((error) => {
+    void startDesktopWindowAspectResize(direction, measureWindowChromeHeight(event.currentTarget)).catch((error) => {
       console.error("Desktop chat window resize failed", error);
     });
   };

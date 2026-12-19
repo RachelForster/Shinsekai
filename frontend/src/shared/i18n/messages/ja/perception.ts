@@ -3,6 +3,7 @@ import type { PerceptionMessageKey } from "../zh_CN/perception";
 export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.screenSettings": "画面認識設定",
   "chat.perception.screenPreview": "共有画面のプレビュー",
+  "chat.perception.ocrAuto": "自動",
   "chat.perception.ocrBottom": "下部の字幕",
   "chat.perception.ocrFull": "画面全体の文字",
   "chat.perception.ocrRegion": "選択範囲を使用中",
@@ -64,6 +65,7 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
     "モバイル端末ではローカル視覚サーバーを実行できません。リモート OpenAI 互換マルチモーダル API を設定するか、PC ホストに接続してください。",
   "api.perception.remoteOnlyStatus": "リモート API モード（クラウド／PC の視覚サービスを使用）",
   "api.perception.testConnection": "接続テスト",
+  "api.perception.fetchModels": "利用可能なモデルを取得",
   "error.perception_local_server_unsupported":
     "この端末ではローカル視覚サーバーを起動できません。設定でリモートマルチモーダル API を指定してください。",
   "api.perception.enabled": "ゲーム・プラグイン連携",
@@ -79,6 +81,8 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "api.perception.ocrEnabled": "ローカル OCR",
   "api.perception.ocrEnabledHelp": "字幕やゲーム内の文字を読み取ります。内蔵サーバーと RapidOCR が必要です。",
   "api.perception.reflexEnabled": "表情と吹き出し",
+  "api.perception.reflexEnabledHelp":
+    "オンにすると、ローカル画像認識モデルがキャラクターの表情を切り替え、音声なしの短い吹き出しを直接表示します。オフにすると、画面への反応はすべてキャラクター本人が話します。自分から話しかけてほしい場合は「自発発言」もオンにしてください。",
   "api.perception.useGguf": "Q4 GGUF を使用",
   "api.perception.reflexCooldownSec": "吹き出しの間隔（秒）",
   "api.perception.proactiveEnabled": "自発発言",
@@ -133,4 +137,26 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "api.perception.modelConnection": "モデル接続",
   "api.perception.captureAndReactions": "画面取得と反応",
   "api.perception.serverLog": "最新ログ",
+  "api.perception.privacyTitle": "プライバシー",
+  "api.perception.cursorReadingEnabled": "カーソル付近と選択中の文字を読む",
+  "api.perception.cursorReadingHelp":
+    "Windows のみ、既定ではオフ。フォーカスのあるウィンドウが共有中のウィンドウである場合（またはモニターが 1 台で画面全体を共有している場合）にのみ読み取ります。ブラウザーのタブ共有、複数モニターでの画面全体の共有、スマートフォンからの共有では読み取りません。",
+  "api.perception.excludedWindows": "取り込まないプログラム・ウィンドウ",
+  "api.perception.excludedWindowsPlaceholder": "例：KeePass.exe",
+  "api.perception.excludedWindowsHelp":
+    "1 行に 1 つ：プログラムのファイル名（KeePass.exe など）またはウィンドウタイトルに含まれる文字。モニター 1 台で画面全体を共有している場合、これらのウィンドウは読み取りやアップロードの前に黒く塗りつぶされます。位置を特定できない場合（複数モニター、ブラウザーのタブ、スマートフォン、Windows 以外のシステム）は、該当するプログラムが開いている間は画面を送信しません。",
+  "chat.perception.framesMasked": "除外したウィンドウは送信前に黒く塗りつぶされます。",
+  "chat.perception.framesBlocked.excluded_window_shared":
+    "共有中のウィンドウは除外リストにあるため、画面は送信されません。",
+  "chat.perception.framesBlocked.cannot_place_windows":
+    "除外したプログラムが開いており、この共有内での位置を特定できないため、画面を送信していません。",
+  "chat.perception.framesBlocked.cannot_check_windows":
+    "この共有では開いているウィンドウを確認できず、除外設定があるため、画面を送信していません。",
+  "chat.perception.framesBlocked.unreadable_frame": "確認できない画面フレームがあったため、スキップしました。",
+  "chat.perception.pauseCapture": "取り込みを一時停止",
+  "chat.perception.resumeCapture": "取り込みを再開",
+  "chat.perception.pauseCaptureHint":
+    "一時停止すると未処理の画面と文字をすぐに破棄し、再開するまで読み取り・認識・発言を行いません。",
+  "chat.perception.capturePausedHint":
+    "取り込みを一時停止中：共有は続いていますが、画面や文字の読み取り・認識・送信は行いません。",
 };

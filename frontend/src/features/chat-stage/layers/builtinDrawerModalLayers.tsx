@@ -202,8 +202,11 @@ export function buildBuiltinDrawerModalLayers(
       pointerMode: "hitbox",
       render: () => (
         <ScreenShareSettingsDialog
+          capturePaused={screenShare.capturePaused}
           currentScene={state.perception?.rpCache?.currentScene}
+          framePrivacy={state.perception?.framePrivacy}
           ocrEnabled={Boolean(state.perception?.ocrEnabled)}
+          onCapturePausedChange={screenShare.setCapturePaused}
           onClose={() => screenShare.setScreenSettingsOpen(false)}
           onScopeChange={screenShare.changeOcrScope}
           playbackAudio={screenShare.playbackAudio}

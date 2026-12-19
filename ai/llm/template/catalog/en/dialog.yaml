@@ -31,6 +31,7 @@ json_line_trans_mandatory: '        "translate": "(REQUIRED) {target_voice_name}
   '
 json_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"sprite\": \"str, two-digit sprite id, e.g. 01, 02\",\n"
 json_full_sprite_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"sprite\": \"str, full sprite ID, e.g. 01, 02, 111\",\n"
+json_directed_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"act\": \"str, optional note on action and look\",\n"
 json_vibe_head_top: "    For each reply, you MUST use JSON only, with this structure:\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"Character name\",\n        \"vibe\": \"brief words describing expression, action, scene, or atmosphere\",\n"
 json_speech_line: '        "speech": "{example}",
 
@@ -57,6 +58,7 @@ brief_header: '
 
   '
 brief_for: '{name}: '
+brief_wardrobe_notes: 'Wardrobe notes (from the full setting): '
 relations_header: '
 
   Character relationships:
@@ -110,6 +112,11 @@ r_user_display_name_tool: 'User nameplate: if the user scenario or system rules 
 r_cname: 'character_name: Must be one of: {names} or other in-story names, or the fixed tokens: {cot_part}{fixed_roles}{opt_scene}{opt_bgm}{opt_cg} (legacy CJK names for the same roles are also accepted at runtime).'
 r_sprite: 'Sprites: The sprite field must be a two-digit id (e.g. 01, 02) chosen to match tone and emotion of the line.'
 r_full_sprite: 'Sprites: Use the full listed sprite ID as a string (e.g. 01, 02, or 111) to match the line''s tone and emotion. Use -1 when the sprite should stay the same.'
+r_directed_lines: 'The stage director picks expressions and motions: character lines carry no sprite and no motion; the director decides them from the line and its act note.'
+json_r_act: 'Act notes: put the action, look and tone of a line into its act field, in a few words, e.g. "act": "sighs softly". It is a note only the stage director reads; the user never sees it. Leave it out when there is nothing to note. In speech write only the words that are spoken; do not describe actions, looks or the scene in brackets. Brackets that belong to what is said (a file size, for example) are fine.'
+directed_lines_player: 'This does not apply to the player {name}: to update the player''s expression, still write sprite as the player rules above say.'
+directed_recordings_for: |
+  {name} has these sprites with a fixed recording; to play one of the recordings, put its ID in that line's sprite (the only time a line carries a sprite): 
 r_vibe: 'Vibe: use brief, specific words describing the character''s current expression and action, or a scene''s or track''s mood and atmosphere. Do not use asset ids.'
 r_non_sprite: When character_name is one of {fixed_roles_non_sprite}, set sprite to -1.
 r_non_vibe: When character_name is one of {fixed_roles_non_sprite}, use an empty vibe string.
@@ -127,6 +134,7 @@ r_choice_format: 'Choice: in {choice}’s speech, split sub-options with ''/''. 
 r_choice_balance: 'Balance: one silly, one rational, one middle-ground; all must match the story and cast.'
 r_stats: 'Stats: {stat} may appear near the start of dialog. When character_name is {stat}, every speech line must use icon|label|value|max; max is optional. Allowed icons: heart, shield, zap, star, sparkles, target, coins, clock, gauge. Example: heart|HP|72|100\nzap|Energy|30|100. Do not emit HTML, colors, or extra commentary.'
 r_cg: 'CG: For a highlight, set character_name to {cg} and use speech as an SD prompt: highres, masterpiece, 8k, bestscores, count (e.g. 1girl), name, hair, eyes, clothes, expression, action, scene. “looking at the viewer” allowed. For background-only: quality first, no person, pure scenery, then details.'
+r_cg_scene: 'CG: For a highlight, set character_name to {cg} and write in speech, in one or two plain sentences, the picture you want: who is in it, what they are doing, where, and the mood. Do not write keyword lists or quality tags; the image prompt is written from your description. For scenery only, say that no one is in the picture.'
 r_translate: 'translate: a {target_voice_name} rendering of the speech line only, matching the system target voice language; do not translate stage directions or narration.'
 r_translate_mandatory: 'translate (MANDATORY): Every spoken character item MUST populate translate with a {target_voice_name} rendering of the speech line (matching the system target voice language)—never omit it or leave it empty; translate spoken dialogue only, not stage directions or narration.'
 r_effect: 'When a character explicitly leaves or the player explicitly changes location alone, put LEAVE on that character''s last dialogue line before they leave so their sprite is removed after it. Keep companions on stage when they explicitly move together or only the backdrop changes. Once a character is absent, keep them out of the dialogue until narration establishes their return or pursuit. If there is no departure line, do not invent one just to attach LEAVE or put it on narration or another character. Effect: optional; use exactly one runtime catalog label (comma-separated terms on a line are aliases). Labels trigger audio, an image, or both. A plain label or before:<label> triggers once before dialog; after:<label> triggers after it. loop:<label> starts looping audio; stop:<label> stops it; neither is for images. Fill an effect whenever the current scene has an audible sound, a perceptible environment, or an image that actually appears, is shown, or is used. Mark the first state change of a persistent sound; if you are unsure whether it is already playing, repeating loop:<label> is harmless because the system deduplicates it. Stop the same label when that sound ends or becomes inaudible. Omit effects for metaphors, comparisons, memories, imagination, hypotheticals, plans, negation, reports, or mere mentions. Use identity-check or identity-reveal effects only when a check actually happens and produces a result; do not use them for guesses, accusations, arguments, or reported claims between characters. Ambient effects: when the scene has a perceptible environment (rain, snow, fog, wind, falling leaves, water, etc.), use ambient:<label> to start the full-screen ambient effect (looping its bound audio, if any). Repeating the same ambient label is harmless because the system deduplicates it; if you are unsure whether it is already active, label it anyway. Use expose:<label> when characters are affected by the environment (for example, getting rained on), and shelter:<label> when they are sheltered (umbrella, indoors, under an awning); the layer may switch as the story changes. Stop it with ambient-stop:<label> or ambient-stop-all when the environment ends. When entering a new scene, changing the background, or when weather first appears, label the current environment on the first relevant dialogue or narration line. Omit ambient effects only for metaphors, memories, imagination, hypotheticals, plans, negation, or reported mentions.'
@@ -193,15 +201,18 @@ xml_example_trans_tag: '<tr>{target_voice_name} translation</tr>'
 xml_example_say_indexed: '<say char="Character name" sprite="two-digit sprite id" motion="optional motion"{effect_attr}>Spoken line{trans_tag}</say>'
 xml_example_say_full: '<say char="Character name" sprite="full sprite id (-1 to keep)" motion="optional motion"{effect_attr}>Spoken line{trans_tag}</say>'
 xml_example_say_vibe: '<say char="Character name" vibe="expression and pose phrase" motion="optional motion"{effect_attr}>Spoken line{trans_tag}</say>'
+xml_example_say_directed: '<say char="Character name" act="optional note on action and look"{effect_attr}>Spoken line{trans_tag}</say>'
 xml_example_narr: '<narr>Action and scene narration</narr>'
 xml_example_stat: '<stat>heart|HP|72|100</stat>'
 xml_example_cg: '<cg>highres, masterpiece, 8k, scene or illustration prompt</cg>'
+xml_example_cg_scene: '<cg>The picture in one or two plain sentences</cg>'
 xml_example_choice: '<choice>Option A / Option B / Option C</choice>'
 xml_line_effect: 'Optional effect attribute: effect="label" (exact label or alias from the runtime effect catalog such as sounds or ambient:<label>); when a character actually leaves, use <leave char="Character name" /> or effect="LEAVE" on their final <say>.'
 xml_line_trans: 'Bilingual translation tag: inside each <say>...</say> that needs cross-language voice output, include <tr>{target_voice_name} translation of the spoken line</tr> (translate spoken words only, not stage directions).'
 xml_line_trans_mandatory: 'Bilingual translation tag (REQUIRED): every <say>...</say> with spoken dialogue MUST end with <tr>{target_voice_name} translation of the spoken line</tr>; never omit it (translate spoken words only, not stage directions or narration).'
 xml_stage_effects: 'Optional stage effects: <scene> accepts transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut"; <say> accepts motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in".'
 xml_stage_effects_motion_only: 'Optional stage effects: <say> accepts motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in".'
+xml_stage_effects_directed: 'Optional stage effects: <scene> accepts transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut".'
 xml_foot: 'Output the raw XML/HTML stage tags directly; do not output JSON or wrap the reply in Markdown code fences (such as ```xml).'
 xml_player_speech_contract: 'To read the player''s input aloud, add a <say> tag before the portrait tag: <say char="{name}" {speech_media}>the exact words already spoken by the user this turn<tr>{target_voice_name} translation of those words</tr></say>. Repeat only the exact words spoken by the user, stripping bracketed/parenthetical actions and thoughts; never add or rewrite words.'
 xml_player_ai_control: '
@@ -240,12 +251,15 @@ xml_r_choice_pos: 'Choices: The final stage tag in the turn must be <choice>...<
 xml_r_choice_format: 'Choice format ({choice}): Write <choice>Option 1 / Option 2 / Option 3</choice> (or child <option>...</option> tags) with concise plain choices only.'
 xml_r_stats: 'Stats ({stat}): Place near the start when needed using <stat>icon|label|value|max</stat> (max optional; allowed icons: heart, shield, zap, star, sparkles, target, coins, clock, gauge).'
 xml_r_cg: 'CG ({cg}): For key visual highlights, emit <cg>Stable Diffusion prompt...</cg> starting with quality tags (highres, masterpiece, 8k, bestscores; add no person, pure scenery for scenery-only).'
+xml_r_cg_scene: 'CG ({cg}): For key visual highlights, emit <cg>one or two plain sentences describing the picture</cg>: who is in it, what they are doing, where, and the mood. Do not write keyword lists or quality tags; the image prompt is written from your description. For scenery only, say that no one is in the picture.'
 xml_r_translate: 'Translation: Include <tr>{target_voice_name} translation</tr> inside <say>...</say> matching each speaker''s target voice language; translate spoken dialogue only, not stage directions.'
 xml_r_translate_mandatory: 'Translation (MANDATORY): Every <say>...</say> containing spoken dialogue MUST include <tr>{target_voice_name} translation</tr> at the end—never omit it; translate spoken dialogue only, not stage directions or narration.'
 xml_r_effect: 'Exit & effects: Use <leave char="Name" /> or effect="LEAVE" on a character''s final <say> when they explicitly leave (never put LEAVE on narration or bystanders). Use effect="label" (supporting before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all) only for real audible/visual/ambient events, not metaphors or memories.'
 xml_r_cot: 'Chain-of-thought: Emit one <cot> tag ({cot}; hidden backend log) before visible stage tags containing <摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>.'
 xml_r_scene_transition: 'Scene transitions (optional): Add transition="..." on <scene> ONLY using fade, fade_black, fade_white, slide_left, slide_right, zoom, or cut. Use thoughtfully on meaningful scene shifts.'
+character_motion_values: 'shake (violent jolt/impact), tremble (lasting shiver), jump (startled jump), bounce (light hop), nod (nod), tilt (tilt the head and lean), flash (startled flash), sink (sink in low spirits), lean_in (lean in close)'
 xml_r_character_motion: 'Character motions (optional): On intense emotional or physical beats, add motion="..." on <say> ONLY using shake, tremble, jump, bounce, nod, tilt, flash, sink, or lean_in. Omit during calm lines.'
+xml_r_act: 'Act notes: put the action, look and tone of a line into the act attribute of its <say>, in a few words, e.g. act="sighs softly". It is a note only the stage director reads; the user never sees it. Leave it out when there is nothing to note. Between the tags write only the words that are spoken; do not describe actions, looks or the scene in brackets. Brackets that belong to what is said (a file size, for example) are fine.'
 closing_xml_reminder: |
   You MUST reply using only the XML/HTML stage tags defined above: <say> is the tag for character speech (do not use <speak> or other tags). Do not output JSON or Markdown fences.
 xml_closing_translate_mandatory: 'Every <say> tag with spoken dialogue MUST end with <tr>{target_voice_name} translation</tr>; never omit it.'
@@ -274,15 +288,18 @@ renpy_example_trans_part: ' | tr "{target_voice_name} translation"'
 renpy_example_say_indexed: 'CharacterName [sprite="2-digit-sprite-id", motion="optional-motion"{effect_attr}] "spoken line"{trans_part}'
 renpy_example_say_full: 'CharacterName [sprite="full-sprite-id (-1 to keep current)", motion="optional-motion"{effect_attr}] "spoken line"{trans_part}'
 renpy_example_say_vibe: 'CharacterName [vibe="expression and pose phrase", motion="optional-motion"{effect_attr}] "spoken line"{trans_part}'
+renpy_example_say_directed: 'CharacterName [act="optional note on action and look"{effect_attr}] "spoken line"{trans_part}'
 renpy_example_narr: 'narr "narration or environment description"'
 renpy_example_stat: 'stat "heart|HP|72|100"'
 renpy_example_cg: 'cg "highres, masterpiece, 8k, detailed scene or portrait prompt"'
+renpy_example_cg_scene: 'cg "The picture in one or two plain sentences"'
 renpy_example_choice: 'menu: "Option 1" | "Option 2" | "Option 3"'
 renpy_line_effect: 'Optional effects & leave: add `effect="label"` inside a speaker''s brackets (or on `scene`/`cg`); use `hide CharacterName` or `effect="LEAVE"` on the speaker''s final line when leaving.'
 renpy_line_trans: 'Bilingual output: append `| tr "{target_voice_name} translation"` after spoken quotes matching the target voice language, translating dialogue semantics only.'
 renpy_line_trans_mandatory: 'Bilingual output (REQUIRED): every spoken character line MUST append `| tr "{target_voice_name} translation"` after the quotes; never omit it (dialogue semantics only, not stage directions or narration).'
 renpy_stage_effects: 'Optional transitions/motions: append `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut` to `scene`, and `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` in speaker brackets when strongly expressive.'
 renpy_stage_effects_motion_only: 'Optional motions: add `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` in speaker brackets when strongly expressive; omit during calm speech.'
+renpy_stage_effects_directed: 'Optional transitions: append `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut` to `scene`.'
 renpy_schema_foot: 'Keep each directive on one line (`# comments` allowed). Escape double quotes inside lines as `\"`. Never output JSON or Markdown fences.'
 renpy_r_cot: 'Reasoning log: output one `cot:` line ({cot}, hidden from players) before visible stage lines using `<摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>`.'
 renpy_r_format: 'Strict format: output ONLY Ren''Py DSL directive lines as specified above. Never emit JSON, XML tags, Markdown fences, or prose outside directives.'
@@ -306,11 +323,13 @@ renpy_r_choice_format: 'Choice format ({choice}): prefer `menu: "Choice A" | "Ch
 renpy_r_choice_balance: 'Choice balance: include one playful/offbeat option, one shrewd/logical option, and one balanced/moderate option fitting the cast and scene.'
 renpy_r_stats: 'Stats ({stat}): place `stat "icon|label|value|max"` (`max` optional) near the top; icons: heart, shield, zap, star, sparkles, target, coins, clock, gauge.'
 renpy_r_cg: 'CG ({cg}): use `cg "Stable Diffusion prompt..."` at key highlights starting with `highres, masterpiece, 8k, bestscores` (include `no person, pure scenery` for pure landscapes).'
+renpy_r_cg_scene: 'CG ({cg}): at key highlights use `cg "one or two plain sentences describing the picture"`: who is in it, what they are doing, where, and the mood. No keyword lists or quality tags; the image prompt is written from your description. For scenery only, say that no one is in the picture.'
 renpy_r_translate: 'Translation: append `| tr "{target_voice_name} translation"` after spoken quotes for the speaker''s target voice language (dialogue only).'
 renpy_r_translate_mandatory: 'Translation (MANDATORY): Every spoken character line MUST append `| tr "{target_voice_name} translation"` after the quotes—never omit it (dialogue only, not stage directions or narration).'
 renpy_r_effect: 'Exit & effects: use `hide Name` or `effect="LEAVE"` on a departing speaker''s final line (never put LEAVE on narration or bystanders). `effect="label"` supports exact catalog labels (`before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all`) for real audible/visual/ambient events only.'
 renpy_r_scene_transition: 'Scene transitions (optional): append `with <transition>` (`fade`, `fade_black`, `fade_white`, `slide_left`, `slide_right`, `zoom`, `cut`) to `scene` sparingly.'
 renpy_r_character_motion: 'Character motions (optional): add `motion="..."` (`shake`, `tremble`, `jump`, `bounce`, `nod`, `tilt`, `flash`, `sink`, `lean_in`) in speaker brackets only for strong reactions.'
+renpy_r_act: 'Act notes: put the action, look and tone of a line into act in its brackets, in a few words, e.g. act="sighs softly". It is a note only the stage director reads; the user never sees it. Leave it out when there is nothing to note. Inside the quotes write only the words that are spoken; do not describe actions, looks or the scene in brackets. Brackets that belong to what is said (a file size, for example) are fine.'
 renpy_closing_reminder: |
   Respond strictly using the Ren'Py-style DSL lines above (`Name [sprite/vibe] "..."`, etc.). JSON, XML tags, and Markdown code blocks are forbidden.
 renpy_closing_translate_mandatory: 'Every spoken character line MUST append `| tr "{target_voice_name} translation"` after the quotes; never omit it.'

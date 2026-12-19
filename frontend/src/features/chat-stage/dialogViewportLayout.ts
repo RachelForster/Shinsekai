@@ -118,22 +118,50 @@ export function shouldApplyVnDialogAdaptation(viewport?: StageViewportState | nu
   return Boolean(viewport.expanded || viewport.width > VN_STAGE_BASE_WIDTH || viewport.height > VN_STAGE_BASE_HEIGHT);
 }
 
+export const STAGE_AUTO_SCALE_MIN = 0.76;
+export const STAGE_AUTO_SCALE_MAX = 2;
+
+/**
+ * How much a standalone desktop window scales the whole stage UI against the 1280x820 reference, so
+ * the dock, the top tools and the status pills shrink in step in a small window instead of crowding
+ * each other, and grow in step on a large screen instead of looking lost on it.
+ */
+export function resolveStageAutoScale(viewport?: StageViewportState | null): number {
+  if (
+    !viewport ||
+    !Number.isFinite(viewport.width) ||
+    !Number.isFinite(viewport.height) ||
+    viewport.width <= 0 ||
+    viewport.height <= 0
+  ) {
+    return 1;
+  }
+  const fit = Math.min(viewport.width / VN_STAGE_BASE_WIDTH, viewport.height / VN_STAGE_BASE_HEIGHT);
+  return Number(clamp(fit, STAGE_AUTO_SCALE_MIN, STAGE_AUTO_SCALE_MAX).toFixed(4));
+}
+
 export function resolveVnDialogViewportStyle({
   config,
   defaultConfig,
   dialogComposedScale,
   themeStyle,
-  viewport,
+  uiGrowth = 1,
+  viewport: realViewport,
 }: {
   config: ChatStageRuntimeConfig;
   defaultConfig: ChatStageRuntimeConfig;
   dialogComposedScale: number;
   themeStyle: CSSProperties;
+  /** How far the whole UI is already enlarged for a large window (1 when it is not). */
+  uiGrowth?: number;
   viewport?: StageViewportState | null;
 }): Record<string, string> {
-  if (!shouldApplyVnDialogAdaptation(viewport) || !viewport) {
+  if (!shouldApplyVnDialogAdaptation(realViewport) || !realViewport) {
     return {};
   }
+  // The enlarged UI lays itself out in its own, smaller pixels: the window as the dock sees it.
+  const growth = uiGrowth > 1 ? uiGrowth : 1;
+  const viewport = { height: realViewport.height / growth, width: realViewport.width / growth };
 
   const widthRatio = viewport.width / VN_STAGE_BASE_WIDTH;
   const heightRatio = viewport.height / VN_STAGE_BASE_HEIGHT;
@@ -147,7 +175,7 @@ export function resolveVnDialogViewportStyle({
     const vnCanvasWidth = fullBleed ? viewport.width : Math.min(viewport.width, viewport.height * VN_STAGE_MAX_ASPECT);
     const maxOnScreenWidth = fullBleed ? viewport.width : Math.max(0, viewport.width - 40);
     const targetVisualWidthPx = Math.min(maxOnScreenWidth, Math.round((vnCanvasWidth * widthPct) / 100));
-    const scaleDivisor = dialogComposedScale > 1 ? dialogComposedScale : 1;
+    const scaleDivisor = dialogComposedScale > growth ? dialogComposedScale / growth : 1;
     const layoutWidthPx = Math.min(targetVisualWidthPx, Math.floor(maxOnScreenWidth / scaleDivisor));
     if (layoutWidthPx > 0) {
       result["--chat-dialog-width"] = `${layoutWidthPx}px`;
