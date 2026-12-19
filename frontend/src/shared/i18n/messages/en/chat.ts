@@ -1,7 +1,8 @@
 import type { ChatMessageKey } from "../zh_CN/chat";
 import { chatThemeCustomizerEnMessages } from "./chatThemeCustomizer";
-import { chatUsageEnMessages } from "./chatUsage";
 import { chatThemeGuideEnMessages } from "./chatThemeGuide";
+import { chatUsageEnMessages } from "./chatUsage";
+import { chatConfigResetEnMessages } from "./chatConfigReset";
 import { chatVnExportEnMessages } from "./chatVnExport";
 
 export const chatEnMessages: Record<ChatMessageKey, string> = {
@@ -493,7 +494,8 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.command.rerollRequested": "Requesting regeneration…",
   "chat.stage.ttsFailed": "Couldn't synthesize {name}'s voice for this line",
   ...chatThemeCustomizerEnMessages,
-  ...chatUsageEnMessages,
   ...chatThemeGuideEnMessages,
+  ...chatUsageEnMessages,
   ...chatVnExportEnMessages,
+  ...chatConfigResetEnMessages,
 };

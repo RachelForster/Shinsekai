@@ -10,6 +10,7 @@ import { ScreenShareSettingsDialog } from "../components/ScreenShareSettingsDial
 import { StoryDebugPanel } from "../components/StoryDebugPanel";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { HistoryExportDialog } from "../replay/HistoryExportDialog";
+import { emptyChatState } from "../state/initialState";
 import type { StageLayerDefinition } from "./types";
 
 export function buildBuiltinDrawerModalLayers(
@@ -38,6 +39,22 @@ export function buildBuiltinDrawerModalLayers(
       sessionId: state.sessionId ?? "",
     },
     page: "chat-stage",
+  };
+
+  // The panel also holds the sending options, which live with the chat instead of this device's stage.
+  const resetAllSettings = () => {
+    const previous = state.turnOptions;
+    const defaults = emptyChatState.turnOptions;
+    const turnOptionsChanged =
+      previous.batchEnabled !== defaults.batchEnabled ||
+      previous.batchIdleSeconds !== defaults.batchIdleSeconds ||
+      previous.interruptEnabled !== defaults.interruptEnabled;
+    const undoPanelSettings = runtime.resetPanelSettings();
+    if (turnOptionsChanged) composer.updateTurnOptions({ ...defaults });
+    return () => {
+      undoPanelSettings();
+      if (turnOptionsChanged) composer.updateTurnOptions(previous);
+    };
   };
 
   return [
@@ -122,6 +139,7 @@ export function buildBuiltinDrawerModalLayers(
           onImmersiveModeChange={runtime.updateImmersiveMode}
           onMiniInputShortcutChange={runtime.updateMiniInputShortcut}
           onOpenPluginPage={pluginOverlay.openPluginPage}
+          onResetAll={resetAllSettings}
           onResetThemeAppearance={runtime.resetThemeAppearance}
           onSpriteFramingChange={runtime.updateSpriteFraming}
           onSpriteOffsetXChange={runtime.updateSpriteOffsetX}
