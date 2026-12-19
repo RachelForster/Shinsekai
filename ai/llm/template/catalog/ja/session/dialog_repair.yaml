@@ -1,0 +1,11 @@
+dialog_repair_initial: 直前の応答をアプリケーションの対話 JSON 形式に整形し直してください。空でない `dialog` 配列を持つ JSON オブジェクトのみを返してください。各キャラクター・シーン・BGM 項目には `character_name`、`speech`、`{media_field}` が必須です。COT、NARR、CHOICE、STAT、CG などの固定システム項目ではメディアフィールドを省略できます。ツールの呼び出しや Markdown の付加は行わないでください。
+dialog_repair_retry: その応答はまだ有効な形式ではありません。アプリケーションの対話 JSON のみで回答しなければなりません。空でない `dialog` 配列を持つ JSON オブジェクトのみを返してください。各キャラクター・シーン・BGM 項目には `character_name`、`speech`、`{media_field}` が必須です。COT、NARR、CHOICE、STAT、CG などの固定システム項目ではメディアフィールドを省略できます。ツールの呼び出しや Markdown の付加は行わないでください。
+dialog_repair_initial_selective: 直前の応答をアプリケーションの対話 JSON 形式に整形し直してください。空でない `dialog` 配列を持つ JSON オブジェクトのみを返してください。すべての項目には `character_name` と `speech` が必須です。`{media_field}` が必須なのは SCENE、bgm、およびバインド済みキャストキャラクターのみです。COT、NARR、CHOICE、STAT、CG と未バインドのモブ・NPC 発話では `{media_field}` を省略できます。ツールの呼び出しや Markdown の付加は行わないでください。
+dialog_repair_retry_selective: その応答はまだ有効な形式ではありません。アプリケーションの対話 JSON のみで回答しなければなりません。空でない `dialog` 配列を持つ JSON オブジェクトのみを返してください。すべての項目には `character_name` と `speech` が必須です。`{media_field}` が必須なのは SCENE、bgm、およびバインド済みキャストキャラクターのみです。COT、NARR、CHOICE、STAT、CG と未バインドのモブ・NPC 発話では `{media_field}` を省略できます。ツールの呼び出しや Markdown の付加は行わないでください。
+dialog_repair_bound_speakers_heading: '`{media_field}` が必須のバインド済みキャラクター：'
+dialog_repair_xml_initial: 直前の応答をアプリケーションの有効な XML/HTML 舞台タグ列（`<say char="..." {media_field}="...">`、`<narr>`、`<scene>`、`<bgm>`、`<choice>` など）に整形し直してください。完全な舞台タグを1つ以上出力し、ツール呼び出し、JSON 出力、Markdown コードブロックは行わないでください。
+dialog_repair_xml_retry: その応答はまだ有効な XML/HTML 舞台タグ形式ではありません。必ず `<say char="..." {media_field}="...">`、`<narr>`、`<scene>`、`<bgm>` などの有効な舞台タグのみで回答してください。ツール呼び出し、JSON、余計な説明は禁止です。
+dialog_repair_renpy_initial: '前回の応答をアプリ対応の Ren''Py 風 DSL 行（`キャラ名 [{media_field}="..."] "セリフ"` や舞台コマンド）に整形し直してください。最低1つ以上の有効な行を出力し、ツール呼び出し・JSON・XML・Markdown は出力しないでください。'
+dialog_repair_renpy_retry: 'まだ有効な Ren''Py DSL 形式になっていません。`キャラ名 [{media_field}="..."] "セリフ"` と舞台コマンド行のみで再出力してください。ツール呼び出しや説明は不要です。'
+dialog_repair_renpy_initial_selective: '前回の応答を有効な Ren''Py 風 DSL 行に整形してください。登録済みキャラと `scene` / `play music` には非空の `{media_field}` が必須です（未登録のモブ/NPC は `{media_field}` 省略可）。ツール・JSON・XML・Markdown は禁止です。'
+dialog_repair_renpy_retry_selective: 'まだ有効な Ren''Py DSL 形式ではありません。登録済みキャラと `scene` / `play music` には `{media_field}` を含め、未登録 NPC は省略可としてコマンド行のみで応答してください。'

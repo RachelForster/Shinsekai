@@ -128,12 +128,11 @@ def test_state_and_previous_performance_are_shown_only_when_given(locale: str) -
 
 
 def _catalog_text(locale: str, key: str) -> str:
-    import yaml
+    from ai.llm.template.core.catalog import PROMPT_CATALOG
 
-    import ai.llm.template as template
-
-    catalog = Path(template.__file__).parent / "catalog" / locale / "session.yaml"
-    return str(yaml.safe_load(catalog.read_text(encoding="utf-8"))[key])
+    text = PROMPT_CATALOG.raw(f"session.{key}", locale=locale)
+    assert text is not None, f"Missing session.{key} in {locale}"
+    return text
 
 
 @pytest.mark.parametrize("locale", ["zh_CN", "en", "ja"])

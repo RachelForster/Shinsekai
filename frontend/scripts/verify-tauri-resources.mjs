@@ -64,9 +64,12 @@ await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "
 await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "zh_CN", "perception.yaml"));
 await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "en", "perception.yaml"));
 await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "ja", "perception.yaml"));
-await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "zh_CN", "session.yaml"));
-await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "en", "session.yaml"));
-await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "ja", "session.yaml"));
+await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "zh_CN", "session", "base.yaml"));
+await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "en", "session", "base.yaml"));
+await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "ja", "session", "base.yaml"));
+await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "zh_CN", "session", "stage_cues.yaml"));
+await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "en", "session", "stage_cues.yaml"));
+await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "ja", "session", "stage_cues.yaml"));
 await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "zh_CN", "story.yaml"));
 await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "en", "story.yaml"));
 await assertExists(path.join(resourcesDir, "ai", "llm", "template", "catalog", "ja", "story.yaml"));

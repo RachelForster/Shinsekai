@@ -1,0 +1,5 @@
+stage_note_header: 動作と表情の書き方：
+stage_note_override_rule: '- これまでの、キャラの台詞に sprite 番号や motion を選ぶ指示は適用されません。'
+stage_note_example_prefix: '例：'
+stage_note_example_note: '小さくため息'
+stage_note_example_words: '台詞'

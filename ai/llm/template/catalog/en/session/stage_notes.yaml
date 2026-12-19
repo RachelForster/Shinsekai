@@ -1,0 +1,5 @@
+stage_note_header: 'How to write actions and expressions:'
+stage_note_override_rule: '- Earlier instructions about choosing sprite IDs and motions for character lines no longer apply.'
+stage_note_example_prefix: 'Example: '
+stage_note_example_note: 'sighs softly'
+stage_note_example_words: 'the line'
