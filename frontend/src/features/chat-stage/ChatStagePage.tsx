@@ -10,8 +10,7 @@ import { StandaloneDesktopResizeHandles } from "./components/StageLayers";
 import { useChatStagePageController } from "./controllers/useChatStagePageController";
 import { usePhoneKeyboardInset } from "./hooks/usePhoneKeyboardInset";
 import { useSpeakerPortraitCharacters } from "./hooks/useSpeakerPortraitCharacters";
-import { buildBuiltinOverlayLayers } from "./layers/builtinOverlayLayers";
-import { buildBuiltinSceneLayers } from "./layers/builtinSceneLayers";
+import { buildBuiltinStageLayers } from "./layers/builtinRegistry";
 import { resolveStageLayers } from "./layers/resolver";
 import { StageLayerProvider, useRegisteredStageLayers } from "./layers/StageLayerContext";
 import { StageLayerHost } from "./layers/StageLayerHost";
@@ -50,12 +49,13 @@ function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatS
     () =>
       resolveStageLayers(
         [
-          ...buildBuiltinSceneLayers(controller, {
+          ...buildBuiltinStageLayers({
+            controller,
             layerManager,
             layerManagerOpen: layers.layerManagerOpen,
+            speakerPortraitCharacters,
             t,
           }),
-          ...buildBuiltinOverlayLayers(controller, t, speakerPortraitCharacters),
           ...layers.nonBuiltinLayers,
         ],
         layers.resolveCtx,
