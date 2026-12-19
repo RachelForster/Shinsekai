@@ -14,7 +14,7 @@ from uuid import uuid4
 from application.ai_gateway.synthesize_tts import synthesize_gateway_tts
 from application.ai_gateway.tts_runtime import resolve_tts_runtime_config, warmup_gateway_tts
 from application.im.config import IM_AUDIO_EXTENSIONS, resolve_project_root_path
-from application.im.wire_models import ImWarmupResultDto
+from application.im.protocol.wire_models import ImWarmupResultDto
 from core.storage.layout import StorageLayout
 from sdk.exception import AppError
 from sdk.host.file_io import durable_mkdir, durable_rename

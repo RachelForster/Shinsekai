@@ -8,23 +8,23 @@ from typing import Any
 from uuid import uuid4
 
 from application.ai_gateway.run_llm import complete_gateway_llm
-from application.im.compact_im_history import (
+from application.im.history.compact_im_history import (
     compact_im_messages_if_needed,
     sanitize_im_llm_payload,
 )
 from application.im.config import get_im_store, require_thread
-from application.im.context import (
+from application.im.history.context import (
     build_im_ephemeral_prompt,
     build_im_llm_messages,
     resolve_ui_locale,
 )
-from application.im.extract_im_memories import (
+from application.im.history.extract_im_memories import (
     extract_im_memories_before_compact,
     schedule_im_memory_extraction,
 )
-from application.im.memory_bridge import recall_shared_im_memory
+from application.im.history.memory_bridge import recall_shared_im_memory
 from application.im.voice import should_synthesize_im_voice, synthesize_im_voice
-from application.im.wire_models import (
+from application.im.protocol.wire_models import (
     ImCallMode,
     ImDetailType,
     ImIncomingCallInviteDto,
@@ -33,7 +33,7 @@ from application.im.wire_models import (
     ImSendResultDto,
     ImThreadSummaryDto,
 )
-from application.im.xml_protocol import parse_im_llm_reply_result
+from application.im.protocol.xml_protocol import parse_im_llm_reply_result
 from core.storage.stores.im_models import ImMessage, ImThread
 from core.storage.stores.im_segments import (
     derive_alt_message,

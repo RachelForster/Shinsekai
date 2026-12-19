@@ -1,6 +1,6 @@
 import type { ImActionController, ImActionSlot } from "./types";
 
-const controllerModules = import.meta.glob<{ default?: ImActionController }>("./controllers/*.ts", {
+const controllerModules = import.meta.glob<{ default?: ImActionController }>("./controllers/**/*.ts", {
   eager: true,
 });
 

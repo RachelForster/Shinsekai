@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from application.im.sync_types import (
+from application.im.protocol.sync_types import (
     EXPORTED_IM_ALIASES,
     EXPORTED_IM_MODELS,
     FRONTEND_IM_TYPES_PATH,
@@ -73,7 +73,7 @@ def test_im_wire_types_match_generated_typescript_ssot() -> None:
         assert re.search(rf"\b{interface_name}\b", slice_source)
         assert not re.search(rf"export\s+interface\s+{interface_name}\b", slice_source), (
             f"imTypes.ts must not hand-define {interface_name}; "
-            "modify application/im/wire_models.py and run `python -m application.im.sync_types`"
+            "modify application/im/protocol/wire_models.py and run `python -m application.im.protocol.sync_types`"
         )
     for alias_name, _ in EXPORTED_IM_ALIASES:
         assert re.search(rf"\b{alias_name}\b", slice_source)

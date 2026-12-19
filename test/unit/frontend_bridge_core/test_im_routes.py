@@ -17,7 +17,7 @@ from application.runtime.state import BridgeState
 from application.runtime.stores import build_app_stores
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 
-im_memory_module = importlib.import_module("application.im.memory_bridge")
+im_memory_module = importlib.import_module("application.im.history.memory_bridge")
 im_send_module = importlib.import_module("application.im.send_im_message")
 im_voice_module = importlib.import_module("application.im.voice")
 

@@ -11,7 +11,7 @@ import type {
   ImThreadContext,
   ImThreadSummary,
 } from "../../../shared/platform/types";
-import { formatCallRecordLabel } from "../callRecord";
+import { formatCallRecordLabel } from "../model/callRecord";
 import type { ImTimelineItem } from "../types";
 import { ImVoiceBubble } from "./ImVoiceBubble";
 import "./ImMessageList.css";

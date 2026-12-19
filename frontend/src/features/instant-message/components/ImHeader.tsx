@@ -10,7 +10,7 @@ import type {
 import { getImControllersBySlot } from "../registry";
 import type { ImControllerContext } from "../types";
 import { ImActionButton } from "./ImActionButton";
-import { ImSettingsPopover } from "./ImSettingsPopover";
+import { ImSettingsPopover } from "./popovers/ImSettingsPopover";
 
 export interface ImHeaderProps {
   activeThread: ImThreadSummary | null;

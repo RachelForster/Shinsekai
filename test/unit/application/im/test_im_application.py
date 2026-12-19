@@ -26,7 +26,7 @@ from application.runtime.stores import build_app_stores
 from sdk.adapters.usage import current_usage_feature
 
 im_manage_module = importlib.import_module("application.im.manage_threads")
-im_memory_module = importlib.import_module("application.im.memory_bridge")
+im_memory_module = importlib.import_module("application.im.history.memory_bridge")
 im_send_module = importlib.import_module("application.im.send_im_message")
 im_voice_module = importlib.import_module("application.im.voice")
 
@@ -136,7 +136,7 @@ def test_send_reroll_proactive_voice_synthesis_and_shared_memory(
 ) -> None:
     state, stores = _make_state(tmp_path)
     try:
-        im_extract_module = importlib.import_module("application.im.extract_im_memories")
+        im_extract_module = importlib.import_module("application.im.history.extract_im_memories")
         state.config_manager.config.api_config = SimpleNamespace(
             memory_auto_enabled=True,
             memory_extract_interval_turns=1,
@@ -329,7 +329,7 @@ def test_im_config_and_patch_validation(tmp_path: Path) -> None:
 
 
 def test_im_context_rendering_fallbacks_and_parsing(tmp_path: Path) -> None:
-    from application.im.context import build_im_llm_messages, parse_im_llm_reply
+    from application.im.history.context import build_im_llm_messages, parse_im_llm_reply
     from core.storage.stores.im_models import ImMessage, ImThread
 
     state, stores = _make_state(tmp_path)

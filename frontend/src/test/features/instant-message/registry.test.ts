@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Sparkles } from "lucide-react";
 
-import * as screenshotHelper from "../../../features/instant-message/captureScreenshotFile";
+import * as screenshotHelper from "../../../features/instant-message/model/captureScreenshotFile";
 import {
   buildImControllerRegistry,
   getImControllersBySlot,
@@ -56,7 +56,6 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
       ttsProvider: "gpt_sovits",
     },
     hangUpCall: vi.fn().mockResolvedValue(undefined),
-    hasSwitchableOutfits: true,
     messages: [
       {
         altMessage: "Hi there!",
@@ -93,8 +92,8 @@ function createMockContext(overrides: Partial<ImControllerContext> = {}): ImCont
 }
 
 describe("instant-message controller registry", () => {
-  it("auto-registers all 14 controllers in deterministic slot order", () => {
-    expect(getRegisteredImControllers()).toHaveLength(14);
+  it("auto-registers all 13 controllers in deterministic slot order", () => {
+    expect(getRegisteredImControllers()).toHaveLength(13);
     expect(getImControllersBySlot("header").map((c) => c.id)).toEqual([
       "header-voice-call",
       "header-video-call",
@@ -109,7 +108,6 @@ describe("instant-message controller registry", () => {
       "composer-file",
       "composer-image",
       "composer-reroll",
-      "composer-outfit",
       "composer-voice-input",
     ]);
     expect(getImControllersBySlot("composer-right").map((c) => c.id)).toEqual(["composer-history"]);
@@ -167,7 +165,6 @@ describe("instant-message controller registry", () => {
     expect(activeCtx.openThreadSettings).toHaveBeenCalledTimes(1);
     expect(activeCtx.togglePopover).toHaveBeenCalledWith("more");
     expect(activeCtx.togglePopover).toHaveBeenCalledWith("emoji");
-    expect(activeCtx.togglePopover).toHaveBeenCalledWith("outfit");
     expect(activeCtx.pickAttachments).toHaveBeenCalledWith("file");
     expect(activeCtx.pickAttachments).toHaveBeenCalledWith("image");
     expect(activeCtx.rerollLastTurn).toHaveBeenCalledTimes(1);

@@ -4,14 +4,14 @@ import {
   formatCallDuration,
   formatVoiceDurationSeconds,
   parseImCallRecord,
-} from "../../../features/instant-message/callRecord";
+} from "../../../features/instant-message/model/callRecord";
 import {
   buildImTimelineItems,
   formatImPreviewText,
   formatImTimelinePreview,
   formatTimelineDividerLabel,
   parseMessageAttachments,
-} from "../../../features/instant-message/messageModel";
+} from "../../../features/instant-message/model/messageModel";
 import { SELF_PERSONA_ID } from "../../../shared/playerCharacterOptions";
 import type { Character, ImMessage } from "../../../shared/platform/types";
 

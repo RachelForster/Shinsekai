@@ -34,7 +34,6 @@ export const instantMessageZhCNMessages = {
   "im.action.attachFile": "发送文件",
   "im.action.attachImage": "发送图片",
   "im.action.reroll": "重新生成回复",
-  "im.action.outfit": "切换角色服装",
   "im.action.voiceInput": "语音输入",
   "im.action.stopVoiceInput": "停止语音输入",
   "im.action.history": "聊天记录",

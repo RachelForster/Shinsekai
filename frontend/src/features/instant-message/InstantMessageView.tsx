@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
 
 import { useI18n } from "../../shared/i18n";
-import { ImActiveCallOverlay } from "./components/ImActiveCallOverlay";
-import { ImCallOverlays } from "./components/ImCallOverlays";
+import { ImActiveCallOverlay } from "./components/call/ImActiveCallOverlay";
+import { ImCallOverlays } from "./components/call/ImCallOverlays";
 import { ImComposer } from "./components/ImComposer";
 import { ImHeader } from "./components/ImHeader";
 import { ImMessageList } from "./components/ImMessageList";
 import { ImSidebar } from "./components/ImSidebar";
-import { useInstantMessageSession } from "./useInstantMessageSession";
+import { useInstantMessageSession } from "./hooks/useInstantMessageSession";
 import "./InstantMessageView.css";
 
 export interface InstantMessageViewProps {
@@ -46,8 +46,6 @@ export function InstantMessageView({
     mobileView,
     onPickedFiles,
     openPopover,
-    outfitCatalog,
-    outfitSelections,
     recentInputs,
     removeAttachment,
     search,
@@ -55,7 +53,6 @@ export function InstantMessageView({
     sendKeyMode,
     sending,
     setCallMinimized,
-    setCharacterOutfitGroup,
     setConfirmClearHistory,
     setDraft,
     setMobileView,
@@ -170,7 +167,6 @@ export function InstantMessageView({
           }}
           onToggleMic={() => void media.toggleVoiceInput()}
           onToggleSelfCamera={media.toggleCamera}
-          outfitSelections={outfitSelections}
           subtitle={callSubtitle}
         />
 
@@ -206,11 +202,8 @@ export function InstantMessageView({
           onDropFiles={uploadFiles}
           onPickedFiles={onPickedFiles}
           onRemoveAttachment={removeAttachment}
-          onSelectOutfitGroup={setCharacterOutfitGroup}
           onSendKeyModeChange={setSendKeyMode}
           onSubmit={submitComposer}
-          outfitCatalog={outfitCatalog}
-          outfitSelections={outfitSelections}
           previousMessages={recentInputs}
           sendKeyMode={sendKeyMode}
           value={draft}

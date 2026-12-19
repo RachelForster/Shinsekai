@@ -36,7 +36,6 @@ export const instantMessageEnMessages = {
   "im.action.attachFile": "Attach file",
   "im.action.attachImage": "Attach image",
   "im.action.reroll": "Regenerate reply",
-  "im.action.outfit": "Switch character outfit",
   "im.action.voiceInput": "Voice input",
   "im.action.stopVoiceInput": "Stop voice input",
   "im.action.history": "Chat history",

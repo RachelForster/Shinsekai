@@ -13,11 +13,11 @@ import type {
   PortraitCrop,
 } from "../../shared/platform/types";
 import type { ToastPayload } from "../../shared/ui";
-import type { ImCallRecordData } from "./callRecord";
+import type { ImCallRecordData } from "./model/callRecord";
 
 export type ImActionSlot = "header" | "composer-left" | "composer-right";
 
-export type ImPopoverId = "emoji" | "outfit" | "more" | "send-mode";
+export type ImPopoverId = "emoji" | "more" | "send-mode";
 
 export type ImSendKeyMode = "enter" | "ctrl-enter";
 
@@ -37,7 +37,6 @@ export interface ImControllerContext {
   callState: ImCallState;
   closePopovers: () => void;
   context: ImThreadContext | null;
-  hasSwitchableOutfits: boolean;
   messages: readonly ImMessage[];
   openHistory: () => void;
   openPopover: ImPopoverId | null;

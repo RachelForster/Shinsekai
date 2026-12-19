@@ -3,7 +3,7 @@ import { Plus, Search, Users, X } from "lucide-react";
 import { Portrait, resolveSpritePortraitCrop } from "../../../shared/components/Portrait";
 import { useI18n } from "../../../shared/i18n";
 import type { Character, ImThreadSummary } from "../../../shared/platform/types";
-import { formatImPreviewText, formatTimelineDividerLabel } from "../messageModel";
+import { formatImPreviewText, formatTimelineDividerLabel } from "../model/messageModel";
 import "./ImSidebar.css";
 
 export interface ImSidebarProps {

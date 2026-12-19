@@ -5,8 +5,8 @@ import {
   buildRevealedThreadSummary,
   computeImReplyDelayMs,
   countImPacingUnits,
-} from "../../../features/instant-message/imPacing";
-import { useImMessagePacing } from "../../../features/instant-message/useImMessagePacing";
+} from "../../../features/instant-message/model/imPacing";
+import { useImMessagePacing } from "../../../features/instant-message/hooks/useImMessagePacing";
 import type { ImMessage, ImThreadSummary } from "../../../shared/platform/types";
 
 const baseThread: ImThreadSummary = {

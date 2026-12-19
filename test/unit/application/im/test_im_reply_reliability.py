@@ -9,11 +9,11 @@ from typing import Literal, Union
 import pytest
 
 from application.im import create_im_thread, reroll_im_message, send_im_message, trigger_im_proactive
-from application.im.context import build_im_llm_messages, parse_im_llm_reply
-from application.im.extract_im_memories import extract_im_memories_before_compact
-from application.im.sync_types import _annotation_to_ts, _strip_none_union, sync_im_types
-from application.im.wire_models import ImMessageDto, ImThreadSummaryDto, timestamp_to_ms
-from application.im.xml_protocol import parse_im_llm_reply_result
+from application.im.history.context import build_im_llm_messages, parse_im_llm_reply
+from application.im.history.extract_im_memories import extract_im_memories_before_compact
+from application.im.protocol.sync_types import _annotation_to_ts, _strip_none_union, sync_im_types
+from application.im.protocol.wire_models import ImMessageDto, ImThreadSummaryDto, timestamp_to_ms
+from application.im.protocol.xml_protocol import parse_im_llm_reply_result
 from application.runtime.state import BridgeState
 from application.runtime.stores import build_app_stores
 from core.storage.stores import ImMessage, ImThread
@@ -21,9 +21,9 @@ from sdk.adapters.usage import current_usage_feature
 from sdk.exception import AppError
 from sdk.hooks import BeforeCompactContext
 
-im_memory_module = importlib.import_module("application.im.memory_bridge")
+im_memory_module = importlib.import_module("application.im.history.memory_bridge")
 im_send_module = importlib.import_module("application.im.send_im_message")
-im_extract_module = importlib.import_module("application.im.extract_im_memories")
+im_extract_module = importlib.import_module("application.im.history.extract_im_memories")
 
 
 def _make_state(tmp_path: Path):

@@ -17,8 +17,7 @@ import { CHAT_IMAGE_EXTENSIONS } from "../../chat-stage/attachments";
 import { getImControllersBySlot } from "../registry";
 import type { ImControllerContext, ImSendKeyMode } from "../types";
 import { ImActionButton } from "./ImActionButton";
-import { ImEmojiPopover } from "./ImEmojiPopover";
-import { ImOutfitPopover } from "./ImOutfitPopover";
+import { ImEmojiPopover } from "./popovers/ImEmojiPopover";
 import "./ImComposer.css";
 
 const MIN_COMPOSER_HEIGHT = 136;
@@ -39,11 +38,8 @@ export interface ImComposerProps {
   onDropFiles: (files: File[]) => Promise<void>;
   onPickedFiles: (input: HTMLInputElement) => void;
   onRemoveAttachment: (attachment: ImAttachment) => void;
-  onSelectOutfitGroup: (characterName: string, group: string) => void;
   onSendKeyModeChange: (mode: ImSendKeyMode) => void;
   onSubmit: () => Promise<void>;
-  outfitCatalog: Record<string, { defaultGroup: string; groups: string[] }>;
-  outfitSelections: Record<string, string>;
   previousMessages: readonly string[];
   sendKeyMode: ImSendKeyMode;
   value: string;
@@ -63,11 +59,8 @@ export function ImComposer({
   onDropFiles,
   onPickedFiles,
   onRemoveAttachment,
-  onSelectOutfitGroup,
   onSendKeyModeChange,
   onSubmit,
-  outfitCatalog,
-  outfitSelections,
   previousMessages,
   sendKeyMode,
   value,
@@ -246,15 +239,6 @@ export function ImComposer({
 
         {controllerContext.openPopover === "emoji" ? (
           <ImEmojiPopover onClose={controllerContext.closePopovers} onInsertEmoji={handleInsertEmoji} />
-        ) : null}
-
-        {controllerContext.openPopover === "outfit" ? (
-          <ImOutfitPopover
-            onClose={controllerContext.closePopovers}
-            onSelectGroup={onSelectOutfitGroup}
-            outfitCatalog={outfitCatalog}
-            selections={outfitSelections}
-          />
         ) : null}
       </div>
 

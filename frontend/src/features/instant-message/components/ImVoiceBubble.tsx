@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { FileText, ChevronUp } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import { formatVoiceDurationSeconds } from "../callRecord";
+import { formatVoiceDurationSeconds } from "../model/callRecord";
 import "./ImVoiceBubble.css";
 
 export interface ImVoiceBubbleProps {

@@ -36,7 +36,6 @@ export const instantMessageJaMessages = {
   "im.action.attachFile": "ファイルを添付",
   "im.action.attachImage": "画像を添付",
   "im.action.reroll": "返信を再生成",
-  "im.action.outfit": "衣装を切り替え",
   "im.action.voiceInput": "音声入力",
   "im.action.stopVoiceInput": "音声入力を停止",
   "im.action.history": "チャット履歴",

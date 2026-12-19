@@ -18,7 +18,7 @@ from application.im import (
 from application.runtime.stores import build_app_stores
 from sdk.adapters.usage import current_usage_feature
 
-im_memory_module = importlib.import_module("application.im.memory_bridge")
+im_memory_module = importlib.import_module("application.im.history.memory_bridge")
 im_send_module = importlib.import_module("application.im.send_im_message")
 
 

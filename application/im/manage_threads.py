@@ -17,10 +17,10 @@ from application.im.config import (
     resolve_player_character_name,
     resolve_project_root_path,
 )
-from application.im.context import resolve_thread_template_context
-from application.im.memory_bridge import is_shared_memory_available
+from application.im.history.context import resolve_thread_template_context
+from application.im.history.memory_bridge import is_shared_memory_available
 from application.im.voice import is_tts_configured, warmup_im_voice
-from application.im.wire_models import (
+from application.im.protocol.wire_models import (
     ImDetailType,
     ImMessageDto,
     ImRecordCallResultDto,
