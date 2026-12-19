@@ -2,7 +2,7 @@
 
 > 状态：生效
 > 适用范围：仓库内新增代码、重构和模块迁移
-> 迁移状态与 OKR：见 [`PROJECT_STRUCTURE_MIGRATION.md`](PROJECT_STRUCTURE_MIGRATION.md)
+> 迁移状态与 OKR：见 [`PROJECT_STRUCTURE_MIGRATION.md`](architecture/PROJECT_STRUCTURE_MIGRATION.md)
 
 本文只定义长期稳定的目录职责、依赖方向和代码放置规则。当前迁移进度、兼容路径和分阶段退出条件不在本文维护，避免目标架构与阶段性状态混在一起。
 
