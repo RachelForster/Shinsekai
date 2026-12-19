@@ -5,6 +5,7 @@
 ## SDK 与样例
 
 - 官方 Cubism SDK for Web **5-r.4**，固定使用有内置着色器的版本，避免运行时 CDN 依赖。
+- [Cubism Framework 5-r.4](https://github.com/Live2D/CubismWebFramework/blob/5-r.4/src/motion/cubismmotion.ts) 的动作效果列表使用 `csmVector`，当前 `SdkParameterIds` 只提供读取所需的 `getSize()` 和 `at()`。[5-r.5](https://github.com/Live2D/CubismWebFramework/blob/5-r.5/src/motion/cubismmotion.ts) 已改用原生数组。升级到 5-r.5 或更高版本时，须同步复核并调整 `SdkParameterIds`、`setEffectIds` 的入参及首帧播放测试。
 - 官方 SDK 下载包 SHA-256：`d78904d908bd232b800219e01732e4ea2f0562b5e9f35a2670742a1c16d22942`。
 - [SDK 下载与许可](https://www.live2d.com/en/sdk/download/web/)、[发行许可](https://www.live2d.com/en/sdk/license/)。开源应用自身的许可不覆盖 Cubism Core 或用户模型。
 - [Haru 免费样例](https://www.live2d.com/en/learn/sample/haru/)、[样例使用条件](https://www.live2d.com/en/learn/sample/model-terms/)。免费不等于公共领域。
@@ -86,6 +87,8 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 - 首次应用、`restore` 与 `edit` 立即恢复目标状态；后续 `play` 用 300ms `smoothstep` 混合上一次实际显示的基础姿态与本帧目标参数。连续切换从当前中间姿态接续，不从旧目标或默认值重新开始；遵循系统减少动态效果设置。过渡在 L2D adapter 内完成，不新增共享状态字段或渲染依赖。
 - 过渡覆盖参数及 Add / Multiply / Overwrite 表情的计算结果，结束时精确落到新状态；被新状态移除的参数回到默认值，不累积残留。自动眨眼、语音和物理在混合之后计算，不进入过渡起点或 `readState`；普通表情切换也不重置眨眼计时与部件透明度。
 - `play` 播放所选动作一次；`restore` 不重播动作；`edit` 停用自动嘴眼和物理瞬态。
+- 每个模型实例按实际参数筛选 `Groups`，分别对 `EyeBlink` 和 `LipSync` 去重。首次加载每个动作时，在播放前调用 `setEffectIds`，依次传入该实例的眨眼和口型句柄列表。缺失或无效的绑定使用空列表，避免 Cubism 首帧读取未初始化的列表。重播缓存动作时沿用已有绑定。
+- 动作的模型级 `EyeBlink` 曲线控制全部已绑定的眼部参数，单独的参数曲线只控制对应参数。播放期间宿主暂停这些参数的自动眨眼，动作结束后恢复。
 - 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。已有动作控制眼部时不叠加自动眨眼；基础闭眼保持闭眼；语音驱动不会改写微笑参数。
 - `readState` 返回保存草稿副本，不捕获当前口型、眨眼或物理瞬态。
 - WebAudio 只分析实际播放的 voice；队列保留 characterName，背景音乐/音效不驱动嘴型。暂停、等待缓冲、失败、跳过和结束撤去驱动。
