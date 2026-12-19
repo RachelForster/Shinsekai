@@ -14,6 +14,7 @@ import {
   createRuntimePreviewPlatform,
 } from "./slices/configPreviewPlatform";
 import { createKnowledgePreviewPlatform } from "./slices/knowledgePreviewPlatform";
+import { createImPreviewPlatform } from "./slices/imPreviewPlatform";
 import { createPerceptionPreviewPlatform } from "./slices/perceptionPreviewPlatform";
 import { createUsagePreviewPlatform } from "./slices/usagePreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "./slices/pluginPreviewPlatform";
@@ -40,6 +41,7 @@ export function createBrowserPreviewPlatform(): ShinsekaiPlatform {
     backgrounds: createBackgroundsPreviewPlatform(ctx),
     effects: createEffectsPreviewPlatform(ctx),
     chat: createChatPreviewPlatform(ctx),
+    im: createImPreviewPlatform(ctx),
     novel: createNovelPreviewPlatform(ctx),
     knowledge: createKnowledgePreviewPlatform(ctx),
     characters: createCharactersPreviewPlatform(ctx),

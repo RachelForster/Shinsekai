@@ -91,6 +91,7 @@ FRONTEND_ENTITY_FEATURE_TESTS: dict[str, tuple[str, ...]] = {
     "chat": ("src/test/features/chat-stage", "src/test/features/chat-workspace"),
     "config": ("src/test/features/api-settings", "src/test/features/system-settings"),
     "effect": ("src/test/features/effect-manager",), "files": ("src/test/shared/platform",),
+    "im": ("src/test/features/instant-message",),
     "knowledge": ("src/test/features/knowledge-manager",), "logs": ("src/test/features/logs",),
     "model-assets": ("src/test/shared/platform",), "music-cover": ("src/test/features/music-cover",),
     "novel": ("src/test/features/novel-theater",), "perception": ("src/test/features/chat-stage",),
@@ -101,6 +102,8 @@ FRONTEND_ENTITY_FEATURE_TESTS: dict[str, tuple[str, ...]] = {
 FRONTEND_TO_PYTHON_CONTRACTS: dict[str, tuple[str, ...]] = {
     "src/shared/platform/p2pConnectionTypes.ts": (REMOTE_ERROR_I18N_CONTRACT_TEST,),
     "src-tauri/src/p2p/protocol.rs": (REMOTE_ERROR_I18N_CONTRACT_TEST,),
+    "src/shared/platform/slices/generatedImTypes.ts": ("test/unit/architecture/test_im_contract.py",),
+    "src/shared/platform/slices/imTypes.ts": ("test/unit/architecture/test_im_contract.py",),
     "src/shared/config/generatedProviderSpecs.json": ("test/unit/config/test_provider_specs.py",),
     "src/shared/config/generatedConfigTypes.ts": ("test/unit/config/test_config_models_sync.py",),
     "src/shared/config/generatedConfigDefaults.json": ("test/unit/config/test_config_models_sync.py",),

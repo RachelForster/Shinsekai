@@ -24,6 +24,7 @@ from application.ai_gateway.synthesize_tts import (
     GatewayTTSResult,
     reset_gateway_tts_cache,
     synthesize_gateway_tts,
+    warmup_gateway_tts,
 )
 from application.ai_gateway.transcribe_asr import (
     MAX_ASR_AUDIO_BYTES,
@@ -50,4 +51,5 @@ __all__ = [
     "stream_gateway_llm",
     "synthesize_gateway_tts",
     "transcribe_gateway_asr",
+    "warmup_gateway_tts",
 ]

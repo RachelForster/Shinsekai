@@ -1,7 +1,7 @@
 import { isTauriDesktop } from "../../shared/desktop/desktopApi";
 import { useSearchParams } from "react-router-dom";
 import { runPluginSlotContribution, listPluginSlotContributions } from "../../entities/plugin/repository";
-import { type MouseEvent as ReactMouseEvent, useEffect, useId, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { BookOpen, Pencil, Settings, Trash2 } from "lucide-react";
 import { VnExportDialog } from "../chat-stage/replay/VnExportDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,9 +32,11 @@ import { PluginSlot } from "../../shared/plugin/PluginSlot";
 import "./ConversationLibrary.css";
 
 export function ConversationLibrary({
+  headerAccessory,
   onCreate,
   onEdit,
 }: {
+  headerAccessory?: ReactNode;
   onCreate: () => void;
   onEdit: (id: string, kind?: ConversationSummary["kind"], behaviorId?: string) => void;
 }) {
@@ -152,7 +154,10 @@ export function ConversationLibrary({
   return (
     <section className="conversation-library">
       <div className="conversation-library__header">
-        <h1>{t("conversation.workspace")}</h1>
+        <div className="conversation-library__title-group">
+          <h1 className="conversation-library__heading">{t("conversation.workspace")}</h1>
+          {headerAccessory}
+        </div>
         <div className="conversation-library__toolbar">
           <div className="conversation-library__mobile-access" title={t("mobileAccess.launchHint")}>
             <Switch
@@ -175,123 +180,125 @@ export function ConversationLibrary({
           )}
         </div>
       </div>
-      <ActiveConversationPanel guard={guard} />
-      {conversations.isPending && <p role="status">{t("common.loading")}</p>}
-      {conversations.isError && <p role="alert">{conversations.error.message}</p>}
-      {error && !editing && !deleting && <p role="alert">{error}</p>}
-      {isEmpty && (
-        <div className="conversation-library__empty">
-          <img src="/chat-empty-catgirl.png" alt="" width={240} height={240} />
-          <h2>{t("conversation.emptyGreeting")}</h2>
-          <p>{t("conversation.empty")}</p>
-          <Button variant="primary" disabled={runtimeLaunchDisabled || init.initializationPending} onClick={onCreate}>
-            {t("conversation.new")}
-          </Button>
-        </div>
-      )}
-      {conversations.isError && <Button onClick={() => void conversations.refetch()}>{t("common.refresh")}</Button>}
-      <div className="conversation-library__list">
-        {conversations.data?.map((item) => {
-          const character = characters.data?.find((entry) => item.characters.includes(entry.name));
-          const sprite = character?.sprites[0]?.path;
-          const name = item.title || t("conversation.untitled");
-          const isStoryDirect = item.kind === "story" && !item.requiresCharacterSelection;
-          const canTapCard = !isStoryDirect && !runtimeLaunchDisabled && !init.initializationPending;
-          const handleMobileCardTap = (event: ReactMouseEvent<HTMLElement>) => {
-            if (!canTapCard) return;
-            const target = event.target instanceof Element ? event.target : null;
-            if (target?.closest(".conversation-card__actions")) return;
-            if (
-              typeof window === "undefined" ||
-              typeof window.matchMedia !== "function" ||
-              !window.matchMedia("(max-width: 760px)").matches
-            ) {
-              return;
-            }
-            if (item.hasSettings) {
-              void launch(item.id);
-            } else {
-              triggerEdit(item);
-            }
-          };
-          return (
-            <article
-              className="conversation-card"
-              data-mobile-clickable={canTapCard ? "true" : undefined}
-              key={item.id}
-              onClick={handleMobileCardTap}
-            >
-              <Portrait
-                active={false}
-                alt=""
-                ariaHidden
-                className="conversation-card__avatar"
-                crop={resolveSpritePortraitCrop(character, 0)}
-                loading="lazy"
-                name={character?.name || name}
-                path={sprite}
-                shape="fill"
-              />
-              <div className="conversation-card__content">
-                <h2>{name}</h2>
-                <div className="conversation-card__meta">
-                  <ConversationTypeBadge kind={item.kind} />
-                  <span>{item.characters.join(" · ")}</span>
-                  <time dateTime={new Date(item.updatedAt).toISOString()}>{date.format(item.updatedAt)}</time>
+      <div className="conversation-library__content">
+        <ActiveConversationPanel guard={guard} />
+        {conversations.isPending && <p role="status">{t("common.loading")}</p>}
+        {conversations.isError && <p role="alert">{conversations.error.message}</p>}
+        {error && !editing && !deleting && <p role="alert">{error}</p>}
+        {isEmpty && (
+          <div className="conversation-library__empty">
+            <img src="/chat-empty-catgirl.png" alt="" width={240} height={240} />
+            <h2>{t("conversation.emptyGreeting")}</h2>
+            <p>{t("conversation.empty")}</p>
+            <Button variant="primary" disabled={runtimeLaunchDisabled || init.initializationPending} onClick={onCreate}>
+              {t("conversation.new")}
+            </Button>
+          </div>
+        )}
+        {conversations.isError && <Button onClick={() => void conversations.refetch()}>{t("common.refresh")}</Button>}
+        <div className="conversation-library__list">
+          {conversations.data?.map((item) => {
+            const character = characters.data?.find((entry) => item.characters.includes(entry.name));
+            const sprite = character?.sprites[0]?.path;
+            const name = item.title || t("conversation.untitled");
+            const isStoryDirect = item.kind === "story" && !item.requiresCharacterSelection;
+            const canTapCard = !isStoryDirect && !runtimeLaunchDisabled && !init.initializationPending;
+            const handleMobileCardTap = (event: ReactMouseEvent<HTMLElement>) => {
+              if (!canTapCard) return;
+              const target = event.target instanceof Element ? event.target : null;
+              if (target?.closest(".conversation-card__actions")) return;
+              if (
+                typeof window === "undefined" ||
+                typeof window.matchMedia !== "function" ||
+                !window.matchMedia("(max-width: 760px)").matches
+              ) {
+                return;
+              }
+              if (item.hasSettings) {
+                void launch(item.id);
+              } else {
+                triggerEdit(item);
+              }
+            };
+            return (
+              <article
+                className="conversation-card"
+                data-mobile-clickable={canTapCard ? "true" : undefined}
+                key={item.id}
+                onClick={handleMobileCardTap}
+              >
+                <Portrait
+                  active={false}
+                  alt=""
+                  ariaHidden
+                  className="conversation-card__avatar"
+                  crop={resolveSpritePortraitCrop(character, 0)}
+                  loading="lazy"
+                  name={character?.name || name}
+                  path={sprite}
+                  shape="fill"
+                />
+                <div className="conversation-card__content">
+                  <h2>{name}</h2>
+                  <div className="conversation-card__meta">
+                    <ConversationTypeBadge kind={item.kind} />
+                    <span>{item.characters.join(" · ")}</span>
+                    <time dateTime={new Date(item.updatedAt).toISOString()}>{date.format(item.updatedAt)}</time>
+                  </div>
+                  <p className="conversation-card__preview">{item.preview || t("conversation.noMessages")}</p>
                 </div>
-                <p className="conversation-card__preview">{item.preview || t("conversation.noMessages")}</p>
-              </div>
-              <div className="conversation-card__actions">
-                {item.kind === "story" && !item.requiresCharacterSelection ? (
-                  <StoryLaunchButton
-                    storyPath={item.storyPath}
-                    historyPath={item.historyPath}
-                    conversationId={item.hasSettings ? item.id : undefined}
-                    label={t("conversation.continue")}
-                    disabled={!item.storyPath || runtimeLaunchDisabled || init.initializationPending}
-                  />
-                ) : (
-                  <Button
-                    variant="primary"
-                    disabled={runtimeLaunchDisabled || init.initializationPending}
-                    onClick={() => (item.hasSettings ? void launch(item.id) : triggerEdit(item))}
+                <div className="conversation-card__actions">
+                  {item.kind === "story" && !item.requiresCharacterSelection ? (
+                    <StoryLaunchButton
+                      storyPath={item.storyPath}
+                      historyPath={item.historyPath}
+                      conversationId={item.hasSettings ? item.id : undefined}
+                      label={t("conversation.continue")}
+                      disabled={!item.storyPath || runtimeLaunchDisabled || init.initializationPending}
+                    />
+                  ) : (
+                    <Button
+                      variant="primary"
+                      disabled={runtimeLaunchDisabled || init.initializationPending}
+                      onClick={() => (item.hasSettings ? void launch(item.id) : triggerEdit(item))}
+                    >
+                      {t(item.hasSettings ? "conversation.continue" : "conversation.configureAndContinue")}
+                    </Button>
+                  )}
+                  <IconButton
+                    label={t("chat.vnExport.button")}
+                    onClick={() => setExporting({ id: item.id, title: name })}
                   >
-                    {t(item.hasSettings ? "conversation.continue" : "conversation.configureAndContinue")}
-                  </Button>
-                )}
-                <IconButton
-                  label={t("chat.vnExport.button")}
-                  onClick={() => setExporting({ id: item.id, title: name })}
-                >
-                  <BookOpen aria-hidden className="icon-button__icon" />
-                </IconButton>
-                <IconButton
-                  label={t("conversation.rename")}
-                  onClick={() => {
-                    setEditing(item);
-                    setTitle(name);
-                    setError("");
-                  }}
-                >
-                  <Pencil aria-hidden className="icon-button__icon" />
-                </IconButton>
-                <IconButton label={t("conversation.settings")} onClick={() => triggerEdit(item)}>
-                  <Settings aria-hidden className="icon-button__icon" />
-                </IconButton>
-                <IconButton
-                  label={t("common.delete")}
-                  onClick={() => {
-                    setDeleting(item);
-                    setError("");
-                  }}
-                >
-                  <Trash2 aria-hidden className="icon-button__icon" />
-                </IconButton>
-              </div>
-              {item.kind === "story" && !item.storyPath && <p role="status">{t("conversation.missingStory")}</p>}
-            </article>
-          );
-        })}
+                    <BookOpen aria-hidden className="icon-button__icon" />
+                  </IconButton>
+                  <IconButton
+                    label={t("conversation.rename")}
+                    onClick={() => {
+                      setEditing(item);
+                      setTitle(name);
+                      setError("");
+                    }}
+                  >
+                    <Pencil aria-hidden className="icon-button__icon" />
+                  </IconButton>
+                  <IconButton label={t("conversation.settings")} onClick={() => triggerEdit(item)}>
+                    <Settings aria-hidden className="icon-button__icon" />
+                  </IconButton>
+                  <IconButton
+                    label={t("common.delete")}
+                    onClick={() => {
+                      setDeleting(item);
+                      setError("");
+                    }}
+                  >
+                    <Trash2 aria-hidden className="icon-button__icon" />
+                  </IconButton>
+                </div>
+                {item.kind === "story" && !item.storyPath && <p role="status">{t("conversation.missingStory")}</p>}
+              </article>
+            );
+          })}
+        </div>
       </div>
       <Dialog
         open={Boolean(editing)}

@@ -65,6 +65,12 @@ export function AppShell() {
   const { t } = useI18n();
   const location = useLocation();
   const isPluginStandaloneRoute = Boolean(useMatch("/settings/plugins/:pluginId/:pageId"));
+  const isTemplatesRoute = Boolean(useMatch("/settings/templates"));
+  const templateParams = isTemplatesRoute ? new URLSearchParams(location.search) : null;
+  const isInstantMessageRoute = Boolean(
+    isTemplatesRoute && templateParams?.get("tab") === "im" && !templateParams.get("conversation"),
+  );
+  const isFullbleedRoute = isPluginStandaloneRoute || isInstantMessageRoute;
   const outletRef = useRef<HTMLElement | null>(null);
   const mobileSubnav = resolveMobileSubnav(location.pathname);
   const [standalone, setStandalone] = useState(() => isDesktopOnlyFeaturesHidden());
@@ -103,7 +109,7 @@ export function AppShell() {
       />
       <MobileTopAppBar outletRef={outletRef} />
       <main
-        className={isPluginStandaloneRoute ? "content-outlet content-outlet--fullbleed" : "content-outlet"}
+        className={isFullbleedRoute ? "content-outlet content-outlet--fullbleed" : "content-outlet"}
         ref={outletRef}
       >
         {mobileSubnav ? (

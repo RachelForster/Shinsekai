@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import "./SegmentedTabs.css";
 
 export interface SegmentedTabItem<T extends string> {
+  icon?: ReactNode;
   id: T;
   label: string;
 }
@@ -45,6 +46,7 @@ export function SegmentedTabs<T extends string>({
           aria-controls={idPrefix ? `${idPrefix}-panel-${item.id}` : undefined}
           aria-selected={item.id === value}
           tabIndex={item.id === value ? 0 : -1}
+          title={item.label}
           className="segmented-tabs__tab"
           key={item.id}
           onClick={() => onChange(item.id)}
@@ -64,7 +66,12 @@ export function SegmentedTabs<T extends string>({
           role="tab"
           type="button"
         >
-          {item.label}
+          {item.icon ? (
+            <span aria-hidden className="segmented-tabs__icon">
+              {item.icon}
+            </span>
+          ) : null}
+          <span className="segmented-tabs__label">{item.label}</span>
         </button>
       ))}
     </div>

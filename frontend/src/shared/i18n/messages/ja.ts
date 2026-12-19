@@ -2,6 +2,7 @@ import type { MessageKey } from "../messages";
 import { agentJaMessages } from "./ja/agent";
 import { characterJaMessages } from "./ja/character";
 import { chatJaMessages } from "./ja/chat";
+import { instantMessageJaMessages } from "./ja/instantMessage";
 import { knowledgeJaMessages } from "./ja/knowledge";
 import { llmRoutingJaMessages } from "./ja/llmRouting";
 import { onboardingJaMessages } from "./ja/onboarding";
@@ -23,6 +24,7 @@ export const jaMessageSlices = {
   settings: settingsJaMessages,
   llmRouting: llmRoutingJaMessages,
   chat: chatJaMessages,
+  instantMessage: instantMessageJaMessages,
   perception: perceptionJaMessages,
   character: characterJaMessages,
   relation: relationJaMessages,
@@ -44,6 +46,7 @@ export const jaMessages: Record<MessageKey, string> = {
   ...settingsJaMessages,
   ...llmRoutingJaMessages,
   ...chatJaMessages,
+  ...instantMessageJaMessages,
   ...perceptionJaMessages,
   ...characterJaMessages,
   ...relationJaMessages,
