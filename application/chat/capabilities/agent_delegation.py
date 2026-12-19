@@ -43,6 +43,12 @@ from application.chat.capabilities.contracts import (
     TurnAdmissionRequest,
     TurnContextProvider,
 )
+from application.runtime.extensions import RuntimeSlot
+
+AGENT_REPORTS_SLOT: RuntimeSlot[Any] = RuntimeSlot(
+    "agent_reports",
+    legacy_attr="agent_reports",
+)
 from application.chat.delegation.report_poller import DeliveryPoller, PollingRequester
 from application.chat.delegation.report_replay import REPLAY_COMMAND, ReplayUnavailable
 from application.chat.delegation.reporter import AgentReporter, ReportStoreUnavailable
@@ -215,7 +221,7 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
         self._app_runtime = context.app_runtime
         if context.app_runtime is not None:
             context.app_runtime.agent_requester = requester
-            context.app_runtime.agent_reports = reporter
+            AGENT_REPORTS_SLOT.set(context.app_runtime, reporter)
         logger.info("Agent delegation enabled for this chat", extra={"event": "chat.agent_delegation.enabled"})
 
     @staticmethod
@@ -306,8 +312,7 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
         if self.reporter is not None and tools is not None:
             register_agent_tools(tools, None)
         runtime, self._app_runtime = self._app_runtime, None
-        if runtime is not None and getattr(runtime, "agent_reports", None) is self.reporter:
-            runtime.agent_reports = None
+        if runtime is not None and AGENT_REPORTS_SLOT.clear(runtime, only_if=self.reporter):
             runtime.agent_requester = NullAgentRequester()
 
 

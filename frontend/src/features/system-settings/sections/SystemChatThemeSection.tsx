@@ -2,7 +2,7 @@ import { Palette } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import { chatThemeDisplayName } from "../../../shared/theme/chatTheme";
-import { Button, FieldHelpTooltip, Select, type PageSectionProps } from "../../../shared/ui";
+import { Button, definePageSection, FieldHelpTooltip, Select, type PageSectionProps } from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
 export function SystemChatThemeSection({ ctx }: PageSectionProps<SystemSettingsPageContext>) {
@@ -57,3 +57,10 @@ export function SystemChatThemeSection({ ctx }: PageSectionProps<SystemSettingsP
     </section>
   );
 }
+
+export const pageSection = definePageSection<SystemSettingsPageContext>({
+  Component: SystemChatThemeSection,
+  id: "system-chat-theme",
+  navLabelKey: "chat.theme.title",
+  order: 50,
+});

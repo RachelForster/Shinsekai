@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 
 import { useI18n } from "../../../shared/i18n";
-import { type PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { UserPromptPresetsDialog } from "../UserPromptPresetsDialog";
-import type { TemplateEditorContext } from "../templateContext";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 import { TemplateSummaryBar } from "./TemplateSummaryBar";
 
 export function TemplatePresetPromptsSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
@@ -73,3 +73,10 @@ export function TemplatePresetPromptsSection({ ctx }: PageSectionProps<TemplateE
     </>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplatePresetPromptsSection,
+  id: "preset-prompts",
+  order: 20,
+  slot: "main",
+});

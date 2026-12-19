@@ -1,0 +1,6 @@
+speak_check_header: 'Is this a good moment to speak:'
+speak_check_rule: |-
+  This turn is your own idea; the user did not call you. Look at the recent conversation and the current time and judge whether speaking now would disturb them.
+  If they said they have a meeting, a class or are going to sleep, or that they are busy, concentrating on work or study, or do not want to be disturbed, and judging by the time and what was said since it is not over yet, stay silent.
+speak_check_silent: 'To stay silent, reply with only the line below, nothing else, and call no tools:'
+speak_check_speak: Otherwise speak as usual and do not mention this check.

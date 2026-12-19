@@ -46,14 +46,43 @@ def test_all_locales_share_identical_domains_and_nonempty_keys() -> None:
         "story",
     )
     base_keys = PROMPT_CATALOG.keys("zh_CN")
+    base_domain_files = PROMPT_CATALOG.domain_files("zh_CN")
     assert len(base_keys) >= 240
+    assert len(base_domain_files["session"]) >= 10
 
     for locale in SUPPORTED_LANGS:
         assert PROMPT_CATALOG.domains(locale) == expected_domains
+        assert PROMPT_CATALOG.domain_files(locale) == base_domain_files
         assert PROMPT_CATALOG.keys(locale) == base_keys
         for key in base_keys:
             raw = PROMPT_CATALOG.raw(key, locale=locale)
             assert isinstance(raw, str) and raw != "", f"Empty or missing {key} in {locale}"
+
+
+def test_prompt_catalog_supports_sharded_domain_directories_and_rejects_conflicts(
+    tmp_path: Path,
+) -> None:
+    zh_session = tmp_path / "zh_CN" / "session"
+    zh_session.mkdir(parents=True)
+    (zh_session / "alpha.yaml").write_text("a: first\n", encoding="utf-8")
+    (zh_session / "beta.yaml").write_text("b: second\n", encoding="utf-8")
+
+    catalog = PromptCatalog(tmp_path)
+    assert catalog.domains("zh_CN") == ("session",)
+    assert catalog.domain_files("zh_CN") == {"session": ("session/alpha.yaml", "session/beta.yaml")}
+    assert catalog.raw("session.a", locale="zh_CN") == "first"
+    assert catalog.raw("session.b", locale="zh_CN") == "second"
+
+    (zh_session / "dup.yaml").write_text("a: duplicate\n", encoding="utf-8")
+    catalog.clear_cache()
+    with pytest.raises(ValueError, match="Duplicate prompt catalog key"):
+        catalog.raw("session.a", locale="zh_CN")
+
+    (zh_session / "dup.yaml").unlink()
+    (tmp_path / "zh_CN" / "session.yaml").write_text("c: flat\n", encoding="utf-8")
+    catalog.clear_cache()
+    with pytest.raises(ValueError, match="both a flat .yaml file and a directory"):
+        catalog.domains("zh_CN")
 
 
 def test_placeholder_variables_match_across_all_locales() -> None:

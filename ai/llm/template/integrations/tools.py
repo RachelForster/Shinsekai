@@ -17,13 +17,9 @@ def read_plugin_manifest_items() -> list[dict[str, Any]]:
     return list(_read())
 
 # Keep builtin registration at module import for existing application callers.
-import ai.tools.character_tools  # noqa: F401
-import ai.tools.reminder_tools  # noqa: F401
-import ai.tools.memory_tools  # noqa: F401
-import ai.tools.tool_search  # noqa: F401
-import ai.tools.file_tools  # noqa: F401
-import ai.tools.chat_ui_tools  # noqa: F401
-import ai.tools.story_tools  # noqa: F401
+from ai.tools.discovery import discover_builtin_tools
+
+discover_builtin_tools()
 
 
 def _summarize_tool_parameters(parameters: Any) -> str:

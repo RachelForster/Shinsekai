@@ -1,6 +1,6 @@
-import type { PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { CharacterPersonalitySection } from "../CharacterPersonalitySection";
-import type { CharacterPageContext } from "../characterContext";
+import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 import { useCharacterPersonalityController } from "../controllers/useCharacterPersonalityController";
 
 export function CharacterPersonalityPanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
@@ -21,3 +21,11 @@ export function CharacterPersonalityPanel({ ctx, id }: PageSectionProps<Characte
     />
   );
 }
+
+export const pageSection = definePageSection<CharacterPageContext, CharacterSectionSlot>({
+  Component: CharacterPersonalityPanel,
+  id: "character-personality",
+  navLabelKey: "character.section.personality",
+  order: 20,
+  slot: "top-grid",
+});

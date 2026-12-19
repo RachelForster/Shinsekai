@@ -13,8 +13,16 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from application.chat.capabilities.contracts import BaseSessionCapability, SessionRuntimeCapabilityContext
-from application.chat.dialog_media.performance_record import PerformanceRecord, said_segments_of
-from application.chat.dialog_media.shown_sprites import ShownSprites, presented_segments_of
+from application.chat.dialog_media.performance_record import (
+    PERFORMANCES_SLOT,
+    PerformanceRecord,
+    said_segments_of,
+)
+from application.chat.dialog_media.shown_sprites import (
+    SHOWN_SPRITES_SLOT,
+    ShownSprites,
+    presented_segments_of,
+)
 
 
 class CharacterPerformanceSessionCapability(BaseSessionCapability):
@@ -36,8 +44,8 @@ class CharacterPerformanceSessionCapability(BaseSessionCapability):
             self._stop_settlements = [subscribe(self.performances.settle), subscribe(self.shown_sprites.settle)]
             self.shown_sprites.bind(presented_segments_of(playback))  # only a record that hears settlements waits
         self.performances.bind(said_segments_of(playback))
-        context.app_runtime.performances = self.performances
-        context.app_runtime.shown_sprites = self.shown_sprites
+        PERFORMANCES_SLOT.set(context.app_runtime, self.performances)
+        SHOWN_SPRITES_SLOT.set(context.app_runtime, self.shown_sprites)
 
     def on_shutdown(self) -> None:
         stops, self._stop_settlements = self._stop_settlements, []

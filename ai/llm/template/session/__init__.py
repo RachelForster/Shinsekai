@@ -1,4 +1,9 @@
-"""Pure localized session maintenance, repair, reminder, and context-injection sections."""
+"""Pure localized session maintenance, repair, reminder, and context-injection sections.
+
+Note for contributors: prefer importing directly from concrete submodules
+(e.g. ``ai.llm.template.session.stage_cues``) rather than adding new symbols to
+this barrel module, to minimize merge conflicts across parallel PRs.
+"""
 
 from ai.llm.template.session.agent_reports import (
     AGENT_CONFIRM_PENDING_SPEC,

@@ -2,9 +2,9 @@ import type { CSSProperties } from "react";
 
 import { useI18n } from "../../../shared/i18n";
 import { getCharacterDisplayName } from "../../../shared/playerCharacterOptions";
-import { type PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { CharacterConfigDialog } from "../CharacterConfigDialog";
-import type { TemplateEditorContext } from "../templateContext";
+import type { TemplateEditorContext, TemplateSectionSlot } from "../templateContext";
 import { TemplateSummaryBar } from "./TemplateSummaryBar";
 
 export function TemplateCharactersSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
@@ -84,3 +84,10 @@ export function TemplateCharactersSection({ ctx }: PageSectionProps<TemplateEdit
     </>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateCharactersSection,
+  id: "characters",
+  order: 10,
+  slot: "main",
+});

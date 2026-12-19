@@ -25,6 +25,12 @@ from ai.llm.template.session import (
     strip_system_messages_with_markers,
 )
 from application.chat.capabilities.character_mood import CharacterStateKeeper, state_entry
+from application.runtime.extensions import RuntimeSlot
+
+CHARACTER_STATE_SLOT: RuntimeSlot[CharacterStateKeeper] = RuntimeSlot(
+    "character_state",
+    legacy_attr="character_state",
+)
 from application.chat.capabilities.contracts import (
     BaseSessionCapability,
     BaseTurnContextProvider,
@@ -178,7 +184,7 @@ class CharacterStateSessionCapability(BaseSessionCapability):
         if callable(subscribe) and self._stop_settlements is None:
             self._stop_settlements = subscribe(self.keeper.settle)
         if context.app_runtime is not None:
-            context.app_runtime.character_state = self.keeper
+            CHARACTER_STATE_SLOT.set(context.app_runtime, self.keeper)
 
     def turn_context_providers(self) -> Sequence[TurnContextProvider]:
         return (self._provider,) if self._provider is not None else ()

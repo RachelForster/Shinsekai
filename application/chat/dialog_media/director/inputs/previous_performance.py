@@ -7,7 +7,11 @@ from typing import Any
 
 from ai.llm.template.session import DirectorMaterial, DirectorPromptPart, DirectorRule
 from application.chat.dialog_media.director.registry import DirectorInput, director_input
-from application.chat.dialog_media.performance_record import Performance, performance_line
+from application.chat.dialog_media.performance_record import (
+    PERFORMANCES_SLOT,
+    Performance,
+    performance_line,
+)
 
 CharacterReader = Callable[[Any, str], str]
 """``reader(runtime, character_id) -> text`` for one character."""
@@ -15,7 +19,7 @@ CharacterReader = Callable[[Any, str], str]
 
 def read_previous_performance(runtime: Any, character_id: str) -> str:
     """The character's last heard performance (one JSON line); empty without one."""
-    read = getattr(getattr(runtime, "performances", None), "previous", None)
+    read = getattr(PERFORMANCES_SLOT.get(runtime), "previous", None)
     performance = read(character_id) if callable(read) else None
     return performance_line(performance) if isinstance(performance, Performance) else ""
 

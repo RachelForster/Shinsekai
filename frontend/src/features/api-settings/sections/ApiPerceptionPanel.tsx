@@ -1,4 +1,5 @@
-import type { PageSectionProps } from "../../../shared/ui";
+import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { PerceptionSettingsSection } from "../PerceptionSettingsSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 
@@ -14,3 +15,11 @@ export function ApiPerceptionPanel({ ctx, id }: PageSectionProps<ApiSettingsPage
     />
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiPerceptionPanel,
+  id: "api-perception",
+  isVisible: () => !isStandaloneRuntimeActive(),
+  navLabelKey: "api.nav.perception",
+  order: 50,
+});

@@ -1,9 +1,9 @@
 import { useCallback, useRef } from "react";
 
 import { DEFAULT_CHARACTER_COLOR } from "../../../shared/constants";
-import type { PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { CharacterBasicSection } from "../CharacterBasicSection";
-import type { CharacterPageContext } from "../characterContext";
+import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 
 export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
   const colorInputRef = useRef<HTMLInputElement | null>(null);
@@ -39,3 +39,11 @@ export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageC
     />
   );
 }
+
+export const pageSection = definePageSection<CharacterPageContext, CharacterSectionSlot>({
+  Component: CharacterBasicPanel,
+  id: "character-basic",
+  navLabelKey: "character.section.basic",
+  order: 10,
+  slot: "top-grid",
+});

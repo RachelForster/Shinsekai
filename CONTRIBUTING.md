@@ -16,6 +16,27 @@ Thanks for your interest in contributing. We're happy you're here.
 - Keep optional plugin business tests with the plugin package or plugin repository. The main repository should only test shared SDK/host behavior, using committed fixtures instead of importing ignored local plugins from `plugins/`.
 - If you add a new dependency, briefly explain why it's needed in the issue.
 
+## Self-discovered extension points
+
+Several extension points auto-discover new modules so contributors do not need to edit centralized registries:
+
+- **HTTP bridge routes**: add a `*_routes.py` module under `frontend_bridge_core/routes/` exporting `ROUTES` (or `<MODULE_NAME_UPPER>`).
+- **Built-in LLM tools**: add a `*_tools.py` module under `ai/tools/` using `@tool`.
+- **Avatar formats**: decorate a `ModelAssetAdapter` subclass with `@builtin_avatar_format` in a module under `core/media/avatar/`.
+- **AppRuntime capability state**: declare a `RuntimeSlot[T]` in the owning domain module rather than adding fields to `application/runtime/context.py`.
+- **Frontend feature page sections**: export `pageSection` / `pageSections` (via `definePageSection` / `definePageSections`) from `sections/*.tsx` under the feature directory.
+- **Chat-stage built-in layers**: add a module under `frontend/src/features/chat-stage/layers/builtin/*.tsx` exporting `stageLayer` / `stageLayers` (via `defineBuiltinStageLayer` / `defineBuiltinStageLayers`).
+
+## Generated & synchronized artifacts
+
+Some files in the repository are generated from a single source of truth and verified by CI:
+
+- `frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json` — run `python -m ai.llm.template.sync_standalone`
+- `frontend/src/shared/config/generatedProviderSpecs.json` — run `python -m config.specs.sync`
+- `frontend/src/shared/config/generatedConfigTypes.ts` and `generatedConfigDefaults.json` — run `python -m config.models.sync`
+
+Do not hand-edit these files or manually resolve merge conflicts in them. After rebasing onto `main`, resolve conflicts in the source files (`ai/llm/template/catalog/`, `config/specs/`, `config/models/`) and re-run the corresponding sync command above.
+
 ## Release process
 
 Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/releases/RELEASE_PROCESS_zh-CN.md](docs/releases/RELEASE_PROCESS_zh-CN.md) for the full process.

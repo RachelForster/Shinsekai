@@ -1,4 +1,4 @@
-import type { PageSectionProps } from "../../../shared/ui";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { ApiLanguageSection } from "../ApiLanguageSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { useApiLanguageController } from "../controllers/useApiLanguageController";
@@ -15,3 +15,10 @@ export function ApiLanguagePanel({ ctx, id }: PageSectionProps<ApiSettingsPageCo
     />
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiLanguagePanel,
+  id: "api-language",
+  navLabelKey: "api.language.title",
+  order: 10,
+});

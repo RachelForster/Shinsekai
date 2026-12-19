@@ -19,6 +19,8 @@ from dataclasses import dataclass
 import threading
 from typing import Any
 
+from application.runtime.extensions import RuntimeSlot
+
 KEPT_TURNS = 8
 
 PresentedNow = Callable[[int], Collection[str]]
@@ -113,4 +115,16 @@ class ShownSprites:
                 items[:] = [noted for noted in items if noted.character != character]
 
 
-__all__ = ["KEPT_TURNS", "PresentedNow", "ShownSprites", "presented_segments_of"]
+SHOWN_SPRITES_SLOT: RuntimeSlot[ShownSprites] = RuntimeSlot(
+    "shown_sprites",
+    legacy_attr="shown_sprites",
+)
+
+
+__all__ = [
+    "KEPT_TURNS",
+    "PresentedNow",
+    "SHOWN_SPRITES_SLOT",
+    "ShownSprites",
+    "presented_segments_of",
+]

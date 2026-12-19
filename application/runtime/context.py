@@ -16,6 +16,11 @@ from typing import Any, List, Optional
 
 from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
+from application.runtime.extensions import (
+    RuntimeExtensions,
+    RuntimeSlot,
+    runtime_slot_property,
+)
 from application.runtime.playback_settlement import PlaybackSettlement
 from application.runtime.services import ApplicationServices
 from application.runtime.summarize_tool_arguments import summarize_tool_arguments
@@ -105,20 +110,20 @@ class AppRuntime:
     agent_requester: AgentRequester = field(default_factory=NullAgentRequester, kw_only=True)
     services: ApplicationServices = field(default_factory=ApplicationServices, kw_only=True)
     turn_context_pipeline: Any = field(default=None, kw_only=True)
-    outfit_controller: Any = field(default=None, kw_only=True)
     prepare_perception_turn: Callable[[str, str], bool] | None = field(default=None, kw_only=True)
     playback: PlaybackSettlement = field(default_factory=PlaybackSettlement, kw_only=True)
     """Which segments really reached the user; settles each turn once (see playback_settlement)."""
-    character_state: Any = field(default=None, kw_only=True)
-    """The session's ``CharacterStateKeeper`` when it keeps character state, else ``None``."""
-    performances: Any = field(default=None, kw_only=True)
-    """The session's ``PerformanceRecord``: how the characters' heard lines were performed."""
-    shown_sprites: Any = field(default=None, kw_only=True)
-    """The session's ``ShownSprites``: which sprite each character shows, counted once it came on."""
     director_mode: Any = field(default=None, kw_only=True)
     """The session's ``DirectorMode``, decided when it started; ``None`` reads the switch as it is."""
-    agent_reports: Any = field(default=None, kw_only=True)
-    """Delegated-task reporter of a role chat (``first_output_gate``); None without delegation."""
+    extensions: RuntimeExtensions = field(default_factory=RuntimeExtensions, kw_only=True)
+    """Typed storage for capability-owned state; new capabilities define their own ``RuntimeSlot``."""
+
+    # Backward-compatible shims backed by ``extensions`` for pre-existing capabilities.
+    outfit_controller = runtime_slot_property(RuntimeSlot("outfit_controller"))
+    character_state = runtime_slot_property(RuntimeSlot("character_state"))
+    performances = runtime_slot_property(RuntimeSlot("performances"))
+    shown_sprites = runtime_slot_property(RuntimeSlot("shown_sprites"))
+    agent_reports = runtime_slot_property(RuntimeSlot("agent_reports"))
 
 
 _runtime: Optional[AppRuntime] = None

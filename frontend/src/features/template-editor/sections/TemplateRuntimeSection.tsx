@@ -1,7 +1,7 @@
 import { useI18n } from "../../../shared/i18n";
 import type { MemoryMode } from "../../../shared/platform/types";
-import { FilePicker, Select, Switch, TextInput, type PageSectionProps } from "../../../shared/ui";
-import { characterOutfitGroups, type TemplateEditorContext } from "../templateContext";
+import { definePageSection, FilePicker, Select, Switch, TextInput, type PageSectionProps } from "../../../shared/ui";
+import { characterOutfitGroups, type TemplateEditorContext, type TemplateSectionSlot } from "../templateContext";
 
 export function TemplateRuntimeSection({ ctx }: PageSectionProps<TemplateEditorContext>) {
   const { t } = useI18n();
@@ -128,3 +128,10 @@ export function TemplateRuntimeSection({ ctx }: PageSectionProps<TemplateEditorC
     </div>
   );
 }
+
+export const pageSection = definePageSection<TemplateEditorContext, TemplateSectionSlot>({
+  Component: TemplateRuntimeSection,
+  id: "runtime",
+  order: 20,
+  slot: "sidebar",
+});

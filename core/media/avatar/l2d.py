@@ -9,6 +9,7 @@ from pathlib import Path
 from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
 from sdk.host.path_utils import is_portable_relative_path, safe_child_path
 from core.media.avatar.l2d_sdk import Live2DRuntimeInstaller
+from core.media.avatar.registry import builtin_avatar_format
 
 
 def _file(root: Path, value: object) -> Path:
@@ -20,6 +21,7 @@ def _file(root: Path, value: object) -> Path:
     return path
 
 
+@builtin_avatar_format
 class Live2DAdapter(ModelAssetAdapter):
     format_id = "l2d"
     capabilities = ModelCapabilities(mouth=True, blink=True, motion=True)

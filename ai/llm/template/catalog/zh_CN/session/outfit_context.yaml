@@ -1,0 +1,18 @@
+outfit_switch_rule_renpy: '剧情换装规则（Ren''Py DSL）：已开启自动换装。何时该换以该角色设定（或其简介下的衣柜说明）里给出的衣柜说明和换装约定为准，没有给出时按时间、天气、场景和玩家要求判断；只在确实该换时才换，不要每轮都换，也不要换成正在穿的分组。未锁定角色换装时，必须在当句方括号内写入 `outfit="可用分组名"`，名称必须与可用分组一字不差。普通表情变化省略该属性。'
+outfit_locked_rule_renpy: '当前已关闭自动换装或服装已锁定：请保持当前服装分组，不要在角色方括号内输出 `outfit` 属性。'
+outfit_header_title: '[当前角色服装分组状态]'
+outfit_scope_rule: 以下规则适用于拥有多套服装立绘的角色，也适用于旧存档中的模板。
+outfit_indexed_sprite_rule: 立绘选择规则：sprite 填写当前分组中的完整编号字符串（可超过两位）。无需换图时填 -1；换装当句可以填目标分组的编号，或填 -1 让程序选用目标分组的第一张立绘。
+outfit_switch_failed_note: '- {name} 上一次换装没有成功：写的名称不在可用分组里，身上穿的仍是「{active_group}」。还想换的话，按上面的写法重新写一次；不要在台词里提起这次没换成。'
+outfit_auto_switch_rule: '剧情换装规则：已开启自动换装。每套服装适合什么场合、何时该换，以该角色设定（或其简介下的衣柜说明）里给出的衣柜说明和换装约定为准；没有给出时，按当前时间、天气、场景和玩家的要求判断。只在确实该换时才换（时间段或场景变了、剧情明确换装、玩家提出要求），不要每轮都换，也不要换成正在穿的分组。未锁定的角色换装时，必须在 dialog 数组内该角色当句的 JSON 对象里写入 "outfit"，值必须与下列可用分组的名称一字不差，不得改写、翻译或自创名称，并在台词里自然提一句换了衣服。普通台词、情绪或姿态变化时省略该字段。'
+outfit_switch_example_prefix: '换装项示例：'
+outfit_locked_or_disabled_rule: '当前已关闭自动换装或服装已锁定：请始终保持当前服装分组，不要输出 `"outfit"` 字段。'
+outfit_auto_switch_rule_xml: '剧情换装规则：已开启自动换装。每套服装适合什么场合、何时该换，以该角色设定（或其简介下的衣柜说明）里给出的衣柜说明和换装约定为准；没有给出时，按当前时间、天气、场景和玩家的要求判断。只在确实该换时才换（时间段或场景变了、剧情明确换装、玩家提出要求），不要每轮都换，也不要换成正在穿的分组。未锁定的角色换装时，必须在当句的 <say> 标签属性中写入 outfit="可用分组名"，名称必须与下列可用分组一字不差，不得改写、翻译或自创，并在台词里自然提一句换了衣服。普通台词、情绪或姿态变化时省略该属性。'
+outfit_locked_or_disabled_rule_xml: '当前已关闭自动换装或服装已锁定：请始终保持当前服装分组，不要在 <say> 上输出 `outfit` 属性。'
+outfit_example_vibe: 平静的表情
+outfit_example_speech: <本句台词>
+outfit_lock_status_locked: 已手动锁定（禁止切换服装）
+outfit_lock_status_unlocked: 未锁定
+outfit_character_entry: '- {name}：当前服装分组「{active_group}」（{lock_desc}；可用分组：{groups}）'
+outfit_default_tag: 默认
+outfit_group_sprites_line: '  当前「{active_group}」分组可用 sprite 编号：{items}'
