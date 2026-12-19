@@ -16,6 +16,16 @@ Thanks for your interest in contributing. We're happy you're here.
 - Keep optional plugin business tests with the plugin package or plugin repository. The main repository should only test shared SDK/host behavior, using committed fixtures instead of importing ignored local plugins from `plugins/`.
 - If you add a new dependency, briefly explain why it's needed in the issue.
 
+## Generated & synchronized artifacts
+
+Some files in the repository are generated from a single source of truth and verified by CI:
+
+- `frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json` — run `python -m ai.llm.template.sync_standalone`
+- `frontend/src/shared/config/generatedProviderSpecs.json` — run `python -m config.specs.sync`
+- `frontend/src/shared/config/generatedConfigTypes.ts` and `generatedConfigDefaults.json` — run `python -m config.models.sync`
+
+Do not hand-edit these files or manually resolve merge conflicts in them. After rebasing onto `main`, resolve conflicts in the source files (`ai/llm/template/catalog/`, `config/specs/`, `config/models/`) and re-run the corresponding sync command above.
+
 ## Release process
 
 Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/releases/RELEASE_PROCESS_zh-CN.md](docs/releases/RELEASE_PROCESS_zh-CN.md) for the full process.
