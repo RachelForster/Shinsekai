@@ -508,7 +508,7 @@ except AgentRequestError as exc:
 - **共享策略**：`core/agent/permissions/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要用户确认；写确认绑定文件版本，用户决定期间文件变化会重新询问。
 - **写前记录与核对**：每次原生写入在执行前把目标、原内容版本与预期结果写入 `records`；结束、崩溃或接力时按文件实际内容判定 applied / not_applied / unknown。
 - **升级接力**：只升级一次、不降级。父任务先停止 worker 并确认 worker 与 Pi 进程均已退出（否则 `HANDOFF_BLOCKED`），核对未决写入，再以实际文件差异生成 checkpoint，创建带 `parentTaskId`/`rootTaskId` 的 deep 子任务，父任务以 `ESCALATED` 结束并记录 `escalatedTo`。存在 unknown 时子任务暂停，等用户检查后再继续。
-- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余先询问用户；没有注解的 MCP 工具按未知处理。内置与插件工具的效果写在各自的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`；内置工具漏写按未知处理，插件未写按 `risk` 推算且 `medium`/`high` 不会因声明降级）；助手的应用操作声明在 `tool_effect_declarations.py`，与角色聊天共用同一套分类。
+- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余先询问用户；没有注解的 MCP 工具按未知处理。内置与插件工具的效果写在各自的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`；内置工具漏写按未知处理，插件未写按 `risk` 推算且 `medium`/`high` 不会因声明降级）；助手的应用操作声明在 `host_tool_effects.py`，与角色聊天共用同一套分类。
 - **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略，范围外读取复用现有工具确认弹窗。
 
 ## 13. 参考

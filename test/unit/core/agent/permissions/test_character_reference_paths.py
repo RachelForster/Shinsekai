@@ -11,7 +11,7 @@ from core.agent.permissions.character_reference_paths import (
     REFERENCE_FIELDS,
     character_references,
 )
-from core.agent.permissions.tool_effect_declarations import HOST_TOOL_EFFECTS
+from core.agent.permissions.host_tool_effects import HOST_TOOL_EFFECTS
 from frontend_bridge_core.transport.agent_http_tools import WRITE_APIS
 
 WRITE = "shinsekai.bridge.write"

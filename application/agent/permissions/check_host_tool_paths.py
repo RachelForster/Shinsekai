@@ -46,7 +46,7 @@ from core.agent.permissions.file_identity import canonical_path, links_leave_sco
 from core.agent.permissions.host_tool_paths import named_paths, pin_paths
 from core.agent.permissions.permission_policy import PermissionRequest, decide_permission
 from core.agent.permissions.plugin_tool_paths import pin_plugin_paths, plugin_tool_paths
-from core.agent.permissions.tool_effect_declarations import invoked_plugin_tool
+from core.agent.permissions.host_tool_effects import invoked_plugin_tool
 from sdk.agent import AgentHostToolCall, AgentTask
 from application.agent.permissions.resolve_task_scope import AgentTaskScope
 

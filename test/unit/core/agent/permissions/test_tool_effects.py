@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.agent.permissions.tool_effect_declarations import host_tool_effects, invoked_plugin_tool
+from core.agent.permissions.host_tool_effects import host_tool_effects, invoked_plugin_tool
 from core.agent.permissions.tool_effects import (
     OperationEffects,
     ToolEffects,

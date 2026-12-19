@@ -10,7 +10,7 @@ import pytest
 
 from application.agent.management import AgentProfile, AgentService
 from application.agent.permissions.validate_host_tool_call import describe_call
-from core.agent.permissions.tool_effect_declarations import HOST_TOOL_EFFECTS
+from core.agent.permissions.host_tool_effects import HOST_TOOL_EFFECTS
 from core.agent.permissions.tool_effects import decide_tool_call
 from frontend_bridge_core.transport.agent_http_tools import (
     READ_APIS,

@@ -11,7 +11,7 @@ from core.agent.permissions.host_tool_paths import (
     named_paths,
     pin_paths,
 )
-from core.agent.permissions.tool_effect_declarations import HOST_TOOL_EFFECTS
+from core.agent.permissions.host_tool_effects import HOST_TOOL_EFFECTS
 from frontend_bridge_core.transport.agent_http_tools import READ_APIS, WRITE_APIS
 
 READ, WRITE = "shinsekai.bridge.read", "shinsekai.bridge.write"
