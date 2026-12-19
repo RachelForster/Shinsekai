@@ -5,11 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
-from ai.llm.template.integrations.localization import resolve_template_locale
 from ai.llm.template.session import (
     ALL_TTS_STYLE_CONTEXT_MARKERS,
-    TTS_STYLE_CONTEXT_SPEC,
-    TtsStyleContextPromptContext,
     strip_system_messages_with_markers,
 )
 from application.chat.capabilities.contracts import (
@@ -19,6 +16,8 @@ from application.chat.capabilities.contracts import (
     StartupCapabilityContext,
     TurnContextProvider,
 )
+from application.chat.dialog_media.director_mode import DirectorMode, director_mode_of
+from application.chat.dialog_media.reply_voice_cues import reply_voice_cue_guidance
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
 if TYPE_CHECKING:
@@ -36,31 +35,25 @@ class TtsStyleTurnContextProvider(BaseTurnContextProvider):
         config: Any,
         tts_adapter_getter: Callable[[], Any | None],
         output_format_id: str = DEFAULT_DIALOG_FORMAT_ID,
+        director_mode: DirectorMode | None = None,
     ) -> None:
         self._config = config
         self._tts_adapter_getter = tts_adapter_getter
         self._output_format_id = str(output_format_id or DEFAULT_DIALOG_FORMAT_ID)
+        self._director_enabled = director_mode.enabled if director_mode is not None else None
 
     def before_chat(self, context: BeforeChatContext) -> None:
         strip_system_messages_with_markers(
             context.messages, ALL_TTS_STYLE_CONTEXT_MARKERS
         )
-        adapter = self._tts_adapter_getter()
-        if adapter is None:
-            return
-        supports_inline = bool(getattr(adapter, "supports_inline_voice_tags", False))
-        supports_instruct = bool(getattr(adapter, "supports_voice_instruction", False))
-        if not (supports_inline or supports_instruct):
-            return
-
-        rendered = TTS_STYLE_CONTEXT_SPEC.render_system(
-            TtsStyleContextPromptContext(
-                supports_inline_voice_tags=supports_inline,
-                supports_voice_instruction=supports_instruct,
-                output_format_id=self._output_format_id,
-                locale=resolve_template_locale(self._config),
-            )
-        ).strip()
+        # A two-step engine leaves every voice cue to the stage director; with the director on, the
+        # reply is only asked for the cues the director does not write (reply_voice_cues).
+        rendered = reply_voice_cue_guidance(
+            self._tts_adapter_getter(),
+            config=self._config,
+            output_format_id=self._output_format_id,
+            director_enabled=self._director_enabled,
+        )
         if rendered:
             context.messages.append({"role": "system", "content": rendered})
 
@@ -87,6 +80,7 @@ class TtsStyleSessionCapability(BaseSessionCapability):
             config=context.config,
             tts_adapter_getter=self._active_tts_adapter,
             output_format_id=output_format_id,
+            director_mode=director_mode_of(context.args),
         )
 
         dispatcher = context.hook_dispatcher
@@ -116,6 +110,7 @@ class TtsStyleSessionCapability(BaseSessionCapability):
                 config=context.config,
                 tts_adapter_getter=self._active_tts_adapter,
                 output_format_id=output_format_id,
+                director_mode=director_mode_of(context.args),
             )
 
     def turn_context_providers(self) -> Sequence[TurnContextProvider]:

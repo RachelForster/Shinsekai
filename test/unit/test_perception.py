@@ -456,7 +456,7 @@ class TestPerceptionDecisionClient(unittest.TestCase):
             result = client.decide(snapshot, PerceptionConfig(ocr_enabled=True), retry_unreadable=False)
 
         self.assertEqual(result.ocr_text, "去城门看看")
-        self.assertEqual(open_request.call_args.args[0].get_header("X-shinsekai-ocr-frame-max-side"), "512")
+        self.assertEqual(open_request.call_args.args[0].get_header("X-shinsekai-ocr-frame-max-side"), "1280")
         cache = RPInputCache()
         cache.record_decision(result)
         cache.record_decision(result)

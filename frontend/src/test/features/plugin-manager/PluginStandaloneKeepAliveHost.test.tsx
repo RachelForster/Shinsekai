@@ -66,7 +66,8 @@ describe("PluginStandaloneKeepAliveHost", () => {
     );
 
     const pageEl = await screen.findByTestId("page-p1:page1");
-    expect(mountSpy).toHaveBeenCalledTimes(1);
+    // The page reports its mount from an effect, which can run just after the page appears.
+    await waitFor(() => expect(mountSpy).toHaveBeenCalledTimes(1));
     expect(unmountSpy).toHaveBeenCalledTimes(0);
 
     fireEvent.click(screen.getByText("inc-p1:page1"));
@@ -116,7 +117,7 @@ describe("PluginStandaloneKeepAliveHost", () => {
     fireEvent.click(screen.getByText("go-p7"));
     await screen.findByTestId("page-p7:page7");
 
-    expect(unmountSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(unmountSpy).toHaveBeenCalledTimes(1));
     expect(unmountSpy).toHaveBeenCalledWith("p2:page2");
     expect(screen.queryByTestId("page-p2:page2")).toBeNull();
     expect(screen.getByTestId("page-p1:page1")).toBeInTheDocument();
@@ -133,7 +134,7 @@ describe("PluginStandaloneKeepAliveHost", () => {
     );
 
     await screen.findByTestId("page-p1:page1");
-    expect(mountSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mountSpy).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByText("inc-p1:page1"));
     expect(screen.getByTestId("counter-p1:page1")).toHaveTextContent("1");
@@ -153,7 +154,7 @@ describe("PluginStandaloneKeepAliveHost", () => {
     // Revisiting mounts a fresh instance with clean counter state.
     fireEvent.click(screen.getByText("go-p1"));
     await screen.findByTestId("page-p1:page1");
-    expect(mountSpy).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(mountSpy).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId("counter-p1:page1")).toHaveTextContent("0");
 
     // Reloading while actively viewing remounts in place with a fresh revision key.

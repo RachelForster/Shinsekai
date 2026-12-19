@@ -27,6 +27,10 @@ class LLMHostRuntime(Protocol):
 
     def manage_reminders(self, request: dict[str, str]) -> dict[str, object]: ...
 
+    def set_do_not_disturb(self, minutes: int) -> dict[str, object]:
+        """Hold back unprompted remarks for ``minutes`` (0 ends it); replies are unaffected."""
+        ...
+
     def get_agent_requester(self) -> AgentRequester:
         """Return a chat-bound delegation port, not the complete task API."""
         ...
@@ -65,6 +69,10 @@ class NullLLMHostRuntime:
     def manage_reminders(self, request: dict[str, str]) -> dict[str, object]:
         del request
         return {"ok": False, "error": "reminder host is not available"}
+
+    def set_do_not_disturb(self, minutes: int) -> dict[str, object]:
+        del minutes
+        return {"ok": False, "error": "chat runtime is not ready"}
 
     def get_agent_requester(self) -> AgentRequester:
         return self._agent_requester

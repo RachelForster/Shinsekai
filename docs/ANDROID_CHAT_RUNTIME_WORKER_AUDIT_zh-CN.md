@@ -57,7 +57,7 @@
 
 | 节点 | import | 分类 | 说明 |
 |---|---|---|---|
-| `PresentationWorker`（桌面） | `import pygame` | ❌ | 桌面音频播放 + Qt 呈现，安卓不可用。**不需要改，安卓直接用 headless。** |
+| `PresentationWorker`（语音播放） | 无原生音频库 | ✅ | 后端本地播放回退已移除（#663）：语音只经 `FrontendVoicePlaybackBackend` 交给 React 舞台播放，没有前端舞台时直接判为不可播放。 |
 | `PresentationWorker` | `default_presentation_handler_chain()` → `plugin_system.host.get_plugin_ui_handlers` + `handlers/presentation` → `ai.asr.asr_adapter`（vosk/sherpa） | ❌ | ASR 重依赖（`sherpa_onnx.py` 顶层 import `core.model_assets.service` huggingface）。桌面专用。 |
 | `HeadlessSinkNode`（headless） | `sdk.graph` + `sdk.messages` + `base` | ✅ | 纯；只继承 base 的 ConfigManager 耦合（改造点 1）。**这是安卓的落点。** |
 
@@ -83,7 +83,7 @@
 |---|---|
 | ✅ 纯 Python | `pydantic` `pyyaml` `requests` `openai` `anthropic` `google-genai` `mcp` `socksio` `filelock` `packaging` `opencc-python-reimplemented` |
 | ⚠️ 决策中 | `numpy`（改造点 3/4 落地后可**彻底去掉**）；`sqlite3`（stdlib，安卓用 InMemory/IndexedDB 会话后端替代） |
-| ❌ 不要 | `tiktoken` `onnxruntime` `torch` `torchvision` `transformers` `sentence-transformers` `spacy` `mem0ai` `fastembed` `gpu-list` `pandas` `av` `rembg` `sherpa-onnx` `rapidocr-onnxruntime` `vosk` `pyaudio` `pygame` `huggingface-hub` |
+| ❌ 不要 | `tiktoken` `onnxruntime` `torch` `torchvision` `transformers` `sentence-transformers` `spacy` `mem0ai` `fastembed` `gpu-list` `pandas` `av` `rembg` `sherpa-onnx` `rapidocr-onnxruntime` `vosk` `pyaudio` `huggingface-hub` |
 
 ---
 

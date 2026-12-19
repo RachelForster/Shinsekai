@@ -75,7 +75,7 @@ def test_legacy_saved_default_does_not_pin_automatic_vision(provider):
     config = ApiConfig.model_validate(saved)
     assert resolve_vision_model(config, "deepseek") == "current-vision-model"
     assert config.vision_model == {"chatgpt": "custom-image-model"}
-    assert config.vision_config_version == 1
+    assert config.vision_config_version == 2
     assert saved["vision_model"]["deepseek"] == "deepseek-flash"
 
 
@@ -135,3 +135,20 @@ def test_legacy_default_is_migrated_even_when_another_llm_is_currently_selected(
     config.llm_provider = "Deepseek"
     assert resolve_vision_provider(config) == "deepseek"
     assert resolve_vision_model(config, "deepseek") == "new-deepseek-model"
+
+
+@pytest.mark.parametrize(
+    ("saved", "expected"),
+    [
+        ({"perception_frame_max_side": 512}, 1280),
+        ({"perception_frame_max_side": 512, "vision_config_version": 1}, 1280),
+        ({"perception_frame_max_side": 768, "vision_config_version": 1}, 768),
+        ({"perception_frame_max_side": 512, "vision_config_version": 2}, 512),
+        ({}, 1280),
+    ],
+)
+def test_the_former_screenshot_size_default_is_raised_once(saved, expected):
+    config = ApiConfig.model_validate(saved)
+    assert config.perception_frame_max_side == expected
+    assert config.vision_config_version == 2
+    assert ApiConfig.model_validate(config.model_dump(mode="json")).perception_frame_max_side == expected

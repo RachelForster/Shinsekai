@@ -3,6 +3,7 @@ import type { PerceptionMessageKey } from "../zh_CN/perception";
 export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.screenSettings": "画面認識設定",
   "chat.perception.screenPreview": "共有画面のプレビュー",
+  "chat.perception.ocrAuto": "自動",
   "chat.perception.ocrBottom": "下部の字幕",
   "chat.perception.ocrFull": "画面全体の文字",
   "chat.perception.ocrRegion": "選択範囲を使用中",

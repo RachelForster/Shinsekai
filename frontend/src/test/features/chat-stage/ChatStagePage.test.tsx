@@ -2877,6 +2877,7 @@ describe("ChatStagePage", () => {
         new Date(userHistoryCreatedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
       ),
     ).toBeInTheDocument();
+    expect(dialog.querySelectorAll(".chat-history__day")).toHaveLength(1);
     expect(within(dialog).getByText("hello")).toBeInTheDocument();
     expect(within(dialog).queryByText("Hotel lobby")).not.toBeInTheDocument();
     expect(within(dialog).queryByText("calm.ogg")).not.toBeInTheDocument();

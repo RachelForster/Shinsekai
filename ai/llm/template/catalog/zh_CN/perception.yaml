@@ -108,6 +108,7 @@ rp_subtitles_header: "- 屏幕台词/文字（按时间正序，OCR 可能有误
 source_highlight: "高亮"
 source_subtitle: "字幕"
 source_cursor: "手边文字"
+source_page: "屏幕文字"
 rp_no_new_changes_hint: "- 提示：以上画面与文字均在上轮对话前出现过，当前屏幕尚无新变化；仅在用户追问时参考，请勿主动重复提及已聊过的内容。"
 rp_fresh_delta_hint: "- 本轮新增动态：仅「{preview}」为上次发言后的新变化；其余为上文背景，请勿主动重复之前提过的内容。"
 rp_player_busy: "- 玩家正在操作。"

@@ -1,7 +1,7 @@
 """Platform-target guards for desktop-only capabilities.
 
 Embedded / mobile runtimes must not import modules that depend on desktop-native
-facilities (pygame, Qt, subprocess TTS servers, GPU or vector stores). Modules
+facilities (Qt, subprocess TTS servers, GPU or vector stores). Modules
 that require such facilities declare a module-level ``__desktop_only__ = True``
 marker so :mod:`test.unit.architecture.test_mobile_boundary` can reject an
 accidental import from the mobile chat-runtime core.

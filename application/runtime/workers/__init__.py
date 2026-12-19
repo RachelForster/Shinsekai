@@ -20,8 +20,8 @@ __all__ = [
 
 
 def __getattr__(name: str):
-    # PresentationWorker is desktop-only (pygame audio); defer its import so the
-    # mobile/headless worker set never drags pygame at module load time.
+    # Defer PresentationWorker's import: it loads the whole presentation handler
+    # chain, which the headless worker set never needs at module load time.
     if name == "PresentationWorker":
         from .presentation_worker import PresentationWorker
 

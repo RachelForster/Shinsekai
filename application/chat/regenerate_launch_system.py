@@ -16,6 +16,24 @@ def _launch_opt(
     return default
 
 
+def launch_system_mode_stale(state: Any, launch: dict[str, Any]) -> bool:
+    """Whether a saved launch's system prompt was written for the other stage-director mode."""
+    if not isinstance(launch, dict):
+        return False
+    from application.chat.director_prompt_mode import system_prompt_mode_stale
+
+    editor = launch.get("editorSession")
+    system = str(launch.get("system") or "") or (
+        str(editor.get("system") or "") if isinstance(editor, dict) else ""
+    )
+    return system_prompt_mode_stale(
+        getattr(state, "config_manager", None),
+        system,
+        output_format=_launch_opt(launch, editor, "outputFormat", "output_format"),
+        media_selection_mode=_launch_opt(launch, editor, "mediaSelectionMode", default="indexed"),
+    )
+
+
 def regenerate_launch_system(state: Any, launch: dict[str, Any]) -> bool:
     """Regenerate non-manually-edited conversation launch system prompt after rename."""
     if (
@@ -161,4 +179,4 @@ def regenerate_launch_system(state: Any, launch: dict[str, Any]) -> bool:
     return True
 
 
-__all__ = ["regenerate_launch_system"]
+__all__ = ["launch_system_mode_stale", "regenerate_launch_system"]

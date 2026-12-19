@@ -36,6 +36,7 @@ export interface ApiConfig {
   llm_model: Record<string, string>;
   llm_provider: string;
   is_streaming: boolean;
+  stage_director_enabled: boolean;
   vision_provider: string;
   vision_model: Record<string, string>;
   vision_config_version?: number;

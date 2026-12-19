@@ -7,7 +7,9 @@
 }
 
 .chat-history-dialog {
-  --history-accent: var(--chat-name-runtime-color, var(--stage-accent, #cfc7ff));
+  /* Not the name's colour: many themes write the name in white, and checked marks would be white on white. */
+  --history-accent: color-mix(in oklch, var(--stage-accent, #cfc7ff) 62%, var(--history-text));
+  --history-on-accent: var(--chat-stage-surface, #17141a);
   --history-assistant-accent: var(--chat-name-runtime-color, var(--history-accent));
   --history-border: var(--chat-toolbar-border-color, var(--stage-line, rgba(255, 255, 255, 0.18)));
   --history-muted: color-mix(in oklch, var(--history-text) 62%, transparent);
@@ -16,15 +18,39 @@
   --history-text: var(--chat-dialog-color, #fffaf0);
   --history-user-accent: color-mix(in oklch, var(--history-accent) 32%, #9edbff);
   display: grid;
-  width: min(880px, calc(100vw - 32px));
-  max-height: min(82vh, 820px);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1080px, calc(100vw - 24px));
+  max-height: min(90vh, 1080px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   font-family: var(--font-chat);
+}
+
+.chat-history-dialog .chat-stage-modal__title {
+  color: var(--history-text);
+}
+
+/* One line across the top: the title with the count beside it, then the actions. */
+.chat-history-dialog .chat-stage-modal__header {
+  padding-block: 11px;
+}
+
+.chat-history-dialog .chat-stage-modal__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.chat-history-dialog .chat-stage-modal__summary {
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 .chat-history-dialog__body {
   min-height: 0;
-  padding: 18px;
+  padding: 4px 12px 10px;
+}
+
+.chat-history-dialog .chat-history-dialog__footer {
+  padding: 8px 14px 10px;
 }
 
 .chat-history-export {
@@ -71,14 +97,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
+  padding: 8px 16px;
 }
 
 .chat-history__search {
   flex: 1 1 240px;
   min-width: 0;
-  min-height: 38px;
-  padding: 8px 11px;
+  min-height: 34px;
+  padding: 6px 11px;
   border: 1px solid var(--history-border);
   border-radius: 8px;
   color: var(--history-text);
@@ -86,6 +112,10 @@
   font: inherit;
   font-size: 14px;
   outline: none;
+}
+
+.chat-history__search::placeholder {
+  color: var(--history-muted);
 }
 
 .chat-history__search:focus-visible {
@@ -149,71 +179,73 @@
   line-height: 1.55;
 }
 
+/*
+ * The messages read like a script: name, line, time, one row each. The name's column is as wide as a
+ * usual name, so every line starts at the same place, and the row's buttons stay back until it is hovered.
+ */
 .chat-history__list {
-  position: relative;
   display: grid;
-  gap: 16px;
+  align-content: start;
+  gap: 1px;
 }
 
-.chat-history__list::before {
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 13px;
-  width: 1px;
-  pointer-events: none;
+.chat-history__day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 4px 6px;
+  color: var(--history-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.chat-history__day::before,
+.chat-history__day::after {
+  height: 1px;
+  flex: 1 1 auto;
+  background: color-mix(in oklch, var(--history-accent) 26%, transparent);
   content: "";
-  background: color-mix(in oklch, var(--history-accent) 20%, transparent);
 }
 
 .chat-history__entry {
   --history-entry-accent: var(--history-accent);
-  --history-entry-surface: var(--history-surface);
   position: relative;
   display: grid;
-  gap: 11px;
-  margin-left: 28px;
-  padding: 12px 14px 14px;
-  border: 1px solid color-mix(in oklch, var(--history-entry-accent) 22%, var(--history-border));
-  border-radius: 12px;
-  background: color-mix(in oklch, var(--history-entry-surface) 88%, transparent);
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(16px) saturate(1.12);
+  grid-template-columns: minmax(64px, 96px) minmax(0, 1fr) auto auto;
+  align-items: start;
+  column-gap: 14px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
+/* Who speaks, as a bar down the row's left edge. */
 .chat-history__entry::before {
   position: absolute;
-  top: 20px;
-  left: -34px;
-  width: 13px;
-  height: 13px;
-  border: 2px solid color-mix(in oklch, var(--history-entry-accent) 68%, var(--history-panel));
-  border-radius: 50%;
+  top: 7px;
+  bottom: 7px;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--history-entry-accent) 78%, transparent);
   content: "";
-  background: color-mix(in oklch, var(--history-entry-accent) 38%, rgba(18, 24, 31, 0.96));
-  box-shadow:
-    0 0 0 4px color-mix(in oklch, var(--history-panel) 86%, transparent),
-    0 0 18px color-mix(in oklch, var(--history-entry-accent) 34%, transparent);
 }
 
 .chat-history__entry:hover {
-  border-color: color-mix(in oklch, var(--history-entry-accent) 42%, var(--history-border));
-  background: color-mix(in oklch, var(--history-entry-surface) 82%, var(--history-entry-accent) 8%);
-  box-shadow:
-    0 16px 34px rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transform: translateY(-1px);
+  background: color-mix(in oklch, var(--history-entry-accent) 10%, rgba(255, 255, 255, 0.04));
 }
 
 .chat-history__entry[data-tone="user"] {
   --history-entry-accent: var(--history-user-accent);
+  background: color-mix(in oklch, var(--history-user-accent) 7%, transparent);
+}
+
+.chat-history__entry[data-tone="user"]:hover {
+  background: color-mix(in oklch, var(--history-user-accent) 15%, transparent);
 }
 
 .chat-history__entry[data-tone="assistant"] {
@@ -228,161 +260,106 @@
   --history-entry-accent: var(--stage-warning, #f6c85f);
 }
 
+/* The header's two halves sit in the row's own columns. */
 .chat-history__entry-header {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  display: contents;
 }
 
 .chat-history__nameplate {
-  position: relative;
-  display: flex;
   min-width: 0;
-  max-width: min(100%, 560px);
-  align-items: center;
-  gap: 9px;
-  padding: 7px 12px 7px 11px;
-  overflow: hidden;
-  border: 1px solid color-mix(in oklch, var(--history-entry-accent) 42%, var(--history-border));
-  border-radius: 10px 10px 10px 4px;
-  color: var(--history-text);
-  background: color-mix(in oklch, rgba(56, 58, 64, 0.72) 86%, var(--history-entry-accent) 8%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 8px 16px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(14px) saturate(1.14);
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .chat-history__nameplate-accent {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 auto;
-  width: 4px;
-  height: 1.55em;
-  border-radius: 999px;
-  background: var(--history-entry-accent);
-  box-shadow: 0 0 12px color-mix(in oklch, var(--history-entry-accent) 62%, transparent);
-}
-
-.chat-history__meta {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
-}
-
-.chat-history__index,
-.chat-history__role {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-}
-
-.chat-history__index {
-  min-height: 24px;
-  padding: 3px 8px;
-  border: 1px solid var(--history-border);
-  border-radius: 999px;
-  color: var(--history-muted);
-  background: rgba(255, 255, 255, 0.06);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.chat-history__role {
-  position: relative;
-  z-index: 1;
-  padding: 2px 7px;
-  border: 1px solid color-mix(in oklch, var(--history-entry-accent) 34%, transparent);
-  border-radius: 999px;
-  color: color-mix(in oklch, var(--history-entry-accent) 82%, white 18%);
-  background: rgba(0, 0, 0, 0.16);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  line-height: 1.1;
+  display: none;
 }
 
 .chat-history__speaker {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-  max-width: min(100%, 340px);
+  display: block;
   overflow: hidden;
-  color: var(--history-text);
-  font-size: 15px;
-  font-weight: 850;
-  line-height: 1.25;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  color: color-mix(in oklch, var(--history-entry-accent) 72%, var(--history-text));
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 23px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chat-history__time {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  padding: 3px 9px;
-  border: 1px solid var(--history-border);
-  border-radius: 999px;
-  color: var(--history-muted);
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 720;
-  line-height: 1.2;
+/* Colour and name already say it; it stays for screen readers. */
+.chat-history__role {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
+.chat-history__meta {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--history-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 23px;
+  white-space: nowrap;
+}
+
+.chat-history__index {
+  opacity: 0.72;
+}
+
 .chat-history__text {
+  grid-column: 2;
+  grid-row: 1;
   margin: 0;
-  padding: 13px 14px;
-  border: 1px solid color-mix(in oklch, var(--history-entry-accent) 13%, transparent);
-  border-left-color: color-mix(in oklch, var(--history-entry-accent) 36%, transparent);
-  border-left-width: 3px;
-  border-radius: 9px;
   color: var(--history-text);
-  background: rgba(48, 52, 58, 0.36);
-  font-size: 16px;
-  font-weight: 520;
-  line-height: 1.78;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(10px) saturate(1.08);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 23px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
+/* Icons at the end of the row; the name of each is its tooltip. */
 .chat-history__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
+  grid-column: 4;
+  grid-row: 1;
+  gap: 4px;
+  opacity: 0.55;
+  transition: opacity 120ms ease;
 }
 
-.chat-history__revert,
-.chat-history__voice-button {
-  min-width: 0;
-  min-height: 32px;
-  border-radius: 8px;
-  font-size: 13px;
-  background: color-mix(in oklch, var(--history-entry-accent) 10%, rgba(255, 255, 255, 0.06));
+.chat-history__entry:is(:hover, :focus-within) .chat-history__actions {
+  opacity: 1;
 }
 
-.chat-history__revert:hover,
-.chat-history__voice-button:hover {
-  color: var(--history-text);
-  background: color-mix(in oklch, var(--history-entry-accent) 24%, rgba(255, 255, 255, 0.08));
+.chat-history-dialog .chat-history__actions .button {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 6px;
+}
+
+.chat-history__actions .button .button__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .chat-history__show-more {
   justify-self: center;
-  margin-left: 28px;
+  margin-block: 6px;
 }

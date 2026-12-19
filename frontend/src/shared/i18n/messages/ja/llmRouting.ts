@@ -33,6 +33,14 @@ export const llmRoutingJaMessages: Record<LlmRoutingMessageKey, string> = {
     "キャラクターから話しかけるとき（ハートビートプラグイン、画面知覚の問いかけ）に使うモデルです。",
   "api.schema.llmRouting.perceptionTitle": "画面知覚の要約",
   "api.schema.llmRouting.perceptionDesc": "共有画面の認識結果を要約するときに使うモデルです。",
+  "api.schema.llmRouting.stageCuesTitle": "音声タグと動き",
+  "api.schema.llmRouting.stageCuesDesc":
+    "音声付きの各セリフについて、音声を作る前に口調・表情・立ち絵の動きを決める（演出）モデルです。速くて安いモデルを選び、Flex はオフのままにしてください。",
+  "api.schema.llmRouting.stageDirector": "演出モード",
+  "api.schema.llmRouting.stageDirectorDesc":
+    "オンにすると、音声付きの各セリフごとに音声を作る前にここで選んだモデルへ短い依頼を一度送り、直近の会話から口調・表情・動きを決めます。応答が遅いときはそのまま再生します。オフは互換モードで、Doubao のような二段階の音声だけが使います。",
+  "api.schema.llmRouting.stageDirectorFollowsMain":
+    "今はメイン会話のモデルを使っており、セリフごとに依頼が一回増えます。速くて安いモデルを個別に選ぶことをおすすめします。",
   "api.schema.llmRouting.provider": "プロバイダー",
   "api.schema.llmRouting.model": "モデル",
   "api.schema.llmRouting.modelPlaceholder": "空欄で既定のモデルを使用",

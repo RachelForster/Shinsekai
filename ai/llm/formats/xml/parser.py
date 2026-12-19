@@ -6,10 +6,12 @@ import html
 import re
 from collections.abc import Iterator
 
+from core.messaging.outfit_cue import CHARACTER_KEYS, OUTFIT_CUES, OUTFIT_KEYS, PendingOutfit, first_value
 from core.messaging.stage_effects import (
     normalize_character_motion,
     normalize_scene_transition,
 )
+from core.messaging.stage_notes import clean_note
 from sdk.messages import LLMDialogMessage
 
 STAGE_TAGS: frozenset[str] = frozenset(
@@ -232,6 +234,7 @@ def _build_dialog_message(
                     or attrs.get("instruct")
                     or ""
                 ).strip(),
+                stage_note=clean_note(attrs.get("act")),
                 **extra_fields,
             ),
             "",
@@ -264,6 +267,7 @@ class XmlTagsStreamParser:
         self.accumulated_text = ""
         self.parse_failures = 0
         self.last_error: str = ""
+        self._pending_outfit = PendingOutfit()  # outfit tags of their own, for the lines after them
 
     @property
     def has_errors(self) -> bool:
@@ -355,6 +359,17 @@ class XmlTagsStreamParser:
                     pos = tag_end
                 continue
 
+            if raw_tag in OUTFIT_CUES and not is_closing:
+                end = self._read_outfit_tag(lt, raw_tag, eof=eof)
+                if end is None:
+                    break
+                if _is_benign_prefix(self._buffer[:lt]):
+                    self._consume(end)
+                    pos = 0
+                else:
+                    pos = end
+                continue
+
             if is_closing or raw_tag not in STAGE_TAGS:
                 pos = lt + 1
                 continue
@@ -375,7 +390,7 @@ class XmlTagsStreamParser:
                     self.parse_failures += 1
                     self.last_error = err
                 elif msg is not None:
-                    emitted.append(msg)
+                    emitted.append(self._pending_outfit.dress(msg))
                 continue
 
             close_re = re.compile(rf"</{re.escape(raw_tag)}\s*>", re.IGNORECASE)
@@ -404,9 +419,25 @@ class XmlTagsStreamParser:
                 self.parse_failures += 1
                 self.last_error = err
             elif msg is not None:
-                emitted.append(msg)
+                emitted.append(self._pending_outfit.dress(msg))
 
         return emitted
+
+    def _read_outfit_tag(self, start: int, tag: str, *, eof: bool) -> int | None:
+        """Note the outfit an outfit tag names; returns where the tag ends, ``None`` to wait for the rest."""
+        tag_end, self_closing, attr_str = _find_tag_end(self._buffer, start)
+        if tag_end is None:
+            return start + 1 if eof else None
+        attrs = _parse_attrs(attr_str)
+        name = first_value(attrs, OUTFIT_KEYS)
+        if not name and not self_closing:
+            close = re.compile(rf"</{re.escape(tag)}\s*>", re.IGNORECASE).search(self._buffer, tag_end)
+            if close is None:
+                return tag_end if eof else None
+            name = html.unescape(self._buffer[tag_end : close.start()])
+            tag_end = close.end()
+        self._pending_outfit.request(name, first_value(attrs, CHARACTER_KEYS))
+        return tag_end
 
     def _consume(self, end_index: int) -> None:
         self._buffer = self._buffer[end_index:].lstrip()

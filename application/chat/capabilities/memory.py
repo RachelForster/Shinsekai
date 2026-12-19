@@ -136,6 +136,7 @@ class MemorySessionCapability(BaseSessionCapability):
         self._memory_mode: str = "shared"
         self._memory_available: bool = False
         self._transport: Any | None = None
+        self._stop_settlements: Callable[[], None] | None = None
 
     def init_chat_flags(self) -> Mapping[str, Any]:
         return {"memory_enabled": is_memory_auto_enabled()}
@@ -274,6 +275,9 @@ class MemorySessionCapability(BaseSessionCapability):
         context: SessionRuntimeCapabilityContext,
     ) -> None:
         self._transport = context.transport
+        playback = getattr(context.app_runtime, "playback", None)
+        if self._hooks is not None and playback is not None and self._stop_settlements is None:
+            self._stop_settlements = playback.subscribe(self._learn_settled_reply)
         if (
             self._memory_available
             and context.mode == "stream"
@@ -282,6 +286,18 @@ class MemorySessionCapability(BaseSessionCapability):
             context.transport.emit(
                 {"type": "memory.mode", "memoryMode": self._memory_mode}
             )
+
+    def _learn_settled_reply(self, settlement: Any) -> None:
+        """Memory learns a reply only as heard, once its turn settled.
+
+        A reply compaction folded away while pending (``reply_folded``) is learned all the same.
+        """
+        said = getattr(settlement, "said_content", None)
+        learn = getattr(self._hooks, "playback_settled", None)
+        if getattr(settlement, "provisional", False) or not said or not callable(learn):
+            return
+        folded = {"folded": True} if getattr(settlement, "reply_folded", False) else {}
+        learn(getattr(settlement, "reply_turn_seq", None), {"role": "assistant", "content": said}, **folded)
 
     def command_handlers(self) -> Mapping[str, Callable[[object], None]]:
         return {"set-memory-mode": self._handle_set_memory_mode}
@@ -331,6 +347,9 @@ class MemorySessionCapability(BaseSessionCapability):
                 reset_memory_tool_context(self._tool_ctx_token)
         self._tool_ctx_token = None
         self._transport = None
+        if self._stop_settlements is not None:
+            self._stop_settlements()
+            self._stop_settlements = None
 
     def turn_context_providers(self) -> Sequence[TurnContextProvider]:
         return (self._provider,) if self._provider is not None else ()

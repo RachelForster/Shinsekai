@@ -50,10 +50,21 @@ def create_feature_llm_adapter(config: Any, feature: str, *, factory: Any = None
     """Return a dedicated adapter for ``feature`` or ``None`` to reuse the main one."""
     if not feature_uses_dedicated_llm(config, feature):
         return None
+    return create_isolated_feature_llm_adapter(config, feature, factory=factory)
+
+
+def create_isolated_feature_llm_adapter(config: Any, feature: str, *, factory: Any = None) -> Any | None:
+    """Return a new adapter for ``feature`` even when it could share the main chat's.
+
+    For requests sent while the main chat adapter may be streaming on another thread:
+    sharing it would swap out the request its cancel button stops. ``None`` when the
+    route is incomplete or the adapter cannot be built; that may be passing, so a caller
+    that keeps its adapter must not keep a ``None`` for good (see ``director_requests``).
+    """
     kwargs = resolve_feature_llm_factory_kwargs(config, feature)
     if kwargs is None:
         # The resolver already logged ``llm.feature_route.incomplete`` for a slot
-        # with its own provider; reuse the main chat adapter.
+        # with its own provider; the caller falls back.
         return None
     if factory is None:
         from ai.llm.adapter_factory import LLMAdapterFactory
@@ -63,7 +74,7 @@ def create_feature_llm_adapter(config: Any, feature: str, *, factory: Any = None
         adapter = factory.create_adapter(**kwargs)
     except Exception:
         logger.exception(
-            "Feature LLM adapter creation failed; falling back to the main chat model",
+            "Feature LLM adapter creation failed; the feature falls back or goes without it",
             extra={"event": "llm.feature_route.failed", "feature": feature},
         )
         return None
@@ -113,6 +124,7 @@ __all__ = [
     "PROACTIVE_TURN_SOURCES",
     "bind_feature_llm_adapters",
     "create_feature_llm_adapter",
+    "create_isolated_feature_llm_adapter",
     "turn_llm_adapter",
     "with_main_service_tier",
 ]

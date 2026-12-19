@@ -42,6 +42,7 @@ def resolve_outfit_format_hint(
     auto_switch_enabled: bool,
     example_character: str = "",
     example_target_group: str = "",
+    directed_lines: bool = False,
 ) -> tuple[str, str]:
     """Resolve outfit-switch instructions uniformly via DialogOutputFormat hooks."""
     fmt_id = str(output_format or DEFAULT_DIALOG_FORMAT_ID).strip().lower()
@@ -61,6 +62,7 @@ def resolve_outfit_format_hint(
             "session.outfit_example_speech",
             locale=resolved_locale,
         ),
+        directed_lines=directed_lines,
     )
     hint = fmt.render_outfit_hint(hint_ctx)
     if hint is None and fmt.format_id != DEFAULT_DIALOG_FORMAT_ID:

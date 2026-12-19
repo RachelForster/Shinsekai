@@ -6,6 +6,7 @@ import {
   buildFeatureRouteMap,
   buildSecondaryModelsFromFeatureRoutes,
   getConfiguredLlmProviders,
+  inheritedFlex,
   LLM_ROUTED_FEATURES,
   providerSavedModel,
   secondaryModelsOf,
@@ -18,6 +19,7 @@ import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
 import { Button, Dialog, FieldHelpTooltip, Select, Switch } from "../../shared/ui";
 import { LlmAddProviderDrawer, type AddProviderPayload } from "./LlmAddProviderDrawer";
 import { LlmFeatureRouteCard } from "./LlmFeatureRouteCard";
+import { StageDirectorSwitch } from "./StageDirectorSwitch";
 import { activeMapValue } from "./apiSettingsUtils";
 import { useProviderModelCatalog } from "./controllers/useProviderModelCatalog";
 import "./LlmFeatureRoutingDialog.css";
@@ -44,6 +46,7 @@ export function LlmFeatureRoutingDialog({
 
   const [mainFlex, setMainFlex] = useState(false);
   const [mainFlexFallback, setMainFlexFallback] = useState(false);
+  const [stageDirector, setStageDirector] = useState(true);
   const [routes, setRoutes] = useState<Record<LlmRoutedFeature, LlmFeatureRouteState>>(() =>
     buildFeatureRouteMap(draft),
   );
@@ -57,6 +60,7 @@ export function LlmFeatureRoutingDialog({
     if (open && !wasOpenRef.current) {
       setMainFlex(draft.llm_main_flex === true);
       setMainFlexFallback(draft.llm_main_flex_standard_fallback === true);
+      setStageDirector(draft.stage_director_enabled !== false);
       setRoutes(buildFeatureRouteMap(draft));
       setLocalApiKeys({ ...(draft.llm_api_key ?? {}) });
       setLocalBaseUrls({ ...(draft.llm_base_urls ?? {}) });
@@ -116,8 +120,7 @@ export function LlmFeatureRoutingDialog({
         if (!route.provider && !route.isCustomFlex) {
           next[spec.id] = {
             ...route,
-            flex: checked && mainSupportsFlex,
-            flexStandardFallback: checked && mainSupportsFlex ? mainFlexFallback : false,
+            ...inheritedFlex(spec.id, checked && mainSupportsFlex, mainFlexFallback),
           };
         }
       }
@@ -132,7 +135,7 @@ export function LlmFeatureRoutingDialog({
       for (const spec of LLM_ROUTED_FEATURES) {
         const route = current[spec.id];
         if (!route.provider && !route.isCustomFlex) {
-          next[spec.id] = { ...route, flexStandardFallback: checked };
+          next[spec.id] = { ...route, ...inheritedFlex(spec.id, mainFlex && mainSupportsFlex, checked) };
         }
       }
       return next;
@@ -149,8 +152,7 @@ export function LlmFeatureRoutingDialog({
       patchFeature(featureId, {
         apiKey: "",
         baseUrl: "",
-        flex: mainSupportsFlex && mainFlex,
-        flexStandardFallback: mainSupportsFlex && mainFlex && mainFlexFallback,
+        ...inheritedFlex(featureId, mainSupportsFlex && mainFlex, mainFlexFallback),
         isCustomFlex: false,
         model: "",
         name: "",
@@ -217,6 +219,7 @@ export function LlmFeatureRoutingDialog({
         mainFlexFallback,
         secondaryModelsOf(draft),
       ),
+      stage_director_enabled: stageDirector,
     });
     onClose();
   };
@@ -394,7 +397,16 @@ export function LlmFeatureRoutingDialog({
                 onProviderChange={(nextProvider) => handleFeatureProviderChange(feature.id, nextProvider)}
                 route={route}
                 savedModelHint={route.provider ? providerSavedModel(workingDraft, route.provider) : ""}
-              />
+              >
+                {feature.id === "stage_cues" ? (
+                  <StageDirectorSwitch
+                    checked={stageDirector}
+                    disabled={disabled}
+                    followsMain={!route.provider}
+                    onChange={setStageDirector}
+                  />
+                ) : null}
+              </LlmFeatureRouteCard>
             );
           })}
         </section>

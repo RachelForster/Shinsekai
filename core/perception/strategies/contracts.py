@@ -227,7 +227,7 @@ class IngestionPlan:
     """Concrete OCR/VLM admission decisions produced by S2 IngestionStrategy."""
 
     run_ocr: bool
-    ocr_scope_mode: Literal["bottom", "full", "region", "cursor"]
+    ocr_scope_mode: Literal["auto", "bottom", "full", "region", "cursor"]
     run_vlm: bool
     accept_game_events: bool
     reason: str = ""

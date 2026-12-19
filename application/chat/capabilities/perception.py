@@ -52,13 +52,14 @@ class PerceptionTurnContextProvider(BaseTurnContextProvider):
         *,
         hooks: Any,
         coordinator: Any,
-        pause_asr: Callable[[], None] | None = None,
+        pause_asr: Callable[[int | None], Any] | None = None,
     ) -> None:
         self.hooks = hooks
         self.coordinator = coordinator
         self._pause_asr = pause_asr
 
-    def set_pause_asr(self, pause_asr: Callable[[], None] | None) -> None:
+    def set_pause_asr(self, pause_asr: Callable[[int | None], Any] | None) -> None:
+        """``pause_asr(turn_id)`` keeps recognition paused until that turn ends, however it ends."""
         self._pause_asr = pause_asr
 
     def admit_turn(
@@ -85,7 +86,7 @@ class PerceptionTurnContextProvider(BaseTurnContextProvider):
         if source == "perception":
             self.coordinator.mark_proactive_turn_admitted()
             if callable(self._pause_asr):
-                self._pause_asr()
+                self._pause_asr(request.turn_id)
             return TurnAdmissionDecision(
                 admitted=True,
                 record_user_message=False,
@@ -190,9 +191,8 @@ class PerceptionSessionCapability(BaseSessionCapability):
     ) -> None:
         if self._provider is None:
             return
-        runtime_asr = getattr(context.bindings, "runtime_asr", None)
-        pause_fn = getattr(runtime_asr, "pause_for_turn", None)
-        self._provider.set_pause_asr(pause_fn if callable(pause_fn) else None)
+        hold = getattr(getattr(context.bindings, "asr_pause", None), "hold_for_turn", None)
+        self._provider.set_pause_asr(hold if callable(hold) else None)
 
     def on_session_ready(self) -> None:
         if self.coordinator is not None:
@@ -371,18 +371,21 @@ class PerceptionSessionCapability(BaseSessionCapability):
             ctx.ui_updates.post_sprite_reaction(character_name, bark)
 
     def _enqueue_proactive_perception_turn(self, prompt: str) -> bool:
-        from sdk.messages import UserInputMessage
+        """Hand a proactive screen turn to the turn scheduler; False when it is not taken.
+
+        The busy gate still comes first, so perception never queues up behind a
+        conversation; the scheduler then applies its lifetime and do-not-disturb.
+        """
+        from core.chat_history.models import PERCEPTION_SOURCE
+        from core.messaging.turn_schedule import PERCEPTION_TTL_SEC
 
         ctx = self._context
         if ctx is None or ctx.runtime is None or ctx.runtime.input_queue is None:
             return False
-        if self._is_chat_busy_for_perception():
+        if ctx.chat_turn_service is None or self._is_chat_busy_for_perception():
             return False
-        ctx.runtime.input_queue.put(
-            UserInputMessage(
-                text=prompt,
-                attachments=[],
-                source="perception",
-            )
+        return ctx.chat_turn_service.schedule_turn(
+            prompt,
+            source=PERCEPTION_SOURCE,
+            ttl_sec=PERCEPTION_TTL_SEC,
         )
-        return True

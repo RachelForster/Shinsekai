@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Plus, Send, Square, X } from "lucide-react";
+import { Bot, Plus, Square, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -19,6 +19,8 @@ import type { MessageKey } from "../../shared/i18n";
 import { Button, Dialog, QueryErrorState } from "../../shared/ui";
 import { useAgentConversation } from "./useAgentConversation";
 import { AgentActivityLog } from "./AgentActivityLog";
+import { UserMessage } from "./UserMessage";
+import { useAgentComposer } from "./AgentComposer";
 import "./agent.css";
 
 const markdownComponents: Components = {
@@ -145,6 +147,7 @@ function TaskError({ error }: { error: AgentError }) {
 }
 
 function TaskTurn({
+  thumbnail,
   task,
   transcript,
   onCancel,
@@ -153,6 +156,7 @@ function TaskTurn({
   onArtifact,
   enabled,
 }: {
+  thumbnail?: string;
   task: AgentTask;
   transcript?: AgentTranscript;
   onCancel: () => void;
@@ -167,7 +171,7 @@ function TaskTurn({
     <article className="agent-turn">
       <div className="agent-message agent-message--user">
         <span className="agent-message__role">{t("agent.you")}</span>
-        <MessageText text={task.input.text} />
+        <UserMessage text={task.input.text} thumbnail={thumbnail} Text={MessageText} />
       </div>
       <div className="agent-message agent-message--assistant">
         <div className="agent-message__header">
@@ -233,12 +237,9 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selectedId, setSelected] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [artifact, setArtifact] = useState<{ title: string; text: string } | null>(null);
-  const requestIds = useRef(new Map<string, { text: string; id: string }>());
   const scroll = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
-  const composer = useRef<HTMLTextAreaElement>(null);
   const runtime = useQuery({
     queryKey: [...agentQueryKey, "runtime"],
     queryFn: ({ signal }) => agentApi().runtime(signal),
@@ -256,9 +257,12 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const session = sessions.data?.find((item) => item.sessionId === selectedId) ?? sessions.data?.[0];
   const selected = session?.sessionId ?? "";
   const { tasks, transcript } = useAgentConversation(selected, enabled);
-  const draft = drafts[selected] ?? "";
   const pending = tasks.data?.some((task) => !isTerminal(task.status)) ?? false;
   const refresh = () => queryClient.invalidateQueries({ queryKey: agentQueryKey });
+  const { composer, form, sending, forget, thumbnails } = useAgentComposer(selected, async () => {
+    stickToBottom.current = true;
+    await refresh();
+  });
   const create = useMutation({
     mutationFn: () => agentApi().createSession(),
     onSuccess: async (value) => {
@@ -274,6 +278,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const close = useMutation({
     mutationFn: (sessionId: string) => agentApi().closeSession(sessionId),
     onSuccess: async (_, sessionId) => {
+      forget(sessionId);
       if (selected === sessionId) setSelected("");
       await queryClient.invalidateQueries({ queryKey: [...agentQueryKey, "sessions"] });
     },
@@ -284,18 +289,6 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const readArtifact = useMutation({
     mutationFn: (value: AgentArtifact) => agentApi().readArtifact(value.artifactId, value.revision),
     onSuccess: (value) => setArtifact({ title: value.artifact.title, text: value.text ?? "" }),
-  });
-  const send = useMutation({
-    mutationFn: (value: { sessionId: string; requestId: string; text: string }) =>
-      agentApi().submitTask(value.sessionId, { requestId: value.requestId, text: value.text }),
-    onSuccess: async (_, value) => {
-      requestIds.current.delete(value.sessionId);
-      setDrafts((current) =>
-        current[value.sessionId]?.trim() === value.text ? { ...current, [value.sessionId]: "" } : current,
-      );
-      stickToBottom.current = true;
-      await refresh();
-    },
   });
   useEffect(() => {
     if (sessions.data && selectedId !== selected) setSelected(selected);
@@ -311,19 +304,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   }, [selected, scrollVersion]);
   const ready = runtime.data?.status === "ready" && !runtime.data.configurationChanged;
   const compatible = !!session && session.modelRef === runtime.data?.modelRef;
-  const canSend = ready && compatible && !runtime.data?.queuePaused && !pending && !send.isPending && !!draft.trim();
-  const submit = () => {
-    if (!canSend) return;
-    const text = draft.trim();
-    let request = requestIds.current.get(selected);
-    if (!request || request.text !== text) {
-      request = { text, id: crypto.randomUUID() };
-      requestIds.current.set(selected, request);
-    }
-    send.mutate({ sessionId: selected, text, requestId: request.id });
-  };
-  const error =
-    create.error ?? close.error ?? prepare.error ?? resume.error ?? cancel.error ?? readArtifact.error ?? send.error;
+  const error = create.error ?? close.error ?? prepare.error ?? resume.error ?? cancel.error ?? readArtifact.error;
   const phaseKey = `agent.phase.${runtime.data?.phase}` as MessageKey;
   return (
     <div className="agent-panel">
@@ -436,7 +417,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
               </button>
               <button
                 aria-label={t("agent.closeSession", { name })}
-                disabled={close.isPending || (selected === item.sessionId && pending)}
+                disabled={close.isPending || sending === item.sessionId || (selected === item.sessionId && pending)}
                 onClick={() => close.mutate(item.sessionId)}
                 type="button"
               >
@@ -479,6 +460,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
           <div aria-live="polite" role="log" aria-label={t("agent.history")}>
             {tasks.data?.map((task) => (
               <TaskTurn
+                thumbnail={thumbnails.get(task.taskId)}
                 enabled={enabled}
                 cancelling={cancel.isPending && cancel.variables === task.taskId}
                 key={task.taskId}
@@ -497,45 +479,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
             {error.message}
           </p>
         ) : null}
-        {session ? (
-          <form
-            className="agent-composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-          >
-            <textarea
-              aria-label={t("agent.message")}
-              disabled={send.isPending}
-              maxLength={64000}
-              onChange={(event) => setDrafts((current) => ({ ...current, [selected]: event.target.value }))}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder={t("agent.placeholder")}
-              ref={composer}
-              rows={3}
-              value={draft}
-            />
-            <div className="agent-composer__footer">
-              <small>{t("agent.sendHint")}</small>
-              <Button
-                aria-label={t("agent.send")}
-                disabled={!canSend}
-                icon={<Send aria-hidden />}
-                loading={send.isPending}
-                type="submit"
-                variant="primary"
-              >
-                {t("agent.send")}
-              </Button>
-            </div>
-          </form>
-        ) : null}
+        {session ? form(ready && compatible && !runtime.data?.queuePaused && !pending) : null}
       </section>
       <Dialog
         closeLabel={t("common.close")}

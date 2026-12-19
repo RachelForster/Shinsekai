@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
+
 
 _PLAYER_LABELS = {
     "播放", "暂停", "倍速", "字幕", "全屏", "设置", "画质", "自动", "关闭弹幕", "开启弹幕",
@@ -22,18 +24,85 @@ class _Line:
     height: float
 
 
-def select_screen_text(rows) -> str:
+def select_screen_text(rows, *, policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY) -> str:
     """Read confident text in the chosen image, including text away from the bottom."""
     lines = []
     for box, raw_text, confidence in rows or ():
         text = " ".join(str(raw_text).split())
-        if confidence >= 0.65 and text:
+        if confidence >= policy.min_confidence and text:
             xs, ys = zip(*box)
             lines.append((min(ys), min(xs), text[:120]))
-    return "\n".join(dict.fromkeys(text for _, _, text in sorted(lines)))[:360]
+    return _fit_page_lines(
+        list(dict.fromkeys(text for _, _, text in sorted(lines))),
+        max_chars=policy.page_text_max_chars,
+    )
 
 
-def select_subtitles(rows, *, width: int, height: int) -> str:
+def _fit_page_lines(
+    lines: list[str],
+    *,
+    max_chars: int = DEFAULT_SCREEN_OCR_POLICY.page_text_max_chars,
+) -> str:
+    """Drop the shortest lines first (menu labels, icons), so a full page keeps its body text."""
+    excess = sum(len(line) + 1 for line in lines) - max_chars
+    dropped: set[int] = set()
+    for index in sorted(range(len(lines)), key=lambda i: (len(lines[i]), -i)):
+        if excess <= 0:
+            break
+        dropped.add(index)
+        excess -= len(lines[index]) + 1
+    return "\n".join(line for index, line in enumerate(lines) if index not in dropped)
+
+
+def is_text_page(
+    boxes,
+    *,
+    width: int,
+    height: int,
+    policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+) -> bool:
+    """Detect a page: many lines sharing left edges. Floating comments and captions do not line up."""
+    if width <= 0 or height <= 0:
+        return False
+    lefts = []
+    for box in boxes:
+        xs, ys = zip(*box)
+        if max(xs) - min(xs) >= policy.page_line_aspect_ratio * (max(ys) - min(ys)):  # a lone icon or letter is not a line
+            lefts.append(min(xs) / width)
+    if len(lefts) < policy.page_min_rows:
+        return False
+    columns: list[list[float]] = []
+    for left in sorted(lefts):
+        if columns and left - columns[-1][0] <= policy.page_column_left_tolerance:
+            columns[-1].append(left)
+        else:
+            columns.append([left])
+    aligned = sum(len(column) for column in columns if len(column) >= policy.page_min_column_rows)
+    return aligned >= len(lefts) * policy.page_aligned_ratio
+
+
+def in_subtitle_area(box, *, width: int, height: int) -> bool:
+    """Return True for a line placed and sized like a subtitle or a dialogue box."""
+    if width <= 0 or height <= 0:
+        return False
+    xs, ys = zip(*box)
+    left, right = min(xs) / width, max(xs) / width
+    return (
+        0.18 <= (min(xs) + max(xs)) / (2 * width) <= 0.80
+        and left < 0.70
+        and right > 0.25
+        and 0.54 <= (min(ys) + max(ys)) / (2 * height) <= 0.96
+        and 0.012 <= (max(ys) - min(ys)) / height <= 0.12
+    )
+
+
+def select_subtitles(
+    rows,
+    *,
+    width: int,
+    height: int,
+    policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+) -> str:
     """Keep lower-half subtitles or RPG/Galgame dialogue boxes in reading order."""
     if width <= 0 or height <= 0:
         return ""
@@ -42,7 +111,7 @@ def select_subtitles(rows, *, width: int, height: int) -> str:
     for box, raw_text, confidence in rows or ():
         text = " ".join(str(raw_text).split())
         if (
-            confidence < 0.65 or len(text) < 2 or text.casefold() in _PLAYER_LABELS
+            confidence < policy.min_confidence or len(text) < 2 or text.casefold() in _PLAYER_LABELS
             or not any(char.isalpha() for char in text)
         ):
             continue
@@ -52,13 +121,7 @@ def select_subtitles(rows, *, width: int, height: int) -> str:
         x = (min(xs) + max(xs)) / (2 * width)
         y = (min(ys) + max(ys)) / (2 * height)
         line_height = (max(ys) - min(ys)) / height
-        if (
-            0.18 <= x <= 0.80
-            and left < 0.70
-            and right > 0.25
-            and 0.54 <= y <= 0.96
-            and 0.012 <= line_height <= 0.12
-        ):
+        if in_subtitle_area(box, width=width, height=height):
             candidates.append(_Line(text[:120], x, y, left, right, line_height))
 
     if not candidates:
@@ -85,7 +148,13 @@ def _join_reading_lines(lines: list[str]) -> str:
     return out[:220]
 
 
-def select_cursor_text(rows, *, width: int, height: int) -> str:
+def select_cursor_text(
+    rows,
+    *,
+    width: int,
+    height: int,
+    policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+) -> str:
     """Select the confident line(s) closest to the cursor center `(0.5, 0.5)` of a local ROI crop."""
     if width <= 0 or height <= 0:
         return ""
@@ -94,7 +163,7 @@ def select_cursor_text(rows, *, width: int, height: int) -> str:
     for box, raw_text, confidence in rows or ():
         text = " ".join(str(raw_text).split())
         if (
-            confidence < 0.65
+            confidence < policy.min_confidence
             or len(text) < 2
             or text.casefold() in _CURSOR_CHROME_LABELS
             or not any(char.isalnum() for char in text)

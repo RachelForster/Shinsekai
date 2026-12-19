@@ -10,6 +10,7 @@ import pytest
 from application.chat.runtime.feature_llm_adapters import (
     bind_feature_llm_adapters,
     create_feature_llm_adapter,
+    create_isolated_feature_llm_adapter,
     turn_llm_adapter,
     with_main_service_tier,
 )
@@ -352,3 +353,52 @@ def test_bind_feature_adapters_routes_compaction_and_proactive_turns() -> None:
     with turn_llm_adapter(manager, PLUGIN_PROMPT_SOURCE):
         assert manager.llm_adapter is proactive
     assert manager.llm_adapter is main_adapter
+
+
+def _recording_factory() -> MagicMock:
+    factory = MagicMock()
+    factory.create_adapter.side_effect = lambda **kwargs: SimpleNamespace(kwargs=kwargs)
+    return factory
+
+
+def test_stage_cues_without_its_own_model_never_inherits_the_main_chat_flex() -> None:
+    config = _config(llm_provider="ChatGPT", llm_main_flex=True, llm_main_flex_standard_fallback=True)
+
+    kwargs = resolve_feature_llm_factory_kwargs(config, "stage_cues")
+    assert (kwargs["llm_provider"], kwargs["model"]) == ("ChatGPT", "gpt-5-mini")
+    assert "service_tier" not in kwargs and "flex_standard_fallback" not in kwargs
+    # Other features still follow the main chat's Flex.
+    assert resolve_feature_llm_factory_kwargs(config, "memory")["service_tier"] == "flex"
+    # So it cannot share the Flex main adapter and gets a standard-tier one of its own.
+    assert feature_uses_dedicated_llm(config, "stage_cues")
+    adapter = create_feature_llm_adapter(config, "stage_cues", factory=_recording_factory())
+    assert adapter is not None and "service_tier" not in adapter.kwargs
+
+
+def _stage_cues_model(**fields) -> list[dict]:
+    return [{"features": ["stage_cues"], "name": "cues", **fields}]
+
+
+def test_stage_cues_with_its_own_model_uses_that_models_flex_switch() -> None:
+    flex = _config(llm_provider="ChatGPT", llm_secondary_models=_stage_cues_model(provider="ChatGPT", flex=True))
+    standard = _config(
+        llm_provider="ChatGPT",
+        llm_main_flex=True,
+        llm_secondary_models=_stage_cues_model(provider="ChatGPT", model="gpt-5-nano"),
+    )
+    main_model_with_flex = _config(llm_provider="ChatGPT", llm_secondary_models=_stage_cues_model(flex=True))
+
+    assert resolve_feature_llm_factory_kwargs(flex, "stage_cues")["service_tier"] == "flex"
+    assert "service_tier" not in resolve_feature_llm_factory_kwargs(standard, "stage_cues")
+    assert resolve_feature_llm_factory_kwargs(standard, "stage_cues")["model"] == "gpt-5-nano"
+    assert resolve_feature_llm_factory_kwargs(main_model_with_flex, "stage_cues")["service_tier"] == "flex"
+
+
+def test_isolated_adapter_is_new_even_when_the_feature_could_share_the_main_one() -> None:
+    config = _config(llm_provider="ChatGPT")
+
+    assert not feature_uses_dedicated_llm(config, "stage_cues")
+    assert create_feature_llm_adapter(config, "stage_cues", factory=_recording_factory()) is None
+    adapter = create_isolated_feature_llm_adapter(config, "stage_cues", factory=_recording_factory())
+    assert adapter.kwargs["llm_provider"] == "ChatGPT"
+    assert create_isolated_feature_llm_adapter(None, "stage_cues", factory=_recording_factory()) is None

@@ -14,6 +14,7 @@ import pytest
 from core.media.effect_image import ImageEffectAsset
 from core.chat_history.identity import DialogIdentities
 
+from application.runtime.audio_playback_controller import PlaybackState
 from application.runtime.context import AppRuntime, get_app_runtime, set_app_runtime
 from application.runtime.workers import (
     LLMWorker,
@@ -630,22 +631,36 @@ def test_dialog_media_worker_cancel_guard_does_not_drop_other_worker_output(
     assert presentation_queue.empty()
 
 
-def test_ui_worker_skip_speech_is_noop_when_no_dialog_or_audio_is_active() -> None:
-    presentation_queue = Queue()
-    runtime = _make_app_runtime(presentation_queue=presentation_queue)
-    worker = PresentationWorker(presentation_queue)
+def _initialised_presentation_worker(*, owner: str = "frontend") -> tuple[AppRuntime, PresentationWorker]:
+    """A presentation worker initialised against a stage that owns voice playback (or not)."""
+    runtime = _make_app_runtime(ui_manager=MagicMock(chat_history=[], audio_playback_owner=owner))
+    worker = PresentationWorker(runtime.presentation_queue)
     worker.task_done_requested = FakeEvent()
-    worker.current_audio_path = None
-    runtime.ui_playback.current_audio_path = None
-    worker.dialog_channel = MagicMock()
-    worker.dialog_channel.get_busy.return_value = False
+    worker.ui_out_dispatcher = MagicMock()
+    worker._init_app()
+    return runtime, worker
+
+
+def test_ui_worker_skip_speech_is_noop_when_no_dialog_or_audio_is_active() -> None:
+    runtime, worker = _initialised_presentation_worker()
     worker._dialog_active = False
 
     worker.skip_speech()
 
-    worker.dialog_channel.stop.assert_not_called()
     runtime.ui_update_manager.post_tts_skip.assert_not_called()
     assert worker.task_done_requested.set_calls == 0
+
+
+def test_ui_worker_without_a_frontend_stage_fails_voices_instead_of_playing_them() -> None:
+    runtime, worker = _initialised_presentation_worker(owner="backend")
+
+    result = worker.playback_controller.play_and_wait(
+        character_name="Alice", audio_path="current.wav", timeout_seconds=1
+    )
+
+    assert result.state == PlaybackState.FAILED
+    assert runtime.ui_playback.playback_controller is worker.playback_controller
+    runtime.ui_update_manager.post_tts_play.assert_not_called()
 
 
 def test_ui_worker_finishes_turn_after_all_system_output_is_drained() -> None:
@@ -655,8 +670,6 @@ def test_ui_worker_finishes_turn_after_all_system_output_is_drained() -> None:
     runtime.chat_turn_service.mark_generation_complete(turn)
     worker = PresentationWorker(runtime.presentation_queue)
     worker.ui_update_manager = ui_manager
-    worker.dialog_channel = MagicMock()
-    worker.dialog_channel.get_busy.return_value = False
 
     assert worker._finish_turn_if_drained(turn) is True
     assert runtime.chat_turn_service.is_active() is False
@@ -673,8 +686,6 @@ def test_ui_worker_does_not_finish_while_tts_work_is_still_inflight() -> None:
     )
     worker = PresentationWorker(runtime.presentation_queue)
     worker.ui_update_manager = ui_manager
-    worker.dialog_channel = MagicMock()
-    worker.dialog_channel.get_busy.return_value = False
 
     assert worker._finish_turn_if_drained(turn) is False
     assert runtime.chat_turn_service.is_active() is True
@@ -691,7 +702,6 @@ def test_ui_worker_does_not_finish_while_shared_playback_is_active() -> None:
     runtime.ui_playback.playback_controller = controller
     worker = PresentationWorker(runtime.presentation_queue)
     worker.ui_update_manager = ui_manager
-    worker.dialog_channel = None
 
     assert worker._finish_turn_if_drained(turn) is False
     assert runtime.chat_turn_service.is_active() is True
@@ -712,60 +722,43 @@ def test_ui_worker_skip_speech_interrupts_shared_playback_controller() -> None:
     runtime.ui_update_manager.post_tts_skip.assert_not_called()
 
 
-def test_ui_worker_skip_speech_stops_busy_channel_without_queued_audio() -> None:
-    presentation_queue = Queue()
-    runtime = _make_app_runtime(presentation_queue=presentation_queue)
-    worker = PresentationWorker(presentation_queue)
-    worker.task_done_requested = FakeEvent()
-    worker.current_audio_path = None
-    runtime.ui_playback.current_audio_path = None
-    worker.dialog_channel = MagicMock()
-    worker.dialog_channel.get_busy.return_value = True
+def test_ui_worker_skip_speech_stops_the_frontend_voice_and_emits_tts_skip() -> None:
+    runtime, worker = _initialised_presentation_worker()
+    ui_manager = runtime.ui_update_manager
+    results = []
+    player = threading.Thread(
+        target=lambda: results.append(
+            worker.playback_controller.play_and_wait(
+                character_name="Alice", audio_path="current.wav", timeout_seconds=5
+            )
+        )
+    )
+    player.start()
+    try:
+        deadline = time.monotonic() + 2
+        while not ui_manager.post_tts_play.called and time.monotonic() < deadline:
+            time.sleep(0.005)
+        assert worker.playback_controller.is_active()
 
-    worker.skip_speech()
+        worker.skip_speech()
+    finally:
+        player.join(timeout=2)
 
-    worker.dialog_channel.stop.assert_called_once_with()
-    assert worker.current_audio_path is None
-    assert runtime.ui_playback.current_audio_path is None
-    runtime.ui_update_manager.post_tts_skip.assert_called_once_with()
+    assert not player.is_alive()
+    assert results[0].state == PlaybackState.INTERRUPTED
+    ui_manager.post_tts_skip.assert_called_once_with(playback_id=results[0].playback_id)
     assert worker.task_done_requested.set_calls == 1
-
-
-def test_ui_worker_skip_speech_stops_active_audio_and_emits_tts_skip() -> None:
-    presentation_queue = Queue()
-    runtime = _make_app_runtime(presentation_queue=presentation_queue)
-    worker = PresentationWorker(presentation_queue)
-    worker.task_done_requested = FakeEvent()
-    worker.current_audio_path = "current.wav"
-    runtime.ui_playback.current_audio_path = "current.wav"
-    worker.dialog_channel = MagicMock()
-    worker.dialog_channel.get_busy.return_value = True
-
-    worker.skip_speech()
-
-    worker.dialog_channel.stop.assert_called_once_with()
-    assert worker.current_audio_path is None
-    assert runtime.ui_playback.current_audio_path is None
-    runtime.ui_update_manager.post_tts_skip.assert_called_once_with()
-    assert worker.task_done_requested.set_calls == 1
+    assert not worker.playback_controller.is_active()
 
 
 def test_ui_worker_skip_speech_advances_waiting_dialog_without_emitting_tts_skip() -> (
     None
 ):
-    presentation_queue = Queue()
-    runtime = _make_app_runtime(presentation_queue=presentation_queue)
-    worker = PresentationWorker(presentation_queue)
-    worker.task_done_requested = FakeEvent()
-    worker.current_audio_path = None
-    runtime.ui_playback.current_audio_path = None
-    worker.dialog_channel = MagicMock()
-    worker.dialog_channel.get_busy.return_value = False
+    runtime, worker = _initialised_presentation_worker()
     worker._dialog_active = True
 
     worker.skip_speech()
 
-    worker.dialog_channel.stop.assert_not_called()
     runtime.ui_update_manager.post_tts_skip.assert_not_called()
     assert worker.task_done_requested.set_calls == 1
 

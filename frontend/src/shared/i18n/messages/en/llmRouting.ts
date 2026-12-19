@@ -34,6 +34,14 @@ export const llmRoutingEnMessages: Record<LlmRoutingMessageKey, string> = {
     "Model used when the character speaks first (heartbeat plugin, screen perception questions).",
   "api.schema.llmRouting.perceptionTitle": "Screen perception summary",
   "api.schema.llmRouting.perceptionDesc": "Model used to summarize what was recognized on the shared screen.",
+  "api.schema.llmRouting.stageCuesTitle": "Voice cues and motion",
+  "api.schema.llmRouting.stageCuesDesc":
+    "The model that directs each voiced line before its voice is made: tone, expression and sprite motion. Pick a fast, cheap model and leave Flex off.",
+  "api.schema.llmRouting.stageDirector": "Stage director",
+  "api.schema.llmRouting.stageDirectorDesc":
+    "When on, each voiced line gets one short request to the model chosen here before its voice is made; it reads the recent dialogue and picks the tone, expression and motion. A slow answer is skipped and the line plays as written. Off is compatibility mode: only two-step voices such as Doubao use it.",
+  "api.schema.llmRouting.stageDirectorFollowsMain":
+    "It currently uses the main chat model, one extra request per line. Giving it a fast, cheap model of its own is recommended.",
   "api.schema.llmRouting.provider": "Provider",
   "api.schema.llmRouting.model": "Model",
   "api.schema.llmRouting.modelPlaceholder": "Empty = provider default model",

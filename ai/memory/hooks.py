@@ -29,6 +29,7 @@ from ai.memory.operations import (
 )
 from ai.memory.queue import MemoryWriteQueue
 from ai.memory.rule_recall_planner import RuleRecallPlanner
+from ai.memory.playback_settlement import feed_settled_reply, is_pending_reply
 from core.chat_history.models import (
     PERCEPTION_SOURCE,
     is_compact_summary_message,
@@ -470,8 +471,8 @@ class MemoryAutoHooks:
 
     def message_added(self, context: MessageAddedContext) -> None:
         role = str(context.role or "")
-        if role not in {"user", "assistant"}:
-            return
+        if role not in {"user", "assistant"} or is_pending_reply(context):
+            return  # a pending reply is fed later, as heard, by ``playback_settled``
         message = context.message or {}
         if is_compact_summary_message(message) or is_synthetic_internal_message(message):
             return
@@ -633,6 +634,10 @@ class MemoryAutoHooks:
             self._last_injected_user = ""
             self._recent_injected_window.clear()
             self._rollback_epoch += 1
+
+    def playback_settled(self, turn_seq: int | None, message: dict[str, Any], *, folded: bool = False) -> bool:
+        """Learn a reply as heard once playback settled it (see ``ai.memory.playback_settlement``)."""
+        return feed_settled_reply(self, turn_seq, message, folded=folded)
 
     def rollback_after_turn(
         self, session_id: str, turn_seq: int, *, protected_turn_seqs: Sequence[int] = (),

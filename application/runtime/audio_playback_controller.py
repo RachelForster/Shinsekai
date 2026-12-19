@@ -6,9 +6,14 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Protocol
+
+from sdk.logging import get_logger
+
+logger = get_logger(__name__)
 
 RECENT_PLAYBACKS = 64
 """Ended playbacks remembered to recognize their late receipts."""
@@ -60,7 +65,10 @@ class VoicePlaybackBackend(Protocol):
 
 
 class PlaybackObserver(Protocol):
-    """Hears what happens to each playback attempt; it never changes playback."""
+    """Hears what happens to each playback attempt; it never changes playback.
+
+    An observer may leave out the methods it has no use for.
+    """
 
     def playback_requested(self, playback_id: str) -> None:
         """The attempt is about to be handed to the backend (on the presenting thread)."""
@@ -70,6 +78,9 @@ class PlaybackObserver(Protocol):
 
     def playback_stop_requested(self, playback_id: str) -> None:
         """:meth:`VoicePlaybackController.interrupt` is stopping the attempt."""
+
+    def playback_ended(self, playback_id: str, state: PlaybackState) -> None:
+        """A requested attempt is over; ``state`` is how its voice really ended."""
 
 
 @dataclass
@@ -92,10 +103,10 @@ class VoicePlaybackController:
         *,
         interrupt_event: threading.Event | None = None,
         default_timeout_seconds: float = 300.0,
-        observer: PlaybackObserver | None = None,
+        observers: Sequence[PlaybackObserver] = (),
     ) -> None:
         self._backend = backend
-        self._observer = observer
+        self._observers = tuple(observers)
         self._interrupt_event = interrupt_event or threading.Event()
         self._default_timeout_seconds = max(1.0, float(default_timeout_seconds))
         self._lock = threading.RLock()
@@ -211,6 +222,9 @@ class VoicePlaybackController:
                 self._ended[request.playback_id] = active.renderer_id
                 while len(self._ended) > RECENT_PLAYBACKS:
                     self._ended.popitem(last=False)
+                voice_state = active.state  # how the voice ended, whatever the minimum-duration wait did
+            if not interrupted_before_start:
+                self._notify("playback_ended", request.playback_id, voice_state)
 
         return PlaybackResult(
             playback_id=request.playback_id,
@@ -312,12 +326,14 @@ class VoicePlaybackController:
         self.interrupt()
 
     def _notify(self, method: str, *args: object) -> None:
-        if self._observer is None:
-            return
-        try:
-            getattr(self._observer, method)(*args)
-        except Exception:
-            pass
+        for observer in self._observers:
+            callback = getattr(observer, method, None)
+            if not callable(callback):
+                continue
+            try:
+                callback(*args)
+            except Exception:
+                logger.debug("Playback observer failed", exc_info=True)
 
     def _finish_active(
         self,
@@ -373,7 +389,7 @@ class FrontendVoicePlaybackBackend:
 
 
 class UnavailableVoicePlaybackBackend:
-    """Fail immediately when the configured native audio channel is unavailable."""
+    """Fail every voice at once: without a frontend stage this runtime cannot play audio."""
 
     def start(
         self,
@@ -388,85 +404,3 @@ class UnavailableVoicePlaybackBackend:
 
     def stop(self, request: VoicePlaybackRequest) -> None:
         del request
-
-
-class PygameVoicePlaybackBackend:
-    """Adapt a pygame mixer channel to the same playback signal protocol."""
-
-    def __init__(
-        self,
-        *,
-        channel: object,
-        sound_factory: Callable[[str], object],
-        ui_updates: object,
-        poll_interval_seconds: float = 0.05,
-    ) -> None:
-        self._channel = channel
-        self._sound_factory = sound_factory
-        self._ui_updates = ui_updates
-        self._poll_interval_seconds = max(0.01, float(poll_interval_seconds))
-        self._lock = threading.Lock()
-        self._current_id = ""
-        self._current_sound: object | None = None
-
-    def start(
-        self,
-        request: VoicePlaybackRequest,
-        signal: PlaybackSignalHandler,
-    ) -> None:
-        sound = self._sound_factory(request.audio_path)
-        sound.set_volume(request.volume)
-        self._channel.play(sound)
-        with self._lock:
-            self._current_id = request.playback_id
-            self._current_sound = sound
-        self._ui_updates.post_tts_play(
-            request.character_name,
-            request.audio_path,
-            playback_id=request.playback_id,
-            volume=request.volume,
-        )
-        signal(request.playback_id, PlaybackState.STARTED, "")
-        threading.Thread(
-            target=self._wait_for_channel,
-            args=(request, signal),
-            name=f"dialog-audio-{request.playback_id[:8]}",
-            daemon=True,
-        ).start()
-
-    def stop(self, request: VoicePlaybackRequest) -> None:
-        with self._lock:
-            if self._current_id != request.playback_id:
-                return
-            sound = self._current_sound
-            self._current_id = ""
-            self._current_sound = None
-        self._channel.stop()
-        if sound is not None:
-            try:
-                sound.stop()
-            except Exception:
-                pass
-        self._ui_updates.post_tts_skip(playback_id=request.playback_id)
-
-    def _wait_for_channel(
-        self,
-        request: VoicePlaybackRequest,
-        signal: PlaybackSignalHandler,
-    ) -> None:
-        try:
-            while True:
-                with self._lock:
-                    if self._current_id != request.playback_id:
-                        return
-                if not self._channel.get_busy():
-                    break
-                time.sleep(self._poll_interval_seconds)
-            with self._lock:
-                if self._current_id != request.playback_id:
-                    return
-                self._current_id = ""
-                self._current_sound = None
-            signal(request.playback_id, PlaybackState.FINISHED, "")
-        except Exception as exc:
-            signal(request.playback_id, PlaybackState.FAILED, str(exc))

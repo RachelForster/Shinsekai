@@ -15,9 +15,11 @@ from application.chat.history.state import chat_history
 from core.chat_history.storage import legacy_active_history_branch, read_active_chat_history
 from application.chat.presentation.assets import StreamingHistoryPresenter
 from application.runtime.context import resolve_pending_tool_confirmation
+from application.chat.runtime.turn_input_pause import AsrTurnPause
 from application.runtime.latency.probe import INPUT_KIND_TEXT, INPUT_KIND_VOICE, latency_probe
 from application.chat.dialog_media.replay import enqueue_latest_media_replay
 from core.media.chat_attachments import resolve_chat_attachments
+from sdk.messages import USER_INPUT_SOURCE
 
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,7 @@ class StreamingSessionBindings:
     submit_text: Any
     last_user_message: dict[str, object]
     command_dispatcher: Any = None
+    asr_pause: AsrTurnPause | None = None
 
 
 def wire_streaming_session(
@@ -102,6 +105,14 @@ class _StreamingSessionWiring:
         }
         self.emit_user_text: Any | None = None
         self.runtime_asr: Any | None = None
+        self.asr_pause: AsrTurnPause | None = None
+
+    def _accept_plugin_input(self, text: str, **options: Any) -> object:
+        """User text as always; a host-initiated turn reports whether it may run (False: dropped)."""
+        source = options.get("source") or USER_INPUT_SOURCE
+        if source == USER_INPUT_SOURCE:
+            return self.chat_turn_service.submit(text, **options)
+        return self.chat_turn_service.schedule_turn(text, **options)
 
     def wire(self) -> StreamingSessionBindings:
         from sdk.desktop_only import is_mobile
@@ -116,7 +127,7 @@ class _StreamingSessionWiring:
 
                 self.emit_user_text = wire_user_input_plugins(
                     self.runtime.input_queue,
-                    sink=self.chat_turn_service.submit,
+                    sink=self._accept_plugin_input,
                 )
             except ModuleNotFoundError:
                 self.emit_user_text = self.chat_turn_service.submit
@@ -125,8 +136,11 @@ class _StreamingSessionWiring:
             story_hooks.publish = lambda story: self.transport.emit({"type": "story.state.replace", "story": story})
             story_hooks.branch_id = lambda: legacy_active_history_branch(self.args.history)
         self.runtime_asr = self._create_streaming_asr()
+        self.asr_pause = AsrTurnPause(self.runtime_asr)
+        self.asr_pause.attach(self.chat_turn_service)
         self._bind_asr_presentation_hooks()
         command_dispatcher = self._create_command_dispatcher()
+        command_dispatcher.add_history_mutated_listener(self._on_history_mutated)
         self.transport.bind_command_dispatcher(command_dispatcher)
         bind_audio = getattr(self.transport, "bind_audio_chunk_handler", None)
         if callable(bind_audio):
@@ -136,6 +150,7 @@ class _StreamingSessionWiring:
             submit_text=self.submit_runtime_text,
             last_user_message=self.last_user_message,
             command_dispatcher=command_dispatcher,
+            asr_pause=self.asr_pause,
         )
 
     def submit_runtime_text(
@@ -190,8 +205,12 @@ class _StreamingSessionWiring:
         )
 
     def _submit_asr_text(self, text: str) -> bool:
+        # Held before delivery: the LLM worker may begin the turn before submit returns.
+        hold = self.asr_pause.hold_input() if self.asr_pause is not None else None
         accepted = self.submit_runtime_text(text, notify_key=None, input_kind=INPUT_KIND_VOICE)
         if not accepted:
+            if hold is not None:
+                self.asr_pause.release(hold)
             return False
         if self.chat_turn_service.options.batch_enabled:
             self.chat_turn_service.flush()
@@ -218,14 +237,24 @@ class _StreamingSessionWiring:
         self.ui_updates.post_notification(str(exc))
 
     def _bind_asr_presentation_hooks(self) -> None:
+        """A voice that starts pauses recognition for the open turn; it resumes when that turn
+        ends (``AsrTurnPause``), or when a reply finishes outside the turn service."""
         original_finished = self.ui_updates.post_llm_reply_finished
-        self.ui_updates.post_pause_asr = self.runtime_asr.pause_for_turn
+        pause = self.asr_pause
+        self.ui_updates.post_pause_asr = pause.hold_for_playback
 
         def finish_and_resume() -> None:
             original_finished()
-            self.runtime_asr.reply_finished()
+            pause.reply_finished()
 
         self.ui_updates.post_llm_reply_finished = finish_and_resume
+
+    def _on_history_mutated(self, reason: str) -> None:
+        # Clear, revert and reroll drop input that was submitted but not yet taken as a turn,
+        # and output still being made for the old history (a CG picture).
+        self.asr_pause.drop_input()
+        if reason in {"clear", "revert", "reroll"}:
+            self.chat_turn_service.invalidate_output()
 
     def _create_command_dispatcher(self) -> ChatCommandDispatcher:
         ui_worker = self.runtime.ui_worker
@@ -282,6 +311,7 @@ class _StreamingSessionWiring:
             config=self.config,
             llm_manager=self.startup.llm_manager,
             runtime_asr=self.runtime_asr,
+            asr_pause=self.asr_pause,
             chat_turn_service=self.chat_turn_service,
             chat_history=chat_history,
             last_user_message=self.last_user_message,

@@ -7,8 +7,11 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from ai.tts.model_session import tts_model_session
-from ai.tts.voice_tags import split_tts_sentences_preserving_tags
+from ai.tts.voice_tags import INLINE_VOICE_TAG_RE, split_tts_sentences_preserving_tags
+from application.runtime.turn_cancel import current_cancel_token
+from config.specs import get_tts_provider_spec
 from sdk.host.voice_tags import extract_leading_voice_tone_tag
+from sdk.logging import get_logger
 from .models import TtsGenerationRequest
 from .tts_plan import (
     build_character_model_payload,
@@ -16,6 +19,37 @@ from .tts_plan import (
     plan_character_tts,
 )
 from .voice_routing import is_remote_gpt_sovits
+
+# A cloud voice reads a whole line in one request, so its intonation carries through; only a line longer than
+# this goes out in pieces, as one request may not take more.
+API_TTS_MAX_CHARS = 300
+# Where a too-long piece with no sentence end may still be cut: after a pause mark or a space.
+_SOFT_BREAKS = "，,、；;：: \n\t"
+
+logger = get_logger(__name__)
+
+
+def _cut_point(text: str, limit: int) -> int:
+    window = text[:limit]
+    soft = max(window.rfind(mark) for mark in _SOFT_BREAKS)
+    cut = soft + 1 if soft >= limit // 2 else limit
+    for tag in INLINE_VOICE_TAG_RE.finditer(text):
+        if tag.start() < cut < tag.end():
+            # Never cut through an inline [tag]: end the piece before it (or after it, if it opens the piece).
+            return tag.start() if tag.start() > 0 else tag.end()
+    return cut
+
+
+def _wrap_to_limit(text: str, limit: int) -> list[str]:
+    """Cuts [text] into pieces of at most [limit] characters (an inline tag may run a few past it)."""
+    pieces: list[str] = []
+    rest = text
+    while len(rest) > limit:
+        cut = _cut_point(rest, limit)
+        pieces.append(rest[:cut])
+        rest = rest[cut:]
+    pieces.append(rest)
+    return [piece for piece in pieces if piece.strip()]
 
 
 class TtsGenerationStrategy(ABC):
@@ -47,7 +81,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
     def _generate(self, request: TtsGenerationRequest) -> Iterator[str]:
         manager = request.runtime.tts_manager
         if manager is None:
-            yield self._fallback_audio_path(request)
+            audio_path = self._fallback_audio_path(request)
+            self._note_clip(request, audio_path, self._recorded_text(request))
+            yield audio_path
             return
 
         sprite = request.sprite
@@ -67,7 +103,9 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
                     path_resolver=self._absolute,
                 )
             )
-            yield self._absolute(sprite.voice_path)
+            audio_path = self._absolute(sprite.voice_path)
+            self._note_clip(request, audio_path, self._recorded_text(request))
+            yield audio_path
             return
 
         speech_text, text_processor = self._speech_input(request)
@@ -104,21 +142,57 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
             yield ""
             return
 
+        cancelled = request.cancelled or current_cancel_token().is_set
         segment_paths = execute_tts_plan(
             plan,
             manager=manager,
             manage_session=False,
             text_processor=text_processor,
             pass_text_processor=True,
+            cancelled=cancelled,
         )
         if len(plan.segments) <= 1:
-            yield next(segment_paths, "")
-            return
-        for audio_path in segment_paths:
-            if not self._is_audio_file(audio_path):
-                yield ""
-                return
+            audio_path = next(segment_paths, "")
+            if not audio_path and not cancelled():
+                self._report_failure(request)
+            self._note_clip(request, audio_path, plan.segments[0].text)
             yield audio_path
+            return
+        # A clip that failed is marked and skipped; the rest of the line is still voiced.
+        reported = False
+        for segment, audio_path in zip(plan.segments, segment_paths):
+            if not self._is_audio_file(audio_path):
+                if not reported and not cancelled():
+                    self._report_failure(request)
+                    reported = True
+                yield ""
+                continue
+            self._note_clip(request, audio_path, segment.text)
+            yield audio_path
+
+    @staticmethod
+    def _note_clip(request: TtsGenerationRequest, audio_path: str, text: str) -> None:
+        """Tell the playback ledger which text this clip says (a partial line quotes only these)."""
+        note = getattr(getattr(request.runtime, "playback", None), "note_clip", None)
+        if audio_path and callable(note):
+            note(audio_path, text)
+
+    @staticmethod
+    def _recorded_text(request: TtsGenerationRequest) -> str:
+        """What a fixed recording says: its own line for a preset (as the stage shows), else the message."""
+        sprite = request.sprite
+        if sprite.voice_type == "preset" and sprite.voice_path and sprite.voice_text:
+            return sprite.voice_text
+        return str(request.message.text or "")
+
+    @staticmethod
+    def _report_failure(request: TtsGenerationRequest) -> None:
+        if request.on_failed is None:
+            return
+        try:
+            request.on_failed()
+        except Exception:  # noqa: BLE001 - a failed notice must not stop the line
+            logger.exception("Reporting a failed voice line raised")
 
     def _fallback_audio_path(self, request: TtsGenerationRequest) -> str:
         sprite = request.sprite
@@ -130,6 +204,14 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
     def _speech_input(request: TtsGenerationRequest):
         speech = request.message.text or ""
         text_processor = request.runtime.text_processor
+        # Spoken text with voice tags added after the reply: stage_cues builds it from the line's
+        # own text (tags put in, or tone spans cut from it), never from the director's wording,
+        # so it gets the same processing as the text it was made from.
+        voice_text = str(getattr(request.message, "voice_text", "") or "").strip()
+        if voice_text:
+            if not request.message.translate:
+                return voice_text, text_processor
+            return text_processor.replace_names(voice_text), None
         if not request.message.translate:
             return speech, text_processor
         translated = text_processor.remove_parentheses(request.message.translate)
@@ -141,6 +223,13 @@ class DefaultTtsGenerationStrategy(TtsGenerationStrategy):
         if not getattr(api_config, "tts_split_enabled", False):
             return []
         max_length = getattr(api_config, "tts_max_sentence_length", 15)
+        spec = get_tts_provider_spec(getattr(api_config, "tts_provider", ""))
+        if spec is not None and spec.is_backend_cloud:
+            if len(speech_text) <= API_TTS_MAX_CHARS:
+                return []
+            pieces = split_tts_sentences_preserving_tags(speech_text, max(int(max_length), API_TTS_MAX_CHARS))
+            # A sentence with no full stop comes back whole; a cloud request still has to fit.
+            return [chunk for piece in pieces for chunk in _wrap_to_limit(piece, API_TTS_MAX_CHARS)]
         return split_tts_sentences_preserving_tags(speech_text, max_length)
 
     @staticmethod

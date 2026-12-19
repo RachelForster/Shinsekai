@@ -122,6 +122,16 @@ def test_hidden_plugin_prompts_skip_user_input_processors(monkeypatch) -> None:
     assert seen == ["drop:typed text"]
 
 
+def _run_turn(
+    service: ChatTurnService, *, source: str = USER_INPUT_SOURCE, expires_at=None, ticket_id=None
+) -> None:
+    """What the LLM and presentation workers do with one delivered turn."""
+    assert service.admit_dequeued(source=source, expires_at=expires_at, ticket_id=ticket_id)
+    turn = service.begin_turn(source=source, expires_at=expires_at)
+    service.mark_generation_complete(turn)
+    service.mark_idle(turn)
+
+
 def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkeypatch) -> None:
     delivered: list[tuple[str, dict]] = []
     interrupted = MagicMock()
@@ -129,9 +139,10 @@ def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkey
         sink=lambda text, **kwargs: delivered.append((text, kwargs)),
         options=ChatTurnOptions(interrupt_enabled=True, batch_enabled=True, batch_idle_seconds=60),
         cancel_current=interrupted,
+        clock=lambda: 100.0,
     )
     service.submit("user fragment")
-    service.begin_turn()
+    earlier_turn = service.begin_turn()
     manager, _queue, _user_emit = _wire(monkeypatch, sink=service.submit)
 
     manager.emit(HEARTBEAT_PROMPT, source=PLUGIN_PROMPT_SOURCE)
@@ -142,13 +153,23 @@ def test_chat_turn_service_never_batches_or_interrupts_for_hidden_prompts(monkey
     interrupted.assert_not_called()
 
     service.flush()
+    service.mark_generation_complete(earlier_turn)
+    service.mark_idle(earlier_turn)
 
-    assert delivered == [
-        ("user fragment", {}),
-        (HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE}),
-    ]
+    # Nor does it overtake the user's turn once that is delivered: it waits until that turn ends.
+    assert delivered == [("user fragment", {})]
+    _run_turn(service)
+    heartbeat = (
+        HEARTBEAT_PROMPT,
+        {"attachments": [], "source": PLUGIN_PROMPT_SOURCE, "expires_at": 160.0, "ticket_id": 1},
+    )
+    assert delivered == [("user fragment", {}), heartbeat]
+
     manager.emit(HEARTBEAT_PROMPT, source=PLUGIN_PROMPT_SOURCE)
-    assert delivered[-1] == (HEARTBEAT_PROMPT, {"attachments": [], "source": PLUGIN_PROMPT_SOURCE})
+    assert len(delivered) == 2
+    _run_turn(service, source=PLUGIN_PROMPT_SOURCE, expires_at=160.0, ticket_id=1)
+    assert delivered[-1] == (HEARTBEAT_PROMPT, {**heartbeat[1], "ticket_id": 2})
+    interrupted.assert_not_called()
     service.close()
 
 

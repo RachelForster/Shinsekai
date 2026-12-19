@@ -24,9 +24,37 @@ export const LLM_ROUTED_FEATURES = [
     id: "perception",
     title: "api.schema.llmRouting.perceptionTitle",
   },
-] as const satisfies ReadonlyArray<{ description: MessageKey; id: string; title: MessageKey }>;
+  {
+    description: "api.schema.llmRouting.stageCuesDesc",
+    id: "stage_cues",
+    // A line waits on this request, so it never takes the main chat's slow Flex tier by default.
+    inheritsMainFlex: false,
+    title: "api.schema.llmRouting.stageCuesTitle",
+  },
+] as const satisfies ReadonlyArray<{
+  description: MessageKey;
+  id: string;
+  inheritsMainFlex?: boolean;
+  title: MessageKey;
+}>;
 
 export type LlmRoutedFeature = (typeof LLM_ROUTED_FEATURES)[number]["id"];
+
+/** Mirrors `inherits_main_flex` in `config/models/llm_routing.py`. */
+export function featureInheritsMainFlex(featureId: LlmRoutedFeature): boolean {
+  const spec = LLM_ROUTED_FEATURES.find((feature) => feature.id === featureId);
+  return !(spec && "inheritsMainFlex" in spec && spec.inheritsMainFlex === false);
+}
+
+/** The Flex switches a feature has while it follows the main chat model. */
+export function inheritedFlex(
+  featureId: LlmRoutedFeature,
+  mainFlex: boolean,
+  mainFlexFallback: boolean,
+): { flex: boolean; flexStandardFallback: boolean } {
+  const flex = mainFlex && featureInheritsMainFlex(featureId);
+  return { flex, flexStandardFallback: flex && mainFlexFallback };
+}
 
 export interface LlmFeatureRouteState {
   apiKey: string;
@@ -122,13 +150,13 @@ export function featureRouteOf(draft: ApiConfig, featureId: LlmRoutedFeature): L
   const mainProvider = String(draft.llm_provider ?? "").trim();
   const mainFlex = draft.llm_main_flex === true && llmProviderSupportsFlexFromSpec(mainProvider);
   const mainFlexFallback = mainFlex && draft.llm_main_flex_standard_fallback === true;
+  const inherited = inheritedFlex(featureId, mainFlex, mainFlexFallback);
   const secondary = secondaryModelsOf(draft).find((entry) => (entry.features ?? []).includes(featureId));
   if (!secondary) {
     return {
       apiKey: "",
       baseUrl: "",
-      flex: mainFlex,
-      flexStandardFallback: mainFlexFallback,
+      ...inherited,
       isCustomFlex: false,
       model: "",
       provider: "",
@@ -144,7 +172,7 @@ export function featureRouteOf(draft: ApiConfig, featureId: LlmRoutedFeature): L
     baseUrl: String(secondary.base_url ?? "").trim(),
     flex,
     flexStandardFallback,
-    isCustomFlex: !provider && (flex !== mainFlex || flexStandardFallback !== mainFlexFallback),
+    isCustomFlex: !provider && (flex !== inherited.flex || flexStandardFallback !== inherited.flexStandardFallback),
     model: String(secondary.model ?? "").trim(),
     name: String(secondary.name ?? "").trim(),
     provider,
@@ -221,7 +249,8 @@ export function buildSecondaryModelsFromFeatureRoutes(
     const flex = supportsFlex && route.flex;
     const flexStandardFallback = flex && route.flexStandardFallback;
 
-    if (!provider && flex === effectiveMainFlex && flexStandardFallback === effectiveMainFallback) {
+    const inherited = inheritedFlex(spec.id, effectiveMainFlex, effectiveMainFallback);
+    if (!provider && flex === inherited.flex && flexStandardFallback === inherited.flexStandardFallback) {
       continue;
     }
 
@@ -319,8 +348,9 @@ export function applyProviderToAllFeatures(
   for (const spec of LLM_ROUTED_FEATURES) {
     const current = routes[spec.id];
     const keepsSameProvider = Boolean(cleanProvider) && current.provider.trim() === cleanProvider;
-    const flex = cleanProvider ? supportsFlex && current.flex : supportsFlex && mainFlex;
-    const flexStandardFallback = cleanProvider ? flex && current.flexStandardFallback : flex && mainFlexFallback;
+    const inherited = inheritedFlex(spec.id, supportsFlex && mainFlex, mainFlexFallback);
+    const flex = cleanProvider ? supportsFlex && current.flex : inherited.flex;
+    const flexStandardFallback = cleanProvider ? flex && current.flexStandardFallback : inherited.flexStandardFallback;
     next[spec.id] = {
       apiKey: keepsSameProvider ? current.apiKey : "",
       baseUrl: keepsSameProvider ? current.baseUrl : "",

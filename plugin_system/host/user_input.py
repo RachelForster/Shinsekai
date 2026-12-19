@@ -28,14 +28,15 @@ def build_user_input_pipeline(
     mgr: Any,
     user_input_queue: Queue,
     *,
-    sink: Callable[..., None] | None = None,
+    sink: Callable[..., object] | None = None,
 ) -> Callable[..., bool]:
     """Build the user-input pipeline and return ``emit_user_text``.
 
     The same callable is handed to plugin triggers.  Text without ``source`` is
     genuine user input; any other source (e.g.
     :data:`sdk.messages.PLUGIN_PROMPT_SOURCE`) is an internal instruction that
-    bypasses the user-input processors.
+    bypasses the user-input processors.  It returns False when the text was not
+    accepted: a processor dropped it, or the user may not be disturbed now.
     """
     processors: list[Callable[[str], str | None]] = []
 
@@ -62,7 +63,8 @@ def build_user_input_pipeline(
             if resolved_source == USER_INPUT_SOURCE:
                 sink(t, attachments=attachment_payloads)
             else:
-                sink(t, attachments=attachment_payloads, source=resolved_source)
+                # The sink answers False when the turn may not run now (do-not-disturb, a busy user).
+                return sink(t, attachments=attachment_payloads, source=resolved_source) is not False
         else:
             user_input_queue.put(
                 UserInputMessage(

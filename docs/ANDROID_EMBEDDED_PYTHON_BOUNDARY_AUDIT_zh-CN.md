@@ -140,7 +140,7 @@ token 估算精度（字符近似 vs tiktoken 精确）。
 |---|---|
 | ✅ 纯 Python | `pydantic` `pyyaml` `requests` `openai` `anthropic` `google-genai` `mcp` `socksio` `packaging` `filelock` |
 | ⚠️ 决策中 | `numpy`（若接受 Chaquopy 预编译、保留 memory repo 则留；否则用 no-op repo 砍掉） |
-| ❌ 明确不要 | `tiktoken` `onnxruntime` `torch` `torchvision` `transformers` `sentence-transformers` `spacy` `mem0ai` `fastembed` `gpu-list` `pandas` `Pillow`（除非 vision 需要） `av` `rembg` `sherpa-onnx` `rapidocr-onnxruntime` `vosk` `pyaudio` `pygame` `py7zz` `PySide6` `huggingface-hub`（若不下载 HF 模型） |
+| ❌ 明确不要 | `tiktoken` `onnxruntime` `torch` `torchvision` `transformers` `sentence-transformers` `spacy` `mem0ai` `fastembed` `gpu-list` `pandas` `Pillow`（除非 vision 需要） `av` `rembg` `sherpa-onnx` `rapidocr-onnxruntime` `vosk` `pyaudio` `py7zz` `PySide6` `huggingface-hub`（若不下载 HF 模型） |
 
 ---
 

@@ -49,6 +49,14 @@ SYSTEM_UI_SKIP: frozenset[str] = (
 )
 
 
+def is_reply_line(name: str | None, *, is_system_message: bool) -> bool:
+    """A character's line or the narration: what counts as a turn's first visible output.
+
+    Stage directions (scene, music, CG, options, stats, reasoning) and host notices do not.
+    """
+    return not is_system_message or (name or "").strip() in NARR_ALIASES
+
+
 def _as_convert(cc) -> Callable[[str], str]:
     """接受 OpenCC 实例（.convert）或 callable。"""
     if hasattr(cc, "convert") and callable(getattr(cc, "convert")):

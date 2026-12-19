@@ -18,8 +18,8 @@ What a duration is measured from is part of its name, so that no figure passes f
 The log redacts every field whose name holds a word such as ``text``, ``token`` or ``response``
 (:mod:`sdk.logging.redaction`), numbers included, so no name here uses one.
 
-A turn ends once, with one of the ``TURN_*`` outcomes. ``voiced`` in its record says whether a
-voice of the turn had started by then.
+A turn ends once, with the outcome its :class:`~core.messaging.turn_lifecycle.TurnOutcome` names.
+``voiced`` in its record says whether a voice of the turn had started by then.
 
 Pure bookkeeping under the caller's lock: no clock, no logging.
 """
@@ -33,15 +33,6 @@ from core.messaging.dialog_tokens import SYSTEM_UI_SKIP, normalize_character_nam
 
 USER_SOURCE = "user"
 """Source of a turn that answers the user's own input."""
-
-TURN_COMPLETED = "completed"
-"""Everything the turn produced was presented."""
-TURN_INTERRUPTED = "interrupted"
-"""The user (or a newer input) cancelled it."""
-TURN_FAILED = "failed"
-"""The model request failed or its answer held no dialog."""
-TURN_SUPERSEDED = "superseded"
-"""A newer turn began before this one was fully presented."""
 
 INPUT_KIND_TEXT = "text"
 INPUT_KIND_VOICE = "voice"
@@ -82,7 +73,7 @@ class TurnMarks:
     first_line_at: float | None = None
     first_present_at: float | None = None
     voiced: bool = False
-    ended: bool = False
+    ended_at: float | None = None
 
     @property
     def input_basis(self) -> str:
@@ -156,10 +147,6 @@ __all__ = [
     "INPUT_KIND_TEXT",
     "INPUT_KIND_VOICE",
     "MAX_PENDING_INPUTS",
-    "TURN_COMPLETED",
-    "TURN_FAILED",
-    "TURN_INTERRUPTED",
-    "TURN_SUPERSEDED",
     "TurnMarks",
     "USER_SOURCE",
     "is_line",

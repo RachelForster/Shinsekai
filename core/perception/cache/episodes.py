@@ -6,8 +6,9 @@ from collections import deque
 from collections.abc import Callable
 import re
 
-from core.perception.cache.tracks import observation_key
+from core.perception.cache.tracks import observation_key, text_source_label
 from core.perception.models import VisionEpisode, normalize_scene_mood
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
 
 
 def build_fallback_episode_summary(
@@ -73,9 +74,16 @@ def merge_fallback_overall_summary(
 class EpisodeArchive:
     """Staging buffer, rolling `overall_summary`, and `VisionEpisode` minute-slice chapters."""
 
-    def __init__(self, *, max_episodes: int, batch_size: int) -> None:
+    def __init__(
+        self,
+        *,
+        max_episodes: int,
+        batch_size: int,
+        ocr_policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+    ) -> None:
         self.max_episodes = max(2, int(max_episodes))
         self.batch_size = max(4, int(batch_size))
+        self.ocr_policy = ocr_policy
         self.staging: deque[tuple[float, str, str]] = deque(maxlen=128)
         self.episodes: deque[VisionEpisode] = deque(maxlen=self.max_episodes)
         self.overall_summary: str = ""
@@ -84,6 +92,8 @@ class EpisodeArchive:
 
     def stage(self, timestamp: float, kind: str, text: str) -> None:
         clean = str(text or "").strip()
+        if kind == text_source_label("page"):
+            clean = clean[: self.ocr_policy.staged_page_max_chars]
         if not clean:
             return
         if self.staging:
