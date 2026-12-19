@@ -9,6 +9,8 @@ Shinsekai 的技能内容由应用维护，公共 session 只保存 `skillRefs`�
 ```text
 assets/agent/
   system-policy.md
+  policy-quick.md
+  policy-deep.md
   skills/
     shinsekai-guide/SKILL.md
     shinsekai-diagnostics/SKILL.md
@@ -27,7 +29,7 @@ assets/agent/
 
 ## 当前加载方式
 
-`application/agent/skills.py` 保存显式技能清单及各技能版本，引用形式为 `skill:<name>@<version>`。人物创建技能为 `1.7.0`，故障排查为 `1.1.0`，其余保持 `1.0.0`；`ASSISTANT_PROFILE` 选择这四个引用，桌面助手和 Pi CLI 的新会话均使用它们。`prepare_pi_agent()` 默认解析随应用发布的文件路径，显式传入 `skill_paths` 时使用调用方的映射，包括空映射。
+`application/agent/skills.py` 保存显式技能清单及各技能版本，引用形式为 `skill:<name>@<version>`。人物创建技能为 `1.8.0`，故障排查为 `1.1.0`，其余保持 `1.0.0`；`ASSISTANT_PROFILE`、`QUICK_PROFILE` 与 `DEEP_PROFILE` 均绑定这四个引用，桌面助手、角色委托与 Pi CLI 的新会话均可按需加载。`prepare_pi_agent()` 默认解析随应用发布的文件路径，显式传入 `skill_paths` 时使用调用方的映射，包括空映射。
 
 当前默认 `skillLoading=native`。Adapter 在首次打开会话时将选定技能保存为独立的 `SKILL.md` 快照，通过显式 `--skill` 路径交给 Pi。系统策略只保存通用行为规则；Pi 原生目录向模型展示名称、简介和路径，由模型根据任务选择并使用 `read` 读取正文。详细流程见 [系统提示实现](https://github.com/earendil-works/pi/blob/v1.0.4/packages/coding-agent/src/core/system-prompt.ts)。四份技能正文不再提前加入系统提示。
 
@@ -39,7 +41,7 @@ Pi 的 `read`、`bash`、`powershell`、`edit`、`write`、`grep`、`find`、`ls
 
 ## 人物创建流程与工具接入
 
-人物创建 `1.7.0` 的流程如下，技能正文自包含在同一个 `SKILL.md` 中，并说明 HTTP 工具、Pi 文件与 shell 工具的使用方式，以及异步受理和失败核对方式。技能入口直接给出新建字段、默认值、完整保存 JSON，以及「背景信息、性格特点、语言习惯」三段纯文本模板。新建只查名字列表防重名，不读取其他人物的设定作为范例；编辑才读取指定目标，新建保存后查询新人物核对。网页资料优先通过轻量 JSON/HTTP 接口（如 Bangumi API、MediaWiki `api.php`、`curl.exe`）获取，无需默认依赖 Playwright；仅纯前端动态渲染页面或用户指定浏览器时才调用浏览器插件。工具连续失败时先检查错误与实际状态；没有新证据时不重复相同调用，改用有效来源或已有直接 HTTP 能力，无法完成的部分明确报告。通用策略也要求仅展开当前任务需要的详情；`app.config` 只返回 API 和系统设置。
+人物创建 `1.8.0` 的流程如下，技能正文自包含在同一个 `SKILL.md` 中，并说明 HTTP 工具、Pi 文件与 shell 工具的使用方式，以及异步受理和失败核对方式。技能入口直接给出新建字段、默认值、完整保存 JSON，以及「背景信息、性格特点、语言习惯」三段纯文本模板。新建只查名字列表防重名，不读取其他人物的设定作为范例；编辑才读取指定目标，新建保存后查询新人物核对。网页资料优先通过轻量 JSON/HTTP 接口（如 Bangumi API、MediaWiki `api.php`、`curl.exe`）获取，无需默认依赖 Playwright；仅纯前端动态渲染页面或用户指定浏览器时才调用浏览器插件。工具连续失败时先检查错误与实际状态；没有新证据时不重复相同调用，改用有效来源或已有直接 HTTP 能力，无法完成的部分明确报告。通用策略也要求仅展开当前任务需要的详情；`app.config` 只返回 API 和系统设置。
 
 1. 需要浏览器时查询插件、加载状态和 Agent 工具是否可用。有安装与配置能力且任务已授权时自动补齐；否则引导安装。保留用户偏好，无偏好时 Windows 优先可启动的 Edge，再选 Chrome 或 Playwright Chromium；只配置插件后端。
 2. 已有资料够用就不搜索；百科、官网等来源为备选关系，通常读取一个有效页面即可。关键缺项或冲突时才补查；同名或版本不明时确认身份。

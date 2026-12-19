@@ -49,6 +49,13 @@ Agent worker 仍按第一个任务启动，使用桌面发行包已有的 Python
 | POST | `/api/agent/tasks/{taskId}/input` | 提交 `{inputRequestId, value}`；确认值必须是 boolean |
 | POST | `/api/agent/tasks/{taskId}/detach` | 用户将任务转为独立生命周期 |
 | GET | `/api/agent/artifacts/{artifactId}?revision=...` | 读取指定 revision 的 artifact |
+| GET | `/api/agent/chat/tasks` | 读取当前聊天 `(conversationId, branchId)` 下 `roleplay` 来源的委托任务（供舞台任务卡轮询） |
+| POST | `/api/agent/chat/tasks/{taskId}/replay` | 在当前活跃聊天舞台重放已完成委托任务的汇报（发送 `agent-report-replay`） |
+
+### 聊天舞台委托任务卡与授权目录设置
+
+- **聊天舞台任务卡片（`frontend/src/features/chat-stage/task-cards/`）**：作为内置 `task-cards` 舞台层挂载，由 `useChatTaskCards` 轮询 `GET /api/agent/chat/tasks`（活跃 1s / 空闲 10s / 不可用 60s），仅显示当前 `(conversationId, branchId)` 的 `roleplay` 委托任务；按 `rootTaskId` 折叠 `quick -> deep` 升级交接链，保留全部进行中卡片及最多 3 张 12 小时内已完结卡片，待答输入时保持展开，已完结卡片支持经 `TaskReplayButton` 一键重放汇报；共享权限/确认/活动组件复用于 `frontend/src/entities/agent/ui/`。
+- **授权目录设置**：`frontend/src/features/system-settings/sections/SystemAgentFoldersSection.tsx` 管理 `system_config.agent_authorized_dirs`；移除授权目录时递增 `authRevision`，即时使旧授权与待决确认卡失效。
 
 前端不能指定 origin、权限、profile、模型、任务限额或任意资源 context。创建 session 使用空对象；普通消息只接受 requestId 和 text。UI 任务绑定固定用户来源，使用 detached 生命周期，仍随整个应用退出而停止。公共接口不包含 API Key。
 
@@ -69,4 +76,4 @@ python -m pytest test/unit/application/agent/test_pi_http.py -q
 
 活动测试还覆盖事件重放与去重、交错宿主与原生工具、当前动作在回复输出后保持可见、结束状态、计时、抽屉恢复及两种宽度的布局。官方 Pi 测试验证原生 read、write、edit 和 shell 的开始与结束事件经 worker、数据库与 HTTP 回传。
 
-本阶段提供应用生命周期、HTTP 和普通聊天 UI，新会话由 Pi 按需加载功能介绍、诊断、人物创建和插件开发四个 skills，见 [技能说明](AGENT_SKILLS_zh-CN.md)。桌面助手已可通过 [HTTP 工具](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md) 修改人物、自动采集清洗并绑定角色语音（`characters.voice.prepare`，默认挂预训练白模直用）、默认生成并导入 10 张 H3 静态立绘、导入已有立绘、读取日志、管理插件，并按需调用已加载浏览器插件；同时开启 Pi 原生文件、搜索及 shell 工具，可编写文件并调用实际可用的本机程序。升级后新建 session 使用新增工具操作、人物创建 skill `1.7.0` 和新提示快照。
+本阶段提供应用生命周期、HTTP、普通聊天 UI 与聊天舞台委托任务卡片，新会话由 Pi 按需加载功能介绍、诊断、人物创建和插件开发四个 skills，见 [技能说明](AGENT_SKILLS_zh-CN.md)。桌面助手已可通过 [HTTP 工具](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md) 修改人物、自动采集清洗并绑定角色语音（`characters.voice.prepare`，默认挂预训练白模直用）、默认生成并导入 10 张 H3 静态立绘、导入已有立绘、读取日志、管理插件，并按需调用已加载浏览器插件；同时开启经宿主权限闸门约束的 Pi 原生文件、搜索及 shell 工具。升级后新建 session 使用最新工具操作、人物创建 skill `1.8.0` 和新提示快照。

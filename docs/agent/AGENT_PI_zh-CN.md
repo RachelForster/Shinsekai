@@ -1,6 +1,8 @@
 # Pi Adapter 接入
 
-本阶段实现通用 Agent 的 Pi backend。宿主仍使用 `AgentClient` / `AgentService`，Pi 类型和原生 RPC 命令止于 worker 内的 adapter。应用生命周期、HTTP 和助手 UI 已接入，见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。桌面业务工具已复用现有 HTTP routes；网页和媒体能力待后续接入。
+> **状态**：生效（已拆分为 `ai/agent/backends/{pi,pi_command,pi_events,pi_rpc,pi_ui_requests}.py` 与 `pi_host_tools.ts`，支持 `agent_main`/`agent_quick` 特性模型槽位与原生工具权限闸门）
+
+本文说明通用 Agent 的 Pi backend。宿主仍使用 `AgentClient` / `AgentService`，Pi 类型和原生 RPC 命令止于 worker 内的 adapter。应用生命周期、HTTP、助手 UI、浏览器插件工具、角色语音准备（`characters.voice.prepare`）与角色委托均已接入，见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md) 与 [系统设计](AGENT_SYSTEM_DESIGN_zh-CN.md)。
 
 ## 运行
 
@@ -18,8 +20,8 @@ python -m application.agent --backend pi --task "介绍你可以如何协助排�
 
 - `core.downloads.download_archive` 从已有 TTS 下载器提取，保留进度、取消、`.part` 临时文件、校验和成功后替换逻辑。原 TTS 入口继续引用同一实现。
 - `PiRuntimeManager` 使用现有 `filelock` 依赖串行安装，缓存官方 archive，检查安装文件，安全解压到临时目录，再切换到完整版本目录。失败和取消保留此前安装。
-- `prepare_pi_agent()` 通过现有 `ConfigManager.get_llm_api_config()` / `update_llm_info()` 读取模型与凭据，并复用提供商 URL 默认值和 Claude URL 标准化。
-- ChatGPT、Deepseek、Gemini、豆包、通义千问与 Ollama 使用 OpenAI compatible API；Claude 使用 Anthropic messages API。Ollama 可以无 Key；其他提供商复用已保存的 Key。未映射的插件提供商返回能力错误。
+- `prepare_pi_agent()` 与 `resolve_profile_models()` 读取主模型与特性路由槽位（`basic` → 主模型、`deep` → `agent_main`、`quick` → `agent_quick`，未单独配置时回退主模型），复用提供商 URL 默认值和 Claude URL 标准化，并按槽位通过独立环境变量 `SHINSEKAI_PI_API_KEY[_N]` 传递凭据。
+- ChatGPT、Deepseek、豆包、通义千问、硅基流动、智谱、ModelScope、Moonshot、OpenRouter、Groq 与 Ollama 使用 OpenAI compatible API（非官方 OpenAI 端点显式标记 `supportsStore: False`）；Gemini 映射原生 `google-generative-ai`（默认输出上限 32768）；Claude 使用 Anthropic messages API。Ollama 可以无 Key；其他提供商复用已保存的 Key。未映射的插件提供商返回能力错误。
 
 没有新增另一份模型或凭据配置。当前 Pi 使用 API 设置中选中的模型。模型、地址等连接信息形成稳定 `model_ref`，session 固定该引用；配置变更后应重新装配 service。API Key 可以轮换，下一次 worker 启动会重新读取。
 
@@ -54,9 +56,9 @@ API Key 经宿主到 worker 的私有环境传入。公共 DTO、任务数据库
 
 宿主工具仍通过 `AgentHostTool.from_models()` 和 profile 注册。随应用提供的 `ai/agent/backends/pi_host_tools.ts` 将工具转换为 Pi 工具，使用合法且稳定的原生名称；回调恢复公共工具名并保留 Pi call ID。
 
-这个 extension 是 Pi Adapter 的实现代码，与 `pi.py`、`pi_rpc.py` 放在一起。通用系统策略仍位于 `assets/agent/system-policy.md`，后续 skills 和参考文档也归入 `assets/agent/`。桌面资源准备脚本同时包含 `ai/` 和 `assets/`；adapter 通过 `resource_path()` 定位 extension 文件，再交给 Pi 的 `--extension` 加载。
+这个 extension 是 Pi Adapter 的实现代码，与 `pi.py`、`pi_command.py`、`pi_events.py`、`pi_rpc.py`、`pi_ui_requests.py` 放在一起。通用系统策略位于 `assets/agent/system-policy.md`，档位附加策略位于 `assets/agent/policy-quick.md` 与 `assets/agent/policy-deep.md`，skills 与参考文档归入 `assets/agent/`。桌面资源准备脚本同时包含 `ai/` 和 `assets/`；adapter 通过 `resource_path()` 定位 extension 文件，再交给 Pi 的 `--extension` 加载。
 
-extension 保留启动时启用的 Pi 原生工具，并加入当前 profile 的宿主工具；启动握手核对实际活动列表。开启 `read`、`bash`、`powershell`、`edit`、`write`、`grep`、`find`、`ls`，文件与命令的默认工作目录为 `pi-sessions/<session_id>/workspace/`。MCP 与自动发现的第三方扩展保持关闭。
+extension 按当前任务的 `AgentTaskExecution.native_tools` 裁剪启用的 Pi 原生工具（`quick` 档位仅开放 `read`、`grep`、`find`、`ls`、`edit`；`deep` 与 `basic` 开放全部 8 个原生工具含 `write`、`bash`、`powershell`），并加入当前 profile 的宿主工具；启动握手核对实际活动列表及闸门状态（`gate`）。文件与命令的默认工作目录为 `pi-sessions/<session_id>/workspace/`。MCP 与自动发现的第三方扩展保持关闭。
 
 宿主工具通过仅监听 loopback、每次任务生成随机 token 的私有通道调用 adapter，再由 `AgentHostPort` 请求宿主执行，继续执行输入校验、授权、预算、幂等与写操作记录。Pi 原生工具在 Pi 进程执行，但每次执行前先由 extension 的 `tool_call` hook 询问宿主：宿主按共享权限策略放行、请用户确认或拒绝，并把参数改写为已检查的真实路径；宿主不可用时一律拦下。workspace 是工作目录，不是沙箱，获准的命令仍拥有当前用户的权限。原生工具结果保存在 Pi 历史中，不经过 HTTP 响应脱敏；调用计入宿主 `maxToolCalls`，写操作形成公共 `effects`。取消和退出仍回收 worker、Pi 及其进程树。
 

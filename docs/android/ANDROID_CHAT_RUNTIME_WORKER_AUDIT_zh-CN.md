@@ -1,9 +1,16 @@
-# 安卓内嵌 Python —— 三线程聊天运行时逐行审计（zh-CN）
+# 安卓内嵌 Python —— 三线程聊天运行时逐行审计（历史归档）
 
-> 范围：`application/runtime/workers/` 下三个线程节点（`LLMWorker` /
+> **状态**：历史归档（前期改造审计；文中 7 项改造点已全部落地并由 `test/unit/architecture/test_mobile_boundary.py` 持续守卫）
+> **现行架构基准**：见 [`ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md`](ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md)
+>
+> [!NOTE]
+> **落地纠偏说明**：
+> - 改造点 #1–#7 均已完成合入；实际 Android 运行时复用完整 `PresentationWorker`（语音走 WebView `FrontendVoicePlaybackBackend`，#663/#664 已移除后端本地音频回退），经 `mobile_server.py` + `in_process_chat.py` 运行，不再以 `HeadlessSinkNode` 作为生产落点。
+> - 移动端 TTS 白名单包含 8 个 HTTP/云端适配器，**不包含**下文早期列出的 `index_tts`。
+> - 移动端已确定**移除 `numpy` 与 `mcp`**，并直接复用 Chaquopy 内置 stdlib `sqlite3`（`SqliteSessionStore` + `NoopMemoryRepository`），无需改用 IndexedDB；`pydantic-core` 与 `jiter` 通过 `scripts/build_android_wheels.py` 交叉编译 arm64 wheel。
+
+> 原审计范围：`application/runtime/workers/` 下三个线程节点（`LLMWorker` /
 > `DialogMediaWorker` / `PresentationWorker` + `HeadlessSinkNode`）及其传递依赖。
-> 目标：找出每个顶层 import 里会拖进 native/桌面/子进程/插件系统/向量库的耦合点，
-> 给出"懒加载改造点"清单，确认哪些能 100% 复用、哪些必须替换。
 
 ## 1. 三线程 = 三个 DAG 节点
 

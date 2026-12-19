@@ -1,13 +1,18 @@
 # 剧本创作工作区
 
-基于 #343 的简单节点协议。用户的目标是把一个故事起点变成可以开始游玩的剧情，
+> **状态**：生效（现行工作区、可视化节点编辑器与剧本运行绑定规范）
+> **对应源码目录**：`frontend/src/features/chat-workspace/`、`frontend/src/features/story-generator/`、`application/story/`（`generation.py`、`generation_recovery.py`、`editor.py`、`deletion_transaction.py`、`prompt_runtime.py`）、`frontend_bridge_core/routes/story_routes.py`
+> **单一事实源（SSOT）**：节点协议见 [`SIMPLE_STORY_NODES_zh-CN.md`](SIMPLE_STORY_NODES_zh-CN.md)；与 `SessionBehavior`（Novel Theater / 插件模式）的架构分工见 [`DOCUMENT_STAGE_AND_BEHAVIOR_SDK_PLAN_zh-CN.md`](../architecture/DOCUMENT_STAGE_AND_BEHAVIOR_SDK_PLAN_zh-CN.md)
+> **关联架构守卫测试**：`test/unit/architecture/test_import_boundaries.py`、`test/unit/application/story/`
+
+基于简化节点协议。用户的目标是把一个故事起点变成可以开始游玩的剧情，
 因此页面围绕三个问题组织：我要生成什么、生成到哪里了、现在能否运行。
 
 ## 用户路径
 
-1. 在「聊天 → 新建聊天」选择「正常模式」或「剧本模式」。标签支持方向键和 Home/End，
+1. 在「聊天 → 新建聊天」（`ChatWorkspacePage.tsx`）选择「正常模式」「剧本模式」「小说剧场（`novel`）」或已注册的插件 `SessionBehavior` 模式（`behavior:<id>`）。标签支持方向键和 Home/End，
    已访问面板保持挂载，切换不会丢掉未保存的正常模板或打断生成任务。
-2. 首次使用剧本模式时，点击「启用剧本模式」保存现有总开关。设置失败时仍保留入口，
+2. 首次使用剧本模式时，点击「启用剧本模式」保存现有总开关（`SystemConfig.story_system_enabled`）。设置失败时仍保留入口，
    不启动生成。
 3. 选择「创作新剧本」，直接选择人物与背景；剧情梗概选填，不依赖模板。
    人物卡片和全选操作复用正常模式的 `CharacterPicker`，主次要人物沿用同一套
@@ -15,11 +20,11 @@
    次要人物使用简介，具体人物与背景系统提示词由普通模板生成器生成。
    剧本中的人物和地点只提供叙事参考，不再附加人物白名单、固定阵容或背景目录限制。
 4. 逐步查看「故事基础」「人物列表」「剧情节点」。阶段完成后可展开内容，
-   完整原始数据放在第二层折叠区域。中断与生成错误由后台自动恢复，无需点击继续。
-5. 剧本图展示实际生成的节点、分支、回环和结局，点击节点查看剧情要求、地点、
-   轮数限制及跳转条件。支持缩放与区域滚动，小屏幕不会撑宽整个页面。
+   完整原始数据放在第二层折叠区域。中断与生成错误由后台 `StoryGenerationRecovery` 自动恢复，无需点击继续。
+5. 剧本图展示实际生成的节点、分支、回环和结局，点击节点查看与编辑剧情要求、地点、
+   轮数限制及跳转条件；同时支持通过可视化节点编辑器（`application/story/editor.py`，对应 `/api/story/editor/{read,save,suggest}`）直接手动修改节点连线或触发 LLM 辅助改图任务。支持缩放与区域滚动，小屏幕不会撑宽整个页面。
 6. 通过校验的产物可以「运行剧本」：使用剧本内保存的人物和背景初始化一份新聊天历史，
-   再将生成的 draft 接到故事运行时，最后打开聊天画面。已有聊天运行时会要求先结束，
+   再将生成的 draft 写入 `story-prompt-binding.json` 接入 `StoryPromptHooks`（不走 `SessionBehavior`），最后打开聊天画面。已有聊天运行时会要求先结束，
    附加失败可重试且复用本次初始化结果，不重复创建历史。
 7. 重新生成会清除所选阶段及后续阶段的展示和运行资格，等待新产物通过校验。
    页面使用本地存储保留任务 ID，兼容旧会话存储；返回或刷新时自动读取后台任务。

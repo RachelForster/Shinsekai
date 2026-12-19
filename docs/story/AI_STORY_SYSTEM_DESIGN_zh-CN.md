@@ -1,11 +1,18 @@
-# Shinsekai AI 剧本系统设计
+# Shinsekai AI 剧本系统设计（早期草案 / 历史参考）
 
-> 状态：草案
-> 更新日期：2026-08-06
-> 历史设计参考。当前默认生成与运行的简化节点协议见
-> [SIMPLE_STORY_NODES_zh-CN.md](SIMPLE_STORY_NODES_zh-CN.md)。本文中的
-> choice、freeformIntent 和复杂规则图不再是新剧情节点的生成格式。
-> 相关规范：[`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md)、[`CHAT_UI_THEME_GUIDE_zh-CN.md`](../guides/CHAT_UI_THEME_GUIDE_zh-CN.md)
+> **状态**：历史归档（早期重型引擎设计草案；**不作为新剧本开发基准**）
+> **更新日期**：2026-08-06（2026-12-19 标注现行生效边界）
+> **现行生效文档**：
+> - 现行默认生成与运行协议 → [`SIMPLE_STORY_NODES_zh-CN.md`](SIMPLE_STORY_NODES_zh-CN.md)
+> - 现行创作工作区、可视化编辑器、运行绑定与删除事务 → [`STORY_MODE_WORKSPACE_zh-CN.md`](STORY_MODE_WORKSPACE_zh-CN.md)
+> - 长文档演出与可插拔玩法 SDK（与剧情模式正交）→ [`DOCUMENT_STAGE_AND_BEHAVIOR_SDK_PLAN_zh-CN.md`](../architecture/DOCUMENT_STAGE_AND_BEHAVIOR_SDK_PLAN_zh-CN.md)
+> - 现行目录边界 → [`PROJECT_STRUCTURE.md`](../PROJECT_STRUCTURE.md)
+>
+> [!NOTE]
+> **哪些内容已生效、哪些仅为历史参考**：
+> - **现行生效**：`core/story/` 保持纯确定性零 I/O 原则；简化三节点模型（`limited_turn_node`、`free_chat_node`、`ending_node`）、三阶段生成（`foundation` / `characters` / `narrative`）及基于 `StoryPromptHooks`（`application/story/prompt_runtime.py`）的 `BEFORE_CHAT` + `MESSAGE_ADDED` 运行时。
+> - **历史参考 / 未在现行运行时启用**：本文中的 `choice`、`freeformIntent`、复杂 `RuleGraph`、`SceneOrchestrator`（`application/story/scene.py`）与 `StoryCastApplicationService`（`application/story/characters.py`）目前仅保留用于旧剧本兼容与单元测试（`application/story/coordinator.py` 已将 `story_cast_service` 与 `story_scene_service` 显式置 `None`，且无 Bridge 路由接入）。
+> - **路径更正**：仓库中**不存在**正文提及的 `ai/story/` 目录；剧本提示词模板位于 `ai/llm/template/story/`，提案工具位于 `ai/tools/story_tools.py`，生成/编辑/运行编排位于 `application/story/`。
 
 ## 1. 摘要
 
