@@ -3,7 +3,7 @@
 > 状态：任务核心、Pi Adapter、运行包管理、配置复用、应用生命周期、HTTP、助手聊天 UI、首批 skills、HTTP 业务工具与浏览器插件工具入口已实现；角色委托也已接入；媒体专用能力待后续接入。技能加载与范围见 [Agent Skills](AGENT_SKILLS_zh-CN.md)。
 > 更新日期：2026-10-06。
 > 范围：通用接口、独立进程、后端适配、宿主工具，以及角色扮演委托 Agent 的完整调用流程。
-> 依赖边界遵循 [项目结构](PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent/](../sdk/agent/__init__.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
+> 依赖边界遵循 [项目结构](../PROJECT_STRUCTURE.md)。公共契约见 [sdk/agent/](../../sdk/agent/__init__.py)，任务核心见 [运行说明](AGENT_TASK_CORE_zh-CN.md)，Pi 见 [接入说明](AGENT_PI_zh-CN.md)，产品入口见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)，业务工具见 [HTTP 工具说明](AGENT_BRIDGE_HTTP_TOOLS_zh-CN.md)。角色回传仍为实施目标。
 
 ## 1. 目标与设计决定
 
@@ -24,17 +24,17 @@ Shinsekai 提供一个独立的 Agent 助手，负责功能介绍、问题诊断
 
 | 现有位置 | 可复用能力与接入约束 |
 | --- | --- |
-| [聊天进程管理](../application/chat/composition.py) | 聊天已有独立进程；Agent 使用自己的 supervisor，不复用聊天进程句柄或启动参数 |
-| [聊天运行时](../application/chat/runtime/session.py) | 负责角色聊天生命周期；这里只装配 Agent 请求端口 |
-| [LLM 宿主接口](../sdk/host/llm_runtime.py) 与 [宿主实现](../application/runtime/context.py) | AI 工具通过窄接口访问 application；Agent 委托沿用该依赖方向 |
-| [工具执行器](../ai/tools/tool_executor.py) | 当前角色工具同步等待并有超时；委托工具仅等待短暂的提交回执，不等待整个 Agent 任务 |
-| [角色用例](../application/characters/management.py) | Agent 创建和修改人物的统一业务入口 |
-| [日志诊断](../application/diagnostics/logs.py) 与 [日志脱敏](../sdk/logging/redaction.py) | 复用日志定位及脱敏能力；工具返回前仍需对实际输出脱敏，不能假设历史日志都已经处理 |
-| [插件脚手架](../sdk/cli/scaffold.py) 与 [开发规范](PLUGIN_DEVELOPER_GUIDE.md) | 插件创作的模板与宿主契约 |
-| [聊天历史状态](../application/chat/history/state.py) 与 [回合协调](../core/messaging/chat_turn_service.py) | 回传前校验分支和请求来源，在下一次模型调用前装配结果 |
-| [bridge 鉴权](../frontend_bridge_core/routes/http_handler.py) | 复用用户界面访问鉴权；角色进程另发限权凭据 |
+| [聊天进程管理](../../application/chat/composition.py) | 聊天已有独立进程；Agent 使用自己的 supervisor，不复用聊天进程句柄或启动参数 |
+| [聊天运行时](../../application/chat/runtime/session.py) | 负责角色聊天生命周期；这里只装配 Agent 请求端口 |
+| [LLM 宿主接口](../../sdk/host/llm_runtime.py) 与 [宿主实现](../../application/runtime/context.py) | AI 工具通过窄接口访问 application；Agent 委托沿用该依赖方向 |
+| [工具执行器](../../ai/tools/tool_executor.py) | 当前角色工具同步等待并有超时；委托工具仅等待短暂的提交回执，不等待整个 Agent 任务 |
+| [角色用例](../../application/characters/management.py) | Agent 创建和修改人物的统一业务入口 |
+| [日志诊断](../../application/diagnostics/logs.py) 与 [日志脱敏](../../sdk/logging/redaction.py) | 复用日志定位及脱敏能力；工具返回前仍需对实际输出脱敏，不能假设历史日志都已经处理 |
+| [插件脚手架](../../sdk/cli/scaffold.py) 与 [开发规范](../plugins/PLUGIN_DEVELOPER_GUIDE.md) | 插件创作的模板与宿主契约 |
+| [聊天历史状态](../../application/chat/history/state.py) 与 [回合协调](../../core/messaging/chat_turn_service.py) | 回传前校验分支和请求来源，在下一次模型调用前装配结果 |
+| [bridge 鉴权](../../frontend_bridge_core/routes/http_handler.py) | 复用用户界面访问鉴权；角色进程另发限权凭据 |
 
-现有 [后台任务表](../application/runtime/tasks.py) 是进程内字典，适合当前短期后台操作。Agent 需要持久化会话、增量事件与结果回传，因此建立独立任务存储；通用任务面板可以展示其摘要，但不能形成两个状态所有者。
+现有 [后台任务表](../../application/runtime/tasks.py) 是进程内字典，适合当前短期后台操作。Agent 需要持久化会话、增量事件与结果回传，因此建立独立任务存储；通用任务面板可以展示其摘要，但不能形成两个状态所有者。
 
 ## 3. 进程与职责
 
@@ -568,4 +568,4 @@ except AgentRequestError as exc:
 - [Pi CLI Integration](https://pi.dev/docs/latest/cli-integration)：独立进程 RPC 的首个后端参考；实现时锁定具体发行版本。
 - [Pi SDK](https://pi.dev/docs/latest/sdk)：SDK 型后端同样可以封装为独立 worker。
 - [Pi Extensions](https://pi.dev/docs/latest/extensions) 与 [Skills](https://pi.dev/docs/latest/skills)：首个 adapter 的工具及资源接入方式。
-- [Shinsekai 项目结构](PROJECT_STRUCTURE.md)、[插件开发指南](PLUGIN_DEVELOPER_GUIDE.md)：宿主依赖与业务扩展约束。
+- [Shinsekai 项目结构](../PROJECT_STRUCTURE.md)、[插件开发指南](../plugins/PLUGIN_DEVELOPER_GUIDE.md)：宿主依赖与业务扩展约束。

@@ -4,7 +4,7 @@
 
 立绘生成通过当前配置的 T2I 服务工作，也支持其他 ComfyUI 图像工作流和 Stable Diffusion API。H3 是可选方案。尚未配置图像服务时，可以先用已配置的 LLM 生成提示词与标签；生成图片仍需要图像服务。新世界不会自动安装 ComfyUI 或下载 H3 权重。
 
-**秋叶／绘世整合包、ComfyUI Desktop 或其他已有环境**，先用自己的启动器启动，关闭新世界的自动启动，再填入相同的服务地址即可。不要求使用官方便携版。首次配置建议先阅读[ComfyUI 连接指南](COMFYUI_SETUP_zh-CN.md)，其中说明了启动方式、两种 JSON 格式和常见错误。
+**秋叶／绘世整合包、ComfyUI Desktop 或其他已有环境**，先用自己的启动器启动，关闭新世界的自动启动，再填入相同的服务地址即可。不要求使用官方便携版。首次配置建议先阅读[ComfyUI 连接指南](../guides/COMFYUI_SETUP_zh-CN.md)，其中说明了启动方式、两种 JSON 格式和常见错误。
 
 ## 在生成页面中操作
 
@@ -66,10 +66,10 @@
 
 | 文件 | 应在哪里使用 |
 | --- | --- |
-| [minimax_h3_i2v.json](../ai/t2i/workflows/minimax_h3_i2v.json) | **导入 ComfyUI**，上传参考立绘，试跑图生视频。 |
-| [minimax_h3_t2v.json](../ai/t2i/workflows/minimax_h3_t2v.json) | **导入 ComfyUI**，试跑不带参考图的文生视频。 |
-| [minimax_h3_i2v_api.json](../ai/t2i/workflows/minimax_h3_i2v_api.json) | **新世界 API 设定 → 默认工作流**，选择此文件的绝对路径。 |
-| [minimax_h3_t2v_api.json](../ai/t2i/workflows/minimax_h3_t2v_api.json) | **新世界 ComfyUI 扩展 → `text_only_workflow_path`**，填写此文件的绝对路径。 |
+| [minimax_h3_i2v.json](../../ai/t2i/workflows/minimax_h3_i2v.json) | **导入 ComfyUI**，上传参考立绘，试跑图生视频。 |
+| [minimax_h3_t2v.json](../../ai/t2i/workflows/minimax_h3_t2v.json) | **导入 ComfyUI**，试跑不带参考图的文生视频。 |
+| [minimax_h3_i2v_api.json](../../ai/t2i/workflows/minimax_h3_i2v_api.json) | **新世界 API 设定 → 默认工作流**，选择此文件的绝对路径。 |
+| [minimax_h3_t2v_api.json](../../ai/t2i/workflows/minimax_h3_t2v_api.json) | **新世界 ComfyUI 扩展 → `text_only_workflow_path`**，填写此文件的绝对路径。 |
 
 启动 ComfyUI 后，将 **不带 `_api` 的 JSON** 拖入网页画布，或通过工作流菜单打开该文件。图生视频需在 **Upload your reference sprite before running** 节点上传自己的图片，替换默认的 `reference.png`。可以再保存到 `ComfyUI/user/default/workflows/`，方便后续打开。网页下载时保存 JSON 原文件，不要保存 GitHub 展示文件的 HTML 网页。
 

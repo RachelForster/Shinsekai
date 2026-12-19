@@ -1,6 +1,6 @@
 # AGENTS.md — Shinsekai 开发与架构约束
 
-> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
+> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
 
 ---
 
@@ -66,7 +66,7 @@ frontend_bridge_core
 
 ### 2.1 存储抽象与分层实现
 
-所有持久化抽象与引擎分为三层，详见 `docs/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`：
+所有持久化抽象与引擎分为三层，详见 `docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`：
 
 1. **抽象端口契约（`sdk/adapters/storage.py`）**：
    - `ManagedBackend` / `Migratable`：统一生命周期（`name`、`status() -> BackendStatus`、`migrate()`、`close()`）。

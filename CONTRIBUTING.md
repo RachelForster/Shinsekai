@@ -18,7 +18,7 @@ Thanks for your interest in contributing. We're happy you're here.
 
 ## Release process
 
-Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/RELEASE_PROCESS_zh-CN.md](docs/RELEASE_PROCESS_zh-CN.md) for the full process.
+Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/releases/RELEASE_PROCESS_zh-CN.md](docs/releases/RELEASE_PROCESS_zh-CN.md) for the full process.
 
 ## Local presubmit hooks
 
