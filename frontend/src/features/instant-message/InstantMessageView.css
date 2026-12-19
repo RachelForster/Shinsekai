@@ -1,4 +1,4 @@
-@import "./components/ImPopovers.css";
+@import "./components/popovers/ImPopovers.css";
 
 .im-shell {
   position: relative;
