@@ -1,9 +1,9 @@
 """What one tool call does, and whether the user must say yes before it runs.
 
-Effects are declared per tool, or per operation for a tool that takes an
-operation argument (``core.agent.permissions.tool_effect_declarations``). One rule turns
-them into a verdict, for the role chat's tools and for the assistant's app
-operations alike:
+Effects are declared on the tool itself (``@tool(..., effects=...)``, types in
+``sdk.tool_effects``), per tool or per operation for a tool that takes an
+operation argument. One rule turns them into a verdict, for the role chat's
+tools and for the assistant's app operations alike:
 
 - a call that only reads, or only changes the companion's own conversation
   state (memory, reminders, nameplate, do-not-disturb, stage), runs directly;
@@ -19,58 +19,12 @@ that offers a tool to the model at all (registration, tool groups, profiles).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
-from typing import Literal
 
 from core.agent.permissions.permission_policy import PermissionDecision
-
-EffectKind = Literal["read", "state", "write", "send", "cost"]
-"""``read``: only reads. ``state``: changes only the companion's own
-conversation state, which the user sees and manages in the app. ``write``:
-changes the user's files, characters, plugins, settings or another system.
-``send``: sends data off this machine or to a third party. ``cost``: may be
-billed (paid generation or metered services)."""
+from sdk.tool_effects import DeclaredEffects, EffectKind, OperationEffects, ToolEffects
 
 # Kinds that need the user's yes, most specific first (it names the card).
 CONFIRMING_KINDS: tuple[EffectKind, ...] = ("cost", "send", "write")
-
-
-@dataclass(frozen=True)
-class ToolEffects:
-    kinds: frozenset[EffectKind] = frozenset()
-    subject: str = ""
-    """What the authorization is about, e.g. ``app.characters`` or ``mcp:weather``."""
-    known: bool = True
-    """``False`` when nothing trustworthy says what the call does."""
-
-    @classmethod
-    def of(cls, *kinds: EffectKind, subject: str = "") -> ToolEffects:
-        return cls(frozenset(kinds), subject)
-
-    @classmethod
-    def unknown(cls, subject: str = "") -> ToolEffects:
-        return cls(subject=subject, known=False)
-
-
-@dataclass(frozen=True)
-class OperationEffects:
-    """Effects chosen by one argument of the call, e.g. ``operation`` or ``action``."""
-
-    argument: str
-    operations: Mapping[str, ToolEffects] = field(default_factory=dict)
-    otherwise: ToolEffects = field(default_factory=ToolEffects.unknown)
-
-    def resolve(self, arguments: object) -> ToolEffects:
-        value = arguments.get(self.argument) if isinstance(arguments, Mapping) else None
-        if isinstance(value, str) and value.strip() in self.operations:
-            return self.operations[value.strip()]
-        return self.otherwise
-
-    def outcomes(self) -> tuple[ToolEffects, ...]:
-        return (*self.operations.values(), self.otherwise)
-
-
-DeclaredEffects = ToolEffects | OperationEffects
 
 
 def resolve_effects(declared: DeclaredEffects | None, arguments: object) -> ToolEffects:
@@ -134,11 +88,38 @@ def mcp_tool_effects(annotations: object, *, subject: str) -> ToolEffects:
     return ToolEffects.of("write", "send", subject=subject)
 
 
-def plugin_tool_effects(risk: str | None, *, subject: str) -> ToolEffects:
-    """A plugin's only declaration is the SDK ``risk``: ``low`` means harmless."""
-    if str(risk or "low").strip().casefold() == "low":
-        return ToolEffects(subject=subject)
-    return ToolEffects.of("write", subject=subject)
+def plugin_tool_effects(
+    risk: str | None,
+    *,
+    subject: str,
+    declared: DeclaredEffects | None = None,
+) -> DeclaredEffects:
+    """A plugin tool's effects: what it declares, with its SDK ``risk`` as a floor.
+
+    Without a declaration ``low`` means harmless and any other risk a write. A
+    ``medium`` or ``high`` risk is never lowered by a declaration: an outcome
+    that would run directly asks as a write instead.
+    """
+    from_risk = (
+        ToolEffects(subject=subject)
+        if str(risk or "low").strip().casefold() == "low"
+        else ToolEffects.of("write", subject=subject)
+    )
+    if declared is None:
+        return from_risk
+    if not may_need_confirmation(from_risk):
+        return declared
+    if isinstance(declared, OperationEffects):
+        return OperationEffects(
+            declared.argument,
+            {name: _at_least(effects, from_risk) for name, effects in declared.operations.items()},
+            otherwise=_at_least(declared.otherwise, from_risk),
+        )
+    return _at_least(declared, from_risk)
+
+
+def _at_least(effects: ToolEffects, floor: ToolEffects) -> ToolEffects:
+    return floor if decide_tool_call(effects).verdict == "allow" else effects
 
 
 __all__ = [

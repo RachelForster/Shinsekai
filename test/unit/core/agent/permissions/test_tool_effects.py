@@ -93,3 +93,28 @@ def test_operation_effects_follow_the_named_argument():
     assert not may_need_confirmation(declared)
     assert may_need_confirmation(OperationEffects("operation", {"x": ToolEffects.of("read")}))
     assert not resolve_effects(None, {}).known
+
+
+def test_a_plugin_s_declared_effects_count_when_its_risk_is_low():
+    send = ToolEffects.of("send", subject="plugin:x")
+    assert plugin_tool_effects("low", subject="plugin:x", declared=send) is send
+    read = ToolEffects.of("read", subject="plugin:x")
+    assert verdict(plugin_tool_effects("low", subject="plugin:x", declared=read)) == ("allow", "read_only")
+
+
+@pytest.mark.parametrize("risk", ["medium", "high"])
+def test_a_plugin_s_declaration_never_lowers_a_medium_or_high_risk(risk):
+    read = ToolEffects.of("read", subject="plugin:x")
+    assert verdict(plugin_tool_effects(risk, subject="plugin:x", declared=read)) == ("confirm", "write")
+    send = ToolEffects.of("send", subject="plugin:x")
+    assert verdict(plugin_tool_effects(risk, subject="plugin:x", declared=send)) == ("confirm", "send")
+
+    per_action = OperationEffects(
+        "action",
+        {"list": ToolEffects.of("read"), "post": ToolEffects.of("send")},
+        otherwise=ToolEffects.of("state"),
+    )
+    floored = plugin_tool_effects(risk, subject="plugin:x", declared=per_action)
+    assert verdict(resolve_effects(floored, {"action": "list"})) == ("confirm", "write")
+    assert verdict(resolve_effects(floored, {"action": "post"})) == ("confirm", "send")
+    assert verdict(resolve_effects(floored, {"action": "other"})) == ("confirm", "write")

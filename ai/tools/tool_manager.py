@@ -5,7 +5,6 @@ import inspect
 import json
 from typing import Any, Callable, Dict, List
 
-from core.agent.permissions.tool_effect_declarations import BUILTIN_TOOL_EFFECTS
 from core.agent.permissions.tool_effects import (
     DeclaredEffects,
     ToolEffects,
@@ -15,7 +14,7 @@ from core.agent.permissions.tool_effects import (
     resolve_effects,
 )
 from sdk.logging import get_logger
-from sdk.tool_registry import ToolNotReady
+from sdk.tool_registry import ToolNotReady, get_declared_tool_effects
 
 
 DEFAULT_TOOL_GROUP_OVERRIDES: dict[str, str] = {
@@ -29,8 +28,9 @@ DEFAULT_TOOL_GROUP_OVERRIDES: dict[str, str] = {
 # role chat entirely; file changes belong to the Agent executor.
 HIDDEN_TOOL_GROUPS: frozenset[str] = frozenset({"story", "file_manage"})
 
-# Built-in tools take their effects from ``BUILTIN_TOOL_EFFECTS``; any other
-# registered function is a plugin's, declared only by its SDK ``risk``.
+# Built-in tools declare their effects on ``@tool``; one that does not is
+# unknown and asks. Any other registered function is a plugin's: its declared
+# effects count, with its SDK ``risk`` as a floor.
 BUILTIN_TOOL_MODULE_PREFIX = "ai.tools."
 
 
@@ -68,11 +68,16 @@ class ToolManager:
         self._tool_effects.pop(tool_name, None)
 
     @staticmethod
-    def _declared_effects(func: Callable[..., Any], tool_name: str, risk: str) -> DeclaredEffects:
+    def _declared_effects(
+        func: Callable[..., Any],
+        tool_name: str,
+        risk: str,
+        declared: DeclaredEffects | None,
+    ) -> DeclaredEffects:
         module = str(getattr(func, "__module__", "") or "")
         if module.startswith(BUILTIN_TOOL_MODULE_PREFIX):
-            return BUILTIN_TOOL_EFFECTS.get(tool_name) or ToolEffects.unknown(f"builtin:{tool_name}")
-        return plugin_tool_effects(risk, subject=f"plugin:{module}")
+            return declared or ToolEffects.unknown(f"builtin:{tool_name}")
+        return plugin_tool_effects(risk, subject=f"plugin:{module}", declared=declared)
 
     def _schema_type_for_param(self, annotation: Any) -> str:
         if annotation is inspect.Parameter.empty:
@@ -118,8 +123,9 @@ class ToolManager:
         同名工具会先被移除再注册，便于热重载或覆盖。
         ``group`` 为工具分组（"character" / "memory" / "mcp" 等），默认 "default"。
         ``risk`` 为风险等级："low"（无风险）/ "medium"（中等）/ "high"（高危，需确认）。
-        ``effects`` declares what a call does. Without it a built-in tool uses
-        ``BUILTIN_TOOL_EFFECTS`` and a plugin tool is derived from ``risk``. A
+        ``effects`` declares what a call does; without it the effects declared on
+        ``@tool`` are used. A built-in tool with neither is unknown; a plugin tool
+        is derived from ``risk``, which also stays a floor for what it declares. A
         ``low`` risk is raised to ``high`` when the effects need the user's yes.
         """
         tool_name = (name or func.__name__).strip()
@@ -161,7 +167,12 @@ class ToolManager:
         self._tools_definitions.append(definition)
         self._functions[tool_name] = func
         self._tool_groups[tool_name] = group or DEFAULT_TOOL_GROUP_OVERRIDES.get(tool_name, "default")
-        declared = effects if effects is not None else self._declared_effects(func, tool_name, risk)
+        declared = self._declared_effects(
+            func,
+            tool_name,
+            risk,
+            effects if effects is not None else get_declared_tool_effects(func),
+        )
         self._tool_effects[tool_name] = declared
         risk = risk or "low"
         self._tool_risks[tool_name] = "high" if risk == "low" and may_need_confirmation(declared) else risk

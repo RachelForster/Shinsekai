@@ -8,6 +8,7 @@ from typing import Any
 
 from core.chat_history.text import sanitize_user_display_name
 from sdk.host.llm_runtime import get_llm_host_runtime
+from sdk.tool_effects import ToolEffects
 from sdk.tool_registry import tool
 
 
@@ -19,6 +20,7 @@ from sdk.tool_registry import tool
         "Call this only when the user or scenario explicitly gives the name/call-sign to use, "
         "and call it before the first visible dialog line. Parameter name is the exact display name."
     ),
+    effects=ToolEffects.of("state", subject="companion.nameplate"),
 )
 def _tool_set_user_display_name(name: str) -> dict[str, Any]:
     display_name = sanitize_user_display_name(name)
@@ -53,6 +55,7 @@ DO_NOT_DISTURB_MAX_MINUTES = 480
         "for quiet or not to be disturbed, e.g. while focusing, sleeping or in a meeting. "
         "minutes: how long, 1 to 480; 0 turns it off. Calling it again replaces the earlier time."
     ),
+    effects=ToolEffects.of("state", subject="companion.do_not_disturb"),
 )
 def _tool_set_do_not_disturb(minutes: int) -> dict[str, Any]:
     try:
