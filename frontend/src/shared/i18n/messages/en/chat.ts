@@ -491,6 +491,7 @@ export const chatEnMessages: Record<ChatMessageKey, string> = {
   "chat.command.optionSelected": "Selected: {text}",
   "chat.command.speechSkipped": "Skipped current speech.",
   "chat.command.rerollRequested": "Requesting regeneration…",
+  "chat.stage.ttsFailed": "Couldn't synthesize {name}'s voice for this line",
   ...chatThemeCustomizerEnMessages,
   ...chatUsageEnMessages,
   ...chatThemeGuideEnMessages,

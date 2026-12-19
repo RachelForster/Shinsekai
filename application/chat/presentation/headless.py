@@ -25,9 +25,19 @@ class HeadlessUIUpdateManager:
         self.bg_group: List = []
         self.user_display_name: str = "你"
 
-    def post_notification(self, text: str) -> None:
+    def post_notification(
+        self,
+        text: str,
+        *,
+        clear_after: float = 0.0,
+        message_key: str = "",
+        message_params: Any = None,
+    ) -> None:
+        del clear_after, message_params
         if text:
             print(text)
+        elif message_key:
+            print(message_key)
 
     def post_busy_bar(self, text: str, timeout: float = 0.0, *, kind: str = "reply") -> None:
         if text:

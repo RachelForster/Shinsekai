@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -124,8 +125,23 @@ def normalize_snapshot_defaults(snapshot: Mapping[str, Any] | None) -> SnapshotD
 def clear_transient_notification_state(next_snapshot: SnapshotDict) -> None:
     if "notificationText" in next_snapshot:
         next_snapshot["notificationText"] = ""
+    next_snapshot.pop("notificationMessageKey", None)
+    next_snapshot.pop("notificationMessageParams", None)
     if "sessionClosedReason" in next_snapshot:
         next_snapshot["sessionClosedReason"] = ""
+
+
+def sanitize_message_params(raw: Any) -> dict[str, str | int | float]:
+    if not isinstance(raw, Mapping):
+        return {}
+    safe: dict[str, str | int | float] = {}
+    for key, value in raw.items():
+        clean_key = str(key or "").strip()[:64]
+        if not clean_key or isinstance(value, bool):
+            continue
+        if isinstance(value, (str, int)) or (isinstance(value, float) and math.isfinite(value)):
+            safe[clean_key] = value
+    return safe
 
 
 def advance_event_seq(next_snapshot: SnapshotDict, event: EventDict) -> None:

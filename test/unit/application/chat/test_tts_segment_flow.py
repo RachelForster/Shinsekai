@@ -3,7 +3,7 @@
 import dataclasses
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock, call, patch
 
 from application.chat.dialog_media import (
     DefaultTtsGenerationStrategy,
@@ -276,6 +276,33 @@ def test_the_clip_left_without_audio_is_marked_failed(mock_app_runtime):
     )
 
     assert [(item.audio_path, item.voice_failed) for item in queued] == [("first.wav", False), ("", True)]
+
+
+def test_stage_shows_the_failed_voice_notice_after_the_reply_notice_and_clears_it():
+    from application.chat.presentation.handlers.presentation import (
+        TTS_FAILED_MESSAGE_KEY,
+        TTS_FAILED_NOTICE_SECONDS,
+        CharacterDialogUiHandler,
+    )
+    from sdk.messages import PresentationMessage
+
+    ui = MagicMock()
+    runtime = SimpleNamespace(ui_update_manager=ui, ui_playback=MagicMock(), config=None)
+    out = PresentationMessage(audio_path="", name="Alice", text="Hello", asset_id="1", voice_failed=True)
+
+    with patch("application.chat.presentation.handlers.presentation.get_app_runtime", return_value=runtime), patch(
+        "application.chat.presentation.handlers.presentation.get_character_by_name", return_value=None
+    ):
+        CharacterDialogUiHandler().handle(out)
+
+    notices = list(ui.post_notification.call_args_list)
+    assert notices[-1] == call(
+        "",
+        clear_after=TTS_FAILED_NOTICE_SECONDS,
+        message_key=TTS_FAILED_MESSAGE_KEY,
+        message_params={"name": "Alice"},
+    )
+    assert len(notices) == 2
 
 
 def test_prefetch_url_spells_the_path_like_the_play_event() -> None:

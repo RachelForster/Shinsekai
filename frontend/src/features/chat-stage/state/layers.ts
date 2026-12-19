@@ -18,6 +18,8 @@ export function defaultLayers(): ChatStageLayers {
 export function clearTransientNotificationState(state: ChatStageState) {
   return {
     ...state,
+    notificationMessageKey: undefined,
+    notificationMessageParams: undefined,
     notificationText: undefined,
     sessionClosedReason: undefined,
   };
@@ -35,7 +37,7 @@ export function withResolvedLayers(state: ChatStageState): ChatStageState {
       cg: Boolean(state.cgPath),
       dialog: !optionsVisible && Boolean(state.error || state.dialogHtml || state.dialogText || state.characterName),
       input: !state.sessionClosedReason && !isBehaviorFreeTextBlocked(state.behavior),
-      notification: Boolean(state.notificationText),
+      notification: Boolean(state.notificationText || state.notificationMessageKey),
       options: optionsVisible,
       sprites: !state.cgPath && state.sprites.length > 0,
       toolbar: true,
