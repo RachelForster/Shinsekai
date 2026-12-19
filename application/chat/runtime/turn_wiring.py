@@ -107,6 +107,8 @@ def create_chat_turn_service(
 
 def agent_report_gate(turn: TurnHandle, *, quiet: bool, claim: bool) -> bool:
     """Ask the session's delegated-task reporter, if any, before a task turn's first line."""
-    reports = getattr(try_get_app_runtime(), "agent_reports", None)
+    from application.chat.capabilities.agent_delegation import AGENT_REPORTS_SLOT
+
+    reports = AGENT_REPORTS_SLOT.get(try_get_app_runtime())
     gate = getattr(reports, "first_output_gate", None)
     return True if gate is None else bool(gate(turn, quiet=quiet, claim=claim))

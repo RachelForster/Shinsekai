@@ -27,7 +27,8 @@ from application.chat.dialog_media.direct_line import (
     showable_sprite,
     sprite_choices_of,
 )
-from application.chat.dialog_media.shown_sprites import ShownSprites
+from application.chat.capabilities.outfit_session import OUTFIT_CONTROLLER_SLOT
+from application.chat.dialog_media.shown_sprites import SHOWN_SPRITES_SLOT, ShownSprites
 from application.chat.dialog_media.stage_cues import StageCuesPass
 from application.chat.dialog_media.stage_director import director_reads_notes, session_director_enabled
 from application.chat.presentation.handlers.character_voice import (
@@ -208,7 +209,7 @@ class CharacterMediaHandler(MessageHandler):
         """Sprites of the active outfit group: ``(candidates, scope, active_group, outfit_switched)``."""
         if not has_multiple_sprite_groups(character_config):
             return tuple(self.sprite_resolver.candidates(character_config)), f"sprite:{name_s}", None, False
-        outfit_controller = getattr(rt, "outfit_controller", None)
+        outfit_controller = OUTFIT_CONTROLLER_SLOT.get(rt)
         outfit_switched = False
         if outfit_controller is not None and not replaying:
             outfit_switched, active_group = outfit_controller.apply_streamed_outfit_switch(
@@ -234,7 +235,7 @@ class CharacterMediaHandler(MessageHandler):
         return tuple(candidates), f"sprite:{name_s}:{active_group}", active_group, outfit_switched
 
     def _shown_sprites(self, rt: Any) -> ShownSprites:
-        record = getattr(rt, "shown_sprites", None)
+        record = SHOWN_SPRITES_SLOT.get(rt)
         return record if isinstance(record, ShownSprites) else self._own_sprites
 
     def _lookup_sprite(
