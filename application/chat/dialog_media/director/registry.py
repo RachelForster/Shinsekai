@@ -44,6 +44,8 @@ class LineToDirect:
     director_enabled: bool = False
     """``ApiConfig.stage_director_enabled``: off, only what a two-step voice engine needs is asked."""
     sprite_choices: SpriteChoices = ()
+    runtime: Any = None
+    character_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +66,8 @@ class DirectorOutput(ABC):
     """Whether it is asked for a Novel Theater line, whose adaptation decided the rest."""
     needs_speech: ClassVar[bool] = False
     """Whether it is dropped for a line with nothing to voice (only an action)."""
+    triggers_request: ClassVar[bool] = True
+    """Whether it is reason enough to send a request on its own; ``False`` rides along with one."""
 
     @abstractmethod
     def ask(self, line: LineToDirect) -> OutputAsk | None:

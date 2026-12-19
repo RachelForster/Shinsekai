@@ -109,6 +109,8 @@ class AppRuntime:
     prepare_perception_turn: Callable[[str, str], bool] | None = field(default=None, kw_only=True)
     playback: PlaybackSettlement = field(default_factory=PlaybackSettlement, kw_only=True)
     """Which segments really reached the user; settles each turn once (see playback_settlement)."""
+    character_state: Any = field(default=None, kw_only=True)
+    """The session's ``CharacterStateKeeper`` when it keeps character state, else ``None``."""
     performances: Any = field(default=None, kw_only=True)
     """The session's ``PerformanceRecord``: how the characters' heard lines were performed."""
     shown_sprites: Any = field(default=None, kw_only=True)

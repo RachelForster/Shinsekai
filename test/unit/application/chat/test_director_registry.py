@@ -20,8 +20,12 @@ pytestmark = pytest.mark.unit
 
 
 def test_the_built_in_outputs_and_inputs_are_found_in_order() -> None:
-    assert [output.output_id for output in director_outputs()] == ["tone", "motion", "expression"]
-    assert [item.input_id for item in director_inputs()] == ["recent_dialogue", "previous_performance"]
+    assert [output.output_id for output in director_outputs()] == ["tone", "motion", "expression", "mood"]
+    assert [item.input_id for item in director_inputs()] == [
+        "recent_dialogue",
+        "character_state",
+        "previous_performance",
+    ]
     assert director_outputs() is director_outputs()  # found once
 
 
@@ -30,6 +34,7 @@ def test_only_the_voice_cue_serves_novel_lines_and_needs_words() -> None:
 
     assert {key for key, output in by_id.items() if output.serves_scripted_lines} == {"tone"}
     assert {key for key, output in by_id.items() if output.needs_speech} == {"tone"}
+    assert {key for key, output in by_id.items() if not output.triggers_request} == {"mood"}
 
 
 def _package(tmp_path: Path, name: str, modules: dict[str, str]) -> str:
