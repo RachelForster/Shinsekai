@@ -10,6 +10,7 @@ from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
 from sdk.host.path_utils import is_portable_relative_path, safe_child_path
 from core.media.avatar.pmx import inspect_pmx, PmxInspection
 from core.media.avatar.mmd_motion import inspect_motion
+from core.media.avatar.registry import builtin_avatar_format
 
 
 @lru_cache(maxsize=128)
@@ -55,6 +56,7 @@ def _texture_paths(model: Path) -> tuple[Path, ...]:
     return _cached_texture_paths(model, stat.st_mtime_ns, stat.st_size)
 
 
+@builtin_avatar_format
 class MmdAdapter(ModelAssetAdapter):
     format_id = "mmd"
     capabilities = ModelCapabilities(mouth=True, blink=True, motion=True)
