@@ -1,4 +1,4 @@
-import { Copy, SlidersHorizontal } from "lucide-react";
+import { Copy, RefreshCw, SlidersHorizontal } from "lucide-react";
 
 import type { ApiConfig } from "../../entities/config/types";
 import {
@@ -9,15 +9,20 @@ import {
 import { useI18n } from "../../shared/i18n";
 import { DEFAULT_PERCEPTION_MODEL, effectivePerceptionModel } from "../../shared/platform/perceptionModel";
 import type { PerceptionLocalServerStatus } from "../../shared/platform/types";
-import { Button, FieldHelpTooltip, NumberInput, Switch, TextInput } from "../../shared/ui";
-import { clampFloat, clampInt } from "./apiSettingsUtils";
+import { AsyncButton, Button, FieldHelpTooltip, NumberInput, Switch, TextInput } from "../../shared/ui";
+import { clampFloat, clampInt, mergeModelOptions } from "./apiSettingsUtils";
+import { EditableModelSelect } from "./EditableModelSelect";
 
 interface PerceptionAdvancedFieldsProps {
   disabled: boolean;
   draft: ApiConfig;
+  /** Asks the vision server for its models (they arrive as `modelOptions`). */
+  fetchModelsPending: boolean;
   localServer: PerceptionLocalServerStatus | null;
   localServerSupported: boolean;
+  modelOptions: readonly string[];
   onCopyIngestUrl: () => void;
+  onFetchModels: () => void;
   onPatch: (changes: Partial<ApiConfig>) => void;
   onResetProbe: () => void;
   recentServerLog?: string;
@@ -27,9 +32,12 @@ interface PerceptionAdvancedFieldsProps {
 export function PerceptionAdvancedFields({
   disabled,
   draft,
+  fetchModelsPending,
   localServer,
   localServerSupported,
+  modelOptions,
   onCopyIngestUrl,
+  onFetchModels,
   onPatch,
   onResetProbe,
   recentServerLog,
@@ -51,15 +59,34 @@ export function PerceptionAdvancedFields({
           <label className="field-row">
             <span className="field-row__label">{t("api.perception.model")}</span>
             <span className="field-row__control">
-              <TextInput
-                disabled={disabled || useGgufModel}
-                onChange={(event) => {
-                  onResetProbe();
-                  onPatch({ perception_model: event.currentTarget.value });
-                }}
-                placeholder={DEFAULT_PERCEPTION_MODEL}
-                value={useGgufModel ? effectivePerceptionModel(draft) : draft.perception_model}
-              />
+              {useGgufModel ? (
+                <TextInput disabled placeholder={DEFAULT_PERCEPTION_MODEL} value={effectivePerceptionModel(draft)} />
+              ) : (
+                <span className="api-page__model-control">
+                  <EditableModelSelect
+                    disabled={disabled}
+                    id="perception-model"
+                    onChange={(next) => {
+                      onResetProbe();
+                      onPatch({ perception_model: next });
+                    }}
+                    options={mergeModelOptions(
+                      modelOptions.map((model) => ({ id: model, tags: ["vision"] })),
+                      draft.perception_model ? [{ id: draft.perception_model, tags: [] }] : [],
+                    )}
+                    placeholder={DEFAULT_PERCEPTION_MODEL}
+                    value={draft.perception_model}
+                  />
+                  <AsyncButton
+                    disabled={disabled}
+                    icon={<RefreshCw aria-hidden className="button__icon" />}
+                    loading={fetchModelsPending}
+                    onClick={onFetchModels}
+                  >
+                    {t("api.perception.fetchModels")}
+                  </AsyncButton>
+                </span>
+              )}
             </span>
           </label>
 

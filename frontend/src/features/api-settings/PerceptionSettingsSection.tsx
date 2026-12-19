@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { Activity, DownloadCloud, Play, Square } from "lucide-react";
 
 import type { ApiConfig } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import { AsyncButton, Switch, TaskProgress } from "../../shared/ui";
 import { PerceptionAdvancedFields } from "./PerceptionAdvancedFields";
+import { PerceptionPrivacyFields } from "./PerceptionPrivacyFields";
 import {
   formatLocalServerStatus,
   formatProbeStatus,
@@ -51,6 +53,13 @@ export function PerceptionSettingsSection({
     setupStatus,
     setupTask,
   } = usePerceptionSettings({ draft, onChange, savedModel, savedUseGguf });
+  // The last models the server reported; editing the fields clears the probe, not this list.
+  const [serverModels, setServerModels] = useState<readonly string[]>([]);
+  useEffect(() => {
+    if (probeResult?.models?.length) {
+      setServerModels(probeResult.models);
+    }
+  }, [probeResult]);
 
   const supportsLocalServer =
     localServerSupported && setupStatus?.status !== "remote_only" && localServer?.state !== "unsupported";
@@ -169,6 +178,7 @@ export function PerceptionSettingsSection({
           </Switch>
 
           <Switch
+            aria-describedby="perception-reflex-enabled-help"
             checked={draft.perception_reflex_enabled}
             className="perception-settings__toggle"
             disabled={disabled}
@@ -203,14 +213,22 @@ export function PerceptionSettingsSection({
             </Switch>
           ) : null}
         </div>
+        <p className="perception-settings__hint" id="perception-reflex-enabled-help">
+          {t("api.perception.reflexEnabledHelp")}
+        </p>
         <p className="perception-settings__hint">{t("api.perception.shareHint")}</p>
+
+        <PerceptionPrivacyFields disabled={disabled} draft={draft} onPatch={patch} />
 
         <PerceptionAdvancedFields
           disabled={disabled}
           draft={draft}
+          fetchModelsPending={probing}
           localServer={localServer}
           localServerSupported={supportsLocalServer}
+          modelOptions={serverModels}
           onCopyIngestUrl={handleCopyIngestUrl}
+          onFetchModels={() => void handleProbe(false)}
           onPatch={patch}
           onResetProbe={() => setProbeResult(null)}
           recentServerLog={recentServerLog}

@@ -27,6 +27,7 @@ from application.chat.history.state import (
 from application.chat.host.history import _serialize_history_entries_from_messages
 from application.perception.coordinator import PerceptionCoordinator
 from application.perception.cursor_reader import CursorPatch, CursorSample
+from test.unit.application.perception.privacy_fakes import FakeDesktop, share
 from application.perception.expressions import expression_sprite_candidates
 from application.perception.hooks import PerceptionAutoHooks
 from application.perception.server_launcher import (
@@ -693,7 +694,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
         self.assertEqual(record.event, "perception.context.submitted")
         self.assertEqual(record.source, "user")
         self.assertEqual(record.history_turn_id, "manual")
-        self.assertEqual(record.getMessage().partition("\n")[2], first.partition("\n\n")[2])
+        self.assertNotIn("角色打开了门", record.getMessage())  # logs carry a length and tag, never the text
         self.assertFalse(hooks.prepare_turn("stale", "perception"))
 
         cache.record_decision(PerceptionDigestResult(digest="远处亮起火光。", salience=0.95))
@@ -705,7 +706,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
         record, = captured.records
         self.assertEqual(record.source, "perception")
         self.assertEqual(record.history_turn_id, "auto")
-        self.assertEqual(record.getMessage().partition("\n")[2], proactive.partition("\n\n")[2])
+        self.assertNotIn("远处亮起火光", record.getMessage())
         self.assertIn("远处亮起火光", proactive)
         self.assertIn("着火了", proactive)
         self.assertNotIn("进入走廊", proactive)
@@ -722,7 +723,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
         self.assertEqual(choices["惊讶"], (1, 2))
         shown: list[tuple[int | None, str]] = []
         coordinator = PerceptionCoordinator(
-            get_api_config=lambda: None,
+            get_api_config=lambda: SimpleNamespace(perception_reflex_enabled=True),
             resolve_character=lambda: None,
             is_chat_busy=lambda: False,
             apply_reflex=lambda _name, sprite, bark: shown.append((sprite, bark)),
@@ -735,7 +736,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
                     character_name="Nanami",
                     expressions=choices,
                     sprite_count=4,
-                    config=PerceptionConfig(reflex_cooldown_sec=3.5),
+                    config=PerceptionConfig(reflex_enabled=True, reflex_cooldown_sec=3.5),
                 )
         self.assertEqual(shown, [(1, "这也太夸张了吧！"), (2, "等等，门后好像有人。")])
         self.assertEqual(
@@ -746,7 +747,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
     def test_filters_recent_bubbles_after_a_different_reaction(self) -> None:
         shown: list[str] = []
         coordinator = PerceptionCoordinator(
-            get_api_config=lambda: None,
+            get_api_config=lambda: SimpleNamespace(perception_reflex_enabled=True),
             resolve_character=lambda: None,
             is_chat_busy=lambda: False,
             apply_reflex=lambda _name, _sprite, bark: shown.append(bark),
@@ -759,14 +760,14 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
                     character_name="Nanami",
                     expressions={},
                     sprite_count=0,
-                    config=PerceptionConfig(reflex_cooldown_sec=3.5),
+                    config=PerceptionConfig(reflex_enabled=True, reflex_cooldown_sec=3.5),
                 )
         self.assertEqual(shown, ["这也太厉害了吧！", "等等，他要去哪？", "这也太厉害了吧！"])
 
     def test_default_bubble_cooldown_keeps_sprite_switches_with_their_bubbles(self) -> None:
         from config.models import ApiConfig
 
-        config = PerceptionConfig()
+        config = PerceptionConfig(reflex_enabled=True)
         self.assertEqual(config.reflex_cooldown_sec, 15.0)
         self.assertEqual(PerceptionConfig.from_api_config(ApiConfig()).reflex_cooldown_sec, 15.0)
         self.assertEqual(
@@ -775,7 +776,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
         )
         shown = []
         coordinator = PerceptionCoordinator(
-            get_api_config=lambda: None,
+            get_api_config=lambda: SimpleNamespace(perception_reflex_enabled=True),
             resolve_character=lambda: None,
             is_chat_busy=lambda: False,
             apply_reflex=lambda _name, sprite, bark: shown.append((sprite, bark)),
@@ -799,7 +800,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
     def test_duplicate_bark_uses_current_observation_or_skips_the_sprite(self) -> None:
         shown = []
         coordinator = PerceptionCoordinator(
-            get_api_config=lambda: None,
+            get_api_config=lambda: SimpleNamespace(perception_reflex_enabled=True),
             resolve_character=lambda: None,
             is_chat_busy=lambda: False,
             apply_reflex=lambda _name, sprite, bark: shown.append((sprite, bark)),
@@ -809,7 +810,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
         with patch("application.perception.coordinator.time.monotonic", side_effect=[100, 116, 132]):
             for fallback in ("", "（看着小猫跳上窗台……）", "（看着小猫跳上窗台……）"):
                 coordinator._maybe_fire_reflex(
-                    decision, character_name="拉法尔", config=PerceptionConfig(), sprite_count=1,
+                    decision, character_name="拉法尔", config=PerceptionConfig(reflex_enabled=True), sprite_count=1,
                     expressions={}, sprite_choices={1: "好奇"}, fallback_bark=fallback,
                 )
         self.assertEqual(shown, [(0, "它往那边跑了！"), (0, "（看着小猫跳上窗台……）")])
@@ -861,7 +862,9 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
                 return PerceptionDigestResult(reflex=reflex, digest=digest)
 
         coordinator = PerceptionCoordinator(
-            get_api_config=lambda: SimpleNamespace(perception_interval_sec=0.5, perception_reflex_cooldown_sec=3.5),
+            get_api_config=lambda: SimpleNamespace(
+                perception_interval_sec=0.5, perception_reflex_cooldown_sec=3.5, perception_reflex_enabled=True,
+            ),
             resolve_character=lambda: SimpleNamespace(
                 name="Nanami",
                 sprites=[{"path": "idle.png"}, {"path": "a.png"}, {"path": "b.png"}],
@@ -909,7 +912,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
     def test_unlisted_sprite_id_does_not_block_valid_bark(self) -> None:
         shown = []
         coordinator = PerceptionCoordinator(
-            get_api_config=lambda: None,
+            get_api_config=lambda: SimpleNamespace(perception_reflex_enabled=True),
             resolve_character=lambda: None,
             is_chat_busy=lambda: False,
             apply_reflex=lambda _name, sprite, bark: shown.append((sprite, bark)),
@@ -921,7 +924,7 @@ class TestPerceptionHooksAndCoordinator(unittest.TestCase):
             expressions={},
             sprite_count=3,
             sprite_choices={1: "平静", 3: "严肃"},
-            config=PerceptionConfig(),
+            config=PerceptionConfig(reflex_enabled=True),
         )
         self.assertEqual(shown, [(None, "留神门口。")])
 
@@ -1435,6 +1438,7 @@ class TestVisionMemoryAndMoodGate(unittest.TestCase):
             get_api_config=lambda: SimpleNamespace(
                 perception_interval_sec=0.4,
                 perception_reflex_cooldown_sec=0.5,
+                perception_reflex_enabled=True,
             ),
             resolve_character=lambda: SimpleNamespace(
                 name="拉法尔",
@@ -1781,18 +1785,17 @@ class TestVisionMemoryAndMoodGate(unittest.TestCase):
 
         coordinator = PerceptionCoordinator(
             get_api_config=lambda: SimpleNamespace(
-                perception_ocr_enabled=True,
-                perception_ocr_interval_sec=0.5,
-                perception_reflex_cooldown_sec=5.0,
+                perception_ocr_enabled=True, perception_ocr_interval_sec=0.5, perception_reflex_cooldown_sec=5.0,
+                perception_reflex_enabled=True, perception_cursor_reading_enabled=True,
             ),
             resolve_character=lambda: SimpleNamespace(name="拉法尔", sprites=[], emotion_tags=""),
             is_chat_busy=lambda: False,
             apply_reflex=lambda _name, _sprite, bark: emitted_barks.append(bark),
             enqueue_proactive_turn=lambda _prompt: False,
             decision_client=FakeClient(),  # type: ignore[arg-type]
-            cursor_probe=probe,
+            cursor_probe=probe, window_inventory=FakeDesktop(),  # the focus is in the shared window
         )
-        coordinator.set_screen_share_active(True)
+        share(coordinator)
         now_wall = time.time()
 
         # Simulate active subtitle at mono=100.0 -> `识别手边文字` MUST be suppressed (`0` cursor OCR calls)
@@ -2405,6 +2408,7 @@ class TestSceneAdaptivePerceptionPacing(unittest.TestCase):
                 perception_salience_threshold=0.85,
                 perception_proactive_cooldown_sec=25.0,
                 perception_reflex_cooldown_sec=15.0,
+                perception_reflex_enabled=True,
             ),
             resolve_character=lambda: SimpleNamespace(name="Nanami", sprites=[], emotion_tags=""),
             is_chat_busy=lambda: False,
@@ -2507,6 +2511,7 @@ class TestSceneAdaptivePerceptionPacing(unittest.TestCase):
                 perception_salience_threshold=0.85,
                 perception_proactive_cooldown_sec=25.0,
                 perception_reflex_cooldown_sec=10.0,
+                perception_reflex_enabled=True,
             ),
             resolve_character=lambda: None,
             is_chat_busy=lambda: False,

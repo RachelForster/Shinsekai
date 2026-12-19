@@ -809,6 +809,18 @@ describe("ApiSettingsPage", () => {
     expect(screen.getByRole("checkbox", { name: "本地 OCR" })).toBeChecked();
   });
 
+  it("leaves expressions and bubbles off by default and says who reacts to the screen", async () => {
+    mocks.getAppConfig.mockResolvedValue(validAppConfig());
+    renderPage();
+
+    await screen.findByRole("heading", { name: "AI 服务设置" });
+    fireEvent.click(screen.getByText("实时感知与游戏反应", { selector: "summary" }));
+
+    const reflexSwitch = screen.getByRole("checkbox", { name: "表情与气泡" });
+    expect(reflexSwitch).not.toBeChecked();
+    expect(reflexSwitch).toHaveAccessibleDescription(/关闭后屏幕反应统一由角色本人说/);
+  });
+
   it("translates structured PlatformRequestError codes in save error toasts", async () => {
     mocks.getAppConfig.mockResolvedValue(validAppConfig());
     mocks.saveApiConfig.mockRejectedValueOnce(new PlatformRequestError("fallback", 400, "t2i_cloud_api_key_required"));

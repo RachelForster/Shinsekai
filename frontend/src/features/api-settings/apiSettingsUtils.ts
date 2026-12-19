@@ -334,7 +334,7 @@ export function normalizeApiConfigForUi(config: ApiConfig, installedTtsBundlePat
       ),
       perception_diff_threshold: clampPerceptionFloat(normalizedProviders.perception_diff_threshold, "diffThreshold"),
       perception_ocr_enabled: normalizedProviders.perception_ocr_enabled ?? true,
-      perception_reflex_enabled: normalizedProviders.perception_reflex_enabled ?? true,
+      perception_reflex_enabled: normalizedProviders.perception_reflex_enabled ?? PERCEPTION_DEFAULTS.reflexEnabled,
       perception_reflex_cooldown_sec: clampPerceptionFloat(
         normalizedProviders.perception_reflex_cooldown_sec,
         "reflexCooldownSec",

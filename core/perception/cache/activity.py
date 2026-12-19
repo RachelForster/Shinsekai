@@ -106,6 +106,19 @@ def reset_activity_tracking(cache: Any, *, preserve_episodes: bool = False) -> N
         cache._digest_count = 0
 
 
+def discard_live_window_state(cache: Any, *, clear_staging: bool = True) -> None:
+    """Drop the current share's live visual/text tracks and invalidate frozen turn snapshots."""
+    cache._visual.clear()
+    cache._subtitles.clear(preserve_highlights=False)
+    cache._frozen_turns.clear()
+    cache._context_generation += 1
+    if clear_staging:
+        cache._episodes.staging.clear()
+    reset_activity_tracking(cache, preserve_episodes=True)
+    cache._player_busy = False
+    cache.mark_consumed()
+
+
 def build_activity_signals(
     cache: Any,
     *,

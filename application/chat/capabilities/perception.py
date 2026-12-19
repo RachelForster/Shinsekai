@@ -36,6 +36,8 @@ PERCEPTION_CONFIG_KEYS: tuple[str, ...] = (
     "perception_proactive_enabled",
     "perception_salience_threshold",
     "perception_proactive_cooldown_sec",
+    "perception_cursor_reading_enabled",
+    "perception_excluded_windows",
 )
 
 
@@ -123,6 +125,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
         from application.perception import (
             PerceptionCoordinator,
             create_default_cursor_probe,
+            create_default_window_inventory,
             install_perception_hooks,
         )
         from sdk.desktop_only import is_mobile
@@ -148,6 +151,7 @@ class PerceptionSessionCapability(BaseSessionCapability):
             notify_once=getattr(context.ui_updates, "post_notification", None),
             cloud_complete=create_cloud_text_completer(context.config),
             cursor_probe=create_default_cursor_probe(),
+            window_inventory=create_default_window_inventory(),
             locale=locale_provider,
         )
         dispatcher = getattr(context.startup.llm_manager, "hook_dispatcher", None)
@@ -174,7 +178,9 @@ class PerceptionSessionCapability(BaseSessionCapability):
             try:
                 from plugin_system.host import bind_perception_runtime
 
-                bind_perception_runtime(self.coordinator.ingest)
+                coordinator = self.coordinator
+                # Plugin pushes never stand for this desktop's own screen share.
+                bind_perception_runtime(lambda payload: coordinator.ingest({**payload, "localDesktop": False}))
                 self._plugin_runtime_bound = True
             except ModuleNotFoundError:
                 self._plugin_runtime_bound = False
@@ -243,14 +249,32 @@ class PerceptionSessionCapability(BaseSessionCapability):
     def _handle_config_sync(self, payload: object) -> None:
         if self._context is None or not isinstance(payload, Mapping):
             return
+        from application.perception.privacy.capture_privacy import CapturePrivacySettings
+
         config = self._context.config
+        previous_privacy = CapturePrivacySettings.from_api_config(config.config.api_config)
         api_config = config.config.api_config.model_copy(deep=True)
         for key in PERCEPTION_CONFIG_KEYS:
             if key in payload:
                 setattr(api_config, key, payload[key])
         config.config.api_config = api_config
-        if self.coordinator is not None:
-            self.coordinator._emit_state()
+        if self.coordinator is None:
+            return
+        next_privacy = CapturePrivacySettings.from_api_config(api_config)
+        exclusions_changed = frozenset(previous_privacy.excluded_windows) != frozenset(
+            next_privacy.excluded_windows
+        )
+        cursor_reading_changed = (
+            previous_privacy.cursor_reading_enabled != next_privacy.cursor_reading_enabled
+        )
+        apply_privacy_change = getattr(self.coordinator, "apply_privacy_settings_change", None)
+        if (exclusions_changed or cursor_reading_changed) and callable(apply_privacy_change):
+            apply_privacy_change(
+                exclusions_changed=exclusions_changed,
+                cursor_reading_changed=cursor_reading_changed,
+            )
+            return
+        self.coordinator._emit_state()
 
     def _resolve_perception_character(self) -> Any | None:
         ctx = self._context
