@@ -57,6 +57,41 @@ describe("Agent persisted events", () => {
     expect(completed.messages).toEqual([{ id: "m", text: "final text", complete: true }]);
   });
 
+  it("drops a question nobody answered once it expires, but not a newer one", () => {
+    const event = { taskId: "task", schemaVersion: 1, timestamp: "2026-12-15T00:00:00Z" };
+    const asked = (eventSeq: number, inputRequestId: string) => ({
+      ...event,
+      eventSeq,
+      type: "input.requested",
+      payload: { inputRequestId, kind: "confirmation", question: "Allow?", options: [], expiresAt: null },
+    });
+    const expired = (eventSeq: number, inputRequestId: string) => ({
+      ...event,
+      eventSeq,
+      type: "input.expired",
+      payload: { inputRequestId },
+    });
+    const first = mergeAgentEvents(emptyTranscript("task"), {
+      taskId: "task",
+      nextSeq: 2,
+      events: [asked(1, "first"), expired(2, "first")],
+    });
+    expect(first.input).toBeNull();
+    expect(first.expiredInput?.inputRequestId).toBe("first");
+    const second = mergeAgentEvents(first, {
+      taskId: "task",
+      nextSeq: 4,
+      events: [asked(3, "second"), expired(4, "first")],
+    });
+    expect(second.input?.inputRequestId).toBe("second");
+    expect(second.expiredInput).toBeNull();
+    const finished = mergeAgentEvents(
+      mergeAgentEvents(second, { taskId: "task", nextSeq: 5, events: [expired(5, "second")] }),
+      { taskId: "task", nextSeq: 6, events: [{ ...event, eventSeq: 6, type: "task.completed", payload: {} }] },
+    );
+    expect(finished.expiredInput).toBeNull();
+  });
+
   it("advances past unknown events, retains cursors, and rejects another task's page", () => {
     const initial = emptyTranscript("task");
     const next = mergeAgentEvents(initial, { taskId: "task", events: [], nextSeq: 50 });

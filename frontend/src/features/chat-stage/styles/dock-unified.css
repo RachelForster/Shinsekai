@@ -1,0 +1,123 @@
+/* The dock as one piece: the toolbar is a tab on the dialog, and the dialog grows with its text. */
+
+/* --- Toolbar above the dialog: a tab on the dialog's top edge, the counterpart of the name tag ---
+ * Same height as the name tag, the dialog's own fill and border, square where it meets the dialog and
+ * only slightly rounded on top: two rounded shapes pushed together leave ugly notches. */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"] {
+  --chat-dock-tab-height: var(--chat-dock-name-height, 28px);
+}
+
+.chat-stage[data-desktop-dock="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  --chat-dock-tab-height: calc(var(--chat-dock-name-height, 28px) / var(--chat-toolbar-runtime-scale, 1));
+  padding-right: calc(var(--chat-toolbar-tab-inset, 0px) / var(--chat-toolbar-runtime-scale, 1));
+}
+
+.chat-stage[data-phone-layout="true"] .dialog-toolbar-layer[data-placement="dialog-top"] {
+  min-height: 0 !important;
+  padding-right: var(--chat-toolbar-tab-inset, 0px) !important;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__surface {
+  padding: 0 3px !important;
+  border-width: 1px 1px 0;
+  border-color: var(--chat-dialog-border-color);
+  border-radius: 6px 6px 0 0;
+  background: var(--chat-dialog-runtime-background, var(--chat-dialog-background));
+  box-shadow: none;
+  backdrop-filter: var(--chat-dialog-backdrop-filter);
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__rail {
+  gap: 0 !important;
+  padding: 0 !important;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"])
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+  height: calc(var(--chat-dock-tab-height) - 1px) !important;
+  min-height: 0 !important;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])
+  :is(.dialog-stage-controls__button.button, .plugin-slot__icon-button.button, .plugin-slot__more > .button) {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .dialog-toolbar-layer[data-placement="dialog-top"]
+  .dialog-stage-controls__button
+  :is(.button__icon, svg) {
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+}
+
+/* Where two parts of the dock touch, both corners are square, so nothing rounded meets anything
+ * rounded: the dialog's top right corner under the tab, and the edge the dialog shares with the input
+ * bar. The corners that touch nothing keep the theme's rounding: the dialog's top left, the whole
+ * name tag, the tab's top and the input bar's bottom. */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
+    :is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]
+  )
+  .dialog-layer {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Only where the tab is: during a replay there is none. */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
+    .dialog-toolbar-layer[data-placement="dialog-top"]
+  )
+  .dialog-layer {
+  border-top-right-radius: 0;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(
+    :is(.dialog-toolbar-layer, .chat-replay-layer)[data-placement="dialog-top"]
+  )
+  .input-layer {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
+/* No line along the shared edge either: the dialog's bottom border and the input bar's top border
+ * would draw the seam back in. */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.input-layer) .dialog-layer {
+  /* One pixel under the input bar, so rounding never leaves a hairline of background between them. */
+  margin-bottom: -1px;
+  border-bottom-color: transparent;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.dialog-layer) .input-layer {
+  border-top-color: transparent;
+  /* The same glass as the dialog above, and no highlight along the top edge. */
+  box-shadow: 0 12px 38px var(--stage-shadow-heavy);
+  backdrop-filter: var(--chat-dialog-backdrop-filter, blur(14px) saturate(1.05));
+}
+
+/* --- A long reply makes the dialog taller (upwards), up to six lines of text; then it scrolls --- */
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer {
+  --chat-dialog-body-overflow: auto;
+  height: auto;
+  min-height: max(var(--chat-dialog-min-height, 0px), var(--chat-dialog-height));
+  max-height: none;
+}
+
+.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]) .dialog-layer__body {
+  height: auto;
+  min-height: 0;
+  max-height: calc(6 * var(--chat-dialog-text-runtime-font-size, 17px) * var(--chat-dialog-line-height, 1.9));
+}

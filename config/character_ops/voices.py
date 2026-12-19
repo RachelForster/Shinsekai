@@ -10,8 +10,8 @@ import shutil
 from typing import Any, Optional, Union
 
 from config.character_ops.target import CharacterPersistenceTarget, _with_character_lock
-from config.schema import Sprite
-from config.sprite_files import sprite_field
+from config.models import Sprite
+from config.sprites.files import sprite_field
 from i18n import err_tr, tr
 
 

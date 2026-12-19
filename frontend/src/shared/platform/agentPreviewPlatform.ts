@@ -1,6 +1,7 @@
 import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
 import { PlatformRequestError } from "./errors";
 import type { AgentEvent, AgentPlatform, AgentSession, AgentTask, AgentTaskStatus } from "./agentTypes";
+import { withPreviewFallback } from "./slices/previewFallback";
 
 export function createAgentPreviewPlatform(): AgentPlatform {
   const sessions: AgentSession[] = [];
@@ -36,7 +37,7 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       payload,
     });
   };
-  return {
+  return withPreviewFallback<AgentPlatform>("agent", {
     runtime: async () => snapshot(),
     start: async () => snapshot(),
     resumeQueue: async () => snapshot(),
@@ -138,6 +139,13 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       }, 650);
       return { taskId: task.taskId, status: task.status };
     },
+    // Role chats never delegate in preview or standalone mode, so the stage shows no cards.
+    listChatTasks: async () => {
+      throw new PlatformRequestError("Agent runtime is unavailable", 503, "BACKEND_UNAVAILABLE");
+    },
+    replayChatTask: async () => {
+      throw new PlatformRequestError("Agent runtime is unavailable", 503, "BACKEND_UNAVAILABLE");
+    },
     getTask: async (taskId) => clone(getTask(taskId)),
     readEvents: async (taskId, afterSeq) => {
       getTask(taskId);
@@ -159,5 +167,5 @@ export function createAgentPreviewPlatform(): AgentPlatform {
     readArtifact: async () => {
       throw new PlatformRequestError("Artifact not found", 400, "INVALID_REQUEST");
     },
-  };
+  });
 }

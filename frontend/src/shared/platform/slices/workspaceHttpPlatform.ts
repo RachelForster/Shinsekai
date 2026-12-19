@@ -1,4 +1,6 @@
+import { isAndroidNativeBridgeAvailable, openAndroidExternalUrl } from "../../desktop/androidNativeBridge";
 import { isTauriDesktop, openDesktopExternalUrl } from "../../desktop/desktopApi";
+import { ExternalLinkUnsupportedError } from "../externalLink";
 import type { HttpTransport } from "../httpTransport";
 import type {
   DiagnosticBundleResult,
@@ -8,6 +10,7 @@ import type {
   LogFileList,
   LogSnapshot,
   LogsPlatform,
+  ScreenCaptureRequest,
   TaskSnapshot,
   TasksPlatform,
 } from "./taskTypes";
@@ -207,7 +210,7 @@ export function createEffectsHttpPlatform(transport: HttpTransport): EffectsPlat
 }
 
 export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform {
-  const { bridgeUrl, requestJson, uploadFiles } = transport;
+  const { bridgeUrl, requestBlob, requestJson, uploadFiles } = transport;
 
   return {
     openT2iWorkflowFolder() {
@@ -215,6 +218,12 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
     },
     browse(options) {
       return requestJson<FileBrowserSnapshot>("/api/files/browse", {
+        body: JSON.stringify(options ?? {}),
+        method: "POST",
+      });
+    },
+    captureScreen(options?: ScreenCaptureRequest) {
+      return requestBlob("/api/media/screen-capture", {
         body: JSON.stringify(options ?? {}),
         method: "POST",
       });
@@ -292,6 +301,13 @@ export function createFilesHttpPlatform(transport: HttpTransport): FilesPlatform
       if (isTauriDesktop()) {
         await openDesktopExternalUrl(url);
         return;
+      }
+      if (isAndroidNativeBridgeAvailable()) {
+        // Inside the Android app `window.open` replaces the app with the site and Back cannot leave it.
+        const result = openAndroidExternalUrl(url);
+        if (result === "opened") return;
+        await navigator.clipboard?.writeText(url).catch(() => undefined);
+        throw new ExternalLinkUnsupportedError(url);
       }
       window.open(url, "_blank", "noopener,noreferrer");
     },

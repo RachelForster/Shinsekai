@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from application.chat import composition as chat
-from config.schema import ApiConfig, SystemConfig
+from config.models import ApiConfig, SystemConfig
 
 
 class FakeChild:

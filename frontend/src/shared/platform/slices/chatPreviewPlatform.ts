@@ -13,6 +13,7 @@ import {
   previewTask,
   previewThemePayloadFromManifest,
 } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 
 function cloneHistoryEntries(entries: ChatHistoryEntry[] | undefined): ChatHistoryEntry[] {
   return (entries ?? []).map((entry) => ({ ...entry }));
@@ -119,7 +120,7 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
     pendingChatTimeouts.add(timeoutId);
   };
 
-  return {
+  return withPreviewFallback<ChatPlatform>("chat", {
     async getCurrentConversation() {
       return clone(conversations.get(getChat().historyPath ?? "")?.summary ?? null);
     },
@@ -882,5 +883,5 @@ export function createChatPreviewPlatform(ctx: BrowserPreviewContext): ChatPlatf
         chatEventListeners.delete(listener);
       };
     },
-  };
+  });
 }

@@ -25,7 +25,7 @@ from application.session_behavior import (
     SpeculativePrefetchCoordinator,
 )
 from config.config_manager import ConfigManager
-from config.schema import ApiConfig, AppConfig, SystemConfig
+from config.models import ApiConfig, AppConfig, SystemConfig
 from core.chat_history.behavior_state_store import BehaviorStateStore
 from core.chat_history.sqlite_session_store import close_all_session_stores
 from core.chat_history.storage import (

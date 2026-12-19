@@ -6,6 +6,11 @@ from core.packaging.background_package import (
     export_background_package,
     stage_background_package_import,
 )
+from core.packaging.character_card_import import (
+    StagedEmbeddedLorebook,
+    stage_character_card_import,
+)
+from core.packaging.character_card_parser import detect_character_import_kind
 from core.packaging.character_package import (
     RESERVED_CHARACTER_PACKAGE_FIELDS,
     StagedCharacterImport,
@@ -39,9 +44,11 @@ __all__ = [
     "StagedBackgroundImport",
     "StagedCharacterImport",
     "StagedEffectImport",
+    "StagedEmbeddedLorebook",
     "VnExportOptions",
     "VnExportResult",
     "VnRawEntry",
+    "detect_character_import_kind",
     "export_background_package",
     "export_character_package",
     "export_effect_package",
@@ -51,6 +58,7 @@ __all__ = [
     "resolve_underscore_conflict",
     "rollback_staged_assets",
     "stage_background_package_import",
+    "stage_character_card_import",
     "stage_character_package_import",
     "stage_effect_package_import",
     "validate_effect_storage_name",

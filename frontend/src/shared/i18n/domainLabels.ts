@@ -1,4 +1,9 @@
-import { getLlmProviderSpec, getT2iProviderSpec, getTtsProviderSpec } from "../config/providerSpecs";
+import {
+  getLlmProviderSpec,
+  getT2iProviderSpec,
+  getTtsProviderSpec,
+  normalizeTtsProviderSlug,
+} from "../config/providerSpecs";
 import { DEFAULT_SPRITE_GROUP, TRANSPARENT_BACKGROUND_NAME } from "../constants";
 import type { Character } from "../platform/types";
 import { isSelfPersonaCharacter, isSelfPersonaName } from "../playerCharacterOptions";
@@ -18,6 +23,9 @@ export function formatT2iProviderLabel(value: string, t: TranslateFn, fallbackLa
 
 export function formatTtsProviderLabel(value: string, t: TranslateFn, fallbackLabel?: string): string {
   const clean = (value ?? "").trim();
+  if (normalizeTtsProviderSlug(clean, "") === "none") {
+    return t("ops.api.tts.noneOption");
+  }
   const labelKey = getTtsProviderSpec(clean)?.labelKey;
   return labelKey ? t(labelKey) : fallbackLabel?.trim() || clean;
 }

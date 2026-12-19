@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { openExternal } from "../../../entities/files/repository";
 import { charactersQueryKey, importCharacters, listCharacters } from "../../../entities/character/repository";
 import { formatCharacterDisplayName, useI18n } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import { Button, EmptyState, QueryErrorState, useToast } from "../../../shared/ui";
 import { CHARACTER_RESOURCES_URL } from "../../character-editor/characterEditorUtils";
 import { ExistingList, OnboardingPanelLayout } from "../OnboardingPanelLayout";
@@ -22,7 +23,7 @@ export function CharacterSetupPanel() {
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : "",
+        message: formatPlatformError(error, t),
         title: t("onboarding.toastFailed"),
       });
     },
@@ -94,7 +95,7 @@ export function CharacterSetupPanel() {
           >
             {t("onboarding.actions.import")}
             <input
-              accept=".char,.cha"
+              accept=".char,.cha,.png,.json,.charx"
               multiple
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);

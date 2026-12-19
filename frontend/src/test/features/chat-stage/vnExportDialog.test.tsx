@@ -259,4 +259,93 @@ describe("VnExportDialog", () => {
       );
     });
   });
+
+  it("includes live stage runtime sprite layout when scale, framing, or offsets differ from defaults", async () => {
+    window.localStorage.setItem(
+      "shinsekai-chat-stage-runtime-config",
+      JSON.stringify({
+        spriteScales: { Mio: 1.35 },
+        spriteFramings: { Mio: { heightRatio: 0.6, verticalPosition: 0.2 } },
+        spriteOffsetX: 28,
+        spriteOffsetY: -12,
+      }),
+    );
+    vi.mocked(chatRepo.exportPlayableVn).mockResolvedValue({
+      path: "output/vn_exports/layout.zip",
+      format: "zip",
+      entryCount: 2,
+      assetCount: 0,
+      voiceCount: 0,
+      transcodedVoiceCount: 0,
+      skippedNonStaticSprites: 0,
+      totalBytes: 1024,
+      indexHtmlBytes: 512,
+      warnings: [],
+    });
+
+    try {
+      render(
+        <I18nProvider language="en">
+          <VnExportDialog conversationId="conv-1" defaultTitle="Layout Test" onClose={vi.fn()} open rangeCount={2} />
+        </I18nProvider>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Export VN" }));
+      await waitFor(() => {
+        expect(chatRepo.exportPlayableVn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            spriteLayout: {
+              spriteScales: { Mio: 1.35 },
+              spriteFramings: { Mio: { heightRatio: 0.6, verticalPosition: 0.2 } },
+              spriteOffsetX: 28,
+              spriteOffsetY: -12,
+            },
+          }),
+        );
+      });
+    } finally {
+      window.localStorage.removeItem("shinsekai-chat-stage-runtime-config");
+    }
+  });
+
+  it("reports the VN export as a blocking modal while it is open over the floating history panel", async () => {
+    const onVnExportOpenChange = vi.fn();
+    const props = {
+      entries: [
+        { id: "h-0", role: "assistant" as const, dialogId: "d0", text: "Mio: Hello" },
+        { id: "h-1", role: "user" as const, text: "You: Reply", revertUserIndex: 0 },
+      ],
+      loading: false,
+      onClear: vi.fn(),
+      onClose: vi.fn(),
+      onExportImage: vi.fn(),
+      onRefresh: vi.fn(),
+      onReplayVoice: vi.fn(),
+      onRevert: vi.fn(),
+      onSaveVoice: vi.fn(),
+      onToggleVoiceArchive: vi.fn(),
+      onVnExportOpenChange,
+      recordAudio: () => ({ start: vi.fn(), stop: vi.fn() }) as never,
+      userDisplayName: "Hero",
+      voiceArchiveEnabled: false,
+    };
+    const { rerender } = render(
+      <I18nProvider language="en">
+        <HistoryDialog {...props} open />
+      </I18nProvider>,
+    );
+    expect(onVnExportOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Replay/Share" }));
+    for (const checkbox of screen.getAllByRole("checkbox")) fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: "Export playable VN" }));
+    await waitFor(() => expect(onVnExportOpenChange).toHaveBeenLastCalledWith(true));
+
+    rerender(
+      <I18nProvider language="en">
+        <HistoryDialog {...props} open={false} />
+      </I18nProvider>,
+    );
+    expect(onVnExportOpenChange).toHaveBeenLastCalledWith(false);
+  });
 });

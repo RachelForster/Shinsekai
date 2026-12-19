@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any, TypedDict
 
+from core.messaging.stage_notes import shown_speech
 
 DEFAULT_USER_DISPLAY_NAME = "你"
 
@@ -270,6 +271,7 @@ def _turns_from_message(message: Mapping[str, Any], user_display_name: str) -> l
             continue
         speaker = _content_text(item.get("character_name"))
         speech = _content_text(item.get("speech"))
+        speech = shown_speech(message, speaker, speech)
         if speech:
             turns.append(_turn("assistant", speaker, speech))
     if turns:

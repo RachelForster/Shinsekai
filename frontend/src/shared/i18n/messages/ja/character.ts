@@ -358,4 +358,17 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
     "LLM を利用できないため ONNX と ASR の結果へフォールバックしました: {warning}",
   "character.voiceRefs.kaggleLockedNote": "Kaggle GPT-SoVITS モードではローカル参照音声の編集がロックされます。",
   "character.voiceRefs.errorTitle": "参照音声の操作に失敗しました",
+  "character.toast.importLorebookBound": "「{name}」に埋め込みロアブック {count} 件を関連付けました",
+  "character.cardImport.bannerTitle": "キャラクターカード「{name}」をインポートしました",
+  "character.cardImport.bannerBodySingle":
+    "設定テキストとカード立ち絵を取り込みました。表情差分を追加したい場合は AI 立ち絵ワークショップで生成できます。",
+  "character.cardImport.bannerBodyMulti":
+    "設定テキストと {count} 枚の立ち絵を取り込みました。AI 立ち絵ワークショップでさらに表情を追加できます。",
+  "character.cardImport.lorebookBound": "資料「{knowledgeId}」（{count} 件）を作成して関連付けました。",
+  "character.cardImport.lorebookSkipped":
+    "埋め込みロアブック {count} 件を検出しましたが、埋め込みモデル未準備のためスキップしました。後ほど資料管理から直接インポートできます。",
+  "character.cardImport.lorebookError":
+    "キャラクターは取り込まれましたが、埋め込みロアブックの保存に失敗しました。資料管理から手動でインポートできます。",
+  "character.cardImport.openSpriteWorkshop": "AI 立ち絵ワークショップで表情を増やす",
+  "character.cardImport.dismiss": "閉じる",
 };

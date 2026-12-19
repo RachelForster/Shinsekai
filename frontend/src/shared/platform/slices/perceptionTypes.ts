@@ -18,6 +18,7 @@ export interface PerceptionRpCacheStatus {
   totalNotableEvents: number;
   lastSalience: number;
   playerBusy: boolean;
+  videoCallActive?: boolean;
   game: string;
   updatedAt: number;
 }
@@ -29,7 +30,8 @@ export interface ScreenOcrRegion {
   height: number;
 }
 
-export type ScreenOcrScope = { mode: "bottom" | "full" } | { mode: "region"; region: ScreenOcrRegion };
+/** `auto` reads the whole page when the screen shows one, otherwise only the subtitles. */
+export type ScreenOcrScope = { mode: "auto" | "bottom" | "full" } | { mode: "region"; region: ScreenOcrRegion };
 
 export type ScreenPlaybackAudioState = "unavailable" | "playing" | "quiet" | "stopped";
 
@@ -42,10 +44,19 @@ export interface ScreenPlaybackAudioSettings {
   quietRatio: number;
 }
 
+/** Whether screen frames were sent, masked or held back because of excluded windows. */
+export interface PerceptionFramePrivacy {
+  blocked: boolean;
+  reason: string;
+  maskedRegions: number;
+}
+
 export interface PerceptionRuntimeState {
   enabled: boolean;
   active: boolean;
   screenShareActive: boolean;
+  capturePaused?: boolean;
+  videoCallActive?: boolean;
   model: string;
   baseUrl: string;
   intervalSec: number;
@@ -59,6 +70,7 @@ export interface PerceptionRuntimeState {
   proactiveEnabled: boolean;
   salienceThreshold: number;
   lastError: string;
+  framePrivacy?: PerceptionFramePrivacy;
   rawBuffer?: PerceptionRawBufferStats;
   rpCache?: PerceptionRpCacheStatus;
 }
@@ -71,7 +83,8 @@ export interface PerceptionEndpointOptions {
 }
 
 export interface PerceptionSetupStatus {
-  status: "ready" | "not_started" | "error" | "missing_dependency";
+  status: "ready" | "not_started" | "error" | "missing_dependency" | "remote_only";
+  localServerSupported?: boolean;
   downloadable?: boolean;
   message?: string;
   modelCached?: boolean;
@@ -91,7 +104,8 @@ export interface PerceptionHealthProbe {
 }
 
 export interface PerceptionLocalServerStatus {
-  state: "stopped" | "starting" | "running" | "external_running" | "failed";
+  state: "stopped" | "starting" | "running" | "external_running" | "failed" | "unsupported";
+  localServerSupported?: boolean;
   running: boolean;
   starting: boolean;
   managed: boolean;
@@ -130,13 +144,21 @@ export interface PerceptionStatusResponse {
   };
   ingestUrl: string;
   localServer?: PerceptionLocalServerStatus;
+  localServerSupported?: boolean;
   runtime: PerceptionRuntimeState | null;
   setup?: PerceptionSetupStatus;
   health?: PerceptionHealthProbe;
 }
 
+/** What the user picked in the share dialog; `unknown` when the browser does not say. */
+export type ScreenShareSurface = "monitor" | "window" | "browser" | "unknown";
+
 export interface PerceptionIngestInput {
+  /** Screen share only: true drops what the backend queued and stops all reading until false. */
+  capturePaused?: boolean;
   capturedAtMs?: number;
+  forUserQuery?: boolean;
+  frameDiff?: number;
   source?: string;
   game?: string;
   state?: Record<string, unknown>;
@@ -152,6 +174,10 @@ export interface PerceptionIngestInput {
   height?: number;
   screenPlaybackAudio?: ScreenPlaybackAudioState;
   screenShareActive?: boolean;
+  shareSurface?: ScreenShareSurface;
+  /** Native id of the shared window when the browser exposes it (Chromium track label). */
+  shareWindowHandle?: number;
+  videoCallActive?: boolean;
 }
 
 export interface PerceptionIngestResult {

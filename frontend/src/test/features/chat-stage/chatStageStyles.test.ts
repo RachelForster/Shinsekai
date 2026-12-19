@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const controlsCss: string = readFileSync("src/features/chat-stage/styles/controls.css", "utf8");
+// The stage controls' styles, split by part; read together in the order chat-stage.css imports them.
+const controlsCss: string = ["top-stage-tools", "desktop-resize-handles", "stage-icon-buttons", "controls"]
+  .map((name) => readFileSync(`src/features/chat-stage/styles/${name}.css`, "utf8"))
+  .join("\n");
 const dialogLayerCss: string = readFileSync("src/features/chat-stage/styles/dialog-layer.css", "utf8");
 const inputLayerCss: string = readFileSync("src/features/chat-stage/styles/input-layer.css", "utf8");
 const mediaLayersCss: string = readFileSync("src/features/chat-stage/styles/media-layers.css", "utf8");
@@ -12,6 +15,7 @@ const optionsLayerCss: string = readFileSync("src/features/chat-stage/styles/opt
 const responsiveCss: string = readFileSync("src/features/chat-stage/styles/responsive.css", "utf8");
 const stageLayerHostCss: string = readFileSync("src/features/chat-stage/layers/StageLayerHost.css", "utf8");
 const themePickerCss: string = readFileSync("src/features/chat-stage/theme/chat-theme-picker.css", "utf8");
+const stageEntryCss: string = readFileSync("src/features/chat-stage/styles/stage-entry.css", "utf8");
 
 describe("chat stage immersive styles", () => {
   it("keeps the player portrait inset and vertically centered inside the dialog", () => {
@@ -74,7 +78,7 @@ describe("chat stage immersive styles", () => {
       .map((block) => block.match(/transform:\s*([^;]+);/)?.[1])
       .filter(Boolean);
 
-    expect(transforms).toEqual(["translateX(-50%) translateY(-8px)", "translateX(-50%)"]);
+    expect(transforms).toEqual(["translateX(-50%)", "translateX(-50%)"]);
   });
 
   it("positions sprites on absolute axes so neighboring sprites can overlap without reflow", () => {
@@ -128,7 +132,10 @@ describe("chat stage immersive styles", () => {
   });
 
   it("allows the runtime dialog width to override the narrow viewport fallback", () => {
-    const responsiveDialogBlock = responsiveCss.split(".dialog-stack {")[1]?.split("}")[0] ?? "";
+    const responsiveDialogBlock =
+      responsiveCss
+        .split('.dialog-stack:where(:not(.chat-stage-window[data-standalone-desktop="true"] *)) {')[1]
+        ?.split("}")[0] ?? "";
 
     expect(responsiveDialogBlock).toContain("width: var(--chat-dialog-responsive-width, calc(100vw - 24px));");
     expect(responsiveDialogBlock).toContain("max-width: var(--chat-dialog-responsive-width, calc(100vw - 24px));");
@@ -162,7 +169,8 @@ describe("chat stage immersive styles", () => {
     expect(attachedToolbarBlock).toContain("width: fit-content;");
     expect(detachedToolbarBlock).toContain("width: fit-content;");
     expect(controlsCss).toContain('.dialog-stage-controls[data-density="tight"]');
-    expect(controlsCss).toContain('.dialog-stage-controls[data-density="compact"]');
+    // Icon-only buttons: the compact density, and the priority controls left when the rest folds away.
+    expect(controlsCss).toContain('.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])');
   });
 
   it("lets framed stage sprites expand beyond their unscaled box while keeping viewport and mini-avatar clipping", () => {
@@ -186,5 +194,16 @@ describe("chat stage immersive styles", () => {
     expect(stageLayerHostCss).toContain(
       '.chat-stage[data-stage-layered="true"]:has(\n    > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-stack"] > .dialog-stack:hover\n  )\n  > .chat-stage__slot-layer[data-stage-layer-id="builtin:dialog-toolbar"]\n  > .dialog-toolbar-layer[data-reveal="hover"]\n  .dialog-stage-controls__surface {',
     );
+  });
+});
+
+describe("top tools anchors", () => {
+  it("keeps the bottom anchors clear of the bottom safe area, not the top one", () => {
+    for (const anchor of ["bottom-left", "bottom", "bottom-right"]) {
+      const block =
+        stageEntryCss.split(`@container style(--chat-top-tools-anchor: ${anchor}) {`)[1]?.split("}")[0] ?? "";
+      expect(block).toContain("bottom: var(--stage-safe-bottom) !important;");
+      expect(block).not.toContain("--stage-safe-top");
+    }
   });
 });

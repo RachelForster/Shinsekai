@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 import os
 from pathlib import Path
-from config.character_assets import get_character_assets, iter_character_asset_banks
+from config.sprites.assets import get_character_assets, iter_character_asset_banks
 
 from sdk.host.path_utils import normalize_path_identity
 

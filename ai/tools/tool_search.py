@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from sdk.tool_effects import ToolEffects
 from sdk.tool_registry import tool
+
+_TOOLS_READ = ToolEffects.of("read", subject="app.tools")
 
 
 @tool(name="search_tools", group="default", description=(
     "Search available tools by keyword or group name. "
     "Call this FIRST when you need a capability you don't see in your current tool list. "
     "Returns matching tool names, groups, and descriptions."
-))
+), effects=_TOOLS_READ)
 def _tool_search_tools(keyword: str = "") -> list[dict]:
     from ai.tools.tool_manager import ToolManager
     tm = ToolManager()
@@ -24,7 +27,7 @@ def _tool_search_tools(keyword: str = "") -> list[dict]:
 @tool(name="list_tool_groups", group="default", description=(
     "List all available tool group names and the tool count in each group. "
     "Use this to discover what categories of tools are available before enabling or searching specific groups."
-))
+), effects=_TOOLS_READ)
 def _tool_list_groups() -> list[dict]:
     from ai.tools.tool_manager import ToolManager
     tm = ToolManager()

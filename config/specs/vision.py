@@ -28,7 +28,15 @@ VISION_PROVIDER_SPECS: tuple[VisionProviderSpec, ...] = (
     ),
 )
 
+VISION_NON_REMOTE_PROVIDERS: tuple[str, ...] = ("auto", "moondream")
+_VISION_NON_REMOTE_SET = frozenset(VISION_NON_REMOTE_PROVIDERS)
+
 _VISION_BY_ID = {spec.id: spec for spec in VISION_PROVIDER_SPECS}
+
+
+def is_remote_vision_provider(provider: str | None) -> bool:
+    clean = str(provider or "").strip().lower()
+    return bool(clean) and clean not in _VISION_NON_REMOTE_SET
 
 
 def get_vision_provider_spec(provider: str | None) -> VisionProviderSpec | None:
@@ -37,7 +45,9 @@ def get_vision_provider_spec(provider: str | None) -> VisionProviderSpec | None:
 
 
 __all__ = [
+    "VISION_NON_REMOTE_PROVIDERS",
     "VISION_PROVIDER_SPECS",
     "VisionProviderSpec",
     "get_vision_provider_spec",
+    "is_remote_vision_provider",
 ]

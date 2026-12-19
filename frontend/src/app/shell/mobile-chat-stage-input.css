@@ -1,214 +1,295 @@
 /* Android / Mobile Chat Stage >= 48x48px touch targets for Zone 5A bottom input bar (pill & default layouts). */
 
-@media (max-width: 760px) {
-  /* Zone 5A: Bottom input bar (>= 48x48px controls for both pill & default layouts) */
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer {
-    bottom: var(--stage-safe-bottom);
-    width: calc(100vw - 2 * var(--mobile-stage-gutter));
-    max-width: calc(100vw - 2 * var(--mobile-stage-gutter));
-    min-height: var(--mobile-stage-input-height);
-    padding: 6px 8px;
-    gap: 6px;
-    transform: translateX(-50%);
-  }
+/* Zone 5A: Bottom input bar (>= 48x48px controls for both pill & default layouts) */
+.chat-stage[data-phone-layout="true"] .input-layer {
+  bottom: var(--stage-dock-floor);
+  width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
+  max-width: calc(var(--stage-vw, 100vw) - 2 * var(--mobile-stage-gutter));
+  min-height: var(--mobile-stage-input-height);
+  padding: 6px 8px;
+  gap: 6px;
+  transform: translateX(-50%);
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"] {
-    min-height: var(--mobile-stage-input-height);
-    border-radius: 999px;
-    padding: 6px 8px 6px 10px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-layout="pill"] {
+  min-height: var(--mobile-stage-input-height);
+  border-radius: 999px;
+  padding: 6px 8px 6px 10px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"][data-has-attachments="true"] {
-    border-radius: 24px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-layout="pill"][data-has-attachments="true"] {
+  border-radius: 24px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer[data-layout="pill"][data-has-attachments="true"]
-    .input-layer__attachments {
-    padding-left: 4px;
-  }
+.chat-stage[data-phone-layout="true"]
+  .input-layer[data-layout="pill"][data-has-attachments="true"]
+  .input-layer__attachments {
+  padding-left: 4px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer[data-layout="pill"] .input-layer__input {
-    height: 48px;
-    min-height: 48px;
-    max-height: 48px;
-    font-size: 15.5px;
-    line-height: 48px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-layout="pill"] .input-layer__input {
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  font-size: 15.5px;
+  line-height: 48px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer
-    :is(.input-layer__quick-submit, .input-layer__extra-toggle, .input-layer__press) {
-    width: 48px !important;
-    min-width: 48px !important;
-    height: 48px !important;
-    min-height: 48px !important;
-  }
+.chat-stage[data-phone-layout="true"]
+  .input-layer
+  :is(.input-layer__quick-submit, .input-layer__extra-toggle, .input-layer__press) {
+  width: 48px !important;
+  min-width: 48px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer
-    :is(.input-layer__quick-submit, .input-layer__extra-toggle, .input-layer__press)
-    .icon-button__icon {
-    width: 22px;
-    height: 22px;
-  }
+.chat-stage[data-phone-layout="true"]
+  .input-layer
+  :is(.input-layer__quick-submit, .input-layer__extra-toggle, .input-layer__press)
+  .icon-button__icon {
+  width: 22px;
+  height: 22px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer__panel {
-    z-index: 12;
-    bottom: calc(100% + var(--mobile-stage-toolbar-height) + var(--mobile-stage-stack-gap) + 8px);
-  }
+.chat-stage[data-phone-layout="true"] :is(.input-layer__panel, .input-layer__plugin-menu) .input-layer__panel-button {
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 14.5px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    :is(.input-layer__panel, .input-layer__plugin-menu)
-    .input-layer__panel-button {
-    min-height: 48px;
-    padding: 10px 14px;
-    font-size: 14.5px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer__panel-icon {
+  width: 20px;
+  height: 20px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer__panel-icon {
-    width: 20px;
-    height: 20px;
-  }
+/* One row on a phone, whatever the theme's input layout: the on-screen keyboard pushes the dialog up,
+ * so the bar stays as low as it can. Input, send, plus; the plus opens the rest in a panel below. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] {
+  --chat-input-pill-control-display: inline-flex;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-rows: auto;
+  align-items: center;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) {
-    grid-template-columns: auto auto minmax(0, 1fr) 48px !important;
-    grid-template-rows: auto auto;
-    align-items: center;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"]:has(.input-layer__phone-bar:not(:empty)),
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"][data-panel-open="true"] {
+  border-radius: min(24px, var(--chat-input-border-radius, 24px));
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"])[data-has-attachments="true"] {
-    grid-template-rows: auto auto auto;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__field {
+  display: flex !important;
+  min-width: 0;
+  flex-direction: column;
+  grid-column: 1 !important;
+  gap: 4px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__field {
-    display: contents !important;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__pill-actions {
+  grid-column: 2 !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  grid-row: 1 !important;
+  align-self: end;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__attachments {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    padding-left: 0;
-  }
+/* One line to start with; it grows with the text up to three lines, then scrolls. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  max-height: 92px;
+  padding: 13px 12px !important;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: color-mix(in oklch, currentColor 7%, transparent);
+  box-shadow: none;
+  font-size: 15.5px;
+  line-height: 22px;
+  resize: none;
+  scrollbar-width: none;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer .input-layer__attachment {
-    min-height: 48px;
-    padding: 6px 12px 6px 14px;
-    font-size: 13.5px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__input::placeholder {
+  color: color-mix(in oklch, currentColor 55%, transparent);
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__input {
-    grid-column: 1 / -1 !important;
-    grid-row: 1;
-    min-height: 48px;
-    max-height: 96px;
-    padding: 11px 12px !important;
-    font-size: 15.5px;
-    line-height: 1.45;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer .input-layer__attachment {
+  min-height: 48px;
+  padding: 6px 12px 6px 14px;
+  font-size: 13.5px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer:not([data-layout="pill"])[data-has-attachments="true"]
-    .input-layer__input {
-    grid-row: 2;
-  }
+/* The panel opens in place below the row, so the bar grows upwards and the dialog moves with it. */
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel {
+  position: static;
+  display: none;
+  width: auto;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 0 2px;
+  border: 0;
+  border-top: 1px solid color-mix(in oklch, currentColor 14%, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  backdrop-filter: none;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer:not([data-layout="pill"])
-    :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
-    grid-row: 2;
-    display: flex !important;
-    width: auto;
-    min-width: 0;
-    min-height: 48px;
-    gap: 6px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel[data-open="true"] {
+  display: grid;
+  pointer-events: auto;
+  animation: mobile-input-panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__attachment-stack {
-    grid-column: 1 !important;
+@keyframes mobile-input-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__voice-stack {
-    grid-column: 2 !important;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel-button {
+  display: flex;
+  min-width: 0;
+  min-height: 64px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer:not([data-layout="pill"])
-    :is(
-      .input-layer__attachment-button,
-      .input-layer__voice-button,
-      .input-layer__plugin-button,
-      .input-layer__plugin-more
-    ) {
-    flex: 0 0 48px;
-    width: 48px;
-    min-width: 48px;
-    height: 48px;
-    min-height: 48px;
-    border-radius: 12px;
-  }
+.chat-stage[data-phone-layout="true"]
+  .input-layer[data-phone-row="true"]
+  .input-layer__panel-voice
+  > .input-layer__panel-icon {
+  display: inline-flex;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer:not([data-layout="pill"])
-    :is(
-      .input-layer__attachment-button,
-      .input-layer__voice-button,
-      .input-layer__plugin-button,
-      .input-layer__plugin-more
-    )
-    .icon-button__icon {
-    width: 20px;
-    height: 20px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer[data-phone-row="true"] .input-layer__panel-voice svg {
+  width: 20px;
+  height: 20px;
+}
 
-  .chat-stage:not([data-mini-avatar="true"]) .input-layer:not([data-layout="pill"]) .input-layer__send.button--primary {
-    position: static !important;
-    top: auto !important;
-    right: auto !important;
-    transform: none !important;
-    grid-column: 4 !important;
-    grid-row: 2;
-    width: 48px !important;
-    min-width: 48px !important;
-    height: 48px !important;
-    min-height: 48px !important;
-    padding: 0 !important;
-    border-radius: 12px;
-  }
+/* --- The bar under the field: voice, picture, camera, history, auto, more ---
+ * The stage toolbar renders itself into this slot, so on a phone there is no tab on the dialog. Six
+ * evenly spaced icons, each a full-size touch target. */
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer:not([data-layout="pill"])[data-has-attachments="true"]
-    :is(.input-layer__attachment-stack, .input-layer__voice-stack, .input-layer__send.button--primary) {
-    grid-row: 3;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar:empty {
+  display: none;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])
-    .input-layer:not([data-layout="pill"])
-    .input-layer__send.button--primary
-    .button__icon {
-    width: 20px;
-    height: 20px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar .dialog-stage-controls {
+  display: block;
+  width: 100%;
+  max-width: none;
+  transform: none;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"]
-    :is(.input-layer__press, .input-layer__voice-stack) {
-    display: none !important;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar .dialog-stage-controls__surface {
+  width: 100%;
+  max-width: none;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"] .input-layer[data-layout="pill"] {
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    padding-left: 18px;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar .dialog-stage-controls__surface > .theme-frame {
+  display: none;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"]
-    .input-layer[data-layout="pill"]
-    .input-layer__input {
-    grid-column: 1 !important;
-  }
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar .dialog-stage-controls__rail {
+  display: grid;
+  width: 100%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0 !important;
+  padding: 2px 0 0 !important;
+  overflow: visible;
+}
 
-  .chat-stage:not([data-mini-avatar="true"])[data-standalone="true"]
-    .input-layer[data-layout="pill"]
-    .input-layer__pill-actions {
-    grid-column: 2 !important;
-  }
+.chat-stage[data-phone-layout="true"]
+  .input-layer__phone-bar
+  .dialog-stage-controls
+  .dialog-stage-controls__button.button {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  flex: none !important;
+  justify-content: center;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 12px;
+  color: color-mix(in oklch, currentColor 82%, transparent);
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-stage[data-phone-layout="true"]
+  .input-layer__phone-bar
+  .dialog-stage-controls
+  .dialog-stage-controls__button.button:active {
+  background: color-mix(in oklch, currentColor 10%, transparent);
+}
+
+.chat-stage[data-phone-layout="true"]
+  .input-layer__phone-bar
+  .dialog-stage-controls
+  .dialog-stage-controls__button.button[data-active="true"] {
+  color: var(--chat-config-accent, var(--stage-accent));
+  background: color-mix(in oklch, var(--chat-config-accent, var(--stage-accent)) 16%, transparent);
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar .dialog-stage-controls__button :is(.button__icon, svg) {
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  flex: none;
+}
+
+.chat-stage[data-phone-layout="true"] .input-layer__phone-bar .dialog-stage-controls__rail .button .button__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chat-stage[data-phone-layout="true"][data-standalone="true"]
+  :is(.input-layer__press, .input-layer__voice-stack, .input-layer__panel-voice) {
+  display: none !important;
+}
+
+.chat-stage[data-phone-layout="true"][data-standalone="true"] .input-layer[data-layout="pill"] {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  padding-left: 18px;
+}
+
+.chat-stage[data-phone-layout="true"][data-standalone="true"] .input-layer[data-layout="pill"] .input-layer__input {
+  grid-column: 1 !important;
+}
+
+.chat-stage[data-phone-layout="true"][data-standalone="true"]
+  .input-layer[data-layout="pill"]
+  .input-layer__pill-actions {
+  grid-column: 2 !important;
 }

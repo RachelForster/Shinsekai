@@ -1,3 +1,5 @@
+import { isTauriWebview } from "./tauriEnv";
+
 export type P2pMobileRawState =
   | "idle"
   | "connecting"
@@ -43,6 +45,7 @@ export interface P2pMobileConnectionStatus {
 
 export interface P2pCommandError {
   errorCode?: string;
+  errorParams?: Record<string, string | number>;
   message: string;
 }
 
@@ -56,29 +59,26 @@ export interface P2pRelayOverrideParams {
 export const P2P_MOBILE_STATE_EVENT = "p2p:mobile-state";
 
 export function isTauriP2pAvailable(): boolean {
-  if (typeof window === "undefined") {
-    return false;
+  return isTauriWebview();
+}
+
+function extractErrorParams(value: unknown): Record<string, string | number> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
   }
-  return Boolean(
-    window.__TAURI_INTERNALS__ ||
-    window.location.protocol === "shinsekai:" ||
-    window.location.protocol === "tauri:" ||
-    window.location.hostname === "tauri.localhost",
-  );
+  const params: Record<string, string | number> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === "string" || typeof entry === "number") {
+      params[key] = entry;
+    }
+  }
+  return Object.keys(params).length > 0 ? params : undefined;
 }
 
 export function parseP2pCommandError(error: unknown): P2pCommandError {
-  if (error && typeof error === "object") {
-    const record = error as Record<string, unknown>;
-    const errorCode =
-      typeof record.errorCode === "string" && record.errorCode.trim() ? record.errorCode.trim() : undefined;
-    const message =
-      typeof record.message === "string" && record.message.trim() ? record.message.trim() : JSON.stringify(record);
-    return { errorCode, message };
-  }
   if (typeof error === "string") {
     const trimmed = error.trim();
-    const match = trimmed.match(/^\[([A-Z0-9_]+)\]\s*(.*)$/);
+    const match = trimmed.match(/^\[([A-Za-z0-9_.-]+)\]\s*(.*)$/);
     if (match) {
       return {
         errorCode: match[1],
@@ -88,7 +88,35 @@ export function parseP2pCommandError(error: unknown): P2pCommandError {
     return { message: trimmed };
   }
   if (error instanceof Error) {
-    return parseP2pCommandError(error.message);
+    const record = error as unknown as Record<string, unknown>;
+    const ownCode =
+      typeof record.errorCode === "string" && record.errorCode.trim() ? record.errorCode.trim() : undefined;
+    const errorParams = extractErrorParams(record.errorParams);
+    const fromMessage = parseP2pCommandError(error.message);
+    return {
+      errorCode: ownCode ?? fromMessage.errorCode,
+      ...(errorParams ? { errorParams } : {}),
+      message: fromMessage.message || error.message,
+    };
+  }
+  if (error && typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    const ownCode =
+      typeof record.errorCode === "string" && record.errorCode.trim() ? record.errorCode.trim() : undefined;
+    const errorParams = extractErrorParams(record.errorParams);
+    if (typeof record.message === "string" && record.message.trim()) {
+      const fromMessage = ownCode ? { message: record.message.trim() } : parseP2pCommandError(record.message);
+      return {
+        errorCode: ownCode ?? fromMessage.errorCode,
+        ...(errorParams ? { errorParams } : {}),
+        message: fromMessage.message,
+      };
+    }
+    return {
+      errorCode: ownCode,
+      ...(errorParams ? { errorParams } : {}),
+      message: JSON.stringify(record),
+    };
   }
   return { message: String(error ?? "Unknown P2P error") };
 }

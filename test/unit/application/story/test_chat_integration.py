@@ -14,8 +14,8 @@ from application.story.coordinator import (
     publish_story_transition,
     story_snapshot_patch,
 )
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
-from config.schema import ApiConfig
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.models import ApiConfig
 from core.story import StoryCompiler, StoryRuntime, parse_story_project
 from test.unit.core.story.story_fixtures import campus_mystery_source
 

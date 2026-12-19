@@ -126,6 +126,12 @@ class AgentStore:
                 (kind, key, encode(document)),
             )
 
+    def delete(self, kind: str, key: str) -> None:
+        with self._lock:
+            self.connection.execute(
+                "DELETE FROM records WHERE kind=? AND id=?", (kind, key)
+            )
+
     def records(self, kind: str) -> list[dict]:
         with self._lock:
             return [

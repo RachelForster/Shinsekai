@@ -27,6 +27,9 @@ from core.perception.models import (
     RawPerceptionSnapshot,
     ReflexDecision,
 )
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
+from core.perception.strategies.contracts import VlmRequestPlan
+from core.perception.strategies.vlm_perception import VlmPerceptionStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +52,14 @@ def _check_inference_error(payload: dict[str, Any]) -> None:
         raise PerceptionInferenceError(str(detail or "Visual inference failed")[:300])
 
 
-def _response_ocr_text(payload: dict[str, Any]) -> str:
+def _response_ocr_text(
+    payload: dict[str, Any],
+    *,
+    max_chars: int = DEFAULT_SCREEN_OCR_POLICY.page_text_max_chars,
+) -> str:
     metadata = payload.get("shinsekai_perception")
     text = metadata.get("ocrText") if isinstance(metadata, dict) else None
-    return text.strip()[:320] if isinstance(text, str) else ""
+    return text.strip()[:max_chars] if isinstance(text, str) else ""
 
 
 def _chat_completions_url(base_url: str) -> str:
@@ -76,9 +83,15 @@ def _models_url(base_url: str) -> str:
 class PerceptionDecisionClient:
     """HTTP/SSE transport client for local `Qwen3-VL-2B` inference and lightweight text tasks."""
 
-    def __init__(self, *, voice_style_cache_path: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        voice_style_cache_path: Path | str | None = None,
+        ocr_policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+    ) -> None:
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self._voice_styles = VoiceStyleStore(voice_style_cache_path)
+        self._ocr_policy = ocr_policy
 
     def _open(self, req: urllib.request.Request, timeout: float):
         host = urlsplit(req.full_url).hostname
@@ -180,9 +193,16 @@ class PerceptionDecisionClient:
                 "models": [],
             }
 
-    def read_screen_text(self, frame: PerceptionFrame, config: PerceptionConfig) -> str:
+    def read_screen_text(
+        self,
+        frame: PerceptionFrame,
+        config: PerceptionConfig,
+        *,
+        ocr_policy: ScreenOcrPolicy | None = None,
+    ) -> str:
         if not config.use_local_ocr:
             return ""
+        policy = ocr_policy or self._ocr_policy
         url = _models_url(config.base_url).removesuffix("/models") + "/perception/ocr"
         body: dict[str, Any] = {"image": frame.to_data_url()}
         if frame.ocr_scope is not None:
@@ -193,10 +213,10 @@ class PerceptionDecisionClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with self._open(req, timeout=min(4.0, config.request_timeout_sec)) as response:
+        with self._open(req, timeout=min(policy.timeout_sec, config.request_timeout_sec)) as response:
             payload = json.load(response)
         _check_inference_error(payload)
-        return _response_ocr_text(payload)
+        return _response_ocr_text(payload, max_chars=policy.page_text_max_chars)
 
     def decide(
         self,
@@ -218,15 +238,29 @@ class PerceptionDecisionClient:
         screen_text_changed: bool | None = None,
         retry_unreadable: bool = True,
         on_early_reflex: Callable[[ReflexDecision], None] | None = None,
+        vlm_strategy: VlmPerceptionStrategy | None = None,
+        vlm_plan: VlmRequestPlan | None = None,
     ) -> PerceptionDigestResult:
         """Run streaming inference on `snapshot`, firing `on_early_reflex` mid-stream."""
+        if snapshot.frame is not None and snapshot.frame.source == "video_call":
+            # Video calls rely solely on the live camera feed and must not leak prior game telemetry.
+            snapshot = RawPerceptionSnapshot(
+                states={},
+                events=(),
+                frame=replace(snapshot.frame, game=""),
+                revision=snapshot.revision,
+                drained_at=snapshot.drained_at,
+            )
         compared_frames = False
         repeated_frame = False
         limited_ocr = (
             config.use_local_ocr and snapshot.frame is not None and snapshot.frame.ocr_scope is not None
             and snapshot.frame.ocr_scope.mode != "full"
         )
-        if screen_text is not None and snapshot.frame is not None and snapshot.frame.source == "screen_share":
+        if snapshot.frame is not None and (
+            snapshot.frame.source == "video_call"
+            or (screen_text is not None and snapshot.frame.source == "screen_share")
+        ):
             from ai.perception.frames import prepare_screen_frame
 
             repeated_frame = (
@@ -243,6 +277,22 @@ class PerceptionDecisionClient:
             previous_digest = ""
             scene_anchor = ""
             on_early_reflex = None
+        effective_sprite_choices = (
+            sprite_choices
+            if (vlm_plan is None or vlm_plan.include_sprite_choices)
+            else None
+        )
+        effective_reflex_enabled = (
+            config.reflex_enabled
+            and not repeated_frame
+            and (vlm_plan is None or vlm_plan.include_reflex_instructions)
+        )
+        use_slim_prompt = bool(
+            vlm_strategy is not None
+            and vlm_strategy.strategy_id in {"slim_2b_gguf", "on_demand_snapshot"}
+            and vlm_plan is not None
+            and vlm_plan.response_format is not None
+        )
         messages = build_perception_messages(
             snapshot,
             previous_digest=previous_digest,
@@ -252,23 +302,26 @@ class PerceptionDecisionClient:
             scene_anchor=scene_anchor,
             recent_subtitles=recent_subtitles,
             recent_barks=recent_barks,
-            sprite_choices=sprite_choices,
+            sprite_choices=effective_sprite_choices,
             reaction_guidance=reaction_guidance,
-            reflex_enabled=config.reflex_enabled and not repeated_frame,
+            reflex_enabled=effective_reflex_enabled,
             compared_frames=compared_frames,
             screen_text=screen_text or "",
             previous_screen_text=previous_screen_text,
             screen_text_changed=screen_text_changed,
             limited_ocr=limited_ocr,
+            slim_schema=use_slim_prompt,
         )
         url = _chat_completions_url(config.base_url)
-        body = {
+        body: dict[str, Any] = {
             "model": config.model,
             "messages": messages,
             "temperature": 0.1,
-            "max_tokens": 192,
+            "max_tokens": vlm_plan.max_tokens if vlm_plan is not None else 192,
             "chat_template_kwargs": {"enable_thinking": False},
         }
+        if vlm_plan is not None and vlm_plan.response_format is not None:
+            body["response_format"] = vlm_plan.response_format
         headers = {
             "Content-Type": "application/json",
             "Accept": "text/event-stream, application/json",
@@ -307,7 +360,12 @@ class PerceptionDecisionClient:
                 raise
             latency = (time.perf_counter() - t0) * 1000.0
             try:
-                result = parse_perception_decision_json(content, game=snapshot.primary_game, latency_ms=latency)
+                result = parse_perception_decision_json(
+                    content,
+                    game=snapshot.primary_game,
+                    latency_ms=latency,
+                    vlm_strategy=vlm_strategy,
+                )
             except InvalidPerceptionDecision:
                 if not (use_ocr and ocr_text and not retry_unreadable):
                     raise

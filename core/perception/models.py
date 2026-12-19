@@ -7,7 +7,8 @@ import time
 from typing import Any, Literal, Mapping
 from urllib.parse import urlsplit
 
-from config.perception import (
+from config.providers.perception import (
+    DEFAULT_FRAME_MAX_SIDE,
     DEFAULT_PERCEPTION_MODEL,
     DEFAULT_SALIENCE_THRESHOLD,
     GGUF_MODEL_ID,
@@ -23,9 +24,9 @@ class PerceptionConfig:
     api_key: str = "EMPTY"
     model: str = DEFAULT_PERCEPTION_MODEL
     interval_sec: float = 2.0
-    frame_max_side: int = 512
+    frame_max_side: int = DEFAULT_FRAME_MAX_SIDE
     diff_threshold: float = 0.06
-    reflex_enabled: bool = True
+    reflex_enabled: bool = False
     reflex_cooldown_sec: float = 15.0
     proactive_enabled: bool = True
     salience_threshold: float = DEFAULT_SALIENCE_THRESHOLD
@@ -65,13 +66,19 @@ class PerceptionConfig:
             ),
             frame_max_side=max(
                 256,
-                min(1280, int(getattr(api_config, "perception_frame_max_side", 512) or 512)),
+                min(
+                    1280,
+                    int(
+                        getattr(api_config, "perception_frame_max_side", DEFAULT_FRAME_MAX_SIDE)
+                        or DEFAULT_FRAME_MAX_SIDE
+                    ),
+                ),
             ),
             diff_threshold=max(
                 0.0,
                 min(0.5, float(getattr(api_config, "perception_diff_threshold", 0.06) or 0.0)),
             ),
-            reflex_enabled=bool(getattr(api_config, "perception_reflex_enabled", True)),
+            reflex_enabled=bool(getattr(api_config, "perception_reflex_enabled", False)),
             reflex_cooldown_sec=max(
                 0.5,
                 min(
@@ -107,12 +114,16 @@ class PerceptionConfig:
         )
 
 
-TextObservationSource = Literal["subtitle", "highlight", "cursor"]
+TextObservationSource = Literal["subtitle", "highlight", "cursor", "page"]
+ScreenPlaybackAudio = Literal["unavailable", "playing", "quiet", "stopped"]
+URGENT_SCREEN_SALIENCE = 0.95
 
 
 @dataclass(frozen=True, slots=True)
 class ScreenOcrScope:
-    mode: Literal["bottom", "full", "region", "cursor"] = "bottom"
+    """Which text to read. `auto` reads the whole page on text pages and the subtitles otherwise."""
+
+    mode: Literal["auto", "bottom", "full", "region", "cursor"] = "bottom"
     region: tuple[float, float, float, float] | None = None
 
     @classmethod
@@ -122,7 +133,7 @@ class ScreenOcrScope:
         if not isinstance(value, Mapping):
             raise ValueError("OCR scope must be an object")
         mode = value.get("mode")
-        if mode in ("bottom", "full", "cursor"):
+        if mode in ("auto", "bottom", "full", "cursor"):
             return cls(mode=mode)
         region = value.get("region")
         if mode != "region" or not isinstance(region, Mapping):
@@ -256,158 +267,15 @@ class ReflexDecision:
         return cls(act=bool(bark or sprite is not None or expression), sprite=sprite, bark=bark, expression=expression)
 
 
-SCENE_TYPES = (
-    "auto",
-    "story_media",
-    "casual_media",
-    "video_call",
-    "combat",
-    "exploration",
-    "reading_work",
-    "idle",
+from core.perception.scene_types import (
+    SCENE_MOODS,
+    SCENE_TYPES,
+    SceneType,
+    VISUAL_CHANGES,
+    normalize_scene_mood,
+    normalize_scene_type,
+    normalize_visual_change,
 )
-SceneType = Literal[
-    "auto",
-    "story_media",
-    "casual_media",
-    "video_call",
-    "combat",
-    "exploration",
-    "reading_work",
-    "idle",
-]
-SCENE_MOODS = ("calm", "serious", "sad", "tense", "joyful", "hyped", "unclear")
-VISUAL_CHANGES = ("none", "detail", "cut")
-
-
-def normalize_scene_type(raw: Any) -> str:
-    value = str(raw or "").strip().casefold().replace("-", "_").replace(" ", "_")
-    if not value:
-        return ""
-    alias_map = {
-        "auto": "auto",
-        "story": "story_media",
-        "drama": "story_media",
-        "movie": "story_media",
-        "anime": "story_media",
-        "cutscene": "story_media",
-        "narrative": "story_media",
-        "dialogue": "story_media",
-        "剧情": "story_media",
-        "看剧": "story_media",
-        "番剧": "story_media",
-        "动画": "story_media",
-        "动漫": "story_media",
-        "电影": "story_media",
-        "影视": "story_media",
-        "过场": "story_media",
-        "casual": "casual_media",
-        "video": "casual_media",
-        "stream": "casual_media",
-        "livestream": "casual_media",
-        "variety": "casual_media",
-        "vlog": "casual_media",
-        "comedy": "casual_media",
-        "talk": "casual_media",
-        "轻松视频": "casual_media",
-        "直播": "casual_media",
-        "综艺": "casual_media",
-        "视频": "casual_media",
-        "video_meeting": "video_call",
-        "视频通话": "video_call",
-        "视频会议": "video_call",
-        "battle": "combat",
-        "boss": "combat",
-        "fight": "combat",
-        "action": "combat",
-        "战斗": "combat",
-        "交火": "combat",
-        "explore": "exploration",
-        "gameplay": "exploration",
-        "game": "exploration",
-        "puzzle": "exploration",
-        "strategy": "exploration",
-        "menu": "exploration",
-        "探索": "exploration",
-        "游戏": "exploration",
-        "整备": "exploration",
-        "reading": "reading_work",
-        "work": "reading_work",
-        "coding": "reading_work",
-        "code": "reading_work",
-        "document": "reading_work",
-        "doc": "reading_work",
-        "web": "reading_work",
-        "browser": "reading_work",
-        "article": "reading_work",
-        "阅读": "reading_work",
-        "办公": "reading_work",
-        "代码": "reading_work",
-        "写代码": "reading_work",
-        "文档": "reading_work",
-        "网页": "reading_work",
-        "static": "idle",
-        "pause": "idle",
-        "paused": "idle",
-        "loading": "idle",
-        "desktop": "idle",
-        "afk": "idle",
-        "静止": "idle",
-        "挂机": "idle",
-        "暂停": "idle",
-    }
-    mapped = alias_map.get(value, value)
-    return mapped if mapped in SCENE_TYPES else ""
-
-
-def normalize_scene_mood(raw: Any) -> str:
-    value = str(raw or "").strip().casefold()
-    if not value:
-        return ""
-    alias_map = {
-        "neutral": "calm",
-        "peaceful": "calm",
-        "平静": "calm",
-        "heavy": "serious",
-        "solemn": "serious",
-        "严肃": "serious",
-        "沉重": "sad",
-        "悲伤": "sad",
-        "难过": "sad",
-        "nervous": "tense",
-        "紧张": "tense",
-        "happy": "joyful",
-        "funny": "joyful",
-        "开心": "joyful",
-        "轻松": "joyful",
-        "excited": "hyped",
-        "激动": "hyped",
-        "高燃": "hyped",
-    }
-    mapped = alias_map.get(value, value)
-    return mapped if mapped in SCENE_MOODS else "unclear"
-
-
-def normalize_visual_change(raw: Any, *, has_digest: bool = True) -> str:
-    value = str(raw or "").strip().casefold()
-    alias_map = {
-        "same": "none",
-        "unchanged": "none",
-        "static": "none",
-        "无变化": "none",
-        "action": "detail",
-        "minor": "detail",
-        "motion": "detail",
-        "细节": "detail",
-        "scene": "cut",
-        "new": "cut",
-        "switch": "cut",
-        "切镜": "cut",
-    }
-    mapped = alias_map.get(value, value)
-    if mapped in VISUAL_CHANGES:
-        return mapped
-    return "cut" if has_digest else "none"
 
 
 @dataclass(frozen=True, slots=True)
@@ -426,6 +294,7 @@ class PerceptionDigestResult:
     mood: str = ""
     visual_change: str = ""
     screen_text: str = ""
+    importance: str = ""
 
 
 @dataclass(slots=True)
@@ -441,7 +310,7 @@ class VisualBeat:
 
 @dataclass(slots=True)
 class SubtitleItem:
-    """One deduplicated subtitle / highlight / cursor-adjacent text line ordered chronologically."""
+    """One subtitle / highlight / cursor-adjacent text line, or the latest page of screen text."""
 
     seq: int
     timestamp: float
@@ -479,6 +348,9 @@ class CachedPerceptionEvent:
     timestamp: float = field(default_factory=time.time)
     consumed: bool = False
     seq: int = 0
+    source: str = "vlm"
+    is_highlight: bool = False
+    is_topic_pause: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -487,4 +359,7 @@ class CachedPerceptionEvent:
             "game": self.game,
             "timestamp": self.timestamp,
             "consumed": self.consumed,
+            "source": self.source,
+            "isHighlight": self.is_highlight,
+            "isTopicPause": self.is_topic_pause,
         }

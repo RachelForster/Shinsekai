@@ -1,14 +1,7 @@
 import type { LlmQuickPreset } from "../../entities/config/llmQuickPresets";
 import type { ApiConfig, Character } from "../../entities/config/types";
 import type { PluginCatalogItem, PluginManifest } from "../../entities/plugin/types";
-import {
-  LLM_PROVIDER_DOUBAO,
-  LLM_PROVIDER_GROQ,
-  LLM_PROVIDER_MODELSCOPE,
-  LLM_PROVIDER_QWEN,
-  LLM_PROVIDER_SILICONFLOW,
-  LLM_PROVIDER_ZHIPU,
-} from "../../shared/constants";
+import { getLlmProviderSpec, llmProviderRequiresApiKeyFromSpec } from "../../shared/config/providerSpecs";
 import type { TranslateFn } from "../../shared/i18n";
 import { isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import { normalizeProviderBaseUrls, normalizeTtsProvider } from "../api-settings/apiSettingsUtils";
@@ -31,28 +24,12 @@ export interface PluginPreset {
   title: string;
 }
 
-const DEFAULT_MODEL_PLACEHOLDERS: Record<string, string> = {
-  Deepseek: "deepseek-chat",
-  ChatGPT: "gpt-4o-mini",
-  Gemini: "gemini-2.5-flash",
-  Claude: "claude-sonnet-4-5",
-  Ollama: "qwen2.5:7b",
-  Moonshot: "moonshot-v1-8k",
-  OpenRouter: "openai/gpt-4o-mini",
-  [LLM_PROVIDER_SILICONFLOW]: "deepseek-ai/DeepSeek-V3",
-  [LLM_PROVIDER_ZHIPU]: "glm-4-flash",
-  [LLM_PROVIDER_MODELSCOPE]: "Qwen/Qwen2.5-72B-Instruct",
-  [LLM_PROVIDER_GROQ]: "llama-3.3-70b-versatile",
-  [LLM_PROVIDER_DOUBAO]: "doubao-1-5-pro-32k",
-  [LLM_PROVIDER_QWEN]: "qwen-plus",
-};
-
 export function providerRequiresApiKey(provider: string): boolean {
-  return provider.trim().toLowerCase() !== "ollama";
+  return llmProviderRequiresApiKeyFromSpec(provider);
 }
 
 export function defaultModelPlaceholder(provider: string): string {
-  return DEFAULT_MODEL_PLACEHOLDERS[provider.trim()] ?? "deepseek-chat";
+  return getLlmProviderSpec(provider)?.placeholderModel || "deepseek-chat";
 }
 
 export function activeProviderValue(record: Record<string, string> | undefined, provider: string): string {

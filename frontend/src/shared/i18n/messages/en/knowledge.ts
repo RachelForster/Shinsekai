@@ -14,8 +14,11 @@ export const knowledgeEnMessages: Record<KnowledgeMessageKey, string> = {
   "knowledge.importPreparing": "Preparing material import…",
   "knowledge.importSourceContent": "Source text",
   "knowledge.importPreviewTitle": "Material import preview",
+  "knowledge.importLorebookNote":
+    "Detected SillyTavern Lorebook / World Info JSON. Entries will be imported directly without LLM extraction or extraction tokens.",
+  "knowledge.importLorebookFileDetail": "LOREBOOK · {entries} entries · ~{tokens} tokens (direct import)",
   "knowledge.importTaskTitle": "Import material",
-  "knowledge.selectFiles": "Select TXT files",
+  "knowledge.selectFiles": "Select TXT / JSON files",
   "knowledge.knowledgeIdPlaceholder": "Enter material name",
   "knowledge.saveBindings": "Save bindings",
   "knowledge.noAvailableCharacters":

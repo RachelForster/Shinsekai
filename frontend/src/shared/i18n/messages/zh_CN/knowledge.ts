@@ -12,8 +12,11 @@ export const knowledgeZhCNMessages = {
   "knowledge.importPreparing": "正在准备资料导入任务…",
   "knowledge.importSourceContent": "源文本",
   "knowledge.importPreviewTitle": "资料导入预览",
+  "knowledge.importLorebookNote":
+    "检测到 SillyTavern 世界书 / Lorebook JSON，将直接解析词条写入资料库，无需调用 LLM 提取，也不消耗抽取 Token。",
+  "knowledge.importLorebookFileDetail": "LOREBOOK · {entries} 条词条 · 约 {tokens} tokens（免 LLM 提取）",
   "knowledge.importTaskTitle": "导入资料",
-  "knowledge.selectFiles": "选择 TXT 文件",
+  "knowledge.selectFiles": "选择 TXT / JSON 文件",
   "knowledge.knowledgeIdPlaceholder": "输入资料名称",
   "knowledge.saveBindings": "保存绑定",
   "knowledge.noAvailableCharacters": "创建角色后即可添加绑定，资料仍可独立管理。",

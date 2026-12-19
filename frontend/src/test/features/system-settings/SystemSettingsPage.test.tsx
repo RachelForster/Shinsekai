@@ -292,7 +292,7 @@ describe("SystemSettingsPage", () => {
           kind: "managed",
           label: "Shinsekai managed runtime",
           managed: true,
-          missingImports: ["pygame"],
+          missingImports: ["tiktoken"],
           missingPackages: ["pyyaml"],
           path: "/home/user/.local/share/Shinsekai/runtime/bin/python3",
           repairActions: ["installRuntimeDeps"],
@@ -317,7 +317,7 @@ describe("SystemSettingsPage", () => {
     expect(screen.queryByText("Shinsekai managed runtime")).not.toBeInTheDocument();
     expect(screen.getByText("C:\\Shinsekai\\runtime\\python.exe")).toBeInTheDocument();
     expect(screen.queryByText(/\\\\\?/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/pyyaml, pygame/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pyyaml, tiktoken/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "安装媒体运行环境" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "安装本地 AI 运行环境" }));

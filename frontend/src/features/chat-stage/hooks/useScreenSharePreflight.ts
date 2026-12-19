@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { installMissingRuntimeDependency } from "../../../entities/chat/repository";
-import { downloadModelAsset } from "../../../entities/model-assets/repository";
 import { getPerceptionStatus, startPerceptionLocalServer } from "../../../entities/perception/repository";
-import { DEFAULT_PERCEPTION_MODEL } from "../../../shared/platform/perceptionModel";
 import type {
-  ModelAssetRef,
   PerceptionHealthProbe,
   PerceptionLocalServerStatus,
   PerceptionSetupStatus,
@@ -13,23 +9,31 @@ import type {
   TaskSnapshot,
 } from "../../../shared/platform/types";
 import {
-  dependencyPackageLabel,
   errorMessage,
   isLocalPerceptionBaseUrl,
+  isLocalServerUnsupportedByResponse,
   isPerceptionServiceReady,
   isSameLocalTarget,
   isServerTerminalFailure,
   isStaleManagedLocalServer,
+  runPreflightPreparationFlow,
+  type PerceptionPreflightMode,
   type ScreenSharePreflightErrorKind,
   type ScreenSharePreflightPhase,
 } from "./screenSharePreflightPolicy";
 
-export { isLocalPerceptionBaseUrl, type ScreenSharePreflightErrorKind, type ScreenSharePreflightPhase };
+export {
+  isLocalPerceptionBaseUrl,
+  type PerceptionPreflightMode,
+  type ScreenSharePreflightErrorKind,
+  type ScreenSharePreflightPhase,
+};
 
 export interface UseScreenSharePreflightOptions {
+  mode?: PerceptionPreflightMode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onStartSharing: () => Promise<void> | void;
+  onStartSharing: (mode?: PerceptionPreflightMode) => Promise<void> | void;
   screenSharing: boolean;
   screenShareStarting: boolean;
   sessionClosed: boolean;
@@ -39,7 +43,6 @@ const AUTO_LAUNCH_GESTURE_WINDOW_MS = 4000;
 const CHECK_TIMEOUT_MS = 10_000;
 const POLL_INTERVAL_MS = 900;
 const MAX_CONSECUTIVE_POLL_ERRORS = 3;
-const PERCEPTION_VLM_ASSET: ModelAssetRef = { assetId: "perception.vlm" };
 
 class ProbeTimeoutError extends Error {
   constructor() {
@@ -48,6 +51,7 @@ class ProbeTimeoutError extends Error {
 }
 
 export function useScreenSharePreflight({
+  mode = "screen_share",
   open,
   onOpenChange,
   onStartSharing,
@@ -56,6 +60,7 @@ export function useScreenSharePreflight({
   sessionClosed,
 }: UseScreenSharePreflightOptions) {
   const [phase, setPhase] = useState<ScreenSharePreflightPhase>("idle");
+  const [activeMode, setActiveMode] = useState<PerceptionPreflightMode>(mode);
   const [status, setStatus] = useState<PerceptionStatusResponse | null>(null);
   const [localServer, setLocalServer] = useState<PerceptionLocalServerStatus | null>(null);
   const [setup, setSetup] = useState<PerceptionSetupStatus | null>(null);
@@ -68,6 +73,8 @@ export function useScreenSharePreflight({
   const runTokenRef = useRef(0);
   const pollTimerRef = useRef<number>(0);
   const probeTimerRef = useRef<number>(0);
+  const modeRef = useRef<PerceptionPreflightMode>(mode);
+  modeRef.current = mode;
 
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
@@ -238,14 +245,27 @@ export function useScreenSharePreflight({
   );
 
   const runCheck = useCallback(
-    async (allowAutoLaunch: boolean) => {
+    async (allowAutoLaunch: boolean, requestedMode?: PerceptionPreflightMode) => {
+      const effectiveMode = requestedMode ?? modeRef.current;
+      modeRef.current = effectiveMode;
+      setActiveMode(effectiveMode);
+
       const flags = flagsRef.current;
       if (flags.sessionClosed || flags.screenSharing || flags.screenShareStarting) return;
       if (
         allowAutoLaunch &&
+        effectiveMode === "screen_share" &&
         (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getDisplayMedia !== "function")
       ) {
-        void onStartSharingRef.current();
+        void onStartSharingRef.current(effectiveMode);
+        return;
+      }
+      if (
+        allowAutoLaunch &&
+        effectiveMode === "video_call" &&
+        (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function")
+      ) {
+        void onStartSharingRef.current(effectiveMode);
         return;
       }
 
@@ -265,7 +285,7 @@ export function useScreenSharePreflight({
         if (isPerceptionServiceReady(response)) {
           if (allowAutoLaunch && Date.now() - startedAt < AUTO_LAUNCH_GESTURE_WINDOW_MS) {
             close();
-            void onStartSharingRef.current();
+            void onStartSharingRef.current(effectiveMode);
             return;
           }
           setPhase("ready");
@@ -273,6 +293,10 @@ export function useScreenSharePreflight({
         }
 
         const local = isLocalPerceptionBaseUrl(response.config?.baseUrl);
+        if (isLocalServerUnsupportedByResponse(response) && local) {
+          setPhase("remote_only");
+          return;
+        }
         if (!local) {
           if (response.health?.ok && response.health.modelPresent === false) {
             failWith("model_mismatch");
@@ -358,77 +382,22 @@ export function useScreenSharePreflight({
     setErrorDetail("");
 
     try {
-      let response = await getPerceptionStatus({ probe: false });
-      if (runTokenRef.current !== token) return;
-      applyStatusResponse(response);
-      let nextSetup = response.setup ?? null;
-
-      if (nextSetup?.status === "missing_dependency") {
-        setInstallingPackage(dependencyPackageLabel(nextSetup.packageName, "torch"));
-        const pythonPath = (nextSetup.pythonPath || response.localServer?.pythonPath || "").trim();
-        await installMissingRuntimeDependency(
-          {
-            moduleName: nextSetup.moduleName?.trim() || "perception",
-            ...(pythonPath ? { pythonPath } : {}),
-          },
-          {
-            onTaskUpdate(nextTask) {
-              if (runTokenRef.current === token) setSetupTask(nextTask);
-            },
-          },
-        );
-        if (runTokenRef.current !== token) return;
-        setSetupTask(null);
-        setInstallingPackage(undefined);
-        response = await getPerceptionStatus({ probe: false });
-        if (runTokenRef.current !== token) return;
-        applyStatusResponse(response);
-        nextSetup = response.setup ?? null;
-      }
-
-      if (nextSetup?.status === "missing_dependency" || nextSetup?.status === "error") {
-        failWith("setup_error", nextSetup.message || "");
+      const outcome = await runPreflightPreparationFlow({
+        isCurrent: () => runTokenRef.current === token,
+        onInstallingPackage: setInstallingPackage,
+        onSetup: setSetup,
+        onStatus: (res) => applyStatusResponse(res),
+        onTask: setSetupTask,
+      });
+      if (outcome.kind === "cancelled") return;
+      if (outcome.kind === "remote_only") {
+        setPhase("remote_only");
         return;
       }
-
-      if (nextSetup && !nextSetup.modelCached) {
-        if (nextSetup.downloadable === false) {
-          failWith("missing_gguf", nextSetup.message || "");
-          return;
-        }
-        const configuredModel = (response.config?.model || "").trim() || DEFAULT_PERCEPTION_MODEL;
-        const assetRef: ModelAssetRef =
-          configuredModel === DEFAULT_PERCEPTION_MODEL
-            ? PERCEPTION_VLM_ASSET
-            : { assetId: "perception.vlm", configured: true };
-        const result = await downloadModelAsset(assetRef, {
-          onTaskUpdate(nextTask) {
-            if (runTokenRef.current === token) setSetupTask(nextTask);
-          },
-        });
-        if (runTokenRef.current !== token) return;
-        setSetupTask(null);
-        response = await getPerceptionStatus({ probe: false });
-        if (runTokenRef.current !== token) return;
-        applyStatusResponse(response);
-        const refreshedSetup: PerceptionSetupStatus = response.setup
-          ? {
-              ...response.setup,
-              modelCached: Boolean(response.setup.modelCached || result.cached),
-              status: response.setup.modelCached || result.cached ? "ready" : response.setup.status,
-            }
-          : {
-              downloadable: true,
-              modelCached: Boolean(result.cached),
-              status: result.cached ? "ready" : "not_started",
-            };
-        setSetup(refreshedSetup);
-        if (!refreshedSetup.modelCached) {
-          failWith("setup_error");
-          return;
-        }
+      if (outcome.kind === "error") {
+        failWith(outcome.errorKind, outcome.detail);
+        return;
       }
-
       await startLocalServerAndPoll(token);
     } catch (error) {
       if (runTokenRef.current !== token) return;
@@ -438,12 +407,16 @@ export function useScreenSharePreflight({
     }
   }, [applyStatusResponse, clearTimers, failWith, startLocalServerAndPoll]);
 
-  const openAndCheck = useCallback(() => runCheck(true), [runCheck]);
-  const retry = useCallback(() => runCheck(true), [runCheck]);
+  const openAndCheck = useCallback(
+    (requestedMode?: PerceptionPreflightMode) => runCheck(true, requestedMode),
+    [runCheck],
+  );
+  const retry = useCallback(() => runCheck(true, modeRef.current), [runCheck]);
 
   const proceedToShare = useCallback(() => {
+    const selectedMode = modeRef.current;
     close();
-    void onStartSharingRef.current();
+    void onStartSharingRef.current(selectedMode);
   }, [close]);
 
   useEffect(() => {
@@ -469,6 +442,7 @@ export function useScreenSharePreflight({
   );
 
   return {
+    activeMode,
     close,
     errorDetail,
     errorKind,

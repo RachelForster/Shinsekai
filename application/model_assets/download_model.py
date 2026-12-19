@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from config.perception import DEFAULT_PERCEPTION_MODEL
+from config.providers.perception import DEFAULT_PERCEPTION_MODEL
 from core.model_assets.service import (
     ModelAssetSpec,
     download_model_asset,

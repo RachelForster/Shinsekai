@@ -1,4 +1,10 @@
-"""Thin LLM tool wrappers around host filesystem services."""
+"""Thin LLM tool wrappers around host filesystem services.
+
+Role chat keeps only the read-only tools (group ``file``); they still pass the
+host permission check before running. Tools that change or open files live in
+``file_manage``, a hidden group the role chat never registers or activates:
+that work belongs to the Agent executor instead.
+"""
 
 from __future__ import annotations
 
@@ -19,7 +25,13 @@ from core.media.file_operations import (
     search_files,
     write_text_file,
 )
-from sdk.tool_registry import tool
+from sdk.tool_effects import ToolEffects
+from sdk.tool_registry import iter_registered_tools, tool
+
+_FILES_READ = ToolEffects.of("read", subject="local.files")  # Also checked against the authorized folders.
+_FILES_WRITE = ToolEffects.of("write", subject="local.files")
+
+FILE_MANAGE_TOOL_GROUP = "file_manage"
 
 
 @tool(
@@ -30,6 +42,7 @@ from sdk.tool_registry import tool
         "pattern: glob like '*.py' or 'report*'. dir_path: directory to search "
         "(default home). Returns up to 50 matches with size and path."
     ),
+    effects=_FILES_READ,
 )
 def file_search(pattern: str, dir_path: str = "~") -> dict[str, Any]:
     return search_files(pattern, dir_path)
@@ -42,6 +55,7 @@ def file_search(pattern: str, dir_path: str = "~") -> dict[str, Any]:
         "List contents of a directory. path: directory path "
         "(default current working dir). Returns files and subdirectories with sizes."
     ),
+    effects=_FILES_READ,
 )
 def file_list_dir(path: str = ".") -> dict[str, Any]:
     return list_directory(path)
@@ -55,6 +69,7 @@ def file_list_dir(path: str = ".") -> dict[str, Any]:
         "max_chars: max characters to read (default 5000, for preview). "
         "line_start/line_end: optional line range (1-indexed)."
     ),
+    effects=_FILES_READ,
 )
 def file_read(
     path: str,
@@ -76,6 +91,7 @@ def file_read(
     description=(
         "Get detailed info about a file or directory: size, modified time, type."
     ),
+    effects=_FILES_READ,
 )
 def file_info(path: str) -> dict[str, Any]:
     return inspect_path(path)
@@ -83,8 +99,10 @@ def file_info(path: str) -> dict[str, Any]:
 
 @tool(
     name="file_open",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     description="Open a file or folder with the default system application.",
+    risk="high",
+    effects=_FILES_WRITE,
 )
 def file_open(path: str) -> dict[str, Any]:
     return open_local_path(path)
@@ -98,6 +116,7 @@ def file_open(path: str) -> dict[str, Any]:
         "dir_path: directory. file_pattern: optional glob filter like '*.py'. "
         "Returns matching lines with file paths."
     ),
+    effects=_FILES_READ,
 )
 def file_search_content(
     keyword: str,
@@ -113,12 +132,13 @@ def file_search_content(
 
 @tool(
     name="file_move",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="high",
     description=(
         "Move or rename a file/directory. source: original path. "
         "dest: destination path."
     ),
+    effects=_FILES_WRITE,
 )
 def file_move(source: str, dest: str) -> dict[str, Any]:
     return move_path(source, dest)
@@ -126,9 +146,10 @@ def file_move(source: str, dest: str) -> dict[str, Any]:
 
 @tool(
     name="file_copy",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="medium",
     description="Copy a file. source: original path. dest: destination path.",
+    effects=_FILES_WRITE,
 )
 def file_copy(source: str, dest: str) -> dict[str, Any]:
     return copy_file(source, dest)
@@ -136,12 +157,13 @@ def file_copy(source: str, dest: str) -> dict[str, Any]:
 
 @tool(
     name="file_delete",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="high",
     description=(
         "Delete a file or empty directory. WARNING: this is permanent. "
         "Returns what was deleted."
     ),
+    effects=_FILES_WRITE,
 )
 def file_delete(path: str) -> dict[str, Any]:
     return delete_path(path)
@@ -149,12 +171,14 @@ def file_delete(path: str) -> dict[str, Any]:
 
 @tool(
     name="file_extract",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     description=(
         "Extract a zip or tar.gz archive to a directory. "
         "archive_path: the compressed file. extract_to: target directory "
         "(defaults to same folder)."
     ),
+    risk="high",
+    effects=_FILES_WRITE,
 )
 def file_extract(archive_path: str, extract_to: str = "") -> dict[str, Any]:
     return extract_archive(archive_path, destination=extract_to)
@@ -162,12 +186,13 @@ def file_extract(archive_path: str, extract_to: str = "") -> dict[str, Any]:
 
 @tool(
     name="file_write",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="high",
     description=(
         "Create a new file or overwrite an existing file with text content. "
         "path: file path. content: text content to write."
     ),
+    effects=_FILES_WRITE,
 )
 def file_write(path: str, content: str) -> dict[str, Any]:
     return write_text_file(path, content)
@@ -175,12 +200,13 @@ def file_write(path: str, content: str) -> dict[str, Any]:
 
 @tool(
     name="file_append",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="medium",
     description=(
         "Append text to an existing file. Creates the file if it doesn't exist. "
         "path: file path. content: text to append."
     ),
+    effects=_FILES_WRITE,
 )
 def file_append(path: str, content: str) -> dict[str, Any]:
     return append_text_file(path, content)
@@ -188,12 +214,21 @@ def file_append(path: str, content: str) -> dict[str, Any]:
 
 @tool(
     name="file_mkdir",
-    group="file",
+    group=FILE_MANAGE_TOOL_GROUP,
     risk="medium",
     description=(
         "Create a new directory (and any missing parent directories). "
         "path: directory path to create."
     ),
+    effects=_FILES_WRITE,
 )
 def file_mkdir(path: str) -> dict[str, Any]:
     return create_directory(path)
+
+
+# The tools of ``file_manage``, read from their own declarations (no second list to keep).
+FILE_MANAGE_TOOL_NAMES = frozenset(
+    name or fn.__name__
+    for fn, name, _description, group, _risk in iter_registered_tools()
+    if group == FILE_MANAGE_TOOL_GROUP and fn.__module__ == __name__
+)

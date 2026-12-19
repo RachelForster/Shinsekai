@@ -78,6 +78,7 @@ describe("chatCommandQueue", () => {
       exportPackage: vi.fn(),
       isFileList: (items): items is File[] => Array.isArray(items) && items.every((item) => item instanceof File),
       openBridgeWindow: vi.fn(),
+      requestBlob: vi.fn(),
       requestJson,
       uploadFiles: vi.fn(),
       waitForTask: vi.fn(),

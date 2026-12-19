@@ -3,11 +3,11 @@ from __future__ import annotations
 import os
 from unittest.mock import MagicMock
 
-import config.network_proxy as network_proxy
+import config.env.proxy as network_proxy
 from config.config_manager import ConfigManager
-from config.feature_flags import FeatureFlag
-from config.schema import ApiConfig, AppConfig, Background, Character, SystemConfig
-from config.sprite_voice import normalize_sprite_voice_types
+from config.env.feature_flags import FeatureFlag
+from config.models import ApiConfig, AppConfig, Background, Character, SystemConfig
+from config.sprites.voice import normalize_sprite_voice_types
 
 
 def _config_manager_with_api(**api_overrides) -> ConfigManager:

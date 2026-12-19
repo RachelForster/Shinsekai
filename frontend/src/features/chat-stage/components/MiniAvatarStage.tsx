@@ -70,6 +70,7 @@ export interface MiniAvatarStageProps {
   onSelectOption: (option: ChatOption) => void;
   onSubmit: (textOverride?: string) => void | Promise<void>;
   onToggleScreenShare?: () => void;
+  onToggleVideoCall?: () => void;
   options: ChatOption[];
   optionsVisible: boolean;
   playerPortrait?: PlayerPortrait | null;
@@ -87,6 +88,8 @@ export interface MiniAvatarStageProps {
   toolConfirmation?: ChatToolConfirmation | null;
   typing: boolean;
   userDisplayName: string;
+  videoCallActive?: boolean;
+  videoCallStarting?: boolean;
 }
 
 export function MiniAvatarStage({
@@ -126,6 +129,7 @@ export function MiniAvatarStage({
   onSelectOption,
   onSubmit,
   onToggleScreenShare,
+  onToggleVideoCall,
   options,
   optionsVisible,
   playerPortrait = null,
@@ -143,6 +147,8 @@ export function MiniAvatarStage({
   toolConfirmation,
   typing,
   userDisplayName,
+  videoCallActive = false,
+  videoCallStarting = false,
 }: MiniAvatarStageProps) {
   const { t } = useI18n();
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -374,9 +380,12 @@ export function MiniAvatarStage({
             onToggleInputPinned={toggleInputPinned}
             onTogglePlusMenu={() => setPlusMenuOpen((current) => !current)}
             onToggleScreenShare={onToggleScreenShare}
+            onToggleVideoCall={onToggleVideoCall}
             plusMenuOpen={plusMenuOpen}
             screenShareStarting={screenShareStarting}
             screenSharing={screenSharing}
+            videoCallActive={videoCallActive}
+            videoCallStarting={videoCallStarting}
           />
         </div>
 

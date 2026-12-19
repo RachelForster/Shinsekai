@@ -1,10 +1,14 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { configQueryKey } from "../../../entities/config/repository";
 import { MobileAccessDialog } from "../../../features/mobile-access/MobileAccessDialog";
 import { P2pPairingPanel } from "../../../features/mobile-access/P2pPairingPanel";
 import { I18nProvider } from "../../../shared/i18n";
-import type { RemoteAccessConfigDto, RemoteDeviceListDto } from "../../../shared/platform/types";
+import { PlatformRequestError } from "../../../shared/platform/errors";
+import { sampleConfig } from "../../../shared/platform/sampleData";
+import type { AppConfig, RemoteAccessConfigDto, RemoteDeviceListDto } from "../../../shared/platform/types";
 import { ToastProvider } from "../../../shared/ui";
 
 const mockGetConfig = vi.fn<() => Promise<RemoteAccessConfigDto>>();
@@ -18,29 +22,34 @@ const mockSyncP2pHostConfig = vi.fn();
 const mockCreateP2pPairingQr = vi.fn();
 const mockRevokeP2pDevice = vi.fn();
 
-vi.mock("../../../shared/platform/platform", () => ({
-  getPlatform: () => ({
-    remote: {
-      getConfig: mockGetConfig,
-      saveConfig: mockSaveConfig,
-      listDevices: mockListDevices,
-      revokeDevice: vi.fn(),
-      deleteDevice: mockDeleteDevice,
-      renderPairingQr: mockRenderPairingQr,
-    },
-  }),
-}));
+vi.mock("../../../shared/platform/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../shared/platform/platform")>();
+  return {
+    ...actual,
+    getPlatform: () => ({
+      remote: {
+        getConfig: mockGetConfig,
+        saveConfig: mockSaveConfig,
+        listDevices: mockListDevices,
+        revokeDevice: vi.fn(),
+        deleteDevice: mockDeleteDevice,
+        renderPairingQr: mockRenderPairingQr,
+      },
+    }),
+  };
+});
 
-vi.mock("../../../shared/desktop/p2pApi", () => ({
-  isTauriP2pAvailable: () => true,
-  getP2pHostStatus: () => mockGetP2pHostStatus(),
-  syncP2pHostConfig: () => mockSyncP2pHostConfig(),
-  createP2pPairingQr: (ttl?: number) => mockCreateP2pPairingQr(ttl),
-  revokeP2pDevice: (id: string) => mockRevokeP2pDevice(id),
-  parseP2pCommandError: (err: unknown) => ({
-    message: err instanceof Error ? err.message : String(err),
-  }),
-}));
+vi.mock("../../../shared/desktop/p2pApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../shared/desktop/p2pApi")>();
+  return {
+    ...actual,
+    isTauriP2pAvailable: () => true,
+    getP2pHostStatus: () => mockGetP2pHostStatus(),
+    syncP2pHostConfig: () => mockSyncP2pHostConfig(),
+    createP2pPairingQr: (ttl?: number) => mockCreateP2pPairingQr(ttl),
+    revokeP2pDevice: (id: string) => mockRevokeP2pDevice(id),
+  };
+});
 
 function renderPanel() {
   return render(
@@ -177,5 +186,57 @@ describe("P2pPairingPanel", () => {
     );
 
     expect(screen.getByRole("button", { name: "关闭" })).toBeInTheDocument();
+  });
+
+  it("localizes PlatformRequestError remote_desktop_only instead of showing raw message", async () => {
+    mockGetConfig.mockRejectedValueOnce(new PlatformRequestError("raw server error", 403, "remote_desktop_only"));
+    renderPanel();
+
+    const desktopAlert = await screen.findByRole("alert");
+    expect(desktopAlert).toHaveTextContent(
+      "This remote access management action is only available on the local desktop host.",
+    );
+  });
+
+  it("localizes bracketed Tauri P2P error codes from Error instances", async () => {
+    mockCreateP2pPairingQr.mockRejectedValueOnce(new Error("[PAIR_CODE_EXPIRED] pair code expired"));
+    renderPanel();
+
+    await waitFor(() => expect(screen.getByText("Pixel 9")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Generate Pairing QR" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Pairing QR code expired. Refresh the QR code on PC and try again.");
+  });
+
+  it("updates and invalidates configQueryKey cache when P2P settings are saved", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData<AppConfig>(configQueryKey, structuredClone(sampleConfig));
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider language="en">
+          <ToastProvider>
+            <P2pPairingPanel />
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Pixel 9")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Enable P2P Mobile Access" }));
+
+    await waitFor(() => {
+      const updated = queryClient.getQueryData<AppConfig>(configQueryKey);
+      expect(updated?.system_config.remote_access).toEqual({
+        enabled: false,
+        device_name: "Home PC",
+        bootstrap_url: "",
+        custom_relay_enabled: false,
+        custom_relay_url: "",
+        custom_relay_quic_port: 7842,
+      });
+    });
+    expect(queryClient.getQueryState(configQueryKey)?.isInvalidated).toBe(true);
   });
 });

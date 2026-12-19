@@ -174,7 +174,7 @@
   border: 1px solid color-mix(in oklch, var(--stage-accent) 44%, rgba(255, 255, 255, 0.18));
   border-radius: 14px;
   color: var(--chat-toolbar-color, #f7f1f0);
-  background: color-mix(in oklch, var(--chat-toolbar-background, rgba(16, 13, 11, 0.92)) 94%, #0d0b0c);
+  background: var(--chat-toolbar-background, rgba(16, 13, 11, 0.92));
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
   backdrop-filter: blur(20px) saturate(1.15);
 }

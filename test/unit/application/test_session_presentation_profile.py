@@ -264,7 +264,7 @@ def test_runtime_port_background_and_effect_catalog_views() -> None:
     assert judge.items == (
         EffectItemView(label="Gavel strike", kind="audio", modes=("before", "after", "loop", "stop")),
         EffectItemView(label="Flash overlay", kind="image_audio", modes=("before", "after")),
-        EffectItemView(label="Floating dust", kind="ambient", modes=("ambient", "shelter", "expose", "stop")),
+        EffectItemView(label="Floating dust", kind="ambient", modes=("ambient", "shelter", "expose", "ambient-stop")),
     )
     assert all_fx[1].selected is False
     assert "C:/secret" not in repr(asdict(judge))

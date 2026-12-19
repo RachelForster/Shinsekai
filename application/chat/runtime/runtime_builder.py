@@ -172,6 +172,7 @@ def build_app_runtime(
         background=getattr(runtime.presentation_assets, "background", None),
         chat_turn_service=chat_turn_service,
         turn_context_pipeline=turn_context_pipeline,
+        director_mode=getattr(args, "director_mode", None),
     )
     return services, app_runtime
 
@@ -302,6 +303,13 @@ def start_live_comments_service(
         pass
 
 
+def _playback_settlement() -> Any | None:
+    """The session's ``PlaybackSettlement``, if its ``AppRuntime`` was installed."""
+    from application.runtime.context import try_get_app_runtime
+
+    return getattr(try_get_app_runtime(), "playback", None)
+
+
 def shutdown_streaming_session(session: Any) -> None:
     """Run ordered streaming session shutdown."""
     from application.chat.history.state import save_bg
@@ -312,15 +320,27 @@ def shutdown_streaming_session(session: Any) -> None:
     from application.runtime.shutdown import shutdown_chat_runtime
 
     bindings = getattr(session, "streaming_bindings", None)
-    pre_shutdown = session.capabilities.compose_pre_shutdown(
-        bindings.runtime_asr.close if bindings is not None else None
-    )
+    turn_service = getattr(session, "chat_turn_service", None)
+    playback = _playback_settlement()
+
+    def close_input() -> None:
+        # Ends the open turn as closed before the recognizer it holds paused goes away. Its
+        # voice may still be playing: it settles once the workers stopped (``settle_playback``).
+        if playback is not None:
+            playback.hold()
+        if turn_service is not None:
+            turn_service.close()
+        if bindings is not None:
+            bindings.runtime_asr.close()
+
+    pre_shutdown = session.capabilities.compose_pre_shutdown(close_input)
     runtime = session._require_runtime()
     ui_updates = session.ui_updates
     shutdown_chat_runtime(
         workflow=runtime.workflow,
         services=getattr(session, "application_services", None),
         pre_shutdown=pre_shutdown,
+        settle_playback=playback.finish if playback is not None else None,
         plugin_shutdown=session._shutdown_plugins,
         tts_shutdown=session._tts_shutdown(),
         save_history=lambda: save_runtime_chat_history(
@@ -363,9 +383,11 @@ def shutdown_headless_session(session: Any) -> None:
             )
 
         save_history = persist_history
+    playback = _playback_settlement()
     shutdown_chat_runtime(
         workflow=runtime.workflow,
         services=getattr(session, "application_services", None),
+        settle_playback=playback.finish if playback is not None else None,
         plugin_shutdown=session._shutdown_plugins,
         tts_shutdown=session._tts_shutdown(),
         save_history=save_history,

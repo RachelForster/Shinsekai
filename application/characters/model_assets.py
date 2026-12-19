@@ -11,8 +11,8 @@ from pathlib import Path
 
 from application.characters.model_files import owned_model_file
 from config.character_ops import save_character_avatar_bank
-from config.schema import Character, ModelSprites, Sprite
-from config.sprite_files import sprite_field
+from config.models import Character, ModelSprites, Sprite
+from config.sprites.files import sprite_field
 from core.media.asset_import import PendingAssetBatch
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import index_path, indexed_state_files, write_state_index

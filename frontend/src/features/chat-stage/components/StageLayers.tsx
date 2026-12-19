@@ -6,7 +6,11 @@ import { useI18n } from "../../../shared/i18n";
 import { Button, ThemeFrame, VisualMedia } from "../../../shared/ui";
 import type { ChatStageSprite } from "../chatState";
 import { hideBrokenStageAsset, layerClassName, stageAssetUrl } from "../chatStageUtils";
-import { chatStageSpriteAxisCenter, chatStageSpriteCharacterName } from "../state/sprites";
+import {
+  CHAT_STAGE_SPRITE_SLOT_COUNT,
+  chatStageSpriteAxisCenter,
+  chatStageSpriteCharacterName,
+} from "../state/sprites";
 import type { ChatStageBackgroundTransition, ChatStageEffectImage, ChatStageSpriteMotion } from "../state/types";
 import { BackgroundTransitionLayer } from "./BackgroundTransitionLayer";
 import { SpriteMotionBox } from "./SpriteMotionBox";
@@ -147,6 +151,7 @@ export function SpriteLayer({
   onDragStart,
   runtimeScaleForSprite,
   runtimeFramingForSprite,
+  slotCount = CHAT_STAGE_SPRITE_SLOT_COUNT,
   speaker,
   responding = false,
   spriteMotions,
@@ -157,6 +162,7 @@ export function SpriteLayer({
   onDragStart?: MouseEventHandler<HTMLElement>;
   runtimeScaleForSprite: (sprite: ChatStageSprite, index: number) => number;
   runtimeFramingForSprite?: (sprite: ChatStageSprite, index: number) => VisualFraming;
+  slotCount?: number;
   speaker?: string;
   responding?: boolean;
   spriteMotions?: Record<string, ChatStageSpriteMotion>;
@@ -176,7 +182,7 @@ export function SpriteLayer({
       {sprites.map((sprite, index) => {
         const spriteName = chatStageSpriteCharacterName(sprite);
         const speaking = hasSpeakingSprite && spriteName === activeSpeaker;
-        const axisCenter = chatStageSpriteAxisCenter(sprites, sprite, index);
+        const axisCenter = chatStageSpriteAxisCenter(sprites, sprite, index, slotCount);
         const spriteMotion = spriteMotions?.[spriteName] ?? spriteMotions?.[sprite.label] ?? spriteMotions?.[sprite.id];
         return (
           <figure
@@ -215,6 +221,7 @@ export function SpriteLayer({
                 }}
                 hitbox={Boolean(onDragStart)}
                 framing={runtimeFramingForSprite?.(sprite, index)}
+                trimHorizontal
                 className="sprite-layer__image"
                 onImageError={hideBrokenStageAsset}
                 onMouseDown={onDragStart ?? (() => {})}

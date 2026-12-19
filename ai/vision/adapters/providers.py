@@ -6,9 +6,9 @@ import base64
 from typing import Any
 
 from ai.llm.claude_url import normalize_claude_base_url_for_sdk
+from ai.vision.adapters.cloud import CloudVisionAdapter
 from ai.vision.adapters.deepseek import _image_media_type
-from ai.vision.vision_adapter import VisionAdapter
-from config.vision_defaults import (
+from config.providers.vision import (
     VISION_BASE_URLS,
     VISION_DEFAULT_MODELS,
     resolve_vision_api_key,
@@ -46,10 +46,8 @@ def _response_text(response: Any) -> str:
     return str(content or "")
 
 
-class OpenAICompatibleVisionAdapter(VisionAdapter):
+class OpenAICompatibleVisionAdapter(CloudVisionAdapter):
     """Image understanding over an OpenAI-compatible Chat Completions API."""
-
-    provider = ""
 
     def __init__(
         self,
@@ -87,16 +85,16 @@ class OpenAICompatibleVisionAdapter(VisionAdapter):
             )
         self.client = client
 
-    def describe(self, image_bytes: bytes, prompt: str) -> str:
+    def _request(self, image_bytes: bytes, prompt: str) -> Any:
         media_type = _image_media_type(image_bytes)
         encoded = base64.b64encode(image_bytes).decode("ascii")
-        response = self.client.chat.completions.create(
+        return self.client.chat.completions.create(
             model=self.model,
             messages=[
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": str(prompt or "Describe this image accurately.")},
+                        {"type": "text", "text": prompt},
                         {
                             "type": "image_url",
                             "image_url": {
@@ -107,6 +105,8 @@ class OpenAICompatibleVisionAdapter(VisionAdapter):
                 }
             ],
         )
+
+    def _text(self, response: Any) -> str:
         return _response_text(response)
 
 
@@ -136,7 +136,7 @@ class OllamaVisionAdapter(OpenAICompatibleVisionAdapter):
 
 
 @builtin_adapter("claude", label="Claude Vision", order=20)
-class ClaudeVisionAdapter(VisionAdapter):
+class ClaudeVisionAdapter(CloudVisionAdapter):
     provider = "claude"
 
     def __init__(
@@ -168,10 +168,10 @@ class ClaudeVisionAdapter(VisionAdapter):
             )
         self.client = client
 
-    def describe(self, image_bytes: bytes, prompt: str) -> str:
+    def _request(self, image_bytes: bytes, prompt: str) -> Any:
         media_type = _image_media_type(image_bytes)
         encoded = base64.b64encode(image_bytes).decode("ascii")
-        response = self.client.messages.create(
+        return self.client.messages.create(
             model=self.model,
             max_tokens=1024,
             messages=[
@@ -186,11 +186,13 @@ class ClaudeVisionAdapter(VisionAdapter):
                                 "data": encoded,
                             },
                         },
-                        {"type": "text", "text": str(prompt or "Describe this image accurately.")},
+                        {"type": "text", "text": prompt},
                     ],
                 }
             ],
         )
+
+    def _text(self, response: Any) -> str:
         blocks = getattr(response, "content", None) or []
         return "\n".join(
             str(getattr(block, "text", "") or "")

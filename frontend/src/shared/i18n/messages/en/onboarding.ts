@@ -90,10 +90,11 @@ export const onboardingEnMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.backgrounds.transparentTitle": "Transparent desktop companion",
   "onboarding.characters.color": "Theme color",
   "onboarding.characters.description":
-    "Import .char / .cha character packages, or create characters from scratch in Characters.",
+    "Import .char / .cha packages or SillyTavern character cards (.png / .json / .charx), or create characters from scratch in Characters.",
   "onboarding.characters.empty": "No AI characters yet.",
-  "onboarding.characters.importHint": "Select one or more .char / .cha files; current AI characters:",
-  "onboarding.characters.importTitle": "Import .char / .cha character packages",
+  "onboarding.characters.importHint":
+    "Select one or more .char / .cha packages or SillyTavern cards (.png / .json / .charx); current AI characters:",
+  "onboarding.characters.importTitle": "Import character packages or cards",
   "onboarding.characters.imported": "Characters imported",
   "onboarding.characters.importedCount": "Imported {count} character(s).",
   "onboarding.characters.missingWarning":

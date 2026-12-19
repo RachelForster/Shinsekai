@@ -1,6 +1,7 @@
 import { setActiveFrontendLanguage, translateRuntimeMessage } from "../../i18n/runtimeLanguage";
 import type { ConfigPlatform, ModelAssetsPlatform, MusicCoverPlatform, MusicCoverRunResult } from "./configTypes";
 import { type BrowserPreviewContext, clone, delay, previewTask } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 import type { RuntimePlatform } from "./taskTypes";
 
 function looksLikeLocalModelReference(value: string) {
@@ -24,7 +25,7 @@ export function createConfigPreviewPlatform(ctx: BrowserPreviewContext): ConfigP
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, config.system_config.ui_language);
 
-  return {
+  return withPreviewFallback<ConfigPlatform>("config", {
     async cancelTtsBundleDownload(taskId) {
       const now = Date.now();
       return delay({
@@ -86,6 +87,9 @@ export function createConfigPreviewPlatform(ctx: BrowserPreviewContext): ConfigP
     fetchLlmModels: async () => {
       throw new Error(tr("plat.preview.config.llmModelsBridgeRequired"));
     },
+    fetchTtsModels: async () => {
+      throw new Error(tr("plat.preview.config.llmModelsBridgeRequired"));
+    },
     testLlmConnection: async () => {
       throw new Error(tr("plat.preview.config.llmTestBridgeRequired"));
     },
@@ -116,7 +120,7 @@ export function createConfigPreviewPlatform(ctx: BrowserPreviewContext): ConfigP
       setActiveFrontendLanguage(systemConfig.ui_language);
       return delay(config.system_config);
     },
-  };
+  });
 }
 
 export function createModelAssetsPreviewPlatform(ctx: BrowserPreviewContext): ModelAssetsPlatform {
@@ -124,7 +128,7 @@ export function createModelAssetsPreviewPlatform(ctx: BrowserPreviewContext): Mo
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, config.system_config.ui_language);
 
-  return {
+  return withPreviewFallback<ModelAssetsPlatform>("modelAssets", {
     async download(input, options) {
       const memoryEmbedding = input.assetId === "memory.embedding";
       const moondreamVision = input.assetId === "vision.moondream";
@@ -235,11 +239,11 @@ export function createModelAssetsPreviewPlatform(ctx: BrowserPreviewContext): Mo
         variant,
       });
     },
-  };
+  });
 }
 
 export function createRuntimePreviewPlatform(): RuntimePlatform {
-  return {
+  return withPreviewFallback<RuntimePlatform>("runtime", {
     installMissingDependency: (input) =>
       delay({
         message: `Preview installed ${input.moduleName}`,
@@ -248,7 +252,7 @@ export function createRuntimePreviewPlatform(): RuntimePlatform {
         pipCode: 0,
         pipOutput: "",
       }),
-  };
+  });
 }
 
 export function createMusicCoverPreviewPlatform(ctx: BrowserPreviewContext): MusicCoverPlatform {
@@ -256,7 +260,7 @@ export function createMusicCoverPreviewPlatform(ctx: BrowserPreviewContext): Mus
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, config.system_config.ui_language);
 
-  return {
+  return withPreviewFallback<MusicCoverPlatform>("musicCover", {
     async run(input, options) {
       const taskId = `preview-music-cover-${Date.now()}`;
       previewTask<MusicCoverRunResult>(
@@ -323,5 +327,5 @@ export function createMusicCoverPreviewPlatform(ctx: BrowserPreviewContext): Mus
           "\n",
         ),
       }),
-  };
+  });
 }

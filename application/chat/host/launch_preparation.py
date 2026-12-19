@@ -14,7 +14,7 @@ from ai.llm.template.integrations.localization import (
     resolve_template_locale,
     translate_template,
 )
-from config.schema import (
+from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
     is_self_persona,

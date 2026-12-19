@@ -2,6 +2,7 @@ import { useCallback, useState, type Dispatch } from "react";
 
 import { getChatHistory, sendChatCommand } from "../../../entities/chat/repository";
 import type { MessageKey } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import type { ChatCommand } from "../../../shared/platform/types";
 import type { ToastPayload } from "../../../shared/ui";
 import type { ChatStageAction } from "../chatState";
@@ -31,7 +32,7 @@ export function useChatStageCommands({
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("chat.error.commandFallback"),
+        message: error instanceof Error ? formatPlatformError(error, t) : t("chat.error.commandFallback"),
         title: operationFailedTitle,
       });
     } finally {
@@ -92,7 +93,7 @@ export function useChatStageCommands({
         }
         showToast({
           kind: "error",
-          message: error instanceof Error ? error.message : t("chat.error.commandFallback"),
+          message: error instanceof Error ? formatPlatformError(error, t) : t("chat.error.commandFallback"),
           title: operationFailedTitle,
         });
       }

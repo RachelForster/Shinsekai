@@ -10,8 +10,8 @@ from typing import Any, Sequence
 import yaml
 
 from core.media.asset_tags import tag_contents
-from config.character_assets import get_character_assets
-from config.sprite_groups import (
+from config.sprites.assets import get_character_assets
+from config.sprites.groups import (
     filter_sprite_indices_for_group,
     has_multiple_sprite_groups,
 )

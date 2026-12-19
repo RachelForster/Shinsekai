@@ -18,6 +18,7 @@ const EXPECTED_FOLDED_EVENT_TYPES: readonly FoldedStageEventType[] = [
   "presentation.restore",
   "tts.play",
   "tts.skip",
+  "tts.prefetch",
   "effect.play",
   "effect.image.show",
   "effect.loop.start",
@@ -127,12 +128,34 @@ describe("stageEventHandlers", () => {
           sessionId: "s1",
           eventSeq: 12,
           dialogText: "Hydrated",
+          perceptionCaptureRequestSeq: 11,
         },
       },
       200,
     );
     expect(hydrated.eventSeq).toBe(12);
     expect(hydrated.dialogText).toBe("Hydrated");
+    expect(hydrated.perceptionCaptureRequestSeq).toBe(11);
+
+    const repeatedPoll = applyStageEvent(
+      hydrated,
+      {
+        v: 1,
+        seq: 6,
+        ts: 210,
+        type: "snapshot",
+        snapshot: {
+          ...emptyChatState,
+          effectImage: null,
+          sessionId: "s1",
+          eventSeq: 13,
+          dialogText: "Hydrated-2",
+          perceptionCaptureRequestSeq: 8,
+        },
+      },
+      210,
+    );
+    expect(repeatedPoll.perceptionCaptureRequestSeq).toBe(11);
   });
 
   it("dispatches domain handlers across audio, dialog, perception, and plugins", () => {
@@ -251,6 +274,21 @@ describe("stageEventHandlers", () => {
 
     const finished = applyStageEvent(skipped, { v: 1, seq: 3, ts: 30, type: "reply.finished" });
     expect(finished.status).toBe("idle");
+  });
+
+  it("stops the skipped line's sprite motions with its voice, and keeps them when another voice is skipped", () => {
+    const speaking = {
+      ...emptyChatState,
+      status: "speaking" as const,
+      activePlayback: { characterName: "Mio", playbackId: "voice-1", seq: 1, url: "v.wav", volume: 1 },
+      spriteMotions: { Mio: { durationMs: 600, motion: "nod", seq: 1 } },
+    };
+
+    const other = applyStageEvent(speaking, { v: 1, seq: 2, ts: 20, type: "tts.skip", playbackId: "voice-0" });
+    const skipped = applyStageEvent(speaking, { v: 1, seq: 2, ts: 20, type: "tts.skip", playbackId: "voice-1" });
+
+    expect(other.spriteMotions).toEqual(speaking.spriteMotions);
+    expect(skipped.spriteMotions).toEqual({});
   });
 
   it("removes sprites and motions matching characterName even when id and label differ", () => {

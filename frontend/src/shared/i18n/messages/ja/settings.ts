@@ -1,6 +1,8 @@
 import type { SettingsMessageKey } from "../zh_CN/settings";
+import { ttsDoubaoJaMessages } from "./ttsDoubao";
 
 export const settingsJaMessages: Record<SettingsMessageKey, string> = {
+  ...ttsDoubaoJaMessages,
   "api.memory.checkModel": "確認",
   "api.memory.cachedNotLoaded": "長期記憶は準備完了です",
   "api.memory.enableReady": "自動長期記憶を有効にしました。",
@@ -271,13 +273,14 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.title": "音声合成 (TTS)",
   "api.tts.description":
     "ローカル導入不要のクラウド API（PC・モバイル共通）またはローカル／セルフホスト音声エンジンを設定します。",
+  "api.tts.mobileDescription": "ローカルモデルや PC 音声サーバー不要で、クラウド音声 API をそのまま利用できます。",
   "api.tts.provider": "TTS プロバイダー",
   "api.tts.modeOff": "オフ",
   "api.tts.modeOffHint": "音声を生成せず、テキストのみで会話を表示します。",
   "api.tts.modeCloud": "クラウド API",
-  "api.tts.modeCloudHint": "SiliconFlow・OpenAI・Qwen・MiniMax・Fish Audio・ElevenLabs をすぐ利用できます。",
+  "api.tts.modeCloudHint": "SiliconFlow・OpenAI・Qwen・MiniMax・Fish Audio・ElevenLabs や Kaggle を利用できます。",
   "api.tts.modeLocal": "ローカル / セルフホスト",
-  "api.tts.modeLocalHint": "PC 上の GPT-SoVITS・Genie TTS・Fish Audio・Qwen3-TTS や Kaggle に接続します。",
+  "api.tts.modeLocalHint": "PC 上の GPT-SoVITS・Genie TTS・Fish Audio・Qwen3-TTS に接続します。",
   "api.tts.localUnavailableOnMobile":
     "モバイル／スタンドアロン環境ではローカル TTS を実行できません。「クラウド API」または「オフ」を選択してください。",
   "api.tts.cloud.reusingLlmKey": "専用キーが未入力のため、設定済みの「{provider}」LLM API キーを再利用します。",
@@ -296,8 +299,11 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.local.kaggleHint": "Kaggle モードはリモート Notebook URL を使用するため、ローカルディレクトリは不要です。",
   "api.tts.cloud.extra.reuseLlmKey": "対応する LLM の API キーを再利用",
   "api.tts.cloud.extra.apiKey": "TTS API キー",
+  "api.tts.cloud.extra.sampleRate": "サンプリングレート",
   "api.tts.cloud.extra.baseUrl": "API Base URL",
   "api.tts.cloud.extra.model": "音声モデル",
+  "api.tts.cloud.extra.doubaoModelDesc":
+    "seed-tts-2.0：2.0 公式音色、seed-icl-2.0：2.0 クローン音色、doubao-seed-tts-3.0：3.0（3.0 公式音色と 3.0 用に学習したクローン音色。Doubao 感情タグに対応）。「使えるモデルを取得」でこの音色が使えるモデルを確認できます。",
   "api.tts.cloud.extra.voice": "デフォルト音色",
   "api.tts.cloud.extra.voiceDesc":
     "既定のボイス名または ID。キャラクター別マッピングが一致する場合はそちらが優先されます。",
@@ -309,6 +315,13 @@ export const settingsJaMessages: Record<SettingsMessageKey, string> = {
   "api.tts.cloud.extra.responseFormat": "出力音声フォーマット",
   "api.tts.cloud.extra.enableZeroShot": "参照音声がある場合はゼロショット音色クローンを試行",
   "api.tts.cloud.extra.enableVoiceInstruction": "感情タグを発話スタイル指示として送信",
+  "api.tts.cloud.extra.emotionCueStyle": "感情の表し方",
+  "api.tts.cloud.extra.emotionCueStyleDesc":
+    "今のモデルで使える方法だけを表示します。メインの返信ではなく、別の補足リクエストが書きます。",
+  "api.tts.cloud.extra.emotionCueStyle.inline_tags":
+    "Doubao 感情タグ（[sighs]、[happy] など、セリフ内に挿入。1 回で合成）",
+  "api.tts.cloud.extra.emotionCueStyle.voice_instruction": "音声演技の指示（「小さく笑う」など口調を一言で）",
+  "api.tts.cloud.extra.emotionCueStyle.off": "使わない",
   "api.tts.cloud.extra.stability": "音声の安定性",
   "api.tts.cloud.extra.stabilityDesc":
     "ElevenLabs 音声の安定性（0.0-1.0）を制御します。高いほど落ち着いた一貫した発話になります。",

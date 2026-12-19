@@ -186,6 +186,7 @@ vi.mock("../../../shared/desktop/desktopApi", async (importOriginal) => {
     setDesktopWindowClickThrough: (ignore: boolean) => desktopApiMocks.setDesktopWindowClickThrough(ignore),
     startDesktopWindowDrag: () => desktopApiMocks.startDesktopWindowDrag(),
     startDesktopWindowResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
+    startDesktopWindowAspectResize: (direction: string) => desktopApiMocks.startDesktopWindowResize(direction),
     toggleMaximizeDesktopWindow: () => desktopApiMocks.toggleMaximizeDesktopWindow(),
   };
 });
@@ -332,7 +333,7 @@ describe("ChatStagePage", () => {
     fireEvent.click(selected);
     expect(mocks.sendChatCommand.mock.calls.length).toBe(commandsBefore);
     emit({ type: "status.change", status: "speaking", seq: 4, ts: 4, v: 1 });
-    expect(document.querySelector(".top-stage-tools__state")).toHaveTextContent("replaying");
+    expect(document.querySelector(".top-stage-tools__state")).toHaveAttribute("data-runtime-status", "replaying");
     emit({
       type: "presentation.restore",
       presentation: { characterName: "Mio", dialogHtml: "", dialogText: "Live restored", options: [] },
@@ -1306,7 +1307,7 @@ describe("ChatStagePage", () => {
     expect(nextFigure).toHaveAttribute("data-slot", "0");
     expect(nextHost).toBe(originalHost);
     expect(screen.getByAltText("Mio")).toBe(originalImage);
-    expect(nextImage.parentElement).toHaveStyle({ opacity: "0" });
+    expect(nextImage.closest(".character-visual__transition-layer")).toHaveStyle({ opacity: "0" });
     finishSpriteFade(nextImage);
     expect(screen.getByAltText("Mio")).toBe(nextImage);
     expect(originalImage).not.toBeInTheDocument();
@@ -1639,7 +1640,7 @@ describe("ChatStagePage", () => {
     expect(await screen.findByText("option offline")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Take the shortcut" })).toBeInTheDocument();
     expect(screen.queryByText("Aoi")).not.toBeInTheDocument();
-    expect(document.querySelector(".top-stage-tools__state")).toHaveTextContent("idle");
+    expect(document.querySelector(".top-stage-tools__state")).toHaveAttribute("data-runtime-status", "idle");
   });
 
   it("does not let a late send acknowledgement overwrite the character reply", async () => {
@@ -1703,7 +1704,7 @@ describe("ChatStagePage", () => {
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(mocks.sendChatCommand).toHaveBeenCalledTimes(1);
     expect(mocks.sendChatCommand).toHaveBeenCalledWith({ payload: "retry me", type: "send-message" });
-    expect(document.querySelector(".top-stage-tools__state")).toHaveTextContent("idle");
+    expect(document.querySelector(".top-stage-tools__state")).toHaveAttribute("data-runtime-status", "idle");
     expect(await screen.findByText("offline")).toBeInTheDocument();
   });
 
@@ -1813,7 +1814,8 @@ describe("ChatStagePage", () => {
 
     const tokenLayer = document.querySelector(".token-usage-layer") as HTMLElement;
     expect(tokenLayer).not.toBeNull();
-    expect(tokenLayer).toHaveTextContent(/TOKENS|Token usage/);
+    expect(tokenLayer).toHaveTextContent("Current context size (estimate)");
+    expect(tokenLayer).toHaveTextContent("Actual usage and cost");
     expect(tokenLayer).toHaveTextContent("idle / 2");
     expect(document.querySelector(".chat-stage")).toHaveAttribute("data-token-visible", "true");
 
@@ -1864,10 +1866,8 @@ describe("ChatStagePage", () => {
     expect(within(actionBar).queryByRole("button", { name: "Skip" })).not.toBeInTheDocument();
     expect(within(actionBar).queryByRole("button", { name: "Copy history" })).not.toBeInTheDocument();
     expect(within(actionBar).queryByRole("button", { name: "Clear history" })).not.toBeInTheDocument();
-    expect(within(actionBar).getByRole("button", { name: "Chat settings" })).toHaveTextContent("Chat settings");
-    expect(within(actionBar).getByRole("button", { name: "Chat appearance settings" })).toHaveTextContent(
-      "APPEARANCE SETTINGS",
-    );
+    expect(within(actionBar).getByRole("button", { name: "Chat settings" })).toHaveTextContent("CHAT");
+    expect(within(actionBar).getByRole("button", { name: "Chat appearance settings" })).toHaveTextContent("APPEARANCE");
     expect(within(dialog).queryByRole("slider")).not.toBeInTheDocument();
 
     fireEvent.click(lockButton);
@@ -2877,6 +2877,7 @@ describe("ChatStagePage", () => {
         new Date(userHistoryCreatedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
       ),
     ).toBeInTheDocument();
+    expect(dialog.querySelectorAll(".chat-history__day")).toHaveLength(1);
     expect(within(dialog).getByText("hello")).toBeInTheDocument();
     expect(within(dialog).queryByText("Hotel lobby")).not.toBeInTheDocument();
     expect(within(dialog).queryByText("calm.ogg")).not.toBeInTheDocument();
@@ -3296,7 +3297,7 @@ describe("ChatStagePage", () => {
     expect(topTools).toHaveAttribute("data-visible", "false");
   });
 
-  it("adapts single-row dialog controls density across stage widths", async () => {
+  it("adapts single-row dialog controls density across stage widths, keeping priority buttons when the row overflows", async () => {
     const { container } = renderPage();
     await screen.findByText("Ready");
 
@@ -3326,13 +3327,17 @@ describe("ChatStagePage", () => {
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
-    expect(controls).toHaveAttribute("data-density", "compact");
+    // Too narrow even without labels: everything but the priority buttons folds into the menu.
+    expect(controls).toHaveAttribute("data-collapsed", "true");
+    expect(controls).toHaveAttribute("data-folded", "rest");
     expect(within(controls).getByRole("button", { name: "Open history" })).toBeInTheDocument();
+    expect(within(controls).getByRole("button", { name: "More controls" })).toBeInTheDocument();
 
     stageWidth = 1280;
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
+    expect(controls).toHaveAttribute("data-collapsed", "false");
     expect(controls).toHaveAttribute("data-density", "full");
   });
 });

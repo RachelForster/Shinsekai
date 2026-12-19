@@ -107,7 +107,7 @@ def test_toonout_model_directory_prefers_unified_and_falls_back_to_legacy(tmp_pa
 
 def test_toonout_falls_back_when_runtime_json_points_to_missing_python(tmp_path, monkeypatch):
     (tmp_path / "runtime.json").write_text(json.dumps({"python": str(tmp_path / "missing-python.exe")}))
-    monkeypatch.setattr("config.perception.shinsekai_runtime_python_path", lambda: sys.executable)
+    monkeypatch.setattr("config.providers.perception.shinsekai_runtime_python_path", lambda: sys.executable)
     assert toonout._resolve_worker_python(tmp_path) == sys.executable
 
 

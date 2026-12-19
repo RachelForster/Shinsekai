@@ -1,7 +1,7 @@
 """Validate directed transitions without relying on mutable sprite indices."""
 
-from config.sprite_files import sprite_field as field, sprite_fingerprint
-from config.sprite_groups import sprite_group_of
+from config.sprites.files import sprite_field as field, sprite_fingerprint
+from config.sprites.groups import sprite_group_of
 from core.sprite.selection import resolve_runtime_path, sprite_entry_path
 
 TRANSITION_FRAME_COUNT = 22

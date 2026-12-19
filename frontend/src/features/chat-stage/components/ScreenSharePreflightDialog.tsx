@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, DownloadCloud, LoaderCircle, MonitorUp, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, DownloadCloud, LoaderCircle, MonitorUp, RefreshCw, Video } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import type {
@@ -9,7 +9,11 @@ import type {
   TaskSnapshot,
 } from "../../../shared/platform/types";
 import { AsyncButton, Button, TaskProgress } from "../../../shared/ui";
-import type { ScreenSharePreflightErrorKind, ScreenSharePreflightPhase } from "../hooks/useScreenSharePreflight";
+import type {
+  PerceptionPreflightMode,
+  ScreenSharePreflightErrorKind,
+  ScreenSharePreflightPhase,
+} from "../hooks/useScreenSharePreflight";
 import { ChatStageModal } from "./ChatStageModal";
 import "./ScreenSharePreflightDialog.css";
 
@@ -19,6 +23,7 @@ export interface ScreenSharePreflightDialogProps {
   health: PerceptionHealthProbe | null;
   installingPackage?: string;
   localServer: PerceptionLocalServerStatus | null;
+  mode?: PerceptionPreflightMode;
   onCancel: () => void;
   onPrepareAndStart: () => void;
   onProceedToShare: () => void;
@@ -115,6 +120,7 @@ export function ScreenSharePreflightDialog({
   health,
   installingPackage,
   localServer,
+  mode = "screen_share",
   onCancel,
   onPrepareAndStart,
   onProceedToShare,
@@ -130,8 +136,26 @@ export function ScreenSharePreflightDialog({
     return null;
   }
 
+  const isVideoCall = mode === "video_call";
+  const actionIcon = isVideoCall ? (
+    <Video aria-hidden className="button__icon" />
+  ) : (
+    <MonitorUp aria-hidden className="button__icon" />
+  );
+  const skipLabel = t(
+    isVideoCall ? "chat.perception.preflight.skipAndVideoCall" : "chat.perception.preflight.skipAndShare",
+  );
+  const loadingProceedLabel = t(
+    isVideoCall ? "chat.perception.preflight.videoWhileLoading" : "chat.perception.preflight.shareWhileLoading",
+  );
+  const readyProceedLabel = t(
+    isVideoCall ? "chat.perception.preflight.startVideoCall" : "chat.perception.preflight.selectWindow",
+  );
+
   let headline = t("chat.perception.preflight.checking");
-  let description = t("chat.perception.preflight.checkingDesc");
+  let description = t(
+    isVideoCall ? "chat.perception.preflight.checkingVideoDesc" : "chat.perception.preflight.checkingDesc",
+  );
   let tone: "busy" | "warn" | "ready" | "error" = "busy";
   let icon = <LoaderCircle aria-hidden className="screen-share-preflight__spinner" />;
 
@@ -154,8 +178,13 @@ export function ScreenSharePreflightDialog({
   } else if (phase === "ready") {
     tone = "ready";
     headline = t("chat.perception.preflight.readyTitle");
-    description = t("chat.perception.preflight.readyDesc");
+    description = t(isVideoCall ? "chat.perception.preflight.videoReadyDesc" : "chat.perception.preflight.readyDesc");
     icon = <CheckCircle2 aria-hidden className="screen-share-preflight__icon" />;
+  } else if (phase === "remote_only") {
+    tone = "warn";
+    headline = t("chat.perception.preflight.remoteOnlyTitle");
+    description = t("chat.perception.preflight.remoteOnlyDesc");
+    icon = <AlertCircle aria-hidden className="screen-share-preflight__icon" />;
   } else if (phase === "error") {
     tone = "error";
     headline = resolveErrorHeadline(errorKind, errorDetail, health, t);
@@ -176,7 +205,7 @@ export function ScreenSharePreflightDialog({
       labelledBy="chat-screen-share-preflight-title"
       onClose={onCancel}
       open
-      title={t("chat.perception.preflight.title")}
+      title={t(isVideoCall ? "chat.perception.preflight.videoCallTitle" : "chat.perception.preflight.title")}
     >
       <div className="screen-share-preflight__body">
         <div aria-live="polite" className="screen-share-preflight__status" data-tone={tone} role="status">
@@ -214,8 +243,8 @@ export function ScreenSharePreflightDialog({
         <div className="screen-share-preflight__actions">
           {phase === "checking" ? (
             <>
-              <Button icon={<MonitorUp aria-hidden className="button__icon" />} onClick={onProceedToShare}>
-                {t("chat.perception.preflight.skipAndShare")}
+              <Button icon={actionIcon} onClick={onProceedToShare}>
+                {skipLabel}
               </Button>
               <Button onClick={onCancel} variant="ghost">
                 {t("common.cancel")}
@@ -232,8 +261,8 @@ export function ScreenSharePreflightDialog({
               >
                 {setupActionLabel(setup, t)}
               </Button>
-              <Button icon={<MonitorUp aria-hidden className="button__icon" />} onClick={onProceedToShare}>
-                {t("chat.perception.preflight.skipAndShare")}
+              <Button icon={actionIcon} onClick={onProceedToShare}>
+                {skipLabel}
               </Button>
               <Button onClick={onCancel} variant="ghost">
                 {t("common.cancel")}
@@ -257,8 +286,8 @@ export function ScreenSharePreflightDialog({
               <AsyncButton disabled loading variant="primary">
                 {t("api.perception.serverStarting")}
               </AsyncButton>
-              <Button icon={<MonitorUp aria-hidden className="button__icon" />} onClick={onProceedToShare}>
-                {t("chat.perception.preflight.shareWhileLoading")}
+              <Button icon={actionIcon} onClick={onProceedToShare}>
+                {loadingProceedLabel}
               </Button>
               <Button onClick={onCancel} variant="ghost">
                 {t("common.cancel")}
@@ -268,12 +297,8 @@ export function ScreenSharePreflightDialog({
 
           {phase === "ready" ? (
             <>
-              <Button
-                icon={<MonitorUp aria-hidden className="button__icon" />}
-                onClick={onProceedToShare}
-                variant="primary"
-              >
-                {t("chat.perception.preflight.selectWindow")}
+              <Button icon={actionIcon} onClick={onProceedToShare} variant="primary">
+                {readyProceedLabel}
               </Button>
               <Button onClick={onCancel} variant="ghost">
                 {t("common.cancel")}
@@ -281,13 +306,13 @@ export function ScreenSharePreflightDialog({
             </>
           ) : null}
 
-          {phase === "error" ? (
+          {phase === "remote_only" || phase === "error" ? (
             <>
               <Button icon={<RefreshCw aria-hidden className="button__icon" />} onClick={onRetry} variant="primary">
                 {t("chat.perception.preflight.retry")}
               </Button>
-              <Button icon={<MonitorUp aria-hidden className="button__icon" />} onClick={onProceedToShare}>
-                {t("chat.perception.preflight.skipAndShare")}
+              <Button icon={actionIcon} onClick={onProceedToShare}>
+                {skipLabel}
               </Button>
               <Button onClick={onCancel} variant="ghost">
                 {t("common.cancel")}

@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ingestPerception } from "../../../entities/perception/repository";
+import { PERCEPTION_DEFAULTS } from "../../../shared/config/perceptionDefaults";
 import type {
   ScreenOcrScope,
   ScreenPlaybackAudioSettings,
   ScreenPlaybackAudioState,
 } from "../../../shared/platform/types";
+import {
+  BLACK_FRAME_NOTICE_MS,
+  encodeVideoFrameJpeg,
+  MAX_UNCHANGED_FRAME_INTERVAL_MS,
+  maxRegionLumaDiff,
+  OCR_FRAME_MAX_SIDE,
+  sampleLumaFromVideo,
+} from "./frameSampling";
 import { createScreenPlaybackDetector, measureAudioLevel } from "./screenPlaybackAudio";
-
-const DIFF_GRID_WIDTH = 64;
-const DIFF_GRID_HEIGHT = 36;
-const DIFF_REGION_WIDTH = 16;
-const DIFF_REGION_HEIGHT = 12;
-const JPEG_QUALITY = 0.76;
-const MAX_UNCHANGED_FRAME_INTERVAL_MS = 12_000;
-const OCR_FRAME_MAX_SIDE = 1280;
-const BLACK_FRAME_NOTICE_MS = 8_000;
+import { describeShareSurface, type ScreenShareDescription } from "./shareSurface";
 
 export interface UseScreenShareCaptureOptions {
   captureRequestSeq?: number;
@@ -35,53 +36,13 @@ export interface UseScreenShareCaptureOptions {
   sessionClosed?: boolean;
 }
 
-function computeScaledDimensions(sourceWidth: number, sourceHeight: number, maxSide: number) {
-  const safeMax = Math.min(1280, Math.max(256, Math.round(maxSide || 512)));
-  const longest = Math.max(sourceWidth, sourceHeight);
-  if (longest <= 0) {
-    return { height: 288, width: 512 };
-  }
-  const scale = longest > safeMax ? safeMax / longest : 1;
-  const width = Math.max(2, Math.round((sourceWidth * scale) / 2) * 2);
-  const height = Math.max(2, Math.round((sourceHeight * scale) / 2) * 2);
-  return { height, width };
-}
-
-function extractLumaGrid(ctx: CanvasRenderingContext2D): Uint8Array {
-  const { data } = ctx.getImageData(0, 0, DIFF_GRID_WIDTH, DIFF_GRID_HEIGHT);
-  const pixelCount = DIFF_GRID_WIDTH * DIFF_GRID_HEIGHT;
-  const luma = new Uint8Array(pixelCount);
-  for (let i = 0, p = 0; i < pixelCount; i += 1, p += 4) {
-    // Integer Rec.601 luma approximation: (77*R + 150*G + 29*B) >> 8
-    luma[i] = (77 * data[p]! + 150 * data[p + 1]! + 29 * data[p + 2]!) >> 8;
-  }
-  return luma;
-}
-
-function maxRegionLumaDiff(prev: Uint8Array, next: Uint8Array): number {
-  let peak = 0;
-  for (let top = 0; top < DIFF_GRID_HEIGHT; top += DIFF_REGION_HEIGHT) {
-    for (let left = 0; left < DIFF_GRID_WIDTH; left += DIFF_REGION_WIDTH) {
-      let sum = 0;
-      for (let row = top; row < top + DIFF_REGION_HEIGHT; row += 1) {
-        const start = row * DIFF_GRID_WIDTH + left;
-        for (let index = start; index < start + DIFF_REGION_WIDTH; index += 1) {
-          sum += Math.abs(next[index]! - prev[index]!);
-        }
-      }
-      peak = Math.max(peak, sum);
-    }
-  }
-  return peak / (DIFF_REGION_WIDTH * DIFF_REGION_HEIGHT * 255);
-}
-
 export function useScreenShareCapture({
   captureRequestSeq,
-  captureIntervalSec = 0.5,
-  diffThreshold = 0.035,
-  frameMaxSide = 512,
+  captureIntervalSec = PERCEPTION_DEFAULTS.captureIntervalSec,
+  diffThreshold = PERCEPTION_DEFAULTS.diffThreshold,
+  frameMaxSide = PERCEPTION_DEFAULTS.frameMaxSide,
   ocrEnabled = false,
-  ocrIntervalSec = 1,
+  ocrIntervalSec = PERCEPTION_DEFAULTS.ocrIntervalSec,
   proactiveEnabled = true,
   playbackAudioSettings,
   characterAudioPlaying = false,
@@ -94,8 +55,10 @@ export function useScreenShareCapture({
 }: UseScreenShareCaptureOptions) {
   const [sharing, setSharing] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [ocrScope, setOcrScope] = useState<ScreenOcrScope>({ mode: "bottom" });
+  const [ocrScope, setOcrScope] = useState<ScreenOcrScope>({ mode: "auto" });
   const [playbackAudio, setPlaybackAudio] = useState<ScreenPlaybackAudioState>("unavailable");
+  const [capturePaused, setCapturePausedState] = useState(false);
+  const pausedRef = useRef(false);
 
   const streamRef = useRef<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -114,6 +77,7 @@ export function useScreenShareCapture({
   const activeRef = useRef(false);
   const captureGenerationRef = useRef(0);
   const observedRequestSeqRef = useRef<number | undefined>(captureRequestSeq);
+  const shareDescriptionRef = useRef<ScreenShareDescription>({ shareSurface: "unknown" });
 
   const configRef = useRef({ diffThreshold, frameMaxSide, ocrEnabled, ocrScope });
   configRef.current = { diffThreshold, frameMaxSide, ocrEnabled, ocrScope };
@@ -124,6 +88,8 @@ export function useScreenShareCapture({
   const teardownLocalMedia = useCallback((notifyBackend: boolean, emitCallback: boolean) => {
     const wasActive = activeRef.current;
     activeRef.current = false;
+    pausedRef.current = false;
+    setCapturePausedState(false);
     captureGenerationRef.current += 1;
     lastFrameRef.current = null;
     blackFrameRef.current = null;
@@ -170,8 +136,8 @@ export function useScreenShareCapture({
     }
   }, []);
 
-  const captureOnce = useCallback(async (force = false, ocrOnly = false) => {
-    if (!activeRef.current || pendingRequestRef.current) {
+  const captureOnce = useCallback(async (force = false, ocrOnly = false, forUserQuery = false) => {
+    if (!activeRef.current || pausedRef.current || pendingRequestRef.current) {
       return;
     }
     const video = videoRef.current;
@@ -181,28 +147,21 @@ export function useScreenShareCapture({
 
     const capturedAtMs = Date.now();
     const lastFrame = lastFrameRef.current;
-    const { diffThreshold, frameMaxSide, ocrEnabled: captureForOcr } = configRef.current;
+    const { diffThreshold: rawDiffThreshold, frameMaxSide: maxSide, ocrEnabled: captureForOcr } = configRef.current;
     let currentLuma: Uint8Array | null = null;
+    let frameDiff: number | undefined;
     if (ocrOnly) {
       if (!captureForOcr) {
         return;
       }
     } else {
-      let diffCanvas = diffCanvasRef.current;
-      if (!diffCanvas) {
-        diffCanvas = document.createElement("canvas");
-        diffCanvas.width = DIFF_GRID_WIDTH;
-        diffCanvas.height = DIFF_GRID_HEIGHT;
-        diffCanvasRef.current = diffCanvas;
-      }
-      const diffCtx = diffCanvas.getContext("2d", { willReadFrequently: true });
-      if (!diffCtx) {
+      const sampled = sampleLumaFromVideo(video, diffCanvasRef);
+      if (!sampled) {
         return;
       }
-      diffCtx.drawImage(video, 0, 0, DIFF_GRID_WIDTH, DIFF_GRID_HEIGHT);
-      currentLuma = extractLumaGrid(diffCtx);
+      currentLuma = sampled.luma;
       const now = performance.now();
-      if (currentLuma.every((pixel) => pixel <= 4)) {
+      if (sampled.isBlack) {
         const blackFrame = blackFrameRef.current ?? { since: now, reported: false };
         blackFrameRef.current = blackFrame;
         if (!blackFrame.reported && now - blackFrame.since >= BLACK_FRAME_NOTICE_MS) {
@@ -212,49 +171,32 @@ export function useScreenShareCapture({
         return;
       }
       blackFrameRef.current = null;
-      const threshold = Math.max(0, Math.min(0.5, Number(diffThreshold) || 0));
+      const threshold = Math.max(0, Math.min(0.5, Number(rawDiffThreshold) || 0));
       const change = lastFrame ? maxRegionLumaDiff(lastFrame.luma, currentLuma) : 1;
+      frameDiff = Number.isFinite(change) ? Math.max(0, Math.min(1, change)) : undefined;
       if (change >= Math.max(0.015, threshold)) lastMotionAtRef.current = now;
       if (!force && lastFrame && now - lastFrame.sentAt < MAX_UNCHANGED_FRAME_INTERVAL_MS && change < threshold) {
         return;
       }
     }
-    const { width, height } = computeScaledDimensions(
-      video.videoWidth,
-      video.videoHeight,
-      captureForOcr ? OCR_FRAME_MAX_SIDE : frameMaxSide,
-    );
-    let uploadCanvas = uploadCanvasRef.current;
-    if (!uploadCanvas) {
-      uploadCanvas = document.createElement("canvas");
-      uploadCanvasRef.current = uploadCanvas;
-    }
-    if (uploadCanvas.width !== width || uploadCanvas.height !== height) {
-      uploadCanvas.width = width;
-      uploadCanvas.height = height;
-    }
-    const uploadCtx = uploadCanvas.getContext("2d");
-    if (!uploadCtx) {
-      return;
-    }
-    uploadCtx.drawImage(video, 0, 0, width, height);
-    const dataUrl = uploadCanvas.toDataURL("image/jpeg", JPEG_QUALITY);
-    const commaIdx = dataUrl.indexOf(",");
-    const imageBase64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
-    if (!imageBase64) {
+    const encoded = encodeVideoFrameJpeg(video, uploadCanvasRef, captureForOcr ? OCR_FRAME_MAX_SIDE : maxSide);
+    if (!encoded) {
       return;
     }
 
     const upload = ingestPerception({
       capturedAtMs,
-      height,
-      imageBase64,
+      ...(forUserQuery ? { forUserQuery: true } : {}),
+      ...(frameDiff !== undefined ? { frameDiff } : {}),
+      height: encoded.height,
+      imageBase64: encoded.imageBase64,
       mimeType: "image/jpeg",
       ...(ocrOnly ? { ocrOnly: true } : {}),
       ...(captureForOcr ? { ocrScope: configRef.current.ocrScope } : {}),
+      ...shareDescriptionRef.current,
       screenShareActive: true,
       source: "screen_share",
-      width,
+      width: encoded.width,
     });
     pendingRequestRef.current = upload;
     try {
@@ -299,6 +241,38 @@ export function useScreenShareCapture({
     [captureOnce],
   );
 
+  /** Pause: the tracks go dark and silent, nothing is sent, and the backend drops what it queued. */
+  const setCapturePaused = useCallback((paused: boolean) => {
+    const stream = streamRef.current;
+    if (!activeRef.current || !stream || pausedRef.current === paused) return;
+    pausedRef.current = paused;
+    setCapturePausedState(paused);
+    lastFrameRef.current = null;
+    blackFrameRef.current = null;
+    for (const track of stream.getTracks()) {
+      track.enabled = !paused;
+    }
+    const generation = captureGenerationRef.current;
+    const request = Promise.resolve(pendingRequestRef.current)
+      .catch(() => {})
+      .then(() =>
+        generation === captureGenerationRef.current
+          ? ingestPerception({
+              capturePaused: paused,
+              ...shareDescriptionRef.current,
+              screenShareActive: true,
+              source: "screen_share",
+            })
+          : undefined,
+      );
+    pendingRequestRef.current = request;
+    void request
+      .catch(() => {})
+      .finally(() => {
+        if (pendingRequestRef.current === request) pendingRequestRef.current = null;
+      });
+  }, []);
+
   const stopSharing = useCallback(() => {
     teardownLocalMedia(true, true);
   }, [teardownLocalMedia]);
@@ -338,11 +312,12 @@ export function useScreenShareCapture({
 
       streamRef.current = stream;
       videoRef.current = video;
+      shareDescriptionRef.current = describeShareSurface(videoTrack);
       lastMotionAtRef.current = performance.now();
       if (configRef.current.ocrScope.mode === "region") {
-        const bottomScope: ScreenOcrScope = { mode: "bottom" };
-        configRef.current.ocrScope = bottomScope;
-        setOcrScope(bottomScope);
+        const autoScope: ScreenOcrScope = { mode: "auto" };
+        configRef.current.ocrScope = autoScope;
+        setOcrScope(autoScope);
       }
       activeRef.current = true;
       setSharing(true);
@@ -433,7 +408,7 @@ export function useScreenShareCapture({
     let shownState: ScreenPlaybackAudioState = "unavailable";
     let sentAt = 0;
     const timer = window.setInterval(() => {
-      if (!activeRef.current || streamRef.current !== stream) return;
+      if (!activeRef.current || pausedRef.current || streamRef.current !== stream) return;
       const now = performance.now();
       const settings = playbackAudioSettingsRef.current;
       const available = settings && audioContext.state === "running" && track.readyState === "live" && !track.muted;
@@ -449,6 +424,7 @@ export function useScreenShareCapture({
       const request = ingestPerception({
         capturedAtMs: Date.now(),
         screenPlaybackAudio: state,
+        ...shareDescriptionRef.current,
         screenShareActive: true,
         source: "screen_share",
       });
@@ -474,7 +450,7 @@ export function useScreenShareCapture({
   useEffect(() => {
     if (sharing && captureRequestSeq != null && captureRequestSeq !== observedRequestSeqRef.current) {
       observedRequestSeqRef.current = captureRequestSeq;
-      void captureOnce(true);
+      void captureOnce(true, false, true);
     } else {
       observedRequestSeqRef.current = captureRequestSeq;
     }
@@ -494,9 +470,11 @@ export function useScreenShareCapture({
   );
 
   return {
+    capturePaused,
     changeOcrScope,
     ocrScope,
     playbackAudio,
+    setCapturePaused,
     sharing,
     stream: sharing ? streamRef.current : null,
     startSharing,

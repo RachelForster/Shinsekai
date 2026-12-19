@@ -1,19 +1,23 @@
+import type { Character } from "../../../entities/config/types";
 import type { TranslateFn } from "../../../shared/i18n";
 import type { PluginActionRunContext } from "../../../shared/platform/types";
 import { DialogStageControls } from "../components/DialogStageControls";
 import { InputLayer } from "../components/InputLayer";
 import { MiniAvatarStage } from "../components/MiniAvatarStage";
 import { DialogLayer, OptionsLayer, ToolConfirmationLayer } from "../components/StageLayers";
+import { VideoCallOverlay } from "../components/VideoCallOverlay";
 import { layerClassName } from "../chatStageUtils";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { ReplayControls } from "../replay/ReplayControls";
 import { runtimeSpriteFraming } from "../runtimeConfig";
 import { playerPortraitForDialog } from "../state/text";
+import { speakerPortraitForDialog } from "../state/speakerPortrait";
 import { buildBuiltinDrawerModalLayers } from "./builtinDrawerModalLayers";
 import type { StageLayerDefinition } from "./types";
 
 function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn) {
   const {
+    attachments,
     commands,
     composer,
     desktop,
@@ -26,11 +30,6 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
     state,
     viewModel,
   } = controller;
-  if (historyReplay.activeReplay) {
-    return (
-      <ReplayControls onExit={historyReplay.exitReplay} progress={state.replay} replay={historyReplay.activeReplay} />
-    );
-  }
   const pluginContext: PluginActionRunContext = {
     entityId: state.sessionId || undefined,
     entityType: "chat-session",
@@ -47,6 +46,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       autoOutfitSwitch={state.autoOutfitSwitch ?? true}
       behaviorId={viewModel.behavior?.behaviorId}
       bgmVolume={runtime.runtimeConfig.bgmVolume}
+      collapse={viewModel.layers.options}
       closeLabel={t(desktop.standaloneDesktopWindow ? "desktop.titlebar.close" : "chat.toolbar.close")}
       configOpen={modals.toolbarConfigOpen}
       effectVolume={runtime.runtimeConfig.effectVolume}
@@ -55,6 +55,7 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       locked={modals.dialogControlsLocked}
       longPressTalk={runtime.runtimeConfig.longPressTalk}
       memoryMode={state.memoryMode}
+      mobile={stage.mobileStageActive}
       onAutoChange={runtime.setAuto}
       onBgmVolumeChange={runtime.updateBgmVolume}
       onCancelBatch={() => void commands.sendCommand({ type: "cancel-input-batch" })}
@@ -70,11 +71,24 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       onOpenPluginPage={pluginOverlay.openPluginPage}
       onOpenScreenSettings={() => screenShare.setScreenSettingsOpen(true)}
       onToggleScreenShare={
-        stage.remoteMobileAccess || stage.standalone ? undefined : screenShare.handleToggleScreenShare
+        stage.remoteMobileAccess || stage.standalone || stage.mobileTarget
+          ? undefined
+          : screenShare.handleToggleScreenShare
       }
+      onToggleVideoCall={stage.standaloneRuntime ? undefined : screenShare.handleToggleVideoCall}
       onTurnOptionsChange={composer.updateTurnOptions}
       outfitCatalog={state.outfitCatalog}
       outfits={state.outfits}
+      phoneBar={
+        stage.phoneLayoutActive
+          ? {
+              disabled: viewModel.inputDisabled,
+              onPickAttachments: attachments.pickAttachments,
+              onTakePhoto: modals.openCameraCapture,
+              voice: !stage.standalone,
+            }
+          : undefined
+      }
       pluginContext={pluginContext}
       screenShareStarting={screenShare.screenShareStarting || screenShare.screenSharePreflightOpen}
       screenSharing={screenShare.screenSharing}
@@ -82,11 +96,17 @@ function renderDialogToolbar(controller: ChatStagePageController, t: TranslateFn
       showAsrControl={!viewModel.layers.input && !stage.standalone}
       turnOptions={state.turnOptions}
       turnState={state.turnState}
+      videoCallActive={screenShare.videoCall.active}
+      videoCallStarting={screenShare.videoCall.starting}
     />
   );
 }
 
-export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t: TranslateFn): StageLayerDefinition[] {
+export function buildBuiltinOverlayLayers(
+  controller: ChatStagePageController,
+  t: TranslateFn,
+  speakerPortraitCharacters: readonly Character[] = [],
+): StageLayerDefinition[] {
   const {
     attachments,
     commands,
@@ -112,6 +132,8 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
     },
     page: "chat-stage",
   };
+  const hideChatForVideoCall =
+    (screenShare.videoCall.active || screenShare.videoCall.starting) && !screenShare.videoCallChatExpanded;
 
   return [
     {
@@ -162,6 +184,32 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
                 )}
                 pluginContext={pluginContext}
                 readOnly={historyReplay.replaying}
+                speakerAttention={
+                  viewModel.status === "speaking" || viewModel.status === "streaming" || dialogPlayback.typingDialog
+                    ? "responding"
+                    : viewModel.thinkingCharacterName &&
+                        viewModel.thinkingCharacterName === viewModel.dialogCharacterName
+                      ? "thinking"
+                      : "idle"
+                }
+                speakerPortrait={
+                  runtime.speakerPortraitEnabled
+                    ? speakerPortraitForDialog(
+                        stage.stageSprites.length < viewModel.sprites.length
+                          ? [
+                              ...stage.stageSprites,
+                              ...viewModel.sprites.filter((candidate) => !stage.stageSprites.includes(candidate)),
+                            ]
+                          : stage.stageSprites,
+                        viewModel.dialogCharacterName,
+                        {
+                          characters: speakerPortraitCharacters,
+                          runtimeFramingForSprite: (sprite, index) =>
+                            runtimeSpriteFraming(runtime.runtimeConfig, sprite, index),
+                        },
+                      )
+                    : null
+                }
                 text={dialogPlayback.typingDialog ? dialogPlayback.displayedDialog.text : viewModel.dialogText}
                 textDirection={runtime.dialogTextDirection}
                 toolbar={runtime.dialogToolbarDetached || historyReplay.activeReplay ? undefined : dialogToolbar}
@@ -173,7 +221,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       },
       slot: "dialog",
       source: "builtin",
-      visible: ({ miniAvatarActive }) => stage.dialogSurfaceVisible && !miniAvatarActive,
+      visible: ({ miniAvatarActive }) => stage.dialogSurfaceVisible && !miniAvatarActive && !hideChatForVideoCall,
     },
     {
       builtinId: "dialog-toolbar",
@@ -187,7 +235,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           className={layerClassName("dialog-toolbar-layer", hidden)}
           data-chat-stage-hitbox="true"
           data-locked={modals.dialogControlsLocked ? "true" : "false"}
-          data-placement={historyReplay.activeReplay ? "input" : runtime.dialogToolbarPlacement}
+          data-placement={runtime.dialogToolbarPlacement}
           data-reveal={runtime.dialogToolbarReveal}
           hidden={hidden}
           ref={stage.dialogToolbarLayerRef}
@@ -199,7 +247,9 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       source: "builtin",
       visible: ({ miniAvatarActive }) =>
         !miniAvatarActive &&
-        (runtime.dialogToolbarDetached || Boolean(historyReplay.activeReplay)) &&
+        !hideChatForVideoCall &&
+        runtime.dialogToolbarDetached &&
+        !historyReplay.activeReplay &&
         stage.dialogSurfaceVisible,
     },
     {
@@ -221,6 +271,7 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           disabled={Boolean(historyReplay.activeReplay) || viewModel.inputDisabled}
           hidden={hidden}
           inputLayout={runtime.inputLayout}
+          phoneRow={stage.phoneLayoutActive}
           locked={historyReplay.replaying}
           onChange={composer.setDraft}
           onCommand={commands.sendCommand}
@@ -231,6 +282,8 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           onPickAttachments={attachments.pickAttachments}
           onRemoveAttachment={attachments.removeAttachment}
           onSubmit={composer.submit}
+          onTakePhoto={modals.openCameraCapture}
+          onTakeScreenshot={stage.mobileTarget || stage.remoteMobileAccess ? undefined : modals.openScreenshotCapture}
           pluginContext={pluginContext}
           previousMessages={composer.recentInputs}
           replayProgress={state.replay}
@@ -240,7 +293,34 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
       ),
       slot: "controls",
       source: "builtin",
-      visible: ({ miniAvatarActive }) => !miniAvatarActive && (viewModel.layers.input || historyReplay.replaying),
+      visible: ({ miniAvatarActive }) =>
+        !miniAvatarActive && !hideChatForVideoCall && (viewModel.layers.input || historyReplay.replaying),
+    },
+    {
+      builtinId: "replay-bar",
+      id: "builtin:replay-bar",
+      modes: { miniAvatar: false },
+      order: 60,
+      pointerMode: "hitbox",
+      render: () =>
+        historyReplay.activeReplay ? (
+          // It stands in for the toolbar, so it carries the toolbar's placement: the dock keeps its shape.
+          <div
+            className="chat-replay-layer"
+            data-chat-stage-hitbox="true"
+            data-placement={runtime.dialogToolbarPlacement}
+          >
+            <ReplayControls
+              onExit={historyReplay.exitReplay}
+              progress={state.replay}
+              replay={historyReplay.activeReplay}
+            />
+          </div>
+        ) : null,
+      slot: "controls",
+      source: "builtin",
+      visible: ({ miniAvatarActive }) =>
+        !miniAvatarActive && !hideChatForVideoCall && Boolean(historyReplay.activeReplay),
     },
     {
       builtinId: "mini-avatar",
@@ -293,7 +373,12 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           onResolveToolConfirmation={composer.resolveToolConfirmation}
           onSelectOption={composer.submitOption}
           onSubmit={composer.submit}
-          onToggleScreenShare={stage.remoteMobileAccess ? undefined : screenShare.handleToggleScreenShare}
+          onToggleScreenShare={
+            stage.remoteMobileAccess || stage.standalone || stage.mobileTarget
+              ? undefined
+              : screenShare.handleToggleScreenShare
+          }
+          onToggleVideoCall={stage.standaloneRuntime ? undefined : screenShare.handleToggleVideoCall}
           options={viewModel.options}
           optionsVisible={viewModel.layers.options}
           playerPortrait={playerPortraitForDialog(
@@ -315,11 +400,66 @@ export function buildBuiltinOverlayLayers(controller: ChatStagePageController, t
           toolConfirmation={viewModel.toolConfirmation}
           typing={dialogPlayback.typingDialog}
           userDisplayName={viewModel.userDisplayName}
+          videoCallActive={screenShare.videoCall.active}
+          videoCallStarting={screenShare.videoCall.starting}
         />
       ),
       slot: "chrome",
       source: "builtin",
       visible: ({ miniAvatarActive }) => miniAvatarActive,
+    },
+    {
+      builtinId: "video-call",
+      id: "builtin:video-call",
+      modes: { miniAvatar: false },
+      order: 80,
+      pointerMode: "hitbox",
+      render: () => {
+        const activeDraft = viewModel.asrRunning && viewModel.inputDraft.trim() ? viewModel.inputDraft.trim() : "";
+        const dialogLine = (
+          dialogPlayback.typingDialog ? dialogPlayback.displayedDialog.text : viewModel.dialogText
+        ).trim();
+        const reactionLine = viewModel.spriteReaction?.text?.trim() || "";
+        const callerName =
+          viewModel.thinkingCharacterName || viewModel.dialogCharacterName || stage.stageSprites[0]?.label || "";
+        const liveSubtitleSpeaker = activeDraft
+          ? viewModel.userDisplayName
+          : reactionLine && viewModel.status !== "speaking" && viewModel.status !== "streaming"
+            ? viewModel.spriteReaction?.characterName || callerName
+            : viewModel.dialogCharacterName || callerName;
+        const liveSubtitleText = activeDraft
+          ? activeDraft
+          : reactionLine && viewModel.status !== "speaking" && viewModel.status !== "streaming"
+            ? reactionLine
+            : dialogLine;
+        const micEnabled = Boolean(viewModel.asrEnabled || viewModel.asrRunning || viewModel.asrLoading);
+        return (
+          <VideoCallOverlay
+            active={screenShare.videoCall.active}
+            bindPreviewVideo={screenShare.videoCall.bindPreviewVideo}
+            callStartedAt={screenShare.videoCall.callStartedAt}
+            cameraEnabled={screenShare.videoCall.cameraEnabled}
+            characterName={callerName}
+            chatExpanded={screenShare.videoCallChatExpanded}
+            facingMode={screenShare.videoCall.facingMode}
+            liveSubtitleSpeaker={liveSubtitleSpeaker}
+            liveSubtitleText={liveSubtitleText}
+            micDisabled={Boolean(historyReplay.replaying || (stage.standalone && !stage.remoteMobileAccess))}
+            micEnabled={micEnabled}
+            onFlipCamera={() => void screenShare.videoCall.flipCamera()}
+            onHangUp={screenShare.videoCall.stopCall}
+            onToggleCamera={screenShare.videoCall.toggleCamera}
+            onToggleChatExpanded={() => screenShare.setVideoCallChatExpanded((current) => !current)}
+            onToggleMic={() => void commands.sendCommand({ type: micEnabled ? "pause-asr" : "resume-asr" })}
+            starting={screenShare.videoCall.starting}
+            switchingCamera={screenShare.videoCall.switchingCamera}
+          />
+        );
+      },
+      slot: "hud",
+      source: "builtin",
+      visible: ({ miniAvatarActive }) =>
+        !miniAvatarActive && (screenShare.videoCall.active || screenShare.videoCall.starting),
     },
     ...buildBuiltinDrawerModalLayers(controller, t),
   ];

@@ -1,0 +1,60 @@
+scene_id: reading_work
+title_key: perception.scene.reading_work.title
+description_key: perception.scene.reading_work.description
+delivery_hint_key: perception.delivery_reading_highlight
+priority: 70
+selectable: true
+aliases:
+  - reading
+  - work
+  - coding
+  - document
+match_rules:
+  any_of:
+    - has_recent_highlight: true
+      max_subtitle_count_30s: 2
+      has_active_game: false
+    - has_recent_cursor: true
+      max_subtitle_count_30s: 0
+      has_active_game: false
+    - explicit_scenes: ["reading_work"]
+    - cloud_scenes: ["reading_work"]
+strategies:
+  mode_resolution:
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 8.0
+  ingestion:
+    id: text_dominant
+    params:
+      vlm_diff_threshold: 0.20
+      slide_diff_threshold: 0.18
+      max_vlm_idle_sec: 30.0
+      min_vlm_interval_sec: 6.0
+      ocr_scope_mode: cursor
+      slide_ocr_scope_mode: full
+  vlm_perception:
+    id: on_demand_snapshot
+    params:
+      max_tokens: 160
+  memory:
+    id: reading_focus
+    params:
+      live_window_sec: 180.0
+      max_text_items: 60
+      max_text_chars: 1800
+      max_visual_beats: 4
+  freshness:
+    id: on_demand_sync_capture
+    params:
+      stale_after_sec: 1.5
+      max_wait_sec: 1.2
+  proactive:
+    - id: highlight_immediate
+      params:
+        ttl_sec: 15.0
+        min_salience: 0.60
+  context_render:
+    id: knowledge_notes
+    params:
+      suppress_visual_noise: true

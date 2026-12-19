@@ -26,7 +26,7 @@ from application.characters.sprite.mouth_resources import (
 from application.media.resource_paths import MediaResourcePaths
 from application.runtime.state import _jsonify
 from application.runtime.tasks import _update_task
-from config.sprite_files import sprite_field, sprite_fingerprint
+from config.sprites.files import sprite_field, sprite_fingerprint
 from core.sprite.mouth.manifest import (
     correction,
     read_manifest,

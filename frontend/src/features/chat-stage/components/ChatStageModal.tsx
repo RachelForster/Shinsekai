@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode,
 import { X } from "lucide-react";
 
 import { IconButton } from "../../../shared/ui";
+import { bringFloatingPanelToFront, useFloatingPanelDrag } from "../hooks/useFloatingPanelDrag";
 
 const focusableSelector = [
   "a[href]",
@@ -30,6 +31,7 @@ export function ChatStageModal({
   dialogClassName,
   dialogId,
   eyebrow,
+  floating = false,
   headerActions,
   labelledBy,
   onClose,
@@ -43,6 +45,11 @@ export function ChatStageModal({
   dialogClassName: string;
   dialogId?: string;
   eyebrow?: ReactNode;
+  /**
+   * Render as a non-modal floating panel: no dimming backdrop, the stage stays
+   * interactive, and the header drags the panel within the viewport.
+   */
+  floating?: boolean;
   headerActions?: ReactNode;
   labelledBy: string;
   onClose: () => void;
@@ -53,12 +60,16 @@ export function ChatStageModal({
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
+  const drag = useFloatingPanelDrag(dialogRef, floating && open);
 
   useEffect(() => {
     if (!open) {
       return;
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (floating) {
+      bringFloatingPanelToFront(dialogRef.current);
+    }
     window.setTimeout(() => {
       const dialog = dialogRef.current;
       if (dialog) {
@@ -66,10 +77,10 @@ export function ChatStageModal({
       }
     }, 0);
     return () => previous?.focus();
-  }, [open]);
+  }, [floating, open]);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || floating) {
       return;
     }
     const backdrop = backdropRef.current;
@@ -98,14 +109,14 @@ export function ChatStageModal({
         }
       }
     };
-  }, [open]);
+  }, [floating, open]);
 
   if (!open) {
     return null;
   }
 
   const handleBackdropMouseDown = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) {
+    if (!floating && event.target === event.currentTarget) {
       onClose();
     }
   };
@@ -116,7 +127,7 @@ export function ChatStageModal({
       onClose();
       return;
     }
-    if (event.key !== "Tab") {
+    if (floating || event.key !== "Tab") {
       return;
     }
     const dialog = dialogRef.current;
@@ -143,22 +154,29 @@ export function ChatStageModal({
   return (
     <div
       ref={backdropRef}
-      className={`chat-stage-modal-backdrop ${backdropClassName}`}
-      data-chat-stage-hitbox="true"
+      className={`chat-stage-modal-backdrop ${backdropClassName}${floating ? " chat-stage-modal-backdrop--floating" : ""}`}
+      data-chat-stage-hitbox={floating ? undefined : "true"}
       onMouseDown={handleBackdropMouseDown}
       role="presentation"
     >
       <section
         ref={dialogRef}
         aria-labelledby={labelledBy}
-        aria-modal="true"
-        className={`chat-stage-modal ${dialogClassName}`}
+        aria-modal={floating ? "false" : "true"}
+        className={`chat-stage-modal ${dialogClassName}${floating ? " chat-stage-modal--floating" : ""}`}
+        data-chat-stage-hitbox={floating ? "true" : undefined}
+        data-dragging={drag.dragging ? "true" : undefined}
         id={dialogId}
         onKeyDown={handleKeyDown}
+        onPointerDownCapture={floating ? () => bringFloatingPanelToFront(dialogRef.current) : undefined}
         role="dialog"
+        style={floating ? { transform: `translate3d(${drag.offset.x}px, ${drag.offset.y}px, 0)` } : undefined}
         tabIndex={-1}
       >
-        <header className="chat-stage-modal__header">
+        <header
+          className={`chat-stage-modal__header${floating ? " chat-stage-modal__header--draggable" : ""}`}
+          {...drag.handleProps}
+        >
           <div className="chat-stage-modal__heading">
             {eyebrow ? <span className="chat-stage-modal__eyebrow">{eyebrow}</span> : null}
             <h2 className="chat-stage-modal__title" id={labelledBy}>

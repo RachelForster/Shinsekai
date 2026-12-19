@@ -187,6 +187,7 @@ describe("chat-stage dialog & top toolbar plugin UI extensions", () => {
         onDialogWidthPctChange={vi.fn()}
         onImmersiveModeChange={vi.fn()}
         onOpenPluginPage={vi.fn()}
+        onResetAll={vi.fn()}
         onResetThemeAppearance={vi.fn()}
         onSpriteFramingChange={vi.fn()}
         onSpriteOffsetXChange={vi.fn()}

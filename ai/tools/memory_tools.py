@@ -10,7 +10,10 @@ import importlib
 from typing import Any
 
 from sdk.desktop_only import is_mobile
+from sdk.tool_effects import ToolEffects
 from sdk.tool_registry import tool
+
+_MEMORY = "companion.memory"
 
 
 def _memory_unavailable_payload() -> dict[str, Any]:
@@ -63,6 +66,7 @@ def __getattr__(name: str) -> Any:
         "NOTE: first call may return status:'loading'. "
         "If you get status:'loading', follow the message instruction — do NOT retry this tool or any memory_* tool."
     ),
+    effects=ToolEffects.of("read", subject=_MEMORY),
 )
 def _tool_memory_search(
     query: str,
@@ -92,6 +96,7 @@ def _tool_memory_search(
         "kind: optional 'episodic' (default), 'profile', or 'promise'. "
         "NOTE: first call may return status:'loading'. If so, follow the message — do NOT retry any memory_* tool."
     ),
+    effects=ToolEffects.of("state", subject=_MEMORY),
 )
 def _tool_memory_remember(
     content: str,
@@ -123,6 +128,7 @@ def _tool_memory_remember(
         "Delete a memory entry. memory_id comes from a memory_search result's id field. "
         "NOTE: first call may return status:'loading'. If so, follow the message — do NOT retry any memory_* tool."
     ),
+    effects=ToolEffects.of("state", subject=_MEMORY),
 )
 def _tool_memory_forget(memory_id: str) -> dict[str, Any]:
     if is_mobile():

@@ -1,24 +1,52 @@
 import type { PlatformMessageKey } from "../zh_CN/platform";
 
 export const platformEnMessages: Record<PlatformMessageKey, string> = {
+  "error.llm_flex_capacity_exhausted":
+    'Flex processing is out of capacity: {attempts} attempts on Flex failed and the request was not sent at the standard price. Try again later, or turn on "Allow standard price when capacity is short" in AI services → LLM.',
+  "error.agent_report_replay_unavailable": "This task has no result the character can say again.",
+  "error.character_card_charx_invalid": "Invalid CHARX character card archive: {filename}.",
+  "error.character_card_charx_missing_card": "Missing card.json inside CHARX archive: {filename}.",
+  "error.character_card_invalid_payload": "Invalid Character Card JSON payload in {filename}.",
+  "error.character_card_invalid_png": "Corrupted PNG file or unreadable metadata chunk in {filename}.",
+  "error.character_card_missing_metadata":
+    "PNG image does not contain SillyTavern card metadata (chara / ccv3): {filename}.",
+  "error.character_card_unsupported_format": "Unsupported character file format: {filename}.",
   "error.character_name_required": "Character name is required.",
   "error.chat_already_running": "Chat process is already running.",
   "error.chat_closing": "Chat session is closing. Please try again in a moment.",
   "error.chat_history_missing": "No chat history (*.json) found. Start a conversation first.",
+  "error.chat_message_empty": "Message content cannot be empty.",
+  "error.chat_no_history_file": "No linked chat history file.",
   "error.chat_not_ready": "Launch failed: real-time chat session is not ready yet. Please retry shortly.",
+  "error.chat_option_empty": "Option cannot be empty.",
+  "error.chat_plugin_page_dismiss_failed": "Could not dismiss the plugin page display.",
+  "error.chat_replay_blocks_mutation": "Cannot advance or modify the chat during replay. Exit replay first.",
+  "error.chat_revert_index_invalid": "Revert index is invalid.",
+  "error.chat_session_not_connected": "The current chat session is not connected to the live stream.",
+  "error.chat_session_not_ready": "The live chat session is not ready to send commands.",
   "error.chat_start_timeout": "Chat session startup timed out.",
   "error.chat_template_missing": "No template (.txt) found. Generate, save, or launch a template first.",
   "error.chat_theme_ai_failed": "Failed to generate chat theme via AI: {reason}",
   "error.chat_theme_ai_invalid_output":
     "The AI returned an invalid chat theme payload. Please refine your prompt and try again.",
   "error.chat_theme_ai_prompt_required": "Please enter a style prompt for AI theme generation.",
+  "error.chat_unknown_command": "Unknown chat command: {command}",
+  "error.chat_unknown_runtime_command": "Unknown runtime chat command: {command}",
+  "error.chat_voice_archive_setting_invalid": "Voice archive setting is invalid.",
+  "error.chat_voice_language_empty": "Voice language cannot be empty.",
+  "error.chat_voice_record_invalid": "Voice record is invalid.",
   "error.files_stage_upload_failed": "Failed to stage uploaded files. Check disk space and write permissions.",
   "error.files_stage_upload_invalid": "The uploaded files are invalid or missing. Please select them again.",
   "error.llm_config_incomplete": "LLM settings are incomplete. Configure your provider, model, and API key first.",
   "error.local_app_required": "This feature requires connecting to the local Shinsekai desktop app.",
+  "error.lorebook_empty": "No active entries were found in the Lorebook file: {filename}.",
   "error.no_valid_characters": "Please select at least one valid character.",
   "error.plugin_slot_display_only": "This plugin slot is display-only and has no executable action.",
   "error.plugin_slot_invalid_insert_text": "The plugin returned invalid input insertion data.",
+  "error.preview_unsupported":
+    "This action ({operation}) is unavailable in preview mode. Connect to the local Shinsekai app to use it.",
+  "error.screen_capture_local_only": "Direct full-screen capture is only available on the local desktop.",
+  "error.screen_capture_unavailable": "Direct full-screen capture is unavailable on this host.",
   "error.t2i_api_key_required": "{provider} image generation API key is missing.",
   "error.t2i_auth_failed": "{provider} image generation authentication failed (HTTP {status}). Check your API key.",
   "error.t2i_cloud_api_key_required":
@@ -35,6 +63,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.t2i_request_failed": "{provider} image generation request failed (status {status}).",
   "error.t2i_timeout": "{provider} image generation request timed out. Please try again later.",
   "error.tts_api_key_required": "{provider} TTS API key is missing.",
+  "error.tts_models_unsupported": "{provider} cannot list its models; enter the model by hand.",
   "error.tts_audio_too_large": "{provider} TTS audio exceeded the {maxMb} MB size limit.",
   "error.tts_auth_failed": "{provider} TTS authentication failed (HTTP {status}). Check your API key.",
   "error.tts_cloud_api_key_required":
@@ -289,6 +318,9 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.promptText": "Reference audio transcript",
   "plat.standalone.tts.qwenDesc":
     "DashScope Qwen TTS; direct native HTTP on mobile, requires a CORS proxy in browsers.",
+  "plat.standalone.tts.doubaoLabel": "Volcengine Doubao TTS (Seed-TTS / Voice Clone)",
+  "plat.standalone.tts.doubaoDesc":
+    "Volcengine Doubao TTS family (seed-tts-2.0 / seed-tts-3.0 / seed-icl-2.0 cloned voices).",
   "plat.standalone.tts.qwenLabel": "Alibaba Qwen TTS (Direct on mobile)",
   "plat.standalone.tts.qwenVoice": "Default voice (e.g. Cherry / Chelsie / Ethan)",
   "plat.standalone.tts.referWavPath": "Server reference audio path",

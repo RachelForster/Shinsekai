@@ -106,6 +106,10 @@ export function ChatThemeManager({
   const sortedThemes = useMemo(
     () =>
       [...themes].sort((left, right) => {
+        const featured = featuredRank(left.id) - featuredRank(right.id);
+        if (featured !== 0) {
+          return featured;
+        }
         if (left.id === activeId) {
           return -1;
         }
@@ -256,6 +260,14 @@ export function ChatThemeManager({
       </Dialog>
     </>
   );
+}
+
+/** These themes lead the list, in this order; the rest follow as before. */
+const FEATURED_THEME_ORDER = ["gemini-hydrogen-starglass", "kachou-fuugetsu", "werewolf-mystery"];
+
+function featuredRank(id: string): number {
+  const index = FEATURED_THEME_ORDER.indexOf(id);
+  return index < 0 ? FEATURED_THEME_ORDER.length : index;
 }
 
 export function ChatThemePicker({

@@ -11,16 +11,16 @@ from uuid import uuid4
 from config.character_ops.profile import clamp_portrait_sprite_index
 from config.character_ops.target import CharacterPersistenceTarget, _with_character_lock
 from config.character_ops.voice_references import VOICE_REF_SUBDIR, _norm_path_key
-from config.schema import (
+from config.models import (
     Character,
     DEFAULT_SPRITE_GROUP,
     ModelSprites,
     Sprite,
     SpriteTransition,
 )
-from config.sprite_files import sprite_field, sprite_fingerprint
-from config.sprite_groups import normalize_sprite_group_list
-from config.sprite_mouth import read_manifest
+from config.sprites.files import sprite_field, sprite_fingerprint
+from config.sprites.groups import normalize_sprite_group_list
+from config.sprites.mouth import read_manifest
 from sdk.asset_tags import numbered_tags, tag_contents
 from sdk.host.path_utils import safe_child_path
 from i18n import err_tr, tr

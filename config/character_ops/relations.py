@@ -7,7 +7,7 @@ from copy import deepcopy
 from typing import Any
 
 from config.character_ops.target import CharacterPersistenceTarget, _with_character_lock
-from config.schema import Character, RelationGraph
+from config.models import Character, RelationGraph
 
 
 def parse_relation_graph(

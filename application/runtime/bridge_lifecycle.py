@@ -27,8 +27,8 @@ def prepare_bridge_application(
         create_bridge_state,
     )
     from application.runtime.seed_starter_preset import seed_bridge_starter_presets
-    from config.mirror_env import apply_mirror_environment_from_system_config
-    from config.network_proxy import apply_network_proxy_environment_from_system_config
+    from config.env.mirror import apply_mirror_environment_from_system_config
+    from config.env.proxy import apply_network_proxy_environment_from_system_config
 
     activate_bridge_process_registry(project_root)
     apply_network_proxy_environment_from_system_config()
@@ -59,7 +59,7 @@ def start_bridge_plugin_loader(
     on_log: Callable[[str], None] | None = None,
 ) -> threading.Thread:
     """Spawn background plugin loading with injected transport callbacks."""
-    from application.runtime.state import set_plugin_load_status
+    from application.runtime.state import mark_plugin_load_scheduled, set_plugin_load_status
 
     def _log(message: str) -> None:
         if on_log is not None:
@@ -92,6 +92,7 @@ def start_bridge_plugin_loader(
         _log("plugin load background completed")
         logger.info("Plugin load completed", extra={"event": "plugin.load.completed"})
 
+    mark_plugin_load_scheduled(state)
     thread = threading.Thread(
         target=load_plugins,
         name="shinsekai-plugin-loader",

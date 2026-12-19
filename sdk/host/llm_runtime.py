@@ -19,6 +19,10 @@ class LLMHostRuntime(Protocol):
         args_text: str,
     ) -> bool: ...
 
+    def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        """``allow``, ``confirm`` (ask the user first) or ``deny`` for one tool call."""
+        ...
+
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None: ...
 
     def notify_tool_ready(self, group: str, message: str) -> None: ...
@@ -26,6 +30,10 @@ class LLMHostRuntime(Protocol):
     def set_user_display_name(self, display_name: str) -> str | None: ...
 
     def manage_reminders(self, request: dict[str, str]) -> dict[str, object]: ...
+
+    def set_do_not_disturb(self, minutes: int) -> dict[str, object]:
+        """Hold back unprompted remarks for ``minutes`` (0 ends it); replies are unaffected."""
+        ...
 
     def get_agent_requester(self) -> AgentRequester:
         """Return a chat-bound delegation port, not the complete task API."""
@@ -52,6 +60,10 @@ class NullLLMHostRuntime:
         del tool_name, args_text
         return str(risk or "").casefold() != "high"
 
+    def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        del tool_name, args_text
+        return "allow"
+
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None:
         del estimate
 
@@ -65,6 +77,10 @@ class NullLLMHostRuntime:
     def manage_reminders(self, request: dict[str, str]) -> dict[str, object]:
         del request
         return {"ok": False, "error": "reminder host is not available"}
+
+    def set_do_not_disturb(self, minutes: int) -> dict[str, object]:
+        del minutes
+        return {"ok": False, "error": "chat runtime is not ready"}
 
     def get_agent_requester(self) -> AgentRequester:
         return self._agent_requester

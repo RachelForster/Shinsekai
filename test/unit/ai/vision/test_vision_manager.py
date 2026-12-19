@@ -52,7 +52,7 @@ def test_builtin_vision_uses_the_supplied_config_snapshot_including_extra_option
 
 def test_legacy_saved_default_reaches_the_adapter_as_the_current_llm_model(monkeypatch):
     from ai.vision import configured_vision_manager
-    from config.schema import ApiConfig
+    from config.models import ApiConfig
 
     models = []
 

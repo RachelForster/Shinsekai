@@ -217,8 +217,35 @@ def synthesize_replay_voice(
                 stop_fn()
 
 
+def provider_requires_ref_audio(provider: str, kwargs: dict[str, Any]) -> bool:
+    """Return True when the active TTS provider requires reference audio clips."""
+    clean_provider = str(provider or "").strip()
+    if not clean_provider or clean_provider.lower() == "none":
+        return True
+    try:
+        from ai.tts.registry import get_tts_adapter_registry, resolve_tts_adapter_name
+
+        registry = get_tts_adapter_registry()
+        resolved = resolve_tts_adapter_name(clean_provider, kwargs=kwargs, registry=registry)
+        registration = registry.get_registration(resolved)
+        adapter_cls = registration.resolve_class() if registration is not None else None
+    except Exception:
+        return True
+    if adapter_cls is None:
+        return True
+    checker = getattr(adapter_cls, "requires_ref_audio_for_config", None)
+    if callable(checker):
+        try:
+            return bool(checker(**kwargs))
+        except Exception:
+            pass
+    raw_flag = getattr(adapter_cls, "requires_ref_audio", True)
+    return raw_flag if isinstance(raw_flag, bool) else True
+
+
 __all__ = [
     "cached_replay_voice_paths",
     "persist_replay_voice_files",
+    "provider_requires_ref_audio",
     "synthesize_replay_voice",
 ]

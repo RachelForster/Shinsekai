@@ -22,7 +22,7 @@ from config.models import (
     SELF_PERSONA_NAME,
     SELF_PERSONA_SPRITE_PREFIX,
 )
-from config.sprite_voice import normalize_sprite_voice_types
+from config.sprites.voice import normalize_sprite_voice_types
 from core.packaging.character_package_export import RESERVED_CHARACTER_PACKAGE_FIELDS
 from core.packaging.character_voice_refs import (
     restore_voice_references_on_import,
@@ -50,6 +50,8 @@ class StagedCharacterImport:
     characters: list[Character] = field(default_factory=list)
     raw_dicts: list[dict[str, Any]] = field(default_factory=list)
     created_dirs: list[Path] = field(default_factory=list)
+    embedded_lorebooks: list[Any] = field(default_factory=list)
+    source_formats: dict[str, str] = field(default_factory=dict)
 
 
 def _rename_relation_graph_owner(

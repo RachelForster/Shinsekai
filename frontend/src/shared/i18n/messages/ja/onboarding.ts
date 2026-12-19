@@ -92,11 +92,11 @@ export const onboardingJaMessages: Record<OnboardingMessageKey, string> = {
   "onboarding.backgrounds.transparentTitle": "透明背景も利用可能",
   "onboarding.characters.color": "テーマカラー",
   "onboarding.characters.description":
-    ".char / .cha キャラクターパッケージをインポートするか、「キャラクター管理」で新規作成します。",
+    ".char / .cha パッケージや SillyTavern カード（.png / .json / .charx）をインポートするか、「キャラクター管理」で新規作成します。",
   "onboarding.characters.empty": "AI キャラクターはまだありません。",
   "onboarding.characters.importHint":
-    "複数の .char / .cha ファイルをまとめてインポートできます。現在の AI キャラクター：",
-  "onboarding.characters.importTitle": ".char / .cha パッケージをインポート",
+    "複数の .char / .cha や SillyTavern カード（.png / .json / .charx）をまとめてインポートできます。現在の AI キャラクター：",
+  "onboarding.characters.importTitle": "キャラクターパッケージ・カードをインポート",
   "onboarding.characters.imported": "キャラクターをインポートしました",
   "onboarding.characters.importedCount": "{count} 人のキャラクターをインポートしました。",
   "onboarding.characters.missingWarning":

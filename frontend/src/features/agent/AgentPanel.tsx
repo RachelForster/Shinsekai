@@ -1,244 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Plus, Send, Square, X } from "lucide-react";
+import { Bot, Plus, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import Markdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 
 import { agentApi, agentQueryKey, listAgentSessions } from "../../entities/agent/repository";
-import { isTerminal, type AgentTranscript } from "../../entities/agent/events";
-import type {
-  AgentArtifact,
-  AgentError,
-  AgentInputRequest,
-  AgentSession,
-  AgentTask,
-} from "../../shared/platform/agentTypes";
+import { isTerminal } from "../../entities/agent/events";
+import { MessageText } from "../../entities/agent/ui/MessageText";
+import { TaskTurn } from "../../entities/agent/ui/TaskTurn";
+import type { AgentArtifact, AgentSession } from "../../shared/platform/agentTypes";
 import { useI18n } from "../../shared/i18n";
 import type { MessageKey } from "../../shared/i18n";
 import { Button, Dialog, QueryErrorState } from "../../shared/ui";
 import { useAgentConversation } from "./useAgentConversation";
-import { AgentActivityLog } from "./AgentActivityLog";
+import { UserMessage } from "./UserMessage";
+import { useAgentComposer } from "./AgentComposer";
+import "../../entities/agent/ui/agent-ui.css";
 import "./agent.css";
-
-const markdownComponents: Components = {
-  a: ({ node: _node, ...props }) => (
-    <a {...props} target={props.href?.startsWith("#") ? undefined : "_blank"} rel="noopener noreferrer" />
-  ),
-  table: ({ node: _node, ...props }) => (
-    <div className="agent-markdown-table">
-      <table {...props} />
-    </div>
-  ),
-};
-
-function MessageText({ text, markdown = false }: { text: string; markdown?: boolean }) {
-  if (markdown)
-    return (
-      <div className="agent-message-text agent-message-text--markdown">
-        <Markdown components={markdownComponents} remarkPlugins={[remarkGfm]}>
-          {text}
-        </Markdown>
-      </div>
-    );
-  const blocks = text.split(/```[^\n]*\n([\s\S]*?)(?:```|$)/g);
-  return (
-    <div className="agent-message-text">
-      {blocks.map((block, index) =>
-        index % 2 ? (
-          <pre key={index}>
-            <code>{block}</code>
-          </pre>
-        ) : (
-          <span key={index}>{block}</span>
-        ),
-      )}
-    </div>
-  );
-}
-
-function InputPrompt({
-  taskId,
-  request,
-  onAnswered,
-}: {
-  taskId: string;
-  request: AgentInputRequest;
-  onAnswered: () => void;
-}) {
-  const { t } = useI18n();
-  const [answer, setAnswer] = useState("");
-  const expired = !!request.expiresAt && new Date(request.expiresAt).getTime() <= Date.now();
-  const mutation = useMutation({
-    mutationFn: (value: unknown) => agentApi().respondInput(taskId, { inputRequestId: request.inputRequestId, value }),
-    onSuccess: onAnswered,
-  });
-  return (
-    <section className="agent-input-prompt" aria-label={t("agent.inputNeeded")}>
-      <p>{request.question}</p>
-      {request.kind === "confirmation" ? (
-        <div className="agent-actions">
-          <Button disabled={expired || mutation.isPending} onClick={() => mutation.mutate(true)} variant="primary">
-            {t("agent.confirm")}
-          </Button>
-          <Button disabled={expired || mutation.isPending} onClick={() => mutation.mutate(false)}>
-            {t("agent.deny")}
-          </Button>
-        </div>
-      ) : request.options?.length ? (
-        <div className="agent-actions">
-          {request.options.map((option) => (
-            <Button
-              disabled={expired || mutation.isPending}
-              key={option.value}
-              onClick={() => mutation.mutate(option.value)}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
-      ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (answer.trim()) mutation.mutate(answer);
-          }}
-        >
-          <textarea
-            aria-label={request.question}
-            disabled={expired || mutation.isPending}
-            onChange={(event) => setAnswer(event.target.value)}
-            rows={2}
-            value={answer}
-          />
-          <Button disabled={expired || !answer.trim()} loading={mutation.isPending} type="submit">
-            {t("agent.reply")}
-          </Button>
-        </form>
-      )}
-      {expired ? <p>{t("agent.inputExpired")}</p> : null}
-      {mutation.error ? (
-        <p className="agent-error" role="alert">
-          {mutation.error.message}
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-function TaskError({ error }: { error: AgentError }) {
-  const { t } = useI18n();
-  const wallTimeExceeded =
-    error.code === "LIMIT_EXCEEDED" &&
-    (error.details?.limit === "wallTimeMs" || error.message === "Agent wall time limit was reached");
-  const limitMs = error.details?.limitMs;
-  const message = wallTimeExceeded
-    ? typeof limitMs === "number" && Number.isFinite(limitMs) && limitMs > 0
-      ? t("agent.wallTimeExceededWithLimit", { seconds: Math.ceil(limitMs / 1000) })
-      : t("agent.wallTimeExceeded")
-    : error.message;
-  return (
-    <p className="agent-error" role="alert">
-      {message} <span className="agent-error__code">{error.code}</span>
-    </p>
-  );
-}
-
-function TaskTurn({
-  task,
-  transcript,
-  onCancel,
-  cancelling,
-  onAnswered,
-  onArtifact,
-  enabled,
-}: {
-  task: AgentTask;
-  transcript?: AgentTranscript;
-  onCancel: () => void;
-  cancelling: boolean;
-  onAnswered: () => void;
-  onArtifact: (artifact: AgentArtifact) => void;
-  enabled: boolean;
-}) {
-  const { t } = useI18n();
-  const messages = transcript?.messages ?? [];
-  return (
-    <article className="agent-turn">
-      <div className="agent-message agent-message--user">
-        <span className="agent-message__role">{t("agent.you")}</span>
-        <MessageText text={task.input.text} />
-      </div>
-      <div className="agent-message agent-message--assistant">
-        <div className="agent-message__header">
-          <span className="agent-message__role">
-            <Bot aria-hidden />
-            {t("nav.assistant")}
-          </span>
-          <span className={`agent-task-status agent-task-status--${task.status}`}>
-            {t(`agent.status.${task.status}` as MessageKey)}
-          </span>
-        </div>
-        <AgentActivityLog enabled={enabled} task={task} transcript={transcript} />
-        {messages.map((message) => (
-          <MessageText key={message.id} markdown text={message.text} />
-        ))}
-        {!messages.length && task.result?.summary ? <MessageText markdown text={task.result.summary} /> : null}
-        {task.status === "waiting_input" && transcript?.input ? (
-          <InputPrompt
-            key={transcript.input.inputRequestId}
-            onAnswered={onAnswered}
-            request={transcript.input}
-            taskId={task.taskId}
-          />
-        ) : null}
-        {task.error ? <TaskError error={task.error} /> : null}
-        {task.result?.warnings.map((warning, index) => (
-          <p className="agent-warning" key={index}>
-            {warning}
-          </p>
-        ))}
-        {task.result?.effects.map((effect) => (
-          <p className="agent-effect" key={effect.callId}>
-            {effect.toolName}: {effect.state} {effect.description}
-          </p>
-        ))}
-        {task.result?.artifacts.map((artifact) => (
-          <Button key={artifact.artifactId} onClick={() => onArtifact(artifact)}>
-            {artifact.title}
-          </Button>
-        ))}
-        <div className="agent-message__footer">
-          {transcript?.usage?.totalTokens != null ? (
-            <small>{t("agent.tokens", { count: transcript.usage.totalTokens })}</small>
-          ) : null}
-          {!isTerminal(task.status) ? (
-            <Button
-              disabled={task.status === "cancelling"}
-              icon={<Square aria-hidden />}
-              loading={cancelling}
-              onClick={onCancel}
-              variant="ghost"
-            >
-              {t("agent.stop")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </article>
-  );
-}
 
 export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; onNavigate?: () => void }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selectedId, setSelected] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [artifact, setArtifact] = useState<{ title: string; text: string } | null>(null);
-  const requestIds = useRef(new Map<string, { text: string; id: string }>());
   const scroll = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
-  const composer = useRef<HTMLTextAreaElement>(null);
   const runtime = useQuery({
     queryKey: [...agentQueryKey, "runtime"],
     queryFn: ({ signal }) => agentApi().runtime(signal),
@@ -256,9 +41,12 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const session = sessions.data?.find((item) => item.sessionId === selectedId) ?? sessions.data?.[0];
   const selected = session?.sessionId ?? "";
   const { tasks, transcript } = useAgentConversation(selected, enabled);
-  const draft = drafts[selected] ?? "";
   const pending = tasks.data?.some((task) => !isTerminal(task.status)) ?? false;
   const refresh = () => queryClient.invalidateQueries({ queryKey: agentQueryKey });
+  const { composer, form, sending, forget, thumbnails } = useAgentComposer(selected, async () => {
+    stickToBottom.current = true;
+    await refresh();
+  });
   const create = useMutation({
     mutationFn: () => agentApi().createSession(),
     onSuccess: async (value) => {
@@ -274,6 +62,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const close = useMutation({
     mutationFn: (sessionId: string) => agentApi().closeSession(sessionId),
     onSuccess: async (_, sessionId) => {
+      forget(sessionId);
       if (selected === sessionId) setSelected("");
       await queryClient.invalidateQueries({ queryKey: [...agentQueryKey, "sessions"] });
     },
@@ -284,18 +73,6 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   const readArtifact = useMutation({
     mutationFn: (value: AgentArtifact) => agentApi().readArtifact(value.artifactId, value.revision),
     onSuccess: (value) => setArtifact({ title: value.artifact.title, text: value.text ?? "" }),
-  });
-  const send = useMutation({
-    mutationFn: (value: { sessionId: string; requestId: string; text: string }) =>
-      agentApi().submitTask(value.sessionId, { requestId: value.requestId, text: value.text }),
-    onSuccess: async (_, value) => {
-      requestIds.current.delete(value.sessionId);
-      setDrafts((current) =>
-        current[value.sessionId]?.trim() === value.text ? { ...current, [value.sessionId]: "" } : current,
-      );
-      stickToBottom.current = true;
-      await refresh();
-    },
   });
   useEffect(() => {
     if (sessions.data && selectedId !== selected) setSelected(selected);
@@ -311,19 +88,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   }, [selected, scrollVersion]);
   const ready = runtime.data?.status === "ready" && !runtime.data.configurationChanged;
   const compatible = !!session && session.modelRef === runtime.data?.modelRef;
-  const canSend = ready && compatible && !runtime.data?.queuePaused && !pending && !send.isPending && !!draft.trim();
-  const submit = () => {
-    if (!canSend) return;
-    const text = draft.trim();
-    let request = requestIds.current.get(selected);
-    if (!request || request.text !== text) {
-      request = { text, id: crypto.randomUUID() };
-      requestIds.current.set(selected, request);
-    }
-    send.mutate({ sessionId: selected, text, requestId: request.id });
-  };
-  const error =
-    create.error ?? close.error ?? prepare.error ?? resume.error ?? cancel.error ?? readArtifact.error ?? send.error;
+  const error = create.error ?? close.error ?? prepare.error ?? resume.error ?? cancel.error ?? readArtifact.error;
   const phaseKey = `agent.phase.${runtime.data?.phase}` as MessageKey;
   return (
     <div className="agent-panel">
@@ -436,7 +201,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
               </button>
               <button
                 aria-label={t("agent.closeSession", { name })}
-                disabled={close.isPending || (selected === item.sessionId && pending)}
+                disabled={close.isPending || sending === item.sessionId || (selected === item.sessionId && pending)}
                 onClick={() => close.mutate(item.sessionId)}
                 type="button"
               >
@@ -479,14 +244,17 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
           <div aria-live="polite" role="log" aria-label={t("agent.history")}>
             {tasks.data?.map((task) => (
               <TaskTurn
-                enabled={enabled}
                 cancelling={cancel.isPending && cancel.variables === task.taskId}
+                enabled={enabled}
                 key={task.taskId}
                 onAnswered={() => void refresh()}
                 onArtifact={(value) => readArtifact.mutate(value)}
                 onCancel={() => cancel.mutate(task.taskId)}
                 task={task}
                 transcript={transcript.data?.[task.taskId]}
+                userContent={
+                  <UserMessage text={task.input.text} thumbnail={thumbnails.get(task.taskId)} Text={MessageText} />
+                }
               />
             ))}
           </div>
@@ -497,45 +265,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
             {error.message}
           </p>
         ) : null}
-        {session ? (
-          <form
-            className="agent-composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-          >
-            <textarea
-              aria-label={t("agent.message")}
-              disabled={send.isPending}
-              maxLength={64000}
-              onChange={(event) => setDrafts((current) => ({ ...current, [selected]: event.target.value }))}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder={t("agent.placeholder")}
-              ref={composer}
-              rows={3}
-              value={draft}
-            />
-            <div className="agent-composer__footer">
-              <small>{t("agent.sendHint")}</small>
-              <Button
-                aria-label={t("agent.send")}
-                disabled={!canSend}
-                icon={<Send aria-hidden />}
-                loading={send.isPending}
-                type="submit"
-                variant="primary"
-              >
-                {t("agent.send")}
-              </Button>
-            </div>
-          </form>
-        ) : null}
+        {session ? form(ready && compatible && !runtime.data?.queuePaused && !pending) : null}
       </section>
       <Dialog
         closeLabel={t("common.close")}

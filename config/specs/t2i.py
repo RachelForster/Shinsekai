@@ -7,6 +7,12 @@ from typing import Literal
 
 T2iProviderKind = Literal["local", "cloud"]
 
+DEFAULT_T2I_PROVIDER = "comfyui"
+DEFAULT_CLOUD_T2I_PROVIDER = "openai"
+DEFAULT_T2I_API_URL = "http://127.0.0.1:8188"
+DEFAULT_T2I_PROMPT_NODE_ID = "6"
+DEFAULT_T2I_OUTPUT_NODE_ID = "9"
+
 
 @dataclass(frozen=True, slots=True)
 class T2iProviderSpec:
@@ -20,6 +26,16 @@ class T2iProviderSpec:
     llm_provider: str = ""
     llm_key_aliases: tuple[str, ...] = ()
     inherits_llm_base_url: bool = False
+    price_table_prefixes: tuple[str, ...] = ()
+    """Key prefixes of this provider's models in the public price table; see
+    ``LlmProviderSpec.price_table_prefixes``."""
+    billing_url: str = ""
+    """The provider's own console page showing the account balance or billing,
+    opened from the cost page; empty when there is none to link to."""
+
+    @property
+    def is_cloud(self) -> bool:
+        return self.kind == "cloud"
 
 
 T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
@@ -37,6 +53,8 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="openai",
+        billing_url="https://platform.openai.com/settings/organization/billing/overview",
+        price_table_prefixes=("",),
         kind="cloud",
         catalog_label="OpenAI (Compatible)",
         label_key="domain.t2iProvider.openai",
@@ -48,6 +66,8 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="gemini",
+        billing_url="https://aistudio.google.com/billing",
+        price_table_prefixes=("gemini",),
         kind="cloud",
         catalog_label="Google Gemini",
         label_key="domain.t2iProvider.gemini",
@@ -59,6 +79,7 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="siliconflow",
+        billing_url="https://cloud.siliconflow.cn/expensebill",
         kind="cloud",
         catalog_label="SiliconFlow",
         label_key="domain.t2iProvider.siliconflow",
@@ -70,6 +91,8 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="doubao",
+        billing_url="https://console.volcengine.com/finance/account-overview/",
+        price_table_prefixes=("volcengine",),
         kind="cloud",
         catalog_label="Doubao Seedream",
         label_key="domain.t2iProvider.doubao",
@@ -81,6 +104,8 @@ T2I_PROVIDER_SPECS: tuple[T2iProviderSpec, ...] = (
     ),
     T2iProviderSpec(
         id="minimax",
+        billing_url="https://platform.minimax.cn/user-center/payment/balance",
+        price_table_prefixes=("minimax",),
         kind="cloud",
         catalog_label="MiniMax Image",
         label_key="domain.t2iProvider.minimax",
@@ -101,6 +126,11 @@ def get_t2i_provider_spec(provider: str | None) -> T2iProviderSpec | None:
 
 
 __all__ = [
+    "DEFAULT_CLOUD_T2I_PROVIDER",
+    "DEFAULT_T2I_API_URL",
+    "DEFAULT_T2I_OUTPUT_NODE_ID",
+    "DEFAULT_T2I_PROMPT_NODE_ID",
+    "DEFAULT_T2I_PROVIDER",
     "T2I_PROVIDER_SPECS",
     "T2iProviderKind",
     "T2iProviderSpec",

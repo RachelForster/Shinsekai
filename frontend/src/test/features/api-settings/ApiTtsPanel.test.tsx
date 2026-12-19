@@ -167,6 +167,8 @@ describe("ApiTtsPanel", () => {
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllEnvs();
+    window.localStorage.clear();
   });
 
   it("shows primary cloud TTS options immediately and collapses advanced controls in the TTS section", async () => {
@@ -265,5 +267,33 @@ describe("ApiTtsPanel", () => {
         }),
       ),
     );
+  });
+
+  it("keeps cloud-only TTS visible on Android/mobile while hiding local TTS and other desktop panels", async () => {
+    vi.stubEnv("VITE_SHINSEKAI_TARGET", "mobile");
+    mocks.getAppConfig.mockResolvedValue({
+      ...sampleConfig,
+      api_config: {
+        ...sampleConfig.api_config,
+        llm_api_key: { Deepseek: "sk-test", 硅基流动: "sk-sf" },
+        llm_model: { Deepseek: "deepseek-chat" },
+        tts_provider: "siliconflow-tts",
+      },
+    });
+    renderPage();
+
+    await screen.findByRole("heading", { name: "语音合成（TTS）" });
+    expect(document.getElementById("api-tts")).not.toBeNull();
+    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual([
+      expect.stringContaining("关闭语音"),
+      expect.stringContaining("云端 API"),
+    ]);
+    expect(screen.queryByRole("radio", { name: /本地 \/ 自建服务/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "选择整合包" })).not.toBeInTheDocument();
+    expect(mocks.getTtsBundleRecommendation).not.toHaveBeenCalled();
+
+    for (const hiddenId of ["api-vision", "api-perception", "api-memory", "api-knowledge", "api-t2i", "api-asr"]) {
+      expect(document.getElementById(hiddenId)).toBeNull();
+    }
   });
 });

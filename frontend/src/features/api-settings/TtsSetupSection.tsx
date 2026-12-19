@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cloud, DownloadCloud, Monitor, Sparkles, VolumeX, type LucideIcon } from "lucide-react";
 
-import type { SchemaErrorMap } from "../../entities/config/schema";
+import { defaultAdapterExtraValue, type SchemaErrorMap } from "../../entities/config/schema";
 import type { AdapterCatalog, AdapterExtraFieldSchema, ApiConfig } from "../../entities/config/types";
 import { formatLlmProviderLabel, useI18n } from "../../shared/i18n";
 import type { Character } from "../../shared/platform/types";
@@ -9,9 +9,11 @@ import { Button, FieldHelpTooltip, FilePicker, Select, Switch, TextInput } from 
 import { AdapterExtraForm } from "./AdapterExtraForm";
 import { hasAdapterSchema } from "./apiSettingsUtils";
 import { TtsCharacterVoiceMapField } from "./TtsCharacterVoiceMapField";
+import { hasTtsModelList, TtsModelField } from "./TtsModelField";
 import { buildCharacterVoiceOptions, splitCharacterVoiceMapSchema } from "./ttsCharacterVoiceMap";
 import {
   normalizeTtsProvider,
+  requiresTtsServerConfig,
   supportsTtsWorkPath,
   switchTtsProvider,
   ttsSharedServerFieldCopy,
@@ -95,7 +97,9 @@ export function TtsSetupSection({
   const isCloud = mode === "cloud";
   const isLocal = mode === "local";
   const isKaggle = normalizedProvider === "kaggle-gpt-sovits";
+  const usesServerConfig = requiresTtsServerConfig(normalizedProvider);
   const workPathSupported = supportsTtsWorkPath(normalizedProvider);
+  const showServerUrlControls = (isLocal && !desktopOnlyHidden) || (isCloud && usesServerConfig);
 
   const cloudProviderOptions = ttsProviderSelectOptionsForMode(catalog, "cloud", normalizedProvider, t);
   const localProviderOptions = ttsProviderSelectOptionsForMode(catalog, "local", normalizedProvider, t);
@@ -103,8 +107,8 @@ export function TtsSetupSection({
 
   const { primarySchema: cloudPrimarySchema, advancedSchema: cloudAdvancedSchema } = splitCloudTtsSchema(extraSchema);
   const { primarySchema: localPrimarySchema, advancedSchema: localAdvancedSchema } = splitLocalTtsSchema(extraSchema);
-  const primaryExtraSchema = isCloud ? cloudPrimarySchema : localPrimarySchema;
-  const advancedExtraSchema = isCloud ? cloudAdvancedSchema : localAdvancedSchema;
+  const primaryExtraSchema = isCloud && !usesServerConfig ? cloudPrimarySchema : localPrimarySchema;
+  const advancedExtraSchema = isCloud && !usesServerConfig ? cloudAdvancedSchema : localAdvancedSchema;
   const characterOptions = useMemo(() => buildCharacterVoiceOptions(characters), [characters]);
   const { regularSchema: regularPrimarySchema, voiceMapFields: primaryVoiceMapFields } = useMemo(
     () => splitCharacterVoiceMapSchema(primaryExtraSchema),
@@ -114,6 +118,17 @@ export function TtsSetupSection({
     () => splitCharacterVoiceMapSchema(advancedExtraSchema),
     [advancedExtraSchema],
   );
+
+  // Each field's default under the saved values, so a condition on a field never saved (most often
+  // the model) sees the value the adapter uses.
+  const formValues = useMemo(() => {
+    const defaults: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(extraSchema)) {
+      defaults[key] = defaultAdapterExtraValue(field);
+    }
+    return { ...defaults, ...extraValues };
+  }, [extraSchema, extraValues]);
+  const modelListSchema = isCloud && hasTtsModelList(normalizedProvider) ? regularPrimarySchema.model : undefined;
 
   const isManagedCloud = isManagedCloudTtsProvider(normalizedProvider);
   const inheritedLlmProvider = ttsInheritedLlmProvider(normalizedProvider);
@@ -157,7 +172,9 @@ export function TtsSetupSection({
       <div className="section__header">
         <div>
           <h2 className="section__title">{t("api.tts.title")}</h2>
-          <p className="section__description">{t("api.tts.description")}</p>
+          <p className="section__description">
+            {t(desktopOnlyHidden ? "api.tts.mobileDescription" : "api.tts.description")}
+          </p>
         </div>
       </div>
 
@@ -208,31 +225,24 @@ export function TtsSetupSection({
                 : t("api.tts.cloud.needApiKey")}
             </p>
           ) : null}
-          <p className="tts-setup__hint">{t("api.tts.cloud.mobileReadyHint")}</p>
+          <p className="tts-setup__hint">
+            {t(isKaggle ? "api.tts.local.kaggleHint" : "api.tts.cloud.mobileReadyHint")}
+          </p>
         </div>
       ) : null}
 
-      {isLocal && !desktopOnlyHidden ? (
-        <>
-          {onOpenBundleDialog ? (
-            <div className="tts-setup__bundle-bar">
-              <p className="tts-setup__hint">{t("api.tts.local.bundleSummary")}</p>
-              <Button
-                disabled={disabled}
-                icon={<DownloadCloud aria-hidden className="button__icon" />}
-                onClick={onOpenBundleDialog}
-                variant={bundleDownloadPending ? "primary" : "default"}
-              >
-                {bundleDownloadPending ? t("api.tts.bundleOpenRunning") : t("api.tts.bundleOpenDialog")}
-              </Button>
-            </div>
-          ) : null}
-          {isKaggle ? (
-            <div className="tts-setup__banner" role="status">
-              <p className="tts-setup__hint">{t("api.tts.local.kaggleHint")}</p>
-            </div>
-          ) : null}
-        </>
+      {isLocal && !desktopOnlyHidden && onOpenBundleDialog ? (
+        <div className="tts-setup__bundle-bar">
+          <p className="tts-setup__hint">{t("api.tts.local.bundleSummary")}</p>
+          <Button
+            disabled={disabled}
+            icon={<DownloadCloud aria-hidden className="button__icon" />}
+            onClick={onOpenBundleDialog}
+            variant={bundleDownloadPending ? "primary" : "default"}
+          >
+            {bundleDownloadPending ? t("api.tts.bundleOpenRunning") : t("api.tts.bundleOpenDialog")}
+          </Button>
+        </div>
       ) : null}
 
       {isCloud || (isLocal && !desktopOnlyHidden) ? (
@@ -255,7 +265,7 @@ export function TtsSetupSection({
             </span>
           </label>
 
-          {isLocal ? (
+          {showServerUrlControls ? (
             <>
               <div className="field-row">
                 <span className="field-row__label">
@@ -317,9 +327,21 @@ export function TtsSetupSection({
       {(isCloud || (isLocal && !desktopOnlyHidden)) && hasAdapterSchema(regularPrimarySchema) ? (
         <AdapterExtraForm
           disabled={disabled}
+          hiddenKeys={modelListSchema ? ["model"] : undefined}
           onChange={onAdapterExtraChange}
           schema={regularPrimarySchema}
-          values={extraValues}
+          values={formValues}
+        />
+      ) : null}
+
+      {modelListSchema ? (
+        <TtsModelField
+          disabled={disabled}
+          extraValues={extraValues}
+          onChange={(next) => onAdapterExtraChange("model", next)}
+          provider={normalizedProvider}
+          schema={modelListSchema}
+          value={String(extraValues.model ?? modelListSchema.default ?? "")}
         />
       ) : null}
 
@@ -391,7 +413,7 @@ export function TtsSetupSection({
               disabled={disabled}
               onChange={onAdapterExtraChange}
               schema={regularAdvancedSchema}
-              values={extraValues}
+              values={formValues}
             />
           ) : null}
 

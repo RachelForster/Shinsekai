@@ -256,6 +256,18 @@ export const storyEnMessages: Record<StoryMessageKey, string> = {
     "Match sprites, scenes, and BGM from vibe using the vector database without putting asset ids in the system prompt.",
   "template.semanticMedia.label": "Smart sprite matching",
   "template.semanticMedia.preparing": "Preparing smart sprite matching…",
+  "template.semanticMedia.recommend.title": "Enable smart sprite matching?",
+  "template.semanticMedia.recommend.banner":
+    "{characters} have more than {threshold} sprites. Enable smart sprite matching to avoid injecting all sprite tags into the system prompt and consuming many tokens.",
+  "template.semanticMedia.recommend.enableAction": "Enable smart sprite matching",
+  "template.semanticMedia.recommend.dialogBody":
+    "At least one selected character has more than {threshold} sprites. Using indexed sprites writes every sprite tag into the system prompt and consumes many tokens. Smart sprite matching selects sprites semantically and reduces token usage.",
+  "template.semanticMedia.recommend.characterSpriteCount": "{name} ({count} sprites)",
+  "template.semanticMedia.recommend.manualEditHint":
+    "Your system prompt is manually edited; enabling smart sprite matching will keep your custom prompt text and use semantic matching at runtime.",
+  "template.semanticMedia.recommend.enableAndStart": "Enable & start",
+  "template.semanticMedia.recommend.continueIndexed": "Continue with indexed sprites",
+  "template.semanticMedia.recommend.listSeparator": ", ",
   "template.title": "Templates",
   "template.toast.generated": "Template generated",
   "template.toast.launched": "Chat launched",

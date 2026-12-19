@@ -24,10 +24,11 @@ from config.character_ops import (
     ConfigManagerCharacterTarget,
     resolve_mutable_character,
 )
-from config.schema import VoiceReference
+from config.models import VoiceReference
 from sdk.adapters.asr import OfflineASRResult
 from sdk.host.voice_lang import normalize_voice_language
 from sdk.host.voice_tags import dedupe_voice_trigger_tag
+from sdk.adapters.usage import usage_feature
 
 ProgressCallback = Callable[[int, int, str, str], None]
 CancelCallback = Callable[[], bool]
@@ -94,19 +95,20 @@ def default_voice_llm_call(config_manager: Any) -> LlmAnnotateFn:
 
     def _invoke(system_prompt: str, user_prompt: str) -> str:
         manager.set_user_template(system_prompt)
-        try:
-            response = manager.chat(
-                user_prompt,
-                stream=False,
-                response_format={"type": "json_object"},
-                include_local_time=False,
-            )
-        except TypeError:
-            response = manager.chat(
-                user_prompt,
-                stream=False,
-                include_local_time=False,
-            )
+        with usage_feature("voice"):
+            try:
+                response = manager.chat(
+                    user_prompt,
+                    stream=False,
+                    response_format={"type": "json_object"},
+                    include_local_time=False,
+                )
+            except TypeError:
+                response = manager.chat(
+                    user_prompt,
+                    stream=False,
+                    include_local_time=False,
+                )
         return str(response or "")
 
     return _invoke

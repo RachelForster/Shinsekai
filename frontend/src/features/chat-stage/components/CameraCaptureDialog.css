@@ -1,0 +1,208 @@
+.camera-capture-backdrop {
+  z-index: 165;
+}
+
+.camera-capture-dialog {
+  width: min(100%, 540px);
+  max-height: 92vh;
+  overflow: auto;
+}
+
+.camera-capture__body {
+  display: grid;
+  gap: 14px;
+  padding: 4px 20px 20px;
+}
+
+.camera-capture__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: min(56dvh, 440px);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--chat-stage-modal-color) 14%, transparent);
+  border-radius: 16px;
+  background: #080b10;
+}
+
+.camera-capture__video,
+.camera-capture__preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-capture__video[data-mirrored="true"] {
+  transform: scaleX(-1);
+}
+
+.camera-capture__badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(12 16 24 / 68%);
+  color: rgb(255 255 255 / 92%);
+  font-size: 0.74rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+
+.camera-capture__status-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgb(8 11 16 / 74%);
+  color: rgb(255 255 255 / 92%);
+  font-size: 0.9rem;
+}
+
+.camera-capture__spinner {
+  width: 26px;
+  height: 26px;
+  animation: camera-capture-spin 0.9s linear infinite;
+}
+
+@keyframes camera-capture-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.camera-capture__error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 20px;
+  text-align: center;
+  color: color-mix(in oklch, var(--chat-stage-modal-color) 86%, transparent);
+}
+
+.camera-capture__error-icon {
+  width: 34px;
+  height: 34px;
+  color: #f87171;
+}
+
+.camera-capture__error-text,
+.camera-capture__inline-error {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.camera-capture__inline-error {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in oklch, #f87171 42%, transparent);
+  border-radius: 10px;
+  background: color-mix(in oklch, #f87171 10%, transparent);
+  color: #fecaca;
+  text-align: center;
+}
+
+.camera-capture__controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 60px;
+}
+
+.camera-capture__controls[data-phase="starting"],
+.camera-capture__controls[data-phase="live"] {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.camera-capture__side-action {
+  justify-self: start;
+}
+
+.camera-capture__flip.icon-button {
+  justify-self: end;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 50%;
+  border-color: color-mix(in oklch, var(--chat-stage-modal-color) 18%, transparent);
+  color: var(--chat-stage-modal-color);
+  background: color-mix(in oklch, var(--chat-stage-modal-color) 8%, transparent);
+}
+
+.camera-capture__flip.icon-button:hover:not(:disabled) {
+  border-color: var(--chat-stage-modal-accent);
+  background: color-mix(in oklch, var(--chat-stage-modal-accent) 18%, transparent);
+}
+
+.camera-capture__shutter {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 4px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    opacity 140ms ease,
+    border-color 140ms ease;
+}
+
+.camera-capture__shutter-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 120ms ease;
+}
+
+.camera-capture__shutter:hover:not(:disabled) .camera-capture__shutter-core {
+  transform: scale(0.94);
+}
+
+.camera-capture__shutter:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.camera-capture__shutter:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--chat-stage-modal-accent) 55%, transparent);
+}
+
+.camera-capture__shutter:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .camera-capture__body {
+    padding: 4px 14px 16px;
+  }
+
+  .camera-capture__stage {
+    max-height: min(54dvh, 420px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-capture__spinner {
+    animation: none;
+  }
+}

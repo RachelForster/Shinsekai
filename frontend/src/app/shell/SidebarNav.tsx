@@ -50,7 +50,7 @@ const settingsLinks = [
 ] satisfies SidebarLink[];
 
 const extensionLinks = [
-  { icon: Plug, labelKey: "nav.plugins", to: "/settings/plugins" },
+  { end: true, icon: Plug, labelKey: "nav.plugins", to: "/settings/plugins" },
   {
     icon: Palette,
     isActive: (pathname) => pathname.startsWith("/settings/system/chat-themes"),

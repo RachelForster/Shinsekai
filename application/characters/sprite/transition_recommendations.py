@@ -11,8 +11,8 @@ from ai.llm.template.integrations.localization import resolve_dynamic_locale
 from application.characters.generate_briefs import chat_character_text
 from application.chat.conversation_library import recent_character_dialogs
 from application.runtime.tasks import _update_task
-from config.character_assets import get_character_assets, get_character_avatar_type
-from config.sprite_groups import sprite_group_of
+from config.sprites.assets import get_character_assets, get_character_avatar_type
+from config.sprites.groups import sprite_group_of
 from core.media.asset_tags import tag_contents
 from core.sprite.selection import sprite_entry_path
 from core.sprite.transitions import TRANSITION_FRAME_COUNT, field, valid_transitions

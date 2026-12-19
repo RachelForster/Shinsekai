@@ -6,9 +6,14 @@ from http import HTTPStatus
 import secrets
 from typing import Any
 
+from application.perception.scene_profiles import (
+    list_available_scene_profiles,
+    normalize_scene_pin_input,
+)
 from application.perception.server_launcher import (
     get_perception_server_manager,
     inspect_perception_setup,
+    is_local_perception_server_supported,
     probe_perception,
     resolve_perception_config,
 )
@@ -46,9 +51,19 @@ def _forward_perception_command(
     return bool(ok), perception_state
 
 
+def stamp_share_locality(payload: dict[str, Any], *, local_desktop: bool) -> dict[str, Any]:
+    """Overwrite the client's claim about where a screen share comes from.
+
+    Only a share captured by the desktop app's own page lets perception read this
+    computer's cursor and selection; plugins and remote pages never may.
+    """
+    return {**payload, "localDesktop": bool(local_desktop)}
+
+
 def forward_plugin_perception_from_bridge(state: Any, payload: dict[str, Any]) -> bool:
     """Forward bridge-hosted plugin perception payloads to the active Chat runtime."""
-    ok, _ = _forward_perception_command(state, "perception-ingest", payload)
+    stamped = stamp_share_locality(payload, local_desktop=False)
+    ok, _ = _forward_perception_command(state, "perception-ingest", stamped)
     return ok
 
 
@@ -122,6 +137,8 @@ def _perception_status(request: ApiRequest) -> JsonResponse:
             },
             "ingestUrl": ingest_url,
             "localServer": local_server,
+            "localServerSupported": is_local_perception_server_supported(),
+            "availableScenes": list_available_scene_profiles(),
             "runtime": runtime_perception,
             "setup": setup,
             **({"health": health} if health is not None else {}),
@@ -133,10 +150,11 @@ def _perception_ingest(request: ApiRequest) -> JsonResponse:
     body = request.body
     if not isinstance(body, dict) or not body:
         raise ValueError("perception ingest body must be a non-empty JSON object")
+    local_desktop = request.is_local_desktop and request.auth_plugin_id is None
     accepted, runtime_state = _forward_perception_command(
         request.state,
         "perception-ingest",
-        body,
+        stamp_share_locality(body, local_desktop=local_desktop),
     )
     if not accepted:
         return JsonResponse(
@@ -166,6 +184,27 @@ def _perception_clear(request: ApiRequest) -> JsonResponse:
         {
             "ok": True,
             "accepted": accepted,
+            "perception": runtime_state,
+        }
+    )
+
+
+def _perception_set_scene(request: ApiRequest) -> JsonResponse:
+    body = request.body
+    if not isinstance(body, dict):
+        raise ValueError("perception scene body must be a JSON object")
+    raw_scene = body.get("sceneId") if "sceneId" in body else body.get("scene")
+    normalized = normalize_scene_pin_input(None if raw_scene is None else str(raw_scene))
+    accepted, runtime_state = _forward_perception_command(
+        request.state,
+        "perception-scene",
+        {"sceneId": normalized or "auto"},
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "accepted": accepted,
+            "pinnedScene": normalized,
             "perception": runtime_state,
         }
     )
@@ -227,6 +266,13 @@ PERCEPTION_ROUTES = (
         handler=_perception_clear,
         body_kind=BodyKind.JSON,
         name="perception.clear",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/perception/scene",
+        handler=_perception_set_scene,
+        body_kind=BodyKind.JSON,
+        name="perception.scene",
     ),
     Route(
         methods=frozenset({"POST"}),

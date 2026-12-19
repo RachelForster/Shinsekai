@@ -299,8 +299,8 @@ def resolve_initial_welcome_copy(
 
 def apply_environment_from_system_config() -> None:
     """Apply network proxy and mirror environment variables before loading chat config."""
-    from config.mirror_env import apply_mirror_environment_from_system_config
-    from config.network_proxy import apply_network_proxy_environment_from_system_config
+    from config.env.mirror import apply_mirror_environment_from_system_config
+    from config.env.proxy import apply_network_proxy_environment_from_system_config
 
     apply_network_proxy_environment_from_system_config()
     apply_mirror_environment_from_system_config()

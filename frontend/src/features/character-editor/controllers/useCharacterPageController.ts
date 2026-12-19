@@ -8,7 +8,12 @@ import { suggestUniqueSpritePrefix } from "../../../shared/assets/spritePrefix";
 import { useI18n } from "../../../shared/i18n";
 import { useSectionBusyRegistry, useToast } from "../../../shared/ui";
 import { useVisionAvailability } from "../../media-auto-label/useVisionAvailability";
-import { mergeGeneratedSpritesIntoDraft, mergeSprites, type CharacterPageContext } from "../characterContext";
+import {
+  type CharacterImportGuide,
+  mergeGeneratedSpritesIntoDraft,
+  mergeSprites,
+  type CharacterPageContext,
+} from "../characterContext";
 import {
   createCharacter,
   isSelfPersonaCharacter,
@@ -43,6 +48,7 @@ export function useCharacterPageController(): CharacterPageContext {
   const [nameError, setNameError] = useState("");
   const [pronunciationText, setPronunciationText] = useState("");
   const [syncedCharacterKey, setSyncedCharacterKey] = useState("");
+  const [importGuide, setImportGuide] = useState<CharacterImportGuide | null>(null);
 
   const generationReturnRef = useRef<{ element: HTMLElement | null; scrollTop: number } | null>(null);
   const preserveImportedDraftRef = useRef<Character | null>(null);
@@ -153,6 +159,7 @@ export function useCharacterPageController(): CharacterPageContext {
       identityMutationEpochRef,
       identityPendingRef,
       isCreatingRef,
+      onCardImportGuide: setImportGuide,
       queryClient,
       setDraft,
       setIdentitySavingField,
@@ -220,6 +227,7 @@ export function useCharacterPageController(): CharacterPageContext {
   );
 
   const openSpriteGeneration = useCallback(() => {
+    setImportGuide(null);
     const element = document.querySelector<HTMLElement>(".content-outlet");
     generationReturnRef.current = { element, scrollTop: element?.scrollTop ?? 0 };
     setSpriteGenerationOpen(true);
@@ -325,6 +333,7 @@ export function useCharacterPageController(): CharacterPageContext {
   const selectExistingCharacter = useCallback(
     (name: string) => {
       autoSave.flush();
+      setImportGuide(null);
       isCreatingRef.current = false;
       setIsCreating(false);
       setSpritePrefixTouched(false);
@@ -337,6 +346,7 @@ export function useCharacterPageController(): CharacterPageContext {
 
   const startCreatingCharacter = useCallback(() => {
     autoSave.flush();
+    setImportGuide(null);
     previousSelectedNameRef.current = currentCharacterName || data[0]?.name || "";
     activeCharacterKeyRef.current = "";
     isCreatingRef.current = true;
@@ -425,6 +435,8 @@ export function useCharacterPageController(): CharacterPageContext {
     exportCurrentCharacter,
     exportPending: exportMutation.isPending,
     handleSpriteGenerationImported,
+    dismissImportGuide: () => setImportGuide(null),
+    importGuide,
     identityPending,
     identitySavingField,
     importCharacters: (items: string[]) => importMutation.mutate(items),

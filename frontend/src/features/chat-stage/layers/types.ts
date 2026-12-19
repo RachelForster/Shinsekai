@@ -33,12 +33,14 @@ export type BuiltinStageLayerId =
   | "dialog-stack"
   | "dialog-toolbar"
   | "input"
+  | "replay-bar"
   | "busy"
   | "notification"
   | "stats"
   | "token-usage"
   | "reaction-bubble"
   | "effect-image"
+  | "task-cards"
   | "top-tools"
   | "cg-controls"
   | "desktop-resize"
@@ -48,7 +50,10 @@ export type BuiltinStageLayerId =
   | "config-dialog"
   | "history-dialog"
   | "screen-share-settings"
-  | "screen-share-preflight";
+  | "screen-share-preflight"
+  | "camera-capture"
+  | "screenshot-capture"
+  | "video-call";
 
 export type StageLayerPointerMode = "none" | "hitbox" | "auto";
 export type StageLayerRegion = PluginStageLayerRegion;

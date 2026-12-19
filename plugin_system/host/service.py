@@ -21,7 +21,7 @@ from plugin_system.requirements.install import (
     ensure_plugins_namespace_on_syspath,
 )
 from sdk.manager import PluginManager
-from sdk.messages import UserInputMessage
+from plugin_system.host.user_input import build_user_input_pipeline
 
 if TYPE_CHECKING:
     from sdk.handlers import MessageHandler, UIOutputMessageHandler
@@ -347,37 +347,7 @@ def wire_user_input_plugins(
     sink: Callable[..., None] | None = None,
 ) -> Callable[..., bool]:
     """Build the user-input pipeline and return ``emit_user_text``."""
-    mgr = _plugin_manager
-    processors: list[Callable[[str], str | None]] = []
-
-    def emit_user_text(
-        text: str, *, attachments: list[dict[str, Any]] | None = None
-    ) -> bool:
-        t = text
-        for proc in processors:
-            try:
-                out = proc(t)
-            except Exception:
-                logger.exception("user_input processor failed")
-                return False
-            if out is None:
-                return False
-            t = out
-        attachment_payloads = list(attachments or [])
-        if sink is not None:
-            sink(t, attachments=attachment_payloads)
-        else:
-            user_input_queue.put(
-                UserInputMessage(text=t, attachments=attachment_payloads)
-            )
-        return True
-
-    if mgr is not None:
-        try:
-            mgr.wire_user_input(emit_user_text, processors)
-        except Exception:
-            logger.exception("wire_user_input failed")
-    return emit_user_text
+    return build_user_input_pipeline(_plugin_manager, user_input_queue, sink=sink)
 
 
 def collect_settings_contributions() -> List["SettingsUIContribution"]:

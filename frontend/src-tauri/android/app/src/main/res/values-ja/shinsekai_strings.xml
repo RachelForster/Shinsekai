@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shinsekai_floating_channel_name">Shinsekai フローティングコンパニオン</string>
+    <string name="shinsekai_floating_channel_desc">バックグラウンド実行中にキャラクターをフローティング表示します</string>
+    <string name="shinsekai_floating_notification_title">%1$s がそばにいます</string>
+    <string name="shinsekai_floating_notification_text">フローティングアイコンまたはこの通知をタップすると会話に戻ります。自由にドラッグでき、離すと近い方の端に寄ります。チャットを終了すると閉じます</string>
+    <string name="shinsekai_p2p_channel_name">Shinsekai P2P 接続維持</string>
+    <string name="shinsekai_p2p_channel_desc">バックグラウンドで PC との暗号化 P2P 接続を維持します</string>
+    <string name="shinsekai_p2p_notification_text">バックグラウンドで PC との P2P 接続を維持しています</string>
+    <string name="shinsekai_p2p_notification_title">Shinsekai · %1$s</string>
+    <string name="shinsekai_p2p_peer_fallback">PC</string>
+    <string name="shinsekai_p2p_notification_text_direct">バックグラウンドで PC との暗号化 P2P 接続を維持しています（直接接続）</string>
+    <string name="shinsekai_p2p_notification_text_relay">バックグラウンドで PC との暗号化 P2P 接続を維持しています（リレー）</string>
+    <string name="shinsekai_floating_ask_title">フローティング表示に切り替えますか？</string>
+    <string name="shinsekai_floating_ask_message">キャラクターが他のアプリの上に表示され、接続も維持されます。アプリにいる間は隠れ、アプリでチャットを終了すると閉じます。</string>
+    <string name="shinsekai_floating_ask_float">フローティング表示</string>
+    <string name="shinsekai_floating_ask_back">そのまま戻る</string>
+</resources>

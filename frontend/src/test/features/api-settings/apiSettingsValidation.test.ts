@@ -17,9 +17,10 @@ function validBaseDraft(overrides: Partial<ApiConfig> = {}): ApiConfig {
   };
 }
 
-function validate(draft: ApiConfig) {
+function validate(draft: ApiConfig, desktopOnlyHidden = false) {
   return validateAndBuildApiSettingsPayload({
     apiSchema: apiSchemaWithAdapterOptions(sampleConfig.adapter_catalog, draft, t),
+    desktopOnlyHidden,
     draft,
     systemDraft: structuredClone(sampleConfig.system_config),
     t,
@@ -146,5 +147,57 @@ describe("validateAndBuildApiSettingsPayload cloud TTS validation", () => {
     });
     expect(validate(remoteOpenAi).payload).toBeUndefined();
     expect(validate(remoteOpenAi).errorMessage).toBe(t("api.tts.cloud.required"));
+  });
+
+  it("blocks hidden local TTS providers on mobile instead of demanding local gpt_sovits_api_path", () => {
+    const mobileLocal = validBaseDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "http://127.0.0.1:9880",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "gpt-sovits",
+    });
+
+    const rejected = validate(mobileLocal, true);
+    expect(rejected.payload).toBeUndefined();
+    expect(rejected.errorMessage).toBe(t("api.tts.localUnavailableOnMobile"));
+
+    const disabledMobile = validBaseDraft({
+      gpt_sovits_api_path: "",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "none",
+    });
+    expect(validate(disabledMobile, true).payload?.api.tts_provider).toBe("none");
+
+    const cloudMobile = validBaseDraft({
+      gpt_sovits_api_path: "",
+      llm_api_key: { Deepseek: "sk-deepseek", 硅基流动: "sk-sf-shared" },
+      tts_extra_configs: { "siliconflow-tts": { api_key: "", reuse_llm_key: true } },
+      tts_provider: "siliconflow-tts",
+    });
+    expect(validate(cloudMobile, true).payload?.api.tts_provider).toBe("siliconflow-tts");
+
+    const cosyvoiceMobile = validBaseDraft({
+      gpt_sovits_api_path: "",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_extra_configs: {},
+      tts_provider: "cosyvoice",
+    });
+    expect(validate(cosyvoiceMobile, true).payload?.api.tts_provider).toBe("cosyvoice");
+
+    const kaggleMobileValid = validBaseDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "https://kaggle.example",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "kaggle-gpt-sovits",
+    });
+    expect(validate(kaggleMobileValid, true).payload?.api.tts_provider).toBe("kaggle-gpt-sovits");
+
+    const kaggleMobileMissingUrl = validBaseDraft({
+      gpt_sovits_api_path: "",
+      gpt_sovits_url: "",
+      llm_api_key: { Deepseek: "sk-deepseek" },
+      tts_provider: "kaggle-gpt-sovits",
+    });
+    expect(validate(kaggleMobileMissingUrl, true).errorMessage).toBe(t("ops.api.tts.urlRequired"));
   });
 });

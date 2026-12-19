@@ -16,12 +16,15 @@ def _check_mem0_before_call() -> dict[str, Any] | None:
 
     dependency_error = runtime_dependency_error_for_module("onnxruntime")
     if dependency_error is not None:
-        return dependency_error
+        return {**dependency_error, "status": "missing_dependency"}
     spec = _importlib_util.find_spec("onnxruntime")
     if spec is not None:
         return None
 
-    return runtime_dependency_error_from_module("onnxruntime")
+    return {
+        **runtime_dependency_error_from_module("onnxruntime"),
+        "status": "missing_dependency",
+    }
 
 
 def _get_mem0_status(*, start_loading: bool = True) -> dict[str, Any]:

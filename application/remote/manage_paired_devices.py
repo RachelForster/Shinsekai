@@ -39,6 +39,22 @@ _PATCH_FIELD_ALIASES: dict[str, str] = {
 _REMOTE_CONFIG_LOCK = threading.RLock()
 
 
+def remote_config_lock() -> threading.RLock:
+    """Return the re-entrant lock serializing ``SystemConfig.remote_access`` updates."""
+    return _REMOTE_CONFIG_LOCK
+
+
+def merge_preserved_remote_access(
+    state: Any,
+    raw_system_body: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Return a copy of a raw system-config payload preserving existing ``remote_access`` when omitted."""
+    body = dict(raw_system_body or {})
+    if body.get("remote_access") is None:
+        body["remote_access"] = get_remote_access_config(state).model_dump(mode="python")
+    return body
+
+
 class PairedDeviceCatalogPort(Protocol):
     """Narrow storage port for authorized P2P client devices."""
 

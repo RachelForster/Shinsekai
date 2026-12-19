@@ -4,7 +4,7 @@ import pytest
 import yaml
 
 from config.config_manager import ConfigManager
-from config.schema import ApiConfig, AppConfig, Character, ModelSprites, Sprite, SystemConfig
+from config.models import ApiConfig, AppConfig, Character, ModelSprites, Sprite, SystemConfig
 
 
 def test_catalog_revision_changes_after_save_and_changed_reload_only(tmp_path, monkeypatch):

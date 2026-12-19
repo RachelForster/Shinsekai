@@ -26,7 +26,7 @@ from application.runtime.stores import build_app_stores
 from application.story.characters import CatalogCharacterLibrary, ConfigCharacterLibrary
 from application.story.generation import ConfigStoryAuthorModel
 from application.story.scene import ConfigSceneModel
-from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
+from config.env.feature_flags import FeatureFlag, FeatureFlagConfigManager
 from config.models import ApiConfig, Character
 from core.agent.storage import AgentStore
 from core.chat_history.sqlite_session_store import (
@@ -119,8 +119,8 @@ def test_storage_hub_dynamic_registration_and_application_services_teardown(
 
         monkeypatch.setattr(
             agent_runtime_mod,
-            "resolve_pi_model",
-            lambda _cfg: SimpleNamespace(reference="ChatGPT/gpt-4o"),
+            "resolve_profile_models",
+            lambda _cfg: {"basic": SimpleNamespace(reference="ChatGPT/gpt-4o")},
         )
         services.agent = agent_runtime_mod.AgentRuntime(
             _FakeModelCfg(),

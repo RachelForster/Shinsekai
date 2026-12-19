@@ -370,7 +370,7 @@ describe("MiniAvatarStage component", () => {
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));
     expect(screen.getByRole("button", { name: "Image" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Share Screen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share screen" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Image" }));
     expect(onPickAttachments).toHaveBeenCalledWith("image");
@@ -1203,14 +1203,14 @@ describe("MiniAvatarStage component", () => {
     fireEvent.drop(hub, { dataTransfer: { files: [droppedFile], types: ["Files"] } });
     expect(onDropFiles).toHaveBeenCalledWith([droppedFile]);
 
-    // Plus menu actions: File, Share Screen, AutoPlay.
+    // Plus menu actions: File, Share screen, AutoPlay.
     fireEvent.pointerEnter(hub);
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));
     fireEvent.click(screen.getByRole("button", { name: "File" }));
     expect(onPickAttachments).toHaveBeenCalledWith("file");
 
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));
-    fireEvent.click(screen.getByRole("button", { name: "Share Screen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share screen" }));
     expect(onToggleScreenShare).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "More input actions" }));

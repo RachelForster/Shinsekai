@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack
+from typing import Any
 
 from ai.llm.dialog_repair import repair_dialog_output
 from ai.llm.request_runner import RequestRunner, RequestedRound
 from ai.llm.template.integrations.localization import LocaleInput
 from ai.llm.tool_session import ToolSession
 from core.chat_history.identity import CHAT_OUTPUT_FORMAT
-from core.messaging.dialog_output import has_valid_dialog_output
+from core.messaging.dialog_output import has_valid_dialog_output, is_silent_dialog_output
 from ai.llm.formats import resolve_dialog_format
 from core.messaging.stream_events import STREAM_DIALOG_REPAIR_KEY, STREAM_REASONING_DELTA_KEY
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
@@ -72,6 +73,7 @@ class ChatLoop:
         response: ChatResponse,
         *,
         dialog_output_required: bool = False,
+        assistant_metadata: Mapping[str, Any] | None = None,
     ) -> bool:
         if self.cancelled():
             return False
@@ -80,6 +82,7 @@ class ChatLoop:
             return False
         if dialog_output_required and response.content.strip():
             metadata[CHAT_OUTPUT_FORMAT] = self.output_format
+            metadata.update(assistant_metadata or {})  # e.g. the playback-pending mark of a dialog reply
         self.append_message("assistant", response.content, **metadata)
         return True
 
@@ -109,7 +112,14 @@ class ChatLoop:
             output_format_id=self.output_format, locale=self.locale,
         )
 
-    def sync(self, *, dialog_output_required: bool = False, **kwargs) -> str:
+    def _silent(self, response: ChatResponse, silence_allowed: bool) -> bool:
+        """A turn that may stay silent said nothing: no repair, nothing to keep."""
+        return silence_allowed and is_silent_dialog_output(response.content, format_id=self.output_format)
+
+    def sync(
+        self, *, dialog_output_required: bool = False, silence_allowed: bool = False,
+        assistant_metadata: Mapping[str, Any] | None = None, **kwargs,
+    ) -> str:
         while True:
             request = self._request(
                 False,
@@ -132,6 +142,8 @@ class ChatLoop:
                 if self.cancelled():
                     return ""
                 continue
+            if self._silent(response, silence_allowed):
+                return response.content
             if dialog_output_required:
                 self._repair(response, request)
             if self.cancelled():
@@ -139,14 +151,23 @@ class ChatLoop:
             self._persist_assistant(
                 response,
                 dialog_output_required=dialog_output_required,
+                assistant_metadata=assistant_metadata,
             )
             return response.content
 
-    def stream(self, *, dialog_output_required: bool = False, **kwargs) -> Iterator[str | dict[str, str]]:
+    def stream(
+        self, *, dialog_output_required: bool = False, silence_allowed: bool = False,
+        assistant_metadata: Mapping[str, Any] | None = None, **kwargs,
+    ) -> Iterator[str | dict[str, str]]:
         while True:
             if self.tools._current_tool_definitions() and not self.adapter.supports_streaming_tools:
                 # Preserve the public stream contract while retaining provider metadata.
-                yield from self.sync(dialog_output_required=dialog_output_required, **kwargs)
+                yield from self.sync(
+                    dialog_output_required=dialog_output_required,
+                    silence_allowed=silence_allowed,
+                    assistant_metadata=assistant_metadata,
+                    **kwargs,
+                )
                 return
             request = self._request(
                 True,
@@ -196,6 +217,8 @@ class ChatLoop:
                 if self.cancelled():
                     return
                 continue
+            if self._silent(response, silence_allowed):
+                return
             needs_repair = dialog_output_required and not has_valid_dialog_output(
                 response.content,
                 media_selection_mode=self.media_selection_mode,
@@ -209,6 +232,7 @@ class ChatLoop:
             persisted = self._persist_assistant(
                 response,
                 dialog_output_required=dialog_output_required,
+                assistant_metadata=assistant_metadata,
             )
             if persisted and needs_repair and has_valid_dialog_output(
                 response.content,

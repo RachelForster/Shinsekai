@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from ai.asr.adapters.vosk import VOSK_MODEL_PATH, VoskAdapter as _RealVoskAdapter
+from config.specs import normalize_asr_provider_slug
 from sdk.adapters.asr import ASRAdapter, TranscriptionCallback
 from sdk.lang import normalize_lang
 from sdk.logging import get_logger
@@ -67,14 +68,7 @@ def normalize_asr_provider_storage_key(prov: str) -> str:
     内置兼容键会归一化到既有 slug；其他插件 provider 则保持其标准化后的原值，
     以便 ``register_asr_adapter("my_plugin_asr", ...)`` 这类扩展后端能被正确选择。
     """
-    p = (prov or "sherpa_onnx").strip().lower().replace("-", "_")
-    if p in ("sherpa_onnx", "sherpaonnx", "sherpa"):
-        return "sherpa_onnx"
-    if p in ("faster_whisper", "fasterwhisper", "whisper"):
-        return "faster_whisper"
-    if p in ("realtime_stt", "realtimestt"):
-        return "realtime_stt"
-    return p or "sherpa_onnx"
+    return normalize_asr_provider_slug(prov)
 
 
 def create_default_asr_adapter(
@@ -84,7 +78,7 @@ def create_default_asr_adapter(
 ) -> ASRAdapter:
     """按 system_config.asr_provider 创建 ASR；Whisper 等由插件注册进 ASR ``AdapterRegistry``。"""
     from ai.asr.registry import get_asr_adapter_registry
-    from config.adapter_extra_kwargs import filter_kwargs_for_ctor
+    from config.providers.extra_kwargs import filter_kwargs_for_ctor
     from config.config_manager import ConfigManager
 
     active_registry = registry if registry is not None else get_asr_adapter_registry()

@@ -63,8 +63,8 @@ def _make_state(tmp_path: Path, stores):
 
 def test_legacy_manager_facades_stay_compact() -> None:
     root = Path(__file__).resolve().parents[4]
-    char_lines = (root / "config" / "character_manager.py").read_text(encoding="utf-8").splitlines()
-    bg_lines = (root / "config" / "background_manager.py").read_text(encoding="utf-8").splitlines()
+    char_lines = (root / "config" / "character_ops" / "manager.py").read_text(encoding="utf-8").splitlines()
+    bg_lines = (root / "config" / "background_ops" / "manager.py").read_text(encoding="utf-8").splitlines()
     assert len(char_lines) < 240
     assert len(bg_lines) < 240
 
@@ -331,7 +331,7 @@ def test_interleaving_character_direct_and_legacy_writers_preserve_all_updates(
 ) -> None:
     from PIL import Image
     from application.media.auto_annotation import auto_label_character_sprites
-    from config.character_manager import CharacterManager
+    from config.character_ops.manager import CharacterManager
     from config.config_manager import ConfigManager
 
     monkeypatch.setenv("SHINSEKAI_PROJECT_ROOT", str(tmp_path))

@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
-from config.mirror_env import mirror_github_url
+from config.env.mirror import mirror_github_url
 from sdk.host.file_io import durable_mkdir, durable_rename
 
 logger = logging.getLogger(__name__)

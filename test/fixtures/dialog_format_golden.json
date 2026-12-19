@@ -1,0 +1,189 @@
+{
+  "roundtrip_items": [
+    {
+      "character_name": "SCENE",
+      "sprite": "bg01",
+      "vibe": "quiet dusk street",
+      "speech": "",
+      "effect": "ambient:rain",
+      "transition": "fade_black"
+    },
+    {
+      "character_name": "bgm",
+      "sprite": "t02",
+      "vibe": "tense piano",
+      "speech": "",
+      "effect": "loop:wind"
+    },
+    {
+      "character_name": "NARR",
+      "sprite": "-1",
+      "speech": "Rain taps against the glass.",
+      "translate": "雨点敲打着玻璃。",
+      "effect": "before:thunder",
+      "voice_instruct": "calm storyteller"
+    },
+    {
+      "character_name": "Alice",
+      "sprite": "01",
+      "vibe": "gentle smile",
+      "speech": "Come inside.",
+      "translate": "进来吧。",
+      "effect": "after:door",
+      "outfit": "school",
+      "motion": "nod",
+      "voice_instruct": "warm whisper"
+    },
+    {
+      "character_name": "Alice",
+      "sprite": "-1",
+      "speech": "",
+      "effect": "LEAVE"
+    }
+  ],
+  "validation_cases": [
+    {
+      "id": "indexed_bound_with_sprite",
+      "media_selection_mode": "indexed",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"sprite\":\"01\",\"speech\":\"Hi\"}]}",
+        "xml_v1": "<say char=\"Alice\" sprite=\"01\">Hi</say>",
+        "renpy_v1": "Alice [sprite=\"01\"] \"Hi\""
+      }
+    },
+    {
+      "id": "indexed_bound_with_keep_sprite",
+      "media_selection_mode": "indexed",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"sprite\":\"-1\",\"speech\":\"Keep pose\"}]}",
+        "xml_v1": "<say char=\"Alice\" sprite=\"-1\">Keep pose</say>",
+        "renpy_v1": "Alice [sprite=\"-1\"] \"Keep pose\""
+      }
+    },
+    {
+      "id": "indexed_bound_missing_sprite",
+      "media_selection_mode": "indexed",
+      "bound_speakers": ["Alice"],
+      "expected_valid": false,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"speech\":\"Forgot sprite\"}]}",
+        "xml_v1": "<say char=\"Alice\">Forgot sprite</say>",
+        "renpy_v1": "Alice \"Forgot sprite\""
+      }
+    },
+    {
+      "id": "indexed_unbound_missing_sprite",
+      "media_selection_mode": "indexed",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Bystander\",\"speech\":\"Passing by\"}]}",
+        "xml_v1": "<say char=\"Bystander\">Passing by</say>",
+        "renpy_v1": "Bystander \"Passing by\""
+      }
+    },
+    {
+      "id": "semantic_scene_with_vibe",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"SCENE\",\"vibe\":\"sunny park\",\"speech\":\"\"}]}",
+        "xml_v1": "<scene vibe=\"sunny park\" />",
+        "renpy_v1": "scene vibe=\"sunny park\""
+      }
+    },
+    {
+      "id": "semantic_scene_sprite_only_missing_vibe",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": false,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"SCENE\",\"sprite\":\"01\",\"speech\":\"\"}]}",
+        "xml_v1": "<scene sprite=\"01\" />",
+        "renpy_v1": "scene 01"
+      }
+    },
+    {
+      "id": "semantic_bgm_with_vibe",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"bgm\",\"vibe\":\"calm acoustic\",\"speech\":\"\"}]}",
+        "xml_v1": "<bgm vibe=\"calm acoustic\" />",
+        "renpy_v1": "play music vibe=\"calm acoustic\""
+      }
+    },
+    {
+      "id": "semantic_bgm_sprite_only_missing_vibe",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": false,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"bgm\",\"sprite\":\"02\",\"speech\":\"\"}]}",
+        "xml_v1": "<bgm sprite=\"02\" />",
+        "renpy_v1": "play music 02"
+      }
+    },
+    {
+      "id": "semantic_bound_with_vibe",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"vibe\":\"smiling\",\"speech\":\"Hi!\"}]}",
+        "xml_v1": "<say char=\"Alice\" vibe=\"smiling\">Hi!</say>",
+        "renpy_v1": "Alice [vibe=\"smiling\"] \"Hi!\""
+      }
+    },
+    {
+      "id": "semantic_bound_sprite_only",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": false,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"sprite\":\"01\",\"speech\":\"Hi!\"}]}",
+        "xml_v1": "<say char=\"Alice\" sprite=\"01\">Hi!</say>",
+        "renpy_v1": "Alice [sprite=\"01\"] \"Hi!\""
+      }
+    },
+    {
+      "id": "semantic_unbound_missing_vibe",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Bystander\",\"speech\":\"Excuse me.\"}]}",
+        "xml_v1": "<say char=\"Bystander\">Excuse me.</say>",
+        "renpy_v1": "Bystander \"Excuse me.\""
+      }
+    },
+    {
+      "id": "pure_leave_bound_semantic",
+      "media_selection_mode": "semantic",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"sprite\":\"-1\",\"speech\":\"\",\"effect\":\"LEAVE\"}]}",
+        "xml_v1": "<leave char=\"Alice\" />",
+        "renpy_v1": "hide Alice"
+      }
+    },
+    {
+      "id": "pure_leave_bound_indexed",
+      "media_selection_mode": "indexed",
+      "bound_speakers": ["Alice"],
+      "expected_valid": true,
+      "payloads": {
+        "json_v1": "{\"dialog\":[{\"character_name\":\"Alice\",\"speech\":\"\",\"effect\":\"LEAVE\"}]}",
+        "xml_v1": "<leave char=\"Alice\" />",
+        "renpy_v1": "hide Alice"
+      }
+    }
+  ]
+}

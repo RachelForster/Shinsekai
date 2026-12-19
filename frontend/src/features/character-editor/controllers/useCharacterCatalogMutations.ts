@@ -12,9 +12,10 @@ import { relationQueryKey } from "../../../entities/character-relation/repositor
 import type { Character } from "../../../entities/config/types";
 import { templatesQueryKey } from "../../../entities/template/repository";
 import { useI18n } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import type { TemplateLaunchSession } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
-import { mergeSprites } from "../characterContext";
+import { type CharacterImportGuide, mergeSprites } from "../characterContext";
 import { pronunciationMapToText, upsertCatalogCharacter } from "../characterEditorUtils";
 
 interface UseCharacterCatalogMutationsOptions {
@@ -26,6 +27,7 @@ interface UseCharacterCatalogMutationsOptions {
   identityMutationEpochRef: MutableRefObject<number>;
   identityPendingRef: MutableRefObject<boolean>;
   isCreatingRef: MutableRefObject<boolean>;
+  onCardImportGuide?: (guide: CharacterImportGuide) => void;
   queryClient: QueryClient;
   setDraft: Dispatch<SetStateAction<Character>>;
   setIdentitySavingField: Dispatch<SetStateAction<"name" | "sprite_prefix" | null>>;
@@ -48,6 +50,7 @@ export function useCharacterCatalogMutations({
   identityMutationEpochRef,
   identityPendingRef,
   isCreatingRef,
+  onCardImportGuide,
   queryClient,
   setDraft,
   setIdentitySavingField,
@@ -256,7 +259,7 @@ export function useCharacterCatalogMutations({
 
   const importMutation = useMutation({
     mutationFn: importCharacters,
-    onSuccess(imported) {
+    onSuccess(imported, variables) {
       for (const item of imported) {
         if (item.id) {
           deletedCharacterKeysRef.current.delete(item.id);
@@ -264,18 +267,44 @@ export function useCharacterCatalogMutations({
         deletedCharacterKeysRef.current.delete(`name:${item.name}`);
       }
       queryClient.invalidateQueries({ queryKey: charactersQueryKey });
+      if (imported.some((item) => item.import_meta?.lorebook?.bound)) {
+        void queryClient.invalidateQueries({ queryKey: ["knowledge"] });
+      }
       const lastImported = imported[imported.length - 1];
       if (lastImported) {
         isCreatingRef.current = false;
         setIsCreating(false);
         setSelectedName(lastImported.name);
+        const hasCardMeta = Boolean(lastImported.import_meta);
+        const hasCardExt =
+          Array.isArray(variables) &&
+          variables.some((v) => /\.(png|json|charx)$/i.test(typeof v === "string" ? v : v.name));
+        if (hasCardMeta || hasCardExt) {
+          const lorebook = lastImported.import_meta?.lorebook ?? null;
+          onCardImportGuide?.({
+            characterName: lastImported.name,
+            lorebook,
+            spriteCount: lastImported.import_meta?.spriteCount ?? lastImported.sprites?.length ?? 0,
+          });
+          if (lorebook?.bound) {
+            showToast({
+              kind: "success",
+              message: t("character.toast.importLorebookBound", {
+                count: lorebook.savedCount || lorebook.entryCount,
+                name: lastImported.name,
+              }),
+              title: t("character.toast.importComplete", { count: imported.length }),
+            });
+            return;
+          }
+        }
       }
       showToast({ kind: "success", title: t("character.toast.importComplete", { count: imported.length }) });
     },
     onError(error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("character.error.importFallback"),
+        message: formatPlatformError(error, t) || t("character.error.importFallback"),
         title: t("common.importFailed"),
       });
     },

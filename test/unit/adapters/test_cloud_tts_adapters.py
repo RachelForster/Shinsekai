@@ -20,8 +20,8 @@ from ai.tts.adapters.qwen_tts import QwenTtsAdapter, _resolve_dashscope_endpoint
 from ai.tts.adapters.siliconflow_tts import SiliconFlowTtsAdapter
 from ai.tts.tts_manager import _adapter_audio_extension
 from config.models.api_settings import ApiConfig
-from config.tts_cloud_defaults import merge_tts_factory_kwargs
-from config.tts_provider_config import resolve_active_tts_server_config
+from config.providers.tts_cloud import merge_tts_factory_kwargs
+from config.providers.tts_server import resolve_active_tts_server_config
 from frontend_bridge_core.config import _app_config_response, _save_api_config, _validate_api_config_for_save
 from sdk.exception.types import AppError
 
@@ -503,7 +503,7 @@ def test_canonical_ref_mime_dashscope_host_and_streaming_cap(
 def test_keyless_loopback_openai_tts_allowed_in_validation_and_startup() -> None:
     from contextlib import nullcontext
     from application.chat.runtime.startup import _initialize_tts
-    from config.tts_cloud_defaults import cloud_tts_requires_api_key
+    from config.providers.tts_cloud import cloud_tts_requires_api_key
 
     loopback_api = ApiConfig(
         llm_provider="Deepseek",

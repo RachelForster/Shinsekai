@@ -40,10 +40,10 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
   "chat.init.completed": foldChatInitEvent,
   "chat.init.failed": foldChatInitEvent,
   "chat.init.cancelled": foldChatInitEvent,
-  "replay.state": (state, event) =>
+  "replay.state": (state, event, ctx) =>
     withResolvedLayers({
       ...state,
-      eventSeq: event.seq,
+      eventSeq: ctx.eventSeq,
       replay: event.replay,
       status: event.replay ? "replaying" : "idle",
     }),
@@ -57,6 +57,8 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
     withResolvedLayers({
       ...state,
       eventSeq: ctx.eventSeq,
+      notificationMessageKey: event.messageKey || undefined,
+      notificationMessageParams: event.messageKey ? event.messageParams : undefined,
       notificationText: event.text,
     }),
   "reply.finished": (state, _event, ctx) =>
@@ -79,9 +81,12 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
         seq: event.seq,
       }),
       busyDurationSeconds: undefined,
+      busyKind: undefined,
       busyText: undefined,
       effectImage: null,
       eventSeq: ctx.eventSeq,
+      notificationMessageKey: undefined,
+      notificationMessageParams: undefined,
       notificationText: event.reason,
       loopingEffects: [],
       options: [],

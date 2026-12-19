@@ -6,6 +6,11 @@ from typing import TYPE_CHECKING, Any
 
 from ai.llm.template.session import TTS_STYLE_CONTEXT_MARKER
 from application.chat.capabilities.background import BackgroundTurnContextProvider
+from application.chat.capabilities.character_performance import CharacterPerformanceSessionCapability
+from application.chat.capabilities.character_state import (
+    CharacterStateSessionCapability,
+    CharacterStateTurnContextProvider,
+)
 from application.chat.capabilities.contracts import (
     BaseSessionCapability,
     BaseTurnContextProvider,
@@ -29,11 +34,10 @@ from application.chat.capabilities.memory import (
     MemoryTurnContextProvider,
     is_memory_auto_enabled,
 )
-from application.chat.capabilities.outfit import (
-    OUTFIT_CONTEXT_MARKER,
+from application.chat.capabilities.outfit import OUTFIT_CONTEXT_MARKER, OutfitRuntimeController
+from application.chat.capabilities.outfit_session import (
     OutfitBeforeChatProvider,
     OutfitPersistenceProvider,
-    OutfitRuntimeController,
     OutfitSessionCapability,
 )
 from application.chat.capabilities.perception import (
@@ -45,11 +49,17 @@ from application.chat.capabilities.pipeline import (
     SessionCapabilitySet,
     TurnContextPipeline,
 )
+from application.chat.capabilities.playback import (
+    PlaybackNoteSessionCapability,
+    PlaybackNoteTurnContextProvider,
+)
 from application.chat.capabilities.relation import (
     RELATION_CONTEXT_MARKER,
     RelationSessionCapability,
     RelationTurnContextProvider,
 )
+from application.chat.capabilities.speak_check import SpeakCheckSessionCapability
+from application.chat.capabilities.stage_notes import StageNotesSessionCapability
 from application.chat.capabilities.tts_style import (
     TtsStyleSessionCapability,
     TtsStyleTurnContextProvider,
@@ -67,8 +77,11 @@ def build_default_turn_context_pipeline() -> TurnContextPipeline:
 
 def build_default_session_capabilities() -> SessionCapabilitySet:
     """Compose the built-in session capabilities for a chat runtime."""
+    # Imported here: the delegation reporter imports this package's contracts.
+    from application.chat.capabilities.agent_delegation import AgentDelegationSessionCapability
     from application.chat.capabilities.behavior import SessionBehaviorCapability
 
+    behavior = SessionBehaviorCapability()
     return SessionCapabilitySet(
         (
             KnowledgeSessionCapability(),
@@ -76,9 +89,15 @@ def build_default_session_capabilities() -> SessionCapabilitySet:
             RelationSessionCapability(),
             OutfitSessionCapability(),
             PerceptionSessionCapability(),
-            SessionBehaviorCapability(),
+            behavior,
             TtsStyleSessionCapability(),
             VoiceReferenceSessionCapability(),
+            PlaybackNoteSessionCapability(),
+            CharacterStateSessionCapability(),
+            CharacterPerformanceSessionCapability(),
+            StageNotesSessionCapability(),
+            SpeakCheckSessionCapability(),
+            AgentDelegationSessionCapability(behavior=behavior),  # reports wait while it runs
         ),
         default_turn_providers=(BackgroundTurnContextProvider(),),
     )
@@ -102,6 +121,9 @@ __all__ = [
     "BackgroundTurnContextProvider",
     "BaseSessionCapability",
     "BaseTurnContextProvider",
+    "CharacterPerformanceSessionCapability",
+    "CharacterStateSessionCapability",
+    "CharacterStateTurnContextProvider",
     "KnowledgeSessionCapability",
     "KnowledgeTurnContextProvider",
     "MemorySessionCapability",
@@ -114,6 +136,8 @@ __all__ = [
     "PERCEPTION_CONFIG_KEYS",
     "PerceptionSessionCapability",
     "PerceptionTurnContextProvider",
+    "PlaybackNoteSessionCapability",
+    "PlaybackNoteTurnContextProvider",
     "PluginLoadedCapabilityContext",
     "RELATION_CONTEXT_MARKER",
     "RelationSessionCapability",
@@ -122,6 +146,8 @@ __all__ = [
     "SessionCapability",
     "SessionCapabilitySet",
     "SessionRuntimeCapabilityContext",
+    "SpeakCheckSessionCapability",
+    "StageNotesSessionCapability",
     "StartupCapabilityContext",
     "StreamingWiringCapabilityContext",
     "TTS_STYLE_CONTEXT_MARKER",

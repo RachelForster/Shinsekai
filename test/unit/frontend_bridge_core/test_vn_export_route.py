@@ -97,3 +97,37 @@ def test_export_vn_route_omits_download_url_for_directory_and_opens_folder(monke
     assert res.data["folderOpened"] is True
     assert res.data["warnings"] == ["skipped_non_static_sprites"]
     assert opened_paths == [(tmp_path / "output/vn_exports/demo-dir/index.html").resolve()]
+
+
+def test_export_vn_route_forwards_sprite_layout(monkeypatch, tmp_path: Path) -> None:
+    captured = {}
+
+    def fake_export(_state, export_req):
+        captured["req"] = export_req
+        return PlayableVnExportOutcome(
+            path="output/vn_exports/layout.zip",
+            is_project_relative=True,
+            format="zip",
+            entry_count=1,
+            asset_count=1,
+            voice_count=0,
+            transcoded_voice_count=0,
+            skipped_non_static_sprites=0,
+            total_bytes=512,
+            index_html_bytes=256,
+            warnings=(),
+        )
+
+    monkeypatch.setattr("frontend_bridge_core.routes.chat_routes.export_playable_vn", fake_export)
+    layout = {
+        "spriteScales": {"Nanami": 1.35},
+        "spriteFramings": {"Nanami": {"heightRatio": 0.7, "verticalPosition": 0.2}},
+        "spriteOffsetX": 20,
+        "spriteOffsetY": -10,
+    }
+    req, route = _match_export_route(
+        SimpleNamespace(project_root_dir=str(tmp_path)),
+        {"outputFormat": "zip", "spriteLayout": layout},
+    )
+    route.handler(req)
+    assert captured["req"].sprite_layout == layout

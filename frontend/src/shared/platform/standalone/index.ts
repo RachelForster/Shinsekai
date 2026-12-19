@@ -7,8 +7,11 @@ import { createChatPreviewPlatform } from "../slices/chatPreviewPlatform";
 import { createNovelPreviewPlatform } from "../slices/novelPreviewPlatform";
 import { createKnowledgePreviewPlatform } from "../slices/knowledgePreviewPlatform";
 import { createPerceptionPreviewPlatform } from "../slices/perceptionPreviewPlatform";
+import { createUsagePreviewPlatform } from "../slices/usagePreviewPlatform";
 import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slices/pluginPreviewPlatform";
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
+import { readVoicePlaybackSignal } from "../voicePlayback";
+import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
 import {
   createAvatarRuntimesPreviewPlatform,
   createCharacterRelationPreviewPlatform,
@@ -31,7 +34,7 @@ import {
   createToolsPreviewPlatform,
 } from "../slices/workspacePreviewPlatform";
 import { createStoryPreviewPlatform } from "../storyPreviewPlatform";
-import type { Character } from "../slices/characterTypes";
+import type { Character, ImportedCharacter } from "../slices/characterTypes";
 import type {
   CharacterOutfitState,
   ChatCommand,
@@ -57,6 +60,7 @@ import { buildStandaloneAdapterCatalog, resolveLlmAdapter } from "./ai/adapters/
 import { migrateStandaloneTtsConfig } from "./ai/adapters/tts/migration";
 import { getLlmProviderPreset } from "./ai/adapters/llm/presets";
 import { standaloneHttpJson, standaloneHttpRequest } from "./ai/httpClient";
+import { fetchStandaloneTtsModels } from "./ai/ttsModels";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
 import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
@@ -73,10 +77,14 @@ import {
 import {
   loadBundledPresets,
   resolveBundledStarterAssetUrl,
-  STARTER_BACKGROUND_NAME,
   STARTER_CHARACTER_NAME,
   upgradeStarterPresetsInPlace,
 } from "./packages/presetLoader";
+import {
+  replaceLegacyStarterBackground,
+  retargetLegacyBackgroundSelection,
+  STARTER_BACKGROUND_NAME,
+} from "./packages/starterScenes";
 import { getKvConfig, setKvConfig } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
@@ -545,12 +553,16 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
           }
           await persistAppConfig();
         } else {
+          const replacedBackground = await replaceLegacyStarterBackground(ctx.config.background_list);
           const upgradedStarter = upgradeStarterPresetsInPlace(ctx.config.characters, ctx.config.background_list);
           const selfPersonaMigration = migrateStandaloneSelfPersonaDisplayName(
             ctx.config.characters,
             savedTemplateSession,
           );
           let migratedTemplateSessionChanged = selfPersonaMigration.templateSessionChanged;
+          if (replacedBackground && retargetLegacyBackgroundSelection(savedTemplateSession)) {
+            migratedTemplateSessionChanged = true;
+          }
           if (selfPersonaMigration.renamedFrom && selfPersonaMigration.renamedTo) {
             const cascaded = cascadeStandaloneCharacterRename({
               oldName: selfPersonaMigration.renamedFrom,
@@ -573,7 +585,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (upgradedStarter || selfPersonaMigration.configChanged) {
+          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -812,7 +824,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     const bgName = payload?.backgroundName || ctx.config.background_list[0]?.name || STARTER_BACKGROUND_NAME;
     const effectivePayload: ChatLaunchPayload = payload ?? {
       templateId: "starter-template",
-      templateName: STARTER_BACKGROUND_NAME,
+      templateName: tr("plat.standalone.starterTemplateName", { name: charName }),
       characters: [charName],
       primaryCharacters: [charName],
       backgroundName: bgName,
@@ -1127,8 +1139,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
           break;
         }
         case "audio-playback-signal": {
-          const payload = (command.payload ?? {}) as { playbackId?: string; status?: string };
-          turnDriver.handlePlaybackSignal(payload);
+          const signal = readVoicePlaybackSignal(command.payload);
+          if (signal) turnDriver.handlePlaybackSignal(signal);
           break;
         }
         case "dialog-advance":
@@ -1282,7 +1294,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     return { characterBrief: res.content.trim(), message: tr("plat.standalone.generateSuccess") };
   }
 
-  return {
+  return wrapPlatformWithPreviewFallback({
     agent: createAgentPreviewPlatform(),
     avatarRuntimes: createAvatarRuntimesPreviewPlatform(),
     characterRelation: {
@@ -1447,6 +1459,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       () => {},
     ),
     tasks: createTasksPreviewPlatform(),
+    usage: createUsagePreviewPlatform(),
     tools: createToolsPreviewPlatform(),
     remote: createRemotePreviewPlatform(),
     files: {
@@ -1481,6 +1494,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         const adapter = resolveLlmAdapter(input.provider);
         return adapter.fetchModels(input, standaloneHttpRequest);
       },
+      fetchTtsModels: (input) => fetchStandaloneTtsModels(input, standaloneHttpRequest),
       async testLlmConnection(input) {
         const adapter = resolveLlmAdapter(input.provider);
         return adapter.testConnection(input, standaloneHttpRequest);
@@ -1666,7 +1680,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       }),
       async import(items) {
         await ensureInitialized();
-        const importedAll: Character[] = [];
+        const importedAll: ImportedCharacter[] = [];
         for (const item of items) {
           if (item instanceof Blob) {
             const parsed = await importCharPackage(item, [...ctx.config.characters, ...importedAll]);
@@ -1680,7 +1694,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
             throw new Error(tr("plat.standalone.charImportSelectorOnly"));
           }
         }
-        ctx.config.characters.push(...importedAll);
+        ctx.config.characters.push(...importedAll.map(({ import_meta: _importMeta, ...char }) => char));
         await persistAppConfig();
         return clone(importedAll);
       },
@@ -1902,5 +1916,5 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       },
     },
     chat: chatPlatform,
-  };
+  });
 }

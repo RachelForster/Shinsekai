@@ -1,6 +1,6 @@
 # AGENTS.md — Shinsekai 开发与架构约束
 
-> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
+> 面向所有在本仓库工作的 AI Agent 与开发者。修改任何代码前，请先阅读本文件并严格遵守以下红线；完整设计细节分别见 [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md)、[`docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md) 与 [`docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md`](docs/architecture/PROMPT_AND_I18N_ARCHITECTURE_PLAN_zh-CN.md)。
 
 ---
 
@@ -10,8 +10,9 @@
 2. **禁止直接文件 I/O**：配置、目录实体、会话与持久化状态必须走 `sdk/adapters/storage.py` + `core/storage/`（`StorageLayout` / `FileDocumentStore` / `SqliteEngine` / `core/storage/stores/`）或 `core/packaging/`，禁止业务代码直接读写 `data/` 文件或硬编码 `Path.cwd()`。
 3. **禁止在 `.py` 中写大段 Prompts**：所有内置提示词必须放到 `ai/llm/template/catalog/{zh_CN,en,ja}/*.yaml`，并用 `Section` / `I18nSection` / `PromptSpec` 组装；禁止在模块导入期调用 `.render()`。
 4. **禁止未经 i18n 的 Message**：前端 UI、表单 Schema、任务状态、Bridge 异常与任务消息必须走三语字典或结构化 `errorCode`/`AppError`；禁止新增硬编码中文/日文字符串。
-5. **单文件必须 `<= 500` 行**：`.py`、`.ts`、`.tsx`、`.rs`、`.css` 源码文件不得超过 500 行；接近或超过时按职责拆分，禁止无意义拆分或堆积 `utils.py`/`helpers.py`。
-6. **必须过测试与格式检查**：提交与提 PR 前必须通过 `pytest`、前端 `pnpm format:check`、`pnpm lint:types`、`pnpm test`（及变更涉及时的覆盖率门禁与 Rust 检查）；提 PR 时必须在描述中说明需手动测试的部分。
+5. **Provider 规格只改单一事实源**：新增或调整任意内置 AI Provider（LLM / TTS / ASR / T2I / Vision 的 ID、别名、默认 URL/模型、云端/本地分类、能力标记）**只允许修改 `config/specs/<domain>.py` 一处**，然后运行 `python -m config.specs.sync` 同步 `frontend/src/shared/config/generatedProviderSpecs.json`；严禁在前端、Standalone 适配器、Onboarding 或其他后端模块中重复硬编码 provider 列表或分类判断。
+6. **单文件必须 `<= 500` 行**：`.py`、`.ts`、`.tsx`、`.rs`、`.css` 源码文件不得超过 500 行；接近或超过时按职责拆分，禁止无意义拆分或堆积 `utils.py`/`helpers.py`。
+7. **必须过测试与格式检查**：提交与提 PR 前必须通过 `pytest`、前端 `pnpm format:check`、`pnpm lint:types`、`pnpm test`（及变更涉及时的覆盖率门禁与 Rust 检查）；提 PR 时必须在描述中说明需手动测试的部分。
 
 ---
 
@@ -56,7 +57,7 @@ frontend_bridge_core
 
 - **禁止扩大例外基线**：`test/unit/architecture/test_import_boundaries.py` 中 `ALLOWED_VIOLATIONS` 已清零并永久锁定，任何提交不得新增或重新引入跨层依赖。
 - **禁止重建已退役路径**：不得在仓库根目录重新引入 `llm/`、`asr/`、`tts/`、`t2i/`、`ui/`，或 `core/plugins/`、`core/runtime/`；`main.py` 必须保持 `<= 150` 行纯装配入口。
-- **禁止手改构建/生成产物**：`frontend/src-tauri/resources/*`（由 `pnpm prepare:tauri-resources` 生成）、`frontend/dist/`、`frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`（由同步脚本生成）、`frontend/src/shared/config/generatedProviderSpecs.json`（由 `python -m config.specs.sync` 生成）一律禁止手工编辑。
+- **禁止手改构建/生成产物**：`frontend/src-tauri/resources/*`（由 `pnpm prepare:tauri-resources` 生成）、`frontend/dist/`、`frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`（由同步脚本生成）、`frontend/src/shared/config/generatedProviderSpecs.json`（由 `python -m config.specs.sync` 生成）、`frontend/src/shared/config/generatedConfigTypes.ts` 与 `frontend/src/shared/config/generatedConfigDefaults.json`（由 `python -m config.models.sync` 生成）一律禁止手工编辑。
 - **禁止随意新建顶层目录**：新能力必须按 `docs/PROJECT_STRUCTURE.md` 归位，未在设计文档确认前不得新增顶层业务目录。
 
 ---
@@ -65,7 +66,7 @@ frontend_bridge_core
 
 ### 2.1 存储抽象与分层实现
 
-所有持久化抽象与引擎分为三层，详见 `docs/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`：
+所有持久化抽象与引擎分为三层，详见 `docs/architecture/STORAGE_ARCHITECTURE_PLAN_zh-CN.md`：
 
 1. **抽象端口契约（`sdk/adapters/storage.py`）**：
    - `ManagedBackend` / `Migratable`：统一生命周期（`name`、`status() -> BackendStatus`、`migrate()`、`close()`）。
@@ -94,6 +95,12 @@ frontend_bridge_core
 - **禁止把 `StorageHub` / `ConfigManager` 当全局单例扩散**：`StorageHub` 与 `AppStores` 只驻留在装配根（`application/runtime/` / `application/bootstrap/`）；下游消费方应接收窄端口（如 `ReadableDocument[ApiConfig]`、`CharacterCatalogPort`、`EffectCatalogPort`），而非直接全局导入 `ConfigManager` 或 `StorageHub`。
 - **保持 Model 纯净**：`config/models/` 下所有模型不得导入 `sqlite3`/`yaml`/`core.storage`、不得使用会触发磁盘 `os.stat` 的 `pydantic.FilePath`、不得修改 `os.environ`；只读摘要投影（如 `CharacterSummary`）使用 `ConfigDict(frozen=True)`。旧字段兼容清洗放进 `Codec.decode()`；主库索引列或表结构变更按序追加到 `core/storage/migrations/main_db.py` 的 `MAIN_DB_MIGRATIONS`。
 - **底层文件原语**：`core/` 内部确实需要写入本地媒体/缓存/模型文件时，必须使用 `sdk/host/path_utils.py` 校验路径边界，并通过临时文件 `fsync` + `sdk/host/file_io.py:durable_rename(..., replace=True)` 原子发布。
+
+### 2.3 Provider 规格单一事实源（`config/specs/`）
+
+- **唯一定义源**：所有内置 AI Provider 的元数据与能力分类统一维护在 `config/specs/{llm,tts,asr,t2i,vision}.py`（通过 `config/specs/__init__.py` 重导出），再由 `config/specs/sync.py` 同步为前端只读 JSON `frontend/src/shared/config/generatedProviderSpecs.json`，前端统一经 `frontend/src/shared/config/providerSpecs.ts` 读取与暴露谓词/默认值。
+- **修改规范（只改单一 SPEC）**：今后新增内置 Provider、补充别名/旧名迁移、修改默认 Base URL / 默认模型 / 占位模型，或调整云端/本地/工作目录/Whisper 支持等能力分类时，**只允许修改对应的 `config/specs/<domain>.py` 单一文件**，随后运行 `python -m config.specs.sync` 更新同步产物，并在校验中运行 `python -m config.specs.sync --check`。
+- **禁止重复定义**：严禁在 `frontend/src/features/`、`frontend/src/entities/`、`frontend/src/shared/platform/standalone/`、`ai/` 或 `application/` 中硬编码第二份 provider 列表、别名映射、默认端点/模型表，或手写能力分类判断（例如 `isCloud`、`isManagedCloud`、`supportsWhisperModel`、`isRemoteVision` 等必须统一消费 spec 导出谓词）。
 
 ---
 
@@ -187,7 +194,7 @@ frontend_bridge_core
 ### 7.2 必过验证命令
 
 - **Python（仓库根目录执行）**：
-  - 全量测试（与 `.husky/pre-push` 一致）：`python -m pytest -v --tb=short --strict-markers -p no:warnings`
+  - 全量测试：`python -m pytest -v --tb=short --strict-markers -p no:warnings`（`.husky/pre-push` 默认按本次提交修改的模块运行对应测试与前端检查；设置 `SHINSEKAI_PRESUBMIT_FULL=1` 可强制跑全量）
   - 快速架构与 Prompt 守卫：`python -m pytest test/unit/architecture/ test/unit/ai/llm/template/`
   - Standalone Prompt 同步校验：`python -m ai.llm.template.sync_standalone --check`
   - Provider 规格同步校验：`python -m config.specs.sync --check`

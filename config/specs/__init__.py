@@ -2,12 +2,30 @@
 
 from __future__ import annotations
 
+from config.specs.asr import (
+    ASR_COMPUTE_TYPES,
+    ASR_PROVIDER_ALIASES,
+    ASR_PROVIDER_SPECS,
+    ASR_WHISPER_MODEL_PRESETS,
+    AsrProviderSpec,
+    DEFAULT_ASR_PROVIDER,
+    VOSK_DEFAULT_MODEL_PATH,
+    asr_provider_supports_whisper_model,
+    get_asr_provider_spec,
+    normalize_asr_provider_slug,
+)
 from config.specs.llm import (
     LLM_PROVIDER_SPECS,
+    LlmBrowserCors,
     LlmProviderSpec,
     get_llm_provider_spec,
 )
 from config.specs.t2i import (
+    DEFAULT_CLOUD_T2I_PROVIDER,
+    DEFAULT_T2I_API_URL,
+    DEFAULT_T2I_OUTPUT_NODE_ID,
+    DEFAULT_T2I_PROMPT_NODE_ID,
+    DEFAULT_T2I_PROVIDER,
     T2I_PROVIDER_SPECS,
     T2iProviderKind,
     T2iProviderSpec,
@@ -32,19 +50,33 @@ from config.specs.tts import (
     tts_provider_supports_work_path,
 )
 from config.specs.vision import (
+    VISION_NON_REMOTE_PROVIDERS,
     VISION_PROVIDER_SPECS,
     VisionProviderSpec,
     get_vision_provider_spec,
+    is_remote_vision_provider,
 )
 
 __all__ = [
+    "ASR_COMPUTE_TYPES",
+    "ASR_PROVIDER_ALIASES",
+    "ASR_PROVIDER_SPECS",
+    "ASR_WHISPER_MODEL_PRESETS",
+    "AsrProviderSpec",
     "BUILTIN_TTS_SERVER_URLS",
+    "DEFAULT_ASR_PROVIDER",
+    "DEFAULT_CLOUD_T2I_PROVIDER",
+    "DEFAULT_T2I_API_URL",
+    "DEFAULT_T2I_OUTPUT_NODE_ID",
+    "DEFAULT_T2I_PROMPT_NODE_ID",
+    "DEFAULT_T2I_PROVIDER",
     "DEFAULT_TTS_SERVER_URL",
     "FISH_AUDIO_GGUF_DEFAULT_URL",
     "FISH_AUDIO_LOCAL_DEFAULT_URL",
     "HTTPS_DEFAULT_TTS_SERVER_URL",
     "LEGACY_DEFAULT_TTS_SERVER_URL",
     "LLM_PROVIDER_SPECS",
+    "LlmBrowserCors",
     "LlmProviderSpec",
     "QWEN3_TTS_GGUF_DEFAULT_URL",
     "T2I_PROVIDER_SPECS",
@@ -56,12 +88,18 @@ __all__ = [
     "TtsProviderSpec",
     "TtsTransportKind",
     "TtsWorkPathMode",
+    "VISION_NON_REMOTE_PROVIDERS",
     "VISION_PROVIDER_SPECS",
+    "VOSK_DEFAULT_MODEL_PATH",
     "VisionProviderSpec",
+    "asr_provider_supports_whisper_model",
+    "get_asr_provider_spec",
     "get_llm_provider_spec",
     "get_t2i_provider_spec",
     "get_tts_provider_spec",
     "get_vision_provider_spec",
+    "is_remote_vision_provider",
+    "normalize_asr_provider_slug",
     "normalize_tts_provider_slug",
     "tts_provider_supports_work_path",
 ]

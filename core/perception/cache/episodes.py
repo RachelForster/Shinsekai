@@ -6,14 +6,16 @@ from collections import deque
 from collections.abc import Callable
 import re
 
-from core.perception.cache.tracks import observation_key
+from core.perception.cache.tracks import observation_key, text_source_label
 from core.perception.models import VisionEpisode, normalize_scene_mood
+from core.perception.policy import DEFAULT_SCREEN_OCR_POLICY, ScreenOcrPolicy
 
 
 def build_fallback_episode_summary(
     batch: list[tuple[float, str, str]],
     *,
     max_chars: int = 120,
+    keep_visual_slot: bool = True,
 ) -> str:
     """Deterministic compact fallback (字幕 -> 画面) when Cloud LLM summarization is unavailable."""
     visuals: list[str] = []
@@ -25,16 +27,18 @@ def build_fallback_episode_summary(
         target = visuals if kind == "画面" else subtitles
         if not target or observation_key(clean) != observation_key(target[-1]):
             target.append(clean)
+    limit = max(30, int(max_chars))
     parts: list[str] = []
     if subtitles:
-        sub_clause = "，".join(subtitles[:2])[:46].rstrip(" ，,；;。")
+        sub_budget = max(46, limit - 8) if not keep_visual_slot else max(46, limit // 2)
+        sub_clause = "，".join(subtitles[: 6 if not keep_visual_slot else 2])[:sub_budget].rstrip(" ，,；;。")
         parts.append(f"字幕：{sub_clause}。")
-    if visuals:
-        vis_clause = "，".join(visuals[:2])[:44].rstrip(" ，,；;。")
+    if visuals and (keep_visual_slot or not subtitles):
+        vis_budget = max(44, limit // 2)
+        vis_clause = "，".join(visuals[:2])[:vis_budget].rstrip(" ，,；;。")
         parts.append(f"画面：{vis_clause}。")
     if not parts:
         return ""
-    limit = max(30, int(max_chars))
     joined = "".join(parts)
     if len(joined) <= limit:
         return joined
@@ -70,9 +74,16 @@ def merge_fallback_overall_summary(
 class EpisodeArchive:
     """Staging buffer, rolling `overall_summary`, and `VisionEpisode` minute-slice chapters."""
 
-    def __init__(self, *, max_episodes: int, batch_size: int) -> None:
+    def __init__(
+        self,
+        *,
+        max_episodes: int,
+        batch_size: int,
+        ocr_policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY,
+    ) -> None:
         self.max_episodes = max(2, int(max_episodes))
         self.batch_size = max(4, int(batch_size))
+        self.ocr_policy = ocr_policy
         self.staging: deque[tuple[float, str, str]] = deque(maxlen=128)
         self.episodes: deque[VisionEpisode] = deque(maxlen=self.max_episodes)
         self.overall_summary: str = ""
@@ -81,6 +92,8 @@ class EpisodeArchive:
 
     def stage(self, timestamp: float, kind: str, text: str) -> None:
         clean = str(text or "").strip()
+        if kind == text_source_label("page"):
+            clean = clean[: self.ocr_policy.staged_page_max_chars]
         if not clean:
             return
         if self.staging:
@@ -89,6 +102,31 @@ class EpisodeArchive:
                 self.staging[-1] = (max(prev_ts, timestamp), kind, clean)
                 return
         self.staging.append((timestamp, kind, clean))
+
+    def staged_char_count(self) -> int:
+        return sum(len(text) for _ts, _kind, text in self.staging)
+
+    def seconds_since_last_summary(self, now: float) -> float:
+        if not self.staging:
+            return 0.0
+        oldest_ts = min(ts for ts, _kind, _text in self.staging)
+        anchor = self.last_summary_at if self.last_summary_at > 0.0 else oldest_ts
+        return max(0.0, float(now) - anchor)
+
+    def pop_strategy_batch(
+        self,
+        *,
+        now: float,
+        max_items: int = 120,
+    ) -> list[tuple[float, str, str]]:
+        """Pop a chronologically sorted batch after S4 `MemoryStrategy.should_compact` approves."""
+        if not self.staging:
+            return []
+        count = min(len(self.staging), max(1, int(max_items)))
+        batch = [self.staging.popleft() for _ in range(count)]
+        batch.sort(key=lambda item: item[0])
+        self.last_summary_at = float(now)
+        return batch
 
     def needs_compaction(self, *, min_items: int | None = None) -> bool:
         threshold = self.batch_size if min_items is None else max(2, int(min_items))

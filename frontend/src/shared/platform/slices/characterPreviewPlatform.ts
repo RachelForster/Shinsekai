@@ -26,6 +26,7 @@ import type {
 } from "./characterTypes";
 import { createCharacterVoiceReferencesPreviewPlatform } from "./characterVoiceReferencesPreview";
 import { type BrowserPreviewContext, clone, delay, previewMemoryImport, previewTask } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 
 const identity = (name: string) => name.trim().toLowerCase();
 
@@ -67,7 +68,7 @@ function applyRelationRequest(graph: CharacterRelationGraph, request: RelationRe
 }
 
 export function createAvatarRuntimesPreviewPlatform(): AvatarRuntimesPlatform {
-  return {
+  return withPreviewFallback<AvatarRuntimesPlatform>("avatarRuntimes", {
     async status() {
       throw new Error("SDK installation requires a running Shinsekai bridge");
     },
@@ -77,7 +78,7 @@ export function createAvatarRuntimesPreviewPlatform(): AvatarRuntimesPlatform {
     async install() {
       throw new Error("SDK installation requires a running Shinsekai bridge");
     },
-  };
+  });
 }
 
 export function createCharacterRelationPreviewPlatform(ctx: BrowserPreviewContext): CharacterRelationPlatform {
@@ -92,7 +93,7 @@ export function createCharacterRelationPreviewPlatform(ctx: BrowserPreviewContex
     return { ...graph, owner: c.name };
   };
 
-  return {
+  return withPreviewFallback<CharacterRelationPlatform>("characterRelation", {
     async getRelationGraph(owner) {
       return read(owner);
     },
@@ -129,7 +130,7 @@ export function createCharacterRelationPreviewPlatform(ctx: BrowserPreviewContex
       };
       return structuredClone(graph);
     },
-  };
+  });
 }
 
 export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): CharactersPlatform {
@@ -154,7 +155,7 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
     return clean;
   };
 
-  return {
+  return withPreviewFallback<CharactersPlatform>("characters", {
     importModelStates: async () => {
       throw new Error("Preset import requires the local bridge");
     },
@@ -912,5 +913,5 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
       return delay(character);
     },
     ...createCharacterVoiceReferencesPreviewPlatform(ctx),
-  };
+  });
 }

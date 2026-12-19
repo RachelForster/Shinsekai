@@ -9,7 +9,7 @@ import {
 } from "../../../entities/config/repository";
 import type { ApiConfig } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
-import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { isDesktopOnlyFeaturesHidden, RUNTIME_MODE_CHANGE_EVENT } from "../../../shared/platform/runtimeTarget";
 import type { TaskSnapshot, TtsBundleDownloadResult, TtsBundleKind } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
 import {
@@ -26,7 +26,17 @@ import { formatTtsBundleFailure } from "./apiSettingsValidation";
 export function useApiTtsController(ctx: ApiSettingsPageContext) {
   const { showToast } = useToast();
   const { t } = useI18n();
-  const desktopOnlyHidden = isDesktopOnlyFeaturesHidden();
+  const [desktopOnlyHidden, setDesktopOnlyHidden] = useState(() => isDesktopOnlyFeaturesHidden());
+
+  useEffect(() => {
+    const syncRuntimeMode = () => setDesktopOnlyHidden(isDesktopOnlyFeaturesHidden());
+    window.addEventListener(RUNTIME_MODE_CHANGE_EVENT, syncRuntimeMode);
+    window.addEventListener("storage", syncRuntimeMode);
+    return () => {
+      window.removeEventListener(RUNTIME_MODE_CHANGE_EVENT, syncRuntimeMode);
+      window.removeEventListener("storage", syncRuntimeMode);
+    };
+  }, []);
   const ttsBundleRecommendationQuery = useQuery({
     enabled: !desktopOnlyHidden,
     queryFn: getTtsBundleRecommendation,

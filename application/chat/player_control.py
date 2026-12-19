@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from config.schema import (
+from config.models import (
     SELF_PERSONA_NAME,
     find_self_persona,
     is_self_persona,

@@ -369,4 +369,43 @@ describe("useCharacterMemoryController", () => {
     });
     await waitFor(() => expect(mockAwakenCharacterMemory).toHaveBeenCalledWith({ memoryId: "canon-1", name: "Mika" }));
   });
+
+  it("keeps loading state and polls automatically until backend finishes initializing memory", async () => {
+    mockGetMem0Status.mockResolvedValue({ status: "ready" });
+    mockListCharacterMemories
+      .mockResolvedValueOnce({
+        agentId: "Mika",
+        count: 0,
+        memories: [],
+        status: "loading",
+        message: "Loading cached ONNX embedding model.",
+      })
+      .mockResolvedValueOnce({
+        agentId: "Mika",
+        count: 1,
+        memories: [{ id: "mem-ready-1", memory: "Ready after polling" }],
+        total: 1,
+        offset: 0,
+      });
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useCharacterMemoryController({ memoryName: "Mika" }), { wrapper: Wrapper });
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    await waitFor(() => expect(mockListCharacterMemories).toHaveBeenCalledTimes(1));
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.data).toBeUndefined();
+
+    await waitFor(
+      () => {
+        expect(mockListCharacterMemories).toHaveBeenCalledTimes(2);
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.data?.memories.map((item) => item.id)).toEqual(["mem-ready-1"]);
+      },
+      { timeout: 4000 },
+    );
+  });
 });

@@ -6,13 +6,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+from config.specs import VOSK_DEFAULT_MODEL_PATH
 from core.adapters import builtin_adapter
 from core.paths import resource_path
 from sdk.adapters.asr import SyncPcmASRAdapter, TranscriptionCallback
 from sdk.logging import get_logger
 
 # Vosk 模型默认路径（可按本机下载模型修改）
-VOSK_MODEL_PATH = str(resource_path("assets/system/models/vosk-model-small-cn-0.22"))
+VOSK_MODEL_PATH = str(resource_path(VOSK_DEFAULT_MODEL_PATH.lstrip("./")))
 
 _log = get_logger("ai.asr.asr_adapter")
 

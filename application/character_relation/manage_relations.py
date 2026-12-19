@@ -5,12 +5,12 @@ from copy import deepcopy
 from typing import Any
 
 from application.characters.management import CharacterUseCase, _CatalogCharacterTarget
-from config.character_manager import CharacterManager
+from config.character_ops.manager import CharacterManager
 from config.character_ops.relations import (
     parse_relation_graph,
     update_character_relation_graph,
 )
-from config.schema import RelationEdge, RelationGraph, RelationNode
+from config.models import RelationEdge, RelationGraph, RelationNode
 
 def _add_node(graph, node):
     node = RelationNode.model_validate(node).model_dump(exclude_none=True)

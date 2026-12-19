@@ -16,6 +16,7 @@ from i18n import tr as tr_i18n
 from ai.asr.asr_adapter import get_asr_log
 from application.chat.presentation.replay import ReplayPresentationMessage
 from application.runtime.context import get_app_runtime
+from application.runtime.latency.probe import latency_probe
 from core.messaging.dialog_tokens import (
     SYSTEM_UI_SKIP,
     match_bgm_name,
@@ -27,6 +28,10 @@ from core.messaging.dialog_tokens import (
 )
 from sdk.handlers import UIOutputMessageHandler
 from sdk.messages import PresentationMessage
+
+# How long "this line's voice failed" stays on the stage before it clears by itself.
+TTS_FAILED_NOTICE_SECONDS = 4.0
+TTS_FAILED_MESSAGE_KEY = "chat.stage.ttsFailed"
 
 def _ui() -> Any:
     return get_app_runtime().ui_update_manager
@@ -161,6 +166,8 @@ class SystemMiscUiHandler(UIOutputMessageHandler):
         extra_kwargs: dict[str, Any] = {}
         if replay is not None:
             extra_kwargs["animate"] = replay.animate
+        elif out.text:
+            latency_probe.mark_first_present()
         message_key = str(getattr(out, "message_key", "") or "").strip()
         if message_key:
             extra_kwargs["message_key"] = message_key
@@ -175,6 +182,8 @@ class SystemMiscUiHandler(UIOutputMessageHandler):
             extra_kwargs["error_params"] = dict(error_params)
         if getattr(out, "record_history", True) is False:
             extra_kwargs["record_history"] = False
+        if out.dialog_id:
+            extra_kwargs["dialog_id"] = out.dialog_id
         _ui().update_dialog(
             out.name,
             out.text or "",
@@ -246,8 +255,7 @@ class CharacterDialogUiHandler(UIOutputMessageHandler):
         is_continuation = not speech  # 非首段，仅播放音频
 
         if not is_continuation and replay is None:
-            from sdk.logging.timing import tracker
-            tracker.stop_cross("e2e")
+            latency_probe.mark_first_present()
 
         character_config = get_character_by_name(character_name)
         if character_config and not is_player and replay is not None and replay.restore_sprite:
@@ -315,6 +323,14 @@ class CharacterDialogUiHandler(UIOutputMessageHandler):
                 )
         if replay is not None:
             return
+        if getattr(out, "voice_failed", False):
+            # After "... is replying" above, so the notice is not replaced the moment it shows.
+            ui.post_notification(
+                "",
+                clear_after=TTS_FAILED_NOTICE_SECONDS,
+                message_key=TTS_FAILED_MESSAGE_KEY,
+                message_params={"name": stage_name},
+            )
         motion = str(getattr(out, "motion", "") or "").strip()
         if motion and not is_player:
             post_motion = getattr(ui, "post_sprite_motion", None)

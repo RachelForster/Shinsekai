@@ -11,8 +11,8 @@ from application.characters.management import (
     CharacterUseCase,
 )
 from application.characters.model_files import model_file
-from config.character_manager import CharacterManager
-from config.schema import Character
+from config.character_ops.manager import CharacterManager
+from config.models import Character
 from core.media.avatar.registry import configure_builtin_formats
 from test.fixtures.pmx import pmx_bytes, pmx_sections
 from test.fixtures.mmd_motion import vpd_bytes, vmd_bytes, vmd_exporter_bytes
@@ -615,7 +615,7 @@ def test_replacement_excludes_old_states_but_preserves_files(harness):
     assert Path(model).is_file()
     new_model = replacement["avatars"]["l2d"]["model_path"]
     assert model_file(state, new_model, "texture.png").is_file()
-    from config.character_assets import get_character_assets
+    from config.sprites.assets import get_character_assets
     active = get_character_assets(state.config_manager.get_character_by_name("Haru"))
     assert active.sprites == []
     assert active.emotion_tags == ""
@@ -633,8 +633,8 @@ def test_static_cleanup_preserves_imported_models_and_saved_states(harness, monk
     execute(use_case, CharacterOperation.SAVE_MODEL_STATE, name="Haru", avatar_type="l2d", model_path=model,
             sprite_index=-1, path="", state={"parameters": {}, "expressions": [], "motion": ""}, tags="keep")
     root = Path(state.project_root_dir)
-    monkeypatch.setattr("config.character_manager.UPLOAD_DIR", str(root / "data/sprite"))
-    monkeypatch.setattr("config.character_manager.VOICE_DIR", str(root / "data/speech"))
+    monkeypatch.setattr("config.character_ops.manager.UPLOAD_DIR", str(root / "data/sprite"))
+    monkeypatch.setattr("config.character_ops.manager.VOICE_DIR", str(root / "data/speech"))
     static = root / "data/sprite/haru/static.png"
     static.touch()
     packaged_voice = root / "data/sprite/haru/avatar-voices/l2d/smile.wav"
@@ -689,8 +689,12 @@ def test_real_persistence_failure_rolls_back_files_and_bank(harness, monkeypatch
         if failure == "serialize":
             args[1].write("partial YAML")
         raise OSError("simulated disk write failure")
-    target = {"serialize": "yaml.dump", "flush": "os.fsync", "replace": "durable_rename"}[failure]
-    monkeypatch.setattr(f"config.config_manager.{target}", fail)
+    target = {
+        "serialize": "config.yaml_fallback.yaml.dump",
+        "flush": "config.yaml_fallback.os.fsync",
+        "replace": "config.config_manager.durable_rename",
+    }[failure]
+    monkeypatch.setattr(target, fail)
     with pytest.raises(OSError, match="simulated disk write failure"):
         if operation in {"import", "replace"}:
             execute(use_case, CharacterOperation.IMPORT_MODEL, name="Haru", avatar_type="l2d", source_path=str(entry))
@@ -714,7 +718,7 @@ def test_import_activates_model_without_replacing_static_or_other_banks(harness)
     character = state.config_manager.get_character_by_name("Haru")
     character.sprites = [{"path": str(entry.parent / "static.png")}]
     character.emotion_tags = "立绘 1：static\n"
-    from config.schema import ModelSprites
+    from config.models import ModelSprites
     character.avatars["future"] = ModelSprites(model_path="future.model", emotion_tags="keep")
     result = execute(use_case, CharacterOperation.IMPORT_MODEL, name="Haru", avatar_type="l2d", source_path=str(entry))
     assert result["avatar_type"] == "l2d"

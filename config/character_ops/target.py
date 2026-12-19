@@ -8,7 +8,7 @@ from functools import wraps
 from threading import RLock
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
-from config.schema import Character, SELF_PERSONA_NAME
+from config.models import Character, SELF_PERSONA_NAME
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 

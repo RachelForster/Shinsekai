@@ -11,6 +11,9 @@ vi.mock("../../../entities/chat/repository", () => ({
 
 import { buildChatStageViewModel, emptyChatState, type ChatStageState } from "../../../features/chat-stage/chatState";
 import { useChatStageComposerController } from "../../../features/chat-stage/controllers/useChatStageComposerController";
+import { useChatStageCommands } from "../../../features/chat-stage/hooks/useChatStageCommands";
+import { translateMessage } from "../../../shared/i18n";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import type { ChatOption } from "../../../shared/platform/types";
 
 function createOptions(overrides?: Partial<Parameters<typeof useChatStageComposerController>[0]>) {
@@ -204,6 +207,37 @@ describe("useChatStageComposerController", () => {
     expect(mocks.sendChatCommand).toHaveBeenLastCalledWith({
       payload: { composing: false, hasText: true },
       type: "chat-input-state",
+    });
+  });
+
+  it("formats PlatformRequestError via i18n in useChatStageCommands", async () => {
+    mocks.sendChatCommand.mockRejectedValueOnce(
+      new PlatformRequestError("The live chat session is not ready to send commands.", 400, "chat_session_not_ready"),
+    );
+    const dispatch = vi.fn();
+    const showToast = vi.fn();
+    const t = (key: Parameters<typeof translateMessage>[1], values?: Parameters<typeof translateMessage>[2]) =>
+      translateMessage("zh_CN", key, values);
+
+    const { result } = renderHook(() =>
+      useChatStageCommands({
+        confirmClearHistory: true,
+        dispatch,
+        operationFailedTitle: "操作失败",
+        setConfirmClearHistory: vi.fn(),
+        showToast,
+        t,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.sendCommand({ type: "resume-asr" });
+    });
+
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "error",
+      message: "实时聊天会话未就绪，无法发送命令。",
+      title: "操作失败",
     });
   });
 });

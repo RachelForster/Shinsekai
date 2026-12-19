@@ -10,6 +10,7 @@ import { translateRuntimeMessage } from "../../i18n/runtimeLanguage";
 import { DEFAULT_PLAYER_OPTIONS } from "../../playerCharacterOptions";
 import { PlatformRequestError } from "../errors";
 import { type BrowserPreviewContext, clone, delay, previewSpriteUrl, previewTask } from "./previewContext";
+import { withPreviewFallback } from "./previewFallback";
 import type { FilesPlatform, LogSnapshot, LogsPlatform, TaskSnapshot, TasksPlatform } from "./taskTypes";
 import type {
   Background,
@@ -112,7 +113,7 @@ export function createBackgroundsPreviewPlatform(ctx: BrowserPreviewContext): Ba
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, config.system_config.ui_language);
 
-  return {
+  return withPreviewFallback<BackgroundsPlatform>("backgrounds", {
     async autoLabelImages(name) {
       const background = config.background_list.find((item) => item.name === name);
       if (!background) {
@@ -278,7 +279,7 @@ export function createBackgroundsPreviewPlatform(ctx: BrowserPreviewContext): Ba
       background.bg_tags = `${input.bgTags || ""}${input.paths.map((_, index) => `${TAG_PREFIX_SCENE} ${background.sprites.length - input.paths.length + index + 1}：`).join("\n")}\n`;
       return delay(background);
     },
-  };
+  });
 }
 
 export function createEffectsPreviewPlatform(ctx: BrowserPreviewContext): EffectsPlatform {
@@ -286,7 +287,7 @@ export function createEffectsPreviewPlatform(ctx: BrowserPreviewContext): Effect
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, config.system_config.ui_language);
 
-  return {
+  return withPreviewFallback<EffectsPlatform>("effects", {
     async delete(name) {
       config.effect_list = config.effect_list.filter((effect) => effect.name !== name);
     },
@@ -477,11 +478,11 @@ export function createEffectsPreviewPlatform(ctx: BrowserPreviewContext): Effect
       effect.ambient_audio_list[input.index] = input.path;
       return delay(effect);
     },
-  };
+  });
 }
 
 export function createFilesPreviewPlatform(ctx: BrowserPreviewContext): FilesPlatform {
-  return {
+  return withPreviewFallback<FilesPlatform>("files", {
     async openT2iWorkflowFolder() {
       throw new PlatformRequestError("Bundled workflows require the local app.", 501, "local_app_required");
     },
@@ -507,11 +508,11 @@ export function createFilesPreviewPlatform(ctx: BrowserPreviewContext): FilesPla
     async openExternal(url) {
       window.open(url, "_blank", "noopener,noreferrer");
     },
-  };
+  });
 }
 
 export function createLogsPreviewPlatform(): LogsPlatform {
-  return {
+  return withPreviewFallback<LogsPlatform>("logs", {
     exportDiagnostics: () =>
       delay({
         downloadUrl: "browser-preview://shinsekai-diagnostics.zip",
@@ -553,11 +554,11 @@ export function createLogsPreviewPlatform(): LogsPlatform {
           },
         ],
       }),
-  };
+  });
 }
 
 export function createTasksPreviewPlatform(): TasksPlatform {
-  return {
+  return withPreviewFallback<TasksPlatform>("tasks", {
     get: async <TResult = unknown>(id: string): Promise<TaskSnapshot<TResult>> => ({
       createdAt: Date.now(),
       error: "",
@@ -572,7 +573,7 @@ export function createTasksPreviewPlatform(): TasksPlatform {
       title: translateRuntimeMessage("plat.preview.task.title"),
       updatedAt: Date.now(),
     }),
-  };
+  });
 }
 
 export function createTemplatesPreviewPlatform(ctx: BrowserPreviewContext): TemplatesPlatform {
@@ -588,7 +589,7 @@ export function createTemplatesPreviewPlatform(ctx: BrowserPreviewContext): Temp
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, config.system_config.ui_language);
 
-  return {
+  return withPreviewFallback<TemplatesPlatform>("templates", {
     async generate(input) {
       if (input.voiceLanguage) {
         config.system_config.voice_language = input.voiceLanguage;
@@ -647,11 +648,11 @@ export function createTemplatesPreviewPlatform(ctx: BrowserPreviewContext): Temp
       setTemplateSession(next);
       return delay(next);
     },
-  };
+  });
 }
 
 export function createToolsPreviewPlatform(): ToolsPlatform {
-  return {
+  return withPreviewFallback<ToolsPlatform>("tools", {
     async cropSprites(input, options) {
       const taskId = `tools-crop-${Date.now()}`;
       const outputDir = input.outputDir || `${input.inputDir}/cropped_upper_${input.ratio}`;
@@ -775,5 +776,5 @@ export function createToolsPreviewPlatform(): ToolsPlatform {
       );
       return delay(result);
     },
-  };
+  });
 }

@@ -172,7 +172,10 @@ export function CharacterRelationTable({
                     <ArrowLeftRight size={16} aria-hidden="true" />
                   </button>
                 )}
-                <div className="relation-row__field" key={field}>
+                <div className={`relation-row__field relation-row__field--${field}`} key={field}>
+                  <span aria-hidden className="relation-row__inline-label">
+                    {columns[column]}
+                  </span>
                   <RelationPersonSelect
                     label={`${columns[column]} ${index + 1}`}
                     value={field === "source" && !row.source && !row.target ? graph.owner : row[field]}
@@ -200,7 +203,10 @@ export function CharacterRelationTable({
                 onChange={(e) => changeRowField(index, "relation", Array.from(e.target.value).slice(0, 100).join(""))}
               />
             </label>
-            <label className="relation-row__field">
+            <label className="relation-row__field relation-row__field--temperature">
+              <span aria-hidden className="relation-row__inline-label">
+                {columns[3]}
+              </span>
               <TextInput
                 aria-label={`${columns[3]} ${index + 1}`}
                 type="number"

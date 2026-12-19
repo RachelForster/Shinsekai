@@ -17,7 +17,7 @@ from frontend_bridge_core.plugin_auth import inject_scoped_plugin_token_urls
 from frontend_bridge_core.plugin_ui import (
     _frontend_page_contribution,
     _frontend_page_payload,
-    _plugin_ui_detail,
+    _resolve_plugin_page_contribution,
 )
 from frontend_bridge_core.plugin_ui_sanitizers import (
     _ALLOWED_REFRESH_TARGETS,
@@ -437,15 +437,10 @@ def _should_inject_host_theme(plugin_id_or_entry: str, page_id: str) -> bool:
     clean_page = str(page_id or "").strip()
     if not lookup or not clean_page:
         return True
-    plugin_id = lookup
     try:
-        detail = _plugin_ui_detail(lookup)
-        resolved = str(detail.get("plugin", {}).get("id") or "").strip()
-        if resolved:
-            plugin_id = resolved
+        _, contribution = _resolve_plugin_page_contribution(lookup, clean_page)
     except KeyError:
-        pass
-    contribution = _frontend_page_contribution(plugin_id, clean_page)
+        return True
     if contribution is None:
         return True
     return bool(getattr(contribution, "inject_host_theme", True))

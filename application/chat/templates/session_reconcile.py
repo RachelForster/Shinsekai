@@ -9,6 +9,7 @@ from ai.llm.template_generator import (
     resolve_chat_template_characters,
 )
 from application.chat.dialog_formats import normalize_output_format
+from application.chat.director_prompt_mode import system_prompt_mode_stale
 from application.chat.presentation.initial_sprite import (
     initial_sprite_path_for_characters,
 )
@@ -143,7 +144,12 @@ def _reconcile_template_session_characters(
         candidate_player = state.config_manager.get_character_by_name(saved_player)
         if candidate_player is not None and is_self_persona(candidate_player):
             resolved_player = candidate_player.name
-    system_stale = bool(raw.get("system_stale"))
+    system_stale = bool(raw.get("system_stale")) or system_prompt_mode_stale(
+        state.config_manager,
+        str(raw.get("system_template_text") or ""),
+        output_format=raw.get("output_format"),
+        media_selection_mode=raw.get("media_selection_mode"),
+    )
     if (
         resolved_names == selected
         and resolved_primary == primary

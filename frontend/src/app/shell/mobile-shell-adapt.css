@@ -7,11 +7,10 @@
 
 /* ── Standalone Mode (Mobile / Toy / Web without PC backend): hide local GPU / Python-only panels ── */
 /* Dynamically re-enabled when connected to PC backend (`data-standalone="false"`) or on Desktop. */
+/* `#api-tts` stays visible so cloud TTS remains configurable while `TtsSetupSection` prunes local mode. */
 .app-shell[data-standalone="true"]
   :is(
-    #api-tts,
     #api-vision,
-    #api-perception,
     #api-memory,
     #api-knowledge,
     #api-t2i,
@@ -188,6 +187,8 @@
   .app-shell .content-outlet {
     background: var(--m3-bg-canvas);
     padding: var(--mobile-space-3) var(--mobile-page-gutter) calc(90px + env(safe-area-inset-bottom, 0px));
+    /* A page never pans sideways on a phone; wide tables scroll inside their own box. */
+    overflow-x: hidden;
   }
 
   /* ── M3 Center-Aligned Sticky Top App Bar with Right Action ("保存" etc.) ── */

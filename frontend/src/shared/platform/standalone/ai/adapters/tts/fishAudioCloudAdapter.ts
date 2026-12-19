@@ -1,10 +1,12 @@
+import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import type { StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
 import { parseCharacterVoices, readBlobBytes, strField, toSafeBlob } from "./shared";
 
-const DEFAULT_BASE_URL = "https://api.fish.audio";
-const DEFAULT_MODEL = "s2-pro";
+const SPEC = getTtsProviderSpec("fish-audio-cloud");
+const DEFAULT_BASE_URL = SPEC?.defaultCloudBaseUrl || "https://api.fish.audio";
+const DEFAULT_MODEL = SPEC?.defaultModel || "s2-pro";
 
 function encodeMsgpack(value: unknown, buf: number[] = []): Uint8Array {
   if (value === null || value === undefined) {

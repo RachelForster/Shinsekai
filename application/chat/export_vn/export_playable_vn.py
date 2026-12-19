@@ -28,6 +28,11 @@ from application.chat.export_vn.resolvers import (
     resolve_entry_voices,
 )
 from application.chat.export_vn.selection import resolve_vn_selection, validate_expected_session
+from application.chat.export_vn.sprite_layout import (
+    apply_vn_sprite_layout,
+    normalize_vn_sprite_layout,
+    resolve_entry_sprite_motions,
+)
 from application.chat.voice_archive import VoiceArchive
 from config.config_manager import character_name_key
 from core.chat_history.storage import (
@@ -71,6 +76,7 @@ class PlayableVnExportRequest:
     include_bgm: bool = True
     include_ambient: bool = True
     user_display_name: str = ""
+    sprite_layout: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,6 +293,7 @@ def export_playable_vn(state: Any, request: PlayableVnExportRequest) -> Playable
     )
     config_manager = getattr(state, "config_manager", None)
     get_char = getattr(config_manager, "get_character_by_name", None)
+    sprite_layout = normalize_vn_sprite_layout(request.sprite_layout)
 
     chain = digest([str(history_path), branch])
     rolling_frame: dict[str, Any] = {
@@ -360,6 +367,13 @@ def export_playable_vn(state: Any, request: PlayableVnExportRequest) -> Playable
         )
         character = get_char(speaker) if (callable(get_char) and role == "assistant") else None
         voice_volume = min(1.0, max(0.0, float(getattr(character, "speech_volume", 1.0) if character else 1.0)))
+        styled_sprites = apply_vn_sprite_layout(merged_sprites, state=state, layout=sprite_layout)
+        sprite_motions = resolve_entry_sprite_motions(
+            role=role,
+            speaker=speaker,
+            frame=frame,
+            sprite_hint=sprite_hint,
+        )
 
         vn_entries.append(
             VnRawEntry(
@@ -371,7 +385,8 @@ def export_playable_vn(state: Any, request: PlayableVnExportRequest) -> Playable
                 bgm=str(rolling_frame["bgmPath"] or ""),
                 cg=str(rolling_frame["cgPath"] or ""),
                 ambient_effects=tuple(dict(item) for item in rolling_frame["ambientEffects"] if isinstance(item, dict)),
-                sprites=tuple(dict(sp) for sp in merged_sprites if isinstance(sp, dict)),
+                sprites=tuple(dict(sp) for sp in styled_sprites if isinstance(sp, dict)),
+                sprite_motions=sprite_motions,
                 stats=tuple(dict(st) for st in rolling_frame["stats"] if isinstance(st, dict)),
                 player_portrait=dict(rolling_frame["playerPortrait"]) if isinstance(rolling_frame["playerPortrait"], dict) else None,
                 voice_paths=tuple(voice_paths),
@@ -407,6 +422,8 @@ def export_playable_vn(state: Any, request: PlayableVnExportRequest) -> Playable
                 theme_vars=extract_vn_theme_vars(proj_root, theme_id, accent),
                 ui_labels=player_ui_labels(locale),
                 ffmpeg_search_roots=(proj_root, app_root(), source_root()),
+                sprite_offset_x=sprite_layout.sprite_offset_x,
+                sprite_offset_y=sprite_layout.sprite_offset_y,
             ),
             resolve_asset=resolve_asset,
         )

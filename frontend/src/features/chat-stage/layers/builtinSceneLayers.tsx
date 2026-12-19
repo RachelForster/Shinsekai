@@ -18,6 +18,7 @@ import { ReactionBubble } from "../components/ReactionBubble";
 import { TopStageTools } from "../components/TopStageTools";
 import type { ChatStagePageController } from "../controllers/useChatStagePageController";
 import { runtimeSpriteFraming, runtimeSpriteScale } from "../runtimeConfig";
+import { TaskCardLayer } from "../task-cards/TaskCardLayer";
 import { StageScrimLayer } from "./StageScrimLayer";
 import type { StageLayerDefinition } from "./types";
 
@@ -94,6 +95,7 @@ export function buildBuiltinSceneLayers(
           }
           runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
           runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtime.runtimeConfig, sprite, index)}
+          slotCount={stage.spriteSlotCount}
           speaker={viewModel.dialogCharacterName}
           spriteMotions={viewModel.spriteMotions}
           sprites={stage.stageSprites}
@@ -132,7 +134,7 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 10,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <BusyLayer hidden={hidden} text={viewModel.busyText} />,
+      render: ({ hidden }) => <BusyLayer hidden={hidden} kind={viewModel.busyKind} text={viewModel.busyText} />,
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => viewModel.layers.busy && !miniAvatarActive && Boolean(viewModel.busyText),
@@ -146,6 +148,7 @@ export function buildBuiltinSceneLayers(
       render: ({ hidden }) => (
         <NotificationLayer
           hidden={hidden}
+          kind={viewModel.notificationKind}
           spritesVisible={viewModel.layers.sprites && stage.stageSprites.length > 0}
           text={viewModel.notificationText}
         />
@@ -172,7 +175,13 @@ export function buildBuiltinSceneLayers(
       modes: { miniAvatar: false },
       order: 40,
       pointerMode: "hitbox",
-      render: ({ hidden }) => <TokenUsageLayer hidden={hidden} text={viewModel.tokenUsageText} />,
+      render: ({ hidden }) => (
+        <TokenUsageLayer
+          hidden={hidden}
+          onClose={() => modals.setTokenUsageOpen(false)}
+          text={viewModel.tokenUsageText}
+        />
+      ),
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => stage.tokenUsageVisible && !miniAvatarActive,
@@ -184,7 +193,12 @@ export function buildBuiltinSceneLayers(
       order: 50,
       pointerMode: "none",
       render: ({ hidden }) => (
-        <ReactionBubble hidden={hidden} reaction={viewModel.spriteReaction} sprites={stage.stageSprites} />
+        <ReactionBubble
+          hidden={hidden}
+          reaction={viewModel.spriteReaction}
+          slotCount={stage.spriteSlotCount}
+          sprites={stage.stageSprites}
+        />
       ),
       slot: "hud",
       source: "builtin",
@@ -206,6 +220,18 @@ export function buildBuiltinSceneLayers(
       slot: "hud",
       source: "builtin",
       visible: ({ miniAvatarActive }) => !miniAvatarActive && Boolean(state.effectImage?.url),
+    },
+    {
+      // Above the dialog and the controls, so a confirmation stays clickable where they overlap.
+      builtinId: "task-cards",
+      id: "builtin:task-cards",
+      modes: { miniAvatar: false, replay: false },
+      order: 70,
+      pointerMode: "hitbox",
+      render: () => <TaskCardLayer />,
+      slot: "hud",
+      source: "builtin",
+      visible: ({ miniAvatarActive, replayActive }) => !miniAvatarActive && !replayActive,
     },
     {
       builtinId: "top-tools",
@@ -232,7 +258,9 @@ export function buildBuiltinSceneLayers(
               : undefined
           }
           onCloseDesktopWindow={desktop.closeSurface}
-          onEnterMiniAvatar={stage.remoteMobileAccess ? undefined : desktop.enterMiniAvatarMode}
+          onEnterMiniAvatar={
+            stage.remoteMobileAccess && !desktop.androidFloatingAvailable ? undefined : desktop.enterMiniAvatarMode
+          }
           onOpenNovelChapters={novelHud ? () => modals.setNovelDrawerOpen(true) : undefined}
           onOpenPluginPage={pluginOverlay.openPluginPage}
           onOpenRuntimeMode={
@@ -241,6 +269,7 @@ export function buildBuiltinSceneLayers(
           onOpenWorkspace={!desktop.desktopApp ? stage.openWorkspace : undefined}
           onThemePickerOpenChange={modals.setThemePickerOpen}
           onTokenUsageOpenChange={modals.setTokenUsageOpen}
+          phoneLayout={stage.phoneLayoutActive}
           pluginContext={{
             entityId: state.sessionId || undefined,
             entityType: "chat-session",
@@ -253,7 +282,7 @@ export function buildBuiltinSceneLayers(
           standaloneDesktopWindow={desktop.standaloneDesktopWindow}
           status={historyReplay.activeReplay ? "replaying" : viewModel.statusText}
           themePickerOpen={modals.themePickerOpen}
-          tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
+          tokenUsageAvailable
           tokenUsageOpen={modals.tokenUsageOpen}
           transportMode={viewModel.transportMode}
           transportState={viewModel.transportState}

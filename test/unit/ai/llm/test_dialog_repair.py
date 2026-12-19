@@ -216,3 +216,29 @@ def test_manager_does_not_persist_stream_repair_cancelled_in_flight() -> None:
 
     assert "".join(chunk for chunk in chunks if isinstance(chunk, str)) == "plain text answer"
     assert [message["role"] for message in manager.messages] == ["system", "user"]
+
+
+@pytest.mark.parametrize(
+    ("output_format_id", "repaired_body"),
+    [
+        ("xml_v1", '<say char="Alice" sprite="0">Hi</say>'),
+        ("renpy_v1", 'Alice [sprite="0"] "Hi"'),
+    ],
+)
+def test_repair_dialog_output_sets_text_response_format_when_omitted(
+    output_format_id: str,
+    repaired_body: str,
+) -> None:
+    adapter = MockLLMAdapter(responses=[repaired_body])
+    repaired = repair_dialog_output(
+        adapter,
+        "unformatted prose",
+        [{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}],
+        {"temperature": 0.4},
+        cancelled=lambda: False,
+        event_logger=MagicMock(),
+        output_format_id=output_format_id,
+        locale="en",
+    )
+    assert repaired == repaired_body
+    assert adapter.call_history[0]["kwargs"].get("response_format") == {"type": "text"}

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { charactersQueryKey, ensureCharacterBriefs } from "../../../entities/character/repository";
 import { resolveConversationTitle } from "../../../entities/chat/conversationTitle";
 import {
   conversationsQueryKey,
@@ -20,19 +19,20 @@ import { showChatSurface } from "../../../shared/desktop/chatWindow";
 import { useI18n } from "../../../shared/i18n";
 import type { ChatSnapshot, MobileAccessInfo, TemplateLaunchSession } from "../../../shared/platform/types";
 import { useToast } from "../../../shared/ui";
-import { compatibleInitialSpritePath } from "../../chat-startup/initialSpriteSelection";
 import { useChatInitialization, type ChatInitializationService } from "../../chat-startup/useChatInitialization";
 import { useChatLaunchGuard } from "../../chat-startup/useChatLaunchGuard";
 import { validateCharacterCount } from "../setupSpec";
 import type { SetupDraftPatch, TemplateEditorPageProps } from "../templateContext";
-import type { CharacterConfigCommit } from "../CharacterConfigDialog";
 import {
   buildChatLaunchPayload,
   buildTemplateSummary,
+  composeTemplateContent,
   normalizeTemplateSummary,
   synchronizeChatLaunchPayloadWithSession,
   synchronizeTemplateLaunchSessionWithSnapshot,
 } from "../templateFlow";
+import { useSmartSpriteRecommendation } from "./useSmartSpriteRecommendation";
+import { useTemplateCharacterRoleActions } from "./useTemplateCharacterRoleActions";
 import type { useTemplateGenerationController } from "./useTemplateGenerationController";
 import type { TemplateSessionState } from "./useTemplateSessionState";
 import { applySetupPatchToState, resolveLaunchInputsWithOverrides } from "./useTemplateSetupDefaults";
@@ -153,9 +153,7 @@ export function useTemplateLaunchController({
     },
   });
 
-  const ensureBriefsMutation = useMutation({
-    mutationFn: ensureCharacterBriefs,
-  });
+  const characterRoles = useTemplateCharacterRoleActions(state);
 
   const launchMutation = useMutation({
     mutationFn: async ({
@@ -260,17 +258,53 @@ export function useTemplateLaunchController({
     launchMutation.mutate({ resetHistory, ...prepareLaunchPayload(overrides) });
   };
 
+  const launchSetupWithSystem = async (
+    resetHistory: boolean,
+    overrides?: SetupDraftPatch,
+    generatedSystem?: string,
+  ): Promise<ChatSnapshot> => {
+    const payload = prepareLaunchPayload(overrides);
+    if (generatedSystem !== undefined) {
+      payload.template = {
+        ...payload.template,
+        content: composeTemplateContent(payload.template.scenario, generatedSystem),
+        system: generatedSystem,
+      };
+      payload.session = { ...payload.session, system: generatedSystem };
+    }
+    const { snapshot } = await launchMutation.mutateAsync({ resetHistory, ...payload });
+    return snapshot;
+  };
+
+  const smartSprite = useSmartSpriteRecommendation({
+    conversationId,
+    generation,
+    launchCurrentDraft,
+    launchSetupWithSystem,
+    proceedLaunchWithoutSmartSpritePrompt: (resetHistory, overrides) => launchWithChecks(resetHistory, overrides, true),
+    state,
+  });
+
   useEffect(() => {
     if (state.launchReadyAfterRoleGeneration === null) {
       return;
     }
     const resetHistory = state.launchReadyAfterRoleGeneration;
     state.setLaunchReadyAfterRoleGeneration(null);
+    const skipPrompt = smartSprite.consumeSkipNextAfterRoleGeneration();
+    if (!skipPrompt && smartSprite.shouldPromptOnLaunch(state.selectedCharacters, state.mediaSelectionMode)) {
+      smartSprite.requestLaunchPrompt(resetHistory);
+      return;
+    }
     launchCurrentDraft(resetHistory);
   }, [state.launchReadyAfterRoleGeneration]);
 
-  const handleLaunch = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
-    if (state.backgroundsPending || state.dialogFormatsPending) {
+  const launchWithChecks = (
+    resetHistory: boolean,
+    overrides: SetupDraftPatch | undefined,
+    skipSmartSpritePrompt: boolean,
+  ) => {
+    if (state.backgroundsPending || state.dialogFormatsPending || state.semanticMediaPending) {
       return;
     }
     const selectedChars = overrides?.selectedCharacters ?? state.selectedCharacters;
@@ -290,6 +324,11 @@ export function useTemplateLaunchController({
     ) {
       state.deferredLaunchRef.current = resetHistory;
       state.setPrimaryCharacterDialogOpen(true);
+      return;
+    }
+    const effectiveMediaMode = smartSprite.resolveEffectiveMediaMode(overrides);
+    if (!skipSmartSpritePrompt && smartSprite.shouldPromptOnLaunch(selectedChars, effectiveMediaMode)) {
+      smartSprite.requestLaunchPrompt(resetHistory, overrides);
       return;
     }
     // A new chat may reuse a semantic session draft while defaulting to indexed
@@ -316,6 +355,11 @@ export function useTemplateLaunchController({
     launchCurrentDraft(resetHistory, overrides);
   };
 
+  const handleLaunch = (resetHistory: boolean, overrides?: SetupDraftPatch) => {
+    smartSprite.markSkipNextAfterRoleGeneration(false);
+    launchWithChecks(resetHistory, overrides, false);
+  };
+
   const launchSetup = async (resetHistory: boolean, overrides?: SetupDraftPatch): Promise<ChatSnapshot> => {
     const selectedChars = overrides?.selectedCharacters ?? state.selectedCharacters;
     const countError = validateCharacterCount(selectedChars.length, state.setup.characterConstraints);
@@ -324,91 +368,14 @@ export function useTemplateLaunchController({
       showToast({ kind: "error", message, title: t("template.field.characters") });
       throw new Error(message);
     }
-    const { snapshot } = await launchMutation.mutateAsync({ resetHistory, ...prepareLaunchPayload(overrides) });
-    return snapshot;
-  };
-
-  const confirmCharacterConfig = async (next: CharacterConfigCommit) => {
-    state.setCharacterDialogError("");
-    const effectivePlayer =
-      state.setup.characterConstraints.allowPlayerCharacter && next.selectedCharacters.includes(next.playerCharacter)
-        ? next.playerCharacter
-        : "";
-    const resolvedMode = next.characterPromptMode;
-    let resolvedPrimary = next.primaryCharacters;
-
-    if (resolvedMode === "compact") {
-      const secondary = next.selectedCharacters.filter(
-        (name) => name !== effectivePlayer && !resolvedPrimary.includes(name),
-      );
-      try {
-        const result = await ensureBriefsMutation.mutateAsync(secondary);
-        if (result.characters.length) {
-          const updated = new Map(result.characters.map((character) => [character.name, character]));
-          queryClient.setQueryData(charactersQueryKey, (current: typeof state.characters = []) =>
-            current.map((character) => updated.get(character.name) ?? character),
-          );
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : t("character.error.aiFallback");
-        state.setCharacterDialogError(message);
-        showToast({
-          kind: "error",
-          message,
-          title: t("template.primaryCharacters.title"),
-        });
-        return;
-      }
-    } else if (resolvedMode === "full") {
-      resolvedPrimary = next.selectedCharacters;
+    if (state.semanticMediaPending) {
+      throw new Error(t("template.semanticMedia.preparing"));
     }
-
-    state.setSelectedCharacters(next.selectedCharacters);
-    state.setCharacterPromptMode(resolvedMode);
-    state.setPrimaryCharacters(resolvedPrimary);
-    state.setPlayerCharacter(effectivePlayer);
-    state.setReadPlayerSpeech(Boolean(effectivePlayer && next.readPlayerSpeech));
-    state.setAllowPlayerDialogue(next.allowPlayerDialogue);
-    state.setInitSpritePath((path) =>
-      compatibleInitialSpritePath({
-        characters: state.characters,
-        path,
-        preserveUnknown: false,
-        selectedCharacters: next.selectedCharacters,
-      }),
-    );
-    state.setCharacterDialogOpen(false);
-  };
-
-  const useAllCharactersAsPrimary = () => {
-    state.setPrimaryCharacters(state.selectedCharacters);
-    state.setCharacterPromptMode("full");
-    state.setPrimaryCharacterDialogOpen(false);
-  };
-
-  const confirmPrimaryCharacters = async (nextPrimaryCharacters: string[]) => {
-    const primary = nextPrimaryCharacters.filter((name) => state.selectedCharacters.includes(name));
-    const secondary = state.selectedCharacters.filter(
-      (name) => name !== state.effectivePlayerCharacter && !primary.includes(name),
-    );
-    try {
-      const result = await ensureBriefsMutation.mutateAsync(secondary);
-      if (result.characters.length) {
-        const updated = new Map(result.characters.map((character) => [character.name, character]));
-        queryClient.setQueryData(charactersQueryKey, (current: typeof state.characters = []) =>
-          current.map((character) => updated.get(character.name) ?? character),
-        );
-      }
-      state.setPrimaryCharacters(primary);
-      state.setCharacterPromptMode("compact");
-      state.setPrimaryCharacterDialogOpen(false);
-    } catch (error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : t("character.error.aiFallback"),
-        title: t("template.primaryCharacters.title"),
-      });
+    const effectiveMediaMode = smartSprite.resolveEffectiveMediaMode(overrides);
+    if (smartSprite.shouldPromptOnLaunch(selectedChars, effectiveMediaMode)) {
+      return smartSprite.requestAsyncLaunchPrompt(resetHistory, overrides);
     }
+    return launchSetupWithSystem(resetHistory, overrides);
   };
 
   const handleVoiceLanguageChange = (nextLanguage: string) => {
@@ -420,11 +387,16 @@ export function useTemplateLaunchController({
   };
 
   return {
-    confirmCharacterConfig,
-    confirmPrimaryCharacters,
-    ensureBriefsMutation,
+    confirmCharacterConfig: characterRoles.confirmCharacterConfig,
+    confirmPrimaryCharacters: characterRoles.confirmPrimaryCharacters,
+    continueWithoutSmartSprite: smartSprite.continueWithoutSmartSprite,
+    dismissSmartSpriteDialog: smartSprite.dismissSmartSpriteDialog,
+    enableSmartSpriteAndLaunch: smartSprite.enableSmartSpriteAndLaunch,
+    enableSmartSpriteFromBanner: smartSprite.enableSmartSpriteFromBanner,
+    ensureBriefsMutation: characterRoles.ensureBriefsMutation,
     handleLaunch,
     handleVoiceLanguageChange,
+    highSpriteCharacters: smartSprite.highSpriteCharacters,
     initialization,
     launchMutation,
     launchSetup,
@@ -435,6 +407,11 @@ export function useTemplateLaunchController({
     saveMutation,
     setMobileAccessInfo,
     setQuickRestartOpen,
-    useAllCharactersAsPrimary,
+    showSmartSpriteBanner: smartSprite.showSmartSpriteBanner,
+    smartSpriteDialogCharacters: smartSprite.dialogCharacters,
+    smartSpriteDialogManualSystem: smartSprite.dialogSystemManuallyEdited,
+    smartSpriteDialogOpen: smartSprite.smartSpriteDialogOpen,
+    smartSpritePending: smartSprite.smartSpritePending,
+    useAllCharactersAsPrimary: characterRoles.useAllCharactersAsPrimary,
   };
 }

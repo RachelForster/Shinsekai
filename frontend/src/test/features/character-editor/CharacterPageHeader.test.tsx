@@ -76,4 +76,15 @@ describe("CharacterPageHeader", () => {
     expect(mocks.openExternal).toHaveBeenCalledTimes(2);
     expect(mocks.openExternal.mock.calls[0][0]).toContain("resources");
   });
+
+  it("opens import picker accepting .char, .cha, .png, .json, and .charx", () => {
+    renderHeader();
+
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    const fileInput = document.querySelector('input[type="file"]');
+    expect(fileInput).toBeTruthy();
+    expect(fileInput?.getAttribute("accept")).toContain(".png");
+    expect(fileInput?.getAttribute("accept")).toContain(".json");
+    expect(fileInput?.getAttribute("accept")).toContain(".charx");
+  });
 });

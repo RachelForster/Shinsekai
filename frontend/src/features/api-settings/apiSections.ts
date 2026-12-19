@@ -1,4 +1,4 @@
-import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
+import { isDesktopOnlyFeaturesHidden, isStandaloneRuntimeActive } from "../../shared/platform/runtimeTarget";
 import type { PageSectionDescriptor } from "../../shared/ui";
 import type { ApiSettingsPageContext } from "./apiSettingsContext";
 import { ApiAsrPanel } from "./sections/ApiAsrPanel";
@@ -13,6 +13,7 @@ import { ApiTtsPanel } from "./sections/ApiTtsPanel";
 import { ApiVisionPanel } from "./sections/ApiVisionPanel";
 
 const desktopOnlyVisible = () => !isDesktopOnlyFeaturesHidden();
+const perceptionPanelVisible = () => !isStandaloneRuntimeActive();
 
 export const API_SETTINGS_SECTIONS: readonly PageSectionDescriptor<ApiSettingsPageContext>[] = [
   {
@@ -43,7 +44,7 @@ export const API_SETTINGS_SECTIONS: readonly PageSectionDescriptor<ApiSettingsPa
   {
     Component: ApiPerceptionPanel,
     id: "api-perception",
-    isVisible: desktopOnlyVisible,
+    isVisible: perceptionPanelVisible,
     navLabelKey: "api.nav.perception",
     order: 50,
   },

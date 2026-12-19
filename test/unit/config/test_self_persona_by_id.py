@@ -22,7 +22,7 @@ from application.chat.templates import (
 )
 from config.character_ops import ConfigManagerCharacterTarget, save_character_patch
 from config.config_manager import ConfigManager
-from config.schema import (
+from config.models import (
     Character,
     SELF_PERSONA_ID,
     SELF_PERSONA_NAME,

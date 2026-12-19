@@ -11,8 +11,8 @@ from application.characters.sprite import transition_sprites as generation
 from application.chat.presentation.character_visual import resolve_character_visual
 from application.media.resource_urls import UnconfiguredResourceUrls
 from application.runtime.tasks import _create_task, _update_task
-from config.character_manager import CharacterManager
-from config.schema import Character, SpriteTransition
+from config.character_ops.manager import CharacterManager
+from config.models import Character, SpriteTransition
 from core.sprite.transitions import sprite_fingerprint, valid_transitions
 from application.characters.sprite.generate_sprites import boundary_frame
 from application.characters.sprite import animate_sprites, generate_sprites as sprite_generation, transition_sprites as bridge
@@ -38,7 +38,7 @@ def state(tmp_path, monkeypatch):
     manager = CharacterManager.__new__(CharacterManager)
     manager._config_manager = store
     monkeypatch.setattr(
-        "config.character_manager.UPLOAD_DIR", str(tmp_path / "data/sprite")
+        "config.character_ops.manager.UPLOAD_DIR", str(tmp_path / "data/sprite")
     )
     monkeypatch.setattr(bridge, "_local_file_access_roots", lambda _: (tmp_path,))
     state = SimpleNamespace(
@@ -472,7 +472,7 @@ def test_generation_from_saved_video_uses_first_frame_and_preserves_alpha(
 def test_character_package_round_trip_preserves_transition_endpoints(
     tmp_path, monkeypatch, frames
 ):
-    from config.character_config import CharacterConfig
+    from config.character_ops.legacy_config import CharacterConfig
     from tools import file_util
 
     def configure(root):

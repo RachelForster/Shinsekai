@@ -13,20 +13,23 @@ import {
   novelDocumentsQueryKey,
   prepareNovelLaunchPayload,
 } from "../../entities/novel/repository";
+import { dialogFormatsQueryKey, listDialogFormats } from "../../entities/template/repository";
 import { resolveConversationTitle } from "../../entities/chat/conversationTitle";
 import { useI18n } from "../../shared/i18n";
 import { formatPlatformError } from "../../shared/platform/errors";
 import type {
   ChatSnapshot,
+  DialogOutputFormatId,
   MediaSelectionMode,
   NovelCastBindingInput,
   NovelNameMode,
 } from "../../shared/platform/types";
-import { Button, IconButton, Select, TextInput } from "../../shared/ui";
+import { Button, IconButton } from "../../shared/ui";
 import type { ChatInitializationService } from "../chat-startup/useChatInitialization";
 import { useMobileAccessPreference } from "../mobile-access/useMobileAccessPreference";
 import { CastMappingTable, candidatesToCastRows, rowsToCastBindings, type CastMappingRow } from "./CastMappingTable";
 import { NovelNameModeField, hasDuplicateCastTargets } from "./NovelNameModeField";
+import { NovelStageOptionsStep } from "./NovelStageOptionsStep";
 import "./NovelTheaterWizardPage.css";
 
 const MAX_TOC_PREVIEW_ITEMS = 30;
@@ -42,7 +45,7 @@ export function NovelTheaterWizardPage({
   onLaunchStarted?: () => void;
   onLaunched?: (snapshot: ChatSnapshot) => Promise<void> | void;
 }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const queryClient = useQueryClient();
   const [mobileAccessEnabled] = useMobileAccessPreference();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -55,6 +58,7 @@ export function NovelTheaterWizardPage({
   const [startChapterIndex, setStartChapterIndex] = useState(0);
   const [backgroundName, setBackgroundName] = useState("");
   const [mediaSelectionMode, setMediaSelectionMode] = useState<MediaSelectionMode>("indexed");
+  const [outputFormat, setOutputFormat] = useState<DialogOutputFormatId>("json_v1");
   const [errorText, setErrorText] = useState("");
   const [launching, setLaunching] = useState(false);
 
@@ -69,6 +73,10 @@ export function NovelTheaterWizardPage({
   const backgroundsQuery = useQuery({
     queryKey: backgroundsQueryKey,
     queryFn: listBackgrounds,
+  });
+  const dialogFormatsQuery = useQuery({
+    queryKey: [...dialogFormatsQueryKey, language],
+    queryFn: listDialogFormats,
   });
 
   const activeDocId = selectedDocId || documentsQuery.data?.[0]?.manifest.docId || "";
@@ -146,6 +154,7 @@ export function NovelTheaterWizardPage({
         backgroundName,
         conversationTitle: resolveConversationTitle(titleOverride) || undefined,
         mediaSelectionMode,
+        outputFormat,
         enableMobileAccess: mobileAccessEnabled,
       });
       const finalPayload = { ...payload, enableMobileAccess: mobileAccessEnabled };
@@ -372,93 +381,26 @@ export function NovelTheaterWizardPage({
       ) : null}
 
       {step === 3 ? (
-        <>
-          <h3>{t("novel.wizard.stageTitle")}</h3>
-          <div className="form-grid form-grid--two">
-            <label className="field-row">
-              <span className="field-row__label">{t("novel.wizard.titleLabel")}</span>
-              <span className="field-row__control">
-                <TextInput
-                  aria-label={t("novel.wizard.titleLabel")}
-                  disabled={launching}
-                  maxLength={120}
-                  onChange={(event) => setTitleOverride(event.target.value)}
-                  placeholder={t("novel.wizard.titlePlaceholder")}
-                  value={titleOverride}
-                />
-              </span>
-            </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("novel.wizard.startChapterLabel")}</span>
-              <span className="field-row__control">
-                <Select
-                  aria-label={t("novel.wizard.startChapterLabel")}
-                  disabled={launching || activeChapters.length === 0}
-                  onChange={(event) => setStartChapterIndex(Number(event.target.value) || 0)}
-                  value={String(startChapterIndex)}
-                >
-                  {activeChapters.map((chap) => (
-                    <option key={`start-chap-${chap.index}`} value={String(chap.index)}>
-                      {chap.title}
-                    </option>
-                  ))}
-                </Select>
-              </span>
-            </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("novel.wizard.backgroundLabel")}</span>
-              <span className="field-row__control">
-                <Select
-                  aria-label={t("novel.wizard.backgroundLabel")}
-                  disabled={launching}
-                  onChange={(event) => setBackgroundName(event.target.value)}
-                  value={backgroundName}
-                >
-                  <option value="">{t("novel.wizard.backgroundNone")}</option>
-                  {backgroundsQuery.data?.map((bg) => (
-                    <option key={bg.name} value={bg.name}>
-                      {bg.name}
-                    </option>
-                  ))}
-                </Select>
-              </span>
-            </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("novel.wizard.mediaModeLabel")}</span>
-              <span className="field-row__control">
-                <Select
-                  aria-label={t("novel.wizard.mediaModeLabel")}
-                  disabled={launching}
-                  onChange={(event) => setMediaSelectionMode(event.target.value as MediaSelectionMode)}
-                  value={mediaSelectionMode}
-                >
-                  <option value="indexed">{t("novel.wizard.mediaModeIndexed")}</option>
-                  <option value="semantic">{t("novel.wizard.mediaModeSemantic")}</option>
-                </Select>
-              </span>
-            </label>
-          </div>
-
-          <p className="novel-wizard__hint">
-            {boundCharactersSummary
-              ? t("novel.wizard.boundSummary", { names: boundCharactersSummary })
-              : t("novel.wizard.pureDialogSummary")}
-          </p>
-
-          <div className="novel-wizard__actions">
-            <Button disabled={launching} onClick={() => setStep(2)} type="button">
-              {t("novel.wizard.back")}
-            </Button>
-            <Button
-              disabled={!activeDocId || launching}
-              onClick={() => void handleLaunch()}
-              type="button"
-              variant="primary"
-            >
-              {launching ? t("novel.wizard.starting") : t("novel.wizard.start")}
-            </Button>
-          </div>
-        </>
+        <NovelStageOptionsStep
+          activeChapters={activeChapters}
+          activeDocId={activeDocId}
+          backgroundName={backgroundName}
+          backgrounds={backgroundsQuery.data ?? []}
+          boundCharactersSummary={boundCharactersSummary}
+          dialogFormats={dialogFormatsQuery.data}
+          launching={launching}
+          mediaSelectionMode={mediaSelectionMode}
+          onBack={() => setStep(2)}
+          onBackgroundNameChange={setBackgroundName}
+          onLaunch={() => void handleLaunch()}
+          onMediaSelectionModeChange={setMediaSelectionMode}
+          onOutputFormatChange={setOutputFormat}
+          onStartChapterIndexChange={setStartChapterIndex}
+          onTitleOverrideChange={setTitleOverride}
+          outputFormat={outputFormat}
+          startChapterIndex={startChapterIndex}
+          titleOverride={titleOverride}
+        />
       ) : null}
     </section>
   );

@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from application.chat import composition as chat
+from sdk.exception import AppError
 from test.unit.application.chat.runtime_process_fakes import make_state, write_messages
 
 
@@ -113,7 +114,7 @@ def test_runtime_commands_forward_once_with_stable_ids_and_status(
 def test_invalid_commands_do_not_reach_transport_or_save_config(
     state, command, payload
 ):
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, AppError)):
         chat._handle_chat_command(state, {"type": command, "payload": payload})
     assert state.chat_stream.commands == []
     state.config_manager.save_api_config.assert_not_called()
@@ -128,22 +129,30 @@ def test_invalid_commands_do_not_reach_transport_or_save_config(
     ],
 )
 def test_removed_branch_commands_never_reach_transport(state, command, payload):
-    with pytest.raises(ValueError):
+    with pytest.raises(AppError) as exc_info:
         chat._handle_chat_command(state, {"type": command, "payload": payload})
+    assert exc_info.value.error_code == "chat_unknown_command"
     assert state.chat_stream.commands == []
 
 
-@pytest.mark.parametrize("mode", ["missing", "rejected"])
-def test_forwarding_failure_does_not_patch_session_or_snapshot(state, mode):
+@pytest.mark.parametrize(
+    "mode,expected_code",
+    [
+        ("missing", "chat_session_not_connected"),
+        ("rejected", "chat_session_not_ready"),
+    ],
+)
+def test_forwarding_failure_does_not_patch_session_or_snapshot(state, mode, expected_code):
     stream = state.chat_stream
     if mode == "missing":
         state.chat_stream = None
     else:
         stream.accept = False
-    with pytest.raises(RuntimeError):
+    with pytest.raises(AppError) as exc_info:
         chat._handle_chat_command(
             state, {"type": "change-voice-language", "payload": "en"}
         )
+    assert exc_info.value.error_code == expected_code
     assert "voiceLanguage" not in state.chat_session
     assert stream.updates == []
 
@@ -151,7 +160,7 @@ def test_forwarding_failure_does_not_patch_session_or_snapshot(state, mode):
 def test_turn_option_update_rolls_back_if_forwarding_fails(state):
     original = state.config_manager.config.api_config
     state.chat_stream.accept = False
-    with pytest.raises(RuntimeError):
+    with pytest.raises(AppError) as exc_info:
         chat._handle_chat_command(
             state,
             {
@@ -163,6 +172,7 @@ def test_turn_option_update_rolls_back_if_forwarding_fails(state):
                 },
             },
         )
+    assert exc_info.value.error_code == "chat_session_not_ready"
     assert state.config_manager.config.api_config is original
     assert state.config_manager.save_api_config.call_count == 2
 
@@ -261,11 +271,13 @@ def test_plugin_page_dismissal_requires_live_event_delivery(state):
         )
     ]
     state.chat_stream.accept = False
-    with pytest.raises(RuntimeError):
+    with pytest.raises(AppError) as exc_info:
         chat._handle_chat_command(state, body)
+    assert exc_info.value.error_code == "chat_plugin_page_dismiss_failed"
     state.chat_stream = None
-    with pytest.raises(RuntimeError):
+    with pytest.raises(AppError) as exc_info:
         chat._handle_chat_command(state, body)
+    assert exc_info.value.error_code == "chat_session_not_connected"
 
 
 def test_copy_history_prefers_visible_entries_then_uses_persisted_messages(state):

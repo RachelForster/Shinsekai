@@ -18,7 +18,7 @@ Thanks for your interest in contributing. We're happy you're here.
 
 ## Release process
 
-Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/RELEASE_PROCESS_zh-CN.md](docs/RELEASE_PROCESS_zh-CN.md) for the full process.
+Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/releases/RELEASE_PROCESS_zh-CN.md](docs/releases/RELEASE_PROCESS_zh-CN.md) for the full process.
 
 ## Local presubmit hooks
 
@@ -39,14 +39,12 @@ The `commit-msg` hook requires commit titles to follow Conventional Commits:
 
 Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, and `revert`.
 
-The `pre-push` hook validates the titles of commits being pushed, then runs:
+The `pre-push` hook validates the titles of commits being pushed, inspects the modified files across those commits, and runs checks scoped to the affected modules:
 
-- `python -m pytest -v --tb=short --strict-markers -p no:warnings`
-- `pnpm format:check`
-- `pnpm lint:types`
-- `pnpm test`
+- **Python** (when Python code, tests, contracts, or workflows change): `python -m pytest -v --tb=short --strict-markers -p no:warnings <affected-modules>` (or the full pytest suite when global test config/fixtures or root dependencies change)
+- **Frontend** (when files under `frontend/` or shared chat UI theme assets change): scoped Prettier (`pnpm exec prettier --check --ignore-unknown <files>`), `pnpm lint:types` (when TS/JS/config files change), and scoped Vitest (`pnpm exec vitest run <affected-test-dirs>`) (or the full frontend checks when build/test configs or shared test setup change)
 
-Use `SKIP_PRESUBMIT=1 git push` only for emergencies.
+Unaffected stacks and docs-only pushes are skipped automatically. Set `SHINSEKAI_PRESUBMIT_FULL=1 git push` to force the full Python and Frontend suites, or use `SKIP_PRESUBMIT=1 git push` only for emergencies.
 
 If your shell's default Python is not the project environment, set `SHINSEKAI_PRESUBMIT_PYTHON` before pushing, for example:
 

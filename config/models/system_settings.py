@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from config.feature_flags import FeatureFlagConfigManager
+from config.env.feature_flags import FeatureFlagConfigManager
+from config.env.proxy import normalize_proxy_url
 from config.models.common import DefaultIfNone
 from config.models.remote_access import RemoteAccessConfig
-from config.network_proxy import normalize_proxy_url
 
 
 def normalize_system_config_dict(data: Any) -> Any:
@@ -79,7 +79,7 @@ class SystemConfig(BaseModel):
         default="windborne-adventure",
         description="React chat stage 当前激活的主题 mod id（对应 data/chat_ui_themes/<id>/），留空则用默认主题",
     )
-    chat_ui_runtime_mode: DefaultIfNone[str] = Field(
+    chat_ui_runtime_mode: DefaultIfNone[Literal["react"]] = Field(
         default="react",
         description="聊天界面运行模式；当前固定使用流式 React chat stage",
     )
@@ -209,11 +209,31 @@ class SystemConfig(BaseModel):
         default_factory=RemoteAccessConfig,
         description="P2P remote mobile access settings",
     )
+    agent_authorized_dirs: DefaultIfNone[list[str]] = Field(
+        default_factory=list,
+        description=(
+            "Folders that the Agent executor and the role chat's read-only file tools may "
+            "use without asking, in addition to the task workspace. Empty: outside paths ask first."
+        ),
+    )
 
     @model_validator(mode="before")
     @classmethod
     def _fail_closed_story_system_enabled(cls, data: Any) -> Any:
         return normalize_system_config_dict(data)
+
+    @field_validator("agent_authorized_dirs", mode="before")
+    @classmethod
+    def _clean_authorized_dirs(cls, value: Any) -> Any:
+        """Keep non-empty, distinct folder strings; anything else is dropped, never widened."""
+        if not isinstance(value, (list, tuple)):
+            return value
+        cleaned: list[str] = []
+        for item in value:
+            text = item.strip() if isinstance(item, str) else ""
+            if text and text not in cleaned:
+                cleaned.append(text)
+        return cleaned
 
     @field_validator("chat_ui_runtime_mode", mode="before")
     @classmethod

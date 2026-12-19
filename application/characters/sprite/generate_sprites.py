@@ -687,7 +687,7 @@ def import_generated_sprites(state, payload):
                 characters_catalog = getattr(stores, "characters", None) if stores is not None else None
                 if characters_catalog is not None:
                     from application.characters.management import _CatalogCharacterTarget
-                    from config import character_manager as cm_mod
+                    from config.character_ops import manager as cm_mod
                     from config.character_ops import upload_character_sprites
 
                     layout = getattr(stores, "layout", None)

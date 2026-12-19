@@ -36,7 +36,7 @@ from application.runtime.tasks import (
     _create_task,
     _request_task_cancel,
 )
-from config.schema import Character
+from config.models import Character
 
 
 @pytest.fixture(autouse=True)

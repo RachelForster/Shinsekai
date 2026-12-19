@@ -1,12 +1,14 @@
-import { LLM_PROVIDER_SILICONFLOW } from "../../../../../constants";
+import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import type { StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
 import { blobToDataUri, resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
 
-const DEFAULT_BASE_URL = "https://api.siliconflow.cn/v1";
-const DEFAULT_MODEL = "FunAudioLLM/CosyVoice2-0.5B";
+const SPEC = getTtsProviderSpec("siliconflow-tts");
+const DEFAULT_BASE_URL = SPEC?.defaultCloudBaseUrl || "https://api.siliconflow.cn/v1";
+const DEFAULT_MODEL = SPEC?.defaultModel || "FunAudioLLM/CosyVoice2-0.5B";
 const DEFAULT_VOICE = "FunAudioLLM/CosyVoice2-0.5B:claire";
+const LLM_KEY_ALIASES = SPEC?.llmKeyAliases ?? [];
 
 export const siliconflowTtsAdapter: StandaloneTtsAdapter = {
   id: "siliconflow-tts",
@@ -91,7 +93,7 @@ export const siliconflowTtsAdapter: StandaloneTtsAdapter = {
     const text = input.text.trim();
     if (!text) return null;
 
-    const apiKey = resolveCloudTtsApiKey(input, extra, [LLM_PROVIDER_SILICONFLOW, "SiliconFlow"]);
+    const apiKey = resolveCloudTtsApiKey(input, extra, LLM_KEY_ALIASES);
     if (!apiKey) return null;
 
     const baseUrl = (strField(extra, "base_url", "base_api_url") || DEFAULT_BASE_URL)

@@ -12,7 +12,7 @@ from ai.llm.template.dialog.sections.player import (
     strip_self_persona_block,
 )
 from ai.llm.template_generator import TemplateGenerator
-from config.schema import Character, SELF_PERSONA_ID, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
+from config.models import Character, SELF_PERSONA_ID, SELF_PERSONA_NAME, SELF_PERSONA_SPRITE_PREFIX
 
 
 def _fake_config_manager(*, locale: str, self_char: Character, characters: list[Character]) -> SimpleNamespace:

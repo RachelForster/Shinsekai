@@ -281,8 +281,6 @@ def test_desktop_core_runtime_check_does_not_import_optional_packages(tmp_path):
             "huggingface-hub": "0.36.2",
             "mcp": "1.2.0",
             "packaging": "24.2",
-            "pygame": "2.5.7",
-            "pygame-ce": "2.5.7",
             "pypdf": "5.0.0",
             "pyqt-toast-notification": "1.3.3",
             "py7zz": "1.1.4",
@@ -360,15 +358,15 @@ def test_runtime_check_rejects_installed_distributions_with_incompatible_version
     assert "1.24.0 does not satisfy" in str(report["message"])
 
 
-def test_runtime_requirements_parser_uses_pygame_ce_on_windows_arm64(tmp_path, monkeypatch):
+def test_runtime_requirements_parser_picks_the_windows_arm64_variant_by_marker(tmp_path, monkeypatch):
     import frontend_bridge
 
     requirements = tmp_path / "requirements-runtime-core.txt"
     requirements.write_text(
         "\n".join(
             [
-                'pygame-ce>=2.5.7; sys_platform == "win32" and platform_machine == "ARM64"',
-                'pygame; sys_platform != "win32" or platform_machine != "ARM64"',
+                'example-arm64-fork>=2.5.7; sys_platform == "win32" and platform_machine == "ARM64"',
+                'example-package; sys_platform != "win32" or platform_machine != "ARM64"',
             ]
         ),
         encoding="utf-8",
@@ -376,20 +374,11 @@ def test_runtime_requirements_parser_uses_pygame_ce_on_windows_arm64(tmp_path, m
     monkeypatch.setattr(frontend_bridge.sys, "platform", "win32")
     monkeypatch.setattr(frontend_bridge.platform, "machine", lambda: "ARM64")
 
-    assert list(frontend_bridge._iter_requirement_names(requirements)) == ["pygame-ce"]
+    assert list(frontend_bridge._iter_requirement_names(requirements)) == ["example-arm64-fork"]
 
+    monkeypatch.setattr(frontend_bridge.platform, "machine", lambda: "AMD64")
 
-def test_full_requirements_use_pygame_ce_on_windows_arm64(monkeypatch):
-    import frontend_bridge
-
-    repo_root = _repo_root()
-    monkeypatch.setattr(frontend_bridge.sys, "platform", "win32")
-    monkeypatch.setattr(frontend_bridge.platform, "machine", lambda: "ARM64")
-
-    names = list(frontend_bridge._iter_requirement_names(repo_root / "requirements.txt"))
-
-    assert "pygame-ce" in names
-    assert "pygame" not in names
+    assert list(frontend_bridge._iter_requirement_names(requirements)) == ["example-package"]
 
 
 def test_runtime_core_asr_markers_skip_platforms_without_native_wheels(monkeypatch):

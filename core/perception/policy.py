@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import re
 from typing import Any, Literal
 
-from config.perception import DEFAULT_SALIENCE_THRESHOLD
+from config.providers.perception import DEFAULT_FRAME_MAX_SIDE, DEFAULT_SALIENCE_THRESHOLD
 from core.perception.models import SceneType, normalize_scene_type
 
 ScenePace = Literal["auto", "dialogue_heavy", "action_heavy", "quiet"]
@@ -37,6 +37,118 @@ def _clamp_int(value: Any, low: int, high: int, fallback: int) -> int:
 def _sanitize_focus_hint(value: Any, max_chars: int = 48) -> str:
     clean = re.sub(r"\s+", " ", str(value or "").strip()).strip(" \"'“”‘’。；;")
     return clean[:max_chars].rstrip()
+
+
+@dataclass(frozen=True, slots=True)
+class ScreenOcrPolicy:
+    """Unified policy for screen OCR sizing, pacing, timeout, and page-text handling."""
+
+    # Frame & server-side RapidOCR budgets
+    frame_max_side: int = DEFAULT_FRAME_MAX_SIDE
+    read_budget_sec: float = 3.5
+    cursor_line_count: int = 12
+    min_confidence: float = 0.65
+    min_threads: int = 2
+    max_threads: int = 6
+
+    # Client/worker request timeout, adaptive pacing & freshness windows
+    timeout_sec: float = 8.0
+    max_pace_sec: float = 6.0
+    page_result_max_age_sec: float = 12.0
+    frame_max_age_floor_sec: float = 3.0
+    pace_cost_multiplier: float = 2.0
+    frame_age_cost_multiplier: float = 3.0
+
+    # Page-vs-subtitle detection & character budgets
+    page_text_max_chars: int = 1200
+    page_text_min_lines: int = 8
+    page_min_rows: int = 12
+    page_line_aspect_ratio: float = 1.5
+    page_column_left_tolerance: float = 0.015
+    page_min_column_rows: int = 4
+    page_aligned_ratio: float = 0.5
+
+    # Vision Memory page-entry deduplication & episode staging budgets
+    staged_page_max_chars: int = 240
+    page_evict_similarity: float = 0.5
+    page_same_similarity: float = 0.75
+    page_line_separator: str = " / "
+
+    def __post_init__(self) -> None:
+        min_threads = _clamp_int(self.min_threads, 1, 16, 2)
+        max_threads = _clamp_int(self.max_threads, min_threads, 32, max(6, min_threads))
+        evict_sim = _clamp_float(self.page_evict_similarity, 0.0, 1.0, 0.5)
+        same_sim = _clamp_float(self.page_same_similarity, evict_sim, 1.0, max(0.75, evict_sim))
+        sep = str(self.page_line_separator or "") or " / "
+        updates = {
+            "frame_max_side": _clamp_int(self.frame_max_side, 256, 4096, DEFAULT_FRAME_MAX_SIDE),
+            "read_budget_sec": _clamp_float(self.read_budget_sec, 0.2, 30.0, 3.5),
+            "cursor_line_count": _clamp_int(self.cursor_line_count, 1, 64, 12),
+            "min_confidence": _clamp_float(self.min_confidence, 0.0, 1.0, 0.65),
+            "min_threads": min_threads,
+            "max_threads": max_threads,
+            "timeout_sec": _clamp_float(self.timeout_sec, 1.0, 60.0, 8.0),
+            "max_pace_sec": _clamp_float(self.max_pace_sec, 0.5, 60.0, 6.0),
+            "page_result_max_age_sec": _clamp_float(self.page_result_max_age_sec, 1.0, 120.0, 12.0),
+            "frame_max_age_floor_sec": _clamp_float(self.frame_max_age_floor_sec, 0.5, 60.0, 3.0),
+            "pace_cost_multiplier": _clamp_float(self.pace_cost_multiplier, 1.0, 10.0, 2.0),
+            "frame_age_cost_multiplier": _clamp_float(self.frame_age_cost_multiplier, 1.0, 10.0, 3.0),
+            "page_text_max_chars": _clamp_int(self.page_text_max_chars, 120, 8000, 1200),
+            "page_text_min_lines": _clamp_int(self.page_text_min_lines, 2, 100, 8),
+            "page_min_rows": _clamp_int(self.page_min_rows, 2, 100, 12),
+            "page_line_aspect_ratio": _clamp_float(self.page_line_aspect_ratio, 0.5, 10.0, 1.5),
+            "page_column_left_tolerance": _clamp_float(self.page_column_left_tolerance, 0.001, 0.2, 0.015),
+            "page_min_column_rows": _clamp_int(self.page_min_column_rows, 2, 50, 4),
+            "page_aligned_ratio": _clamp_float(self.page_aligned_ratio, 0.1, 1.0, 0.5),
+            "staged_page_max_chars": _clamp_int(self.staged_page_max_chars, 40, 2000, 240),
+            "page_evict_similarity": evict_sim,
+            "page_same_similarity": same_sim,
+            "page_line_separator": sep,
+        }
+        for key, value in updates.items():
+            object.__setattr__(self, key, value)
+
+    def is_page_text(self, text: str) -> bool:
+        """Return True when recognized text covers a page (site, document, code) instead of subtitles."""
+        return (
+            sum(1 for line in str(text or "").splitlines() if line.strip())
+            >= self.page_text_min_lines
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "frame_max_side": self.frame_max_side,
+            "read_budget_sec": self.read_budget_sec,
+            "cursor_line_count": self.cursor_line_count,
+            "min_confidence": self.min_confidence,
+            "min_threads": self.min_threads,
+            "max_threads": self.max_threads,
+            "timeout_sec": self.timeout_sec,
+            "max_pace_sec": self.max_pace_sec,
+            "page_result_max_age_sec": self.page_result_max_age_sec,
+            "frame_max_age_floor_sec": self.frame_max_age_floor_sec,
+            "pace_cost_multiplier": self.pace_cost_multiplier,
+            "frame_age_cost_multiplier": self.frame_age_cost_multiplier,
+            "page_text_max_chars": self.page_text_max_chars,
+            "page_text_min_lines": self.page_text_min_lines,
+            "page_min_rows": self.page_min_rows,
+            "page_line_aspect_ratio": self.page_line_aspect_ratio,
+            "page_column_left_tolerance": self.page_column_left_tolerance,
+            "page_min_column_rows": self.page_min_column_rows,
+            "page_aligned_ratio": self.page_aligned_ratio,
+            "staged_page_max_chars": self.staged_page_max_chars,
+            "page_evict_similarity": self.page_evict_similarity,
+            "page_same_similarity": self.page_same_similarity,
+            "page_line_separator": self.page_line_separator,
+        }
+
+
+DEFAULT_SCREEN_OCR_POLICY = ScreenOcrPolicy()
+
+
+def is_page_text(text: str, *, policy: ScreenOcrPolicy = DEFAULT_SCREEN_OCR_POLICY) -> bool:
+    """Return True when recognized text covers a page (site, document, code) instead of subtitles."""
+    return policy.is_page_text(text)
 
 
 @dataclass(slots=True)
@@ -82,7 +194,10 @@ class PerceptionMemoryPolicy:
     screen_audio_silence_rms: float = 0.003
     screen_audio_quiet_ratio: float = 0.35
 
-    # 6) Active Cloud-LLM runtime guidance
+    # 6) Screen OCR & page-text policy
+    ocr: ScreenOcrPolicy = field(default_factory=ScreenOcrPolicy)
+
+    # 7) Active Cloud-LLM runtime guidance
     scene_pace: ScenePace = "auto"
     cloud_scene: SceneType = "auto"
     focus_hint: str = ""
@@ -126,6 +241,8 @@ class PerceptionMemoryPolicy:
         self.cursor_suppress_after_highlight_sec = _clamp_float(
             self.cursor_suppress_after_highlight_sec, 1.0, 20.0, 4.0
         )
+        if not isinstance(self.ocr, ScreenOcrPolicy):
+            self.ocr = ScreenOcrPolicy(**self.ocr) if isinstance(self.ocr, Mapping) else DEFAULT_SCREEN_OCR_POLICY
         pace = str(self.scene_pace or "auto").strip().lower()
         self.scene_pace = pace if pace in _VALID_SCENE_PACES else "auto"  # type: ignore[assignment]
         norm_cloud_scene = normalize_scene_type(self.cloud_scene)
@@ -212,6 +329,12 @@ class PerceptionMemoryPolicy:
     def reset_adaptive(self) -> None:
         """Restore initial baseline values and clear transient Cloud LLM focus hints."""
         for key, val in self._baseline.items():
+            if key == "ocr":
+                if isinstance(val, ScreenOcrPolicy):
+                    self.ocr = val
+                elif isinstance(val, Mapping):
+                    self.ocr = ScreenOcrPolicy(**val)
+                continue
             setattr(self, key, val)
 
     def to_prompt_snapshot(self) -> dict[str, Any]:
@@ -260,6 +383,7 @@ class PerceptionMemoryPolicy:
             "screen_audio_min_playback_ms": self.screen_audio_min_playback_ms,
             "screen_audio_silence_rms": self.screen_audio_silence_rms,
             "screen_audio_quiet_ratio": self.screen_audio_quiet_ratio,
+            "ocr": self.ocr.to_dict(),
             "scene_pace": self.scene_pace,
             "cloud_scene": self.cloud_scene,
             "focus_hint": self.focus_hint,
@@ -269,7 +393,10 @@ class PerceptionMemoryPolicy:
 VisionMemoryPolicy = PerceptionMemoryPolicy
 
 __all__ = [
+    "DEFAULT_SCREEN_OCR_POLICY",
     "PerceptionMemoryPolicy",
     "ScenePace",
+    "ScreenOcrPolicy",
     "VisionMemoryPolicy",
+    "is_page_text",
 ]

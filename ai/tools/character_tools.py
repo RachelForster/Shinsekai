@@ -6,7 +6,10 @@ import threading
 from typing import Any
 
 from core.storage.stores import CharacterCatalogPort
+from sdk.tool_effects import ToolEffects
 from sdk.tool_registry import tool
+
+_CHARACTERS_READ = ToolEffects.of("read", subject="app.characters")
 
 _catalog_lock = threading.RLock()
 _bound_catalog: CharacterCatalogPort | None = None
@@ -64,7 +67,7 @@ def _resolve_handler() -> CharacterToolHandler | Any:
     return ConfigManager()
 
 
-@tool(group="character")
+@tool(group="character", effects=_CHARACTERS_READ)
 def get_character_info(character_name: str = ""):
     """
     获取特定角色的详细背景设定、性格特点及立绘id和对应的情绪标注。
@@ -88,7 +91,7 @@ def get_character_info(character_name: str = ""):
     }
 
 
-@tool(group="character")
+@tool(group="character", effects=_CHARACTERS_READ)
 def get_available_character_name_list():
     """
     获取所有可用角色名字的列表。

@@ -1,11 +1,14 @@
+import { getTtsProviderSpec } from "../../../../../config/providerSpecs";
 import { translateRuntimeMessage } from "../../../../../i18n/runtimeLanguage";
 import type { StandaloneHttpClient } from "../../httpClient";
 import type { StandaloneTtsAdapter, StandaloneTtsInput } from "../types";
 import { resolveCharacterVoice, resolveCloudTtsApiKey, strField, toSafeBlob } from "./shared";
 
-const DEFAULT_BASE_URL = "https://api.openai.com/v1";
-const DEFAULT_MODEL = "gpt-4o-mini-tts";
+const SPEC = getTtsProviderSpec("openai-tts");
+const DEFAULT_BASE_URL = SPEC?.defaultCloudBaseUrl || "https://api.openai.com/v1";
+const DEFAULT_MODEL = SPEC?.defaultModel || "gpt-4o-mini-tts";
 const DEFAULT_VOICE = "alloy";
+const LLM_KEY_ALIASES = SPEC?.llmKeyAliases ?? [];
 
 export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
   id: "openai-tts",
@@ -97,7 +100,7 @@ export const openaiSpeechTtsAdapter: StandaloneTtsAdapter = {
         return false;
       }
     })();
-    const apiKey = resolveCloudTtsApiKey(input, extra, ["ChatGPT", "OpenAI"]);
+    const apiKey = resolveCloudTtsApiKey(input, extra, LLM_KEY_ALIASES);
     if (!apiKey && !isLoopback) return null;
 
     const model = strField(extra, "model") || DEFAULT_MODEL;

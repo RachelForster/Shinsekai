@@ -312,7 +312,10 @@ describe("ApiSetupPanel", () => {
       ...baseConfig,
       adapter_catalog: {
         ...baseConfig.adapter_catalog,
-        llm: [...(baseConfig.adapter_catalog?.llm ?? []), { label: "Ollama", schema: {}, value: "Ollama" }],
+        llm: [
+          ...(baseConfig.adapter_catalog?.llm ?? []).filter((item) => item.value !== "Ollama"),
+          { label: "Ollama", schema: {}, value: "Ollama" },
+        ],
       },
     });
     mocks.fetchLlmModels.mockResolvedValue([{ id: "qwen2.5:7b", tags: ["text"] }]);

@@ -1,0 +1,47 @@
+scene_id: idle
+title_key: perception.scene.idle.title
+description_key: perception.scene.idle.description
+priority: 50
+selectable: false
+aliases:
+  - static
+  - afk
+match_rules:
+  any_of:
+    - min_static_duration_sec: 25.0
+      has_recent_highlight: false
+    - explicit_scenes: ["idle"]
+      min_static_duration_sec: 8.0
+      has_recent_highlight: false
+strategies:
+  mode_resolution:
+    id: hybrid_cloud_guided
+    params:
+      hysteresis_sec: 8.0
+  ingestion:
+    id: text_dominant
+    params:
+      vlm_diff_threshold: 0.25
+      max_vlm_idle_sec: 30.0
+      min_vlm_interval_sec: 8.0
+  vlm_perception:
+    id: on_demand_snapshot
+    params:
+      max_tokens: 128
+  memory:
+    id: action_window
+    params:
+      live_window_sec: 45.0
+      max_text_items: 12
+      max_visual_beats: 4
+  freshness:
+    id: direct_cache_snapshot
+  proactive:
+    - id: highlight_immediate
+      params:
+        ttl_sec: 15.0
+        min_salience: 0.60
+  context_render:
+    id: now_first_inverted_pyramid
+    params:
+      now_max_age_sec: 15.0

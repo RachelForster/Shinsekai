@@ -63,91 +63,216 @@ export interface ChatThemeFontFace {
   style?: string;
 }
 
+/** Nine-grid dock position of an element on the stage. */
+export type ChatThemeAnchor =
+  | "top-left"
+  | "top"
+  | "top-right"
+  | "left"
+  | "center"
+  | "right"
+  | "bottom-left"
+  | "bottom"
+  | "bottom-right";
+
+/** Where an element sits. Offsets are px from its docked position, clamp -600–600. */
+export interface ElementLayout {
+  /**
+   * Docks the element to one of nine positions. Honoured by `topTools`, and by `status` for `top-left` and
+   * `top-right`; other elements keep their dock.
+   */
+  anchor?: ChatThemeAnchor;
+  offsetX?: number;
+  offsetY?: number;
+}
+
+/** How an element arrives: from its edge (default), by fading in place, or at once. */
+export interface ElementMotion {
+  enter?: "edge" | "fade" | "none";
+  /** Clamp 0–800. */
+  durationMs?: number;
+  /** How far it travels, px, clamp 0–64. */
+  distancePx?: number;
+}
+
+/** Fields every element block accepts on top of its own. */
+export interface ElementPlacement {
+  /** Named `dock` because `input.layout` and `toolbar.placement` already mean something else. */
+  dock?: ElementLayout;
+  motion?: ElementMotion;
+}
+
+export type ChatThemeElementBlock = "dialog" | "name" | "options" | "input" | "toolbar" | "topTools" | "status";
+
+/** The stage's size tiers (see stageTier.ts), plus the phone layout. */
+export type ChatThemeTierKey = "roomy" | "standard" | "compact" | "tiny" | "phone";
+
 /** 主题可填写的全部 token —— 即"统一设计规范"。 */
 export interface ChatThemeTokens {
+  /**
+   * Per-tier overrides: the blocks written under a tier are laid over the theme's own while the stage
+   * is that size, field by field. A tier cannot contain `tiers`, `fonts` or `typewriter`.
+   */
+  tiers?: Partial<Record<ChatThemeTierKey, Omit<ChatThemeTokens, "tiers" | "fonts" | "typewriter">>>;
   global?: {
     themeColor?: string;
+    /**
+     * Base colour of every stage surface the theme does not style on its own (status pills, stat and
+     * token panels, menus). Opaque; the stage adds its own transparency. Default is a warm near-black.
+     */
+    surfaceColor?: string;
     fontFamily?: string;
     /** 舞台底部与顶部可读性暗角透明度（0–1）。 */
     scrimOpacity?: number;
   };
   fonts?: ChatThemeFontFace[];
-  dialog?: FrameVisualBlock & {
-    /** 对话区 chrome；none = 字幕模式，无背景框、无边框、无滚动限制。 */
-    chrome?: "panel" | "none";
-    /** 毛玻璃背景模糊度（px），clamp 0–32。 */
-    backdropBlurPx?: number;
-    /** 顶部光泽开关；none = 关闭顶光。 */
-    sheen?: "default" | "none";
-    /** 点击继续箭头（CTC）颜色。 */
-    ctcColor?: string;
-    /** 对话框宽度占比（vw），clamp 30–100。 */
-    widthPct?: number;
-    /** 固定对话区高度（px），clamp 96–260。 */
-    heightPx?: number;
-    /** 正文左右内边距（px），不影响上下内边距。 */
-    paddingInlinePx?: number;
-    /** 名牌装饰中心线到输入框顶部的目标距离（svh）；不填写则使用基础布局。 */
-    nameInputGapVh?: number;
-    /** 垂直偏移（px），clamp -240–240。 */
-    offsetY?: number;
-    /** 正文对齐方式。 */
-    textAlign?: "left" | "center" | "right" | "justify";
-    /** 正文行高，clamp 1.2–2.4。 */
-    lineHeight?: number;
-    /** 正文字距（em），clamp -0.02–0.15。 */
-    letterSpacingEm?: number;
-    textShadow?: string;
-    textSizePx?: number;
-    textWeight?: number;
-  };
-  options?: FrameVisualBlock & {
-    active?: VisualBlock;
-    gap?: number;
-    hover?: VisualBlock;
-    icon?: "none" | "chat";
-    maxWidthVw?: number;
-    minHeightVh?: number;
-    minWidthVw?: number;
-    placement?: "center" | "right";
-    minHeightPx?: number;
-    nameClearanceVh?: number;
-    textShadow?: string;
-    textSizeVh?: number;
-    textSizePx?: number;
-    textWeight?: number;
-    widthPx?: number;
-    widthMode?: "fixed" | "content";
-  };
-  input?: FrameVisualBlock & {
-    /** 输入栏距舞台底边的留白（px），clamp 0–96。 */
-    bottomInsetPx?: number;
-    /** 麦克风按钮图标，主题目录内相对路径。 */
-    microphoneImage?: string;
-    fieldBackground?: string;
-    fieldBorderRadius?: string;
-    layout?: "default" | "pill";
-    maxWidthPx?: number;
-    sendPlacement?: "outside" | "inside";
-  };
-  toolbar?: FrameVisualBlock & {
-    placement?: "dialog-top" | "input" | "input-top";
-    reveal?: "always" | "hover";
-  };
+  dialog?: FrameVisualBlock &
+    ElementPlacement & {
+      /** Pictures laid over the dialog, under its text (theme asset paths). Animated SVG keeps moving. */
+      overlayImage?: string;
+      overlayImage2?: string;
+      /** Opacity of those pictures, clamp 0–1, default 1. */
+      overlayOpacity?: number;
+      /** Picture for the click-to-continue cursor, replacing the triangle. */
+      ctcImage?: string;
+      /** Show the speaking character's face (cut from their sprite) at the dialog's lower left. */
+      speakerPortrait?: boolean;
+      /** 对话区 chrome；none = 字幕模式，无背景框、无边框、无滚动限制。 */
+      chrome?: "panel" | "none";
+      /** 毛玻璃背景模糊度（px），clamp 0–32。 */
+      backdropBlurPx?: number;
+      /** 顶部光泽开关；none = 关闭顶光。 */
+      sheen?: "default" | "none";
+      /** 点击继续箭头（CTC）颜色。 */
+      ctcColor?: string;
+      /** 对话框宽度占比（vw），clamp 30–100。 */
+      widthPct?: number;
+      /** In the dock, paint the dialog, name and input backgrounds edge to edge; the text column keeps its width. */
+      bleed?: boolean;
+      /** 固定对话区高度（px），clamp 96–260。 */
+      heightPx?: number;
+      /** 正文左右内边距（px），不影响上下内边距。 */
+      paddingInlinePx?: number;
+      /** 名牌装饰中心线到输入框顶部的目标距离（svh）；不填写则使用基础布局。 */
+      nameInputGapVh?: number;
+      /** 垂直偏移（px），clamp -240–240。 */
+      offsetY?: number;
+      /** 正文对齐方式。 */
+      textAlign?: "left" | "center" | "right" | "justify";
+      /** 正文行高，clamp 1.2–2.4。 */
+      lineHeight?: number;
+      /** 正文字距（em），clamp -0.02–0.15。 */
+      letterSpacingEm?: number;
+      textShadow?: string;
+      textSizePx?: number;
+      textWeight?: number;
+    };
+  options?: FrameVisualBlock &
+    ElementPlacement & {
+      active?: VisualBlock;
+      gap?: number;
+      hover?: VisualBlock;
+      icon?: "none" | "chat";
+      maxWidthVw?: number;
+      minHeightVh?: number;
+      minWidthVw?: number;
+      placement?: "center" | "right";
+      minHeightPx?: number;
+      nameClearanceVh?: number;
+      textShadow?: string;
+      textSizeVh?: number;
+      textSizePx?: number;
+      textWeight?: number;
+      widthPx?: number;
+      widthMode?: "fixed" | "content";
+    };
+  input?: FrameVisualBlock &
+    ElementPlacement & {
+      /** A 1px line along the top edge of the input bar: any CSS background, usually a gradient. */
+      topLine?: string;
+      /** 输入栏距舞台底边的留白（px），clamp 0–96。 */
+      bottomInsetPx?: number;
+      /** 麦克风按钮图标，主题目录内相对路径。 */
+      microphoneImage?: string;
+      fieldBackground?: string;
+      fieldBorderRadius?: string;
+      /**
+       * "line": the field is a bare underline; "soft": a borderless capsule; "script": the field is the
+       * dialogue's last line, the player's own, with a 【name】 before it in the dialogue's type and the
+       * extra buttons shown only on hover or focus. Either way its buttons are bare icons, so the input
+       * reads as one more row of the dialogue band.
+       */
+      fieldStyle?: "box" | "line" | "soft" | "script";
+      /** Colour of that underline. */
+      lineColor?: string;
+      layout?: "default" | "pill";
+      maxWidthPx?: number;
+      sendPlacement?: "outside" | "inside";
+    };
+  toolbar?: FrameVisualBlock &
+    ElementPlacement & {
+      placement?: "dialog-top" | "input" | "input-top";
+      reveal?: "always" | "hover";
+      /** In the dock, the buttons become a centred row of large icon-and-text captions under the input field. */
+      captions?: boolean;
+      /** Where the caption row sits: centred (default) or against the right edge. */
+      captionAlign?: "center" | "end";
+      /** Caption text size in px, clamp 11–20; icons follow it. Default 16. */
+      captionSizePx?: number;
+      /** Colour of the glow around the captions; the theme colour mixed with blue by default. */
+      captionGlow?: string;
+    };
   send?: VisualBlock;
-  name?: FrameVisualBlock & {
-    align?: "left" | "center";
-    decoration?: "none" | "accent" | "arrow-fade" | "line-dots";
-    sheen?: "default" | "none";
-    fontFamily?: string;
-    hideWhenStartOption?: boolean;
-    overlapPx?: number;
-    textShadow?: string;
-    textSizePx?: number;
-    textWeight?: number;
-  };
+  name?: FrameVisualBlock &
+    ElementPlacement & {
+      align?: "left" | "center";
+      /** `brackets`: the name is a 【】 line inside the dialog, just above the text, with no plate. */
+      decoration?: "none" | "accent" | "arrow-fade" | "line-dots" | "brackets";
+      sheen?: "default" | "none";
+      fontFamily?: string;
+      hideWhenStartOption?: boolean;
+      overlapPx?: number;
+      textShadow?: string;
+      textSizePx?: number;
+      textWeight?: number;
+    };
   /** 打字机：每秒字数 + 可选打字音效（主题目录内相对路径）。 */
   typewriter?: { cps?: number; sound?: string };
+  /** Popovers, dialogs and phone pages opened from the stage. */
+  panel?: VisualBlock;
+  /** Top-right connection pill: transport label, connection state and its buttons. */
+  topTools?: VisualBlock &
+    ElementPlacement & {
+      /** Colour of the transport label (for example "realtime"). */
+      labelColor?: string;
+      buttonBackground?: string;
+      buttonColor?: string;
+      /** Frosted-glass blur in px, clamp 0–32. */
+      backdropBlurPx?: number;
+    };
+  /** Status pills: reply, voice / audio, media and tool progress, plus notices and errors. */
+  status?: VisualBlock &
+    ElementPlacement & {
+      /** Accent for reply progress and any kind without its own colour. */
+      accentColor?: string;
+      voiceColor?: string;
+      mediaColor?: string;
+      toolColor?: string;
+      systemColor?: string;
+      errorColor?: string;
+      /** Flowing light on in-progress pills and a sweep on notices. Off unless the theme asks. */
+      flow?: boolean;
+      /** The runtime state line: neutral labels ("plain", default) or the character's own voice. */
+      wording?: "plain" | "character";
+      /** Text size in px, clamp 11–20. */
+      textSizePx?: number;
+      /** The status pills and the connection pill become ribbons: square on the left, an arrow on the right. */
+      ribbon?: boolean;
+      /** A small picture at the left end of each ribbon (theme asset path). */
+      ribbonEmblem?: string;
+      /** A VOICE bar that shows how far the playing voice has got, above the toolbar's right end. */
+      voiceMeter?: boolean;
+    };
 }
 
 /** 完整主题清单（theme.json）。 */
@@ -159,6 +284,8 @@ export interface ChatThemeManifest {
   author?: string;
   version?: string;
   description?: Record<string, string>;
+  /** The line the theme preview shows in the dialog, per language; the built-in sample otherwise. */
+  previewText?: Record<string, string>;
   /** 缩略图，主题目录内相对路径。 */
   preview?: string;
   tokens: ChatThemeTokens;
@@ -202,6 +329,16 @@ export interface ResolvedChatTheme {
   fontFaces: string;
   /** 前端打字机参数。 */
   typewriter: { cps: number; soundUrl?: string };
+  /** For each tier the theme overrides: only the variables that differ from `style`. */
+  tierStyles?: Partial<Record<ChatThemeTierKey, ChatStageStyle>>;
   /** Control artwork must load successfully before replacing fallback icons. */
-  controlArtwork?: { send?: string; microphone?: string };
+  controlArtwork?: ChatThemeControlArtwork;
+  /** The control artwork in force at each tier the theme overrides (its own, or the base's). */
+  tierControlArtwork?: Partial<Record<ChatThemeTierKey, ChatThemeControlArtwork>>;
+}
+
+/** Pictures that replace the send button and microphone icons, as loadable URLs. */
+export interface ChatThemeControlArtwork {
+  send?: string;
+  microphone?: string;
 }

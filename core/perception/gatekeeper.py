@@ -6,14 +6,20 @@ from collections.abc import Callable
 from dataclasses import dataclass
 import threading
 import time
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from core.perception.cache import PROACTIVE_EVENT_MAX_AGE_SEC, RPInputCache
-from core.perception.models import PerceptionConfig
+from core.perception.models import (
+    URGENT_SCREEN_SALIENCE,
+    PerceptionConfig,
+    ScreenPlaybackAudio,
+)
+
+if TYPE_CHECKING:
+    from core.perception.strategy_runtime import PerceptionStrategyRuntime
 
 
-ScreenPlaybackAudio = Literal["unavailable", "playing", "quiet", "stopped"]
-URGENT_SCREEN_SALIENCE = 0.95
+ProactiveAction = Literal["none", "bubble_only", "speak"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +30,11 @@ class GatekeeperVerdict:
     reason: str
     salience: float = 0.0
     scene: str = "auto"
+    action: ProactiveAction = "none"
+    candidate_summary: str = ""
+    effective_threshold: float = 0.0
+    ttl_sec: float = 0.0
+    strategy_scene: str = ""
 
 
 class PerceptionGatekeeper:
@@ -33,14 +44,24 @@ class PerceptionGatekeeper:
         self,
         *,
         monotonic_fn: Callable[[], float] = time.monotonic,
+        strategy_runtime: PerceptionStrategyRuntime | None = None,
     ) -> None:
         self._monotonic = monotonic_fn
+        self._strategy_runtime: PerceptionStrategyRuntime | None = strategy_runtime
         self._lock = threading.RLock()
         self._last_proactive_at: float = 0.0
         self._last_conversation_activity_at: float = 0.0
         self._last_user_activity_at: float = 0.0
         self._unanswered_proactive_count: int = 0
         self._last_observed_scene: str = "auto"
+
+    @property
+    def strategy_runtime(self) -> PerceptionStrategyRuntime | None:
+        return self._strategy_runtime
+
+    def attach_strategy_runtime(self, runtime: PerceptionStrategyRuntime | None) -> None:
+        with self._lock:
+            self._strategy_runtime = runtime
 
     def reset(self) -> None:
         """Clear cooldown and conversational engagement tracking."""
@@ -120,6 +141,18 @@ class PerceptionGatekeeper:
                         seconds_since_user_reply=since_user,
                     )
                 self._last_observed_scene = pacing.scene
+
+        if self._strategy_runtime is not None:
+            return self._evaluate_with_strategies(
+                cache,
+                config,
+                pacing=pacing,
+                now_mono=now,
+                unanswered=unanswered,
+                since_user=since_user,
+                chat_busy=chat_busy,
+                screen_audio=screen_audio,
+            )
 
         event_max_age = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
         effective_salience = cache.pending_salience(max_age_sec=event_max_age)
@@ -214,14 +247,137 @@ class PerceptionGatekeeper:
                 )
 
         if playback_stopped:
-            return GatekeeperVerdict(True, "playback_stopped", salience=effective_salience, scene=pacing.scene)
+            return GatekeeperVerdict(True, "playback_stopped", salience=effective_salience, scene=pacing.scene, action="speak", effective_threshold=0.0)
         if urgent and screen_audio is not None:
-            return GatekeeperVerdict(True, "urgent_screen", salience=effective_salience, scene=pacing.scene)
+            return GatekeeperVerdict(True, "urgent_screen", salience=effective_salience, scene=pacing.scene, action="speak", effective_threshold=threshold)
         if pacing.post_combat_breather and not urgent:
-            return GatekeeperVerdict(True, "post_combat_breather", salience=effective_salience, scene=pacing.scene)
+            return GatekeeperVerdict(True, "post_combat_breather", salience=effective_salience, scene=pacing.scene, action="speak", effective_threshold=threshold)
         if pacing.recent_highlight and not urgent and screen_audio != "quiet":
-            return GatekeeperVerdict(True, "highlight_focus", salience=effective_salience, scene=pacing.scene)
+            return GatekeeperVerdict(True, "highlight_focus", salience=effective_salience, scene=pacing.scene, action="speak", effective_threshold=threshold)
         if screen_audio is not None:
             reason = "quiet_screen" if screen_audio == "quiet" else "adaptive_screen"
-            return GatekeeperVerdict(True, reason, salience=effective_salience, scene=pacing.scene)
-        return GatekeeperVerdict(True, "admitted", salience=effective_salience, scene=pacing.scene)
+            return GatekeeperVerdict(True, reason, salience=effective_salience, scene=pacing.scene, action="speak", effective_threshold=threshold)
+        return GatekeeperVerdict(True, "admitted", salience=effective_salience, scene=pacing.scene, action="speak", effective_threshold=threshold)
+
+    def _evaluate_with_strategies(
+        self,
+        cache: RPInputCache,
+        config: PerceptionConfig,
+        *,
+        pacing: Any,
+        now_mono: float,
+        unanswered: int,
+        since_user: float | None,
+        chat_busy: bool,
+        screen_audio: ScreenPlaybackAudio | None,
+    ) -> GatekeeperVerdict:
+        """Evaluate S6 `ProactiveStrategy` from the active S1 YAML `ResolvedStrategyBundle`."""
+        from core.perception.strategies.contracts import ProactiveContext
+
+        assert self._strategy_runtime is not None
+        now_wall = time.time()
+        signals = cache.activity_signals(
+            now=now_wall,
+            unanswered_proactive_count=unanswered,
+            seconds_since_user_reply=since_user,
+        )
+        _mode_res, bundle = self._strategy_runtime.resolve(signals, now=now_mono)
+        cache.sync_active_strategy_limits()
+        strategy_scene = bundle.profile.scene_id
+
+        # Shared-screen video call (not live webcam `camera_call`) keeps its stricter threshold
+        # even when audio appears stopped.
+        if pacing.scene == "video_call" and not cache.video_call_active:
+            event_max_age = max(PROACTIVE_EVENT_MAX_AGE_SEC, pacing.pending_event_max_age_sec)
+            eff_sal = cache.pending_salience(max_age_sec=event_max_age)
+            threshold = pacing.proactive_salience_threshold
+            if screen_audio == "playing" and eff_sal < URGENT_SCREEN_SALIENCE:
+                return GatekeeperVerdict(
+                    False, "waiting_for_screen_audio_gap", salience=eff_sal,
+                    scene="video_call", action="none", effective_threshold=threshold,
+                    strategy_scene=strategy_scene,
+                )
+            if eff_sal <= 0.0 or eff_sal < threshold:
+                return GatekeeperVerdict(
+                    False, "below_salience_threshold", salience=eff_sal,
+                    scene="video_call", action="none", effective_threshold=threshold,
+                    strategy_scene=strategy_scene,
+                )
+
+        include_stopped_fallback = screen_audio == "stopped" and pacing.scene != "video_call"
+        candidates = cache.pending_proactive_candidates(
+            now=now_wall,
+            include_stopped_fallback=include_stopped_fallback,
+        )
+        if not candidates:
+            return GatekeeperVerdict(
+                False, "stale_or_empty", scene=pacing.scene,
+                action="none", strategy_scene=strategy_scene,
+            )
+
+        has_urgent = any(cand.salience >= URGENT_SCREEN_SALIENCE for cand in candidates)
+        if has_urgent or screen_audio == "stopped":
+            effective_cooldown = config.proactive_cooldown_sec
+            if screen_audio == "stopped" and unanswered >= 3:
+                effective_cooldown = min(600.0, effective_cooldown * 1.5)
+        else:
+            effective_cooldown = pacing.proactive_cooldown_sec
+            if screen_audio == "quiet":
+                effective_cooldown = max(effective_cooldown, pacing.quiet_audio_min_interval_sec)
+
+        with self._lock:
+            since_proactive = (
+                max(0.0, now_mono - self._last_proactive_at)
+                if self._last_proactive_at > 0.0
+                else None
+            )
+            since_turn = (
+                max(0.0, now_mono - self._last_conversation_activity_at)
+                if self._last_conversation_activity_at > 0.0
+                else None
+            )
+
+        context = ProactiveContext(
+            now=now_wall,
+            wall_now=now_wall,
+            candidates=candidates,
+            chat_busy=chat_busy,
+            screen_audio=screen_audio,
+            player_busy=cache.player_busy,
+            post_combat_breather=pacing.post_combat_breather,
+            seconds_since_last_proactive=since_proactive,
+            seconds_since_last_turn=since_turn,
+            base_salience_threshold=config.salience_threshold,
+            base_cooldown_sec=effective_cooldown,
+            unanswered_count=unanswered,
+        )
+        decision = bundle.proactive.evaluate(context)
+        if decision.candidate is not None and not bundle.proactive.is_still_fresh(
+            decision.candidate, now_wall
+        ):
+            return GatekeeperVerdict(
+                False,
+                "stale_candidate_dropped",
+                salience=decision.candidate.salience,
+                scene=pacing.scene if pacing.scene != "auto" else strategy_scene,
+                action="none",
+                effective_threshold=decision.effective_threshold,
+                ttl_sec=decision.ttl_sec,
+                strategy_scene=strategy_scene,
+            )
+
+        cand = decision.candidate
+        sal = cand.salience if cand is not None else max((c.salience for c in candidates), default=0.0)
+        summary = cand.summary if cand is not None else ""
+        verdict_scene = pacing.scene if pacing.scene != "auto" else strategy_scene
+        return GatekeeperVerdict(
+            allow=(decision.action == "speak"),
+            reason=decision.reason,
+            salience=sal,
+            scene=verdict_scene,
+            action=decision.action,
+            candidate_summary=summary,
+            effective_threshold=decision.effective_threshold,
+            ttl_sec=decision.ttl_sec,
+            strategy_scene=strategy_scene,
+        )

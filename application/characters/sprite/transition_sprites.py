@@ -21,7 +21,7 @@ from application.characters.sprite.generate_sprites import (
 )
 from application.runtime.state import _jsonify
 from application.runtime.tasks import _update_task
-from config.sprite_groups import sprite_group_of
+from config.sprites.groups import sprite_group_of
 from core.sprite.selection import sprite_entry_path
 from core.sprite.transitions import (
     TRANSITION_FRAME_COUNT,
@@ -247,7 +247,7 @@ def save_sprite_transitions(
         if results:
             if characters_catalog is not None:
                 from application.characters.management import _CatalogCharacterTarget
-                from config import character_manager as cm_mod
+                from config.character_ops import manager as cm_mod
                 from config.character_ops import save_character_sprite_transitions
 
                 layout = getattr(stores, "layout", None)

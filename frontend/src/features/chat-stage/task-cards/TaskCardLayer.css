@@ -1,0 +1,67 @@
+/*
+ * Task cards stack on the right under the status rail and end above the dialog. The layer sits in the
+ * HUD slot, above the dialog and the controls, so a confirmation stays clickable where they overlap.
+ */
+.task-card-layer {
+  --task-card-layer-top: calc(var(--stage-status-rail-top) + 96px);
+  position: absolute;
+  top: var(--task-card-layer-top);
+  right: var(--stage-safe-x);
+  display: flex;
+  width: min(360px, calc(100vw - 2 * var(--stage-safe-x)));
+  max-height: max(
+    180px,
+    calc(100svh - var(--task-card-layer-top) - var(--chat-dialog-stack-bottom) - var(--chat-dialog-min-height) - 16px)
+  );
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.task-card-layer__toggle {
+  display: inline-flex;
+  max-width: 100%;
+  align-self: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--chat-toolbar-border-color, var(--stage-line));
+  border-radius: 999px;
+  color: var(--chat-toolbar-color);
+  background: var(--chat-toolbar-background);
+  box-shadow: 0 6px 18px var(--stage-shadow);
+  backdrop-filter: blur(12px) saturate(1.05);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.task-card-layer__toggle:disabled {
+  cursor: default;
+}
+
+.task-card-layer__toggle svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+.task-card-layer__list {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in oklch, var(--stage-accent) 42%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+/* Phone portrait: the full safe width, never wider than the screen. */
+.chat-stage[data-phone-layout="true"] .task-card-layer {
+  left: var(--stage-safe-x);
+  width: auto;
+}

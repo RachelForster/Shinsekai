@@ -10,7 +10,7 @@ import sysconfig
 import tempfile
 from typing import Any
 
-from config.perception import default_perception_python_path
+from config.providers.perception import default_perception_python_path
 from core.runtime_env.pytorch import HOST_PYTORCH_REQUIREMENTS
 from core.runtime_env.requirements import (
     canonical_distribution_name,

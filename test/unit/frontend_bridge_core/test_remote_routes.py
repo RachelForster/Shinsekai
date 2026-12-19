@@ -13,7 +13,8 @@ from urllib.request import Request, urlopen
 import pytest
 
 from application.runtime.state import BridgeState
-from application.runtime.stores import build_app_stores
+from application.runtime.stores import AppStoresConfigBackend, build_app_stores
+from config.config_manager import ConfigManager
 from frontend_bridge_core.plugin_auth import is_plugin_route_allowed, issue_plugin_token
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.routes.remote_routes import _get_remote_config
@@ -253,4 +254,83 @@ def test_remote_routes_reject_mobile_access_server_and_non_loopback_clients(
         mobile_server.server_close()
         lan_server.shutdown()
         lan_server.server_close()
+        stores.close()
+
+
+def test_saving_system_config_without_remote_access_preserves_p2p_settings(
+    tmp_path: Path,
+) -> None:
+    master = "master-remote-secret"
+    stores = build_app_stores(tmp_path, bind_globals=False)
+    cm = object.__new__(ConfigManager)
+    cm._backend = AppStoresConfigBackend(stores)
+    cm._config = None
+    cm.reload()
+    state = BridgeState(
+        background_manager=None,
+        character_manager=None,
+        config_manager=cm,
+        template_generator=None,
+        stores=stores,
+        auth_token=master,
+        chat_stream=SimpleNamespace(bridge_port=8787),
+    )
+    server = ThreadingHTTPServer(("127.0.0.1", 0), FrontendBridgeHandler)
+    server.state = state  # type: ignore[attr-defined]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    headers = {"X-Shinsekai-Bridge-Token": master}
+
+    try:
+        with _http(
+            f"{base}/api/remote/config",
+            method="PUT",
+            headers=headers,
+            body={
+                "enabled": True,
+                "deviceName": "Studio PC",
+                "customRelayEnabled": True,
+                "customRelayUrl": "https://relay.example.com/iroh",
+                "customRelayQuicPort": 7900,
+            },
+        ) as resp:
+            assert resp.status == HTTPStatus.OK
+
+        # Simulate a system save payload that omits remote_access (or passes None).
+        sys_payload = cm.config.system_config.model_dump(mode="json")
+        sys_payload.pop("remote_access", None)
+        sys_payload["ui_language"] = "en"
+        with _http(
+            f"{base}/api/config/system",
+            method="POST",
+            headers=headers,
+            body=sys_payload,
+        ) as resp:
+            assert resp.status == HTTPStatus.OK
+            saved_sys = json.loads(resp.read().decode("utf-8"))
+            assert saved_sys["ui_language"] == "en"
+            assert saved_sys["remote_access"]["enabled"] is True
+            assert saved_sys["remote_access"]["device_name"] == "Studio PC"
+
+        sys_payload["remote_access"] = None
+        sys_payload["theme_color"] = "#123456"
+        with _http(
+            f"{base}/api/config/system",
+            method="POST",
+            headers=headers,
+            body=sys_payload,
+        ) as resp:
+            assert resp.status == HTTPStatus.OK
+
+        with _http(f"{base}/api/remote/config", headers=headers) as resp:
+            remote_cfg = json.loads(resp.read().decode("utf-8"))
+            assert remote_cfg["enabled"] is True
+            assert remote_cfg["deviceName"] == "Studio PC"
+            assert remote_cfg["customRelayEnabled"] is True
+            assert remote_cfg["customRelayUrl"] == "https://relay.example.com/iroh/"
+            assert remote_cfg["customRelayQuicPort"] == 7900
+    finally:
+        server.shutdown()
+        server.server_close()
         stores.close()

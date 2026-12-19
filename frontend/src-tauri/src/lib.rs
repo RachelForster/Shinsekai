@@ -9,6 +9,8 @@ use std::{
 #[cfg(desktop)]
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+#[cfg(desktop)]
+mod aspect_resize;
 mod atomic_file;
 mod p2p;
 
@@ -36,6 +38,8 @@ mod reminders;
 mod runtime;
 #[cfg(desktop)]
 mod runtime_commands;
+#[cfg(desktop)]
+mod screenshot_overlay;
 #[cfg(desktop)]
 mod state;
 #[cfg(all(desktop, test))]
@@ -158,6 +162,7 @@ pub fn run() {
             window_controls::desktop_window_set_always_on_top,
             window_controls::desktop_window_toggle_maximize,
             window_controls::desktop_window_start_drag,
+            aspect_resize::desktop_window_start_aspect_resize,
             window_controls::desktop_window_start_resize,
             window_controls::desktop_window_set_ignore_cursor_events,
             window_controls::desktop_window_cursor_position,
@@ -166,6 +171,8 @@ pub fn run() {
             window_controls::desktop_chat_window_sync_mini_layout,
             window_controls::desktop_window_close,
             window_controls::desktop_open_chat_window,
+            screenshot_overlay::desktop_window_current_monitor_bounds,
+            screenshot_overlay::desktop_window_set_screenshot_overlay,
             state::desktop_take_plugin_chat_wake,
             window_controls::desktop_open_external_url,
             #[cfg(desktop)]

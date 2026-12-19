@@ -5,15 +5,14 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 from io import BytesIO
-
-from PIL import Image, ImageDraw
+from typing import Any
 
 from core.perception.models import PerceptionFrame
 
 
-def _open_frame(frame: PerceptionFrame) -> Image.Image:
+def _open_frame(frame: PerceptionFrame, image_cls: Any) -> Any:
     data = base64.b64decode(frame.to_data_url().split(",", 1)[1])
-    with Image.open(BytesIO(data)) as image:
+    with image_cls.open(BytesIO(data)) as image:
         return image.convert("RGB")
 
 
@@ -25,12 +24,17 @@ def prepare_screen_frame(
     """Build one image with the earlier frame on the left and the current frame on the right."""
     if previous is None and 0 < max(frame.width, frame.height) <= max_side:
         return frame, False
-    current = _open_frame(frame)
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return frame, False
+
+    current = _open_frame(frame, Image)
     current.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
     compared = previous is not None and previous.image_base64 != frame.image_base64
     if compared and previous is not None:
         try:
-            earlier = _open_frame(previous)
+            earlier = _open_frame(previous, Image)
         except (OSError, ValueError):
             compared = False
         else:

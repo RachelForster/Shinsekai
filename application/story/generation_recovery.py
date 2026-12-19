@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 
-from config.feature_flags import FeatureFlag
+from config.env.feature_flags import FeatureFlag
 from core.story import canonical_json
 from application.story.generation import (
     GENERATION_STAGES,

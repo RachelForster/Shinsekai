@@ -6,6 +6,8 @@ from collections.abc import Mapping
 import math
 from typing import Any
 
+from core.messaging.busy_kind import normalize_busy_kind
+
 from .snapshot import EventDict, EventFoldSpec, SnapshotDict, plain_text
 
 
@@ -31,8 +33,6 @@ def _sanitize_dialog_params(raw: Any) -> dict[str, str | int | float | bool]:
 def _fold_dialog_end(next_snapshot: SnapshotDict, event: EventDict) -> None:
     full_html = str(event.get("fullHtml") or "")
     speaker = str(event.get("speaker") or "")
-    next_snapshot["dialogHtml"] = full_html
-    next_snapshot["dialogText"] = plain_text(full_html)
     for field in (
         "dialogMessageKey",
         "dialogMessageParams",
@@ -54,13 +54,16 @@ def _fold_dialog_end(next_snapshot: SnapshotDict, event: EventDict) -> None:
             next_snapshot["dialogErrorParams"] = err_params
     is_speakerless_system = bool(event.get("isSystem")) and not speaker.strip()
     if is_speakerless_system:
-        next_snapshot["characterName"] = ""
+        next_snapshot["isSystemDialog"] = True
         next_snapshot["systemMessageText"] = plain_text(full_html)
-    else:
-        next_snapshot["characterName"] = speaker
-        next_snapshot["systemMessageText"] = ""
-    if speaker.strip() or not bool(event.get("isSystem")):
-        next_snapshot["options"] = []
+        return
+    next_snapshot["dialogHtml"] = full_html
+    next_snapshot["dialogText"] = plain_text(full_html)
+    next_snapshot["characterName"] = speaker
+    next_snapshot["isSystemDialog"] = False
+    next_snapshot["systemMessageText"] = ""
+    next_snapshot["options"] = []
+    next_snapshot["spriteReaction"] = None
 
 
 def _fold_user_display_name_change(
@@ -208,11 +211,13 @@ def _fold_busy_show(next_snapshot: SnapshotDict, event: EventDict) -> None:
     next_snapshot["busyDurationSeconds"] = float(
         event.get("durationSeconds") or 0.0
     )
+    next_snapshot["busyKind"] = normalize_busy_kind(event.get("kind"))
 
 
 def _fold_busy_hide(next_snapshot: SnapshotDict, _event: EventDict) -> None:
     next_snapshot["busyText"] = ""
     next_snapshot["busyDurationSeconds"] = 0.0
+    next_snapshot["busyKind"] = ""
 
 
 HANDLERS: dict[str, EventFoldSpec] = {
