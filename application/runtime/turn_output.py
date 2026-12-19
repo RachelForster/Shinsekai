@@ -3,7 +3,8 @@
 :class:`TurnOutputQueue` binds every presentation message put while one dialog item is prepared to
 the turn that produced it (``PresentationMessage.turn_id``) and numbers the item's own messages
 (``segment_index``, from 0; see :mod:`core.messaging.turn_identity`). It drops new output once the
-media worker stops or the turn is cancelled.
+media worker stops or the turn is cancelled. Work that must outlive the turn on purpose (a CG
+picture) puts through :func:`detached_queue` and checks its own validity instead.
 """
 
 from __future__ import annotations
@@ -19,6 +20,11 @@ class OutputLayer:
 
     def __init__(self, queue: Any) -> None:
         self._queue = queue
+
+    @property
+    def detached(self) -> Any:
+        """The queue underneath, without this layer's rule."""
+        return self._queue
 
     def put(self, item: Any, *args: Any, **kwargs: Any) -> Any:
         return self._queue.put(item, *args, **kwargs)
@@ -68,4 +74,27 @@ class TurnOutputQueue(OutputLayer):
         return item.model_copy(update=update) if update else item
 
 
-__all__ = ["OutputLayer", "TurnOutputQueue"]
+def detached_queue(queue: Any) -> Any:
+    """``queue`` without any turn-bound or ordering layer: output that is valid after its turn ended."""
+    while isinstance(queue, OutputLayer):
+        queue = queue.detached
+    return queue
+
+
+def outlives_turn(item: Any) -> bool:
+    """Output that stays when its turn is cancelled (``PresentationMessage.session_epoch``)."""
+    return getattr(item, "session_epoch", None) is not None
+
+
+def clear_turn_output(queue: Any) -> None:
+    """Drop the pending output of a cancelled turn; output that outlives its turn stays."""
+    clear = getattr(queue, "clear", None)
+    if not callable(clear):
+        return
+    try:
+        clear(keep=outlives_turn)
+    except TypeError:  # a queue without selective clearing
+        clear()
+
+
+__all__ = ["OutputLayer", "TurnOutputQueue", "clear_turn_output", "detached_queue", "outlives_turn"]

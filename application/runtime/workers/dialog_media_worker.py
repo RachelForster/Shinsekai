@@ -30,7 +30,7 @@ from ..context import (
 )
 from ..latency.scope import timing_scope_of
 from ..turn_cancel import CancelToken, cancel_scope
-from ..turn_output import TurnOutputQueue
+from ..turn_output import TurnOutputQueue, clear_turn_output
 from .base import ThreadDagNode
 from .dialog_media_pipeline import MediaStages
 
@@ -202,7 +202,7 @@ class DialogMediaWorker(ThreadDagNode):
                     continue
                 self._dispatch_with_cancel(item, turn)
                 if turn.is_cancelled():
-                    self.presentation_queue.clear()
+                    clear_turn_output(self.presentation_queue)
             except Exception:
                 logger.exception(
                     "dialog media worker task failed",

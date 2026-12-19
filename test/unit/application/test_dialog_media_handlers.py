@@ -6,11 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ai.llm.text_processor import TextProcessor
+from application.chat.dialog_media.cg_prompt_director import CgPromptDirector
+from application.chat.dialog_media.stage_cues import StageCuesPass
 from config.models import Character
 from sdk.exception.types import AppError
 from sdk.messages import LLMDialogMessage
-from ai.llm.text_processor import TextProcessor
-from application.chat.dialog_media.stage_cues import StageCuesPass
 from application.chat.presentation.handlers.registry import DialogMediaDispatcher
 from application.chat.presentation.handlers.dialog_media import (
     CharacterMediaHandler,
@@ -33,9 +34,9 @@ class TestCharacterMediaHandler:
         runtime = mock_app_runtime
         runtime.tts_manager = MagicMock()
         runtime.tts_manager.generate_tts.return_value = "voice.wav"
-
         # The sample config leaves the stage director on; give it no model so no request leaves.
         no_director_model = StageCuesPass(adapter_factory=lambda _config: None)
+
         CharacterMediaHandler(stage_cues=no_director_model).handle(
             LLMDialogMessage(name="TestChar", text="Hello", asset_id=None)
         )
@@ -159,9 +160,17 @@ class TestSpecializedHandlers:
             fallback_message="OpenAI T2I authentication failed (HTTP 401).",
             http_status=502,
         )
+        # The sample config leaves the stage director on: the CG is made in the background, and
+        # with no director model the reply's description goes to the image model as it is.
+        handler = CgMediaHandler(CgPromptDirector(adapter_factory=lambda _config: None))
 
-        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+        def handle_and_wait(msg: LLMDialogMessage) -> None:
+            handler.handle(msg)
+            assert handler.wait_idle(5)
 
+        handle_and_wait(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+
+        runtime.t2i_manager.t2i.assert_called_with(prompt="starlit rooftop", prompt_processor=None)
         output = runtime.presentation_queue.get_nowait()
         assert output.name == "SYSTEM"
         assert output.is_system_message is True
@@ -176,7 +185,7 @@ class TestSpecializedHandlers:
 
         # Unstructured error never embeds raw exception details in user UI
         runtime.t2i_manager.t2i.side_effect = RuntimeError("Bearer sk-secret-value-12345")
-        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+        handle_and_wait(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
         unstructured_output = runtime.presentation_queue.get_nowait()
         assert unstructured_output.name == "SYSTEM"
         assert unstructured_output.message_key == "chat.cg.generateFailed"
@@ -187,7 +196,7 @@ class TestSpecializedHandlers:
         # Empty CG result also emits structured failure key without recording history
         runtime.t2i_manager.t2i.side_effect = None
         runtime.t2i_manager.t2i.return_value = ""
-        CgMediaHandler().handle(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
+        handle_and_wait(LLMDialogMessage(name="CG", text="starlit rooftop", asset_id="-1"))
         empty_output = runtime.presentation_queue.get_nowait()
         assert empty_output.name == "SYSTEM"
         assert empty_output.message_key == "chat.cg.generateFailed"

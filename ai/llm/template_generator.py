@@ -19,6 +19,7 @@ from config.models import (
     is_self_persona_id,
     is_self_persona_name,
 )
+from config.providers.llm_features import stage_director_enabled
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.types import OutputContractPatch
 
@@ -375,6 +376,8 @@ class TemplateGenerator:
             output_contract_patches=tuple(self._get_output_contract_patches()),
             use_effect=use_effect,
             use_cg=use_cg,
+            # The director writes the image prompt, so the reply only describes the scene.
+            cg_by_director=bool(use_cg) and stage_director_enabled(config_manager),
             use_llm_translation=effective_translation,
             translation_mandatory=translation_mandatory,
             use_cot=use_cot,
