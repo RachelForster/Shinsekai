@@ -293,7 +293,7 @@ task.completed
 
 skills 随应用发布在 `assets/agent/skills/`，首版包括功能介绍、诊断、人物创建和插件开发。宿主保存统一的 skill 内容与版本，adapter 负责转换成后端支持的资源形式；不支持自动 skill 发现的后端，由宿主按 profile 显式提供所需流程。工具名称与 schema 是最终事实来源。
 
-当前 Pi 开启原生文件、搜索和 shell 工具，默认使用原生 skill 目录和按需正文读取。宿主 HTTP 工具继续经过 ToolBroker；原生工具在 Pi 内执行，沿用当前用户的文件与命令权限，其结果保存在 Pi 历史中，尚不形成宿主 `effects` 或消费宿主调用次数预算。角色委托尚未接入，其资源约束仍属于后续设计范围。
+当前 Pi 开启原生文件、搜索和 shell 工具，默认使用原生 skill 目录和按需正文读取。宿主 HTTP 工具继续经过 ToolBroker。所有 profile 都打开原生工具闸门（见 12.4）：Pi 1.0.4 的 `--no-approve` 只覆盖项目信任、没有逐次审批，因此由随包扩展的 `tool_call` hook 在每次内置工具执行前询问宿主，宿主按共享权限策略放行、询问或拒绝，并把参数改写为已检查的真实路径；这些调用计入宿主调用次数预算，写操作形成宿主 `effects`。
 
 理性与独立判断写入始终生效的 Agent 系统策略：区分事实、假设和建议；依据工具结果声明操作完成；证据不足时说明不确定；发现用户前提不成立时明确指出；失败后不得伪造已完成。角色性格、剧情规则和台词格式不进入这份策略。角色摘要和外部文档作为任务数据传入，不提升为系统指令。
 
@@ -502,10 +502,13 @@ except AgentRequestError as exc:
 
 `frontend_bridge_core/routes/agent_routes.py` 投影身份绑定的公共用例，Agent 读取同样要求 bridge token。React 导航栏的助手抽屉按 session 展示 tab，支持新建、流式事件重放、停止和输入。关闭抽屉不停止任务；Tauri、bridge 退出和运行期 shutdown 负责服务收尾。详细契约与现阶段范围见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。
 
-### 12.4 共享权限策略
+### 12.4 执行 profile、升级接力与共享权限策略
 
-- **判定**：`core/agent/permissions/permission_policy.py` 为纯函数，角色聊天的文件工具和后续的 Agent 执行器共用。范围来自 `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取需要用户确认。
-- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余先询问用户；没有注解的 MCP 工具按未知处理。效果写在工具自己的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`）；内置工具漏写时按未知处理，插件没写时按 `risk` 推算，标了 `medium`/`high` 的插件不会因为自己写的效果而直接运行。
+- **profile**：`quick`（模型槽 `agent_quick`）只开 read/grep/find/ls/edit，12 次工具调用或 120 秒，只能改一个绑定文件，用完或需要第二个文件即升级；`deep`（模型槽 `agent_main`）开全部原生工具，80 次或 30 分钟后询问用户是否再给一轮；`basic`（助手抽屉）使用主聊天模型、不设预算，同样经过闸门。两个槽未配置时回退到主聊天模型。`application/agent/execution/dispatch_task.py` 按 `effort` light/heavy 选 quick/deep。
+- **共享策略**：`core/agent/permissions/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要用户确认；写确认绑定文件版本，用户决定期间文件变化会重新询问。
+- **写前记录与核对**：每次原生写入在执行前把目标、原内容版本与预期结果写入 `records`；结束、崩溃或接力时按文件实际内容判定 applied / not_applied / unknown。
+- **升级接力**：只升级一次、不降级。父任务先停止 worker 并确认 worker 与 Pi 进程均已退出（否则 `HANDOFF_BLOCKED`），核对未决写入，再以实际文件差异生成 checkpoint，创建带 `parentTaskId`/`rootTaskId` 的 deep 子任务，父任务以 `ESCALATED` 结束并记录 `escalatedTo`。存在 unknown 时子任务暂停，等用户检查后再继续。
+- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余先询问用户；没有注解的 MCP 工具按未知处理。内置与插件工具的效果写在各自的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`；内置工具漏写按未知处理，插件未写按 `risk` 推算且 `medium`/`high` 不会因声明降级）；助手的应用操作声明在 `host_tool_effects.py`，与角色聊天共用同一套分类。
 - **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略，范围外读取复用现有工具确认弹窗。
 
 ## 13. 参考

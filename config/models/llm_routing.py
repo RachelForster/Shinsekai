@@ -60,6 +60,9 @@ LLM_FEATURES: tuple[LlmFeatureSpec, ...] = (
         "stage director: tone, expression and motion of each voiced line, decided after the reply",
         inherits_main_flex=False,
     ),
+    # Task execution must answer promptly, so neither slot inherits the main chat's Flex.
+    LlmFeatureSpec("agent_main", "task execution: planning and multi-step work", inherits_main_flex=False),
+    LlmFeatureSpec("agent_quick", "task execution: read-only and simple edits", inherits_main_flex=False),
 )
 
 LLM_FEATURE_IDS: tuple[str, ...] = tuple(spec.id for spec in LLM_FEATURES)

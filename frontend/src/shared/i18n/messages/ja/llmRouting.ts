@@ -41,6 +41,12 @@ export const llmRoutingJaMessages: Record<LlmRoutingMessageKey, string> = {
     "オンにすると、音声付きの各セリフごとに音声を作る前にここで選んだモデルへ短い依頼を一度送り、直近の会話から口調・表情・動きを決めます。応答が遅いときはそのまま再生します。オフは互換モードで、Doubao のような二段階の音声だけが使います。",
   "api.schema.llmRouting.stageDirectorFollowsMain":
     "今はメイン会話のモデルを使っており、セリフごとに依頼が一回増えます。速くて安いモデルを個別に選ぶことをおすすめします。",
+  "api.schema.llmRouting.agentMainTitle": "タスク実行",
+  "api.schema.llmRouting.agentMainDesc":
+    "タスク実行で計画と複数ステップの作業を担うモデルです。タスクは速やかに終える必要があるため、既定ではメイン会話の Flex に従いません。",
+  "api.schema.llmRouting.agentQuickTitle": "簡単なタスク",
+  "api.schema.llmRouting.agentQuickDesc":
+    "読み取り専用の確認や簡単な修正など軽いタスクに使うモデルです。速くて安いモデルを選んでください。既定ではメイン会話の Flex に従いません。",
   "api.schema.llmRouting.provider": "プロバイダー",
   "api.schema.llmRouting.model": "モデル",
   "api.schema.llmRouting.modelPlaceholder": "空欄で既定のモデルを使用",

@@ -5,7 +5,7 @@ import { useI18n } from "../../../shared/i18n";
 import { Button, FilePicker, IconButton, PathDisplay, type PageSectionProps } from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
 
-/** Folders the role chat's read-only file tools may use without asking. */
+/** Folders the assistant and the role chat's read-only file tools may use without asking. */
 export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSettingsPageContext>) {
   const { t } = useI18n();
   const [pending, setPending] = useState("");

@@ -31,6 +31,19 @@ export const LLM_ROUTED_FEATURES = [
     inheritsMainFlex: false,
     title: "api.schema.llmRouting.stageCuesTitle",
   },
+  {
+    description: "api.schema.llmRouting.agentMainDesc",
+    id: "agent_main",
+    // Task execution has to answer promptly: no slow Flex tier unless its own model asks for it.
+    inheritsMainFlex: false,
+    title: "api.schema.llmRouting.agentMainTitle",
+  },
+  {
+    description: "api.schema.llmRouting.agentQuickDesc",
+    id: "agent_quick",
+    inheritsMainFlex: false,
+    title: "api.schema.llmRouting.agentQuickTitle",
+  },
 ] as const satisfies ReadonlyArray<{
   description: MessageKey;
   id: string;

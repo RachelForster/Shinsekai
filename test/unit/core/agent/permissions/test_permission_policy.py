@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from core.agent.permissions.edit_preview import expected_after_edit, expected_after_write
 from core.agent.permissions.file_identity import (
     FileVersion,
     build_scope,
@@ -166,3 +167,23 @@ def test_versions_compare_content(tmp_path):
     path.write_bytes(b"two")
     assert not first.same_content(read_version(str(path)))
     assert FileVersion.from_record(first.to_record()) == first
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def test_edit_preview_matches_pi_rules():
+    crlf = "﻿one\r\ntwo\r\n".encode("utf-8")
+    edits = [{"oldText": "two\n", "newText": "two\nthree\n"}]
+    assert expected_after_edit(crlf, edits) == _sha("﻿one\r\ntwo\r\nthree\r\n")
+    assert expected_after_edit(b"a b a", [{"oldText": "a", "newText": "c"}]) is None
+    assert expected_after_edit(b"x", [{"oldText": "y", "newText": "z"}]) is None
+    assert expected_after_edit(b"x", [{"oldText": "x", "newText": "x"}]) is None
+    assert expected_after_edit(b"\xff", edits) is None
+    # Smart quotes would need Pi's fuzzy matching: not predictable.
+    assert expected_after_edit("it’s".encode(), [{"oldText": "it's", "newText": "is"}]) is None
+    both = [{"oldText": "one", "newText": "1"}, {"oldText": "two", "newText": "2"}]
+    assert expected_after_edit(b"one two", both) == _sha("1 2")
+    assert expected_after_write("hello") == _sha("hello")
+    assert expected_after_write(3) is None

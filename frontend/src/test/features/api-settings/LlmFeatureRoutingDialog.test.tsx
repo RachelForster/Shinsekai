@@ -178,7 +178,7 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
       {
         api_key: "",
         base_url: "",
-        features: ["perception", "stage_cues"],
+        features: ["perception", "stage_cues", "agent_main", "agent_quick"],
         flex: false,
         flex_standard_fallback: false,
         id: "route-3",
@@ -228,5 +228,38 @@ describe("LLM header routing button & LlmFeatureRoutingDialog", () => {
     expect(onApply).toHaveBeenCalledTimes(1);
     const saved = onApply.mock.calls[0][0].llm_secondary_models;
     expect(saved).toContainEqual(customEntry);
+  });
+
+  it("offers the task execution and quick task slots, off the main chat's Flex, and saves them", () => {
+    const onApply = vi.fn();
+    render(
+      <I18nProvider language="zh_CN">
+        <ToastProvider>
+          <LlmFeatureRoutingDialog
+            disabled={false}
+            draft={{ ...baseDraft, llm_main_flex: true, llm_provider: "ChatGPT" }}
+            onApply={onApply}
+            onClose={vi.fn()}
+            open
+            providerOptions={providerOptions}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+
+    const dialog = screen.getByTestId("llm-feature-routing-dialog");
+    const mainCard = dialog.querySelector('[data-feature="agent_main"]') as HTMLElement;
+    const quickCard = dialog.querySelector('[data-feature="agent_quick"]') as HTMLElement;
+    expect(within(mainCard).getByText("执行任务")).toBeInTheDocument();
+    expect(within(quickCard).getByText("快速小任务")).toBeInTheDocument();
+    expect(within(mainCard).getByRole("checkbox", { name: "执行任务 Flex" })).not.toBeChecked();
+    expect(within(quickCard).getByRole("checkbox", { name: "快速小任务 Flex" })).not.toBeChecked();
+
+    chooseCustomSelectOption(quickCard, "快速小任务", "Deepseek");
+    fireEvent.click(screen.getByRole("button", { name: "应用" }));
+
+    expect(onApply.mock.calls[0][0].llm_secondary_models).toEqual([
+      expect.objectContaining({ features: ["agent_quick"], flex: false, provider: "Deepseek" }),
+    ]);
   });
 });

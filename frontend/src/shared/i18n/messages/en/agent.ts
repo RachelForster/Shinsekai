@@ -96,9 +96,26 @@ export const agentEnMessages: Record<AgentMessageKey, string> = {
   "agent.status.failed": "Failed",
   "agent.status.cancelled": "Stopped",
   "agent.status.interrupted": "Interrupted",
+  "agent.confirm.readOutside": "Allow the assistant to read outside its authorized folders?\n{path}",
+  "agent.confirm.overwrite": "Allow the assistant to change this existing file?\n{path}",
+  "agent.confirm.writeOutside": "Allow the assistant to change a file outside its authorized folders?\n{path}",
+  "agent.confirm.execute": "Allow the assistant to run this command?\n{command}",
+  "agent.confirm.continueBudget":
+    "This task used up its budget ({toolCalls} tool calls / {minutes} min). Continue for another round?",
+  "agent.confirm.hostWrite": "Allow the assistant to run this operation? It changes app data.\n{operation}\n{detail}",
+  "agent.confirm.hostSend":
+    "Allow the assistant to run this operation? It goes online or sends data to a third party.\n{operation}\n{detail}",
+  "agent.confirm.hostCost":
+    "Allow the assistant to run this operation? It may cost money (paid models or services).\n{operation}\n{detail}",
+  "agent.confirm.hostUnknown":
+    "Allow the assistant to run this operation? What it does is not declared.\n{operation}\n{detail}",
+  "agent.handoff.reviewUnknown":
+    "The previous attempt may or may not have changed these files. Check them, then decide whether to continue:\n{paths}",
+  "agent.escalated": "This task was handed over to a deep task to continue.",
+  "agent.handoffBlocked": "The previous process did not confirm that it exited. The task was paused, not handed over.",
   "agent.folders.title": "Assistant authorized folders",
   "agent.folders.description":
-    "The role chat's read-only file tools may read these folders directly; anything else asks you first. Leave empty to always ask.",
+    "Assistant tasks and the role chat's read-only file tools may use these folders directly; anything else asks you first. Leave empty to always ask.",
   "agent.folders.empty": "No folders added yet.",
   "agent.folders.placeholder": "Folder path",
   "agent.folders.add": "Add",

@@ -1,4 +1,4 @@
-import { Archive, Brain, Clapperboard, Monitor, RefreshCw, Sparkles } from "lucide-react";
+import { Archive, Brain, Clapperboard, Monitor, RefreshCw, Sparkles, Wrench, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -15,6 +15,8 @@ import { FieldHelpTooltip, IconButton, Select, Switch } from "../../shared/ui";
 import { EditableModelSelect } from "./EditableModelSelect";
 
 const FEATURE_ICONS: Record<LlmRoutedFeature, typeof Brain> = {
+  agent_main: Wrench,
+  agent_quick: Zap,
   compact: Archive,
   memory: Brain,
   perception: Monitor,

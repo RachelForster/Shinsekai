@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from core.agent.permissions.host_tool_effects import host_tool_effects, invoked_plugin_tool
 from core.agent.permissions.tool_effects import (
     OperationEffects,
     ToolEffects,
@@ -118,3 +119,29 @@ def test_a_plugin_s_declaration_never_lowers_a_medium_or_high_risk(risk):
     assert verdict(resolve_effects(floored, {"action": "list"})) == ("confirm", "write")
     assert verdict(resolve_effects(floored, {"action": "post"})) == ("confirm", "send")
     assert verdict(resolve_effects(floored, {"action": "other"})) == ("confirm", "write")
+
+
+def test_undeclared_host_tools_fall_back_to_their_registered_kind():
+    assert decide_tool_call(host_tool_effects("test.inspect", "read", {})).verdict == "allow"
+    assert verdict(host_tool_effects("test.record", "write", {})) == ("confirm", "write")
+    assert verdict(host_tool_effects("test.run", "execute", {})) == ("confirm", "unknown")
+    # A declared tool with an operation it does not list is unknown, never allowed.
+    assert verdict(host_tool_effects("shinsekai.bridge.read", "read", {"operation": "new.op"})) == (
+        "confirm",
+        "unknown",
+    )
+
+
+def test_a_plugin_tool_invocation_names_the_tool_it_runs():
+    call = {
+        "operation": "plugins.tools.invoke",
+        "params": {"plugin_id": "browser", "tool_name": "search"},
+        "body": {"arguments": {"query": "x"}},
+    }
+    write = "shinsekai.bridge.write"
+    assert invoked_plugin_tool(write, call) == ("search", {"query": "x"})
+    assert invoked_plugin_tool(write, {**call, "params": {}}) == ("", {"query": "x"})
+    assert invoked_plugin_tool(write, {**call, "body": {}}) == ("search", {})
+    assert invoked_plugin_tool(write, {**call, "operation": "plugins.action"}) is None
+    assert invoked_plugin_tool("shinsekai.bridge.read", call) is None
+    assert invoked_plugin_tool(write, None) is None

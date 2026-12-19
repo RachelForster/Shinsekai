@@ -9,6 +9,7 @@ import {
   buildFeatureRouteMap,
   buildSecondaryModelsFromFeatureRoutes,
   countActiveLlmRoutingOverrides,
+  featureInheritsMainFlex,
   getConfiguredLlmProviders,
   isProviderConfigured,
   LLM_ROUTED_FEATURES,
@@ -215,5 +216,35 @@ describe("llmRoutingSchema", () => {
       features: [],
     });
     expect(afterSwitch).toContainEqual(customSecondary[1]);
+  });
+
+  it("lists the task execution slots and keeps them off the main chat's Flex", () => {
+    const ids = LLM_ROUTED_FEATURES.map((feature) => feature.id);
+    expect(ids).toContain("agent_main");
+    expect(ids).toContain("agent_quick");
+    const mainChatGpt = {
+      ...baseDraft,
+      llm_main_flex: true,
+      llm_main_flex_standard_fallback: true,
+      llm_provider: "ChatGPT",
+    };
+
+    const routes = buildFeatureRouteMap(mainChatGpt);
+    for (const id of ["agent_main", "agent_quick"] as const) {
+      expect(featureInheritsMainFlex(id)).toBe(false);
+      expect(routes[id]).toMatchObject({ flex: false, flexStandardFallback: false, isCustomFlex: false, provider: "" });
+    }
+    expect(buildSecondaryModelsFromFeatureRoutes(routes, "ChatGPT", true, true)).toEqual([]);
+
+    routes.agent_main = { ...routes.agent_main, model: "gpt-5", provider: "ChatGPT" };
+    routes.agent_quick = { ...routes.agent_quick, model: "gpt-5-nano", provider: "ChatGPT" };
+    const built = buildSecondaryModelsFromFeatureRoutes(routes, "ChatGPT", true, true);
+    expect(built).toEqual([
+      expect.objectContaining({ features: ["agent_main"], flex: false, model: "gpt-5", provider: "ChatGPT" }),
+      expect.objectContaining({ features: ["agent_quick"], flex: false, model: "gpt-5-nano", provider: "ChatGPT" }),
+    ]);
+    const reopened = buildFeatureRouteMap({ ...mainChatGpt, llm_secondary_models: built });
+    expect(reopened.agent_main).toMatchObject({ model: "gpt-5", provider: "ChatGPT" });
+    expect(reopened.agent_quick).toMatchObject({ model: "gpt-5-nano", provider: "ChatGPT" });
   });
 });

@@ -24,6 +24,8 @@ export interface AgentTranscript {
     result?: { ok: boolean; data?: unknown; error?: { message: string } | null };
   }>;
   input: AgentInputRequest | null;
+  /** The last question the host withdrew unanswered (`input.expired`), until a new one is asked. */
+  expiredInput?: AgentInputRequest | null;
   activities: AgentActivityEntry[];
   usage: AgentUsage | null;
   hydrated: boolean;
@@ -131,12 +133,22 @@ export function mergeAgentEvents(previous: AgentTranscript, page: AgentEventPage
         });
       }
     } else if (event.type === "input.requested") {
-      if (typeof payload.inputRequestId === "string" && typeof payload.question === "string")
+      if (typeof payload.inputRequestId === "string" && typeof payload.question === "string") {
         next.input = payload as unknown as AgentInputRequest;
+        next.expiredInput = null;
+      }
     } else if (event.type === "input.resolved") {
       if (object(payload.answer)?.inputRequestId === next.input?.inputRequestId) next.input = null;
+    } else if (event.type === "input.expired") {
+      if (next.input && payload.inputRequestId === next.input.inputRequestId) {
+        next.expiredInput = next.input;
+        next.input = null;
+      }
     } else if (event.type === "usage.updated") next.usage = payload as unknown as AgentUsage;
-    else if (event.type === "task.completed") next.input = null;
+    else if (event.type === "task.completed") {
+      next.input = null;
+      next.expiredInput = null;
+    }
   }
   next.nextSeq = Math.max(next.nextSeq, page.nextSeq);
   return next;

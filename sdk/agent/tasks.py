@@ -126,6 +126,12 @@ class AgentTask(AgentTaskRequest):
     updated_at: _Timestamp
     result: AgentResult | None = None
     error: AgentError | None = None
+    parent_task_id: _Identifier | None = None
+    """Task this one took over from (an escalation handoff)."""
+    root_task_id: _Identifier | None = None
+    """First task of the handoff chain; cards group attempts by it."""
+    escalated_to: _Identifier | None = None
+    """Task that took over from this one."""
 
     @model_validator(mode="after")
     def _check_outcome(self) -> AgentTask:
@@ -164,6 +170,9 @@ class AgentInputRequest(AgentContract):
     question: _Text
     options: tuple[AgentInputOption, ...] = ()
     expires_at: _Timestamp | None = None
+    message_key: _Identifier | None = None
+    """Host-issued request: UI message key that replaces ``question`` when known."""
+    message_params: dict[str, str] = Field(default_factory=dict)
 
 
 class AgentInputAnswer(AgentContract):
@@ -280,3 +289,7 @@ class AgentTaskExecution(AgentContract):
     request: AgentTaskRequest
     tools: tuple[AgentToolDefinition, ...] = ()
     workspace_ref: _Identifier | None = None
+    native_tools: tuple[_Identifier, ...] | None = None
+    """Backend built-in tools the profile allows; ``None`` keeps the backend default."""
+    tool_gate: StrictBool = False
+    """Every built-in tool call must pass the host's ``check_native_tool`` first."""

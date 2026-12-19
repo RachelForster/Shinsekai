@@ -97,9 +97,27 @@ export const agentJaMessages: Record<AgentMessageKey, string> = {
   "agent.status.failed": "失敗",
   "agent.status.cancelled": "停止済み",
   "agent.status.interrupted": "中断",
+  "agent.confirm.readOutside": "許可されたフォルダー以外の内容をアシスタントに読み取らせますか？\n{path}",
+  "agent.confirm.overwrite": "この既存ファイルをアシスタントに変更させますか？\n{path}",
+  "agent.confirm.writeOutside": "許可されたフォルダー以外のファイルをアシスタントに変更させますか？\n{path}",
+  "agent.confirm.execute": "このコマンドをアシスタントに実行させますか？\n{command}",
+  "agent.confirm.continueBudget":
+    "このタスクは今回の上限（ツール呼び出し {toolCalls} 回 / {minutes} 分）に達しました。もう一回分続けますか？",
+  "agent.confirm.hostWrite":
+    "この操作をアシスタントに実行させますか？アプリのデータを変更します。\n{operation}\n{detail}",
+  "agent.confirm.hostSend":
+    "この操作をアシスタントに実行させますか？インターネットに接続するか、第三者にデータを送信します。\n{operation}\n{detail}",
+  "agent.confirm.hostCost":
+    "この操作をアシスタントに実行させますか？料金が発生する場合があります（有料のモデルやサービス）。\n{operation}\n{detail}",
+  "agent.confirm.hostUnknown":
+    "この操作をアシスタントに実行させますか？操作の影響が宣言されていません。\n{operation}\n{detail}",
+  "agent.handoff.reviewUnknown":
+    "前回の試行でこれらのファイルが変更されたかどうか確認できません。確認してから続けるか決めてください：\n{paths}",
+  "agent.escalated": "このタスクは詳細実行に引き継がれました。",
+  "agent.handoffBlocked": "以前の実行プロセスの終了を確認できなかったため、引き継がずに一時停止しました。",
   "agent.folders.title": "アシスタントの許可フォルダー",
   "agent.folders.description":
-    "ロールチャットの読み取り専用ファイルツールは、これらのフォルダーを確認なしで読み取れます。それ以外は先に確認します。空欄の場合は常に確認します。",
+    "アシスタントのタスクとロールチャットの読み取り専用ファイルツールは、これらのフォルダーを確認なしで使えます。それ以外は先に確認します。空欄の場合は常に確認します。",
   "agent.folders.empty": "フォルダーはまだ追加されていません。",
   "agent.folders.placeholder": "フォルダーのパス",
   "agent.folders.add": "追加",

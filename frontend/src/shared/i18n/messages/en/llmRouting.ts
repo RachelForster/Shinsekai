@@ -42,6 +42,12 @@ export const llmRoutingEnMessages: Record<LlmRoutingMessageKey, string> = {
     "When on, each voiced line gets one short request to the model chosen here before its voice is made; it reads the recent dialogue and picks the tone, expression and motion. A slow answer is skipped and the line plays as written. Off is compatibility mode: only two-step voices such as Doubao use it.",
   "api.schema.llmRouting.stageDirectorFollowsMain":
     "It currently uses the main chat model, one extra request per line. Giving it a fast, cheap model of its own is recommended.",
+  "api.schema.llmRouting.agentMainTitle": "Task execution",
+  "api.schema.llmRouting.agentMainDesc":
+    "Model that plans and carries out multi-step work when running tasks. Tasks should finish promptly, so it does not follow the main chat's Flex by default.",
+  "api.schema.llmRouting.agentQuickTitle": "Quick tasks",
+  "api.schema.llmRouting.agentQuickDesc":
+    "Model for light tasks such as read-only lookups and simple edits. Pick a fast, cheap model; it does not follow the main chat's Flex by default.",
   "api.schema.llmRouting.provider": "Provider",
   "api.schema.llmRouting.model": "Model",
   "api.schema.llmRouting.modelPlaceholder": "Empty = provider default model",

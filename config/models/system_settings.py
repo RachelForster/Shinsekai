@@ -212,8 +212,8 @@ class SystemConfig(BaseModel):
     agent_authorized_dirs: DefaultIfNone[list[str]] = Field(
         default_factory=list,
         description=(
-            "Folders that the role chat's read-only file tools may use without asking. "
-            "Empty: every path asks first."
+            "Folders that the Agent executor and the role chat's read-only file tools may "
+            "use without asking, in addition to the task workspace. Empty: outside paths ask first."
         ),
     )
 

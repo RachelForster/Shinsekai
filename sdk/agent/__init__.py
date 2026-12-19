@@ -17,12 +17,19 @@ from sdk.agent.events import (
     AgentEventPage,
     AgentEventPayload,
     AgentEventType,
+    AgentInputExpired,
     AgentInputResolved,
     AgentMessageCompleted,
     AgentMessageDelta,
     AgentStatusPayload,
     AgentToolCompleted,
     AgentToolStarted,
+)
+from sdk.agent.native_tools import (
+    AgentNativeToolCheck,
+    AgentNativeToolGate,
+    AgentNativeToolSettlement,
+    AgentNativeToolVerdict,
 )
 from sdk.agent.ports import (
     AgentBackend,
@@ -133,6 +140,7 @@ __all__ = [
     "AgentToolCompleted",
     "AgentActivityUpdated",
     "AgentInputResolved",
+    "AgentInputExpired",
     "AgentArtifactCreated",
     "AgentDelivery",
     "AgentDelegationRequest",
@@ -143,6 +151,10 @@ __all__ = [
     "AgentRequester",
     "AgentDelegationInbox",
     "AgentHostPort",
+    "AgentNativeToolCheck",
+    "AgentNativeToolGate",
+    "AgentNativeToolSettlement",
+    "AgentNativeToolVerdict",
     "AgentBackend",
     "NullAgentRequester",
 ]

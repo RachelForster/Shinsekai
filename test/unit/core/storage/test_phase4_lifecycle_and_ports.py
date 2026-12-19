@@ -119,8 +119,8 @@ def test_storage_hub_dynamic_registration_and_application_services_teardown(
 
         monkeypatch.setattr(
             agent_runtime_mod,
-            "resolve_pi_model",
-            lambda _cfg: SimpleNamespace(reference="ChatGPT/gpt-4o"),
+            "resolve_profile_models",
+            lambda _cfg: {"basic": SimpleNamespace(reference="ChatGPT/gpt-4o")},
         )
         services.agent = agent_runtime_mod.AgentRuntime(
             _FakeModelCfg(),
