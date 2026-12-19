@@ -478,6 +478,7 @@ export const chatZhCNMessages = {
   "chat.command.optionSelected": "已选择：{text}",
   "chat.command.speechSkipped": "已跳过当前语音。",
   "chat.command.rerollRequested": "正在请求重新生成。",
+  "chat.stage.ttsFailed": "「{name}」这句语音合成失败了",
   ...chatThemeCustomizerZhCNMessages,
   ...chatThemeGuideZhCNMessages,
   ...chatUsageZhCNMessages,

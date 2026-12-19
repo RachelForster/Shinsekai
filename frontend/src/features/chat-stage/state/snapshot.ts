@@ -185,6 +185,8 @@ export function hydrateFromSnapshot(state: ChatStageState, snapshot: ChatSnapsho
     dialogMessageParams: snapshot.dialogMessageKey ? snapshot.dialogMessageParams : undefined,
     dialogErrorCode: snapshot.dialogErrorCode || undefined,
     dialogErrorParams: snapshot.dialogErrorCode ? snapshot.dialogErrorParams : undefined,
+    notificationMessageKey: snapshot.notificationMessageKey || undefined,
+    notificationMessageParams: snapshot.notificationMessageKey ? snapshot.notificationMessageParams : undefined,
     backgroundTransition: restoreBackgroundTransition(state, snapshot),
     effectImage: restoreEffectImage(state, snapshot, receivedAt),
     outfits: snapshot.outfits

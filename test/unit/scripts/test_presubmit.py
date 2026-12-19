@@ -128,7 +128,7 @@ def test_changed_files_from_clean_merge_picks_expected_diff_base(monkeypatch, se
 
 
 def test_build_presubmit_plan_ignores_docs_only():
-    plan = build_presubmit_plan(["docs/architecture/PROJECT_STRUCTURE.md", "README.md", "CHANGELOG.md"], root=presubmit.ROOT)
+    plan = build_presubmit_plan(["docs/PROJECT_STRUCTURE.md", "README.md", "CHANGELOG.md"], root=presubmit.ROOT)
     assert not plan.has_python_checks
     assert not plan.has_frontend_checks
 

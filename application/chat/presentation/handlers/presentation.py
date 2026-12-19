@@ -29,6 +29,10 @@ from core.messaging.dialog_tokens import (
 from sdk.handlers import UIOutputMessageHandler
 from sdk.messages import PresentationMessage
 
+# How long "this line's voice failed" stays on the stage before it clears by itself.
+TTS_FAILED_NOTICE_SECONDS = 4.0
+TTS_FAILED_MESSAGE_KEY = "chat.stage.ttsFailed"
+
 def _ui() -> Any:
     return get_app_runtime().ui_update_manager
 
@@ -319,6 +323,14 @@ class CharacterDialogUiHandler(UIOutputMessageHandler):
                 )
         if replay is not None:
             return
+        if getattr(out, "voice_failed", False):
+            # After "... is replying" above, so the notice is not replaced the moment it shows.
+            ui.post_notification(
+                "",
+                clear_after=TTS_FAILED_NOTICE_SECONDS,
+                message_key=TTS_FAILED_MESSAGE_KEY,
+                message_params={"name": stage_name},
+            )
         motion = str(getattr(out, "motion", "") or "").strip()
         if motion and not is_player:
             post_motion = getattr(ui, "post_sprite_motion", None)

@@ -57,6 +57,8 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
     withResolvedLayers({
       ...state,
       eventSeq: ctx.eventSeq,
+      notificationMessageKey: event.messageKey || undefined,
+      notificationMessageParams: event.messageKey ? event.messageParams : undefined,
       notificationText: event.text,
     }),
   "reply.finished": (state, _event, ctx) =>
@@ -83,6 +85,8 @@ export const sessionLifecycleHandlers: Pick<StageEventHandlerMap, SessionLifecyc
       busyText: undefined,
       effectImage: null,
       eventSeq: ctx.eventSeq,
+      notificationMessageKey: undefined,
+      notificationMessageParams: undefined,
       notificationText: event.reason,
       loopingEffects: [],
       options: [],
