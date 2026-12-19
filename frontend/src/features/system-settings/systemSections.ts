@@ -3,6 +3,7 @@ import { isTauriDesktop } from "../../shared/desktop/desktopApi";
 import type { FormGroupSchema } from "../../shared/form-schema";
 import { isDesktopOnlyFeaturesHidden } from "../../shared/platform/runtimeTarget";
 import type { PageSectionDescriptor } from "../../shared/ui";
+import { SystemAgentFoldersSection } from "./sections/SystemAgentFoldersSection";
 import { SystemChatThemeSection } from "./sections/SystemChatThemeSection";
 import { SystemNetworkProxySection } from "./sections/SystemNetworkProxySection";
 import {
@@ -78,6 +79,13 @@ export const SYSTEM_SETTINGS_SECTIONS: readonly PageSectionDescriptor<SystemSett
     navLabel: systemNetworkProxyGroup?.title,
     navLabelKey: systemNetworkProxyGroup?.titleKey,
     order: 60,
+  },
+  {
+    Component: SystemAgentFoldersSection,
+    id: "system-agent-folders",
+    isVisible: desktopOnlyVisible,
+    navLabelKey: "agent.folders.title",
+    order: 65,
   },
   ...systemRemainingGroups.map((group, index) => createSchemaGroupDescriptor(group, 70 + index * 10)),
 ];

@@ -565,6 +565,7 @@ A `DialogOutputFormat` implements `create_stream_parser()`, `parse_complete(raw)
 Prefer module-level `@tool` from `sdk.tool_registry` (the host runs `apply_registered_tools` **before** imperative `register_llm_tool` callbacks). Import your tool module during `initialize()` if tools live in a separate file.
 
 ```python
+from sdk.tool_effects import ToolEffects
 from sdk.tool_registry import ToolNotReady, notify_tool_ready, tool
 
 @tool(
@@ -572,10 +573,23 @@ from sdk.tool_registry import ToolNotReady, notify_tool_ready, tool
     description="…",           # defaults to docstring
     group="example",           # defaults to "default"
     risk="low",                # "low" | "medium" | "high"
+    effects=ToolEffects.of("read", subject="example.catalog"),  # optional
 )
 def example_lookup(query: str) -> dict:
     return {"query": query}
 ```
+
+`effects` (from `sdk.tool_effects`) says what a call does, and decides whether it runs directly or asks the user first:
+
+| Kind | Meaning | The user is asked |
+| --- | --- | --- |
+| `read` | only reads | no |
+| `state` | changes only the companion's own conversation state | no |
+| `write` | changes the user's files, characters, plugins, settings or another system | yes |
+| `send` | sends data off this machine or to a third party | yes |
+| `cost` | may be billed | yes |
+
+A tool whose effects depend on one argument declares them per value with `OperationEffects("action", {"list": ToolEffects.of("read")}, otherwise=ToolEffects.of("write"))`. Without `effects` the host goes by `risk`: `low` runs directly, anything else asks. A `medium` or `high` risk is a floor: a call your `effects` would let run directly still asks.
 
 For imperative registration based on `plugin_root` or dynamic config:
 

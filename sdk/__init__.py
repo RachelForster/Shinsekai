@@ -19,6 +19,7 @@ Quick reference
 - :mod:`sdk.frontend_user_input` — 前端动作用户文本提交控制器 (FrontendUserInputController)
 - :mod:`sdk.adapters` — 适配器抽象 (LLMAdapter, ASRAdapter, TTSAdapter, T2IAdapter, VisionAdapter, ModelAssetAdapter, DialogOutputFormat)
 - :mod:`sdk.tool_registry` — LLM 工具注册 (@tool 装饰器, ToolNotReady, notify_tool_ready)
+- :mod:`sdk.tool_effects` — LLM 工具调用效果声明 (ToolEffects, OperationEffects)
 - :mod:`sdk.hooks` — 生命周期钩子与上下文 (BeforeChatContext, BeforeCompactContext, MessageAddedContext)
 - :mod:`sdk.chat_init` — 聊天启动初始化钩子与进度/取消原语 (InitChatContext, ChatInitService)
 - :mod:`sdk.chat_lifecycle` — 聊天子进程与会话里程碑事件 (ChatProcessEvent, ChatSessionEvent)
@@ -138,6 +139,7 @@ __all__ = [
     "download_registered_model_asset",
     "inspect_huggingface_model",
     "inspect_registered_model_asset",
+    "OperationEffects",
     "OutputContractPatch",
     "OutputFieldSpec",
     "parse_behavior_command",
@@ -180,6 +182,7 @@ __all__ = [
     "ShutdownHookRegistry",
     "classify_exception",
     "SettingsUIContribution",
+    "get_declared_tool_effects",
     "get_logger",
     "handle_main_exception",
     "http_client_error_from_exception",
@@ -202,6 +205,7 @@ __all__ = [
     "TTSOutputMessage",
     "MessageAddedContext",
     "tool",
+    "ToolEffects",
     "ToolsTabContribution",
     "TranscriptionCallback",
     "UIOutputMessageHandler",
@@ -369,6 +373,9 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "iter_registered_tools": ("sdk.tool_registry", "iter_registered_tools"),
     "registered_tool_entries": ("sdk.tool_registry", "registered_tool_entries"),
     "tool": ("sdk.tool_registry", "tool"),
+    "get_declared_tool_effects": ("sdk.tool_registry", "get_declared_tool_effects"),
+    "OperationEffects": ("sdk.tool_effects", "OperationEffects"),
+    "ToolEffects": ("sdk.tool_effects", "ToolEffects"),
     # ── logging ──
     "get_logger": ("sdk.logging", "get_logger"),
     "classify_exception": ("sdk.exception.types", "classify_exception"),

@@ -322,6 +322,18 @@ class _ApplicationLLMHostRuntime:
             return False
         return prompt.confirmed is True
 
+    def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        from application.runtime.check_tool_permission import check_chat_tool_permission
+
+        rt = try_get_app_runtime()
+        config = getattr(getattr(rt, "config", None), "config", None)
+        system = getattr(config, "system_config", None)
+        return check_chat_tool_permission(
+            tool_name,
+            args_text,
+            authorized_dirs=tuple(getattr(system, "agent_authorized_dirs", None) or ()),
+        )
+
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None:
         rt = try_get_app_runtime()
         ui = getattr(rt, "ui_update_manager", None) if rt is not None else None

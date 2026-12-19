@@ -502,6 +502,12 @@ except AgentRequestError as exc:
 
 `frontend_bridge_core/routes/agent_routes.py` 投影身份绑定的公共用例，Agent 读取同样要求 bridge token。React 导航栏的助手抽屉按 session 展示 tab，支持新建、流式事件重放、停止和输入。关闭抽屉不停止任务；Tauri、bridge 退出和运行期 shutdown 负责服务收尾。详细契约与现阶段范围见 [应用接入说明](AGENT_APP_INTEGRATION_zh-CN.md)。
 
+### 12.4 共享权限策略
+
+- **判定**：`core/agent/permissions/permission_policy.py` 为纯函数，角色聊天的文件工具和后续的 Agent 执行器共用。范围来自 `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取需要用户确认。
+- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余先询问用户；没有注解的 MCP 工具按未知处理。效果写在工具自己的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`）；内置工具漏写时按未知处理，插件没写时按 `risk` 推算，标了 `medium`/`high` 的插件不会因为自己写的效果而直接运行。
+- **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略，范围外读取复用现有工具确认弹窗。
+
 ## 13. 参考
 
 - [Pi CLI Integration](https://pi.dev/docs/latest/cli-integration)：独立进程 RPC 的首个后端参考；实现时锁定具体发行版本。

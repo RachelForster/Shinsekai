@@ -125,7 +125,8 @@
       "custom_relay_enabled": false,
       "custom_relay_url": "",
       "custom_relay_quic_port": 7842
-    }
+    },
+    "agent_authorized_dirs": []
   },
   "remoteAccess": {
     "enabled": false,

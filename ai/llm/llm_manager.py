@@ -146,6 +146,7 @@ class LLMManager:
             enabled=tools_enabled, max_active_groups=max(1, int(max_active_tool_groups)),
             first_turn_tool_call_limit=max(0, int(first_turn_tool_call_limit)),
             confirm=self._confirm_risky_tool, notify=self._notify_tool_call, logger=self.logger,
+            permission=self._check_tool_permission,
         )
         self._requests = RequestRunner(
             adapter,
@@ -209,6 +210,17 @@ class LLMManager:
             return self._get_host().confirm_risky_tool(tool_name, risk, args_str)
         except Exception:
             return risk != "high"
+
+    def _check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        """Shared permission policy, injected by the host (no import of it here)."""
+        check = getattr(self._get_host(), "check_tool_permission", None)
+        if check is None:
+            return "allow"
+        try:
+            verdict = check(tool_name, args_text)
+        except Exception:
+            return "deny"
+        return verdict if verdict in ("allow", "confirm", "deny") else "deny"
 
     def cancel_current_chat(self) -> None:
         self._cancel_requested = True
