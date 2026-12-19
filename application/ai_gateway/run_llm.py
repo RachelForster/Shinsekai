@@ -227,7 +227,7 @@ def complete_gateway_llm(
         extra_params=extra_params,
         adapter_factory=adapter_factory,
     )
-    with usage_feature("plugin"):
+    with usage_feature("plugin", override=False):
         response = adapter.chat(payload_messages, stream=False, **filtered)
     content, reasoning = _extract_complete_response(adapter, response)
     return GatewayLLMResult(
@@ -264,7 +264,7 @@ def stream_gateway_llm(
     def _iter_deltas() -> Iterator[GatewayLLMDelta]:
         if cancel_fn():
             return
-        with usage_feature("plugin"):
+        with usage_feature("plugin", override=False):
             response = adapter.chat(payload_messages, stream=True, **filtered)
         if response is None:
             raise AppError(

@@ -45,6 +45,7 @@ from core.storage.stores import (
     SqliteCharacterCatalog,
     SqliteConversationStore,
     SqliteEffectCatalog,
+    SqliteImStore,
     SqliteKnowledgeBindingStore,
     SqliteUsageStore,
     YamlPairedDeviceStore,
@@ -82,6 +83,7 @@ class AppStores:
     backgrounds: SqliteBackgroundCatalog
     effects: SqliteEffectCatalog
     conversations: SqliteConversationStore
+    im_threads: SqliteImStore
     knowledge_bindings: SqliteKnowledgeBindingStore
     paired_devices: YamlPairedDeviceStore
     reminders: ReminderStore
@@ -279,6 +281,8 @@ def build_app_stores(
 
     usage = hub.register(SqliteUsageStore(main_db))
 
+    im_threads = hub.register(SqliteImStore(main_db))
+
     reminders = ReminderStore(layout.project_root, engine=main_db)
     if reminders._unified is not None:
         hub.register(reminders._unified)
@@ -322,6 +326,7 @@ def build_app_stores(
         backgrounds=backgrounds,
         effects=effects,
         conversations=conversations,
+        im_threads=im_threads,
         knowledge_bindings=knowledge_bindings,
         paired_devices=paired_devices,
         reminders=reminders,

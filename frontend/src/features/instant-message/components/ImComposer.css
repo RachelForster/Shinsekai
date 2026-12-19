@@ -1,0 +1,212 @@
+.im-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-height: 136px;
+  border-top: 1px solid var(--m3-card-border, var(--color-border));
+  background: var(--m3-card-bg, var(--color-bg-panel));
+}
+
+.im-composer[data-drag-active="true"] {
+  outline: 2px dashed var(--m3-primary, var(--color-accent-primary));
+  outline-offset: -4px;
+}
+
+.im-composer__resizer {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.im-composer__resizer:focus-visible {
+  outline: 2px solid var(--m3-primary, var(--color-accent-primary));
+}
+
+.im-composer__toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 2px;
+  flex: 0 0 auto;
+}
+
+.im-composer__tools-left,
+.im-composer__tools-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.im-composer__strips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px 2px;
+  flex: 0 0 auto;
+}
+
+.im-composer__chip,
+.im-composer__status-pill,
+.im-composer__batch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--m3-inner-border, var(--color-border));
+  border-radius: var(--m3-shape-full, 9999px);
+  background: var(--m3-inner-bg, var(--color-surface));
+  color: var(--color-text-primary);
+  font-size: 11.5px;
+}
+
+.im-composer__chip {
+  cursor: pointer;
+}
+
+.im-composer__chip:hover:not(:disabled) {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.im-composer__batch-btn.icon-button {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: transparent;
+}
+
+.im-composer__textarea {
+  flex: 1 1 auto;
+  min-height: 44px;
+  width: 100%;
+  resize: none;
+  border: 0;
+  padding: 6px 16px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.im-composer__textarea::placeholder {
+  color: var(--color-text-muted);
+}
+
+.im-composer__textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.im-composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 6px 16px 12px;
+  flex: 0 0 auto;
+}
+
+.im-composer__footer .im-composer__close-btn.button {
+  min-height: 32px;
+  padding: 0 18px;
+  border-radius: var(--m3-shape-sm, 8px);
+  font-size: 13px;
+}
+
+.im-send-split {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  height: 32px;
+  border: 1px solid var(--m3-primary-container-border, var(--color-accent-border-strong));
+  border-radius: var(--m3-shape-sm, 8px);
+  background: var(--m3-primary, var(--color-accent-primary));
+  color: var(--m3-on-primary, #ffffff);
+  box-shadow: var(--m3-primary-shadow);
+}
+
+.im-send-split__submit,
+.im-send-split__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 140ms ease;
+}
+
+.im-send-split__submit {
+  padding: 0 16px;
+  border-radius: var(--m3-shape-sm, 8px) 0 0 var(--m3-shape-sm, 8px);
+}
+
+.im-send-split__toggle {
+  width: 28px;
+  padding: 0;
+  border-radius: 0 var(--m3-shape-sm, 8px) var(--m3-shape-sm, 8px) 0;
+}
+
+.im-send-split__submit:hover:not(:disabled),
+.im-send-split__toggle:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.im-send-split__submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.im-send-split__divider {
+  width: 1px;
+  margin: 6px 0;
+  background: rgb(255 255 255 / 0.28);
+}
+
+.im-send-menu {
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 210px;
+  padding: 6px;
+}
+
+.im-send-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--m3-shape-sm, 8px);
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.im-send-menu__item:hover {
+  background: var(--m3-surface-container-high, var(--color-surface-hover));
+}
+
+.im-send-menu__check {
+  display: inline-flex;
+  width: 16px;
+  justify-content: center;
+  color: var(--m3-primary, var(--color-accent-primary));
+}

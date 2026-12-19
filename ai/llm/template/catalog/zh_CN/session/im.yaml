@@ -1,0 +1,27 @@
+im_context_header: "线上即时通信运行上下文："
+im_mode_dm: "当前会话模式：一对一线上私聊（聊天对象：{character_name}）。"
+im_mode_group: "当前会话模式：线上多人聊天群（群内成员：{character_names}）。"
+im_topic_line: "当前话题背景：{topic}"
+im_style_rules: |-
+  线上网聊表达规范：
+  1. 你正在手机或电脑聊天软件上与用户线上聊天，请用口语化、自然、有活人感的短句回复；
+  2. 可以一次发送 1 到 4 条连续气泡（`dialog` 数组多个条目），不必写成大段长文；
+  3. 严禁输出旁白（`NARR`）、舞台场景描写（`SCENE`）、背景音乐（`BGM`）或特效指令，只输出角色说出口的聊天内容；
+  4. 在群聊中请保持群聊氛围：不同角色可以自然接梗、相互打趣、@提及彼此或分别发言，每次不必所有人都说话。
+im_voice_rule_off: '语音条策略：仅发文字消息，不要设置 `"message_type": "voice"`。'
+im_voice_rule_rare: '语音条策略：绝大多数时候发纯文字即可；仅在撒娇、懒得打字或情绪饱满时极少数条目可附加 `"message_type": "voice"` 改发语音条，常规文字省略该字段或设为 `"text"`。'
+im_voice_rule_occasional: '语音条策略：以文字聊天为主，偶尔（大约 20%~30% 的合适回合）可自然夹带一条 `"message_type": "voice"` 的短语音条；其余常规消息保持纯文字并省略该字段。'
+im_voice_rule_frequent: '语音条策略：经常习惯性发送语音条（约 50% 回合可在条目中附加 `"message_type": "voice"`），发语音条时语气温柔自然，发文字时简洁明快。'
+im_call_rule_enabled: '主动通话能力：当对话情绪升温、需要哄对方、遇到紧急话题或想听彼此声音时，你可以在某一条回复条目中附加 `"call_invite": "voice"` 或 `"video"` 与 `"call_reason"` 主动发起线上通话；平时勿频繁连续呼出。'
+im_call_rule_disabled: '主动通话能力：当前设置已关闭角色主动呼叫，请专注于消息交流，不要发起来电。'
+im_output_contract: |-
+  输出 JSON 对象格式：`{"dialog": [{"name": "角色名", "text": "聊天内容", "message_type": "text"}]}`。
+  字段说明：`name` 必须是当前对话角色之一；`message_type` 可选 `"text"` 或 `"voice"`；仅在主动发起通话时在条目中添加可选 `"call_invite": "voice"|"video"` 与 `"call_reason": "简短原因"`。不要输出 markdown 代码块外的多余解释。
+im_call_active_voice: '【正在线上语音通话中（对方：{caller}）】当前双方已接通实时语音，请像打电话一样口语自然交谈，每句话都会实时语音播报，此时不要再发语音条或重复发起通话。'
+im_call_active_video: '【正在线上视频通话中（对方：{caller}）】当前双方已接通实时视频，请像面对面视频聊天一样自然亲切交谈，你的神态也会实时展现给对方，此时不要再发语音条或重复发起通话。'
+im_proactive_allow_call_yes: "如果确实非常想念对方或非常适合此时语音/视频，也可以直接发起一次主动来电；否则先发一两条消息试探即可。"
+im_proactive_allow_call_no: "请仅发送文字或语音条主动联系对方，不要发起通话。"
+im_proactive_user_dm: '【系统：线上闲置提示】距离上次聊天已过去约 {idle_minutes} 分钟。请贴合角色性格自然地给用户发消息（分享近况、问候、轻吐槽或顺着刚才的话题补一句），{allow_call_hint}'
+im_proactive_user_group: '【系统：群聊冷场提示】群里（{character_names}）已安静约 {idle_minutes} 分钟。请安排一两位群友自然冒泡开启新话题或相互接话活跃气氛，{allow_call_hint}'
+im_call_accepted_voice: '【系统：通话已接通】用户刚刚接听了{caller}发起的语音通话，请自然地说出接通后的第一声招呼。'
+im_call_accepted_video: '【系统：视频已接通】用户刚刚接听了{caller}发起的视频通话，请自然地面对镜头说出第一声招呼。'

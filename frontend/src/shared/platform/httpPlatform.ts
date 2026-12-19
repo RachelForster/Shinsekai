@@ -14,6 +14,7 @@ import {
   createRuntimeHttpPlatform,
 } from "./slices/configHttpPlatform";
 import { createKnowledgeHttpPlatform } from "./slices/knowledgeHttpPlatform";
+import { createImHttpPlatform } from "./slices/imHttpPlatform";
 import { createPerceptionHttpPlatform } from "./slices/perceptionHttpPlatform";
 import { createUsageHttpPlatform } from "./slices/usageHttpPlatform";
 import { createMcpHttpPlatform, createPluginsHttpPlatform } from "./slices/pluginHttpPlatform";
@@ -37,6 +38,7 @@ export function createHttpPlatform(baseUrl: string, authToken = ""): ShinsekaiPl
     backgrounds: createBackgroundsHttpPlatform(transport),
     effects: createEffectsHttpPlatform(transport),
     chat: createChatHttpPlatform(transport),
+    im: createImHttpPlatform(transport),
     novel: createNovelHttpPlatform(transport),
     story: createStoryHttpPlatform(transport),
     knowledge: createKnowledgeHttpPlatform(transport),
