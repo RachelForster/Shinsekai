@@ -1,15 +1,15 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { Camera, FileText, ImagePlus, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 
+import { PermissionLevel } from "../../../entities/agent/ui/PermissionLevel";
 import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import type {
@@ -27,6 +27,7 @@ import { useMobileInlineSlots } from "../hooks/useMobileInlineSlots";
 import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
+import { partitionPhoneBarControls, usePhoneBarSlot, type DialogStagePhoneBar } from "./DialogStagePhoneBar";
 import { MobileStagePage } from "./MobileStagePage";
 import { ChatOutfitPopover } from "./ChatOutfitPopover";
 import { ChatTurnSettingsPopover } from "./ChatTurnSettingsPopover";
@@ -37,7 +38,6 @@ import {
   DialogStageMobilePluginSync,
   DialogStageToolbarButton,
   EMPTY_MOBILE_PLUGIN_ITEMS,
-  type MobileDialogControlItem,
   partitionMobileDialogControls,
   selectDialogControls,
 } from "./DialogStageMobileControls";
@@ -59,53 +59,6 @@ const DESKTOP_CONTROL_ORDER = [
 
 /** The controls that stay on the toolbar, as bare icons, when there is no room for the whole row. */
 const DESKTOP_PRIORITY_CONTROLS: readonly string[] = ["lock", "history", "auto", "outfit"];
-
-/** Phone bar: the row of icons under the input field. These stay on it; the rest opens from "more". */
-const PHONE_BAR_INLINE = ["asr", "attach-image", "take-photo", "history", "auto"] as const;
-const PHONE_BAR_OVERFLOW = [
-  "outfit",
-  "attach-file",
-  "reroll",
-  "chat-settings",
-  "config",
-  "screen-share",
-  "screen-settings",
-  "video-call",
-  "close",
-] as const;
-
-export interface DialogStagePhoneBar {
-  /** Attachments cannot be added right now (replay, or the input is disabled). */
-  disabled?: boolean;
-  onPickAttachments: (kind: "image" | "file") => void;
-  onTakePhoto?: () => void;
-  /** Voice input is available on this stage. */
-  voice: boolean;
-}
-
-/** The input bar's slot for the phone bar, in the same stage as the marker. */
-function usePhoneBarSlot(markerRef: { current: HTMLElement | null }, enabled: boolean): HTMLElement | null {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const stage = enabled ? markerRef.current?.closest<HTMLElement>(".chat-stage") : null;
-    if (!stage) {
-      setSlot(null);
-      return;
-    }
-    const sync = () => {
-      const next = stage.querySelector<HTMLElement>(".input-layer__phone-bar");
-      setSlot((current) => (current === next ? current : next));
-    };
-    sync();
-    if (typeof MutationObserver === "undefined") {
-      return;
-    }
-    const observer = new MutationObserver(sync);
-    observer.observe(stage, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [enabled, markerRef]);
-  return enabled ? slot : null;
-}
 
 export function DialogStageControls({
   asrEnabled,
@@ -204,6 +157,7 @@ export function DialogStageControls({
   const [chatSettingsOpen, setChatSettingsOpen] = useState(false);
   const [outfitOpen, setOutfitOpen] = useState(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
+  const [levelOpen, setLevelOpen] = useState(false);
   const [mobilePluginItems, setMobilePluginItems] =
     useState<readonly PluginSlotContribution[]>(EMPTY_MOBILE_PLUGIN_ITEMS);
   const mobile = mobileProp || Boolean(phoneBar);
@@ -230,6 +184,7 @@ export function DialogStageControls({
   const closeOutfitPopover = useCallback(() => setOutfitOpen(false), []);
   const closeOverflowMenu = useCallback(() => setOverflowMenuOpen(false), []);
   const closePopovers = useCallback(() => {
+    setLevelOpen(false);
     setChatSettingsOpen(false);
     setOutfitOpen(false);
     setOverflowMenuOpen(false);
@@ -242,7 +197,7 @@ export function DialogStageControls({
     chatSettingsOpen ? "chat-settings" : outfitOpen ? "outfit" : overflowMenuOpen ? "overflow" : null,
   );
   useDismissableLayer({
-    active: chatSettingsOpen || outfitOpen || overflowMenuOpen,
+    active: chatSettingsOpen || levelOpen || outfitOpen || overflowMenuOpen,
     onDismiss: closePopovers,
     rootRef,
   });
@@ -308,46 +263,18 @@ export function DialogStageControls({
     mobile ? mobilePluginItems.length : 0,
     collapse ? 1 : mobileSlots,
   );
-  // Under the input field the row is fixed: voice, picture, camera, history, auto and "more".
-  const barCatalog: Partial<Record<string, MobileDialogControlItem>> =
+  const mobilePartition =
     bar && phoneBar
-      ? {
-          ...buildDialogControlCatalog(builderInput),
-          "attach-file": {
-            ariaLabel: t("chat.input.attachFile"),
-            disabled: phoneBar.disabled,
-            icon: <FileText aria-hidden className="button__icon" />,
-            id: "attach-file",
-            label: t("chat.input.attachFile"),
-            onClick: () => phoneBar.onPickAttachments("file"),
+      ? partitionPhoneBarControls(buildDialogControlCatalog(builderInput), phoneBar, {
+          levelOpen,
+          onToggleLevel: () => {
+            closePopovers();
+            onConfigOpenChange(false);
+            setLevelOpen(!levelOpen);
           },
-          "attach-image": {
-            ariaLabel: t("chat.input.attachImage"),
-            disabled: phoneBar.disabled,
-            icon: <ImagePlus aria-hidden className="button__icon" />,
-            id: "attach-image",
-            label: t("chat.input.attachImage"),
-            onClick: () => phoneBar.onPickAttachments("image"),
-          },
-          "take-photo": phoneBar.onTakePhoto
-            ? {
-                ariaLabel: t("chat.input.takePhoto"),
-                disabled: phoneBar.disabled,
-                icon: <Camera aria-hidden className="button__icon" />,
-                id: "take-photo",
-                label: t("chat.input.takePhoto"),
-                onClick: phoneBar.onTakePhoto,
-              }
-            : undefined,
-        }
-      : {};
-  const mobilePartition = bar
-    ? {
-        inlineBuiltins: selectDialogControls(barCatalog, PHONE_BAR_INLINE),
-        overflowBuiltins: selectDialogControls(barCatalog, PHONE_BAR_OVERFLOW),
-        showMenu: true,
-      }
-    : tabPartition;
+          t,
+        })
+      : tabPartition;
   // Desktop: next to the choices everything folds into the menu button; when the row merely does not
   // fit, the priority controls stay as bare icons and only the rest goes into the menu.
   const foldedAll = !mobile && collapse;
@@ -383,11 +310,9 @@ export function DialogStageControls({
 
   useEffect(() => {
     if (hidden) {
-      setChatSettingsOpen(false);
-      setOutfitOpen(false);
-      setOverflowMenuOpen(false);
+      closePopovers();
     }
-  }, [hidden]);
+  }, [closePopovers, hidden]);
 
   useEffect(() => {
     if (!menuVisible) {
@@ -473,15 +398,16 @@ export function DialogStageControls({
         <MobileStagePage
           anchorRef={rootRef}
           onClose={closePopovers}
-          open={mobile && (chatSettingsOpen || outfitOpen || overflowMenuOpen)}
+          open={mobile && (chatSettingsOpen || levelOpen || outfitOpen || overflowMenuOpen)}
           title={
             chatSettingsOpen
               ? t("chat.input.settings")
               : outfitOpen
                 ? t("chat.outfit.title")
-                : t("chat.toolbar.moreControls")
+                : t(levelOpen ? "agent.level.title" : "chat.toolbar.moreControls")
           }
         >
+          {bar && levelOpen ? <PermissionLevel /> : null}
           {menuVisible ? (
             <DialogStageMobileOverflowMenu
               onClose={closeOverflowMenu}
