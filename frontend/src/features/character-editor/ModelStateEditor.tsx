@@ -21,6 +21,7 @@ import {
   ImageAssetGallery,
   PathDisplay,
   Select,
+  type SectionBusyLease,
 } from "../../shared/ui";
 import { ModelStateDialog } from "./ModelStateDialog";
 import { AvatarRuntimeDialog } from "./AvatarRuntimeDialog";
@@ -29,10 +30,12 @@ import "./ModelStateEditor.css";
 type PresetDeletion = { sprite_index: number; path: string; title: string };
 
 export function ModelStateEditor({
+  beginBusy,
   character,
   onChange,
   onSaved,
 }: {
+  beginBusy: () => SectionBusyLease;
   character: Character;
   onChange: (character: Character) => void;
   onSaved: (character: Character) => void;
@@ -97,12 +100,14 @@ export function ModelStateEditor({
     const sequence = ++request.current;
     setPending(true);
     setError("");
+    const lease = beginBusy();
     try {
       const result = await importCharacterModel({ name, avatar_type: kind, source_path: source });
       if (request.current === sequence) onSaved(result);
     } catch (failure) {
       if (request.current === sequence) setError(String(failure));
     } finally {
+      lease.release();
       if (request.current === sequence) setPending(false);
     }
   };
@@ -112,6 +117,7 @@ export function ModelStateEditor({
     const sequence = ++request.current;
     setPending(true);
     setError("");
+    const lease = beginBusy();
     try {
       const result = await importCharacterModelStates({
         name,
@@ -128,6 +134,7 @@ export function ModelStateEditor({
     } catch (failure) {
       if (request.current === sequence) setError(String(failure));
     } finally {
+      lease.release();
       if (request.current === sequence) setPending(false);
     }
   };
