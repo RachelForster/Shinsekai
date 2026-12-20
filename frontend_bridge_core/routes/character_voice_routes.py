@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from application.characters import CharacterOperation
+from application.characters.design_voice import design_voice
 from application.characters.voice import (
     run_character_voice_annotate,
     run_character_voice_smart_pick,
@@ -102,7 +103,19 @@ def _smart_pick_voice_references_route(request: ApiRequest) -> TaskResponse:
     )
 
 
+def _voice_design_route(request: ApiRequest) -> JsonResponse:
+    if not request.is_local_desktop or request.auth_plugin_id is not None:
+        raise AppError("voice_design.local", http_status=403)
+    return JsonResponse(design_voice(request.state, request.params["action"], request.body))
+
+
 CHARACTER_VOICE_ROUTES = (
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/voice-design/{action}",
+        handler=_voice_design_route,
+        name="characters.voice_design",
+    ),
     Route(
         methods=frozenset({"POST"}),
         pattern="/api/characters/voice-references/upload",

@@ -82,6 +82,7 @@
 
 - [长期记忆与知识库架构设计](ai/MEMORY_AND_KNOWLEDGE_ARCHITECTURE_zh-CN.md)
 - [语音（TTS / ASR）与本地模型资产管理设计](ai/SPEECH_AND_MODEL_ASSETS_zh-CN.md)
+- [原创角色音色设计与云端绑定](ai/CHARACTER_VOICE_DESIGN_zh-CN.md)
 - [实时屏幕感知与视觉管线设计](ai/PERCEPTION_AND_VISION_DESIGN_zh-CN.md)
 
 ## `avatar/` — 角色形象、立绘与媒体

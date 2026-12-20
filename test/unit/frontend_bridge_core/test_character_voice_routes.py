@@ -20,12 +20,25 @@ def test_character_voice_route_contracts() -> None:
         for route in CHARACTER_VOICE_ROUTES
         for method in route.methods
     } == {
+        ("POST", "/api/characters/voice-design/{action}"),
         ("POST", "/api/characters/voice-references/upload"),
         ("POST", "/api/characters/voice-references/update"),
         ("POST", "/api/characters/voice-references/delete"),
         ("POST", "/api/characters/voice-references/annotate"),
         ("POST", "/api/characters/voice-references/smart-pick"),
     }
+
+
+def test_voice_design_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
+    router = Router(list(CHARACTER_VOICE_ROUTES))
+    path = "/api/characters/voice-design/generate"
+    matched = router.match("POST", path)
+    assert matched is not None
+    monkeypatch.setattr(character_voice_routes, "design_voice",
+                        lambda state, action, body: {"action": action, "body": body})
+    request = ApiRequest(state=SimpleNamespace(), method="POST", path=path,
+                         query={}, params=matched.params, body={"name": "Mika"})
+    assert matched.route.handler(request).data == {"action": "generate", "body": request.body}
 
 
 def test_crud_routes_delegate_to_character_operations(monkeypatch: pytest.MonkeyPatch) -> None:
