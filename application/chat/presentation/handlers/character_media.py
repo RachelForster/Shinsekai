@@ -31,6 +31,7 @@ from application.chat.capabilities.outfit_session import OUTFIT_CONTROLLER_SLOT
 from application.chat.dialog_media.shown_sprites import SHOWN_SPRITES_SLOT, ShownSprites
 from application.chat.dialog_media.stage_cues import StageCuesPass
 from application.chat.dialog_media.stage_director import director_reads_notes, session_director_enabled
+from application.chat.presentation.character_lookup import find_line_speaker
 from application.chat.presentation.handlers.character_voice import (
     DirectedLine,
     audio_segments,
@@ -357,16 +358,14 @@ class CharacterMediaHandler(MessageHandler):
             lookup_name = binding.character_name
             display_name = casting_map.resolve_display_name(raw_name, binding, cc=cc)
 
-        name_s = (
-            lookup_name
-            if rt.config.get_character_by_name(lookup_name) is not None
-            else cc.convert(lookup_name)
-        )
-        character_config = rt.config.get_character_by_name(name_s)
+        character_config = find_line_speaker(rt.config, lookup_name)
         if character_config is None:
-            raise ValueError(f"未找到角色配置: {name_s}")
+            lookup_name = cc.convert(lookup_name)
+            character_config = find_line_speaker(rt.config, lookup_name)
+        if character_config is None:
+            raise ValueError(f"未找到角色配置: {lookup_name}")
         # Found by its display name: outfits, sprite caches and the stage use the real name.
-        name_s = str(getattr(character_config, "name", "") or name_s)
+        name_s = str(getattr(character_config, "name", "") or lookup_name)
 
         candidates, sprite_scope, active_group, outfit_switched = self._sprite_candidates(
             rt, msg, character_config, name_s, replaying=replaying

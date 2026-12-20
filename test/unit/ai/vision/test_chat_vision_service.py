@@ -160,6 +160,17 @@ def test_chat_turn_identity_is_history_metadata_only():
     assert messages[0][CHAT_TURN_ID] == "a" * 32
 
 
+def test_the_hidden_stage_notes_mark_stays_in_the_history_even_with_an_image():
+    from core.messaging.stage_notes import STAGE_NOTES_HIDDEN
+
+    image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}}
+    messages = [{"role": "user", "content": [{"type": "text", "text": "look"}, image], STAGE_NOTES_HIDDEN: True}]
+    for supports_native_vision in (True, False):
+        sent = normalize_openai_messages(messages, supports_native_vision=supports_native_vision)
+        assert STAGE_NOTES_HIDDEN not in sent[0]
+    assert messages[0][STAGE_NOTES_HIDDEN] is True
+
+
 def test_persisted_image_data_survives_deleted_source_file(tmp_path: Path):
     image = _image_attachment(tmp_path)
     prepared = ChatVisionService().prepare("Inspect", [image], adapter=_NativeAdapter())

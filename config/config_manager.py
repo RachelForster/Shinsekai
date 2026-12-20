@@ -392,14 +392,6 @@ class ConfigManager:
         for char in self.config.characters:
             if character_name_key(char.name) == name_key:
                 return char
-        # A line may name the character by its display name (the model reads it in the prompt).
-        shown = [
-            char
-            for char in self.config.characters
-            if character_name_key(str(char.display_name or "").strip()) == name_key.strip()
-        ]
-        if len(shown) == 1:
-            return shown[0]
         return self.get_self_persona() if is_self_persona_name(name) else None
 
     def get_llm_api_config(self):
