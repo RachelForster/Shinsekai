@@ -15,19 +15,20 @@ describe("agent work window", () => {
     expect(result.current.isOpen).toBe(false);
   });
 
-  it("opens by itself for the next task when it was closed with nothing running", () => {
-    const { result } = renderHook(() => useAgentWorkWindow());
-    act(() => result.current.show());
-    expect(result.current.isOpen).toBe(true);
-    act(() => result.current.close(false));
-    act(() => result.current.show());
-    expect(result.current.isOpen).toBe(true);
+  it("remembers a toolbar close with no running task on returning to the stage", () => {
+    const first = renderHook(() => useAgentWorkWindow());
+    act(() => first.result.current.open());
+    act(() => first.result.current.close());
+    first.unmount();
+    const next = renderHook(() => useAgentWorkWindow());
+    act(() => next.result.current.show());
+    expect(next.result.current.isOpen).toBe(false);
   });
 
   it("stays closed for later tasks once closed during work, until the user opens it again", () => {
     const first = renderHook(() => useAgentWorkWindow());
     act(() => first.result.current.show());
-    act(() => first.result.current.close(true));
+    act(() => first.result.current.close());
     act(() => first.result.current.show());
     expect(first.result.current.isOpen).toBe(false);
     first.unmount();
@@ -43,5 +44,15 @@ describe("agent work window", () => {
     expect(third.result.current.isOpen).toBe(false);
     act(() => third.result.current.show());
     expect(third.result.current.isOpen).toBe(true);
+  });
+
+  it("respects the latest manual choice when another stage changed it", () => {
+    const first = renderHook(() => useAgentWorkWindow());
+    act(() => first.result.current.open());
+    act(() => first.result.current.close());
+    const other = renderHook(() => useAgentWorkWindow());
+    act(() => other.result.current.open());
+    act(() => first.result.current.show());
+    expect(first.result.current.isOpen).toBe(true);
   });
 });
