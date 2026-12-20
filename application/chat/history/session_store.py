@@ -1,4 +1,8 @@
-"""上次启动聊天时的选项快照（人物、背景、模板正文等），持久化至 ``data/state/ui_state.json``。"""
+"""聊天选项快照（人物、背景、模板正文等），持久化至 ``data/state/ui_state.json``。
+
+``template_last_launch`` 是真正启动过的聊天，「继续上次聊天」读它；
+``template_setup_draft`` 是新建聊天页最后一次的选项，没启动也会保存。
+"""
 
 from __future__ import annotations
 
@@ -6,12 +10,15 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 from typing import Any
 
 from config.models.ui_state import UiRuntimeState
 from sdk.host.file_io import durable_mkdir, durable_rename
 
 _SESSION_VERSION = 1
+# Requests run on several threads and both snapshots share one file.
+_WRITE_LOCK = threading.RLock()
 
 
 def ui_state_file(template_dir_path: str) -> Path:
@@ -93,10 +100,24 @@ def load_template_session(template_dir_path: str) -> dict[str, Any] | None:
     return _valid_session_dict(legacy_raw)
 
 
-def save_template_session(template_dir_path: str, data: dict[str, Any]) -> None:
+def load_template_setup_draft(template_dir_path: str) -> dict[str, Any] | None:
+    ui_state = _read_ui_state(ui_state_file(template_dir_path))
+    return _valid_session_dict(ui_state.template_setup_draft)
+
+
+def _save_snapshot(template_dir_path: str, field: str, data: dict[str, Any]) -> None:
     path = ui_state_file(template_dir_path)
-    current = _read_ui_state(path)
-    updated = current.model_copy(
-        update={"template_last_launch": {"version": _SESSION_VERSION, **data}}
-    )
-    _write_ui_state(path, updated)
+    with _WRITE_LOCK:
+        current = _read_ui_state(path)
+        updated = current.model_copy(
+            update={field: {"version": _SESSION_VERSION, **data}}
+        )
+        _write_ui_state(path, updated)
+
+
+def save_template_session(template_dir_path: str, data: dict[str, Any]) -> None:
+    _save_snapshot(template_dir_path, "template_last_launch", data)
+
+
+def save_template_setup_draft(template_dir_path: str, data: dict[str, Any]) -> None:
+    _save_snapshot(template_dir_path, "template_setup_draft", data)

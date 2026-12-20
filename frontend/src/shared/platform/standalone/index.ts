@@ -64,6 +64,7 @@ import { fetchStandaloneTtsModels } from "./ai/ttsModels";
 import { StandaloneChatTurnDriver } from "./ai/standaloneChatTurn";
 import { createStandaloneCharacterVoiceReferences } from "./characterVoiceReferences";
 import { exportCharPackage, importCharPackage, refreshCharacterMouthManifestUrls } from "./packages/charPackageCodec";
+import { refreshStaleSessionSystem } from "./ai/sessionSystem";
 import { createStandaloneTemplateTranslator } from "./ai/standaloneTemplateLocales";
 import { generateStandaloneChatTheme } from "./ai/chatThemeGenerator";
 import { characterNameKey, generateStandaloneTemplateSummary } from "./ai/templateGenerator";
@@ -1913,6 +1914,14 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         const res = await baseTemplates.saveSession(normalizeStandaloneTemplateSession(session));
         await persistTemplateSession();
         return normalizeStandaloneTemplateSession(res);
+      },
+      async saveSetupDraft(session) {
+        await ensureInitialized();
+        const res = await baseTemplates.saveSetupDraft(
+          normalizeStandaloneTemplateSession(refreshStaleSessionSystem(session, ctx.config)),
+        );
+        await persistTemplateSession();
+        return res;
       },
     },
     chat: chatPlatform,

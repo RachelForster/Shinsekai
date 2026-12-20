@@ -11,6 +11,7 @@ import { buildDefaultTemplateScenario } from "../templateFlow";
 import { useTemplateGenerationController } from "./useTemplateGenerationController";
 import { useTemplateLaunchController } from "./useTemplateLaunchController";
 import { useTemplateSessionState } from "./useTemplateSessionState";
+import { useTemplateSetupAutosave } from "./useTemplateSetupAutosave";
 import { applySetupPatchToState, useTemplateSetupDefaults } from "./useTemplateSetupDefaults";
 
 export type { TemplateEditorContext, TemplateEditorPageProps } from "../templateContext";
@@ -26,6 +27,7 @@ export function useTemplateEditorController(props: TemplateEditorPageProps): Tem
     applySetupPatchToState(stateRef.current, patch, { markDraftActive: true });
   }, []);
   const generation = useTemplateGenerationController(state);
+  useTemplateSetupAutosave({ conversationId, createOnly, generation, state });
   const launch = useTemplateLaunchController({
     generation,
     initializationService,
