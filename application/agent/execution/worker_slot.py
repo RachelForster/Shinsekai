@@ -20,6 +20,7 @@ class _Execution:
     cancel_requested: float | None = None
     cancel_sent: bool = False
     start_sent: bool = False
+    session: AgentSession | None = None
     abort_error: AgentError | None = None
     process_ids: set[int] = field(default_factory=set)
     escalation: dict | None = None

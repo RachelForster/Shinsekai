@@ -13,6 +13,7 @@ from ai.agent.backends.external.cursor_tools import CursorTools
 from ai.agent.backends.external.process import child_environment
 from ai.agent.backends.external.model_options import cli_args
 from ai.agent.backends.external.rpc import RpcError
+from core.agent.executor_quota import quota_fault
 from core.agent.ipc import fault
 from sdk.agent import AgentRequestError
 
@@ -62,7 +63,7 @@ class CursorAdapter(AcpAdapter):
 
     def completion(self, events, stop: str):
         if self.tools.upgrade:
-            error = fault("LIMIT_EXCEEDED", "Your Cursor plan does not allow this task right now").error
+            error = quota_fault("Your Cursor plan does not allow this task right now").error
             return events.completion("failed", error=error, stop_reason=stop)
         return super().completion(events, stop)
 

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from application.agent.execution.dispatch_task import profile_for_effort
 from application.agent.executor_discovery import ExecutorDiscovery
 from core.agent.external_agents import (
     EXTERNAL_AGENTS, PROGRAMS, PROVIDER_DEFAULT, executor_capabilities,
@@ -15,6 +16,7 @@ from core.agent.external_agents import (
 from core.agent.ipc import fault
 from core.agent.executor_preferences import Choice, ExecutorSettings, Inventory
 from core.agent.executor_catalog import pi_catalog
+from core.agent.executor_quota import QuotaBackoff, quota_fault
 from core.agent.route_executor import score
 from sdk.agent import AgentBackendConfig, AgentError, AgentRequestError, AgentSession, AgentTaskCompletion
 
@@ -66,10 +68,12 @@ class ExecutorRegistry:
         self.runtime_error: AgentError | None = None
         self.settings: ExecutorSettings | None = None
         self.pi_models = Inventory()
+        self.quota = QuotaBackoff({})
         self.last_attempt: dict[str, tuple[str, str]] = {}
 
     def configure(self, root: Path, backend: AgentBackendConfig) -> None:
         self.settings = ExecutorSettings(root)
+        self.quota = QuotaBackoff(backend.options)
         self.pi_models = Inventory(models=pi_catalog(backend.options.get("models", {})))
         self.discovery = ExecutorDiscovery(self, self.settings)
 
@@ -79,30 +83,44 @@ class ExecutorRegistry:
         prefs = self.settings.preferences.get()
         if prefs.primary != "auto":
             return prefs.primary
+        light = effort == "light"
+        choice = prefs.defaults.get("builtin", Choice())
+        binding = self.quota.builtin(profile_for_effort(effort), choice.model)
+        blocked = self.quota.blocked(binding)
         if requires in ("app_tools", "native_checks"):
+            if blocked:
+                raise quota_fault("The required Pi model recently reported a billing or quota limit")
             return "builtin"
         candidates = {}
-        if not self.builtin_error and not self.runtime_error and not (builtin_changed and builtin_changed()):
-            candidates["builtin"] = score("builtin", text, project=project, light=effort == "light",
-                                          inventory=self.pi_models, choice=Choice())
+        if not (blocked or self.builtin_error or self.runtime_error or (builtin_changed and builtin_changed())):
+            candidates["builtin"] = score("builtin", text, project=project, light=light,
+                                          inventory=self.pi_models, choice=choice)
         for kind in EXTERNAL_AGENTS:
             if not self.enabled(kind):
                 continue
             info = self.settings.inventory[kind].get()
-            rating = score(kind, text, project=project, light=effort == "light",
-                           inventory=info, choice=prefs.defaults.get(kind, Choice()))
+            choice = info.resolve(prefs.defaults.get(kind, Choice()))
+            if choice is None:
+                continue
+            rating = score(kind, text, project=project, light=light, inventory=info, choice=choice)
             if rating is None:
                 continue
             try:
                 program = self.bind(kind)
             except AgentRequestError:
                 continue
+            if self.quota.blocked((program.reference, choice.model)):
+                continue
             attempt = self.last_attempt.get(program.reference)
             if attempt and attempt[0] == "auth_required" and datetime.fromisoformat(attempt[1]).timestamp() >= info.checked:
                 continue
             candidates[kind] = rating
+        if candidates:
+            return max(candidates, key=candidates.get)
+        if blocked:
+            raise quota_fault("No eligible executor is available after a provider billing or quota limit")
         # Keep the usual explanatory error when the built-in model needs configuration.
-        return max(candidates, key=candidates.get) if candidates else "builtin"
+        return "builtin"
 
     def defaults(self, kind: str) -> Choice:
         if not self.settings:
@@ -117,8 +135,16 @@ class ExecutorRegistry:
                         details={"reason": "executor_model", "executor": kind})
         return resolved
 
-    def record_attempt(self, reference: str, completion: AgentTaskCompletion) -> None:
-        """Only a result from this installation can update its last observed status."""
+    def record_attempt(self, session: AgentSession, completion: AgentTaskCompletion) -> None:
+        """Only update the binding that ran, never the current preferences."""
+        kind, reference = session_executor(session)
+        if kind == "builtin":
+            binding = self.quota.builtin(session.profile_id, session.executor_model or session.model_ref)
+            self.quota.observe(binding, completion)
+            return
+        if not reference:
+            return
+        self.quota.observe((reference, session.executor_model or ""), completion)
         if completion.status == "succeeded":
             status = "succeeded"
         elif completion.error and completion.error.code == "AUTH_REQUIRED":

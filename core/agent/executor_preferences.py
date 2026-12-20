@@ -118,13 +118,20 @@ class ExecutorSettings:
 
     def record(self, kind: str, status: dict, models: list[dict]) -> Inventory:
         credits = status.get("credits")
+        windows = [w for w in status.get("limits", ()) if isinstance(w, dict) and "used" in w]
+        # A single shared bucket can have a display name. Distinct named groups,
+        # however, must not all be applied to every model in the subscription.
+        grouped = len({w.get("group") for w in windows if w.get("group")}) > 1
         record = Inventory(
             version=status.get("version", ""), checked=int(status.get("checked") or time.time()),
             login=status.get("login", "unknown"), plan=status.get("plan") or "",
             credits=None if credits in (None, "", "unlimited") else credits,
             unlimited=credits == "unlimited", models=models,
-            limits=[Window(used=l["used"], reset=l.get("reset"), scope=l.get("scope") or "")
-                    for l in status.get("limits", ()) if isinstance(l, dict) and "used" in l],
+            limits=[
+                Window(used=w["used"], reset=w.get("reset"),
+                       scope=w.get("scope") or (w.get("group") if grouped else "") or "")
+                for w in windows
+            ],
         )
         self.inventory[kind].save(record)
         return record

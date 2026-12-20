@@ -26,13 +26,17 @@ _DIFF_HEADER = ("--- ", "+++ ", "diff ", "index ", "new file mode", "deleted fil
 _AUTH = re.compile(
     r"\b(401|unauthori[sz]ed|log\s?in|logged\s+out|sign\s?in|authenticat\w*|auth)\b", re.IGNORECASE
 )
-_LIMITS = (
-    "contextWindowExceeded",
-    "sessionBudgetExceeded",
+_PROVIDER_LIMITS = (
+    "402",
     "usageLimitExceeded",
     "apiKeySpendLimitExceeded",
     "projectSpendLimitExceeded",
     "organizationSpendLimitExceeded",
+)
+_LIMITS = (
+    *_PROVIDER_LIMITS,
+    "contextWindowExceeded",
+    "sessionBudgetExceeded",
     "rateLimitExceeded",
 )
 _PLAN_STATUS = {"pending": "pending", "inProgress": "in_progress", "completed": "completed"}
@@ -405,6 +409,10 @@ def _codes(info: object) -> list[str]:
     return []
 
 
+def provider_limit(error: Mapping) -> bool:
+    return any(code in _PROVIDER_LIMITS for code in _codes(error.get("codexErrorInfo")))
+
+
 def error_code(error: Mapping | None, text: str = "") -> str:
     """The host error code for a Codex turn error or a refused request."""
     error = error or {}
@@ -436,6 +444,7 @@ __all__ = [
     "permission_target",
     "picked",
     "plan_steps",
+    "provider_limit",
     "shell_call",
     "tool_approval_step",
 ]

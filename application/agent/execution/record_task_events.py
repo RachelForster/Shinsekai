@@ -299,8 +299,10 @@ class AgentTaskRecords:
         self._pending_completion.pop(task.task_id, None)
         slot = self._slot_for(task.task_id)
         if slot:
-            if slot.route and self.executor_registry and slot.active.start_sent:
-                self.executor_registry.record_attempt(slot.route, completion)
+            # Pi workers have no external route. Use the session that actually ran,
+            # even if the user's defaults have changed in the meantime.
+            if self.executor_registry and slot.active.start_sent and slot.active.session:
+                self.executor_registry.record_attempt(slot.active.session, completion)
             slot.active = None
         self._cv.notify_all()
 

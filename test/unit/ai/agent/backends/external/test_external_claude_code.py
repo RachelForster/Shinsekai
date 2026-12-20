@@ -424,7 +424,7 @@ def test_a_program_that_stops_without_a_result_is_lost(run_async, tmp_path, scri
     ("result", "code"),
     [
         ({"is_error": True, "result": "Invalid API key · Please run /login"}, "AUTH_REQUIRED"),
-        ({"is_error": True, "result": "Credit balance is too low"}, "AUTH_REQUIRED"),
+        ({"is_error": True, "result": "Credit balance is too low"}, "LIMIT_EXCEEDED"),
         ({"subtype": "error_during_execution", "is_error": True, "errors": ["boom"]}, "BACKEND_UNAVAILABLE"),
     ],
 )

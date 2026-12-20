@@ -164,6 +164,7 @@ class AgentTaskDispatcher(AgentTaskRecords):
         )
         if session.project_dir or session.project_identity:
             verify_project(session, self.authorized_roots())
+        execution.session = session
         execution.start_sent = True
         response = peer.request(
             "task.start",

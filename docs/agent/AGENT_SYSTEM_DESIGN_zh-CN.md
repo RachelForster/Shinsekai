@@ -581,6 +581,8 @@ except AgentRequestError as exc:
 
 - **选择**：`request_agent` 点名的执行器优先。新任务没点名时采用用户设置的首选执行器，首选为 `auto` 时由宿主 `ExecutorRegistry.choose` 结合任务内容、工程上下文、所需能力、套餐和余量选择。依赖应用工具或逐步原生工具检查的自动任务只交给 Pi。续接复用原会话的执行器及模型绑定。
 - **候选**：`ExecutorDiscovery` 在后台查询本机工具，常规刷新间隔为 5 分钟。自动派单只采用 15 分钟内的外部清单，跳过已禁用、不可用、登录失效或不支持所选模型与思考强度的候选。DSH 按工具提供的模型判断。宿主在提交和启动时检查安装，外部 worker 只接收当次执行器绑定和相应策略。
+- **额度**：`core/agent/route_executor.py` 取未重置的共享窗口与当前模型适用窗口的最小余量。没有适用窗口时再看余额，未知余量不加分。工具自行选模型且无法确定默认模型时，保守采用仍有效的窗口。
+- **执行反馈**：只有适配器明确标为 `LIMIT_EXCEEDED` 且 `reason=provider_quota` 的任务错误，才让自动派单在接下来的 5 分钟跳过该安装和模型（Pi 按凭据槽和模型区分）。标记仅存在当前运行实例中，同一绑定执行成功会提前解除。仍有效的额度窗口独立生效。登录问题、单任务预算和普通回复不触发此标记。已失败的任务不会自动重放。
 - **接入**：`ai/agent/backends/external/router.py` 根据绑定选择适配器，会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id。
   - Claude Code：`claude -p` 的 stream-json 控制协议，PreToolUse 钩子把每次工具调用交给宿主。
   - Antigravity、Cursor、DSH 使用 Agent Client Protocol。Cursor 和 DSH 复用 `acp.py` 与 `acp_tools.py`，Antigravity 单独处理会话和工具请求：

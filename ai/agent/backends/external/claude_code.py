@@ -40,6 +40,7 @@ from ai.agent.backends.external.gate import GateBridge
 from ai.agent.backends.external.process import AgentProcess, child_environment
 from ai.agent.backends.external.session import ExternalSession, task_prompt
 from ai.agent.backends.external.model_options import cli_args, verify_claude
+from core.agent.executor_quota import payment_refused, quota_fault
 from core.agent.ipc import fault
 from sdk.agent import AgentBackendEvent, AgentRequestError
 from sdk.logging.redaction import redact_text
@@ -55,7 +56,7 @@ AGENT_NAME = "Claude Code"
 _NOT_CONFIRMED = "The user did not allow this step"
 _NOT_ASKED = "The user could not be asked"
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-_SIGN_IN_MARKERS = ("401", "login", "logged in", "authentication", "credit", "invalid api key", "oauth")
+_SIGN_IN_MARKERS = ("401", "login", "logged in", "authentication", "invalid api key", "oauth")
 _SIGN_IN = "Claude Code needs you to sign in on this computer"
 _INPUT_TOKENS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 log = logging.getLogger(__name__)
@@ -461,6 +462,8 @@ def _needs_sign_in(text: str) -> bool:
 
 def _result_fault(result: dict, redact) -> AgentRequestError:
     detail = _error_text(result)
+    if payment_refused(detail):
+        return quota_fault("Claude Code reported a billing or quota limit")
     if _needs_sign_in(detail):
         return fault("AUTH_REQUIRED", _SIGN_IN)
     subtype = result.get("subtype")
@@ -486,6 +489,8 @@ async def _startup_fault(process: AgentProcess, result: dict) -> AgentRequestErr
         await asyncio.sleep(0.1)  # The stderr reader takes the last lines.
     detail = "\n".join(part for part in (_error_text(result), process.last_error_lines()) if part)
     log.warning("Claude Code did not start: %s", redact_text(detail)[-2000:])
+    if payment_refused(detail):
+        return quota_fault("Claude Code reported a billing or quota limit")
     if _needs_sign_in(detail):
         return fault("AUTH_REQUIRED", _SIGN_IN)
     return fault("BACKEND_UNAVAILABLE", "Claude Code could not start")

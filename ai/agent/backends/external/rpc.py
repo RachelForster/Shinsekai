@@ -12,6 +12,7 @@ import itertools
 from collections.abc import Mapping
 
 from ai.agent.backends.external.process import AgentProcess
+from core.agent.executor_quota import payment_refused
 from core.agent.ipc import fault
 
 _ENDED = object()
@@ -23,6 +24,13 @@ class RpcError(Exception):
     def __init__(self, code: object, message: str, data: object = None) -> None:
         super().__init__(message)
         self.code, self.message, self.data = code, message, data
+
+    def quota_refused(self) -> bool:
+        data = self.data if isinstance(self.data, Mapping) else {}
+        codes = (self.code, data.get("code"), data.get("status"), data.get("httpStatusCode"))
+        return any(code in (402, "402", "RESOURCE_EXHAUSTED", "insufficient_quota") for code in codes) or (
+            payment_refused(self.message)
+        )
 
 
 class JsonRpcChannel:

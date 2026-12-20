@@ -47,5 +47,5 @@ def inspect_program(kind, path):
         rows = discover(kind, [program], tool_environment())
     status = dict(checked=int(time.time()), login=found.login, version=found.version,
                   plan=found.plan, credits=found.credits,
-                  limits=[dict(used=w.used, reset=w.resets_at, scope=w.scope) for w in found.limits])
+                  limits=[dict(used=w.used, reset=w.resets_at, scope=w.scope, group=w.group) for w in found.limits])
     return status, rows

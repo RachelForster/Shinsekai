@@ -35,6 +35,7 @@ from ai.agent.backends.external.codex_items import (
     option_id,
     permission_target,
     plan_steps,
+    provider_limit,
     shell_call,
     tool_approval_step,
 )
@@ -44,6 +45,7 @@ from ai.agent.backends.external.process import AgentProcess, child_environment
 from ai.agent.backends.external.rpc import JsonRpcChannel, RpcError
 from ai.agent.backends.external.session import task_prompt
 from ai.agent.backends.external.model_options import codex_defaults
+from core.agent.executor_quota import quota_fault
 from core.agent.ipc import fault
 from sdk.agent import AgentInputOption, AgentInputRequest, AgentRequestError
 from sdk.logging.redaction import redact_text
@@ -141,6 +143,8 @@ class CodexAdapter:
         except RpcError as exc:
             if error_code(None, exc.message) == "AUTH_REQUIRED":
                 raise fault("AUTH_REQUIRED", SIGN_IN) from exc
+            if exc.quota_refused():
+                raise quota_fault("Codex reported a billing or quota limit") from exc
             raise fault("BACKEND_UNAVAILABLE", f"Codex refused {method}: {redact_text(exc.message)[:300]}") from exc
 
     async def _open_thread(self, session) -> None:
@@ -272,6 +276,8 @@ class CodexAdapter:
         code = error_code(error)
         if code == "AUTH_REQUIRED":
             return status, fault(code, SIGN_IN).error, native
+        if provider_limit(error):
+            return status, quota_fault("Codex reported a billing or quota limit").error, native
         said = redact_text(str(error.get("message") or "").strip())[:300]
         return status, fault(code, "Codex could not finish the task" + (f": {said}" if said else "")).error, native
 

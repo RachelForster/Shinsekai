@@ -8,6 +8,7 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timezone
 
 from ai.agent.backends.pi_command import PI_BUILTIN_TOOLS
+from core.agent.executor_quota import payment_refused, quota_fault
 from core.agent.ipc import fault
 from sdk.logging.redaction import redact_text
 from sdk.agent import (
@@ -228,10 +229,10 @@ class PiEventMapper:
             },
         )
         if self.stop_reason == "error":
-            if re.search(r"\b402\b|\bresource_exhausted\b", self.provider_error, re.IGNORECASE):
+            if payment_refused(self.provider_error):
                 return AgentTaskCompletion(
                     status="failed", result=result,
-                    error=fault("LIMIT_EXCEEDED", "Pi provider reported a billing or quota limit").error,
+                    error=quota_fault("Pi provider reported a billing or quota limit").error,
                 )
             error_code = (
                 "AUTH_REQUIRED"

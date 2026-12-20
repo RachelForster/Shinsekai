@@ -19,6 +19,7 @@ from ai.agent.backends.external.process import AgentProcess, child_environment
 from ai.agent.backends.external.rpc import JsonRpcChannel, RpcError
 from ai.agent.backends.external.session import ExternalSession, task_prompt
 from ai.agent.backends.external.model_options import apply_acp
+from core.agent.executor_quota import quota_fault
 from core.agent.ipc import fault
 from sdk.agent import AgentRequestError
 
@@ -155,8 +156,11 @@ class AntigravityAdapter:
             except RpcError as exc:
                 if _auth_failed(exc):
                     raise _sign_in() from exc
-                message = events.redacted(str(exc.message or ""))[:300]
-                error = fault("BACKEND_UNAVAILABLE", f"Antigravity stopped with an error: {message}").error
+                if exc.quota_refused():
+                    error = quota_fault("Antigravity reported a billing or quota limit").error
+                else:
+                    message = events.redacted(str(exc.message or ""))[:300]
+                    error = fault("BACKEND_UNAVAILABLE", f"Antigravity stopped with an error: {message}").error
                 await tools.settle_all()
                 for event in events.finish():
                     yield event
