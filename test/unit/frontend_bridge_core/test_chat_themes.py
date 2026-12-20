@@ -69,12 +69,12 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
                         "gemini-hydrogen-starglass": "1.5.4",
-                        "kachou-fuugetsu": "1.1.1",
-                        "werewolf-mystery": "2.2.2",
-                        "neon-night-city": "1.3.4",
+                        "kachou-fuugetsu": "1.1.2",
+                        "werewolf-mystery": "2.2.3",
+                        "neon-night-city": "1.3.5",
                         "raging-loop-simple": "1.0.0",
-                        "spiritron-command": "1.0.1",
-                        "windborne-adventure": "1.0.2",
+                        "spiritron-command": "1.0.2",
+                        "windborne-adventure": "1.0.3",
                     },
                 )
                 self.assertTrue(
@@ -163,7 +163,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 themes = list_chat_themes(state)
 
                 theme_index = {item["id"]: item for item in themes}
-                self.assertEqual(theme_index["neon-night-city"]["version"], "1.3.4")
+                self.assertEqual(theme_index["neon-night-city"]["version"], "1.3.5")
                 self.assertTrue((target / "frame-dialog.svg").is_file())
                 self.assertTrue((target / BUILTIN_THEME_OWNER_MARKER).is_file())
             finally:

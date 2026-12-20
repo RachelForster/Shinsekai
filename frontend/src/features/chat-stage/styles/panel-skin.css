@@ -1,0 +1,294 @@
+/*
+ * tokens.panel: every window the stage opens takes the theme's own ground, edge, corners, title bar and
+ * controls, instead of the shared frosted glass. Without the block nothing here applies. With it, the
+ * windows also stop borrowing the toolbar's background, which a theme is free to make transparent.
+ *
+ * The doubled .chat-stage outranks the components' own sheets, which load after this one.
+ */
+@container style(--chat-panel-background) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .novel-chapter-drawer,
+      .story-debug-panel,
+      .task-card,
+      .task-card-layer__toggle,
+      .chat-stage__cg-controls,
+      .stat-layer__item,
+      .sprite-reaction-bubble
+    ) {
+    --chat-toolbar-color: var(--chat-panel-color, #f7f1f0);
+    --chat-dialog-color: var(--chat-panel-color, #f7f1f0);
+    --chat-stage-modal-color: var(--chat-panel-color, #f7f1f0);
+    --chat-dialog-actions-background: var(--chat-panel-control-background, rgba(255, 255, 255, 0.06));
+    --stage-line: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 18%, transparent);
+    --history-border: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 26%, transparent);
+    /* Mixed with other colours, so it has to be one: the panel's own background may be a gradient. */
+    --history-panel: var(--chat-stage-surface, #17141a);
+    --color-surface: transparent;
+    --color-text: var(--chat-panel-color, #f7f1f0);
+    --color-text-muted: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 64%, transparent);
+    --color-border: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 18%, transparent);
+    border-color: var(--chat-panel-border-color, var(--stage-line));
+    color: var(--chat-panel-color, #f7f1f0);
+    background: var(--chat-panel-background);
+    backdrop-filter: none;
+  }
+
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .story-debug-panel,
+      .task-card,
+      .chat-stage__cg-controls,
+      .stat-layer__item,
+      .sprite-reaction-bubble
+    ) {
+    border-radius: var(--chat-panel-border-radius, 14px);
+    box-shadow: var(--chat-panel-box-shadow, 0 16px 40px rgba(0, 0, 0, 0.4));
+  }
+
+  /* On a phone the usage panel is a full page: no edge, no corners. */
+  .chat-stage.chat-stage[data-phone-layout="true"] .token-usage-layer {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* A card keeps the edge that shows its state, and the stats their own colour along the left. */
+  .chat-stage.chat-stage .task-card {
+    border-left-color: var(--task-card-accent);
+  }
+
+  .chat-stage.chat-stage .stat-layer__item {
+    border-left: 3px solid var(--stat-item-accent);
+  }
+
+  .chat-stage.chat-stage .stat-layer__icon {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .chat-stage.chat-stage .sprite-reaction-bubble::after {
+    border-color: var(--chat-panel-border-color, var(--stage-line));
+    background: var(--chat-panel-background);
+  }
+
+  /* The tools that open from the phone's top bar, and the plugin pill on the dialog's edge. */
+  .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
+    border-color: var(--chat-panel-border-color, rgba(255, 255, 255, 0.16));
+    border-radius: var(--chat-panel-border-radius, 14px);
+    background: var(--chat-panel-background);
+    box-shadow: var(--chat-panel-box-shadow, none);
+  }
+
+  .chat-stage.chat-stage .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
+    --color-text-muted: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 72%, transparent);
+    border: 1px solid var(--chat-panel-border-color, var(--stage-line));
+    border-radius: var(--chat-panel-border-radius, 999px);
+    color: var(--chat-panel-color, #f7f1f0);
+    background: var(--chat-panel-background);
+    backdrop-filter: none;
+  }
+}
+
+/* A colour for headings, checked switches, sliders and active rows. */
+@container style(--chat-panel-accent) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .novel-chapter-drawer
+    ) {
+    --stage-accent: var(--chat-panel-accent);
+    --history-accent: var(--chat-panel-accent);
+    --color-accent-primary: var(--chat-config-accent, var(--chat-panel-accent));
+  }
+}
+
+/* The title bar: one band across the top of a window. Popovers pad their content, so there the band
+ * steps back out over the padding. */
+@container style(--chat-panel-header-background) {
+  .chat-stage.chat-stage :is(.chat-stage-modal__header, .mobile-stage-page__bar, .novel-chapter-drawer__header) {
+    color: var(--chat-panel-header-color, inherit);
+    background: var(--chat-panel-header-background);
+  }
+
+  .chat-stage.chat-stage .chat-stage-modal__header {
+    padding: 11px 14px 11px 18px;
+  }
+
+  .chat-stage.chat-stage .dialog-stage-controls__chat-settings-header {
+    margin: -12px -12px 0;
+    padding: 8px 10px 8px 14px;
+    color: var(--chat-panel-header-color, inherit);
+    background: var(--chat-panel-header-background);
+  }
+
+  .chat-stage.chat-stage .stage-layer-manager__header {
+    margin: -10px -10px 0;
+    padding: 8px 10px 8px 14px;
+    color: var(--chat-panel-header-color, inherit);
+    background: var(--chat-panel-header-background);
+  }
+
+  .chat-stage.chat-stage .novel-chapter-drawer__header {
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .chat-stage.chat-stage .token-usage-layer__title {
+    border-color: transparent;
+    color: var(--chat-panel-header-color, inherit);
+    background: var(--chat-panel-header-background);
+  }
+
+  .chat-stage.chat-stage
+    :is(.chat-stage-modal__title, .chat-stage-modal__eyebrow, .chat-stage-modal__summary, .mobile-stage-page__title) {
+    color: inherit;
+  }
+
+  .chat-stage.chat-stage :is(.chat-stage-modal__eyebrow, .chat-stage-modal__summary) {
+    opacity: 0.8;
+  }
+
+  .chat-stage.chat-stage
+    :is(.chat-stage-modal__header, .dialog-stage-controls__chat-settings-header, .mobile-stage-page__bar)
+    .icon-button {
+    border-color: transparent;
+    color: inherit;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* A button on the band takes the band's text colour, the red one too: red on a red band is lost. */
+  .chat-stage.chat-stage .chat-stage-modal__header-actions .button.button {
+    border-color: color-mix(in oklch, var(--chat-panel-header-color, #fff) 38%, transparent);
+    color: inherit;
+    background: color-mix(in oklch, var(--chat-panel-header-color, #fff) 12%, transparent);
+  }
+}
+
+@container style(--chat-panel-title-font-family) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal__title,
+      .mobile-stage-page__title,
+      .chat-config-dialog__section-title,
+      .token-usage-layer__title,
+      .dialog-stage-controls__chat-settings-header strong,
+      .stage-layer-manager__header,
+      .novel-chapter-drawer__header h2
+    ) {
+    font-family: var(--chat-panel-title-font-family);
+    letter-spacing: 0.06em;
+  }
+}
+
+/* Corners of what is inside a window, and of the round buttons on the stage's bars. */
+@container style(--chat-panel-control-radius) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .mobile-stage-page,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .novel-chapter-drawer,
+      .task-card,
+      .chat-replay-player,
+      .chat-stage__cg-controls
+    )
+    :is(
+      .button,
+      .icon-button,
+      .select,
+      .switch__track,
+      .switch__thumb,
+      .custom-select__button,
+      .segmented-radio__surface,
+      .segmented-radio__option,
+      .chat-config-dialog__section,
+      .chat-config-dialog__text-input,
+      .chat-config-dialog__shortcut-recorder,
+      .chat-config-dialog__color-input,
+      .chat-history__search,
+      .chat-history__entry,
+      .chat-history__header-action,
+      .chat-history__actions .button,
+      .dialog-stage-controls__chat-setting,
+      .dialog-stage-controls__chat-slider,
+      .dialog-stage-controls__outfit-card,
+      .dialog-stage-controls__pill,
+      .usage-cost__tabs,
+      .usage-cost__button,
+      .usage-cost__tag,
+      .token-usage-layer__title,
+      .token-usage-layer__chip,
+      .token-usage-layer__raw,
+      .stage-layer-manager__item,
+      .stage-layer-manager__action,
+      .stage-layer-manager__reset,
+      .stage-layer-manager__slot,
+      .input-layer__panel-button,
+      .plugin-slot__more-item,
+      .novel-chapter-drawer__item,
+      .camera-capture__stage,
+      .screen-share-settings__preview
+    ),
+  .chat-stage.chat-stage
+    :is(
+      .dialog-stage-controls__overflow-item,
+      .top-stage-tools__button,
+      .stat-layer__progress,
+      .task-card-layer__toggle
+    ),
+  .chat-stage.chat-stage .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output .button {
+    border-radius: var(--chat-panel-control-radius);
+  }
+}
+
+@container style(--chat-panel-control-background) {
+  .chat-stage.chat-stage
+    :is(
+      .dialog-stage-controls__chat-setting.switch,
+      .dialog-stage-controls__chat-slider,
+      .dialog-stage-controls__outfit-card,
+      .chat-config-dialog__section,
+      .usage-cost__button,
+      .stage-layer-manager__item,
+      .input-layer__panel-button
+    ) {
+    background: var(--chat-panel-control-background);
+    box-shadow: none;
+  }
+}

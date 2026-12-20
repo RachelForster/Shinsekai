@@ -319,7 +319,7 @@
   padding: calc(var(--stage-safe-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 18px);
   border: 0;
   border-radius: 0;
-  background: color-mix(in oklch, var(--stage-bg, #10131c) 94%, #000);
+  background: color-mix(in oklch, var(--stage-accent) 10%, rgb(16, 18, 26));
   backdrop-filter: none;
   overscroll-behavior: contain;
 }
