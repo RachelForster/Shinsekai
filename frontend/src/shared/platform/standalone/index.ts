@@ -1,7 +1,7 @@
 import { numberedTags, tagContents } from "../../assets/assetText";
 import { DEFAULT_SPRITE_GROUP, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW, TAG_PREFIX_SPRITE } from "../../constants";
 import { setActiveFrontendLanguage, translateRuntimeMessage } from "../../i18n/runtimeLanguage";
-import { isSelfPersonaCharacter } from "../../playerCharacterOptions";
+import { findSelfPersona, isSelfPersonaCharacter } from "../../playerCharacterOptions";
 import { createAgentPreviewPlatform } from "../agentPreviewPlatform";
 import { createChatPreviewPlatform } from "../slices/chatPreviewPlatform";
 import { createNovelPreviewPlatform } from "../slices/novelPreviewPlatform";
@@ -86,7 +86,7 @@ import {
   retargetLegacyBackgroundSelection,
   STARTER_BACKGROUND_NAME,
 } from "./packages/starterScenes";
-import { getKvConfig, setKvConfig } from "./storage/indexedDbStore";
+import { getKvConfig, idbBatchWrite, setKvConfig, type IdbBatchOp } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
   migrateStandaloneSelfPersonaDisplayName,
@@ -96,16 +96,15 @@ import {
   StandaloneSessionStore,
   type StandaloneSessionRecord,
 } from "./storage/sessionStore";
+import { planSelfPersonaMove, removeSelfPersonaFiles } from "./storage/selfPersonaFiles";
+import { relocatePathsList, sanitizeVfsFileName } from "./storage/vfsAssetPaths";
 import {
   getVfsBlobAsync,
   hydrateVfsBlobs,
   isVfsPath,
-  normalizeVfsPath,
   putVfsBlob,
-  relocateVfsBlob,
   resolveVfsUrl,
   stageUploadedFiles,
-  VFS_SCHEME,
 } from "./storage/vfsBlobRegistry";
 import { ToyCloudCheckpointBridge } from "./toy/toySdkBridge";
 
@@ -295,56 +294,6 @@ function extractCommandText(payload: unknown): string {
   return [text, labels.join(" ")].filter(Boolean).join("\n");
 }
 
-function sanitizeVfsFileName(raw: string): string {
-  const clean = raw.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").trim();
-  return clean || "asset.bin";
-}
-
-function extractAssetFileName(rawPath: string): string {
-  const clean = rawPath.replace(/\\/g, "/").split(/[?#]/)[0];
-  const base = sanitizeVfsFileName(clean.split("/").filter(Boolean).pop() || "asset.bin");
-  return base.replace(/^\d{13}-\d+-/, "") || base;
-}
-
-function allocateUniqueVfsPath(targetDirVfsPrefix: string, fileName: string, usedPaths: Set<string>): string {
-  const cleanPrefix = targetDirVfsPrefix.replace(/\/+$/, "");
-  const dotIdx = fileName.lastIndexOf(".");
-  const stem = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
-  const ext = dotIdx > 0 ? fileName.slice(dotIdx) : "";
-  let candidate = `${cleanPrefix}/${fileName}`;
-  let counter = 1;
-  while (usedPaths.has(candidate)) {
-    candidate = `${cleanPrefix}/${stem}-${counter}${ext}`;
-    counter += 1;
-  }
-  usedPaths.add(candidate);
-  return candidate;
-}
-
-async function relocatePathsList(
-  rawPaths: string[],
-  targetDirVfsPrefix: string,
-  existingPaths: string[] = [],
-): Promise<string[]> {
-  const usedPaths = new Set(existingPaths);
-  const relocated: string[] = [];
-  for (const rawPath of rawPaths) {
-    if (!rawPath || !isVfsPath(rawPath)) {
-      relocated.push(rawPath);
-      continue;
-    }
-    const normalized = normalizeVfsPath(rawPath);
-    if (!normalized.startsWith(`${VFS_SCHEME}uploads/`)) {
-      usedPaths.add(normalized);
-      relocated.push(normalized);
-      continue;
-    }
-    const targetPath = allocateUniqueVfsPath(targetDirVfsPrefix, extractAssetFileName(normalized), usedPaths);
-    relocated.push(await relocateVfsBlob(normalized, targetPath));
-  }
-  return relocated;
-}
-
 export function createStandalonePlatform(options?: { target?: RuntimeTarget }): ShinsekaiPlatform {
   const target: RuntimeTarget = options?.target ?? "web";
   const ctx = createBrowserPreviewContext();
@@ -425,9 +374,17 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     }
   };
 
-  const persistAppConfig = async () => {
+  const appConfigRecord = (): IdbBatchOp => {
     ctx.config.adapter_catalog = buildStandaloneAdapterCatalog(target);
-    await setKvConfig(KV_APP_CONFIG, clone(ctx.config));
+    return {
+      record: { key: KV_APP_CONFIG, updatedAtMs: Date.now(), value: clone(ctx.config) },
+      storeName: "kv_config",
+      type: "put",
+    };
+  };
+
+  const persistAppConfig = async () => {
+    await idbBatchWrite([appConfigRecord()]);
   };
 
   const persistTemplates = async () => {
@@ -1514,22 +1471,30 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       async save(character, originalName) {
         await ensureInitialized();
         let nextCharacter = character;
+        const previousChar =
+          (character.id ? ctx.config.characters.find((c) => c.id === character.id) : undefined) ??
+          (originalName ? ctx.config.characters.find((c) => c.name === originalName) : undefined) ??
+          ctx.config.characters.find((c) => c.name === character.name);
+        const movingPersona = isSelfPersonaCharacter(previousChar) ? previousChar : undefined;
         if (character.refer_audio_path && isVfsPath(character.refer_audio_path)) {
-          const prefix = sanitizeVfsFileName(character.sprite_prefix || character.name || "character");
+          const folderOwner = movingPersona ?? character;
+          const prefix = sanitizeVfsFileName(folderOwner.sprite_prefix || folderOwner.name || "character");
           const [relocatedRefer] = await relocatePathsList(
             [character.refer_audio_path],
             `vfs://characters/${prefix}/models`,
           );
           nextCharacter = { ...character, refer_audio_path: relocatedRefer };
         }
-        const previousChar =
-          (character.id ? ctx.config.characters.find((c) => c.id === character.id) : undefined) ??
-          (originalName ? ctx.config.characters.find((c) => c.name === originalName) : undefined) ??
-          ctx.config.characters.find((c) => c.name === character.name);
+        const move =
+          movingPersona && planSelfPersonaMove(ctx.config.characters, movingPersona, character.sprite_prefix);
         const previousName = previousChar?.name ?? originalName ?? "";
         const sessionBeforeSave = ctx.getTemplateSession();
-        const saved = await baseCharacters.save(nextCharacter, originalName);
-        await persistAppConfig();
+        let saved = await baseCharacters.save(nextCharacter, originalName);
+        if (move) {
+          saved = await move.apply(ctx.config.characters, appConfigRecord);
+        } else {
+          await persistAppConfig();
+        }
         if (previousName && previousName !== saved.name) {
           const activeSession = ctx.getTemplateSession();
           const cascaded = cascadeStandaloneCharacterRename({
@@ -1563,11 +1528,13 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       },
       async resetSelfPersona() {
         await ensureInitialized();
+        const former = clone(findSelfPersona(ctx.config.characters));
         const character = await resetSelfPersonaRecord(ctx.config.characters, (next, originalName) =>
           this.save!(next, originalName),
         );
         await persistAppConfig();
-        return { character: clone(character), filesRemain: false };
+        const filesRemain = former ? await removeSelfPersonaFiles(ctx.config.characters, former) : false;
+        return { character: clone(character), filesRemain };
       },
       async uploadSprites(input) {
         await ensureInitialized();

@@ -7,37 +7,51 @@ import logging
 from pathlib import Path
 import shutil
 
+from config.character_ops.prefix_ownership import lies_inside
+from config.character_ops.prefix_path_rewrite import relative_to_dir, resolve_prefix_dir
 from config.character_ops.relations import rename_references_in_other_graphs
 from config.character_ops.target import CharacterPersistenceTarget, _with_character_lock
 from config.models import Character, build_default_self_persona, is_self_persona
-from sdk.host.path_utils import safe_child_path
 
 logger = logging.getLogger(__name__)
 
 
-def _owned_by_others(prefix: str, characters: Sequence[Character]) -> bool:
-    """Whether another character keeps files in or below ``prefix``."""
-    wanted = prefix.replace("\\", "/").strip("/").casefold()
-    for character in characters:
-        other = str(character.sprite_prefix or "").replace("\\", "/").strip("/ ").casefold()
-        if other == wanted or other.startswith(f"{wanted}/"):
-            return True
+def _remove_own_files(folder: Path, kept: Sequence[Path]) -> bool:
+    """Remove ``folder`` but not the folders in ``kept``; return whether own files remain."""
+    inside = [item for item in kept if relative_to_dir(item, folder) is not None]
+    if any(relative_to_dir(item, folder) == Path(".") for item in inside):
+        return False
+    try:
+        if inside:
+            return any([_remove_own_files(child, inside) for child in folder.iterdir()])
+        if folder.is_dir() and not folder.is_symlink():
+            shutil.rmtree(folder)
+        else:
+            folder.unlink()
+    except OSError:
+        logger.warning("Could not remove persona files: %s", folder, exc_info=True)
+        return True
     return False
 
 
-def _remove_asset_dirs(prefix: str, base_dirs: Sequence[str | Path]) -> bool:
-    """Remove the persona's folders; return whether something could not be removed."""
+def _remove_asset_dirs(
+    prefix: str, others: Sequence[Character], base_dirs: Sequence[str | Path]
+) -> bool:
+    """Remove the persona's files, not another character's; return whether some remain."""
     files_remain = False
-    for base_dir in base_dirs:
-        base = safe_child_path(Path(base_dir), ".")
-        folder = safe_child_path(Path(base_dir), prefix)
-        if folder == base or not folder.is_dir():
-            continue
+    for base_dir in base_dirs if prefix else ():
         try:
-            shutil.rmtree(folder)
-        except OSError:
-            files_remain = True
-            logger.warning("Could not remove persona files: %s", folder, exc_info=True)
+            folder = resolve_prefix_dir(base_dir, prefix)
+            kept = [
+                resolve_prefix_dir(base_dir, other.sprite_prefix)
+                for other in others
+                if lies_inside(other.sprite_prefix, prefix)
+            ]
+        except (ValueError, PermissionError):
+            files_remain = True  # Unclear whose folder that is, so it stays.
+            continue
+        if folder.is_dir():
+            files_remain |= _remove_own_files(folder, [item for item in kept if item.is_dir()])
     return files_remain
 
 
@@ -71,9 +85,8 @@ def reset_self_persona(
             target.save_character(record)
 
     prefix = str(existing.sprite_prefix or "").strip()
-    if not prefix or _owned_by_others(prefix, others):
-        return preset, renamed_from, False
-    return preset, renamed_from, _remove_asset_dirs(prefix, (upload_dir, voice_dir, model_dir))
+    files_remain = _remove_asset_dirs(prefix, others, (upload_dir, voice_dir, model_dir))
+    return preset, renamed_from, files_remain
 
 
 __all__ = ["reset_self_persona"]

@@ -943,6 +943,32 @@ describe("CharacterEditorPage", () => {
     const options = screen.getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["自设", "Mika"]);
   });
+
+  it("does not offer the reset while an upload is still running", async () => {
+    const selfPersona: Character = {
+      ...character,
+      id: "__self__",
+      is_builtin: true,
+      name: "自设",
+      sprite_prefix: "__self__",
+      sprites: [],
+      undeletable: true,
+    };
+    mockListCharacters.mockResolvedValue([selfPersona]);
+    let finishUpload: (saved: Character) => void = () => undefined;
+    mockUploadCharacterSprites.mockImplementation(() => new Promise((resolve) => (finishUpload = resolve)));
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restore defaults" })).toBeEnabled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose mocked paths" }));
+    await waitFor(() => expect(mockUploadCharacterSprites).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Restore defaults" })).toBeDisabled();
+
+    await act(async () => finishUpload(selfPersona));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restore defaults" })).toBeEnabled());
+  });
+
   it("renames the built-in persona directly on inline confirm while keeping __self__ ID and memory anchor", async () => {
     const catalog: Character[] = [
       {

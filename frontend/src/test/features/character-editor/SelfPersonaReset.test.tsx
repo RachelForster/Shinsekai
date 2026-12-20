@@ -35,14 +35,23 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-function setup() {
+function setup(initialBusy = false) {
   const discard = vi.fn().mockResolvedValue(undefined);
   const onReset = vi.fn();
+  const release = vi.fn();
+  const beginSectionBusy = vi.fn(() => ({ release, settled: Promise.resolve() }));
   const hook = renderHook(
-    () => useSelfPersonaReset({ discardAutoSaveRef: { current: discard }, onReset, selected: persona }),
-    { wrapper },
+    ({ busy }) =>
+      useSelfPersonaReset({
+        beginSectionBusy,
+        busy,
+        discardAutoSaveRef: { current: discard },
+        onReset,
+        selected: persona,
+      }),
+    { initialProps: { busy: initialBusy }, wrapper },
   );
-  return { discard, hook, onReset };
+  return { beginSectionBusy, discard, hook, onReset, release };
 }
 
 describe("restoring the built-in persona", () => {
@@ -86,6 +95,23 @@ describe("restoring the built-in persona", () => {
     await waitFor(() => expect(onReset).toHaveBeenCalledWith(preset, "浅羽"));
     expect(discard).toHaveBeenCalledWith("__self__");
     expect(hook.result.current.open).toBe(false);
+  });
+
+  it("waits for a running upload, then holds the section itself", async () => {
+    mockReset.mockResolvedValue({ character: preset, filesRemain: false });
+    const { beginSectionBusy, hook, onReset, release } = setup(true);
+    act(() => hook.result.current.request());
+    expect(hook.result.current.pending).toBe(true);
+    act(() => hook.result.current.confirm());
+    expect(beginSectionBusy).not.toHaveBeenCalled();
+
+    hook.rerender({ busy: false });
+    expect(hook.result.current.pending).toBe(false);
+    act(() => hook.result.current.confirm());
+    await waitFor(() => expect(onReset).toHaveBeenCalledTimes(1));
+    expect(beginSectionBusy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+    expect(mockReset).toHaveBeenCalledTimes(1);
   });
 
   it("can be cancelled without touching anything", () => {

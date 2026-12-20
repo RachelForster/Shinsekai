@@ -23,6 +23,7 @@ interface CharacterBasicSectionProps {
   onPickColor: () => void;
   onPronunciationTextChange: (value: string) => void;
   onResetPersona: () => void;
+  resetPersonaDisabled?: boolean;
   pronunciationText: string;
   spritePrefixDirty?: boolean;
   spritePrefixError?: string;
@@ -46,6 +47,7 @@ export function CharacterBasicSection({
   onPickColor,
   onPronunciationTextChange,
   onResetPersona,
+  resetPersonaDisabled = false,
   pronunciationText,
   spritePrefixDirty = false,
   spritePrefixError = "",
@@ -63,7 +65,7 @@ export function CharacterBasicSection({
           <div className="character-persona-actions">
             <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span>
             <Button
-              disabled={identityConfirmDisabled || identitySavingField !== null}
+              disabled={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
               icon={<RotateCcw aria-hidden className="button__icon" />}
               onClick={onResetPersona}
             >

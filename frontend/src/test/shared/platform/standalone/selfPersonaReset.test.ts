@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   SELF_PERSONA_ID,
@@ -10,7 +10,41 @@ import { createCharactersPreviewPlatform } from "../../../../shared/platform/sli
 import type { Character } from "../../../../shared/platform/slices/characterTypes";
 import { createBrowserPreviewContext } from "../../../../shared/platform/slices/previewContext";
 import { createStandalonePlatform } from "../../../../shared/platform/standalone";
-import { clearAllStandaloneStorage } from "../../../../shared/platform/standalone/storage/indexedDbStore";
+import * as store from "../../../../shared/platform/standalone/storage/indexedDbStore";
+import {
+  deleteVfsPrefix,
+  getVfsBlobAsync,
+  listVfsPaths,
+  putVfsBlob,
+} from "../../../../shared/platform/standalone/storage/vfsBlobRegistry";
+
+vi.mock("../../../../shared/platform/standalone/storage/indexedDbStore", async (importOriginal) => {
+  const actual = await importOriginal<typeof store>();
+  return { ...actual, idbBatchWrite: vi.fn(actual.idbBatchWrite) };
+});
+
+const { clearAllStandaloneStorage } = store;
+
+const FILES = "vfs://characters";
+
+/** A phone app with the persona and Mika, and the given files on the device. */
+async function phone(self: Partial<Character>, files: string[], mika: Partial<Character> = {}) {
+  await store.setKvConfig("app_config", {
+    ...structuredClone(sampleConfig),
+    characters: [
+      persona(self),
+      { ...structuredClone(sampleConfig.characters[0]), id: "mika", name: "Mika", sprite_prefix: "mika", ...mika },
+    ],
+  });
+  for (const path of files) {
+    await putVfsBlob(path, new TextEncoder().encode(path));
+  }
+  const { characters } = createStandalonePlatform({ target: "toy" });
+  return {
+    characters,
+    self: async () => (await characters.list()).find((item) => item.id === SELF_PERSONA_ID)!,
+  };
+}
 
 function persona(overrides: Partial<Character> = {}): Character {
   return {
@@ -92,5 +126,94 @@ describe("built-in persona outside the computer bridge", () => {
     const self = (await second.characters.list()).find((item) => item.id === SELF_PERSONA_ID);
     expect(self).toMatchObject({ name: SELF_PERSONA_NAME, character_setting: "", sprites: [] });
     expect((await second.characters.list()).some((item) => item.name === "浅羽")).toBe(false);
+  });
+
+  describe("files on the device", () => {
+    afterEach(async () => {
+      await deleteVfsPrefix(FILES);
+    });
+
+    it("moves them with the folder, and what is on screen keeps its address", async () => {
+      const { characters, self } = await phone(
+        {
+          sprites: [{ mouth_sync: `${FILES}/me/mouth/m.json`, path: `${FILES}/me/sprites/a.png` }],
+          refer_audio_path: `${FILES}/me/models/r.wav`,
+        },
+        [
+          `${FILES}/me/sprites/a.png`,
+          `${FILES}/me/models/r.wav`,
+          `${FILES}/me/mouth/m.json`,
+          `${FILES}/me/mouth/open.png`,
+          `${FILES}/mika/sprites/a.png`,
+        ],
+        { sprites: [{ path: `${FILES}/mika/sprites/a.png` }] },
+      );
+
+      const saved = await characters.save({ ...(await self()), sprite_prefix: "you" }, "浅羽");
+
+      expect(saved.sprites[0]).toMatchObject({
+        mouth_sync: `${FILES}/you/mouth/m.json`,
+        path: `${FILES}/you/sprites/a.png`,
+      });
+      expect(saved.refer_audio_path).toBe(`${FILES}/you/models/r.wav`);
+      expect(await self()).toEqual(saved);
+      expect(listVfsPaths(`${FILES}/me`)).toEqual([]);
+      expect(listVfsPaths(`${FILES}/you`)).toHaveLength(4);
+      expect(listVfsPaths(`${FILES}/mika`)).toHaveLength(1);
+      const blob = await getVfsBlobAsync(`${FILES}/you/sprites/a.png`);
+      expect(blob?.size).toBe(`${FILES}/me/sprites/a.png`.length);
+      const records = await store.idbGetAll<store.VfsBlobRecord>("vfs_blobs");
+      expect(records.some((item) => item.path.startsWith(`${FILES}/me/`))).toBe(false);
+      const stored = await store.getKvConfig<{ characters: Character[] }>("app_config");
+      expect(stored?.characters[0].sprites[0].path).toBe(`${FILES}/you/sprites/a.png`);
+    });
+
+    it("keeps folder and files when the device has no room for the move", async () => {
+      const path = `${FILES}/me/sprites/a.png`;
+      const { characters, self } = await phone({ sprites: [{ path }] }, [path]);
+      const before = await self();
+      vi.mocked(store.idbBatchWrite).mockResolvedValueOnce(false);
+
+      await expect(characters.save({ ...before, sprite_prefix: "you" }, "浅羽")).rejects.toThrow();
+
+      expect(await self()).toMatchObject({ sprite_prefix: "me", sprites: [{ path }] });
+      expect(listVfsPaths(FILES)).toEqual([path]);
+    });
+
+    it("refuses a folder where another character keeps its files", async () => {
+      const mine = `${FILES}/me/sprites/a.png`;
+      const theirs = `${FILES}/old_mika/sprites/a.png`;
+      const { characters, self } = await phone({ sprites: [{ path: mine }] }, [mine, theirs], {
+        sprites: [{ path: theirs }],
+      });
+      const before = await self();
+      for (const folder of ["old_mika", "mika"]) {
+        await expect(characters.save({ ...before, sprite_prefix: folder }, "浅羽")).rejects.toThrow(folder);
+      }
+      expect(await self()).toEqual(before);
+      expect(listVfsPaths(FILES)).toEqual([mine, theirs]);
+    });
+
+    it("deletes them on reset, but nothing another character uses", async () => {
+      const shared = `${FILES}/me/speech/shared.wav`;
+      const { characters } = await phone(
+        { sprites: [{ path: `${FILES}/me/sprites/a.png` }, { path: `${FILES}/earlier/sprites/b.png` }] },
+        [
+          `${FILES}/me/sprites/a.png`,
+          `${FILES}/me/sprites/no-longer-listed.png`,
+          `${FILES}/earlier/sprites/b.png`,
+          shared,
+        ],
+        { refer_audio_path: shared },
+      );
+
+      const { character, filesRemain } = await characters.resetSelfPersona();
+
+      expect(filesRemain).toBe(false);
+      expect(character.sprite_prefix).toBe(SELF_PERSONA_SPRITE_PREFIX);
+      expect(listVfsPaths(FILES)).toEqual([shared]);
+      const records = await store.idbGetAll<store.VfsBlobRecord>("vfs_blobs");
+      expect(records.map((item) => item.path)).toEqual([shared]);
+    });
   });
 });

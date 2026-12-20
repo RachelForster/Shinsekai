@@ -135,19 +135,71 @@ def test_reset_twice_and_without_any_files_is_harmless(persona) -> None:
         assert result["filesRemain"] is False
 
 
-def test_reset_leaves_a_folder_alone_that_holds_someone_elses_files(persona) -> None:
+@pytest.mark.parametrize("theirs", ["shared/mika", "Shared\\Mika", "shared/", "__self__/mika"])
+def test_a_folder_inside_around_or_equal_to_another_one_is_refused(persona, theirs) -> None:
     persona.save(sprite_prefix="shared")
-    persona.run(
+    with pytest.raises(RuntimeError):
+        _add_mika(persona, theirs)
+    _add_mika(persona, "mika/pictures")
+    with pytest.raises(RuntimeError, match="Mika"):
+        persona.save(sprite_prefix="mika")
+    with pytest.raises(RuntimeError, match="Mika"):
+        persona.save(sprite_prefix="mika/pictures/me")
+    persona.save(sprite_prefix="mika2")
+
+
+def _add_mika(persona, prefix: str) -> dict:
+    return persona.run(
         CharacterOperation.SAVE,
-        {"character": {"name": "Mika", "color": "#fff", "sprite_prefix": "shared/mika"}},
+        {"character": {"name": "Mika", "color": "#fff", "sprite_prefix": prefix}},
+    )
+
+
+def _nest_mika_in_the_persona_folder(persona) -> Path:
+    """Such folders could be chosen in earlier versions. Returns Mika's picture."""
+    persona.save(sprite_prefix="shared")
+    _add_mika(persona, "mika")
+    mika = persona.stores.characters.get_by_name("Mika")
+    persona.stores.characters.put(
+        mika.id, mika.model_copy(update={"sprite_prefix": "shared/group/mika"})
     )
     persona.add_picture("Mika")
-    files = [item for item in (persona.sprites / "shared").rglob("*") if item.is_file()]
-    assert files
+    (picture,) = (persona.sprites / "shared/group/mika").rglob("*.png")
+    return picture
 
-    persona.run(CharacterOperation.RESET_SELF_PERSONA, {})
 
-    assert all(item.is_file() for item in files)
+def test_moving_the_folder_does_not_take_another_character_along(persona) -> None:
+    picture = _nest_mika_in_the_persona_folder(persona)
+    persona.add_picture()
+
+    with pytest.raises(RuntimeError, match="shared/group/mika"):
+        persona.save(sprite_prefix="me")
+    assert persona.stores.characters.get(SELF_PERSONA_ID).sprite_prefix == "shared"
+    persona.save(sprite_prefix="shared", character_setting="still editable")
+    assert picture.is_file()
+
+    # Once the other character has a folder of its own, the way is free.
+    mika = persona.run(
+        CharacterOperation.SAVE,
+        {"originalName": "Mika", "character": {"name": "Mika", "sprite_prefix": "mika"}},
+    )
+    assert "shared" not in Path(mika["sprites"][0]["path"]).parts
+    assert persona.save(sprite_prefix="me")["sprite_prefix"] == "me"
+    assert len(list((persona.sprites / "mika").rglob("*.png"))) == 1
+
+
+def test_reset_removes_only_the_personas_files_from_a_folder_it_shares(persona) -> None:
+    picture = _nest_mika_in_the_persona_folder(persona)
+    persona.add_picture()
+    (persona.sprites / "shared" / "group" / "mine.png").write_bytes(_PNG_1X1)
+    (persona.speech / "shared" / "voice_refs").mkdir(parents=True)
+
+    result = persona.run(CharacterOperation.RESET_SELF_PERSONA, {})
+
+    assert result["filesRemain"] is False
+    left = [item for item in (persona.sprites / "shared").rglob("*") if item.is_file()]
+    assert left == [picture]
+    assert not (persona.speech / "shared").exists()
 
 
 def test_reset_reports_files_that_are_in_use(persona, monkeypatch) -> None:

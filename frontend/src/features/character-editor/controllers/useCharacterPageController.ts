@@ -200,6 +200,8 @@ export function useCharacterPageController(): CharacterPageContext {
   );
 
   const selfPersonaReset = useSelfPersonaReset({
+    beginSectionBusy,
+    busy: busyCount > 0,
     discardAutoSaveRef,
     onReset: (character, formerName) => {
       applyUploadedCharacter(character, { originalName: formerName, saveFirst: false });

@@ -413,6 +413,8 @@
     "char": {
       "prefix_taken_self": "Sprite directory \"{prefix}\" is reserved by system character \"{self_name}\"!",
       "prefix_taken_other": "Sprite directory \"{prefix}\" is already used by character \"{owner}\"!",
+      "prefix_overlaps_other": "Sprite directory \"{prefix}\" and the directory \"{other}\" of character \"{owner}\" lie inside one another. Choose another name!",
+      "prefix_holds_other": "Directory \"{prefix}\" also holds the directory \"{other}\" of character \"{owner}\". Give that character another directory first!",
       "self_rename_forbidden": "The built-in Self character cannot be renamed!",
       "rename_to_self_forbidden": "Cannot rename another character to \"自设\" (Self)!",
       "builtin_rename_forbidden": "Built-in character \"{name}\" cannot be renamed!",
