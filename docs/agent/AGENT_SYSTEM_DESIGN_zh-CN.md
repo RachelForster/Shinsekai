@@ -567,9 +567,9 @@ except AgentRequestError as exc:
 
 - **profile**：`quick`（模型槽 `agent_quick`）只开 read/grep/find/ls/edit，12 次工具调用或 120 秒，只能改一个绑定文件，用完或需要第二个文件即升级；`deep`（模型槽 `agent_main`）开全部原生工具，80 次或 30 分钟后询问用户是否再给一轮；`basic`（助手抽屉）使用主聊天模型、不设预算，同样经过闸门。两个槽未配置时回退到主聊天模型。`application/agent/execution/dispatch_task.py` 按 `effort` light/heavy 选 quick/deep，供角色委托调用。
 - **共享策略**：`core/agent/permissions/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要确认，由谁确认看权限等级；写确认绑定文件版本，用户决定期间文件变化会重新询问。
-- **权限等级**：`system_config.agent_approval_level`，每一步现读，改了从下一步起生效（`application/agent/apply_approval_level.py`）。三档都不为读取询问；保存密钥的文件在哪一档都不读，解析不了的路径在哪一档都拒绝。
+- **权限等级**：`system_config.agent_approval_level`，每一步现读，改了从下一步起生效（`application/agent/apply_approval_level.py`）。三档都不为读取询问；保存密钥的文件在哪一档都不读，解析不了的路径在哪一档都拒绝。命令行先按 shell 的读法展开变量、通配符、花括号和引号再比对（`core/agent/command_words.py`）；展不开、但文件名就是密钥文件的（如 `$X/.env`）也拒绝。
   - `manual`（手动，默认）：只能读。新建或修改文件、运行会改动东西的命令、有副作用的宿主工具都问用户；同一个任务里同一个文件问一次。
-  - `auto`（自动）：宿主规则认得的安全步骤直接做（在授权文件夹里新建文件和局部修改、查看类命令、本地提交、项目自带的测试、转交任务）；其余每一步交给「权限判断」的模型（路由功能 `permission_check`，默认「快」档，`application/agent/judge_permission.py`）。它只能回答放行或询问；没有模型、请求失败、超时（15 秒）或答非所问，都改为问用户。发给它的只有任务原文、用户原话和这一步的内容，密钥会先遮住。
+  - `auto`（自动）：宿主规则认得的安全步骤直接做（在授权文件夹里新建文件和局部修改、查看类命令、`git add`、转交任务）；其余每一步交给「权限判断」的模型（路由功能 `permission_check`，默认「快」档，`application/agent/judge_permission.py`）。它只能回答放行或询问；没有模型、请求失败、超时（15 秒）或答非所问，都改为问用户。发给它的只有任务原文、用户原话和这一步的内容，密钥会先遮住。会运行项目自己代码的命令（脚本、测试、构建，以及会触发钩子的 `git commit`）名字说明不了内容，也交给它；`package.json` 里的脚本连同正文一起给它看。
   - `full`（完全访问权限）：什么都不问。打开前必须接受警告，接口要求 `confirmed: true`。
   - 会改动等级本身的步骤（`system_config.yaml` 等）不交给模型，「自动」下一律问用户；保存整页设置也不会改动等级。
 - **写前记录与核对**：每次原生写入在执行前把目标、原内容版本与预期结果写入 `records`；结束、崩溃或接力时按文件实际内容判定 applied / not_applied / unknown。

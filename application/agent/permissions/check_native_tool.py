@@ -32,7 +32,11 @@ from core.agent.permissions.file_identity import (
     read_version,
     same_target,
 )
-from core.agent.command_approval import is_reading_command, is_routine_command
+from core.agent.command_approval import (
+    is_reading_command,
+    is_routine_command,
+    project_scripts,
+)
 from core.agent.permissions.permission_policy import (
     PermissionDecision,
     PermissionRequest,
@@ -252,15 +256,18 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
         command = check.arguments.get("command")
         if not isinstance(command, str) or not command.strip():
             return deny("Command is missing")
-        if names_secret_file(command, (cwd,)):
+        if names_secret_file(command, (cwd,), check.tool_name):
             return deny(REFUSED)
+        details = {"tool": check.tool_name, "command": command, "folder": cwd}
+        if scripts := project_scripts(command, cwd):
+            details["scripts"] = scripts
         for _ in range(_CONFIRM_ATTEMPTS):
             with self._cv, self._store.transaction():
                 current, revision = self._authorization()
                 scope = self._scope(task, current)
             step = approval_step(
                 task,
-                {"tool": check.tool_name, "command": command, "folder": cwd},
+                details,
                 reads=is_reading_command(check.tool_name, command, scope=scope, folder=cwd),
                 routine=is_routine_command(check.tool_name, command, scope=scope, folder=cwd),
             )

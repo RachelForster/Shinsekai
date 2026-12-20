@@ -318,6 +318,7 @@ def test_native_activity_is_bounded_redacted_and_separate_from_host_tools(
 
 @pytest.mark.parametrize("secret", [
     "login password: hunter2fake", "Authorization: Bearer abc.def", "the api key is k-123", "token = 一abc二",
+    '{"password": "two fake words"}', "{'access_token':'fake 一 word'}", '{\\"client_secret\\": \\"fake one\\"}',
 ])
 @pytest.mark.parametrize("size", [1, 7, 90])
 def test_thinking_never_splits_a_secret(secret, size):
@@ -325,7 +326,9 @@ def test_thinking_never_splits_a_secret(secret, size):
     text = f"{'look at the saved settings first. ' * 4}{secret}, then go on. {'More words follow here. ' * 5}"
     pieces = [text[i : i + size] for i in range(0, len(text), size)]
     events = [event for piece in pieces for event in mapper._think(piece)] + list(mapper._think(done=True))
-    assert "".join(event.payload.delta for event in events) == redact_text(text)
+    shown = "".join(event.payload.delta for event in events)
+    assert shown == redact_text(text)
+    assert not any(word in shown for word in ("hunter2", "abc", "k-123", "fake"))
     assert len(events) > 1
 
 
