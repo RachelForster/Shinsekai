@@ -211,6 +211,7 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
         register_agent_tools(
             tools, requester, history=llm_manager.get_messages,
             user_display_name=_player_name(self._args or context.args, config),
+            locale=lambda: resolve_template_locale(config),
         )
         self._removers.append(turn_service.add_turn_listener(on_end=reporter.on_turn_end))
         subscribe = getattr(playback, "subscribe", None)

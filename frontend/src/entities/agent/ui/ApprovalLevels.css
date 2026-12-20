@@ -1,0 +1,72 @@
+.approval-levels {
+  display: grid;
+  gap: 2px;
+}
+
+.approval-levels__row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 10px minmax(0, 1fr) 16px;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.approval-levels__row[aria-checked="true"] {
+  background: color-mix(in oklch, currentColor 11%, transparent);
+}
+
+.approval-levels__row:is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in oklch, currentColor 17%, transparent);
+}
+
+.approval-levels__row:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.approval-levels__row strong,
+.approval-levels__row small {
+  display: block;
+  line-height: 1.45;
+}
+
+.approval-levels__row strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.approval-levels__row small {
+  font-size: 12px;
+  opacity: 0.82;
+  text-wrap: pretty;
+}
+
+.approval-levels__row > svg {
+  width: 16px;
+  height: 16px;
+  align-self: center;
+}
+
+/* Neutral while it asks, blue while the model judges, amber while nothing asks. */
+.approval-levels__dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #9aa4c4;
+}
+
+[data-level="auto"] > .approval-levels__dot {
+  background: #6f93ff;
+}
+
+[data-level="full"] > .approval-levels__dot {
+  background: #f0a63a;
+}

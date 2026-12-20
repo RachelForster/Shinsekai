@@ -15,6 +15,7 @@ export const stageLayer = defineBuiltinStageLayer(({ controller, layerManager, l
     pointerMode: "hitbox",
     render: ({ hidden }) => (
       <TopStageTools
+        agentWorkOpen={modals.agentWork.isOpen}
         autoHide={
           !historyReplay.activeReplay && runtime.runtimeConfig.immersiveMode && runtime.runtimeConfig.autoHideTopTools
         }
@@ -30,6 +31,11 @@ export const stageLayer = defineBuiltinStageLayer(({ controller, layerManager, l
                 total: novelHud.totalChunks,
               })
             : undefined
+        }
+        onAgentWorkToggle={
+          stage.standaloneRuntime
+            ? undefined
+            : () => (modals.agentWork.isOpen ? modals.agentWork.close() : modals.agentWork.open())
         }
         onCloseDesktopWindow={desktop.closeSurface}
         onEnterMiniAvatar={

@@ -2,8 +2,8 @@
 
 Every built-in call is checked here before it runs (Pi awaits the extension's
 ``tool_call`` hook). The host resolves the real target, applies the shared
-permission policy, asks the user when the policy says so, and pins the call to
-the exact path it checked. Writes are recorded ahead (prior version, expected
+permission policy and the user's permission level (``apply_approval_level``), asks
+the user when they say so, and pins the call to the exact path it checked. Writes are recorded ahead (prior version, expected
 result) so a lost executor can be verified from the file content later.
 
 A decision belongs to the authorization revision it was made under
@@ -32,13 +32,31 @@ from core.agent.permissions.file_identity import (
     read_version,
     same_target,
 )
-from core.agent.permissions.permission_policy import PermissionRequest, decide_permission
+from core.agent.command_approval import is_reading_command, is_routine_command
+from core.agent.permissions.permission_policy import (
+    PermissionDecision,
+    PermissionRequest,
+    decide_permission,
+    is_routine_edit,
+)
+from core.agent.secret_files import (
+    REFUSED,
+    SEARCH_EXCLUSION,
+    filter_may_match_secrets,
+    is_secret_path,
+    names_secret_file,
+)
 from sdk.agent import (
     AgentInputRequest,
     AgentNativeToolCheck,
     AgentNativeToolVerdict,
     AgentRequestError,
     AgentTask,
+)
+from application.agent.apply_approval_level import (
+    ApprovalStep,
+    StepApprovals,
+    approval_step,
 )
 from application.agent.permissions.migrate_session_permissions import (
     LEGACY_SIDE_EFFECT_REASON,
@@ -58,6 +76,10 @@ EXECUTE_TOOLS = ("bash", "powershell")
 _PREVIEW_LIMIT = 16 * 1024 * 1024
 _ORIGINAL_LIMIT = 2 * 1024 * 1024
 _CONFIRM_ATTEMPTS = 3
+_WRITE_CARDS = {
+    "create": "agent.confirm.createFile",
+    "overwrite": "agent.confirm.overwrite",
+}
 # Longest wait in line for a confirmation card: with its own card (10 minutes
 # for the assistant) it stays within the worker's one-hour wait for a host call.
 _QUEUE_WAIT_S = 40 * 60
@@ -65,6 +87,10 @@ _UNSETTLED = "The authorized folders or the target kept changing; the call was n
 _SECOND_FILE = (
     "This task may change only one file; the task manager is handing it to the "
     "full executor"
+)
+_OPEN_FILTER = (
+    "This file filter could also match files that hold keys. Leave glob out (those "
+    "files are then skipped) or name the endings you need, such as *.py"
 )
 
 
@@ -79,6 +105,7 @@ def admits_decided_call(task: AgentTask, attempt: str | None) -> bool:
 class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
     """``host.native.check`` / ``host.native.settle`` of ``AgentService``."""
 
+    approvals: StepApprovals
     _confirm_queue: deque
 
     # ----- user confirmation -------------------------------------------------
@@ -186,7 +213,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
         if check.tool_name in (*EXECUTE_TOOLS, *WRITE_TOOLS) and side_effects_blocked(profile):
             return deny(LEGACY_SIDE_EFFECT_REASON)
         if check.tool_name in EXECUTE_TOOLS:
-            return self._check_execute(task, check, deny)
+            return self._check_execute(task, check, cwd, deny)
         if check.tool_name in READ_TOOLS:
             return self._check_read(task, check, cwd, deny)
         if check.tool_name in WRITE_TOOLS:
@@ -201,10 +228,6 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
             check.tool_name,
             effect_kind,
         )
-
-    def _revision(self) -> int:
-        with self._cv, self._store.transaction():
-            return self._authorization()[1]
 
     def _admission_refused(self, task: AgentTask, check: AgentNativeToolCheck) -> str | None:
         """Why a call decided for ``task`` (as the check found it) may no longer
@@ -225,13 +248,23 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
         self._request_escalation(task.task_id, "second_file", {"path": target})
         return True
 
-    def _check_execute(self, task, check, deny) -> AgentNativeToolVerdict:
+    def _check_execute(self, task, check, cwd, deny) -> AgentNativeToolVerdict:
         command = check.arguments.get("command")
         if not isinstance(command, str) or not command.strip():
             return deny("Command is missing")
+        if names_secret_file(command, (cwd,)):
+            return deny(REFUSED)
         for _ in range(_CONFIRM_ATTEMPTS):
-            revision = self._revision()
-            if not self._confirm_with_user(
+            with self._cv, self._store.transaction():
+                current, revision = self._authorization()
+                scope = self._scope(task, current)
+            step = approval_step(
+                task,
+                {"tool": check.tool_name, "command": command, "folder": cwd},
+                reads=is_reading_command(check.tool_name, command, scope=scope, folder=cwd),
+                routine=is_routine_command(check.tool_name, command, scope=scope, folder=cwd),
+            )
+            if not self.approvals.covers(step) and not self._confirm_with_user(
                 task.task_id,
                 "agent.confirm.execute",
                 {"tool": check.tool_name, "command": command[:2000]},
@@ -257,6 +290,14 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
             return deny("The path could not be resolved safely")
         if not os.path.exists(target):
             return deny("The path does not exist")
+        arguments = {**check.arguments, "path": target}
+        if check.tool_name in ("read", "grep") and is_secret_path(target):
+            return deny(REFUSED)
+        if check.tool_name == "grep" and os.path.isdir(target):
+            if arguments.get("glob") is None:
+                arguments["glob"] = SEARCH_EXCLUSION
+            elif filter_may_match_secrets(arguments["glob"]):
+                return deny(_OPEN_FILTER)
         for _ in range(_CONFIRM_ATTEMPTS):
             with self._cv, self._store.transaction():
                 current, revision = self._authorization()
@@ -265,13 +306,15 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
             links = False
             if check.tool_name in ("grep", "find") and os.path.isdir(target):
                 links = links_leave_scope(target, scope)
-            decision = decide_permission(
-                scope,
-                PermissionRequest("read", target, True, links_leave_scope=links),
-            )
+            request = PermissionRequest("read", target, True, links_leave_scope=links)
+            decision = decide_permission(scope, request)
             if decision.verdict == "deny":
                 return deny("The path could not be resolved safely")
-            asked = decision.verdict == "confirm" and not granted
+            asked = (
+                decision.verdict == "confirm"
+                and not granted
+                and not self.approvals.covers(approval_step(task, {}, reads=True))
+            )
             if asked and not self._confirm_with_user(
                 task.task_id,
                 "agent.confirm.readOutside",
@@ -289,9 +332,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
                     self._save_grant(task, target, "read", None, revision)
                 self._begin(task, check, "read")
             return AgentNativeToolVerdict(
-                call_id=check.call_id,
-                allow=True,
-                arguments={**check.arguments, "path": target},
+                call_id=check.call_id, allow=True, arguments=arguments
             )
         return deny(_UNSETTLED)
 
@@ -311,6 +352,9 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
             return deny("The path could not be resolved safely")
         if check.tool_name == "edit" and not os.path.isfile(target):
             return deny("The file does not exist")
+        partial = check.tool_name == "edit"
+        if partial and is_secret_path(target):
+            return deny(REFUSED)  # The edit's result shows the lines around it.
         for _ in range(_CONFIRM_ATTEMPTS):
             with self._cv, self._store.transaction():
                 if self._bound_elsewhere(task, profile, target):
@@ -320,15 +364,24 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
                 created = self._created_by_chain(task, target)
                 grant = self._granted(task, target, "modify", revision)
             version = read_version(target)
-            decision = decide_permission(
-                scope,
-                PermissionRequest("write", target, version.exists, created_by_task=created),
+            request = PermissionRequest(
+                "write", target, version.exists, created_by_task=created
             )
+            decision = decide_permission(scope, request)
             if decision.verdict == "deny":
                 return deny("The path could not be resolved safely")
+            if decision.verdict == "allow" and self.approvals.every_write_asks():
+                reason = "overwrite" if version.exists else "create"
+                decision = PermissionDecision("confirm", reason)
             approved = False
-            if decision.verdict == "confirm" and not (
-                grant and FileVersion.from_record(grant["version"]).same_content(version)
+            if (
+                decision.verdict == "confirm"
+                and not (
+                    grant and FileVersion.from_record(grant["version"]).same_content(version)
+                )
+                and not self.approvals.covers(
+                    self._write_step(task, check, request, decision, partial)
+                )
             ):
                 version = self._confirm_write(task, target, version, decision.reason)
                 if version is None:
@@ -359,6 +412,22 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
                 arguments={**check.arguments, "path": target},
             )
         return deny(_UNSETTLED)
+
+    @staticmethod
+    def _write_step(task, check, request, decision, partial) -> ApprovalStep:
+        """The write as the permission level judges it, with the text it puts in."""
+        details = {
+            "tool": check.tool_name,
+            "path": request.target,
+            "change": "passage" if partial else "whole file" if request.target_exists else "new file",
+            "outsideAuthorizedFolders": decision.reason == "outside_scope",
+            "text": str(check.arguments.get("edits" if partial else "content") or ""),
+        }
+        return approval_step(
+            task,
+            details,
+            routine=partial and is_routine_edit(request, decision),
+        )
 
     def _record_write(self, task, check, profile, target, version, expected) -> None:
         """Bind, keep the original and record the write ahead; inside a transaction."""
@@ -410,7 +479,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
         self, task: AgentTask, target: str, version: FileVersion, reason: str
     ) -> FileVersion | None:
         """Ask until the user approves the version the file still has, or refuses."""
-        key = "agent.confirm.overwrite" if reason == "overwrite" else "agent.confirm.writeOutside"
+        key = _WRITE_CARDS.get(reason, "agent.confirm.writeOutside")
         for _ in range(_CONFIRM_ATTEMPTS):
             if not self._confirm_with_user(
                 task.task_id,

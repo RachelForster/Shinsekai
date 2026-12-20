@@ -16,6 +16,7 @@ export interface ApiConfig {
   llm_main_flex: boolean;
   llm_main_flex_standard_fallback: boolean;
   llm_secondary_models: LlmSecondaryModel[];
+  llm_placed_features: string[];
   gpt_sovits_api_path: string;
   gpt_sovits_url: string;
   tts_provider: string;
@@ -143,4 +144,5 @@ export interface SystemConfig {
   music_cover_rvc_protect: number;
   remote_access?: SystemRemoteAccessConfig;
   agent_authorized_dirs: string[];
+  agent_approval_level: "manual" | "auto" | "full";
 }

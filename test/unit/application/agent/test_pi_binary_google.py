@@ -35,7 +35,8 @@ class Output(BaseModel):
     not os.environ.get("SHINSEKAI_TEST_PI_BINARY"),
     reason="Set SHINSEKAI_TEST_PI_BINARY to a verified official Pi binary",
 )
-def test_gemini_gets_its_thought_signature_back(tmp_path, monkeypatch):
+@pytest.mark.parametrize("model", ["test-model", "gemini-4-neon"])
+def test_gemini_gets_its_thought_signature_back(tmp_path, monkeypatch, model):
     requests: list[tuple[str, dict]] = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -56,8 +57,9 @@ def test_gemini_gets_its_thought_signature_back(tmp_path, monkeypatch):
                     if "Host tool test.inspect:" in tool["description"]
                 )
                 part = {"functionCall": {"name": name, "args": {"value": 7}}, "thoughtSignature": SIGNATURE}
+            thought = {"text": "先看看数字。\n", "thought": True}
             chunk = {
-                "candidates": [{"content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}],
+                "candidates": [{"content": {"role": "model", "parts": [thought, part]}, "finishReason": "STOP"}],
                 "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 4, "totalTokenCount": 16},
             }
             self.send_response(200)
@@ -71,7 +73,7 @@ def test_gemini_gets_its_thought_signature_back(tmp_path, monkeypatch):
     try:
         setup = pi_configuration.prepare_pi_agent(
             ModelConfig(
-                "Gemini", key="fixture-api-key", url=f"http://127.0.0.1:{server.server_port}/v1beta/openai"
+                "Gemini", key="fixture-api-key", model=model, url=f"http://127.0.0.1:{server.server_port}/v1beta/openai"
             ),
             root=tmp_path,
             runtime=PiRuntime(Path(os.environ["SHINSEKAI_TEST_PI_BINARY"])),
@@ -110,11 +112,17 @@ def test_gemini_gets_its_thought_signature_back(tmp_path, monkeypatch):
             task = terminal(client, receipt)
             assert task.status == "succeeded", (task.error, list(service._supervisor.stderr))
             assert task.result.summary == "做好了"
+            events = client.read_events(receipt.task_id).events
+            thinking = [event.payload.delta for event in events if event.type == "thinking.delta"]
+            assert thinking == ["先看看数字。\n"] * 2
     finally:
         server.shutdown()
         server.server_close()
 
     assert len(requests) == 2
-    assert all(path.startswith("/v1beta/models/test-model:streamGenerateContent") for path, _ in requests)
+    assert all(path.startswith(f"/v1beta/models/{model}:streamGenerateContent") for path, _ in requests)
     calls = [part for item in requests[1][1]["contents"] for part in item["parts"] if "functionCall" in part]
     assert [part.get("thoughtSignature") for part in calls] == [SIGNATURE]
+    # Only a Gemini that can think is asked for its thinking, at its own level.
+    asked = [body["generationConfig"].get("thinkingConfig") for _, body in requests]
+    assert asked == [{"includeThoughts": True} if model != "test-model" else None] * 2

@@ -263,6 +263,7 @@ queued → running ⇄ waiting_input
 ```text
 task.status
 message.delta / message.completed
+thinking.delta
 tool.started / tool.completed
 activity.updated
 input.requested / input.resolved / input.expired
@@ -331,7 +332,7 @@ def answer_agent_question(task_id: str, question_id: str, answer: str) -> dict: 
 
 - 只有宿主为本次聊天签发了委托凭据时，`application/chat/capabilities/agent_delegation.py` 才注册这组工具；没有凭据时撤掉它们，角色照常聊天。
 - 角色查任务不靠工具，而是看每次请求注入的 `[Shinsekai:tasks]` 块（见 9.2）。
-- `request_agent` 每次都要用户确认。`answer_agent_question` 只转交用户自己的原话：确认类请求和旧问题由宿主拒绝。
+- `request_agent` 是否要用户确认看权限等级（见 12.4）：「手动」每次都问，「自动」和「完全访问权限」直接交给助手。`answer_agent_question` 只转交用户自己的原话：确认类请求和旧问题由宿主拒绝。
 
 模型不能指定 `backendId`、模型 Key、工具权限、任意文件路径或其他聊天的 `sessionId`。请求端根据真实聊天上下文附加 origin、profile、预算和可用资源。交给助手的上下文（用户最近的原话和最近几行对白）由工具从聊天历史中截取，不由模型填写。
 
@@ -565,11 +566,16 @@ except AgentRequestError as exc:
 ### 12.4 执行 profile、升级接力与共享权限策略
 
 - **profile**：`quick`（模型槽 `agent_quick`）只开 read/grep/find/ls/edit，12 次工具调用或 120 秒，只能改一个绑定文件，用完或需要第二个文件即升级；`deep`（模型槽 `agent_main`）开全部原生工具，80 次或 30 分钟后询问用户是否再给一轮；`basic`（助手抽屉）使用主聊天模型、不设预算，同样经过闸门。两个槽未配置时回退到主聊天模型。`application/agent/execution/dispatch_task.py` 按 `effort` light/heavy 选 quick/deep，供角色委托调用。
-- **共享策略**：`core/agent/permissions/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要用户确认；写确认绑定文件版本，用户决定期间文件变化会重新询问。
+- **共享策略**：`core/agent/permissions/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要确认，由谁确认看权限等级；写确认绑定文件版本，用户决定期间文件变化会重新询问。
+- **权限等级**：`system_config.agent_approval_level`，每一步现读，改了从下一步起生效（`application/agent/apply_approval_level.py`）。三档都不为读取询问；保存密钥的文件在哪一档都不读，解析不了的路径在哪一档都拒绝。
+  - `manual`（手动，默认）：只能读。新建或修改文件、运行会改动东西的命令、有副作用的宿主工具都问用户；同一个任务里同一个文件问一次。
+  - `auto`（自动）：宿主规则认得的安全步骤直接做（在授权文件夹里新建文件和局部修改、查看类命令、本地提交、项目自带的测试、转交任务）；其余每一步交给「权限判断」的模型（路由功能 `permission_check`，默认「快」档，`application/agent/judge_permission.py`）。它只能回答放行或询问；没有模型、请求失败、超时（15 秒）或答非所问，都改为问用户。发给它的只有任务原文、用户原话和这一步的内容，密钥会先遮住。
+  - `full`（完全访问权限）：什么都不问。打开前必须接受警告，接口要求 `confirmed: true`。
+  - 会改动等级本身的步骤（`system_config.yaml` 等）不交给模型，「自动」下一律问用户；保存整页设置也不会改动等级。
 - **写前记录与核对**：每次原生写入在执行前把目标、原内容版本与预期结果写入 `records`；结束、崩溃或接力时按文件实际内容判定 applied / not_applied / unknown。
 - **升级接力**：只升级一次、不降级。父任务先停止 worker 并确认 worker 与 Pi 进程均已退出（否则 `HANDOFF_BLOCKED`），核对未决写入，再以实际文件差异生成 checkpoint，创建带 `parentTaskId`/`rootTaskId` 的 deep 子任务，父任务以 `ESCALATED` 结束并记录 `escalatedTo`。存在 unknown 时子任务暂停，等用户检查后再继续。
-- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余先询问用户；没有注解的 MCP 工具按未知处理。内置与插件工具的效果写在各自的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`；内置工具漏写按未知处理，插件未写按 `risk` 推算且 `medium`/`high` 不会因声明降级）；助手的应用操作声明在 `host_tool_effects.py`，与角色聊天共用同一套分类。
-- **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略，范围外读取复用现有工具确认弹窗。
+- **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余按权限等级处理；没有注解的 MCP 工具按未知处理。内置与插件工具的效果写在各自的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`；内置工具漏写按未知处理，插件未写按 `risk` 推算且 `medium`/`high` 不会因声明降级）；助手的应用操作声明在 `host_tool_effects.py`，与角色聊天共用同一套分类。
+- **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略和同一权限等级，需要用户决定时复用现有工具确认弹窗。
 
 ## 13. 参考
 

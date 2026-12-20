@@ -55,9 +55,23 @@ AGENT_QUESTION_SPEC = _spec("agent_question")
 AGENT_CONFIRM_PENDING_SPEC = _spec("agent_confirm_pending")
 """An approval only the user can give: remind them of the task card."""
 
+
+def _refusal(reason: str) -> PromptSpec[TemplateContext, TemplateContext]:
+    key = f"session.agent_refused_{reason}"
+    return PromptSpec(id=key, system_builder=lambda: I18nSection("instruction", key=key))
+
+
+AGENT_REFUSED_SPECS: Mapping[str, PromptSpec[TemplateContext, TemplateContext]] = {
+    reason: _refusal(reason) for reason in ("configuration_changed", "queue_paused")
+}
+"""What to tell the user when the assistant refused a job, by the refusal's reason."""
+AGENT_REFUSED_OTHER_SPEC = _refusal("other")
+
 __all__ = [
     "AGENT_CONFIRM_PENDING_SPEC",
     "AGENT_QUESTION_SPEC",
+    "AGENT_REFUSED_OTHER_SPEC",
+    "AGENT_REFUSED_SPECS",
     "AGENT_REPORT_LONG_SPEC",
     "AGENT_REPORT_SHORT_SPEC",
     "AgentReportPromptContext",

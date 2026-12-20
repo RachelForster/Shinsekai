@@ -14,6 +14,10 @@ Rules:
 - overwriting, deleting, moving, executing a command and sending something out
   need confirmation; writing outside the scope needs confirmation;
 - a target that cannot be resolved is denied.
+
+Who gives a confirmation depends on the user's permission level, which the
+application applies on top. ``is_routine_edit`` names the one write it may take
+as safe by itself: changing a passage of a file inside the scope.
 """
 
 from __future__ import annotations
@@ -96,6 +100,18 @@ def decide_permission(
     return PermissionDecision("allow", "in_scope")
 
 
+# Programs act on files in these folders by themselves (hooks, editor tasks).
+_ACTED_ON = frozenset({".git", ".hg", ".husky", ".vscode", ".idea"})
+
+
+def is_routine_edit(request: PermissionRequest, decision: PermissionDecision) -> bool:
+    """Whether changing a passage of the target is an ordinary edit inside the scope."""
+    if decision.reason != "overwrite" or request.target is None:
+        return False
+    parts = os.path.normcase(request.target).replace("\\", "/").split("/")
+    return _ACTED_ON.isdisjoint(parts)
+
+
 __all__ = [
     "PermissionAction",
     "PermissionDecision",
@@ -103,5 +119,6 @@ __all__ = [
     "PermissionScope",
     "PermissionVerdict",
     "decide_permission",
+    "is_routine_edit",
     "path_within",
 ]

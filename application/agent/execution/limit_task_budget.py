@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from sdk.agent import AgentError, AgentTask
 from application.agent.execution.record_task_events import AgentTaskRecords
+from application.agent.record_work_plan import WORK_PLAN_TOOL
 
 
 class AgentTaskBudget(AgentTaskRecords):
@@ -39,9 +40,8 @@ class AgentTaskBudget(AgentTaskRecords):
         limit = task.limits.max_tool_calls
         if limit is None:
             return None
-        if len(self._store.tool_calls(task_id)) < limit + (
-            active.extra_calls if active else 0
-        ):
+        used = sum(row["name"] != WORK_PLAN_TOOL for row in self._store.tool_calls(task_id))
+        if used < limit + (active.extra_calls if active else 0):
             return None
         return self._budget_reached(task, "maxToolCalls")
 

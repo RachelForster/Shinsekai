@@ -68,7 +68,7 @@ class ToolSession:
         self._active_tool_groups = ["default"]
         self._turn_state: _ChatTurnState | None = None
         self._confirm_risky_tool = confirm
-        # Host permission port: (tool name, JSON arguments) -> allow | confirm | deny.
+        # Host permission port: (tool name, JSON arguments) -> allow | approved | confirm | deny.
         self._check_permission = permission
         self.notify = notify
         self.logger = logger
@@ -238,8 +238,9 @@ class ToolSession:
             return None, False
         args_text = func_args if isinstance(func_args, str) else json.dumps(func_args)
         verdict = self._check_permission(func_name, args_text)
-        if verdict == "allow":
-            return None, False
+        if verdict in ("allow", "approved"):
+            # ``approved``: the user's permission level covers this call.
+            return None, verdict == "approved"
         # A user's click on the confirmation card is the only approval; a failed
         # or unanswered confirmation never lets the call through.
         if verdict == "confirm" and self._confirm_risky_tool(func_name, "high", args_text):

@@ -64,11 +64,15 @@ extension 按当前任务的 `AgentTaskExecution.native_tools` 裁剪启用的 P
 
 Pi RPC 的 `prompt` 响应只代表受理，`agent_end` 也不是整个运行的完成。adapter 持续消费 LF 分帧的 JSONL，直到 `agent_settled` 才生成终态；将文本和 provider 报告的 token 数转换为公共事件。取消先清空排队消息、请求 abort，再确认子进程退出；未确认结束的运行不能报告成功。
 
-`stopReason=length` 表示单次输出被截断，是合法的 Pi 结束原因。此时返回 `failed` / `LIMIT_EXCEEDED`，保留已返回的正文和用量，在结果的 `data.stopReason` 记录 `length`，并显示输出上限提示；不再误报 `PROTOCOL_MISMATCH`。只有思考内容而没有正文时同样按截断处理，不泄露思考正文。已完成的工具操作不自动重放，用户可在核对当前进度后继续任务。
+`stopReason=length` 表示单次输出被截断，是合法的 Pi 结束原因。此时返回 `failed` / `LIMIT_EXCEEDED`，保留已返回的正文和用量，在结果的 `data.stopReason` 记录 `length`，并显示输出上限提示；不再误报 `PROTOCOL_MISMATCH`。只有思考内容而没有正文时同样按截断处理：已收到的思考照常作为 `thinking.delta` 传出，但不写进结果。已完成的工具操作不自动重放，用户可在核对当前进度后继续任务。
 
-Adapter 声明 `activityReporting`，将启动、模型处理、回复生成、自动重试、上下文整理，以及 Pi 原生 `tool_execution_start` / `tool_execution_end` 转成 `activity.updated`。事件形状依据 [Pi v1.0.4 JSON 事件规范](https://github.com/earendil-works/pi/blob/v1.0.4/packages/coding-agent/docs/json.md)。同一活动的开始与结束使用同一个、带 attempt 前缀的 ID。只传递原生工具名、路径或命令摘要、状态；目标最多 512 字符并脱敏，不传递文件正文、命令输出、写入内容或内部推理。
+Adapter 声明 `activityReporting`，将启动、模型处理、回复生成、自动重试、上下文整理，以及 Pi 原生 `tool_execution_start` / `tool_execution_end` 转成 `activity.updated`。事件形状依据 [Pi v1.0.4 JSON 事件规范](https://github.com/earendil-works/pi/blob/v1.0.4/packages/coding-agent/docs/json.md)。同一活动的开始与结束使用同一个、带 attempt 前缀的 ID。只传递原生工具名、路径或命令摘要、状态；目标最多 512 字符并脱敏，不传递文件正文、命令输出或写入内容。
 
 这类事件仅表示执行进度，不替代宿主授权、`tool.started` / `tool.completed` 或写操作 `effects`。Adapter 只转换八个 Pi 内置工具的执行事件；宿主 extension 的工具仍由 AgentService 记录，避免重复。桌面 UI 使用公共活动类型，无需理解 Pi 事件或 RPC 字段。
+
+模型返回的思考文本（Gemini 返回的是摘要）作为 `thinking.delta` 传出，`messageId` 指向所属消息。adapter 攒到约 80 个字符才发一段，不从单词中间切开，也不把“password:”这类开头和它后面的内容分成两段；每段发出前先替换运行凭据和常见的凭据文本。Gemini 只有在请求中要求时才返回思考摘要，所以 extension 在 `before_provider_request` 中给支持思考的 Gemini 模型加上 `includeThoughts: true`；思考强度不设置，仍用模型的默认值。其他模型的请求不变。
+
+步骤清单是桌面 `AgentRuntime` 注册的宿主工具 `shinsekai.plan`。模型每次提交完整清单，清单随 `tool.started` 记录，界面显示最近一次提交的内容。它不执行任何操作，也不计入 `maxToolCalls`。会话的工具名单在创建时固定，所以只有加入该工具之后新建的会话才能使用，旧会话没有步骤清单。
 
 Pi input、select、confirm 和 editor 请求映射为公共用户输入。外部资源和 artifact 引用需要宿主先物化为文本；未物化引用返回能力错误。当前不声明 token 硬上限或结构化结果能力。
 

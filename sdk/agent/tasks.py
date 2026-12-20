@@ -38,6 +38,10 @@ AGENT_CONTEXT_RECENT_DIALOGUE = "chat:recent_dialogue"
 DELEGATION_CONTEXT_SOURCES = frozenset(
     {AGENT_CONTEXT_USER_UTTERANCE, AGENT_CONTEXT_RECENT_DIALOGUE}
 )
+AGENT_REFUSAL_CONFIGURATION = "configuration_changed"
+"""``details.reason`` of a refused job: the new model settings wait to be applied."""
+AGENT_REFUSAL_QUEUE_PAUSED = "queue_paused"
+"""``details.reason`` of a refused job: jobs left from the last run wait for the user."""
 MAX_DELEGATION_CONTEXTS = 4
 
 
