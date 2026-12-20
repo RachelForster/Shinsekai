@@ -79,6 +79,7 @@ export interface MiniAvatarStageProps {
   runtimeFramingForSprite?: (sprite: ChatStageSprite, index: number) => VisualFraming;
   screenShareStarting?: boolean;
   screenSharing?: boolean;
+  sessionId: string | undefined;
   shortcutDisabled?: boolean;
   spriteReaction?: ChatStageSpriteReaction | null;
   sprites: readonly ChatStageSprite[];
@@ -138,6 +139,7 @@ export function MiniAvatarStage({
   runtimeFramingForSprite,
   screenShareStarting = false,
   screenSharing = false,
+  sessionId,
   shortcutDisabled = false,
   spriteReaction,
   sprites,
@@ -315,6 +317,7 @@ export function MiniAvatarStage({
     notificationText,
     notificationVisible,
     reaction: spriteReaction,
+    sessionId,
     toolConfirmationShown: Boolean(toolConfirmation),
   });
 
@@ -401,8 +404,6 @@ export function MiniAvatarStage({
           hasInteractiveOptions={hasInteractiveOptions}
           isThinking={isThinking}
           locked={locked}
-          notificationText={notificationText}
-          notificationVisible={notificationVisible}
           onAdvance={onAdvance}
           onResolveToolConfirmation={onResolveToolConfirmation}
           onSelectOption={onSelectOption}

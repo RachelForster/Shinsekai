@@ -14,6 +14,7 @@ interface UseMiniAvatarBubbleContentOptions {
   notificationText?: string;
   notificationVisible: boolean;
   reaction?: ChatStageSpriteReaction | null;
+  sessionId: string | undefined;
   toolConfirmationShown: boolean;
 }
 
@@ -29,29 +30,32 @@ export function useMiniAvatarBubbleContent({
   notificationText,
   notificationVisible,
   reaction,
+  sessionId,
   toolConfirmationShown,
 }: UseMiniAvatarBubbleContentOptions) {
-  const [closedReactionSeq, setClosedReactionSeq] = useState<number | null>(null);
-  const reactionSeq = reaction?.seq ?? null;
-  const reactionPlaying = useReactionTiming(reaction) !== null && reactionSeq !== closedReactionSeq;
+  const [closedReaction, setClosedReaction] = useState<string | null>(null);
+  // Event numbers start over in every session, so a number alone does not name one reaction.
+  const reactionKey = reaction ? `${sessionId}\0${reaction.seq}` : null;
+  const reactionPlaying = useReactionTiming(reaction) !== null && reactionKey !== closedReaction;
 
   const lineOpen = lineAvailable && !lineHidden;
-  const notificationShown = notificationVisible && Boolean(notificationText?.trim());
-  const neededNow = toolConfirmationShown || hasInteractiveOptions || isThinking || notificationShown || lineOpen;
+  const noticeText = (notificationVisible && notificationText?.trim()) || "";
+  const neededNow = toolConfirmationShown || hasInteractiveOptions || isThinking || Boolean(noticeText) || lineOpen;
   // A reaction fills the bubble only while nothing else needs it.
   const reactionText = reactionPlaying && !neededNow && !isSpeaking && !canAdvance ? (reaction?.text.trim() ?? "") : "";
 
   const onDismiss = useCallback(() => {
     if (reactionText) {
-      setClosedReactionSeq(reactionSeq);
+      setClosedReaction(reactionKey);
     } else {
       dismissLine();
     }
-  }, [dismissLine, reactionSeq, reactionText]);
+  }, [dismissLine, reactionKey, reactionText]);
 
   return {
     bubbleVisible: neededNow || Boolean(reactionText),
     lineOpen,
+    noticeText,
     onDismiss,
     reactionText,
   };
