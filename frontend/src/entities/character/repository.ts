@@ -31,6 +31,10 @@ export function deleteCharacter(name: string) {
   return getPlatform().characters.delete(name);
 }
 
+export function resetSelfPersona() {
+  return getPlatform().characters.resetSelfPersona();
+}
+
 export function importCharacters(items: File[] | string[]) {
   return getPlatform().characters.import(items);
 }

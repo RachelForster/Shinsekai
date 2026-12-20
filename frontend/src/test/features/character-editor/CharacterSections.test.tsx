@@ -62,6 +62,7 @@ describe("Character editor sections", () => {
         onColorInputRef={vi.fn()}
         onDelete={onDelete}
         onPickColor={onPickColor}
+        onResetPersona={vi.fn()}
         onPronunciationTextChange={onPronunciationTextChange}
         pronunciationText="美香=みか"
       />,
