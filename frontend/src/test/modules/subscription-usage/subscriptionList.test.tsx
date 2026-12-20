@@ -66,6 +66,43 @@ describe("SubscriptionList", () => {
     expect(onRefresh).toHaveBeenCalledWith("cursor");
   });
 
+  it("offers signing in or signing out, never both", () => {
+    const onSignIn = vi.fn();
+    const onSignOut = vi.fn();
+    const items = [
+      program({}),
+      program({ kind: "claude", login: "no" }),
+      program({ kind: "cursor", login: "api" }),
+      program({ installed: false, kind: "dsh", login: "no" }),
+    ];
+    list(items, { onSignIn, onSignOut });
+    const buttons = (name: string) => within(screen.getByRole("region", { name })).queryAllByRole("button");
+    expect(["Codex", "Claude Code", "Cursor", "DeepSeek Harness"].map((name) => buttons(name).length)).toEqual([
+      1, 1, 0, 0,
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: messages["subscription.signIn.open"] }));
+    expect(onSignIn).toHaveBeenCalledWith("claude");
+    // Signing out takes a second click, on a button that says so.
+    fireEvent.click(screen.getByRole("button", { name: messages["subscription.signOut.open"] }));
+    expect(onSignOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: messages["subscription.signOut.confirm"] }));
+    expect(onSignOut).toHaveBeenCalledWith("codex");
+  });
+
+  it("forgets the first click on sign out when the user goes elsewhere", () => {
+    list([program({})], { onSignOut: vi.fn() });
+    const button = screen.getByRole("button");
+    fireEvent.click(button);
+    fireEvent.blur(button);
+    expect(button).toHaveTextContent(messages["subscription.signOut.open"]);
+  });
+
+  it("waits while the sign-in window is open", () => {
+    list([program({ login: "no", signingIn: true })], { onSignIn: vi.fn() });
+    expect(screen.getByRole("button", { name: messages["subscription.signIn.waiting"] })).toBeDisabled();
+    expect(screen.getByText(messages["subscription.note.signingIn"])).toBeVisible();
+  });
+
   it("cannot be refreshed twice at once, and not at all without a handler", () => {
     const view = list([program({ checking: true })], { onRefresh: vi.fn() });
     expect(screen.getByRole("button")).toBeDisabled();

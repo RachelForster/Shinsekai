@@ -161,7 +161,7 @@ def test_dsh_adds_up_wallets_per_currency() -> None:
 
 
 def test_dsh_asks_for_the_balance_only_once_the_sign_in_is_safe() -> None:
-    source = dsh._PLUGIN
+    source = dsh._STATE_PLUGIN
     assert source.index("expireCredential = async") < source.index("getBalance(")
     assert '|| !(await keepSignIn())) return { status }' in source
 

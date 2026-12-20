@@ -9,6 +9,7 @@
   --subscription-line: light-dark(#dfe2ec, #383d4b);
   --subscription-soft: light-dark(#f1f2f8, #303541);
   --subscription-accent: light-dark(#5353d3, #b1b4ff);
+  --subscription-on-accent: light-dark(#fff, #191d33);
   --subscription-high: light-dark(#a65f00, #f2b04a);
   --subscription-full: light-dark(#c9302f, #ff8583);
   display: grid;
@@ -246,6 +247,51 @@
   font-size: 13px;
 }
 
+.subscription-button {
+  min-width: 88px;
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid var(--subscription-line);
+  border-radius: 9px;
+  color: var(--subscription-muted);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.subscription-button:hover:not(:disabled) {
+  border-color: currentcolor;
+  color: var(--subscription-ink);
+}
+
+.subscription-button[data-tone="main"] {
+  border-color: var(--subscription-accent);
+  color: var(--subscription-on-accent);
+  background: var(--subscription-accent);
+}
+
+.subscription-button[data-tone="main"]:hover:not(:disabled) {
+  color: var(--subscription-on-accent);
+  background: color-mix(in srgb, var(--subscription-accent), var(--subscription-ink) 15%);
+}
+
+.subscription-button[data-tone="danger"]:not(:disabled) {
+  border-color: var(--subscription-full);
+  color: var(--subscription-full);
+}
+
+.subscription-button:focus-visible {
+  outline: 2px solid var(--subscription-accent);
+  outline-offset: 2px;
+}
+
+.subscription-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .subscription-refresh {
   display: grid;
   width: 36px;
@@ -315,6 +361,12 @@
     padding: 14px 6px 16px 16px;
   }
 
+  .subscription-title {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
   .subscription-meters {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -337,6 +389,10 @@
 }
 
 @media (pointer: coarse) {
+  .subscription-button {
+    min-height: 44px;
+  }
+
   .subscription-refresh {
     width: 44px;
     height: 44px;

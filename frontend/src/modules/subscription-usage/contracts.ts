@@ -36,6 +36,8 @@ export interface Subscription {
   checkedAt: number;
   /** A check is running. */
   checking?: boolean;
+  /** The program's own sign-in window is open. */
+  signingIn?: boolean;
 }
 
 export type SubscriptionTranslate = (key: SubscriptionMessageKey, values?: Record<string, string | number>) => string;
@@ -48,6 +50,7 @@ export type SubscriptionMessageKey =
   | "subscription.state.signedIn"
   | "subscription.state.apiKey"
   | "subscription.note.signIn"
+  | "subscription.note.signingIn"
   | "subscription.note.timeout"
   | "subscription.note.failed"
   | "subscription.note.apiKey"
@@ -69,7 +72,11 @@ export type SubscriptionMessageKey =
   | "subscription.balance.spent"
   | "subscription.credits"
   | "subscription.credits.unlimited"
-  | "subscription.refresh";
+  | "subscription.refresh"
+  | "subscription.signIn.open"
+  | "subscription.signIn.waiting"
+  | "subscription.signOut.open"
+  | "subscription.signOut.confirm";
 
 /** The programs by the name their makers give them. */
 export const SUBSCRIPTION_NAMES: Readonly<Record<string, string>> = {

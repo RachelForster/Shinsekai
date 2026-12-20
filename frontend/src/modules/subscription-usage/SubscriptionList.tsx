@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
+import { AccountButton } from "./AccountButton";
 import { BrandMark } from "./BrandMark";
 import { subscriptionName, type Subscription, type SubscriptionTranslate } from "./contracts";
 import { PlanPlate } from "./PlanPlate";
@@ -11,7 +12,9 @@ export interface SubscriptionListProps {
   locale: string;
   t: SubscriptionTranslate;
   onRefresh?: (kind: string) => void;
-  /** What a program without figures needs, such as a button to install it. */
+  onSignIn?: (kind: string) => void;
+  onSignOut?: (kind: string) => void;
+  /** What else a program needs, such as a button to install it. */
   renderActions?: (item: Subscription) => ReactNode;
 }
 
@@ -27,7 +30,7 @@ function useNow(): number {
 
 function noteOf(item: Subscription, t: SubscriptionTranslate): string {
   if (!item.installed) return "";
-  if (item.login === "no") return t("subscription.note.signIn");
+  if (item.login === "no") return t(item.signingIn ? "subscription.note.signingIn" : "subscription.note.signIn");
   if (item.login === "api") return t("subscription.note.apiKey");
   if (item.problem === "timeout") return t("subscription.note.timeout");
   return item.problem ? t("subscription.note.failed") : "";
@@ -64,7 +67,8 @@ function RefreshButton({
 }
 
 /** Plans and what is left of them, one line per program, and nothing else: it draws what it is given. */
-export function SubscriptionList({ items, locale, onRefresh, renderActions, t }: SubscriptionListProps) {
+export function SubscriptionList(props: SubscriptionListProps) {
+  const { items, locale, onRefresh, onSignIn, onSignOut, renderActions, t } = props;
   const now = useNow();
   return (
     <div className="subscription-list">
@@ -94,6 +98,7 @@ export function SubscriptionList({ items, locale, onRefresh, renderActions, t }:
             </div>
             <div className="subscription-actions">
               {renderActions?.(item)}
+              <AccountButton item={item} onSignIn={onSignIn} onSignOut={onSignOut} t={t} />
               <RefreshButton item={item} onRefresh={onRefresh} t={t} />
             </div>
           </section>

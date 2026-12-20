@@ -26,5 +26,8 @@ export const viewerApi = {
   check: (kind: string) => ask<Subscription>("/check", { kind }),
   install: (kind: string, ticket: string) => ask<{ error?: string }>("/install", { kind, ticket }),
   kinds: () => ask<string[]>("/kinds"),
+  /** Answers once the sign-in window is closed. */
+  signIn: (kind: string) => ask<{ result: string }>("/sign-in", { kind }),
+  signOut: (kind: string) => ask<{ result: string }>("/sign-out", { kind }),
   prepare: (kind: string) => ask<InstallPlan>("/prepare", { kind }),
 };

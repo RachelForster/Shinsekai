@@ -61,6 +61,20 @@ def test_check_answers_for_known_programs_only(viewer: server.ViewerServer) -> N
     assert ask(viewer, "POST", "/check", "text", **secret)[0] == 400
 
 
+def test_a_signed_in_program_needs_no_sign_in_window(viewer: server.ViewerServer, monkeypatch: pytest.MonkeyPatch) -> None:
+    secret, closed = {"X-Viewer-Token": viewer.token}, []
+    monkeypatch.setattr(viewer.sign_ins, "run", lambda kind: f"ran {kind}")
+    monkeypatch.setattr(viewer.sign_ins, "finish", closed.append)
+    assert json.loads(ask(viewer, "POST", "/sign-in", {"kind": "codex"}, **secret)[1]) == {"result": "ran codex"}
+    assert ask(viewer, "POST", "/sign-in", {"kind": "calc.exe"}, **secret)[0] == 400
+    monkeypatch.setattr(server, "sign_out", lambda kind: f"left {kind}")
+    assert json.loads(ask(viewer, "POST", "/sign-out", {"kind": "codex"}, **secret)[1]) == {"result": "left codex"}
+    for login in ("no", "unknown", "yes"):
+        monkeypatch.setattr(server, "query_subscription", lambda kind, login=login: Subscription(kind, login=login))
+        ask(viewer, "POST", "/check", {"kind": "codex"}, **secret)
+    assert closed == ["codex"]
+
+
 @pytest.fixture
 def ran(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Every command an install would have run; the program appears once one did."""

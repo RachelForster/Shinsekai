@@ -9,7 +9,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from core.agent.subscriptions import SUBSCRIPTION_KINDS, query_subscription
+from core.agent.subscriptions import SUBSCRIPTION_KINDS, SignIns, query_subscription, sign_out
 from tools.subscription_viewer.installer import Installer
 
 POLICY = (
@@ -26,6 +26,7 @@ class ViewerServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.token = secrets.token_urlsafe(32)
         self.installer = Installer()
+        self.sign_ins = SignIns()
         self.files = {
             "/" + file.relative_to(page).as_posix(): file for file in page.rglob("*") if file.is_file()
         }
@@ -88,7 +89,14 @@ class _Handler(BaseHTTPRequestHandler):
         elif kind not in SUBSCRIPTION_KINDS:
             self._json({"error": "invalid"}, HTTPStatus.BAD_REQUEST)
         elif self.path == "/check":
-            self._json(query_subscription(kind).to_wire())
+            found = query_subscription(kind)
+            if found.login in ("yes", "api"):
+                self.server.sign_ins.finish(kind)
+            self._json(found.to_wire())
+        elif self.path == "/sign-in":
+            self._json({"result": self.server.sign_ins.run(kind)})
+        elif self.path == "/sign-out":
+            self._json({"result": sign_out(kind)})
         elif self.path == "/prepare":
             self._json(self.server.installer.prepare(kind))
         elif self.path == "/install":

@@ -38,7 +38,7 @@ body {
   font-weight: 650;
 }
 
-.viewer :is(.viewer__top, .viewer-sheet footer, .subscription-actions) > button:not(.subscription-refresh) {
+.viewer :is(.viewer__top, .viewer-sheet footer) > button {
   display: inline-flex;
   min-height: 36px;
   box-sizing: border-box;
@@ -54,30 +54,28 @@ body {
   cursor: pointer;
 }
 
-.viewer
-  :is(.viewer__top, .viewer-sheet footer, .subscription-actions)
-  > button:not(.subscription-refresh):hover:not(:disabled) {
+.viewer :is(.viewer__top, .viewer-sheet footer) > button:hover:not(:disabled) {
   border-color: var(--viewer-accent);
   color: var(--viewer-accent);
 }
 
-.viewer button:focus-visible {
+.viewer :is(.viewer__top, .viewer-sheet footer) > button:focus-visible {
   outline: 2px solid var(--viewer-accent);
   outline-offset: 2px;
 }
 
-.viewer button:disabled {
+.viewer :is(.viewer__top, .viewer-sheet footer) > button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
-.viewer :is(.viewer-sheet footer, .subscription-actions) > button.viewer-main {
+.viewer .viewer-sheet footer > button.viewer-main {
   border-color: var(--viewer-accent);
   color: light-dark(#fff, #191d33);
   background: var(--viewer-accent);
 }
 
-.viewer :is(.viewer-sheet footer, .subscription-actions) > button.viewer-main:hover:not(:disabled) {
+.viewer .viewer-sheet footer > button.viewer-main:hover:not(:disabled) {
   color: light-dark(#fff, #191d33);
   background: color-mix(in srgb, var(--viewer-accent), var(--viewer-ink) 15%);
 }

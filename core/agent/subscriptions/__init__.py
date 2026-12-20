@@ -8,5 +8,7 @@ a token, and no model is called. The package needs only Python's standard librar
 
 from core.agent.subscriptions.model import Subscription, UsageLimit
 from core.agent.subscriptions.query import SUBSCRIPTION_KINDS, query_subscription
+from core.agent.subscriptions.sign_in import SignIns
+from core.agent.subscriptions.sign_out import sign_out
 
-__all__ = ["SUBSCRIPTION_KINDS", "Subscription", "UsageLimit", "query_subscription"]
+__all__ = ["SUBSCRIPTION_KINDS", "SignIns", "Subscription", "UsageLimit", "query_subscription", "sign_out"]
