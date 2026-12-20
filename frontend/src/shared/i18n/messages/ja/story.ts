@@ -210,7 +210,7 @@ export const storyJaMessages: Record<StoryMessageKey, string> = {
   "template.field.scenario": "ユーザーシナリオ",
   "template.field.system": "システムテンプレート",
   "template.field.templateName": "テンプレート名",
-  "template.field.useCg": "ComfyUI を使う",
+  "template.field.useCg": "お絵描きを許可",
   "template.field.useChoice": "選択肢ルール",
   "template.field.useCot": "COT プロンプト",
   "template.field.useEffect": "演出効果",

@@ -288,8 +288,8 @@ describe("TemplateEditorPage", () => {
     const sidebar = document.querySelector(".template-options-panel") as HTMLElement;
     expect(within(sidebar).getByText("Stage & runtime settings")).toBeVisible();
     expect(await within(sidebar).findByRole("button", { name: "Rain" })).toBeVisible();
-    expect(within(sidebar).getByRole("checkbox", { name: "Use ComfyUI" })).toBeVisible();
-    expect(within(sidebar).getByText("Use ComfyUI")).toHaveClass("template-side-field__label");
+    expect(within(sidebar).getByRole("checkbox", { name: "Allow drawing" })).toBeVisible();
+    expect(within(sidebar).getByText("Allow drawing")).toHaveClass("template-side-field__label");
     expect(within(sidebar).getByText("Allow automatic outfit switching")).toHaveClass("template-side-field__label");
     expect(within(sidebar).queryByRole("checkbox", { name: "Smart sprite matching" })).not.toBeInTheDocument();
     expect(within(sidebar).queryByRole("button", { name: /Generate|Regenerate/ })).not.toBeInTheDocument();
@@ -867,9 +867,9 @@ describe("TemplateEditorPage", () => {
     );
     expect(screen.getByLabelText("User prompt")).toHaveValue(defaultScenario);
 
-    // Changing Use ComfyUI on the right sidebar auto-syncs when not manually edited
+    // Changing Allow drawing on the right sidebar auto-syncs when not manually edited
     const callsBeforeCg = mockGenerateTemplate.mock.calls.length;
-    await clickButton(screen.getByRole("checkbox", { name: "Use ComfyUI" }));
+    await clickButton(screen.getByRole("checkbox", { name: "Allow drawing" }));
     await waitFor(() => expect(mockGenerateTemplate).toHaveBeenCalledTimes(callsBeforeCg + 1));
   });
 
@@ -1499,9 +1499,9 @@ describe("TemplateEditorPage", () => {
     const systemBar = document.querySelector('[data-section="system-prompt"]') as HTMLElement;
     expect(within(systemBar).getByText("Manually edited")).toBeVisible();
 
-    // Changing Use ComfyUI on the right sidebar must NOT overwrite manual system prompt
+    // Changing Allow drawing on the right sidebar must NOT overwrite manual system prompt
     const callsBefore = mockGenerateTemplate.mock.calls.length;
-    await clickButton(screen.getByRole("checkbox", { name: "Use ComfyUI" }));
+    await clickButton(screen.getByRole("checkbox", { name: "Allow drawing" }));
     await new Promise((resolve) => window.setTimeout(resolve, 240));
     expect(mockGenerateTemplate).toHaveBeenCalledTimes(callsBefore);
     expect(within(systemBar).getByText("Manually edited · config changed")).toBeVisible();
