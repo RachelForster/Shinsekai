@@ -341,6 +341,8 @@ class AgentDelegationRequest(AgentContract):
 
     task: _DelegatedTaskText
     effort: Literal["light", "heavy"] = "heavy"
+    executor: Literal["builtin", "claude", "codex", "antigravity"] | None = None
+    """Who does the job; ``None`` is the user's default executor."""
     context_refs: tuple[_Identifier, ...] = ()
     request_id: _HostKey | None = None
     """Idempotency key; a transport retry reuses it."""

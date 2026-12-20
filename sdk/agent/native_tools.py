@@ -15,6 +15,12 @@ from pydantic import ConfigDict, Field, StrictBool
 from sdk.agent.types import AgentContract, AgentJsonObject, _Identifier, _NonNegativeInt
 
 
+EXTERNAL_STEP_TOOL = "external_step"
+"""Check of a step an installed coding agent's own settings want confirmed (an MCP
+tool, a web fetch...). Arguments: ``agent``, ``tool`` and ``target``, shown to the
+user; the permission level decides whether to ask. Never settled."""
+
+
 class AgentNativeToolCheck(AgentContract):
     model_config = ConfigDict(extra="forbid")
 
@@ -51,6 +57,7 @@ class AgentNativeToolGate(Protocol):
 
 
 __all__ = [
+    "EXTERNAL_STEP_TOOL",
     "AgentNativeToolCheck",
     "AgentNativeToolGate",
     "AgentNativeToolSettlement",

@@ -139,6 +139,7 @@ export const agentEnMessages: Record<AgentMessageKey, string> = {
   "agent.confirm.createFile": "Allow the assistant to create this file?\n{path}",
   "agent.confirm.overwrite": "Allow the assistant to change this existing file?\n{path}",
   "agent.confirm.writeOutside": "Allow the assistant to change a file outside its authorized folders?\n{path}",
+  "agent.confirm.externalStep": "Allow {agent} to use {tool}?\n{target}",
   "agent.confirm.execute": "Allow the assistant to run this command?\n{command}",
   "agent.confirm.continueBudget":
     "This task used up its budget ({toolCalls} tool calls / {minutes} min). Continue for another round?",

@@ -116,7 +116,7 @@ def test_handing_out_a_job_always_asks_while_cancel_and_answer_change_state(tool
         item["function"] for item in tools.get_definitions() if item["function"]["name"] == "request_agent"
     )
     assert schema["parameters"]["required"] == ["task"]
-    assert set(schema["parameters"]["properties"]) == {"task", "effort"}
+    assert set(schema["parameters"]["properties"]) == {"task", "effort", "executor"}
 
 
 def test_request_returns_at_once_with_host_context(tools):
@@ -172,3 +172,17 @@ def test_context_keeps_only_real_dialogue_and_the_latest_lines():
     long_words = [{"role": "user", "content": "w " * 3000}]
     (utterance, _), _ = delegation_context(long_words)
     assert len(utterance.text) <= 2000 and utterance.text.endswith("...")
+
+
+def test_the_role_may_name_an_installed_executor(monkeypatch):
+    import ai.tools.agent_tools as module
+
+    monkeypatch.setattr(module, "find_external_agent", lambda kind: "x" if kind == "codex" else None)
+    description = module._request_agent_description()
+    assert "'codex' (Codex)" in description and "claude" not in description
+    requester = FakeRequester()
+    tools = module.AgentDelegationTools(requester)
+    assert tools.request_agent("Fix the build.", executor="Codex")["ok"] is True
+    assert tools.request_agent("Fix it.", executor="cursor")["ok"] is False
+    assert tools.request_agent("Look.")["ok"] is True
+    assert [request.executor for request in requester.requests] == ["codex", None]
