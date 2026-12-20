@@ -15,8 +15,8 @@ from application.perception.cursor_reader import CursorObservation
 from application.perception.privacy.cursor_scope import ScopedCursorProbe
 from application.perception.reflex_policy import comparison_text
 from application.perception.service_reachability import (
+    check_service,
     is_connection_failure,
-    recheck_service,
     set_service_unreachable,
 )
 from application.perception.strategy_wiring import plan_frame_ingestion
@@ -46,7 +46,7 @@ def run_ocr_loop(
         if coord._stop_event.is_set():
             break
         cfg = coord.current_config()
-        recheck_service(coord, cfg, monotonic_fn())
+        check_service(coord, cfg, monotonic_fn())
         if not cfg.use_local_ocr:
             continue
         ocr_policy = coord.rp_input_cache.policy.ocr
