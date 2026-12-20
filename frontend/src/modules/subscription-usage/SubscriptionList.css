@@ -2,7 +2,7 @@
  * Plans and quotas. Every colour is a variable with its own light and dark value, so the list looks right on any
  * page; a host sets the ones it wants to its own theme.
  */
-.subscription-list {
+:is(.subscription-list, .subscription-summary) {
   --subscription-ink: light-dark(#212636, #f1f3fc);
   --subscription-muted: light-dark(#646b7f, #a9b1c5);
   --subscription-surface: light-dark(#fff, #22252f);
@@ -12,6 +12,9 @@
   --subscription-on-accent: light-dark(#fff, #191d33);
   --subscription-high: light-dark(#a65f00, #f2b04a);
   --subscription-full: light-dark(#c9302f, #ff8583);
+}
+
+.subscription-list {
   display: grid;
   gap: 12px;
   color: var(--subscription-ink);
@@ -20,7 +23,7 @@
   container-type: inline-size;
 }
 
-.subscription-list * {
+:is(.subscription-list, .subscription-summary) * {
   box-sizing: border-box;
 }
 
@@ -233,6 +236,43 @@
 .subscription-meter progress::-moz-progress-bar {
   border-radius: 4px;
   background: var(--subscription-fill);
+}
+
+/* The short form: a mark, one figure and its bar. */
+.subscription-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subscription-summary .subscription-meter {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 7px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.subscription-summary .subscription-brand {
+  width: 18px;
+  height: 18px;
+  grid-area: 1 / 1 / 3 / 2;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.subscription-summary .subscription-brand svg {
+  width: 18px;
+  height: 18px;
+}
+
+.subscription-summary progress {
+  height: 3px;
+  grid-column: 2;
 }
 
 .subscription-blank {

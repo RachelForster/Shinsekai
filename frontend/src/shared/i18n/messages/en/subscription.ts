@@ -30,6 +30,10 @@ export const subscriptionEnMessages = {
   "subscription.credits.unlimited": "Unlimited extra credits",
   "subscription.refresh": "Check again",
   "subscription.title": "Task assistants",
+  "subscription.settings.description":
+    "The assistants that can take on tasks from your chats, with their plans and usage.",
+  "subscription.settings.failed": "Could not read the assistants. Please try again later.",
+  "subscription.settings.guide": "How to install",
   "subscription.refreshAll": "Check all",
   "subscription.viewer.lost": "The window lost its connection. Close it and open it again.",
   "subscription.signIn.open": "Sign in",

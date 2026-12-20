@@ -22,9 +22,7 @@ const unchecked = (kind: string): Subscription => ({
 
 export function Viewer() {
   const [items, setItems] = useState<Subscription[]>([]);
-  const [problem, setProblem] = useState<
-    "subscription.viewer.lost" | "subscription.signIn.failed" | "subscription.signOut.failed"
-  >();
+  const [lost, setLost] = useState(false);
   const [installing, setInstalling] = useState<string>();
 
   const change = useCallback(
@@ -44,18 +42,15 @@ export function Viewer() {
     [change],
   );
   const signIn = async (kind: string) => {
-    setProblem(undefined);
-    change(kind, { signingIn: true });
+    change(kind, { accountProblem: "", signingIn: true });
     const { result } = await viewerApi.signIn(kind).catch(() => ({ result: "failed" }));
-    change(kind, { signingIn: false });
-    if (result !== "done" && result !== "timeout") setProblem("subscription.signIn.failed");
+    change(kind, { accountProblem: result === "done" || result === "timeout" ? "" : "signIn", signingIn: false });
     void check(kind);
   };
   const signOut = async (kind: string) => {
-    setProblem(undefined);
-    change(kind, { checking: true });
+    change(kind, { accountProblem: "", checking: true });
     const { result } = await viewerApi.signOut(kind).catch(() => ({ result: "failed" }));
-    if (result !== "done") setProblem("subscription.signOut.failed");
+    change(kind, { accountProblem: result === "done" ? "" : "signOut" });
     void check(kind);
   };
 
@@ -65,7 +60,7 @@ export function Viewer() {
         setItems(kinds.map(unchecked));
         kinds.forEach((kind) => void check(kind));
       },
-      () => setProblem("subscription.viewer.lost"),
+      () => setLost(true),
     );
   }, [check]);
 
@@ -91,7 +86,7 @@ export function Viewer() {
           {t(busy ? "subscription.state.checking" : "subscription.refreshAll")}
         </button>
       </header>
-      {problem ? <p role="alert">{t(problem)}</p> : null}
+      {lost ? <p role="alert">{t("subscription.viewer.lost")}</p> : null}
       <SubscriptionList
         items={items}
         locale={viewerLocale}

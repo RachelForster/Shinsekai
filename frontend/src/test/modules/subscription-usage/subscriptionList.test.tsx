@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SubscriptionList, type Subscription, type SubscriptionTranslate } from "../../../modules/subscription-usage";
+import {
+  SubscriptionList,
+  SubscriptionSummary,
+  type Subscription,
+  type SubscriptionTranslate,
+} from "../../../modules/subscription-usage";
 import { limitName, percentText, resetText, spentShare } from "../../../modules/subscription-usage/limitText";
 import { subscriptionZhCNMessages as messages } from "../../../shared/i18n/messages/zh_CN/subscription";
 
@@ -29,6 +34,27 @@ const program = (change: Partial<Subscription>): Subscription => ({
 
 const list = (items: Subscription[], more: object = {}) =>
   render(<SubscriptionList items={items} locale="zh-CN" t={t} {...more} />);
+
+describe("SubscriptionSummary", () => {
+  it("shows what runs out first, and leaves out programs without figures", () => {
+    const items = [
+      program({ kind: "claude", limits: [limit({ minutes: 300, used: 20 }), limit({ used: 80 })], plan: "Pro" }),
+      program({ kind: "codex", login: "no" }),
+      program({ balances: [{ amount: "25", currency: "CNY", spent: "75" }], kind: "dsh" }),
+    ];
+    render(<SubscriptionSummary items={items} locale="zh-CN" t={t} />);
+    const [claude, dsh, ...others] = screen.getAllByRole("listitem");
+    expect(others).toEqual([]);
+    expect(claude).toHaveTextContent("已用 80%");
+    expect(claude).toHaveAttribute("title", "Claude Code · Pro · 每周");
+    expect(dsh).toHaveTextContent("¥25.00");
+  });
+
+  it("takes no room when there is nothing to show", () => {
+    const { container } = render(<SubscriptionSummary items={[program({})]} locale="zh-CN" t={t} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
 
 describe("SubscriptionList", () => {
   it("shows one meter per quota window, and a full one as used up", () => {

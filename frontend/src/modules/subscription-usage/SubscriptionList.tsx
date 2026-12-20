@@ -30,6 +30,9 @@ function useNow(): number {
 
 function noteOf(item: Subscription, t: SubscriptionTranslate): string {
   if (!item.installed) return "";
+  if (item.accountProblem && !item.signingIn) {
+    return t(item.accountProblem === "signIn" ? "subscription.signIn.failed" : "subscription.signOut.failed");
+  }
   if (item.login === "no") return t(item.signingIn ? "subscription.note.signingIn" : "subscription.note.signIn");
   if (item.login === "api") return t("subscription.note.apiKey");
   if (item.problem === "timeout") return t("subscription.note.timeout");

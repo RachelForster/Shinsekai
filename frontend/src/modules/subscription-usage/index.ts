@@ -10,4 +10,5 @@ export {
 export { tightestLimit } from "./limitText";
 export { PlanPlate } from "./PlanPlate";
 export { LimitMeter, UsageMeters } from "./UsageMeters";
+export { SubscriptionSummary } from "./SubscriptionSummary";
 export { SubscriptionList, type SubscriptionListProps } from "./SubscriptionList";

@@ -38,6 +38,8 @@ export interface Subscription {
   checking?: boolean;
   /** The program's own sign-in window is open. */
   signingIn?: boolean;
+  /** What the user last asked for and did not get. */
+  accountProblem?: "" | "signIn" | "signOut";
 }
 
 export type SubscriptionTranslate = (key: SubscriptionMessageKey, values?: Record<string, string | number>) => string;
@@ -75,6 +77,8 @@ export type SubscriptionMessageKey =
   | "subscription.refresh"
   | "subscription.signIn.open"
   | "subscription.signIn.waiting"
+  | "subscription.signIn.failed"
+  | "subscription.signOut.failed"
   | "subscription.signOut.open"
   | "subscription.signOut.confirm";
 
