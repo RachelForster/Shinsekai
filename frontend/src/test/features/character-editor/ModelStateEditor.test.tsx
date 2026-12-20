@@ -26,6 +26,8 @@ const importModel = vi.fn();
 const importModelStates = vi.fn();
 const saveModelState = vi.fn();
 const deleteModelStates = vi.fn();
+const releaseBusy = vi.fn();
+const beginBusy = vi.fn(() => ({ release: releaseBusy, settled: Promise.resolve() }));
 const modelUrl = vi.fn((_model: string, path: string) => `http://localhost/api/avatar/file?path=${path}`);
 const fetchState = vi.fn();
 
@@ -36,6 +38,7 @@ function view(draft = character, language: "en" | "zh_CN" = "en") {
     const [current, setCurrent] = useState(draft);
     return (
       <ModelStateEditor
+        beginBusy={beginBusy}
         character={current}
         onChange={(next) => {
           onChange(next);
@@ -298,13 +301,16 @@ describe("ModelStateEditor shared controls and repositories", () => {
     expect(pickPath).toHaveBeenCalledWith(
       expect.objectContaining({ extensions: [".model3.json"], mode: "file", multiple: false }),
     );
+    expect(beginBusy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Import model" }));
+    expect(beginBusy).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(character));
     expect(importModel).toHaveBeenCalledWith({
       name: character.name,
       avatar_type: "l2d",
       source_path: "C:/models/haru.model3.json",
     });
+    await waitFor(() => expect(releaseBusy).toHaveBeenCalledTimes(1));
   });
 
   it("uses another format's filters instead of assuming Live2D", async () => {

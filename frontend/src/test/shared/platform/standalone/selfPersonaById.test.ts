@@ -233,7 +233,8 @@ describe("selfPersonaById standalone & preview workflows", () => {
     );
     expect(saved.id).toBe(SELF_PERSONA_ID);
     expect(saved.name).toBe("浅羽");
-    expect(saved.sprite_prefix).toBe(SELF_PERSONA_SPRITE_PREFIX);
+    // The folder is the user's choice now; the identity that memories hang on stays.
+    expect(saved.sprite_prefix).toBe("hacked_prefix");
     expect(saved.is_builtin).toBe(true);
     expect(saved.pinned).toBe(true);
     expect(saved.undeletable).toBe(true);

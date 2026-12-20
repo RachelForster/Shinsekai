@@ -3,7 +3,14 @@ import { ModelStateEditor } from "../ModelStateEditor";
 import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 
 export function CharacterModelStatePanel({ ctx }: PageSectionProps<CharacterPageContext>) {
-  return <ModelStateEditor character={ctx.draft} onChange={ctx.patchDraft} onSaved={ctx.syncModelStateCharacter} />;
+  return (
+    <ModelStateEditor
+      beginBusy={() => ctx.beginSectionBusy("character-model-state")}
+      character={ctx.draft}
+      onChange={ctx.patchDraft}
+      onSaved={ctx.syncModelStateCharacter}
+    />
+  );
 }
 
 export const pageSection = definePageSection<CharacterPageContext, CharacterSectionSlot>({
