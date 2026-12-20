@@ -1,0 +1,107 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { SubscriptionList, type Subscription, type SubscriptionTranslate } from "../../../modules/subscription-usage";
+import { limitName, percentText, resetText, spentShare } from "../../../modules/subscription-usage/limitText";
+import { subscriptionZhCNMessages as messages } from "../../../shared/i18n/messages/zh_CN/subscription";
+
+const t: SubscriptionTranslate = (key, values = {}) => {
+  let text: string = messages[key];
+  for (const [name, value] of Object.entries(values)) text = text.replace(`{${name}}`, String(value));
+  return text;
+};
+
+const WEEK = 10_080;
+const limit = (change: object) => ({ group: "", minutes: WEEK, resetsAt: null, scope: "", used: 10, ...change });
+const program = (change: Partial<Subscription>): Subscription => ({
+  balances: [],
+  checkedAt: 1,
+  credits: "",
+  installed: true,
+  kind: "codex",
+  limits: [],
+  login: "yes",
+  plan: "",
+  problem: "",
+  version: "1.0.0",
+  ...change,
+});
+
+const list = (items: Subscription[], more: object = {}) =>
+  render(<SubscriptionList items={items} locale="zh-CN" t={t} {...more} />);
+
+describe("SubscriptionList", () => {
+  it("shows one meter per quota window, and a full one as used up", () => {
+    list([program({ kind: "claude", limits: [limit({ minutes: 300, used: 100 }), limit({ scope: "Fable" })] })]);
+    const row = within(screen.getByRole("region", { name: "Claude Code" }));
+    expect(row.getAllByRole("progressbar")).toHaveLength(2);
+    expect(row.getByText("每周 · Fable")).toBeVisible();
+    expect(row.getByText(messages["subscription.limit.exhausted"])).toBeVisible();
+  });
+
+  it("gives models nobody has used yet a single meter", () => {
+    const unused = { group: "Claude and GPT models", used: 0 };
+    const limits = [limit({ group: "Gemini Models" }), limit(unused), limit({ ...unused, minutes: 300 })];
+    list([program({ kind: "antigravity", limits })]);
+    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+    expect(screen.getByText("每周 · Gemini")).toBeVisible();
+    expect(screen.getByText("Claude and GPT")).toBeVisible();
+  });
+
+  it("shows prepaid money and what was spent of it", () => {
+    list([program({ balances: [{ amount: "25", currency: "CNY", spent: "75" }], kind: "dsh" })]);
+    expect(screen.getByText("¥25.00")).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveValue(75);
+  });
+
+  it("explains a program without figures and offers what the host adds", () => {
+    const onRefresh = vi.fn();
+    const items = [program({ login: "no" }), program({ installed: false, kind: "cursor", login: "no" })];
+    const renderActions = (item: Subscription) => (item.installed ? null : <button type="button">install</button>);
+    list(items, { onRefresh, renderActions });
+    expect(screen.getByText(messages["subscription.note.signIn"])).toBeVisible();
+    const cursor = within(screen.getByRole("region", { name: "Cursor" }));
+    expect(cursor.getByRole("button", { name: "install" })).toBeVisible();
+    fireEvent.click(cursor.getByRole("button", { name: /Cursor/ }));
+    expect(onRefresh).toHaveBeenCalledWith("cursor");
+  });
+
+  it("cannot be refreshed twice at once, and not at all without a handler", () => {
+    const view = list([program({ checking: true })], { onRefresh: vi.fn() });
+    expect(screen.getByRole("button")).toBeDisabled();
+    view.rerender(<SubscriptionList items={[program({})]} locale="zh-CN" t={t} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("limit texts", () => {
+  const now = new Date(2026, 11, 20, 16, 0).getTime();
+  const at = (...time: [number, number, number, number]) => new Date(...time).getTime() / 1000;
+
+  it("names the reset by its distance", () => {
+    const reset = (resetsAt: number) => resetText(limit({ resetsAt }), now, t, "zh-CN");
+    expect(reset(at(2026, 11, 20, 18))).toContain(t("subscription.reset.today", { time: "18:00" }));
+    expect(reset(at(2026, 11, 21, 3))).toContain(t("subscription.reset.tomorrow", { time: "03:00" }));
+    expect(reset(at(2026, 11, 23, 17))).toContain("周三 17:00");
+    expect(reset(at(2026, 11, 27, 16))).toContain("12/27 16:00");
+    expect(reset(at(2026, 11, 20, 15))).toBe(t("subscription.reset.due"));
+  });
+
+  it("gives a billing month its day and no time", () => {
+    const month = limit({ minutes: 43_200, resetsAt: Date.UTC(2027, 0, 19) / 1000, scope: "all" });
+    expect(resetText(month, now, t, "zh-CN")).toBe(t("subscription.reset.at", { time: "1/19" }));
+    expect(limitName(month, t)).toBe("每月 · 所有模型");
+  });
+
+  it("never rounds to nothing or to everything", () => {
+    expect([0, 0.01, 19.84, 99.99, 100].map((used) => percentText(used, "en"))).toEqual([
+      "0%",
+      "<0.1%",
+      "19.8%",
+      ">99.9%",
+      "100%",
+    ]);
+    expect(spentShare({ amount: "0", currency: "CNY", spent: "0" })).toBeUndefined();
+    expect(spentShare({ amount: "5", currency: "CNY", spent: "" })).toBeUndefined();
+  });
+});
