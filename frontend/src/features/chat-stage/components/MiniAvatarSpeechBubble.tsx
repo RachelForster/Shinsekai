@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
@@ -10,9 +10,9 @@ interface MiniAvatarSpeechBubbleProps {
   bubbleVisible: boolean;
   busyText?: string;
   canAdvance: boolean;
-  dialogVisible: boolean;
   hasInteractiveOptions: boolean;
   isThinking: boolean;
+  lineOpen: boolean;
   locked: boolean;
   notificationText?: string;
   notificationVisible: boolean;
@@ -32,9 +32,9 @@ export function MiniAvatarSpeechBubble({
   bubbleVisible,
   busyText,
   canAdvance,
-  dialogVisible,
   hasInteractiveOptions,
   isThinking,
+  lineOpen,
   locked,
   notificationText,
   notificationVisible,
@@ -63,18 +63,26 @@ export function MiniAvatarSpeechBubble({
             ? `${t("chat.mini.nextHint")} ▾`
             : "";
 
-  const bubbleBodyText =
+  const currentText =
     notificationVisible && notificationText?.trim()
       ? notificationText.trim()
-      : isThinking && (!dialogVisible || !trimmedDialog)
+      : isThinking && !lineOpen
         ? busyText?.trim() || t("chat.mini.thinking")
-        : dialogVisible && trimmedDialog
+        : lineOpen
           ? trimmedDialog
           : toolConfirmation?.detail?.trim()
             ? toolConfirmation.detail.trim()
             : !hasInteractiveOptions && !toolConfirmation
               ? reactionText
               : "";
+  // Keep the last text while the bubble fades out, so closing it never flashes something else.
+  const shownTextRef = useRef("");
+  useEffect(() => {
+    if (bubbleVisible) {
+      shownTextRef.current = currentText;
+    }
+  }, [bubbleVisible, currentText]);
+  const bubbleBodyText = bubbleVisible ? currentText : shownTextRef.current;
 
   const handleBubbleClick = (event: MouseEvent<HTMLElement>) => {
     if (
