@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { isRemotePcActive } from "../../shared/platform/runtimeTarget";
+import { isRemoteBridgeLive } from "../../shared/platform/platform";
 import type { ChatRuntimeProcessState, ChatSnapshot } from "../../shared/platform/types";
 import {
   chatRuntimeStatusQueryKey,
@@ -31,9 +31,9 @@ export function useChatLaunchGuard(): ChatLaunchGuard {
     refetchInterval: (query) => {
       const state = query.state.data?.state;
       if (localRuntimeClosing || state === "running" || state === "closing") return RUNTIME_STATUS_POLL_INTERVAL_MS;
-      return isRemotePcActive() ? REMOTE_IDLE_POLL_INTERVAL_MS : false;
+      return isRemoteBridgeLive(query.state.status === "error") ? REMOTE_IDLE_POLL_INTERVAL_MS : false;
     },
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: () => isRemoteBridgeLive(),
   });
 
   const updateRuntimeStatusFromSnapshot = useCallback(

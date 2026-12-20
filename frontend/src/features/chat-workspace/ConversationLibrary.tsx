@@ -17,6 +17,7 @@ import {
   deleteConversation,
 } from "../../entities/chat/repository";
 import { Portrait, resolveSpritePortraitCrop } from "../../shared/components/Portrait";
+import { isRemoteBridgeLive } from "../../shared/platform/platform";
 import type { ConversationSummary } from "../../shared/platform/types";
 import { ConversationTypeBadge } from "./ConversationTypeBadge";
 import { ActiveConversationPanel } from "./ActiveConversationPanel";
@@ -49,7 +50,7 @@ export function ConversationLibrary({
   const conversations = useQuery({
     queryKey: conversationsQueryKey,
     queryFn: listConversations,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: () => isRemoteBridgeLive(),
     staleTime: 0,
   });
   const listedForState = useRef(runtimeState);
