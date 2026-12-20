@@ -206,6 +206,8 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
     delete: async (name) => {
       await requestJson(`/api/characters/${encodePath(name)}`, { method: "DELETE" });
     },
+    resetSelfPersona: () =>
+      requestJson<{ character: Character; filesRemain: boolean }>("/api/characters/self/reset", { method: "POST" }),
     deleteMemory: async (name, memoryId, options) => {
       const payload: Record<string, unknown> = { memoryId, name };
       if (options?.sessionId !== undefined) payload.sessionId = options.sessionId;
