@@ -121,6 +121,7 @@ export interface CharacterPageContext {
   requestCharacterDelete: () => void;
   saveDraft: () => void;
   savePending: boolean;
+  selfPersonaReset: { cancel: () => void; confirm: () => void; open: boolean; pending: boolean; request: () => void };
   selected: Character | undefined;
   selectedCharacterKey: string;
   selectedName: string;

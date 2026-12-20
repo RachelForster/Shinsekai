@@ -1,4 +1,4 @@
-import { Palette, Trash2 } from "lucide-react";
+import { Palette, RotateCcw, Trash2 } from "lucide-react";
 
 import type { Character } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
@@ -22,6 +22,7 @@ interface CharacterBasicSectionProps {
   onDelete: () => void;
   onPickColor: () => void;
   onPronunciationTextChange: (value: string) => void;
+  onResetPersona: () => void;
   pronunciationText: string;
   spritePrefixDirty?: boolean;
   spritePrefixError?: string;
@@ -44,12 +45,13 @@ export function CharacterBasicSection({
   onDelete,
   onPickColor,
   onPronunciationTextChange,
+  onResetPersona,
   pronunciationText,
   spritePrefixDirty = false,
   spritePrefixError = "",
 }: CharacterBasicSectionProps) {
   const { t } = useI18n();
-  const lockedPersona = isSelfPersonaCharacter(draft);
+  const isPersona = isSelfPersonaCharacter(draft);
   const nameFieldLabel = t("character.field.name");
   const spritePrefixLabel = t("character.field.spritePrefix");
 
@@ -57,15 +59,24 @@ export function CharacterBasicSection({
     <section className="section page-section-anchor" id={id}>
       <div className="section__header">
         <h2 className="section__title">{t("character.section.basic")}</h2>
-        {lockedPersona ? (
-          <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span>
+        {isPersona ? (
+          <div className="character-persona-actions">
+            <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span>
+            <Button
+              disabled={identityConfirmDisabled || identitySavingField !== null}
+              icon={<RotateCcw aria-hidden className="button__icon" />}
+              onClick={onResetPersona}
+            >
+              {t("character.selfPersona.reset")}
+            </Button>
+          </div>
         ) : (
           <Button icon={<Trash2 aria-hidden className="button__icon" />} onClick={onDelete} variant="danger">
             {t("common.delete")}
           </Button>
         )}
       </div>
-      {lockedPersona ? (
+      {isPersona ? (
         <div className="character-self-persona-banner" role="note">
           <strong>{t("character.selfPersona.bannerTitle")}</strong>
           <p>{t("character.selfPersona.bannerBody")}</p>
@@ -133,40 +144,30 @@ export function CharacterBasicSection({
             <div className="identity-field-group">
               <TextInput
                 className={spritePrefixError ? "input--error" : ""}
-                disabled={lockedPersona}
                 id="character-basic-prefix-input"
                 onChange={(event) => onChange("sprite_prefix", event.target.value)}
-                onKeyDown={
-                  !lockedPersona
-                    ? (event) =>
-                        handleIdentityKeyDown(event, {
-                          canConfirm: !spritePrefixError && identitySavingField === null && !identityConfirmDisabled,
-                          disabled: identitySavingField !== null,
-                          isDirty: spritePrefixDirty,
-                          onCancel: () => onCancelSpritePrefix?.(),
-                          onConfirm: () => onConfirmSpritePrefix?.(),
-                        })
-                    : undefined
+                onKeyDown={(event) =>
+                  handleIdentityKeyDown(event, {
+                    canConfirm: !spritePrefixError && identitySavingField === null && !identityConfirmDisabled,
+                    disabled: identitySavingField !== null,
+                    isDirty: spritePrefixDirty,
+                    onCancel: () => onCancelSpritePrefix?.(),
+                    onConfirm: () => onConfirmSpritePrefix?.(),
+                  })
                 }
-                readOnly={lockedPersona}
                 value={draft.sprite_prefix}
               />
-              {!lockedPersona ? (
-                <InlineIdentityConfirm
-                  confirmDisabled={Boolean(spritePrefixError) || identityConfirmDisabled}
-                  disabled={identitySavingField !== null && identitySavingField !== "sprite_prefix"}
-                  fieldLabel={spritePrefixLabel}
-                  loading={identitySavingField === "sprite_prefix"}
-                  onCancel={() => onCancelSpritePrefix?.()}
-                  onConfirm={() => onConfirmSpritePrefix?.()}
-                  visible={spritePrefixDirty}
-                />
-              ) : null}
+              <InlineIdentityConfirm
+                confirmDisabled={Boolean(spritePrefixError) || identityConfirmDisabled}
+                disabled={identitySavingField !== null && identitySavingField !== "sprite_prefix"}
+                fieldLabel={spritePrefixLabel}
+                loading={identitySavingField === "sprite_prefix"}
+                onCancel={() => onCancelSpritePrefix?.()}
+                onConfirm={() => onConfirmSpritePrefix?.()}
+                visible={spritePrefixDirty}
+              />
             </div>
             {spritePrefixError ? <span className="field-error">{spritePrefixError}</span> : null}
-            {lockedPersona ? (
-              <span className="field-row__hint">{t("character.selfPersona.lockedFieldHint")}</span>
-            ) : null}
           </span>
         </div>
         <label className="field-row">

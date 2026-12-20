@@ -106,7 +106,9 @@ def test_self_persona_catalog_pinned_first_without_mutating_raw_app_config():
     assert catalog2[0].is_builtin is True
 
 
-def test_self_persona_cannot_be_deleted_renamed_or_collided():
+def test_self_persona_can_change_but_not_be_deleted_or_collided(monkeypatch, tmp_path):
+    for name in ("UPLOAD_DIR", "VOICE_DIR", "MODEL_DIR"):
+        monkeypatch.setattr(f"config.character_ops.manager.{name}", str(tmp_path / name))
     self_char = build_default_self_persona()
     mika = Character(name="Mika", color="#fff", sprite_prefix="mika")
     mgr = _build_manager([self_char, mika])
@@ -115,7 +117,7 @@ def test_self_persona_cannot_be_deleted_renamed_or_collided():
     assert "不可删除" in msg_del
     assert SELF_PERSONA_NAME in names_del
 
-    msg_prefix_lock, _ = mgr.add_character(
+    msg_prefix_change, _ = mgr.add_character(
         SELF_PERSONA_NAME,
         "#fff",
         "other",
@@ -127,7 +129,8 @@ def test_self_persona_cannot_be_deleted_renamed_or_collided():
         "设定",
         edit_as_name=SELF_PERSONA_NAME,
     )
-    assert SELF_PERSONA_SPRITE_PREFIX in msg_prefix_lock
+    assert "已更新" in msg_prefix_change
+    assert find_self_persona(mgr._config_manager.config.characters).sprite_prefix == "other"
 
     msg_into_self, _ = mgr.add_character(
         SELF_PERSONA_NAME,

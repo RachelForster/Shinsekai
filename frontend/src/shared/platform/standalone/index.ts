@@ -12,6 +12,7 @@ import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slice
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
+import { resetSelfPersonaRecord } from "../slices/selfPersonaReset";
 import {
   createAvatarRuntimesPreviewPlatform,
   createCharacterRelationPreviewPlatform,
@@ -1559,6 +1560,14 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await ensureInitialized();
         await baseCharacters.delete(name);
         await persistAppConfig();
+      },
+      async resetSelfPersona() {
+        await ensureInitialized();
+        const character = await resetSelfPersonaRecord(ctx.config.characters, (next, originalName) =>
+          this.save!(next, originalName),
+        );
+        await persistAppConfig();
+        return { character: clone(character), filesRemain: false };
       },
       async uploadSprites(input) {
         await ensureInitialized();

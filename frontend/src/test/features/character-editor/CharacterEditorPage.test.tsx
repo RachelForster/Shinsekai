@@ -910,7 +910,7 @@ describe("CharacterEditorPage", () => {
     expect(screen.getByLabelText("Character setting")).toHaveValue("Unsaved personality text");
   });
 
-  it("locks the sprite prefix, hides delete, and keeps built-in 自设 pinned first after saving", async () => {
+  it("lets the built-in 自设 folder be edited, offers a reset instead of delete, and keeps it pinned first", async () => {
     const selfPersona: Character = {
       ...character,
       character_setting: "Player persona bio",
@@ -927,10 +927,11 @@ describe("CharacterEditorPage", () => {
 
     renderPage();
     await waitFor(() => expect(screen.getByLabelText("Character name")).toHaveValue("自设"));
-    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeEnabled();
     expect(screen.getByText("Global Player Persona & Public Self-Memory")).toBeInTheDocument();
     const basicSection = document.getElementById("character-basic") as HTMLElement;
     expect(within(basicSection).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(within(basicSection).getByRole("button", { name: "Restore defaults" })).toBeEnabled();
 
     fireEvent.change(screen.getByLabelText("Character setting"), {
       target: { value: "Updated player bio" },
@@ -969,7 +970,7 @@ describe("CharacterEditorPage", () => {
     const name = await screen.findByLabelText("Character name");
     await waitFor(() => expect(name).toHaveValue("自设"));
     expect(name).toBeEnabled();
-    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeEnabled();
     const memorySection = document.getElementById("character-memory") as HTMLElement;
     fireEvent.click(within(memorySection).getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(mockListCharacterMemories).toHaveBeenCalledWith("__self__"));
@@ -991,7 +992,7 @@ describe("CharacterEditorPage", () => {
       { timeout: 2500 },
     );
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Current character" })).toHaveTextContent("Robin"));
-    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toHaveValue("__self__");
     const basicSection = document.getElementById("character-basic") as HTMLElement;
     expect(within(basicSection).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
 

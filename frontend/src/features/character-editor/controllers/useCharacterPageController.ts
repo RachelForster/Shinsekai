@@ -23,6 +23,7 @@ import {
 import { useCharacterAiSyncController } from "./useCharacterAiSyncController";
 import { useCharacterCatalogMutations } from "./useCharacterCatalogMutations";
 import { useCharacterIdentityAndAutoSave } from "./useCharacterIdentityAndAutoSave";
+import { useSelfPersonaReset } from "./useSelfPersonaReset";
 
 export type { CharacterPageContext } from "../characterContext";
 
@@ -149,7 +150,7 @@ export function useCharacterPageController(): CharacterPageContext {
     preserveImportedDraftRef.current = character;
   }, []);
 
-  const { deleteMutation, exportMutation, identityMutation, importMutation, saveMutation } =
+  const { deleteMutation, exportMutation, identityMutation, importMutation, saveMutation, syncRenamedCharacterCaches } =
     useCharacterCatalogMutations({
       activeCharacterKeyRef,
       cancelAutoSaveRef,
@@ -197,6 +198,15 @@ export function useCharacterPageController(): CharacterPageContext {
     },
     [queryClient],
   );
+
+  const selfPersonaReset = useSelfPersonaReset({
+    discardAutoSaveRef,
+    onReset: (character, formerName) => {
+      applyUploadedCharacter(character, { originalName: formerName, saveFirst: false });
+      syncRenamedCharacterCaches(formerName, character.name);
+    },
+    selected,
+  });
 
   const syncModelStateCharacter = useCallback(
     (character: Character) => {
@@ -255,11 +265,9 @@ export function useCharacterPageController(): CharacterPageContext {
 
   const selectedCharacterKey = selected ? selected.id || `name:${selected.name}` : "";
   const isDraftSynced = Boolean(selected && syncedCharacterKey === selectedCharacterKey);
-  const lockedSelectedPersona = isSelfPersonaCharacter(selected);
+  const selectedIsPersona = isSelfPersonaCharacter(selected);
   const nameDirty = Boolean(!inCreateMode && isDraftSynced && draft.name !== selected!.name);
-  const spritePrefixDirty = Boolean(
-    !inCreateMode && isDraftSynced && !lockedSelectedPersona && draft.sprite_prefix !== selected!.sprite_prefix,
-  );
+  const spritePrefixDirty = Boolean(!inCreateMode && isDraftSynced && draft.sprite_prefix !== selected!.sprite_prefix);
 
   const identityPending = identitySavingField !== null || identityMutation.isPending;
   const { aiActionPending, isSelectionActive, pendingAiActionsRef, syncGeneratedSetting, tryBeginAiAction } =
@@ -302,7 +310,7 @@ export function useCharacterPageController(): CharacterPageContext {
     inCreateMode,
     isCreatingRef,
     isDraftSynced,
-    lockedSelectedPersona,
+    selectedIsPersona,
     nameDirty,
     nameError,
     pendingAiActionsRef,
@@ -463,6 +471,7 @@ export function useCharacterPageController(): CharacterPageContext {
     selected,
     selectedCharacterKey,
     selectedName,
+    selfPersonaReset,
     beginSectionBusy,
     selectExistingCharacter,
     setNameError,

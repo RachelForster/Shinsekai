@@ -33,6 +33,7 @@ export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageC
       onDelete={ctx.requestCharacterDelete}
       onPickColor={openColorPicker}
       onPronunciationTextChange={ctx.setPronunciationText}
+      onResetPersona={ctx.selfPersonaReset.request}
       pronunciationText={ctx.pronunciationText}
       spritePrefixDirty={ctx.spritePrefixDirty}
       spritePrefixError={ctx.liveSpritePrefixError}

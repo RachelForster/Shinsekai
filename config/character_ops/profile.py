@@ -149,8 +149,6 @@ def _validate_prefix_uniqueness(
             or (not trimmed_edit_as and is_self_persona_name(raw_name))
         )
     )
-    if existing is not None and is_self_persona(existing) and prefix != SELF_PERSONA_SPRITE_PREFIX:
-        raise CharacterProfileError(tr("crud.char.self_prefix_locked"))
     if prefix == SELF_PERSONA_SPRITE_PREFIX and not owner_is_self:
         self_char = find_self_persona(target.list_all())
         self_name = str(getattr(self_char, "name", "") or SELF_PERSONA_NAME)
@@ -305,7 +303,6 @@ def save_character_patch(
             old_prefix
             and prefix
             and old_prefix != prefix
-            and not existing_is_self
             and any(root is not None for root in (upload_dir, voice_dir, model_dir))
         )
         if should_relocate:
