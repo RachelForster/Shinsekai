@@ -27,6 +27,7 @@ import type {
 import { createCharacterVoiceReferencesPreviewPlatform } from "./characterVoiceReferencesPreview";
 import { type BrowserPreviewContext, clone, delay, previewMemoryImport, previewTask } from "./previewContext";
 import { withPreviewFallback } from "./previewFallback";
+import { resetSelfPersonaRecord } from "./selfPersonaReset";
 
 const identity = (name: string) => name.trim().toLowerCase();
 
@@ -322,6 +323,12 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
           selectedCharacters: templateSession.selectedCharacters.filter((selectedName) => selectedName !== name),
         });
       }
+    },
+    async resetSelfPersona() {
+      const character = await resetSelfPersonaRecord(config.characters, (next, originalName) =>
+        this.save(next, originalName),
+      );
+      return delay({ character, filesRemain: false });
     },
     async deleteMemory(name, memoryId) {
       const agentId = resolveMemoryAgentId(name);
@@ -653,7 +660,6 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
               is_builtin: true,
               pinned: true,
               undeletable: true,
-              sprite_prefix: SELF_PERSONA_SPRITE_PREFIX,
             }
           : existing?.id
             ? { id: existing.id }
@@ -665,7 +671,7 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
         prompt_text: character.prompt_text?.trim() || "",
         refer_audio_path: character.refer_audio_path?.trim() || "",
         sovits_model_path: character.sovits_model_path?.trim() || "",
-        sprite_prefix: existingIsSelf ? SELF_PERSONA_SPRITE_PREFIX : character.sprite_prefix.trim() || "temp",
+        sprite_prefix: character.sprite_prefix.trim() || (existingIsSelf ? SELF_PERSONA_SPRITE_PREFIX : "temp"),
         sprite_scale: character.sprite_scale ?? (index >= 0 ? config.characters[index].sprite_scale : 1),
         sprites:
           index >= 0
