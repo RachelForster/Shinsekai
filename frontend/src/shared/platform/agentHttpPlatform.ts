@@ -13,6 +13,7 @@ export function createAgentHttpPlatform(request: <T>(path: string, init?: Reques
     runtime: (signal) => request("/api/agent/runtime", { signal }),
     start: () => post("/runtime/start"),
     resumeQueue: () => post("/queue/resume"),
+    setApprovalLevel: (level, confirmed) => post("/approval-level", confirmed ? { level, confirmed } : { level }),
     listBackends: () => request("/api/agent/backends"),
     listSessions: (cursor, signal) =>
       request(`/api/agent/sessions?limit=1000${cursor ? `&cursor=${id(cursor)}` : ""}`, { signal }),

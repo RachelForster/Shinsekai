@@ -75,6 +75,9 @@ export const llmRoutingEnMessages: Record<LlmRoutingMessageKey, string> = {
   "api.schema.llmRouting.agentQuickTitle": "Quick tasks",
   "api.schema.llmRouting.agentQuickDesc":
     "Model for light tasks such as read-only lookups and simple edits. Pick a fast, cheap model; it does not follow the main chat's Flex by default.",
+  "api.schema.llmRouting.permissionCheckTitle": "Permission check",
+  "api.schema.llmRouting.permissionCheckDesc":
+    "At the Auto permission level, this model evaluates whether an action of the assistant may run directly or requires your approval first. A fast, low-cost model is sufficient. It does not follow the main chat's Flex by default.",
   "api.schema.llmRouting.provider": "Provider",
   "api.schema.llmRouting.model": "Model",
   "api.schema.llmRouting.modelPlaceholder": "Empty = provider default model",

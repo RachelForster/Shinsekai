@@ -8,6 +8,8 @@ this barrel module, to minimize merge conflicts across parallel PRs.
 from ai.llm.template.session.agent_reports import (
     AGENT_CONFIRM_PENDING_SPEC,
     AGENT_QUESTION_SPEC,
+    AGENT_REFUSED_OTHER_SPEC,
+    AGENT_REFUSED_SPECS,
     AGENT_REPORT_LONG_SPEC,
     AGENT_REPORT_SHORT_SPEC,
     AgentReportPromptContext,
@@ -127,6 +129,8 @@ from ai.llm.template.session.voice_references import (
 __all__ = [
     "AGENT_CONFIRM_PENDING_SPEC",
     "AGENT_QUESTION_SPEC",
+    "AGENT_REFUSED_OTHER_SPEC",
+    "AGENT_REFUSED_SPECS",
     "AGENT_REPORT_LONG_SPEC",
     "AGENT_REPORT_SHORT_SPEC",
     "ALL_KNOWLEDGE_CONTEXT_MARKERS",

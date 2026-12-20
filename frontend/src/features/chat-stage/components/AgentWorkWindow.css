@@ -1,0 +1,211 @@
+/*
+ * The assistant at work. It takes the place of the task cards on the right and wears the chat theme's
+ * status colors like them. It ends above the dialog and the stage buttons on it, so those stay clickable;
+ * only a very low window lets it overlap them. The log takes the height left.
+ */
+.agent-work {
+  --agent-work-top: calc(var(--stage-status-rail-top) + 96px);
+  position: absolute;
+  top: var(--agent-work-top);
+  right: var(--stage-safe-x);
+  display: flex;
+  width: min(360px, calc(100vw - 2 * var(--stage-safe-x)));
+  max-height: max(
+    min(300px, calc(100svh - var(--agent-work-top) - 16px)),
+    calc(100svh - var(--agent-work-top) - var(--chat-dialog-stack-bottom) - var(--chat-dialog-min-height) - 50px)
+  );
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--chat-status-border-color, var(--stage-line));
+  border-radius: 14px;
+  color: var(--chat-status-color, var(--chat-toolbar-color));
+  background: var(--chat-status-background, var(--stage-glass-strong));
+  box-shadow: 0 14px 36px var(--stage-shadow);
+  backdrop-filter: blur(14px) saturate(1.05);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.agent-work > * {
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.agent-work__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.agent-work__header[data-draggable="true"] {
+  cursor: move;
+  touch-action: none;
+}
+
+.agent-work__header > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.agent-work__header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.agent-work__close {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.agent-work__close:is(:hover, :focus-visible) {
+  background: var(--stage-glass-soft);
+}
+
+.agent-work__close svg {
+  width: 15px;
+  height: 15px;
+}
+
+.agent-work__tasks {
+  display: flex;
+  gap: 6px;
+}
+
+.agent-work__tasks button {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  padding: 4px 9px;
+  border: 1px solid var(--stage-line);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.agent-work__tasks button[aria-pressed="true"] {
+  border-color: var(--chat-status-accent, var(--stage-accent));
+  font-weight: 700;
+}
+
+.agent-work__goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.agent-work__goal > span {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--chat-status-accent, var(--stage-accent)) 24%, transparent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.agent-work__goal p {
+  display: -webkit-box;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.agent-work__plan {
+  max-height: 34svh;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--stage-line);
+  border-radius: 10px;
+  background: var(--stage-glass-soft);
+  scrollbar-width: thin;
+}
+
+.agent-work .agent-work__log {
+  min-height: 72px;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in oklch, var(--stage-accent) 42%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.agent-work__empty {
+  margin: 0;
+  color: var(--stage-muted);
+  font-size: 12px;
+}
+
+.agent-work .agent-work__stop {
+  min-height: 28px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.agent-work__stop svg {
+  width: 12px;
+  height: 12px;
+}
+
+.agent-work__controls {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stage-line);
+}
+
+.agent-work__controls small {
+  color: var(--stage-muted);
+  font-size: 11px;
+}
+
+.agent-work-notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.agent-work-notice p {
+  margin: 0;
+}
+
+.agent-work__controls .agent-work-notice {
+  margin-bottom: 6px;
+}
+
+/* Phone portrait: the full safe width, and the character stays visible above the dialog. */
+.chat-stage[data-phone-layout="true"] .agent-work {
+  left: var(--stage-safe-x);
+  width: auto;
+  max-height: 56svh;
+}

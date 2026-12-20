@@ -1,6 +1,6 @@
 /*
  * Task cards stack on the right under the status rail and end above the dialog. The layer sits in the
- * HUD slot, above the dialog and the controls, so a confirmation stays clickable where they overlap.
+ * HUD slot, above the dialog and the controls, so its buttons stay clickable where they overlap.
  */
 .task-card-layer {
   --task-card-layer-top: calc(var(--stage-status-rail-top) + 96px);
@@ -38,10 +38,6 @@
   cursor: pointer;
 }
 
-.task-card-layer__toggle:disabled {
-  cursor: default;
-}
-
 .task-card-layer__toggle svg {
   width: 15px;
   height: 15px;
@@ -62,6 +58,8 @@
 
 /* Phone portrait: the full safe width, never wider than the screen. */
 .chat-stage[data-phone-layout="true"] .task-card-layer {
+  z-index: 1;
+  right: var(--stage-safe-x);
   left: var(--stage-safe-x);
   width: auto;
 }

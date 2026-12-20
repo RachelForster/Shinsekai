@@ -1,0 +1,54 @@
+/* The assistant's step list: one line per step, the current one stands out. */
+.agent-plan {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  list-style: none;
+}
+
+.agent-plan li {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 1.45;
+  opacity: 0.66;
+}
+
+.agent-plan li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-plan svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.agent-plan li[data-state="in_progress"] {
+  font-weight: 600;
+  opacity: 1;
+}
+
+.agent-plan li[data-state="in_progress"] svg {
+  animation: agent-plan-spin 1.2s linear infinite;
+}
+
+.agent-plan li[data-state="completed"] {
+  opacity: 0.86;
+}
+
+@keyframes agent-plan-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-plan li[data-state="in_progress"] svg {
+    animation: none;
+  }
+}

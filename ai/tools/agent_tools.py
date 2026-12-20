@@ -14,6 +14,8 @@ import uuid
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from ai.llm.template.core import TemplateContext
+from ai.llm.template.session import AGENT_REFUSED_OTHER_SPEC, AGENT_REFUSED_SPECS
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.text import DEFAULT_USER_DISPLAY_NAME, chat_history_to_turns
@@ -81,6 +83,19 @@ def _user_words(message: Mapping[str, Any]) -> str:
         if isinstance(value, str) and value.strip():
             return value
     return ""
+
+
+def last_user_words(messages: Sequence[Mapping[str, Any]]) -> str:
+    """What the user last said in the chat, without task reports and injected context."""
+    last = next(
+        (
+            message
+            for message in reversed(messages)
+            if isinstance(message, Mapping) and is_real_user_turn_message(message)
+        ),
+        None,
+    )
+    return _clip(_user_words(last), _UTTERANCE_CHARS) if last is not None else ""
 
 
 def delegation_context(
@@ -152,8 +167,10 @@ class AgentDelegationTools:
         *,
         history: HistorySource | None = None,
         user_display_name: Callable[[], str] | None = None,
+        locale: Callable[[], str] | None = None,
     ) -> None:
         self._requester = requester
+        self._locale = locale
         self._history = history
         self._user_display_name = user_display_name
 
@@ -164,6 +181,12 @@ class AgentDelegationTools:
         return delegation_context(
             list(self._history()), user_display_name=name or DEFAULT_USER_DISPLAY_NAME
         )
+
+    def _refused(self, error: AgentRequestError) -> dict[str, Any]:
+        """The job was not taken: what went wrong and what to tell the user now."""
+        spec = AGENT_REFUSED_SPECS.get(error.error.details.get("reason"), AGENT_REFUSED_OTHER_SPEC)
+        context = TemplateContext(locale=self._locale()) if self._locale else TemplateContext()
+        return {**_failure(error), "note": spec.render_system(context)}
 
     def request_agent(self, task: str, effort: str = "heavy") -> dict[str, Any]:
         if effort not in ("light", "heavy"):
@@ -182,7 +205,7 @@ class AgentDelegationTools:
         try:
             receipt = self._requester.request_agent(request)
         except AgentRequestError as error:
-            return _failure(error)
+            return self._refused(error)
         return {
             "ok": True,
             "taskId": receipt.task_id,
@@ -213,13 +236,16 @@ def register_agent_tools(
     *,
     history: HistorySource | None = None,
     user_display_name: Callable[[], str] | None = None,
+    locale: Callable[[], str] | None = None,
 ) -> bool:
     """Offer the delegation tools only with a real requester; otherwise withdraw them."""
     if requester is None or isinstance(requester, NullAgentRequester):
         for name in AGENT_TOOL_NAMES:
             tool_manager.unregister_function(name)
         return False
-    tools = AgentDelegationTools(requester, history=history, user_display_name=user_display_name)
+    tools = AgentDelegationTools(
+        requester, history=history, user_display_name=user_display_name, locale=locale
+    )
     for function, description in (
         (tools.request_agent, _REQUEST_AGENT),
         (tools.cancel_agent_task, _CANCEL_AGENT_TASK),
