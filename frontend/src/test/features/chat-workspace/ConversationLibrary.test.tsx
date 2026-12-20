@@ -170,6 +170,16 @@ describe("conversation library", () => {
     });
     await waitFor(() => names.forEach((name) => expect(screen.getByRole("button", { name })).toBeEnabled()));
   });
+  it("lists the chats again when one starts elsewhere", async () => {
+    const { client } = page();
+    await screen.findByText("Evening");
+    mocks.list.mockResolvedValue([{ ...entry, id: "two", title: "Started on the computer" }, entry]);
+    mocks.status.mockResolvedValue({ state: "running" });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["chat", "runtime-status"] });
+    });
+    expect((await screen.findAllByText("Started on the computer")).length).toBeGreaterThan(0);
+  });
   it("keeps the confirmation open and displays deletion errors", async () => {
     mocks.remove.mockRejectedValue(new Error("Close this chat before deleting it."));
     page();

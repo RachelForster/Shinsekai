@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { isRemotePcActive } from "../../shared/platform/runtimeTarget";
 import type { ChatRuntimeProcessState, ChatSnapshot } from "../../shared/platform/types";
 import {
   chatRuntimeStatusQueryKey,
@@ -10,6 +11,8 @@ import {
 import { useChatRuntimeClosing } from "./runtimeState";
 
 const RUNTIME_STATUS_POLL_INTERVAL_MS = 1200;
+/** A phone connected to a computer: the chat may be started over there at any time. */
+const REMOTE_IDLE_POLL_INTERVAL_MS = 5000;
 
 interface ChatLaunchGuard {
   runtimeState: ChatRuntimeProcessState["state"] | undefined;
@@ -27,10 +30,10 @@ export function useChatLaunchGuard(): ChatLaunchGuard {
     queryKey: chatRuntimeStatusQueryKey,
     refetchInterval: (query) => {
       const state = query.state.data?.state;
-      return localRuntimeClosing || state === "running" || state === "closing"
-        ? RUNTIME_STATUS_POLL_INTERVAL_MS
-        : false;
+      if (localRuntimeClosing || state === "running" || state === "closing") return RUNTIME_STATUS_POLL_INTERVAL_MS;
+      return isRemotePcActive() ? REMOTE_IDLE_POLL_INTERVAL_MS : false;
     },
+    refetchOnWindowFocus: true,
   });
 
   const updateRuntimeStatusFromSnapshot = useCallback(

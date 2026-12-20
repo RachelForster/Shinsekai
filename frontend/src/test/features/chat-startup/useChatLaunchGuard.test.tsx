@@ -11,6 +11,12 @@ import type { ChatSnapshot } from "../../../shared/platform/types";
 const mocks = vi.hoisted(() => ({
   closeChat: vi.fn(),
   getChatRuntimeStatus: vi.fn(),
+  isRemotePcActive: vi.fn(() => false),
+}));
+
+vi.mock("../../../shared/platform/runtimeTarget", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../shared/platform/runtimeTarget")>()),
+  isRemotePcActive: mocks.isRemotePcActive,
 }));
 
 vi.mock("../../../entities/chat/repository", async (importOriginal) => {
@@ -38,6 +44,7 @@ describe("useChatLaunchGuard", () => {
   beforeEach(() => {
     mocks.closeChat.mockReset();
     mocks.getChatRuntimeStatus.mockReset();
+    mocks.isRemotePcActive.mockReturnValue(false);
     mocks.getChatRuntimeStatus.mockResolvedValue({
       chatProcessRunning: false,
       chatRuntimeClosing: false,
@@ -59,6 +66,23 @@ describe("useChatLaunchGuard", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(3_600));
     expect(mocks.getChatRuntimeStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps looking on a phone connected to a computer, where a chat may start any time", async () => {
+    vi.useFakeTimers();
+    mocks.isRemotePcActive.mockReturnValue(true);
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useChatLaunchGuard(), { wrapper: Wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.runtimeState).toBe("idle");
+
+    mocks.getChatRuntimeStatus.mockResolvedValue({
+      chatProcessRunning: true,
+      chatRuntimeClosing: false,
+      state: "running",
+    });
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    expect(result.current.runtimeState).toBe("running");
   });
 
   it("polls while the backend reports running", async () => {
