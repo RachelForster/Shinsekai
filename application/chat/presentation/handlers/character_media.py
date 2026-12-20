@@ -365,6 +365,8 @@ class CharacterMediaHandler(MessageHandler):
         character_config = rt.config.get_character_by_name(name_s)
         if character_config is None:
             raise ValueError(f"未找到角色配置: {name_s}")
+        # Found by its display name: outfits, sprite caches and the stage use the real name.
+        name_s = str(getattr(character_config, "name", "") or name_s)
 
         candidates, sprite_scope, active_group, outfit_switched = self._sprite_candidates(
             rt, msg, character_config, name_s, replaying=replaying

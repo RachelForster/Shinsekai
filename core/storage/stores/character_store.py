@@ -170,9 +170,14 @@ class SqliteCharacterCatalog:
         if found is not None:
             return found
         target_cf = cleaned.casefold()
-        for candidate in self.list_all():
+        candidates = self.list_all()
+        for candidate in candidates:
             if candidate.name.strip().casefold() == target_cf:
                 return candidate
+        # A line may name the character by its display name (the model reads it in the prompt).
+        shown = [c for c in candidates if str(c.display_name or "").strip().casefold() == target_cf]
+        if len(shown) == 1:
+            return shown[0]
         if is_self_persona_name(cleaned):
             return self.get(SELF_PERSONA_ID) or build_default_self_persona()
         return None

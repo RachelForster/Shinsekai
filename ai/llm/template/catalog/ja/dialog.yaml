@@ -262,7 +262,7 @@ xml_r_cot: '思考ログ：本編タグの前に 1 つだけ <cot>（{cot}、非
 xml_r_scene_transition: '場面転換効果（任意）：<scene> 切替時に transition="..." を指定可能（fade、fade_black、fade_white、slide_left、slide_right、zoom、cut のみ）。重要な切替時に控えめに使ってください。'
 character_motion_values: 'shake（激しい揺れ・衝撃）、tremble（小刻みな震え）、jump（驚いて跳ねる）、bounce（軽く弾む）、nod（頷く）、tilt（首をかしげて傾く）、flash（驚きの明滅）、sink（落ち込んで沈む）、lean_in（ぐっと身を乗り出す）'
 xml_r_character_motion: 'キャラクター動効果（任意）：驚愕・震え・跳躍・頷きなど強い感情や動きの瞬間にのみ、<say> に motion="..."（shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in のみ）を指定してください。通常の会話では省略します。'
-xml_r_act: 'act メモ：動作・表情・口調はその台詞の <say> の act 属性に、十文字前後で書いてください（例：act="小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ書かなくてかまいません。タグの中には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。'
+xml_r_act: 'act メモ：動作・表情・口調はその台詞の <say> の act 属性に、十文字前後で書いてください（例：act="小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ書かなくてかまいません。タグの中には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。話しているキャラクター自身の動作や表情は act にだけ書き、別に <narr> で描写しないでください。<narr> は場面や時間の変化と周囲の描写に使い、毎回の返信をそれで始めないでください。'
 closing_xml_reminder: |
   必ず上記で規定された XML/HTML 舞台タグのみで応答してください。キャラクターの発言には <say> タグを使い（<speak> 等の別タグは禁止）、JSON や Markdown コードブロックは出力しないでください。
 xml_closing_translate_mandatory: '台詞があるすべての <say> の末尾に必ず <tr>{target_voice_name}訳</tr> を付けてください（省略禁止）。'
