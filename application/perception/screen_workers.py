@@ -13,10 +13,15 @@ from ai.perception.cloud_summary import summarize_vision_window
 from ai.perception.decision_client import PerceptionDecisionClient
 from application.perception.cursor_reader import CursorObservation
 from application.perception.privacy.cursor_scope import ScopedCursorProbe
-from application.perception.reflex_policy import comparison_text, short_reading_focus
+from application.perception.reflex_policy import comparison_text
+from application.perception.service_reachability import (
+    is_connection_failure,
+    recheck_service,
+    set_service_unreachable,
+)
 from application.perception.strategy_wiring import plan_frame_ingestion
 from application.perception.text_reflex_worker import maybe_schedule_text_micro_reflex
-from core.perception.models import PerceptionConfig, ReflexDecision, ScreenOcrScope
+from core.perception.models import PerceptionConfig, ScreenOcrScope
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +46,7 @@ def run_ocr_loop(
         if coord._stop_event.is_set():
             break
         cfg = coord.current_config()
+        recheck_service(coord, cfg, monotonic_fn())
         if not cfg.use_local_ocr:
             continue
         ocr_policy = coord.rp_input_cache.policy.ocr
@@ -102,9 +108,14 @@ def run_ocr_loop(
             if not warned:
                 logger.warning("screen OCR failed: %s", exc)
                 warned = True
+            if is_connection_failure(exc) and scope == (
+                coord._screen_generation, coord._analysis_epoch, coord._ocr_scope_revision
+            ):
+                set_service_unreachable(coord, True)
             last_cost = max(0.0, monotonic_fn() - last_run)
             continue
         warned = False
+        set_service_unreachable(coord, False)
         last_cost = max(0.0, monotonic_fn() - last_run)
         page = text if ocr_policy.is_page_text(text) else ""
         if page:
@@ -234,23 +245,6 @@ def step_cursor_once(
             coord._latest_cursor_ocr = (obs.captured_at, obs.text)
 
     if changed:
-        reading = short_reading_focus(obs.text)
-        if reading and (obs.source == "highlight" or not coord.rp_input_cache.player_busy):
-            char_name, _brief, expressions, sprite_choices, sprite_count = coord._character_prompt_metadata()
-            effective_cfg = (
-                replace(cfg, reflex_cooldown_sec=min(3.5, cfg.reflex_cooldown_sec))
-                if obs.source == "highlight"
-                else cfg
-            )
-            coord._maybe_fire_reflex(
-                ReflexDecision(act=True, bark=f"（正在读：{reading}）"),
-                character_name=char_name,
-                expressions=expressions,
-                sprite_count=sprite_count,
-                config=effective_cfg,
-                sprite_choices=sprite_choices,
-                now_mono=mono,
-            )
         coord._emit_state()
         if obs.source == "highlight":
             coord._maybe_trigger_proactive(cfg)

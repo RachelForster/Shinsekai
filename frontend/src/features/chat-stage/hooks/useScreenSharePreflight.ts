@@ -17,6 +17,7 @@ import {
   isServerTerminalFailure,
   isStaleManagedLocalServer,
   runPreflightPreparationFlow,
+  startSkippedLocalServer,
   type PerceptionPreflightMode,
   type ScreenSharePreflightErrorKind,
   type ScreenSharePreflightPhase,
@@ -415,9 +416,12 @@ export function useScreenSharePreflight({
 
   const proceedToShare = useCallback(() => {
     const selectedMode = modeRef.current;
+    // Leaving now cancels the check, and with it the start of the service.
+    const startSkipped = phase === "checking" || (phase === "error" && errorKind === "check_timeout");
     close();
     void onStartSharingRef.current(selectedMode);
-  }, [close]);
+    if (startSkipped) void startSkippedLocalServer();
+  }, [close, errorKind, phase]);
 
   useEffect(() => {
     if (!open) {

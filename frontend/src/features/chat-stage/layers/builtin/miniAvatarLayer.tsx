@@ -98,6 +98,7 @@ export const stageLayer = defineBuiltinStageLayer(
         userDisplayName={viewModel.userDisplayName}
         videoCallActive={screenShare.videoCall.active}
         videoCallStarting={screenShare.videoCall.starting}
+        watchingNotice={viewModel.watchingNotice}
       />
     ),
     slot: "chrome",

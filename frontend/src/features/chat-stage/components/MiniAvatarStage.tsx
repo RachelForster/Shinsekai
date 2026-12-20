@@ -91,6 +91,7 @@ export interface MiniAvatarStageProps {
   userDisplayName: string;
   videoCallActive?: boolean;
   videoCallStarting?: boolean;
+  watchingNotice?: string;
 }
 
 export function MiniAvatarStage({
@@ -150,6 +151,7 @@ export function MiniAvatarStage({
   userDisplayName,
   videoCallActive = false,
   videoCallStarting = false,
+  watchingNotice,
 }: MiniAvatarStageProps) {
   const { t } = useI18n();
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -316,6 +318,7 @@ export function MiniAvatarStage({
     notificationVisible,
     reaction: spriteReaction,
     toolConfirmationShown: Boolean(toolConfirmation),
+    watchingNotice,
   });
 
   return (
@@ -401,8 +404,6 @@ export function MiniAvatarStage({
           hasInteractiveOptions={hasInteractiveOptions}
           isThinking={isThinking}
           locked={locked}
-          notificationText={notificationText}
-          notificationVisible={notificationVisible}
           onAdvance={onAdvance}
           onResolveToolConfirmation={onResolveToolConfirmation}
           onSelectOption={onSelectOption}

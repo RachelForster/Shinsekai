@@ -15,9 +15,10 @@ interface UseMiniAvatarBubbleContentOptions {
   notificationVisible: boolean;
   reaction?: ChatStageSpriteReaction | null;
   toolConfirmationShown: boolean;
+  watchingNotice?: string;
 }
 
-/** Decides what the single mini avatar bubble shows: a line, a notice, or a reaction. */
+/** Decides what the single mini avatar bubble shows: a line, a reaction, or a lasting notice. */
 export function useMiniAvatarBubbleContent({
   canAdvance,
   dismissLine,
@@ -30,6 +31,7 @@ export function useMiniAvatarBubbleContent({
   notificationVisible,
   reaction,
   toolConfirmationShown,
+  watchingNotice,
 }: UseMiniAvatarBubbleContentOptions) {
   const [closedReactionSeq, setClosedReactionSeq] = useState<number | null>(null);
   const reactionSeq = reaction?.seq ?? null;
@@ -40,6 +42,10 @@ export function useMiniAvatarBubbleContent({
   const neededNow = toolConfirmationShown || hasInteractiveOptions || isThinking || notificationShown || lineOpen;
   // A reaction fills the bubble only while nothing else needs it.
   const reactionText = reactionPlaying && !neededNow && !isSpeaking && !canAdvance ? (reaction?.text.trim() ?? "") : "";
+  const contentVisible = neededNow || Boolean(reactionText);
+
+  // A lasting notice only fills an otherwise empty bubble: it must never cover what is being said.
+  const noticeOnly = !contentVisible && Boolean(watchingNotice);
 
   const onDismiss = useCallback(() => {
     if (reactionText) {
@@ -50,8 +56,10 @@ export function useMiniAvatarBubbleContent({
   }, [dismissLine, reactionSeq, reactionText]);
 
   return {
-    bubbleVisible: neededNow || Boolean(reactionText),
+    bubbleVisible: contentVisible || noticeOnly,
     lineOpen,
+    notificationText: noticeOnly ? watchingNotice : notificationText,
+    notificationVisible: noticeOnly || notificationVisible,
     onDismiss,
     reactionText,
   };

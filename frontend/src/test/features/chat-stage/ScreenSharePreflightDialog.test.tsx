@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as perceptionRepo from "../../../entities/perception/repository";
 import { ChatStagePage } from "../../../features/chat-stage/ChatStagePage";
 import { ScreenSharePreflightDialog } from "../../../features/chat-stage/components/ScreenSharePreflightDialog";
+import { canStartStoppedLocalServer } from "../../../features/chat-stage/hooks/screenSharePreflightPolicy";
 import { useScreenSharePreflight } from "../../../features/chat-stage/hooks/useScreenSharePreflight";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import type {
@@ -268,6 +269,41 @@ describe("ScreenSharePreflightDialog", () => {
       await Promise.resolve();
     });
     expect(screen.getByText("检测实时反应服务超时")).toBeVisible();
+  });
+
+  it("still starts the stopped local service when sharing skips the check", async () => {
+    const stopped = makeStatus({ health: makeHealth({ modelPresent: false, models: [], ok: false }) });
+    let resolveCheck!: (value: PerceptionStatusResponse) => void;
+    vi.spyOn(perceptionRepo, "getPerceptionStatus")
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveCheck = resolve)))
+      .mockResolvedValue(stopped);
+    const startSpy = vi
+      .spyOn(perceptionRepo, "startPerceptionLocalServer")
+      .mockResolvedValue({ localServer: makeServer({ starting: true, state: "starting" }), ok: true });
+    const onStartSharing = vi.fn();
+
+    render(<HookHarness onStartSharing={onStartSharing} />);
+    fireEvent.click(screen.getByRole("button", { name: "触发共享屏幕" }));
+    fireEvent.click(screen.getByRole("button", { name: "仅共享屏幕" }));
+    expect(onStartSharing).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(startSpy).toHaveBeenCalledTimes(1));
+
+    resolveCheck(stopped); // the abandoned check must not start it a second time
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(startSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["already running", { health: makeHealth() }],
+    ["already starting", { localServer: makeServer({ starting: true, state: "starting" }) }],
+    ["model not downloaded", { setup: { status: "not_started" } }],
+    ["unsupported here", { localServerSupported: false }],
+  ] as const)("does not start the local service when it is %s", (_name, overrides) => {
+    expect(canStartStoppedLocalServer(makeStatus(overrides))).toBe(false);
+    expect(canStartStoppedLocalServer(makeStatus())).toBe(true);
   });
 
   it("rejects stale managed local server and failed post-start health probes", async () => {

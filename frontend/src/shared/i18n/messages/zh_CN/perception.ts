@@ -22,6 +22,7 @@ export const perceptionZhCNMessages = {
   "chat.perception.scene.idle": "静止待机",
   "chat.perception.shareStarted": "已开始共享屏幕",
   "chat.perception.shareStopped": "屏幕共享已结束",
+  "chat.perception.notWatching": "角色现在看不到画面：识图服务没连上。等十几秒还这样，就停止共享再重新共享。",
   "chat.perception.shareFailed": "无法启动屏幕共享",
   "chat.perception.frameUploadFailed": "画面发送失败，正在重试",
   "chat.perception.blackFrame": "共享画面持续黑屏，请检查选中的窗口",
