@@ -10,6 +10,7 @@ export function createAgentHttpPlatform(request: <T>(path: string, init?: Reques
         method: "POST",
         body: JSON.stringify({ imageBase64, prompt }),
       }),
+    executorSettings: (body) => (body ? post("/executor-settings", body) : request("/api/agent/executor-settings")),
     runtime: (signal) => request("/api/agent/runtime", { signal }),
     start: () => post("/runtime/start"),
     resumeQueue: () => post("/queue/resume"),

@@ -28,7 +28,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.agent.external_agents import session_executor
 from core.agent.ipc import fault
+from core.agent.project import verify_project
 from core.agent.storage import AgentStore
 from sdk.agent import (
     AgentBackendConfig,
@@ -40,14 +42,17 @@ from sdk.agent import (
     AgentNativeToolCheck,
     AgentNativeToolSettlement,
     AgentOrigin,
+    AgentSession,
     AgentTaskCompletion,
     AgentTaskStatus,
 )
 from application.agent.apply_approval_level import StepApprovals
+from application.agent.executor_registry import ExecutorRegistry
 from application.agent.delegation.bind_delegation_origin import AgentDelegationOrigins
 from application.agent.permissions.check_host_tool_paths import AgentAppFolders
 from application.agent.permissions.check_native_tool import AgentNativeToolChecks
-from application.agent.execution.dispatch_tasks import AgentTaskDispatcher, _Execution
+from application.agent.execution.dispatch_tasks import AgentTaskDispatcher
+from application.agent.execution.worker_slot import WorkerSlot
 from application.agent.execution.escalate_task import AgentTaskEscalation
 from application.agent.execute_host_tool import AgentHostTool
 from application.agent.delegation.deliver_task_reports import AgentTaskDeliveries
@@ -175,19 +180,18 @@ class AgentService(
         # The user's permission level, read for every decision.
         self.approvals = approvals or StepApprovals()
         self.model_refs = dict(model_refs or {})
+        self.executor_registry: ExecutorRegistry | None = None
         # Whether a model key changed since the running worker received its keys.
         self.credentials_stale = credentials_stale or (lambda: False)
-        # Confirmations waiting for their card, in the order asked (``_confirm_with_user``).
-        self._confirm_queue: deque[object] = deque()
+        # Each task shows at most one confirmation while independent tasks keep moving.
+        self._confirm_queue: deque[tuple[str, object]] = deque()
         self._cv = threading.Condition(threading.RLock())
-        self._active: _Execution | None = None
         self._inflight: set[tuple[str, str]] = set()
         self._pending_completion: dict[str, AgentTaskCompletion] = {}
         self._closing = False
         self._closed = False
         self._fatal_error: AgentError | None = None
         self._thread: threading.Thread | None = None
-        self._worker_boot: str | None = None
         self._session_closes: set[str] = set()
         self._descriptor = AgentBackendDescriptor(
             backend_id=self.backend_config.backend_id,
@@ -201,6 +205,8 @@ class AgentService(
             command=worker_command,
             environment=worker_environment,
         )
+        self._slots = [WorkerSlot(self._supervisor)]
+        self._slots[0].guard_callbacks(self)
         self._store = AgentStore(database_path)
         try:
             with self._cv, self._store.transaction():
@@ -290,14 +296,41 @@ class AgentService(
         with self._cv:
             self._ensure_open()
             if self._thread is None:
-                self._thread = threading.Thread(
-                    target=self._dispatch, name="agent-task-dispatch", daemon=True
-                )
-                self._thread.start()
+                if self.executor_registry:
+                    second = WorkerSlot(AgentWorkerSupervisor(
+                        self.backend_config,
+                        handler=self._host_request, notification=self._notification,
+                        command=self._supervisor.command, environment=self._supervisor.environment,
+                    ))
+                    second.guard_callbacks(self)
+                    self._slots.append(second)
+                for index, slot in enumerate(self._slots):
+                    slot.thread = threading.Thread(
+                        target=self._dispatch, args=(slot,), name=f"agent-task-dispatch-{index}", daemon=True
+                    )
+                    slot.thread.start()
+                self._thread = self._slots[0].thread
+
+    def _queued_sessions(self):
+        for task in self._tasks():
+            if task.status == "queued":
+                yield AgentSession.model_validate(self._session_record(task.session_id))
+
+    def has_queued_builtin(self) -> bool:
+        with self._cv:
+            return any(session_executor(s)[0] == "builtin" for s in self._queued_sessions())
 
     def resume_queue(self) -> None:
         with self._cv:
             self._ensure_open()
+            if self.executor_registry:
+                for session in self._queued_sessions():
+                    if session.project_dir or session.project_identity:
+                        verify_project(session, self.authorized_roots())
+                    if self.executor_registry.resolve(session) is None and (
+                        session.model_ref != self.model_refs.get(session.profile_id)
+                    ):
+                        raise fault("SESSION_BACKEND_MISMATCH", "Queued session's model changed")
             self.queue_paused = False
             self._cv.notify_all()
 
@@ -360,17 +393,21 @@ class AgentService(
             if self._closed:
                 return
             self._closing = True
-            if self._active:
-                with self._store.transaction():
-                    task = self._task(self._active.task_id)
-                    if task.status != "cancelling":
-                        self._status(task, "cancelling", "Application shutdown")
-                    if self._active.cancel_requested is None:
-                        self._active.cancel_requested = time.monotonic()
+            for slot in self._slots:
+                if slot.active:
+                    with self._store.transaction():
+                        task = self._task(slot.active.task_id)
+                        if task.status != "cancelling":
+                            self._status(task, "cancelling", "Application shutdown")
+                        if slot.active.cancel_requested is None:
+                            slot.active.cancel_requested = time.monotonic()
             self._cv.notify_all()
-        if self._thread:
-            self._thread.join(timeout=timeout)
-            if self._thread.is_alive():
+        deadline = time.monotonic() + timeout
+        for slot in self._slots:
+            if not slot.thread:
+                continue
+            slot.thread.join(timeout=max(0, deadline - time.monotonic()))
+            if slot.thread.is_alive():
                 raise fault(
                     "SESSION_BUSY",
                     "Host operation is still settling; Agent database ownership was retained",

@@ -12,16 +12,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.agent.external_agents import EXTERNAL_AGENTS
 from core.agent.ipc import fault
+from core.agent.project import task_workspace
 from sdk.agent import AgentSessionConfig, AgentTaskExecution
 
-EXECUTOR_NAMES = {
-    "claude": "Claude Code",
-    "codex": "Codex",
-    "antigravity": "Antigravity",
-    "cursor": "Cursor",
-    "dsh": "DSH",
-}
+EXECUTOR_NAMES = {kind: spec.name for kind, spec in EXTERNAL_AGENTS.items()}
 POLICY_REF = "agent:external"
 POLICY_LIMIT = 65536
 
@@ -70,17 +66,25 @@ def open_external_session(backend_options: dict, state_ref: str, config: AgentSe
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", config.session_id):
         raise fault("INVALID_REQUEST", "Invalid session identifier")
     root = Path(state_ref).resolve() / config.session_id
-    workspace = root / "workspace"
-    workspace.mkdir(parents=True, exist_ok=True)
     snapshot = {"session": config.to_wire(), "executor": kind}
     marker_file = root / "binding.json"
+    if config.require_resume and not marker_file.is_file():
+        raise fault("SESSION_RESUME_UNAVAILABLE", "The saved conversation binding is missing")
+    root.mkdir(parents=True, exist_ok=True)
+    workspace = task_workspace(config, root)
     if marker_file.exists():
         try:
             marker = json.loads(marker_file.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise fault("SESSION_RESUME_UNAVAILABLE", "Session snapshot is unreadable") from exc
-        if marker.get("snapshot") != snapshot:
+        if not isinstance(marker, dict) or marker.get("snapshot") != snapshot:
             raise fault("SESSION_BACKEND_MISMATCH", "Session configuration no longer matches its snapshot")
+        if config.require_resume:
+            key = {"codex": "threadId", "claude": "claudeSessionId"}.get(kind, "sessionId")
+            state = marker.get("external")
+            saved = state.get(key) if isinstance(state, dict) else None
+            if marker.get("hasRun") is not True or not isinstance(saved, str) or not saved.strip():
+                raise fault("SESSION_RESUME_UNAVAILABLE", "The previous conversation id is missing")
     else:
         marker = {"snapshot": snapshot, "hasRun": False, "external": {}}
         marker_file.write_text(json.dumps(marker, ensure_ascii=False), encoding="utf-8")

@@ -11,11 +11,10 @@ from ai.agent.backends.external.acp import OPEN_TIMEOUT, START_TIMEOUT, AcpAdapt
 from ai.agent.backends.external.cursor_gate import CursorGate, cursor_environment
 from ai.agent.backends.external.cursor_tools import CursorTools
 from ai.agent.backends.external.process import child_environment
+from ai.agent.backends.external.model_options import cli_args
 from ai.agent.backends.external.rpc import RpcError
 from core.agent.ipc import fault
-
-AUTO_MODEL = "default[]"
-"""Cursor's "Auto" choice, the one every plan includes."""
+from sdk.agent import AgentRequestError
 
 
 class CursorAdapter(AcpAdapter):
@@ -29,6 +28,7 @@ class CursorAdapter(AcpAdapter):
 
     async def environment(self, session) -> dict[str, str]:
         self.session = session
+        self.arguments = (*cli_args(session.config, cursor=True), "acp")
         needed = await self.gate.open(str(session.workspace))
         return cursor_environment(child_environment(needed))
 
@@ -37,36 +37,28 @@ class CursorAdapter(AcpAdapter):
         for method in methods[:1]:
             await channel.request("authenticate", {"methodId": method.get("id")}, timeout=START_TIMEOUT)
 
+    async def _open(self, channel, session) -> str:
+        try:
+            return await super()._open(channel, session)
+        except AgentRequestError as exc:
+            cause = exc.__cause__
+            if isinstance(cause, RpcError) and "workspace trust required" in (cause.message or "").casefold():
+                raise fault(
+                    "TOOL_DENIED", "Open this folder in Cursor and review workspace trust before running the task",
+                    details={"reason": "workspace_trust", "executor": "cursor"},
+                ) from exc
+            raise
+
     async def resume(self, channel, saved: str, params: dict) -> object:
         reply = await channel.request("session/load", {"sessionId": saved, **params}, timeout=OPEN_TIMEOUT)
         channel.drop_queued()  # The conversation so far, told again.
         return reply
-
-    async def opened(self, channel, session_id: str, reply: dict) -> None:
-        if self.session.state.get("model") == AUTO_MODEL:
-            await self._use_auto(channel, session_id)
-
-    async def _use_auto(self, channel, session_id: str) -> bool:
-        params = {"sessionId": session_id, "configId": "model", "value": AUTO_MODEL}
-        try:
-            await channel.request("session/set_config_option", params, timeout=30)
-        except RpcError:
-            return False
-        return True
 
     def make_tools(self, *args):
         tools = super().make_tools(*args)
         self.gate.check = tools.check_step
         tools.scratch = str(self.gate.scratch)
         return tools
-
-    async def another_try(self, channel, session_id: str) -> bool:
-        if not self.tools.upgrade or not await self._use_auto(channel, session_id):
-            return False
-        self.tools.upgrade = False
-        self.session.state["model"] = AUTO_MODEL
-        self.session.save()
-        return True
 
     def completion(self, events, stop: str):
         if self.tools.upgrade:
@@ -79,4 +71,4 @@ class CursorAdapter(AcpAdapter):
         await self.gate.close()
 
 
-__all__ = ["CursorAdapter"]
+__all__ = ["CursorAdapter", "cursor_environment"]

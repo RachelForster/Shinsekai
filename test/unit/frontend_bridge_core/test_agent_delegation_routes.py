@@ -66,6 +66,24 @@ def chat(runtime, base, conversation="chat-1", branch="main"):
     return token, HttpAgentDelegation(base, token)
 
 
+def test_executor_candidates_are_scoped_and_only_expose_ids(bridge, monkeypatch):
+    runtime, base = bridge
+    token, client = chat(runtime, base)
+    monkeypatch.setattr(runtime, "snapshot", lambda: {
+        "status": "ready", "modelRef": None, "configurationChanged": False,
+        "executors": [
+            dict(id=kind, adapter=adapter, enabled=enabled, installation="installed",
+                 executable="private-path")
+            for kind, adapter, enabled in (
+                ("codex", True, True), ("cursor", False, True), ("claude", True, False)
+            )
+        ],
+    })
+    assert client.executor_ids() == ("codex",)
+    runtime.delegations.revoke(token)
+    assert not client.executor_ids()
+
+
 def waiting_on_approval(runtime, tmp_path):
     """A role task blocked on an edit approval: no level asks before reading, manual asks before changing a file."""
     target = tmp_path / "outside.txt"

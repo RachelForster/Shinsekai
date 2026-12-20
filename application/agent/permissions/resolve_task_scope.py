@@ -27,6 +27,9 @@ class AgentTaskScope(AgentTaskRecords):
     """Scope and consent records of ``AgentService``; callers hold ``_cv``."""
 
     def _workspace(self, session_id: str) -> str | None:
+        return self._session_record(session_id).get("projectDir") or self._private_workspace(session_id)
+
+    def _private_workspace(self, session_id: str) -> str | None:
         state = self.backend_config.state_ref
         if not state:
             return None
@@ -50,7 +53,8 @@ class AgentTaskScope(AgentTaskRecords):
         Runs inside a transaction: the first call snapshots the root's folders.
         """
         root = task.root_task_id or task.task_id
-        workspace = self._workspace(task.session_id)
+        # A project is a revocable user folder, never a permanently trusted workspace.
+        workspace = self._private_workspace(task.session_id)
         snapshot = self._store.get("scope", root)
         if snapshot is None:
             snapshot = {"roots": list(current), "workspaces": [workspace] if workspace else []}

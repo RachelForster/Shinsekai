@@ -130,6 +130,7 @@
       "custom_relay_quic_port": 7842
     },
     "agent_authorized_dirs": [],
+    "agent_disabled_executors": [],
     "agent_approval_level": "manual"
   },
   "remoteAccess": {

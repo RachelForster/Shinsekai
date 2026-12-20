@@ -32,17 +32,18 @@ from ai.agent.backends.external.codex_items import (
     item_tool,
     legacy_changes,
     legacy_command,
-    numbered,
     option_id,
     permission_target,
     plan_steps,
     shell_call,
     tool_approval_step,
 )
+from ai.agent.backends.external.form_choices import numbered
 from ai.agent.backends.external.gate import UNAVAILABLE
 from ai.agent.backends.external.process import AgentProcess, child_environment
 from ai.agent.backends.external.rpc import JsonRpcChannel, RpcError
 from ai.agent.backends.external.session import task_prompt
+from ai.agent.backends.external.model_options import codex_defaults
 from core.agent.ipc import fault
 from sdk.agent import AgentInputOption, AgentInputRequest, AgentRequestError
 from sdk.logging.redaction import redact_text
@@ -111,7 +112,9 @@ class CodexAdapter:
         session.save()
         reply = await self._call(
             "turn/start",
-            {"threadId": self.thread_id, "input": [{"type": "text", "text": prompt, "text_elements": []}]},
+            {"threadId": self.thread_id, "input": [{"type": "text", "text": prompt, "text_elements": []}],
+             **({"model": session.config.executor_model} if session.config.executor_model else {}),
+             **({"effort": session.config.reasoning_effort} if session.config.reasoning_effort else {})},
             timeout=STARTUP_TIMEOUT,
         )
         self._take_turn(reply.get("turn") if isinstance(reply, dict) else None)
@@ -152,8 +155,11 @@ class CodexAdapter:
             if isinstance(account, dict) and account.get("requiresOpenaiAuth") and not account.get("account"):
                 raise fault("AUTH_REQUIRED", SIGN_IN)
             settings = thread_settings(session)
+            settings.update(await codex_defaults(self._call, session.config))
             reply = None
             saved = session.state.get("threadId")
+            if session.has_run and (not isinstance(saved, str) or not saved.strip()):
+                raise fault("SESSION_RESUME_UNAVAILABLE", "Codex has no saved thread id")
             if saved:
                 try:
                     reply = await self.rpc.request(
@@ -167,6 +173,8 @@ class CodexAdapter:
                 except asyncio.TimeoutError as exc:
                     raise fault("BACKEND_UNAVAILABLE", "Codex did not answer thread/resume in time") from exc
             if reply is None:
+                if session.has_run:
+                    raise fault("SESSION_RESUME_UNAVAILABLE", "Codex did not resume the saved thread")
                 reply = await self._call("thread/start", settings, timeout=THREAD_TIMEOUT)
         except AgentRequestError as exc:
             if exc.error.code != "WORKER_LOST":
@@ -174,6 +182,8 @@ class CodexAdapter:
             said = redact_text(self.process.last_error_lines(1))[:300]
             raise fault("BACKEND_UNAVAILABLE", "Codex stopped while starting" + (f": {said}" if said else "")) from exc
         thread = reply.get("thread") if isinstance(reply, dict) else None
+        if session.has_run and (not isinstance(thread, dict) or thread.get("id") != saved):
+            raise fault("SESSION_RESUME_UNAVAILABLE", "Codex opened a different conversation")
         if not isinstance(thread, dict) or not thread.get("id"):
             raise fault("PROTOCOL_MISMATCH", "Codex did not open a conversation")
         if (reply.get("approvalPolicy"), reply.get("approvalsReviewer")) != (APPROVAL_POLICY, "user"):
@@ -220,7 +230,7 @@ class CodexAdapter:
                 failed = item_failed(item)
                 for call_id in self.calls.pop(item_id, []):
                     await gate.settle(call_id, is_error=failed)
-                for event in events.tool_finished(item_id, failed=failed):
+                for event in events.tool_finished(item_id, failed=failed, report_operation=True):
                     yield event
         elif method == "item/agentMessage/delta":
             self.streamed.add(str(params.get("itemId")))
@@ -286,7 +296,7 @@ class CodexAdapter:
             allowed = await gate.confirm(AGENT, *tool_approval_step(params, self.items))
             result = {"action": "accept" if allowed else "decline"}
         elif method == "mcpServer/elicitation/request":
-            result = await self._elicit(params, host, gate)
+            result = await self._elicit(params, host)
         elif method == "item/tool/call":  # Only tools this client offers come here, and it offers none.
             result = {"success": False, "errorMessage": UNAVAILABLE}
         elif method == "execCommandApproval":
@@ -321,7 +331,7 @@ class CodexAdapter:
         script = in_folder(tool, script, params.get("cwd"), session.workspace)
         item_id = str(params.get("itemId") or "")
         call_id = self._call_id(item_id, gate)
-        verdict = await gate.check(call_id, tool, {"command": script})
+        verdict = await gate.check(call_id, tool, {"command": script}, operation_id=item_id)
         if not verdict.allow:
             return "decline"
         self.calls.setdefault(item_id, []).append(call_id)
@@ -330,19 +340,13 @@ class CodexAdapter:
     async def _approve_files(self, item_id: str, changes: object, gate) -> str:
         """Each changed file through the gate; the patch runs only if every part may run."""
         calls = [change_calls(change) for change in changes or [] if isinstance(change, dict)]
-        allowed: list[str] = []
-        refused = not calls or None in calls
-        for tool, arguments in [] if refused else [call for parts in calls for call in parts]:
-            call_id = self._call_id(item_id, gate)
-            if not (await gate.check(call_id, tool, arguments)).allow:
-                refused = True
-                break
-            allowed.append(call_id)
-        if refused:
-            for call_id in allowed:  # Never runs: the patch is all or nothing.
-                await gate.settle(call_id, is_error=True)
+        if not calls or None in calls:
             return "decline"
-        self.calls.setdefault(item_id, []).extend(allowed)
+        checks = [(self._call_id(item_id, gate), tool, args) for parts in calls for tool, args in parts]
+        allowed, refused = await gate.check_batch(item_id, checks)
+        if refused or not allowed:
+            return "decline"
+        self.calls.setdefault(item_id, []).extend(call_id for call_id, *_ in allowed)
         return "accept"
 
     @staticmethod
@@ -385,18 +389,25 @@ class CodexAdapter:
             answers[str(question["id"])] = {"answers": reply}
         return answers
 
-    async def _elicit(self, params: dict, host, gate) -> dict:
+    async def _elicit(self, params: dict, host) -> dict:
         """An MCP form or link, filled in by the user; a form with nothing to fill in is a yes or no."""
         intro = "\n".join(str(params.get(key)) for key in ("serverName", "message", "url") if params.get(key))
         fields = [] if params.get("mode") == "url" else form_fields(params.get("requestedSchema"))
-        if not fields and params.get("mode") != "url":
-            server, message = str(params.get("serverName") or "mcp"), str(params.get("message") or "")
-            allowed = await gate.confirm(AGENT, server, message)
-            return {"action": "accept" if allowed else "decline"}
         try:
-            if not fields:  # A link only the user can open.
+            if params.get("mode") == "url":
                 reply = await self._question(host, intro, ["Accept", "Decline"])
                 return {"action": "accept" if chosen(reply, 2) == 0 else "decline"}
+            if not fields:
+                # Only explicitly tagged MCP tool approvals belong to the gate.
+                request = AgentInputRequest(
+                    input_request_id="codex-" + uuid.uuid4().hex,
+                    kind="confirmation",
+                    question=intro.strip() or "Codex requests confirmation",
+                )
+                reply = (await host.request_input(request)).value
+                if reply is not True:
+                    return {"action": "decline"}
+                return {"action": "accept", "content": {}}
             content = {}
             for index, field in enumerate(fields):
                 text = intro + "\n" + field["text"] if index == 0 else field["text"]

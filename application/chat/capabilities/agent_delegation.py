@@ -210,6 +210,7 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
         requester = PollingRequester(client, on_change=self._task_changed)
         register_agent_tools(
             tools, requester, history=llm_manager.get_messages,
+            executor_ids=client.executor_ids() if hasattr(client, "executor_ids") else None,
             user_display_name=_player_name(self._args or context.args, config),
             locale=lambda: resolve_template_locale(config),
         )

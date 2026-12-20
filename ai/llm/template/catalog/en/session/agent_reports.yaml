@@ -12,5 +12,13 @@ agent_refused_configuration_changed: |-
   The assistant did not take this job: the model settings were changed and the new ones are not applied yet. Tell the user now, in your own words, that the job was not handed over. Ask them to open "AI Assistant", press "Apply current model" and then tell you, so you can hand it over again. Do not do the job yourself with file reading or search tools.
 agent_refused_queue_paused: |-
   The assistant did not take this job: jobs left from the last run are waiting for the user's decision. Tell the user now, in your own words, that the job was not handed over. Ask them to open "AI Assistant", press "Resume queued tasks" or cancel those jobs, and then tell you, so you can hand it over again. Do not do the job yourself with file reading or search tools.
+agent_refused_executor_capability: |-
+  The job was not queued. Explain the missing capability. app_tools means Shinsekai tools and native_checks means host checks on every native tool call. Ask before changing executors and preserve the original requirement.
+agent_refused_executor_unavailable: |-
+  The job was not queued. Use the error to say whether the selected executor is disabled, missing or could not be checked. Ask the user to check its status. Do not assume a sign-in failure or switch executors without consent.
+agent_refused_project_unavailable: |-
+  The task has not started. Ask the user to check that the project folder still exists and exactly matches a folder authorized in settings. Do not guess or retry with another path.
+agent_refused_continuation_unavailable: |-
+  The previous task was not continued. Explain the error and ask the user to check the latest task status. Do not switch executor, folder or session. Ask for consent and confirm which results to keep before starting a separate task.
 agent_refused_other: |-
   The assistant did not take this job. Tell the user now, in your own words, that the job was not handed over, and ask them to open "AI Assistant" and look at its state. Do not say the assistant is working on it, and do not do the job yourself with file reading or search tools.

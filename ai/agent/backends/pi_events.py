@@ -42,6 +42,7 @@ class PiEventMapper:
         )
         self.usage = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
         self.usage_seen = False
+        self.counted_messages: set[tuple[str, str]] = set()
         self.provider_error = ""
         self.model_phase = "thinking"
         self.native_activities = {}
@@ -154,11 +155,17 @@ class PiEventMapper:
                 {"messageId": self.message_id, "text": self.summary},
             )
             native_usage = message.get("usage")
-            if isinstance(native_usage, dict):
+            identifier = message.get("id")
+            key = (
+                ("native", identifier)
+                if isinstance(identifier, str) and identifier else ("local", self.message_id)
+            )
+            if isinstance(native_usage, dict) and key not in self.counted_messages:
                 values = [
                     native_usage.get(key) for key in ("input", "output", "totalTokens")
                 ]
                 if all(type(value) is int and value >= 0 for value in values):
+                    self.counted_messages.add(key)
                     self.usage_seen = True
                     for key, value in zip(self.usage, values):
                         self.usage[key] += value
@@ -221,6 +228,11 @@ class PiEventMapper:
             },
         )
         if self.stop_reason == "error":
+            if re.search(r"\b402\b|\bresource_exhausted\b", self.provider_error, re.IGNORECASE):
+                return AgentTaskCompletion(
+                    status="failed", result=result,
+                    error=fault("LIMIT_EXCEEDED", "Pi provider reported a billing or quota limit").error,
+                )
             error_code = (
                 "AUTH_REQUIRED"
                 if any(

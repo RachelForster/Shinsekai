@@ -35,9 +35,11 @@ from ai.agent.backends.external.claude_code_tools import (
     updated_input,
 )
 from ai.agent.backends.external.events import ExternalEvents
+from ai.agent.backends.external.claude_usage import task_cost
 from ai.agent.backends.external.gate import GateBridge
 from ai.agent.backends.external.process import AgentProcess, child_environment
 from ai.agent.backends.external.session import ExternalSession, task_prompt
+from ai.agent.backends.external.model_options import cli_args, verify_claude
 from core.agent.ipc import fault
 from sdk.agent import AgentBackendEvent, AgentRequestError
 from sdk.logging.redaction import redact_text
@@ -86,6 +88,7 @@ class ClaudeCodeAdapter:
     def command(self, session: ExternalSession, policy_file: Path, conversation: str, resume: bool) -> list[str]:
         return [
             *self.program(session),
+            *cli_args(session.config),
             "-p",
             "--output-format", "stream-json",
             "--input-format", "stream-json",
@@ -108,6 +111,8 @@ class ClaudeCodeAdapter:
         self.host = host
         saved = session.state.get(STATE_KEY)
         resume = isinstance(saved, str) and _UUID.fullmatch(saved) is not None
+        if session.has_run and not resume:
+            raise fault("SESSION_RESUME_UNAVAILABLE", "Claude Code has no usable conversation id")
         conversation = saved if resume else str(uuid.uuid4())
         policy_file = session.root / POLICY_FILE
         policy_file.write_text(session.policy, encoding="utf-8")
@@ -118,9 +123,10 @@ class ClaudeCodeAdapter:
         )
         await process.start()
         stream = process.messages().__aiter__()
-        await self._start(process, stream)
+        verify_claude(session.config, await self._start(process, stream))
         yield events.runtime("startup", "starting", "succeeded")
         session.marker["hasRun"] = True
+        previous_cost = session.state.pop("cumulativeCostUSD", None) if resume else 0
         session.save()
         await process.send(
             {
@@ -150,11 +156,12 @@ class ClaudeCodeAdapter:
                 for event in await self._tool_results(events, gate, message):
                     yield event
             elif kind == "result":
-                for event in self._finish(events, message):
+                cost = task_cost(session, previous_cost, message.get("total_cost_usd"))
+                for event in self._finish(events, message, cost):
                     yield event
                 return
 
-    async def _start(self, process: AgentProcess, stream) -> None:
+    async def _start(self, process: AgentProcess, stream) -> dict:
         """Register the gate hook; a program that cannot begin fails with a clear code."""
         request_id = self._request_id()
         matcher = {"matcher": None, "hookCallbackIds": [HOOK_ID], "timeout": HOOK_TIMEOUT_S, "onFailure": "block"}
@@ -182,13 +189,15 @@ class ClaudeCodeAdapter:
                 body = response.get("response") if isinstance(response.get("response"), dict) else {}
                 if response.get("subtype") != "success" or body.get("hooks_applied") is False:
                     raise fault("BACKEND_UNAVAILABLE", "Claude Code did not accept the permission check")
-                return
+                return body
 
     def _remember(self, session: ExternalSession, message: dict) -> None:
         """Keep the conversation id once Claude Code has taken the task."""
         conversation = message.get("session_id")
         if message.get("subtype") != "init" or not isinstance(conversation, str):
             return
+        if session.state.get(STATE_KEY) and session.state[STATE_KEY] != conversation:
+            raise fault("SESSION_RESUME_UNAVAILABLE", "Claude Code opened a different conversation")
         if _UUID.fullmatch(conversation) and session.state.get(STATE_KEY) != conversation:
             session.state[STATE_KEY] = conversation
             session.save()
@@ -359,14 +368,13 @@ class ClaudeCodeAdapter:
             elif whole and kind == "text":
                 yield from events.say(str(block.get("text") or ""))
 
-    def _finish(self, events: ExternalEvents, result: dict) -> Iterator[AgentBackendEvent]:
+    def _finish(self, events: ExternalEvents, result: dict, cost: float | None) -> Iterator[AgentBackendEvent]:
         usage = result.get("usage")
         if isinstance(usage, dict):
-            cost = result.get("total_cost_usd")
             yield events.set_usage(
                 sum(_count(usage.get(key)) for key in _INPUT_TOKENS),
                 _count(usage.get("output_tokens")),
-                float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None,
+                cost,
             )
         failed = result.get("is_error") is True or result.get("subtype") != "success"
         yield from events.end_message()

@@ -64,6 +64,7 @@ from application.agent.permissions.migrate_session_permissions import (
     LEGACY_SIDE_EFFECT_REASON,
     side_effects_blocked,
 )
+from application.agent.execution.limit_task_budget import native_operation
 from application.agent.execution.record_task_events import _fingerprint, _id
 from application.agent.permissions.resolve_task_scope import AgentTaskScope
 from application.agent.permissions.verify_native_writes import (
@@ -108,7 +109,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
     """``host.native.check`` / ``host.native.settle`` of ``AgentService``."""
 
     approvals: StepApprovals
-    _confirm_queue: deque
+    _confirm_queue: deque[tuple[str, object]]
 
     # ----- user confirmation -------------------------------------------------
 
@@ -139,7 +140,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
     ) -> bool | None:
         """``True``/``False`` from the real user; ``None`` if no answer is possible.
 
-        One card at a time: a confirmation asked while another is shown (or the
+        One card per task: a confirmation asked while another is shown (or the
         task waits on another question) waits in line and is asked once, in
         order, when the task runs again. Each card gets the profile's input
         time limit from when it is shown. A waiting confirmation gives up (no)
@@ -147,14 +148,17 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
         or after ``_QUEUE_WAIT_S`` in line, so a call is never decided after
         the worker stopped waiting for it.
         """
-        ticket = object()
+        ticket = (task_id, object())
         give_up = time.monotonic() + _QUEUE_WAIT_S
         with self._cv:
             self._confirm_queue.append(ticket)
             try:
                 task = self._task(task_id)
                 attempt = task.attempt_id
-                while self._confirm_queue[0] is not ticket or task.status != "running":
+                while (
+                    task.status != "running"
+                    or next(t for t in self._confirm_queue if t[0] == task_id) is not ticket
+                ):
                     if (
                         self._closing
                         or task.status not in ("running", "waiting_input")
@@ -164,7 +168,6 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
                         return None
                     self._cv.wait(timeout=0.1)
                     task = self._task(task_id)
-                started = time.monotonic()
                 try:
                     answer = self._request_input(
                         task_id,
@@ -178,11 +181,6 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
                     )
                 except AgentRequestError:
                     return None
-                finally:
-                    active = self._active
-                    if active is not None and active.task_id == task_id:
-                        # The user's decision time is not the executor's budget.
-                        active.extra_wall_ms += int((time.monotonic() - started) * 1000)
                 return answer.value is True
             finally:
                 self._confirm_queue.remove(ticket)
@@ -206,11 +204,11 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
                 return deny("This tool is not available to the task")
             if self._store.tool_call(task_id, native_call_id(check.call_id)):
                 return deny("Tool call ID was already used")
-            if self._active and self._active.task_id == task_id and check.process_id:
-                self._active.process_ids.add(check.process_id)
-            spent = self._spend_tool_call(task_id)
-            if spent is not None:
-                return deny(spent)
+            active = self._active_for(task_id)
+            if active and (active.abort_error or active.escalation is not None):
+                return deny("Task is not accepting tool calls")
+            if active and check.process_id:
+                active.process_ids.add(check.process_id)
         cwd = self._workspace(task.session_id)
         if check.tool_name in (*EXECUTE_TOOLS, *WRITE_TOOLS) and side_effects_blocked(profile):
             return deny(LEGACY_SIDE_EFFECT_REASON)
@@ -231,6 +229,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
             _fingerprint(check.to_wire()),
             check.tool_name,
             effect_kind,
+            operation_id=native_operation(check),
         )
 
     def _admission_refused(self, task: AgentTask, check: AgentNativeToolCheck) -> str | None:
@@ -275,8 +274,8 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
                 f"Allow the agent to run this {check.tool_name} command?\n{command[:2000]}",
             ):
                 return deny("The user did not allow this command")
-            with self._cv, self._store.transaction():
-                refused = self._admission_refused(task, check)
+            with self._tool_transaction(task, native_operation(check)) as blocked:
+                refused = self._admission_refused(task, check) or blocked
                 if refused is not None:
                     return deny(refused)
                 if self._authorization()[1] != revision:
@@ -326,8 +325,8 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
                 f"Allow the agent to read outside its authorized folders?\n{target}",
             ):
                 return deny("The user did not allow reading this path")
-            with self._cv, self._store.transaction():
-                refused = self._admission_refused(task, check)
+            with self._tool_transaction(task, native_operation(check)) as blocked:
+                refused = self._admission_refused(task, check) or blocked
                 if refused is not None:
                     return deny(refused)
                 if self._authorization()[1] != revision:
@@ -397,8 +396,8 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExtern
                 if check.tool_name == "edit"
                 else expected_after_write(check.arguments.get("content"))
             )
-            with self._cv, self._store.transaction():
-                refused = self._admission_refused(task, check)
+            with self._tool_transaction(task, native_operation(check)) as blocked:
+                refused = self._admission_refused(task, check) or blocked
                 if refused is not None:
                     return deny(refused)
                 if self._bound_elsewhere(task, profile, target):

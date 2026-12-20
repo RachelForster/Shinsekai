@@ -54,10 +54,27 @@ def live_agent(tmp_path):
         thread.join(3)
 
 
+def test_executor_settings_route_exposes_options_only_to_the_desktop(live_agent, monkeypatch):
+    runtime, request = live_agent
+    def settings(*, payload=None, refresh=False):
+        if payload:
+            return {"revision": payload.revision, "settings": payload.settings}
+        return {"settings": {"primary":"auto"}, "busy": ["codex"] if refresh else []}
+    monkeypatch.setattr(runtime, "executor_options", settings)
+    url = "/api/agent/executor-settings"
+    assert request("GET", url) == (200, {"settings":{"primary":"auto"}, "busy":[]})
+    assert request("POST", url, {"refresh":True})[1]["busy"] == ["codex"]
+    patch = {"revision":"r", "settings":{"primary":"codex"}}
+    assert request("POST", url, patch) == (200, patch)
+    assert request("POST", url, {"settings":{"primary":"codex"}})[0] == 400
+
+
 @pytest.mark.parametrize(
     "method,path",
     [
         ("GET", "/api/agent/runtime"),
+        ("GET", "/api/agent/executor-settings"),
+        ("POST", "/api/agent/executor-settings"),
         ("GET", "/api/agent/sessions"),
         ("POST", "/api/agent/sessions"),
     ],

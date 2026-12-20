@@ -12,6 +12,7 @@ import {
   type PageSectionProps,
 } from "../../../shared/ui";
 import type { SystemSettingsPageContext } from "../systemSettingsContext";
+import { AgentExecutorSettings } from "../AgentExecutorSettings";
 import { AgentPermissionLevel } from "./AgentPermissionLevel";
 
 /** Where the assistant may work, and how much it may do without asking. */
@@ -79,6 +80,7 @@ export function SystemAgentFoldersSection({ ctx, id }: PageSectionProps<SystemSe
         </Button>
       </div>
       <AgentPermissionLevel />
+      <AgentExecutorSettings />
     </section>
   );
 }

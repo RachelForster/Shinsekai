@@ -66,6 +66,8 @@ class AgentSessionRequest(AgentContract):
     backend_id: _Identifier
     profile_id: _Identifier
     model_ref: _Identifier
+    executor_id: _Identifier | None = None
+    project_dir: _Identifier | None = None
 
 
 class AgentSessionConfig(AgentContract):
@@ -78,6 +80,26 @@ class AgentSessionConfig(AgentContract):
     model_ref: _Identifier
     system_policy_ref: _Identifier
     skill_refs: tuple[_Identifier, ...] = ()
+    executor_id: _Identifier | None = None
+    executor_ref: _Identifier | None = None
+    """Host-pinned installation identity, independent of the provider's model."""
+    project_dir: _Identifier | None = None
+    project_identity: _Identifier | None = None
+    """The host binds an authorized directory to its current filesystem identity."""
+    executor_model: _bounded_text(300) | None = None
+    reasoning_effort: _bounded_text(80) | None = None
+    """A verified choice pinned for the lifetime of this execution session."""
+    require_resume: StrictBool = Field(default=False, exclude=True)
+    """Transient instruction for session.open. Never part of a binding snapshot."""
+
+    def to_wire(self) -> dict:
+        data = super().to_wire()
+        # Existing binding.json snapshots predate these two optional fields.
+        for key in ("executorId", "executorRef", "projectDir", "projectIdentity",
+                    "executorModel", "reasoningEffort"):
+            if data[key] is None:
+                del data[key]
+        return data
 
 
 class AgentSession(AgentSessionConfig):
@@ -97,6 +119,13 @@ class AgentTaskRequest(AgentContract):
     context: tuple[AgentContext, ...] = ()
     limits: AgentLimits = Field(default_factory=AgentLimits)
     lifetime: Literal["origin-bound", "detached"]
+    continue_from: _HostKey | None = None
+
+    def to_wire(self) -> dict:
+        data = super().to_wire()
+        if self.continue_from is None:
+            data.pop("continueFrom")
+        return data
 
 
 class AgentTaskReceipt(AgentContract):
@@ -343,6 +372,12 @@ class AgentDelegationRequest(AgentContract):
     effort: Literal["light", "heavy"] = "heavy"
     executor: Literal["builtin", "claude", "codex", "antigravity", "cursor", "dsh"] | None = None
     """Who does the job; ``None`` is the user's default executor."""
+    requires: Literal["app_tools", "native_checks"] | None = None
+    """An additional capability the job needs. Never grants a permission."""
+    continue_from: _HostKey | None = None
+    """The previous task id in this chat. Never a provider's conversation id."""
+    project_dir: _bounded_text(4096) | None = None
+    """Select one exact directory the user already authorized in settings."""
     context_refs: tuple[_Identifier, ...] = ()
     request_id: _HostKey | None = None
     """Idempotency key; a transport retry reuses it."""

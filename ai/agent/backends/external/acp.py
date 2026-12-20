@@ -18,6 +18,7 @@ from ai.agent.backends.external.acp_tools import AcpTools
 from ai.agent.backends.external.process import AgentProcess, child_environment
 from ai.agent.backends.external.rpc import JsonRpcChannel, RpcError
 from ai.agent.backends.external.session import ExternalSession, task_prompt
+from ai.agent.backends.external.model_options import apply_acp
 from core.agent.ipc import fault
 from sdk.agent import AgentRequestError
 
@@ -75,10 +76,6 @@ class AcpAdapter:
     def make_tools(self, channel, gate, events, session: ExternalSession, session_id: str) -> AcpTools:
         return self.tools_type(channel, gate, events, session.workspace, session_id, self.name)
 
-    async def another_try(self, channel: JsonRpcChannel, session_id: str) -> bool:
-        """Whether the finished prompt did nothing and should be sent once more."""
-        return False
-
     # ----- startup -----------------------------------------------------------------
 
     def auth_failed(self, exc: RpcError) -> bool:
@@ -124,10 +121,13 @@ class AcpAdapter:
             except RpcError as exc:
                 if self.auth_failed(exc):
                     raise self.needs_sign_in() from exc
-                reply = None  # Gone or unreadable: start over in a new conversation.
-            if isinstance(reply, dict):
-                reply.setdefault("sessionId", saved)
-        if not isinstance(reply, dict):
+                raise fault("SESSION_RESUME_UNAVAILABLE", f"{self.name} could not resume") from exc
+            if not isinstance(reply, dict) or reply.get("sessionId", saved) != saved:
+                raise fault("SESSION_RESUME_UNAVAILABLE", f"{self.name} changed conversations")
+            reply.setdefault("sessionId", saved)
+        elif session.has_run:
+            raise fault("SESSION_RESUME_UNAVAILABLE", "Missing conversation identifier")
+        else:
             try:
                 reply = await channel.request("session/new", params, timeout=OPEN_TIMEOUT)
             except RpcError as exc:
@@ -141,7 +141,10 @@ class AcpAdapter:
         if session.state.get("sessionId") != session_id:
             session.state["sessionId"] = session_id
             session.save()
-        await self.opened(channel, session_id, reply)
+        if session.config.executor_model and session.kind != "cursor":
+            await apply_acp(channel, session_id, reply, session.config)
+        else:
+            await self.opened(channel, session_id, reply)
         return session_id
 
     # ----- one task ------------------------------------------------------------------
@@ -164,10 +167,6 @@ class AcpAdapter:
         replies: list = []
         async for event in self._prompt(channel, session_id, text, tools, events, replies):
             yield event
-        if replies and await self.another_try(channel, session_id):
-            replies.clear()
-            async for event in self._prompt(channel, session_id, text, tools, events, replies):
-                yield event
         if not replies:
             return  # The failure is already reported.
         await tools.settle_all()

@@ -34,6 +34,34 @@ describe("Agent conversation", () => {
     mocks.getPlatform.mockReturnValue({ agent: api });
   });
 
+  it.each([true, false])("checks whether the paused queue needs the built-in model (%s)", async (needsBuiltin) => {
+    const snapshot = await api.runtime();
+    api.runtime = vi.fn().mockResolvedValue({
+      ...snapshot,
+      queuePaused: true,
+      queueNeedsBuiltin: needsBuiltin,
+      modelRef: null,
+      configurationChanged: true,
+    });
+    renderPanel();
+    const resume = await screen.findByRole("button", { name: "Resume queued tasks" });
+    expect(screen.getByRole("button", { name: "New session" })).toBeDisabled();
+    if (needsBuiltin) expect(resume).toBeDisabled();
+    else expect(resume).toBeEnabled();
+  });
+
+  it("explains missing built-in settings without blocking external tasks", async () => {
+    const snapshot = await api.runtime();
+    api.runtime = vi.fn().mockResolvedValue({
+      ...snapshot,
+      modelRef: null,
+      executors: [{ id: "builtin", configured: false }],
+    });
+    renderPanel();
+    await screen.findByText(/External executors use their own accounts/);
+    expect(screen.getByRole("button", { name: "New session" })).toBeDisabled();
+  });
+
   const screenshot = () =>
     new File(
       [

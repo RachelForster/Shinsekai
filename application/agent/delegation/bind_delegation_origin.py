@@ -10,18 +10,24 @@ The chat never names an instance or epoch; the host derives them here.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from core.agent.ipc import fault
+from core.agent.external_agents import PLAN_TOOL, executor_capabilities, session_executor
+from core.agent.project import bind_project
 from sdk.agent import (
+    AGENT_REFUSAL_CONFIGURATION,
     AgentDelegatedTask,
     AgentDelegatedTaskPage,
     AgentDelegationRequest,
+    AgentInput,
     AgentOrigin,
+    AgentSession,
     AgentTask,
     AgentTaskReceipt,
+    AgentTaskRequest,
 )
-from application.agent.execution.dispatch_task import dispatch_task
+from application.agent.execution.dispatch_task import dispatch_task, profile_for_effort
 from application.agent.execution.record_task_events import (
     AgentTaskRecords,
     _caller,
@@ -140,6 +146,7 @@ class AgentDelegationOrigins(AgentTaskRecords):
         *,
         backend_id: str,
         model_refs: Mapping[str, str],
+        builtin_changed: Callable[[], bool] = lambda: False,
     ) -> AgentTaskReceipt:
         """Queue a role-delegated job, origin-bound to the chat's current context.
 
@@ -155,7 +162,11 @@ class AgentDelegationOrigins(AgentTaskRecords):
             client = self.bind(origin, profile_ids=DELEGATION_PROFILES)
             request_id = request.request_id or _id("dr")
             key = _fingerprint({"caller": _caller(origin), "requestId": request_id})
-            content = _fingerprint(request.model_copy(update={"request_id": None}).to_wire())
+            payload = request.model_copy(update={"request_id": None}).to_wire()
+            for optional in ("requires", "continueFrom", "projectDir"):
+                if payload[optional] is None:
+                    payload.pop(optional)  # Preserve historical retry fingerprints.
+            content = _fingerprint(payload)
             previous = self._store.get(_REQUEST, key)
             if previous is not None:
                 if previous["fingerprint"] != content:
@@ -164,16 +175,73 @@ class AgentDelegationOrigins(AgentTaskRecords):
                     )
                 task = self._authorize_task(previous["taskId"], client)
                 return AgentTaskReceipt(task_id=task.task_id, status=task.status)
-            receipt = dispatch_task(
-                client,
-                backend_id=backend_id,
-                model_refs=model_refs,
-                effort=request.effort,
-                text=request.task,
-                request_id=request_id,
-                context=request.context,
-                executor=request.executor,
-            )
+            executor = request.executor or "builtin"
+            if not request.executor and not request.continue_from and self.executor_registry:
+                executor = self.executor_registry.choose(
+                    request.task, request.effort, project=bool(request.project_dir),
+                    requires=request.requires, builtin_changed=builtin_changed,
+                )
+            profile_id = profile_for_effort(request.effort, executor)
+            prior = None
+            if request.continue_from:
+                prior = self._delegated_head(client, request.continue_from)
+                if not self._visible(prior.origin, client):
+                    raise fault("AUTH_REQUIRED", "The previous task belongs to a different chat")
+                session = AgentSession.model_validate(self._session_record(prior.session_id))
+                executor, _ = session_executor(session)
+                profile_id = session.profile_id
+                if request.executor and request.executor != executor:
+                    raise fault("SESSION_BACKEND_MISMATCH", "A continuation must keep its executor")
+                if request.project_dir:
+                    bound = bind_project(request.project_dir, self.authorized_roots())
+                    if bound != (session.project_dir, session.project_identity):
+                        raise fault("SESSION_BACKEND_MISMATCH", "A continuation must keep its project")
+                if executor == "builtin" and session.model_ref != (
+                    model_refs.get(profile_id) or model_refs.get("basic")
+                ):
+                    raise fault("SESSION_BACKEND_MISMATCH", "The previous model binding changed")
+            if executor == "builtin" and builtin_changed():
+                raise fault(
+                    "SESSION_BUSY",
+                    "The model configuration changed; apply it in the Agent panel first",
+                    details={"reason": AGENT_REFUSAL_CONFIGURATION},
+                )
+            if request.requires:
+                profile = self.profiles[profile_id]
+                caps = executor_capabilities(executor)
+                if request.requires == "app_tools":
+                    supported = caps.host_tools and any(
+                        name != PLAN_TOOL and (caps.host_tool_names is None or name in caps.host_tool_names)
+                        for name in profile.tool_names
+                    )
+                else:
+                    # Even Claude's hook defers unmapped tools to the program's own rules.
+                    supported = profile.tool_gate and caps.native_permission_scope == "each_native_tool"
+                if not supported:
+                    raise fault(
+                        "CAPABILITY_UNSUPPORTED",
+                        f"Executor {executor} cannot provide {request.requires}",
+                        details={"reason": "executor_capability", "requires": request.requires},
+                    )
+            if prior is not None:
+                receipt = client.submit_task(AgentTaskRequest(
+                    request_id=request_id, session_id=prior.session_id, origin=origin,
+                    input=AgentInput(text=request.task), context=request.context,
+                    lifetime="origin-bound", continue_from=prior.task_id,
+                ))
+            else:
+                receipt = dispatch_task(
+                    client,
+                    backend_id=backend_id,
+                    model_refs=model_refs,
+                    effort=request.effort,
+                    text=request.task,
+                    request_id=request_id,
+                    context=request.context,
+                    executor=executor if self.executor_registry else request.executor,
+                    independent_executors=self.executor_registry is not None,
+                    project_dir=request.project_dir,
+                )
             with self._store.transaction():
                 self._store.put(
                     _REQUEST, key, {"fingerprint": content, "taskId": receipt.task_id}

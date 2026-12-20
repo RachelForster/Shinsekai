@@ -59,6 +59,14 @@ class HttpAgentDelegation:
     def __repr__(self) -> str:
         return f"HttpAgentDelegation(base_url={self._base!r})"
 
+    def executor_ids(self) -> tuple[str, ...]:
+        """Optional discovery at chat startup. Do not hold up a conversation."""
+        try:
+            ids = self._call("GET", "/executors", timeout=1).get("executors")
+        except AgentRequestError:
+            return ()
+        return tuple(i for i in ids if isinstance(i, str)) if isinstance(ids, list) else ()
+
     # AgentRequester
     def request_agent(self, request: AgentDelegationRequest) -> AgentTaskReceipt:
         return AgentTaskReceipt.model_validate(self._call("POST", "", request.to_wire()))
@@ -96,6 +104,7 @@ class HttpAgentDelegation:
         body: Mapping[str, Any] | None = None,
         *,
         query: Mapping[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> dict[str, Any]:
         url = f"{self._base}{_PREFIX}{path}" + (f"?{urlencode(query)}" if query else "")
         headers = {"Accept": "application/json", AGENT_DELEGATION_HEADER: self._credential}
@@ -105,7 +114,7 @@ class HttpAgentDelegation:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout or self._timeout) as response:
                 payload = json.loads(response.read(_MAX_RESPONSE_BYTES).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise self._http_error(method, path, exc) from None

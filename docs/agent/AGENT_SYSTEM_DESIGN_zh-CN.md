@@ -579,12 +579,13 @@ except AgentRequestError as exc:
 
 ### 12.5 本机编程智能体作为执行器
 
-- **选择**：角色每次下发任务都用 `request_agent` 的 `executor` 参数自己选（`builtin` / `claude` / `codex` / `antigravity` / `cursor` / `dsh`；工具说明只列这台电脑装了的程序）：用户点名时照用户说的，否则按任务挑；没填时用内置执行器。点名外部程序的任务一律走 `deep` profile；`builtin` 仍按 effort 分 quick / deep。程序位置由 `core/agent/external_agents.py` 查找，`application/agent/pi_configuration.py` 为每个装了的程序准备模型引用 `external:<kind>:<hash>`（`model_refs` 里的键是 `executor:<kind>`）。
-- **接入**：worker 的 `pi` 后端换成 `ai/agent/backends/external/router.py` 的 `ExecutorRouter`：模型引用带 `executor` 时由对应适配器运行，其余照旧交给 Pi。会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id，后续任务接着同一段对话。
+- **选择**：`request_agent` 点名的执行器优先。新任务没点名时采用用户设置的首选执行器，首选为 `auto` 时由宿主 `ExecutorRegistry.choose` 结合任务内容、工程上下文、所需能力、套餐和余量选择。依赖应用工具或逐步原生工具检查的自动任务只交给 Pi。续接复用原会话的执行器及模型绑定。
+- **候选**：`ExecutorDiscovery` 在后台查询本机工具，常规刷新间隔为 5 分钟。自动派单只采用 15 分钟内的外部清单，跳过已禁用、不可用、登录失效或不支持所选模型与思考强度的候选。DSH 按工具提供的模型判断。宿主在提交和启动时检查安装，外部 worker 只接收当次执行器绑定和相应策略。
+- **接入**：`ai/agent/backends/external/router.py` 根据绑定选择适配器，会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id。
   - Claude Code：`claude -p` 的 stream-json 控制协议，PreToolUse 钩子把每次工具调用交给宿主。
-  - Antigravity、Cursor、DSH 共用 `acp.py`（Agent Client Protocol）与 `acp_tools.py`，各自的模块只写不同之处：
+  - Antigravity、Cursor、DSH 使用 Agent Client Protocol。Cursor 和 DSH 复用 `acp.py` 与 `acp_tools.py`，Antigravity 单独处理会话和工具请求：
     - Antigravity：`agy acp`，`session/request_permission` 与 `fs/*` 读写经宿主核准。
-    - Cursor：`cursor-agent acp`，用它已有的登录。它改文件前不经 ACP 询问，所以每次任务用一个临时的 Cursor 数据目录（用完删除），其中的 `preToolUse` 钩子（`cursor_hook.py`）在每一步之前经本机端口问 `cursor_gate.py`；钩子跑不起来时 Cursor 什么都不做，发现有没问过的改动就结束任务。账号套餐不含所选模型时改用 Auto 再试一次。后续任务用 `session/load` 接着同一段对话。
+    - Cursor：`cursor-agent acp`，用它已有的登录。它改文件前不经 ACP 询问，所以每次任务用一个临时的 Cursor 数据目录（用完删除），其中的 `preToolUse` 钩子（`cursor_hook.py`）在每一步之前经本机端口问 `cursor_gate.py`；钩子跑不起来时 Cursor 什么都不做，发现有没问过的改动就结束任务。后续任务用 `session/load` 接着同一段对话。
     - DSH：`dsh --profile acp --patch assets/agent/dsh/overlay.yml`，这层配置只对本次任务生效，让每次工具调用都来询问；没有 API key 时用已登录账号的模型。
   - Codex：`codex app-server`，命令与文件修改的核准请求经宿主核准。
 - **同一道闸门**：启动时照常加载各家自己配好的设置、MCP、插件和技能。读写文件与运行命令先换成 Pi 的工具名与参数（read/grep/find/ls/edit/write/bash/powershell，删除和移动当作命令），再走 `check_native_tool` 的权限等级、选项框确认、密钥文件拒读与写前记录；其余工具（MCP、网页、技能等）按各家自己的设置；各家设置要求确认的步骤转成 `external_step` 检查（`application/agent/confirm_external_step.py`），同样由权限等级决定：完全访问直接放行，自动交给「权限判断」，手动在选项框里问用户。各家要用户选择或回答的问题（Claude Code 的 AskUserQuestion、Codex 的 requestUserInput 与 MCP 表单、Antigravity 的 elicitation 表单和带命名选项的权限请求、Cursor 的 ask_question）直接用选项框问用户，不经权限等级：单选给按钮，需要输入给文本框，多选把编号选项写进问题里由用户回编号。各自的待办清单映射到工作计划（`shinsekai.plan`）。策略文本 `assets/agent/policy-external.md` 追加到各家的系统提示；Cursor 和 DSH 没有这个入口，放在每次任务正文之前。
