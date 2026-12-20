@@ -10,7 +10,6 @@ import {
   imThreadDetailQueryKey,
   imThreadsQueryKey,
   listImThreads,
-  recordImCall,
   triggerImProactive,
   updateImThread,
   warmupImVoice,
@@ -19,9 +18,6 @@ import { listTemplates, templatesQueryKey } from "../../../entities/template/rep
 import type { TranslateFn } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import type {
-  ImCallMode,
-  ImCallRecordOutcome,
-  ImCallState,
   ImCreateThreadInput,
   ImIncomingCallInvite,
   ImMessage,
@@ -33,14 +29,10 @@ import type {
 } from "../../../shared/platform/types";
 import type { ToastPayload } from "../../../shared/ui";
 import { appendImMessagesToCache, applyImDetailUpdate, upsertImThreadSummary } from "../model/imThreadCache";
+import { IDLE_CALL_STATE, useImCallLifecycle } from "./useImCallLifecycle";
 import { useImMessagePacing } from "./useImMessagePacing";
 
-export const IDLE_CALL_STATE: ImCallState = {
-  caller: "",
-  mode: "voice",
-  reason: "",
-  status: "idle",
-};
+export { IDLE_CALL_STATE };
 
 export interface UseImSessionLifecycleOptions {
   onCallSpeechReply?: (messages: readonly ImMessage[]) => void;
@@ -64,13 +56,14 @@ export function useImSessionLifecycle({
   const [mobileView, setMobileView] = useState<"list" | "thread">("list");
   const [creatingThread, setCreatingThread] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
-  const [callState, setCallState] = useState<ImCallState>(IDLE_CALL_STATE);
   const [ttsWarming, setTtsWarming] = useState(false);
   const [warmupInfo, setWarmupInfo] = useState<ImWarmupResult | null>(null);
 
   const warmedOnceRef = useRef(false);
   const proactiveInFlightRef = useRef(false);
   const lastActivityMsRef = useRef(Date.now());
+  const handleIncomingInviteRef = useRef<(invite: ImIncomingCallInvite | null | undefined) => void>(() => {});
+  const callStatusRef = useRef<"idle" | "ringing" | "active">("idle");
 
   const threadsQuery = useQuery({ queryKey: imThreadsQueryKey, queryFn: listImThreads, staleTime: 0 });
   const charactersQuery = useQuery({ queryKey: charactersQueryKey, queryFn: listCharacters });
@@ -109,8 +102,6 @@ export function useImSessionLifecycle({
 
   const activeThreadIdRef = useRef<string | null>(null);
   activeThreadIdRef.current = activeThreadId;
-  const callStatusRef = useRef(callState.status);
-  callStatusRef.current = callState.status;
 
   const upsertThreadSummary = useCallback(
     (summary: ImThreadSummary) => upsertImThreadSummary(client, summary),
@@ -127,22 +118,8 @@ export function useImSessionLifecycle({
     [client],
   );
 
-  const handleIncomingInvite = useCallback(
-    (invite: ImIncomingCallInvite | null | undefined) => {
-      if (!invite) return;
-      setCallState({
-        caller: invite.caller || activeThread?.characters[0] || activeThread?.title || "",
-        mode: invite.mode === "video" ? "video" : "voice",
-        reason: invite.reason || "",
-        startedAtMs: Date.now(),
-        status: "ringing",
-      });
-    },
-    [activeThread?.characters, activeThread?.title],
-  );
-
   const { cancelPending, enqueueMessages, flushPending, typingState } = useImMessagePacing({
-    onIncomingInvite: handleIncomingInvite,
+    onIncomingInvite: (invite) => handleIncomingInviteRef.current(invite),
     onRevealMessage: (stepThread, message) => appendTurnToCache(stepThread, [message]),
     onTouchActivity: () => {
       lastActivityMsRef.current = Date.now();
@@ -190,6 +167,29 @@ export function useImSessionLifecycle({
     }
   }, [ttsWarming]);
 
+  const {
+    acceptIncomingCall,
+    callState,
+    finalizeUnfinishedCall,
+    hangUpCall,
+    handleIncomingInvite,
+    resetCallWithoutRecord,
+    setCallState,
+    startCall,
+  } = useImCallLifecycle({
+    activeThread,
+    appendTurnToCache,
+    deliverAssistantTurn,
+    flushPending,
+    onCallSpeechReply,
+    onStartVideoCamera,
+    onStopMediaOnHangup,
+    triggerSilentWarmup,
+  });
+
+  handleIncomingInviteRef.current = handleIncomingInvite;
+  callStatusRef.current = callState.status;
+
   useEffect(() => {
     if (!activeThread) {
       return;
@@ -226,16 +226,13 @@ export function useImSessionLifecycle({
         return;
       }
       flushPending({ suppressIncomingCall: true });
+      finalizeUnfinishedCall();
       setSelectedThreadId(threadId);
       setMobileView("thread");
       lastActivityMsRef.current = Date.now();
       onResetComposerOnSwitch?.();
-      if (callState.status !== "idle") {
-        setCallState(IDLE_CALL_STATE);
-        onStopMediaOnHangup?.();
-      }
     },
-    [activeThreadId, callState.status, flushPending, onResetComposerOnSwitch, onStopMediaOnHangup],
+    [activeThreadId, finalizeUnfinishedCall, flushPending, onResetComposerOnSwitch],
   );
 
   const createAndSelectThread = useCallback(
@@ -244,6 +241,7 @@ export function useImSessionLifecycle({
       try {
         const created = await createImThread(input);
         flushPending({ suppressIncomingCall: true });
+        finalizeUnfinishedCall();
         applyDetailUpdate(created);
         setSelectedThreadId(created.thread.id);
         setMobileView("thread");
@@ -257,7 +255,7 @@ export function useImSessionLifecycle({
         setCreatingThread(false);
       }
     },
-    [applyDetailUpdate, flushPending, notifyError, onResetComposerOnSwitch],
+    [applyDetailUpdate, finalizeUnfinishedCall, flushPending, notifyError, onResetComposerOnSwitch],
   );
 
   const updateActiveThread = useCallback(
@@ -291,8 +289,7 @@ export function useImSessionLifecycle({
       client.removeQueries({ queryKey: imThreadDetailQueryKey(deletedId), exact: true });
       setSelectedThreadId((current) => (current === deletedId ? null : current));
       setMobileView("list");
-      setCallState(IDLE_CALL_STATE);
-      onStopMediaOnHangup?.();
+      resetCallWithoutRecord();
       showToast({ kind: "success", title: t("im.threadSettings.deleted") });
       return true;
     } catch (error) {
@@ -301,7 +298,7 @@ export function useImSessionLifecycle({
     } finally {
       setSavingSettings(false);
     }
-  }, [activeThread, cancelPending, client, notifyError, onStopMediaOnHangup, showToast, t]);
+  }, [activeThread, cancelPending, client, notifyError, resetCallWithoutRecord, showToast, t]);
 
   const clearActiveMessages = useCallback(
     async (afterSeq?: number) => {
@@ -351,106 +348,6 @@ export function useImSessionLifecycle({
     callState.status,
     triggerProactiveNow,
   ]);
-
-  const startCall = useCallback(
-    async (mode: ImCallMode) => {
-      if (!activeThread) return;
-      flushPending({ suppressIncomingCall: true });
-      void triggerSilentWarmup();
-      const now = Date.now();
-      const caller = activeThread.characters[0] || activeThread.title;
-      setCallState({
-        answeredAtMs: now,
-        caller,
-        mode,
-        reason: "",
-        startedAtMs: now,
-        status: "active",
-      });
-      if (mode === "video") {
-        onStartVideoCamera?.();
-      }
-    },
-    [activeThread, flushPending, onStartVideoCamera, triggerSilentWarmup],
-  );
-
-  const acceptIncomingCall = useCallback(async () => {
-    if (!activeThread || callState.status !== "ringing") return;
-    flushPending({ suppressIncomingCall: true });
-    void triggerSilentWarmup();
-    const mode = callState.mode;
-    const caller = callState.caller || activeThread.characters[0] || activeThread.title;
-    setCallState({
-      ...callState,
-      answeredAtMs: Date.now(),
-      caller,
-      status: "active",
-    });
-    if (mode === "video") {
-      onStartVideoCamera?.();
-    }
-    try {
-      const result = await triggerImProactive(activeThread.id, {
-        acceptedCallMode: mode,
-        acceptedCaller: caller,
-      });
-      if (result.appendedMessages.length > 0) {
-        appendTurnToCache(result.thread, result.appendedMessages);
-        onCallSpeechReply?.(result.appendedMessages);
-      }
-    } catch {
-      // Keep the call active even if greeting synthesis fails.
-    }
-  }, [
-    activeThread,
-    appendTurnToCache,
-    callState,
-    flushPending,
-    onCallSpeechReply,
-    onStartVideoCamera,
-    triggerSilentWarmup,
-  ]);
-
-  const hangUpCall = useCallback(
-    async (outcome: ImCallRecordOutcome = "ended") => {
-      const current = callState;
-      onStopMediaOnHangup?.();
-      setCallState(IDLE_CALL_STATE);
-      if (!activeThread || current.status === "idle") {
-        return;
-      }
-      const effectiveOutcome: ImCallRecordOutcome =
-        outcome === "ended" && current.status === "ringing" ? "declined" : outcome;
-      const elapsedSec =
-        effectiveOutcome === "ended" && current.answeredAtMs
-          ? Math.max(1, Math.round((Date.now() - current.answeredAtMs) / 1000))
-          : 0;
-      const caller = current.caller || activeThread.characters[0] || activeThread.title;
-      try {
-        const res = await recordImCall(activeThread.id, {
-          caller,
-          durationSec: elapsedSec,
-          mode: current.mode,
-          outcome: effectiveOutcome,
-        });
-        appendTurnToCache(res.thread, [res.message]);
-      } catch {
-        // Non-blocking call record persistence.
-      }
-      if (effectiveOutcome === "declined") {
-        try {
-          const reply = await triggerImProactive(activeThread.id, {
-            declinedCallMode: current.mode,
-            declinedCaller: caller,
-          });
-          deliverAssistantTurn(reply, { immediate: false });
-        } catch {
-          // Non-blocking character reaction after declined call.
-        }
-      }
-    },
-    [activeThread, appendTurnToCache, callState, deliverAssistantTurn, onStopMediaOnHangup],
-  );
 
   const typingSpeaker = typingState && typingState.threadId === activeThreadId ? typingState.speaker : null;
 
