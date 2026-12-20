@@ -14,8 +14,7 @@ interface MiniAvatarSpeechBubbleProps {
   isThinking: boolean;
   lineOpen: boolean;
   locked: boolean;
-  notificationText?: string;
-  notificationVisible: boolean;
+  noticeText: string;
   onAdvance: () => void;
   onDismiss: () => void;
   onResolveToolConfirmation: (action: "confirm" | "cancel") => void;
@@ -36,8 +35,7 @@ export function MiniAvatarSpeechBubble({
   isThinking,
   lineOpen,
   locked,
-  notificationText,
-  notificationVisible,
+  noticeText,
   onAdvance,
   onDismiss,
   onResolveToolConfirmation,
@@ -64,25 +62,27 @@ export function MiniAvatarSpeechBubble({
             : "";
 
   const currentText =
-    notificationVisible && notificationText?.trim()
-      ? notificationText.trim()
-      : isThinking && !lineOpen
-        ? busyText?.trim() || t("chat.mini.thinking")
-        : lineOpen
-          ? trimmedDialog
-          : toolConfirmation?.detail?.trim()
-            ? toolConfirmation.detail.trim()
-            : !hasInteractiveOptions && !toolConfirmation
-              ? reactionText
-              : "";
-  // Keep the last text while the bubble fades out, so closing it never flashes something else.
-  const shownTextRef = useRef("");
+    noticeText ||
+    (isThinking && !lineOpen
+      ? busyText?.trim() || t("chat.mini.thinking")
+      : lineOpen
+        ? trimmedDialog
+        : toolConfirmation?.detail?.trim()
+          ? toolConfirmation.detail.trim()
+          : !hasInteractiveOptions && !toolConfirmation
+            ? reactionText
+            : "");
+  // Keep the last text and its speaker while the bubble fades out, so closing it never flashes something else.
+  const lastShownRef = useRef<{ speaker: string; text: string } | null>(null);
   useEffect(() => {
     if (bubbleVisible) {
-      shownTextRef.current = currentText;
+      lastShownRef.current = { speaker: speakerLabel, text: currentText };
     }
-  }, [bubbleVisible, currentText]);
-  const bubbleBodyText = bubbleVisible ? currentText : shownTextRef.current;
+  }, [bubbleVisible, currentText, speakerLabel]);
+  const shown =
+    bubbleVisible || !lastShownRef.current
+      ? { speaker: speakerLabel, text: bubbleVisible ? currentText : "" }
+      : lastShownRef.current;
 
   const handleBubbleClick = (event: MouseEvent<HTMLElement>) => {
     if (
@@ -110,9 +110,9 @@ export function MiniAvatarSpeechBubble({
       data-visible={bubbleVisible ? "true" : "false"}
       onClick={handleBubbleClick}
     >
-      {speakerLabel || bubbleHint || (!isThinking && !toolConfirmation && !hasInteractiveOptions) ? (
+      {shown.speaker || bubbleHint || (!isThinking && !toolConfirmation && !hasInteractiveOptions) ? (
         <div className="mini-avatar__bubble-header">
-          {speakerLabel ? <span className="mini-avatar__bubble-speaker">{speakerLabel}</span> : <span />}
+          {shown.speaker ? <span className="mini-avatar__bubble-speaker">{shown.speaker}</span> : <span />}
           <span className="mini-avatar__bubble-meta">
             {bubbleHint ? <span className="mini-avatar__bubble-hint">{bubbleHint}</span> : null}
             {!toolConfirmation && !hasInteractiveOptions && !isThinking && !typing && !canAdvance ? (
@@ -133,7 +133,7 @@ export function MiniAvatarSpeechBubble({
         </div>
       ) : null}
 
-      {bubbleBodyText ? <div className="mini-avatar__bubble-body">{bubbleBodyText}</div> : null}
+      {shown.text ? <div className="mini-avatar__bubble-body">{shown.text}</div> : null}
 
       {toolConfirmation ? (
         <div aria-label={t("chat.toolConfirmation.label")} className="mini-avatar__bubble-options" role="list">

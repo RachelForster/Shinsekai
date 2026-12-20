@@ -79,6 +79,7 @@ export interface MiniAvatarStageProps {
   runtimeFramingForSprite?: (sprite: ChatStageSprite, index: number) => VisualFraming;
   screenShareStarting?: boolean;
   screenSharing?: boolean;
+  sessionId: string | undefined;
   shortcutDisabled?: boolean;
   spriteReaction?: ChatStageSpriteReaction | null;
   sprites: readonly ChatStageSprite[];
@@ -139,6 +140,7 @@ export function MiniAvatarStage({
   runtimeFramingForSprite,
   screenShareStarting = false,
   screenSharing = false,
+  sessionId,
   shortcutDisabled = false,
   spriteReaction,
   sprites,
@@ -306,18 +308,17 @@ export function MiniAvatarStage({
     activePlayerPortrait?.characterName?.trim() ||
     speakerNameFallback(resolvedSpeaker.speakerName, dialogCharacterName, userDisplayName);
 
+  const bubbleState = { canAdvance, hasInteractiveOptions, isThinking, toolConfirmation };
   const bubbleContent = useMiniAvatarBubbleContent({
-    canAdvance,
+    ...bubbleState,
     dismissLine: dismissBubble,
-    hasInteractiveOptions,
     isSpeaking,
-    isThinking,
     lineAvailable: dialogVisible && Boolean(trimmedDialog),
     lineHidden: idleDismissed && !hoverBubblePreview,
     notificationText,
     notificationVisible,
     reaction: spriteReaction,
-    toolConfirmationShown: Boolean(toolConfirmation),
+    sessionId,
     watchingNotice,
   });
 
@@ -398,18 +399,15 @@ export function MiniAvatarStage({
         </div>
 
         <MiniAvatarSpeechBubble
+          {...bubbleState}
           {...bubbleContent}
           busyText={busyText}
-          canAdvance={canAdvance}
-          hasInteractiveOptions={hasInteractiveOptions}
-          isThinking={isThinking}
           locked={locked}
           onAdvance={onAdvance}
           onResolveToolConfirmation={onResolveToolConfirmation}
           onSelectOption={onSelectOption}
           options={options}
           speakerLabel={(bubbleContent.reactionText && spriteReaction?.characterName.trim()) || speakerLabel}
-          toolConfirmation={toolConfirmation}
           trimmedDialog={trimmedDialog}
           typing={typing}
         />

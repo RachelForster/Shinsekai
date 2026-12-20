@@ -47,6 +47,7 @@ function stage(overrides: Partial<StageProps> = {}) {
         options={[]}
         optionsVisible={false}
         previousMessages={[]}
+        sessionId="session-a"
         sprites={[]}
         standaloneDesktopWindow={false}
         status="idle"
@@ -156,6 +157,36 @@ describe("mini avatar reactions", () => {
     expect(shownText()).toBeNull();
     view.rerender(stage({ spriteReaction: reaction(2, "And that", "Aoi") }));
     expect(shownText()).toBe("And that");
+  });
+
+  it("forgets a closed reaction when another session reuses its number, but not after a reconnect", () => {
+    const view = renderWithOldLinePutAway();
+    view.rerender(stage({ spriteReaction: reaction(7, "From the first chat") }));
+    fireEvent.click(bubble());
+    expect(shownText()).toBeNull();
+    // A reconnect restores the same reaction as a new object.
+    view.rerender(stage({ spriteReaction: reaction(7, "From the first chat") }));
+    expect(shownText()).toBeNull();
+    view.rerender(stage({ sessionId: "session-b", spriteReaction: reaction(7, "From the second chat") }));
+    expect(shownText()).toBe("From the second chat");
+  });
+
+  it.each(["times out", "is closed"])("fades out under the reacting character's name when it %s", (ending) => {
+    const speaker = () => bubble().querySelector(".mini-avatar__bubble-speaker")?.textContent;
+    const view = renderWithOldLinePutAway();
+    expect(speaker()).toBe("Mio");
+    view.rerender(stage({ spriteReaction: reaction(1, "Look at that", "Aoi") }));
+    if (ending === "is closed") {
+      fireEvent.click(bubble());
+    } else {
+      wait(3600);
+    }
+    expect(shownText()).toBeNull();
+    expect(bubble()).toHaveTextContent("Look at that");
+    expect(speaker()).toBe("Aoi");
+    view.rerender(stage({ dialogText: "A new line" }));
+    expect(shownText()).toBe("A new line");
+    expect(speaker()).toBe("Mio");
   });
 
   it("still recalls the old line when the avatar is clicked", () => {

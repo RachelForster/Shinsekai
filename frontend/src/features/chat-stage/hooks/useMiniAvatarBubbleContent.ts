@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import type { ChatToolConfirmation } from "../../../shared/platform/types";
 import type { ChatStageSpriteReaction } from "../state/types";
 import { useReactionTiming } from "./useReactionTiming";
 
@@ -14,7 +15,8 @@ interface UseMiniAvatarBubbleContentOptions {
   notificationText?: string;
   notificationVisible: boolean;
   reaction?: ChatStageSpriteReaction | null;
-  toolConfirmationShown: boolean;
+  sessionId: string | undefined;
+  toolConfirmation?: ChatToolConfirmation | null;
   watchingNotice?: string;
 }
 
@@ -30,16 +32,18 @@ export function useMiniAvatarBubbleContent({
   notificationText,
   notificationVisible,
   reaction,
-  toolConfirmationShown,
+  sessionId,
+  toolConfirmation,
   watchingNotice,
 }: UseMiniAvatarBubbleContentOptions) {
-  const [closedReactionSeq, setClosedReactionSeq] = useState<number | null>(null);
-  const reactionSeq = reaction?.seq ?? null;
-  const reactionPlaying = useReactionTiming(reaction) !== null && reactionSeq !== closedReactionSeq;
+  const [closedReaction, setClosedReaction] = useState<string | null>(null);
+  // Event numbers start over in every session, so a number alone does not name one reaction.
+  const reactionKey = reaction ? `${sessionId}\0${reaction.seq}` : null;
+  const reactionPlaying = useReactionTiming(reaction) !== null && reactionKey !== closedReaction;
 
   const lineOpen = lineAvailable && !lineHidden;
-  const notificationShown = notificationVisible && Boolean(notificationText?.trim());
-  const neededNow = toolConfirmationShown || hasInteractiveOptions || isThinking || notificationShown || lineOpen;
+  const noticeText = (notificationVisible && notificationText?.trim()) || "";
+  const neededNow = Boolean(toolConfirmation) || hasInteractiveOptions || isThinking || Boolean(noticeText) || lineOpen;
   // A reaction fills the bubble only while nothing else needs it.
   const reactionText = reactionPlaying && !neededNow && !isSpeaking && !canAdvance ? (reaction?.text.trim() ?? "") : "";
   const contentVisible = neededNow || Boolean(reactionText);
@@ -49,17 +53,16 @@ export function useMiniAvatarBubbleContent({
 
   const onDismiss = useCallback(() => {
     if (reactionText) {
-      setClosedReactionSeq(reactionSeq);
+      setClosedReaction(reactionKey);
     } else {
       dismissLine();
     }
-  }, [dismissLine, reactionSeq, reactionText]);
+  }, [dismissLine, reactionKey, reactionText]);
 
   return {
     bubbleVisible: contentVisible || noticeOnly,
     lineOpen,
-    notificationText: noticeOnly ? watchingNotice : notificationText,
-    notificationVisible: noticeOnly || notificationVisible,
+    noticeText: (noticeOnly && watchingNotice) || noticeText,
     onDismiss,
     reactionText,
   };
