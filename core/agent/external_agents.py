@@ -32,6 +32,12 @@ EXTERNAL_AGENTS: dict[str, ExternalAgentSpec] = {
     "antigravity": ExternalAgentSpec(
         "antigravity", "agy", ("AppData/Local/agy/bin/agy.exe", ".local/bin/agy")
     ),
+    "cursor": ExternalAgentSpec(
+        "cursor",
+        "cursor-agent",
+        ("AppData/Local/cursor-agent/cursor-agent.cmd", ".local/bin/cursor-agent"),
+    ),
+    "dsh": ExternalAgentSpec("dsh", "dsh", ("AppData/Roaming/npm/dsh.cmd", ".npm-global/bin/dsh")),
 }
 
 

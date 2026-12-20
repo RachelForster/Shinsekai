@@ -1,4 +1,4 @@
-"""Shared pieces of the Antigravity adapter tests: the scripted fake ``agy acp`` and hosts.
+"""Shared pieces of the ACP adapter tests: the scripted fake program and hosts.
 
 A uniquely named module (not ``conftest``), imported like ``external_agent_doubles``.
 """
@@ -11,6 +11,7 @@ import os
 import sys
 from pathlib import Path
 
+from ai.agent.backends.external.acp import AcpAdapter
 from ai.agent.backends.external.antigravity import AntigravityAdapter
 from core.agent.ipc import fault
 from sdk.agent import AgentInputAnswer, AgentNativeToolVerdict
@@ -28,13 +29,14 @@ OPTIONS = [
 _files = itertools.count(1)
 
 
-class ScriptedAdapter(AntigravityAdapter):
-    def __init__(self, scenario_file: Path) -> None:
-        super().__init__()
-        self.scenario_file = scenario_file
+def scripted_adapter(flavour: type[AcpAdapter], scenario_file: Path) -> AcpAdapter:
+    """``flavour`` running the fake program on ``scenario_file``."""
 
-    def command_for(self, session):
-        return [sys.executable, str(FAKE), str(self.scenario_file), "acp"]
+    class Scripted(flavour):
+        def command_for(self, session):
+            return [sys.executable, str(FAKE), str(scenario_file), "acp"]
+
+    return Scripted()
 
 
 class PickyHost(RecordingHost):
@@ -61,12 +63,14 @@ class AnsweringHost(RecordingHost):
         return AgentInputAnswer(input_request_id=request.input_request_id, value=self.answers.pop(0))
 
 
-def scripted(tmp_path: Path, **scenario) -> tuple[ScriptedAdapter, Path]:
+def scripted(
+    tmp_path: Path, flavour: type[AcpAdapter] = AntigravityAdapter, **scenario
+) -> tuple[AcpAdapter, Path]:
     number = next(_files)
     log = tmp_path / f"acp-{number}.jsonl"
     file = tmp_path / f"scenario-{number}.json"
     file.write_text(json.dumps({"log": str(log), **scenario}), encoding="utf-8")
-    return ScriptedAdapter(file), log
+    return scripted_adapter(flavour, file), log
 
 
 def entries(log: Path) -> list[dict]:
@@ -90,6 +94,6 @@ def ask(tool_call: dict) -> dict:
 
 
 __all__ = [
-    "OPTIONS", "SHELL", "AnsweringHost", "PickyHost", "ScriptedAdapter",
+    "OPTIONS", "SHELL", "AnsweringHost", "PickyHost",
     "ask", "entries", "replies", "scripted", "sent", "update",
 ]

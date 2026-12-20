@@ -1,8 +1,8 @@
-"""How an Antigravity ACP tool call maps to gate checks and to a work-window line.
+"""How an ACP tool call maps to gate checks and to a work-window line.
 
 Commands, edits, reads, deletes and moves (``GATED_KINDS``) become the gate's own
 tools; a delete or move is checked as the shell command that would do the same.
-Every other kind (search, fetch, MCP tools...) is a step Antigravity's own
+Every other kind (search, fetch, MCP tools...) is a step the program's own
 settings want confirmed, described by ``step_label`` and ``describe``.
 """
 
@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 COMMAND_KEYS = ("CommandLine", "commandLine", "command_line", "command", "cmd")
-CWD_KEYS = ("Cwd", "cwd", "workingDirectory", "working_directory")
+CWD_KEYS = ("Cwd", "cwd", "workdir", "workingDirectory", "working_directory")
 PATH_KEYS = ("path", "AbsolutePath", "file_path", "filePath", "TargetFile", "DirectoryPath")
 SOURCE_KEYS = ("source", "src", "from", "sourcePath", "SourcePath", "oldPath")
 DESTINATION_KEYS = ("destination", "dst", "to", "destinationPath", "DestinationPath", "TargetPath", "newPath")
@@ -43,7 +43,7 @@ def _raw_input(call: dict) -> object:
 
 
 def shell_tool(raw: object = None) -> str:
-    """The gate's shell tool for a command: Antigravity uses PowerShell on Windows."""
+    """The gate's shell tool for a command: these programs use PowerShell on Windows."""
     if isinstance(raw, dict):
         hint = str(raw.get("shell") or raw.get("Shell") or "").lower()
         if "bash" in hint or hint in ("sh", "zsh"):
@@ -67,7 +67,7 @@ def command_of(raw: object) -> str | None:
     return None
 
 
-def _command_in(raw: object, command: str, workspace: Path, shell: str) -> str:
+def command_in(raw: object, command: str, workspace: Path, shell: str) -> str:
     """The command as the gate should see it: with the folder it runs in when that differs."""
     cwd = next((raw.get(key) for key in CWD_KEYS if isinstance(raw, dict) and raw.get(key)), None)
     if not isinstance(cwd, str) or _same_path(workspace / cwd, workspace):
@@ -144,7 +144,7 @@ def gate_calls(call: dict, workspace: Path) -> list[tuple[str, dict]] | None:
         if command is None:
             return None
         shell = shell_tool(raw)
-        return [(shell, {"command": _command_in(raw, command, workspace, shell)})]
+        return [(shell, {"command": command_in(raw, command, workspace, shell)})]
     if kind in ("delete", "move"):
         mapped = _file_command(kind, call)
         return [(mapped[0], {"command": mapped[1]})] if mapped else None
@@ -178,6 +178,10 @@ def _short_target(call: dict) -> str:
         text = _first(raw, SUMMARY_KEYS) or ""
     if not text and raw:
         text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
+    return short_line(text)
+
+
+def short_line(text: str) -> str:
     text = " ".join(text.split())
     return text if len(text) <= TARGET_LIMIT else text[: TARGET_LIMIT - 1] + "…"
 
@@ -215,4 +219,14 @@ def step_label(call: dict) -> str:
     return " ".join(str(call.get("title") or "").split())[:200] or str(kind or "tool")
 
 
-__all__ = ["GATED_KINDS", "command_of", "describe", "gate_calls", "pick_option", "shell_tool", "step_label"]
+__all__ = [
+    "GATED_KINDS",
+    "command_in",
+    "command_of",
+    "describe",
+    "gate_calls",
+    "pick_option",
+    "shell_tool",
+    "short_line",
+    "step_label",
+]

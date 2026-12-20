@@ -15,7 +15,13 @@ from pathlib import Path
 from core.agent.ipc import fault
 from sdk.agent import AgentSessionConfig, AgentTaskExecution
 
-EXECUTOR_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+EXECUTOR_NAMES = {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "cursor": "Cursor",
+    "dsh": "DSH",
+}
 POLICY_REF = "agent:external"
 POLICY_LIMIT = 65536
 

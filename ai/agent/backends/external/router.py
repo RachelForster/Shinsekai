@@ -38,6 +38,14 @@ def _adapter(kind: str):
         from ai.agent.backends.external.antigravity import AntigravityAdapter
 
         return AntigravityAdapter()
+    if kind == "cursor":
+        from ai.agent.backends.external.cursor import CursorAdapter
+
+        return CursorAdapter()
+    if kind == "dsh":
+        from ai.agent.backends.external.dsh import DshAdapter
+
+        return DshAdapter()
     raise fault("CAPABILITY_UNSUPPORTED", "Unknown task executor")
 
 

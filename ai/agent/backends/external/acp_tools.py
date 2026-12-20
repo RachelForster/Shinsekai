@@ -1,18 +1,19 @@
-"""Antigravity's ACP tool traffic, put through Shinsekai's gate.
+"""An ACP program's tool traffic, put through Shinsekai's gate.
 
 A ``session/request_permission`` for a command, an edit, a read, a delete or a
-move becomes gate checks; any other step Antigravity's settings want confirmed
+move becomes gate checks; any other step the program's settings want confirmed
 (searches, fetches, MCP tools...) goes to ``gate.confirm``. Either way the user's
 permission level decides, and the answer is a once-only option. Named choices and
-``elicitation/create`` questions go to the user (``antigravity_questions``).
+``elicitation/create`` questions go to the user (``acp_questions``).
 ``fs/read_text_file`` and ``fs/write_text_file`` are checked and carried out here.
 ``session/update`` tool calls and plans become activities and the step list.
+
+A program that names its steps differently overrides ``planned``, ``described``,
+``allowed_already`` or ``todo_steps``.
 """
 
 from __future__ import annotations
 
-import asyncio
-import logging
 import os
 import tempfile
 import uuid
@@ -20,11 +21,10 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from ai.agent.backends.external.antigravity_calls import GATED_KINDS, describe, gate_calls, pick_option, step_label
-from ai.agent.backends.external.antigravity_questions import answer_form, choose_option, has_named_choices
+from ai.agent.backends.external.acp_calls import GATED_KINDS, describe, gate_calls, pick_option, step_label
+from ai.agent.backends.external.acp_questions import answer_form, choose_option, has_named_choices
 from ai.agent.backends.external.events import ExternalEvents
 from ai.agent.backends.external.gate import GateBridge
-from ai.agent.backends.external.rpc import RpcError
 from core.agent.permissions.edit_preview import expected_after_edit, expected_after_write
 from core.agent.permissions.file_identity import read_bytes
 from sdk.agent import AgentNativeToolVerdict
@@ -35,7 +35,6 @@ DENIED = -32001
 INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 METHOD_NOT_FOUND = -32601
-SAFE_MODES = ("default", "plan")
 
 
 class Refused(Exception):
@@ -82,30 +81,69 @@ def _rejected(options: object) -> dict:
     return {"outcome": {"outcome": "selected", "optionId": reject}}
 
 
-async def reset_mode(channel, session_id: str) -> None:
-    """Back to ``default`` so edits and commands ask; a failure is logged, not fatal."""
-    try:
-        await channel.request("session/set_mode", {"sessionId": session_id, "modeId": "default"}, timeout=30)
-    except (RpcError, asyncio.TimeoutError) as exc:
-        logging.getLogger(__name__).warning("Antigravity kept its own mode: %s", getattr(exc, "message", exc))
-
-
 # ----- one session's tool traffic ------------------------------------------------
 
 
 class AcpTools:
-    def __init__(self, channel, gate: GateBridge, events: ExternalEvents, workspace: Path, session_id: str) -> None:
+    def __init__(
+        self, channel, gate: GateBridge, events: ExternalEvents, workspace: Path, session_id: str, agent: str
+    ) -> None:
         self.channel = channel
         self.gate = gate
         self.events = events
         self.workspace = workspace
         self.session_id = session_id
+        self.agent = agent
+        """The program's name, for the user's confirmation cards."""
         self.calls: dict[str, dict] = {}
         """What the agent said about each tool call so far, merged."""
         self.started: set[str] = set()
         self.open: dict[str, list[str]] = {}
         """Agent tool call id -> gate call ids allowed for it and not settled yet."""
         self.approved: dict[str, Approval] = {}
+
+    # ----- what a program may name its own way -----------------------------------
+
+    def planned(self, call: dict) -> list[tuple[str, dict]] | None:
+        """The gate checks for a call: ``[]`` when they cannot be told, ``None`` for an ungated step."""
+        if call.get("kind") not in GATED_KINDS:
+            return None
+        return gate_calls(call, self.workspace) or []
+
+    def described(self, call: dict) -> tuple[str, str]:
+        """Activity name and target for the work window."""
+        return describe(call)
+
+    def labelled(self, call: dict) -> str:
+        """What the user's confirmation card calls an ungated step."""
+        return step_label(call)
+
+    def ready(self, call: dict) -> bool:
+        """Whether the call says enough to be shown in the work window."""
+        return True
+
+    def allowed_already(self, call_id: str, call: dict) -> bool:
+        """A step that needs no check of its own here."""
+        return False
+
+    def todo_steps(self, call: dict) -> list[tuple[str, str]] | None:
+        """The program's to-do list, when this call carries one."""
+        return None
+
+    def failed(self, call: dict) -> bool:
+        return call.get("status") == "failed"
+
+    async def mode_changed(self, mode: str) -> None:
+        """The program switched its own permission mode."""
+
+    def handlers(self) -> dict:
+        """Who answers each request of the program."""
+        return {
+            "session/request_permission": self.permission,
+            "fs/read_text_file": self.read_text_file,
+            "fs/write_text_file": self.write_text_file,
+            "elicitation/create": self.elicit,
+        }
 
     # ----- dispatch ------------------------------------------------------------
 
@@ -118,13 +156,7 @@ class AcpTools:
                 async for event in self.update(params):
                     yield event
             return
-        handlers = {
-            "session/request_permission": self.permission,
-            "fs/read_text_file": self.read_text_file,
-            "fs/write_text_file": self.write_text_file,
-            "elicitation/create": self.elicit,
-        }
-        handler = handlers.get(method)
+        handler = self.handlers().get(method)
         if handler is None:
             await self.channel.respond_error(message["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
             return
@@ -158,8 +190,11 @@ class AcpTools:
             call_id, call = self._merge(update)
             for event in self._start(call_id, call):
                 yield event
+            steps = self.todo_steps(call)
+            if steps:
+                await self.gate.plan(steps)
             if call.get("status") in ("completed", "failed"):
-                failed = call["status"] == "failed"
+                failed = self.failed(call)
                 for event in self.events.tool_finished(call_id, failed=failed):
                     yield event
                 await self._settle(call_id, failed=failed)
@@ -169,9 +204,7 @@ class AcpTools:
                 (entry.get("content"), entry.get("status")) for entry in entries if isinstance(entry, dict)
             )
         elif kind == "current_mode_update" and isinstance(update.get("currentModeId"), str):
-            if update["currentModeId"] not in SAFE_MODES:
-                # Edits and commands should keep asking; put the session back.
-                await reset_mode(self.channel, self.session_id)
+            await self.mode_changed(update["currentModeId"])
 
     def _merge(self, update: dict) -> tuple[str, dict]:
         call_id = str(update.get("toolCallId") or "")
@@ -180,10 +213,10 @@ class AcpTools:
         return call_id, call
 
     def _start(self, call_id: str, call: dict) -> list:
-        if call_id in self.started:
+        if call_id in self.started or not self.ready(call):
             return []
         self.started.add(call_id)
-        name, target = describe(call)
+        name, target = self.described(call)
         return list(self.events.tool_started(call_id, name, target))
 
     async def _settle(self, call_id: str, *, failed: bool) -> None:
@@ -213,16 +246,16 @@ class AcpTools:
         call = {**self.calls.get(call_id, {}), **{key: value for key, value in tool.items() if value is not None}}
         options = params.get("options")
         if has_named_choices(options):
-            # Not a plain allow/reject: the user picks one of Antigravity's choices.
-            return await choose_option(params, self.gate.host) or _rejected(options)
-        if call.get("kind") not in GATED_KINDS:
-            # A step Antigravity's own settings want confirmed (search, fetch, MCP tool...).
-            allowed_step = await self.gate.confirm("Antigravity", step_label(call), describe(call)[1])
+            # Not a plain allow/reject: the user picks one of the program's choices.
+            return await choose_option(params, self.gate.host, self.agent) or _rejected(options)
+        planned = None if (free := self.allowed_already(call_id, call)) else self.planned(call)
+        if planned is None:
+            # A step the program's own settings want confirmed (search, fetch, MCP tool...).
+            allowed_step = free or await self.gate.confirm(self.agent, self.labelled(call), self.described(call)[1])
             choice = pick_option(options, "allow_once") if allowed_step else None
             if choice is not None:
                 return {"outcome": {"outcome": "selected", "optionId": choice}}
             return _rejected(options)
-        planned = gate_calls(call, self.workspace) or []
         allowed: list[tuple[str, str, dict, AgentNativeToolVerdict]] = []
         for tool_name, arguments in planned:
             gate_id = self._gate_id(call_id)
@@ -247,8 +280,8 @@ class AcpTools:
         return {"outcome": {"outcome": "selected", "optionId": choice}}
 
     async def elicit(self, params: dict) -> dict:
-        """A question or form from Antigravity, answered by the user."""
-        return await answer_form(params, self.gate.host)
+        """A question or form from the program, answered by the user."""
+        return await answer_form(params, self.gate.host, self.agent)
 
     # ----- fs requests -------------------------------------------------------------
 
@@ -302,4 +335,4 @@ class AcpTools:
         return {}
 
 
-__all__ = ["AcpTools", "Approval", "Refused", "reset_mode", "write_text"]
+__all__ = ["AcpTools", "Approval", "Refused", "write_text"]

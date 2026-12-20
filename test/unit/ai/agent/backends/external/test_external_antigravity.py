@@ -11,7 +11,7 @@ from ai.agent.backends.external.events import ExternalEvents
 from ai.agent.backends.external.gate import GateBridge
 from sdk.agent import AgentRequestError
 
-from antigravity_doubles import OPTIONS, SHELL, PickyHost, ask, replies, scripted, sent, update
+from acp_doubles import OPTIONS, SHELL, PickyHost, ask, replies, scripted, sent, update
 from external_agent_doubles import RecordingHost, collect, make_session, make_task
 
 def kinds(events) -> list[str]:
@@ -134,7 +134,7 @@ def test_a_failed_mode_reset_is_logged_and_the_task_goes_on(tmp_path, run_async,
         update("agent_message_chunk", content={"type": "text", "text": "Done."}),
     ]
     adapter, log = scripted(tmp_path, turn=turn, mode="auto", set_mode_error=True)
-    with caplog.at_level("WARNING", logger="ai.agent.backends.external.antigravity_tools"):
+    with caplog.at_level("WARNING", logger="ai.agent.backends.external.antigravity"):
         out = run_async(collect(adapter, session, make_task(), RecordingHost()))
     assert len(sent(log, "session/set_mode")) == 2
     assert out[-1].payload.status == "succeeded" and out[-1].payload.result.summary == "Done."
