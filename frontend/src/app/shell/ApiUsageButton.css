@@ -1,0 +1,119 @@
+/* Keep both shortcuts reachable when the settings list is taller than the window. */
+.sidebar__nav:not(.sidebar__nav--secondary) {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dialog.api-usage-dialog {
+  --stage-accent: color-mix(in oklab, var(--color-accent-primary) 60%, var(--color-text-primary));
+  --stage-line: var(--color-border);
+  --stage-glass-soft: var(--color-accent-bg-intense);
+
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.api-usage-dialog .dialog__body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.api-usage-dialog .usage-cost {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 0;
+  border: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.api-usage-dialog .usage-cost__section {
+  overflow-x: auto;
+  gap: 8px;
+}
+
+.api-usage-dialog .usage-cost__heading {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.api-usage-dialog :is(.usage-cost__button, .usage-cost__tab, .usage-cost__currency) {
+  min-height: 32px;
+  padding-inline: 12px;
+}
+
+.api-usage-dialog .usage-cost__tab[data-active="true"] {
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+  background: var(--m3-secondary-container, var(--color-accent-bg-intense));
+}
+
+.api-usage-dialog .usage-cost__total strong {
+  font-size: 17px;
+}
+
+.api-usage-dialog .usage-cost__feature {
+  gap: 10px;
+}
+
+.api-usage-dialog :is(.usage-cost__feature-meta, .usage-cost__meta, .usage-cost__hint, .usage-cost__table th) {
+  font-size: 12px;
+}
+
+.api-usage-dialog .usage-cost__table td {
+  padding-block: 8px;
+}
+
+.api-usage-dialog .usage-cost__table :is(th, td):first-child {
+  min-width: 120px;
+}
+
+.api-usage-dialog .usage-cost__balance-item {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 761px) {
+  .dialog.api-usage-dialog {
+    width: min(780px, calc(100vw - 48px));
+    max-height: min(880px, calc(100dvh - 48px));
+  }
+}
+
+@media (max-width: 760px) {
+  .dialog.api-usage-dialog {
+    width: 100vw;
+  }
+
+  .api-usage-dialog :is(.usage-cost__button, .usage-cost__tab, .usage-cost__currency) {
+    min-height: 38px;
+  }
+
+  .api-usage-dialog .usage-cost__table :is(th, td) {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .api-usage-dialog .usage-cost__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .api-usage-dialog .usage-cost__tab {
+    flex: 1;
+    padding-inline: 4px;
+  }
+
+  .api-usage-dialog .usage-cost__total {
+    margin-inline: 0;
+  }
+
+  .api-usage-dialog .usage-cost__currency {
+    width: 100%;
+  }
+}

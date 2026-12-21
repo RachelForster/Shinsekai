@@ -1,5 +1,7 @@
 export const chatUsageZhCNMessages = {
   "chat.usage.title": "实际用量与费用",
+  "chat.usage.unsupported": "独立模式暂不提供 API 用量统计。",
+  "chat.usage.loadFailed": "用量更新失败，稍后会自动重试。",
   "chat.usage.context": "当前上下文占用（估算）",
   "chat.usage.contextHint": "发送前在本机估算，用来判断何时压缩历史；和下面服务商返回的实际用量不是同一个数。",
   "chat.usage.range.session": "本次",

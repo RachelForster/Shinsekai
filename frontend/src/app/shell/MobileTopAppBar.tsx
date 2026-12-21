@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
+import { ApiUsageButton } from "./ApiUsageButton";
 
 type PrimaryActionKind = "add" | "customize" | "play" | "refresh" | "save" | "send";
 
@@ -266,6 +267,8 @@ export function MobileTopAppBar({ outletRef }: { outletRef: RefObject<HTMLElemen
           >
             <ArrowLeft aria-hidden className="icon-button__icon" />
           </button>
+        ) : location.pathname.startsWith("/settings/api") ? (
+          <ApiUsageButton compact />
         ) : null}
       </div>
       <h1 className="m3-top-app-bar__title">{config.title}</h1>

@@ -1,5 +1,7 @@
 export const chatUsageEnMessages = {
   "chat.usage.title": "Actual usage and cost",
+  "chat.usage.unsupported": "API usage is unavailable in standalone mode.",
+  "chat.usage.loadFailed": "Could not update usage. Retrying automatically.",
   "chat.usage.context": "Current context size (estimate)",
   "chat.usage.contextHint":
     "Estimated on this device before sending, to decide when to compact the history. It is not the usage the providers report below.",

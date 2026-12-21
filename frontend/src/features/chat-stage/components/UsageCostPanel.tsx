@@ -1,18 +1,33 @@
 import { useEffect } from "react";
 
 import { useI18n } from "../../../shared/i18n";
+import { isStandaloneRuntimeActive } from "../../../shared/platform/runtimeTarget";
 import { type UsageRange, useUsageCost } from "../hooks/useUsageCost";
 import { UsageBalances } from "./UsageBalances";
 import { UsageFeatureBreakdown } from "./UsageFeatureBreakdown";
 import { UsageRowsTable } from "./UsageRowsTable";
 import { formatMoney, shownCurrency, sumInCurrency } from "./usageCostFormat";
 
+import "../styles/usage-cost.css";
+
+type UsageCostPanelProps = {
+  initialRange?: UsageRange;
+  showHeading?: boolean;
+};
+
 const RANGES: UsageRange[] = ["session", "today", "all"];
 
 /** Cost by feature and by API, in one display currency, with balances and the user's own prices. */
-export function UsageCostPanel() {
+export function UsageCostPanel(props: UsageCostPanelProps) {
   const { t } = useI18n();
-  const usage = useUsageCost();
+  // The standalone platform only supplies demo figures, even in a production build.
+  if (isStandaloneRuntimeActive()) return <p role="status">{t("chat.usage.unsupported")}</p>;
+  return <UsageCostDetails {...props} />;
+}
+
+function UsageCostDetails({ initialRange, showHeading = true }: UsageCostPanelProps) {
+  const { t } = useI18n();
+  const usage = useUsageCost(initialRange);
   const { summary, loadBalances } = usage;
 
   useEffect(() => {
@@ -46,7 +61,7 @@ export function UsageCostPanel() {
 
   return (
     <div className="usage-cost">
-      <h3 className="usage-cost__heading">{t("chat.usage.title")}</h3>
+      {showHeading ? <h3 className="usage-cost__heading">{t("chat.usage.title")}</h3> : null}
       <div className="usage-cost__bar">
         <div className="usage-cost__tabs" role="tablist">
           {RANGES.map((range) => (
@@ -89,6 +104,15 @@ export function UsageCostPanel() {
         </button>
       </div>
 
+      {usage.loadFailed ? (
+        <p className="usage-cost__hint" role="status">
+          {t("chat.usage.loadFailed")}
+        </p>
+      ) : !summary ? (
+        <p className="usage-cost__hint" role="status">
+          {t("common.loading")}
+        </p>
+      ) : null}
       {summary && summary.rows.length === 0 ? <p className="usage-cost__hint">{t("chat.usage.empty")}</p> : null}
       {summary?.rows.length && rates ? (
         <>
@@ -109,7 +133,7 @@ export function UsageCostPanel() {
         saving={usage.saving}
       />
 
-      <p className="usage-cost__hint">{notes.join(" · ")}</p>
+      {summary ? <p className="usage-cost__hint">{notes.join(" · ")}</p> : null}
     </div>
   );
 }

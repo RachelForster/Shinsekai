@@ -142,6 +142,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "common.fixInvalidFields": "赤い項目を先に修正してください。",
   "form.jsonInvalid": "JSON が不正です。保存前に修正してください。",
   "nav.api": "API",
+  "nav.apiUsage": "API 使用量",
   "nav.background": "背景管理",
   "nav.character": "キャラクター",
   "nav.chatThemes": "チャットテーマ",

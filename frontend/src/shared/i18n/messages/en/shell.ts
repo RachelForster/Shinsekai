@@ -142,6 +142,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "runtimeDeps.installSucceeded": "Dependency installed. Launch chat again.",
   "runtimeDeps.installTitle": "Missing Python dependency",
   "nav.api": "API",
+  "nav.apiUsage": "API usage",
   "nav.background": "Backgrounds",
   "nav.character": "Characters",
   "nav.chatThemes": "Chat themes",

@@ -1,5 +1,7 @@
 export const chatUsageJaMessages = {
   "chat.usage.title": "実際の使用量と費用",
+  "chat.usage.unsupported": "スタンドアロンモードでは API 使用量を確認できません。",
+  "chat.usage.loadFailed": "使用量を更新できませんでした。自動的に再試行します。",
   "chat.usage.context": "現在のコンテキスト量（推定）",
   "chat.usage.contextHint":
     "送信前に端末で見積もった値で、履歴を圧縮するタイミングの判断に使います。下のプロバイダーが返す実際の使用量とは別の数値です。",
