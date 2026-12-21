@@ -30,34 +30,33 @@ export function EffectBatchManageDialog({
         render: (effect) => (
           <div className="batch-manage-name">
             <span aria-hidden className="batch-manage-swatch" style={{ background: effect.color }} />
-            <span className="batch-manage-name__text">{effect.name}</span>
+            <span className="batch-manage-name__text" title={effect.name}>
+              {effect.name}
+            </span>
           </div>
         ),
-        width: "46%",
+        width: "40%",
       },
       {
         align: "center",
         header: t("effect.batch.colAudio"),
         key: "audio",
-        mobileLabel: t("effect.batch.colAudio"),
         render: (effect) => <span className="batch-manage-count">{effect.audio_list?.length ?? 0}</span>,
-        width: "18%",
+        width: "16%",
       },
       {
         align: "center",
         header: t("effect.batch.colImages"),
         key: "images",
-        mobileLabel: t("effect.batch.colImages"),
         render: (effect) => <span className="batch-manage-count">{effect.image_list?.length ?? 0}</span>,
-        width: "18%",
+        width: "22%",
       },
       {
         align: "center",
         header: t("effect.batch.colAmbient"),
         key: "ambient",
-        mobileLabel: t("effect.batch.colAmbient"),
         render: (effect) => <span className="batch-manage-count">{effect.ambient_list?.length ?? 0}</span>,
-        width: "18%",
+        width: "22%",
       },
     ],
     [t],

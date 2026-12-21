@@ -12,8 +12,6 @@ export interface BatchManageColumn<T> {
   key: string;
   header: ReactNode;
   render: (row: T) => ReactNode;
-  mobileLabel?: ReactNode;
-  mobileFullWidth?: boolean;
   primary?: boolean;
   align?: "left" | "center" | "right";
   width?: string;
@@ -50,7 +48,6 @@ export interface BatchManageDialogProps<T> {
   rows: readonly T[];
   getRowKey: (row: T) => string;
   getRowSearchText?: (row: T) => string;
-  getRowLabel?: (row: T) => string;
   columns: ReadonlyArray<BatchManageColumn<T>>;
   isRowDeleteDisabled?: (row: T) => boolean;
   onBatchDelete: (rows: T[]) => Promise<readonly string[] | void> | void;
@@ -256,9 +253,21 @@ export function BatchManageDialog<T>({
         dismissible={!isBusy}
         footer={
           <div className="batch-manage-dialog__footer">
-            <span className="batch-manage-dialog__selection-meta" aria-live="polite">
-              {selectedCountLabel(selectedRows.length, rows.length)}
-            </span>
+            <div className="batch-manage-dialog__footer-meta">
+              <span className="batch-manage-dialog__selection-meta" aria-live="polite">
+                {selectedCountLabel(selectedRows.length, rows.length)}
+              </span>
+              {selectedRows.length > 0 ? (
+                <button
+                  className="batch-manage-dialog__clear-btn"
+                  disabled={isBusy}
+                  onClick={clearSelection}
+                  type="button"
+                >
+                  {clearSelectionLabel}
+                </button>
+              ) : null}
+            </div>
             <div className="batch-manage-dialog__footer-actions">
               <Button disabled={isBusy} onClick={onClose} variant="ghost">
                 {closeLabel}
@@ -290,50 +299,29 @@ export function BatchManageDialog<T>({
       >
         {description ? <p className="batch-manage-dialog__description">{description}</p> : null}
 
-        {rows.length > 0 ? (
+        {showSearch ? (
           <div className="batch-manage-toolbar">
-            {showSearch ? (
-              <div className="batch-manage-toolbar__search">
-                <Search aria-hidden className="batch-manage-toolbar__search-icon" />
-                <input
-                  aria-label={searchPlaceholder}
-                  className="batch-manage-toolbar__search-input"
+            <div className="batch-manage-toolbar__search">
+              <Search aria-hidden className="batch-manage-toolbar__search-icon" />
+              <input
+                aria-label={searchPlaceholder}
+                className="batch-manage-toolbar__search-input"
+                disabled={isBusy}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={searchPlaceholder}
+                type="search"
+                value={searchQuery}
+              />
+              {searchQuery ? (
+                <button
+                  aria-label={clearSearchLabel}
+                  className="batch-manage-toolbar__clear-search"
                   disabled={isBusy}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder={searchPlaceholder}
-                  type="search"
-                  value={searchQuery}
-                />
-                {searchQuery ? (
-                  <button
-                    aria-label={clearSearchLabel}
-                    className="batch-manage-toolbar__clear-search"
-                    disabled={isBusy}
-                    onClick={() => setSearchQuery("")}
-                    type="button"
-                  >
-                    <X aria-hidden size={14} />
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            <div className="batch-manage-toolbar__actions">
-              <label className="batch-manage-select-all">
-                <input
-                  aria-label={selectAllLabel}
-                  checked={allFilteredSelected}
-                  className="ui-checkbox"
-                  disabled={isBusy || filteredRows.length === 0}
-                  onChange={toggleAllFiltered}
-                  ref={selectAllRef}
-                  type="checkbox"
-                />
-                <span>{selectAllLabel}</span>
-              </label>
-              {selectedRows.length > 0 ? (
-                <Button disabled={isBusy} onClick={clearSelection} variant="ghost">
-                  {clearSelectionLabel}
-                </Button>
+                  onClick={() => setSearchQuery("")}
+                  type="button"
+                >
+                  <X aria-hidden size={14} />
+                </button>
               ) : null}
             </div>
           </div>
@@ -361,7 +349,17 @@ export function BatchManageDialog<T>({
               <thead>
                 <tr>
                   <th className="batch-manage-table__head-check" scope="col">
-                    <span className="visually-hidden">{selectAllLabel}</span>
+                    <label className="batch-manage-checkbox">
+                      <input
+                        aria-label={selectAllLabel}
+                        checked={allFilteredSelected}
+                        className="ui-checkbox"
+                        disabled={isBusy || filteredRows.length === 0}
+                        onChange={toggleAllFiltered}
+                        ref={selectAllRef}
+                        type="checkbox"
+                      />
+                    </label>
                   </th>
                   {columns.map((column) => (
                     <th
@@ -407,20 +405,13 @@ export function BatchManageDialog<T>({
                         const cellClasses = [
                           "batch-manage-table__cell",
                           column.primary ? "batch-manage-table__cell--primary" : "batch-manage-table__cell--meta",
-                          column.mobileFullWidth ? "batch-manage-table__cell--mobile-full" : "",
                           column.align ? `batch-manage-table__align-${column.align}` : "",
                           column.className ?? "",
                         ]
                           .filter(Boolean)
                           .join(" ");
-                        const mobileLabel = column.mobileLabel ?? column.header;
                         return (
                           <td className={cellClasses} key={column.key}>
-                            {!column.primary && mobileLabel ? (
-                              <span aria-hidden className="batch-manage-table__mobile-label">
-                                {mobileLabel}
-                              </span>
-                            ) : null}
                             <div className="batch-manage-table__cell-value">{column.render(row)}</div>
                           </td>
                         );

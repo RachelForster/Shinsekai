@@ -29,32 +29,34 @@ export function BackgroundBatchManageDialog({
         primary: true,
         render: (background) => (
           <div className="batch-manage-name">
-            <span className="batch-manage-name__text">{background.name}</span>
+            <span className="batch-manage-name__text" title={background.name}>
+              {background.name}
+            </span>
           </div>
         ),
-        width: "40%",
+        width: "38%",
       },
       {
         header: t("background.batch.colPrefix"),
         key: "prefix",
-        mobileFullWidth: true,
-        mobileLabel: t("background.batch.colPrefix"),
-        render: (background) => <span className="batch-manage-code">{background.sprite_prefix || "-"}</span>,
+        render: (background) => (
+          <span className="batch-manage-code" title={background.sprite_prefix || "-"}>
+            {background.sprite_prefix || "-"}
+          </span>
+        ),
         width: "26%",
       },
       {
         align: "center",
         header: t("background.batch.colImages"),
         key: "images",
-        mobileLabel: t("background.batch.colImages"),
         render: (background) => <span className="batch-manage-count">{background.sprites?.length ?? 0}</span>,
-        width: "17%",
+        width: "19%",
       },
       {
         align: "center",
         header: t("background.batch.colBgm"),
         key: "bgm",
-        mobileLabel: t("background.batch.colBgm"),
         render: (background) => <span className="batch-manage-count">{background.bgm_list?.length ?? 0}</span>,
         width: "17%",
       },

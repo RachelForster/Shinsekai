@@ -19,7 +19,7 @@ const sampleRows: DemoRow[] = [
 
 const columns: BatchManageColumn<DemoRow>[] = [
   { key: "name", header: "Name", primary: true, render: (row) => row.name },
-  { key: "prefix", header: "Prefix", mobileFullWidth: true, render: (row) => row.prefix },
+  { key: "prefix", header: "Prefix", render: (row) => row.prefix },
   { key: "count", header: "Count", align: "center", render: (row) => row.count },
 ];
 

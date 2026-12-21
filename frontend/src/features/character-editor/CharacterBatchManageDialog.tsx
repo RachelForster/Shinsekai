@@ -32,27 +32,30 @@ export function CharacterBatchManageDialog({
         render: (character) => (
           <div className="batch-manage-name">
             <span aria-hidden className="batch-manage-swatch" style={{ background: character.color }} />
-            <span className="batch-manage-name__text">{getCharacterDisplayName(character)}</span>
+            <span className="batch-manage-name__text" title={getCharacterDisplayName(character)}>
+              {getCharacterDisplayName(character)}
+            </span>
             {isSelfPersonaCharacter(character) ? (
               <span className="batch-manage-badge">{t("character.selfPersona.badge")}</span>
             ) : null}
           </div>
         ),
-        width: "40%",
+        width: "36%",
       },
       {
         header: t("character.batch.colPrefix"),
         key: "prefix",
-        mobileFullWidth: true,
-        mobileLabel: t("character.batch.colPrefix"),
-        render: (character) => <span className="batch-manage-code">{character.sprite_prefix || "-"}</span>,
+        render: (character) => (
+          <span className="batch-manage-code" title={character.sprite_prefix || "-"}>
+            {character.sprite_prefix || "-"}
+          </span>
+        ),
         width: "26%",
       },
       {
         align: "center",
         header: t("character.batch.colSprites"),
         key: "sprites",
-        mobileLabel: t("character.batch.colSprites"),
         render: (character) => <span className="batch-manage-count">{character.sprites?.length ?? 0}</span>,
         width: "17%",
       },
@@ -60,9 +63,8 @@ export function CharacterBatchManageDialog({
         align: "center",
         header: t("character.batch.colVoiceRefs"),
         key: "voiceRefs",
-        mobileLabel: t("character.batch.colVoiceRefs"),
         render: (character) => <span className="batch-manage-count">{character.voice_references?.length ?? 0}</span>,
-        width: "17%",
+        width: "21%",
       },
     ],
     [t],
