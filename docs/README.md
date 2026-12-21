@@ -136,4 +136,5 @@
 
 - [Shinsekai 发布流程](releases/RELEASE_PROCESS_zh-CN.md)
 - [Shinsekai 通用测试计划](releases/GENERAL_TEST_PLAN_zh-CN.md)
+- [桌面端全栈 E2E 测试框架实施计划](releases/DESKTOP_E2E_TEST_PLAN_zh-CN.md)
 - 版本发布说明：[2.8.0](releases/2.8.0.md) · [2.7.0](releases/2.7.0.md) · [2.6.0](releases/2.6.0.md) · [2.5.1](releases/2.5.1.md) · [2.5.0](releases/2.5.0.md)
