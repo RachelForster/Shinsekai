@@ -1,6 +1,6 @@
 """JSON-RPC over an agent's stdin/stdout, where either side may send requests.
 
-Used for Antigravity's ACP server and Codex's app server. Replies to our requests
+Used for the ACP servers and Codex's app server. Replies to our requests
 resolve their futures; everything the agent sends on its own (notifications and
 its requests to us) arrives in order through ``next``.
 """
@@ -90,6 +90,13 @@ class JsonRpcChannel:
             await self._incoming.put(_ENDED)  # Later calls see the end too.
             return None
         return message
+
+    def drop_queued(self) -> None:
+        """Forget what the agent has sent so far and nobody read."""
+        while not self._incoming.empty():
+            if self._incoming.get_nowait() is _ENDED:
+                self._incoming.put_nowait(_ENDED)
+                return
 
     async def close(self) -> None:
         if self._reader is not None:

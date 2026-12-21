@@ -11,24 +11,12 @@ from collections import deque
 from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 
+from core.agent.external_agents import agent_environment as child_environment
 from core.agent.ipc import fault
 
 LINE_LIMIT = 32 * 1024 * 1024
 """One JSON line may carry a whole file the agent read."""
 STDERR_TAIL = 40
-_DROPPED_ENV = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_AGENT_SDK_VERSION")
-_DROPPED_PREFIXES = ("SHINSEKAI_PI_",)
-
-
-def child_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The worker's environment without Shinsekai's keys or a parent agent's markers."""
-    env = {
-        name: value
-        for name, value in os.environ.items()
-        if name not in _DROPPED_ENV and not name.startswith(_DROPPED_PREFIXES)
-    }
-    env.update(extra or {})
-    return env
 
 
 class AgentProcess:

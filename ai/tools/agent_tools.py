@@ -60,7 +60,13 @@ _REQUEST_AGENT = (
     "claim it is done. The user may be asked to approve the hand-off first. The taskId is "
     "only for these tools: never say it to the user; call the job by what it does."
 )
-_EXECUTOR_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+_EXECUTOR_NAMES = {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "cursor": "Cursor",
+    "dsh": "DSH, DeepSeek's agent",
+}
 _EXECUTORS = ("builtin", *_EXECUTOR_NAMES)
 
 
