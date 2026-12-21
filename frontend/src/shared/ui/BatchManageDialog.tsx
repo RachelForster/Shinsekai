@@ -4,9 +4,17 @@ import { Download, Search, Trash2, X } from "lucide-react";
 
 import "./BatchManageDialog.css";
 import "./Checkbox.css";
+import { DEFAULT_CHARACTER_COLOR } from "../constants";
 import { AsyncButton, Button } from "./Button";
 import { AlertDialog, Dialog } from "./Dialog";
 import { EmptyState } from "./EmptyState";
+
+const SAFE_HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+export function resolveSafeSwatchColor(color: string | undefined | null, fallback = DEFAULT_CHARACTER_COLOR): string {
+  const trimmed = String(color ?? "").trim();
+  return SAFE_HEX_COLOR_PATTERN.test(trimmed) ? trimmed : fallback;
+}
 
 export interface BatchManageColumn<T> {
   key: string;
@@ -249,8 +257,8 @@ export function BatchManageDialog<T>({
         bodyClassName="batch-manage-dialog__body"
         className="batch-manage-dialog"
         closeLabel={closeLabel}
-        closeOnBackdrop={!isBusy}
-        dismissible={!isBusy}
+        closeOnBackdrop={!isBusy && !confirmDeleteOpen}
+        dismissible={!isBusy && !confirmDeleteOpen}
         footer={
           <div className="batch-manage-dialog__footer">
             <div className="batch-manage-dialog__footer-meta">
@@ -295,7 +303,7 @@ export function BatchManageDialog<T>({
         onClose={onClose}
         open={open}
         title={title}
-        trapFocus
+        trapFocus={!confirmDeleteOpen}
       >
         {description ? <p className="batch-manage-dialog__description">{description}</p> : null}
 

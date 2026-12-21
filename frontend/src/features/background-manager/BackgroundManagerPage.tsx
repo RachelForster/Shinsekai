@@ -71,6 +71,7 @@ export function BackgroundManagerPage() {
       {ctx.batchDeleteBackgrounds && ctx.batchExportBackgrounds ? (
         <BackgroundBatchManageDialog
           backgrounds={ctx.data}
+          deletePending={ctx.identitySavingField !== null || Boolean(ctx.identityPending) || ctx.savePending}
           onBatchDelete={ctx.batchDeleteBackgrounds}
           onBatchExport={ctx.batchExportBackgrounds}
           onClose={() => setBatchManageOpen(false)}

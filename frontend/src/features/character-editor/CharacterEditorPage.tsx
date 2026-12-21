@@ -51,6 +51,7 @@ export function CharacterEditorPage() {
         canCancelCreate={ctx.isCreating && ctx.data.length > 0}
         characters={ctx.data}
         exportPending={ctx.exportPending}
+        identityPending={ctx.identityPending}
         importPending={ctx.importPending}
         isCreating={ctx.isCreating}
         isLoading={ctx.isLoading}
@@ -116,6 +117,7 @@ export function CharacterEditorPage() {
       {ctx.batchDeleteCharacters && ctx.batchExportCharacters ? (
         <CharacterBatchManageDialog
           characters={ctx.data}
+          deletePending={ctx.identityPending || ctx.savePending}
           onBatchDelete={ctx.batchDeleteCharacters}
           onBatchExport={ctx.batchExportCharacters}
           onClose={() => setBatchManageOpen(false)}

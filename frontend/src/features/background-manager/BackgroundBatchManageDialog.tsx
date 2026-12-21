@@ -6,6 +6,7 @@ import { BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
 
 interface BackgroundBatchManageDialogProps {
   backgrounds: Background[];
+  deletePending?: boolean;
   onBatchDelete: (targets: Background[]) => Promise<string[]>;
   onBatchExport: (targets: Background[]) => Promise<void>;
   onClose: () => void;
@@ -14,6 +15,7 @@ interface BackgroundBatchManageDialogProps {
 
 export function BackgroundBatchManageDialog({
   backgrounds,
+  deletePending = false,
   onBatchDelete,
   onBatchExport,
   onClose,
@@ -80,6 +82,7 @@ export function BackgroundBatchManageDialog({
       deleteConfirmLabel={t("common.delete")}
       deleteConfirmTitle={(count) => t("background.batch.deleteConfirmTitle", { count })}
       deleteLabel={(count) => t("common.batchDeleteCount", { count })}
+      deletePending={deletePending}
       description={t("background.batch.description")}
       emptyBody={t("background.emptyBody")}
       emptyTitle={t("background.emptyTitle")}

@@ -17,6 +17,7 @@ interface CharacterPageHeaderProps {
   canCancelCreate?: boolean;
   characters: Character[];
   exportPending: boolean;
+  identityPending?: boolean;
   importPending: boolean;
   isCreating: boolean;
   isLoading: boolean;
@@ -40,6 +41,7 @@ export function CharacterPageHeader({
   canCancelCreate = false,
   characters,
   exportPending,
+  identityPending = false,
   importPending,
   isCreating,
   isLoading,
@@ -121,7 +123,7 @@ export function CharacterPageHeader({
             <Button
               className="button--header-icon"
               data-tooltip={t("common.batchManage")}
-              disabled={isLoading || characters.length === 0}
+              disabled={isLoading || characters.length === 0 || identityPending || savePending}
               icon={<ListChecks aria-hidden className="button__icon" />}
               onClick={onOpenBatchManage}
             >

@@ -60,6 +60,7 @@ export function useCharacterPageController(): CharacterPageContext {
   const deletedCharacterKeysRef = useRef<Set<string>>(new Set());
   const cancelAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
   const discardAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
+  const restoreAutoSaveRef = useRef<(targetKey?: string) => void>(() => {});
   const identityPendingRef = useRef(false);
   const identityMutationEpochRef = useRef(0);
 
@@ -161,6 +162,7 @@ export function useCharacterPageController(): CharacterPageContext {
     isCreatingRef,
     onCardImportGuide: setImportGuide,
     queryClient,
+    restoreAutoSaveRef,
     setDraft,
     setIdentitySavingField,
     setIsCreating,
@@ -318,6 +320,7 @@ export function useCharacterPageController(): CharacterPageContext {
     pendingDelete,
     pronunciationText,
     queryClient,
+    restoreAutoSaveRef,
     savePending: catalog.saveMutation.isPending,
     selected,
     selectedCharacterKey,

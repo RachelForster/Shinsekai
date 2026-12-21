@@ -85,7 +85,13 @@ export function BackgroundPageHeader({ ctx, navItems, onOpenBatchManage }: Backg
             <Button
               className="button--header-icon"
               data-tooltip={t("common.batchManage")}
-              disabled={ctx.isLoading || ctx.data.length === 0}
+              disabled={
+                ctx.isLoading ||
+                ctx.data.length === 0 ||
+                ctx.identitySavingField !== null ||
+                Boolean(ctx.identityPending) ||
+                ctx.savePending
+              }
               icon={<ListChecks aria-hidden className="button__icon" />}
               onClick={onOpenBatchManage}
             >

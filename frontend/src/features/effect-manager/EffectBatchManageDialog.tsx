@@ -2,9 +2,10 @@ import { useMemo } from "react";
 
 import type { Effect } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
-import { BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
+import { BatchManageDialog, resolveSafeSwatchColor, type BatchManageColumn } from "../../shared/ui";
 
 interface EffectBatchManageDialogProps {
+  deletePending?: boolean;
   effects: Effect[];
   onBatchDelete: (targets: Effect[]) => Promise<string[]>;
   onBatchExport: (targets: Effect[]) => Promise<void>;
@@ -13,6 +14,7 @@ interface EffectBatchManageDialogProps {
 }
 
 export function EffectBatchManageDialog({
+  deletePending = false,
   effects,
   onBatchDelete,
   onBatchExport,
@@ -29,7 +31,11 @@ export function EffectBatchManageDialog({
         primary: true,
         render: (effect) => (
           <div className="batch-manage-name">
-            <span aria-hidden className="batch-manage-swatch" style={{ background: effect.color }} />
+            <span
+              aria-hidden
+              className="batch-manage-swatch"
+              style={{ backgroundColor: resolveSafeSwatchColor(effect.color) }}
+            />
             <span className="batch-manage-name__text" title={effect.name}>
               {effect.name}
             </span>
@@ -78,6 +84,7 @@ export function EffectBatchManageDialog({
       deleteConfirmLabel={t("common.delete")}
       deleteConfirmTitle={(count) => t("effect.batch.deleteConfirmTitle", { count })}
       deleteLabel={(count) => t("common.batchDeleteCount", { count })}
+      deletePending={deletePending}
       description={t("effect.batch.description")}
       emptyBody={t("effect.emptyBody")}
       emptyTitle={t("effect.emptyTitle")}

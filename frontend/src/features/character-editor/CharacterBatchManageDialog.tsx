@@ -3,11 +3,12 @@ import { useMemo } from "react";
 import type { Character } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import { getCharacterDisplayName } from "../../shared/playerCharacterOptions";
-import { BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
+import { BatchManageDialog, resolveSafeSwatchColor, type BatchManageColumn } from "../../shared/ui";
 import { isSelfPersonaCharacter } from "./characterEditorUtils";
 
 interface CharacterBatchManageDialogProps {
   characters: Character[];
+  deletePending?: boolean;
   onBatchDelete: (targets: Character[]) => Promise<string[]>;
   onBatchExport: (targets: Character[]) => Promise<void>;
   onClose: () => void;
@@ -16,6 +17,7 @@ interface CharacterBatchManageDialogProps {
 
 export function CharacterBatchManageDialog({
   characters,
+  deletePending = false,
   onBatchDelete,
   onBatchExport,
   onClose,
@@ -31,7 +33,11 @@ export function CharacterBatchManageDialog({
         primary: true,
         render: (character) => (
           <div className="batch-manage-name">
-            <span aria-hidden className="batch-manage-swatch" style={{ background: character.color }} />
+            <span
+              aria-hidden
+              className="batch-manage-swatch"
+              style={{ backgroundColor: resolveSafeSwatchColor(character.color) }}
+            />
             <span className="batch-manage-name__text" title={getCharacterDisplayName(character)}>
               {getCharacterDisplayName(character)}
             </span>
@@ -86,6 +92,7 @@ export function CharacterBatchManageDialog({
       deleteConfirmLabel={t("common.delete")}
       deleteConfirmTitle={(count) => t("character.batch.deleteConfirmTitle", { count })}
       deleteLabel={(count) => t("common.batchDeleteCount", { count })}
+      deletePending={deletePending}
       description={t("character.batch.description")}
       emptyBody={t("character.emptyBody")}
       emptyTitle={t("character.emptyTitle")}

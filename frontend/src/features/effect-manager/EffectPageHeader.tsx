@@ -86,7 +86,7 @@ export function EffectPageHeader({ ctx, navItems, onOpenBatchManage }: EffectPag
             <Button
               className="button--header-icon"
               data-tooltip={t("common.batchManage")}
-              disabled={ctx.isLoading || ctx.data.length === 0}
+              disabled={ctx.isLoading || ctx.data.length === 0 || ctx.identityPending || ctx.savePending}
               icon={<ListChecks aria-hidden className="button__icon" />}
               onClick={onOpenBatchManage}
             >

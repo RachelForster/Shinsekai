@@ -49,6 +49,7 @@ export function EffectManagerPage() {
 
       {ctx.batchDeleteEffects && ctx.batchExportEffects ? (
         <EffectBatchManageDialog
+          deletePending={ctx.identityPending || ctx.savePending}
           effects={ctx.data}
           onBatchDelete={ctx.batchDeleteEffects}
           onBatchExport={ctx.batchExportEffects}

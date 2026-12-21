@@ -37,6 +37,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
   const deletedBackgroundKeysRef = useRef<Set<string>>(new Set());
   const cancelAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
   const discardAutoSaveRef = useRef<(targetKey?: string) => Promise<void>>(() => Promise.resolve());
+  const restoreAutoSaveRef = useRef<(targetKey?: string) => void>(() => {});
   const previousSelectedNameRef = useRef("");
   const activeBackgroundKeyRef = useRef("");
 
@@ -132,6 +133,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     discardAutoSaveRef,
     isCreatingRef,
     queryClient,
+    restoreAutoSaveRef,
     setDraft,
     setDraftSourceName,
     setIsCreating,
@@ -209,6 +211,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     nameError,
     pendingBackgroundDelete,
     queryClient,
+    restoreAutoSaveRef,
     savePending: saveMutation.isPending,
     selected,
     selectedBackgroundKey,
@@ -346,6 +349,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     draftMatchesSelection,
     exportCurrentBackground,
     exportPending: exportMutation.isPending,
+    identityPending: identitySavingField !== null || identityMutation.isPending,
     identitySavingField,
     importBackgrounds: (paths: string[]) => importMutation.mutate(paths),
     importPending: importMutation.isPending,
