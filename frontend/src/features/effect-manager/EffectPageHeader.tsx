@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink, FolderInput, FolderOutput, Plus, Save, X } from "lucide-react";
+import { ExternalLink, FolderInput, FolderOutput, ListChecks, Plus, Save, X } from "lucide-react";
 
 import { openExternal } from "../../entities/files/repository";
 import { useI18n } from "../../shared/i18n";
@@ -19,9 +19,10 @@ import type { EffectPageContext } from "./effectContext";
 interface EffectPageHeaderProps {
   ctx: EffectPageContext;
   navItems: PageSectionNavItem[];
+  onOpenBatchManage?: () => void;
 }
 
-export function EffectPageHeader({ ctx, navItems }: EffectPageHeaderProps) {
+export function EffectPageHeader({ ctx, navItems, onOpenBatchManage }: EffectPageHeaderProps) {
   const { t } = useI18n();
   const [importPickerOpen, setImportPickerOpen] = useState(false);
 
@@ -99,6 +100,17 @@ export function EffectPageHeader({ ctx, navItems }: EffectPageHeaderProps) {
           >
             {t("common.export")}
           </AsyncButton>
+          {onOpenBatchManage ? (
+            <Button
+              className="button--header-icon"
+              data-tooltip={t("common.batchManage")}
+              disabled={ctx.isLoading || ctx.data.length === 0}
+              icon={<ListChecks aria-hidden className="button__icon" />}
+              onClick={onOpenBatchManage}
+            >
+              {t("common.batchManage")}
+            </Button>
+          ) : null}
           {ctx.inCreateMode ? (
             <>
               {ctx.isCreating && ctx.data.length > 0 ? (

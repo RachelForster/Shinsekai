@@ -381,4 +381,16 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
     "Character was imported, but writing the embedded lorebook failed. You can import it manually in Material Management.",
   "character.cardImport.openSpriteWorkshop": "Expand expressions in AI Sprite Workshop",
   "character.cardImport.dismiss": "Dismiss",
+  "character.batch.title": "Batch manage characters",
+  "character.batch.description":
+    "Select characters to export or delete. Built-in self-persona can be exported and is skipped when deleting.",
+  "character.batch.searchPlaceholder": "Search by name or folder prefix…",
+  "character.batch.colName": "Character",
+  "character.batch.colPrefix": "Folder prefix",
+  "character.batch.colSprites": "Sprites",
+  "character.batch.colVoiceRefs": "Voice refs",
+  "character.batch.protectedNote":
+    "{count} selected built-in character(s) are protected: included in export, skipped on delete.",
+  "character.batch.deleteConfirmTitle": "Delete {count} character(s)",
+  "character.batch.deleteConfirmBody": "Delete these {count} character(s)? This cannot be undone: {names}",
 };

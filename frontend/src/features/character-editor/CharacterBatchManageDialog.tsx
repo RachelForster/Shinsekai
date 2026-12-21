@@ -1,0 +1,110 @@
+import { useMemo } from "react";
+
+import type { Character } from "../../entities/config/types";
+import { useI18n } from "../../shared/i18n";
+import { getCharacterDisplayName } from "../../shared/playerCharacterOptions";
+import { BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
+import { isSelfPersonaCharacter } from "./characterEditorUtils";
+
+interface CharacterBatchManageDialogProps {
+  characters: Character[];
+  onBatchDelete: (targets: Character[]) => Promise<string[]>;
+  onBatchExport: (targets: Character[]) => Promise<void>;
+  onClose: () => void;
+  open: boolean;
+}
+
+export function CharacterBatchManageDialog({
+  characters,
+  onBatchDelete,
+  onBatchExport,
+  onClose,
+  open,
+}: CharacterBatchManageDialogProps) {
+  const { t } = useI18n();
+
+  const columns = useMemo<BatchManageColumn<Character>[]>(
+    () => [
+      {
+        header: t("character.batch.colName"),
+        key: "name",
+        primary: true,
+        render: (character) => (
+          <div className="batch-manage-name">
+            <span aria-hidden className="batch-manage-swatch" style={{ background: character.color }} />
+            <span className="batch-manage-name__text">{getCharacterDisplayName(character)}</span>
+            {isSelfPersonaCharacter(character) ? (
+              <span className="batch-manage-badge">{t("character.selfPersona.badge")}</span>
+            ) : null}
+          </div>
+        ),
+        width: "40%",
+      },
+      {
+        header: t("character.batch.colPrefix"),
+        key: "prefix",
+        mobileFullWidth: true,
+        mobileLabel: t("character.batch.colPrefix"),
+        render: (character) => <span className="batch-manage-code">{character.sprite_prefix || "-"}</span>,
+        width: "26%",
+      },
+      {
+        align: "center",
+        header: t("character.batch.colSprites"),
+        key: "sprites",
+        mobileLabel: t("character.batch.colSprites"),
+        render: (character) => <span className="batch-manage-count">{character.sprites?.length ?? 0}</span>,
+        width: "17%",
+      },
+      {
+        align: "center",
+        header: t("character.batch.colVoiceRefs"),
+        key: "voiceRefs",
+        mobileLabel: t("character.batch.colVoiceRefs"),
+        render: (character) => <span className="batch-manage-count">{character.voice_references?.length ?? 0}</span>,
+        width: "17%",
+      },
+    ],
+    [t],
+  );
+
+  return (
+    <BatchManageDialog
+      cancelLabel={t("common.cancel")}
+      clearSearchLabel={t("common.clearSearch")}
+      clearSelectionLabel={t("common.clearSelection")}
+      closeLabel={t("common.close")}
+      columns={columns}
+      deleteConfirmBody={(rows) =>
+        t("character.batch.deleteConfirmBody", {
+          count: rows.length,
+          names: rows.map((item) => getCharacterDisplayName(item)).join(", "),
+        })
+      }
+      deleteConfirmLabel={t("common.delete")}
+      deleteConfirmTitle={(count) => t("character.batch.deleteConfirmTitle", { count })}
+      deleteLabel={(count) => t("common.batchDeleteCount", { count })}
+      description={t("character.batch.description")}
+      emptyBody={t("character.emptyBody")}
+      emptyTitle={t("character.emptyTitle")}
+      exportLabel={(count) => t("common.batchExportCount", { count })}
+      getRowKey={(character) => character.id || `name:${character.name}`}
+      getRowSearchText={(character) =>
+        [getCharacterDisplayName(character), character.name, character.sprite_prefix].filter(Boolean).join(" ")
+      }
+      isRowDeleteDisabled={isSelfPersonaCharacter}
+      noResultsTitle={t("common.batchNoResults")}
+      onBatchDelete={onBatchDelete}
+      onBatchExport={onBatchExport}
+      onClose={onClose}
+      open={open}
+      protectedNote={(count) => t("character.batch.protectedNote", { count })}
+      rowSelectLabel={(character) => t("common.batchSelectItem", { name: getCharacterDisplayName(character) })}
+      rows={characters}
+      searchPlaceholder={t("character.batch.searchPlaceholder")}
+      selectAllLabel={t("common.selectAll")}
+      selectedCountLabel={(count, total) => t("common.batchSelectedCount", { count, total })}
+      title={t("character.batch.title")}
+    />
+  );
+}

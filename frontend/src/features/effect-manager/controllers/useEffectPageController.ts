@@ -94,7 +94,15 @@ export function useEffectPageController(): EffectPageContext {
     [queryClient],
   );
 
-  const { deleteMutation, exportMutation, identityMutation, importMutation, saveMutation } = useEffectCatalogMutations({
+  const {
+    batchDeleteEffects,
+    batchExportEffects,
+    deleteMutation,
+    exportMutation,
+    identityMutation,
+    importMutation,
+    saveMutation,
+  } = useEffectCatalogMutations({
     activeEffectKeyRef,
     cancelAutoSaveRef,
     data,
@@ -414,6 +422,8 @@ export function useEffectPageController(): EffectPageContext {
     autoSaveError: autoSave.errorMessage,
     autoSavePhase: autoSave.phase,
     autoSaveRetry: autoSave.retry,
+    batchDeleteEffects,
+    batchExportEffects,
     cancelCreatingEffect,
     cancelDeleteEffect,
     cancelIdentityName,

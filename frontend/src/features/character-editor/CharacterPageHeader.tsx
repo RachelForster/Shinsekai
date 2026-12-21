@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { ExternalLink, FolderInput, FolderOutput, Plus, Save, X } from "lucide-react";
+import { ExternalLink, FolderInput, FolderOutput, ListChecks, Plus, Save, X } from "lucide-react";
 
 import type { Character } from "../../entities/config/types";
 import { openExternal } from "../../entities/files/repository";
@@ -24,6 +24,7 @@ interface CharacterPageHeaderProps {
   onCreate: () => void;
   onExport: () => void;
   onImport: (items: string[]) => void;
+  onOpenBatchManage?: () => void;
   onRetryAutoSave?: () => void;
   onSave: () => void;
   onSelectCharacter: (name: string) => void;
@@ -46,6 +47,7 @@ export function CharacterPageHeader({
   onCreate,
   onExport,
   onImport,
+  onOpenBatchManage,
   onRetryAutoSave,
   onSave,
   onSelectCharacter,
@@ -133,6 +135,17 @@ export function CharacterPageHeader({
           >
             {t("common.export")}
           </AsyncButton>
+          {onOpenBatchManage ? (
+            <Button
+              className="button--header-icon"
+              data-tooltip={t("common.batchManage")}
+              disabled={isLoading || characters.length === 0}
+              icon={<ListChecks aria-hidden className="button__icon" />}
+              onClick={onOpenBatchManage}
+            >
+              {t("common.batchManage")}
+            </Button>
+          ) : null}
           {showCreateControls ? (
             <>
               {canCancelCreate && onCancelCreate ? (

@@ -116,24 +116,31 @@ export function useBackgroundPageController(): BackgroundPageContext {
     [queryClient],
   );
 
-  const { deleteMutation, exportMutation, identityMutation, importMutation, saveMutation } =
-    useBackgroundCatalogMutations({
-      activeBackgroundKeyRef,
-      cancelAutoSaveRef,
-      data,
-      deletedBackgroundKeysRef,
-      discardAutoSaveRef,
-      isCreatingRef,
-      queryClient,
-      setDraft,
-      setDraftSourceName,
-      setIsCreating,
-      setNameError,
-      setSelectedName,
-      setSpritePrefixError,
-      setSpritePrefixTouched,
-      setSyncedBackgroundKey,
-    });
+  const {
+    batchDeleteBackgrounds,
+    batchExportBackgrounds,
+    deleteMutation,
+    exportMutation,
+    identityMutation,
+    importMutation,
+    saveMutation,
+  } = useBackgroundCatalogMutations({
+    activeBackgroundKeyRef,
+    cancelAutoSaveRef,
+    data,
+    deletedBackgroundKeysRef,
+    discardAutoSaveRef,
+    isCreatingRef,
+    queryClient,
+    setDraft,
+    setDraftSourceName,
+    setIsCreating,
+    setNameError,
+    setSelectedName,
+    setSpritePrefixError,
+    setSpritePrefixTouched,
+    setSyncedBackgroundKey,
+  });
 
   const updateField = useCallback(
     <K extends keyof Background>(name: K, value: Background[K]) => {
@@ -326,6 +333,8 @@ export function useBackgroundPageController(): BackgroundPageContext {
     autoSaveError: autoSave.errorMessage,
     autoSavePhase: autoSave.phase,
     autoSaveRetry: autoSave.retry,
+    batchDeleteBackgrounds,
+    batchExportBackgrounds,
     cancelCreatingBackground,
     cancelDeleteBackground,
     cancelIdentityField,

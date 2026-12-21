@@ -1,4 +1,4 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from "react";
+import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 
 import type { Effect } from "../../../entities/config/types";
@@ -10,7 +10,7 @@ import {
   saveEffect,
 } from "../../../entities/effect/repository";
 import { useI18n } from "../../../shared/i18n";
-import { useToast } from "../../../shared/ui";
+import { runBatchSequence, useToast } from "../../../shared/ui";
 import { normalizeEffect, upsertCatalogEffect } from "../effectDraft";
 
 interface UseEffectCatalogMutationsOptions {
@@ -198,7 +198,81 @@ export function useEffectCatalogMutations({
     },
   });
 
+  const batchDeleteEffects = useCallback(
+    async (targets: Effect[]): Promise<string[]> => {
+      if (targets.length === 0) {
+        return [];
+      }
+      const { failed, succeeded } = await runBatchSequence(targets, async (target) => {
+        const targetKey = target.id || `name:${target.name}`;
+        deletedEffectKeysRef.current.add(targetKey);
+        deletedEffectKeysRef.current.add(`name:${target.name}`);
+        await cancelAutoSaveRef.current(targetKey);
+        try {
+          await deleteEffect(target.name);
+        } catch (error) {
+          if (target.id) {
+            deletedEffectKeysRef.current.delete(target.id);
+          }
+          deletedEffectKeysRef.current.delete(`name:${target.name}`);
+          throw error;
+        }
+      });
+      if (succeeded.length > 0) {
+        const deletedNames = new Set(succeeded.map((item) => item.name));
+        setSelectedName((current) => (deletedNames.has(current) ? "" : current));
+        void queryClient.invalidateQueries({ queryKey: effectsQueryKey });
+      }
+      if (failed.length === 0) {
+        showToast({ kind: "success", title: t("common.batchDeleteComplete", { count: succeeded.length }) });
+      } else if (succeeded.length === 0) {
+        const firstError = failed[0]?.error;
+        showToast({
+          kind: "error",
+          message: firstError instanceof Error ? firstError.message : t("effect.error.deleteFallback"),
+          title: t("common.deleteFailed"),
+        });
+      } else {
+        showToast({
+          kind: "error",
+          message: t("common.batchDeletePartial", { failed: failed.length, succeeded: succeeded.length }),
+          title: t("common.deleteFailed"),
+        });
+      }
+      return succeeded.map((item) => item.id || `name:${item.name}`);
+    },
+    [cancelAutoSaveRef, deletedEffectKeysRef, queryClient, setSelectedName, showToast, t],
+  );
+
+  const batchExportEffects = useCallback(
+    async (targets: Effect[]): Promise<void> => {
+      if (targets.length === 0) {
+        return;
+      }
+      const { failed, succeeded } = await runBatchSequence(targets, (target) => exportEffect(target.name));
+      if (failed.length === 0) {
+        showToast({ kind: "success", title: t("common.batchExportComplete", { count: succeeded.length }) });
+      } else if (succeeded.length === 0) {
+        const firstError = failed[0]?.error;
+        showToast({
+          kind: "error",
+          message: firstError instanceof Error ? firstError.message : t("effect.error.exportFallback"),
+          title: t("common.exportFailed"),
+        });
+      } else {
+        showToast({
+          kind: "error",
+          message: t("common.batchExportPartial", { failed: failed.length, succeeded: succeeded.length }),
+          title: t("common.exportFailed"),
+        });
+      }
+    },
+    [showToast, t],
+  );
+
   return {
+    batchDeleteEffects,
+    batchExportEffects,
     deleteMutation,
     exportMutation,
     identityMutation,

@@ -11,6 +11,8 @@ export interface EffectPageContext {
   autoSaveError: string;
   autoSavePhase: AutoSavePhase;
   autoSaveRetry: () => void;
+  batchDeleteEffects?: (targets: Effect[]) => Promise<string[]>;
+  batchExportEffects?: (targets: Effect[]) => Promise<void>;
   cancelCreatingEffect: () => void;
   cancelDeleteEffect: () => void;
   cancelIdentityName: () => void;
