@@ -132,10 +132,11 @@ class Worker:
                 )
             config = AgentBackendConfig.model_validate(params["config"])
             # Explicit registration. No backend implementation is imported by the host.
+            from ai.agent.backends.external.router import ExecutorRouter
             from ai.agent.backends.mock import MockAgentBackend
-            from ai.agent.backends.pi import PiAgentBackend
 
-            factories = {"mock": MockAgentBackend, "pi": PiAgentBackend}
+            # ``pi`` runs Pi, or an installed coding agent for a profile that chose one.
+            factories = {"mock": MockAgentBackend, "pi": ExecutorRouter}
             if config.backend_id not in factories or config.backend_version != "1":
                 raise fault(
                     "BACKEND_UNAVAILABLE",

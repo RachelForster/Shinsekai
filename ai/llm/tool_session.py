@@ -10,6 +10,9 @@ from typing import Any, Optional
 from ai.llm.ports import ToolCatalog, ToolRunner
 
 FIRST_USER_TURN_TOOL_CALL_LIMIT = 1
+READ_SKILL_TOOL = "read_skill"
+BUDGET_FREE_TOOLS = frozenset({READ_SKILL_TOOL})
+"""Reading how to handle a request must not use up the one call that then handles it."""
 
 
 @dataclass
@@ -282,7 +285,8 @@ class ToolSession:
             return func_name, result
 
         if state is not None:
-            state.tool_call_attempts += 1
+            if func_name not in BUDGET_FREE_TOOLS:
+                state.tool_call_attempts += 1
             previous_failure = state.tool_failures.get(func_name)
             if previous_failure:
                 state.tool_calls_skipped += 1

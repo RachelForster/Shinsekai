@@ -206,11 +206,19 @@ class PiAgentBackend:
             marker_file.write_text(
                 json.dumps(marker, ensure_ascii=False), encoding="utf-8"
             )
-        # The profile's own credential slot; the model's variable is a fallback.
+        # The profile's own credential slot when the session uses the profile's
+        # model; a session given another model (a delegated task naming its
+        # executor) uses that model's variable.
         options = self.config.options
-        key_env = options.get("profileKeys", {}).get(config.profile_id) or options.get(
-            "modelKeys", {}
-        ).get(config.model_ref, PRIMARY_KEY_ENV)
+        own_model = options.get("profileModels", {}).get(config.profile_id)
+        profile_key = (
+            options.get("profileKeys", {}).get(config.profile_id)
+            if own_model in (None, config.model_ref)
+            else None
+        )
+        key_env = profile_key or options.get("modelKeys", {}).get(
+            config.model_ref, PRIMARY_KEY_ENV
+        )
         return _Session(config, root, model, marker, key_env)
 
     async def run(self, session: _Session, task, host):
