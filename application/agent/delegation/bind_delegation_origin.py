@@ -172,6 +172,7 @@ class AgentDelegationOrigins(AgentTaskRecords):
                 text=request.task,
                 request_id=request_id,
                 context=request.context,
+                executor=request.executor,
             )
             with self._store.transaction():
                 self._store.put(

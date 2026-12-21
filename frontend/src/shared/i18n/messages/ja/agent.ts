@@ -138,6 +138,7 @@ export const agentJaMessages: Record<AgentMessageKey, string> = {
   "agent.confirm.createFile": "このファイルをアシスタントに新しく作成させますか？\n{path}",
   "agent.confirm.overwrite": "この既存ファイルをアシスタントに変更させますか？\n{path}",
   "agent.confirm.writeOutside": "許可されたフォルダー以外のファイルをアシスタントに変更させますか？\n{path}",
+  "agent.confirm.externalStep": "{agent} に {tool} の使用を許可しますか？\n{target}",
   "agent.confirm.execute": "このコマンドをアシスタントに実行させますか？\n{command}",
   "agent.confirm.continueBudget":
     "このタスクは今回の上限（ツール呼び出し {toolCalls} 回 / {minutes} 分）に達しました。もう一回分続けますか？",

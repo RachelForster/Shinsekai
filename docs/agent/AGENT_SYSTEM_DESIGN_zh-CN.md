@@ -577,6 +577,16 @@ except AgentRequestError as exc:
 - **工具效果**：`core/agent/permissions/tool_effects.py` 把每次调用归为只读、只改陪伴自己的状态、写入、外发、可能收费或未知。前两类直接运行，其余按权限等级处理；没有注解的 MCP 工具按未知处理。内置与插件工具的效果写在各自的 `@tool(..., effects=...)` 上（类型在 `sdk/tool_effects.py`；内置工具漏写按未知处理，插件未写按 `risk` 推算且 `medium`/`high` 不会因声明降级）；助手的应用操作声明在 `host_tool_effects.py`，与角色聊天共用同一套分类。
 - **角色聊天**：写/删/移/复制/建目录/解压/打开类文件工具移入隐藏组 `file_manage`，不再注册给角色聊天；只读文件工具经宿主端口 `check_tool_permission` 走同一策略和同一权限等级，需要用户决定时复用现有工具确认弹窗。
 
+### 12.5 本机编程智能体作为执行器
+
+- **选择**：角色每次下发任务都用 `request_agent` 的 `executor` 参数自己选（`builtin` / `claude` / `codex` / `antigravity`；工具说明只列这台电脑装了的程序）：用户点名时照用户说的，否则按任务挑；没填时用内置执行器。点名外部程序的任务一律走 `deep` profile；`builtin` 仍按 effort 分 quick / deep。程序位置由 `core/agent/external_agents.py` 查找，`application/agent/pi_configuration.py` 为每个装了的程序准备模型引用 `external:<kind>:<hash>`（`model_refs` 里的键是 `executor:<kind>`）。
+- **接入**：worker 的 `pi` 后端换成 `ai/agent/backends/external/router.py` 的 `ExecutorRouter`：模型引用带 `executor` 时由对应适配器运行，其余照旧交给 Pi。会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id，后续任务接着同一段对话。
+  - Claude Code：`claude -p` 的 stream-json 控制协议，PreToolUse 钩子把每次工具调用交给宿主。
+  - Antigravity：`agy acp`（Agent Client Protocol），`session/request_permission` 与 `fs/*` 读写经宿主核准。
+  - Codex：`codex app-server`，命令与文件修改的核准请求经宿主核准。
+- **同一道闸门**：启动时照常加载各家自己配好的设置、MCP、插件和技能。读写文件与运行命令先换成 Pi 的工具名与参数（read/grep/find/ls/edit/write/bash/powershell，删除和移动当作命令），再走 `check_native_tool` 的权限等级、选项框确认、密钥文件拒读与写前记录；其余工具（MCP、网页、技能等）按各家自己的设置；各家设置要求确认的步骤转成 `external_step` 检查（`application/agent/confirm_external_step.py`），同样由权限等级决定：完全访问直接放行，自动交给「权限判断」，手动在选项框里问用户。各家要用户选择或回答的问题（Claude Code 的 AskUserQuestion、Codex 的 requestUserInput 与 MCP 表单、Antigravity 的 elicitation 表单和带命名选项的权限请求）直接用选项框问用户，不经权限等级：单选给按钮，需要输入给文本框，多选把编号选项写进问题里由用户回编号。各自的待办清单映射到工作计划（`shinsekai.plan`）。策略文本 `assets/agent/policy-external.md` 追加到各家的系统提示。
+- **限制**：用各自账号的登录与额度；不提供新世界的宿主工具；手机上不可用；Codex 不为它认定的只读命令请求核准，Antigravity 自己读文件、按它自己的设置改文件时也不来询问，这些操作不经过宿主核准。
+
 ## 13. 参考
 
 - [Pi CLI Integration](https://pi.dev/docs/latest/cli-integration)：独立进程 RPC 的首个后端参考；实现时锁定具体发行版本。
