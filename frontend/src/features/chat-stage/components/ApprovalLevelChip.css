@@ -1,0 +1,118 @@
+/*
+ * The permission level sits in the dialog's lower right corner. That corner is the dialog's measured top
+ * edge minus its height (useStageDockMetrics); without a dialog there is none, and nothing shows.
+ */
+.approval-chip {
+  position: absolute;
+  right: calc(var(--chat-dock-right, var(--mobile-stage-gutter)) + 8px);
+  bottom: calc(
+    max(
+        var(--stage-control-stack-height),
+        var(--chat-dock-body-top-offset, 0px) - var(--chat-dock-body-height, 9999px)
+      ) +
+      5px
+  );
+  z-index: 2;
+  box-sizing: border-box;
+  max-width: calc(var(--stage-vw, 100vw) - 2 * (var(--mobile-stage-gutter) + 8px));
+  border: 1px solid var(--chat-option-border-color, var(--stage-line));
+  border-radius: 13px;
+  color: var(--chat-option-color);
+  background: var(--chat-option-background);
+  backdrop-filter: blur(14px);
+  text-align: left;
+  transform: scale(var(--chat-dialog-composed-scale, 1));
+  transform-origin: bottom right;
+}
+
+.chat-stage:not(:has(.dialog-layer)) .approval-chip {
+  display: none;
+}
+
+/* The last line of a long reply stays above the level instead of running under it. */
+.chat-stage:has(.approval-chip) .dialog-layer__body {
+  margin-bottom: 14px;
+}
+
+.approval-chip[data-level="full"] {
+  border-color: #f0a63a;
+}
+
+.approval-chip[data-open="true"] {
+  width: 372px;
+  box-shadow: 0 10px 28px var(--stage-shadow);
+  animation: approval-chip-open 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* It grows out of the closed label in the corner; the label itself does not move. */
+@keyframes approval-chip-open {
+  from {
+    clip-path: inset(calc(100% - 26px) 0 0 calc(100% - 86px) round 13px);
+  }
+
+  to {
+    clip-path: inset(0 round 13px);
+  }
+}
+
+.approval-chip__levels {
+  padding: 6px 6px 4px;
+  border-bottom: 1px solid color-mix(in oklch, currentColor 18%, transparent);
+}
+
+.approval-chip__error {
+  margin: 4px 10px 6px;
+  color: var(--color-danger, #ff8a9a);
+  font-size: 12px;
+}
+
+.approval-chip__current {
+  display: flex;
+  height: 24px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px 0 10px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.approval-chip__current .approval-levels__dot {
+  margin: 0;
+}
+
+.approval-chip__current svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.8;
+}
+
+.approval-chip__current:is(:hover, :focus-visible) {
+  background: color-mix(in oklch, currentColor 12%, transparent);
+}
+
+/* Phone portrait: room for a finger, without a taller label. */
+.chat-stage[data-phone-layout="true"] .approval-chip__current {
+  position: relative;
+  height: 28px;
+}
+
+.chat-stage[data-phone-layout="true"] .approval-chip__current::after {
+  position: absolute;
+  inset: -10px -8px -4px;
+  content: "";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approval-chip[data-open="true"] {
+    animation: none;
+  }
+}

@@ -308,6 +308,7 @@ describe("entity repositories", () => {
       backgrounds: {
         autoLabelImages: vi.fn().mockResolvedValue({}),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllBgm: vi.fn().mockResolvedValue(background),
         deleteAllImages: vi.fn().mockResolvedValue(background),
         deleteBgm: vi.fn().mockResolvedValue(background),
@@ -344,6 +345,7 @@ describe("entity repositories", () => {
         removeSpriteBackground: vi.fn().mockResolvedValue({}),
         importGeneratedSprites: vi.fn().mockResolvedValue(character),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllSprites: vi.fn().mockResolvedValue(character),
         deleteMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         deleteMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
@@ -584,6 +586,7 @@ describe("entity repositories", () => {
       },
       effects: {
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllAudio: vi.fn().mockResolvedValue(effect),
         deleteAudio: vi.fn().mockResolvedValue(effect),
         deleteImage: vi.fn().mockResolvedValue(effect),

@@ -10,14 +10,29 @@ iterates. Nothing here may raise into the request path.
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from contextvars import ContextVar
 from typing import Any
 
+from config.specs.llm import get_llm_provider_spec
 from sdk.adapters.usage import USAGE_KIND_LLM, UsageEvent, current_usage_feature, report_usage, usage_host
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
 
 _METERED_ATTR = "_usage_metered"
+_GEMINI_SPEC = get_llm_provider_spec("Gemini")
+_GEMINI_HOST = usage_host(_GEMINI_SPEC.default_base_url) if _GEMINI_SPEC else None
+
+# Only the send is scoped here. A stream may be consumed after another request
+# on the same adapter, so its observer must remember its own successful tier.
+_active_send: ContextVar[_UsageObserver | None] = ContextVar("active_usage_send", default=None)
+
+
+def note_standard_send(adapter: Any) -> None:
+    """The transport succeeded without a service tier, even if Flex was requested."""
+    observer = _active_send.get()
+    if observer is not None and observer._adapter is adapter:
+        observer._sent_tier = ""
 
 
 def _get(value: Any, name: str, default: Any = None) -> Any:
@@ -42,7 +57,22 @@ def _float_or_none(value: Any) -> float | None:
         return None
 
 
-def usage_counts(usage: Any) -> dict[str, Any] | None:
+def _gemini_thinking_gap(usage: Any) -> int:
+    """Google's OpenAI endpoint can omit thinking from completion_tokens.
+
+    Only a complete set of counters on the same chunk establishes a gap.
+    The prompt already includes cached input. Reasoning details are a subset
+    of output and must never be charged again on top of the total.
+    """
+    prompt = _get(usage, "prompt_tokens")
+    completion = _get(usage, "completion_tokens")
+    total = _get(usage, "total_tokens")
+    if not all(type(value) is int and value >= 0 for value in (prompt, completion, total)):
+        return 0
+    return max(0, total - prompt - completion)
+
+
+def usage_counts(usage: Any, *, base_host: str = "") -> dict[str, Any] | None:
     """Normalise an OpenAI-style or Anthropic-style ``usage`` object.
 
     Returns ``None`` when ``usage`` carries no token counts at all.
@@ -65,6 +95,10 @@ def usage_counts(usage: Any) -> dict[str, Any] | None:
             "output_tokens": _int(_get(usage, "completion_tokens")),
             "reasoning_tokens": _int(_get(completion_details, "reasoning_tokens")),
         }
+        if base_host and base_host == _GEMINI_HOST:
+            gap = _gemini_thinking_gap(usage)
+            counts["output_tokens"] += gap
+            counts["reasoning_tokens"] = max(counts["reasoning_tokens"], gap)
         cost = _float_or_none(_get(usage, "cost"))  # OpenRouter reports the charge itself
         if cost is not None:
             counts["reported_cost"] = cost
@@ -90,7 +124,7 @@ class _UsageObserver:
 
     def __init__(self, adapter: Any, requested_tier: str, feature: str) -> None:
         self._adapter = adapter
-        self._requested_tier = requested_tier
+        self._sent_tier = requested_tier
         self._feature = feature
         self._counts: dict[str, Any] | None = None
         self._tier = ""
@@ -102,7 +136,8 @@ class _UsageObserver:
             tier = _get(item, "service_tier")
             if isinstance(tier, str) and tier:
                 self._tier = tier
-            counts = usage_counts(_get(item, "usage"))
+            host = getattr(self._adapter, "usage_base_host", "")
+            counts = usage_counts(_get(item, "usage"), base_host=host)
             message = _get(item, "message")
             if counts is None and message is not None and not isinstance(message, str):
                 counts = usage_counts(_get(message, "usage"))  # Anthropic message_start
@@ -141,13 +176,13 @@ class _UsageObserver:
             logger.debug("Could not report usage", exc_info=True)
 
     def _actual_tier(self) -> str:
-        """The tier the provider says it used, else the one that was asked for."""
+        """Prefer the provider's tier, then the tier of the successful send."""
         reported = self._tier.strip().lower()
         if reported in {"flex", "priority", "batch"}:
             return reported
         if reported in {"default", "standard", "auto", "on_demand"}:
             return ""
-        return self._requested_tier
+        return self._sent_tier
 
 
 def _is_usage_only_chunk(chunk: Any) -> bool:
@@ -218,11 +253,15 @@ def meter_llm_adapter(adapter: Any, *, base_url: Any = "") -> Any:
 
     def metered_chat(messages: Any, stream: bool = False, **kwargs: Any) -> Any:
         requested_tier = str(getattr(adapter, "service_tier", "") or "").strip().lower()
-        response = original_chat(messages, stream=stream, **kwargs)
+        observer = _UsageObserver(adapter, requested_tier, current_usage_feature())
+        token = _active_send.set(observer)
+        try:
+            response = original_chat(messages, stream=stream, **kwargs)
+        finally:
+            _active_send.reset(token)
         if response is None:
             return response
         try:
-            observer = _UsageObserver(adapter, requested_tier, current_usage_feature())
             if not stream:
                 observer.see(response)
                 observer.finish()
@@ -243,4 +282,4 @@ def meter_llm_adapter(adapter: Any, *, base_url: Any = "") -> Any:
     return adapter
 
 
-__all__ = ["MeteredStream", "meter_llm_adapter", "usage_counts"]
+__all__ = ["MeteredStream", "meter_llm_adapter", "note_standard_send", "usage_counts"]

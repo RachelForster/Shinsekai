@@ -17,6 +17,7 @@ import {
   deleteConversation,
 } from "../../entities/chat/repository";
 import { Portrait, resolveSpritePortraitCrop } from "../../shared/components/Portrait";
+import { isRemoteBridgeLive } from "../../shared/platform/platform";
 import type { ConversationSummary } from "../../shared/platform/types";
 import { ConversationTypeBadge } from "./ConversationTypeBadge";
 import { ActiveConversationPanel } from "./ActiveConversationPanel";
@@ -47,8 +48,21 @@ export function ConversationLibrary({
   const mobileAccessHintId = useId();
   const init = useChatInitialization();
   const guard = useChatLaunchGuard();
-  const { runtimeLaunchDisabled, runtimeClosing, updateRuntimeStatusFromSnapshot } = guard;
-  const conversations = useQuery({ queryKey: conversationsQueryKey, queryFn: listConversations, staleTime: 0 });
+  const { runtimeLaunchDisabled, runtimeClosing, runtimeState, updateRuntimeStatusFromSnapshot } = guard;
+  const conversations = useQuery({
+    queryKey: conversationsQueryKey,
+    queryFn: listConversations,
+    refetchOnWindowFocus: () => isRemoteBridgeLive(),
+    staleTime: 0,
+  });
+  const listedForState = useRef(runtimeState);
+  useEffect(() => {
+    // A chat started or ended, possibly on the computer this phone is connected to: the list changed with it.
+    if (listedForState.current && runtimeState && listedForState.current !== runtimeState) {
+      void client.invalidateQueries({ queryKey: conversationsQueryKey });
+    }
+    if (runtimeState) listedForState.current = runtimeState;
+  }, [client, runtimeState]);
   const isEmpty = conversations.isSuccess && !conversations.data.length;
   const characters = useQuery({ queryKey: charactersQueryKey, queryFn: listCharacters });
   const [editing, setEditing] = useState<ConversationSummary | null>(null);

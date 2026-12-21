@@ -19,7 +19,11 @@ import re
 
 from ai.tools.tool_manager import ToolManager
 from core.agent.permissions.host_tool_effects import host_tool_effects, invoked_plugin_tool
-from core.agent.permissions.tool_effects import ToolEffects, decide_tool_call
+from core.agent.permissions.tool_effects import (
+    ToolEffects,
+    decide_tool_call,
+    has_routine_effects,
+)
 from sdk.agent import (
     AgentEffect,
     AgentError,
@@ -27,6 +31,7 @@ from sdk.agent import (
     AgentHostToolResult,
 )
 from sdk.logging.redaction import REDACTED, redact_text
+from application.agent.apply_approval_level import approval_step
 from application.agent.permissions.check_host_tool_paths import AgentHostToolPaths
 from application.agent.permissions.check_native_tool import (
     _CONFIRM_ATTEMPTS,
@@ -34,6 +39,7 @@ from application.agent.permissions.check_native_tool import (
     admits_decided_call,
 )
 from application.agent.execution.record_task_events import _fingerprint
+from application.agent.record_work_plan import WORK_PLAN_TOOL
 
 # Confirmation card per decision reason (frontend ``agent.confirm.*`` messages).
 CONFIRM_MESSAGE_KEYS = {
@@ -140,16 +146,27 @@ class AgentHostToolGate(AgentHostToolPaths):
             return None
         operation = call.arguments.get("operation")
         operation = operation if isinstance(operation, str) else call.name
+        detail = describe_call(call.arguments)
+        kinds = ",".join(sorted(effects.kinds)) if effects.known else "unknown"
+        with self._cv:
+            task = self._task(task_id)
+        step = approval_step(
+            task,
+            {"tool": call.name, "operation": operation, "arguments": detail, "effects": kinds},
+            routine=has_routine_effects(effects),
+        )
+        if self.approvals.covers(step):
+            return None
         answer = self._confirm_with_user(
             task_id,
             CONFIRM_MESSAGE_KEYS.get(decision.reason, CONFIRM_MESSAGE_KEYS["unknown"]),
             {
                 "tool": call.name,
                 "operation": operation,
-                "detail": describe_call(call.arguments),
+                "detail": detail,
                 # Kept with the request as the record of what was authorized.
                 "subject": effects.subject,
-                "effects": ",".join(sorted(effects.kinds)) if effects.known else "unknown",
+                "effects": kinds,
             },
             f"Allow the assistant to run {operation} ({decision.reason})?",
         )
@@ -258,7 +275,8 @@ class AgentHostToolGate(AgentHostToolPaths):
                     "TOOL_DENIED",
                     "Task is stopping or its origin is no longer valid",
                 )
-            spent = self._spend_tool_call(task_id)
+            # Keeping the user's step list current is free: it does no work.
+            spent = None if call.name == WORK_PLAN_TOOL else self._spend_tool_call(task_id)
             if spent is not None:
                 # Per profile: stop the task, hand it over, or wait for the user.
                 return self._tool_error(call, "LIMIT_EXCEEDED", spent)

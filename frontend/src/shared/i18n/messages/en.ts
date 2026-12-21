@@ -17,6 +17,7 @@ import { shellEnMessages } from "./en/shell";
 import { spritesEnMessages } from "./en/sprites";
 import { novelEnMessages } from "./en/novel";
 import { storyEnMessages } from "./en/story";
+import { subscriptionEnMessages } from "./en/subscription";
 import { workspaceEnMessages } from "./en/workspace";
 
 export const enMessageSlices = {
@@ -33,6 +34,7 @@ export const enMessageSlices = {
   story: storyEnMessages,
   knowledge: knowledgeEnMessages,
   agent: agentEnMessages,
+  subscription: subscriptionEnMessages,
   plugins: pluginsEnMessages,
   workspace: workspaceEnMessages,
   onboarding: onboardingEnMessages,
@@ -55,6 +57,7 @@ export const enMessages: Record<MessageKey, string> = {
   ...storyEnMessages,
   ...knowledgeEnMessages,
   ...agentEnMessages,
+  ...subscriptionEnMessages,
   ...pluginsEnMessages,
   ...workspaceEnMessages,
   ...onboardingEnMessages,

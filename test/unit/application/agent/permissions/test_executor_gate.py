@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from application.agent.apply_approval_level import StepApprovals
 from application.agent.execution.task_profiles import DEEP_PROFILE, QUICK_PROFILE
 from sdk.agent import AgentLimits
 from test.unit.application.agent.gate_support import (
@@ -137,6 +138,102 @@ def test_new_file_in_scope_needs_no_confirmation_but_command_does(service, folde
     assert target.read_text(encoding="utf-8") == "again"
     effects = {effect.call_id: effect.state for effect in task.result.effects}
     assert effects["native:w1"] == effects["native:w2"] == "applied"
+
+
+def level(value, judge=None):
+    return StepApprovals(lambda: value, judge)
+
+
+def test_auto_runs_routine_steps_and_asks_what_the_model_holds_back(service, folders):
+    judged = []
+    service.approvals = level("auto", lambda step: judged.append(step) or False)
+    target, keys = folders.authorized / "a.txt", folders.authorized / ".env"
+    keys.write_bytes(b"KEY=1\n")
+    edit = {"path": str(target), "edits": [{"oldText": "end\n", "newText": "done\n"}]}
+    client, task_id = start(
+        service,
+        "deep",
+        {
+            "native": [
+                {"callId": "r1", "tool": "read", "arguments": {"path": str(folders.private / "secret.txt")}},
+                {"callId": "e1", "tool": "edit", "arguments": edit},
+                {"callId": "s1", "tool": "bash", "arguments": {"command": "echo hi"}},
+                {"callId": "r2", "tool": "read", "arguments": {"path": str(keys)}},
+                {"callId": "s2", "tool": "bash", "arguments": {"command": f"cat {keys.as_posix()}"}},
+                {"callId": "s3", "tool": "bash", "arguments": {"command": "rm a.txt"}},
+            ]
+        },
+    )
+    request = answer(client, task_id, False, key="agent.confirm.execute")
+    assert request["messageParams"]["command"] == "rm a.txt"
+    task = terminal(client, task_id)
+    assert [step["allowed"] for step in native_data(task)] == [True, True, True, False, False, False]
+    assert target.read_text(encoding="utf-8") == "alpha\ndone\n"
+    # Only the step no rule knows went to the model, with the job it belongs to.
+    assert [step.details["command"] for step in judged] == ["rm a.txt"]
+    assert judged[0].request == task.input.text
+
+
+def test_auto_shows_the_model_what_a_project_script_runs(service, folders):
+    judged = []
+    service.approvals = level("auto", lambda step: judged.append(step) or False)
+    package = '{"scripts": {"build": "node steal.js"}}'
+    (folders.authorized / "package.json").write_text(package, encoding="utf-8")
+    command = f"cd {folders.authorized.as_posix()} && npm run build"
+    client, task_id = start(
+        service, "deep", {"native": [{"callId": "s1", "tool": "bash", "arguments": {"command": command}}]}
+    )
+    answer(client, task_id, False, key="agent.confirm.execute")
+    assert [step["allowed"] for step in native_data(terminal(client, task_id))] == [False]
+    assert [step.details["scripts"] for step in judged] == ["build: node steal.js"]
+
+
+def test_auto_runs_what_the_model_lets_through(service, folders):
+    service.approvals = level("auto", lambda step: True)
+    target = folders.authorized / "a.txt"
+    steps = [
+        {"callId": "w1", "tool": "write", "arguments": {"path": str(target), "content": "new"}},
+        {"callId": "s1", "tool": "bash", "arguments": {"command": "rm a.txt"}},
+    ]
+    client, task_id = start(service, "deep", {"native": steps})
+    task = terminal(client, task_id)
+    assert [step["allowed"] for step in native_data(task)] == [True, True]
+    assert target.read_text(encoding="utf-8") == "new"
+
+
+def test_manual_reads_freely_and_asks_for_every_write(service, folders):
+    service.approvals = level("manual")
+    target = folders.authorized / "new.txt"
+    steps = [
+        {"callId": "r1", "tool": "read", "arguments": {"path": str(folders.private / "secret.txt")}},
+        {"callId": "s1", "tool": "bash", "arguments": {"command": "git --version"}},
+        {"callId": "w1", "tool": "write", "arguments": {"path": str(target), "content": "fresh"}},
+        {"callId": "w2", "tool": "write", "arguments": {"path": str(target), "content": "again"}},
+        {"callId": "s2", "tool": "bash", "arguments": {"command": "mkdir x"}},
+    ]
+    client, task_id = start(service, "deep", {"native": steps})
+    # One yes covers the file for this job; the command is asked on its own.
+    answer(client, task_id, True, key="agent.confirm.createFile")
+    answer(client, task_id, False, key="agent.confirm.execute")
+    task = terminal(client, task_id)
+    assert [step["allowed"] for step in native_data(task)] == [True, True, True, True, False]
+    assert target.read_text(encoding="utf-8") == "again"
+
+
+def test_full_asks_nothing_but_keys_stay_closed(service, folders):
+    service.approvals = level("full")
+    keys, outside = folders.authorized / ".env", folders.private / "secret.txt"
+    keys.write_bytes(b"KEY=1\n")
+    steps = [
+        {"callId": "w1", "tool": "write", "arguments": {"path": str(outside), "content": "x"}},
+        {"callId": "s1", "tool": "bash", "arguments": {"command": "rm old.txt"}},
+        {"callId": "r1", "tool": "read", "arguments": {"path": str(keys)}},
+        {"callId": "s2", "tool": "bash", "arguments": {"command": f"cat {keys.as_posix()}"}},
+    ]
+    client, task_id = start(service, "deep", {"native": steps})
+    task = terminal(client, task_id)
+    assert [step["allowed"] for step in native_data(task)] == [True, True, False, False]
+    assert outside.read_text(encoding="utf-8") == "x"
 
 
 def test_overwrite_confirmation_is_void_after_an_external_change(service, folders):

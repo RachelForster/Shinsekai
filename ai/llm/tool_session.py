@@ -10,6 +10,9 @@ from typing import Any, Optional
 from ai.llm.ports import ToolCatalog, ToolRunner
 
 FIRST_USER_TURN_TOOL_CALL_LIMIT = 1
+READ_SKILL_TOOL = "read_skill"
+BUDGET_FREE_TOOLS = frozenset({READ_SKILL_TOOL})
+"""Reading how to handle a request must not use up the one call that then handles it."""
 
 
 @dataclass
@@ -68,7 +71,7 @@ class ToolSession:
         self._active_tool_groups = ["default"]
         self._turn_state: _ChatTurnState | None = None
         self._confirm_risky_tool = confirm
-        # Host permission port: (tool name, JSON arguments) -> allow | confirm | deny.
+        # Host permission port: (tool name, JSON arguments) -> allow | approved | confirm | deny.
         self._check_permission = permission
         self.notify = notify
         self.logger = logger
@@ -238,8 +241,9 @@ class ToolSession:
             return None, False
         args_text = func_args if isinstance(func_args, str) else json.dumps(func_args)
         verdict = self._check_permission(func_name, args_text)
-        if verdict == "allow":
-            return None, False
+        if verdict in ("allow", "approved"):
+            # ``approved``: the user's permission level covers this call.
+            return None, verdict == "approved"
         # A user's click on the confirmation card is the only approval; a failed
         # or unanswered confirmation never lets the call through.
         if verdict == "confirm" and self._confirm_risky_tool(func_name, "high", args_text):
@@ -281,7 +285,8 @@ class ToolSession:
             return func_name, result
 
         if state is not None:
-            state.tool_call_attempts += 1
+            if func_name not in BUDGET_FREE_TOOLS:
+                state.tool_call_attempts += 1
             previous_failure = state.tool_failures.get(func_name)
             if previous_failure:
                 state.tool_calls_skipped += 1

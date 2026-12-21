@@ -124,8 +124,9 @@ def test_without_a_runtime_the_stage_hears_backend_unavailable(tmp_path):
 
 
 def _waiting_on_approval(runtime, conversation, target):
-    """A role task blocked on reading outside the authorized folders."""
-    plan = {"native": [{"callId": "r1", "tool": "read", "arguments": {"path": str(target)}}]}
+    """A role task blocked on changing a file: no level asks before reading, manual asks before editing."""
+    edit = {"path": str(target), "edits": [{"oldText": "x", "newText": "y"}]}
+    plan = {"native": [{"callId": "e1", "tool": "edit", "arguments": edit}]}
     with runtime.role_service() as service:
         origin = service.bind_delegation_origin(conversation, "main", source_turn_id="turn-1")
         client = service.bind(origin, profile_ids=("quick", "deep"))

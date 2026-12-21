@@ -1,3 +1,4 @@
+import { ListTree, PenLine } from "lucide-react";
 import { useState } from "react";
 
 import { useI18n } from "../../../shared/i18n";
@@ -45,7 +46,14 @@ export function UsageRowsTable({ summary, currency, saving, onSavePrice }: Usage
         title={`${source}${original} · ${t("chat.usage.price.edit")}`}
         type="button"
       >
-        {shown == null ? t("chat.usage.unpriced") : formatMoney(shown, currency)}
+        {shown == null ? (
+          <>
+            <PenLine aria-hidden />
+            {t("chat.usage.unpriced")}
+          </>
+        ) : (
+          formatMoney(shown, currency)
+        )}
         {shown != null && row.estimated ? <small>{t("chat.usage.estimated")}</small> : null}
       </button>
     );
@@ -53,7 +61,10 @@ export function UsageRowsTable({ summary, currency, saving, onSavePrice }: Usage
 
   return (
     <section className="usage-cost__section">
-      <h4 className="usage-cost__heading">{t("chat.usage.rows.title")}</h4>
+      <h4 className="usage-cost__heading">
+        <ListTree aria-hidden />
+        {t("chat.usage.rows.title")}
+      </h4>
       <table className="usage-cost__table">
         <thead>
           <tr>
