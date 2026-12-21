@@ -32,8 +32,12 @@ function rangeStart(range: UsageRange): number {
 }
 
 /** Usage and cost for the open panel, kept up to date for as long as it is on screen. */
-export function useUsageCost(initialRange: UsageRange = "session") {
+export function useUsageCost(initialRange: UsageRange = "session", currentChat = false) {
   const [range, setRange] = useState<UsageRange>(initialRange);
+  const [cast, setCast] = useState("");
+  const [casts, setCasts] = useState<NonNullable<UsageSummary["casts"]>>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const balanceVersion = useRef(0);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [balances, setBalances] = useState<UsageBalance[] | null>(null);
@@ -45,22 +49,31 @@ export function useUsageCost(initialRange: UsageRange = "session") {
   const [saving, setSaving] = useState(false);
   const requestId = useRef(0);
   const activeRange = useRef(range);
+  const activeCast = useRef(cast);
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
     try {
-      const next = await getPlatform().usage.summary({ since: rangeStart(activeRange.current) });
+      const version = balanceVersion.current;
+      const selected = activeCast.current;
+      const next = await getPlatform().usage.summary({
+        since: rangeStart(activeRange.current),
+        ...(currentChat ? { scope: "chat" as const } : selected ? { cast: selected } : {}),
+      });
       if (id !== requestId.current) return;
+      if (next.casts) setCasts(next.casts);
+      if (next.prefilled && version === balanceVersion.current) setPrefilled(next.prefilled);
       setSummary(next);
       setLoadFailed(false);
     } catch {
       if (id === requestId.current) setLoadFailed(true);
     }
-  }, []);
+  }, [currentChat]);
 
   useEffect(() => {
     // A price update may finish after a tab change. Reload the currently visible range.
     activeRange.current = range;
+    activeCast.current = cast;
     setSummary(null);
     setLoadFailed(false);
     void load();
@@ -71,14 +84,15 @@ export function useUsageCost(initialRange: UsageRange = "session") {
       requestId.current++;
       window.clearInterval(timer);
     };
-  }, [load, range]);
+  }, [load, range, cast]);
 
   const loadBalances = useCallback(async () => {
+    const version = balanceVersion.current;
     setBalancesLoading(true);
     try {
       const result = await getPlatform().usage.balances();
       setBalances(result.balances);
-      setPrefilled(result.prefilled ?? []);
+      if (version === balanceVersion.current) setPrefilled(result.prefilled ?? []);
     } catch {
       setBalances([]);
     } finally {
@@ -124,14 +138,26 @@ export function useUsageCost(initialRange: UsageRange = "session") {
 
   const savePrefilled = useCallback(async (provider: string, amount: number | null, unit: string) => {
     setSaving(true);
+    setSaveFailed(false);
+    balanceVersion.current++;
     try {
-      setPrefilled((await getPlatform().usage.setPrefilledBalance(provider, amount, unit)).prefilled);
+      const result = await getPlatform().usage.setPrefilledBalance(provider, amount, unit);
+      setPrefilled(result.prefilled);
+    } catch {
+      setSaveFailed(true);
+      return false;
     } finally {
+      balanceVersion.current++;
       setSaving(false);
     }
+    return true;
   }, []);
 
   return {
+    cast,
+    casts,
+    setCast,
+    saveFailed,
     balances,
     balancesLoading,
     currency,

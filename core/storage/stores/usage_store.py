@@ -20,7 +20,7 @@ _COLUMNS = (
     "created_at", "kind", "provider", "model", "tier", "feature", "base_host",
     "input_tokens", "cached_input_tokens", "cache_write_tokens",
     "output_tokens", "reasoning_tokens", "characters",
-    "reported_cost", "reported_currency", "images",
+    "reported_cost", "reported_currency", "images", "cast_key", "cast_label",
 )
 
 
@@ -64,6 +64,12 @@ class SqliteUsageStore:
             columns = {row[1] for row in connection.execute("PRAGMA table_info(usage_events)")}
             if "images" not in columns:
                 connection.execute("ALTER TABLE usage_events ADD COLUMN images INTEGER NOT NULL DEFAULT 0")
+            for column in ("cast_key", "cast_label"):
+                if column not in columns:
+                    connection.execute(f"ALTER TABLE usage_events ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_usage_cast_date ON usage_events(cast_key, created_at)"
+            )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at)"
             )
@@ -76,8 +82,8 @@ class SqliteUsageStore:
                     created_at, kind, provider, model, tier, feature, base_host,
                     input_tokens, cached_input_tokens, cache_write_tokens,
                     output_tokens, reasoning_tokens, characters,
-                    reported_cost, reported_currency, images
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    reported_cost, reported_currency, images, cast_key, cast_label
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     float(event.created_at),
@@ -96,19 +102,45 @@ class SqliteUsageStore:
                     None if event.reported_cost is None else float(event.reported_cost),
                     event.reported_currency,
                     max(0, int(event.images)),
+                    event.cast_key,
+                    event.cast_label,
                 ),
             )
 
-    def events(self, *, since: float = 0.0, until: float | None = None) -> list[UsageEvent]:
+    def ledger_revision(self) -> tuple[int, int]:
+        """Detect appends, pruning and clears, including writes by another process."""
+        with self._engine.read_connection() as db:
+            row = db.execute(
+                "SELECT (SELECT COALESCE(MAX(id), 0) FROM usage_events), (SELECT COUNT(*) FROM usage_events)"
+            ).fetchone()
+        return int(row[0]), int(row[1])
+
+    def casts(self) -> list[dict[str, str]]:
+        """One label per cast, using its latest recorded name."""
+        with self._engine.read_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT cast_key, cast_label FROM usage_events
+                WHERE id IN (SELECT MAX(id) FROM usage_events WHERE cast_key <> '' GROUP BY cast_key)
+                ORDER BY id DESC
+                """
+            ).fetchall()
+        return [{"key": row[0], "label": row[1]} for row in rows]
+
+    def events(
+        self, *, since: float = 0.0, until: float | None = None, cast_key: str | None = None,
+    ) -> list[UsageEvent]:
         """Every event in ``[since, until)``, oldest first."""
+        by_cast = "AND cast_key = ?" if cast_key is not None else ""
         query = f"""
             SELECT {", ".join(_COLUMNS)} FROM usage_events
-            WHERE created_at >= ? AND created_at < ?
+            WHERE created_at >= ? AND created_at < ? {by_cast}
             ORDER BY created_at
         """  # noqa: S608 - column names are module constants
         end = float(until) if until is not None else float("inf")
+        params = (float(since), end) if cast_key is None else (float(since), end, cast_key)
         with self._engine.read_connection() as connection:
-            rows = connection.execute(query, (float(since), end)).fetchall()
+            rows = connection.execute(query, params).fetchall()
         return [
             UsageEvent(
                 created_at=float(row[0]),
@@ -127,6 +159,8 @@ class SqliteUsageStore:
                 reported_cost=None if row[13] is None else float(row[13]),
                 reported_currency=str(row[14] or ""),
                 images=int(row[15] or 0),
+                cast_key=str(row[16] or ""),
+                cast_label=str(row[17] or ""),
             )
             for row in rows
         ]

@@ -21,13 +21,13 @@ export function ApiUsageButton({ compact = false }: { compact?: boolean }) {
       <button
         aria-haspopup="dialog"
         aria-label={label}
-        className={compact ? "icon-button m3-top-app-bar__back" : "sidebar__link sidebar__link--button"}
+        className={compact ? "m3-top-app-bar__usage" : "sidebar__link sidebar__link--button"}
         onClick={() => setOpen(true)}
         title={label}
         type="button"
       >
         <ChartColumn aria-hidden className={compact ? "icon-button__icon" : "sidebar__icon"} />
-        {compact ? null : <span className="sidebar__link-label">{label}</span>}
+        {compact ? <span>{t("nav.totalUsage")}</span> : <span className="sidebar__link-label">{label}</span>}
       </button>
       <Dialog
         className="api-usage-dialog"

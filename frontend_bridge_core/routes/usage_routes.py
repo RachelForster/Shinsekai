@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from application.usage import query_configured_balances, usage_service_for
+from application.usage.cast import cast_identity
 from frontend_bridge_core.routes.router import ApiRequest, BodyKind, JsonResponse, Route
 
 _PRICE_FIELDS = frozenset(
@@ -29,9 +30,17 @@ def _query_float(request: ApiRequest, name: str) -> float | None:
 
 
 def _summary(request: ApiRequest):
-    return JsonResponse(
-        _service(request).summary(since=_query_float(request, "since") or 0.0, until=_query_float(request, "until"))
-    )
+    current_chat = request.query.get("scope") == ["chat"]
+    key = (request.query.get("cast") or [None])[0]
+    label = ""
+    if current_chat:
+        session = getattr(request.state, "chat_session", None) or {}
+        names = session.get("usageCast", [session.get("characterName")])
+        key, label = cast_identity(request.state.config_manager, names or [], session.get("playerCharacter"))
+    return JsonResponse(_service(request).summary(
+        since=_query_float(request, "since") or 0.0, until=_query_float(request, "until"),
+        cast_key=key, cast_label=label, current_chat=current_chat,
+    ))
 
 
 def _balances(request: ApiRequest):

@@ -1,0 +1,147 @@
+.usage-cost {
+  container: usage / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  --usage-line: color-mix(in srgb, var(--stage-line) 80%, transparent);
+  --usage-tint: color-mix(in srgb, var(--stage-accent) 8%, transparent);
+}
+
+.usage-cost__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  gap: 8px;
+}
+
+.usage-cost__metrics > div {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border: 1px solid var(--usage-line);
+  border-radius: 12px;
+  align-content: start;
+}
+
+.usage-cost__metrics > div:first-child {
+  color: var(--stage-accent);
+  background: var(--usage-tint);
+  border-color: color-mix(in srgb, var(--stage-accent) 24%, transparent);
+}
+
+.usage-cost__metrics dt {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.usage-cost__metrics dd {
+  margin: 0;
+  font-size: clamp(16px, 3cqi, 23px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.usage-cost__bar .usage-cost__scope {
+  margin-inline-end: auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 650;
+}
+
+.usage-cost .usage-cost__section {
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: auto;
+  padding-block: 5px;
+}
+
+.usage-cost__section + .usage-cost__section {
+  border-top: 1px solid var(--usage-line);
+  padding-top: 14px;
+}
+
+.usage-cost .usage-cost__tabs {
+  border-radius: 10px;
+  padding: 3px;
+  border: 0;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.usage-cost .usage-cost__tab {
+  border-radius: 7px;
+  padding-block: 6px;
+}
+
+.usage-cost :is(.usage-cost__button, .usage-cost__currency, .usage-cost__balance) {
+  border-radius: 9px;
+  padding-block: 6px;
+}
+
+.usage-cost__section .usage-cost__form {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--usage-tint);
+  align-items: end;
+  row-gap: 10px;
+}
+
+.usage-cost__estimate {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding-block: 4px;
+}
+.usage-cost__estimate-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.usage-cost__estimate-head .usage-cost__clear {
+  margin-inline-start: auto;
+  min-height: 32px;
+  font-size: 0.9em;
+}
+.usage-cost__estimate .usage-cost__metrics dd {
+  font-size: 1.12em;
+}
+.usage-cost .usage-cost__balance-item,
+.usage-cost .usage-cost__balance {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.usage-cost .usage-cost__hint {
+  line-height: 1.6;
+}
+
+@container usage (max-width: 560px) {
+  .usage-cost__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .usage-cost__metrics > div {
+    padding: 10px;
+  }
+  .usage-cost__bar .usage-cost__scope {
+    flex-basis: 100%;
+  }
+  .usage-cost__bar .usage-cost__tabs {
+    margin-inline-end: auto;
+  }
+  .usage-cost__bar .usage-cost__button {
+    padding-inline: 8px;
+  }
+  .usage-cost__section .usage-cost__field {
+    flex: 1 1 84px;
+    min-width: 0;
+  }
+  .usage-cost__field :is(input, select) {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}

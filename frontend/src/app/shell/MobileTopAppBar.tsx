@@ -267,7 +267,7 @@ export function MobileTopAppBar({ outletRef }: { outletRef: RefObject<HTMLElemen
           >
             <ArrowLeft aria-hidden className="icon-button__icon" />
           </button>
-        ) : location.pathname.startsWith("/settings/api") ? (
+        ) : ["/settings/api", "/settings/system", "/settings/templates"].includes(location.pathname) ? (
           <ApiUsageButton compact />
         ) : null}
       </div>

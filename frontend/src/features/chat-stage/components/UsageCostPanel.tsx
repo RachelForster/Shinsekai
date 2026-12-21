@@ -6,11 +6,13 @@ import { type UsageRange, useUsageCost } from "../hooks/useUsageCost";
 import { UsageBalances } from "./UsageBalances";
 import { UsageFeatureBreakdown } from "./UsageFeatureBreakdown";
 import { UsageRowsTable } from "./UsageRowsTable";
-import { formatMoney, shownCurrency, sumInCurrency } from "./usageCostFormat";
+import { formatMoney, formatTokenCount, shownCurrency, sumInCurrency } from "./usageCostFormat";
 
 import "../styles/usage-cost.css";
+import "../styles/usage-dashboard.css";
 
 type UsageCostPanelProps = {
+  currentChat?: boolean;
   initialRange?: UsageRange;
   showHeading?: boolean;
 };
@@ -25,14 +27,14 @@ export function UsageCostPanel(props: UsageCostPanelProps) {
   return <UsageCostDetails {...props} />;
 }
 
-function UsageCostDetails({ initialRange, showHeading = true }: UsageCostPanelProps) {
+function UsageCostDetails({ initialRange, showHeading = true, currentChat = false }: UsageCostPanelProps) {
   const { t } = useI18n();
-  const usage = useUsageCost(initialRange);
+  const usage = useUsageCost(initialRange, currentChat);
   const { summary, loadBalances } = usage;
 
   useEffect(() => {
-    void loadBalances();
-  }, [loadBalances]);
+    if (!currentChat) void loadBalances();
+  }, [currentChat, loadBalances]);
 
   const rates = summary?.exchangeRates;
   const currency = shownCurrency(usage.currency, rates?.rates);
@@ -59,10 +61,35 @@ function UsageCostDetails({ initialRange, showHeading = true }: UsageCostPanelPr
     summary?.unpricedRequests ? t("chat.usage.unpricedCount", { count: summary.unpricedRequests }) : "",
   ].filter(Boolean);
 
+  const count = (key: "inputTokens" | "outputTokens") =>
+    summary ? formatTokenCount(summary.rows.reduce((sum, row) => sum + row[key], 0)) : "—";
+  const metrics = [
+    [t("chat.usage.total"), total == null ? "—" : formatMoney(total, currency)],
+    [t("chat.usage.callCount"), summary?.requests.toLocaleString() ?? "—"],
+    [t("chat.usage.inputTokens"), count("inputTokens")],
+    [t("chat.usage.outputTokens"), count("outputTokens")],
+  ];
   return (
     <div className="usage-cost">
       {showHeading ? <h3 className="usage-cost__heading">{t("chat.usage.title")}</h3> : null}
       <div className="usage-cost__bar">
+        {currentChat ? (
+          <strong className="usage-cost__scope">{summary?.castLabel || t("chat.usage.currentCast")}</strong>
+        ) : (
+          <select
+            className="usage-cost__currency usage-cost__scope"
+            aria-label={t("chat.usage.scope")}
+            value={usage.cast}
+            onChange={(e) => usage.setCast(e.target.value)}
+          >
+            <option value="">{t("chat.usage.global")}</option>
+            {usage.casts.map((group) => (
+              <option key={group.key} value={group.key}>
+                {group.label}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="usage-cost__tabs" role="tablist">
           {RANGES.map((range) => (
             <button
@@ -91,9 +118,6 @@ function UsageCostDetails({ initialRange, showHeading = true }: UsageCostPanelPr
             </option>
           ))}
         </select>
-        <span className="usage-cost__total">
-          {t("chat.usage.total")} <strong>{total == null ? "—" : formatMoney(total, currency)}</strong>
-        </span>
         <button
           className="usage-cost__button"
           disabled={usage.pricesRefreshing}
@@ -104,6 +128,14 @@ function UsageCostDetails({ initialRange, showHeading = true }: UsageCostPanelPr
         </button>
       </div>
 
+      <dl className="usage-cost__metrics">
+        {metrics.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       {usage.loadFailed ? (
         <p className="usage-cost__hint" role="status">
           {t("chat.usage.loadFailed")}
@@ -121,18 +153,20 @@ function UsageCostDetails({ initialRange, showHeading = true }: UsageCostPanelPr
         </>
       ) : null}
 
-      <UsageBalances
-        balances={usage.balances}
-        billingUrls={summary?.billingUrls ?? {}}
-        currencies={currencies}
-        currency={currency}
-        loading={usage.balancesLoading}
-        onSavePrefilled={usage.savePrefilled}
-        prefilled={usage.prefilled}
-        providers={providers}
-        saving={usage.saving}
-      />
-
+      {!currentChat && !usage.cast ? (
+        <UsageBalances
+          balances={usage.balances}
+          billingUrls={summary?.billingUrls ?? {}}
+          currencies={currencies}
+          currency={currency}
+          loading={usage.balancesLoading}
+          onSavePrefilled={usage.savePrefilled}
+          prefilled={usage.prefilled}
+          providers={providers}
+          saving={usage.saving}
+        />
+      ) : null}
+      {usage.saveFailed ? <p role="alert">{t("chat.usage.balance.saveFailed")}</p> : null}
       {summary ? <p className="usage-cost__hint">{notes.join(" · ")}</p> : null}
     </div>
   );

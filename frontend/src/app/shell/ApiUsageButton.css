@@ -82,8 +82,35 @@
 }
 
 @media (max-width: 760px) {
+  .m3-top-app-bar__usage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 38px;
+    max-width: 100%;
+    padding: 0 11px;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    border: 1px solid var(--m3-card-border, var(--color-border));
+    border-radius: 999px;
+    color: var(--color-text-primary);
+    background: var(--m3-surface-container-high, var(--color-bg-panel));
+  }
+  .m3-top-app-bar__usage svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+  }
+  .m3-top-app-bar__usage span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   .dialog.api-usage-dialog {
-    width: 100vw;
+    width: 100%;
+    max-width: 100%;
   }
 
   .api-usage-dialog :is(.usage-cost__button, .usage-cost__tab, .usage-cost__currency) {

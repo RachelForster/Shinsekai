@@ -16,14 +16,11 @@ import { createUsagePreviewPlatform } from "../../../shared/platform/slices/usag
 vi.mock("../../../app/shell/useAppUpdateInfo", () => ({ useAppUpdateInfo: () => ({}) }));
 vi.mock("../../../shared/hooks/useIsPhoneViewport", () => ({ useIsPhoneViewport: vi.fn() }));
 
-function renderShell(phone = false) {
+function renderShell(phone = false, path = "/settings/api") {
   vi.mocked(useIsPhoneViewport).mockReturnValue(phone);
   return render(
     <I18nProvider language="zh_CN">
-      <MemoryRouter
-        future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
-        initialEntries={["/settings/api"]}
-      >
+      <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }} initialEntries={[path]}>
         {phone ? (
           <MobileTopAppBar outletRef={createRef<HTMLElement>()} />
         ) : (
@@ -72,6 +69,91 @@ describe("API usage outside chat", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(clear).toHaveBeenCalledWith(interval.mock.results[timer].value);
     expect(trigger).toHaveFocus();
+  });
+
+  it("filters the global ledger by one combined cast without mixing in account balances", async () => {
+    const sample = await createUsagePreviewPlatform().summary();
+    const summary = vi.spyOn(getPlatform().usage, "summary").mockResolvedValue({
+      ...sample,
+      casts: [{ key: "pair", label: "Aki、Mika" }],
+    });
+    vi.spyOn(getPlatform().usage, "balances").mockResolvedValue({ balances: [], prefilled: [] });
+    renderShell();
+    fireEvent.click(screen.getByRole("button", { name: "API 用量" }));
+    await screen.findByRole("option", { name: "Aki、Mika" });
+    const scope = screen.getByRole("combobox", { name: "统计对象" });
+    expect(scope).toHaveValue("");
+    fireEvent.change(scope, { target: { value: "pair" } });
+    await waitFor(() => expect(summary).toHaveBeenLastCalledWith({ since: startOfToday(), cast: "pair" }));
+    fireEvent.click(screen.getByRole("tab", { name: "全部" }));
+    await waitFor(() => expect(summary).toHaveBeenLastCalledWith({ since: 0, cast: "pair" }));
+    fireEvent.change(scope, { target: { value: "" } });
+    await waitFor(() => expect(summary).toHaveBeenLastCalledWith({ since: 0 }));
+  });
+
+  it("keeps lifetime spending visible when a new balance is entered in its own currency", async () => {
+    const preview = createUsagePreviewPlatform();
+    const sample = await preview.summary();
+    const initial = {
+      provider: "Gemini",
+      amount: 70,
+      currency: "USD",
+      remaining: 65,
+      spent: 5,
+      totalSpent: 28.45,
+      unpricedRequests: 0,
+      setAt: 1,
+    };
+    vi.spyOn(getPlatform().usage, "summary").mockResolvedValue({ ...sample, prefilled: [initial] });
+    vi.spyOn(getPlatform().usage, "balances").mockResolvedValue({ balances: [], prefilled: [initial] });
+    const save = vi
+      .spyOn(getPlatform().usage, "setPrefilledBalance")
+      .mockResolvedValue({ prefilled: [{ ...initial, amount: 100, spent: 0, remaining: 100, setAt: 2 }] });
+    renderShell(true, "/settings/system");
+    fireEvent.click(screen.getByText("总用量"));
+    const cumulative = await screen.findByText("累计花费");
+    expect(cumulative.parentElement).toHaveTextContent("28.45");
+    fireEvent.change(screen.getByLabelText("金额"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "手填余额" }));
+    await waitFor(() => expect(screen.getByText("预估剩余").parentElement).toHaveTextContent("100"));
+    expect(save).toHaveBeenCalledWith("Gemini", 100, "USD");
+    expect(screen.getByText("累计花费").parentElement).toHaveTextContent("28.45");
+    expect(screen.getByText("填写后消费").parentElement).toHaveTextContent("0");
+  });
+
+  it("requests only the active chat, across sessions, and skips account lookups", async () => {
+    const sample = await createUsagePreviewPlatform().summary();
+    const summary = vi.spyOn(getPlatform().usage, "summary").mockResolvedValue({ ...sample, castLabel: "Mika" });
+    const balances = vi.spyOn(getPlatform().usage, "balances");
+    render(
+      <I18nProvider language="zh_CN">
+        <UsageCostPanel currentChat initialRange="all" />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Mika")).toBeVisible();
+    expect(summary).toHaveBeenCalledWith({ since: 0, scope: "chat" });
+    expect(screen.queryByRole("combobox", { name: "统计对象" })).toBeNull();
+    expect(balances).not.toHaveBeenCalled();
+  });
+
+  it.each(["/settings/system", "/settings/templates?tab=recent"])(
+    "opens the global account ledger from the mobile header at %s",
+    async (path) => {
+      const preview = createUsagePreviewPlatform();
+      const summary = vi.spyOn(getPlatform().usage, "summary").mockImplementation(preview.summary);
+      vi.spyOn(getPlatform().usage, "balances").mockImplementation(preview.balances);
+      renderShell(true, path);
+      fireEvent.click(screen.getByText("总用量"));
+      const dialog = within(await screen.findByRole("dialog"));
+      await dialog.findByRole("table");
+      expect(dialog.getByRole("combobox", { name: "统计对象" })).toHaveValue("");
+      expect(summary).toHaveBeenLastCalledWith({ since: startOfToday() });
+    },
+  );
+
+  it("preserves the back action when configuring a conversation", () => {
+    renderShell(true, "/settings/templates?tab=new");
+    expect(screen.queryByText("总用量")).toBeNull();
   });
 
   it("opens the same dialog from the phone API page and shows an empty interval", async () => {

@@ -136,6 +136,7 @@ export const shellZhCNMessages = {
   "common.fixInvalidFields": "请先修正标红字段。",
   "form.jsonInvalid": "JSON 格式无效，修正后再保存。",
   "nav.api": "AI 服务",
+  "nav.totalUsage": "总用量",
   "nav.apiUsage": "API 用量",
   "nav.background": "背景素材",
   "nav.character": "角色管理",

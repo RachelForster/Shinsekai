@@ -18,7 +18,7 @@ type UsageBalancesProps = {
   currency: string;
   loading: boolean;
   saving: boolean;
-  onSavePrefilled: (provider: string, amount: number | null, currency: string) => Promise<void>;
+  onSavePrefilled: (provider: string, amount: number | null, currency: string) => Promise<boolean>;
 };
 
 function balanceText(t: UsageTranslate, balance: UsageBalance): string {
@@ -38,7 +38,7 @@ export function UsageBalances(props: UsageBalancesProps) {
   const { t } = useI18n();
   const [provider, setProvider] = useState("");
   const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState(currency);
+  const [chosenUnit, setUnit] = useState("");
   const [copiedLink, setCopiedLink] = useState("");
   const prefilledProviders = new Set(prefilled.map((item) => item.provider));
   const reported = (balances ?? []).filter((item) => !prefilledProviders.has(item.provider));
@@ -46,10 +46,16 @@ export function UsageBalances(props: UsageBalancesProps) {
   const queryable = new Set(
     (balances ?? []).filter((item) => item.status === "ok" && item.remaining != null).map((item) => item.provider),
   );
-  const manual = [...new Set([...(balances ?? []).map((item) => item.provider), ...providers])].filter(
-    (name) => !queryable.has(name),
-  );
+  const manual = [
+    ...new Set([...prefilledProviders, ...(balances ?? []).map((item) => item.provider), ...providers]),
+  ].filter((name) => !queryable.has(name));
   const target = manual.includes(provider) ? provider : (manual[0] ?? "");
+  const unit = chosenUnit || prefilled.find((item) => item.provider === target)?.currency || currency;
+  const selectProvider = (next: string) => {
+    setProvider(next);
+    setUnit("");
+    setAmount("");
+  };
 
   const billingLink = (provider: string) =>
     billingUrls[provider] ? (
@@ -69,7 +75,9 @@ export function UsageBalances(props: UsageBalancesProps) {
   const submit = () => {
     const value = parsePriceInput(amount);
     if (!target || value === undefined) return;
-    void onSavePrefilled(target, value, unit).then(() => setAmount(""));
+    void onSavePrefilled(target, value, unit).then((saved) => {
+      if (saved) setAmount("");
+    });
   };
 
   return (
@@ -91,7 +99,7 @@ export function UsageBalances(props: UsageBalancesProps) {
               <button
                 className="usage-cost__balance usage-cost__balance--manual"
                 data-active={target === balance.provider ? "true" : "false"}
-                onClick={() => setProvider(balance.provider)}
+                onClick={() => selectProvider(balance.provider)}
                 type="button"
               >
                 {balance.provider}
@@ -101,35 +109,42 @@ export function UsageBalances(props: UsageBalancesProps) {
             {billingLink(balance.provider)}
           </span>
         ))}
-        {prefilled.map((item) => (
-          <span className="usage-cost__balance-item" key={`prefilled:${item.provider}`}>
-            <span className="usage-cost__balance" data-status="ok">
-              {item.provider}
-              <b
-                title={
-                  item.unpricedRequests ? t("chat.usage.prefill.inexact", { count: item.unpricedRequests }) : undefined
-                }
-              >
-                {t("chat.usage.prefill.remaining", {
-                  amount: formatMoney(item.amount, item.currency),
-                  remaining: formatMoney(item.remaining, item.currency),
-                  spent: formatMoney(item.spent, item.currency),
-                })}
-                {item.unpricedRequests ? " *" : ""}
-              </b>
-              <button
-                aria-label={t("chat.usage.price.remove")}
-                className="usage-cost__clear"
-                disabled={saving}
-                onClick={() => void onSavePrefilled(item.provider, null, item.currency)}
-                type="button"
-              >
-                ×
-              </button>
-            </span>
-            {billingLink(item.provider)}
-          </span>
-        ))}
+        {prefilled.map((item) => {
+          const unpriced = item.totalUnpricedRequests ?? item.unpricedRequests;
+          const amounts = [
+            [t("chat.usage.prefill.left"), item.remaining],
+            [t("chat.usage.prefill.entered"), item.amount],
+            [t("chat.usage.prefill.delta"), item.spent],
+            [t("chat.usage.prefill.cumulative"), item.totalSpent ?? item.spent],
+          ] as const;
+          return (
+            <section className="usage-cost__estimate" key={item.provider}>
+              <div className="usage-cost__estimate-head">
+                <strong>{item.provider}</strong>
+                {billingLink(item.provider)}
+                <button
+                  type="button"
+                  disabled={saving}
+                  className="usage-cost__clear"
+                  onClick={() => void onSavePrefilled(item.provider, null, item.currency)}
+                >
+                  {t("chat.usage.prefill.remove")}
+                </button>
+              </div>
+              <dl className="usage-cost__metrics">
+                {amounts.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{formatMoney(value, item.currency)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {unpriced > 0 && (
+                <p className="usage-cost__hint">{t("chat.usage.prefill.inexact", { count: unpriced })}</p>
+              )}
+            </section>
+          );
+        })}
       </div>
       {copiedLink ? (
         <p className="usage-cost__hint" role="status">
@@ -140,7 +155,7 @@ export function UsageBalances(props: UsageBalancesProps) {
         <div className="usage-cost__form">
           <label className="usage-cost__field">
             <span>{t("chat.usage.prefill.provider")}</span>
-            <select onChange={(event) => setProvider(event.target.value)} value={target}>
+            <select onChange={(event) => selectProvider(event.target.value)} value={target}>
               {manual.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -168,7 +183,12 @@ export function UsageBalances(props: UsageBalancesProps) {
               ))}
             </select>
           </label>
-          <button className="usage-cost__button" disabled={saving || !target} onClick={submit} type="button">
+          <button
+            className="usage-cost__button"
+            disabled={saving || !target || parsePriceInput(amount) === undefined}
+            onClick={submit}
+            type="button"
+          >
             {t("chat.usage.prefill.title")}
           </button>
           {billingLink(target)}
