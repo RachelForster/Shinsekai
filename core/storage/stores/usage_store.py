@@ -24,6 +24,47 @@ _COLUMNS = (
 )
 
 
+def ensure_usage_events_schema(connection: sqlite3.Connection) -> None:
+    """Create or upgrade ``usage_events`` with cast attribution columns and indexes."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS usage_events (
+            id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at          REAL NOT NULL,
+            kind                TEXT NOT NULL,
+            provider            TEXT NOT NULL,
+            model               TEXT NOT NULL,
+            tier                TEXT NOT NULL DEFAULT '',
+            feature             TEXT NOT NULL DEFAULT '',
+            base_host           TEXT NOT NULL DEFAULT '',
+            input_tokens        INTEGER NOT NULL DEFAULT 0,
+            cached_input_tokens INTEGER NOT NULL DEFAULT 0,
+            cache_write_tokens  INTEGER NOT NULL DEFAULT 0,
+            output_tokens       INTEGER NOT NULL DEFAULT 0,
+            reasoning_tokens    INTEGER NOT NULL DEFAULT 0,
+            characters          INTEGER NOT NULL DEFAULT 0,
+            reported_cost       REAL,
+            reported_currency   TEXT NOT NULL DEFAULT '',
+            images              INTEGER NOT NULL DEFAULT 0,
+            cast_key            TEXT NOT NULL DEFAULT '',
+            cast_label          TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(usage_events)")}
+    if "images" not in columns:
+        connection.execute("ALTER TABLE usage_events ADD COLUMN images INTEGER NOT NULL DEFAULT 0")
+    for column in ("cast_key", "cast_label"):
+        if column not in columns:
+            connection.execute(f"ALTER TABLE usage_events ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_usage_cast_date ON usage_events(cast_key, created_at)"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at)"
+    )
+
+
 class SqliteUsageStore:
     """Append usage events and read them back grouped."""
 
@@ -38,41 +79,7 @@ class SqliteUsageStore:
 
     def migrate(self) -> None:
         with self._engine.write_connection() as connection:
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS usage_events (
-                    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-                    created_at          REAL NOT NULL,
-                    kind                TEXT NOT NULL,
-                    provider            TEXT NOT NULL,
-                    model               TEXT NOT NULL,
-                    tier                TEXT NOT NULL DEFAULT '',
-                    feature             TEXT NOT NULL DEFAULT '',
-                    base_host           TEXT NOT NULL DEFAULT '',
-                    input_tokens        INTEGER NOT NULL DEFAULT 0,
-                    cached_input_tokens INTEGER NOT NULL DEFAULT 0,
-                    cache_write_tokens  INTEGER NOT NULL DEFAULT 0,
-                    output_tokens       INTEGER NOT NULL DEFAULT 0,
-                    reasoning_tokens    INTEGER NOT NULL DEFAULT 0,
-                    characters          INTEGER NOT NULL DEFAULT 0,
-                    reported_cost       REAL,
-                    reported_currency   TEXT NOT NULL DEFAULT '',
-                    images              INTEGER NOT NULL DEFAULT 0
-                )
-                """
-            )
-            columns = {row[1] for row in connection.execute("PRAGMA table_info(usage_events)")}
-            if "images" not in columns:
-                connection.execute("ALTER TABLE usage_events ADD COLUMN images INTEGER NOT NULL DEFAULT 0")
-            for column in ("cast_key", "cast_label"):
-                if column not in columns:
-                    connection.execute(f"ALTER TABLE usage_events ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_usage_cast_date ON usage_events(cast_key, created_at)"
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at)"
-            )
+            ensure_usage_events_schema(connection)
 
     def record(self, event: UsageEvent) -> None:
         with self._engine.write_connection() as connection:
@@ -201,4 +208,4 @@ class SqliteUsageStore:
         return None
 
 
-__all__ = ["USAGE_RETENTION_SECONDS", "SqliteUsageStore"]
+__all__ = ["USAGE_RETENTION_SECONDS", "SqliteUsageStore", "ensure_usage_events_schema"]
