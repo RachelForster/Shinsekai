@@ -1,0 +1,176 @@
+/* Keep both shortcuts reachable when the settings list is taller than the window. */
+.sidebar__nav:not(.sidebar__nav--secondary) {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dialog.api-usage-dialog {
+  --stage-accent: color-mix(in oklab, var(--color-accent-primary) 60%, var(--color-text-primary));
+  --stage-line: var(--color-border);
+  --stage-glass-soft: var(--color-accent-bg-intense);
+
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.api-usage-dialog .dialog__body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.api-usage-dialog .usage-cost {
+  --usage-field-bg: var(--m3-field-bg);
+  --usage-field-border: var(--m3-field-border);
+  --usage-primary: var(--m3-primary);
+  --usage-on-primary: var(--m3-on-primary);
+  --usage-control-height: 36px;
+
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 0;
+  border: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.api-usage-dialog .usage-cost__section {
+  overflow-x: auto;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--usage-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 2%, transparent);
+}
+
+.api-usage-dialog .usage-cost__section + .usage-cost__section {
+  padding-top: 14px;
+}
+
+.api-usage-dialog .usage-cost__heading {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.api-usage-dialog .usage-cost__button {
+  min-height: var(--usage-control-height);
+  padding-inline: 12px;
+}
+
+/* The tabs sit in a track with 3px of padding, so the track matches the other controls. */
+.api-usage-dialog .usage-cost__tab {
+  min-height: calc(var(--usage-control-height) - 6px);
+  padding-block: 0;
+  padding-inline: 12px;
+}
+
+.api-usage-dialog .usage-cost__tab[data-active="true"] {
+  color: var(--m3-on-secondary-container, var(--color-accent-primary));
+  background: var(--m3-secondary-container, var(--color-accent-bg-intense));
+}
+
+.api-usage-dialog .usage-cost__total strong {
+  font-size: 17px;
+}
+
+.api-usage-dialog .usage-cost__feature {
+  gap: 10px;
+}
+
+.api-usage-dialog :is(.usage-cost__feature-meta, .usage-cost__meta, .usage-cost__hint, .usage-cost__table th) {
+  font-size: 12px;
+}
+
+.api-usage-dialog .usage-cost__table td {
+  padding-block: 8px;
+}
+
+.api-usage-dialog .usage-cost__table :is(th, td):first-child {
+  min-width: 120px;
+}
+
+@media (min-width: 761px) {
+  .dialog.api-usage-dialog {
+    width: min(780px, calc(100vw - 48px));
+    max-height: min(880px, calc(100dvh - 48px));
+  }
+}
+
+@media (max-width: 760px) {
+  .m3-top-app-bar__usage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 38px;
+    max-width: 100%;
+    padding: 0 11px;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    border: 1px solid var(--m3-card-border, var(--color-border));
+    border-radius: 999px;
+    color: var(--color-text-primary);
+    background: var(--m3-surface-container-high, var(--color-bg-panel));
+  }
+  .m3-top-app-bar__usage svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+  }
+  .m3-top-app-bar__usage span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .dialog.api-usage-dialog {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .api-usage-dialog .usage-cost {
+    --usage-control-height: 40px;
+  }
+
+  .api-usage-dialog .usage-cost__section {
+    padding: 12px;
+  }
+
+  .api-usage-dialog .usage-cost__table :is(th, td) {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .api-usage-dialog .usage-cost__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .api-usage-dialog .usage-cost__tab {
+    flex: 1;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+
+  .api-usage-dialog .usage-cost__section {
+    padding-inline: 10px;
+  }
+
+  .api-usage-dialog .usage-cost__table :is(th, td):first-child {
+    min-width: 76px;
+  }
+
+  .api-usage-dialog .usage-cost__total {
+    margin-inline: 0;
+  }
+
+  .api-usage-dialog .usage-cost__currency-picker {
+    width: 100%;
+  }
+}
