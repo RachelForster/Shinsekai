@@ -2,22 +2,26 @@
 
 A command qualifies only if every part of it is understood: plain words joined
 by ``&&``, ``||``, ``;``, ``|`` or line breaks, each part a listed program with
-listed options. Looking at files and at a repository, local commits, new
-folders and the project's own tests and checks are listed. Everything else
-asks as before: deleting, moving, overwriting, installing, sending, starting
-other programs, and any spelling this module does not read with certainty
-(variables, substitutions, wildcards, redirects into files).
+listed options. Looking at files and at a repository, staging and new folders
+are listed. Everything else asks as before: deleting, moving, overwriting,
+installing, sending, starting other programs, and any spelling this module does
+not read with certainty (variables, substitutions, wildcards, redirects into
+files). So does whatever runs a project's own code: its scripts, tests and
+builds, and a commit, which runs its hooks. Their names say nothing about what
+they do, so ``project_scripts`` reads that up for whoever decides.
 
-Programs that run a project's code or use its settings (``git``, test runners)
-qualify only inside the folders the user authorized.
+``git`` uses a repository's settings and qualifies only inside the folders the
+user authorized.
 
-``is_reading_command`` is the stricter half: no commits, folders, tests or builds.
+``is_reading_command`` is the stricter half: no staging and no new folders.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
+from pathlib import Path
 
 from core.agent.permissions.file_identity import canonical_path
 from core.agent.permissions.permission_policy import PermissionScope
@@ -90,21 +94,16 @@ _GIT_LISTS = {
     "worktree": r"list",
 }
 _GIT_ADD = re.compile(r"-[AuN]|--(all|update|intent-to-add)")
-_GIT_COMMIT = re.compile(r"-[aqs]*m|-[aqs]+|--(message|quiet|signoff|all)|--message=.*", re.DOTALL)
 # Git accepts any unambiguous beginning of an option's name.
 _GIT_ACTS = ("--output", "--ext-diff", "--textconv")
 
 _VERSION = re.compile(r"--version|-V|-v")
-_CHECKS = {
-    "pytest": r"-[vqsxlk]+|-m|-n|--(tb|maxfail|durations)=\w+|--(lf|ff|co|collect-only|no-header|strict-markers)|-r\w+",
-    "mypy": r"--(strict|ignore-missing-imports|no-incremental)",
-    "ruff": r"--(check|diff|no-cache|quiet)|-q",
-    "tsc": r"--(noEmit|pretty)|-b|-p",
-    "vitest": r"--reporter=(dot|verbose|default)|-t",
-    "prettier": r"--(check|list-different)|-[cl]",
-}
-_SCRIPT = re.compile(r"(test|tests|lint|check|typecheck|type-check|build|format:check)(:[\w:-]+)?")
 _RUNNERS = ("npm", "pnpm", "yarn")
+_PROGRAMS = {
+    *("git", "node", "python", "py", "pytest", "mypy", "ruff", "tsc", "vitest", "prettier"),
+    *_RUNNERS,
+}
+"""What may be asked for its version."""
 
 
 def _split(shell: str, command: str) -> list[list[str]] | None:
@@ -206,22 +205,12 @@ class _Line:
                 for word in rest
             )
         if len(rest) == 1 and _VERSION.fullmatch(rest[0]):
-            return name in {"git", "node", "python", "py", *_RUNNERS, *_CHECKS}
+            return name in _PROGRAMS
         if name == "mkdir":
             return not self.reads_only and self._all_inside([word for word in rest if word != "-p"])
         if self.folder is None or not self.scope.contains(self.folder):
-            return False  # What follows runs this folder's own code or settings.
-        if name == "git":
-            return self._git(rest)
-        if self.reads_only:
-            return False  # Tests and checks run the project's code.
-        if name in _RUNNERS:
-            if rest[:1] == ["run"]:
-                rest = rest[1:]
-            return bool(rest) and bool(_SCRIPT.fullmatch(rest[0])) and self._targets(rest[1:])
-        if name in ("python", "py") and len(rest) > 1 and rest[0] == "-m":
-            name, rest = rest[1], rest[2:]
-        return name in _CHECKS and self._check(name, rest)
+            return False  # Git uses this folder's own settings.
+        return name == "git" and self._git(rest)
 
     def _enter(self, rest: list[str]) -> bool:
         target = self._inside(rest[0]) if len(rest) == 1 else None
@@ -233,30 +222,6 @@ class _Line:
     def _all_inside(self, words: list[str]) -> bool:
         return bool(words) and all(
             not word.startswith("-") and self._inside(word) for word in words
-        )
-
-    def _targets(self, words: list[str]) -> bool:
-        """Test files or names: no options, and no path outside the folders."""
-        return not words or self._all_inside([word.split("::", 1)[0] for word in words])
-
-    def _check(self, name: str, rest: list[str]) -> bool:
-        if name == "ruff":
-            if rest[:1] not in (["check"], ["format"]):
-                return False
-            if rest[0] == "format" and not {"--check", "--diff"} & set(rest):
-                return False  # Rewrites the files.
-            rest = rest[1:]
-        if name == "prettier" and not {"--check", "-c", "--list-different", "-l"} & set(rest):
-            return False  # Prints whole files; with --write it rewrites them.
-        if name == "tsc" and "--noEmit" not in rest:
-            return False  # Writes the compiled files.
-        if name == "vitest":
-            if not {"run", "--run"} & set(rest[:1]):
-                return False  # Keeps watching.
-            rest = rest[1:]
-        options = [word for word in rest if word.startswith("-")]
-        return all(re.fullmatch(_CHECKS[name], word) for word in options) and self._targets(
-            [word for word in rest if not word.startswith("-")]
         )
 
     def _git(self, rest: list[str]) -> bool:
@@ -272,19 +237,10 @@ class _Line:
             return (bool(words) or action == "branch") and all(
                 re.fullmatch(_GIT_LISTS[action], word) for word in words
             )
-        if self.reads_only and action in ("add", "commit"):
-            return False
         if action == "add":
-            return bool(words) and all(
+            return not self.reads_only and bool(words) and all(
                 _GIT_ADD.fullmatch(word) if word.startswith("-") else not is_secret_path(word)
                 for word in words
-            )
-        if action == "commit":
-            options = [word for word in words if word.startswith("-")]
-            return (
-                any("m" in word for word in options)
-                and all(_GIT_COMMIT.fullmatch(word) for word in options)
-                and len(words) - len(options) <= sum(word.endswith(("m", "message")) for word in options)
             )
         return action in _GIT_LOOK and all(
             not any(
@@ -324,4 +280,30 @@ def is_reading_command(
     return _understood(shell, command, scope, folder, reads_only=True)
 
 
-__all__ = ["is_reading_command", "is_routine_command"]
+def project_scripts(command: str, folder: str | None) -> str:
+    """What the ``package.json`` scripts that ``command`` starts really run, one per line."""
+    words = [word for word in re.split(r"[\s'\"`=;|&<>(),]+", command) if word]
+    if folder is None or not set(_RUNNERS) & set(words):
+        return ""
+    folders = [folder]
+    for word in words:
+        path = canonical_path(local_spelling(word), folder)
+        if path and os.path.isdir(path):
+            folders.append(path)
+    lines: list[str] = []
+    for place in dict.fromkeys(folders):
+        try:
+            package = json.loads((Path(place) / "package.json").read_text(encoding="utf-8"))
+            scripts = package["scripts"]
+            lines += [
+                f"{name}: {scripts[name]}"
+                for word in dict.fromkeys(words)
+                for name in (f"pre{word}", word, f"post{word}")
+                if name in scripts
+            ]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # No package here, or none that can be read.
+    return "\n".join(lines)
+
+
+__all__ = ["is_reading_command", "is_routine_command", "project_scripts"]

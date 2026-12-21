@@ -4,6 +4,11 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "player.select": "主控人物（あなたが演じるキャラクター）",
   "player.configure": "主控人物",
   "player.none": "主控人物なし",
+  "player.default": "標準：{name}",
+  "player.defaultHint":
+    "AI は「{name}」の設定であなたを認識しますが、代わりに話すことはありません。台詞も AI に任せたい場合は人物を選んでください。",
+  "player.defaultEmptyHint":
+    "「{name}」にはまだ設定がないため、AI はあなたのことを知りません。キャラクター画面で設定を書けます。",
   "player.hint": "主控人物の台詞や行動を入力できます。AI は交流の描写と表情の変更を行います。",
   "player.allowDialogue": "AI に主控人物の台詞生成を許可",
   "player.allowDialogueHint":
@@ -255,9 +260,16 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.selfPersona.badge": "標準自設",
   "character.selfPersona.bannerTitle": "プレイヤー共通設定・自己記憶",
   "character.selfPersona.bannerBody":
-    "「自設」はプレイヤー自身の共通プロフィール・好み・立ち絵を保持します。他の主控人物を指定しない場合、自動的にプレイヤー背景として対話へ反映され、主控人物として直接選択することもできます。",
+    "「自設」は標準の基本人物で、あなた自身の設定・好み・立ち絵を保持します。名前、設定、立ち絵ディレクトリはすべて変更できます。他の主控人物を選ばない場合、その設定が自動的に AI に伝わります。主控人物として直接選ぶこともできます。",
   "character.selfPersona.displayName": "表示名",
-  "character.selfPersona.lockedFieldHint": "内蔵自設の立ち絵ディレクトリは固定で、削除できません。",
+  "character.selfPersona.reset": "初期状態に戻す",
+  "character.selfPersona.resetTitle": "自設を初期状態に戻す",
+  "character.selfPersona.resetBody":
+    "自設の名前、設定、立ち絵、音声を消去して最初の状態に戻します。あなたに関する公開記憶は残ります。この操作は取り消せません。",
+  "character.selfPersona.resetDone": "自設を初期状態に戻しました",
+  "character.selfPersona.resetFilesRemain":
+    "使用中のため削除できなかった古いファイルがあります。今後は表示されません。",
+  "character.selfPersona.resetFailed": "初期状態に戻せませんでした",
   "character.memory.canonSection": "固有設定 / コア記憶",
   "character.memory.dynamicSection": "動的記憶",
   "character.memory.addAsCanon": "固有設定として追加（忘却しない）",
