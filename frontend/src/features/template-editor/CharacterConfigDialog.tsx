@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Search, Star, Trash2, Users } from "lucide-react";
 
 import { useI18n } from "../../shared/i18n";
-import { getCharacterDisplayName, isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
+import { findSelfPersona, getCharacterDisplayName, isSelfPersonaCharacter } from "../../shared/playerCharacterOptions";
 import type { Character, CharacterPromptMode } from "../../shared/platform/types";
 import { AsyncButton, Button, Dialog, TextInput } from "../../shared/ui";
 import { CharacterRoleStatus } from "./CharacterRoleStatus";
@@ -400,6 +400,7 @@ export function CharacterConfigDialog({
           <PlayerCharacterFields
             allowDialogue={draftAllowDialogue}
             characters={playerCandidates}
+            defaultPersona={findSelfPersona(characters)}
             disabled={pending}
             onAllowDialogue={setDraftAllowDialogue}
             onReadSpeech={setDraftReadSpeech}

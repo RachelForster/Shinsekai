@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from ai.agent.backends.pi_command import PI_BUILTIN_TOOLS
 from core.agent.executor_quota import payment_refused, quota_fault
 from core.agent.ipc import fault
-from sdk.logging.redaction import redact_text
+from sdk.logging.redaction import SECRET_NAME, redact_text
 from sdk.agent import (
     AgentActivityUpdated,
     AgentBackendEvent,
@@ -23,8 +23,10 @@ THINKING_PIECE = 80
 """Thinking is passed on in pieces of about this many characters, not per token."""
 _OPEN_WORD = re.compile(r"[^\s\u3000-\u9fff\uff00-\uffef]*\Z")
 _OPEN_SECRET = re.compile(
-    r"(?i)(?:\bBearer\s*|\b(?:api(?:[ _-]?key)?|authorization|password|secret|token)\b"
-    r"\s*(?:(?::|=|\bis\b)\s*[^\s,;]*)?)\Z"
+    rf"(?i)(?:\bBearer\s*|\b(?:api|{SECRET_NAME})\b\\*[\"']?\s*"
+    r"(?:(?::|=|\bis\b)\s*"
+    r"(?:\\+\"(?:(?!\\+\").)*\\*|\"(?:[^\"\\]|\\.)*\\?|'(?:[^'\\]|\\.)*\\?|[^\s,;\"'][^\s,;]*|))?)\Z",
+    re.DOTALL,
 )
 """The start of what ``redact_text`` matches, when the secret itself may still follow."""
 

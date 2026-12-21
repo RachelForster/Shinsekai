@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterable
 from fnmatch import fnmatchcase
 
+from core.agent.command_words import UNKNOWN, command_words, local_spelling, wildcard_files
 from core.agent.permissions.file_identity import canonical_path
 
 _NAMES = (
@@ -123,35 +124,45 @@ def filter_may_match_secrets(pattern: object) -> bool:
     )
 
 
-def names_secret_file(text: str, bases: Iterable[str | None]) -> bool:
+def names_secret_file(text: str, bases: Iterable[str | None], shell: str = "bash") -> bool:
     """Whether a command line names a secret file that exists.
 
-    A relative name is looked up below ``bases`` and below every folder the
-    command itself names (``cd folder && cat file``).
+    Variables, wildcards and quotes are read as ``shell`` would. A relative name is
+    looked up below ``bases`` and below every folder the command itself names
+    (``cd folder && cat file``). A name like ``$X/.env`` counts even when nobody can
+    tell what ``$X`` is.
     """
-    words = [word for word in re.split(r"[\s'\"`=;|&<>(),]+", text) if word][:400]
     folders = [base for base in bases if base]
+    words, wildcards = command_words(text, shell, folders[0] if folders else None)
+    for word in words | wildcards:
+        if UNKNOWN in word and is_secret_path(word) and not re.search(r"\s", _last_part(word)):
+            return True
+    named = {word.split(UNKNOWN, 1)[0] for word in words}
     folders += [
         folder
         for base in tuple(folders)
-        for word in words
+        for word in named
         if (folder := canonical_path(local_spelling(word), base)) and os.path.isdir(folder)
     ]
-    for word in words:
-        if not is_secret_path(word):
-            continue
+    for word in filter(is_secret_path, words):
         for base in folders or [None]:
             target = canonical_path(local_spelling(word), base)
             if target and os.path.isfile(target):
                 return True
-    return False
+    return any(
+        _wildcard_names_secret(word, base, shell) for word in wildcards for base in folders
+    )
 
 
-def local_spelling(word: str) -> str:
-    """``/d/work`` as Git Bash writes it, in the form Windows opens (``D:/work``)."""
-    if os.name == "nt" and (match := re.match(r"/([A-Za-z])(/|$)", word)):
-        return f"{match[1].upper()}:/{word[3:]}"
-    return word
+def _last_part(path: str) -> str:
+    return re.split(r"[\\/]+", path)[-1]
+
+
+def _wildcard_names_secret(word: str, base: str, shell: str) -> bool:
+    files = wildcard_files(word, base, hidden=shell != "bash")
+    if files is None:
+        return filter_may_match_secrets(word)
+    return any(is_secret_path(path) and os.path.isfile(path) for path in files)
 
 
 __all__ = [

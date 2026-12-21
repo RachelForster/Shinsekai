@@ -6,6 +6,8 @@ Active only when the host launched this chat with a delegation client
 - offers the role tools (``request_agent``, ``cancel_agent_task``, ``answer_agent_question``);
 - keeps an :class:`AgentReporter` over the session database and a :class:`DeliveryPoller` that
   asks the host for this chat's tasks and reports only while there is something to hear;
+- gives each main-chat request a ``[Shinsekai:skills]`` list (how to handle a job is read with
+  ``read_skill`` when needed, not sent every time);
 - gives each main-chat request a ``[Shinsekai:tasks]`` block with the latest tasks (stripped
   and rebuilt per request, so old copies never pile up);
 - refuses earlier tasks' reports once the user reverts or clears the chat, holding the poller
@@ -27,12 +29,16 @@ from typing import TYPE_CHECKING, Any
 
 from ai.llm.template.integrations.localization import resolve_template_locale
 from ai.llm.template.session import (
+    ALL_SKILLS_CONTEXT_MARKERS,
     ALL_TASKS_CONTEXT_MARKERS,
+    HANDLE_TASKS_SKILL,
     TASKS_CONTEXT_SPEC,
     TasksContextPromptContext,
     strip_system_messages_with_markers,
 )
+from ai.llm.tool_session import READ_SKILL_TOOL
 from ai.tools.agent_tools import register_agent_tools
+from ai.tools.skill_tools import register_skill_tool
 from application.chat.capabilities.contracts import (
     BaseSessionCapability,
     BaseTurnContextProvider,
@@ -52,6 +58,7 @@ AGENT_REPORTS_SLOT: RuntimeSlot[Any] = RuntimeSlot(
 from application.chat.delegation.report_poller import DeliveryPoller, PollingRequester
 from application.chat.delegation.report_replay import REPLAY_COMMAND, ReplayUnavailable
 from application.chat.delegation.reporter import AgentReporter, ReportStoreUnavailable
+from application.chat.role_skills import RoleSkills
 from config.models.common import is_self_persona_id
 from core.chat_history.agent_report_store import AgentReportStore
 from core.chat_history.storage import (
@@ -60,6 +67,8 @@ from core.chat_history.storage import (
     peek_open_session_store,
     session_id_for_history_path,
 )
+from core.storage.layout import StorageLayout
+from core.storage.skill_files import SkillFolder
 from sdk.agent import NullAgentRequester
 from sdk.logging import get_logger
 
@@ -70,6 +79,9 @@ logger = get_logger(__name__)
 
 _INVALIDATING_EDITS = frozenset({"revert", "clear"})
 """History edits that take back what the role asked for; a reroll keeps its jobs."""
+
+DELEGATION_SKILLS = (HANDLE_TASKS_SKILL,)
+"""Skills that only make sense while the role can hand out jobs."""
 
 
 class SessionReportStore:
@@ -117,8 +129,9 @@ class AgentDelegationTurnContextProvider(BaseTurnContextProvider):
 
     capability_id = "agent_delegation"
 
-    def __init__(self, reporter: AgentReporter, *, config: Any) -> None:
+    def __init__(self, reporter: AgentReporter, *, config: Any, skills: RoleSkills | None = None) -> None:
         self.reporter = reporter
+        self.skills = skills
         self.config = config
 
     def admit_turn(self, request: TurnAdmissionRequest) -> TurnAdmissionDecision | None:
@@ -132,11 +145,20 @@ class AgentDelegationTurnContextProvider(BaseTurnContextProvider):
             TasksContextPromptContext(tasks=board, locale=resolve_template_locale(self.config))
         )
 
+    def render_skills(self, tools: Sequence[Mapping[str, Any]] | None) -> str:
+        """The skill list, only for a request that can read them."""
+        offered = {(tool.get("function") or {}).get("name") for tool in tools or ()}
+        if self.skills is None or READ_SKILL_TOOL not in offered:
+            return ""
+        return self.skills.render_list()
+
     def before_chat(self, context: BeforeChatContext) -> None:
-        strip_system_messages_with_markers(context.messages, ALL_TASKS_CONTEXT_MARKERS)
-        content = self.render_block()
-        if content:
-            context.messages.append({"role": "system", "content": content})
+        strip_system_messages_with_markers(
+            context.messages, (*ALL_SKILLS_CONTEXT_MARKERS, *ALL_TASKS_CONTEXT_MARKERS)
+        )
+        for content in (self.render_skills(context.tools), self.render_block()):
+            if content:
+                context.messages.append({"role": "system", "content": content})
 
 
 def _player_name(args: Any, config: Any) -> Callable[[], str]:
@@ -188,6 +210,7 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
         if client is None or not history or turn_service is None or tools is None:
             if tools is not None:
                 register_agent_tools(tools, None)  # a client of an earlier chat must not linger
+                register_skill_tool(tools, None)
             return
         config = context.config
         playback = getattr(context.app_runtime, "playback", None)
@@ -214,12 +237,17 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
             user_display_name=_player_name(self._args or context.args, config),
             locale=lambda: resolve_template_locale(config),
         )
+        skills = RoleSkills(
+            DELEGATION_SKILLS, SkillFolder(StorageLayout.from_env().skills_dir),
+            locale=lambda: resolve_template_locale(config),
+        )
+        register_skill_tool(tools, skills)
         self._removers.append(turn_service.add_turn_listener(on_end=reporter.on_turn_end))
         subscribe = getattr(playback, "subscribe", None)
         if callable(subscribe):
             self._removers.append(subscribe(reporter.on_settlement))
         self._ensure_hook_dispatcher(llm_manager)
-        self._provider = AgentDelegationTurnContextProvider(reporter, config=config)
+        self._provider = AgentDelegationTurnContextProvider(reporter, config=config, skills=skills)
         self._app_runtime = context.app_runtime
         if context.app_runtime is not None:
             context.app_runtime.agent_requester = requester
@@ -313,6 +341,7 @@ class AgentDelegationSessionCapability(BaseSessionCapability):
         tools = getattr(self._llm_manager, "tools_manager", None)
         if self.reporter is not None and tools is not None:
             register_agent_tools(tools, None)
+            register_skill_tool(tools, None)
         runtime, self._app_runtime = self._app_runtime, None
         if runtime is not None and AGENT_REPORTS_SLOT.clear(runtime, only_if=self.reporter):
             runtime.agent_requester = NullAgentRequester()

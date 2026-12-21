@@ -11,6 +11,7 @@ import type {
   PlayerPortrait,
 } from "../../../shared/platform/types";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
+import { useMiniAvatarBubbleContent } from "../hooks/useMiniAvatarBubbleContent";
 import { useMiniAvatarDrag } from "../hooks/useMiniAvatarDrag";
 import { useMiniAvatarHoverState } from "../hooks/useMiniAvatarHoverState";
 import { useMiniAvatarInputPinning } from "../hooks/useMiniAvatarInputPinning";
@@ -78,6 +79,7 @@ export interface MiniAvatarStageProps {
   runtimeFramingForSprite?: (sprite: ChatStageSprite, index: number) => VisualFraming;
   screenShareStarting?: boolean;
   screenSharing?: boolean;
+  sessionId: string | undefined;
   shortcutDisabled?: boolean;
   spriteReaction?: ChatStageSpriteReaction | null;
   sprites: readonly ChatStageSprite[];
@@ -137,6 +139,7 @@ export function MiniAvatarStage({
   runtimeFramingForSprite,
   screenShareStarting = false,
   screenSharing = false,
+  sessionId,
   shortcutDisabled = false,
   spriteReaction,
   sprites,
@@ -216,7 +219,6 @@ export function MiniAvatarStage({
   const showLiveAsrDraft = asrRunning && Boolean(inputValue.trim());
   const inputVisible = inputPinned || showLiveAsrDraft;
   const trimmedDialog = dialogText.trim();
-  const reactionText = spriteReaction?.text?.trim() ?? "";
 
   const hasMatchingPlayerStageSprite = Boolean(
     playerPortrait?.characterName &&
@@ -224,7 +226,7 @@ export function MiniAvatarStage({
   );
   const activePlayerPortrait = playerPortrait?.url && !hasMatchingPlayerStageSprite ? playerPortrait : null;
   const hasInteractiveOptions = optionsVisible && options.length > 0;
-  const contentSignature = `${activePlayerPortrait?.characterName ?? resolvedSpeaker.speakerName}\0${trimmedDialog}\0${status}\0${notificationText ?? ""}\0${spriteReaction?.seq ?? 0}`;
+  const lineSignature = `${activePlayerPortrait?.characterName ?? resolvedSpeaker.speakerName}\0${trimmedDialog}`;
 
   const {
     controlsVisible,
@@ -239,12 +241,11 @@ export function MiniAvatarStage({
     showHoverBubblePreview,
   } = useMiniAvatarHoverState({
     canAdvance,
-    contentSignature,
     hasInteractiveOptions,
+    lineSignature,
     notificationVisible,
     onDesktopDragEnd,
     plusMenuOpen,
-    reactionText,
     status,
     toolConfirmation,
     trimmedDialog,
@@ -256,10 +257,10 @@ export function MiniAvatarStage({
       onAdvance();
       return;
     }
-    if (idleDismissed && (trimmedDialog || reactionText)) {
+    if (idleDismissed && trimmedDialog) {
       restoreBubble();
     }
-  }, [canAdvance, idleDismissed, onAdvance, reactionText, restoreBubble, trimmedDialog, typing]);
+  }, [canAdvance, idleDismissed, onAdvance, restoreBubble, trimmedDialog, typing]);
 
   const {
     anchorStyle,
@@ -305,13 +306,20 @@ export function MiniAvatarStage({
     activePlayerPortrait?.characterName?.trim() ||
     speakerNameFallback(resolvedSpeaker.speakerName, dialogCharacterName, userDisplayName);
 
-  const bubbleVisible =
-    Boolean(toolConfirmation) ||
-    hasInteractiveOptions ||
-    isThinking ||
-    (notificationVisible && Boolean(notificationText?.trim())) ||
-    (dialogVisible && Boolean(trimmedDialog) && (!idleDismissed || hoverBubblePreview)) ||
-    (!dialogVisible && Boolean(reactionText) && (!idleDismissed || hoverBubblePreview));
+  const bubbleContent = useMiniAvatarBubbleContent({
+    canAdvance,
+    dismissLine: dismissBubble,
+    hasInteractiveOptions,
+    isSpeaking,
+    isThinking,
+    lineAvailable: dialogVisible && Boolean(trimmedDialog),
+    lineHidden: idleDismissed && !hoverBubblePreview,
+    notificationText,
+    notificationVisible,
+    reaction: spriteReaction,
+    sessionId,
+    toolConfirmationShown: Boolean(toolConfirmation),
+  });
 
   return (
     <section
@@ -390,22 +398,17 @@ export function MiniAvatarStage({
         </div>
 
         <MiniAvatarSpeechBubble
-          bubbleVisible={bubbleVisible}
+          {...bubbleContent}
           busyText={busyText}
           canAdvance={canAdvance}
-          dialogVisible={dialogVisible}
           hasInteractiveOptions={hasInteractiveOptions}
           isThinking={isThinking}
           locked={locked}
-          notificationText={notificationText}
-          notificationVisible={notificationVisible}
           onAdvance={onAdvance}
-          onDismiss={dismissBubble}
           onResolveToolConfirmation={onResolveToolConfirmation}
           onSelectOption={onSelectOption}
           options={options}
-          reactionText={reactionText}
-          speakerLabel={speakerLabel}
+          speakerLabel={(bubbleContent.reactionText && spriteReaction?.characterName.trim()) || speakerLabel}
           toolConfirmation={toolConfirmation}
           trimmedDialog={trimmedDialog}
           typing={typing}
