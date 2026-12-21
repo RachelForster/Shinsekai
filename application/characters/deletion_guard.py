@@ -1,0 +1,29 @@
+"""Set or remove deletion protection without changing the character document."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from config.models import SELF_PERSONA_ID
+from i18n import tr
+
+
+def deletion_guard(use_case: Any, payload: dict[str, Any]) -> dict[str, bool]:
+    catalog = use_case._characters
+    rules = getattr(catalog, "deletion", None)
+    key = payload.get("id")
+    action = payload.get("action")
+    if not rules or not isinstance(key, str) or not key or action not in ("status", "lock", "unlock"):
+        raise ValueError("Invalid character lock request")
+    if action == "status":
+        return {"locked": rules.locked(key), "ok": True}
+    if action == "lock" and key == SELF_PERSONA_ID and not rules.persona_removed:
+        catalog.ensure_self_persona()
+    ok = rules.change(key, lock=action == "lock", password=payload.get("password"))
+    return {"locked": rules.locked(key), "ok": ok}
+
+
+def ensure_unlocked(use_case: Any, key: str) -> None:
+    rules = getattr(getattr(use_case, "_characters", None), "deletion", None)
+    if rules and rules.locked(key):
+        raise ValueError(tr("crud.char.deletion_locked"))

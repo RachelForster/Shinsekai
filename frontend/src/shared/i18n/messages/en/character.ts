@@ -1,14 +1,21 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
 
 export const characterEnMessages: Record<CharacterMessageKey, string> = {
+  "character.lock.lock": "Lock",
+  "character.lock.unlock": "Unlock",
+  "character.lock.hint":
+    "You can still edit and chat. Unlock before deleting or restoring defaults. The app cannot recover a forgotten password.",
+  "character.lock.unlockHint": "Enter the password for this character. Deletion still requires separate confirmation.",
+  "character.lock.password": "Password",
+  "character.lock.confirm": "Repeat password",
+  "character.lock.mismatch": "Passwords do not match.",
+  "character.lock.wrong": "Incorrect password. The character is still locked.",
+  "character.lock.changed": "Character status changed. Check it again.",
+  "character.lock.failed": "Could not update the lock. Retry",
   "player.select": "Player character",
   "player.configure": "Player character",
   "player.none": "No player character",
-  "player.default": "Default: {name}",
-  "player.defaultHint":
-    'AI knows you by the "{name}" profile but does not speak for you. Choose a specific character to let AI write your lines.',
-  "player.defaultEmptyHint":
-    '"{name}" has no setting yet, so AI does not know who you are. You can write one on the Characters page.',
+  "player.noneHint": "No persona is added automatically. New conversations remember this choice.",
   "player.hint":
     "You can enter this character's words and actions. AI may narrate interactions and change the portrait expression.",
   "player.allowDialogue": "Allow AI to write player dialogue",
@@ -258,7 +265,7 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.selfPersona.badge": "Built-in Persona",
   "character.selfPersona.bannerTitle": "Global Player Persona & Public Self-Memory",
   "character.selfPersona.bannerBody":
-    "This built-in persona holds your own profile, preferences, and sprites. Its name, setting, and sprite directory can all be changed. When no other player character is chosen, AI is told its setting automatically; you can also choose it directly as the player character.",
+    "Edit the name, profile and sprite folder. Select this persona as your player or a cast member to use its profile. It stays deleted if removed.",
   "character.selfPersona.displayName": "Display name",
   "character.selfPersona.reset": "Restore defaults",
   "character.selfPersona.resetTitle": "Restore the default persona",

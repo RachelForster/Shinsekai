@@ -27,8 +27,12 @@ export function saveCharacter(character: Character, originalName?: string) {
   return getPlatform().characters.save(character, originalName);
 }
 
-export function deleteCharacter(name: string) {
-  return getPlatform().characters.delete(name);
+export function deleteCharacter(name: string, id?: string) {
+  return getPlatform().characters.delete(name, id);
+}
+
+export function characterDeletionGuard(id: string, action: "status" | "lock" | "unlock", password?: string) {
+  return getPlatform().characters.deletionGuard(id, action, password);
 }
 
 export function resetSelfPersona() {

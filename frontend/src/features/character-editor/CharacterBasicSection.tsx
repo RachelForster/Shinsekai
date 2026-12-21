@@ -1,13 +1,15 @@
-import { Palette, RotateCcw, Trash2 } from "lucide-react";
+import { Palette } from "lucide-react";
 
 import type { Character } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import { Button, handleIdentityKeyDown, InlineIdentityConfirm, TextArea, TextInput } from "../../shared/ui";
+import { CharacterDeletionActions } from "./CharacterDeletionActions";
 import { isSelfPersonaCharacter, type CharacterFieldChange } from "./characterEditorUtils";
 
 interface CharacterBasicSectionProps {
   colorPickerValue: string;
   draft: Character;
+  savedId?: string | null;
   id?: string;
   identityConfirmDisabled?: boolean;
   identitySavingField?: "name" | "sprite_prefix" | null;
@@ -32,6 +34,7 @@ interface CharacterBasicSectionProps {
 export function CharacterBasicSection({
   colorPickerValue,
   draft,
+  savedId,
   id,
   identityConfirmDisabled = false,
   identitySavingField = null,
@@ -61,22 +64,15 @@ export function CharacterBasicSection({
     <section className="section page-section-anchor" id={id}>
       <div className="section__header">
         <h2 className="section__title">{t("character.section.basic")}</h2>
-        {isPersona ? (
-          <div className="character-persona-actions">
-            <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span>
-            <Button
-              disabled={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
-              icon={<RotateCcw aria-hidden className="button__icon" />}
-              onClick={onResetPersona}
-            >
-              {t("character.selfPersona.reset")}
-            </Button>
-          </div>
-        ) : (
-          <Button icon={<Trash2 aria-hidden className="button__icon" />} onClick={onDelete} variant="danger">
-            {t("common.delete")}
-          </Button>
-        )}
+        <CharacterDeletionActions
+          key={savedId ?? "new"}
+          characterId={savedId}
+          name={draft.name}
+          persona={isPersona}
+          busy={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
+          onDelete={onDelete}
+          onReset={onResetPersona}
+        />
       </div>
       {isPersona ? (
         <div className="character-self-persona-banner" role="note">

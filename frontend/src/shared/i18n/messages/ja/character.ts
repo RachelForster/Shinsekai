@@ -1,14 +1,20 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
 
 export const characterJaMessages: Record<CharacterMessageKey, string> = {
+  "character.lock.lock": "ロック",
+  "character.lock.unlock": "ロック解除",
+  "character.lock.hint": "編集や会話は可能です。削除や初期化にはロック解除が必要です。パスワードは再発行できません。",
+  "character.lock.unlockHint": "設定したパスワードを入力してください。削除には別途確認が必要です。",
+  "character.lock.password": "パスワード",
+  "character.lock.confirm": "パスワードを再入力",
+  "character.lock.mismatch": "パスワードが一致しません。",
+  "character.lock.wrong": "パスワードが違います。ロックは解除されていません。",
+  "character.lock.changed": "状態が変更されました。再度ご確認ください。",
+  "character.lock.failed": "ロックの更新に失敗しました。再試行してください",
   "player.select": "主控人物（あなたが演じるキャラクター）",
   "player.configure": "主控人物",
   "player.none": "主控人物なし",
-  "player.default": "標準：{name}",
-  "player.defaultHint":
-    "AI は「{name}」の設定であなたを認識しますが、代わりに話すことはありません。台詞も AI に任せたい場合は人物を選んでください。",
-  "player.defaultEmptyHint":
-    "「{name}」にはまだ設定がないため、AI はあなたのことを知りません。キャラクター画面で設定を書けます。",
+  "player.noneHint": "自分設定は自動で追加されません。次回の新規会話にもこの選択を引き継ぎます。",
   "player.hint": "主控人物の台詞や行動を入力できます。AI は交流の描写と表情の変更を行います。",
   "player.allowDialogue": "AI に主控人物の台詞生成を許可",
   "player.allowDialogueHint":
@@ -260,7 +266,7 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.selfPersona.badge": "標準自設",
   "character.selfPersona.bannerTitle": "プレイヤー共通設定・自己記憶",
   "character.selfPersona.bannerBody":
-    "「自設」は標準の基本人物で、あなた自身の設定・好み・立ち絵を保持します。名前、設定、立ち絵ディレクトリはすべて変更できます。他の主控人物を選ばない場合、その設定が自動的に AI に伝わります。主控人物として直接選ぶこともできます。",
+    "名前、設定、立ち絵フォルダーを編集できます。主控人物または登場人物に選んだ場合のみ設定が使われます。削除後に自動復元されることはありません。",
   "character.selfPersona.displayName": "表示名",
   "character.selfPersona.reset": "初期状態に戻す",
   "character.selfPersona.resetTitle": "自設を初期状態に戻す",

@@ -150,6 +150,10 @@ class AppStoresConfigBackend:
     def get_character_by_name(self, name: str) -> Character | None:
         return self._stores.characters.get_by_name(name)
 
+    @property
+    def self_persona_removed(self) -> bool:
+        return self._stores.characters.deletion.persona_removed
+
     def ensure_self_persona(self) -> Character:
         return self._stores.characters.ensure_self_persona()
 

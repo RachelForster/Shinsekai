@@ -12,6 +12,7 @@ import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slice
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
+import { createDeletionGuard, type DeletionProof } from "../slices/characterDeletionGuard";
 import { resetSelfPersonaRecord } from "../slices/selfPersonaReset";
 import {
   createAvatarRuntimesPreviewPlatform,
@@ -309,7 +310,11 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, ctx.config.system_config.ui_language);
 
-  const baseCharacters = createCharactersPreviewPlatform(ctx);
+  const deletionGuard = createDeletionGuard({
+    get: (key) => getKvConfig<DeletionProof>(key),
+    set: (key, value) => setKvConfig(key, value),
+  });
+  const baseCharacters = createCharactersPreviewPlatform(ctx, deletionGuard);
   const baseRelation = createCharacterRelationPreviewPlatform(ctx);
   const baseBackgrounds = createBackgroundsPreviewPlatform(ctx);
   const baseEffects = createEffectsPreviewPlatform(ctx);
@@ -375,6 +380,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
   };
 
   const appConfigRecord = (): IdbBatchOp => {
+    for (const item of ctx.config.characters) item.id ||= crypto.randomUUID();
     ctx.config.adapter_catalog = buildStandaloneAdapterCatalog(target);
     return {
       record: { key: KV_APP_CONFIG, updatedAtMs: Date.now(), value: clone(ctx.config) },
@@ -503,7 +509,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         ctx.config.background_list = Array.isArray(savedConfig.background_list) ? savedConfig.background_list : [];
         ctx.config.effect_list = Array.isArray(savedConfig.effect_list) ? savedConfig.effect_list : [];
 
-        if (!ctx.config.characters.length) {
+        if (!ctx.config.characters.length && !Array.isArray(savedConfig.characters)) {
           const presets = await loadBundledPresets([]);
           ctx.config.characters = presets.characters;
           if (!ctx.config.background_list.length) {
@@ -543,7 +549,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged) {
+          const missingIds = ctx.config.characters.some((item) => !item.id);
+          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged || missingIds) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -1521,14 +1528,19 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         }
         return saved;
       },
-      async delete(name) {
+      async delete(name, id) {
         await ensureInitialized();
-        await baseCharacters.delete(name);
+        const former = ctx.config.characters.find((c) => c.name === name);
+        await baseCharacters.delete(name, id);
         await persistAppConfig();
+        await persistTemplateSession();
+        if (former && isSelfPersonaCharacter(former)) await removeSelfPersonaFiles(ctx.config.characters, former);
       },
       async resetSelfPersona() {
         await ensureInitialized();
         const former = clone(findSelfPersona(ctx.config.characters));
+        if (former?.id && (await deletionGuard(former.id, "status")).locked)
+          throw new Error(tr("character.lock.unlockHint"));
         const character = await resetSelfPersonaRecord(ctx.config.characters, (next, originalName) =>
           this.save!(next, originalName),
         );

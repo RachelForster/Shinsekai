@@ -67,6 +67,75 @@ def persona(tmp_path: Path):
         stores.close()
 
 
+@pytest.mark.parametrize("renamed", [False, True])
+def test_explicit_persona_delete_survives_reload(persona, tmp_path, renamed):
+    from config.config_manager import ConfigManager
+    from application.runtime.stores import AppStoresConfigBackend
+
+    catalog = persona.stores.characters
+    name = SELF_PERSONA_NAME
+    if renamed:
+        name = "My persona"
+        persona.save(name=name, sprite_prefix="me")
+        persona.add_picture(name)
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, {"name": name})
+    result = persona.run(CharacterOperation.DELETE, {"name": name, "id": SELF_PERSONA_ID})
+    assert name not in result["names"]
+    assert catalog.get(SELF_PERSONA_ID) is None
+    assert catalog.get_by_name(SELF_PERSONA_NAME) is None
+    assert not (persona.sprites / "me").exists()
+    reopened = build_app_stores(tmp_path, bind_globals=False)
+    try:
+        assert reopened.characters.deletion.persona_removed
+        assert not reopened.characters.list_catalog()
+        manager = SimpleNamespace(
+            active_backend=AppStoresConfigBackend(reopened),
+            config=SimpleNamespace(characters=reopened.characters.list_all()),
+        )
+        assert ConfigManager.list_characters_catalog(manager) == []
+        assert ConfigManager.get_character_by_name(manager, SELF_PERSONA_NAME) is None
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("is_persona", [False, True])
+def test_lock_survives_rename_and_requires_password_before_delete(persona, is_persona):
+    catalog = persona.stores.characters
+    assert _API_ROUTER.match("POST", "/api/characters/deletion-guard").route.name == "characters.deletion-guard"
+    saved = persona.save() if is_persona else _add_mika(persona, "mika")
+    key = saved["id"]
+
+    def guard(action, password=""):
+        return persona.run(CharacterOperation.DELETION_GUARD, {"id": key, "action": action, "password": password})
+
+    assert guard("lock", "test-only") == {"ok": True, "locked": True}
+    assert not guard("lock", "another")["ok"]
+    updated = persona.run(CharacterOperation.SAVE, {
+        "originalName": saved["name"], "character": {**saved, "name": "NewName"},
+    })
+    assert updated["id"] == key
+    assert "test-only" not in str(updated)
+    assert guard("status")["locked"]
+    request = {"id": key, "name": "NewName"}
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, request)
+    if is_persona:
+        with pytest.raises(ValueError):
+            persona.run(CharacterOperation.RESET_SELF_PERSONA, {})
+    with pytest.raises(ValueError):
+        catalog.replace_all([])
+    with pytest.raises(ValueError):
+        catalog.delete(key)
+    assert guard("unlock", "incorrect") == {"ok": False, "locked": True}
+    assert guard("unlock", "test-only") == {"ok": True, "locked": False}
+    assert catalog.get(key).name == "NewName"
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, {**request, "id": "stale"})
+    persona.run(CharacterOperation.DELETE, request)
+    assert catalog.get(key) is None
+
+
 def test_folder_can_be_renamed_and_pictures_move_along(persona) -> None:
     persona.save(sprite_prefix=SELF_PERSONA_SPRITE_PREFIX)
     uploaded = persona.add_picture()

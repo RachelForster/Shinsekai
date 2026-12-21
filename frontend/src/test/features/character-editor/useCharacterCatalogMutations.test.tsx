@@ -75,7 +75,7 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         const [, setIdentitySavingField] = useState<"name" | "sprite_prefix" | null>(null);
         const [, setIsCreating] = useState(false);
         const [, setNameError] = useState("");
-        const [, setPendingDelete] = useState<string | null>(null);
+        const [, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
         const [, setPronunciationText] = useState("");
         const [, setSpritePrefixError] = useState("");
         const [, setSpritePrefixTouched] = useState(false);
@@ -92,7 +92,6 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         const mutations = useCharacterCatalogMutations({
           activeCharacterKeyRef,
           cancelAutoSaveRef,
-          data: [structuredClone(initialCharacter)],
           deletedCharacterKeysRef,
           discardAutoSaveRef,
           identityMutationEpochRef,

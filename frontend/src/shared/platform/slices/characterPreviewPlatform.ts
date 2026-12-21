@@ -27,6 +27,7 @@ import type {
 import { createCharacterVoiceReferencesPreviewPlatform } from "./characterVoiceReferencesPreview";
 import { type BrowserPreviewContext, clone, delay, previewMemoryImport, previewTask } from "./previewContext";
 import { withPreviewFallback } from "./previewFallback";
+import { createDeletionGuard } from "./characterDeletionGuard";
 import { resetSelfPersonaRecord } from "./selfPersonaReset";
 
 const identity = (name: string) => name.trim().toLowerCase();
@@ -134,7 +135,10 @@ export function createCharacterRelationPreviewPlatform(ctx: BrowserPreviewContex
   });
 }
 
-export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): CharactersPlatform {
+export function createCharactersPreviewPlatform(
+  ctx: BrowserPreviewContext,
+  deletionGuard = createDeletionGuard(),
+): CharactersPlatform {
   const { config, getTemplateSession, knowledgeData, setTemplateSession } = ctx;
   const generatedSprites = new Map<string, GeneratedCharacterSprite & { imported?: boolean }>();
   const characterMemories = new Map<string, CharacterMemoryList>();
@@ -306,11 +310,17 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
         totalCount: character.sprites.length,
       });
     },
-    async delete(name) {
+    deletionGuard,
+    async delete(name, id) {
       const target = config.characters.find((character) => character.name === name);
-      if (isSelfPersonaCharacter(target) || isSelfPersonaId(name) || isSelfPersonaName(name)) {
+      if (
+        (id && target?.id !== id) ||
+        ((isSelfPersonaCharacter(target) || isSelfPersonaId(name) || isSelfPersonaName(name)) && id !== SELF_PERSONA_ID)
+      ) {
         throw new Error(tr("plat.preview.char.builtinUndeletable", { name }));
       }
+      if (target?.id && (await deletionGuard(target.id, "status")).locked)
+        throw new Error(tr("character.lock.unlockHint"));
       config.characters = config.characters.filter((character) => character.name !== name);
       for (const [knowledgeId, data] of knowledgeData) {
         data.characters = data.characters.filter((character) => character.name !== name);
@@ -320,11 +330,13 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
       if (templateSession) {
         setTemplateSession({
           ...templateSession,
+          playerCharacter: templateSession.playerCharacter === name ? "" : templateSession.playerCharacter,
           selectedCharacters: templateSession.selectedCharacters.filter((selectedName) => selectedName !== name),
         });
       }
     },
     async resetSelfPersona() {
+      if ((await deletionGuard(SELF_PERSONA_ID, "status")).locked) throw new Error(tr("character.lock.unlockHint"));
       const character = await resetSelfPersonaRecord(config.characters, (next, originalName) =>
         this.save(next, originalName),
       );
@@ -663,7 +675,7 @@ export function createCharactersPreviewPlatform(ctx: BrowserPreviewContext): Cha
             }
           : existing?.id
             ? { id: existing.id }
-            : {}),
+            : { id: character.id || crypto.randomUUID() }),
         color: character.color.trim() || DEFAULT_CHARACTER_COLOR,
         emotion_tags: character.emotion_tags ?? (index >= 0 ? config.characters[index].emotion_tags : ""),
         gpt_model_path: character.gpt_model_path?.trim() || "",

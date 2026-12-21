@@ -1,0 +1,36 @@
+.character-deletion-form {
+  display: grid;
+  gap: var(--space-3, 12px);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.character-deletion-form p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.character-deletion-form label {
+  display: grid;
+  gap: 6px;
+}
+.character-deletion-form [role="alert"] {
+  color: var(--color-danger, #c2414b);
+}
+.character-page .character-persona-actions {
+  justify-content: flex-end;
+  min-width: 0;
+}
+.character-page .section:has(.character-persona-actions) > .section__header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .character-page .character-persona-actions {
+    justify-content: flex-start;
+  }
+  .character-page .character-persona-actions .character-builtin-badge {
+    display: none;
+  }
+  .character-page .character-persona-actions .button {
+    padding-inline: 10px;
+  }
+}

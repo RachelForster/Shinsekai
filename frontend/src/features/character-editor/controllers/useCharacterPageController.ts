@@ -23,6 +23,7 @@ import {
 import { useCharacterAiSyncController } from "./useCharacterAiSyncController";
 import { useCharacterCatalogMutations } from "./useCharacterCatalogMutations";
 import { useCharacterIdentityAndAutoSave } from "./useCharacterIdentityAndAutoSave";
+import { previousCharacter, rememberSelection } from "../characterSelection";
 import { useSelfPersonaReset } from "./useSelfPersonaReset";
 
 export type { CharacterPageContext } from "../characterContext";
@@ -41,7 +42,8 @@ export function useCharacterPageController(): CharacterPageContext {
   const [selectedName, setSelectedName] = useState("");
   const [draft, setDraft] = useState<Character>(() => createCharacter());
   const [isCreating, setIsCreating] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [deleteTarget, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
+  const pendingDelete = deleteTarget?.name ?? null;
   const [spriteGenerationOpen, setSpriteGenerationOpen] = useState(false);
   const [spritePrefixTouched, setSpritePrefixTouched] = useState(false);
   const [spritePrefixError, setSpritePrefixError] = useState("");
@@ -85,7 +87,7 @@ export function useCharacterPageController(): CharacterPageContext {
     if (selectedName) {
       return data.find((character) => character.name === selectedName);
     }
-    return data[0];
+    return previousCharacter(data);
   }, [data, isCreating, selectedName]);
   const currentCharacterName = isCreating ? "" : selected?.name || selectedName;
   const isSavedCharacter = Boolean(
@@ -99,6 +101,7 @@ export function useCharacterPageController(): CharacterPageContext {
       setSyncedCharacterKey("");
       return;
     }
+    rememberSelection(selected);
     const selectedKey = selected.id || `name:${selected.name}`;
     if (selected.name === preserveImportedDraftRef.current?.name) {
       preserveImportedDraftRef.current = null;
@@ -154,7 +157,6 @@ export function useCharacterPageController(): CharacterPageContext {
     useCharacterCatalogMutations({
       activeCharacterKeyRef,
       cancelAutoSaveRef,
-      data,
       deletedCharacterKeysRef,
       discardAutoSaveRef,
       identityMutationEpochRef,
@@ -399,9 +401,6 @@ export function useCharacterPageController(): CharacterPageContext {
   }, [currentCharacterName, exportMutation, showToast, t]);
 
   const requestCharacterDelete = useCallback(() => {
-    if (isSelfPersonaCharacter(draft)) {
-      return;
-    }
     if (!currentCharacterName) {
       showToast({
         kind: "error",
@@ -410,18 +409,18 @@ export function useCharacterPageController(): CharacterPageContext {
       });
       return;
     }
-    setPendingDelete(currentCharacterName);
-  }, [currentCharacterName, draft, showToast, t]);
+    setPendingDelete({ name: currentCharacterName, id: selected?.id ?? draft.id });
+  }, [currentCharacterName, selected?.id, draft.id, showToast, t]);
 
   const cancelDeleteCharacter = useCallback(() => {
     setPendingDelete(null);
   }, []);
 
   const confirmDeleteCharacter = useCallback(() => {
-    if (pendingDelete) {
-      deleteMutation.mutate(pendingDelete);
+    if (deleteTarget) {
+      deleteMutation.mutate(deleteTarget);
     }
-  }, [deleteMutation, pendingDelete]);
+  }, [deleteMutation, deleteTarget]);
 
   return {
     aiActionPending,

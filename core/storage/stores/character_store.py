@@ -23,6 +23,7 @@ from config.sprites.voice import normalize_sprite_voice_types
 from core.storage.codecs import PydanticJsonCodec
 from core.storage.sqlite_catalog import IndexedColumn, SqliteCatalogStore
 from core.storage.sqlite_engine import SqliteEngine
+from core.storage.stores.character_deletion import CharacterDeletion
 from sdk.adapters.storage import BackendStatus, CatalogStore
 
 STATIC_META_KEY = "characters:static"
@@ -101,6 +102,7 @@ class SqliteCharacterCatalog:
 
     def __init__(self, engine: SqliteEngine, *, name: str = "catalog.characters") -> None:
         self._engine = engine
+        self.deletion = CharacterDeletion(engine)
         self._codec = PydanticJsonCodec(Character, pre_decode=normalize_sprite_voice_types)
         self._store = SqliteCatalogStore(
             engine,
@@ -128,6 +130,7 @@ class SqliteCharacterCatalog:
     def migrate(self) -> None:
         self._store.migrate()
         with self._engine.write_connection() as connection:
+            self.deletion.migrate(connection)
             connection.execute(
                 "INSERT OR IGNORE INTO _catalog_meta(table_name, revision) VALUES (?, ?)",
                 (STATIC_META_KEY, uuid4().hex),
@@ -174,7 +177,7 @@ class SqliteCharacterCatalog:
             if candidate.name.strip().casefold() == target_cf:
                 return candidate
         if is_self_persona_name(cleaned):
-            return self.get(SELF_PERSONA_ID) or build_default_self_persona()
+            return self.get(SELF_PERSONA_ID) or (None if self.deletion.persona_removed else build_default_self_persona())
         return None
 
     def get_by_sprite_prefix(self, prefix: str) -> Character | None:
@@ -197,6 +200,8 @@ class SqliteCharacterCatalog:
             else:
                 others.append(item)
         if self_char is None:
+            if self.deletion.persona_removed:
+                return others
             self_char = build_default_self_persona()
         return [self_char, *others]
 
@@ -216,6 +221,7 @@ class SqliteCharacterCatalog:
             ).fetchone()
             if row is not None:
                 return self._codec.decode(str(row["payload_json"]).encode("utf-8"))
+            self.deletion.restored(connection)
             created = build_default_self_persona()
             payload_text = self._codec.encode(created).decode("utf-8")
             connection.execute(
@@ -240,6 +246,8 @@ class SqliteCharacterCatalog:
         if normalized.id != key:
             raise ValueError(f"Key {key!r} does not match item key {normalized.id!r}")
         with self._engine.write_connection() as connection:
+            if key == SELF_PERSONA_ID:
+                self.deletion.restored(connection)
             existing = connection.execute(
                 "SELECT payload_json FROM characters WHERE id = ?",
                 (key,),
@@ -264,6 +272,9 @@ class SqliteCharacterCatalog:
 
     def delete(self, key: str) -> bool:
         with self._engine.write_connection() as connection:
+            if not connection.execute("SELECT 1 FROM characters WHERE id=?", (key,)).fetchone():
+                return False
+            self.deletion.before_remove(connection, key)
             deleted = self._store.delete(key)
             if deleted:
                 self._bump_static_revision_locked(connection)
@@ -340,7 +351,10 @@ class SqliteCharacterCatalog:
             )
             now = max(time.time(), max_existing_ts + 1e-3)
             # 1) Remove deleted characters first (fires legitimate ON DELETE CASCADE).
+            if SELF_PERSONA_ID in incoming_ids:
+                self.deletion.restored(connection)
             for removed_id in removed_ids:
+                self.deletion.before_remove(connection, removed_id)
                 connection.execute("DELETE FROM characters WHERE id = ?", (removed_id,))
 
             # 2) Neutralize unique columns on rows being updated to prevent transient swap collisions.
