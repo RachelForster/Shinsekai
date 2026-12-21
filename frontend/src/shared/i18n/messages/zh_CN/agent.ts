@@ -1,4 +1,5 @@
 export const agentZhCNMessages = {
+  "agent.routing.planUnknown": "套餐未确认",
   "agent.subtitle": "独立思考，清楚说明依据与不确定之处。",
   "agent.newSession": "新建会话",
   "agent.sessions": "助手会话",

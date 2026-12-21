@@ -1,6 +1,7 @@
 import type { AgentMessageKey } from "../zh_CN/agent";
 
 export const agentJaMessages: Record<AgentMessageKey, string> = {
+  "agent.routing.planUnknown": "プラン未確認",
   "agent.subtitle": "根拠と不確かな点を明確にして、一緒に考えます。",
   "agent.newSession": "新しいセッション",
   "agent.sessions": "アシスタントのセッション",

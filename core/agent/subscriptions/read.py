@@ -33,14 +33,9 @@ def inspect_program(kind, path):
             _, raw, _ = run([program, "about", "--format", "json"])
             found.plan = plan_name(json_object(raw).get("subscriptionTier"))
     elif kind == "antigravity":
-        code, out, err = run([program, "login", "--status"])
-        result = (out + err).casefold()
-        if any(s in result for s in ("not signed in", "signed out", "not logged in")):
-            found.login = "no"
-        elif not code and "signed in" in result:
-            found.login = "yes"
-            _, raw, _ = run([program, "usage", "--json"], 24)
-            antigravity.read_limits(json_object(raw), found)
+        # The quota command alone often omits the tier. Use the same account
+        # probe as the subscription panel, including its ACP plan lookup.
+        antigravity.read(program, found)
     # An ACP model list (notably DSH's provider groups) is not proof of a paid account.
     rows = []
     if found.login != "no":

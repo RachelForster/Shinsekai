@@ -65,6 +65,7 @@ function ExecutorPlate({ catalog, executor }: { catalog: Catalog; executor: Agen
     const { emblem, tier } = planLook(executor.id, catalog.plan);
     return plate(catalog.plan, tier, emblem);
   }
+  if (executor.id === "antigravity" && catalog?.login === "yes") return plate(t("agent.routing.planUnknown"));
   return catalog?.models.length && catalog.login !== "yes" ? plate(t("agent.routing.unverified")) : null;
 }
 

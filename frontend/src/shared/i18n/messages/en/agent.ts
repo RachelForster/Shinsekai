@@ -1,6 +1,7 @@
 import type { AgentMessageKey } from "../zh_CN/agent";
 
 export const agentEnMessages: Record<AgentMessageKey, string> = {
+  "agent.routing.planUnknown": "Plan unverified",
   "agent.subtitle": "Think independently and explain the evidence and uncertainty.",
   "agent.newSession": "New session",
   "agent.sessions": "Assistant sessions",
