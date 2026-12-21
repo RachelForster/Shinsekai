@@ -588,6 +588,7 @@ except AgentRequestError as exc:
     - DSH：`dsh --profile acp --patch assets/agent/dsh/overlay.yml`，这层配置只对本次任务生效，让每次工具调用都来询问；没有 API key 时用已登录账号的模型。
   - Codex：`codex app-server`，命令与文件修改的核准请求经宿主核准。
 - **同一道闸门**：启动时照常加载各家自己配好的设置、MCP、插件和技能。读写文件与运行命令先换成 Pi 的工具名与参数（read/grep/find/ls/edit/write/bash/powershell，删除和移动当作命令），再走 `check_native_tool` 的权限等级、选项框确认、密钥文件拒读与写前记录；其余工具（MCP、网页、技能等）按各家自己的设置；各家设置要求确认的步骤转成 `external_step` 检查（`application/agent/confirm_external_step.py`），同样由权限等级决定：完全访问直接放行，自动交给「权限判断」，手动在选项框里问用户。各家要用户选择或回答的问题（Claude Code 的 AskUserQuestion、Codex 的 requestUserInput 与 MCP 表单、Antigravity 的 elicitation 表单和带命名选项的权限请求、Cursor 的 ask_question）直接用选项框问用户，不经权限等级：单选给按钮，需要输入给文本框，多选把编号选项写进问题里由用户回编号。各自的待办清单映射到工作计划（`shinsekai.plan`）。策略文本 `assets/agent/policy-external.md` 追加到各家的系统提示；Cursor 和 DSH 没有这个入口，放在每次任务正文之前。
+- **套餐和用量**（界面上叫「任务助手」）：`core/agent/subscriptions/` 用各家自己的只读命令查登录、套餐、额度和余额；登录和登出也是各家自己的命令，登录在电脑上另开一个窗口，宿主不经手账号和密码。`application/agent/query_subscriptions.py` 记住上次的结果（5 分钟内不重查），查询都在后台，界面随时读得到。前端由 `frontend/src/modules/subscription-usage/` 显示：设置页一家一张卡片，会话里的助手工作窗口只显示最紧的那项额度。登录、登出按钮只在电脑上出现。`tools/subscription_viewer/` 把同一套东西做成独立窗口。
 - **限制**：用各自账号的登录与额度；不提供新世界的宿主工具；手机上不可用；Codex 不为它认定的只读命令请求核准，Antigravity 自己读文件、按它自己的设置改文件时也不来询问，这些操作不经过宿主核准。
 
 ## 13. 参考
