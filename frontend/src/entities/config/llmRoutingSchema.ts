@@ -44,6 +44,12 @@ export const LLM_ROUTED_FEATURES = [
     inheritsMainFlex: false,
     title: "api.schema.llmRouting.agentQuickTitle",
   },
+  {
+    description: "api.schema.llmRouting.permissionCheckDesc",
+    id: "permission_check",
+    inheritsMainFlex: false,
+    title: "api.schema.llmRouting.permissionCheckTitle",
+  },
 ] as const satisfies ReadonlyArray<{
   description: MessageKey;
   id: string;

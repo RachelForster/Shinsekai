@@ -30,6 +30,7 @@ from .profile_mutations import (
     save_character_profile,
     save_character_sprite_scale,
 )
+from .reset_self_persona import reset_self_persona
 from .sprite_assets import (
     auto_group_sprites,
     delete_all_sprites,
@@ -69,6 +70,7 @@ class CharacterOperation(str, Enum):
     SAVE_SPRITE_SCALE = "save-sprite-scale"
     BIND_VOICE = "bind-voice"
     DELETE = "delete"
+    RESET_SELF_PERSONA = "reset-self-persona"
     UPLOAD_SPRITES = "upload-sprites"
     DELETE_SPRITE = "delete-sprite"
     DELETE_ALL_SPRITES = "delete-all-sprites"
@@ -145,6 +147,7 @@ class CharacterUseCase:
             CharacterOperation.SAVE_SPRITE_SCALE: lambda body: save_character_sprite_scale(self, body),
             CharacterOperation.BIND_VOICE: lambda body: bind_character_voice(self, body),
             CharacterOperation.DELETE: lambda body: delete_character_profile(self, body),
+            CharacterOperation.RESET_SELF_PERSONA: lambda body: reset_self_persona(self, body),
             CharacterOperation.UPLOAD_SPRITES: lambda body: upload_sprites(self, body),
             CharacterOperation.DELETE_SPRITE: lambda body: delete_sprite(self, body),
             CharacterOperation.DELETE_ALL_SPRITES: lambda body: delete_all_sprites(self, body),

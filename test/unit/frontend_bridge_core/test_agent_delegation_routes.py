@@ -67,10 +67,11 @@ def chat(runtime, base, conversation="chat-1", branch="main"):
 
 
 def waiting_on_approval(runtime, tmp_path):
-    """A role task blocked on a read approval (no folder is authorized in this runtime)."""
+    """A role task blocked on an edit approval: no level asks before reading, manual asks before changing a file."""
     target = tmp_path / "outside.txt"
     target.write_text("x", encoding="utf-8")
-    plan = {"native": [{"callId": "r1", "tool": "read", "arguments": {"path": str(target)}}]}
+    edit = {"path": str(target), "edits": [{"oldText": "x", "newText": "y"}]}
+    plan = {"native": [{"callId": "e1", "tool": "edit", "arguments": edit}]}
     with runtime.role_service() as service:
         origin = service.bind_delegation_origin("chat-1", "main", source_turn_id="turn-1")
         client = service.bind(origin, profile_ids=("quick", "deep"))

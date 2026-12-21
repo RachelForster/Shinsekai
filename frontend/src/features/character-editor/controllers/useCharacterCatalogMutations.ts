@@ -330,5 +330,6 @@ export function useCharacterCatalogMutations({
     identityMutation,
     importMutation,
     saveMutation,
+    syncRenamedCharacterCaches,
   };
 }

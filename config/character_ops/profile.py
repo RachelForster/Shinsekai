@@ -9,6 +9,10 @@ import shutil
 from typing import Any
 from uuid import uuid4
 
+from config.character_ops.prefix_ownership import (
+    refuse_moving_other_folders,
+    validate_prefix_ownership,
+)
 from config.character_ops.prefix_relocation import (
     PrefixRelocationError,
     PrefixRelocationJournalPort,
@@ -130,57 +134,6 @@ def _apply_sprite_patch_metadata(
     return merged_sprites
 
 
-def _validate_prefix_uniqueness(
-    target: CharacterPersistenceTarget,
-    prefix: str,
-    *,
-    raw_name: str,
-    trimmed_edit_as: str,
-    cleaned_id: str,
-    existing: Character | None,
-) -> None:
-    if not prefix:
-        return
-    owner_is_self = (
-        is_self_persona(existing)
-        if existing is not None
-        else (
-            is_self_persona_id(cleaned_id)
-            or (not trimmed_edit_as and is_self_persona_name(raw_name))
-        )
-    )
-    if existing is not None and is_self_persona(existing) and prefix != SELF_PERSONA_SPRITE_PREFIX:
-        raise CharacterProfileError(tr("crud.char.self_prefix_locked"))
-    if prefix == SELF_PERSONA_SPRITE_PREFIX and not owner_is_self:
-        self_char = find_self_persona(target.list_all())
-        self_name = str(getattr(self_char, "name", "") or SELF_PERSONA_NAME)
-        raise CharacterProfileError(
-            tr("crud.char.prefix_taken_self", prefix=prefix, self_name=self_name)
-        )
-    for candidate in target.list_all():
-        c_prefix = str(getattr(candidate, "sprite_prefix", "") or "").strip()
-        if not c_prefix or c_prefix != prefix:
-            continue
-        if existing is not None:
-            same_id = (
-                getattr(candidate, "id", None) is not None
-                and getattr(candidate, "id", None) == getattr(existing, "id", None)
-            )
-            if candidate is not existing and not same_id and candidate.name != existing.name:
-                raise CharacterProfileError(
-                    tr("crud.char.prefix_taken_other", prefix=prefix, owner=candidate.name)
-                )
-        elif trimmed_edit_as:
-            if candidate.name != trimmed_edit_as:
-                raise CharacterProfileError(
-                    tr("crud.char.prefix_taken_other", prefix=prefix, owner=candidate.name)
-                )
-        elif not (owner_is_self and is_self_persona(candidate)):
-            raise CharacterProfileError(
-                tr("crud.char.prefix_taken_other", prefix=prefix, owner=candidate.name)
-            )
-
-
 def _persist_records(target: CharacterPersistenceTarget, records: Sequence[Character]) -> None:
     if len(records) == 1:
         target.save_character(records[0])
@@ -263,7 +216,7 @@ def save_character_patch(
     if (existing_is_self or is_self_persona_id(cleaned_id)) and not prefix:
         prefix = SELF_PERSONA_SPRITE_PREFIX
 
-    _validate_prefix_uniqueness(
+    validate_prefix_ownership(
         target,
         prefix,
         raw_name=raw_name,
@@ -305,7 +258,6 @@ def save_character_patch(
             old_prefix
             and prefix
             and old_prefix != prefix
-            and not existing_is_self
             and any(root is not None for root in (upload_dir, voice_dir, model_dir))
         )
         if should_relocate:
@@ -329,6 +281,7 @@ def save_character_patch(
         lease: PrefixRelocationLease | None = None
         completed_renames = []
         if should_relocate:
+            refuse_moving_other_folders(old_prefix, existing, target.list_all())
             plan = plan_prefix_relocation(
                 old_prefix,
                 prefix,

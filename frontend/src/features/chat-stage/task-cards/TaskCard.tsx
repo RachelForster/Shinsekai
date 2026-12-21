@@ -1,13 +1,15 @@
 import { useId, useState } from "react";
-import { ChevronDown, ChevronUp, FileText, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, FileText, X } from "lucide-react";
 
 import { currentActivity, describeActivity } from "../../../entities/agent/activityLabels";
 import { isTerminal, type AgentTranscript } from "../../../entities/agent/events";
 import { InputPrompt } from "../../../entities/agent/ui/InputPrompt";
 import { MessageText } from "../../../entities/agent/ui/MessageText";
 import { TaskError } from "../../../entities/agent/ui/TaskError";
+import { WorkPlan } from "../../../entities/agent/ui/WorkPlan";
 import { useI18n, type MessageKey } from "../../../shared/i18n";
 import type { AgentTask, AgentTaskStatus } from "../../../shared/platform/agentTypes";
+import { AgentQuestionNote } from "../components/AgentQuestion";
 import type { ChatTaskCard } from "./useChatTaskCards";
 import { TaskReplayButton } from "./TaskReplayButton";
 import "./TaskCard.css";
@@ -37,14 +39,20 @@ function outputFiles(task: AgentTask): string[] {
 export function TaskCard({
   card,
   canReplay = false,
+  onAnswer,
   onAnswered,
   onDismiss,
+  onWatch,
 }: {
   card: ChatTaskCard;
   /** The running chat can tell a finished task's result again. */
   canReplay?: boolean;
+  /** Brings back the task's question, when the user put it aside. */
+  onAnswer?: () => void;
   onAnswered: () => void;
   onDismiss: () => void;
+  /** Opens the window with the task's steps and thinking. */
+  onWatch?: () => void;
 }) {
   const { t } = useI18n();
   const id = useId();
@@ -63,6 +71,12 @@ export function TaskCard({
       <header className="task-card__header">
         <span className="task-card__status">{t(statusKey(head.status))}</span>
         {expiredInput ? <span className="task-card__expired">{t("agent.stageCards.expired")}</span> : null}
+        {onWatch ? (
+          <button className="task-card__watch" onClick={onWatch} type="button">
+            <Eye aria-hidden />
+            {t("agent.work.watch")}
+          </button>
+        ) : null}
         {terminal ? (
           <button
             aria-label={t("agent.stageCards.dismiss")}
@@ -86,15 +100,14 @@ export function TaskCard({
           ))}
         </ol>
       ) : null}
+      {terminal || !transcript ? null : <WorkPlan plan={transcript.plan} status={head.status} />}
       {described ? (
         <p className="task-card__activity">
           <strong>{described.label}</strong>
           {described.target ? <span>{described.target}</span> : null}
         </p>
       ) : null}
-      {input ? (
-        <InputPrompt key={input.inputRequestId} onAnswered={onAnswered} request={input} taskId={head.taskId} />
-      ) : null}
+      {input ? <AgentQuestionNote onAnswer={onAnswer} /> : null}
       {expiredInput ? (
         <InputPrompt
           expired

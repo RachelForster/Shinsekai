@@ -98,10 +98,12 @@ export function AppRuntimeProviders({ children }: { children: ReactNode }) {
   useEffect(() => {
     return onPlatformModeChange(() => {
       platformModeGenerationRef.current += 1;
-      queryClient.clear();
-      void queryClient.invalidateQueries();
+      // Reset, not clear(): clear() cuts the open page off from the cache, and it would keep showing the
+      // previous backend's sessions until the user leaves the page and comes back.
+      activeQueryClient.getMutationCache().clear();
+      void activeQueryClient.resetQueries();
     });
-  }, []);
+  }, [activeQueryClient]);
 
   useEffect(() => {
     void p2pConnectionManager.initAutoConnect();
