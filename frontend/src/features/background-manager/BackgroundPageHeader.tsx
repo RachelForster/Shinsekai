@@ -81,6 +81,17 @@ export function BackgroundPageHeader({ ctx, navItems, onOpenBatchManage }: Backg
           >
             {t("common.new")}
           </Button>
+          {onOpenBatchManage ? (
+            <Button
+              className="button--header-icon"
+              data-tooltip={t("common.batchManage")}
+              disabled={ctx.isLoading || ctx.data.length === 0}
+              icon={<ListChecks aria-hidden className="button__icon" />}
+              onClick={onOpenBatchManage}
+            >
+              {t("common.batchManage")}
+            </Button>
+          ) : null}
           <AsyncButton
             className="button--header-icon"
             data-tooltip={t("common.import")}
@@ -99,17 +110,6 @@ export function BackgroundPageHeader({ ctx, navItems, onOpenBatchManage }: Backg
           >
             {t("common.export")}
           </AsyncButton>
-          {onOpenBatchManage ? (
-            <Button
-              className="button--header-icon"
-              data-tooltip={t("common.batchManage")}
-              disabled={ctx.isLoading || ctx.data.length === 0}
-              icon={<ListChecks aria-hidden className="button__icon" />}
-              onClick={onOpenBatchManage}
-            >
-              {t("common.batchManage")}
-            </Button>
-          ) : null}
           {ctx.inCreateMode ? (
             <>
               {ctx.isCreating && ctx.data.length > 0 ? (

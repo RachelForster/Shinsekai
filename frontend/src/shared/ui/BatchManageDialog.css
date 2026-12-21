@@ -149,20 +149,6 @@
   user-select: none;
 }
 
-.batch-manage-select-all input[type="checkbox"],
-.batch-manage-checkbox input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--color-accent-primary);
-  cursor: pointer;
-}
-
-.batch-manage-select-all input[type="checkbox"]:disabled,
-.batch-manage-checkbox input[type="checkbox"]:disabled {
-  cursor: not-allowed;
-}
-
 .batch-manage-checkbox {
   display: grid;
   width: 32px;

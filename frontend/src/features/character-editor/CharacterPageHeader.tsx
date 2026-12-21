@@ -117,6 +117,17 @@ export function CharacterPageHeader({
           >
             {t("common.new")}
           </Button>
+          {onOpenBatchManage ? (
+            <Button
+              className="button--header-icon"
+              data-tooltip={t("common.batchManage")}
+              disabled={isLoading || characters.length === 0}
+              icon={<ListChecks aria-hidden className="button__icon" />}
+              onClick={onOpenBatchManage}
+            >
+              {t("common.batchManage")}
+            </Button>
+          ) : null}
           <AsyncButton
             className="button--header-icon"
             data-tooltip={t("common.import")}
@@ -135,17 +146,6 @@ export function CharacterPageHeader({
           >
             {t("common.export")}
           </AsyncButton>
-          {onOpenBatchManage ? (
-            <Button
-              className="button--header-icon"
-              data-tooltip={t("common.batchManage")}
-              disabled={isLoading || characters.length === 0}
-              icon={<ListChecks aria-hidden className="button__icon" />}
-              onClick={onOpenBatchManage}
-            >
-              {t("common.batchManage")}
-            </Button>
-          ) : null}
           {showCreateControls ? (
             <>
               {canCancelCreate && onCancelCreate ? (

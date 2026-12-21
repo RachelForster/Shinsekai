@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Download, Search, Trash2, X } from "lucide-react";
 
 import "./BatchManageDialog.css";
+import "./Checkbox.css";
 import { AsyncButton, Button } from "./Button";
 import { AlertDialog, Dialog } from "./Dialog";
 import { EmptyState } from "./EmptyState";
@@ -321,6 +322,7 @@ export function BatchManageDialog<T>({
                 <input
                   aria-label={selectAllLabel}
                   checked={allFilteredSelected}
+                  className="ui-checkbox"
                   disabled={isBusy || filteredRows.length === 0}
                   onChange={toggleAllFiltered}
                   ref={selectAllRef}
@@ -394,6 +396,7 @@ export function BatchManageDialog<T>({
                           <input
                             aria-label={rowSelectLabel(row)}
                             checked={checked}
+                            className="ui-checkbox"
                             disabled={isBusy}
                             onChange={() => toggleRow(key)}
                             type="checkbox"
