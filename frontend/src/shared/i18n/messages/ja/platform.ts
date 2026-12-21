@@ -334,6 +334,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.speedRate": "話速倍率",
   "plat.standalone.tts.textLang": "合成テキストの言語",
   "plat.standalone.turnFailed": "会話リクエスト失敗：{error}",
+  "plat.standalone.folderMoveFailed": "空き容量が足りず、素材を移動できませんでした。ディレクトリ名は元のままです。",
   "plat.standalone.vfsMissingUpload": "アップロードされたアセットが見つかりません: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "スタンドアロンモードではローカルフォルダからの音声スマート選定に対応していません。音声ファイルを手動アップロードするかデスクトップ/バックエンド版をご利用ください。",

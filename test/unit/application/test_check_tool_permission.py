@@ -108,6 +108,26 @@ def test_application_host_reads_authorized_dirs_from_settings(layout, monkeypatc
     assert host.check_tool_permission("file_read", args) == "approved"
 
 
+@pytest.mark.parametrize(("meanwhile", "expected"), [("manual", "confirm"), ("auto", "approved")])
+def test_a_level_turned_down_while_the_model_thinks_counts(monkeypatch, meanwhile, expected):
+    def saved(level):
+        return SimpleNamespace(agent_authorized_dirs=[], agent_approval_level=level)
+
+    config = SimpleNamespace(config=SimpleNamespace(system_config=saved("auto")))
+    monkeypatch.setattr(
+        "application.runtime.context.try_get_app_runtime", lambda: SimpleNamespace(config=config)
+    )
+    host = _ApplicationLLMHostRuntime()
+
+    def judge(step):
+        config.config.system_config = saved(meanwhile)  # Saving puts a new object in place.
+        return True
+
+    monkeypatch.setattr(host, "_step_judge", lambda rt: judge)
+    args = json.dumps({"pattern": "../*", "dir_path": "~"})
+    assert host.check_tool_permission("file_search", args) == expected
+
+
 def test_every_level_reads_outside_the_folders_but_not_files_with_keys(layout):
     home, allowed, outside = layout
     (allowed / "api.yaml").write_bytes(b"key")

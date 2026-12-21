@@ -4,6 +4,11 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "player.select": "Player character",
   "player.configure": "Player character",
   "player.none": "No player character",
+  "player.default": "Default: {name}",
+  "player.defaultHint":
+    'AI knows you by the "{name}" profile but does not speak for you. Choose a specific character to let AI write your lines.',
+  "player.defaultEmptyHint":
+    '"{name}" has no setting yet, so AI does not know who you are. You can write one on the Characters page.',
   "player.hint":
     "You can enter this character's words and actions. AI may narrate interactions and change the portrait expression.",
   "player.allowDialogue": "Allow AI to write player dialogue",
@@ -253,9 +258,16 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.selfPersona.badge": "Built-in Persona",
   "character.selfPersona.bannerTitle": "Global Player Persona & Public Self-Memory",
   "character.selfPersona.bannerBody":
-    "This built-in persona stores your global player profile, preferences, and sprites. When no explicit player character is selected, its setting is automatically injected as player context; you can also choose it directly as the player character.",
+    "This built-in persona holds your own profile, preferences, and sprites. Its name, setting, and sprite directory can all be changed. When no other player character is chosen, AI is told its setting automatically; you can also choose it directly as the player character.",
   "character.selfPersona.displayName": "Display name",
-  "character.selfPersona.lockedFieldHint": "The built-in persona has a fixed sprite directory and cannot be deleted.",
+  "character.selfPersona.reset": "Restore defaults",
+  "character.selfPersona.resetTitle": "Restore the default persona",
+  "character.selfPersona.resetBody":
+    "This clears the persona's name, setting, sprites, and voices. Public memories about you are kept. This cannot be undone.",
+  "character.selfPersona.resetDone": "Persona restored to defaults",
+  "character.selfPersona.resetFilesRemain":
+    "Some old files are in use and could not be removed. They are no longer shown.",
+  "character.selfPersona.resetFailed": "Could not restore defaults",
   "character.memory.canonSection": "Canon / Core Memories",
   "character.memory.dynamicSection": "Dynamic Memories",
   "character.memory.addAsCanon": "Add as canon (never fades)",

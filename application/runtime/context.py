@@ -357,12 +357,16 @@ class _ApplicationLLMHostRuntime:
         from application.runtime.check_tool_permission import check_chat_tool_permission
 
         rt = try_get_app_runtime()
-        system = _saved_system_settings(getattr(rt, "config", None))
+        config = getattr(rt, "config", None)
+        system = _saved_system_settings(config)
         return check_chat_tool_permission(
             tool_name,
             args_text,
             authorized_dirs=tuple(getattr(system, "agent_authorized_dirs", None) or ()),
-            approvals=StepApprovals(lambda: approval_level_of(system), self._step_judge(rt)),
+            # Read anew each time: the user may turn it down while the model thinks.
+            approvals=StepApprovals(
+                lambda: approval_level_of(_saved_system_settings(config)), self._step_judge(rt)
+            ),
             user_words=_last_user_words(rt),
         )
 

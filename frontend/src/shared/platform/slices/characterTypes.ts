@@ -306,6 +306,8 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
     options?: TaskProgressOptions<GeneratedCharacterSprite>,
   ) => Promise<GeneratedCharacterSprite>;
   delete: (name: string) => Promise<void>;
+  /** Clears the built-in persona's text, pictures and voices; its memories stay. */
+  resetSelfPersona: () => Promise<{ character: Character; filesRemain: boolean }>;
   deleteMemory: (name: string, memoryId: string, options?: { sessionId?: string }) => Promise<CharacterMemoryList>;
   deleteMemories: (
     name: string,

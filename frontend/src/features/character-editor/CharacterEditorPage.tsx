@@ -88,6 +88,18 @@ export function CharacterEditorPage() {
         title={t("character.delete.confirmTitle")}
       />
 
+      <AlertDialog
+        body={t("character.selfPersona.resetBody")}
+        cancelLabel={t("common.cancel")}
+        closeLabel={t("common.close")}
+        confirmLabel={t("character.selfPersona.reset")}
+        onCancel={ctx.selfPersonaReset.cancel}
+        onConfirm={ctx.selfPersonaReset.confirm}
+        open={ctx.selfPersonaReset.open}
+        pending={ctx.selfPersonaReset.pending}
+        title={t("character.selfPersona.resetTitle")}
+      />
+
       <CharacterRenameTextDialog
         onCancel={ctx.cancelPendingRenameText}
         onKeepOriginalText={ctx.confirmRenameKeepText}
