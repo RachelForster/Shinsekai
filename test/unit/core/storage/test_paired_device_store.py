@@ -8,6 +8,7 @@ from core.storage.codecs import PydanticYamlCodec
 from core.storage.file_store import FileDocumentStore
 from core.storage.in_memory import InMemoryDocumentStore
 from core.storage.migrations.main_db import MAIN_DB_MIGRATIONS
+from core.storage.sqlite_engine import SqliteEngine
 from core.storage.stores.paired_device_store import YamlPairedDeviceStore
 
 
@@ -20,8 +21,18 @@ def _make_yaml_store(tmp_path: Path) -> YamlPairedDeviceStore:
     return YamlPairedDeviceStore(doc_store)
 
 
-def test_main_db_remains_at_schema_v2() -> None:
-    assert MAIN_DB_MIGRATIONS[-1].version == 2
+def test_paired_devices_do_not_create_main_db_table(tmp_path: Path) -> None:
+    engine = SqliteEngine("db.main", tmp_path / "shinsekai.db", migrations=MAIN_DB_MIGRATIONS)
+    try:
+        engine.migrate()
+        with engine.read_connection() as conn:
+            tables = {
+                row[0]
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
+        assert "paired_devices" not in tables
+    finally:
+        engine.close()
 
 
 def test_paired_device_store_crud_revoke_and_reauthorize(tmp_path: Path) -> None:
