@@ -71,11 +71,11 @@
 
 .usage-cost .usage-cost__tab {
   border-radius: 7px;
-  padding-block: 6px;
+  padding-block: 4px;
 }
 
-.usage-cost :is(.usage-cost__button, .usage-cost__currency, .usage-cost__balance) {
-  border-radius: 9px;
+.usage-cost .usage-cost__button {
+  border-radius: var(--usage-radius, 10px);
   padding-block: 6px;
 }
 
@@ -87,33 +87,209 @@
   row-gap: 10px;
 }
 
-.usage-cost__estimate {
-  flex: 1 1 100%;
-  min-width: 0;
+.usage-cost .usage-cost__feature-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--stage-accent) 12%, transparent);
+}
+
+.usage-cost__feature-meta {
+  text-align: end;
+}
+
+/* One set of columns for every row, so the bars start and end at the same place. */
+@supports (grid-template-columns: subgrid) {
+  .usage-cost .usage-cost__features {
+    grid-template-columns: max-content minmax(48px, 1fr) max-content max-content;
+    column-gap: 12px;
+    row-gap: 10px;
+  }
+  .usage-cost .usage-cost__feature {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+
+/* One row per provider: name, what is left, its billing page. */
+.usage-cost__balance-list {
   display: grid;
-  gap: 6px;
-  padding-block: 4px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.usage-cost__estimate-head {
-  display: flex;
+
+.usage-cost__balance-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--usage-line);
+}
+
+@supports (grid-template-columns: subgrid) {
+  .usage-cost__balance-row {
+    grid-template-columns: subgrid;
+  }
+}
+
+.usage-cost__balance-row:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.usage-cost__balance-name {
+  display: flex;
   flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
-.usage-cost__estimate-head .usage-cost__clear {
-  margin-inline-start: auto;
-  min-height: 32px;
-  font-size: 0.9em;
-}
-.usage-cost__estimate .usage-cost__metrics dd {
-  font-size: 1.12em;
-}
-.usage-cost .usage-cost__balance-item,
-.usage-cost .usage-cost__balance {
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.usage-cost__balance-name .usage-cost__tag {
+  margin: 0;
+  font-size: 0.82em;
+  font-weight: 400;
+}
+
+.usage-cost__balance-value {
+  justify-self: end;
+  font-weight: 650;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.usage-cost__balance-row:is([data-status="unsupported"], [data-status="failed"]) .usage-cost__balance-value {
+  font-weight: 400;
+  opacity: 0.72;
+}
+
+.usage-cost__balance-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.usage-cost__estimate .usage-cost__balance-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.usage-cost__estimate .usage-cost__balance-value small {
+  font-size: 0.85em;
+  font-weight: 400;
+  opacity: 0.72;
+}
+
+.usage-cost__estimate .usage-cost__balance-value b {
+  color: var(--stage-accent);
+  font-size: 1.18em;
+}
+
+.usage-cost__meter {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--stage-accent) 12%, transparent);
+}
+
+.usage-cost__meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--stage-accent);
+}
+
+.usage-cost__estimate-foot,
+.usage-cost__estimate .usage-cost__hint {
+  grid-column: 1 / -1;
+}
+
+.usage-cost__estimate-foot {
+  display: flex;
   flex-wrap: wrap;
-  overflow-wrap: anywhere;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.usage-cost__amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+}
+
+.usage-cost__amounts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.usage-cost__amounts dt {
+  opacity: 0.72;
+}
+
+.usage-cost__amounts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.usage-cost__estimate-foot .usage-cost__clear {
+  margin-inline-start: auto;
+}
+
+.usage-cost__section .usage-cost__form--balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) auto auto;
+  gap: 10px;
+}
+
+.usage-cost__form--balance .usage-cost__field {
+  gap: 5px;
+  font-size: inherit;
+}
+
+.usage-cost__form--balance .usage-cost__field > span:not(.usage-cost__picker) {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.usage-cost__form--balance .usage-cost__field input {
+  width: 100%;
+  min-height: var(--usage-control-height, 32px);
+  box-sizing: border-box;
+  padding: 6px 11px;
+  border: 1px solid var(--usage-field-border);
+  border-radius: var(--usage-radius);
+  background: var(--usage-field-bg);
+}
+
+.usage-cost__form--balance .usage-cost__field input:focus {
+  border-color: var(--stage-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stage-accent) 18%, transparent);
+}
+
+.usage-cost__form--balance .usage-cost__picker {
+  display: flex;
+  width: 100%;
+}
+
+.usage-cost__form--balance :is(.usage-cost__billing-link, .usage-cost__button) {
+  align-self: end;
+}
+
+.usage-cost__form--balance .usage-cost__billing-link {
+  margin-block-end: 6px;
+}
+
+.usage-cost__form--balance .usage-cost__hint {
+  grid-column: 1 / -1;
 }
 
 .usage-cost .usage-cost__hint {
@@ -139,6 +315,46 @@
   .usage-cost__section .usage-cost__field {
     flex: 1 1 84px;
     min-width: 0;
+  }
+  .usage-cost__section .usage-cost__form--balance {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .usage-cost__form--balance .usage-cost__field:first-child {
+    grid-column: 1 / -1;
+  }
+  .usage-cost__form--balance .usage-cost__billing-link {
+    justify-self: end;
+  }
+  /* Narrow lists keep the provider names whole: the billing page link becomes just its arrow. */
+  .usage-cost__balance-actions .usage-cost__billing-link {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    font-size: 1em;
+  }
+  .usage-cost__balance-actions .usage-cost__billing-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .usage-cost__amounts {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .usage-cost__amounts > div {
+    display: grid;
+    gap: 2px;
+  }
+  .usage-cost__amounts dt {
+    font-size: 0.85em;
   }
   .usage-cost__field :is(input, select) {
     max-width: 100%;

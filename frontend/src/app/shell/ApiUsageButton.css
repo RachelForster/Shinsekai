@@ -22,6 +22,12 @@
 }
 
 .api-usage-dialog .usage-cost {
+  --usage-field-bg: var(--m3-field-bg);
+  --usage-field-border: var(--m3-field-border);
+  --usage-primary: var(--m3-primary);
+  --usage-on-primary: var(--m3-on-primary);
+  --usage-control-height: 36px;
+
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding-top: 0;
@@ -32,7 +38,15 @@
 
 .api-usage-dialog .usage-cost__section {
   overflow-x: auto;
-  gap: 8px;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--usage-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 2%, transparent);
+}
+
+.api-usage-dialog .usage-cost__section + .usage-cost__section {
+  padding-top: 14px;
 }
 
 .api-usage-dialog .usage-cost__heading {
@@ -40,8 +54,15 @@
   font-size: 14px;
 }
 
-.api-usage-dialog :is(.usage-cost__button, .usage-cost__tab, .usage-cost__currency) {
-  min-height: 32px;
+.api-usage-dialog .usage-cost__button {
+  min-height: var(--usage-control-height);
+  padding-inline: 12px;
+}
+
+/* The tabs sit in a track with 3px of padding, so the track matches the other controls. */
+.api-usage-dialog .usage-cost__tab {
+  min-height: calc(var(--usage-control-height) - 6px);
+  padding-block: 0;
   padding-inline: 12px;
 }
 
@@ -68,10 +89,6 @@
 
 .api-usage-dialog .usage-cost__table :is(th, td):first-child {
   min-width: 120px;
-}
-
-.api-usage-dialog .usage-cost__balance-item {
-  flex-wrap: wrap;
 }
 
 @media (min-width: 761px) {
@@ -113,8 +130,12 @@
     max-width: 100%;
   }
 
-  .api-usage-dialog :is(.usage-cost__button, .usage-cost__tab, .usage-cost__currency) {
-    min-height: 38px;
+  .api-usage-dialog .usage-cost {
+    --usage-control-height: 40px;
+  }
+
+  .api-usage-dialog .usage-cost__section {
+    padding: 12px;
   }
 
   .api-usage-dialog .usage-cost__table :is(th, td) {
@@ -133,14 +154,23 @@
 
   .api-usage-dialog .usage-cost__tab {
     flex: 1;
-    padding-inline: 4px;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+
+  .api-usage-dialog .usage-cost__section {
+    padding-inline: 10px;
+  }
+
+  .api-usage-dialog .usage-cost__table :is(th, td):first-child {
+    min-width: 76px;
   }
 
   .api-usage-dialog .usage-cost__total {
     margin-inline: 0;
   }
 
-  .api-usage-dialog .usage-cost__currency {
+  .api-usage-dialog .usage-cost__currency-picker {
     width: 100%;
   }
 }

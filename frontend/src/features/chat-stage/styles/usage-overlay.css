@@ -61,9 +61,13 @@
   font-size: 14px;
 }
 
-.chat-stage[data-phone-layout="true"] :is(.usage-cost__tab, .usage-cost__button, .usage-cost__currency) {
+.chat-stage[data-phone-layout="true"] :is(.usage-cost__tab, .usage-cost__button) {
   min-height: 36px;
   padding-inline: 12px;
+}
+
+.chat-stage[data-phone-layout="true"] .usage-cost__picker {
+  min-height: 36px;
 }
 
 .chat-stage[data-phone-layout="true"] .usage-cost__field :is(input, select) {

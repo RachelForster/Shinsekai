@@ -166,25 +166,6 @@
   opacity: 0.7;
 }
 
-.usage-cost__balances {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.usage-cost__balance {
-  display: inline-flex;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--stage-glass-soft);
-}
-
-.usage-cost__balance:not([data-status="ok"]) b {
-  font-weight: 400;
-  opacity: 0.7;
-}
-
 .usage-cost__group :is(th, td) {
   padding-top: 8px;
   border-top: 1px solid var(--stage-line);
@@ -209,19 +190,6 @@
   color: var(--stage-accent);
   font-size: 12px;
   font-weight: 700;
-}
-
-.usage-cost__currency {
-  padding: 4px 6px;
-  border: 1px solid var(--stage-line);
-  border-radius: 6px;
-  color: inherit;
-  background: var(--stage-glass-soft);
-  font: inherit;
-}
-
-.usage-cost__currency option {
-  color: #111;
 }
 
 .usage-cost__features {
@@ -280,23 +248,6 @@
   font: inherit;
   cursor: pointer;
   opacity: 0.7;
-}
-
-.usage-cost__balance--manual {
-  border: 1px dashed var(--stage-line);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.usage-cost__balance--manual[data-active="true"] {
-  border-color: var(--stage-accent);
-}
-
-.usage-cost__balance-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .usage-cost__billing-link {
