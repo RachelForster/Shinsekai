@@ -160,7 +160,13 @@ export interface ScreenCaptureRequest {
   };
 }
 
+export type AssetFolderOpenRequest =
+  | { category: "sprites" | "voice_refs"; entityType: "character"; id?: string; name: string }
+  | { category: "images" | "bgm"; entityType: "background"; id?: string; name: string }
+  | { category: "audio" | "images" | "ambient"; entityType: "effect"; id?: string; name: string };
+
 export interface FilesPlatform {
+  openAssetFolder?: (request: AssetFolderOpenRequest) => Promise<{ path: string }>;
   openT2iWorkflowFolder: () => Promise<{ path: string }>;
   modelUrl: (modelPath: string, path: string) => string;
   browse: (options?: { path?: string; showHidden?: boolean }) => Promise<FileBrowserSnapshot>;

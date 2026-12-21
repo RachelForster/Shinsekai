@@ -333,4 +333,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "common.batchDeletePartial": "Deleted {succeeded} item(s), failed {failed}.",
   "common.batchExportComplete": "Exported {count} item(s)",
   "common.batchExportPartial": "Exported {succeeded} item(s), failed {failed}.",
+  "common.batchOpenFolder": 'Open {folder} folder for "{name}"',
+  "common.batchFolderOpened": "Folder opened",
+  "common.batchFolderOpenFailed": "Could not open folder",
 };

@@ -1,9 +1,15 @@
 import { useMemo } from "react";
 
 import type { Character } from "../../entities/config/types";
+import { useOpenAssetFolder } from "../../entities/files/useOpenAssetFolder";
 import { useI18n } from "../../shared/i18n";
 import { getCharacterDisplayName } from "../../shared/playerCharacterOptions";
-import { BatchManageDialog, resolveSafeSwatchColor, type BatchManageColumn } from "../../shared/ui";
+import {
+  BatchManageCountButton,
+  BatchManageDialog,
+  resolveSafeSwatchColor,
+  type BatchManageColumn,
+} from "../../shared/ui";
 import { isSelfPersonaCharacter } from "./characterEditorUtils";
 
 interface CharacterBatchManageDialogProps {
@@ -24,6 +30,7 @@ export function CharacterBatchManageDialog({
   open,
 }: CharacterBatchManageDialogProps) {
   const { t } = useI18n();
+  const { isOpening, openFolder } = useOpenAssetFolder();
 
   const columns = useMemo<BatchManageColumn<Character>[]>(
     () => [
@@ -62,18 +69,54 @@ export function CharacterBatchManageDialog({
         align: "center",
         header: t("character.batch.colSprites"),
         key: "sprites",
-        render: (character) => <span className="batch-manage-count">{character.sprites?.length ?? 0}</span>,
+        render: (character) => {
+          const request = {
+            category: "sprites" as const,
+            entityType: "character" as const,
+            ...(character.id ? { id: character.id } : {}),
+            name: character.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={character.sprites?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("character.batch.colSprites"),
+                name: getCharacterDisplayName(character),
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "17%",
       },
       {
         align: "center",
         header: t("character.batch.colVoiceRefs"),
         key: "voiceRefs",
-        render: (character) => <span className="batch-manage-count">{character.voice_references?.length ?? 0}</span>,
+        render: (character) => {
+          const request = {
+            category: "voice_refs" as const,
+            entityType: "character" as const,
+            ...(character.id ? { id: character.id } : {}),
+            name: character.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={character.voice_references?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("character.batch.colVoiceRefs"),
+                name: getCharacterDisplayName(character),
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "21%",
       },
     ],
-    [t],
+    [isOpening, openFolder, t],
   );
 
   return (

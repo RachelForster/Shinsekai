@@ -1,8 +1,14 @@
 import { useMemo } from "react";
 
 import type { Effect } from "../../entities/config/types";
+import { useOpenAssetFolder } from "../../entities/files/useOpenAssetFolder";
 import { useI18n } from "../../shared/i18n";
-import { BatchManageDialog, resolveSafeSwatchColor, type BatchManageColumn } from "../../shared/ui";
+import {
+  BatchManageCountButton,
+  BatchManageDialog,
+  resolveSafeSwatchColor,
+  type BatchManageColumn,
+} from "../../shared/ui";
 
 interface EffectBatchManageDialogProps {
   deletePending?: boolean;
@@ -22,6 +28,7 @@ export function EffectBatchManageDialog({
   open,
 }: EffectBatchManageDialogProps) {
   const { t } = useI18n();
+  const { isOpening, openFolder } = useOpenAssetFolder();
 
   const columns = useMemo<BatchManageColumn<Effect>[]>(
     () => [
@@ -47,25 +54,79 @@ export function EffectBatchManageDialog({
         align: "center",
         header: t("effect.batch.colAudio"),
         key: "audio",
-        render: (effect) => <span className="batch-manage-count">{effect.audio_list?.length ?? 0}</span>,
+        render: (effect) => {
+          const request = {
+            category: "audio" as const,
+            entityType: "effect" as const,
+            ...(effect.id ? { id: effect.id } : {}),
+            name: effect.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={effect.audio_list?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("effect.batch.colAudio"),
+                name: effect.name,
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "16%",
       },
       {
         align: "center",
         header: t("effect.batch.colImages"),
         key: "images",
-        render: (effect) => <span className="batch-manage-count">{effect.image_list?.length ?? 0}</span>,
+        render: (effect) => {
+          const request = {
+            category: "images" as const,
+            entityType: "effect" as const,
+            ...(effect.id ? { id: effect.id } : {}),
+            name: effect.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={effect.image_list?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("effect.batch.colImages"),
+                name: effect.name,
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "22%",
       },
       {
         align: "center",
         header: t("effect.batch.colAmbient"),
         key: "ambient",
-        render: (effect) => <span className="batch-manage-count">{effect.ambient_list?.length ?? 0}</span>,
+        render: (effect) => {
+          const request = {
+            category: "ambient" as const,
+            entityType: "effect" as const,
+            ...(effect.id ? { id: effect.id } : {}),
+            name: effect.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={effect.ambient_list?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("effect.batch.colAmbient"),
+                name: effect.name,
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "22%",
       },
     ],
-    [t],
+    [isOpening, openFolder, t],
   );
 
   return (

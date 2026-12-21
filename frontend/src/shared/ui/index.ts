@@ -1,5 +1,6 @@
 export * from "./AudioPlayer";
 export * from "./AutoSaveStatus";
+export * from "./BatchManageCountButton";
 export * from "./BatchManageDialog";
 export * from "./Button";
 export * from "./ComfyUIConnectionGuide";

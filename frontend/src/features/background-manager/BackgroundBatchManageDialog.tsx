@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 
 import type { Background } from "../../entities/config/types";
+import { useOpenAssetFolder } from "../../entities/files/useOpenAssetFolder";
 import { useI18n } from "../../shared/i18n";
-import { BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
+import { BatchManageCountButton, BatchManageDialog, type BatchManageColumn } from "../../shared/ui";
 
 interface BackgroundBatchManageDialogProps {
   backgrounds: Background[];
@@ -22,6 +23,7 @@ export function BackgroundBatchManageDialog({
   open,
 }: BackgroundBatchManageDialogProps) {
   const { t } = useI18n();
+  const { isOpening, openFolder } = useOpenAssetFolder();
 
   const columns = useMemo<BatchManageColumn<Background>[]>(
     () => [
@@ -52,18 +54,54 @@ export function BackgroundBatchManageDialog({
         align: "center",
         header: t("background.batch.colImages"),
         key: "images",
-        render: (background) => <span className="batch-manage-count">{background.sprites?.length ?? 0}</span>,
+        render: (background) => {
+          const request = {
+            category: "images" as const,
+            entityType: "background" as const,
+            ...(background.id ? { id: background.id } : {}),
+            name: background.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={background.sprites?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("background.batch.colImages"),
+                name: background.name,
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "19%",
       },
       {
         align: "center",
         header: t("background.batch.colBgm"),
         key: "bgm",
-        render: (background) => <span className="batch-manage-count">{background.bgm_list?.length ?? 0}</span>,
+        render: (background) => {
+          const request = {
+            category: "bgm" as const,
+            entityType: "background" as const,
+            ...(background.id ? { id: background.id } : {}),
+            name: background.name,
+          };
+          return (
+            <BatchManageCountButton
+              busy={isOpening(request)}
+              count={background.bgm_list?.length ?? 0}
+              label={t("common.batchOpenFolder", {
+                folder: t("background.batch.colBgm"),
+                name: background.name,
+              })}
+              onClick={() => void openFolder(request)}
+            />
+          );
+        },
         width: "17%",
       },
     ],
-    [t],
+    [isOpening, openFolder, t],
   );
 
   return (

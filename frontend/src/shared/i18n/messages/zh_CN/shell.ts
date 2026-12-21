@@ -322,6 +322,9 @@ export const shellZhCNMessages = {
   "common.batchDeletePartial": "成功删除 {succeeded} 项，失败 {failed} 项。",
   "common.batchExportComplete": "已导出 {count} 项",
   "common.batchExportPartial": "成功导出 {succeeded} 项，失败 {failed} 项。",
+  "common.batchOpenFolder": "打开「{name}」的{folder}目录",
+  "common.batchFolderOpened": "已打开目录",
+  "common.batchFolderOpenFailed": "打开目录失败",
 } satisfies Record<string, string>;
 
 export type ShellMessageKey = keyof typeof shellZhCNMessages;

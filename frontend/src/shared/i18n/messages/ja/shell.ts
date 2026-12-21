@@ -333,4 +333,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "common.batchDeletePartial": "{succeeded} 件削除、{failed} 件失敗しました。",
   "common.batchExportComplete": "{count} 件をエクスポートしました",
   "common.batchExportPartial": "{succeeded} 件エクスポート、{failed} 件失敗しました。",
+  "common.batchOpenFolder": "「{name}」の{folder}フォルダを開く",
+  "common.batchFolderOpened": "フォルダを開きました",
+  "common.batchFolderOpenFailed": "フォルダを開けませんでした",
 };
