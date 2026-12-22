@@ -52,6 +52,7 @@ const OPTIONAL_PLATFORM_CAPABILITIES: OptionalCapabilitiesRegistry = {
   },
   files: {
     captureScreen: true,
+    openAssetFolder: true,
     stageUploads: true,
     thumbnailBatch: true,
   },

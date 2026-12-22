@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { AlertDialog, PageSectionHost, useVisibleSectionNavItems } from "../../shared/ui";
+import { EffectBatchManageDialog } from "./EffectBatchManageDialog";
 import { EffectPageHeader } from "./EffectPageHeader";
 import type { EffectPageContext } from "./effectContext";
 import { EFFECT_MANAGER_SECTIONS } from "./effectSections";
@@ -12,6 +13,7 @@ import "./EffectManagerPage.css";
 export function EffectManagerPage() {
   const { t } = useI18n();
   const ctx = useEffectPageController();
+  const [batchManageOpen, setBatchManageOpen] = useState(false);
   const entityId = ctx.isCreating ? undefined : ctx.selectedName || undefined;
   const pluginSections = usePluginPageSectionDescriptors<EffectPageContext>(
     { entityId, entityType: "effect", page: "effect" },
@@ -22,7 +24,13 @@ export function EffectManagerPage() {
 
   return (
     <div className="page effect-page">
-      <EffectPageHeader ctx={ctx} navItems={navItems} />
+      <EffectPageHeader
+        ctx={ctx}
+        navItems={navItems}
+        onOpenBatchManage={
+          ctx.batchDeleteEffects && ctx.batchExportEffects ? () => setBatchManageOpen(true) : undefined
+        }
+      />
 
       <section className="settings-grid effect-page__content">
         <PageSectionHost ctx={ctx} sections={allSections} />
@@ -38,6 +46,17 @@ export function EffectManagerPage() {
         open={Boolean(ctx.pendingEffectDelete)}
         title={t("effect.delete.confirmTitle")}
       />
+
+      {ctx.batchDeleteEffects && ctx.batchExportEffects ? (
+        <EffectBatchManageDialog
+          deletePending={ctx.identityPending || ctx.savePending}
+          effects={ctx.data}
+          onBatchDelete={ctx.batchDeleteEffects}
+          onBatchExport={ctx.batchExportEffects}
+          onClose={() => setBatchManageOpen(false)}
+          open={batchManageOpen}
+        />
+      ) : null}
     </div>
   );
 }
