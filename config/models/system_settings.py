@@ -13,12 +13,18 @@ from config.models.common import DefaultIfNone
 from config.models.remote_access import RemoteAccessConfig
 
 
+AgentApprovalLevel = Literal["manual", "auto", "full"]
+AGENT_APPROVAL_LEVELS: tuple[AgentApprovalLevel, ...] = ("manual", "auto", "full")
+
+
 def normalize_system_config_dict(data: Any) -> Any:
     """Apply fail-closed coercion for persisted experimental flags on SystemConfig mappings."""
     if not isinstance(data, Mapping):
         return data
     updated = dict(data)
     updated.pop("story_system_enabled_diagnostic", None)
+    if updated.get("agent_approval_level") not in AGENT_APPROVAL_LEVELS:
+        updated.pop("agent_approval_level", None)  # Unreadable: back to asking.
     if "story_system_enabled" not in updated:
         return updated
     enabled, diagnostic = FeatureFlagConfigManager.coerce_persisted_value(
@@ -212,8 +218,15 @@ class SystemConfig(BaseModel):
     agent_authorized_dirs: DefaultIfNone[list[str]] = Field(
         default_factory=list,
         description=(
-            "Folders that the role chat's read-only file tools may use without asking. "
-            "Empty: every path asks first."
+            "Folders where the assistant may create files and change passages at the 'auto' "
+            "approval level without a check, in addition to the task workspace."
+        ),
+    )
+    agent_approval_level: DefaultIfNone[AgentApprovalLevel] = Field(
+        default="manual",
+        description=(
+            "What the assistant may do without asking. manual: only read; auto: routine steps, "
+            "and what the fast model lets through; full: everything. Files with keys are never read."
         ),
     )
 

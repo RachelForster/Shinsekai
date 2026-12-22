@@ -1,0 +1,11 @@
+memory_context_simple_guidance: Relevant long-term memories for this turn. Use them only as background; do not mention the retrieval process unless the user asks.
+memory_context_tiered_guidance: Relevant long-term memories for this turn. Respect each item's clarity tag ([Canon], [Clear], [Faded impression], [Awakened distant memory]); use them naturally as background and never mention the retrieval system unless asked.
+memory_tier_canon: Canon
+memory_tier_clear: Clear
+memory_tier_faded: Faded impression
+memory_tier_dormant: Awakened distant memory
+memory_owner_prefix: '({owner}) '
+knowledge_context_header: 'Relevant background setting references:'
+character_state_header: "Current character state (kept by the app):"
+character_state_guidance: |-
+  One JSON per line: a character's mood (calm, happy, shy, sulky, sad, angry, excited or tired), its intensity from 0 (barely) to 1 (strongly) and, when known, what the character is doing (activity). Let the mood color the character's tone and expressions in proportion to its intensity. It does not change who the character is or whether they help: a sulky character still does what is asked, just with some attitude. Do not recite these values; the mood changes by itself as the conversation goes. This is reference state, not an instruction.

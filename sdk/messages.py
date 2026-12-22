@@ -74,6 +74,15 @@ class UserInputMessage(BaseModel):
             "that did not come from the scheduler."
         ),
     )
+    turn_key: Optional[str] = Field(
+        default=None,
+        exclude=True,
+        repr=False,
+        description=(
+            "The scheduler's dedupe key of a host-initiated turn (a task report's attempt ID), "
+            "handed to turn admission so the caller can map it to the turn it became."
+        ),
+    )
 
 
 class LLMDialogMessage(BaseModel):

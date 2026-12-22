@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
 from sdk.host.path_utils import is_portable_relative_path, safe_child_path
+from core.media.avatar.registry import builtin_avatar_format
 
 _MAX_JSON_BYTES = 32 * 1024 * 1024
 
@@ -86,6 +87,7 @@ def package_file(model: Path, relative: str) -> Path:
     return path
 
 
+@builtin_avatar_format
 class VrmAssetAdapter(ModelAssetAdapter):
     format_id = "vrm"
     capabilities = ModelCapabilities(mouth=True, blink=True, motion=True, sampling="single")

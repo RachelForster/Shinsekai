@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from application.chat.runtime.busy_gate import BusyUserGate
+from application.runtime.context import try_get_app_runtime
 from application.runtime.latency.probe import latency_probe
 from application.runtime.turn_output import clear_turn_output
 from core.messaging.chat_turn_service import (
@@ -42,6 +43,7 @@ def create_chat_turn_service(
         source: str | None = None,
         expires_at: float | None = None,
         ticket_id: int | None = None,
+        turn_key: str | None = None,
     ) -> None:
         if user_input_queue is None:
             return
@@ -54,6 +56,7 @@ def create_chat_turn_service(
                 source=str(source or USER_INPUT_SOURCE),
                 expires_at=expires_at,
                 ticket_id=ticket_id,
+                turn_key=turn_key,
             )
         )
 
@@ -95,7 +98,17 @@ def create_chat_turn_service(
         has_pending_work=has_pending_work,
         has_queued_input=has_queued_input,
         on_interrupted=report_interrupt,
+        first_output_gate=agent_report_gate,
         chatter_gate=BusyUserGate(),
     )
     service.add_turn_listener(on_end=latency_probe.turn_ended)
     return service
+
+
+def agent_report_gate(turn: TurnHandle, *, quiet: bool, claim: bool) -> bool:
+    """Ask the session's delegated-task reporter, if any, before a task turn's first line."""
+    from application.chat.capabilities.agent_delegation import AGENT_REPORTS_SLOT
+
+    reports = AGENT_REPORTS_SLOT.get(try_get_app_runtime())
+    gate = getattr(reports, "first_output_gate", None)
+    return True if gate is None else bool(gate(turn, quiet=quiet, claim=claim))

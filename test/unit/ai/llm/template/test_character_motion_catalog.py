@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
 
 import pytest
-import yaml
 
-import ai.llm.template as template
+from ai.llm.template.core.catalog import PROMPT_CATALOG
 from ai.llm.template.session import TTS_STYLE_CONTEXT_SPEC, TtsStyleContextPromptContext
 from core.messaging.stage_effects import CHARACTER_MOTIONS
 
@@ -21,8 +19,11 @@ _PIPED = re.compile(r'motion="([a-z_|]+)"')
 
 
 def _catalog(locale: str, domain: str) -> dict[str, str]:
-    path = Path(template.__file__).parent / "catalog" / locale / f"{domain}.yaml"
-    return {key: str(value) for key, value in yaml.safe_load(path.read_text(encoding="utf-8")).items()}
+    prefix = f"{domain}."
+    return {
+        full_key.removeprefix(prefix): str(PROMPT_CATALOG.raw(full_key, locale=locale) or "")
+        for full_key in PROMPT_CATALOG.keys(locale, domain=domain)
+    }
 
 
 def _motion_texts(locale: str) -> dict[str, str]:

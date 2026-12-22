@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ai.llm.template.session import DirectorMaterial, DirectorPromptPart
+from application.chat.capabilities.character_state import CHARACTER_STATE_SLOT
 from application.chat.dialog_media.director.registry import DirectorInput, director_input
 
 CharacterStateReader = Callable[[Any, str], str]
@@ -14,7 +15,7 @@ CharacterStateReader = Callable[[Any, str], str]
 
 def read_character_state(runtime: Any, character_id: str) -> str:
     """This turn's state of the character, as the main reply reads it; empty without one."""
-    read = getattr(getattr(runtime, "character_state", None), "director_state", None)
+    read = getattr(CHARACTER_STATE_SLOT.get(runtime), "director_state", None)
     text = read(character_id) if callable(read) else ""
     return text if isinstance(text, str) else ""
 

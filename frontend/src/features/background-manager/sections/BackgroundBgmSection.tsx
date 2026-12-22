@@ -1,5 +1,5 @@
 import { useI18n } from "../../../shared/i18n";
-import { AlertDialog, type PageSectionProps } from "../../../shared/ui";
+import { AlertDialog, definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { BackgroundMusicSection } from "../BackgroundMusicSection";
 import { BackgroundTagsDialog } from "../BackgroundTagsDialog";
 import type { BackgroundPageContext } from "../backgroundContext";
@@ -58,3 +58,10 @@ export function BackgroundBgmSection({ ctx, id }: PageSectionProps<BackgroundPag
     </>
   );
 }
+
+export const pageSection = definePageSection<BackgroundPageContext>({
+  Component: BackgroundBgmSection,
+  id: "background-bgm",
+  navLabelKey: "background.section.bgm",
+  order: 30,
+});

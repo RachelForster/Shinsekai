@@ -38,6 +38,39 @@ def _flatten_yaml(data: Any, prefix: str = "") -> dict[str, str]:
     return entries
 
 
+def _iter_domain_sources(locale_dir: Path) -> list[tuple[str, tuple[Path, ...]]]:
+    """Discover flat ``<domain>.yaml`` files and ``<domain>/*.yaml`` shard directories."""
+    if not locale_dir.is_dir():
+        return []
+    flat_files: dict[str, Path] = {}
+    dir_shards: dict[str, tuple[Path, ...]] = {}
+    for entry in sorted(locale_dir.iterdir(), key=lambda path: path.name):
+        if entry.name.startswith("_"):
+            continue
+        if entry.is_file() and entry.suffix == ".yaml":
+            flat_files[entry.stem] = entry
+        elif entry.is_dir():
+            shards = tuple(
+                path
+                for path in sorted(entry.glob("*.yaml"), key=lambda item: item.name)
+                if not path.name.startswith("_")
+            )
+            if shards:
+                dir_shards[entry.name] = shards
+
+    overlap = sorted(set(flat_files) & set(dir_shards))
+    if overlap:
+        raise ValueError(
+            f"Prompt catalog domain(s) {overlap!r} in {locale_dir} cannot have both a flat .yaml file and a directory"
+        )
+
+    sources: dict[str, tuple[Path, ...]] = {
+        domain: (path,) for domain, path in flat_files.items()
+    }
+    sources.update(dir_shards)
+    return [(domain, sources[domain]) for domain in sorted(sources)]
+
+
 class PromptCatalog:
     """Thread-safe reader for built-in prompt YAML catalogs organized by locale and domain."""
 
@@ -61,20 +94,32 @@ class PromptCatalog:
                 return cached
             locale_dir = self._catalog_dir / locale
             entries: dict[str, str] = {}
-            if locale_dir.is_dir():
-                for yaml_path in sorted(locale_dir.glob("*.yaml")):
-                    domain = yaml_path.stem
+            for domain, yaml_paths in _iter_domain_sources(locale_dir):
+                for yaml_path in yaml_paths:
                     loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
-                    entries.update(_flatten_yaml(loaded, domain))
+                    flattened = _flatten_yaml(loaded, domain)
+                    for full_key, text in flattened.items():
+                        if full_key in entries:
+                            raise ValueError(
+                                f"Duplicate prompt catalog key {full_key!r} in {yaml_path}"
+                            )
+                        entries[full_key] = text
             self._cache[locale] = entries
             return entries
 
     def domains(self, locale: str = "zh_CN") -> tuple[str, ...]:
         loc = normalize_lang(locale)
         locale_dir = self._catalog_dir / loc
-        if not locale_dir.is_dir():
-            return ()
-        return tuple(path.stem for path in sorted(locale_dir.glob("*.yaml")))
+        return tuple(domain for domain, _paths in _iter_domain_sources(locale_dir))
+
+    def domain_files(self, locale: str = "zh_CN") -> dict[str, tuple[str, ...]]:
+        """Return relative YAML file paths per domain for ``locale`` in deterministic order."""
+        loc = normalize_lang(locale)
+        locale_dir = self._catalog_dir / loc
+        return {
+            domain: tuple(path.relative_to(locale_dir).as_posix() for path in paths)
+            for domain, paths in _iter_domain_sources(locale_dir)
+        }
 
     def keys(self, locale: str = "zh_CN", domain: str | None = None) -> tuple[str, ...]:
         loc = normalize_lang(locale)

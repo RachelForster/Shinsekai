@@ -1,9 +1,10 @@
 import { useI18n } from "../../../shared/i18n";
-import { AlertDialog, type PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { AlertDialog, definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { CharacterMemoryDialogs } from "../CharacterMemoryDialogs";
 import { CharacterMemoryImportDialogs } from "../CharacterMemoryImportDialogs";
 import { CharacterMemorySection } from "../CharacterMemorySection";
-import type { CharacterPageContext } from "../characterContext";
+import type { CharacterPageContext, CharacterSectionSlot } from "../characterContext";
 import { useCharacterMemorySectionController } from "../controllers/useCharacterMemorySectionController";
 
 export function CharacterMemoryPanel({ ctx, id }: PageSectionProps<CharacterPageContext>) {
@@ -102,3 +103,12 @@ export function CharacterMemoryPanel({ ctx, id }: PageSectionProps<CharacterPage
     </>
   );
 }
+
+export const pageSection = definePageSection<CharacterPageContext, CharacterSectionSlot>({
+  Component: CharacterMemoryPanel,
+  id: "character-memory",
+  isVisible: () => !isDesktopOnlyFeaturesHidden(),
+  navLabelKey: "character.memory.section",
+  order: 50,
+  slot: "body",
+});

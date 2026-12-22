@@ -7,6 +7,7 @@ import {
   AlertDialog,
   AsyncButton,
   Button,
+  definePageSection,
   EmptyState,
   PathPickerDialog,
   TextInput,
@@ -137,3 +138,10 @@ export function EffectAudioSection({ ctx, id }: PageSectionProps<EffectPageConte
     </section>
   );
 }
+
+export const pageSection = definePageSection<EffectPageContext>({
+  Component: EffectAudioSection,
+  id: "effect-audio",
+  navLabelKey: "effect.section.audio",
+  order: 40,
+});

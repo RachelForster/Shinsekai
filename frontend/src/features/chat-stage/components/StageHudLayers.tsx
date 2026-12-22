@@ -8,6 +8,7 @@ import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared
 import { Button, ThemeFrame } from "../../../shared/ui";
 import { classNames, layerClassName } from "../chatStageUtils";
 import { chatOptionKey } from "../state/behaviorCommands";
+import { toolConfirmationLabel } from "./toolConfirmationLabel";
 import { measureWindowChromeHeight } from "./windowChromeHeight";
 
 export { BusyLayer, NotificationLayer } from "./StageStatusPills";
@@ -93,9 +94,7 @@ export function ToolConfirmationLayer({
     },
     {
       action: "confirm" as const,
-      label: t("chat.toolConfirmation.confirm", {
-        tool: confirmation.toolName,
-      }),
+      label: toolConfirmationLabel(confirmation.toolName, t),
     },
   ];
   return (
@@ -207,7 +206,7 @@ export function TokenUsageLayer({ hidden, text, onClose }: { hidden: boolean; te
           ×
         </button>
       ) : null}
-      <UsageCostPanel />
+      <UsageCostPanel currentChat initialRange="all" />
     </section>
   );
 }

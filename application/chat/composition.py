@@ -38,6 +38,7 @@ from application.chat.host.process_supervisor import (
     tail_text,
 )
 from application.chat.host.launch_preparation import ChatLaunchPreparation
+from application.chat.host.delegation_launch import grant_delegation
 from application.chat.host.events import LifecycleEvents
 from application.chat.host.diagnostics import LifecycleDiagnostics
 from application.chat.host.session_lifecycle import ChatSessionLifecycle, SessionEffects
@@ -173,7 +174,7 @@ def _launch_chat(
 ) -> str:
     """Supervise a launch using the options defined by ChatLaunchPreparation.prepare."""
     return _supervisor.launch(
-        lambda: _launch_preparation.prepare(state, **launch_options),
+        lambda: grant_delegation(state, _launch_preparation.prepare(state, **launch_options)),
         session_id=(
             str(session_id).strip()
             if session_id is not None

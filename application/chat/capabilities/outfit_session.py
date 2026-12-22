@@ -19,6 +19,12 @@ from application.chat.capabilities.contracts import (
     TurnContextProvider,
 )
 from application.chat.capabilities.outfit import OutfitRuntimeController
+from application.runtime.extensions import RuntimeSlot
+
+OUTFIT_CONTROLLER_SLOT: RuntimeSlot[OutfitRuntimeController] = RuntimeSlot(
+    "outfit_controller",
+    legacy_attr="outfit_controller",
+)
 from application.chat.capabilities.stage_notes import replies_leave_expressions_to_director
 from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 
@@ -117,7 +123,7 @@ class OutfitSessionCapability(BaseSessionCapability):
         )
         if context.app_runtime is not None:
             try:
-                context.app_runtime.outfit_controller = self.controller
+                OUTFIT_CONTROLLER_SLOT.set(context.app_runtime, self.controller)
             except Exception:
                 pass
         if context.mode == "stream":

@@ -6,6 +6,7 @@ import { useI18n } from "../../../shared/i18n";
 import {
   AsyncButton,
   Button,
+  definePageSection,
   EmptyState,
   PathPickerDialog,
   Select,
@@ -133,3 +134,10 @@ export function EffectAmbientSection({ ctx, id }: PageSectionProps<EffectPageCon
     </section>
   );
 }
+
+export const pageSection = definePageSection<EffectPageContext>({
+  Component: EffectAmbientSection,
+  id: "effect-ambient",
+  navLabelKey: "effect.section.ambient",
+  order: 30,
+});

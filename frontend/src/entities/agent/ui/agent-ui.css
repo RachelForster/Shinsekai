@@ -1,0 +1,16 @@
+/* Shared by the agent UI components and the agent panel: action rows and error/warning callouts. */
+.agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.agent-error,
+.agent-warning {
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  padding: 10px 12px;
+  border-left: 2px solid var(--color-accent-primary);
+  background: var(--color-accent-bg);
+  font-size: 12px;
+}

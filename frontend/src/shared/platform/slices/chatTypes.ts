@@ -200,7 +200,12 @@ export type ChatStageEvent =
   | (ChatEventBase & { type: "stats.update"; stats: ChatStat[] })
   | (ChatEventBase & { type: "busy.show"; text: string; durationSeconds: number; kind?: ChatBusyKind })
   | (ChatEventBase & { type: "busy.hide" })
-  | (ChatEventBase & { type: "notification.change"; text: string })
+  | (ChatEventBase & {
+      type: "notification.change";
+      text: string;
+      messageKey?: string;
+      messageParams?: Record<string, string | number>;
+    })
   | (ChatEventBase & { type: "status.change"; status: ChatRuntimeStatus })
   | (ChatEventBase & {
       type: "tts.play";

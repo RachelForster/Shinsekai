@@ -114,7 +114,7 @@ cd Shinsekai
 
 新世界现已正式支持 **Android（`arm64-v8a`）**：
 
-- **官方 Android APK**：基于 **Tauri v2 + Chaquopy（内置 Python 3.13）** 构建，支持手机端独立运行角色对话、云端语音与视觉小说舞台，也可通过 **Iroh P2P 加密跨网远程伴聊** 或 **局域网扫码连接** 接入桌面端实例。可前往 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载 `Shinsekai-<version>_android-arm64.apk`（本地构建步骤见 [发布流程说明](RELEASE_PROCESS_zh-CN.md#10-android-apk-%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83android-releaseyml)）。
+- **官方 Android APK**：基于 **Tauri v2 + Chaquopy（内置 Python 3.13）** 构建，支持手机端独立运行角色对话、云端语音与视觉小说舞台，也可通过 **Iroh P2P 加密跨网远程伴聊** 或 **局域网扫码连接** 接入桌面端实例。可前往 [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) 或 [项目主页](https://rachelforster.github.io/Shinsekai/) 下载 `Shinsekai-<version>_android-arm64.apk`（本地构建步骤见 [发布流程说明](releases/RELEASE_PROCESS_zh-CN.md#10-android-apk-%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83android-releaseyml)）。
 - **社区移植版**：也可关注由 [@Asriel-cute](https://github.com/Asriel-cute) 维护的 Kotlin / Jetpack Compose 社区移植项目 **[Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android)**。
 
 ### 2. 安装依赖（源码用户）
@@ -231,7 +231,7 @@ Portable 整合包已预置 **Qwen3-TTS 0.6B GGUF** 本地语音克隆并默认�
 - **图形界面**：Settings → **插件**：启用/禁用、从索引发现与下载、`pip install` 依赖（与当前解释器一致）。  
 - **索引仓库**：[Shinsekai-Plugin-Registry](https://github.com/RachelForster/Shinsekai-Plugin-Registry)  
 - **脚手架**：`python -m sdk.cli create --package your_plugin_name`  
-- **设计说明**（英文）：[PLUGIN_DEVELOPER_GUIDE.md](PLUGIN_DEVELOPER_GUIDE.md)
+- **设计说明**（英文）：[PLUGIN_DEVELOPER_GUIDE.md](plugins/PLUGIN_DEVELOPER_GUIDE.md)
 
 修改清单后请 **重启应用** 以加载插件。
 
@@ -257,15 +257,16 @@ Portable 整合包已预置 **Qwen3-TTS 0.6B GGUF** 本地语音克隆并默认�
 | **绿色整合包仓库（Portable）** | [魔搭 ModelScope](https://www.modelscope.cn/models/twillzxy/shinsekai-portable) · [Hugging Face](https://huggingface.co/RachelForster/shinsekai-portable) |
 | **Android 手机版（官方 APK / 社区移植）** | [GitHub Releases](https://github.com/RachelForster/Shinsekai/releases) · [项目主页](https://rachelforster.github.io/Shinsekai/) · [Asriel-cute/Shinsekai-Android](https://github.com/Asriel-cute/Shinsekai-Android) |
 | **English README（默认主页）** | [README.md](../README.md) |
+| **文档总目录** | [README.md](README.md) |
 | **更新日志与最新版本说明** | [CHANGELOG.md](../CHANGELOG.md) · [2.8.0 Release notes](releases/2.8.0.md) |
-| **图形界面使用指南（新手）** | [GUI_USER_GUIDE_zh-CN.md](GUI_USER_GUIDE_zh-CN.md) |
-| 立绘智能生成与 MiniMax H3 接入 | [CHARACTER_SPRITE_GENERATION_zh-CN.md](CHARACTER_SPRITE_GENERATION_zh-CN.md) |
-| ComfyUI 连接指南 | [COMFYUI_SETUP_zh-CN.md](COMFYUI_SETUP_zh-CN.md) |
-| MMD 与 Live2D 接入指南 | [MMD_INTEGRATION_zh-CN.md](MMD_INTEGRATION_zh-CN.md) · [LIVE2D_INTEGRATION_zh-CN.md](LIVE2D_INTEGRATION_zh-CN.md) |
-| 聊天皮肤定义与制作指南 | [CHAT_UI_THEME_GUIDE_zh-CN.md](CHAT_UI_THEME_GUIDE_zh-CN.md) |
-| 剧情回放与导出说明 | [CHAT_REPLAY_CUJ_zh-CN.md](CHAT_REPLAY_CUJ_zh-CN.md) |
-| 桌面智能助手、托盘提醒与剧情模式 | [AGENT_APP_INTEGRATION_zh-CN.md](AGENT_APP_INTEGRATION_zh-CN.md) · [DESKTOP_TRAY_zh-CN.md](DESKTOP_TRAY_zh-CN.md) · [STORY_MODE_WORKSPACE_zh-CN.md](STORY_MODE_WORKSPACE_zh-CN.md) |
-| 插件开发者指南 | [PLUGIN_DEVELOPER_GUIDE.md](PLUGIN_DEVELOPER_GUIDE.md) |
+| **图形界面使用指南（新手）** | [guides/GUI_USER_GUIDE_zh-CN.md](guides/GUI_USER_GUIDE_zh-CN.md) |
+| 立绘智能生成与 MiniMax H3 接入 | [avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md](avatar/CHARACTER_SPRITE_GENERATION_zh-CN.md) |
+| ComfyUI 连接指南 | [guides/COMFYUI_SETUP_zh-CN.md](guides/COMFYUI_SETUP_zh-CN.md) |
+| MMD 与 Live2D 接入指南 | [avatar/MMD_INTEGRATION_zh-CN.md](avatar/MMD_INTEGRATION_zh-CN.md) · [avatar/LIVE2D_INTEGRATION_zh-CN.md](avatar/LIVE2D_INTEGRATION_zh-CN.md) |
+| 聊天皮肤定义与制作指南 | [guides/CHAT_UI_THEME_GUIDE_zh-CN.md](guides/CHAT_UI_THEME_GUIDE_zh-CN.md) |
+| 剧情回放与导出说明 | [guides/CHAT_REPLAY_CUJ_zh-CN.md](guides/CHAT_REPLAY_CUJ_zh-CN.md) |
+| 桌面智能助手、托盘提醒与剧情模式 | [agent/AGENT_APP_INTEGRATION_zh-CN.md](agent/AGENT_APP_INTEGRATION_zh-CN.md) · [guides/DESKTOP_TRAY_zh-CN.md](guides/DESKTOP_TRAY_zh-CN.md) · [story/STORY_MODE_WORKSPACE_zh-CN.md](story/STORY_MODE_WORKSPACE_zh-CN.md) |
+| 插件开发者指南 | [plugins/PLUGIN_DEVELOPER_GUIDE.md](plugins/PLUGIN_DEVELOPER_GUIDE.md) |
 | 本仓库 | [github.com/RachelForster/Shinsekai](https://github.com/RachelForster/Shinsekai) |
 
 ## 社区

@@ -1,6 +1,7 @@
 export const platformZhCNMessages = {
   "error.llm_flex_capacity_exhausted":
     "Flex 节能档位暂时容量不足：已用 Flex 重试 {attempts} 次仍失败，本次请求未按原价发送。请稍后重试，或在 AI 服务 → LLM 中开启「容量不足时允许按原价」。",
+  "error.agent_report_replay_unavailable": "这个任务没有角色可以再说一遍的结果。",
   "error.character_card_charx_invalid": "CHARX 角色卡压缩包无效：{filename}。",
   "error.character_card_charx_missing_card": "CHARX 角色卡缺少 card.json：{filename}。",
   "error.character_card_invalid_payload": "角色卡元数据不是有效的 Character Card 格式：{filename}。",
@@ -300,6 +301,7 @@ export const platformZhCNMessages = {
   "plat.standalone.tts.speedRate": "语速倍率",
   "plat.standalone.tts.textLang": "合成文本语种",
   "plat.standalone.turnFailed": "对话请求失败：{error}",
+  "plat.standalone.folderMoveFailed": "存储空间不足，素材没能搬到新目录。目录名保持原样。",
   "plat.standalone.vfsMissingUpload": "未找到上传资源: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "离线网页模式暂不支持从本地文件夹智能挑选参考语音，请手动上传音频或使用桌面端/后端运行时。",

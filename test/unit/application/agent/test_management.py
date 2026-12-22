@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from application.agent.management import AgentProfile, AgentService
 from application.agent.execute_host_tool import AgentHostTool
 from core.agent.storage import AgentStore
+from test.unit.application.agent.gate_support import ApproveWrites
 from sdk.agent import (
     AgentClient,
     AgentBackendConfig,
@@ -368,11 +369,13 @@ def test_host_tools_use_typed_schemas_and_deduplicate_stable_call_ids(tmp_path):
     ) as owner:
         client, session = client_session(owner)
         call = {"callId": "write-1", "name": "test.record", "arguments": {"value": 7}}
-        task = terminal(
-            client, submit(client, session, plan={"tools": [call, call]}).task_id
-        )
+        with ApproveWrites(client) as approver:
+            task = terminal(
+                client, submit(client, session, plan={"tools": [call, call]}).task_id
+            )
         assert task.status == "succeeded"
         assert calls == [7]
+        assert len(approver.seen) == 1  # The replayed call is not asked again.
         assert task.result.effects[0].state == "applied"
         assert len(task.result.effects) == 1
         assert (
@@ -419,7 +422,8 @@ def test_tool_policy_schema_conflicts_and_budget_do_not_execute_unapproved_work(
             plan = [{**a, "arguments": {"value": "wrong"}}]
         if scenario == "unlisted-tool":
             plan = [{**a, "name": "workspace.execute"}]
-        task = terminal(client, submit(client, session, plan={"tools": plan}).task_id)
+        with ApproveWrites(client):
+            task = terminal(client, submit(client, session, plan={"tools": plan}).task_id)
         assert task.error.code == code
         assert len(calls) == (1 if scenario in ("changed-arguments", "budget") else 0)
 
@@ -469,7 +473,8 @@ def test_tool_budget_keeps_its_error_when_termination_closes_a_broken_stdin(tmp_
             {"callId": name, "name": "test.record", "arguments": {"value": value}}
             for value, name in enumerate(("one", "two"))
         ]}
-        task = terminal(client, submit(client, session, plan=plan).task_id)
+        with ApproveWrites(client):
+            task = terminal(client, submit(client, session, plan=plan).task_id)
         assert task.status == "interrupted"
         assert task.error.code == "LIMIT_EXCEEDED"
         assert len(calls) == 1
@@ -495,7 +500,8 @@ def test_cancel_waits_for_inflight_host_write_and_retains_applied_effect(tmp_pat
         client, session = client_session(owner)
         call = {"callId": "one", "name": "test.record", "arguments": {"value": 1}}
         receipt = submit(client, session, plan={"tools": [call]})
-        assert started.wait(timeout=5)
+        with ApproveWrites(client):
+            assert started.wait(timeout=5)
         assert client.cancel_task(receipt.task_id).task.status == "cancelling"
         time.sleep(0.1)
         assert client.get_task(receipt.task_id).status == "cancelling"
@@ -537,7 +543,8 @@ def test_unsettled_write_is_interrupted_and_does_not_release_database_ownership(
                 ]
             },
         )
-        assert started.wait(timeout=5)
+        with ApproveWrites(client):
+            assert started.wait(timeout=5)
         client.cancel_task(receipt.task_id)
         task = terminal(client, receipt.task_id)
         assert task.status == "interrupted"
@@ -618,7 +625,8 @@ def test_host_artifact_content_is_revision_bound_and_caller_authorized(tmp_path)
                 ]
             },
         )
-        task = terminal(client, receipt.task_id)
+        with ApproveWrites(client):
+            task = terminal(client, receipt.task_id)
         artifact = task.result.artifacts[0]
         assert (
             client.read_artifact(artifact.artifact_id, revision=artifact.revision).text
@@ -637,6 +645,7 @@ def test_application_crash_preserves_unknown_write_and_never_replays_it(tmp_path
 import os, sys, time
 from pathlib import Path
 from test.unit.application.agent.test_management import ORIGIN, client_session, submit, host_tool, tools_profile
+from test.unit.application.agent.gate_support import ApproveWrites
 from application.agent.management import AgentService
 def write(task, call):
     Path(sys.argv[2]).write_text("written exactly once", encoding="utf-8")
@@ -644,6 +653,7 @@ def write(task, call):
 owner = AgentService(sys.argv[1], tools=(host_tool(write),), profiles=(tools_profile(),))
 owner.start()
 client, session = client_session(owner)
+ApproveWrites(client).__enter__()
 receipt = submit(client, session, plan={"tools": [{"callId": "one", "name": "test.record", "arguments": {"value": 1}}]})
 time.sleep(10)
 """
@@ -814,22 +824,23 @@ def test_invalid_tool_output_keeps_host_reported_applied_effect(tmp_path):
         profiles=(tools_profile(),),
     ) as owner:
         client, session = client_session(owner)
-        task = terminal(
-            client,
-            submit(
+        with ApproveWrites(client):
+            task = terminal(
                 client,
-                session,
-                plan={
-                    "tools": [
-                        {
-                            "callId": "one",
-                            "name": "test.record",
-                            "arguments": {"value": 1},
-                        }
-                    ]
-                },
-            ).task_id,
-        )
+                submit(
+                    client,
+                    session,
+                    plan={
+                        "tools": [
+                            {
+                                "callId": "one",
+                                "name": "test.record",
+                                "arguments": {"value": 1},
+                            }
+                        ]
+                    },
+                ).task_id,
+            )
         assert task.status == "failed"
         assert task.result.effects[0].state == "applied"
 

@@ -16,6 +16,11 @@ from typing import Any, List, Optional
 
 from core.effects import AmbientEffectAsset, ImageEffectAsset
 from core.messaging.chat_turn_service import ChatTurnService
+from application.runtime.extensions import (
+    RuntimeExtensions,
+    RuntimeSlot,
+    runtime_slot_property,
+)
 from application.runtime.playback_settlement import PlaybackSettlement
 from application.runtime.services import ApplicationServices
 from application.runtime.summarize_tool_arguments import summarize_tool_arguments
@@ -23,7 +28,7 @@ from application.runtime.turn_cancel import CancelToken
 from sdk.agent import AgentRequester, NullAgentRequester
 from sdk.host.llm_runtime import set_llm_host_runtime
 
-TOOL_CONFIRMATION_TIMEOUT_SEC = 30.0
+TOOL_CONFIRMATION_TIMEOUT_SEC = 120.0
 """How long a tool waits for the user's answer; none by then counts as a refusal."""
 
 
@@ -77,6 +82,26 @@ class ToolConfirmationController:
             self._pending.pop(str(confirmation_id or "").strip(), None)
 
 
+def _saved_system_settings(manager: Any) -> Any:
+    """The settings as they are saved now: the app may change them while a chat runs."""
+    backend = getattr(manager, "active_backend", None)
+    if backend is not None:
+        try:
+            return backend.load_system_config()
+        except Exception:
+            pass
+    return getattr(getattr(manager, "config", None), "system_config", None)
+
+
+def _last_user_words(rt: Any) -> str:
+    from ai.tools.agent_tools import last_user_words
+
+    try:
+        return last_user_words(rt.llm_manager.get_messages())
+    except Exception:  # No chat yet; the step is judged by what it does.
+        return ""
+
+
 @dataclass
 class AppRuntime:
     config: Any  # ConfigManager
@@ -105,18 +130,20 @@ class AppRuntime:
     agent_requester: AgentRequester = field(default_factory=NullAgentRequester, kw_only=True)
     services: ApplicationServices = field(default_factory=ApplicationServices, kw_only=True)
     turn_context_pipeline: Any = field(default=None, kw_only=True)
-    outfit_controller: Any = field(default=None, kw_only=True)
     prepare_perception_turn: Callable[[str, str], bool] | None = field(default=None, kw_only=True)
     playback: PlaybackSettlement = field(default_factory=PlaybackSettlement, kw_only=True)
     """Which segments really reached the user; settles each turn once (see playback_settlement)."""
-    character_state: Any = field(default=None, kw_only=True)
-    """The session's ``CharacterStateKeeper`` when it keeps character state, else ``None``."""
-    performances: Any = field(default=None, kw_only=True)
-    """The session's ``PerformanceRecord``: how the characters' heard lines were performed."""
-    shown_sprites: Any = field(default=None, kw_only=True)
-    """The session's ``ShownSprites``: which sprite each character shows, counted once it came on."""
     director_mode: Any = field(default=None, kw_only=True)
     """The session's ``DirectorMode``, decided when it started; ``None`` reads the switch as it is."""
+    extensions: RuntimeExtensions = field(default_factory=RuntimeExtensions, kw_only=True)
+    """Typed storage for capability-owned state; new capabilities define their own ``RuntimeSlot``."""
+
+    # Backward-compatible shims backed by ``extensions`` for pre-existing capabilities.
+    outfit_controller = runtime_slot_property(RuntimeSlot("outfit_controller"))
+    character_state = runtime_slot_property(RuntimeSlot("character_state"))
+    performances = runtime_slot_property(RuntimeSlot("performances"))
+    shown_sprites = runtime_slot_property(RuntimeSlot("shown_sprites"))
+    agent_reports = runtime_slot_property(RuntimeSlot("agent_reports"))
 
 
 _runtime: Optional[AppRuntime] = None
@@ -231,6 +258,9 @@ def is_generating() -> bool:
 class _ApplicationLLMHostRuntime:
     """Application-owned implementation of the SDK LLM host contract."""
 
+    _judge: Any = None
+    _judge_config: Any = None
+
     def notify_tool_call(self, tool_name: str) -> None:
         rt = try_get_app_runtime()
         if rt is None:
@@ -256,7 +286,7 @@ class _ApplicationLLMHostRuntime:
         if rt is None:
             return str(risk or "").casefold() != "high"
         ui = rt.ui_update_manager
-        detail = summarize_tool_arguments(args_text)
+        detail = summarize_tool_arguments(args_text, tool_name=tool_name)
 
         controller = get_tool_confirmation_controller()
         prompt = controller.create(tool_name)
@@ -323,16 +353,31 @@ class _ApplicationLLMHostRuntime:
         return prompt.confirmed is True
 
     def check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        from application.agent.apply_approval_level import StepApprovals, approval_level_of
         from application.runtime.check_tool_permission import check_chat_tool_permission
 
         rt = try_get_app_runtime()
-        config = getattr(getattr(rt, "config", None), "config", None)
-        system = getattr(config, "system_config", None)
+        config = getattr(rt, "config", None)
+        system = _saved_system_settings(config)
         return check_chat_tool_permission(
             tool_name,
             args_text,
             authorized_dirs=tuple(getattr(system, "agent_authorized_dirs", None) or ()),
+            # Read anew each time: the user may turn it down while the model thinks.
+            approvals=StepApprovals(
+                lambda: approval_level_of(_saved_system_settings(config)), self._step_judge(rt)
+            ),
+            user_words=_last_user_words(rt),
         )
+
+    def _step_judge(self, rt: Any) -> Any:
+        """The fast model's check, kept while the settings object stays the same."""
+        from application.agent.judge_permission import FastModelJudge
+
+        config = getattr(rt, "config", None)
+        if self._judge is None or self._judge_config is not config:
+            self._judge, self._judge_config = FastModelJudge(config), config
+        return self._judge
 
     def post_context_token_estimate(self, estimate: dict[str, int]) -> None:
         rt = try_get_app_runtime()

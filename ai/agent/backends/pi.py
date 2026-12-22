@@ -1,4 +1,8 @@
-"""Backend adapter for the pinned official Pi executable, loaded only in a worker."""
+"""Backend adapter for the pinned official Pi executable, loaded only in a worker.
+
+Launch assembly lives in ``pi_command``, native record mapping in ``pi_events``
+and extension UI requests in ``pi_ui_requests``.
+"""
 
 from __future__ import annotations
 
@@ -11,36 +15,31 @@ import os
 import re
 import secrets
 import subprocess
-import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from ai.agent.backends.pi_command import (
+    PI_BUILTIN_TOOLS,
+    PRIMARY_KEY_ENV,
+    prepare_pi_launch,
+)
+from ai.agent.backends.pi_events import PiEventMapper
 from ai.agent.backends.pi_rpc import PiRpcProcess, MAX_PI_FRAME
+from ai.agent.backends.pi_ui_requests import answer_ui_request
 from core.agent.ipc import fault
 from core.agent.pi_runtime import PI_VERSION
-from core.paths import resource_path
-from sdk.logging.redaction import redact_text
 from sdk.agent import (
-    AgentActivityUpdated,
     AgentBackendCapabilities,
     AgentBackendConfig,
     AgentBackendDescriptor,
-    AgentBackendEvent,
     AgentHostToolCall,
-    AgentHostToolResult,
-    AgentInputOption,
-    AgentInputRequest,
+    AgentNativeToolCheck,
+    AgentNativeToolGate,
+    AgentNativeToolSettlement,
     AgentRequestError,
-    AgentResult,
     AgentSessionConfig,
     AgentTaskCompletion,
-    AgentUsage,
 )
-
-
-# Built-ins shipped by the pinned Pi runtime, alongside profile-selected host tools.
-PI_BUILTIN_TOOLS = ("read", "bash", "powershell", "edit", "write", "grep", "find", "ls")
 
 
 @dataclass
@@ -49,6 +48,7 @@ class _Session:
     root: Path
     model: dict
     marker: dict
+    key_env: str = PRIMARY_KEY_ENV
 
 
 class PiAgentBackend:
@@ -153,11 +153,16 @@ class PiAgentBackend:
             policy = self.config.options.get("policies", {}).get(
                 config.system_policy_ref
             )
-            if not policy or not Path(policy).is_file():
+            # One file, or an ordered list (base policy plus profile rules).
+            parts = policy if isinstance(policy, list) else [policy]
+            if not parts or any(not part or not Path(part).is_file() for part in parts):
                 raise fault(
                     "INVALID_REQUEST", "Pi system policy reference is unavailable"
                 )
-            text = Path(policy).read_text(encoding="utf-8")
+            texts = [Path(part).read_text(encoding="utf-8") for part in parts]
+            text = texts[0] if len(texts) == 1 else "\n\n".join(
+                part.strip() for part in texts
+            )
             if len(text.encode("utf-8")) > 65536:
                 raise fault("LIMIT_EXCEEDED", "Pi system policy exceeds its size limit")
             skill_loading = self.config.options.get("skillLoading", "native")
@@ -201,7 +206,20 @@ class PiAgentBackend:
             marker_file.write_text(
                 json.dumps(marker, ensure_ascii=False), encoding="utf-8"
             )
-        return _Session(config, root, model, marker)
+        # The profile's own credential slot when the session uses the profile's
+        # model; a session given another model (a delegated task naming its
+        # executor) uses that model's variable.
+        options = self.config.options
+        own_model = options.get("profileModels", {}).get(config.profile_id)
+        profile_key = (
+            options.get("profileKeys", {}).get(config.profile_id)
+            if own_model in (None, config.model_ref)
+            else None
+        )
+        key_env = profile_key or options.get("modelKeys", {}).get(
+            config.model_ref, PRIMARY_KEY_ENV
+        )
+        return _Session(config, root, model, marker, key_env)
 
     async def run(self, session: _Session, task, host):
         self.active_attempt = task.attempt_id
@@ -211,6 +229,15 @@ class PiAgentBackend:
         )
         callbacks, connections = set(), set()
         allowed = [tool.name for tool in task.tools]
+        builtin = (
+            PI_BUILTIN_TOOLS if task.native_tools is None else tuple(task.native_tools)
+        )
+        if any(name not in PI_BUILTIN_TOOLS for name in builtin):
+            raise fault("CAPABILITY_UNSUPPORTED", "Pi has no such built-in tool")
+        if task.tool_gate and not isinstance(host, AgentNativeToolGate):
+            raise fault(
+                "CAPABILITY_UNSUPPORTED", "Host cannot check Pi built-in tool calls"
+            )
         native_names = [
             "shinsekai_" + hashlib.sha256(name.encode()).hexdigest()[:24]
             for name in allowed
@@ -230,12 +257,25 @@ class PiAgentBackend:
                 if not hmac.compare_digest(str(request.get("token", "")), token):
                     raise ValueError("Invalid callback token")
                 if request.get("kind") == "ready":
-                    if request.get("names") != native_names or set(
-                        request.get("activeTools", [])
-                    ) != set((*PI_BUILTIN_TOOLS, *native_names)):
+                    if (
+                        request.get("names") != native_names
+                        or set(request.get("activeTools", []))
+                        != set((*builtin, *native_names))
+                        or (task.tool_gate and request.get("gate") is not True)
+                    ):
                         raise ValueError("Pi extension registered different tools")
                     if not ready.done():
                         ready.set_result(True)
+                    result = {"ok": True}
+                elif request.get("kind") == "check" and task.tool_gate:
+                    check = AgentNativeToolCheck.model_validate(request["check"])
+                    if check.tool_name not in builtin:
+                        raise fault("TOOL_DENIED", "Pi requested an unavailable tool")
+                    result = (await host.check_native_tool(check)).to_wire()
+                elif request.get("kind") == "settle" and task.tool_gate:
+                    await host.settle_native_tool(
+                        AgentNativeToolSettlement.model_validate(request["settlement"])
+                    )
                     result = {"ok": True}
                 else:
                     call = AgentHostToolCall.model_validate(request["call"])
@@ -275,124 +315,24 @@ class PiAgentBackend:
                 writer.close()
                 await writer.wait_closed()
 
-        agent_dir = session.root / "agent"
-        workspace = session.root / "workspace"
-        agent_dir.mkdir(exist_ok=True)
-        workspace.mkdir(exist_ok=True)
-        tools_file = session.root / "tools.json"
-        tools_file.write_text(
-            json.dumps(
-                [
-                    {**tool.to_wire(), "nativeName": name}
-                    for tool, name in zip(task.tools, native_names)
-                ]
-            ),
-            encoding="utf-8",
+        launch = prepare_pi_launch(
+            self.executable,
+            session,
+            task.tools,
+            native_names,
+            token,
+            builtin_tools=builtin,
+            tool_gate=task.tool_gate,
         )
-        model = {
-            key: value
-            for key, value in session.model.items()
-            if key not in ("baseUrl", "api", "thinkingLevel")
-        }
-        (agent_dir / "models.json").write_text(
-            json.dumps(
-                {
-                    "providers": {
-                        "shinsekai": {
-                            "baseUrl": session.model["baseUrl"],
-                            "api": session.model["api"],
-                            "apiKey": "$SHINSEKAI_PI_API_KEY",
-                            "models": [model],
-                        }
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
-        env = os.environ.copy()
-        if not env.get("SHINSEKAI_PI_API_KEY"):
-            raise fault(
-                "AUTH_REQUIRED", "Pi worker has no configured provider credential"
-            )
-        env.update(
-            {
-                "PI_CODING_AGENT_DIR": str(agent_dir),
-                "SHINSEKAI_PI_TOOLS": str(tools_file),
-                "SHINSEKAI_PI_HOST_TOKEN": token,
-            }
-        )
-        command = [
-            str(self.executable),
-            "--mode",
-            "rpc",
-            "--provider",
-            "shinsekai",
-            "--model",
-            model["id"],
-            "--session-id",
-            session.config.session_id,
-            "--session-dir",
-            str(session.root / "native"),
-            "--no-extensions",
-            "--no-skills",
-            "--no-prompt-templates",
-            "--no-themes",
-            "--no-context-files",
-            "--no-mcp",
-            "--no-approve",
-            "--extension",
-            str(resource_path("ai/agent/backends/pi_host_tools.ts")),
-            "--system-prompt",
-            str(session.root / "policy.md"),
-        ]
-        command += ["--tools", ",".join((*PI_BUILTIN_TOOLS, *native_names))]
-        command += ["--thinking", session.model.get("thinkingLevel", "off")]
-        for path in session.marker["skills"]:
-            command += ["--skill", path]
+        env, model = launch.env, launch.model
         server = await asyncio.start_server(serve, "127.0.0.1", 0, limit=MAX_PI_FRAME)
         env["SHINSEKAI_PI_HOST_PORT"] = str(server.sockets[0].getsockname()[1])
-        rpc = self.rpc = PiRpcProcess(command, cwd=workspace, env=env)
-        seq, message_id, summary, stop_reason = 0, uuid.uuid4().hex, "", None
-        usage = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-        usage_seen = False
+        rpc = self.rpc = PiRpcProcess(launch.command, cwd=launch.workspace, env=env)
+        events = PiEventMapper(task.attempt_id, env)
         submitted = False
-        provider_error = ""
-        model_phase = "thinking"
-        native_activities = {}
-        runtime_activities = {}
-
-        def event(kind, payload):
-            nonlocal seq
-            seq += 1
-            return AgentBackendEvent(
-                attempt_id=task.attempt_id,
-                worker_seq=seq,
-                timestamp=datetime.now(timezone.utc),
-                type=kind,
-                payload=payload,
-            )
-
-        def activity(activity_id, kind, name, status, target=""):
-            for key in ("SHINSEKAI_PI_API_KEY", "SHINSEKAI_PI_HOST_TOKEN"):
-                secret = env.get(key, "")
-                if secret:
-                    target = target.replace(secret, "<redacted>")
-            target = redact_text(target)
-            if len(target) > 512:
-                target = target[:511] + "…"
-            return event(
-                "activity.updated",
-                AgentActivityUpdated(
-                    activity_id=f"{task.attempt_id}:{activity_id}",
-                    kind=kind,
-                    name=name,
-                    status=status,
-                    target=target,
-                ),
-            )
 
         try:
-            yield activity("startup", "runtime", "starting", "running")
+            yield events.activity("startup", "runtime", "starting", "running")
             await rpc.start()
             try:
                 await asyncio.wait_for(ready, 10)
@@ -428,172 +368,25 @@ class PiAgentBackend:
                 or disposition.get("disposition") != "started"
             ):
                 raise fault("PROTOCOL_MISMATCH", "Pi did not start the submitted task")
-            yield activity("startup", "runtime", "starting", "succeeded")
+            yield events.activity("startup", "runtime", "starting", "succeeded")
             while True:
                 record = await rpc.next_event()
                 kind = record["type"]
-                if (
-                    kind == "message_start"
-                    and record.get("message", {}).get("role") == "assistant"
-                ):
-                    message_id = uuid.uuid4().hex
-                    model_phase = "thinking"
-                    yield activity(message_id, "model", model_phase, "running")
-                elif kind == "message_update":
-                    update = record.get("assistantMessageEvent", {})
-                    if update.get("type") == "text_delta":
-                        if model_phase != "responding":
-                            model_phase = "responding"
-                            yield activity(message_id, "model", model_phase, "running")
-                        yield event(
-                            "message.delta",
-                            {"messageId": message_id, "delta": update["delta"]},
-                        )
-                elif (
-                    kind == "message_end"
-                    and record.get("message", {}).get("role") == "assistant"
-                ):
-                    message = record["message"]
-                    summary = "".join(
-                        block["text"]
-                        for block in message.get("content", [])
-                        if block.get("type") == "text"
-                    )
-                    stop_reason = message.get("stopReason")
-                    provider_error = str(message.get("errorMessage", ""))
-                    yield activity(
-                        message_id,
-                        "model",
-                        model_phase,
-                        (
-                            "failed"
-                            if stop_reason in ("error", "aborted", "length")
-                            else "succeeded"
-                        ),
-                    )
-                    yield event(
-                        "message.completed", {"messageId": message_id, "text": summary}
-                    )
-                    native_usage = message.get("usage")
-                    if isinstance(native_usage, dict):
-                        values = [
-                            native_usage.get(key)
-                            for key in ("input", "output", "totalTokens")
-                        ]
-                        if all(type(value) is int and value >= 0 for value in values):
-                            usage_seen = True
-                            for key, value in zip(usage, values):
-                                usage[key] += value
-                            yield event("usage.updated", AgentUsage(**usage))
-                elif (
-                    kind == "tool_execution_start"
-                    and record.get("toolName") in PI_BUILTIN_TOOLS
-                ):
-                    call_id = record.get("toolCallId")
-                    if not isinstance(call_id, str) or not call_id.strip():
-                        continue
-                    name = record["toolName"]
-                    args = record.get("args")
-                    args = args if isinstance(args, dict) else {}
-                    target = args.get(
-                        "command" if name in ("bash", "powershell") else "path", ""
-                    )
-                    target = target if isinstance(target, str) else ""
-                    native_activities[call_id] = (name, target)
-                    yield activity(f"tool:{call_id}", "tool", name, "running", target)
-                elif kind == "tool_execution_end":
-                    binding = native_activities.pop(record.get("toolCallId"), None)
-                    if binding:
-                        name, target = binding
-                        yield activity(
-                            f"tool:{record['toolCallId']}",
-                            "tool",
-                            name,
-                            "failed" if record.get("isError") else "succeeded",
-                            target,
-                        )
-                elif kind in ("auto_retry_start", "compaction_start"):
-                    name = "retrying" if kind == "auto_retry_start" else "compacting"
-                    activity_id = uuid.uuid4().hex
-                    runtime_activities[name] = activity_id
-                    yield activity(activity_id, "runtime", name, "running")
-                elif kind in ("auto_retry_end", "compaction_end"):
-                    name = "retrying" if kind == "auto_retry_end" else "compacting"
-                    activity_id = runtime_activities.pop(name, None)
-                    if activity_id:
-                        failed = (
-                            not record.get("success")
-                            if kind == "auto_retry_end"
-                            else record.get("aborted") or "errorMessage" in record
-                        )
-                        yield activity(
-                            activity_id,
-                            "runtime",
-                            name,
-                            "failed" if failed else "succeeded",
-                        )
-                elif kind == "extension_ui_request":
-                    await self._input(rpc, host, record)
+                if kind == "extension_ui_request":
+                    await answer_ui_request(rpc, host, record)
                 elif kind == "extension_error":
                     raise fault("BACKEND_UNAVAILABLE", "Pi host extension failed")
                 elif kind == "agent_settled":
                     break
-            result = AgentResult(
-                summary=summary,
-                data={"usage": usage if usage_seen else None, "stopReason": stop_reason},
-            )
-            if stop_reason == "error":
-                error_code = (
-                    "AUTH_REQUIRED"
-                    if any(
-                        marker in provider_error.lower()
-                        for marker in (
-                            "401",
-                            "403",
-                            "api key",
-                            "authentication",
-                            "invalid_api_key",
-                        )
-                    )
-                    else "BACKEND_UNAVAILABLE"
-                )
-                completion = AgentTaskCompletion(
-                    status="failed",
-                    result=result,
-                    error=fault(
-                        error_code,
-                        (
-                            "Pi provider authentication failed"
-                            if error_code == "AUTH_REQUIRED"
-                            else "Pi provider execution failed"
-                        ),
-                    ).error,
-                )
-            elif stop_reason == "aborted":
-                completion = AgentTaskCompletion(status="cancelled", result=result)
-            elif stop_reason == "stop":
-                completion = AgentTaskCompletion(status="succeeded", result=result)
-            elif stop_reason == "length":
-                completion = AgentTaskCompletion(
-                    status="failed",
-                    result=result,
-                    error=fault(
-                        "LIMIT_EXCEEDED",
-                        "Pi 模型单次输出达到 token 上限，回复被截断"
-                        f"（maxTokens={session.model.get('maxTokens', 'unknown')}，包含思考内容）。"
-                        "请提高输出上限或缩短本轮任务后继续；已执行的操作不会自动重试。",
-                    ).error,
-                )
-            else:
-                raise fault(
-                    "PROTOCOL_MISMATCH", "Pi settled without a final assistant response"
-                )
-            yield event("task.completed", completion)
+                else:
+                    for mapped in events.map_record(record):
+                        yield mapped
+            yield events.event("task.completed", events.completion(session.model))
         except AgentRequestError as exc:
             if self.cancelled_attempt == task.attempt_id:
                 raise asyncio.CancelledError()
             if submitted and exc.error.code in ("WORKER_LOST", "PROTOCOL_MISMATCH"):
-                yield event(
+                yield events.event(
                     "task.completed",
                     AgentTaskCompletion(status="interrupted", error=exc.error),
                 )
@@ -609,39 +402,6 @@ class PiAgentBackend:
                 callback.cancel()
             await asyncio.gather(*callbacks, return_exceptions=True)
             self.rpc, self.active_attempt = None, None
-
-    async def _input(self, rpc, host, record):
-        method = record.get("method")
-        if method not in ("select", "confirm", "input", "editor"):
-            return
-        options = tuple(
-            AgentInputOption(value=str(index), label=value)
-            for index, value in enumerate(record.get("options", []))
-        )
-        timeout = record.get("timeout")
-        request = AgentInputRequest(
-            input_request_id="pi-" + record["id"],
-            kind="confirmation" if method == "confirm" else "question",
-            question="\n".join(
-                str(record[key]) for key in ("title", "message") if record.get(key)
-            )
-            or "Pi requests input",
-            options=options,
-            expires_at=(
-                datetime.now(timezone.utc) + timedelta(milliseconds=timeout)
-                if type(timeout) is int and timeout > 0
-                else None
-            ),
-        )
-        answer = await host.request_input(request)
-        payload = {"type": "extension_ui_response", "id": record["id"]}
-        if method == "confirm":
-            payload["confirmed"] = answer.value
-        elif method == "select":
-            payload["value"] = record["options"][int(answer.value)]
-        else:
-            payload["value"] = str(answer.value)
-        await rpc.send(payload)
 
     async def cancel(self, attempt_id: str) -> None:
         if self.rpc and attempt_id == self.active_attempt:

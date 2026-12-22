@@ -160,6 +160,8 @@ function submitUserMessageState(
       error: state.error,
       inputDraft: state.inputDraft,
       inputAttachments: state.inputAttachments.map((attachment) => ({ ...attachment })),
+      notificationMessageKey: state.notificationMessageKey,
+      notificationMessageParams: state.notificationMessageParams,
       notificationText: state.notificationText,
       options: [...state.options],
       sessionClosedReason: state.sessionClosedReason,

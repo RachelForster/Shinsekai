@@ -125,7 +125,8 @@ export function useChatSubmissionFocus({
     if (blocked || !windowActive.current || document.visibilityState === "hidden") return;
     const buttons = [
       ...stage.querySelectorAll<HTMLButtonElement>(".options-layer__button, .mini-avatar__option-button"),
-    ];
+      // The assistant's question looks like the chat's choices, but Enter must not approve it by accident.
+    ].filter((button) => !button.closest(".agent-question"));
     const firstEnabled = buttons.find((button) => !button.disabled);
     const initialOptions = !preferred.current && !initializedOptions.current && firstEnabled;
     if (!pending.current && !initialOptions) return;

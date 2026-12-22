@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatStagePageController } from "../../../features/chat-stage/controllers/useChatStagePageController";
-import { buildBuiltinOverlayLayers } from "../../../features/chat-stage/layers/builtinOverlayLayers";
+import { buildBuiltinStageLayers } from "../../../features/chat-stage/layers/builtinRegistry";
 import { ReplayControls, type ActiveReplay } from "../../../features/chat-stage/replay/ReplayControls";
 import { I18nProvider } from "../../../shared/i18n";
 import type { ChatReplayProgress } from "../../../shared/platform/types";
@@ -39,14 +39,18 @@ const progress = (patch: Partial<ChatReplayProgress> = {}): ChatReplayProgress =
 
 function layers(activeReplay: ActiveReplay | null) {
   const controller = {
+    desktop: {},
+    dialogPlayback: {},
     historyReplay: { activeReplay, replaying: Boolean(activeReplay) },
-    runtime: { dialogToolbarDetached: true, dialogToolbarPlacement: "dialog-top" },
+    modals: {},
+    pluginOverlay: {},
+    runtime: { dialogToolbarDetached: true, dialogToolbarPlacement: "dialog-top", runtimeConfig: {} },
     screenShare: { videoCall: { active: false, starting: false } },
     stage: { dialogSurfaceVisible: true },
     state: {},
     viewModel: { layers: { input: true } },
   } as unknown as ChatStagePageController;
-  const built = buildBuiltinOverlayLayers(controller, (key) => key);
+  const built = buildBuiltinStageLayers({ controller, t: (key) => key });
   const visible = (id: string) => {
     const layer = built.find((candidate) => candidate.builtinId === id)!;
     return (layer.visible as (context: { miniAvatarActive: boolean }) => boolean)({ miniAvatarActive: false });

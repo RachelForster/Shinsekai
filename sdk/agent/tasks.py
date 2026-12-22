@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, JsonValue, StrictBool, model_validator
+from pydantic import (
+    AfterValidator,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
 from sdk.agent.types import (
     AgentContext,
@@ -15,11 +23,41 @@ from sdk.agent.types import (
     AgentLimits,
     AgentOrigin,
     AgentTaskStatus,
+    AgentTextContext,
     _Identifier,
     _NonNegativeInt,
+    _not_blank,
     _Text,
     _Timestamp,
 )
+
+AGENT_CONTEXT_USER_UTTERANCE = "chat:user_utterance"
+"""Host-attached delegation context: the user's last words, verbatim."""
+AGENT_CONTEXT_RECENT_DIALOGUE = "chat:recent_dialogue"
+"""Host-attached delegation context: the latest lines of the conversation."""
+DELEGATION_CONTEXT_SOURCES = frozenset(
+    {AGENT_CONTEXT_USER_UTTERANCE, AGENT_CONTEXT_RECENT_DIALOGUE}
+)
+AGENT_REFUSAL_CONFIGURATION = "configuration_changed"
+"""``details.reason`` of a refused job: the new model settings wait to be applied."""
+AGENT_REFUSAL_QUEUE_PAUSED = "queue_paused"
+"""``details.reason`` of a refused job: jobs left from the last run wait for the user."""
+MAX_DELEGATION_CONTEXTS = 4
+
+
+MAX_DELEGATION_CONTEXT_CHARS = 8000
+
+
+def _bounded_text(limit: int):
+    return Annotated[
+        str,
+        StringConstraints(strict=True, min_length=1, max_length=limit),
+        AfterValidator(_not_blank),
+    ]
+
+
+_DelegatedTaskText = _bounded_text(4000)
+_HostKey = _bounded_text(200)
 
 
 class AgentSessionRequest(AgentContract):
@@ -126,6 +164,12 @@ class AgentTask(AgentTaskRequest):
     updated_at: _Timestamp
     result: AgentResult | None = None
     error: AgentError | None = None
+    parent_task_id: _Identifier | None = None
+    """Task this one took over from (an escalation handoff)."""
+    root_task_id: _Identifier | None = None
+    """First task of the handoff chain; cards group attempts by it."""
+    escalated_to: _Identifier | None = None
+    """Task that took over from this one."""
 
     @model_validator(mode="after")
     def _check_outcome(self) -> AgentTask:
@@ -164,6 +208,9 @@ class AgentInputRequest(AgentContract):
     question: _Text
     options: tuple[AgentInputOption, ...] = ()
     expires_at: _Timestamp | None = None
+    message_key: _Identifier | None = None
+    """Host-issued request: UI message key that replaces ``question`` when known."""
+    message_params: dict[str, str] = Field(default_factory=dict)
 
 
 class AgentInputAnswer(AgentContract):
@@ -244,25 +291,86 @@ class AgentArtifactContent(AgentContract):
 
 
 class AgentDelivery(AgentContract):
+    """One report owed to the role chat that started a task.
+
+    ``result``: the task ended (``completion``). ``question``: the task asks the
+    user something in words (``input_request``). ``confirmation``: an approval
+    waits on the task card; the role may only remind the user of it. Receipt is
+    keyed by ``delivery_id``; the three kinds of one task never replace each other.
+    """
+
     delivery_id: _Identifier
     task_id: _Identifier
     origin: AgentOrigin
-    completion: AgentTaskCompletion
+    kind: Literal["result", "question", "confirmation"] = "result"
+    completion: AgentTaskCompletion | None = None
+    input_request: AgentInputRequest | None = None
+    request_text: str = ""
+    """The task as it was requested, for wording the report."""
+    root_task_id: _Identifier | None = None
+    """First task of the handoff chain (the ID the role was given)."""
+    created_at: _Timestamp | None = None
+    """When the host recorded the delivery; the chat can measure how long it waited."""
 
     @model_validator(mode="after")
-    def _require_roleplay(self) -> AgentDelivery:
+    def _check_delivery(self) -> AgentDelivery:
         if self.origin.kind != "roleplay":
             raise ValueError("roleplay deliveries require a roleplay origin")
+        if self.kind == "result":
+            if self.completion is None or self.input_request is not None:
+                raise ValueError("a result delivery carries only the completion")
+        elif (
+            self.input_request is None
+            or self.completion is not None
+            or self.input_request.kind != self.kind
+        ):
+            raise ValueError("a question or confirmation delivery carries its input request")
         return self
 
 
 class AgentDelegationRequest(AgentContract):
-    """Role-model arguments only. All identity/policy is supplied out of band."""
+    """Role-model arguments plus context the chat host attached; never identity or policy.
+
+    ``task`` and ``effort`` come from the role model. ``request_id``,
+    ``source_turn_id`` and ``context`` are filled in by the chat host from its
+    own records (the user's last words and the recent dialogue), not from model
+    arguments. The bridge derives the origin from the chat's credential.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    task: _Text
+    task: _DelegatedTaskText
+    effort: Literal["light", "heavy"] = "heavy"
+    executor: Literal["builtin", "claude", "codex", "antigravity", "cursor", "dsh"] | None = None
+    """Who does the job; ``None`` is the user's default executor."""
     context_refs: tuple[_Identifier, ...] = ()
+    request_id: _HostKey | None = None
+    """Idempotency key; a transport retry reuses it."""
+    source_turn_id: _HostKey | None = None
+    context: tuple[AgentTextContext, ...] = ()
+
+    @model_validator(mode="after")
+    def _check_context(self) -> AgentDelegationRequest:
+        if len(self.context) > MAX_DELEGATION_CONTEXTS:
+            raise ValueError("too many delegation context entries")
+        for entry in self.context:
+            if entry.source not in DELEGATION_CONTEXT_SOURCES:
+                raise ValueError("delegation context must come from the chat host")
+            if len(entry.text) > MAX_DELEGATION_CONTEXT_CHARS:
+                raise ValueError("delegation context entry is too long")
+        return self
+
+
+class AgentDelegatedTask(AgentContract):
+    """A role-delegated job as its chat sees it: the latest task of its handoff chain."""
+
+    task: AgentTask
+    pending_input: AgentInputRequest | None = None
+    """The input request the task waits on now, if any."""
+
+
+class AgentDelegatedTaskPage(AgentContract):
+    tasks: tuple[AgentDelegatedTask, ...] = ()
 
 
 class AgentBackendConfig(AgentContract):
@@ -280,3 +388,7 @@ class AgentTaskExecution(AgentContract):
     request: AgentTaskRequest
     tools: tuple[AgentToolDefinition, ...] = ()
     workspace_ref: _Identifier | None = None
+    native_tools: tuple[_Identifier, ...] | None = None
+    """Backend built-in tools the profile allows; ``None`` keeps the backend default."""
+    tool_gate: StrictBool = False
+    """Every built-in tool call must pass the host's ``check_native_tool`` first."""

@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ai.llm.template.session import DirectorAnswerField, DirectorPromptPart, DirectorRule
+from application.chat.capabilities.character_state import CHARACTER_STATE_SLOT
 from application.chat.dialog_media.director.registry import (
     DirectorOutput,
     LineToDirect,
@@ -29,7 +30,7 @@ MoodQuestion = Callable[[Any, str], tuple[tuple[str, ...], MoodSink | None]]
 
 def ask_character_mood(runtime: Any, character_id: str) -> tuple[tuple[str, ...], MoodSink | None]:
     """Ask about the mood only when the session keeps character state."""
-    ask = getattr(getattr(runtime, "character_state", None), "mood_question", None)
+    ask = getattr(CHARACTER_STATE_SLOT.get(runtime), "mood_question", None)
     answer = ask(character_id) if callable(ask) else None
     if isinstance(answer, tuple) and len(answer) == 2 and answer[0] and callable(answer[1]):
         return tuple(str(mood) for mood in answer[0]), answer[1]

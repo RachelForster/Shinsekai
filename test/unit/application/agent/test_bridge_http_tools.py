@@ -19,6 +19,7 @@ from frontend_bridge_core.transport.agent_http_tools import (
     build_bridge_http_tools,
 )
 from sdk.agent import AgentHostToolCall, AgentTaskRequest
+from test.unit.application.agent.gate_support import ApproveWrites
 from test.unit.application.agent.test_runtime import ModelConfig, mock_setup, wait_for
 
 
@@ -288,14 +289,17 @@ def test_runtime_injects_tools_and_records_async_submission_once(bridge, tmp_pat
                     lifetime="detached",
                 )
             )
-            task = wait_for(
-                lambda: (
-                    (value if value.status.is_terminal else None)
-                    if (value := client.get_task(receipt.task_id))
-                    else None
+            with ApproveWrites(client) as approver:
+                task = wait_for(
+                    lambda: (
+                        (value if value.status.is_terminal else None)
+                        if (value := client.get_task(receipt.task_id))
+                        else None
+                    )
                 )
-            )
             assert task.status == "succeeded", task.error
+            # Installing a plugin writes and downloads: asked once, replay not asked.
+            assert [request["messageKey"] for request in approver.seen] == ["agent.confirm.hostSend"]
             events = client.read_events(task.task_id).events
             result = next(
                 event.payload.result
@@ -314,7 +318,10 @@ def test_runtime_injects_tools_and_records_async_submission_once(bridge, tmp_pat
             lambda: runtime.snapshot()["status"] == "ready"
             and not runtime.snapshot()["configurationChanged"]
         )
-        assert set(runtime._service.tools) == {tool.definition.name for tool in tools}
+        assert set(runtime._service.tools) == {
+            "shinsekai.plan",  # The runtime's own step list, next to the app operations.
+            *(tool.definition.name for tool in tools),
+        }
     finally:
         runtime.close()
     assert b"private-bridge-token" not in (tmp_path / "agent.sqlite").read_bytes()

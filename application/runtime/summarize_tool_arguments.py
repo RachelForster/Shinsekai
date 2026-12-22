@@ -1,7 +1,7 @@
 """One short line describing a tool call's arguments, for the stage's confirm option.
 
-The confirm option is a stage choice button: a long argument (a file's content, for
-example) must not fill the stage. Every value is cut to one line of ``per_value`` characters and the
+The confirm option is a stage choice button: a long argument (a delegated task's brief, a file's
+content) must not fill the stage. Every value is cut to one line of ``per_value`` characters and the
 whole line to ``total``; the full arguments stay with the tool call itself.
 """
 
@@ -14,6 +14,8 @@ from typing import Any
 PER_VALUE_LIMIT = 36
 TOTAL_LIMIT = 60
 MAX_ARGUMENTS = 3
+HEADLINE_ARGUMENTS = {"request_agent": "task"}
+"""Tools whose one argument says it all: only its value is shown, without ``key=``."""
 _ELLIPSIS = "…"
 _SPACE_RE = re.compile(r"\s+")
 
@@ -37,6 +39,7 @@ def _value_text(value: Any) -> str:
 def summarize_tool_arguments(
     args: Any,
     *,
+    tool_name: str = "",
     per_value: int = PER_VALUE_LIMIT,
     total: int = TOTAL_LIMIT,
 ) -> str:
@@ -50,6 +53,9 @@ def summarize_tool_arguments(
         parsed = args
     if not isinstance(parsed, dict):
         return _shorten(_value_text(parsed), total) if parsed not in (None, "") else ""
+    headline = parsed.get(HEADLINE_ARGUMENTS.get(tool_name, ""))
+    if isinstance(headline, str) and headline.strip():
+        return _shorten(headline, total)
     parts = [
         f"{key}={_shorten(_value_text(value), per_value)}"
         for key, value in list(parsed.items())[:MAX_ARGUMENTS]

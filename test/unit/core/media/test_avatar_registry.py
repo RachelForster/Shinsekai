@@ -124,3 +124,15 @@ class TestConfigureRegisteredFormats:
             [AvatarFormatContribution(format_id="static", factory=StaticAdapter)]
         )
         assert registry.registered_format_ids() == ()
+
+
+class TestBuiltinAvatarFormatDiscovery:
+    def test_discovers_all_builtin_formats_deterministically(self):
+        discovered = registry.discover_builtin_avatar_formats()
+        assert tuple(cls.format_id for cls in discovered) == ("l2d", "mmd", "vrm")
+
+        registry.configure_builtin_formats()
+        assert registry.registered_format_ids() == ("l2d", "mmd", "vrm")
+        # Idempotent when called repeatedly across bridge and chat init.
+        registry.configure_builtin_formats()
+        assert registry.registered_format_ids() == ("l2d", "mmd", "vrm")

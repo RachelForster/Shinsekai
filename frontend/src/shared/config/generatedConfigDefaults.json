@@ -3,6 +3,9 @@
     "llm_main_flex": false,
     "llm_main_flex_standard_fallback": false,
     "llm_secondary_models": [],
+    "llm_placed_features": [
+      "permission_check"
+    ],
     "gpt_sovits_api_path": "",
     "gpt_sovits_url": "http://127.0.0.1:9880",
     "tts_provider": "gpt-sovits",
@@ -126,7 +129,8 @@
       "custom_relay_url": "",
       "custom_relay_quic_port": 7842
     },
-    "agent_authorized_dirs": []
+    "agent_authorized_dirs": [],
+    "agent_approval_level": "manual"
   },
   "remoteAccess": {
     "enabled": false,
@@ -192,5 +196,33 @@
       "min": 3.0,
       "max": 600.0
     }
-  }
+  },
+  "llmTiers": [
+    {
+      "id": "tier_save",
+      "name": "省",
+      "features": [
+        "proactive",
+        "memory",
+        "compact"
+      ]
+    },
+    {
+      "id": "tier_fast",
+      "name": "快",
+      "features": [
+        "stage_cues",
+        "perception",
+        "agent_quick",
+        "permission_check"
+      ]
+    },
+    {
+      "id": "tier_strong",
+      "name": "强",
+      "features": [
+        "agent_main"
+      ]
+    }
+  ]
 }

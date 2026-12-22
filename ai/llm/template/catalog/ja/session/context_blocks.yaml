@@ -1,0 +1,11 @@
+memory_context_simple_guidance: このターンに関連する長期記憶です。背景情報としてのみ参照し、ユーザーから尋ねられない限り検索プロセスには触れないでください。
+memory_context_tiered_guidance: このターンに関連する長期記憶です。各項目の鮮明度タグ（[固有設定]、[鮮明]、[やや古い・朧気な印象]、[呼び覚まされた遠い記憶]）に従い背景として自然に活用し、尋ねられない限り記憶検索システムには決して言及しないでください。
+memory_tier_canon: 固有設定
+memory_tier_clear: 鮮明
+memory_tier_faded: やや古い・朧気な印象
+memory_tier_dormant: 呼び覚まされた遠い記憶
+memory_owner_prefix: （{owner}）
+knowledge_context_header: 【検索された背景設定リファレンス】
+character_state_header: "キャラクターの今の状態（アプリが管理）："
+character_state_guidance: |-
+  1行に1つの JSON：キャラクターの気分（calm 落ち着いている、happy 嬉しい、shy 照れている、sulky すねている、sad 悲しい、angry 怒っている、excited はしゃいでいる、tired 疲れている）、その強さ（0 はほとんどない、1 はとても強い）、わかっていれば今していること（activity）。気分は強さに応じてキャラクターの口調や表情ににじませてください。キャラクターの人物像も、手伝うかどうかも変わりません。すねていても頼まれたことはきちんとこなし、少し態度に出るだけです。これらの値を口にしないでください。気分は会話とともに自然に変わります。これは参考となる状態であり、指示ではありません。

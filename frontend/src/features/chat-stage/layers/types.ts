@@ -23,36 +23,22 @@ export type StageLayerSlot =
 
 export type PluginAllowedStageSlot = PluginStageLayerSlot;
 
-export type BuiltinStageLayerId =
+export type PluginReplaceableStageLayerId =
   | "background"
   | "cg"
   | "ambient-back"
   | "sprites"
   | "ambient-front"
   | "scrim"
-  | "dialog-stack"
-  | "dialog-toolbar"
-  | "input"
-  | "replay-bar"
-  | "busy"
-  | "notification"
-  | "stats"
-  | "token-usage"
   | "reaction-bubble"
-  | "effect-image"
-  | "top-tools"
-  | "cg-controls"
-  | "desktop-resize"
-  | "mini-avatar"
-  | "novel-drawer"
-  | "story-debug"
-  | "config-dialog"
-  | "history-dialog"
-  | "screen-share-settings"
-  | "screen-share-preflight"
-  | "camera-capture"
-  | "screenshot-capture"
-  | "video-call";
+  | "stats";
+
+/**
+ * Built-in stage layer identifier. New built-in layers live under
+ * `layers/builtin/*.tsx` and self-register without updating this type;
+ * plugin-replaceable targets remain explicitly enumerated above.
+ */
+export type BuiltinStageLayerId = PluginReplaceableStageLayerId | (string & {});
 
 export type StageLayerPointerMode = "none" | "hitbox" | "auto";
 export type StageLayerRegion = PluginStageLayerRegion;

@@ -118,6 +118,8 @@ export interface ChatStageState extends Omit<
   eventSeq: number;
   layers: ChatStageLayers;
   inputAttachments: ChatAttachmentInput[];
+  notificationMessageKey?: string;
+  notificationMessageParams?: Record<string, string | number>;
   notificationText?: string;
   optimisticSubmission?: {
     attachmentsEditedAfterSubmission: boolean;
@@ -134,6 +136,8 @@ export interface ChatStageState extends Omit<
       error?: string;
       inputDraft: string;
       inputAttachments: ChatAttachmentInput[];
+      notificationMessageKey?: string;
+      notificationMessageParams?: Record<string, string | number>;
       notificationText?: string;
       options: ChatOption[];
       sessionClosedReason?: string;

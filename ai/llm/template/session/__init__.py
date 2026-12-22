@@ -1,5 +1,19 @@
-"""Pure localized session maintenance, repair, reminder, and context-injection sections."""
+"""Pure localized session maintenance, repair, reminder, and context-injection sections.
 
+Note for contributors: prefer importing directly from concrete submodules
+(e.g. ``ai.llm.template.session.stage_cues``) rather than adding new symbols to
+this barrel module, to minimize merge conflicts across parallel PRs.
+"""
+
+from ai.llm.template.session.agent_reports import (
+    AGENT_CONFIRM_PENDING_SPEC,
+    AGENT_QUESTION_SPEC,
+    AGENT_REFUSED_OTHER_SPEC,
+    AGENT_REFUSED_SPECS,
+    AGENT_REPORT_LONG_SPEC,
+    AGENT_REPORT_SHORT_SPEC,
+    AgentReportPromptContext,
+)
 from ai.llm.template.session.compact import (
     COMPACT_PROMPT_SPEC,
     CompactPromptContext,
@@ -14,6 +28,7 @@ from ai.llm.template.session.context_blocks import (
     ALL_MEMORY_CONTEXT_MARKERS,
     ALL_RELATION_CONTEXT_MARKERS,
     ALL_STATE_CONTEXT_MARKERS,
+    ALL_TASKS_CONTEXT_MARKERS,
     CHARACTER_STATE_CONTEXT_SPEC,
     CharacterStateContextPromptContext,
     CharacterStateEntry,
@@ -23,6 +38,7 @@ from ai.llm.template.session.context_blocks import (
     LEGACY_KNOWLEDGE_CONTEXT_MARKERS,
     LEGACY_MEMORY_CONTEXT_MARKERS,
     LEGACY_RELATION_CONTEXT_MARKERS,
+    MAX_TASKS_IN_CONTEXT,
     MEMORY_CONTEXT_MARKER,
     MEMORY_CONTEXT_SPEC,
     MemoryContextPromptContext,
@@ -30,10 +46,14 @@ from ai.llm.template.session.context_blocks import (
     RELATION_CONTEXT_SPEC,
     RelationContextPromptContext,
     STATE_CONTEXT_MARKER,
+    TASKS_CONTEXT_MARKER,
+    TASKS_CONTEXT_SPEC,
+    TasksContextPromptContext,
     build_character_state_context_section,
     build_knowledge_context_section,
     build_memory_context_section,
     build_relation_context_section,
+    build_tasks_context_section,
     character_state_line,
     contains_any_context_marker,
     strip_system_messages_with_markers,
@@ -76,6 +96,14 @@ from ai.llm.template.session.reminder import (
     build_reminder_system_section,
     build_reminder_user_section,
 )
+from ai.llm.template.session.role_skills import (
+    ALL_SKILLS_CONTEXT_MARKERS,
+    HANDLE_TASKS_SKILL,
+    ROLE_SKILLS,
+    SKILLS_CONTEXT_MARKER,
+    SKILLS_CONTEXT_SPEC,
+    SkillsContextPromptContext,
+)
 from ai.llm.template.session.stage_cues import (
     DirectorAnswerField,
     DirectorMaterial,
@@ -107,13 +135,27 @@ from ai.llm.template.session.voice_references import (
 )
 
 __all__ = [
+    "AGENT_CONFIRM_PENDING_SPEC",
+    "AGENT_QUESTION_SPEC",
+    "AGENT_REFUSED_OTHER_SPEC",
+    "AGENT_REFUSED_SPECS",
+    "AGENT_REPORT_LONG_SPEC",
+    "ALL_SKILLS_CONTEXT_MARKERS",
+    "HANDLE_TASKS_SKILL",
+    "ROLE_SKILLS",
+    "SKILLS_CONTEXT_MARKER",
+    "SKILLS_CONTEXT_SPEC",
+    "SkillsContextPromptContext",
+    "AGENT_REPORT_SHORT_SPEC",
     "ALL_KNOWLEDGE_CONTEXT_MARKERS",
     "ALL_MEMORY_CONTEXT_MARKERS",
     "ALL_OUTFIT_CONTEXT_MARKERS",
     "ALL_RELATION_CONTEXT_MARKERS",
     "ALL_STATE_CONTEXT_MARKERS",
+    "ALL_TASKS_CONTEXT_MARKERS",
     "ALL_TTS_STYLE_CONTEXT_MARKERS",
     "ALL_VOICE_REFERENCE_CONTEXT_MARKERS",
+    "AgentReportPromptContext",
     "CHARACTER_STATE_CONTEXT_SPEC",
     "COMPACT_PROMPT_SPEC",
     "CharacterStateContextPromptContext",
@@ -133,6 +175,7 @@ __all__ = [
     "LEGACY_MEMORY_CONTEXT_MARKERS",
     "LEGACY_OUTFIT_CONTEXT_MARKERS",
     "LEGACY_RELATION_CONTEXT_MARKERS",
+    "MAX_TASKS_IN_CONTEXT",
     "MEMORY_CONTEXT_MARKER",
     "MEMORY_CONTEXT_SPEC",
     "MemoryContextPromptContext",
@@ -160,8 +203,11 @@ __all__ = [
     "STAGE_CUE_VOICE_INSTRUCTION",
     "STATE_CONTEXT_MARKER",
     "StageCuesPromptContext",
+    "TASKS_CONTEXT_MARKER",
+    "TASKS_CONTEXT_SPEC",
     "TTS_STYLE_CONTEXT_MARKER",
     "TTS_STYLE_CONTEXT_SPEC",
+    "TasksContextPromptContext",
     "TtsStyleContextPromptContext",
     "VOICE_REFERENCE_CONTEXT_MARKER",
     "VOICE_REFERENCE_CONTEXT_SPEC",
@@ -182,6 +228,7 @@ __all__ = [
     "build_relation_context_section",
     "build_reminder_system_section",
     "build_reminder_user_section",
+    "build_tasks_context_section",
     "build_tts_style_context_section",
     "build_voice_reference_context_section",
     "character_state_line",

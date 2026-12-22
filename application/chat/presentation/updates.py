@@ -119,18 +119,27 @@ class StreamingUIUpdateManager(HeadlessUIUpdateManager):
 
     # --- Low-level stage state notifications ---
 
-    def post_notification(self, text: str) -> None:
+    def post_notification(
+        self, text: str, *, clear_after: float = 0.0, message_key: str = "", message_params: Mapping[str, Any] | None = None
+    ) -> None:
+        clean_key = str(message_key or "").strip()
+        payload: Dict[str, Any] = {"type": "notification.change", "text": text}
+        if clean_key:
+            payload["messageKey"] = clean_key
+            if isinstance(message_params, Mapping) and message_params:
+                payload["messageParams"] = dict(message_params)
         with self._notification_lock:
             self._notification_version += 1
             version = self._notification_version
-            self._emit({"type": "notification.change", "text": text})
+            self._emit(payload)
         if text == "语音已保存":
-            def clear_saved_notification() -> None:
+            clear_after = 2.5
+        if (text or clean_key) and clear_after > 0:
+            def _clear() -> None:
                 with self._notification_lock:
                     if version == self._notification_version:
                         self._emit({"type": "notification.change", "text": ""})
-
-            timer = threading.Timer(2.5, clear_saved_notification)
+            timer = threading.Timer(clear_after, _clear)
             timer.daemon = True
             timer.start()
 

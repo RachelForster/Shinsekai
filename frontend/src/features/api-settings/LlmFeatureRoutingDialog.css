@@ -1,10 +1,28 @@
+/* The body scrolls, so the buttons stay in view below the tiers. */
 .llm-routing-dialog {
+  display: flex;
+  flex-direction: column;
   width: min(760px, 96vw);
-  max-height: min(760px, calc(100vh - 32px));
+  max-height: min(900px, calc(100vh - 32px));
+  overflow: hidden;
 }
 
 .llm-routing-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding-top: var(--space-3);
+  overflow: hidden auto;
+}
+
+/* Help opens downwards and narrower: above or to the right the scrolling body would cut it off. */
+.llm-routing-dialog .field-row__tooltip-bubble {
+  top: calc(100% + 8px);
+  bottom: auto;
+  max-width: 184px;
+}
+
+.llm-routing-dialog .field-row__tooltip-bubble::after {
+  display: none;
 }
 
 .llm-routing-dialog__content {
@@ -21,62 +39,6 @@
 
 .llm-routing-dialog__reset {
   margin-right: auto;
-}
-
-.llm-routing-main-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding: 10px 14px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-control);
-  background: var(--color-accent-bg-hover);
-}
-
-.llm-routing-main-card__info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.llm-routing-main-card__badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--color-accent-primary);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.llm-routing-main-card__provider {
-  font-size: 14px;
-  color: var(--color-text-primary);
-}
-
-.llm-routing-main-card__model {
-  padding: 2px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-.llm-routing-main-card__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.llm-routing-main-card__hint {
-  color: var(--color-text-muted);
-  font-size: 12px;
 }
 
 .llm-routing-flex-inline {
@@ -169,27 +131,6 @@
   color: var(--color-success);
 }
 
-.llm-routing-batch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: 8px;
-  border-top: 1px dashed var(--color-border);
-}
-
-.llm-routing-batch__label {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.llm-routing-batch__select {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
 .llm-routing-add-drawer {
   display: grid;
   gap: 10px;
@@ -240,117 +181,6 @@
   gap: var(--space-2);
 }
 
-.llm-routing-features {
-  display: grid;
-  gap: 8px;
-}
-
-.llm-routing-feature-card {
-  display: grid;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  transition: border-color 140ms ease;
-}
-
-.llm-routing-feature-card[data-custom="true"] {
-  border-color: var(--color-accent-border);
-}
-
-.llm-routing-feature-card__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.llm-routing-feature-card__meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.llm-routing-feature-card__icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-hover);
-  color: var(--color-accent-primary);
-}
-
-.llm-routing-feature-card__text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.llm-routing-feature-card__title {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--color-text-primary);
-}
-
-.llm-routing-feature-card__desc {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  line-height: 1.35;
-}
-
-.llm-routing-feature-card__actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 0 1 auto;
-}
-
-.llm-routing-feature-card__provider {
-  width: 210px;
-  max-width: 100%;
-}
-
-.llm-routing-feature-card__sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--color-border);
-}
-
-.llm-routing-feature-card__model-wrap {
-  display: flex;
-  flex: 1 1 280px;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.llm-routing-feature-card__model-wrap .editable-combo {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.llm-routing-feature-card__sub-label {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.llm-routing-feature-card__warn {
-  flex: 1 0 100%;
-  color: var(--color-danger);
-  font-size: 12px;
-}
-
 .llm-routing-spin {
   animation: llm-routing-spin 1s linear infinite;
 }
@@ -364,15 +194,5 @@
 @media (max-width: 640px) {
   .llm-routing-add-drawer__grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .llm-routing-feature-card__actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .llm-routing-feature-card__provider {
-    flex: 1 1 auto;
-    width: auto;
   }
 }

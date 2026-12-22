@@ -26,6 +26,8 @@ import json
 import threading
 from typing import Any
 
+from application.runtime.extensions import RuntimeSlot
+
 KEPT_PER_CHARACTER = 8
 KEPT_TURNS = 8
 MAX_LINE_CHARS = 60
@@ -148,8 +150,15 @@ class PerformanceRecord:
             return tuple(self._heard.get(str(character_id or "").strip(), ()))
 
 
+PERFORMANCES_SLOT: RuntimeSlot[PerformanceRecord] = RuntimeSlot(
+    "performances",
+    legacy_attr="performances",
+)
+
+
 __all__ = [
     "KEPT_PER_CHARACTER",
+    "PERFORMANCES_SLOT",
     "Performance",
     "PerformanceRecord",
     "SaidNow",

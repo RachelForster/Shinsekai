@@ -1,4 +1,5 @@
-import type { PageSectionProps } from "../../../shared/ui";
+import { isDesktopOnlyFeaturesHidden } from "../../../shared/platform/runtimeTarget";
+import { definePageSection, type PageSectionProps } from "../../../shared/ui";
 import { AsrSettingsSection } from "../AsrSettingsSection";
 import type { ApiSettingsPageContext } from "../apiSettingsContext";
 import { useApiAsrController } from "../controllers/useApiAsrController";
@@ -27,3 +28,11 @@ export function ApiAsrPanel({ ctx, id }: PageSectionProps<ApiSettingsPageContext
     />
   );
 }
+
+export const pageSection = definePageSection<ApiSettingsPageContext>({
+  Component: ApiAsrPanel,
+  id: "api-asr",
+  isVisible: () => !isDesktopOnlyFeaturesHidden(),
+  navLabelKey: "api.nav.asr",
+  order: 90,
+});

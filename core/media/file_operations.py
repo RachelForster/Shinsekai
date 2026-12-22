@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from core.agent.secret_files import REFUSED, is_secret_path
+
 
 FILE_SEARCH_LIMIT = 50
 
@@ -87,6 +89,8 @@ def read_text_file(
     file_path = resolve_local_path(path)
     if not file_path.is_file():
         return {"error": f"File not found: {file_path}"}
+    if is_secret_path(os.path.realpath(file_path)):
+        return {"error": REFUSED, "path": str(file_path)}
     try:
         with file_path.open("r", encoding="utf-8", errors="replace") as file:
             content = file.read(max_chars)
@@ -157,6 +161,8 @@ def search_file_content(
     matches: list[dict[str, Any]] = []
     for candidate in base.rglob(file_pattern):
         if not candidate.is_file() or candidate.stat().st_size > 2 * 1024 * 1024:
+            continue
+        if is_secret_path(os.path.realpath(candidate)):
             continue
         try:
             with candidate.open("r", encoding="utf-8", errors="replace") as file:

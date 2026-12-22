@@ -269,16 +269,9 @@ def log_shutdown_error(step: str, exc: Exception) -> None:
 
 def import_builtin_tools() -> None:
     """Import built-in tool modules so their registrations are available."""
-    from sdk.desktop_only import is_mobile
+    from ai.tools.discovery import discover_builtin_tools
 
-    import ai.tools.character_tools  # noqa: F401
-    import ai.tools.chat_ui_tools  # noqa: F401
-    import ai.tools.file_tools  # noqa: F401
-    if not is_mobile():
-        import ai.tools.memory_tools  # noqa: F401
-    import ai.tools.reminder_tools  # noqa: F401
-    import ai.tools.story_tools  # noqa: F401
-    import ai.tools.tool_search  # noqa: F401
+    discover_builtin_tools()
 
 
 def resolve_initial_welcome_copy(

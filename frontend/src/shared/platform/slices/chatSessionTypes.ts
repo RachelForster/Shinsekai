@@ -287,6 +287,8 @@ export interface ChatSnapshot {
   }>;
   mobileAccess?: MobileAccessInfo;
   numericInfo?: string;
+  notificationMessageKey?: string;
+  notificationMessageParams?: Record<string, string | number>;
   notificationText?: string;
   options: ChatOption[];
   perceptionCaptureRequestSeq?: number | null;

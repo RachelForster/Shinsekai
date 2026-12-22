@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { agentApi, agentQueryKey, listAgentTasks } from "../../entities/agent/repository";
-import { emptyTranscript, isTerminal, mergeAgentEvents, type AgentTranscript } from "../../entities/agent/events";
+import { agentQueryKey, catchUpTranscript, listAgentTasks } from "../../entities/agent/repository";
+import { isTerminal, type AgentTranscript } from "../../entities/agent/events";
 
 export function useAgentConversation(sessionId: string, enabled: boolean) {
   const client = useQueryClient();
@@ -23,19 +23,11 @@ export function useAgentConversation(sessionId: string, enabled: boolean) {
       for (let offset = 0; offset < history.length; offset += 8) {
         pairs.push(
           ...(await Promise.all(
-            history.slice(offset, offset + 8).map(async (task) => {
-              let value = previous[task.taskId] ?? emptyTranscript(task.taskId);
-              if (value.hydrated && value.status === task.status) return [task.taskId, value] as const;
-              for (let page = 0; page < 4; page += 1) {
-                const cursor = value.nextSeq;
-                value = mergeAgentEvents(value, await agentApi().readEvents(task.taskId, cursor, signal));
-                if (value.nextSeq === cursor) {
-                  value = { ...value, hydrated: isTerminal(task.status), status: task.status };
-                  break;
-                }
-              }
-              return [task.taskId, value] as const;
-            }),
+            history
+              .slice(offset, offset + 8)
+              .map(
+                async (task) => [task.taskId, await catchUpTranscript(task, previous[task.taskId], signal)] as const,
+              ),
           )),
         );
       }

@@ -13,8 +13,8 @@ from sdk.agent import AgentError, AgentRequestError
 MAX_FRAME_BYTES = 1024 * 1024
 
 
-def fault(code: str, message: str) -> AgentRequestError:
-    return AgentRequestError(AgentError(code=code, message=message))
+def fault(code: str, message: str, *, details: dict | None = None) -> AgentRequestError:
+    return AgentRequestError(AgentError(code=code, message=message, details=details or {}))
 
 
 def encode_frame(frame: dict) -> bytes:
