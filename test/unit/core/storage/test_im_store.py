@@ -17,7 +17,7 @@ def test_im_store_persists_in_main_db_tables_and_isolates_from_conversations(tmp
 
     stores = build_app_stores(tmp_path, bind_globals=False)
     try:
-        assert stores.main_db.schema_version() == 2
+        assert stores.main_db.schema_version() == MAIN_DB_MIGRATIONS[-1].version
         assert not (layout.data_dir / "im.db").exists()
 
         thread = stores.im_threads.create_thread(
