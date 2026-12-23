@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  blinkClosure,
   defaultCamera,
   detectBindings,
   neutralState,
@@ -73,9 +72,5 @@ describe("MMD morph state", () => {
       mouthMorph: "lip_custom",
       blinkMorph: "",
     });
-  });
-
-  it("drives a smooth automatic blink envelope", () => {
-    expect([0, 50, 100, 150, 225, 300].map(blinkClosure)).toEqual([0, 0.5, 1, 1, 0.5, 0]);
   });
 });

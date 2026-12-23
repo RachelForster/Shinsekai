@@ -82,14 +82,6 @@ export function validateControls(state: MmdState, controls: MmdControls) {
     if (name && !known.has(name)) throw new Error(`Unknown MMD mouth/blink morph: ${name}`);
 }
 
-/** Close over 100 ms, hold briefly, and reopen over 150 ms. */
-export function blinkClosure(elapsedMs: number): number {
-  if (elapsedMs < 0) return 0;
-  if (elapsedMs < 100) return elapsedMs / 100;
-  if (elapsedMs < 150) return 1;
-  return Math.max(0, 1 - (elapsedMs - 150) / 150);
-}
-
 /** PMX category is an MMD convention; names are only a fallback for custom exports. */
 export function detectBindings(morphs: MmdMorphControl[]): Pick<MmdState, "mouthMorph" | "blinkMorph"> {
   const find = (names: string[], category: number) =>
