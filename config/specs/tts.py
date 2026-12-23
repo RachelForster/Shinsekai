@@ -28,6 +28,29 @@ TtsWorkPathMode = Literal["required", "optional", "unsupported"]
 
 
 @dataclass(frozen=True, slots=True)
+class VoiceDesignSpec:
+    min_description: int
+    min_text: int
+    max_text: int
+    max_previews: int
+    alternate_urls: tuple[str, ...] = ()
+    kind: str = "direct"
+    models: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ("zh", "en", "ja")
+    max_description: int = 500
+    label: str = ""
+
+
+SEED_V3 = "doubao-seed-tts-3.0"
+SEED_V3_URL = "https://voice.cn-beijing.volces.com/api/v3"
+QWEN_DESIGN_MODELS = (
+    "qwen-audio-3.1-tts-flash", "qwen-audio-3.1-tts-plus",
+    "qwen-audio-3.0-tts-flash", "qwen-audio-3.0-tts-plus",
+)
+COSY_DESIGN_MODELS = ("cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash")
+
+
+@dataclass(frozen=True, slots=True)
 class TtsProviderSpec:
     id: str
     transport_kind: TtsTransportKind
@@ -46,6 +69,8 @@ class TtsProviderSpec:
     allow_loopback_without_api_key: bool = False
     server_copy_prefix: str = ""
     path_disabled_reason_key: str = ""
+    voice_design: VoiceDesignSpec | None = None
+    reference_trial: bool = False
     bundle_keys: tuple[str, ...] = ()
     price_table_prefixes: tuple[str, ...] = ()
     """Key prefixes of this provider's models in the public price table; see
@@ -132,6 +157,9 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     TtsProviderSpec(
         id="doubao-tts",
         billing_url="https://console.volcengine.com/finance/account-overview/",
+        voice_design=VoiceDesignSpec(
+            1, 1, 300, 1, (SEED_V3_URL,), "seed", (SEED_V3,), ("zh", "en"), 200, "Doubao Seed TTS 3.0",
+        ),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.doubao-tts",
@@ -149,6 +177,9 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         id="qwen-tts",
         billing_url="https://billing-cost.console.aliyun.com/home",
         price_table_prefixes=("dashscope",),
+        voice_design=VoiceDesignSpec(
+            1, 15, 200, 1, kind="bailian", models=QWEN_DESIGN_MODELS, languages=("zh", "en"),
+        ),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.qwen-tts",
@@ -157,6 +188,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         aliases=("qwen",),
         default_cloud_base_url="https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
         default_model="qwen3-tts-flash",
+        known_models=("qwen3-tts-flash", *QWEN_DESIGN_MODELS),
         llm_provider="通义千问",
         llm_key_aliases=("通义千问", "Qwen"),
     ),
@@ -164,6 +196,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         id="minimax-tts",
         billing_url="https://platform.minimax.cn/user-center/payment/balance",
         price_table_prefixes=("minimax",),
+        voice_design=VoiceDesignSpec(1, 1, 200, 1, ("https://api.minimax.io/v1",)),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.minimax-tts",
@@ -193,6 +226,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         billing_url="https://elevenlabs.io/app/subscription",
         price_table_prefixes=("elevenlabs",),
         balance_api="elevenlabs",
+        voice_design=VoiceDesignSpec(20, 100, 200, 3, kind="create"),
         transport_kind="managed_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.elevenlabs-tts",
@@ -206,6 +240,10 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         id="cosyvoice",
         billing_url="https://billing-cost.console.aliyun.com/home",
         price_table_prefixes=("dashscope",),
+        voice_design=VoiceDesignSpec(
+            1, 15, 200, 1, kind="bailian", models=COSY_DESIGN_MODELS, languages=("zh", "en"),
+            label="CosyVoice 3.5 (DashScope)",
+        ),
         transport_kind="legacy_cloud",
         work_path_mode="unsupported",
         label_key="domain.ttsProvider.cosyvoice",
@@ -213,6 +251,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
         catalog_order=14,
         default_cloud_base_url="https://dashscope.aliyuncs.com/api/v1/tts/cosyvoice",
         default_model="cosyvoice-v2",
+        known_models=("cosyvoice-v2", *COSY_DESIGN_MODELS),
         llm_provider="通义千问",
         llm_key_aliases=("通义千问", "Qwen"),
     ),
@@ -242,6 +281,7 @@ TTS_PROVIDER_SPECS: tuple[TtsProviderSpec, ...] = (
     ),
     TtsProviderSpec(
         id="qwen3-tts-gguf",
+        reference_trial=True,
         transport_kind="optional_path_server",
         work_path_mode="optional",
         label_key="domain.ttsProvider.qwen3-tts-gguf",
@@ -354,6 +394,19 @@ def get_tts_provider_spec(provider: str | None) -> TtsProviderSpec | None:
 def tts_provider_supports_work_path(provider: str | None) -> bool:
     spec = get_tts_provider_spec(provider)
     return bool(spec is not None and spec.supports_work_path)
+
+
+# Design-only runtime. Do not register it as a chat TTS engine.
+LOCAL_DESIGN = TtsProviderSpec(
+    id="qwen3-voice-design", transport_kind="local_server", work_path_mode="unsupported",
+    label_key="", catalog_label="Qwen3-TTS VoiceDesign (1.7B)",
+    voice_design=VoiceDesignSpec(1, 1, 200, 1, kind="local"),
+)
+VOICE_DESIGN_SPECS = (
+    *sorted((s for s in TTS_PROVIDER_SPECS if s.voice_design),
+            key=lambda s: bool(s.voice_design.models)),
+    LOCAL_DESIGN,
+)
 
 
 __all__ = [

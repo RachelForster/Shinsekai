@@ -103,6 +103,8 @@ def upload_character_voice_references(
     *,
     voice_dir: str | Path,
     duration_probe: DurationProbe | None = None,
+    transcript: str = "",
+    language: str = "",
 ) -> tuple[Any, list[VoiceReference]]:
     """Copy audio files into ``data/speech/<prefix>/voice_refs/`` and append entries."""
     cleaned_name = str(character_name or "").strip()
@@ -137,6 +139,8 @@ def upload_character_voice_references(
                 VoiceReference(
                     id=uuid4().hex,
                     path=dest.as_posix(),
+                    text=transcript,
+                    lang=language,
                     duration_seconds=(
                         round(float(duration), 3) if duration is not None else None
                     ),

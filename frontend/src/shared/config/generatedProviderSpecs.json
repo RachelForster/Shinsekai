@@ -384,6 +384,111 @@
     "defaultPromptNodeId": "6",
     "defaultOutputNodeId": "9"
   },
+  "voiceDesign": [
+    {
+      "id": "minimax-tts",
+      "label": "MiniMax Speech",
+      "kind": "direct",
+      "models": [],
+      "languages": [
+        "zh",
+        "en",
+        "ja"
+      ],
+      "maxDescription": 500,
+      "minDescription": 1,
+      "minText": 1,
+      "maxText": 200,
+      "maxPreviews": 1
+    },
+    {
+      "id": "elevenlabs-tts",
+      "label": "ElevenLabs",
+      "kind": "create",
+      "models": [],
+      "languages": [
+        "zh",
+        "en",
+        "ja"
+      ],
+      "maxDescription": 500,
+      "minDescription": 20,
+      "minText": 100,
+      "maxText": 200,
+      "maxPreviews": 3
+    },
+    {
+      "id": "doubao-tts",
+      "label": "Doubao Seed TTS 3.0",
+      "kind": "seed",
+      "models": [
+        "doubao-seed-tts-3.0"
+      ],
+      "languages": [
+        "zh",
+        "en"
+      ],
+      "maxDescription": 200,
+      "minDescription": 1,
+      "minText": 1,
+      "maxText": 300,
+      "maxPreviews": 1
+    },
+    {
+      "id": "qwen-tts",
+      "label": "Qwen TTS (DashScope)",
+      "kind": "bailian",
+      "models": [
+        "qwen-audio-3.1-tts-flash",
+        "qwen-audio-3.1-tts-plus",
+        "qwen-audio-3.0-tts-flash",
+        "qwen-audio-3.0-tts-plus"
+      ],
+      "languages": [
+        "zh",
+        "en"
+      ],
+      "maxDescription": 500,
+      "minDescription": 1,
+      "minText": 15,
+      "maxText": 200,
+      "maxPreviews": 1
+    },
+    {
+      "id": "cosyvoice",
+      "label": "CosyVoice 3.5 (DashScope)",
+      "kind": "bailian",
+      "models": [
+        "cosyvoice-v3.5-plus",
+        "cosyvoice-v3.5-flash"
+      ],
+      "languages": [
+        "zh",
+        "en"
+      ],
+      "maxDescription": 500,
+      "minDescription": 1,
+      "minText": 15,
+      "maxText": 200,
+      "maxPreviews": 1
+    },
+    {
+      "id": "qwen3-voice-design",
+      "label": "Qwen3-TTS VoiceDesign (1.7B)",
+      "kind": "local",
+      "models": [],
+      "languages": [
+        "zh",
+        "en",
+        "ja"
+      ],
+      "maxDescription": 500,
+      "minDescription": 1,
+      "minText": 1,
+      "maxText": 200,
+      "maxPreviews": 1
+    }
+  ],
   "tts": [
     {
       "id": "siliconflow-tts",
@@ -507,7 +612,13 @@
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": "",
-      "knownModels": [],
+      "knownModels": [
+        "qwen3-tts-flash",
+        "qwen-audio-3.1-tts-flash",
+        "qwen-audio-3.1-tts-plus",
+        "qwen-audio-3.0-tts-flash",
+        "qwen-audio-3.0-tts-plus"
+      ],
       "modelProbe": false
     },
     {
@@ -619,7 +730,11 @@
       "allowLoopbackWithoutApiKey": false,
       "serverCopyPrefix": "",
       "pathDisabledReasonKey": "",
-      "knownModels": [],
+      "knownModels": [
+        "cosyvoice-v2",
+        "cosyvoice-v3.5-plus",
+        "cosyvoice-v3.5-flash"
+      ],
       "modelProbe": false
     },
     {

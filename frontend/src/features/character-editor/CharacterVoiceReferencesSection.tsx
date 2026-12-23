@@ -15,6 +15,9 @@ import {
   resolveTaskMessage,
   TaskProgress,
 } from "../../shared/ui";
+import { getPlatform } from "../../shared/platform/platform";
+import { isRemotePcActive } from "../../shared/platform/runtimeTarget";
+import { VoiceDesignDialog } from "./VoiceDesignDialog";
 import { CharacterVoiceReferenceRow } from "./CharacterVoiceReferenceRow";
 import type { CharacterPageContext } from "./characterContext";
 import {
@@ -67,6 +70,9 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
   const { t } = useI18n();
   const ctrl = useCharacterVoiceReferencesController(ctx);
   const [collapsed, setCollapsed] = useState(false);
+  const [designKey, setDesignKey] = useState<string | null>(null);
+  const design = isRemotePcActive() ? undefined : getPlatform().characters.voiceDesign;
+  useEffect(() => setDesignKey(null), [ctx.selectedCharacterKey]);
   const readOnly = ctx.voiceReferenceReadOnly;
   const actionsDisabled = readOnly || ctrl.mutating;
   const selectedCount = ctrl.selectedIds.size;
@@ -123,6 +129,23 @@ export function CharacterVoiceReferencesSection({ ctx, id }: CharacterVoiceRefer
           ) : null}
         </div>
         <div className="page__actions">
+          {design && (
+            <Button
+              disabled={actionsDisabled || !ctx.isSavedCharacter}
+              onClick={() => setDesignKey(ctx.selectedCharacterKey)}
+            >
+              {t("character.design.title")}
+            </Button>
+          )}
+          {design && designKey !== null && designKey === ctx.selectedCharacterKey && (
+            <VoiceDesignDialog
+              key={ctx.currentCharacterName}
+              api={design}
+              ctx={ctx}
+              onClose={() => setDesignKey(null)}
+            />
+          )}
+
           {ctrl.voiceReferences.length > 0 ? (
             <AsyncButton
               disabled={actionsDisabled || !ctx.isSavedCharacter}

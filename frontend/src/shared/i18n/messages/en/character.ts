@@ -315,6 +315,94 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
     "Use {tagSyntax} (e.g. {exampleTag}) in dialogue to switch tone, or {resetSyntax} to reset.",
   "character.voiceRefs.saveCharacterFirst": "Save the character name first.",
   "character.voiceRefs.emptyTitle": "No voice references",
+  "character.design.title": "Design a voice",
+  "character.design.provider": "Design service",
+  "character.design.lang": "Script language",
+  "character.design.description": "Voice description ({min}–{max} characters)",
+  "character.design.polish": "Polish with AI",
+  "character.design.polishNotice": "Only the voice description goes to your configured chat model. Charges may apply.",
+  "character.design.suggestion": "Suggested description",
+  "character.design.keep": "Keep original",
+  "character.design.apply": "Use suggestion",
+  "error.voice_design.llm_config": "Set up a chat model and API key in AI service settings first.",
+  "error.voice_design.polish_failed":
+    "Could not polish the description. Check your chat model connection and settings. Your draft is unchanged.",
+  "error.voice_design.polish_invalid":
+    "The model did not return a plain description of the required length. Revise the draft and try again.",
+  "character.design.example": "A warm, low adult voice with the measured pace of a late-night radio host.",
+  "character.design.text": "Sample script ({min}–{max} characters)",
+  "character.design.notice":
+    "Generation sends the description and script to {url}. Charges may apply and the service may create a voice. Up to {count} new samples will be kept.",
+  "character.design.models": "Your TTS model is {current}. Set it to one of {models}, save, then reopen voice design.",
+  "character.design.target": "Design and chat both use {model}. Use Chinese or English for the description and script.",
+  "character.design.slot": "Unused Doubao speaker ID (starts with S_)",
+  "character.design.check": "Check slot and remaining uses",
+  "character.design.consume": "Use one of the {count} remaining designs for {slot}.",
+  "character.design.offline":
+    "Local generation uses RAM or VRAM and can take time to start. Samples can be saved as references.",
+  "character.design.createTitle": "Create a voice on ElevenLabs?",
+  "character.design.createHint":
+    "Save only the selected preview and description to ElevenLabs. This may cost credits and use a voice slot. Cancelling the mapping later keeps the cloud voice.",
+  "character.design.create": "Create and continue",
+  "error.voice_design.model": "Check the model and service region, then reopen voice design.",
+  "error.voice_design.slot": "Check the speaker ID and available uses, then confirm again.",
+  "error.voice_design.occupied": "This speaker is in use or pending. Choose an unused ID.",
+  "error.voice_design.not_ready":
+    "This speaker is pending or incompatible with Seed TTS 3.0. Check its cloud status before generating again.",
+  "error.voice_design.local_model":
+    "Install qwen-tts and PyTorch, set SHINSEKAI_QWEN_VOICE_DESIGN_DIR to your VoiceDesign model folder, and check available memory.",
+  "character.design.generate": "Generate samples",
+  "character.design.sample": "Sample {index}",
+  "character.design.bind": "Use selected voice for {name} on {provider}",
+  "character.design.firstUse":
+    "Binding only updates local settings. The first synthesis with a new voice may incur a separate voice design fee.",
+  "character.design.bindHint":
+    "Only the character mapping changes. Your TTS provider stays the same. Save the WAV separately to keep it.",
+  "character.design.bound": "Updated the voice for {name} on {provider}. Start a new chat to use it.",
+  "character.design.boundInactive":
+    "Voice mapped for {name}. Select {provider} as the TTS provider in AI settings before starting a chat.",
+  "character.design.replaceTitle": "Replace the existing voice?",
+  "character.design.replaceBody":
+    "{name} already has a voice on {provider}. Only this character’s mapping will change.",
+  "character.design.replace": "Replace voice",
+  "error.voice_design.account_changed":
+    "The speech endpoint or credentials changed. Restore the settings used to create this sample.",
+  "error.voice_design.mapping": "Fix duplicate or invalid voice mappings in AI settings before binding this voice.",
+  "error.voice_design.bind_failed": "Could not save the mapping. Retry without generating another sample.",
+  "character.design.save": "Save selected sample to references",
+  "character.design.saved": "Added to references. Your current voice is unchanged.",
+  "character.design.line": "Enter a different line",
+  "character.design.trial": "Test with local chat TTS",
+  "character.design.blocked":
+    "To try another line, run local Qwen3-TTS GGUF with the preset voice blank. You can still save samples.",
+  "character.design.leave": "Close voice design?",
+  "character.design.discard": "Unsaved samples will be lost. Closing does not undo cloud requests or charges.",
+  "error.voice_design.invalid": "Check the provider and the length of both fields.",
+  "error.voice_design.config":
+    "Set the selected provider’s API key and official endpoint in Speech Settings, then reopen this dialog.",
+  "error.voice_design.key": "ElevenLabs did not receive a valid API key. Check the saved key. ({diagnostic})",
+  "error.voice_design.permission": "Check this key’s Voice Design permissions and workspace access. ({diagnostic})",
+  "error.voice_design.plan": "Check whether your ElevenLabs account and plan include Voice Design. ({diagnostic})",
+  "error.voice_design.credits":
+    "Check your ElevenLabs credit balance and the spending limit on this key. ({diagnostic})",
+  "error.voice_design.restricted":
+    "ElevenLabs detected unusual activity and blocked the request. Check your account notices or contact support. ({diagnostic})",
+  "error.voice_design.unauthorized":
+    "ElevenLabs could not authenticate the request. No recognized reason was returned. Check the saved API key. ({diagnostic})",
+  "error.voice_design.forbidden":
+    "ElevenLabs denied access without a recognized reason. Check workspace and account restrictions. ({diagnostic})",
+  "error.voice_design.auth": "Check your key and voice design permissions.",
+  "error.voice_design.network": "Connection interrupted. Check for charges before retrying.",
+  "error.voice_design.provider": "The service rejected the request. Check input, access and balance.",
+  "error.voice_design.quota": "Rate limited. Check your quota or try later.",
+  "error.voice_design.audio": "The sample is invalid, too long or silent.",
+  "error.voice_design.decoder": "Audio decoding requires PyAV and NumPy.",
+  "error.voice_design.trial": "Trial failed. Check your local server and preset voice.",
+  "error.voice_design.busy": "Generation is busy or the cache is full. Try again later.",
+  "error.voice_design.expired": "The sample expired or the character changed. Generate again.",
+  "error.voice_design.full": "Remove one of the three samples before generating more.",
+  "error.voice_design.local": "Open voice design in the local desktop app with the backend connected.",
+  "error.voice_design.failed": "Operation failed. Check the service and character.",
   "character.voiceRefs.upload": "Upload audio",
   "character.voiceRefs.uploadTitle": "Choose reference audio files",
   "character.voiceRefs.smartAnnotate": "Smart annotate",

@@ -1,6 +1,8 @@
 # 语音（TTS / ASR）与本地模型资产管理设计
 
 > **状态**：生效（现行设计基准）
+> 从描述生成样音、试听、角色音色映射以及本地 VoiceDesign 部署见[原创角色音色设计](CHARACTER_VOICE_DESIGN_zh-CN.md)。
+>
 > **对应源码目录**：`ai/tts/`、`ai/asr/`（含 `adapters/`、`offline/`）、`core/model_assets/`、`core/runtime_env/`、`sdk/adapters/{tts,asr}.py`、`sdk/model_assets.py`、`application/model_assets/`、`application/model_providers/`、`application/characters/voice/`、`application/characters/voice_references.py`、`application/chat/voice_archive.py`、`application/chat/dialog_media/{tts_generation,tts_plan,voice_routing}.py`
 > **单一事实源（SSOT）**：
 > - 内置 TTS / ASR Provider 规格与别名：`config/specs/tts.py`（17 项规格）、`config/specs/asr.py`（4 项规格，默认 `sherpa_onnx`）

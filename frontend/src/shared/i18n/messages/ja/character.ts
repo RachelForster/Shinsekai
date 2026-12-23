@@ -317,6 +317,97 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
     "セリフ内の {tagSyntax}（例: {exampleTag}）でトーン切替、{resetSyntax} で既定へ戻します。",
   "character.voiceRefs.saveCharacterFirst": "先にキャラクター名を保存してください。",
   "character.voiceRefs.emptyTitle": "参照音声なし",
+  "character.design.title": "声をデザイン",
+  "character.design.provider": "生成サービス",
+  "character.design.lang": "台詞の言語",
+  "character.design.description": "声の説明（{min}～{max} 文字）",
+  "character.design.polish": "AI で声の説明を整える",
+  "character.design.polishNotice": "声の説明のみを設定済みのチャットモデルに送信します。料金が発生する場合があります。",
+  "character.design.suggestion": "AI の提案",
+  "character.design.keep": "元のままにする",
+  "character.design.apply": "提案を採用",
+  "error.voice_design.llm_config": "AI サービス設定でチャットモデルと API キーを設定してください。",
+  "error.voice_design.polish_failed":
+    "説明を整えられませんでした。チャットモデルの接続と設定を確認してください。原文は保持されています。",
+  "error.voice_design.polish_invalid":
+    "指定の文字数に合うプレーンテキストの説明が得られませんでした。下書きを調整して再度お試しください。",
+  "character.design.example": "深夜のラジオのように穏やかで低めの大人の声。少しゆっくり話す。",
+  "character.design.text": "試聴用の台詞（{min}～{max} 文字）",
+  "character.design.notice":
+    "説明と台詞を {url} に送信します。料金が発生し、クラウドに音声が登録される場合があります。今回は最大 {count} 件まで保持します。",
+  "character.design.models":
+    "現在の音声モデルは {current} です。音声設定で {models} のいずれかに変更して保存し、もう一度開いてください。",
+  "character.design.target": "音声の作成と会話には {model} を使います。説明とセリフは中国語か英語で入力してください。",
+  "character.design.slot": "未使用の豆包音声 ID（S_ で始まるもの）",
+  "character.design.check": "使用状況と残り回数を確認",
+  "character.design.consume": "{slot} の残り {count} 回のうち 1 回を使用します。",
+  "character.design.offline":
+    "ローカル生成にはメモリまたは VRAM が必要です。初回起動には時間がかかります。参照音声として保存できます。",
+  "character.design.createTitle": "ElevenLabs で音声を作成しますか？",
+  "character.design.createHint":
+    "選んだサンプルと説明だけを ElevenLabs に保存します。料金が発生し、音声枠を 1 つ使う場合があります。後で割り当てを取り消してもクラウドの音声は残ります。",
+  "character.design.create": "作成して続ける",
+  "error.voice_design.model": "音声モデルとリージョンを確認し、音声デザインを再度開いてください。",
+  "error.voice_design.slot": "音声 ID と残り回数を再度確認してください。",
+  "error.voice_design.occupied": "この音声は使用中または処理中です。未使用の ID を選んでください。",
+  "error.voice_design.not_ready":
+    "音声が未準備か Seed TTS 3.0 に対応していません。再生成する前にクラウドの状態を確認してください。",
+  "error.voice_design.local_model":
+    "qwen-tts と PyTorch をインストールし、SHINSEKAI_QWEN_VOICE_DESIGN_DIR に VoiceDesign のモデルフォルダを設定してください。空きメモリも確認してください。",
+  "character.design.generate": "サンプルを生成",
+  "character.design.sample": "サンプル {index}",
+  "character.design.bind": "選択した声を「{name}」の {provider} 音声に設定",
+  "character.design.firstUse":
+    "紐付けはローカル設定のみを更新します。新しい声を初めて合成する際に、別途音声デザイン料金が発生する場合があります。",
+  "character.design.bindHint":
+    "クラウド TTS のキャラクター別設定のみを変更します。プロバイダーは切り替えません。WAV は必要に応じて別途保存してください。",
+  "character.design.bound": "「{name}」の {provider} 音声を更新しました。新しいチャットで使用できます。",
+  "character.design.boundInactive":
+    "「{name}」に設定しました。AI サービス設定で TTS に {provider} を選んでからチャットを開始してください。",
+  "character.design.replaceTitle": "設定済みの音声を変更しますか？",
+  "character.design.replaceBody":
+    "「{name}」には {provider} の音声が設定されています。このキャラクターの設定のみを変更します。",
+  "character.design.replace": "変更する",
+  "error.voice_design.account_changed":
+    "音声サービスの接続先または認証情報が変わりました。生成時の設定に戻してください。",
+  "error.voice_design.mapping": "AI サービス設定で重複または無効な音声設定を修正してください。",
+  "error.voice_design.bind_failed": "音声設定を保存できませんでした。再生成せずにもう一度お試しください。",
+  "character.design.save": "選択した音声を参照音声に保存",
+  "character.design.saved": "参照音声に追加しました。現在の声は変更されません。",
+  "character.design.line": "別の台詞を入力",
+  "character.design.trial": "ローカルの会話用 TTS で試聴",
+  "character.design.blocked":
+    "別の台詞を試すには、ローカルの Qwen3-TTS GGUF を起動し、プリセット音声を空にしてください。保存は可能です。",
+  "character.design.leave": "声のデザインを閉じますか？",
+  "character.design.discard": "未保存のサンプルは失われます。クラウドへの依頼や料金は取り消されません。",
+  "error.voice_design.invalid": "サービスと入力の長さを確認してください。",
+  "error.voice_design.config":
+    "音声設定で選択したサービスの API キーと公式 URL を設定し、この画面を開き直してください。",
+  "error.voice_design.key":
+    "ElevenLabs に有効な API キーが届いていません。保存済みのキーを確認してください。 ({diagnostic})",
+  "error.voice_design.permission":
+    "このキーの音声デザイン権限とワークスペースへのアクセス権を確認してください。 ({diagnostic})",
+  "error.voice_design.plan":
+    "ElevenLabs のアカウントとプランで音声デザインが利用できるか確認してください。 ({diagnostic})",
+  "error.voice_design.credits": "ElevenLabs の残りクレジットとキーの利用上限を確認してください。 ({diagnostic})",
+  "error.voice_design.restricted":
+    "ElevenLabs が異常なアクティビティを検出し、リクエストを制限しました。アカウントの通知を確認するか、サポートにお問い合わせください。 ({diagnostic})",
+  "error.voice_design.unauthorized":
+    "ElevenLabs の認証に失敗しました。詳細な原因を特定できません。保存済みの API キーを確認してください。 ({diagnostic})",
+  "error.voice_design.forbidden":
+    "ElevenLabs がアクセスを拒否しました。詳細な原因を特定できません。ワークスペースとアカウントの制限を確認してください。 ({diagnostic})",
+  "error.voice_design.auth": "キーと音声デザイン権限を確認してください。",
+  "error.voice_design.network": "通信が中断されました。再試行前に課金状況を確認してください。",
+  "error.voice_design.provider": "生成サービスに拒否されました。入力、権限、残高を確認してください。",
+  "error.voice_design.quota": "利用制限に達しました。残りの利用枠を確認してください。",
+  "error.voice_design.audio": "無効な音声、長すぎる音声、または無音です。",
+  "error.voice_design.decoder": "音声の処理には PyAV と NumPy が必要です。",
+  "error.voice_design.trial": "試聴に失敗しました。ローカルサービスとプリセットを確認してください。",
+  "error.voice_design.busy": "生成中かキャッシュが満杯です。後でもう一度お試しください。",
+  "error.voice_design.expired": "期限切れかキャラクターが変更されました。再生成してください。",
+  "error.voice_design.full": "さらに生成するには、3 件の中から 1 件を削除してください。",
+  "error.voice_design.local": "デスクトップ版でバックエンドに接続してください。",
+  "error.voice_design.failed": "操作に失敗しました。サービスとキャラクターを確認してください。",
   "character.voiceRefs.upload": "音声をアップロード",
   "character.voiceRefs.uploadTitle": "参照音声ファイルを選択",
   "character.voiceRefs.smartAnnotate": "スマートラベリング",
