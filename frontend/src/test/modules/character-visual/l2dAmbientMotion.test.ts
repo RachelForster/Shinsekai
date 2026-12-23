@@ -223,15 +223,22 @@ describe("Live2D shared ambient micro-motions", () => {
 
   it("yields eye gaze to eye motions and retains full gaze in eyes when head motions play", async () => {
     const session = await start();
-    motionCurves = [
-      { Target: "Parameter", Id: "ParamAngleX" },
-      { Target: "Parameter", Id: "ParamAngleY" },
-    ];
+    motionCurves = [{ Target: "Parameter", Id: "ParamAngleX" }];
     model.motionFinished.mockReturnValue(false);
     await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
     frame(0);
     session.setAttention!("thinking");
     let now = advance(0, 60);
+    // Single-axis head motion disables head follow compensation so the eyes keep the full gaze offset.
+    expect(values[indexOf("ParamAngleX")]).toBe(0);
+    expect(Math.abs(values[indexOf("ParamEyeBallX")])).toBeGreaterThan(0.25);
+
+    motionCurves = [
+      { Target: "Parameter", Id: "ParamAngleX" },
+      { Target: "Parameter", Id: "ParamAngleY" },
+    ];
+    await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
+    now = advance(now, 60);
     expect(values[indexOf("ParamAngleX")]).toBe(0);
     expect(Math.abs(values[indexOf("ParamEyeBallX")])).toBeGreaterThan(0.2);
 
@@ -282,6 +289,19 @@ describe("Live2D shared ambient micro-motions", () => {
     const controls: L2DControls = { parameters: specs, expressions: [], motions: [] };
     const indexes = new Map(specs.map((item, i) => [item.id, i]));
     const pose = createL2DAmbientPose(controls, indexes);
+    expect(pose.canFollowHead(new Set())).toBe(true);
+    expect(pose.canFollowHead(new Set(["ParamAngleX"]))).toBe(false);
+    expect(pose.canFollowHead(new Set(["ParamAngleY"]))).toBe(false);
+    expect(pose.canFollowHead(new Set(["ParamAngleZ"]))).toBe(true);
+    const singleAxisControls: L2DControls = { parameters: [specs[0], specs[4]], expressions: [], motions: [] };
+    const singleAxisPose = createL2DAmbientPose(
+      singleAxisControls,
+      new Map([
+        ["ParamAngleX", 0],
+        ["ParamEyeBallX", 1],
+      ]),
+    );
+    expect(singleAxisPose.canFollowHead(new Set())).toBe(false);
     pose.apply(modelData, new Set(), {
       head: { yaw: Number.NaN, pitch: Number.POSITIVE_INFINITY, roll: 0 },
       breathLift: Number.NaN,

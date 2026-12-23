@@ -35,6 +35,7 @@ export function createL2DAmbientPose(controls: L2DControls, indexes: ReadonlyMap
     const bound = bind(controls, indexes, id);
     return bound ? [{ ...bound, axis }] : [];
   });
+  const gazeHeadParameters = headParameters.filter(({ axis }) => axis !== 2);
   const breathParameter = bind(controls, indexes, "ParamBreath");
   const eyeX = bind(controls, indexes, "ParamEyeBallX");
   const eyeY = bind(controls, indexes, "ParamEyeBallY");
@@ -45,7 +46,7 @@ export function createL2DAmbientPose(controls: L2DControls, indexes: ReadonlyMap
       return eyeParameters.length > 0 && eyeParameters.every(({ id }) => !motionParameters.has(id));
     },
     canFollowHead(motionParameters: ReadonlySet<string>): boolean {
-      return headParameters.some(({ id, axis }) => axis !== 2 && !motionParameters.has(id));
+      return gazeHeadParameters.length === 2 && gazeHeadParameters.every(({ id }) => !motionParameters.has(id));
     },
     apply(sdkModel: SdkModel, motionParameters: ReadonlySet<string>, input: L2DAmbientInput) {
       const angles = [input.head.yaw, input.head.pitch, input.head.roll];
