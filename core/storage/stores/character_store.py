@@ -208,7 +208,11 @@ class SqliteCharacterCatalog:
     def list_summaries(self) -> tuple[CharacterSummary, ...]:
         return tuple(CharacterSummary.from_character(item) for item in self.list_catalog())
 
-    def ensure_self_persona(self) -> Character:
+    def restore_self_persona(self) -> Character:
+        """Bring a deleted persona back as the preset: the one thing that clears its deletion."""
+        return self.ensure_self_persona(restore=True)
+
+    def ensure_self_persona(self, *, restore: bool = False) -> Character:
         with self._engine.write_connection() as connection:
             row = connection.execute(
                 """
@@ -221,7 +225,10 @@ class SqliteCharacterCatalog:
             ).fetchone()
             if row is not None:
                 return self._codec.decode(str(row["payload_json"]).encode("utf-8"))
-            self.deletion.restored(connection)
+            if restore:
+                self.deletion.restored(connection)
+            else:
+                self.deletion.refuse_stale(connection)
             created = build_default_self_persona()
             payload_text = self._codec.encode(created).decode("utf-8")
             connection.execute(
@@ -246,12 +253,12 @@ class SqliteCharacterCatalog:
         if normalized.id != key:
             raise ValueError(f"Key {key!r} does not match item key {normalized.id!r}")
         with self._engine.write_connection() as connection:
-            if key == SELF_PERSONA_ID:
-                self.deletion.restored(connection)
             existing = connection.execute(
                 "SELECT payload_json FROM characters WHERE id = ?",
                 (key,),
             ).fetchone()
+            if key == SELF_PERSONA_ID and existing is None:
+                self.deletion.refuse_stale(connection)
             bump_static = True
             if existing is not None:
                 prev = self._codec.decode(str(existing["payload_json"]).encode("utf-8"))
@@ -351,8 +358,8 @@ class SqliteCharacterCatalog:
             )
             now = max(time.time(), max_existing_ts + 1e-3)
             # 1) Remove deleted characters first (fires legitimate ON DELETE CASCADE).
-            if SELF_PERSONA_ID in incoming_ids:
-                self.deletion.restored(connection)
+            if SELF_PERSONA_ID in incoming_ids and SELF_PERSONA_ID not in existing_by_id:
+                self.deletion.refuse_stale(connection)
             for removed_id in removed_ids:
                 self.deletion.before_remove(connection, removed_id)
                 connection.execute("DELETE FROM characters WHERE id = ?", (removed_id,))

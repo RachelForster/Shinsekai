@@ -178,7 +178,10 @@ def save_character_patch(
             existing_self = find_self_persona(target.list_all())
             if existing_self is not None and not is_self_persona_name(existing_self.name):
                 raise CharacterProfileError(tr("crud.char.rename_to_self_forbidden"))
-            existing = target.ensure_self_persona()
+            # A new character under the persona's name is the one way a deleted persona
+            # comes back; a save that still carries its id or old name is refused instead.
+            restore = getattr(target, "restore_self_persona", None)
+            existing = restore() if callable(restore) else target.ensure_self_persona()
         else:
             existing = resolve_mutable_character(target, raw_name)
 

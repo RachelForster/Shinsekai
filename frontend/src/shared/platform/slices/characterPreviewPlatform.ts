@@ -332,6 +332,9 @@ export function createCharactersPreviewPlatform(
           ...templateSession,
           playerCharacter: templateSession.playerCharacter === name ? "" : templateSession.playerCharacter,
           selectedCharacters: templateSession.selectedCharacters.filter((selectedName) => selectedName !== name),
+          ...(templateSession.primaryCharacters
+            ? { primaryCharacters: templateSession.primaryCharacters.filter((primaryName) => primaryName !== name) }
+            : {}),
         });
       }
     },

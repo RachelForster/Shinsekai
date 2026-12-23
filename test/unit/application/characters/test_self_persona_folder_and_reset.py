@@ -99,6 +99,38 @@ def test_explicit_persona_delete_survives_reload(persona, tmp_path, renamed):
         reopened.close()
 
 
+def test_a_late_save_does_not_bring_a_deleted_persona_back(persona):
+    from config.models import build_default_self_persona
+
+    catalog = persona.stores.characters
+    persona.save(character_setting="made-up notes")
+    persona.run(CharacterOperation.DELETE, {"name": SELF_PERSONA_NAME, "id": SELF_PERSONA_ID})
+    by_old_name = {"originalName": SELF_PERSONA_NAME, "character": {"name": SELF_PERSONA_NAME}}
+
+    # A page that was still open, a request on its way, or a write straight to the store.
+    for late in (
+        lambda: persona.save(character_setting="written after the delete"),
+        lambda: persona.run(CharacterOperation.SAVE, by_old_name),
+        persona.add_picture,
+        lambda: persona.run(CharacterOperation.RESET_SELF_PERSONA, {}),
+        lambda: catalog.put(SELF_PERSONA_ID, build_default_self_persona()),
+        lambda: catalog.replace_all([build_default_self_persona()]),
+        catalog.ensure_self_persona,
+    ):
+        with pytest.raises((ValueError, KeyError)):
+            late()
+        assert catalog.get(SELF_PERSONA_ID) is None
+        assert catalog.deletion.persona_removed
+        assert not catalog.list_catalog()
+
+    # Making it anew is the one way back, and it starts from the preset.
+    again = persona.run(CharacterOperation.SAVE, {"character": {"name": SELF_PERSONA_NAME}})
+    assert again["id"] == SELF_PERSONA_ID
+    assert "made-up notes" not in str(again)
+    assert not catalog.deletion.persona_removed
+    assert persona.save(character_setting="mine again")["character_setting"] == "mine again"
+
+
 @pytest.mark.parametrize("is_persona", [False, True])
 def test_lock_survives_rename_and_requires_password_before_delete(persona, is_persona):
     catalog = persona.stores.characters

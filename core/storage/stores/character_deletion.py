@@ -17,6 +17,10 @@ class CharacterLocked(ValueError):
     """Raised inside the transaction, before deleting a row or any assets."""
 
 
+class PersonaRemoved(ValueError):
+    """A write that still carries the persona's identity after it was deleted."""
+
+
 class CharacterDeletion:
     def __init__(self, engine: SqliteEngine):
         self.engine = engine
@@ -81,6 +85,14 @@ class CharacterDeletion:
             raise CharacterLocked("Character is locked against deletion")
         if key == SELF_PERSONA_ID:
             db.execute("INSERT OR IGNORE INTO character_deletion(character_id,removed) VALUES(?,1)", (key,))
+
+    @staticmethod
+    def refuse_stale(db: sqlite3.Connection) -> None:
+        """A deleted persona comes back through ``restored`` alone, never through a late save."""
+        if db.execute(
+            "SELECT 1 FROM character_deletion WHERE character_id=? AND removed=1", (SELF_PERSONA_ID,)
+        ).fetchone():
+            raise PersonaRemoved("The persona was deleted")
 
     @staticmethod
     def restored(db: sqlite3.Connection) -> None:

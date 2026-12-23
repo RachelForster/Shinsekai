@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from config.models import SELF_PERSONA_ID
+from config.models import SELF_PERSONA_ID, SELF_PERSONA_NAME
+from core.storage.stores.character_deletion import PersonaRemoved
 from i18n import tr
 
 
@@ -21,6 +22,14 @@ def deletion_guard(use_case: Any, payload: dict[str, Any]) -> dict[str, bool]:
         catalog.ensure_self_persona()
     ok = rules.change(key, lock=action == "lock", password=payload.get("password"))
     return {"locked": rules.locked(key), "ok": ok}
+
+
+def run_unless_persona_removed(handler: Any, payload: dict[str, Any]) -> Any:
+    """A save that arrives after the persona was deleted fails like any save for a missing character."""
+    try:
+        return handler(payload)
+    except PersonaRemoved as error:
+        raise ValueError(tr("crud.char.not_found", name=SELF_PERSONA_NAME)) from error
 
 
 def ensure_unlocked(use_case: Any, key: str) -> None:

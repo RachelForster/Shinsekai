@@ -30,7 +30,7 @@ from .profile_mutations import (
     save_character_profile,
     save_character_sprite_scale,
 )
-from .deletion_guard import deletion_guard
+from .deletion_guard import deletion_guard, run_unless_persona_removed
 from .reset_self_persona import reset_self_persona
 from .sprite_assets import (
     auto_group_sprites,
@@ -171,9 +171,9 @@ class CharacterUseCase:
             CharacterOperation.IMPORT_MODEL,
             CharacterOperation.IMPORT_MODEL_STATES,
         ):
-            return handlers[request.operation](request.payload)
+            return run_unless_persona_removed(handlers[request.operation], request.payload)
         with self._mutation_lock:
-            return handlers[request.operation](request.payload)
+            return run_unless_persona_removed(handlers[request.operation], request.payload)
 
     def _catalog_target(self) -> CatalogCharacterTarget | None:
         if self._characters is None:

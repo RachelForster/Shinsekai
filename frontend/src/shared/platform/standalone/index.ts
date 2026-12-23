@@ -12,7 +12,7 @@ import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slice
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
-import { createDeletionGuard, type DeletionProof } from "../slices/characterDeletionGuard";
+import { createDeletionGuard, sameDeletionProof, type DeletionProof } from "../slices/characterDeletionGuard";
 import { resetSelfPersonaRecord } from "../slices/selfPersonaReset";
 import {
   createAvatarRuntimesPreviewPlatform,
@@ -87,11 +87,12 @@ import {
   retargetLegacyBackgroundSelection,
   STARTER_BACKGROUND_NAME,
 } from "./packages/starterScenes";
-import { getKvConfig, idbBatchWrite, setKvConfig, type IdbBatchOp } from "./storage/indexedDbStore";
+import { getKvConfig, idbBatchWrite, replaceKvConfig, setKvConfig, type IdbBatchOp } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
   migrateStandaloneSelfPersonaDisplayName,
 } from "./storage/selfPersonaMigration";
+import { cascadeStandaloneCharacterDelete } from "./storage/characterDeleteCascade";
 import {
   generateSecureRandomToken,
   StandaloneSessionStore,
@@ -312,7 +313,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
 
   const deletionGuard = createDeletionGuard({
     get: (key) => getKvConfig<DeletionProof>(key),
-    set: (key, value) => setKvConfig(key, value),
+    replace: (key, seen, next) =>
+      replaceKvConfig<DeletionProof | null>(key, (current) => sameDeletionProof(current, seen), next),
   });
   const baseCharacters = createCharactersPreviewPlatform(ctx, deletionGuard);
   const baseRelation = createCharacterRelationPreviewPlatform(ctx);
@@ -1531,9 +1533,28 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       async delete(name, id) {
         await ensureInitialized();
         const former = ctx.config.characters.find((c) => c.name === name);
+        // As it was before the delete, so the cascade can tell that its prompt described the character.
+        const templateSession = clone(ctx.getTemplateSession());
         await baseCharacters.delete(name, id);
         await persistAppConfig();
+        // Saved conversations keep their own cast: take the character out of each of them too.
+        const cascaded = cascadeStandaloneCharacterDelete({
+          name,
+          characters: ctx.config.characters,
+          backgrounds: ctx.config.background_list,
+          systemConfig: ctx.config.system_config,
+          templateSession,
+          sessions: sessionStore.listSessions(),
+        });
+        if (templateSession && cascaded.templateSessionChanged) ctx.setTemplateSession(templateSession);
         await persistTemplateSession();
+        for (const updatedSession of cascaded.updatedSessions) {
+          await sessionStore.updateSessionMeta(updatedSession.sessionId, {
+            characters: updatedSession.characters,
+            primaryCharacters: updatedSession.primaryCharacters,
+            payload: updatedSession.payload,
+          });
+        }
         if (former && isSelfPersonaCharacter(former)) await removeSelfPersonaFiles(ctx.config.characters, former);
       },
       async resetSelfPersona() {

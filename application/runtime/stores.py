@@ -157,6 +157,9 @@ class AppStoresConfigBackend:
     def ensure_self_persona(self) -> Character:
         return self._stores.characters.ensure_self_persona()
 
+    def restore_self_persona(self) -> Character:
+        return self._stores.characters.restore_self_persona()
+
     def put_character(self, character: Character) -> None:
         self._stores.characters.put(character.id, character)
 
