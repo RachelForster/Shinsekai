@@ -115,6 +115,7 @@ vi.mock("../../../entities/config/repository", () => ({
 
 vi.mock("../../../entities/files/repository", () => ({
   fileUrl: (path: string) => `asset://${path}`,
+  openAssetFolder: vi.fn(),
   openExternal: (url: string) => mockOpenExternal(url),
 }));
 
@@ -910,7 +911,7 @@ describe("CharacterEditorPage", () => {
     expect(screen.getByLabelText("Character setting")).toHaveValue("Unsaved personality text");
   });
 
-  it("locks the sprite prefix, hides delete, and keeps built-in 自设 pinned first after saving", async () => {
+  it("lets the built-in 自设 folder be edited, offers a reset instead of delete, and keeps it pinned first", async () => {
     const selfPersona: Character = {
       ...character,
       character_setting: "Player persona bio",
@@ -927,10 +928,11 @@ describe("CharacterEditorPage", () => {
 
     renderPage();
     await waitFor(() => expect(screen.getByLabelText("Character name")).toHaveValue("自设"));
-    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeEnabled();
     expect(screen.getByText("Global Player Persona & Public Self-Memory")).toBeInTheDocument();
     const basicSection = document.getElementById("character-basic") as HTMLElement;
     expect(within(basicSection).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(within(basicSection).getByRole("button", { name: "Restore defaults" })).toBeEnabled();
 
     fireEvent.change(screen.getByLabelText("Character setting"), {
       target: { value: "Updated player bio" },
@@ -942,6 +944,32 @@ describe("CharacterEditorPage", () => {
     const options = screen.getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["自设", "Mika"]);
   });
+
+  it("does not offer the reset while an upload is still running", async () => {
+    const selfPersona: Character = {
+      ...character,
+      id: "__self__",
+      is_builtin: true,
+      name: "自设",
+      sprite_prefix: "__self__",
+      sprites: [],
+      undeletable: true,
+    };
+    mockListCharacters.mockResolvedValue([selfPersona]);
+    let finishUpload: (saved: Character) => void = () => undefined;
+    mockUploadCharacterSprites.mockImplementation(() => new Promise((resolve) => (finishUpload = resolve)));
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restore defaults" })).toBeEnabled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose mocked paths" }));
+    await waitFor(() => expect(mockUploadCharacterSprites).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Restore defaults" })).toBeDisabled();
+
+    await act(async () => finishUpload(selfPersona));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restore defaults" })).toBeEnabled());
+  });
+
   it("renames the built-in persona directly on inline confirm while keeping __self__ ID and memory anchor", async () => {
     const catalog: Character[] = [
       {
@@ -969,7 +997,7 @@ describe("CharacterEditorPage", () => {
     const name = await screen.findByLabelText("Character name");
     await waitFor(() => expect(name).toHaveValue("自设"));
     expect(name).toBeEnabled();
-    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeEnabled();
     const memorySection = document.getElementById("character-memory") as HTMLElement;
     fireEvent.click(within(memorySection).getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(mockListCharacterMemories).toHaveBeenCalledWith("__self__"));
@@ -991,7 +1019,7 @@ describe("CharacterEditorPage", () => {
       { timeout: 2500 },
     );
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Current character" })).toHaveTextContent("Robin"));
-    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/Upload directory name \(ASCII\)/)).toHaveValue("__self__");
     const basicSection = document.getElementById("character-basic") as HTMLElement;
     expect(within(basicSection).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
 

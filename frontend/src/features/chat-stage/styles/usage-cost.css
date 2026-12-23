@@ -1,9 +1,3 @@
-/* Cost breakdown inside the token-usage panel (see status-overlays.css). */
-.token-usage-layer {
-  flex-wrap: wrap;
-  max-height: min(56vh, 420px);
-}
-
 .usage-cost {
   display: grid;
   flex: 1 1 100%;
@@ -172,25 +166,6 @@
   opacity: 0.7;
 }
 
-.usage-cost__balances {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.usage-cost__balance {
-  display: inline-flex;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--stage-glass-soft);
-}
-
-.usage-cost__balance:not([data-status="ok"]) b {
-  font-weight: 400;
-  opacity: 0.7;
-}
-
 .usage-cost__group :is(th, td) {
   padding-top: 8px;
   border-top: 1px solid var(--stage-line);
@@ -215,19 +190,6 @@
   color: var(--stage-accent);
   font-size: 12px;
   font-weight: 700;
-}
-
-.usage-cost__currency {
-  padding: 4px 6px;
-  border: 1px solid var(--stage-line);
-  border-radius: 6px;
-  color: inherit;
-  background: var(--stage-glass-soft);
-  font: inherit;
-}
-
-.usage-cost__currency option {
-  color: #111;
 }
 
 .usage-cost__features {
@@ -288,101 +250,6 @@
   opacity: 0.7;
 }
 
-.token-usage-layer__close {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  color: inherit;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.token-usage-layer__content {
-  padding-right: 24px;
-}
-
-/* Phone: the cost page takes the whole screen instead of a strip under the top bar. */
-.chat-stage[data-phone-layout="true"] .token-usage-layer {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 60;
-  width: auto !important;
-  max-width: none !important;
-  max-height: none !important;
-  align-content: flex-start;
-  padding: calc(var(--stage-safe-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 18px);
-  border: 0;
-  border-radius: 0;
-  background: color-mix(in oklch, var(--stage-accent) 10%, rgb(16, 18, 26));
-  backdrop-filter: none;
-  overscroll-behavior: contain;
-}
-
-.chat-stage[data-phone-layout="true"] .token-usage-layer__close {
-  top: calc(var(--stage-safe-top, 0px) + 10px);
-  right: 10px;
-  width: 40px;
-  height: 40px;
-  font-size: 26px;
-}
-
-.chat-stage[data-phone-layout="true"] .token-usage-layer__content {
-  padding-right: 44px;
-}
-
-.chat-stage[data-phone-layout="true"] .usage-cost {
-  gap: 14px;
-  font-size: 14px;
-}
-
-.chat-stage[data-phone-layout="true"] :is(.usage-cost__heading, .usage-cost__group :is(th, td)) {
-  font-size: 14px;
-}
-
-.chat-stage[data-phone-layout="true"] :is(.usage-cost__tab, .usage-cost__button, .usage-cost__currency) {
-  min-height: 36px;
-  padding-inline: 12px;
-}
-
-.chat-stage[data-phone-layout="true"] .usage-cost__field :is(input, select) {
-  width: 108px;
-  min-height: 36px;
-}
-
-/* Narrow screens: token counts move under the model name so the table never scrolls sideways. */
-.chat-stage[data-phone-layout="true"] .usage-cost__table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) {
-  padding-inline: 3px;
-  font-size: 12px;
-}
-
-/* Slots stack by their own order; lift the one holding the cost page above the top bar and tools. */
-.chat-stage[data-phone-layout="true"] .chat-stage__slot-layer:has(.token-usage-layer) {
-  z-index: 1080 !important; /* the slot order is an inline style */
-}
-
-.usage-cost__balance--manual {
-  border: 1px dashed var(--stage-line);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.usage-cost__balance--manual[data-active="true"] {
-  border-color: var(--stage-accent);
-}
-
-.usage-cost__balance-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .usage-cost__billing-link {
   padding: 2px 6px;
   border: 0;
@@ -398,9 +265,4 @@
 
 .usage-cost__billing-link:hover {
   background: var(--stage-glass-soft);
-}
-
-.chat-stage[data-phone-layout="true"] .usage-cost__billing-link {
-  min-height: 32px;
-  font-size: 13px;
 }

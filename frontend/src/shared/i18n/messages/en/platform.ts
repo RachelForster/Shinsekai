@@ -4,6 +4,10 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "error.llm_flex_capacity_exhausted":
     'Flex processing is out of capacity: {attempts} attempts on Flex failed and the request was not sent at the standard price. Try again later, or turn on "Allow standard price when capacity is short" in AI services → LLM.',
   "error.agent_report_replay_unavailable": "This task has no result the character can say again.",
+  "error.asset_folder_entity_not_found": "Asset entry not found: {name}.",
+  "error.asset_folder_invalid_request": "Invalid asset folder request.",
+  "error.asset_folder_open_failed": "Could not open the asset folder: {error}",
+  "error.asset_folder_prefix_missing": '"{name}" does not have a valid storage prefix configured.',
   "error.character_card_charx_invalid": "Invalid CHARX character card archive: {filename}.",
   "error.character_card_charx_missing_card": "Missing card.json inside CHARX archive: {filename}.",
   "error.character_card_invalid_payload": "Invalid Character Card JSON payload in {filename}.",
@@ -327,6 +331,7 @@ export const platformEnMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.speedRate": "Speech speed",
   "plat.standalone.tts.textLang": "Target speech language",
   "plat.standalone.turnFailed": "Chat request failed: {error}",
+  "plat.standalone.folderMoveFailed": "Not enough storage to move the files. The directory name stays as it was.",
   "plat.standalone.vfsMissingUpload": "Uploaded asset not found: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "Smart folder voice picking requires local ONNX models and the desktop/backend runtime.",

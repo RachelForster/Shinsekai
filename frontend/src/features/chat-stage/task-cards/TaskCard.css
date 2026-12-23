@@ -58,6 +58,35 @@
   color: var(--stage-muted);
 }
 
+.task-card__watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid var(--stage-line);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-card__watch:is(:hover, :focus-visible) {
+  background: var(--stage-glass-soft);
+}
+
+.task-card__watch svg {
+  width: 13px;
+  height: 13px;
+}
+
+.task-card__watch + .task-card__dismiss {
+  margin-left: 0;
+}
+
 .task-card__dismiss {
   display: inline-grid;
   width: 28px;
@@ -209,7 +238,7 @@
 }
 
 /* The shared agent prompt and error follow the stage theme here instead of the app theme. */
-.task-card .agent-input-prompt {
+:is(.task-card, .agent-work) .agent-input-prompt {
   margin-top: 0;
   padding: 10px;
   border-color: color-mix(in oklch, var(--task-card-accent) 40%, var(--stage-line));
@@ -217,7 +246,7 @@
   background: var(--stage-glass-soft);
 }
 
-.task-card .agent-input-prompt textarea {
+:is(.task-card, .agent-work) .agent-input-prompt textarea {
   box-sizing: border-box;
   padding: 6px 8px;
   border: 1px solid var(--stage-line);
@@ -226,34 +255,50 @@
   background: var(--stage-glass);
 }
 
-.task-card .agent-actions {
+:is(.task-card, .agent-work) .agent-actions {
   gap: 8px;
 }
 
-.task-card .button {
+:is(.task-card, .agent-work) .button {
   min-height: 36px;
   border-color: var(--chat-option-border-color, var(--stage-line));
   color: var(--chat-option-color, inherit);
   background: var(--chat-option-background, var(--stage-glass-soft));
 }
 
-.task-card .button--primary {
+:is(.task-card, .agent-work) .button--primary {
   border-color: var(--chat-send-border-color, var(--stage-accent));
   color: var(--chat-send-color, inherit);
   background: var(--chat-send-background, var(--stage-accent));
 }
 
-.task-card .button:disabled {
+:is(.task-card, .agent-work) .button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
-.task-card .agent-error {
+:is(.task-card, .agent-work) .agent-error {
   color: inherit;
   border-left-color: var(--chat-status-error-accent, var(--stage-accent));
   background: var(--stage-glass-soft);
 }
 
-.task-card .agent-error__code {
+:is(.task-card, .agent-work) .agent-error__code {
   color: var(--stage-muted);
+}
+
+/* Stage windows keep the stage's light text, so code is tinted from that text instead of the page's light surface. */
+:is(.task-card, .agent-work) .agent-message-text--markdown code,
+:is(.task-card, .agent-work) .agent-message-text pre,
+:is(.task-card, .agent-work) .agent-markdown-table th {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+:is(.task-card, .agent-work) .agent-message-text pre {
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+:is(.task-card, .agent-work) .agent-message-text pre code {
+  background: none;
 }

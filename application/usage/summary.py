@@ -220,15 +220,21 @@ def prefilled_balances(
     for provider, balance in sorted(book.balances.items()):
         spent = 0.0
         unpriced = 0
-        since_set = (event for event in events if event.provider == provider and event.created_at >= balance.set_at)
-        for _event, _relay, cost in _priced_events(since_set, resolver):
+        total_spent = 0.0
+        total_unpriced = 0
+        matching = (event for event in events if event.provider == provider)
+        for event, _relay, cost in _priced_events(matching, resolver):
             converted = (
                 None if cost.amount is None else convert_amount(cost.amount, cost.currency, balance.currency, rates)
             )
             if converted is None:
-                unpriced += 1
+                total_unpriced += 1
+                if event.created_at >= balance.set_at:
+                    unpriced += 1
             else:
-                spent += converted
+                total_spent += converted
+                if event.created_at >= balance.set_at:
+                    spent += converted
         results.append(
             {
                 "provider": provider,
@@ -237,6 +243,8 @@ def prefilled_balances(
                 "setAt": balance.set_at,
                 "spent": spent,
                 "remaining": balance.amount - spent,
+                "totalSpent": total_spent,
+                "totalUnpricedRequests": total_unpriced,
                 "unpricedRequests": unpriced,
             }
         )

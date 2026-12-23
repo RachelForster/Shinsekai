@@ -59,6 +59,7 @@ from application.story.coordinator import (
     clear_story_session,
     release_unbound_story_session,
 )
+from application.usage.cast import session_cast_fields
 from frontend_bridge_core.effects import EffectConfigAdapter
 from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
 from sdk.exception import AppError
@@ -427,6 +428,7 @@ def _launch_chat_locked(
         "allowPlayerDialogue": bool(body.get("allowPlayerDialogue", True)),
         "backgroundName": str(body.get("backgroundName") or ""),
         "characterName": first_character,
+        **session_cast_fields(state.config_manager, characters, player_character),
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
@@ -669,6 +671,7 @@ def _resume_last_chat_locked(
         "readPlayerSpeech": bool(session.get("readPlayerSpeech", False)),
         "allowPlayerDialogue": bool(session.get("allowPlayerDialogue", True)),
         "characterName": first_character,
+        **session_cast_fields(state.config_manager, selected_characters, player_character),
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
