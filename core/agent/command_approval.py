@@ -3,7 +3,10 @@
 A command qualifies only if every part of it is understood: plain words joined
 by ``&&``, ``||``, ``;``, ``|`` or line breaks, each part a listed program with
 listed options. Looking at files and at a repository, staging and new folders
-are listed. Everything else asks as before: deleting, moving, overwriting,
+are listed. Staging means files named one by one: everything at once
+(``git add .``, ``-A``, a folder) can take a file with keys along, and what is
+staged can then be printed, so that and reading the staged changes ask.
+Everything else asks as before: deleting, moving, overwriting,
 installing, sending, starting other programs, and any spelling this module does
 not read with certainty (variables, substitutions, wildcards, redirects into
 files). So does whatever runs a project's own code: its scripts, tests and
@@ -93,9 +96,11 @@ _GIT_LISTS = {
     "stash": r"list",
     "worktree": r"list",
 }
-_GIT_ADD = re.compile(r"-[AuN]|--(all|update|intent-to-add)")
+_GIT_ADD = re.compile(r"-N|--intent-to-add|--")
 # Git accepts any unambiguous beginning of an option's name.
 _GIT_ACTS = ("--output", "--ext-diff", "--textconv")
+# These print what is staged, whichever files that is.
+_GIT_STAGED = ("--cached", "--staged", "--verbose")
 
 _VERSION = re.compile(r"--version|-V|-v")
 _RUNNERS = ("npm", "pnpm", "yarn")
@@ -224,7 +229,19 @@ class _Line:
             not word.startswith("-") and self._inside(word) for word in words
         )
 
+    def _staged_alone(self, word: str, folder: str | None) -> bool:
+        """Whether ``word`` is one existing file, in an authorized folder, that holds no keys."""
+        path = canonical_path(local_spelling(word), folder)
+        return bool(
+            path
+            and self.scope.contains(path)
+            and os.path.isfile(path)
+            and not is_secret_path(word)
+            and not is_secret_path(path)
+        )
+
     def _git(self, rest: list[str]) -> bool:
+        folder = self.folder
         if rest[:1] == ["-C"] and len(rest) > 2:
             folder = self._inside(rest[1])
             if folder is None:
@@ -238,16 +255,20 @@ class _Line:
                 re.fullmatch(_GIT_LISTS[action], word) for word in words
             )
         if action == "add":
-            return not self.reads_only and bool(words) and all(
-                _GIT_ADD.fullmatch(word) if word.startswith("-") else not is_secret_path(word)
-                for word in words
+            files = [word for word in words if not word.startswith("-")]
+            return (
+                not self.reads_only
+                and bool(files)
+                and all(_GIT_ADD.fullmatch(word) for word in words if word.startswith("-"))
+                and all(self._staged_alone(word, folder) for word in files)
             )
         return action in _GIT_LOOK and all(
             not any(
                 len(option) > 2 and (full.startswith(option) or option.startswith(full))
-                for full in _GIT_ACTS
+                for full in (*_GIT_ACTS, *_GIT_STAGED)
                 for option in [word.split("=", 1)[0]]
             )
+            and not re.fullmatch(r"-[A-Za-z]*v[A-Za-z]*", word)
             and not is_secret_path(word.split(":", 1)[-1])
             for word in words
         )

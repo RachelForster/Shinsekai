@@ -13,6 +13,7 @@ from typing import Any
 from ai.llm.template.session.permission_check import PERMISSION_CHECK_SPEC, PermissionCheckPromptContext
 from application.agent.apply_approval_level import ApprovalStep
 from sdk.logging import get_logger
+from sdk.logging.redaction import redact_text
 
 logger = get_logger(__name__)
 
@@ -57,8 +58,9 @@ class FastModelJudge:
         system = getattr(getattr(self._config_manager, "config", None), "system_config", None)
         context = PermissionCheckPromptContext(
             locale=getattr(system, "ui_language", None) or "zh_CN",
-            request=step.request[:_REQUEST_CHARS],
-            user_words=step.user_words[:_REQUEST_CHARS],
+            # This model may be another provider than the chat's: pasted keys stay behind.
+            request=redact_text(step.request)[:_REQUEST_CHARS],
+            user_words=redact_text(step.user_words)[:_REQUEST_CHARS],
             step_json=step.as_json(),
         )
         return PERMISSION_CHECK_SPEC.render_system(context), PERMISSION_CHECK_SPEC.render_user(context)

@@ -125,7 +125,7 @@ def filter_may_match_secrets(pattern: object) -> bool:
 
 
 def names_secret_file(text: str, bases: Iterable[str | None], shell: str = "bash") -> bool:
-    """Whether a command line names a secret file that exists.
+    """Whether a command line names a secret file that exists, or a folder kept for them.
 
     Variables, wildcards and quotes are read as ``shell`` would. A relative name is
     looked up below ``bases`` and below every folder the command itself names
@@ -147,11 +147,17 @@ def names_secret_file(text: str, bases: Iterable[str | None], shell: str = "bash
     for word in filter(is_secret_path, words):
         for base in folders or [None]:
             target = canonical_path(local_spelling(word), base)
-            if target and os.path.isfile(target):
+            # A folder such as ``~/.ssh`` is read whole by ``grep -r`` or ``tar``.
+            if target and (os.path.isfile(target) or _is_key_folder(target)):
                 return True
     return any(
         _wildcard_names_secret(word, base, shell) for word in wildcards for base in folders
     )
+
+
+def _is_key_folder(path: str) -> bool:
+    parts = [part for part in re.split(r"[\\/]+", path) if part]
+    return os.path.isdir(path) and any(_clean(part) in _FOLDERS for part in parts)
 
 
 def _last_part(path: str) -> str:
