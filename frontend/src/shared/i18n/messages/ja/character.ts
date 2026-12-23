@@ -389,4 +389,16 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
     "キャラクターは取り込まれましたが、埋め込みロアブックの保存に失敗しました。資料管理から手動でインポートできます。",
   "character.cardImport.openSpriteWorkshop": "AI 立ち絵ワークショップで表情を増やす",
   "character.cardImport.dismiss": "閉じる",
+  "character.batch.title": "キャラクター一括管理",
+  "character.batch.description":
+    "エクスポートまたは削除するキャラクターを選択します。組み込みの自己設定はエクスポートでき、削除時は自動でスキップされます。",
+  "character.batch.searchPlaceholder": "キャラ名やフォルダ接頭辞で検索…",
+  "character.batch.colName": "キャラクター",
+  "character.batch.colPrefix": "フォルダ",
+  "character.batch.colSprites": "立ち絵",
+  "character.batch.colVoiceRefs": "参照音声",
+  "character.batch.protectedNote":
+    "選択中の組み込みキャラクター {count} 件は保護されています（エクスポート対象・削除時はスキップ）。",
+  "character.batch.deleteConfirmTitle": "{count} 件のキャラクターを削除",
+  "character.batch.deleteConfirmBody": "以下の {count} 件を削除しますか？元に戻せません：{names}",
 };

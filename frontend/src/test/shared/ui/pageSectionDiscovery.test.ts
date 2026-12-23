@@ -63,6 +63,7 @@ describe("collectPageSections", () => {
       "api-knowledge",
       "api-t2i",
       "api-asr",
+      "api-assistants",
       "api-links",
     ]);
     expect(BACKGROUND_MANAGER_SECTIONS.map((s) => s.id)).toEqual([

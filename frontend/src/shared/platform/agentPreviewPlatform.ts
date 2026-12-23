@@ -8,6 +8,7 @@ import type {
   AgentTask,
   AgentTaskStatus,
 } from "./agentTypes";
+import { createPreviewSubscriptions } from "./agentPreviewSubscriptions";
 import { withPreviewFallback } from "./slices/previewFallback";
 
 export function createAgentPreviewPlatform(): AgentPlatform {
@@ -55,6 +56,7 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       approvalLevel = level;
       return snapshot();
     },
+    ...createPreviewSubscriptions(),
     listBackends: async () => ({
       backends: [
         {

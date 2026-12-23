@@ -1,9 +1,11 @@
 """Task manager entry: route delegated work to an executor profile by effort.
 
-The caller (a role chat that delegates, or a test) states only how heavy the
-job is. ``light`` goes to the quick executor, ``heavy`` or anything else to the
-full executor. The profile, backend, model, permissions and paths are chosen
-by the host; a model cannot name them.
+The caller (a role chat that delegates, or a test) states how heavy the job
+is and may name who does it. ``light`` goes to the quick executor, ``heavy`` or
+anything else to the full executor, which is the user's default one unless the
+caller named another: the built-in executor or a coding agent installed on this
+computer. The backend, model, permissions and paths are chosen by the host; a
+model cannot name them.
 """
 
 from __future__ import annotations
@@ -25,8 +27,30 @@ from sdk.agent import (
 Effort = Literal["light", "heavy"]
 
 
-def profile_for_effort(effort: str | None) -> str:
+EXECUTOR_PREFIX = "executor:"
+
+
+def profile_for_effort(effort: str | None, executor: str | None = None) -> str:
+    """A named installed agent always takes the job whole; the built-in one splits by effort."""
+    if executor and executor != "builtin":
+        return "deep"
     return "quick" if effort == "light" else "deep"
+
+
+def model_for(model_refs: Mapping[str, str], profile_id: str, executor: str | None) -> str:
+    if executor and profile_id == "deep":
+        model_ref = model_refs.get(EXECUTOR_PREFIX + executor)
+        if not model_ref:
+            raise fault(
+                "BACKEND_UNAVAILABLE",
+                f"The executor {executor!r} is not installed on this computer",
+                details={"reason": "executor_unavailable", "executor": executor},
+            )
+        return model_ref
+    model_ref = model_refs.get(profile_id) or model_refs.get("basic")
+    if not model_ref:
+        raise fault("BACKEND_UNAVAILABLE", "No model is configured for the executor")
+    return model_ref
 
 
 def dispatch_task(
@@ -38,12 +62,11 @@ def dispatch_task(
     text: str,
     request_id: str,
     context: Sequence[AgentContext] = (),
+    executor: str | None = None,
 ) -> AgentTaskReceipt:
     """Create the executor session and queue the task for ``client``'s origin."""
-    profile_id = profile_for_effort(effort)
-    model_ref = model_refs.get(profile_id) or model_refs.get("basic")
-    if not model_ref:
-        raise fault("BACKEND_UNAVAILABLE", "No model is configured for the executor")
+    profile_id = profile_for_effort(effort, executor)
+    model_ref = model_for(model_refs, profile_id, executor)
     origin = client.origin
     session = client.create_session(
         AgentSessionRequest(
@@ -67,4 +90,4 @@ def dispatch_task(
         raise
 
 
-__all__ = ["Effort", "dispatch_task", "profile_for_effort"]
+__all__ = ["EXECUTOR_PREFIX", "Effort", "dispatch_task", "model_for", "profile_for_effort"]

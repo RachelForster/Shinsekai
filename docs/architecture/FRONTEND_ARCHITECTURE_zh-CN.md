@@ -121,6 +121,11 @@ flowchart TD
 | **Remote PC (LAN / Iroh P2P)** | `p2pConnectionManager.ts`、`p2pConnectionTypes.ts`、`slices/remoteHttpPlatform.ts`、`shared/desktop/p2pApi.ts` | 手机端维护状态机（`idle -> discovering -> connecting -> authenticating -> connected -> reconnecting / peer_offline / auth_revoked`），经 Tauri `p2p_mobile_*` 建链到本地环回代理后复用 `createHttpPlatform`。 | 优先 800ms 局域网直连探活；指数退避重连（`[1,2,4,8,16,30]s` × 5 + 60s 离线探活）；中继路径自动启用 `relayDataSaver`；后台 30s 暂停定时器（Android 开启前台保活服务 `P2pKeepaliveService` 时豁免）。 |
 | **Android 原生增强桥** | `shared/desktop/androidNativeBridge.ts`、`p2pAndroidKeepalive.ts` | 封装 `window.ShinsekaiAndroid`（Kotlin `MainActivity.ShinsekaiAndroidBridge`）。 | 提供外部浏览器拉起、P2P 前台保活通知、系统悬浮小桌宠同步（`updateFloatingState` / `showFloatingNow` / `setFloatingAutoOnLeave`）与软键盘高度事件（`shinsekai:keyboard-inset`）。 |
 
+### 用量统计的范围与余额
+
+- 桌面侧栏和手机「聊天管理」「API」「程序设置」顶部打开总用量。主机侧 `GET /api/usage/summary` 省略筛选时包含所有记录，`scope=chat` 由宿主解析当前出场组合，`cast` 只返回指定组合。排除主控，按稳定 ID 去重排序。每次请求写一行，历史未标注请求仅归总账。账号余额仅在总账展示。
+- 手填余额是更新时点的可用金额。`spent` 是更新后的扣减额，`totalSpent` 是保留记录中的累计金额。价格缺失分别计数。改填余额不会清空历史或重复扣减。
+
 ### 3.3 统一错误处理（`shared/platform/errors.ts`）
 
 后端返回或任务失败的 `errorCode` + `errorParams` 统一包装为 `PlatformRequestError`。前端所有提示框、Toast 与任务进度条通过 `formatPlatformError(error, t)` 将 `errorCode` 映射至 `error.<errorCode>` 三语词条并安全插值（`structuredMessage.ts`），仅在词条缺失时退回 `fallbackMessage`。

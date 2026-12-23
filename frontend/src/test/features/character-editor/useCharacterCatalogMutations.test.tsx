@@ -88,6 +88,7 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         const identityMutationEpochRef = useRef(0);
         const identityPendingRef = useRef(false);
         const isCreatingRef = useRef(false);
+        const restoreAutoSaveRef = useRef((_targetResetKey?: string) => {});
 
         const mutations = useCharacterCatalogMutations({
           activeCharacterKeyRef,
@@ -98,6 +99,7 @@ describe("useCharacterCatalogMutations identityMutation", () => {
           identityPendingRef,
           isCreatingRef,
           queryClient,
+          restoreAutoSaveRef,
           setDraft,
           setIdentitySavingField,
           setIsCreating,

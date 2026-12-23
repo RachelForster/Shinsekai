@@ -15,6 +15,7 @@ import type { ChatTaskCard } from "../task-cards/useChatTaskCards";
 import { useFloatingPanelDrag } from "../hooks/useFloatingPanelDrag";
 import { AgentQuestionNote } from "./AgentQuestion";
 import { AgentRuntimeNotices } from "./AgentRuntimeNotices";
+import { AssistantQuotas } from "./AssistantQuotas";
 import "./AgentWorkWindow.css";
 
 /** Scrolled up by more than this, the reader is looking at something and the log stays put. */
@@ -167,6 +168,7 @@ export function AgentWorkWindow({
         {snapshot?.approvalLevel ? (
           <small>{t("agent.level.current", { level: t(`agent.level.${snapshot.approvalLevel}` as MessageKey) })}</small>
         ) : null}
+        <AssistantQuotas />
       </footer>
     </section>
   );

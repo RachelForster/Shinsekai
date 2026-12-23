@@ -131,6 +131,7 @@ export const agentZhCNMessages = {
   "agent.confirm.createFile": "允许助手新建这个文件吗？\n{path}",
   "agent.confirm.overwrite": "允许助手修改这个已有文件吗？\n{path}",
   "agent.confirm.writeOutside": "允许助手在授权文件夹以外修改文件吗？\n{path}",
+  "agent.confirm.externalStep": "允许 {agent} 使用 {tool} 吗？\n{target}",
   "agent.confirm.execute": "允许助手执行这条命令吗？\n{command}",
   "agent.confirm.continueBudget": "这个任务已用完本轮预算（{toolCalls} 次工具调用 / {minutes} 分钟）。再继续一轮吗？",
   "agent.confirm.hostWrite": "允许助手执行这项会修改应用数据的操作吗？\n{operation}\n{detail}",

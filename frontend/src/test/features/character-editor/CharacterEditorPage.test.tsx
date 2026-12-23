@@ -115,6 +115,7 @@ vi.mock("../../../entities/config/repository", () => ({
 
 vi.mock("../../../entities/files/repository", () => ({
   fileUrl: (path: string) => `asset://${path}`,
+  openAssetFolder: vi.fn(),
   openExternal: (url: string) => mockOpenExternal(url),
 }));
 
