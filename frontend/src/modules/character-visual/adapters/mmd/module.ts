@@ -14,7 +14,13 @@ import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession, MouthVisem
 import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
 import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
-import { MOUTH_VISEME_KEYS, NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
+import {
+  MOUTH_VISEME_KEYS,
+  NEUTRAL_MOUTH_VISEMES,
+  clampMouthVisemes,
+  hasActiveVisemes,
+  smoothMouthVisemes,
+} from "../../mouthVisemes";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
@@ -236,11 +242,13 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           );
         if (mode !== "edit") {
           smoothMouth += (mouth - smoothMouth) * Math.min(1, dt * (mouth > smoothMouth ? 18 : 10));
-          for (const key of MOUTH_VISEME_KEYS) {
-            const target = visemes[key];
-            smoothVisemes[key] +=
-              (target - smoothVisemes[key]) * Math.min(1, dt * (target > smoothVisemes[key] ? 18 : 10));
-          }
+          smoothVisemes = smoothMouthVisemes(
+            smoothVisemes,
+            visemes,
+            Math.min(1, dt * 18),
+            Math.min(1, dt * 10),
+            mouth > 0 || smoothMouth > 0.001 ? smoothMouth : 1,
+          );
           const visemesActive =
             Boolean(current.mouthMorph) &&
             current.mouthMorph === bindings.mouthMorph &&
@@ -336,12 +344,12 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         capabilities.mouth = Boolean(current.mouthMorph);
         capabilities.blink = Boolean(current.blinkMorph);
         mode = nextMode;
-        if (mode === "edit") {
+        if (mode === "edit" || !current.mouthMorph) {
           smoothMouth = mouth = 0;
           visemes = { ...NEUTRAL_MOUTH_VISEMES };
           smoothVisemes = { ...NEUTRAL_MOUTH_VISEMES };
-          talkingHead.reset();
         }
+        if (mode === "edit") talkingHead.reset();
         hasApplied = true;
       },
       readState: () => structuredClone(current),

@@ -467,7 +467,16 @@ describe("VRM adapter shared micro-motion lifecycle", () => {
     expect(expressionValues.customMouth).toBeCloseTo(0.7);
     expect(expressionValues.oh).toBe(0);
 
+    // Dropping mouthExpression clears stored visemes so switching back does not resurrect stale weights.
+    await session.apply({ ...emptyState(), mouthExpression: "" }, "restore", new AbortController().signal);
+    expect(session.capabilities.mouth).toBe(false);
+    await session.apply(emptyState(), "restore", new AbortController().signal);
+    stepFrames(1);
+    expect(expressionValues.aa).toBe(0);
+    expect(expressionValues.oh).toBe(0);
+
     // Edit mode clears active visemes.
+    session.setMouthVisemes!({ aa: 0.2, ih: 0, ou: 0, ee: 0.3, oh: 0.4 });
     await session.apply(emptyState(), "edit", new AbortController().signal);
     stepFrames(1);
     expect(expressionValues.aa).toBe(0);

@@ -296,11 +296,11 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             blinkBindings = nextBlink === pairedBlink ? blinkExpressions.slice(1) : nextBlink ? [nextBlink] : [];
             capabilities.mouth = Boolean(nextMouth);
             capabilities.blink = blinkBindings.length > 0;
-            if (nextMode === "edit") {
+            if (nextMode === "edit" || !nextMouth) {
               mouth = 0;
               visemes = { ...NEUTRAL_MOUTH_VISEMES };
-              talkingHead.reset();
             }
+            if (nextMode === "edit") talkingHead.reset();
             frameCamera();
           },
           options?.restartMotion,

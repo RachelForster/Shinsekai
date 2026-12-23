@@ -63,7 +63,7 @@ export class VoiceAnalyser {
           if (spectrum && visemeSmoother && this.visemeListener) {
             analyser.getByteFrequencyData(spectrum);
             const raw = estimateMouthVisemes(spectrum, context.sampleRate || 48000, smooth);
-            this.visemeListener(characterName, visemeSmoother.smooth(raw));
+            this.visemeListener(characterName, visemeSmoother.smooth(raw, smooth));
           }
         } else {
           smooth = 0;

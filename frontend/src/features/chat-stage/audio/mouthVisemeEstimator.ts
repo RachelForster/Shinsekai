@@ -1,4 +1,4 @@
-import { NEUTRAL_MOUTH_VISEMES, type MouthVisemes } from "../../../modules/character-visual";
+import { NEUTRAL_MOUTH_VISEMES, smoothMouthVisemes, type MouthVisemes } from "../../../modules/character-visual";
 
 function bandEnergy(bins: Uint8Array, binHz: number, minHz: number, maxHz: number): number {
   const start = Math.max(0, Math.round(minHz / binHz));
@@ -85,15 +85,8 @@ export class MouthVisemeSmoother {
     return { ...this.current };
   }
 
-  smooth(target: MouthVisemes): MouthVisemes {
-    const step = (prev: number, next: number) => prev + (next - prev) * (next > prev ? 0.55 : 0.28);
-    this.current = {
-      aa: step(this.current.aa, target.aa),
-      ih: step(this.current.ih, target.ih),
-      ou: step(this.current.ou, target.ou),
-      ee: step(this.current.ee, target.ee),
-      oh: step(this.current.oh, target.oh),
-    };
+  smooth(target: MouthVisemes, maxOpenness = 1): MouthVisemes {
+    this.current = smoothMouthVisemes(this.current, target, 0.55, 0.28, maxOpenness);
     return { ...this.current };
   }
 }

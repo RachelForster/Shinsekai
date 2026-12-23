@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { VoiceAnalyser } from "../../../features/chat-stage/audio/voiceAnalyser";
-import { NEUTRAL_MOUTH_VISEMES } from "../../../modules/character-visual";
+import { NEUTRAL_MOUTH_VISEMES, sumMouthVisemes } from "../../../modules/character-visual";
 
 let tick: FrameRequestCallback;
 const disconnect = vi.fn();
@@ -58,15 +58,22 @@ it("does not create WebAudio for a voice without a character", () => {
 it("estimates and clears spectral visemes when getByteFrequencyData is supported", async () => {
   const mouthListener = vi.fn();
   const visemeListener = vi.fn();
+  let vowel: "ih" | "aa" = "ih";
   const spectralAnalyser = {
     fftSize: 512,
     frequencyBinCount: 256,
     getFloatTimeDomainData: (data: Float32Array) => data.fill(0.1),
     getByteFrequencyData: (bins: Uint8Array) => {
       bins.fill(0);
-      // 300 Hz and 2350 Hz at 48 kHz -> canonical /i/ ("ih")
-      bins[3] = 240;
-      bins[25] = 240;
+      if (vowel === "ih") {
+        // 300 Hz and 2350 Hz at 48 kHz -> canonical /i/ ("ih")
+        bins[3] = 240;
+        bins[25] = 240;
+      } else {
+        // 780 Hz and 1300 Hz at 48 kHz -> canonical /a/ ("aa")
+        bins[8] = 240;
+        bins[14] = 240;
+      }
     },
   };
   const spectralSource = {
@@ -79,9 +86,14 @@ it("estimates and clears spectral visemes when getByteFrequencyData is supported
   Object.defineProperty(audio, "paused", { value: false });
   driver.start(audio, "Haru", spectralSource);
   await Promise.resolve();
-  tick(0);
+  for (let i = 0; i < 10; i++) tick(i * 16);
   expect(visemeListener).toHaveBeenLastCalledWith("Haru", expect.objectContaining({ ih: expect.any(Number) }));
   expect(visemeListener.mock.lastCall![1].ih).toBeGreaterThan(visemeListener.mock.lastCall![1].aa);
+  vowel = "aa";
+  tick(160);
+  const openness = mouthListener.mock.lastCall![1] as number;
+  const switched = visemeListener.mock.lastCall![1];
+  expect(sumMouthVisemes(switched)).toBeLessThanOrEqual(openness + 1e-6);
   audio.dispatchEvent(new Event("waiting"));
   expect(visemeListener).toHaveBeenLastCalledWith("Haru", NEUTRAL_MOUTH_VISEMES);
   driver.stop();
