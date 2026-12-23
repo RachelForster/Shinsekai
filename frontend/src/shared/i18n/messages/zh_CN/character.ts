@@ -362,6 +362,16 @@ export const characterZhCNMessages = {
   "character.cardImport.lorebookError": "角色已完成导入，但内嵌世界书未能写入资料库；可在资料管理中手动导入。",
   "character.cardImport.openSpriteWorkshop": "打开 AI 立绘工坊扩展表情",
   "character.cardImport.dismiss": "暂不处理",
+  "character.batch.title": "批量管理角色",
+  "character.batch.description": "勾选需要导出或删除的角色。内置自设支持导出，删除时会自动跳过。",
+  "character.batch.searchPlaceholder": "搜索角色名或目录前缀…",
+  "character.batch.colName": "角色",
+  "character.batch.colPrefix": "资源目录",
+  "character.batch.colSprites": "立绘",
+  "character.batch.colVoiceRefs": "参考语音",
+  "character.batch.protectedNote": "已选条目中包含 {count} 个内置受保护角色，导出会保留，删除时会自动跳过。",
+  "character.batch.deleteConfirmTitle": "批量删除 {count} 个角色",
+  "character.batch.deleteConfirmBody": "确认删除以下 {count} 个角色？此操作不可撤销：{names}",
 } satisfies Record<string, string>;
 
 export type CharacterMessageKey = keyof typeof characterZhCNMessages;

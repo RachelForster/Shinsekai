@@ -1,3 +1,5 @@
+import { ChartPie } from "lucide-react";
+
 import { useI18n } from "../../../shared/i18n";
 import type { UsageExchangeRates, UsageFeatureTotal } from "../../../shared/platform/types";
 import { formatMoney, sumInCurrency } from "./usageCostFormat";
@@ -19,7 +21,10 @@ export function UsageFeatureBreakdown({ features, currency, rates }: UsageFeatur
 
   return (
     <section className="usage-cost__section">
-      <h4 className="usage-cost__heading">{t("chat.usage.features.title")}</h4>
+      <h4 className="usage-cost__heading">
+        <ChartPie aria-hidden />
+        {t("chat.usage.features.title")}
+      </h4>
       <ul className="usage-cost__features">
         {items.map(({ feature, amount }) => (
           <li className="usage-cost__feature" key={feature.feature}>
