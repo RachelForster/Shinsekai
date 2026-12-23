@@ -1,8 +1,12 @@
-import type { ApplyMode, AvatarMount, AvatarSession } from "../../contracts";
+import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession } from "../../contracts";
+import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
+import { BreathingMotion } from "../../breathingMotion";
+import { GazeMotion } from "../../gazeMotion";
 import { loadSdk, type SdkMotion } from "./sdk";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
+import { createL2DAmbientPose } from "./ambientPose";
 import { neutralState, packagePath, parseState, validateControls, type L2DControls, type L2DState } from "./state";
 export { Editor } from "./Editor";
 
@@ -27,13 +31,16 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   let current = neutralState();
   const transition = new ParameterTransition();
   const talkingHead = new TalkingHeadMotion();
+  const breathing = new BreathingMotion();
+  const gaze = new GazeMotion();
+  const blink = new BlinkMotion();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let hasAppliedState = false;
   let mode: ApplyMode = "restore";
+  let attention: AvatarAttention = "idle";
   let mouth = 0,
     lastTime = 0,
-    blinkStart = -1,
-    nextBlink = 0;
+    hasFrame = false;
   let motionParameters = new Set<string>();
   const requests = new AbortController();
   const cancel = () => requests.abort();
@@ -100,10 +107,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         .map((item) => packagePath(item.File)),
     };
     const indexes = new Map(controls.parameters.map((parameter, index) => [parameter.id, index]));
-    const headParameters = (["ParamAngleX", "ParamAngleY", "ParamAngleZ"] as const).flatMap((id, axis) => {
-      const index = indexes.get(id);
-      return index === undefined ? [] : [{ id, axis, index, parameter: controls.parameters[index] }];
-    });
+    const ambientPose = createL2DAmbientPose(controls, indexes);
     const group = (name: string) =>
       (definition.Groups ?? [])
         .filter((item) => item.Target === "Parameter" && item.Name === name)
@@ -111,6 +115,11 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         .filter((id) => indexes.has(id));
     const lips = group("LipSync"),
       eyes = group("EyeBlink");
+    const clock = () => (hasFrame ? Math.max(lastTime, performance.now()) : performance.now());
+    const cueBlink = (cue: BlinkCue, now = clock()) => {
+      if (!disposed && mode !== "edit" && !reducedMotion?.matches && eyes.some((id) => !motionParameters.has(id)))
+        blink.request(cue, now);
+    };
     const parts = Array.from({ length: sdkModel.getPartCount() }, (_, i) => sdkModel.getPartOpacityByIndex(i));
     if (refs.Physics) {
       const data = await assetBytes(refs.Physics);
@@ -166,8 +175,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     const update = (time: number) => {
       if (disposed) return;
       try {
-        const dt = Math.min(0.05, Math.max(0, (time - (lastTime || time)) / 1000));
+        const dt = Math.min(0.05, Math.max(0, (time - (hasFrame ? lastTime : time)) / 1000));
         lastTime = time;
+        hasFrame = true;
         reset(false);
         if (mode !== "edit") {
           model.animate(dt);
@@ -190,27 +200,32 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           }
         const target = controls.parameters.map((_, index) => sdkModel.getParameterValueByIndex(index));
         transition.sample(target, time).forEach((value, index) => sdkModel.setParameterValueByIndex(index, value));
-        const rotation = talkingHead.sample(dt, mode !== "edit" && !reducedMotion?.matches);
+        const ambientMotion = mode !== "edit" && !reducedMotion?.matches;
+        const speech = talkingHead.sample(dt, ambientMotion);
+        const breath = breathing.sample(dt, ambientMotion);
+        const gazeSample = gaze.sample(
+          dt,
+          ambientMotion && ambientPose.canGaze(motionParameters),
+          ambientPose.canFollowHead(motionParameters),
+        );
+        if (gazeSample.blink) cueBlink("gaze-shift", time);
+        const freeEyes = eyes.filter((id) => !motionParameters.has(id));
+        const closure = blink.sample(time, mode !== "edit" && freeEyes.length > 0, !reducedMotion?.matches);
         if (mode !== "edit") {
-          const angles = [rotation.yaw, rotation.pitch, rotation.roll];
-          for (const { id, axis, index, parameter } of headParameters)
-            if (!motionParameters.has(id)) {
-              const scale = Math.min(1, (parameter.max - parameter.min) / 60);
-              const value = sdkModel.getParameterValueByIndex(index) + (angles[axis] * 180 * scale) / Math.PI;
-              sdkModel.setParameterValueByIndex(index, Math.max(parameter.min, Math.min(parameter.max, value)));
-            }
-          if (time >= nextBlink && blinkStart < 0) blinkStart = time;
-          if (blinkStart >= 0) {
-            const elapsed = time - blinkStart;
-            const openness = elapsed < 100 ? 1 - elapsed / 100 : elapsed < 150 ? 0 : Math.min(1, (elapsed - 150) / 150);
-            for (const id of eyes)
-              if (!motionParameters.has(id)) {
-                const index = indexes.get(id)!;
-                sdkModel.setParameterValueByIndex(index, sdkModel.getParameterValueByIndex(index) * openness);
-              }
-            if (elapsed >= 300) {
-              blinkStart = -1;
-              nextBlink = time + 2500 + Math.random() * 2000;
+          ambientPose.apply(sdkModel, motionParameters, {
+            head: {
+              yaw: speech.yaw + breath.head.yaw + gazeSample.head.yaw,
+              pitch: speech.pitch + breath.head.pitch + gazeSample.head.pitch,
+              roll: speech.roll + breath.head.roll + gazeSample.head.roll,
+            },
+            breathLift: breath.chestLift,
+            gaze: gazeSample,
+          });
+          if (closure > 0) {
+            const openness = 1 - closure;
+            for (const id of freeEyes) {
+              const index = indexes.get(id)!;
+              sdkModel.setParameterValueByIndex(index, sdkModel.getParameterValueByIndex(index) * openness);
             }
           }
           for (const id of lips) {
@@ -289,10 +304,6 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           mouth = 0;
           talkingHead.reset();
         }
-        if (!animate) {
-          blinkStart = -1;
-          nextBlink = now + 3000;
-        }
         hasAppliedState = true;
         if (motion) model.play(motion);
       },
@@ -301,7 +312,21 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         if (!disposed) mouth = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
       },
       setSpeechLevel(value) {
-        if (!disposed) talkingHead.setLevel(value);
+        if (!disposed) {
+          talkingHead.setLevel(value);
+          gaze.setSpeechLevel(value);
+        }
+      },
+      setAttention(value) {
+        if (!disposed && attention !== value) {
+          if (value === "responding") cueBlink("reply-start");
+          else if (attention === "responding" && value === "idle") cueBlink("sentence-end");
+          attention = value;
+          gaze.setAttention(value);
+        }
+      },
+      notifySpeechEvent(event) {
+        cueBlink(event === "started" ? "reply-start" : "sentence-end");
       },
       resize(width, height) {
         if (disposed) return;
