@@ -1,4 +1,5 @@
-import type { AvatarSession, AvatarSpeechEvent } from "./contracts";
+import type { AvatarSession, AvatarSpeechEvent, MouthVisemes } from "./contracts";
+import { NEUTRAL_MOUTH_VISEMES } from "./mouthVisemes";
 
 // Only chat instances bind here; previews have no character voice route.
 const targets = new Map<string, Set<AvatarSession<unknown, unknown>>>();
@@ -22,7 +23,10 @@ export function bindAvatarVoice(name: string, session: AvatarSession<unknown, un
   targets.set(name, instances);
   return () => {
     session.setSpeechLevel?.(0);
-    if (session.capabilities.mouth) session.setMouthOpen(0);
+    if (session.capabilities.mouth) {
+      session.setMouthOpen(0);
+      session.setMouthVisemes?.(NEUTRAL_MOUTH_VISEMES);
+    }
     instances.delete(session);
     if (!instances.size) targets.delete(name);
   };
@@ -32,11 +36,23 @@ export function routeAvatarVoice(name: string, value: number) {
   for (const listener of mouthLevels.get(name) ?? []) listener(value);
   for (const session of targets.get(name) ?? []) {
     session.setSpeechLevel?.(value);
-    if (session.capabilities.mouth) session.setMouthOpen(value);
+    if (session.capabilities.mouth) {
+      session.setMouthOpen(value);
+      if (!Number.isFinite(value) || value <= 0) session.setMouthVisemes?.(NEUTRAL_MOUTH_VISEMES);
+    }
+  }
+}
+
+export function routeAvatarMouthVisemes(name: string, visemes: MouthVisemes) {
+  for (const session of targets.get(name) ?? []) {
+    if (session.capabilities.mouth) session.setMouthVisemes?.(visemes);
   }
 }
 
 export function routeAvatarSpeechEvent(name: string, event: AvatarSpeechEvent) {
   if (event === "finished") for (const listener of mouthLevels.get(name) ?? []) listener(0);
-  for (const session of targets.get(name) ?? []) session.notifySpeechEvent?.(event);
+  for (const session of targets.get(name) ?? []) {
+    if (event === "finished" && session.capabilities.mouth) session.setMouthVisemes?.(NEUTRAL_MOUTH_VISEMES);
+    session.notifySpeechEvent?.(event);
+  }
 }

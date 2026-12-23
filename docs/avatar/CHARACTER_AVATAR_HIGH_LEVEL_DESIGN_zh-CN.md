@@ -93,7 +93,7 @@ flowchart LR
 
 所有形象统一由前端 `voiceAnalyser.ts` 提取当前角色语音振幅，经 `modules/character-visual/voiceRoute.ts` 分发：
 1. **静态 / 视频立绘口型补丁（`core/sprite/mouth/` + `config/sprites/mouth.py` + `SpriteMouthMedia.tsx`）**：离线预处理生成便携 v1 口型包（`manifest.json <= 2 MB` + `mouth-closed/half/open.png`，支持最长 12s / 720 帧 / 60fps 逐帧 6 元素仿射矩阵、`sourceFingerprint` SHA-256 绑定与用户微调 `correction`），经 `/api/characters/sprites/mouth/profile` 加载；播放时通过 `requestVideoFrameCallback`（回退 `video.currentTime`）同步帧并结合 65ms 迟滞平滑切换嘴型补丁。
-2. **动态模型口型与说话头部微动（`TalkingHeadMotion`）**：`routeAvatarVoice(name, level)` 同时驱动 `session.setSpeechLevel?.(value)`（在 L2D `ParamAngleX/Y/Z` 与 MMD `頭/首` 骨骼叠加轻微自然晃动）及受 `capabilities.mouth` 门控的 `session.setMouthOpen(value)`；语音结束时 `routeAvatarSpeechEvent(name, "finished")` 自动归零口型并归位头部姿态。
+2. **动态模型口型、多嘴型 Viseme 与说话头部微动（`TalkingHeadMotion`）**：`routeAvatarVoice(name, level)` 驱动 `session.setSpeechLevel?.(value)` 及受 `capabilities.mouth` 门控的 `session.setMouthOpen(value)`；同时 `voiceAnalyser.ts` 复用已挂载的 `AnalyserNode` 基于 F1/F2 语音共振峰频带估算 5 元音权重（`aa / ih / ou / ee / oh`），经 `routeAvatarMouthVisemes()` 分发至支持 `session.setMouthVisemes?.()` 的动态适配器（VRM / MMD / Live2D），无多嘴型绑定或用户自定义单嘴型时自动平滑回退至标量 `setMouthOpen`。语音结束或停止时自动归零口型/元音并归位头部姿态。
 
 ### 4.2 过渡视频端点校准（`core/sprite/transition_presentation.py` + `transitionPresentation.ts`）
 

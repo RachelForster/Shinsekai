@@ -4,7 +4,8 @@ export { SpriteMouthMedia } from "./SpriteMouthMedia";
 export { TransitionMedia } from "./TransitionMedia";
 export { avatarAssetUrl, avatarRuntimeAssetUrl } from "./assetUrl";
 export { avatarFormat, registeredAvatarFormats, registerAvatarFormat } from "./registry";
-export { routeAvatarVoice, routeAvatarSpeechEvent } from "./voiceRoute";
+export { routeAvatarVoice, routeAvatarMouthVisemes, routeAvatarSpeechEvent } from "./voiceRoute";
+export { MOUTH_VISEME_KEYS, NEUTRAL_MOUTH_VISEMES } from "./mouthVisemes";
 export { STATIC_AVATAR_TYPE } from "./contracts";
 export {
   defaultVisualFraming,
@@ -31,4 +32,5 @@ export type {
   AvatarMount,
   AvatarSession,
   CharacterVisualAsset,
+  MouthVisemes,
 } from "./contracts";

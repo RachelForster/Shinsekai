@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { VoiceAnalyser } from "../../../features/chat-stage/audio/voiceAnalyser";
+import { NEUTRAL_MOUTH_VISEMES } from "../../../modules/character-visual";
 
 let tick: FrameRequestCallback;
 const disconnect = vi.fn();
@@ -52,4 +53,37 @@ it("does not create WebAudio for a voice without a character", () => {
   driver.start(new Audio(), "", source);
   expect(requestAnimationFrame).not.toHaveBeenCalled();
   driver.stop();
+});
+
+it("estimates and clears spectral visemes when getByteFrequencyData is supported", async () => {
+  const mouthListener = vi.fn();
+  const visemeListener = vi.fn();
+  const spectralAnalyser = {
+    fftSize: 512,
+    frequencyBinCount: 256,
+    getFloatTimeDomainData: (data: Float32Array) => data.fill(0.1),
+    getByteFrequencyData: (bins: Uint8Array) => {
+      bins.fill(0);
+      // 300 Hz and 2350 Hz at 48 kHz -> canonical /i/ ("ih")
+      bins[3] = 240;
+      bins[25] = 240;
+    },
+  };
+  const spectralSource = {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    context: { state: "running", sampleRate: 48000, createAnalyser: () => spectralAnalyser },
+  } as unknown as MediaElementAudioSourceNode;
+  const driver = new VoiceAnalyser(mouthListener, visemeListener);
+  const audio = new Audio();
+  Object.defineProperty(audio, "paused", { value: false });
+  driver.start(audio, "Haru", spectralSource);
+  await Promise.resolve();
+  tick(0);
+  expect(visemeListener).toHaveBeenLastCalledWith("Haru", expect.objectContaining({ ih: expect.any(Number) }));
+  expect(visemeListener.mock.lastCall![1].ih).toBeGreaterThan(visemeListener.mock.lastCall![1].aa);
+  audio.dispatchEvent(new Event("waiting"));
+  expect(visemeListener).toHaveBeenLastCalledWith("Haru", NEUTRAL_MOUTH_VISEMES);
+  driver.stop();
+  expect(visemeListener).toHaveBeenLastCalledWith("Haru", NEUTRAL_MOUTH_VISEMES);
 });

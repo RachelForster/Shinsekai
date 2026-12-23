@@ -2,9 +2,11 @@ import { it, expect, vi } from "vitest";
 import {
   bindAvatarVoice,
   bindMouthLevel,
+  routeAvatarMouthVisemes,
   routeAvatarVoice,
   routeAvatarSpeechEvent,
 } from "../../../modules/character-visual/voiceRoute";
+import { NEUTRAL_MOUTH_VISEMES } from "../../../modules/character-visual/mouthVisemes";
 import type { AvatarSession } from "../../../modules/character-visual/contracts";
 
 it("drives sprite mouths only for the speaking character and closes on finish and detach", () => {
@@ -93,4 +95,32 @@ it("routes speech overlays without mouth bindings and stops every bound instance
   unbind.forEach((cleanup) => cleanup());
   routeAvatarVoice("head-only", 1);
   for (const session of sessions) expect(session.setSpeechLevel).toHaveBeenLastCalledWith(0);
+});
+
+it("routes multi-vowel visemes only to mouth-capable sessions and resets on zero, finish, and unbind", () => {
+  const capable = {
+    capabilities: { mouth: true },
+    setMouthOpen: vi.fn(),
+    setMouthVisemes: vi.fn(),
+  } as unknown as AvatarSession<unknown, unknown>;
+  const mute = {
+    capabilities: { mouth: false },
+    setMouthOpen: vi.fn(),
+    setMouthVisemes: vi.fn(),
+  } as unknown as AvatarSession<unknown, unknown>;
+  const offCapable = bindAvatarVoice("V", capable);
+  const offMute = bindAvatarVoice("V", mute);
+  const sample = { aa: 0.2, ih: 0.6, ou: 0, ee: 0, oh: 0 };
+  routeAvatarMouthVisemes("V", sample);
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(sample);
+  expect(mute.setMouthVisemes).not.toHaveBeenCalled();
+  routeAvatarVoice("V", 0);
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+  routeAvatarMouthVisemes("V", sample);
+  routeAvatarSpeechEvent("V", "finished");
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+  routeAvatarMouthVisemes("V", sample);
+  offCapable();
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+  offMute();
 });
