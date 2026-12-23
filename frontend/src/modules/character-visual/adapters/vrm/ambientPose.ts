@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { VRMHumanBoneName, type VRM } from "@pixiv/three-vrm";
 import type { GazeOffset } from "../../gazeMotion";
 import type { HeadRotation } from "../../talkingHeadMotion";
+import { lookAtExpressions } from "./state";
 
 const SHOULDER_BREATH_RADIANS = (0.45 * Math.PI) / 180;
 const EXPRESSION_LOOK_AT_SCALE = 6;
@@ -12,16 +13,23 @@ export interface VrmAmbientInput {
   head: HeadRotation;
   gaze: GazeOffset;
   gazeActive: boolean;
+  resetLookAt?: boolean;
 }
 
 type VrmAmbientTarget = {
   humanoid: Pick<VRM["humanoid"], "getNormalizedBoneNode">;
   lookAt?: Pick<NonNullable<VRM["lookAt"]>, "autoUpdate" | "yaw" | "pitch" | "reset"> | null;
+  expressionManager?: Pick<NonNullable<VRM["expressionManager"]>, "getExpression" | "setValue"> | null;
 };
 
 interface SavedBone {
   node: THREE.Object3D;
   base: THREE.Quaternion;
+}
+
+interface SavedExpression {
+  name: string;
+  weight: number;
 }
 
 /** Temporarily overlay transient breathing, speech head, and gaze rotations on normalized VRM bones. */
@@ -51,6 +59,7 @@ export function createVrmAmbientPose(vrm: VrmAmbientTarget) {
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const delta = new THREE.Quaternion();
   const saved: SavedBone[] = [];
+  const savedExpressions: SavedExpression[] = [];
   let lookAtDriven = false;
 
   const rotate = (node: THREE.Object3D, pitch: number, yaw: number, roll: number) => {
@@ -64,12 +73,21 @@ export function createVrmAmbientPose(vrm: VrmAmbientTarget) {
   const restore = () => {
     for (let i = saved.length - 1; i >= 0; i--) saved[i].node.quaternion.copy(saved[i].base);
     saved.length = 0;
+    for (let i = savedExpressions.length - 1; i >= 0; i--) {
+      vrm.expressionManager?.setValue(savedExpressions[i].name, savedExpressions[i].weight);
+    }
+    savedExpressions.length = 0;
   };
 
   return {
-    canGaze(authoredBones: Readonly<Record<string, unknown>>): boolean {
+    canGaze(
+      authoredBones: Readonly<Record<string, unknown>>,
+      authoredExpressions: Readonly<Record<string, number>> = {},
+    ): boolean {
       const authoredEyes = VRMHumanBoneName.LeftEye in authoredBones || VRMHumanBoneName.RightEye in authoredBones;
-      return !authoredEyes && (eyeBones.length === 2 || Boolean(expressionLookAt));
+      const authoredLookExpressions = lookAtExpressions.some((name) => (authoredExpressions[name] ?? 0) > 0);
+      if (authoredEyes || authoredLookExpressions) return false;
+      return eyeBones.length === 2 || Boolean(expressionLookAt);
     },
     canFollowHead(): boolean {
       return headBindings.length > 0;
@@ -89,12 +107,18 @@ export function createVrmAmbientPose(vrm: VrmAmbientTarget) {
         if (eyeBones.length === 2) {
           for (const eye of eyeBones) rotate(eye, -input.gaze.pitch, input.gaze.yaw, 0);
         } else if (expressionLookAt) {
+          if (vrm.expressionManager) {
+            for (const name of lookAtExpressions) {
+              const expr = vrm.expressionManager.getExpression(name);
+              if (expr) savedExpressions.push({ name, weight: expr.weight });
+            }
+          }
           expressionLookAt.yaw = THREE.MathUtils.radToDeg(input.gaze.yaw) * EXPRESSION_LOOK_AT_SCALE;
           expressionLookAt.pitch = THREE.MathUtils.radToDeg(input.gaze.pitch) * EXPRESSION_LOOK_AT_SCALE;
           lookAtDriven = true;
         }
       } else if (expressionLookAt && lookAtDriven) {
-        expressionLookAt.reset();
+        if (input.resetLookAt !== false) expressionLookAt.reset();
         lookAtDriven = false;
       }
     },

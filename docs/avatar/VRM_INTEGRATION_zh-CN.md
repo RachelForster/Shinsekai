@@ -17,7 +17,7 @@
 
 日常微动复用共享 `TalkingHeadMotion`、`BreathingMotion`、`GazeMotion` 与 `BlinkMotion`：
 - 呼吸映射至规范化人形 `upperChest`（回退 `chest` / `spine`）俯仰与可选双肩微抬；说话头部微动与视线大跳延迟跟随按 `neck`（25%）/ `head`（75%）分配旋转；
-- 视线注视优先驱动规范化 `leftEye` / `rightEye` 骨骼，若模型仅提供表情型注视则回退至 `vrm.lookAt`，已显式保存眼部姿态或正在播放 `.vrma` 动作时自动让权；
+- 视线注视优先驱动规范化 `leftEye` / `rightEye` 骨骼，若模型仅提供表情型注视则回退至 `vrm.lookAt`；已显式保存眼部骨骼或方向注视表达式（`lookLeft` / `lookRight` / `lookUp` / `lookDown`）或正在播放 `.vrma` 动作时自动让权，每帧渲染完成后同步恢复瞬态注视表达式权重；
 - `setAttention`、`notifySpeechEvent` 与视线大跳联动 `BlinkMotion` 上下文眨眼，每帧渲染完成后立即恢复规范化骨骼基准姿态，不产生累计漂移且不进入 `readState`；编辑模式与系统减少动态效果下停用瞬态微动（减少动态效果下保留最简自动单次眨眼）。
 
 ## 文件与兼容边界

@@ -61,18 +61,60 @@ function makeRig(boneNames: VRMHumanBoneName[], withLookAt = false) {
     scene.add(node);
     nodes.set(name, node);
   }
-  const expressionValues: Record<string, number> = { aa: 0, blink: 0 };
+  const expressionValues: Record<string, number> = {
+    aa: 0,
+    blink: 0,
+    lookLeft: 0,
+    lookRight: 0,
+    lookUp: 0,
+    lookDown: 0,
+    happy: 0,
+  };
   const expressionObjs = Object.fromEntries(Object.keys(expressionValues).map((name) => [name, { weight: 0 }]));
+  const expressionManager = {
+    expressionMap: expressionValues,
+    getExpression: (name: string) => expressionObjs[name],
+    setValue: vi.fn((name: string, value: number) => {
+      expressionValues[name] = value;
+      expressionObjs[name].weight = value;
+    }),
+  };
   const lookAt = withLookAt
-    ? {
-        autoUpdate: true,
-        yaw: 0,
-        pitch: 0,
-        reset: vi.fn(function (this: { yaw: number; pitch: number }) {
-          this.yaw = 0;
-          this.pitch = 0;
-        }),
-      }
+    ? (() => {
+        let yaw = 0;
+        let pitch = 0;
+        let needsUpdate = true;
+        return {
+          autoUpdate: true,
+          get yaw() {
+            return yaw;
+          },
+          set yaw(value: number) {
+            yaw = value;
+            needsUpdate = true;
+          },
+          get pitch() {
+            return pitch;
+          },
+          set pitch(value: number) {
+            pitch = value;
+            needsUpdate = true;
+          },
+          reset: vi.fn(() => {
+            yaw = 0;
+            pitch = 0;
+            needsUpdate = true;
+          }),
+          update() {
+            if (!needsUpdate) return;
+            needsUpdate = false;
+            expressionManager.setValue("lookLeft", yaw > 0 ? Math.min(1, yaw / 30) : 0);
+            expressionManager.setValue("lookRight", yaw < 0 ? Math.min(1, -yaw / 30) : 0);
+            expressionManager.setValue("lookUp", pitch < 0 ? Math.min(1, -pitch / 30) : 0);
+            expressionManager.setValue("lookDown", pitch > 0 ? Math.min(1, pitch / 30) : 0);
+          },
+        };
+      })()
     : null;
   const vrm = {
     scene,
@@ -84,16 +126,11 @@ function makeRig(boneNames: VRMHumanBoneName[], withLookAt = false) {
         for (const node of nodes.values()) node.quaternion.identity();
       }),
     },
-    expressionManager: {
-      expressionMap: expressionValues,
-      getExpression: (name: string) => expressionObjs[name],
-      setValue: vi.fn((name: string, value: number) => {
-        expressionValues[name] = value;
-        expressionObjs[name].weight = value;
-      }),
-    },
+    expressionManager,
     lookAt,
-    update: vi.fn(),
+    update: vi.fn(() => {
+      lookAt?.update();
+    }),
   };
   return { vrm, nodes, expressionValues, lookAt };
 }
@@ -149,6 +186,11 @@ describe("VRM ambient pose helper", () => {
     const pose = createVrmAmbientPose(vrm as unknown as VRM);
     expect(lookAt!.autoUpdate).toBe(false);
     expect(pose.canGaze({})).toBe(true);
+    expect(pose.canGaze({}, { lookLeft: 0.4 })).toBe(false);
+    expect(pose.canGaze({}, { lookRight: 0.1 })).toBe(false);
+    expect(pose.canGaze({}, { lookUp: 0.2 })).toBe(false);
+    expect(pose.canGaze({}, { lookDown: 0.3 })).toBe(false);
+    expect(pose.canGaze({}, { lookLeft: 0, happy: 0.8 })).toBe(true);
     expect(pose.canFollowHead()).toBe(true);
 
     pose.apply({
@@ -329,5 +371,68 @@ describe("VRM adapter shared micro-motion lifecycle", () => {
     stepFrames(60);
     expect(eyeMoved).toBe(false);
     expect(chestMoved).toBe(false);
+  });
+
+  it("preserves saved directional look expressions on expression-lookAt rigs across restore and stage play", async () => {
+    const { vrm, expressionValues, lookAt } = makeRig(
+      [VRMHumanBoneName.Chest, VRMHumanBoneName.Neck, VRMHumanBoneName.Head],
+      true,
+    );
+    let observedLookMotion = 0;
+    let observedSavedLookLeft = 1;
+    let observedSavedLookRight = 1;
+    vrm.update.mockImplementation(() => {
+      lookAt?.update();
+      observedLookMotion = Math.max(
+        observedLookMotion,
+        expressionValues.lookLeft,
+        expressionValues.lookRight,
+        expressionValues.lookUp,
+        expressionValues.lookDown,
+      );
+      observedSavedLookLeft = Math.min(observedSavedLookLeft, expressionValues.lookLeft);
+      observedSavedLookRight = Math.min(observedSavedLookRight, expressionValues.lookRight);
+    });
+    mockGltf.parseAsync.mockResolvedValue({ scene: vrm.scene, userData: { vrm } });
+
+    const session = await create(
+      { element: host, modelUrl: "/avatar.vrm", assetUrl: (p) => `/${p}`, reportError: vi.fn() },
+      new AbortController().signal,
+    );
+    sessions.push(session);
+
+    // Cold restore with a saved directional look expression keeps it intact on every frame.
+    const savedRestore = { ...emptyState(), expressions: { lookLeft: 0.7 } };
+    await session.apply(savedRestore, "restore", new AbortController().signal);
+    observedSavedLookLeft = expressionValues.lookLeft;
+    session.setAttention!("thinking");
+    stepFrames(90);
+    expect(observedSavedLookLeft).toBeCloseTo(0.7);
+    expect(expressionValues.lookLeft).toBeCloseTo(0.7);
+    expect(session.readState()).toEqual(savedRestore);
+
+    // Neutral/zero directional expressions with an unrelated expression still permit transient lookAt gaze.
+    const neutralLook = { ...emptyState(), expressions: { lookLeft: 0, happy: 0.5 } };
+    await session.apply(neutralLook, "play", new AbortController().signal);
+    observedLookMotion = 0;
+    session.setAttention!("idle");
+    session.setAttention!("thinking");
+    stepFrames(90);
+    expect(observedLookMotion).toBeGreaterThan(0.1);
+    expect(expressionValues.happy).toBeCloseTo(0.5);
+    expect(expressionValues.lookLeft).toBe(0);
+    expect(expressionValues.lookRight).toBe(0);
+
+    // Switching from active transient gaze to a saved directional look expression in stage play preserves it.
+    const savedPlay = { ...emptyState(), expressions: { lookRight: 0.6 } };
+    await session.apply(savedPlay, "play", new AbortController().signal);
+    observedSavedLookRight = expressionValues.lookRight;
+    session.setAttention!("idle");
+    session.setAttention!("thinking");
+    stepFrames(90);
+    expect(observedSavedLookRight).toBeCloseTo(0.6);
+    expect(expressionValues.lookRight).toBeCloseTo(0.6);
+    expect(lookAt!.reset).not.toHaveBeenCalled();
+    expect(session.readState()).toEqual(savedPlay);
   });
 });

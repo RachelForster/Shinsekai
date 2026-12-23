@@ -8,7 +8,15 @@ import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { createVrmAmbientPose } from "./ambientPose";
-import { blinkExpressions, emptyState, pairedBlink, parseState, type VrmState, type VrmControls } from "./state";
+import {
+  blinkExpressions,
+  emptyState,
+  lookAtExpressions,
+  pairedBlink,
+  parseState,
+  type VrmState,
+  type VrmControls,
+} from "./state";
 import { createMotionPlayer } from "./motion";
 export { Editor } from "./VrmEditor";
 
@@ -180,7 +188,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       const ambientMotion = mode !== "edit" && !reduceMotion?.matches && !motions!.playing;
       const breath = breathing.sample(dt, ambientMotion);
       const speech = talkingHead.sample(dt, ambientMotion);
-      const gazeActive = ambientMotion && ambientPose!.canGaze(state.bones);
+      const gazeActive = ambientMotion && ambientPose!.canGaze(state.bones, state.expressions);
       const gazeSample = gaze.sample(dt, gazeActive, ambientPose!.canFollowHead());
       if (gazeSample.blink) cueBlink("gaze-shift", now);
       const blinkEnabled =
@@ -206,6 +214,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           },
           gaze: gazeSample,
           gazeActive,
+          resetLookAt: !motions!.playing && lookAtExpressions.every((name) => !(state.expressions[name] > 0)),
         });
         vrm.update(mode === "edit" ? 0 : dt);
         renderer.render(scene, camera);
