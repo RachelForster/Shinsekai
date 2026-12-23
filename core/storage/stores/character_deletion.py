@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import secrets
 import sqlite3
 
 from config.models import SELF_PERSONA_ID
 from core.storage.sqlite_engine import SqliteEngine
-
-_ITERATIONS = 600_000
 
 
 class CharacterLocked(ValueError):
@@ -22,6 +17,8 @@ class PersonaRemoved(ValueError):
 
 
 class CharacterDeletion:
+    """One row per character: ``removed=0`` locks it against deletion, ``removed=1`` marks the deleted persona."""
+
     def __init__(self, engine: SqliteEngine):
         self.engine = engine
 
@@ -30,7 +27,6 @@ class CharacterDeletion:
         db.execute("""
             CREATE TABLE IF NOT EXISTS character_deletion (
                 character_id TEXT PRIMARY KEY,
-                salt BLOB, verifier BLOB, iterations INTEGER,
                 removed INTEGER NOT NULL DEFAULT 0
             )
         """)
@@ -45,43 +41,24 @@ class CharacterDeletion:
 
     def locked(self, key: str) -> bool:
         with self.engine.read_connection() as db:
-            return self._guard(db, key) is not None
+            return self._locked(db, key)
 
     @staticmethod
-    def _guard(db: sqlite3.Connection, key: str):
+    def _locked(db: sqlite3.Connection, key: str) -> bool:
         return db.execute(
-            "SELECT salt, verifier, iterations FROM character_deletion WHERE character_id=? AND verifier IS NOT NULL",
-            (key,),
-        ).fetchone()
+            "SELECT 1 FROM character_deletion WHERE character_id=? AND removed=0", (key,)
+        ).fetchone() is not None
 
-    def change(self, key: str, *, lock: bool, password: str) -> bool:
-        if not isinstance(password, str) or not password.strip() or len(password) > 128:
-            raise ValueError("Invalid character lock password")
-        # Derive outside the write transaction. Compare the same verifier again on update.
-        with self.engine.read_connection() as db:
-            current = self._guard(db, key)
-        if lock == (current is not None):
-            return False
-        salt, expected, rounds = (secrets.token_bytes(16), None, _ITERATIONS) if lock else current
-        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, rounds)
-        if not lock and not hmac.compare_digest(digest, expected):
-            return False
+    def change(self, key: str, *, lock: bool) -> None:
+        """Lock a character that exists, or take its lock away. Doing either twice changes nothing."""
         with self.engine.write_connection() as db:
-            if lock:
-                if not db.execute("SELECT 1 FROM characters WHERE id=?", (key,)).fetchone():
-                    return False
-                result = db.execute(
-                    "INSERT OR IGNORE INTO character_deletion(character_id,salt,verifier,iterations) VALUES(?,?,?,?)",
-                    (key, salt, digest, rounds),
-                )
-            else:
-                result = db.execute(
-                    "DELETE FROM character_deletion WHERE character_id=? AND verifier=?", (key, expected)
-                )
-            return result.rowcount == 1
+            if not lock:
+                db.execute("DELETE FROM character_deletion WHERE character_id=? AND removed=0", (key,))
+            elif db.execute("SELECT 1 FROM characters WHERE id=?", (key,)).fetchone():
+                db.execute("INSERT OR IGNORE INTO character_deletion(character_id) VALUES(?)", (key,))
 
     def before_remove(self, db: sqlite3.Connection, key: str) -> None:
-        if self._guard(db, key) is not None:
+        if self._locked(db, key):
             raise CharacterLocked("Character is locked against deletion")
         if key == SELF_PERSONA_ID:
             db.execute("INSERT OR IGNORE INTO character_deletion(character_id,removed) VALUES(?,1)", (key,))

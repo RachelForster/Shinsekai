@@ -12,7 +12,7 @@ import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slice
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
-import { createDeletionGuard, sameDeletionProof, type DeletionProof } from "../slices/characterDeletionGuard";
+import { createDeletionGuard } from "../slices/characterDeletionGuard";
 import { resetSelfPersonaRecord } from "../slices/selfPersonaReset";
 import {
   createAvatarRuntimesPreviewPlatform,
@@ -87,7 +87,7 @@ import {
   retargetLegacyBackgroundSelection,
   STARTER_BACKGROUND_NAME,
 } from "./packages/starterScenes";
-import { getKvConfig, idbBatchWrite, replaceKvConfig, setKvConfig, type IdbBatchOp } from "./storage/indexedDbStore";
+import { getKvConfig, idbBatchWrite, setKvConfig, type IdbBatchOp } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
   migrateStandaloneSelfPersonaDisplayName,
@@ -312,9 +312,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     translateRuntimeMessage(key, values, ctx.config.system_config.ui_language);
 
   const deletionGuard = createDeletionGuard({
-    get: (key) => getKvConfig<DeletionProof>(key),
-    replace: (key, seen, next) =>
-      replaceKvConfig<DeletionProof | null>(key, (current) => sameDeletionProof(current, seen), next),
+    get: (key) => getKvConfig<unknown>(key),
+    set: (key, locked) => setKvConfig(key, locked),
   });
   const baseCharacters = createCharactersPreviewPlatform(ctx, deletionGuard);
   const baseRelation = createCharacterRelationPreviewPlatform(ctx);
@@ -1561,7 +1560,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         await ensureInitialized();
         const former = clone(findSelfPersona(ctx.config.characters));
         if (former?.id && (await deletionGuard(former.id, "status")).locked)
-          throw new Error(tr("character.lock.unlockHint"));
+          throw new Error(tr("character.lock.locked"));
         const character = await resetSelfPersonaRecord(ctx.config.characters, (next, originalName) =>
           this.save!(next, originalName),
         );

@@ -306,11 +306,8 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
     options?: TaskProgressOptions<GeneratedCharacterSprite>,
   ) => Promise<GeneratedCharacterSprite>;
   delete: (name: string, id?: string) => Promise<void>;
-  deletionGuard: (
-    id: string,
-    action: "status" | "lock" | "unlock",
-    password?: string,
-  ) => Promise<{ locked: boolean; ok: boolean }>;
+  /** A lock only stops deleting and restoring by accident: anyone can take it off again. */
+  deletionGuard: (id: string, action: "status" | "lock" | "unlock") => Promise<{ locked: boolean; ok: boolean }>;
   /** Clears the built-in persona's text, pictures and voices; its memories stay. */
   resetSelfPersona: () => Promise<{ character: Character; filesRemain: boolean }>;
   deleteMemory: (name: string, memoryId: string, options?: { sessionId?: string }) => Promise<CharacterMemoryList>;

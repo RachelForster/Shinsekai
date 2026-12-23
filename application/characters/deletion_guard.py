@@ -20,8 +20,9 @@ def deletion_guard(use_case: Any, payload: dict[str, Any]) -> dict[str, bool]:
         return {"locked": rules.locked(key), "ok": True}
     if action == "lock" and key == SELF_PERSONA_ID and not rules.persona_removed:
         catalog.ensure_self_persona()
-    ok = rules.change(key, lock=action == "lock", password=payload.get("password"))
-    return {"locked": rules.locked(key), "ok": ok}
+    rules.change(key, lock=action == "lock")
+    locked = rules.locked(key)
+    return {"locked": locked, "ok": locked == (action == "lock")}
 
 
 def run_unless_persona_removed(handler: Any, payload: dict[str, Any]) -> Any:

@@ -1,54 +1,101 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { CharacterDeletionActions } from "../../../features/character-editor/CharacterDeletionActions";
 import { I18nProvider } from "../../../shared/i18n";
 
-vi.mock("../../../entities/character/repository", () => ({
-  characterDeletionGuard: async (_id: string, action: string, password?: string) => {
-    const ok = action !== "unlock" || password === "local-password";
-    return { ok, locked: action === "lock" || !ok };
-  },
-}));
+const mocks = vi.hoisted(() => ({ guard: vi.fn() }));
+vi.mock("../../../entities/character/repository", () => ({ characterDeletionGuard: mocks.guard }));
 
-it("checks the repeated password, blocks reset and deletion, and unlocks without auto-deleting", async () => {
-  const onDelete = vi.fn();
+const LOCK = "Lock against deletion";
+const UNLOCK = "Locked. Click to unlock";
+const FAILED = "Could not update the lock. Retry";
+
+function show(onDelete = vi.fn()) {
+  render(
+    <I18nProvider language="en">
+      <CharacterDeletionActions characterId="__self__" persona busy={false} onDelete={onDelete} onReset={vi.fn()} />
+    </I18nProvider>,
+  );
+  return {
+    onDelete,
+    del: screen.getByRole("button", { name: "Delete" }),
+    reset: screen.getByRole("button", { name: "Restore defaults" }),
+  };
+}
+
+beforeEach(() => {
+  let locked = false;
+  mocks.guard.mockReset();
+  mocks.guard.mockImplementation(async (_id: string, action: string) => {
+    if (action !== "status") locked = action === "lock";
+    return { ok: true, locked };
+  });
+});
+
+it("locks with one click, blocks reset and deletion, and unlocks without deleting", async () => {
+  const { del, reset, onDelete } = show();
+  expect(del).toBeDisabled();
+  const lock = await screen.findByRole("button", { name: LOCK });
+  expect(lock).toHaveAttribute("aria-pressed", "false");
+  expect(del).toBeEnabled();
+  expect(reset).toBeEnabled();
+
+  fireEvent.click(lock);
+  const unlock = await screen.findByRole("button", { name: UNLOCK });
+  expect(unlock).toHaveAttribute("aria-pressed", "true");
+  expect(del).toBeDisabled();
+  expect(reset).toBeDisabled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(mocks.guard).toHaveBeenLastCalledWith("__self__", "lock");
+
+  fireEvent.click(unlock);
+  await screen.findByRole("button", { name: LOCK });
+  expect(mocks.guard).toHaveBeenLastCalledWith("__self__", "unlock");
+  expect(del).toBeEnabled();
+  expect(reset).toBeEnabled();
+  expect(onDelete).not.toHaveBeenCalled();
+});
+
+it("says when a change did not go through and tries again on the next click", async () => {
+  const { del } = show();
+  const lock = await screen.findByRole("button", { name: LOCK });
+  mocks.guard.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(lock);
+  const failed = await screen.findByRole("button", { name: FAILED });
+  expect(failed).toHaveAttribute("aria-pressed", "false");
+  expect(del).toBeEnabled();
+
+  fireEvent.click(failed);
+  await screen.findByRole("button", { name: UNLOCK });
+  expect(del).toBeDisabled();
+});
+
+it("keeps deletion off while the lock cannot be read, and reads it again on a click", async () => {
+  mocks.guard.mockRejectedValueOnce(new Error("offline"));
+  const { del, reset } = show();
+  const failed = await screen.findByRole("button", { name: FAILED });
+  expect(del).toBeDisabled();
+  expect(reset).toBeDisabled();
+
+  fireEvent.click(failed);
+  await screen.findByRole("button", { name: LOCK });
+  expect(mocks.guard).toHaveBeenLastCalledWith("__self__", "status");
+  expect(del).toBeEnabled();
+});
+
+it("shows no lock for a character that is not saved yet", () => {
   render(
     <I18nProvider language="en">
       <CharacterDeletionActions
-        characterId="__self__"
-        name="Player"
-        persona
+        characterId={undefined}
+        persona={false}
         busy={false}
-        onDelete={onDelete}
+        onDelete={vi.fn()}
         onReset={vi.fn()}
       />
     </I18nProvider>,
   );
-  const del = screen.getByRole("button", { name: "Delete" });
-  const reset = screen.getByRole("button", { name: "Restore defaults" });
-  fireEvent.click(await screen.findByRole("button", { name: "Lock" }));
-  const dialog = within(screen.getByRole("dialog"));
-  const type = (node: HTMLElement, value: string) => fireEvent.change(node, { target: { value } });
-  type(dialog.getByLabelText("Password"), "local-password");
-  type(dialog.getByLabelText("Repeat password"), "typo");
-  fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
-  expect(await dialog.findByRole("alert")).toHaveTextContent("Passwords do not match");
-  type(dialog.getByLabelText("Repeat password"), "local-password");
-  fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
-  const unlock = await screen.findByRole("button", { name: "Unlock" });
-  expect(del).toBeDisabled();
-  expect(reset).toBeDisabled();
-  fireEvent.click(unlock);
-  const prompt = within(screen.getByRole("dialog"));
-  type(prompt.getByLabelText("Password"), "wrong");
-  fireEvent.click(prompt.getByRole("button", { name: "Confirm" }));
-  expect(await prompt.findByRole("alert")).toHaveTextContent("Incorrect password");
-  expect(del).toBeDisabled();
-  type(prompt.getByLabelText("Password"), "local-password");
-  fireEvent.click(prompt.getByRole("button", { name: "Confirm" }));
-  await screen.findByRole("button", { name: "Lock" });
-  expect(del).toBeEnabled();
-  expect(reset).toBeEnabled();
-  expect(onDelete).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+  expect(mocks.guard).not.toHaveBeenCalled();
 });

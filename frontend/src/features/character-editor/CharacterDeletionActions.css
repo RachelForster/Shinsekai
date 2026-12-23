@@ -1,18 +1,12 @@
-.character-deletion-form {
-  display: grid;
-  gap: var(--space-3, 12px);
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
+.icon-button.character-lock-toggle.is-locked,
+.icon-button.character-lock-toggle.is-locked:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-bg-hover);
+  color: var(--color-accent-primary);
 }
-.character-deletion-form p {
-  margin: 0;
-  color: var(--color-text-secondary);
-}
-.character-deletion-form label {
-  display: grid;
-  gap: 6px;
-}
-.character-deletion-form [role="alert"] {
+.icon-button.character-lock-toggle.is-failed,
+.icon-button.character-lock-toggle.is-failed:hover:not(:disabled) {
+  border-color: var(--color-danger, #c2414b);
   color: var(--color-danger, #c2414b);
 }
 .character-page .character-persona-actions {

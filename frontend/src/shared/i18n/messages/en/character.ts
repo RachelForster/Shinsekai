@@ -1,16 +1,9 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
 
 export const characterEnMessages: Record<CharacterMessageKey, string> = {
-  "character.lock.lock": "Lock",
-  "character.lock.unlock": "Unlock",
-  "character.lock.hint":
-    "You can still edit and chat. Unlock before deleting or restoring defaults. The app cannot recover a forgotten password.",
-  "character.lock.unlockHint": "Enter the password for this character. Deletion still requires separate confirmation.",
-  "character.lock.password": "Password",
-  "character.lock.confirm": "Repeat password",
-  "character.lock.mismatch": "Passwords do not match.",
-  "character.lock.wrong": "Incorrect password. The character is still locked.",
-  "character.lock.changed": "Character status changed. Check it again.",
+  "character.lock.lock": "Lock against deletion",
+  "character.lock.unlock": "Locked. Click to unlock",
+  "character.lock.locked": "This character is locked. Unlock it first.",
   "character.lock.failed": "Could not update the lock. Retry",
   "player.select": "Player character",
   "player.configure": "Player character",

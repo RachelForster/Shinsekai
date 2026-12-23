@@ -132,22 +132,23 @@ def test_a_late_save_does_not_bring_a_deleted_persona_back(persona):
 
 
 @pytest.mark.parametrize("is_persona", [False, True])
-def test_lock_survives_rename_and_requires_password_before_delete(persona, is_persona):
+def test_lock_survives_rename_and_blocks_delete_until_it_is_taken_off(persona, is_persona):
     catalog = persona.stores.characters
     assert _API_ROUTER.match("POST", "/api/characters/deletion-guard").route.name == "characters.deletion-guard"
     saved = persona.save() if is_persona else _add_mika(persona, "mika")
     key = saved["id"]
 
-    def guard(action, password=""):
-        return persona.run(CharacterOperation.DELETION_GUARD, {"id": key, "action": action, "password": password})
+    def guard(action):
+        return persona.run(CharacterOperation.DELETION_GUARD, {"id": key, "action": action})
 
-    assert guard("lock", "test-only") == {"ok": True, "locked": True}
-    assert not guard("lock", "another")["ok"]
+    assert guard("status") == {"ok": True, "locked": False}
+    assert guard("lock") == {"ok": True, "locked": True}
+    assert guard("lock") == {"ok": True, "locked": True}
     updated = persona.run(CharacterOperation.SAVE, {
         "originalName": saved["name"], "character": {**saved, "name": "NewName"},
     })
     assert updated["id"] == key
-    assert "test-only" not in str(updated)
+    assert "lock" not in str(updated)
     assert guard("status")["locked"]
     request = {"id": key, "name": "NewName"}
     with pytest.raises(ValueError):
@@ -159,11 +160,53 @@ def test_lock_survives_rename_and_requires_password_before_delete(persona, is_pe
         catalog.replace_all([])
     with pytest.raises(ValueError):
         catalog.delete(key)
-    assert guard("unlock", "incorrect") == {"ok": False, "locked": True}
-    assert guard("unlock", "test-only") == {"ok": True, "locked": False}
+    assert guard("unlock") == {"ok": True, "locked": False}
+    assert guard("unlock") == {"ok": True, "locked": False}
     assert catalog.get(key).name == "NewName"
     with pytest.raises(ValueError):
         persona.run(CharacterOperation.DELETE, {**request, "id": "stale"})
+    persona.run(CharacterOperation.DELETE, request)
+    assert catalog.get(key) is None
+
+
+def test_only_a_character_that_exists_can_be_locked(persona):
+    def guard(payload):
+        return persona.run(CharacterOperation.DELETION_GUARD, payload)
+
+    assert guard({"id": "nobody", "action": "lock"}) == {"ok": False, "locked": False}
+    assert guard({"id": "nobody", "action": "unlock"}) == {"ok": True, "locked": False}
+    for bad in ({"action": "lock"}, {"id": "", "action": "lock"}, {"id": "nobody", "action": "open"}):
+        with pytest.raises(ValueError):
+            guard(bad)
+
+
+def test_a_lock_kept_by_an_earlier_build_is_a_plain_lock(persona):
+    """Earlier builds kept a password check in extra columns of the same table."""
+    catalog = persona.stores.characters
+    saved = _add_mika(persona, "mika")
+    key = saved["id"]
+    with catalog.deletion.engine.write_connection() as db:
+        db.execute("DROP TABLE character_deletion")
+        db.execute(
+            "CREATE TABLE character_deletion (character_id TEXT PRIMARY KEY, salt BLOB, verifier BLOB,"
+            " iterations INTEGER, removed INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execute(
+            "INSERT INTO character_deletion(character_id,salt,verifier,iterations) VALUES(?,?,?,?)",
+            (key, b"made-up", b"made-up", 1),
+        )
+        catalog.deletion.migrate(db)
+
+    def guard(action):
+        return persona.run(CharacterOperation.DELETION_GUARD, {"id": key, "action": action})
+
+    request = {"id": key, "name": saved["name"]}
+    assert guard("status") == {"ok": True, "locked": True}
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, request)
+    assert guard("unlock") == {"ok": True, "locked": False}
+    assert guard("lock") == {"ok": True, "locked": True}
+    assert guard("unlock") == {"ok": True, "locked": False}
     persona.run(CharacterOperation.DELETE, request)
     assert catalog.get(key) is None
 

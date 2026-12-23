@@ -321,47 +321,6 @@ export async function setKvConfig<T>(key: string, value: T): Promise<void> {
   });
 }
 
-/**
- * Stores ``next`` under ``key`` only while ``unchanged`` accepts what is stored there. The read and the write
- * share one transaction, so of two tabs that both saw the old value only one writes. Resolves to whether it wrote.
- */
-export async function replaceKvConfig<T>(
-  key: string,
-  unchanged: (current: T | undefined) => boolean,
-  next: T,
-): Promise<boolean> {
-  const record: KvConfigRecord = { key, value: next, updatedAtMs: Date.now() };
-  const memory = getMemoryMap("kv_config");
-  const valueOf = (stored: unknown) => (stored as KvConfigRecord | undefined)?.value as T | undefined;
-  const db = await openStandaloneDb();
-  if (!db) {
-    if (!unchanged(valueOf(memory.get(key)))) return false;
-    memory.set(key, record);
-    return true;
-  }
-  return new Promise<boolean>((resolve) => {
-    let wrote = false;
-    try {
-      const tx = db.transaction("kv_config", "readwrite");
-      const store = tx.objectStore("kv_config");
-      const request = store.get(key);
-      request.onsuccess = () => {
-        if (!unchanged(valueOf(request.result))) return;
-        store.put(record);
-        wrote = true;
-      };
-      tx.oncomplete = () => {
-        if (wrote) memory.set(key, record);
-        resolve(wrote);
-      };
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
-    } catch {
-      resolve(false);
-    }
-  });
-}
-
 export async function clearAllStandaloneStorage(): Promise<void> {
   for (const storeName of [
     "kv_config",

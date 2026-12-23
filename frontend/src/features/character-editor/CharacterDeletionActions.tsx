@@ -1,76 +1,65 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { LockKeyhole, LockKeyholeOpen, RotateCcw, Trash2 } from "lucide-react";
 
 import { characterDeletionGuard } from "../../entities/character/repository";
 import { useI18n } from "../../shared/i18n";
-import { Button, Dialog, TextInput } from "../../shared/ui";
+import { Button, IconButton } from "../../shared/ui";
 import "./CharacterDeletionActions.css";
 
 interface Props {
   characterId?: string | null;
-  name: string;
   persona: boolean;
   busy: boolean;
   onDelete: () => void;
   onReset: () => void;
 }
 
-export function CharacterDeletionActions({ characterId, name, persona, busy, onDelete, onReset }: Props) {
+export function CharacterDeletionActions({ characterId, persona, busy, onDelete, onReset }: Props) {
   const { t } = useI18n();
+  // null: not read yet. Deleting and restoring stay off until the lock is known to be open.
   const [locked, setLocked] = useState<boolean | null>(characterId ? null : false);
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const close = useCallback(() => {
-    setOpen(false);
-    setPassword("");
-    setConfirm("");
-    setError("");
-  }, []);
   useEffect(() => {
     if (!characterId) return;
     let alive = true;
-    setError("");
+    setFailed(false);
     void characterDeletionGuard(characterId, "status")
       .then((status) => {
         if (alive) setLocked(status.locked);
       })
       .catch(() => {
-        if (alive) setError(t("character.lock.failed"));
+        if (alive) setFailed(true);
       });
     return () => {
       alive = false;
     };
-  }, [characterId, retry, t]);
+  }, [characterId, retry]);
 
-  const buttonLabel = locked ? t("character.lock.unlock") : t("character.lock.lock");
-  const submit = async () => {
-    if (!characterId || saving || locked === null || !password.trim()) return;
-    if (!locked && password !== confirm) {
-      setError(t("character.lock.mismatch"));
+  const toggle = async () => {
+    if (!characterId || saving) return;
+    if (locked === null) {
+      setRetry((value) => value + 1);
       return;
     }
     setSaving(true);
+    setFailed(false);
     try {
-      const result = await characterDeletionGuard(characterId, locked ? "unlock" : "lock", password);
+      const result = await characterDeletionGuard(characterId, locked ? "unlock" : "lock");
       setLocked(result.locked);
-      if (result.ok) {
-        close();
-        return;
-      }
-      setPassword("");
-      setConfirm("");
-      setError(t(locked && result.locked ? "character.lock.wrong" : "character.lock.changed"));
+      setFailed(!result.ok);
     } catch {
-      setError(t("character.lock.failed"));
+      setFailed(true);
     } finally {
       setSaving(false);
     }
   };
-  const Icon = locked ? LockKeyholeOpen : LockKeyhole;
+  const LockIcon = locked ? LockKeyhole : LockKeyholeOpen;
+  const lockLabel = failed ? "character.lock.failed" : locked ? "character.lock.unlock" : "character.lock.lock";
+  const lockClass = ["character-lock-toggle", locked ? "is-locked" : "", failed ? "is-failed" : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="character-persona-actions">
       {persona && (
@@ -85,18 +74,16 @@ export function CharacterDeletionActions({ characterId, name, persona, busy, onD
           </Button>
         </>
       )}
-      {characterId && locked === null && error && <Button onClick={() => setRetry((v) => v + 1)}>{error}</Button>}
-      {characterId && locked !== null && (
-        <Button
-          disabled={busy || saving}
-          icon={<Icon aria-hidden className="button__icon" />}
-          onClick={() => {
-            setError("");
-            setOpen(true);
-          }}
+      {characterId && (
+        <IconButton
+          aria-pressed={locked === true}
+          className={lockClass}
+          disabled={busy || saving || (locked === null && !failed)}
+          label={t(lockLabel)}
+          onClick={() => void toggle()}
         >
-          {buttonLabel}
-        </Button>
+          <LockIcon aria-hidden className="icon-button__icon" />
+        </IconButton>
       )}
       {characterId !== null && (characterId || !persona) && (
         <Button
@@ -107,69 +94,6 @@ export function CharacterDeletionActions({ characterId, name, persona, busy, onD
         >
           {t("common.delete")}
         </Button>
-      )}
-      {open && (
-        <Dialog
-          open
-          title={buttonLabel}
-          closeLabel={t("common.close")}
-          onClose={() => {
-            if (!saving) close();
-          }}
-          footer={
-            <>
-              <Button disabled={saving} onClick={close}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                loading={saving}
-                disabled={!password.trim() || (!locked && !confirm)}
-                onClick={() => void submit()}
-              >
-                {t("common.confirm")}
-              </Button>
-            </>
-          }
-        >
-          <form
-            className="character-deletion-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <strong>{name}</strong>
-            <p>{t(locked ? "character.lock.unlockHint" : "character.lock.hint")}</p>
-            <label>
-              {t("character.lock.password")}
-              <TextInput
-                autoFocus
-                type="password"
-                autoComplete="off"
-                value={password}
-                maxLength={128}
-                disabled={saving}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </label>
-            {!locked && (
-              <label>
-                {t("character.lock.confirm")}
-                <TextInput
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirm}
-                  maxLength={128}
-                  disabled={saving}
-                  onChange={(event) => setConfirm(event.target.value)}
-                />
-              </label>
-            )}
-            {error && <span role="alert">{error}</span>}
-            <button type="submit" hidden />
-          </form>
-        </Dialog>
       )}
     </div>
   );

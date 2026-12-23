@@ -408,21 +408,15 @@ describe("selfPersonaById standalone persistence & rename cascade", () => {
         is_builtin: true,
       }),
     );
-    const lock = await first.characters.deletionGuard(SELF_PERSONA_ID, "lock", "local-test");
+    const lock = await first.characters.deletionGuard(SELF_PERSONA_ID, "lock");
     expect(lock).toEqual({ ok: true, locked: true });
     const second = createStandalonePlatform({ target: "toy" });
     const character = (await second.characters.list()).find((c) => c.id === SELF_PERSONA_ID)!;
-    expect(JSON.stringify(character)).not.toContain("local-test");
-    expect(await second.characters.deletionGuard(SELF_PERSONA_ID, "unlock", "typo")).toEqual({
-      ok: false,
-      locked: true,
-    });
+    expect(JSON.stringify(character)).not.toContain("lock");
+    expect(await second.characters.deletionGuard(SELF_PERSONA_ID, "status")).toEqual({ ok: true, locked: true });
     await expect(second.characters.delete(character.name, character.id)).rejects.toThrow();
     await expect(second.characters.resetSelfPersona()).rejects.toThrow();
-    expect(await second.characters.deletionGuard(SELF_PERSONA_ID, "unlock", "local-test")).toEqual({
-      ok: true,
-      locked: false,
-    });
+    expect(await second.characters.deletionGuard(SELF_PERSONA_ID, "unlock")).toEqual({ ok: true, locked: false });
     await second.characters.delete(character.name, character.id);
     const third = createStandalonePlatform({ target: "toy" });
     expect((await third.characters.list()).some((c) => c.id === SELF_PERSONA_ID)).toBe(false);

@@ -1,15 +1,9 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
 
 export const characterJaMessages: Record<CharacterMessageKey, string> = {
-  "character.lock.lock": "ロック",
-  "character.lock.unlock": "ロック解除",
-  "character.lock.hint": "編集や会話は可能です。削除や初期化にはロック解除が必要です。パスワードは再発行できません。",
-  "character.lock.unlockHint": "設定したパスワードを入力してください。削除には別途確認が必要です。",
-  "character.lock.password": "パスワード",
-  "character.lock.confirm": "パスワードを再入力",
-  "character.lock.mismatch": "パスワードが一致しません。",
-  "character.lock.wrong": "パスワードが違います。ロックは解除されていません。",
-  "character.lock.changed": "状態が変更されました。再度ご確認ください。",
+  "character.lock.lock": "ロックして誤削除を防ぐ",
+  "character.lock.unlock": "ロック中。クリックで解除",
+  "character.lock.locked": "キャラクターはロックされています。先に解除してください。",
   "character.lock.failed": "ロックの更新に失敗しました。再試行してください",
   "player.select": "主控人物（あなたが演じるキャラクター）",
   "player.configure": "主控人物",

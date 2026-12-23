@@ -67,7 +67,6 @@ export function CharacterBasicSection({
         <CharacterDeletionActions
           key={savedId ?? "new"}
           characterId={savedId}
-          name={draft.name}
           persona={isPersona}
           busy={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
           onDelete={onDelete}

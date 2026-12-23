@@ -319,8 +319,7 @@ export function createCharactersPreviewPlatform(
       ) {
         throw new Error(tr("plat.preview.char.builtinUndeletable", { name }));
       }
-      if (target?.id && (await deletionGuard(target.id, "status")).locked)
-        throw new Error(tr("character.lock.unlockHint"));
+      if (target?.id && (await deletionGuard(target.id, "status")).locked) throw new Error(tr("character.lock.locked"));
       config.characters = config.characters.filter((character) => character.name !== name);
       for (const [knowledgeId, data] of knowledgeData) {
         data.characters = data.characters.filter((character) => character.name !== name);
@@ -339,7 +338,7 @@ export function createCharactersPreviewPlatform(
       }
     },
     async resetSelfPersona() {
-      if ((await deletionGuard(SELF_PERSONA_ID, "status")).locked) throw new Error(tr("character.lock.unlockHint"));
+      if ((await deletionGuard(SELF_PERSONA_ID, "status")).locked) throw new Error(tr("character.lock.locked"));
       const character = await resetSelfPersonaRecord(config.characters, (next, originalName) =>
         this.save(next, originalName),
       );
