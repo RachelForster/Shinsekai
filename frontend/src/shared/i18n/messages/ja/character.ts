@@ -385,14 +385,22 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.cardImport.dismiss": "閉じる",
   "character.batch.title": "キャラクター一括管理",
   "character.batch.description":
-    "エクスポートまたは削除するキャラクターを選択します。組み込みの自己設定はエクスポートでき、削除時は自動でスキップされます。",
+    "エクスポートまたは削除するキャラクターを選択できます。行ごとにロックして誤削除を防げます。ロック中のキャラクターもエクスポートでき、削除時は自動でスキップされます。",
   "character.batch.searchPlaceholder": "キャラ名やフォルダ接頭辞で検索…",
   "character.batch.colName": "キャラクター",
   "character.batch.colPrefix": "フォルダ",
   "character.batch.colSprites": "立ち絵",
   "character.batch.colVoiceRefs": "参照音声",
+  "character.batch.colLock": "ロック",
+  "character.batch.lockAction": "「{name}」をロックして誤削除を防ぐ",
+  "character.batch.unlockAction": "「{name}」はロック中です。クリックで解除",
+  "character.batch.lockFailedAction": "「{name}」のロック更新に失敗しました。クリックで再試行",
+  "character.batch.lockLoadingAction": "「{name}」のロック状態を読み込み中",
   "character.batch.protectedNote":
-    "選択中の組み込みキャラクター {count} 件は保護されています（エクスポート対象・削除時はスキップ）。",
+    "選択中のロック済みキャラクター {count} 件は保護されています（エクスポート対象・削除時はスキップ）。",
+  "character.batch.lockLoadingNote": "ロック状態を読み込み中です。完了するまで一括削除は無効になります。",
+  "character.batch.lockLoadFailedNote":
+    "ロック状態を読み込めなかったため、誤削除防止のため一括削除を一時停止しています。ロックボタンをクリックして再試行してください。",
   "character.batch.deleteConfirmTitle": "{count} 件のキャラクターを削除",
   "character.batch.deleteConfirmBody": "以下の {count} 件を削除しますか？元に戻せません：{names}",
 };

@@ -16,12 +16,7 @@ import { formatPlatformError } from "../../../shared/platform/errors";
 import type { TemplateLaunchSession } from "../../../shared/platform/types";
 import { runBatchSequence, useToast } from "../../../shared/ui";
 import { type CharacterImportGuide, mergeSprites } from "../characterContext";
-import {
-  createCharacter,
-  isSelfPersonaCharacter,
-  pronunciationMapToText,
-  upsertCatalogCharacter,
-} from "../characterEditorUtils";
+import { createCharacter, pronunciationMapToText, upsertCatalogCharacter } from "../characterEditorUtils";
 
 interface UseCharacterCatalogMutationsOptions {
   activeCharacterKeyRef: MutableRefObject<string>;
@@ -367,8 +362,7 @@ export function useCharacterCatalogMutations({
 
   const batchDeleteCharacters = useCallback(
     async (targets: Character[]): Promise<string[]> => {
-      const deletable = targets.filter((item) => !isSelfPersonaCharacter(item));
-      if (deletable.length === 0) {
+      if (targets.length === 0) {
         return [];
       }
       const identityResult = identityInFlightRef.current
@@ -377,7 +371,7 @@ export function useCharacterCatalogMutations({
       const runBatch = async () => {
         const latestCatalog = queryClient.getQueryData<Character[]>(charactersQueryKey) ?? [];
         const deletedNames = new Set<string>();
-        const { failed, succeeded } = await runBatchSequence(deletable, async (target) => {
+        const { failed, succeeded } = await runBatchSequence(targets, async (target) => {
           const renamedMatch =
             identityResult &&
             ((target.id && identityResult.id === target.id) || identityResult.originalName === target.name);
@@ -389,7 +383,7 @@ export function useCharacterCatalogMutations({
           deletedCharacterKeysRef.current.add(`name:${deleteName}`);
           await cancelAutoSaveRef.current(targetKey);
           try {
-            await deleteCharacter(deleteName);
+            await (target.id ? deleteCharacter(deleteName, target.id) : deleteCharacter(deleteName));
             deletedNames.add(target.name);
             deletedNames.add(deleteName);
           } catch (error) {
@@ -418,6 +412,8 @@ export function useCharacterCatalogMutations({
                 current.characterPromptMode === "compact" && !primaryCharacters?.length
                   ? undefined
                   : current.characterPromptMode,
+              playerCharacter:
+                current.playerCharacter && deletedNames.has(current.playerCharacter) ? "" : current.playerCharacter,
               primaryCharacters,
               selectedCharacters: current.selectedCharacters.filter((name) => !deletedNames.has(name)),
             };

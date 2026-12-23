@@ -180,6 +180,26 @@ def test_only_a_character_that_exists_can_be_locked(persona):
             guard(bad)
 
 
+def test_list_deletion_locks_returns_only_active_locks(persona):
+    def guard(payload):
+        return persona.run(CharacterOperation.DELETION_GUARD, payload)
+
+    persona.save()
+    mika = _add_mika(persona, "mika")
+    assert guard({"action": "list"}) == {"ok": True, "ids": []}
+
+    assert guard({"id": mika["id"], "action": "lock"}) == {"ok": True, "locked": True}
+    assert guard({"id": SELF_PERSONA_ID, "action": "lock"}) == {"ok": True, "locked": True}
+    listed = guard({"action": "list"})
+    assert listed["ok"] is True
+    assert set(listed["ids"]) == {mika["id"], SELF_PERSONA_ID}
+
+    assert guard({"id": SELF_PERSONA_ID, "action": "unlock"}) == {"ok": True, "locked": False}
+    persona.run(CharacterOperation.DELETE, {"name": SELF_PERSONA_NAME, "id": SELF_PERSONA_ID})
+    # Deleted self-persona tombstone (removed=1) must not appear as locked.
+    assert guard({"action": "list"}) == {"ok": True, "ids": [mika["id"]]}
+
+
 def test_a_lock_kept_by_an_earlier_build_is_a_plain_lock(persona):
     """Earlier builds kept a password check in extra columns of the same table."""
     catalog = persona.stores.characters

@@ -35,6 +35,29 @@ export function characterDeletionGuard(id: string, action: "status" | "lock" | "
   return getPlatform().characters.deletionGuard(id, action);
 }
 
+export async function listCharacterDeletionLocks(ids: readonly string[]): Promise<Record<string, boolean>> {
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    return {};
+  }
+  const charactersPlatform = getPlatform().characters;
+  if (charactersPlatform.listDeletionLocks) {
+    const lockedIds = new Set(await charactersPlatform.listDeletionLocks());
+    const locks: Record<string, boolean> = {};
+    for (const id of uniqueIds) {
+      locks[id] = lockedIds.has(id);
+    }
+    return locks;
+  }
+  const entries = await Promise.all(
+    uniqueIds.map(async (id) => {
+      const status = await charactersPlatform.deletionGuard(id, "status");
+      return [id, Boolean(status.locked)] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
 export function resetSelfPersona() {
   return getPlatform().characters.resetSelfPersona();
 }

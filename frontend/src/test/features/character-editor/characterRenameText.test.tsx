@@ -47,6 +47,7 @@ vi.mock("../../../entities/chat/repository", () => ({
 
 vi.mock("../../../entities/character/repository", () => ({
   characterDeletionGuard: async () => ({ ok: true, locked: false }),
+  listCharacterDeletionLocks: async (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, false])),
   charactersQueryKey: ["characters"],
   autoGroupCharacterSprites: vi.fn(),
   awakenCharacterMemory: vi.fn(),

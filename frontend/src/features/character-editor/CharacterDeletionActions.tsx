@@ -4,6 +4,7 @@ import { LockKeyhole, LockKeyholeOpen, RotateCcw, Trash2 } from "lucide-react";
 import { characterDeletionGuard } from "../../entities/character/repository";
 import { useI18n } from "../../shared/i18n";
 import { Button, IconButton } from "../../shared/ui";
+import { notifyCharacterLockChanged, subscribeCharacterLockChanged } from "./characterLockSync";
 import "./CharacterDeletionActions.css";
 
 interface Props {
@@ -37,6 +38,16 @@ export function CharacterDeletionActions({ characterId, persona, busy, onDelete,
     };
   }, [characterId, retry]);
 
+  useEffect(() => {
+    if (!characterId) return;
+    return subscribeCharacterLockChanged((changedId, nextLocked) => {
+      if (changedId === characterId) {
+        setLocked(nextLocked);
+        setFailed(false);
+      }
+    });
+  }, [characterId]);
+
   const toggle = async () => {
     if (!characterId || saving) return;
     if (locked === null) {
@@ -49,6 +60,9 @@ export function CharacterDeletionActions({ characterId, persona, busy, onDelete,
       const result = await characterDeletionGuard(characterId, locked ? "unlock" : "lock");
       setLocked(result.locked);
       setFailed(!result.ok);
+      if (result.ok) {
+        notifyCharacterLockChanged(characterId, result.locked);
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -63,16 +77,13 @@ export function CharacterDeletionActions({ characterId, persona, busy, onDelete,
   return (
     <div className="character-persona-actions">
       {persona && (
-        <>
-          <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span>
-          <Button
-            disabled={busy || locked !== false}
-            icon={<RotateCcw aria-hidden className="button__icon" />}
-            onClick={onReset}
-          >
-            {t("character.selfPersona.reset")}
-          </Button>
-        </>
+        <Button
+          disabled={busy || locked !== false}
+          icon={<RotateCcw aria-hidden className="button__icon" />}
+          onClick={onReset}
+        >
+          {t("character.selfPersona.reset")}
+        </Button>
       )}
       {characterId && (
         <IconButton

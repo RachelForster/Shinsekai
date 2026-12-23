@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { listCharacterDeletionLocks } from "../../../../entities/character/repository";
+import { createCharactersHttpPlatform } from "../../../../shared/platform/slices/characterHttpPlatform";
 import { createDeletionGuard } from "../../../../shared/platform/slices/characterDeletionGuard";
 import { createStandalonePlatform } from "../../../../shared/platform/standalone";
 import { clearAllStandaloneStorage, setKvConfig } from "../../../../shared/platform/standalone/storage/indexedDbStore";
+import { resetPlatformForModeSwitch } from "../../../../shared/platform/platform";
 
 describe("the deletion lock", () => {
   beforeEach(async () => {
@@ -43,5 +46,52 @@ describe("the deletion lock", () => {
     expect(await tab.characters.deletionGuard("mika", "status")).toEqual({ ok: true, locked: true });
     expect(await tab.characters.deletionGuard("mika", "unlock")).toEqual({ ok: true, locked: false });
     expect(await tab.characters.deletionGuard("mika", "status")).toEqual({ ok: true, locked: false });
+  });
+
+  it("loads locks in one HTTP request when listDeletionLocks is available and falls back to per-id status otherwise", async () => {
+    const requestJson = vi.fn().mockResolvedValue({ ids: ["mika"], ok: true });
+    const httpCharacters = createCharactersHttpPlatform({
+      encodePath: encodeURIComponent,
+      exportPackage: vi.fn(),
+      isFileList: () => false,
+      requestJson,
+      uploadFiles: vi.fn(),
+      waitForTask: vi.fn(),
+    } as never);
+
+    expect(await httpCharacters.listDeletionLocks?.()).toEqual(["mika"]);
+    expect(requestJson).toHaveBeenCalledWith("/api/characters/deletion-guard", {
+      body: JSON.stringify({ action: "list" }),
+      method: "POST",
+    });
+
+    const previousIpc = window.__SHINSEKAI_IPC__;
+    try {
+      window.__SHINSEKAI_IPC__ = {
+        characters: {
+          deletionGuard: vi.fn(),
+          listDeletionLocks: vi.fn().mockResolvedValue(["mika"]),
+        },
+      } as never;
+      resetPlatformForModeSwitch();
+      expect(await listCharacterDeletionLocks(["mika", "alice", "mika", ""])).toEqual({
+        alice: false,
+        mika: true,
+      });
+
+      window.__SHINSEKAI_IPC__ = {
+        characters: {
+          deletionGuard: vi.fn(async (id: string) => ({ locked: id === "__self__", ok: true })),
+        },
+      } as never;
+      resetPlatformForModeSwitch();
+      expect(await listCharacterDeletionLocks(["__self__", "alice"])).toEqual({
+        __self__: true,
+        alice: false,
+      });
+    } finally {
+      window.__SHINSEKAI_IPC__ = previousIpc;
+      resetPlatformForModeSwitch();
+    }
   });
 });

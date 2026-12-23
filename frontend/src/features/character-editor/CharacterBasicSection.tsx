@@ -62,8 +62,11 @@ export function CharacterBasicSection({
 
   return (
     <section className="section page-section-anchor" id={id}>
-      <div className="section__header">
-        <h2 className="section__title">{t("character.section.basic")}</h2>
+      <div className="section__header character-basic-section__header">
+        <div className="character-basic-section__heading">
+          <h2 className="section__title">{t("character.section.basic")}</h2>
+          {isPersona ? <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span> : null}
+        </div>
         <CharacterDeletionActions
           key={savedId ?? "new"}
           characterId={savedId}

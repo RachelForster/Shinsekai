@@ -383,14 +383,22 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.cardImport.dismiss": "Dismiss",
   "character.batch.title": "Batch manage characters",
   "character.batch.description":
-    "Select characters to export or delete. Built-in self-persona can be exported and is skipped when deleting.",
+    "Select characters to export or delete, or toggle each row's lock against deletion. Locked characters can still be exported and are skipped when deleting.",
   "character.batch.searchPlaceholder": "Search by name or folder prefix…",
   "character.batch.colName": "Character",
   "character.batch.colPrefix": "Folder prefix",
   "character.batch.colSprites": "Sprites",
   "character.batch.colVoiceRefs": "Voice refs",
+  "character.batch.colLock": "Lock",
+  "character.batch.lockAction": 'Lock "{name}" against deletion',
+  "character.batch.unlockAction": '"{name}" is locked. Click to unlock',
+  "character.batch.lockFailedAction": 'Could not update lock for "{name}". Click to retry',
+  "character.batch.lockLoadingAction": 'Loading lock status for "{name}"',
   "character.batch.protectedNote":
-    "{count} selected built-in character(s) are protected: included in export, skipped on delete.",
+    "{count} selected locked character(s) are protected: included in export, skipped on delete.",
+  "character.batch.lockLoadingNote": "Loading lock status; batch deletion will stay disabled until it finishes.",
+  "character.batch.lockLoadFailedNote":
+    "Could not load lock status, so batch deletion is paused to avoid accidental removal. Click a lock icon to retry.",
   "character.batch.deleteConfirmTitle": "Delete {count} character(s)",
   "character.batch.deleteConfirmBody": "Delete these {count} character(s)? This cannot be undone: {names}",
 };

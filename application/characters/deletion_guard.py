@@ -9,11 +9,15 @@ from core.storage.stores.character_deletion import PersonaRemoved
 from i18n import tr
 
 
-def deletion_guard(use_case: Any, payload: dict[str, Any]) -> dict[str, bool]:
+def deletion_guard(use_case: Any, payload: dict[str, Any]) -> dict[str, Any]:
     catalog = use_case._characters
     rules = getattr(catalog, "deletion", None)
-    key = payload.get("id")
     action = payload.get("action")
+    if action == "list":
+        if not rules:
+            raise ValueError("Invalid character lock request")
+        return {"ids": rules.locked_ids(), "ok": True}
+    key = payload.get("id")
     if not rules or not isinstance(key, str) or not key or action not in ("status", "lock", "unlock"):
         raise ValueError("Invalid character lock request")
     if action == "status":

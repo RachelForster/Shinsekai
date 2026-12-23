@@ -43,6 +43,11 @@ class CharacterDeletion:
         with self.engine.read_connection() as db:
             return self._locked(db, key)
 
+    def locked_ids(self) -> list[str]:
+        with self.engine.read_connection() as db:
+            rows = db.execute("SELECT character_id FROM character_deletion WHERE removed=0").fetchall()
+            return [row[0] for row in rows]
+
     @staticmethod
     def _locked(db: sqlite3.Connection, key: str) -> bool:
         return db.execute(
