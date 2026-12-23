@@ -200,6 +200,18 @@ def _request_json(endpoint: str, headers: dict[str, str], payload: dict[str, Any
         raise RuntimeError(f"Invalid JSON response: {exc}") from exc
 
 
+def _uses_max_completion_tokens(model: str) -> bool:
+    normalized = model.strip().rsplit("/", 1)[-1].lower()
+    if not normalized:
+        return False
+    if normalized.startswith("gpt-5"):
+        return True
+    return any(
+        normalized == prefix or normalized.startswith(f"{prefix}-")
+        for prefix in ("o1", "o3", "o4")
+    )
+
+
 def _test_llm_connection(
     payload: dict[str, Any],
     state: BridgeState | None = None,
@@ -230,17 +242,37 @@ def _test_llm_connection(
 
     endpoint = _openai_chat_endpoint(base_url, state)
     headers = _llm_chat_request_headers(provider, base_url, api_key, state)
-    _request_json(
-        endpoint,
-        headers,
-        {
-            "max_tokens": 1,
-            "messages": [{"role": "user", "content": "ping"}],
-            "model": model,
-            "stream": False,
-        },
-    )
-    return {"message": bridge_tr(state, "config.llm_connection_ok")}
+    base_body: dict[str, Any] = {
+        "messages": [{"role": "user", "content": "ping"}],
+        "model": model,
+        "stream": False,
+    }
+    if _uses_max_completion_tokens(model):
+        token_param = "max_completion_tokens"
+        body: dict[str, Any] = {**base_body, "max_completion_tokens": 16}
+    else:
+        token_param = "max_tokens"
+        body = {**base_body, "max_tokens": 1}
+
+    while True:
+        try:
+            _request_json(endpoint, headers, body)
+            return {"message": bridge_tr(state, "config.llm_connection_ok")}
+        except LlmModelDiscoveryHttpError as exc:
+            if exc.status_code != 400:
+                raise
+            err_low = str(exc).lower()
+            if token_param == "max_tokens" and (
+                "max_completion_tokens" in err_low or "max_tokens" in err_low
+            ):
+                token_param = "max_completion_tokens"
+                body = {**base_body, "max_completion_tokens": 16}
+                continue
+            if token_param == "max_completion_tokens" and "max_completion_tokens" in err_low:
+                token_param = ""
+                body = dict(base_body)
+                continue
+            raise
 
 
 def _iter_llm_model_items(payload: Any):
