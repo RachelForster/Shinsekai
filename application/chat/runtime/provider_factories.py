@@ -213,7 +213,9 @@ def build_t2i_manager(
                 adapter_name=adapter_name,
                 **factory_kwargs,
             )
-            return t2i_manager_cls(adapter)
+            # The manager keeps the name it was really built with: a launch argument
+            # can make it differ from the saved provider.
+            return t2i_manager_cls(adapter, provider=adapter_name)
         except Exception:
             init_service.report(
                 phase="t2i.init",

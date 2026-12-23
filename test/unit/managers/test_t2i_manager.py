@@ -43,6 +43,26 @@ class TestT2IManagerWithMock:
         assert mgr.t2i_adapter is new_adapter
         mgr.shutdown()
 
+    def test_remembers_the_provider_its_adapter_was_created_under(self, mock_t2i_adapter):
+        named = T2IManager(t2i_adapter=mock_t2i_adapter, provider=" gemini ")
+        unnamed = T2IManager(t2i_adapter=mock_t2i_adapter)
+        try:
+            assert named.provider == "gemini"
+            assert unnamed.provider == ""
+        finally:
+            named.shutdown()
+            unnamed.shutdown()
+
+    def test_a_new_adapter_never_keeps_the_old_provider(self, mock_t2i_adapter):
+        mgr = T2IManager(t2i_adapter=mock_t2i_adapter, provider="comfyui")
+        try:
+            mgr.set_t2i_adapter(MockT2IAdapter())
+            assert mgr.provider == ""
+            mgr.set_t2i_adapter(MockT2IAdapter(), provider="gemini")
+            assert mgr.provider == "gemini"
+        finally:
+            mgr.shutdown()
+
     def test_t2i_calls_adapter_and_writes_file(self, mock_t2i_adapter, tmp_path):
         mgr = T2IManager(t2i_adapter=mock_t2i_adapter)
         result = mgr.t2i(prompt="A beautiful sunset")

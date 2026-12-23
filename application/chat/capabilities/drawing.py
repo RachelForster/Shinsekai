@@ -17,7 +17,7 @@ from application.chat.capabilities.contracts import (
     BaseSessionCapability,
     SessionRuntimeCapabilityContext,
 )
-from config.providers.t2i import is_cloud_t2i_provider
+from config.specs import get_t2i_provider_spec
 from core.messaging.dialog_tokens import CG
 from sdk.logging import get_logger
 from sdk.messages import LLMDialogMessage
@@ -25,9 +25,16 @@ from sdk.messages import LLMDialogMessage
 logger = get_logger(__name__)
 
 
-def _provider(config: Any) -> str:
-    api_config = getattr(getattr(config, "config", None), "api_config", None)
-    return str(getattr(api_config, "t2i_provider", "") or "comfyui").strip()
+def _sends_pictures_out(t2i_manager: Any) -> bool:
+    """Whether this chat's pictures are made by an online service.
+
+    Judged from the provider the chat's manager was really built with
+    (``build_t2i_manager``), never from the saved setting: a launch argument can
+    pick another one. Anything but a known local engine counts as online, so a
+    call asks first.
+    """
+    spec = get_t2i_provider_spec(getattr(t2i_manager, "provider", None))
+    return spec is None or spec.is_cloud
 
 
 class DrawingSessionCapability(BaseSessionCapability):
@@ -40,7 +47,8 @@ class DrawingSessionCapability(BaseSessionCapability):
             return
         app_runtime = context.app_runtime
         turns = context.chat_turn_service
-        if getattr(app_runtime, "t2i_manager", None) is None or turns is None:
+        t2i_manager = getattr(app_runtime, "t2i_manager", None)
+        if t2i_manager is None or turns is None:
             register_drawing_tool(tools, None)
             return
 
@@ -53,7 +61,7 @@ class DrawingSessionCapability(BaseSessionCapability):
             logger.info("Picture requested by the role", extra={"event": "drawing.requested"})
             return {"ok": True, "status": "drawing", "note": "The picture appears on the stage when it is ready."}
 
-        register_drawing_tool(tools, draw, cloud=is_cloud_t2i_provider(_provider(context.config)))
+        register_drawing_tool(tools, draw, cloud=_sends_pictures_out(t2i_manager))
 
 
 __all__ = ["DrawingSessionCapability"]
