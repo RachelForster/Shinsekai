@@ -20,7 +20,7 @@
 
 1. **“格式是数据，而非字段”的可扩展内核**：共享层只理解“当前激活哪个格式 ID、选择第几条资源、该格式声明了哪些能力标志（`mouth`/`blink`/`motion`/`sampling`）”，不理解任何特定格式的内部参数、骨骼或表达式。新增一个动态形象格式只需新增后端 `core/media/avatar/<fmt>.py` 与前端 `modules/character-visual/adapters/<fmt>/`，无需修改 `Character` 数据模型、编号/标签/语音查找、舞台事件或通用编辑器。
 2. **前后端严格边界隔离**：前端渲染完全封装在独立模块 `frontend/src/modules/character-visual/`（仅经 `index.ts` 对外暴露）；后端依赖校验、受控路径授权（`/api/avatar/file`、`/api/avatar/runtime/file`）与 `.dependencies.json` 索引生成统一在宿主层完成，绝不放宽普通 `/api/media` 扩展名策略。
-3. **跨格式统一演出链路**：通过统一语音路由（`voiceRoute.ts`）、静态/视频口型补丁（`SpriteMouthMedia`）、说话头部微动（`TalkingHeadMotion`）、过渡视频端点校准（`TransitionMedia`）与 `.char` 角色包往返契约，让全部 5 类形象（静态图、MP4/WebM、Live2D、MMD、VRM）共享一致的舞台演出与导入导出体验。
+3. **跨格式统一演出链路**：通过统一语音路由（`voiceRoute.ts`）、静态/视频口型补丁（`SpriteMouthMedia`）、共享微动原语（`TalkingHeadMotion`、`BreathingMotion`、`GazeMotion`、`BlinkMotion`）、过渡视频端点校准（`TransitionMedia`）与 `.char` 角色包往返契约，让全部 5 类形象（静态图、MP4/WebM、Live2D、MMD、VRM）共享一致的舞台演出与导入导出体验。
 
 ### 非目标（Non-goals）
 
