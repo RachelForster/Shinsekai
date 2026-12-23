@@ -1,11 +1,67 @@
 /*
  * tokens.panel: every window the stage opens takes the theme's own ground, edge, corners, title bar and
- * controls, instead of the shared frosted glass. Without the block nothing here applies. With it, the
- * windows also stop borrowing the toolbar's background, which a theme is free to make transparent.
+ * controls, instead of the shared frosted glass. Each field applies on its own, and without the block
+ * nothing here applies. With a background the windows also stop borrowing the toolbar's, which a theme is
+ * free to make transparent: the text, edge, corners and shadow it leaves out then take the defaults made
+ * for a ground of its own.
  *
  * The doubled .chat-stage outranks the components' own sheets, which load after this one.
  */
+
+/* The ground. With it go the glass, and the lines and inner surfaces that were drawn for the glass. */
 @container style(--chat-panel-background) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .novel-chapter-drawer,
+      .story-debug-panel,
+      .task-card,
+      .task-card-layer__toggle,
+      .chat-stage__cg-controls,
+      .stat-layer__item,
+      .sprite-reaction-bubble
+    ) {
+    --chat-dialog-actions-background: var(--chat-panel-control-background, rgba(255, 255, 255, 0.06));
+    --stage-line: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 18%, transparent);
+    --history-border: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 26%, transparent);
+    /* Mixed with other colours, so it has to be one: the panel's own background may be a gradient. */
+    --history-panel: var(--chat-stage-surface, #17141a);
+    --color-surface: transparent;
+    --color-border: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 18%, transparent);
+    background: var(--chat-panel-background);
+    backdrop-filter: none;
+  }
+
+  .chat-stage.chat-stage .stat-layer__icon {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The bubble's tail, and the tools that open from the phone's top bar. */
+  .chat-stage.chat-stage .sprite-reaction-bubble::after,
+  .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
+    background: var(--chat-panel-background);
+  }
+
+  /* The plugin pill on the dialog's edge. */
+  .chat-stage.chat-stage .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
+    background: var(--chat-panel-background);
+    backdrop-filter: none;
+  }
+}
+
+/* The text, and what a window's content reads its text colour from. */
+@container style(--chat-panel-background) or style(--chat-panel-color) {
   .chat-stage.chat-stage
     :is(
       .chat-stage-modal,
@@ -29,21 +85,66 @@
     --chat-toolbar-color: var(--chat-panel-color, #f7f1f0);
     --chat-dialog-color: var(--chat-panel-color, #f7f1f0);
     --chat-stage-modal-color: var(--chat-panel-color, #f7f1f0);
-    --chat-dialog-actions-background: var(--chat-panel-control-background, rgba(255, 255, 255, 0.06));
-    --stage-line: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 18%, transparent);
-    --history-border: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 26%, transparent);
-    /* Mixed with other colours, so it has to be one: the panel's own background may be a gradient. */
-    --history-panel: var(--chat-stage-surface, #17141a);
-    --color-surface: transparent;
     --color-text: var(--chat-panel-color, #f7f1f0);
     --color-text-muted: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 64%, transparent);
-    --color-border: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 18%, transparent);
-    border-color: var(--chat-panel-border-color, var(--stage-line));
     color: var(--chat-panel-color, #f7f1f0);
-    background: var(--chat-panel-background);
-    backdrop-filter: none;
   }
 
+  .chat-stage.chat-stage .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
+    --color-text-muted: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 72%, transparent);
+    color: var(--chat-panel-color, #f7f1f0);
+  }
+}
+
+/* The edge. */
+@container style(--chat-panel-background) or style(--chat-panel-border-color) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .mobile-stage-page,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .novel-chapter-drawer,
+      .story-debug-panel,
+      .task-card,
+      .task-card-layer__toggle,
+      .chat-stage__cg-controls,
+      .stat-layer__item,
+      .sprite-reaction-bubble
+    ) {
+    border-color: var(--chat-panel-border-color, var(--stage-line));
+  }
+
+  /* A card keeps the edge that shows its state, and the stats their own colour along the left. */
+  .chat-stage.chat-stage .task-card {
+    border-left-color: var(--task-card-accent);
+  }
+
+  .chat-stage.chat-stage .stat-layer__item {
+    border-left: 3px solid var(--stat-item-accent);
+  }
+
+  .chat-stage.chat-stage .sprite-reaction-bubble::after {
+    border-color: var(--chat-panel-border-color, var(--stage-line));
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
+    border-color: var(--chat-panel-border-color, rgba(255, 255, 255, 0.16));
+  }
+
+  .chat-stage.chat-stage .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
+    border: 1px solid var(--chat-panel-border-color, var(--stage-line));
+  }
+}
+
+/* The corners. On a phone the usage panel is a full page: it has none. */
+@container style(--chat-panel-background) or style(--chat-panel-border-radius) {
   .chat-stage.chat-stage
     :is(
       .chat-stage-modal,
@@ -62,50 +163,49 @@
       .sprite-reaction-bubble
     ) {
     border-radius: var(--chat-panel-border-radius, 14px);
-    box-shadow: var(--chat-panel-box-shadow, 0 16px 40px rgba(0, 0, 0, 0.4));
   }
 
-  /* On a phone the usage panel is a full page: no edge, no corners. */
   .chat-stage.chat-stage[data-phone-layout="true"] .token-usage-layer {
     border-radius: 0;
-    box-shadow: none;
   }
 
-  /* A card keeps the edge that shows its state, and the stats their own colour along the left. */
-  .chat-stage.chat-stage .task-card {
-    border-left-color: var(--task-card-accent);
-  }
-
-  .chat-stage.chat-stage .stat-layer__item {
-    border-left: 3px solid var(--stat-item-accent);
-  }
-
-  .chat-stage.chat-stage .stat-layer__icon {
-    border: 0;
-    background: none;
-    box-shadow: none;
-  }
-
-  .chat-stage.chat-stage .sprite-reaction-bubble::after {
-    border-color: var(--chat-panel-border-color, var(--stage-line));
-    background: var(--chat-panel-background);
-  }
-
-  /* The tools that open from the phone's top bar, and the plugin pill on the dialog's edge. */
   .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
-    border-color: var(--chat-panel-border-color, rgba(255, 255, 255, 0.16));
     border-radius: var(--chat-panel-border-radius, 14px);
-    background: var(--chat-panel-background);
-    box-shadow: var(--chat-panel-box-shadow, none);
   }
 
   .chat-stage.chat-stage .dialog-layer .plugin-slot[data-plugin-slot="chat-output"] .plugin-slot__output {
-    --color-text-muted: color-mix(in oklch, var(--chat-panel-color, #f7f1f0) 72%, transparent);
-    border: 1px solid var(--chat-panel-border-color, var(--stage-line));
     border-radius: var(--chat-panel-border-radius, 999px);
-    color: var(--chat-panel-color, #f7f1f0);
-    background: var(--chat-panel-background);
-    backdrop-filter: none;
+  }
+}
+
+/* The shadow. The phone's full-page usage panel casts none. */
+@container style(--chat-panel-background) or style(--chat-panel-box-shadow) {
+  .chat-stage.chat-stage
+    :is(
+      .chat-stage-modal,
+      .dialog-stage-controls__chat-settings,
+      .dialog-stage-controls__outfit-popover,
+      .dialog-stage-controls__overflow-menu,
+      .token-usage-layer,
+      .stage-layer-manager__popover,
+      .input-layer__panel,
+      .input-layer__plugin-menu,
+      .plugin-slot__more-menu,
+      .story-debug-panel,
+      .task-card,
+      .chat-stage__cg-controls,
+      .stat-layer__item,
+      .sprite-reaction-bubble
+    ) {
+    box-shadow: var(--chat-panel-box-shadow, 0 16px 40px rgba(0, 0, 0, 0.4));
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .token-usage-layer {
+    box-shadow: none;
+  }
+
+  .chat-stage.chat-stage[data-phone-layout="true"] .top-stage-tools .top-stage-tools__controls {
+    box-shadow: var(--chat-panel-box-shadow, none);
   }
 }
 
