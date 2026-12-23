@@ -84,7 +84,10 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 
 ## 生命周期与嘴眼
 
-- 说话头部微动复用共享 `TalkingHeadMotion` 的语音包络和节奏，L2D adapter 仅映射模型实际存在的 `ParamAngleX/Y/Z`，按真实范围缩放并限制取值。微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；已有动作控制的角度参数让出控制。编辑模式和系统减少动态效果设置下停用，语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
+- 日常微动复用共享 `TalkingHeadMotion`、`BreathingMotion`、`GazeMotion` 与 `BlinkMotion`：
+  - L2D adapter 仅映射模型实际存在且未被当前 `.motion3.json` 动作占用的标准参数：`ParamAngleX/Y/Z`（说话头部微动 + 呼吸微随 + 视线大跳延迟跟随）、`ParamBreath`（连续自然呼吸）、`ParamEyeBallX/Y`（空闲偶发视线偏移与 `setAttention` 思考/回复聚焦），全部按真实参数范围缩放并钳制；缺少可选参数时安全跳过，不虚构绑定；
+  - `setAttention`、`notifySpeechEvent` 与视线大跳共用 `BlinkMotion` 上下文眨眼调度，普通表情切换不重置眨眼计时与部件透明度；
+  - 微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；编辑模式与系统减少动态效果设置下停用瞬态微动（减少动态效果下保留最简自动单次眨眼），语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
 
 - 同一模型实例反复 apply，换模型或离场才 dispose。
 - 舞台使用角色身份而非快照的资源 ID 作为组件 key，避免初始快照（例如 `Alice-0`）与实时事件（`Alice`）切换时销毁同一模型。
