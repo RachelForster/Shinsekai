@@ -1,7 +1,8 @@
-import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession } from "../../contracts";
+import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession, MouthVisemes } from "../../contracts";
 import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
 import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
+import { NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
 import { loadSdk, type SdkMotion } from "./sdk";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
@@ -39,6 +40,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   let mode: ApplyMode = "restore";
   let attention: AvatarAttention = "idle";
   let mouth = 0,
+    visemes: MouthVisemes = { ...NEUTRAL_MOUTH_VISEMES },
+    mouthFormAuthored = false,
     lastTime = 0,
     hasFrame = false;
   let motionParameters = new Set<string>();
@@ -113,8 +116,12 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         .filter((item) => item.Target === "Parameter" && item.Name === name)
         .flatMap((item) => item.Ids)
         .filter((id) => indexes.has(id));
-    const lips = group("LipSync"),
-      eyes = group("EyeBlink");
+    const standard = (ids: readonly string[]) => ids.filter((id) => indexes.has(id));
+    const declaredLips = group("LipSync");
+    const lips = declaredLips.length ? declaredLips : standard(["ParamMouthOpenY"]);
+    const declaredEyes = group("EyeBlink");
+    const eyes = declaredEyes.length ? declaredEyes : standard(["ParamEyeLOpen", "ParamEyeROpen"]);
+    const mouthFormIndex = indexes.get("ParamMouthForm");
     const clock = () => (hasFrame ? Math.max(lastTime, performance.now()) : performance.now());
     const cueBlink = (cue: BlinkCue, now = clock()) => {
       if (!disposed && mode !== "edit" && !reducedMotion?.matches && eyes.some((id) => !motionParameters.has(id)))
@@ -228,10 +235,33 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
               sdkModel.setParameterValueByIndex(index, sdkModel.getParameterValueByIndex(index) * openness);
             }
           }
+          const visemesActive = hasActiveVisemes(visemes);
+          const visemeOpen = visemesActive
+            ? Math.min(1, visemes.aa + visemes.oh * 0.8 + visemes.ee * 0.7 + visemes.ih * 0.5 + visemes.ou * 0.5)
+            : 0;
+          const mouthOpen = Math.max(mouth, visemeOpen);
           for (const id of lips) {
             const index = indexes.get(id)!;
             const max = controls.parameters[index].max;
-            sdkModel.setParameterValueByIndex(index, Math.max(sdkModel.getParameterValueByIndex(index), mouth * max));
+            sdkModel.setParameterValueByIndex(
+              index,
+              Math.max(sdkModel.getParameterValueByIndex(index), mouthOpen * max),
+            );
+          }
+          if (
+            visemesActive &&
+            mouthFormIndex !== undefined &&
+            !mouthFormAuthored &&
+            !motionParameters.has("ParamMouthForm")
+          ) {
+            const parameter = controls.parameters[mouthFormIndex];
+            const shape =
+              (visemes.ih + visemes.ee - (visemes.ou + visemes.oh)) * 0.35 * ((parameter.max - parameter.min) / 2);
+            const nextForm = sdkModel.getParameterValueByIndex(mouthFormIndex) + shape;
+            sdkModel.setParameterValueByIndex(
+              mouthFormIndex,
+              Math.max(parameter.min, Math.min(parameter.max, nextForm)),
+            );
           }
           model.physics(dt);
         }
@@ -298,10 +328,16 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         // Do not reset part opacity while changing expression: pose owns its fade.
         if (!animate) reset();
         current = structuredClone(next);
+        mouthFormAuthored =
+          "ParamMouthForm" in current.parameters ||
+          current.expressions.some((path) =>
+            (expressions.get(path)?.Parameters ?? []).some((parameter) => parameter.Id === "ParamMouthForm"),
+          );
         mode = nextMode;
         motionParameters = drivenParameters;
         if (mode === "edit") {
           mouth = 0;
+          visemes = { ...NEUTRAL_MOUTH_VISEMES };
           talkingHead.reset();
         }
         hasAppliedState = true;
@@ -310,6 +346,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       readState: () => structuredClone(current),
       setMouthOpen(value) {
         if (!disposed) mouth = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+      },
+      setMouthVisemes(value) {
+        if (!disposed) visemes = clampMouthVisemes(value);
       },
       setSpeechLevel(value) {
         if (!disposed) {

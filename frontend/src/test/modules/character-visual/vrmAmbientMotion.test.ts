@@ -63,7 +63,12 @@ function makeRig(boneNames: VRMHumanBoneName[], withLookAt = false) {
   }
   const expressionValues: Record<string, number> = {
     aa: 0,
+    ih: 0,
+    ou: 0,
+    ee: 0,
+    oh: 0,
     blink: 0,
+    customMouth: 0,
     lookLeft: 0,
     lookRight: 0,
     lookUp: 0,
@@ -434,5 +439,47 @@ describe("VRM adapter shared micro-motion lifecycle", () => {
     expect(expressionValues.lookRight).toBeCloseTo(0.6);
     expect(lookAt!.reset).not.toHaveBeenCalled();
     expect(session.readState()).toEqual(savedPlay);
+  });
+
+  it("drives 5-vowel visemes, folds missing vowels into aa, and honors custom mouth overrides", async () => {
+    const { vrm, expressionValues } = makeRig([VRMHumanBoneName.Head]);
+    delete expressionValues.ee;
+    mockGltf.parseAsync.mockResolvedValue({ scene: vrm.scene, userData: { vrm } });
+
+    const session = await create(
+      { element: host, modelUrl: "/avatar.vrm", assetUrl: (p) => `/${p}`, reportError: vi.fn() },
+      new AbortController().signal,
+    );
+    sessions.push(session);
+    await session.apply(emptyState(), "restore", new AbortController().signal);
+
+    // Missing `ee` folds into `aa`, while `oh` drives its own expression cleanly.
+    session.setMouthVisemes!({ aa: 0.2, ih: 0, ou: 0, ee: 0.3, oh: 0.4 });
+    stepFrames(1);
+    expect(expressionValues.aa).toBeCloseTo(0.5);
+    expect(expressionValues.oh).toBeCloseTo(0.4);
+    expect(expressionValues.ih).toBe(0);
+
+    // Explicit custom mouthExpression disables 5-vowel split and uses scalar setMouthOpen.
+    await session.apply({ ...emptyState(), mouthExpression: "customMouth" }, "restore", new AbortController().signal);
+    session.setMouthOpen(0.7);
+    stepFrames(1);
+    expect(expressionValues.customMouth).toBeCloseTo(0.7);
+    expect(expressionValues.oh).toBe(0);
+
+    // Dropping mouthExpression clears stored visemes so switching back does not resurrect stale weights.
+    await session.apply({ ...emptyState(), mouthExpression: "" }, "restore", new AbortController().signal);
+    expect(session.capabilities.mouth).toBe(false);
+    await session.apply(emptyState(), "restore", new AbortController().signal);
+    stepFrames(1);
+    expect(expressionValues.aa).toBe(0);
+    expect(expressionValues.oh).toBe(0);
+
+    // Edit mode clears active visemes.
+    session.setMouthVisemes!({ aa: 0.2, ih: 0, ou: 0, ee: 0.3, oh: 0.4 });
+    await session.apply(emptyState(), "edit", new AbortController().signal);
+    stepFrames(1);
+    expect(expressionValues.aa).toBe(0);
+    expect(expressionValues.oh).toBe(0);
   });
 });

@@ -155,6 +155,9 @@ afterEach(() => {
 describe("Live2D model lifecycle without licensed SDK assets", () => {
   it("adds speech head motion to the base pose without baking it into states or transitions", async () => {
     definition.Groups = [];
+    vi.spyOn(modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: index === 1 ? "CustomMouth" : ids[index] }),
+    }));
     const session = await start();
     const state = { ...neutralState(), parameters: { ParamAngleX: 10 } };
     await session.apply(state, "restore", new AbortController().signal);
@@ -580,6 +583,9 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
 
   it("supports models without eye/mouth bindings or optional resources", async () => {
     definition = { FileReferences: { Moc: "model.moc3", Textures: [] } };
+    vi.spyOn(modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: `CustomParam${index}` }),
+    }));
     const session = await start();
     expect(session.capabilities).toEqual({ mouth: false, blink: false, motion: false, sampling: "none" });
     frame(0);

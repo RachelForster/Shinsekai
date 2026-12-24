@@ -1,4 +1,5 @@
 import { defaultCamera, parseCamera, type ModelCamera } from "../../modelCamera";
+import type { MouthVisemeKey } from "../../mouthVisemes";
 export { defaultCamera };
 export type MmdCameraState = ModelCamera;
 
@@ -94,4 +95,34 @@ export function detectBindings(morphs: MmdMorphControl[]): Pick<MmdState, "mouth
     mouthMorph: find(["あ", "口開", "mouth open", "a", "aa"], 3),
     blinkMorph: find(["まばたき", "瞬き", "blink", "eye close"], 2),
   };
+}
+
+/** Match standard Japanese/English 5-vowel PMX morphs without aliasing two vowels onto one morph. */
+export function detectVisemeBindings(morphs: MmdMorphControl[]): Partial<Record<MouthVisemeKey, string>> {
+  const used = new Set<string>();
+  const pick = (names: string[], fallbackCategory?: number) => {
+    const matched =
+      morphs.find(
+        (item) =>
+          !used.has(item.name) &&
+          names.some((name) => item.name.toLowerCase() === name || item.englishName.toLowerCase() === name),
+      )?.name ??
+      (fallbackCategory !== undefined
+        ? morphs.find((item) => !used.has(item.name) && item.category === fallbackCategory)?.name
+        : undefined);
+    if (matched) used.add(matched);
+    return matched;
+  };
+  const bindings: Partial<Record<MouthVisemeKey, string>> = {};
+  const entries: Array<[MouthVisemeKey, string | undefined]> = [
+    ["aa", pick(["あ", "口開", "mouth open", "a", "aa"], 3)],
+    ["ih", pick(["い", "i", "ih"])],
+    ["ou", pick(["う", "u", "ou"])],
+    ["ee", pick(["え", "e", "ee"])],
+    ["oh", pick(["お", "o", "oh"])],
+  ];
+  for (const [key, morphName] of entries) {
+    if (morphName) bindings[key] = morphName;
+  }
+  return bindings;
 }

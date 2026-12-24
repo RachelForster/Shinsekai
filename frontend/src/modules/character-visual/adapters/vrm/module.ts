@@ -2,10 +2,11 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, VRMHumanBoneName, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
-import type { AvatarAttention, AvatarMount, AvatarSession, ApplyMode } from "../../contracts";
+import type { AvatarAttention, AvatarMount, AvatarSession, ApplyMode, MouthVisemes } from "../../contracts";
 import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
 import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
+import { MOUTH_VISEME_KEYS, NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { createVrmAmbientPose } from "./ambientPose";
 import {
@@ -34,6 +35,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   let disposed = false,
     frame = 0,
     mouth = 0;
+  let visemes: MouthVisemes = { ...NEUTRAL_MOUTH_VISEMES };
   let state = emptyState(),
     mode: ApplyMode = "restore",
     attention: AvatarAttention = "idle";
@@ -96,6 +98,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     const splitBlink = expressions.includes("blinkLeft") && expressions.includes("blinkRight");
     const defaultBlink = expressions.includes("blink") ? "blink" : splitBlink ? pairedBlink : "";
     const defaultMouth = expressions.includes("aa") ? "aa" : "";
+    const visemeExpressions = MOUTH_VISEME_KEYS.filter((name) => expressions.includes(name));
     const capabilities = {
       mouth: Boolean(defaultMouth),
       blink: Boolean(defaultBlink),
@@ -199,8 +202,25 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       const closure = blink.sample(now, blinkEnabled, !reduceMotion?.matches);
       try {
         if (mode !== "edit") {
-          if (mouthBinding && (!motions!.playing || mouth > 0))
-            em?.setValue(mouthBinding, Math.max(state.expressions[mouthBinding] ?? 0, mouth));
+          const visemesActive =
+            hasActiveVisemes(visemes) &&
+            Boolean(mouthBinding) &&
+            mouthBinding === defaultMouth &&
+            visemeExpressions.length >= 2;
+          if (mouthBinding && (!motions!.playing || mouth > 0 || visemesActive)) {
+            if (visemesActive) {
+              let overflow = 0;
+              for (const key of MOUTH_VISEME_KEYS) {
+                if (!visemeExpressions.includes(key)) overflow += visemes[key];
+              }
+              for (const key of visemeExpressions) {
+                const weight = Math.min(1, key === mouthBinding ? visemes[key] + overflow : visemes[key]);
+                if (weight > 0) em?.setValue(key, Math.max(state.expressions[key] ?? 0, weight));
+              }
+            } else {
+              em?.setValue(mouthBinding, Math.max(state.expressions[mouthBinding] ?? 0, mouth));
+            }
+          }
           if (blinkEnabled && closure > 0)
             blinkBindings.forEach((name) => em?.setValue(name, Math.max(state.expressions[name] ?? 0, closure)));
         }
@@ -276,10 +296,11 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             blinkBindings = nextBlink === pairedBlink ? blinkExpressions.slice(1) : nextBlink ? [nextBlink] : [];
             capabilities.mouth = Boolean(nextMouth);
             capabilities.blink = blinkBindings.length > 0;
-            if (nextMode === "edit") {
+            if (nextMode === "edit" || !nextMouth) {
               mouth = 0;
-              talkingHead.reset();
+              visemes = { ...NEUTRAL_MOUTH_VISEMES };
             }
+            if (nextMode === "edit") talkingHead.reset();
             frameCamera();
           },
           options?.restartMotion,
@@ -290,6 +311,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       stopMotion: () => motions!.stop(),
       setMouthOpen: (value) => {
         mouth = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;
+      },
+      setMouthVisemes: (value) => {
+        if (!disposed) visemes = clampMouthVisemes(value);
       },
       setSpeechLevel: (value) => {
         if (!disposed) {
