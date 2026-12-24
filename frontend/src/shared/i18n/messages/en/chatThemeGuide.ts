@@ -68,9 +68,9 @@ export const chatThemeGuideEnMessages = {
   "chat.theme.guide.s09.item1":
     "The toolbar is a tab on the right of the dialog's top edge, as tall as the name tag, shown when the pointer is over the dock (reveal: hover).",
   "chat.theme.guide.s09.item2":
-    "Fixed order: lock, history, auto and outfit first, the four with the highest priority; then retry, voice, screen share, video call, chat settings, appearance settings, close.",
+    "Fixed display order with per-control priority: lock, history, auto, outfit, retry, chat settings and appearance settings carry higher priority; voice, screen share, video call, close and plugin actions fold first.",
   "chat.theme.guide.s09.item3":
-    "When the row does not fit, labels go first; if it still does not fit, only the first four stay as icons and the rest fold into the “more” menu.",
+    "The toolbar automatically measures available width and checks for overlap with neighboring elements like the nameplate: everything stays expanded when it fits, lower-priority controls progressively move into the “more” menu when space tightens, and icon-only mode kicks in only when very narrow.",
   "chat.theme.guide.s09.item4":
     "While choices are shown everything folds into one “more” button resting on the right of the input bar's top edge.",
   "chat.theme.guide.s09.item5":

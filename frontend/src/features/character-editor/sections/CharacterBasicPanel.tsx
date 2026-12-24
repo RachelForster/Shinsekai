@@ -19,6 +19,7 @@ export function CharacterBasicPanel({ ctx, id }: PageSectionProps<CharacterPageC
     <CharacterBasicSection
       colorPickerValue={colorPickerValue}
       draft={ctx.draft}
+      savedId={ctx.selected ? ctx.selected.id : null}
       id={id}
       identityConfirmDisabled={ctx.aiActionPending}
       identitySavingField={ctx.identitySavingField}

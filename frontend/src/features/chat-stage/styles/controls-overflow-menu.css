@@ -4,8 +4,8 @@
 
 .dialog-stage-controls__button--menu[data-has-active-overflow="true"]::after {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 4px;
   width: 7px;
   height: 7px;
   border-radius: 999px;
