@@ -223,7 +223,7 @@ def _delete_character_route(request: ApiRequest) -> JsonResponse:
         _execute_character_request(
             request.state,
             CharacterOperation.DELETE,
-            {"name": request.params["name"]},
+            {"name": request.params["name"], **({"id": request.query["id"][0]} if request.query.get("id") else {})},
         )
     )
 

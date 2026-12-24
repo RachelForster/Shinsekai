@@ -31,6 +31,10 @@ class CatalogCharacterTarget:
     def ensure_self_persona(self) -> Any:
         return self._catalog.ensure_self_persona()
 
+    def restore_self_persona(self) -> Any:
+        restore = getattr(self._catalog, "restore_self_persona", None)
+        return restore() if callable(restore) else self._catalog.ensure_self_persona()
+
     def save_character(self, character: Any) -> None:
         self._catalog.put(character.id, character)
 

@@ -324,6 +324,7 @@ describe("entity repositories", () => {
         uploadImages: vi.fn().mockResolvedValue(background),
       },
       characters: {
+        deletionGuard: vi.fn(),
         importModel: vi.fn().mockResolvedValue(character),
         importModelStates: vi.fn().mockResolvedValue(character),
         deleteModelStates: vi.fn().mockResolvedValue(character),

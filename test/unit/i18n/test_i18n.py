@@ -227,31 +227,104 @@ def _docstring_node_ids(tree: ast.AST) -> set[int]:
     return ids
 
 
-def _collect_backend_locale_references(
-    known_keys: set[str],
-) -> tuple[set[str], list[tuple[str, str]]]:
+_PROMPT_CATALOG_TRANSLATE_RECEIVERS = frozenset({"PROMPT_CATALOG", "catalog", "ctx", "context"})
+_BOUND_TRANSLATE_CALL_ROOTS = ("application/chat/runtime/",)
+
+
+def _string_dict_values(node: ast.AST) -> tuple[str, ...] | None:
+    if not isinstance(node, ast.Dict) or not node.values:
+        return None
+    if not all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in node.values):
+        return None
+    return tuple(v.value for v in node.values)  # type: ignore[union-attr]
+
+
+def _collect_string_dicts(scope: ast.AST) -> dict[str, tuple[str, ...]]:
+    str_dicts: dict[str, tuple[str, ...]] = {}
+    for stmt in getattr(scope, "body", ()):
+        if isinstance(stmt, ast.Assign):
+            vals = _string_dict_values(stmt.value)
+            if vals is not None:
+                for target in stmt.targets:
+                    if isinstance(target, ast.Name):
+                        str_dicts[target.id] = vals
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            vals = _string_dict_values(stmt.value)
+            if vals is not None:
+                str_dicts[stmt.target.id] = vals
+    return str_dicts
+
+
+def _extract_static_key_candidates(expr: ast.AST, str_dicts: dict[str, tuple[str, ...]]) -> list[str]:
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return [expr.value]
+    if isinstance(expr, ast.IfExp):
+        return _extract_static_key_candidates(expr.body, str_dicts) + _extract_static_key_candidates(expr.orelse, str_dicts)
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Attribute)
+        and expr.func.attr == "get"
+        and isinstance(expr.func.value, ast.Name)
+        and expr.func.value.id in str_dicts
+    ):
+        keys = list(str_dicts[expr.func.value.id])
+        if len(expr.args) >= 2:
+            keys.extend(_extract_static_key_candidates(expr.args[1], str_dicts))
+        return keys
+    if isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Name) and expr.value.id in str_dicts:
+        return list(str_dicts[expr.value.id])
+    return []
+
+
+def _iter_calls_with_dicts(node: ast.AST, inherited_dicts: dict[str, tuple[str, ...]]):
+    local_dicts = inherited_dicts
+    if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        extra = _collect_string_dicts(node)
+        if extra:
+            local_dicts = {**inherited_dicts, **extra}
+    if isinstance(node, ast.Call):
+        yield node, local_dicts
+    for child in ast.iter_child_nodes(node):
+        yield from _iter_calls_with_dicts(child, local_dicts)
+
+
+def _is_direct_translate_call(
+    fn: ast.AST, rel_path: str, direct_names: set[str], module_aliases: set[str]
+) -> bool:
+    if isinstance(fn, ast.Name):
+        return fn.id in direct_names | {"tr_or"} or (
+            fn.id == "translate" and rel_path.startswith(_BOUND_TRANSLATE_CALL_ROOTS)
+        )
+    if not isinstance(fn, ast.Attribute):
+        return False
+    if isinstance(fn.value, ast.Name) and fn.value.id in module_aliases:
+        return fn.attr in {"tr", "err_tr", "tr_in_bundle"}
+    if fn.attr == "translate" and not rel_path.startswith("ai/llm/template/"):
+        return not (isinstance(fn.value, ast.Name) and fn.value.id in _PROMPT_CATALOG_TRANSLATE_RECEIVERS)
+    return False
+
+
+def _collect_backend_locale_references(known_keys: set[str]) -> tuple[set[str], list[tuple[str, str]]]:
     """Return ``(referenced_keys, static_dangling_calls)`` across backend Python code."""
-    referenced: set[str] = {
-        f"download.error.{reason}" for reason in DOWNLOAD_ERROR_REASONS
-    }
+    referenced: set[str] = {f"download.error.{reason}" for reason in DOWNLOAD_ERROR_REASONS}
     dangling: list[tuple[str, str]] = []
 
     for py_file in _iter_backend_python_files():
         rel_path = py_file.relative_to(REPO_ROOT).as_posix()
-        src = py_file.read_text(encoding="utf-8")
-        tree = ast.parse(src, filename=str(py_file))
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
         doc_ids = _docstring_node_ids(tree)
-
-        # Track locally bound direct imports from `i18n` (e.g. `from i18n import tr as tr_i18n`).
         direct_i18n_names: set[str] = set()
+        i18n_module_aliases: set[str] = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module == "i18n":
                 for alias in node.names:
                     if alias.name in {"tr", "err_tr", "tr_in_bundle"}:
                         direct_i18n_names.add(alias.asname or alias.name)
-
-        for node in ast.walk(tree):
-            if (
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "i18n":
+                        i18n_module_aliases.add(alias.asname or alias.name)
+            elif (
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and id(node) not in doc_ids
@@ -259,50 +332,31 @@ def _collect_backend_locale_references(
             ):
                 referenced.add(node.value)
 
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
+        for node, str_dicts in _iter_calls_with_dicts(tree, {}):
             fn = node.func
-            resolved_key: str | None = None
-            if isinstance(fn, ast.Name) and fn.id in direct_i18n_names | {"tr_or"}:
-                if (
-                    node.args
-                    and isinstance(node.args[0], ast.Constant)
-                    and isinstance(node.args[0].value, str)
-                ):
-                    resolved_key = node.args[0].value
-            elif (
-                rel_path == "frontend_bridge_core/plugin_ui_builtin.py"
-                and isinstance(fn, ast.Name)
-                and fn.id == "tr"
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-            ):
-                resolved_key = f"bridge.plugin_ui.{node.args[0].value}"
-            elif isinstance(fn, ast.Name) and fn.id == "bridge_tr":
-                if (
-                    len(node.args) >= 2
-                    and isinstance(node.args[1], ast.Constant)
-                    and isinstance(node.args[1].value, str)
-                ):
-                    raw = node.args[1].value
-                    resolved_key = raw if raw.startswith("bridge.") else f"bridge.{raw}"
+            resolved_keys: list[str] = []
+            if _is_direct_translate_call(fn, rel_path, direct_i18n_names, i18n_module_aliases) and node.args:
+                resolved_keys = _extract_static_key_candidates(node.args[0], str_dicts)
+            elif rel_path == "frontend_bridge_core/plugin_ui_builtin.py" and isinstance(fn, ast.Name) and fn.id == "tr" and node.args:
+                resolved_keys = [f"bridge.plugin_ui.{k}" for k in _extract_static_key_candidates(node.args[0], str_dicts)]
+            elif isinstance(fn, ast.Name) and fn.id == "bridge_tr" and len(node.args) >= 2:
+                resolved_keys = [
+                    raw if raw.startswith("bridge.") else f"bridge.{raw}"
+                    for raw in _extract_static_key_candidates(node.args[1], str_dicts)
+                ]
             elif isinstance(fn, ast.Name) and fn.id == "bridge_error":
                 key_kw = next((kw.value for kw in node.keywords if kw.arg == "key"), None)
                 if key_kw is not None:
-                    if isinstance(key_kw, ast.Constant) and isinstance(key_kw.value, str):
-                        raw = key_kw.value
-                        resolved_key = raw if raw.startswith("bridge.") else f"bridge.{raw}"
-            elif isinstance(fn, ast.Name) and fn.id == "renpy_error":
-                if (
-                    node.args
-                    and isinstance(node.args[0], ast.Constant)
-                    and isinstance(node.args[0].value, str)
-                ):
-                    resolved_key = f"desktop.renpy_parse.{node.args[0].value}"
+                    resolved_keys = [
+                        raw if raw.startswith("bridge.") else f"bridge.{raw}"
+                        for raw in _extract_static_key_candidates(key_kw, str_dicts)
+                    ]
+            elif isinstance(fn, ast.Name) and fn.id == "renpy_error" and node.args:
+                resolved_keys = [
+                    f"desktop.renpy_parse.{code}" for code in _extract_static_key_candidates(node.args[0], str_dicts)
+                ]
 
-            if resolved_key is not None:
+            for resolved_key in resolved_keys:
                 referenced.add(resolved_key)
                 if resolved_key not in known_keys:
                     dangling.append((f"{rel_path}:{node.lineno}", resolved_key))
@@ -355,6 +409,13 @@ class TestAllLocaleKeysExist:
         orphaned = sorted(zh_keys - referenced)
         assert not dangling, f"Backend i18n calls referencing missing locale keys: {dangling}"
         assert not orphaned, f"Unused orphaned keys in i18n/locales/*.json: {orphaned}"
+
+    def test_dangling_guard_catches_bound_translate_calls(self):
+        zh_keys = set(_flatten_bundle(self._load("zh_CN")))
+        removed = {"desktop.notify_voice_language", "desktop.voice_lang.ja", "main.notify_chat"}
+        _, dangling = _collect_backend_locale_references(zh_keys - removed)
+        dangling_by_key = {key for _, key in dangling}
+        assert removed <= dangling_by_key, f"Expected bound translate keys in dangling, got {dangling}"
 
 
 @pytest.fixture(autouse=True)

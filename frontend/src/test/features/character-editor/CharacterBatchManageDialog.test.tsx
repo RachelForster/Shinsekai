@@ -4,15 +4,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Background, Character, Effect } from "../../../entities/config/types";
 import { BackgroundBatchManageDialog } from "../../../features/background-manager/BackgroundBatchManageDialog";
 import { CharacterBatchManageDialog } from "../../../features/character-editor/CharacterBatchManageDialog";
+import { subscribeCharacterLockChanged } from "../../../features/character-editor/characterLockSync";
 import { EffectBatchManageDialog } from "../../../features/effect-manager/EffectBatchManageDialog";
 import { I18nProvider } from "../../../shared/i18n";
 import { PlatformRequestError } from "../../../shared/platform/errors";
 import { ToastProvider } from "../../../shared/ui/Toast";
 
 const mockOpenAssetFolder = vi.fn();
+const mockDeletionGuard = vi.fn();
+const mockListDeletionLocks = vi.fn();
 
 vi.mock("../../../entities/files/repository", () => ({
   openAssetFolder: (...args: unknown[]) => mockOpenAssetFolder(...args),
+}));
+
+vi.mock("../../../entities/character/repository", () => ({
+  characterDeletionGuard: (...args: unknown[]) => mockDeletionGuard(...args),
+  listCharacterDeletionLocks: (...args: unknown[]) => mockListDeletionLocks(...args),
 }));
 
 const sampleCharacter: Character = {
@@ -77,6 +85,15 @@ const sampleEffect: Effect = {
 describe("Batch manage folder shortcuts", () => {
   beforeEach(() => {
     mockOpenAssetFolder.mockReset();
+    mockDeletionGuard.mockReset();
+    mockListDeletionLocks.mockReset();
+    mockListDeletionLocks.mockImplementation(async (ids: readonly string[]) =>
+      Object.fromEntries(ids.map((id) => [id, false])),
+    );
+    mockDeletionGuard.mockImplementation(async (_id: string, action: string) => ({
+      locked: action === "lock",
+      ok: true,
+    }));
   });
 
   it("opens sprite and voice_refs folders from CharacterBatchManageDialog without selecting the row", async () => {
@@ -232,5 +249,118 @@ describe("Batch manage folder shortcuts", () => {
         name: "Rain",
       });
     });
+  });
+
+  it("toggles per-row locks without selecting the row, skips locked rows on batch delete, and syncs lock updates", async () => {
+    const selfPersona: Character = {
+      ...sampleCharacter,
+      id: "__self__",
+      is_builtin: true,
+      name: "自设",
+      sprite_prefix: "__self__",
+      sprites: [],
+      voice_references: [],
+    };
+    const lockStore = new Map<string, boolean>([
+      ["char-alice", false],
+      ["__self__", true],
+    ]);
+    mockListDeletionLocks.mockImplementation(async (ids: readonly string[]) =>
+      Object.fromEntries(ids.map((id) => [id, lockStore.get(id) ?? false])),
+    );
+    mockDeletionGuard.mockImplementation(async (id: string, action: string) => {
+      const next = action === "lock";
+      lockStore.set(id, next);
+      return { locked: next, ok: true };
+    });
+
+    const onBatchDelete = vi.fn().mockResolvedValue(["char-alice"]);
+    const onBatchExport = vi.fn().mockResolvedValue(undefined);
+    const lockEvents: Array<[string, boolean]> = [];
+    const unsubscribe = subscribeCharacterLockChanged((id, locked) => lockEvents.push([id, locked]));
+
+    try {
+      render(
+        <I18nProvider language="en">
+          <ToastProvider>
+            <CharacterBatchManageDialog
+              characters={[selfPersona, sampleCharacter]}
+              onBatchDelete={onBatchDelete}
+              onBatchExport={onBatchExport}
+              onClose={vi.fn()}
+              open
+            />
+          </ToastProvider>
+        </I18nProvider>,
+      );
+
+      const aliceLockBtn = await screen.findByRole("button", { name: 'Lock "Alice" against deletion' });
+      const selfUnlockBtn = await screen.findByRole("button", { name: '"自设" is locked. Click to unlock' });
+      expect(aliceLockBtn).toHaveAttribute("aria-pressed", "false");
+      expect(selfUnlockBtn).toHaveAttribute("aria-pressed", "true");
+
+      // Lock Alice from the batch dialog row; row checkbox remains unchecked.
+      fireEvent.click(aliceLockBtn);
+      await screen.findByRole("button", { name: '"Alice" is locked. Click to unlock' });
+      expect(lockEvents).toEqual([["char-alice", true]]);
+      expect((screen.getByRole("checkbox", { name: 'Select "Alice"' }) as HTMLInputElement).checked).toBe(false);
+
+      // Select all rows: both are locked, so export has 2 and delete has 0 with protection notice.
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+      expect(screen.getByRole("button", { name: "Export (2)" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Delete (0)" })).toBeDisabled();
+      expect(
+        screen.getByText("2 selected locked character(s) are protected: included in export, skipped on delete."),
+      ).toBeTruthy();
+
+      // Unlock Alice in place: Delete updates to (1) while locked Self stays skipped.
+      fireEvent.click(screen.getByRole("button", { name: '"Alice" is locked. Click to unlock' }));
+      await screen.findByRole("button", { name: 'Lock "Alice" against deletion' });
+      expect(lockEvents).toEqual([
+        ["char-alice", true],
+        ["char-alice", false],
+      ]);
+      expect(screen.getByRole("button", { name: "Delete (1)" })).toBeEnabled();
+
+      // Confirm batch delete passes only unlocked Alice.
+      fireEvent.click(screen.getByRole("button", { name: "Delete (1)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(onBatchDelete).toHaveBeenCalledWith([sampleCharacter]));
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("keeps deletion disabled when lock statuses fail to load and retries when clicking a lock button", async () => {
+    mockListDeletionLocks.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ "char-alice": false });
+
+    render(
+      <I18nProvider language="en">
+        <ToastProvider>
+          <CharacterBatchManageDialog
+            characters={[sampleCharacter]}
+            onBatchDelete={vi.fn().mockResolvedValue([])}
+            onBatchExport={vi.fn().mockResolvedValue(undefined)}
+            onClose={vi.fn()}
+            open
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+
+    const failedLockBtn = await screen.findByRole("button", {
+      name: 'Could not update lock for "Alice". Click to retry',
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: 'Select "Alice"' }));
+    expect(screen.getByRole("button", { name: "Delete (0)" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Could not load lock status, so batch deletion is paused to avoid accidental removal. Click a lock icon to retry.",
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(failedLockBtn);
+    await screen.findByRole("button", { name: 'Lock "Alice" against deletion' });
+    expect(screen.getByRole("button", { name: "Delete (1)" })).toBeEnabled();
   });
 });

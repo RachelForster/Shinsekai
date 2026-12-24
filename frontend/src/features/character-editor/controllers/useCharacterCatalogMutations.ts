@@ -16,12 +16,11 @@ import { formatPlatformError } from "../../../shared/platform/errors";
 import type { TemplateLaunchSession } from "../../../shared/platform/types";
 import { runBatchSequence, useToast } from "../../../shared/ui";
 import { type CharacterImportGuide, mergeSprites } from "../characterContext";
-import { isSelfPersonaCharacter, pronunciationMapToText, upsertCatalogCharacter } from "../characterEditorUtils";
+import { createCharacter, pronunciationMapToText, upsertCatalogCharacter } from "../characterEditorUtils";
 
 interface UseCharacterCatalogMutationsOptions {
   activeCharacterKeyRef: MutableRefObject<string>;
   cancelAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
-  data: Character[];
   deletedCharacterKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   identityMutationEpochRef: MutableRefObject<number>;
@@ -34,7 +33,7 @@ interface UseCharacterCatalogMutationsOptions {
   setIdentitySavingField: Dispatch<SetStateAction<"name" | "sprite_prefix" | null>>;
   setIsCreating: Dispatch<SetStateAction<boolean>>;
   setNameError: Dispatch<SetStateAction<string>>;
-  setPendingDelete: Dispatch<SetStateAction<string | null>>;
+  setPendingDelete: Dispatch<SetStateAction<Pick<Character, "name" | "id"> | null>>;
   setPronunciationText: Dispatch<SetStateAction<string>>;
   setSelectedName: Dispatch<SetStateAction<string>>;
   setSpritePrefixError: Dispatch<SetStateAction<string>>;
@@ -45,7 +44,6 @@ interface UseCharacterCatalogMutationsOptions {
 export function useCharacterCatalogMutations({
   activeCharacterKeyRef,
   cancelAutoSaveRef,
-  data,
   deletedCharacterKeysRef,
   discardAutoSaveRef,
   identityMutationEpochRef,
@@ -239,15 +237,24 @@ export function useCharacterCatalogMutations({
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (targetName: string) => {
-      const target = data.find((item) => item.name === targetName);
-      const targetKey = target ? target.id || `name:${target.name}` : `name:${targetName}`;
+    mutationFn: async ({ name: targetName, id }: Pick<Character, "name" | "id">) => {
+      const targetKey = id || `name:${targetName}`;
       deletedCharacterKeysRef.current.add(targetKey);
       deletedCharacterKeysRef.current.add(`name:${targetName}`);
       await cancelAutoSaveRef.current(targetKey);
-      return deleteCharacter(targetName);
+      return id ? deleteCharacter(targetName, id) : deleteCharacter(targetName);
     },
-    onSuccess(_result, deletedName) {
+    onSuccess(_result, { name: deletedName, id }) {
+      const remaining = queryClient.setQueryData<Character[]>(charactersQueryKey, (rows = []) =>
+        rows.filter((row) => (id ? row.id !== id : row.name !== deletedName)),
+      );
+      if (!remaining?.length) {
+        setDraft(createCharacter());
+        setPronunciationText("");
+        setSpritePrefixTouched(false);
+        setNameError("");
+        setSpritePrefixError("");
+      }
       setSelectedName((current) => (current === deletedName ? "" : current));
       queryClient.invalidateQueries({ queryKey: charactersQueryKey });
       void queryClient.invalidateQueries({ queryKey: ["knowledge", "instances"] });
@@ -264,17 +271,17 @@ export function useCharacterCatalogMutations({
               ? undefined
               : current.characterPromptMode,
           primaryCharacters,
+          playerCharacter: current.playerCharacter === deletedName ? "" : current.playerCharacter,
           selectedCharacters: current.selectedCharacters.filter((name) => name !== deletedName),
         };
       });
       setPendingDelete(null);
       showToast({ kind: "success", title: t("character.toast.deleted") });
     },
-    onError(error, deletedName) {
-      const target = data.find((item) => item.name === deletedName);
-      const targetKey = target ? target.id || `name:${target.name}` : `name:${deletedName}`;
-      if (target?.id) {
-        deletedCharacterKeysRef.current.delete(target.id);
+    onError(error, { name: deletedName, id }) {
+      const targetKey = id || `name:${deletedName}`;
+      if (id) {
+        deletedCharacterKeysRef.current.delete(id);
       }
       deletedCharacterKeysRef.current.delete(`name:${deletedName}`);
       restoreAutoSaveRef.current(targetKey);
@@ -355,8 +362,7 @@ export function useCharacterCatalogMutations({
 
   const batchDeleteCharacters = useCallback(
     async (targets: Character[]): Promise<string[]> => {
-      const deletable = targets.filter((item) => !isSelfPersonaCharacter(item));
-      if (deletable.length === 0) {
+      if (targets.length === 0) {
         return [];
       }
       const identityResult = identityInFlightRef.current
@@ -365,7 +371,7 @@ export function useCharacterCatalogMutations({
       const runBatch = async () => {
         const latestCatalog = queryClient.getQueryData<Character[]>(charactersQueryKey) ?? [];
         const deletedNames = new Set<string>();
-        const { failed, succeeded } = await runBatchSequence(deletable, async (target) => {
+        const { failed, succeeded } = await runBatchSequence(targets, async (target) => {
           const renamedMatch =
             identityResult &&
             ((target.id && identityResult.id === target.id) || identityResult.originalName === target.name);
@@ -377,7 +383,7 @@ export function useCharacterCatalogMutations({
           deletedCharacterKeysRef.current.add(`name:${deleteName}`);
           await cancelAutoSaveRef.current(targetKey);
           try {
-            await deleteCharacter(deleteName);
+            await (target.id ? deleteCharacter(deleteName, target.id) : deleteCharacter(deleteName));
             deletedNames.add(target.name);
             deletedNames.add(deleteName);
           } catch (error) {
@@ -406,6 +412,8 @@ export function useCharacterCatalogMutations({
                 current.characterPromptMode === "compact" && !primaryCharacters?.length
                   ? undefined
                   : current.characterPromptMode,
+              playerCharacter:
+                current.playerCharacter && deletedNames.has(current.playerCharacter) ? "" : current.playerCharacter,
               primaryCharacters,
               selectedCharacters: current.selectedCharacters.filter((name) => !deletedNames.has(name)),
             };
