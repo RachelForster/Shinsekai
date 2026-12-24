@@ -37,6 +37,7 @@ import {
   AsyncButton,
   Button,
   EmptyState,
+  FieldHelpTooltip,
   FilePicker,
   QueryErrorState,
   Select,
@@ -228,9 +229,9 @@ export function ChatLauncherPage() {
   };
 
   const launchMutation = useMutation({
-    mutationFn: async (payload: ChatLaunchPayload) => {
+    // The click passes the session in: this function can still belong to the render before the one on screen.
+    mutationFn: async ({ payload, session }: { payload: ChatLaunchPayload; session: TemplateLaunchSession }) => {
       return runChatInitialization(async (options) => {
-        const session = buildSession();
         const savedSession = await saveTemplateSession(session);
         queryClient.setQueryData([...templatesQueryKey, "session"], savedSession);
         const snapshot = await launchChat(synchronizeChatLaunchPayloadWithSession(payload, savedSession), options);
@@ -278,7 +279,7 @@ export function ChatLauncherPage() {
       showToast({ kind: "error", message: t("launch.emptyBody"), title: t("launch.toast.failed") });
       return;
     }
-    launchMutation.mutate({
+    const payload: ChatLaunchPayload = {
       backgroundName,
       characters: selectedCharacters,
       effectNames: selectedEffects.length ? selectedEffects : undefined,
@@ -293,7 +294,8 @@ export function ChatLauncherPage() {
       templateId: activeTemplateId,
       templateName: selectedTemplate.name,
       useCg,
-    });
+    };
+    launchMutation.mutate({ payload, session: buildSession() });
   };
 
   return (
@@ -378,10 +380,17 @@ export function ChatLauncherPage() {
                 </Select>
               </span>
             </label>
-            <label className="field-row">
-              <span className="field-row__label">{t("launch.character")}</span>
+            <div className="field-row">
+              <span className="field-row__label">
+                <label className="field-row__label-text" htmlFor="launch-characters">
+                  {t("launch.character")}
+                </label>
+                <FieldHelpTooltip id="launch-characters-help" text={t("launch.historyHelp")} />
+              </span>
               <span className="field-row__control">
                 <Select
+                  aria-describedby="launch-characters-help"
+                  id="launch-characters"
                   multiple
                   onChange={(event) =>
                     updateSelectedCharacters(Array.from(event.currentTarget.selectedOptions).map((item) => item.value))
@@ -394,9 +403,8 @@ export function ChatLauncherPage() {
                     </option>
                   ))}
                 </Select>
-                <span className="field-row__help">{t("launch.historyHelp")}</span>
               </span>
-            </label>
+            </div>
             {effects.length > 0 ? (
               <label className="field-row">
                 <span className="field-row__label">{t("template.field.effectName")}</span>

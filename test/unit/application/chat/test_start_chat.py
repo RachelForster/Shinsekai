@@ -93,6 +93,9 @@ def _wait_for_task(
 
 def _patch_runtime(monkeypatch, *, mode: str = "react") -> dict[str, Any]:
     source_snapshot = {
+        "backgroundPath": "stale-bg.png",
+        "bgmPath": "stale-bgm.mp3",
+        "cgPath": "stale-cg.png",
         "chatProcessRunning": False,
         "dialogText": "preserved dialog",
         "inputDraft": "preserved draft",
@@ -217,6 +220,9 @@ def test_chat_init_deduplicates_and_waits_for_explicit_completion(monkeypatch):
 
     assert state.chat_stream.create_session_calls == [
         {
+            "backgroundPath": "",
+            "bgmPath": "",
+            "cgPath": "",
             "chatProcessRunning": False,
             "dialogText": "preserved dialog",
             "inputDraft": "preserved draft",
@@ -225,6 +231,7 @@ def test_chat_init_deduplicates_and_waits_for_explicit_completion(monkeypatch):
             "status": "idle",
         }
     ]
+    assert runtime["sourceSnapshot"]["backgroundPath"] == "stale-bg.png"
     assert runtime["sourceSnapshot"]["sprites"] == [
         {"id": "stale", "label": "Stale", "path": "stale.png"}
     ]
@@ -383,3 +390,28 @@ def test_native_chat_init_deletes_hidden_progress_session_after_success(monkeypa
     assert finished["result"]["chatProcessRunning"] is True
     assert state.chat_stream.deleted_sessions == ["init-session-1"]
     assert not state.chat_session.get("sessionId")
+
+
+def test_safe_task_changes_forwards_structured_i18n_fields_and_params():
+    from application.chat.start_chat import _safe_task_changes
+
+    changes = _safe_task_changes(
+        {
+            "phase": "t2i.init",
+            "message": "Fallback message",
+            "messageKey": "error.t2i_cloud_api_key_required",
+            "messageParams": {"provider": "OpenAI", "attempt": 2, "bad": {"nested": 1}},
+            "title": "Starting",
+            "titleKey": "chat.init.title",
+            "titleParams": {"step": 1},
+            "errorCode": "t2i_auth_failed",
+            "errorParams": {"provider": "OpenAI", "status": 401, "nanVal": float("nan")},
+        }
+    )
+
+    assert changes["messageKey"] == "error.t2i_cloud_api_key_required"
+    assert changes["messageParams"] == {"provider": "OpenAI", "attempt": 2}
+    assert changes["titleKey"] == "chat.init.title"
+    assert changes["titleParams"] == {"step": 1}
+    assert changes["errorCode"] == "t2i_auth_failed"
+    assert changes["errorParams"] == {"provider": "OpenAI", "status": 401}

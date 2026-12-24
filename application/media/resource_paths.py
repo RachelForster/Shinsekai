@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable
 
-from sdk.path_utils import safe_child_path, safe_existing_file_path, safe_filename, safe_project_path
+from sdk.host.path_utils import safe_child_path, safe_existing_file_path, safe_filename, safe_project_path
 
 
 class MediaResourcePaths:

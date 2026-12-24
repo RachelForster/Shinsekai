@@ -82,3 +82,20 @@ a {
   outline: 0;
   box-shadow: var(--focus-ring);
 }
+
+/* --- Shared neutral hint callout --- */
+
+.ui-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--m3-inner-border, var(--color-border));
+  border-radius: var(--m3-shape-sm, var(--radius-control));
+  background: var(--m3-inner-bg, var(--color-surface));
+  color: var(--color-text-muted);
+  font-size: var(--text-sm, 12px);
+  line-height: 1.5;
+}
+
+.template-options-panel .ui-hint {
+  background: var(--m3-card-bg, var(--color-bg-input));
+}

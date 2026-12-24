@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sdk.ui import validators
+from sdk.host import validators
 
 
 def test_basic_value_and_numeric_validators() -> None:

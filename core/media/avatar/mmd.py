@@ -6,10 +6,55 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
-from sdk.adapters import ModelAssetAdapter, ModelCapabilities, ModelFiles
-from sdk.path_utils import is_portable_relative_path, safe_child_path
-from core.media.avatar.pmx import inspect_pmx, PmxInspection
+from sdk.adapters import ModelAssetAdapter, ModelBootstrapState, ModelCapabilities, ModelFiles
+from sdk.host.path_utils import is_portable_relative_path, safe_child_path
+from core.media.avatar.pmx import inspect_pmx, PmxInspection, PmxMorphInfo
 from core.media.avatar.mmd_motion import inspect_motion
+from core.media.avatar.registry import builtin_avatar_format
+
+_DEFAULT_CAMERA = {"yaw": 0, "pitch": 0, "zoom": 1, "panX": 0, "panY": 0}
+_MOUTH_MORPH_ALIASES = ("あ", "口開", "mouth open", "a", "aa")
+_BLINK_MORPH_ALIASES = ("まばたき", "瞬き", "blink", "eye close")
+_MMD_EMOTION_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("happy", ("笑い", "笑顔", "にこり", "にっこり", "happy", "smile", "joy", "laugh")),
+    ("angry", ("怒り", "怒る", "怒", "angry", "anger", "mad")),
+    ("sad", ("困る", "悲しい", "悲しみ", "泣き", "sad", "sorrow", "troubled", "cry")),
+    ("surprised", ("びっくり", "驚き", "驚く", "驚", "surprised", "surprise", "shock")),
+    ("shy", ("照れ", "赤面", "恥ずかしい", "blush", "shy", "embarrassed")),
+    ("wink", ("ウィンク", "ウインク", "ウィンク右", "ウィンク左", "ウィンク２", "wink", "wink right", "wink left")),
+    ("relaxed", ("なごみ", "穏やか", "relaxed", "calm", "gentle")),
+)
+
+
+def _match_morph(
+    morph_infos: tuple[PmxMorphInfo, ...],
+    aliases: tuple[str, ...],
+    *,
+    fallback_panel: int | None = None,
+    excluded: set[str] | None = None,
+) -> str:
+    if fallback_panel is not None:
+        # Match the renderer's first named control, then the first matching panel.
+        # Only the first occurrence of a PMX name is exposed to the renderer.
+        seen: set[str] = set()
+        fallback = None
+        for info in morph_infos:
+            if info.name in seen or len(info.name) > 200:
+                continue
+            seen.add(info.name)
+            if info.name.lower() in aliases or info.english_name.lower() in aliases:
+                return info.name
+            if info.panel == fallback_panel and fallback is None:
+                fallback = info.name
+        return fallback or ""
+    blocked = excluded or set()
+    usable = [info for info in morph_infos if info.name and len(info.name) <= 200 and info.name not in blocked]
+    for alias in aliases:
+        target = alias.lower()
+        for info in usable:
+            if info.name.lower() == target or info.english_name.lower() == target:
+                return info.name
+    return ""
 
 
 @lru_cache(maxsize=128)
@@ -55,6 +100,7 @@ def _texture_paths(model: Path) -> tuple[Path, ...]:
     return _cached_texture_paths(model, stat.st_mtime_ns, stat.st_size)
 
 
+@builtin_avatar_format
 class MmdAdapter(ModelAssetAdapter):
     format_id = "mmd"
     capabilities = ModelCapabilities(mouth=True, blink=True, motion=True)
@@ -125,3 +171,33 @@ class MmdAdapter(ModelAssetAdapter):
         # Imported VPD/VMD tracks are authored as absolute poses, unlike generated motions.
         base.pop("motionBase", None)
         return {**base, "motion": relative_path}
+
+    def default_states(self, model: Path) -> tuple[ModelBootstrapState, ...]:
+        stat = model.stat()
+        morph_infos = _metadata(model, stat.st_mtime_ns, stat.st_size).morph_infos
+        if not morph_infos:
+            return ()
+        mouth_morph = _match_morph(morph_infos, _MOUTH_MORPH_ALIASES, fallback_panel=3)
+        blink_morph = _match_morph(morph_infos, _BLINK_MORPH_ALIASES, fallback_panel=2)
+        used = {name for name in (mouth_morph, blink_morph) if name}
+        matched: list[tuple[str, str]] = []
+        for tag_key, aliases in _MMD_EMOTION_CANDIDATES:
+            morph_name = _match_morph(morph_infos, aliases, excluded=used)
+            if morph_name:
+                used.add(morph_name)
+                matched.append((tag_key, morph_name))
+        if not mouth_morph and not blink_morph and not matched:
+            return ()
+
+        def build(morphs: dict[str, float]) -> dict:
+            return {
+                "morphs": morphs,
+                "mouthMorph": mouth_morph,
+                "blinkMorph": blink_morph,
+                "camera": dict(_DEFAULT_CAMERA),
+            }
+
+        states: list[ModelBootstrapState] = [ModelBootstrapState(state=build({}), tag_key="neutral")]
+        for tag_key, morph_name in matched:
+            states.append(ModelBootstrapState(state=build({morph_name: 1.0}), tag_key=tag_key))
+        return tuple(states)

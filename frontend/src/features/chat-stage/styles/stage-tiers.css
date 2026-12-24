@@ -1,0 +1,54 @@
+/*
+ * What gives way when the stage gets small.
+ *
+ * The whole UI first shrinks together (see stage-scale.css). Below that, the page publishes a size
+ * tier on the stage (data-stage-tier: roomy / standard / compact / tiny, see stageTier.ts) and the
+ * least important things step back first, so the dialog, the input bar and the character stay usable.
+ * Phones and the mini avatar have their own layouts and are left alone.
+ */
+.chat-stage:is([data-stage-tier="compact"], [data-stage-tier="tiny"]):not(
+    [data-mini-avatar="true"],
+    [data-mobile-stage="true"]
+  ) {
+  --stage-safe-top: 10px;
+  --stage-safe-x: 12px;
+}
+
+/* Compact: side panels get shorter and the connection label drops out of the top pill. */
+.chat-stage[data-stage-tier="compact"]:not([data-mini-avatar="true"], [data-mobile-stage="true"]) .stat-layer {
+  max-height: min(34vh, 220px);
+}
+
+.chat-stage:is([data-stage-tier="compact"], [data-stage-tier="tiny"]):not(
+    [data-mini-avatar="true"],
+    [data-mobile-stage="true"]
+  )
+  .token-usage-layer {
+  max-height: 64px;
+}
+
+.chat-stage:is([data-stage-tier="compact"], [data-stage-tier="tiny"]):not(
+    [data-mini-avatar="true"],
+    [data-mobile-stage="true"]
+  )
+  .top-stage-tools__transport {
+  display: none;
+}
+
+/* Tiny: only the conversation is left; status panels and effect art are hidden. */
+.chat-stage[data-stage-tier="tiny"]:not([data-mini-avatar="true"], [data-mobile-stage="true"])
+  :is(.stat-layer, .effect-image-layer) {
+  display: none;
+}
+
+/* The dialog never grows past the room between the top tools and the input bar: its text scrolls instead. */
+.chat-stage:is([data-stage-tier="compact"], [data-stage-tier="tiny"]):not(
+    [data-mini-avatar="true"],
+    [data-mobile-stage="true"]
+  )
+  .dialog-layer {
+  --chat-dialog-body-overflow: auto;
+  max-height: calc(
+    (100svh - var(--stage-control-stack-height) - var(--stage-safe-top) - 72px) / var(--chat-dialog-composed-scale, 1)
+  );
+}

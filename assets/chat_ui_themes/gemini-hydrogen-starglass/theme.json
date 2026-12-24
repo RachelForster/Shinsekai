@@ -1,0 +1,153 @@
+{
+  "$schema": "../theme.schema.json",
+  "schema": 1,
+  "id": "gemini-hydrogen-starglass",
+  "name": {
+    "zh_CN": "星海琉璃",
+    "en": "Hydrogen Starglass",
+    "ja": "星硝子・ハイドロジェン"
+  },
+  "tokens": {
+    "global": {
+      "themeColor": "#7B8CFF",
+      "fontFamily": "PingFang SC, Microsoft YaHei UI, Segoe UI, Noto Sans SC, sans-serif",
+      "scrimOpacity": 0.0,
+      "surfaceColor": "#10143A"
+    },
+    "dialog": {
+      "background": "linear-gradient(90deg, rgba(46, 58, 150, 0.68) 0%, rgba(84, 62, 168, 0.62) 55%, rgba(34, 38, 104, 0.74) 100%)",
+      "borderColor": "rgba(156, 174, 255, 0.22)",
+      "borderRadius": "16px 16px 4px 4px",
+      "boxShadow": "0 -2px 16px rgba(10, 14, 42, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.10)",
+      "backgroundImage": "frame-dialog.svg",
+      "backgroundSlice": 54,
+      "frameWidthPx": 54,
+      "frameOutsetPx": 0,
+      "color": "#F4F7FF",
+      "padding": 16,
+      "backdropBlurPx": 16,
+      "heightPx": 118,
+      "widthPct": 86,
+      "offsetY": 0,
+      "paddingInlinePx": 24,
+      "textSizePx": 18,
+      "textWeight": 500,
+      "lineHeight": 1.62,
+      "letterSpacingEm": 0.01,
+      "chrome": "panel",
+      "sheen": "none",
+      "textAlign": "left",
+      "ctcColor": "#A78BFA",
+      "textShadow": "0 1px 2px rgba(6, 8, 28, 0.58)",
+      "overlayImage": "decor-petals.svg",
+      "overlayImage2": "decor-meteors.svg",
+      "ctcImage": "ctc-star.svg",
+      "overlayOpacity": 0.94
+    },
+    "options": {
+      "background": "rgba(14, 18, 48, 0.80)",
+      "borderColor": "rgba(167, 139, 250, 0.30)",
+      "borderRadius": "10px 10px 10px 3px",
+      "boxShadow": "0 6px 18px rgba(8, 10, 34, 0.28), inset 2.5px 0 0 rgba(123, 140, 255, 0.82)",
+      "color": "#F4F7FF",
+      "gap": 8,
+      "minHeightPx": 42,
+      "textSizePx": 15,
+      "textWeight": 600,
+      "minWidthVw": 14.0,
+      "maxWidthVw": 30.0,
+      "nameClearanceVh": 2.6,
+      "active": {
+        "background": "linear-gradient(90deg, rgba(66, 133, 244, 0.94), rgba(145, 132, 255, 0.90))",
+        "borderColor": "rgba(232, 201, 122, 0.72)",
+        "boxShadow": "0 8px 22px rgba(66, 133, 244, 0.38)",
+        "color": "#FFFFFF"
+      },
+      "hover": {
+        "background": "rgba(34, 42, 102, 0.88)",
+        "borderColor": "rgba(142, 164, 255, 0.68)",
+        "boxShadow": "0 6px 20px rgba(66, 133, 244, 0.28), inset 2.5px 0 0 #E8C97A",
+        "color": "#FFFFFF"
+      },
+      "icon": "none",
+      "placement": "right",
+      "widthMode": "content",
+      "textShadow": "0 1px 2px rgba(6, 8, 28, 0.55)"
+    },
+    "input": {
+      "background": "linear-gradient(90deg, rgba(46, 58, 150, 0.68) 0%, rgba(84, 62, 168, 0.62) 55%, rgba(34, 38, 104, 0.74) 100%)",
+      "borderColor": "rgba(138, 158, 255, 0.26)",
+      "borderRadius": "4px 4px 16px 16px",
+      "boxShadow": "0 4px 14px rgba(10, 14, 42, 0.22)",
+      "color": "#F4F7FF",
+      "bottomInsetPx": 12,
+      "maxWidthPx": 880,
+      "fieldBackground": "rgba(255, 255, 255, 0.045)",
+      "fieldBorderRadius": "10px",
+      "sendPlacement": "inside",
+      "layout": "default"
+    },
+    "toolbar": {
+      "background": "linear-gradient(135deg, rgba(46, 58, 150, 0.78) 0%, rgba(84, 62, 168, 0.72) 100%)",
+      "borderColor": "rgba(142, 164, 255, 0.26)",
+      "borderRadius": "999px",
+      "boxShadow": "0 6px 18px rgba(8, 10, 34, 0.26)",
+      "color": "#F4F7FF",
+      "placement": "dialog-top",
+      "reveal": "hover"
+    },
+    "send": {
+      "background": "linear-gradient(135deg, #4285F4 0%, #7B8CFF 55%, #A78BFA 100%)",
+      "borderColor": "rgba(255, 255, 255, 0.20)",
+      "borderRadius": "10px",
+      "boxShadow": "0 2px 10px rgba(66, 133, 244, 0.34)",
+      "color": "#FFFFFF"
+    },
+    "name": {
+      "background": "linear-gradient(95deg, rgba(66, 133, 244, 0.94) 0%, rgba(123, 140, 255, 0.92) 56%, rgba(167, 139, 250, 0.90) 100%)",
+      "borderColor": "rgba(255, 255, 255, 0.22)",
+      "borderRadius": "9px",
+      "boxShadow": "0 4px 14px rgba(66, 133, 244, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24)",
+      "backgroundImage": "frame-name.svg",
+      "backgroundSlice": 16,
+      "frameWidthPx": 16,
+      "frameOutsetPx": 2,
+      "color": "#FFFFFF",
+      "padding": 8,
+      "align": "left",
+      "decoration": "none",
+      "sheen": "none",
+      "hideWhenStartOption": true,
+      "overlapPx": 2,
+      "textSizePx": 14,
+      "textWeight": 700,
+      "textShadow": "0 1px 2px rgba(16, 22, 72, 0.45)"
+    },
+    "status": {
+      "accentColor": "#7B8CFF",
+      "voiceColor": "#C4A8FF",
+      "mediaColor": "#A78BFA",
+      "toolColor": "#6FB6FF",
+      "systemColor": "#E8C97A",
+      "errorColor": "#FF7A9A",
+      "flow": true,
+      "wording": "character"
+    },
+    "typewriter": {
+      "cps": 46
+    }
+  },
+  "author": "Bumin",
+  "version": "1.5.4",
+  "description": {
+    "zh_CN": "星海花璃磨砂玻璃主题：低矮紧凑留出大面积立绘画面，左对齐排版，对白框与输入框无缝衔接为一体，四角点缀半透明星花与细金藤蔓，并伴随轻盈星尘、微光流星与飘落花瓣。",
+    "en": "A frosted starglass theme: a compact low-profile layout that leaves the sprite plenty of room, left-aligned text, the dialog and input bar joined as one, translucent star flowers and thin gold vines at the corners, with light stardust, faint meteors and falling petals.",
+    "ja": "星硝子のすりガラステーマ。立ち絵を広く見せる低めでコンパクトなレイアウト、左揃え、対話欄と入力欄を一体化。四隅に半透明の星花と細い金の蔓をあしらい、星屑・流星・舞い落ちる花びらが彩ります。"
+  },
+  "previewText": {
+    "zh_CN": "嘿嘿，刚把星光藏进这个琉璃框里，是不是亮晶晶的？快说句话试试看吧～",
+    "en": "Hehe, I just hid some starlight inside this glass frame. Doesn't it sparkle? Go on, say something!",
+    "ja": "えへへ、この硝子の枠に星の光をしまったところ。きらきらしてるでしょ？何か話してみて～"
+  },
+  "preview": "preview.png"
+}

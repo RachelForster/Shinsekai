@@ -1,73 +1,74 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import {
-  GitBranch,
-  History,
-  Lock,
-  Mic,
-  MicOff,
-  Play,
-  RotateCcw,
-  Settings,
-  SlidersHorizontal,
-  Unlock,
-  X,
-} from "lucide-react";
+import { createPortal } from "react-dom";
+import { Menu } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
-import type { ChatCommand, ChatTurnOptions, ChatTurnState } from "../../../shared/platform/types";
+import type {
+  CharacterOutfitCatalogEntry,
+  CharacterOutfitState,
+  ChatCommand,
+  ChatTurnOptions,
+  ChatTurnState,
+  MemoryMode,
+  PluginActionRunContext,
+  PluginSlotContribution,
+} from "../../../shared/platform/types";
 import { ThemeFrame, ToolbarButton } from "../../../shared/ui";
+import { useMobileInlineSlots } from "../hooks/useMobileInlineSlots";
+import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
+import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
+import { MobileStagePage } from "./MobileStagePage";
+import { ChatOutfitPopover } from "./ChatOutfitPopover";
 import { ChatTurnSettingsPopover } from "./ChatTurnSettingsPopover";
+import {
+  buildDesktopDialogControls,
+  buildMobileDialogControls,
+  buildPhoneBarControlCatalog,
+  DialogStageToolbarButton,
+  PHONE_BAR_INLINE,
+  PHONE_BAR_OVERFLOW,
+  selectDialogControls,
+  type DialogStagePhoneBar,
+} from "./DialogControlCatalog";
+import {
+  DialogStageMobileOverflowMenu,
+  DialogStageMobilePluginSync,
+  EMPTY_MOBILE_PLUGIN_ITEMS,
+  partitionMobileDialogControls,
+} from "./DialogStageMobileControls";
 
-export function DialogStageControls({
-  asrEnabled,
-  auto,
-  bgmVolume,
-  effectVolume,
-  closeLabel,
-  configOpen,
-  hideCloseButton,
-  hidden,
-  longPressTalk,
-  locked,
-  onAutoChange,
-  onBgmVolumeChange,
-  onEffectVolumeChange,
-  onCancelBatch,
-  onCloseSurface,
-  onCommand,
-  onConfigOpenChange,
-  onFlushBatch,
-  onLongPressTalkChange,
-  onLockedChange,
-  onOpenBranches,
-  onOpenHistory,
-  onEditConversation,
-  onOpenPluginPage,
-  onTurnOptionsChange,
-  showBranches,
-  showAsrControl,
-  turnOptions,
-  turnState,
-}: {
+export type { DialogStagePhoneBar } from "./DialogControlCatalog";
+
+export interface DialogStageControlsProps {
   asrEnabled: boolean;
   auto: boolean;
+  autoOutfitSwitch?: boolean;
+  behaviorId?: string;
   bgmVolume: number;
   effectVolume: number;
   closeLabel: string;
+  /** Fold the whole toolbar into one menu button (the choices are up); it also folds by priority when narrow. */
+  collapse?: boolean;
   configOpen: boolean;
   hidden: boolean;
   hideCloseButton: boolean;
   longPressTalk: boolean;
   locked: boolean;
+  memoryMode?: MemoryMode;
+  mobile?: boolean;
+  /** Phone layout: the controls become the row of icons under the input field, when there is one. */
+  phoneBar?: DialogStagePhoneBar;
   onAutoChange: (auto: boolean) => void;
   onBgmVolumeChange: (value: number) => void;
   onEffectVolumeChange: (value: number) => void;
@@ -78,27 +79,245 @@ export function DialogStageControls({
   onFlushBatch: () => void;
   onLongPressTalkChange: (value: boolean) => void;
   onLockedChange: (locked: boolean) => void;
-  onOpenBranches: () => void;
   onOpenHistory: () => void;
   onEditConversation?: () => void;
   onOpenPluginPage: (target: PluginPageTarget) => void;
+  onOpenScreenSettings?: () => void;
+  onToggleScreenShare?: () => void;
+  onToggleVideoCall?: () => void;
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
-  showBranches: boolean;
+  outfitCatalog?: Record<string, CharacterOutfitCatalogEntry>;
+  outfits?: Record<string, CharacterOutfitState>;
+  pluginContext?: PluginActionRunContext;
+  screenShareStarting?: boolean;
+  screenSharing?: boolean;
+  sessionId?: string;
   showAsrControl: boolean;
   turnOptions: ChatTurnOptions;
   turnState: ChatTurnState;
-}) {
+  videoCallActive?: boolean;
+  videoCallStarting?: boolean;
+}
+
+/** The input bar's slot for the phone bar, in the same stage as the marker. */
+function usePhoneBarSlot(markerRef: { current: HTMLElement | null }, enabled: boolean): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const stage = enabled ? markerRef.current?.closest<HTMLElement>(".chat-stage") : null;
+    if (!stage) {
+      setSlot(null);
+      return;
+    }
+    const sync = () => {
+      const next = stage.querySelector<HTMLElement>(".input-layer__phone-bar");
+      setSlot((current) => (current === next ? current : next));
+    };
+    sync();
+    if (typeof MutationObserver === "undefined") {
+      return;
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(stage, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [enabled, markerRef]);
+  return enabled ? slot : null;
+}
+
+export function DialogStageControls(props: DialogStageControlsProps) {
+  const {
+    autoOutfitSwitch = true,
+    collapse = false,
+    hidden,
+    mobile: mobileProp = false,
+    phoneBar,
+    screenShareStarting = false,
+    screenSharing = false,
+    videoCallActive = false,
+    videoCallStarting = false,
+  } = props;
   const { t } = useI18n();
   const [chatSettingsOpen, setChatSettingsOpen] = useState(false);
+  const [outfitOpen, setOutfitOpen] = useState(false);
+  const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
+  const [pluginItems, setPluginItems] = useState<readonly PluginSlotContribution[]>(EMPTY_MOBILE_PLUGIN_ITEMS);
+  const mobile = mobileProp || Boolean(phoneBar);
+  const markerRef = useRef<HTMLSpanElement | null>(null);
+  const barSlot = usePhoneBarSlot(markerRef, Boolean(phoneBar) && !hidden);
+  const bar = Boolean(phoneBar && barSlot);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
+
   const closeChatSettings = useCallback(() => setChatSettingsOpen(false), []);
-  useDismissableLayer({ active: chatSettingsOpen, onDismiss: closeChatSettings, rootRef });
+  const closeOutfitPopover = useCallback(() => setOutfitOpen(false), []);
+  const closeOverflowMenu = useCallback(() => setOverflowMenuOpen(false), []);
+  const closePopovers = useCallback(() => {
+    setChatSettingsOpen(false);
+    setOutfitOpen(false);
+    setOverflowMenuOpen(false);
+  }, []);
+  const handlePluginItemsChange = useCallback((next: readonly PluginSlotContribution[]) => {
+    setPluginItems((current) => (current.length === 0 && next.length === 0 ? current : next));
+  }, []);
+  useStagePopoverPlacement(
+    surfaceRef,
+    chatSettingsOpen ? "chat-settings" : outfitOpen ? "outfit" : overflowMenuOpen ? "overflow" : null,
+  );
+  useDismissableLayer({
+    active: chatSettingsOpen || outfitOpen || overflowMenuOpen,
+    onDismiss: closePopovers,
+    rootRef,
+  });
+
+  const hasSwitchableOutfits = Boolean(
+    props.outfitCatalog && Object.values(props.outfitCatalog).some((entry) => entry.groups.length > 1),
+  );
+  const builderInput = {
+    asrEnabled: props.asrEnabled,
+    auto: props.auto,
+    chatSettingsOpen,
+    closeLabel: props.closeLabel,
+    configOpen: props.configOpen,
+    hasSwitchableOutfits,
+    hideCloseButton: props.hideCloseButton,
+    locked: props.locked,
+    onAutoChange: props.onAutoChange,
+    onCloseSurface: props.onCloseSurface,
+    onCommand: props.onCommand,
+    onLockedChange: props.onLockedChange,
+    onOpenHistory: props.onOpenHistory,
+    onOpenScreenSettings: props.onOpenScreenSettings
+      ? () => {
+          closePopovers();
+          props.onConfigOpenChange(false);
+          props.onOpenScreenSettings?.();
+        }
+      : undefined,
+    onToggleChatSettings: () => {
+      setOutfitOpen(false);
+      setOverflowMenuOpen(false);
+      props.onConfigOpenChange(false);
+      setChatSettingsOpen((current) => !current);
+    },
+    onToggleConfig: () => {
+      closePopovers();
+      props.onConfigOpenChange(!props.configOpen);
+    },
+    onToggleOutfit: () => {
+      setChatSettingsOpen(false);
+      setOverflowMenuOpen(false);
+      props.onConfigOpenChange(false);
+      setOutfitOpen((current) => !current);
+    },
+    onToggleScreenShare: props.onToggleScreenShare,
+    onToggleVideoCall: props.onToggleVideoCall,
+    outfitOpen,
+    screenShareStarting,
+    screenSharing,
+    showAsrControl: bar ? Boolean(phoneBar?.voice) : props.showAsrControl,
+    t,
+    videoCallActive,
+    videoCallStarting,
+  };
+
+  const desktopBuiltins = mobile ? [] : buildDesktopDialogControls(builderInput);
+  const desktopSpecKey = desktopBuiltins.map((item) => `${item.id}:${item.priority}`).join("|");
+  const desktopControlSpecs = useMemo(
+    () => desktopBuiltins.map(({ id, priority }) => ({ id, priority })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [desktopSpecKey],
+  );
+  const menuText = t("chat.actionBar.menu");
+  const controlsSignature = `${desktopBuiltins.map((item) => `${item.id}:${item.priority}:${item.label}`).join("|")}::${pluginItems.map((item) => `${item.pluginId}:${item.id}:${item.actionLabel || item.title}`).join("|")}::${menuText}`;
+
+  const { compactPluginCollapse, density, foldPlugins, inlineIds, measuring, overflowIds, overflowing } =
+    useDialogControlsDensity({
+      collapsed: !mobile && collapse,
+      controls: desktopControlSpecs,
+      controlsSignature,
+      hasPlugins: pluginItems.length > 0,
+      hidden,
+      mobile,
+      railRef,
+      rootRef,
+      surfaceRef,
+    });
+
+  const mobileSlots = useMobileInlineSlots({ enabled: mobile && !bar && !hidden, railRef, rootRef, surfaceRef });
+  const mobileBuiltins = mobile ? buildMobileDialogControls(builderInput) : [];
+  const tabPartition = partitionMobileDialogControls(
+    mobileBuiltins,
+    mobile ? pluginItems.length : 0,
+    collapse ? 1 : mobileSlots,
+  );
+  const barCatalog = bar && phoneBar ? buildPhoneBarControlCatalog(builderInput, phoneBar) : {};
+  const mobilePartition = bar
+    ? {
+        inlineBuiltins: selectDialogControls(barCatalog, PHONE_BAR_INLINE),
+        overflowBuiltins: selectDialogControls(barCatalog, PHONE_BAR_OVERFLOW),
+        showMenu: true,
+      }
+    : tabPartition;
+
+  // Desktop: next to choices everything folds into one menu button; otherwise lower-priority controls
+  // fold progressively into "more" only when width detection sees they would squeeze neighboring UI.
+  const foldedAll = !mobile && collapse;
+  const foldedRest = !mobile && !collapse && overflowing;
+  const collapsed = !mobile && (foldedAll || foldedRest);
+  const inlineIdSet = new Set(inlineIds);
+  const overflowIdSet = new Set(overflowIds);
+  const desktopInline = foldedAll
+    ? []
+    : foldedRest
+      ? desktopBuiltins.filter((item) => inlineIdSet.has(item.id))
+      : desktopBuiltins;
+  const desktopOverflow = foldedAll
+    ? desktopBuiltins
+    : foldedRest
+      ? desktopBuiltins.filter((item) => overflowIdSet.has(item.id))
+      : [];
+  const showDesktopInlinePlugins = !mobile && !foldedAll && (!foldedRest || !foldPlugins);
+  const showDesktopOverflowPlugins = !mobile && (foldedAll || (foldedRest && foldPlugins));
+
+  const menuVisible = mobile ? mobilePartition.showMenu : collapsed;
+  const overflowBuiltins = mobile ? mobilePartition.overflowBuiltins : desktopOverflow;
+  const overflowPluginItems = mobile || showDesktopOverflowPlugins ? pluginItems : EMPTY_MOBILE_PLUGIN_ITEMS;
+  const hasActiveOverflow = menuVisible && overflowBuiltins.some((item) => Boolean(item.active));
+  const menuButton = (
+    <ToolbarButton
+      aria-controls="dialog-stage-controls-overflow-menu"
+      aria-expanded={overflowMenuOpen}
+      aria-haspopup="menu"
+      aria-label={t("chat.toolbar.moreControls")}
+      className="dialog-stage-controls__button dialog-stage-controls__button--menu"
+      data-active={overflowMenuOpen ? "true" : "false"}
+      data-has-active-overflow={hasActiveOverflow ? "true" : "false"}
+      icon={<Menu aria-hidden className="button__icon" />}
+      onClick={() => {
+        setChatSettingsOpen(false);
+        setOutfitOpen(false);
+        props.onConfigOpenChange(false);
+        setOverflowMenuOpen((current) => !current);
+      }}
+      tooltip={t("chat.toolbar.moreControls")}
+    >
+      {menuText}
+    </ToolbarButton>
+  );
 
   useEffect(() => {
     if (hidden) {
       setChatSettingsOpen(false);
+      setOutfitOpen(false);
+      setOverflowMenuOpen(false);
     }
   }, [hidden]);
+
+  useEffect(() => {
+    if (!menuVisible) {
+      setOverflowMenuOpen(false);
+    }
+  }, [menuVisible]);
 
   const stopDialogActionPropagation = (event: MouseEvent<HTMLDivElement>) => {
     event.stopPropagation();
@@ -111,165 +330,153 @@ export function DialogStageControls({
     return null;
   }
 
-  const lockLabel = locked ? t("chat.toolbar.unlockActions") : t("chat.toolbar.lockActions");
-  const lockText = locked ? t("chat.actionBar.unlock") : t("chat.actionBar.lock");
-  const branchTooltip = showBranches
-    ? t("chat.toolbar.openBranches")
-    : t("chat.toolbar.openBranchesExperimentalDisabled");
+  const resolvedPluginContext: PluginActionRunContext = {
+    ...props.pluginContext,
+    entityId: props.pluginContext?.entityId ?? (props.sessionId || undefined),
+    entityType: props.pluginContext?.entityType ?? "chat-session",
+    extra: {
+      behaviorId: props.behaviorId ?? "",
+      sessionId: props.sessionId ?? "",
+      ...props.pluginContext?.extra,
+    },
+    page: props.pluginContext?.page ?? "chat-stage",
+  };
 
-  return (
+  const root = (
     <div
       className="dialog-stage-controls"
+      data-phone-bar={bar ? "true" : undefined}
       data-chat-stage-hitbox="true"
-      data-locked={locked ? "true" : "false"}
+      data-collapsed={collapsed ? "true" : "false"}
+      data-density={foldedAll ? "full" : density}
+      data-folded={foldedAll ? "all" : foldedRest ? "rest" : "none"}
+      data-locked={props.locked ? "true" : "false"}
+      data-mobile-controls={mobile ? "true" : "false"}
       onClick={stopDialogActionPropagation}
       onPointerDown={stopDialogPointerPropagation}
       ref={rootRef}
     >
-      <div className="dialog-stage-controls__surface">
+      <div className="dialog-stage-controls__surface" ref={surfaceRef}>
         <ThemeFrame prefix="chat-toolbar" />
-        <div aria-label={t("chat.actionBar.title")} className="dialog-stage-controls__rail" role="toolbar">
-          <ToolbarButton
-            aria-label={lockLabel}
-            aria-pressed={locked}
-            className="dialog-stage-controls__button dialog-stage-controls__button--lock"
-            data-active={locked ? "true" : "false"}
-            icon={
-              locked ? <Lock aria-hidden className="button__icon" /> : <Unlock aria-hidden className="button__icon" />
-            }
-            onClick={() => onLockedChange(!locked)}
-            tooltip={lockLabel}
-          >
-            {lockText}
-          </ToolbarButton>
-          <ToolbarButton
-            aria-label={t("chat.toolbar.openHistory")}
-            className="dialog-stage-controls__button"
-            icon={<History aria-hidden className="button__icon" />}
-            onClick={onOpenHistory}
-            tooltip={t("chat.toolbar.openHistory")}
-          >
-            {t("chat.actionBar.history")}
-          </ToolbarButton>
-          <ToolbarButton
-            aria-disabled={!showBranches}
-            aria-label={branchTooltip}
-            className="dialog-stage-controls__button"
-            data-experimental="true"
-            disabled={!showBranches}
-            icon={<GitBranch aria-hidden className="button__icon" />}
-            onClick={onOpenBranches}
-            tooltip={branchTooltip}
-          >
-            {t("chat.actionBar.branches")}
-          </ToolbarButton>
-          <ToolbarButton
-            aria-label={t("chat.toolbar.autoPlay")}
-            aria-pressed={auto}
-            className="dialog-stage-controls__button"
-            data-active={auto ? "true" : "false"}
-            icon={<Play aria-hidden className="button__icon" />}
-            onClick={() => onAutoChange(!auto)}
-            tooltip={t("chat.toolbar.autoPlay")}
-          >
-            {t("chat.actionBar.auto")}
-          </ToolbarButton>
-          <ToolbarButton
-            aria-label={t("chat.toolbar.reroll")}
-            className="dialog-stage-controls__button"
-            icon={<RotateCcw aria-hidden className="button__icon" />}
-            onClick={() => onCommand({ type: "reroll" })}
-            tooltip={t("chat.toolbar.reroll")}
-          >
-            {t("chat.actionBar.reroll")}
-          </ToolbarButton>
-          {showAsrControl ? (
-            <ToolbarButton
-              aria-label={t(asrEnabled ? "chat.toolbar.pauseAsr" : "chat.toolbar.resumeAsr")}
-              className="dialog-stage-controls__button"
-              data-active={asrEnabled ? "true" : "false"}
-              icon={
-                asrEnabled ? (
-                  <MicOff aria-hidden className="button__icon" />
-                ) : (
-                  <Mic aria-hidden className="button__icon" />
-                )
-              }
-              onClick={() => onCommand({ type: asrEnabled ? "pause-asr" : "resume-asr" })}
-              tooltip={t(asrEnabled ? "chat.toolbar.pauseAsr" : "chat.toolbar.resumeAsr")}
-            >
-              {t(asrEnabled ? "chat.actionBar.pauseAsr" : "chat.actionBar.resumeAsr")}
-            </ToolbarButton>
-          ) : null}
-          <ToolbarButton
-            aria-controls="chat-turn-settings-popover"
-            aria-expanded={chatSettingsOpen}
-            aria-label={t("chat.input.settings")}
-            aria-pressed={chatSettingsOpen}
-            className="dialog-stage-controls__button"
-            data-active={chatSettingsOpen ? "true" : "false"}
-            icon={<Settings aria-hidden className="button__icon" />}
-            onClick={() => {
-              onConfigOpenChange(false);
-              setChatSettingsOpen((current) => !current);
-            }}
-            tooltip={t("chat.input.settings")}
-          >
-            {t("chat.input.settings")}
-          </ToolbarButton>
-          <ToolbarButton
-            aria-controls="chat-stage-dialog-config"
-            aria-expanded={configOpen}
-            aria-label={t("chat.toolbar.config")}
-            aria-pressed={configOpen}
-            className="dialog-stage-controls__button"
-            data-active={configOpen ? "true" : "false"}
-            icon={<SlidersHorizontal aria-hidden className="button__icon" />}
-            onClick={() => {
-              closeChatSettings();
-              onConfigOpenChange(!configOpen);
-            }}
-            tooltip={t("chat.toolbar.config")}
-          >
-            {t("chat.actionBar.config")}
-          </ToolbarButton>
-          {hideCloseButton ? null : (
-            <ToolbarButton
-              aria-label={closeLabel}
-              className="dialog-stage-controls__button"
-              icon={<X aria-hidden className="button__icon" />}
-              onClick={onCloseSurface}
-              tooltip={closeLabel}
-            >
-              {t("chat.actionBar.close")}
-            </ToolbarButton>
+        <DialogStageMobilePluginSync active={!hidden} onChange={handlePluginItemsChange} />
+        <div
+          aria-label={t("chat.actionBar.title")}
+          className="dialog-stage-controls__rail"
+          ref={railRef}
+          role="toolbar"
+        >
+          {mobile ? (
+            <>
+              {mobilePartition.inlineBuiltins.map((item) => (
+                <DialogStageToolbarButton item={item} key={item.id} />
+              ))}
+              {mobilePartition.showMenu ? menuButton : null}
+            </>
+          ) : foldedAll ? (
+            menuButton
+          ) : (
+            <>
+              {desktopInline.map((item) => (
+                <DialogStageToolbarButton item={item} key={item.id} />
+              ))}
+              {showDesktopInlinePlugins ? (
+                <PluginSlot
+                  context={resolvedPluginContext}
+                  maxInline={compactPluginCollapse ? 0 : 2}
+                  menuPlacement="top"
+                  onOpenPluginPage={props.onOpenPluginPage}
+                  slot="chat-dialog-actions"
+                />
+              ) : null}
+              {measuring ? (
+                <ToolbarButton
+                  aria-hidden
+                  className="dialog-stage-controls__button dialog-stage-controls__button--menu"
+                  data-measure-menu="true"
+                  icon={<Menu aria-hidden className="button__icon" />}
+                  tabIndex={-1}
+                >
+                  {menuText}
+                </ToolbarButton>
+              ) : foldedRest ? (
+                menuButton
+              ) : null}
+            </>
           )}
-          <PluginSlot onOpenPluginPage={onOpenPluginPage} slot="chat-dialog-actions" />
         </div>
-        <ChatTurnSettingsPopover
-          onEditConversation={
-            onEditConversation
-              ? () => {
-                  closeChatSettings();
-                  onEditConversation();
-                }
-              : undefined
+        <MobileStagePage
+          anchorRef={rootRef}
+          onClose={closePopovers}
+          open={mobile && (chatSettingsOpen || outfitOpen || overflowMenuOpen)}
+          title={
+            chatSettingsOpen
+              ? t("chat.input.settings")
+              : outfitOpen
+                ? t("chat.outfit.title")
+                : t("chat.toolbar.moreControls")
           }
-          bgmVolume={bgmVolume}
-          effectVolume={effectVolume}
-          longPressTalk={longPressTalk}
-          onBgmVolumeChange={onBgmVolumeChange}
-          onEffectVolumeChange={onEffectVolumeChange}
-          onCancelBatch={onCancelBatch}
-          onClose={closeChatSettings}
-          onFlushBatch={onFlushBatch}
-          onLongPressTalkChange={onLongPressTalkChange}
-          onTurnOptionsChange={onTurnOptionsChange}
-          open={chatSettingsOpen}
-          turnOptions={turnOptions}
-          turnState={turnState}
-        />
+        >
+          {menuVisible ? (
+            <DialogStageMobileOverflowMenu
+              onClose={closeOverflowMenu}
+              onOpenPluginPage={props.onOpenPluginPage}
+              open={overflowMenuOpen}
+              overflowBuiltins={overflowBuiltins}
+              pluginContext={resolvedPluginContext}
+              pluginItems={overflowPluginItems}
+            />
+          ) : null}
+          {hasSwitchableOutfits && props.outfitCatalog ? (
+            <ChatOutfitPopover
+              autoOutfitSwitch={autoOutfitSwitch}
+              onClose={closeOutfitPopover}
+              onCommand={props.onCommand}
+              open={outfitOpen}
+              outfitCatalog={props.outfitCatalog}
+              outfits={props.outfits ?? {}}
+            />
+          ) : null}
+          <ChatTurnSettingsPopover
+            behaviorId={props.behaviorId}
+            onEditConversation={
+              props.onEditConversation
+                ? () => {
+                    closeChatSettings();
+                    props.onEditConversation?.();
+                  }
+                : undefined
+            }
+            bgmVolume={props.bgmVolume}
+            effectVolume={props.effectVolume}
+            longPressTalk={props.longPressTalk}
+            memoryMode={props.memoryMode}
+            onBgmVolumeChange={props.onBgmVolumeChange}
+            onEffectVolumeChange={props.onEffectVolumeChange}
+            onCancelBatch={props.onCancelBatch}
+            onClose={closeChatSettings}
+            onFlushBatch={props.onFlushBatch}
+            onLongPressTalkChange={props.onLongPressTalkChange}
+            onMemoryModeChange={
+              props.memoryMode
+                ? (nextMode) => props.onCommand({ type: "set-memory-mode", payload: { memoryMode: nextMode } })
+                : undefined
+            }
+            onTurnOptionsChange={props.onTurnOptionsChange}
+            open={chatSettingsOpen}
+            pluginContext={resolvedPluginContext}
+            sessionId={props.sessionId}
+            turnOptions={props.turnOptions}
+            turnState={props.turnState}
+          />
+        </MobileStagePage>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <span className="dialog-stage-controls__marker" hidden ref={markerRef} />
+      {barSlot && bar ? createPortal(root, barSlot) : root}
+    </>
   );
 }

@@ -288,3 +288,136 @@ def test_chat_history_presence_requires_a_json_list(tmp_path, monkeypatch) -> No
 
     history_path.write_text("invalid", encoding="utf-8")
     assert startup.chat_history_is_present("history.json") is False
+
+
+def test_cloud_t2i_missing_api_key_skips_construction_and_reports() -> None:
+    calls = []
+    reports = []
+
+    class CloudConfig(_Config):
+        def __init__(self) -> None:
+            super().__init__()
+            self.config.api_config.t2i_provider = "openai"
+
+        def merged_t2i_factory_kwargs(self, adapter_name: str, base_kwargs: dict):
+            return {"api_key": "", "base_url": "https://api.openai.com/v1"}
+
+    runtime = SimpleNamespace(
+        T2IAdapterFactory=_AdapterFactory("t2i", calls),
+        T2IManager=_T2iManager,
+    )
+    service = SimpleNamespace(report=lambda **kwargs: reports.append(kwargs))
+
+    result = startup._initialize_t2i(
+        _args(t2i="comfyui"),
+        CloudConfig(),
+        service,
+        runtime,
+        phase=lambda _name: nullcontext(),
+    )
+
+    assert result is None
+    assert calls == []
+    assert len(reports) == 1
+    assert reports[0]["phase"] == "t2i.init"
+    assert reports[0]["message_key"] == "error.t2i_cloud_api_key_required"
+    assert reports[0]["message"]
+
+
+def test_create_context_accepts_injected_providers_without_monkeypatching() -> None:
+    from application.chat.capabilities import SessionCapabilitySet
+
+    calls = []
+    phases = []
+    bound = []
+    messages = [{"role": "user", "content": "hi"}]
+    config = _Config()
+    stores = object()
+    dispatcher = SimpleNamespace(dispatch_init_chat=Mock())
+    plugin_manager = SimpleNamespace(hook_dispatcher=dispatcher)
+    _InitChatContext.created.clear()
+
+    @contextmanager
+    def phase(name):
+        phases.append(name)
+        yield
+
+    providers = startup.ChatStartupProviders(
+        prepare_runtime=lambda: {"prepared": True},
+        load_plugins=lambda cfg, rt: plugin_manager if cfg is config and rt["prepared"] else None,
+        create_t2i=lambda args, cfg, init_svc, rt, *, phase: (
+            calls.append("t2i") or _T2iManager("t2i-injected")
+        ),
+        create_tts=lambda args, cfg, init_svc, rt, *, phase: (
+            calls.append("tts") or (_TtsManager(tts_server_url="http://tts"), "gpt-sovits")
+        ),
+        create_llm=lambda args, cfg, *, user_template, hook_dispatcher, runtime: (
+            calls.append(("llm", user_template, hook_dispatcher))
+            or ("llm-adapter", _LlmManager(user_template=user_template))
+        ),
+        load_inputs=lambda args, *, translate, output: (messages, "injected template"),
+        create_init_chat_context=lambda **kwargs: _InitChatContext(**kwargs),
+    )
+
+    context = startup.create_chat_startup_context(
+        _args(),
+        config=config,
+        init_service=SimpleNamespace(report=Mock()),
+        translate=lambda key, **_kwargs: key,
+        phase=phase,
+        output=lambda _message: None,
+        on_plugins_loaded=bound.append,
+        capabilities=SessionCapabilitySet(()),
+        providers=providers,
+        stores=stores,
+    )
+
+    assert context.stores is stores
+    assert context.plugin_manager is plugin_manager
+    assert context.t2i_manager.adapter == "t2i-injected"
+    assert context.tts_manager.tts_server_url == "http://tts"
+    assert context.llm_manager.messages is messages
+    assert bound == [plugin_manager]
+    assert calls == ["t2i", "tts", ("llm", "injected template", dispatcher)]
+    assert phases == [
+        "plugins.import",
+        "plugins.load",
+        "template.load",
+        "llm.init",
+        "chat.init_hooks",
+    ]
+    dispatcher.dispatch_init_chat.assert_called_once_with(_InitChatContext.created[0])
+
+
+def test_load_chat_config_with_stores_leaves_cleanup_to_caller(tmp_path, monkeypatch) -> None:
+    import atexit
+    import application.runtime.stores as app_stores
+    from core.storage.layout import StorageLayout
+
+    layout = StorageLayout(tmp_path)
+    layout.main_db_path.parent.mkdir(parents=True)
+    layout.main_db_path.write_bytes(b"sqlite")
+
+    fake_stores = SimpleNamespace(close=Mock())
+    fake_cfg = SimpleNamespace(active_backend=None)
+    registered = []
+
+    class _FakeConfigManager:
+        _instance = None
+
+        def __new__(cls):
+            return fake_cfg
+
+    monkeypatch.setattr(StorageLayout, "from_env", staticmethod(lambda: layout))
+    monkeypatch.setattr("config.config_manager.ConfigManager", _FakeConfigManager)
+    monkeypatch.setattr(app_stores, "build_app_stores", lambda root: fake_stores)
+    monkeypatch.setattr(atexit, "register", lambda fn: registered.append(fn))
+
+    cfg, stores = startup.load_chat_config_with_stores()
+    assert cfg is fake_cfg
+    assert stores is fake_stores
+    assert registered == []
+
+    cfg_compat = startup.load_chat_config()
+    assert cfg_compat is fake_cfg
+    assert registered == [fake_stores.close]

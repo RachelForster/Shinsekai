@@ -12,6 +12,7 @@ class _Sink:
     def __init__(self) -> None:
         self.events = []
         self.handler = None
+        self.audio_handler = None
         self.closed = 0
 
     def emit(self, payload) -> None:
@@ -19,6 +20,9 @@ class _Sink:
 
     def set_command_handler(self, handler) -> None:
         self.handler = handler
+
+    def set_audio_chunk_handler(self, handler) -> None:
+        self.audio_handler = handler
 
     def close(self) -> None:
         self.closed += 1
@@ -149,3 +153,24 @@ def test_transport_supplies_knowledge_functions_without_product_config(monkeypat
     assert transport.knowledge_search is request_knowledge_search
     assert transport.knowledge_status is request_knowledge_status
     send.assert_not_called()
+
+
+def test_transport_binds_and_dispatches_audio_chunks() -> None:
+    sink = _Sink()
+    transport = ChatSessionTransport(stream_sink=sink)
+    received: list[bytes] = []
+
+    transport.bind_audio_chunk_handler(received.append)
+    assert sink.audio_handler is not None
+    sink.audio_handler(b"\x01\x00\x02\x00")
+    assert received == [b"\x01\x00\x02\x00"]
+
+    ws_sink = chat_session.WSClientSink("ws://127.0.0.1:8788/ws?sessionId=s1&role=producer")
+    ws_received: list[bytes] = []
+    ws_sink.set_audio_chunk_handler(ws_received.append)
+    ws_sink._dispatch_audio_chunk(b"")
+    ws_sink._dispatch_audio_chunk(b"\x03\x00")
+    assert ws_received == [b"\x03\x00"]
+
+    ws_sink.set_audio_chunk_handler(Mock(side_effect=RuntimeError("boom")))
+    ws_sink._dispatch_audio_chunk(b"\x04\x00")

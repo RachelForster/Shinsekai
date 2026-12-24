@@ -38,6 +38,7 @@ from application.chat.host.process_supervisor import (
     tail_text,
 )
 from application.chat.host.launch_preparation import ChatLaunchPreparation
+from application.chat.host.delegation_launch import grant_delegation
 from application.chat.host.events import LifecycleEvents
 from application.chat.host.diagnostics import LifecycleDiagnostics
 from application.chat.host.session_lifecycle import ChatSessionLifecycle, SessionEffects
@@ -49,10 +50,12 @@ from application.chat.host.launch_history import persist_confirmed_history_path
 from sdk.chat_lifecycle import ChatProcessContext, ChatSessionContext
 from application.chat.host.commands import (
     ChatCommandRouter,
+    dismiss_cg,
     dismiss_plugin_page,
     forward_current,
     voice_archive_command,
     audio_playback,
+    begin_asr_hold,
     skip_speech,
     advance,
     voice_language,
@@ -63,7 +66,7 @@ from application.chat.host.commands import (
     TurnOptionsCommands,
     InputCommands,
     SelectionCommands,
-    BranchCommands,
+    HistoryRevertCommand,
 )
 from application.chat.voice_archive import VoiceArchive
 from core.chat_history.storage import chat_history_session_dir
@@ -108,6 +111,9 @@ def _chat_log_path() -> Path:
     return log_dir / "main.log"
 
 
+LAUNCH_FAILURE_PREFIX = "启动失败"
+
+
 def _failed_launch_message(exit_code: int, log_path: Path) -> str:
     tail = tail_text(log_path).strip()
     detail = f"\n\n日志尾部:\n{tail}" if tail else ""
@@ -115,7 +121,7 @@ def _failed_launch_message(exit_code: int, log_path: Path) -> str:
     dependency_hint = ""
     if dependency_error:
         dependency_hint = f"\n缺少 Python 模块: {dependency_error['moduleName']}\n建议安装包: {dependency_error['packageName']}"
-    return f"启动失败: 聊天进程已退出，退出码 {exit_code}。\n日志: {log_path}{dependency_hint}{detail}"
+    return f"{LAUNCH_FAILURE_PREFIX}: 聊天进程已退出，退出码 {exit_code}。\n日志: {log_path}{dependency_hint}{detail}"
 
 
 def _app_root(state: BridgeState) -> Path:
@@ -168,7 +174,7 @@ def _launch_chat(
 ) -> str:
     """Supervise a launch using the options defined by ChatLaunchPreparation.prepare."""
     return _supervisor.launch(
-        lambda: _launch_preparation.prepare(state, **launch_options),
+        lambda: grant_delegation(state, _launch_preparation.prepare(state, **launch_options)),
         session_id=(
             str(session_id).strip()
             if session_id is not None
@@ -181,11 +187,43 @@ def _launch_chat(
 
 
 def _publish_lifecycle(context: ChatProcessContext | ChatSessionContext) -> None:
-    from plugin_system.host.service import get_plugin_hook_dispatcher
+    from sdk.desktop_only import is_mobile
+
+    if is_mobile():
+        return
+    try:
+        from plugin_system.host.service import get_plugin_hook_dispatcher
+    except ModuleNotFoundError:
+        return
 
     dispatcher = get_plugin_hook_dispatcher()
     if dispatcher is not None:
         dispatcher.dispatch(context.event, context)
+
+
+def configure_chat_launcher(
+    *,
+    spawn: Callable[..., tuple[Any, Path]] | None = None,
+    stop_child: Callable[..., None] | None = None,
+) -> None:
+    """Override chat child launch and stop hooks (used by embedded mobile runtime)."""
+    _supervisor.spawn_child = spawn if spawn is not None else _supervisor.spawn
+    _supervisor.stop_child = stop_child if stop_child is not None else _termination.stop
+
+
+def reset_chat_launcher() -> None:
+    """Restore default subprocess chat launch and stop hooks."""
+    configure_chat_launcher()
+
+
+def has_custom_chat_launcher() -> bool:
+    """Return True when an embedded/in-process chat launcher is installed."""
+    return _supervisor.spawn_child != _supervisor.spawn
+
+
+def raise_child_wait_timeout(command: Any, timeout: float) -> Any:
+    """Raise subprocess.TimeoutExpired without exposing subprocess to bridge transport."""
+    raise subprocess.TimeoutExpired(cmd=command, timeout=timeout)
 
 
 def _session_lifecycle(state, **effects) -> ChatSessionLifecycle:
@@ -235,6 +273,7 @@ _launch_preparation = ChatLaunchPreparation(
     app_root=_app_root,
     exe_candidates=_main_exe_candidates,
     main_py=_main_py_path,
+    mobile_launcher_ready=has_custom_chat_launcher,
 )
 _history_projection = history.HistoryProjection(
     resolve=resolve_history_path_for_project,
@@ -256,7 +295,7 @@ _story_access = StoryCoordinatorAccess(
 _story_history = story.StoryHistoryRecorder(
     _history_projection, projection._chat_user_display_name_from_snapshot
 )
-_story_branches = story.StoryBranchCoordinator(
+_story_history_rollback = story.StoryHistoryRollback(
     _story_access, resolve_history_path_for_project
 )
 _snapshot_projection = projection.SnapshotProjection(
@@ -270,7 +309,7 @@ _history_commands = HistoryCommands(
     history=_history_projection,
     download_file=_history_downloads.current_file,
     issue_download=_history_downloads.issue,
-    discard_story=_story_branches.discard,
+    discard_story=_story_history_rollback.discard,
 )
 _input_commands = InputCommands(
     turn_options=projection._chat_turn_options,
@@ -283,15 +322,15 @@ _selection_commands = SelectionCommands(
     text_selection=_input_commands.message,
 )
 _turn_commands = TurnOptionsCommands(projection._chat_turn_options)
-_branch_commands = BranchCommands(
-    features=projection._chat_experimental_features,
-    sync=_story_branches.sync,
-    publish=_story_branches.publish,
+_history_revert = HistoryRevertCommand(
+    restore_story=_story_history_rollback.restore,
+    publish_story=_story_history_rollback.publish,
 )
 
 for command, handler in {
     "copy-history": _history_commands.copy_history,
     "open-history": _history_commands.open_history,
+    "dismiss-cg": dismiss_cg,
     "dismiss-plugin-page": dismiss_plugin_page,
 }.items():
     _command_router.register(command, handler, runtime=False)
@@ -312,14 +351,18 @@ for command, handler in {
     "change-voice-language": voice_language,
     "pause-asr": pause_asr,
     "resume-asr": resume_asr,
-    "begin-asr-hold": forward_current,
+    "begin-asr-hold": begin_asr_hold,
     "finish-asr-hold": forward_current,
     "cancel-asr-hold": forward_current,
+    "perception-ingest": forward_current,
+    "perception-clear": forward_current,
+    "perception-config-sync": forward_current,
+    "set-memory-mode": forward_current,
+    "set-character-outfit": forward_current,
+    "set-auto-outfit-switch": forward_current,
     "reroll": reroll,
-    "revert-history": _branch_commands.revert,
-    "fork-history": _branch_commands.fork,
-    "switch-branch": _branch_commands.switch,
-    "rename-branch": _branch_commands.rename,
+    "revert-history": _history_revert.revert,
+    "behavior-command": forward_current,
 }.items():
     _command_router.register(command, handler)
 

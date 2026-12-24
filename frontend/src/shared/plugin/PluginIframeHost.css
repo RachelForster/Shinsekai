@@ -1,0 +1,34 @@
+.plugin-iframe-host {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.plugin-iframe-host--section {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.plugin-iframe-host__skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.plugin-iframe-host__frame {
+  display: block;
+  width: 100%;
+  opacity: 1;
+  transition: opacity 160ms ease;
+}
+
+.plugin-iframe-host__frame--loading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-iframe-host__frame {
+    transition: none;
+  }
+}

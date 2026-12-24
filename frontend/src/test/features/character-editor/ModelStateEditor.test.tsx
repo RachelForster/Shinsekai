@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Character } from "../../../entities/config/types";
 import type { AvatarSession } from "../../../modules/character-visual/contracts";
 import l2dFormat from "../../../modules/character-visual/adapters/l2d/format";
+import vrmFormat from "../../../modules/character-visual/adapters/vrm/format";
 import { clearRegisteredAvatarFormats, registerAvatarFormat } from "../../../modules/character-visual/registry";
 import { ModelStateEditor } from "../../../features/character-editor/ModelStateEditor";
 import { I18nProvider } from "../../../shared/i18n";
@@ -24,8 +25,9 @@ let character: Character;
 const importModel = vi.fn();
 const importModelStates = vi.fn();
 const saveModelState = vi.fn();
-const previewMmdMotion = vi.fn();
-const saveMmdMotion = vi.fn();
+const deleteModelStates = vi.fn();
+const releaseBusy = vi.fn();
+const beginBusy = vi.fn(() => ({ release: releaseBusy, settled: Promise.resolve() }));
 const modelUrl = vi.fn((_model: string, path: string) => `http://localhost/api/avatar/file?path=${path}`);
 const fetchState = vi.fn();
 
@@ -36,6 +38,7 @@ function view(draft = character, language: "en" | "zh_CN" = "en") {
     const [current, setCurrent] = useState(draft);
     return (
       <ModelStateEditor
+        beginBusy={beginBusy}
         character={current}
         onChange={(next) => {
           onChange(next);
@@ -88,13 +91,7 @@ beforeEach(() => {
     }),
   });
   window.__SHINSEKAI_IPC__ = {
-    characters: {
-      importModel,
-      importModelStates,
-      saveModelState,
-      previewMmdMotion,
-      saveMmdMotion,
-    },
+    characters: { importModel, importModelStates, saveModelState, deleteModelStates },
     files: { modelUrl },
   } as unknown as ShinsekaiPlatform;
   pickPath.mockResolvedValue(["C:/models/haru.model3.json"]);
@@ -119,73 +116,32 @@ afterEach(() => {
 });
 
 describe("ModelStateEditor shared controls and repositories", () => {
-  it("previews generated MMD bytes temporarily and only saves after confirmation", async () => {
+  it("offers VRMA import with VRM-specific guidance and preserves the preview state", async () => {
+    clearRegisteredAvatarFormats();
     registerAvatarFormat({
-      ...l2dFormat,
-      id: "mmd",
-      label: "MMD / PMX",
+      ...vrmFormat,
       load: async () => ({ create: async () => session, Editor: () => null }),
     });
-    character.avatar_type = "mmd";
-    character.avatars = { mmd: { model_path: "C:/models/madoka.pmx", sprites: [], emotion_tags: "" } };
-    state = { morphs: {}, mouthMorph: "", blinkMorph: "", camera: { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 } };
-    const initial = structuredClone(state as Record<string, unknown>);
-    const faceCamera = { yaw: 0, pitch: 0, zoom: 2, panX: 0, panY: 0.07 };
-    previewMmdMotion.mockResolvedValue({
-      plan: { action: "wave", expression: "smile", intensity: 0.8, duration_frames: 90 },
-      setting_digest: "a".repeat(64),
-      vmd_base64: "AA==",
-    });
-    saveMmdMotion.mockResolvedValue(character);
-    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:preview") });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const { onSaved } = view();
-    fireEvent.click(screen.getByRole("button", { name: "Generate MMD motion from prompt" }));
-    await waitFor(() =>
-      expect(session.apply).toHaveBeenCalledWith({ ...initial, camera: faceCamera }, "edit", expect.any(AbortSignal)),
+    character.avatar_type = "vrm";
+    character.avatars = { vrm: { model_path: "C:/models/haru.vrm", sprites: [], emotion_tags: "" } };
+    const base = { expressions: { happy: 0.5 }, bones: {}, motion: "" };
+    state = base;
+    importModelStates.mockResolvedValue(character);
+    pickPath.mockResolvedValue(["C:/motions/nod.vrma"]);
+    view();
+    await waitFor(() => expect(screen.getByText(/Each animation becomes a state/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Pose / motion files (multiple selection)" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import presets in batch" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Import presets in batch" }));
+    await waitFor(() => expect(importModelStates).toHaveBeenCalled());
+    expect(pickPath).toHaveBeenCalledWith(expect.objectContaining({ extensions: [".vrma"] }));
+    expect(importModelStates).toHaveBeenCalledWith(
+      expect.objectContaining({
+        avatar_type: "vrm",
+        source_paths: ["C:/motions/nod.vrma"],
+        state: base,
+      }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "View full body" }));
-    await waitFor(() => expect(session.apply).toHaveBeenCalledWith(initial, "edit", expect.any(AbortSignal)));
-    fireEvent.click(screen.getByRole("button", { name: "View face" }));
-    await waitFor(() =>
-      expect(session.apply).toHaveBeenCalledWith({ ...initial, camera: faceCamera }, "edit", expect.any(AbortSignal)),
-    );
-    fireEvent.change(screen.getByRole("textbox", { name: "Motion prompt" }), {
-      target: { value: "wave goodbye and smile" },
-    });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Generate and preview" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Generate and preview" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save motion preset" })).toBeEnabled());
-    expect(previewMmdMotion).toHaveBeenCalledWith({
-      name: character.name,
-      model_path: "C:/models/madoka.pmx",
-      prompt: "wave goodbye and smile",
-    });
-    expect(screen.getByRole("status")).toHaveTextContent("Wave + Smile");
-    expect(session.apply).toHaveBeenCalledWith(
-      { ...initial, camera: faceCamera, motion: "preview-1.vmd", motionBase: "resting" },
-      "play",
-      expect.any(AbortSignal),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "View full body" }));
-    await waitFor(() =>
-      expect(session.apply).toHaveBeenCalledWith(
-        { ...initial, motion: "preview-1.vmd", motionBase: "resting" },
-        "play",
-        expect.any(AbortSignal),
-      ),
-    );
-    expect(saveMmdMotion).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Save motion preset" }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(character));
-    expect(saveMmdMotion).toHaveBeenCalledWith({
-      name: character.name,
-      model_path: "C:/models/madoka.pmx",
-      plan: { action: "wave", expression: "smile", intensity: 0.8, duration_frames: 90 },
-      setting_digest: "a".repeat(64),
-      state: initial,
-      tag: "wave goodbye and smile",
-    });
   });
 
   it("batch imports opaque presets through shared multiple selection and preserves preview state", async () => {
@@ -234,7 +190,7 @@ describe("ModelStateEditor shared controls and repositories", () => {
     const before = vi.mocked(session.apply).mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Play preset" }));
     await waitFor(() => expect(vi.mocked(session.apply).mock.calls.length).toBeGreaterThan(before));
-    expect(session.apply).toHaveBeenLastCalledWith(neutral, "play", expect.any(AbortSignal));
+    expect(session.apply).toHaveBeenLastCalledWith(neutral, "play", expect.any(AbortSignal), { restartMotion: true });
     expect(session.dispose).not.toHaveBeenCalled();
   });
   it("selects, imports and edits an opaque format without any Live2D registration", async () => {
@@ -345,13 +301,16 @@ describe("ModelStateEditor shared controls and repositories", () => {
     expect(pickPath).toHaveBeenCalledWith(
       expect.objectContaining({ extensions: [".model3.json"], mode: "file", multiple: false }),
     );
+    expect(beginBusy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Import model" }));
+    expect(beginBusy).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(character));
     expect(importModel).toHaveBeenCalledWith({
       name: character.name,
       avatar_type: "l2d",
       source_path: "C:/models/haru.model3.json",
     });
+    await waitFor(() => expect(releaseBusy).toHaveBeenCalledTimes(1));
   });
 
   it("uses another format's filters instead of assuming Live2D", async () => {
@@ -477,6 +436,60 @@ describe("ModelStateEditor shared controls and repositories", () => {
     await waitFor(() => expect(session.apply).toHaveBeenCalledWith(neutral, "restore", expect.any(AbortSignal)));
     expect(screen.queryByRole("button", { name: "Change angle" })).not.toBeInTheDocument();
     expect(saveModelState).not.toHaveBeenCalled();
+  });
+
+  it("deletes checked Live2D presets after confirmation and selects the remaining item", async () => {
+    character.avatars.l2d = {
+      model_path: "/models/haru.model3.json",
+      sprites: [{ path: "/models/first.json" }, { path: "/models/middle.json" }, { path: "/models/last.json" }],
+      emotion_tags: "Sprite 1: first\nSprite 2: middle\nSprite 3: last\n",
+    };
+    const result = structuredClone(character);
+    result.avatars.l2d.sprites = [result.avatars.l2d.sprites[1]];
+    result.avatars.l2d.emotion_tags = "Sprite 1: middle\n";
+    deleteModelStates.mockResolvedValueOnce(result);
+    const { onSaved } = view();
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected presets" }));
+    const group = screen.getByRole("group", { name: "Choose presets to delete" });
+    fireEvent.click(within(group).getByRole("checkbox", { name: /first/ }));
+    fireEvent.click(within(group).getByRole("checkbox", { name: /last/ }));
+    fireEvent.click(within(group).getByRole("button", { name: "Delete selected presets" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete presets" });
+    expect(confirm).toHaveTextContent("2 selected presets");
+    expect(deleteModelStates).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(result));
+    expect(deleteModelStates).toHaveBeenCalledWith({
+      name: character.name,
+      avatar_type: "l2d",
+      model_path: "/models/haru.model3.json",
+      states: [
+        { sprite_index: 0, path: "/models/first.json" },
+        { sprite_index: 2, path: "/models/last.json" },
+      ],
+    });
+    expect(screen.getByRole("button", { name: /middle Model state/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the same single-preset confirmation from the inspector and edit preview", async () => {
+    character.avatars.l2d = {
+      model_path: "/models/haru.model3.json",
+      sprites: [{ path: "/models/first.json" }],
+      emotion_tags: "Sprite 1: first\n",
+    };
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Delete this preset" }));
+    const confirm = () => screen.getByRole("dialog", { name: "Delete presets" });
+    expect(confirm()).toHaveTextContent("first");
+    fireEvent.click(within(confirm()).getByRole("button", { name: "Cancel" }));
+    expect(deleteModelStates).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Edit state" }));
+    const editor = screen.getByRole("dialog", { name: "Edit state" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Delete this preset" }));
+    expect(confirm()).toHaveTextContent("first");
+    fireEvent.click(within(confirm()).getByRole("button", { name: "Cancel" }));
+    expect(editor).toBeInTheDocument();
+    expect(deleteModelStates).not.toHaveBeenCalled();
   });
 
   it("creates a neutral state only after New, saves it and selects the appended gallery item", async () => {

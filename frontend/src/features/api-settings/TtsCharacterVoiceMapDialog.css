@@ -1,0 +1,199 @@
+/* Per-character TTS voice mapping trigger row & modal table dialog */
+
+.tts-voice-map-field__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.tts-voice-map-field__summary {
+  display: flex;
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tts-voice-map-field__empty {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tts-voice-map-field__count {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 560;
+  margin-right: var(--space-1);
+}
+
+.tts-voice-map-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tts-voice-map-field__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-input);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.tts-voice-map-field__chip-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tts-voice-map-field__chip-id {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tts-voice-map-field__chip--more {
+  color: var(--color-text-muted);
+}
+
+/* Modal dialog */
+
+.tts-voice-map-dialog {
+  width: min(680px, 100%);
+  max-height: min(680px, calc(100vh - 32px));
+}
+
+.tts-voice-map-dialog__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tts-voice-map-dialog__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tts-voice-map-dialog__error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tts-voice-map-table {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tts-voice-map-row {
+  display: grid;
+  grid-template-columns: 28px minmax(150px, 0.9fr) minmax(180px, 1.5fr) 36px;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tts-voice-map-row--header {
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tts-voice-map-row__label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tts-voice-map-row__index {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.tts-voice-map-row__cell {
+  min-width: 0;
+}
+
+.tts-voice-map-row__custom-char {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tts-voice-map-row__custom-char .input {
+  flex: 1 1 auto;
+}
+
+.tts-voice-map-row__delete {
+  justify-self: center;
+}
+
+.tts-voice-map-dialog__empty {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.tts-voice-map-dialog .dialog__footer {
+  flex-wrap: wrap;
+}
+
+.tts-voice-map-dialog__add-row {
+  margin-right: auto;
+}
+
+@media (max-width: 600px) {
+  .tts-voice-map-row--header {
+    display: none;
+  }
+
+  .tts-voice-map-row {
+    grid-template-columns: 24px minmax(0, 1fr) 36px;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+
+  .tts-voice-map-row__cell--voice {
+    grid-column: 2 / 3;
+  }
+
+  .tts-voice-map-row__delete {
+    grid-column: 3 / 4;
+    grid-row: 1 / 3;
+    align-self: start;
+  }
+}

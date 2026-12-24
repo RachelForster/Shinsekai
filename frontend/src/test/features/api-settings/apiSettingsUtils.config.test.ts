@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  switchTtsProvider,
+  updateLocalTtsUrl,
+  updateLocalTtsWorkPath,
+} from "../../../features/api-settings/ttsProviderUtils";
+import {
   activeMapValue,
   applyDownloadedTtsBundle,
   applyTtsProviderDefaults,
@@ -8,7 +13,9 @@ import {
   catalogOptions,
   containsPathQuotes,
   DEFAULT_TTS_SERVER_URL,
+  defaultTtsServerUrl,
   HTTPS_DEFAULT_TTS_SERVER_URL,
+  QWEN3_TTS_GGUF_DEFAULT_URL,
   isTaskCancelledError,
   isTaskRunning,
   llmModelFetchKey,
@@ -37,7 +44,7 @@ describe("API settings utilities", () => {
     expect(normalizeUiLanguage("fr")).toBe("zh_CN");
     expect(normalizeAsrProvider("faster-whisper")).toBe("faster_whisper");
     expect(normalizeAsrProvider("RealtimeSTT")).toBe("realtime_stt");
-    expect(normalizeAsrProvider("")).toBe("vosk");
+    expect(normalizeAsrProvider("")).toBe("sherpa_onnx");
     expect(resolveAsrWhisperPresetValue("large-v3")).toBe("large-v3");
     expect(resolveAsrWhisperPresetValue("custom-model")).toBe("__custom__");
     expect(resolveAsrWhisperPresetValue("")).toBe("__custom__");
@@ -103,6 +110,15 @@ describe("API settings utilities", () => {
     expect(kagglePathField?.disabledWhen?.({ ...sampleConfig.api_config, tts_provider: "kaggle-gpt-sovits" })).toBe(
       true,
     );
+
+    const qwen3Fields = apiSchemaWithAdapterOptions(undefined, {
+      ...sampleConfig.api_config,
+      tts_provider: "qwen3-tts-gguf",
+    }).flatMap((group) => group.fields);
+    expect(qwen3Fields.find((field) => field.name === "gpt_sovits_api_path")?.label).toBe(
+      "Qwen3-TTS 模型与运行时目录（可选）",
+    );
+    expect(qwen3Fields.find((field) => field.name === "gpt_sovits_url")?.label).toBe("Qwen3-TTS 服务 URL");
   });
 
   it("normalizes ASR config for saving", () => {
@@ -169,8 +185,24 @@ describe("API settings utilities", () => {
       normalizeApiConfigForUi({
         ...sampleConfig.api_config,
         memory_auto_enabled: undefined as unknown as boolean,
-      }).memory_auto_enabled,
-    ).toBe(false);
+        perception_ocr_enabled: undefined as unknown as boolean,
+        perception_use_gguf: undefined as unknown as boolean,
+      }),
+    ).toMatchObject({
+      memory_auto_enabled: false,
+      perception_ocr_enabled: true,
+      perception_use_gguf: true,
+    });
+    expect(
+      normalizeApiConfigForUi({
+        ...sampleConfig.api_config,
+        perception_ocr_enabled: false,
+        perception_use_gguf: false,
+      }),
+    ).toMatchObject({
+      perception_ocr_enabled: false,
+      perception_use_gguf: false,
+    });
 
     expect(syncCompactRatioDraft({ ...sampleConfig.api_config, compact_target_ratio: 0.9 }).compact_target_ratio).toBe(
       0.35,
@@ -231,6 +263,45 @@ describe("API settings utilities", () => {
       gpt_sovits_url: DEFAULT_TTS_SERVER_URL,
       tts_provider: "gpt-sovits",
     });
+
+    // Isolates URLs and work paths per local adapter across switches and cloud/off detours.
+    const step1 = updateLocalTtsWorkPath(
+      updateLocalTtsUrl(
+        {
+          ...sampleConfig.api_config,
+          gpt_sovits_api_path: "",
+          gpt_sovits_url: "http://127.0.0.1:9880",
+          tts_provider: "gpt-sovits",
+        },
+        "http://127.0.0.1:19880",
+      ),
+      "D:/GPT-SoVITS",
+    );
+    const step2 = switchTtsProvider(step1, "fish-audio-local");
+    expect(step2.gpt_sovits_url).toBe("http://127.0.0.1:8080");
+    expect(step2.gpt_sovits_api_path).toBe("");
+    expect(step2.tts_server_urls?.["gpt-sovits"]).toBe("http://127.0.0.1:19880");
+    expect(step2.tts_work_paths?.["gpt-sovits"]).toBe("D:/GPT-SoVITS");
+
+    const step3 = updateLocalTtsWorkPath(updateLocalTtsUrl(step2, "http://127.0.0.1:28080"), "D:/fish-speech");
+    const stepCloud = switchTtsProvider(step3, "openai-tts");
+    expect(stepCloud.gpt_sovits_url).toBe("");
+    expect(stepCloud.gpt_sovits_api_path).toBe("");
+    expect(stepCloud.tts_server_urls).toEqual({
+      "fish-audio-local": "http://127.0.0.1:28080",
+      "gpt-sovits": "http://127.0.0.1:19880",
+    });
+    expect(stepCloud.tts_work_paths).toEqual({
+      "fish-audio-local": "D:/fish-speech",
+      "gpt-sovits": "D:/GPT-SoVITS",
+    });
+
+    const stepBackGpts = switchTtsProvider(stepCloud, "gpt-sovits");
+    expect(stepBackGpts.gpt_sovits_url).toBe("http://127.0.0.1:19880");
+    expect(stepBackGpts.gpt_sovits_api_path).toBe("D:/GPT-SoVITS");
+    const stepBackFish = switchTtsProvider(stepBackGpts, "fish-audio-local");
+    expect(stepBackFish.gpt_sovits_url).toBe("http://127.0.0.1:28080");
+    expect(stepBackFish.gpt_sovits_api_path).toBe("D:/fish-speech");
   });
 
   it("deduplicates model options and derives request keys", () => {
@@ -277,15 +348,81 @@ describe("API settings utilities", () => {
     expect(isTaskCancelledError(cancelled)).toBe(true);
     expect(isTaskCancelledError(new Error("other"))).toBe(false);
     expect(normalizeTtsProvider("Kaggle GPT SoVITS")).toBe("kaggle-gpt-sovits");
+    expect(normalizeTtsProvider("Qwen3-TTS")).toBe("qwen3-tts-gguf");
+    expect(normalizeTtsProvider("llama-tts")).toBe("qwen3-tts-gguf");
+    expect(defaultTtsServerUrl("qwen3-tts-gguf")).toBe(QWEN3_TTS_GGUF_DEFAULT_URL);
     expect(requiresTtsServerConfig("GPT-SoVITS")).toBe(true);
     expect(requiresTtsServerConfig("index-tts")).toBe(true);
+    expect(requiresTtsServerConfig("qwen3-tts-gguf")).toBe(true);
     expect(requiresTtsServerConfig("cosyvoice")).toBe(false);
     expect(requiresTtsServerConfig("none")).toBe(false);
     expect(requiresTtsWorkPath("genie-tts")).toBe(true);
     expect(requiresTtsWorkPath("gpt-sovits")).toBe(true);
     expect(requiresTtsWorkPath("index-tts")).toBe(true);
+    expect(requiresTtsWorkPath("qwen3-tts-gguf")).toBe(false);
     expect(requiresTtsWorkPath("kaggle-gpt-sovits")).toBe(false);
     expect(containsPathQuotes("C:\\Program Files\\App")).toBe(false);
     expect(containsPathQuotes('"C:\\Program Files\\App"')).toBe(true);
+  });
+
+  it("aligns perception defaults and numeric bounds with backend ApiConfig", () => {
+    const defaultsOnly = normalizeApiConfigForUi({
+      ...sampleConfig.api_config,
+      perception_api_key: "   ",
+      perception_base_url: "",
+      perception_diff_threshold: Number.NaN,
+      perception_reflex_cooldown_sec: undefined as unknown as number,
+      perception_reflex_enabled: undefined as unknown as boolean,
+      perception_salience_threshold: undefined as unknown as number,
+      perception_proactive_cooldown_sec: undefined as unknown as number,
+    });
+
+    expect(defaultsOnly.perception_reflex_enabled).toBe(false);
+    expect(defaultsOnly.perception_api_key).toBe("");
+    expect(defaultsOnly.perception_base_url).toBe("http://127.0.0.1:8091/v1");
+    expect(defaultsOnly.perception_diff_threshold).toBe(0.06);
+    expect(defaultsOnly.perception_reflex_cooldown_sec).toBe(15);
+    expect(defaultsOnly.perception_salience_threshold).toBe(0.85);
+    expect(defaultsOnly.perception_proactive_cooldown_sec).toBe(25);
+
+    const lowerBounds = normalizeApiConfigForUi({
+      ...sampleConfig.api_config,
+      perception_capture_interval_sec: 0.2,
+      perception_diff_threshold: 0,
+      perception_frame_max_side: 256,
+      perception_interval_sec: 0.5,
+      perception_ocr_interval_sec: 0.5,
+      perception_proactive_cooldown_sec: 1,
+      perception_reflex_cooldown_sec: 0.5,
+      perception_salience_threshold: 0,
+    });
+    expect(lowerBounds.perception_capture_interval_sec).toBe(0.2);
+    expect(lowerBounds.perception_diff_threshold).toBe(0);
+    expect(lowerBounds.perception_frame_max_side).toBe(256);
+    expect(lowerBounds.perception_interval_sec).toBe(0.5);
+    expect(lowerBounds.perception_ocr_interval_sec).toBe(0.5);
+    expect(lowerBounds.perception_reflex_cooldown_sec).toBe(0.5);
+    expect(lowerBounds.perception_salience_threshold).toBe(0.1);
+    expect(lowerBounds.perception_proactive_cooldown_sec).toBe(3);
+
+    const upperBounds = normalizeApiConfigForUi({
+      ...sampleConfig.api_config,
+      perception_capture_interval_sec: 99,
+      perception_diff_threshold: 0.9,
+      perception_frame_max_side: 4096,
+      perception_interval_sec: 99,
+      perception_ocr_interval_sec: 99,
+      perception_proactive_cooldown_sec: 600,
+      perception_reflex_cooldown_sec: 99,
+      perception_salience_threshold: 2,
+    });
+    expect(upperBounds.perception_capture_interval_sec).toBe(5);
+    expect(upperBounds.perception_diff_threshold).toBe(0.5);
+    expect(upperBounds.perception_frame_max_side).toBe(1280);
+    expect(upperBounds.perception_interval_sec).toBe(30);
+    expect(upperBounds.perception_ocr_interval_sec).toBe(10);
+    expect(upperBounds.perception_reflex_cooldown_sec).toBe(60);
+    expect(upperBounds.perception_salience_threshold).toBe(1);
+    expect(upperBounds.perception_proactive_cooldown_sec).toBe(600);
   });
 });

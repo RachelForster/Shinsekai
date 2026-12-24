@@ -8,6 +8,9 @@ import {
   removeCharacterSpriteBackground,
   animateCharacterSprite,
 } from "../../entities/character/repository";
+import { DEFAULT_SPRITE_TAGGING } from "../../shared/constants";
+import { useOptionalI18n } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type {
   Character,
   CharacterSpriteAnimationInput,
@@ -35,7 +38,9 @@ export function useSpriteGeneration(
   sprites: Character["sprites"],
   mattingOptions: SpriteMattingOptions,
   h3Resolution: H3SpriteResolution = "workflow",
+  animationResolution?: H3SpriteResolution,
 ) {
+  const { t } = useOptionalI18n();
   const [items, setItems] = useState<SpriteCandidate[]>([]);
   const [busy, setBusy] = useState<"plan" | "render" | "frame" | "cutout" | "import" | "replace" | "animate" | null>(
     null,
@@ -49,7 +54,7 @@ export function useSpriteGeneration(
   const stopRequested = useRef(false);
   const update = (id: string, patch: Partial<SpriteCandidate>) =>
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  const message = (error: unknown) => formatPlatformError(error, t);
   const originalFor = (reference: string) => {
     if (!reference) return undefined;
     const matches = sprites.flatMap((sprite, index) => (sprite.path === reference ? [{ index, path: reference }] : []));
@@ -151,7 +156,7 @@ export function useSpriteGeneration(
             {
               id: crypto.randomUUID(),
               prompt: "",
-              tagging: animationInput?.tagging || "平静，站立",
+              tagging: animationInput?.tagging || DEFAULT_SPRITE_TAGGING,
               selected: false,
               error: "",
               manual: true,
@@ -163,9 +168,14 @@ export function useSpriteGeneration(
   const queueAnimations = (entries: { input: CharacterSpriteAnimationInput; existing?: SpriteCandidate }[]) =>
     operate("animate", async () => {
       const additions = entries.filter((entry) => !entry.existing).length;
-      if (items.length + additions > 12) throw new Error("每次最多保留 12 个方案，请先添加或移除部分方案。");
+      if (items.length + additions > 12) throw new Error(t("ops.character.maxSpritePlans"));
       const candidates = entries.map(({ input, existing }) => ({
-        input: { ...input, ...mattingOptions, tagging: existing?.tagging ?? input.tagging },
+        input: {
+          ...input,
+          ...mattingOptions,
+          h3Resolution: animationResolution ?? input.h3Resolution ?? "workflow",
+          tagging: existing?.tagging ?? input.tagging,
+        },
         item: existing ?? {
           id: crypto.randomUUID(),
           prompt: "",

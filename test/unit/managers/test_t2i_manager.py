@@ -13,6 +13,8 @@ class TestT2IAdapterFactoryRegistry:
     def test_all_registered_adapters_present(self):
         assert "comfyui" in T2IAdapterFactory._adapters
         assert "stable diffusion" in T2IAdapterFactory._adapters
+        for key in ("openai", "gemini", "siliconflow", "doubao", "minimax"):
+            assert key in T2IAdapterFactory._adapters
 
     def test_unknown_adapter_raises(self):
         with pytest.raises(ValueError, match="Unsupported T2I adapter"):

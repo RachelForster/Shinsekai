@@ -11,10 +11,45 @@ import sys
 from threading import Thread
 
 from core.media.toonout_assets import model_directory, verify_assets
+from sdk.host.process_guard import get_process_registry, subprocess_isolation_kwargs
 
 
 class ToonOutUnavailable(RuntimeError):
     pass
+
+
+def _resolve_worker_python(directory: Path) -> str:
+    """Resolve ToonOut worker Python across configured, isolated-portable, and bundled runtimes."""
+    runtime = directory / "runtime.json"
+    configured = ""
+    if runtime.is_file():
+        try:
+            payload = json.loads(runtime.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            payload = {}
+        if isinstance(payload, dict):
+            configured = str(payload.get("python") or "").strip()
+    if configured:
+        candidate = Path(configured).expanduser()
+        if not candidate.is_absolute():
+            candidate = directory / candidate
+        if candidate.is_file():
+            return str(candidate)
+
+    portable_runtime_dir = directory.parent.parent / "runtime" / "toonout"
+    for rel in ("python.exe", "Scripts/python.exe", "bin/python3", "bin/python"):
+        portable_py = portable_runtime_dir / rel
+        if portable_py.is_file():
+            return str(portable_py)
+
+    from config.providers.perception import shinsekai_runtime_python_path
+
+    bundled = shinsekai_runtime_python_path()
+    if bundled and Path(bundled).is_file():
+        return bundled
+    if not getattr(sys, "frozen", False) and sys.executable and Path(sys.executable).is_file():
+        return sys.executable
+    raise FileNotFoundError("ToonOut Python does not exist")
 
 
 class ToonOutSession:
@@ -23,17 +58,11 @@ class ToonOutSession:
         self.reader = None
         self.log = None
         directory = model_directory()
+        self._log_path = directory / "worker.log"
         try:
             verify_assets(directory)
-            runtime = directory / "runtime.json"
-            python = (
-                json.loads(runtime.read_text(encoding="utf-8"))["python"]
-                if runtime.exists()
-                else sys.executable
-            )
-            if not Path(python).is_file():
-                raise FileNotFoundError("ToonOut Python does not exist")
-            self.log = (directory / "worker.log").open("a", encoding="utf-8")
+            python = _resolve_worker_python(directory)
+            self.log = self._log_path.open("a", encoding="utf-8")
             env = {
                 key: value
                 for key, value in os.environ.items()
@@ -59,7 +88,14 @@ class ToonOutSession:
                 text=True,
                 encoding="utf-8",
                 env=env,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                **subprocess_isolation_kwargs(hide_window=True),
+            )
+            get_process_registry().register(
+                self.process,
+                name="toonout-worker",
+                kind="toonout",
+                scope="process",
+                name_hint="python",
             )
             self.responses = Queue()
             self.reader = Thread(target=self._read, daemon=True)
@@ -86,7 +122,7 @@ class ToonOutSession:
             response = self.responses.get(timeout=timeout)
         except Empty as exc:
             raise RuntimeError(
-                "ToonOut 处理超时，请查看 cache/models/toonout/worker.log"
+                f"ToonOut 处理超时，请查看 {self._log_path}"
             ) from exc
         if response.get("error"):
             raise RuntimeError(response["error"])
@@ -117,9 +153,9 @@ class ToonOutSession:
                     process.stdin.write('{"close": true}\n')
                     process.stdin.flush()
                     process.wait(timeout=5)
+                get_process_registry().forget(process)
             except (OSError, subprocess.TimeoutExpired):
-                process.kill()
-                process.wait(timeout=5)
+                get_process_registry().stop_process(process, timeout=5)
             finally:
                 for stream in (process.stdin, process.stdout):
                     if stream:

@@ -2,37 +2,62 @@ import { useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import type { ChatTurnOptions, ChatTurnState } from "../../../shared/platform/types";
-import { Button, IconButton, Switch } from "../../../shared/ui";
+import type {
+  ChatTurnOptions,
+  ChatTurnState,
+  MemoryMode,
+  PluginActionRunContext,
+} from "../../../shared/platform/types";
+import { PluginInlineSections } from "../../../shared/plugin/PluginPageSections";
+import { Button, IconButton, SegmentedRadio, Switch } from "../../../shared/ui";
+
+const MEMORY_MODE_ITEMS: ReadonlyArray<{
+  value: MemoryMode;
+  labelKey: "chat.memoryMode.isolated" | "chat.memoryMode.shared" | "chat.memoryMode.inheritReadonly";
+}> = [
+  { value: "isolated", labelKey: "chat.memoryMode.isolated" },
+  { value: "shared", labelKey: "chat.memoryMode.shared" },
+  { value: "inherit_readonly", labelKey: "chat.memoryMode.inheritReadonly" },
+];
 
 export function ChatTurnSettingsPopover({
+  behaviorId,
   bgmVolume,
   effectVolume,
   longPressTalk,
+  memoryMode,
   onBgmVolumeChange,
   onEffectVolumeChange,
   onLongPressTalkChange,
+  onMemoryModeChange,
   onCancelBatch,
   onClose,
   onEditConversation,
   onFlushBatch,
   onTurnOptionsChange,
   open,
+  pluginContext,
+  sessionId,
   turnOptions,
   turnState,
 }: {
+  behaviorId?: string;
   bgmVolume: number;
   effectVolume: number;
   longPressTalk: boolean;
+  memoryMode?: MemoryMode;
   onBgmVolumeChange: (value: number) => void;
   onEffectVolumeChange: (value: number) => void;
   onLongPressTalkChange: (value: boolean) => void;
+  onMemoryModeChange?: (mode: MemoryMode) => void;
   onCancelBatch: () => void;
   onClose: () => void;
   onEditConversation?: () => void;
   onFlushBatch: () => void;
   onTurnOptionsChange: (options: ChatTurnOptions) => void;
   open: boolean;
+  pluginContext?: PluginActionRunContext;
+  sessionId?: string;
   turnOptions: ChatTurnOptions;
   turnState: ChatTurnState;
 }) {
@@ -129,6 +154,21 @@ export function ChatTurnSettingsPopover({
             value={effectVolume}
           />
         </label>
+        {memoryMode && onMemoryModeChange ? (
+          <div className="dialog-stage-controls__chat-setting dialog-stage-controls__chat-slider">
+            <span className="dialog-stage-controls__chat-slider-label">{t("chat.memoryMode.label")}</span>
+            <SegmentedRadio
+              ariaLabel={t("chat.memoryMode.label")}
+              onChange={onMemoryModeChange}
+              options={MEMORY_MODE_ITEMS.map((item) => ({
+                label: t(item.labelKey),
+                value: item.value,
+              }))}
+              size="sm"
+              value={memoryMode}
+            />
+          </div>
+        ) : null}
       </div>
       {turnOptions.batchEnabled && turnState.pendingCount > 0 ? (
         <div className="dialog-stage-controls__batch-row">
@@ -150,6 +190,29 @@ export function ChatTurnSettingsPopover({
           </div>
         </div>
       ) : null}
+      <PluginInlineSections
+        compact
+        context={{
+          ...pluginContext,
+          entityId: pluginContext?.entityId ?? (sessionId || undefined),
+          entityType: pluginContext?.entityType ?? "chat-session",
+          extra: {
+            behaviorId: behaviorId ?? "",
+            sessionId: sessionId ?? "",
+            ...pluginContext?.extra,
+          },
+          page: "chat-turn-settings",
+        }}
+        enabled={open}
+        entityId={sessionId || undefined}
+        entityType="chat-session"
+        extra={{
+          behaviorId: behaviorId ?? "",
+          sessionId: sessionId ?? "",
+          ...pluginContext?.extra,
+        }}
+        page="chat-turn-settings"
+      />
     </section>
   );
 }

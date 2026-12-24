@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 
@@ -35,6 +35,12 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         default="indexed",
         help="Select media by explicit ids or semantic vibe matching.",
     )
+    parser.add_argument(
+        "--output-format",
+        type=str,
+        default="json_v1",
+        help="LLM dialog output format id (e.g. json_v1, xml_v1, or plugin format).",
+    )
     parser.add_argument("--effect_names", type=str, default="")
     parser.add_argument(
         "--characters",
@@ -42,12 +48,37 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         default="",
         help="JSON array or comma-separated character names selected for this chat.",
     )
+    parser.add_argument(
+        "--primary-characters",
+        type=str,
+        default="",
+        help="JSON array or comma-separated primary character names for compact prompt mode.",
+    )
     parser.add_argument("--player-character", type=str, default="")
+    parser.add_argument("--user-display-name", type=str, default="")
     parser.add_argument("--allow-player-dialogue", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument(
         "--read-player-speech",
         action=argparse.BooleanOptionalAction,
         default=False,
+    )
+    parser.add_argument(
+        "--memory-mode",
+        type=str,
+        default="",
+        help="Per-conversation memory isolation mode (isolated, shared, inherit_readonly).",
+    )
+    parser.add_argument(
+        "--auto-outfit-switch",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Allow context-driven outfit group switches when unlocked.",
+    )
+    parser.add_argument(
+        "--initial-outfits",
+        type=str,
+        default="",
+        help="JSON mapping of initial outfit groups or lock states per character.",
     )
     parser.add_argument("--t2i", type=str, default="ComfyUI")
     parser.add_argument(
@@ -62,7 +93,7 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         help=(
             "Run without the desktop window. "
             "Defaults to assets/system/workflow/headless.yaml "
-            "(LLM→TTS→headless sink; no pygame audio). "
+            "(LLM→TTS→headless sink; no audio playback). "
             "Override with --workflow to supply a custom workflow."
         ),
     )
@@ -89,6 +120,24 @@ def build_chat_arg_parser(tr_i18n: Callable[..., str]) -> argparse.ArgumentParse
         type=str,
         default="",
         help="Mirror desktop chat UI updates to a bridge WebSocket endpoint while keeping the native Qt chat window.",
+    )
+    parser.add_argument(
+        "--behavior-id",
+        type=str,
+        default="",
+        help="Optional plugin-registered SessionBehavior ID to attach to this session.",
+    )
+    parser.add_argument(
+        "--behavior-config",
+        type=str,
+        default="",
+        help="JSON object of runtime config overrides passed to the active SessionBehavior.",
+    )
+    parser.add_argument(
+        "--behavior-launch-context",
+        type=str,
+        default="",
+        help="JSON metadata snapshot forwarded to the active SessionBehavior at launch.",
     )
     return parser
 
@@ -154,6 +203,7 @@ def _parse_chat_launch_config(raw_value: str) -> dict[str, Any]:
             "allow_player_dialogue",
             "use_current_template_for_history",
             "show_initial_sprite",
+            "auto_outfit_switch",
         }:
             if not isinstance(value, bool):
                 raise ValueError(f"chat launch config {key} must be boolean")
@@ -169,8 +219,9 @@ def parse_chat_args(
     tr_i18n: Callable[..., str],
     *,
     defaults: dict[str, Any] | None = None,
+    argv: Sequence[str] | None = None,
 ) -> Any:
     parser = build_chat_arg_parser(tr_i18n)
     if defaults:
         parser.set_defaults(**defaults)
-    return parser.parse_args()
+    return parser.parse_args(list(argv) if argv is not None else None)

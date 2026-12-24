@@ -1,11 +1,22 @@
+import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
 import { PlatformRequestError } from "./errors";
-import type { AgentEvent, AgentPlatform, AgentSession, AgentTask, AgentTaskStatus } from "./agentTypes";
+import type {
+  AgentApprovalLevel,
+  AgentEvent,
+  AgentPlatform,
+  AgentSession,
+  AgentTask,
+  AgentTaskStatus,
+} from "./agentTypes";
+import { createPreviewSubscriptions } from "./agentPreviewSubscriptions";
+import { withPreviewFallback } from "./slices/previewFallback";
 
 export function createAgentPreviewPlatform(): AgentPlatform {
   const sessions: AgentSession[] = [];
   const tasks: AgentTask[] = [];
   const events = new Map<string, AgentEvent[]>();
   const closed = new Set<string>();
+  let approvalLevel: AgentApprovalLevel = "manual";
   const terminal = (status: AgentTaskStatus) => ["succeeded", "failed", "cancelled", "interrupted"].includes(status);
   const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
   const snapshot = () => ({
@@ -16,6 +27,7 @@ export function createAgentPreviewPlatform(): AgentPlatform {
     modelRef: "preview-model",
     configurationChanged: false,
     queuePaused: false,
+    approvalLevel,
     error: null,
     preview: true,
   });
@@ -35,10 +47,16 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       payload,
     });
   };
-  return {
+  return withPreviewFallback<AgentPlatform>("agent", {
     runtime: async () => snapshot(),
     start: async () => snapshot(),
     resumeQueue: async () => snapshot(),
+    setApprovalLevel: async (level, confirmed) => {
+      if (level === "full" && !confirmed) throw new PlatformRequestError("Not confirmed", 400, "INVALID_REQUEST");
+      approvalLevel = level;
+      return snapshot();
+    },
+    ...createPreviewSubscriptions(),
     listBackends: async () => ({
       backends: [
         {
@@ -107,8 +125,7 @@ export function createAgentPreviewPlatform(): AgentPlatform {
         status: "running",
         target: "",
       });
-      const text =
-        "这是助手聊天的浏览器预览。连接新世界应用后，可以使用已配置的模型与助手对话。\n\nThis is a browser preview. Connect to the Shinsekai app to chat with your configured model.";
+      const text = translateRuntimeMessage("plat.preview.agent.reply");
       setTimeout(() => {
         if (!terminal(task.status)) {
           append(task, "activity.updated", {
@@ -138,6 +155,13 @@ export function createAgentPreviewPlatform(): AgentPlatform {
       }, 650);
       return { taskId: task.taskId, status: task.status };
     },
+    // Role chats never delegate in preview or standalone mode, so the stage shows no cards.
+    listChatTasks: async () => {
+      throw new PlatformRequestError("Agent runtime is unavailable", 503, "BACKEND_UNAVAILABLE");
+    },
+    replayChatTask: async () => {
+      throw new PlatformRequestError("Agent runtime is unavailable", 503, "BACKEND_UNAVAILABLE");
+    },
     getTask: async (taskId) => clone(getTask(taskId)),
     readEvents: async (taskId, afterSeq) => {
       getTask(taskId);
@@ -159,5 +183,5 @@ export function createAgentPreviewPlatform(): AgentPlatform {
     readArtifact: async () => {
       throw new PlatformRequestError("Artifact not found", 400, "INVALID_REQUEST");
     },
-  };
+  });
 }

@@ -6,17 +6,34 @@ from pathlib import Path
 from collections.abc import Callable
 import uuid
 from urllib.parse import quote
+
 from core.chat_history.storage import (
     chat_history_active_path,
     remove_chat_history_storage,
 )
+from core.chat_history.models import without_synthetic_internal_messages
 from core.chat_history.text import history_payload_to_plain_text
 from core.media.chat_attachments import (
     resolve_chat_attachments,
     chat_attachment_display_text,
 )
 from core.story import SelectChoice
-from sdk.path_utils import reject_control_chars
+from sdk.exception import AppError
+from sdk.host.path_utils import reject_control_chars
+from application.chat.host.media_asr_commands import (  # noqa: F401
+    advance,
+    audio_playback,
+    begin_asr_hold,
+    dismiss_cg,
+    dismiss_plugin_page,
+    forward_current,
+    pause_asr,
+    reroll,
+    resume_asr,
+    skip_speech,
+    voice_archive_command,
+    voice_language,
+)
 from application.chat.host.ports import HistoryPort, StorySelectionPort
 
 
@@ -44,20 +61,37 @@ class CommandContext:
         next_status: str,
         next_message: str = "",
         *,
+        message_key: str = "",
+        message_params: dict[str, Any] | None = None,
         session_patch: dict[str, Any] | None = None,
         snapshot_patch: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if self.command not in self.runtime_commands:
-            raise ValueError(f"未知实时聊天命令：{self.command}")
+            raise AppError(
+                "chat_unknown_runtime_command",
+                params={"command": self.command},
+                fallback_message=f"Unknown runtime chat command: {self.command}",
+                http_status=400,
+            )
         if not self.session_id or self.chat_stream is None:
-            raise RuntimeError("当前聊天会话未连接到实时流。")
+            raise AppError(
+                "chat_session_not_connected",
+                fallback_message="The current chat session is not connected to the live stream.",
+                http_status=400,
+            )
         runtime_command = dict(self.body)
         runtime_command["cmdId"] = str(self.body.get("cmdId") or uuid.uuid4().hex)
         if not self.chat_stream.send_command(self.session_id, runtime_command):
-            raise RuntimeError("实时聊天会话未就绪，无法发送命令。")
+            raise AppError(
+                "chat_session_not_ready",
+                fallback_message="The live chat session is not ready to send commands.",
+                http_status=400,
+            )
         if session_patch:
             self.state.chat_session = {**self.state.chat_session, **session_patch}
-        next_snapshot = {
+        clean_message_key = str(message_key or "").strip()
+        clean_message_params = dict(message_params) if message_params else None
+        next_snapshot: dict[str, Any] = {
             "numericInfo": next_status,
             "sessionClosedReason": "",
             "status": next_status,
@@ -68,15 +102,26 @@ class CommandContext:
             and str(current_snapshot.get("sessionClosedReason") or "").strip()
         ):
             next_snapshot["notificationText"] = ""
-        if next_message:
+        if next_message or clean_message_key:
             next_snapshot["dialogText"] = next_message
             next_snapshot["dialogHtml"] = None
             next_snapshot["characterName"] = ""
+            next_snapshot["dialogErrorCode"] = None
+            next_snapshot["dialogErrorParams"] = None
+            next_snapshot["dialogMessageKey"] = clean_message_key or None
+            next_snapshot["dialogMessageParams"] = (
+                clean_message_params if clean_message_key else None
+            )
         if snapshot_patch:
             next_snapshot.update(snapshot_patch)
         self.chat_stream.update_session_snapshot(self.session_id, next_snapshot)
+        extra_patch = dict(snapshot_patch or {})
+        if clean_message_key:
+            extra_patch["dialogMessageKey"] = clean_message_key
+            if clean_message_params:
+                extra_patch["dialogMessageParams"] = clean_message_params
         return self.snapshot(
-            self.state, next_status, next_message, extra=snapshot_patch
+            self.state, next_status, next_message, extra=extra_patch or None
         )
 
     def current_status(self) -> str:
@@ -113,9 +158,24 @@ class ChatCommandRouter:
 
     def handle(self, state: Any, body: dict[str, Any]) -> dict[str, Any]:
         context = CommandContext(state, body, self.snapshot, self.runtime_commands)
+        service = getattr(state, "chat_replay_service", None)
+        if service is not None and service.is_active() and context.command in {
+            "send-message", "submit-option", "reroll", "clear-history", "revert-history",
+            "begin-asr-hold", "resume-asr", "flush-input-batch", "behavior-command",
+        }:
+            raise AppError(
+                "chat_replay_blocks_mutation",
+                fallback_message="Cannot advance or modify the chat during replay. Exit replay first.",
+                http_status=400,
+            )
         handler = self.handlers.get(context.command)
         if handler is None:
-            raise ValueError(f"未知聊天命令：{context.command}")
+            raise AppError(
+                "chat_unknown_command",
+                params={"command": context.command},
+                fallback_message=f"Unknown chat command: {context.command}",
+                http_status=400,
+            )
         return handler(context)
 
 
@@ -143,18 +203,28 @@ class HistoryCommands:
         opened_path = history_raw
         if not text:
             if not history_raw:
-                raise FileNotFoundError("没有已关联的聊天历史文件。")
+                raise AppError(
+                    "chat_no_history_file",
+                    fallback_message="No linked chat history file.",
+                    http_status=404,
+                )
             history_path = self.history.resolve(state, history_raw)
             history_file = chat_history_active_path(history_path)
             if not history_file.exists():
                 raise FileNotFoundError(history_file.as_posix())
-            text = history_payload_to_plain_text(self.history.read(history_file))
+            text = history_payload_to_plain_text(
+                without_synthetic_internal_messages(self.history.read(history_file))
+            )
             opened_path = history_file.as_posix()
         return ctx.snapshot(
             state,
             "idle",
-            "历史记录已复制。",
-            extra={"clipboardText": text, "openedPath": opened_path},
+            "History copied.",
+            extra={
+                "clipboardText": text,
+                "dialogMessageKey": "chat.command.historyCopied",
+                "openedPath": opened_path,
+            },
         )
 
     def open_history(self, ctx: CommandContext) -> dict[str, Any]:
@@ -164,8 +234,9 @@ class HistoryCommands:
         return ctx.snapshot(
             state,
             "idle",
-            "历史文件已打开。",
+            "History file opened.",
             extra={
+                "dialogMessageKey": "chat.command.historyOpened",
                 "downloadUrl": f"/api/chat/history-file?cap={quote(capability, safe='')}",
                 "openedPath": history_file.as_posix(),
             },
@@ -180,52 +251,28 @@ class HistoryCommands:
         if session_id and chat_stream is not None:
             return ctx.forward(
                 "idle",
-                "历史记录已经清空。",
+                "History cleared.",
+                message_key="chat.command.historyCleared",
                 snapshot_patch={"historyEntries": [], "options": []},
             )
         if not history_raw:
-            raise FileNotFoundError("没有已关联的聊天历史文件。")
+            raise AppError(
+                "chat_no_history_file",
+                fallback_message="No linked chat history file.",
+                http_status=404,
+            )
         history_path = self.history.resolve(state, history_raw)
         remove_chat_history_storage(history_path)
         return ctx.snapshot(
             state,
             "idle",
-            "历史记录已经清空。",
-            extra={"historyEntries": [], "options": []},
+            "History cleared.",
+            extra={
+                "dialogMessageKey": "chat.command.historyCleared",
+                "historyEntries": [],
+                "options": [],
+            },
         )
-
-
-def dismiss_plugin_page(ctx: CommandContext) -> dict[str, Any]:
-    state = ctx.state
-    body = ctx.body
-    session_id = ctx.session_id
-    chat_stream = ctx.chat_stream
-    payload = body.get("payload")
-    if not isinstance(payload, dict):
-        raise ValueError("Plugin page dismissal must be an object.")
-    plugin_id = reject_control_chars(
-        str(payload.get("pluginId") or "").strip(), field="pluginId"
-    )
-    presentation_id = reject_control_chars(
-        str(payload.get("presentationId") or "").strip(), field="presentationId"
-    )
-    if not plugin_id or not presentation_id:
-        raise ValueError("Plugin page dismissal requires pluginId and presentationId.")
-    if len(plugin_id) > 128 or len(presentation_id) > 128:
-        raise ValueError("Plugin page dismissal identifiers are too long.")
-    body["payload"] = {"pluginId": plugin_id, "presentationId": presentation_id}
-    if not session_id or chat_stream is None:
-        raise RuntimeError("当前聊天会话未连接到实时流。")
-    if not chat_stream.publish_event(
-        session_id,
-        {
-            "type": "plugin.page.dismiss",
-            "pluginId": plugin_id,
-            "presentationId": presentation_id,
-        },
-    ):
-        raise RuntimeError("无法关闭插件页面展示。")
-    return ctx.snapshot(state, ctx.current_status())
 
 
 class TurnOptionsCommands:
@@ -299,8 +346,16 @@ class InputCommands:
         else:
             submitted_text = str(payload or "").strip()
         if not submitted_text and (not attachments):
-            raise ValueError(
-                "选项不能为空。" if command == "submit-option" else "消息内容不能为空。"
+            if command == "submit-option":
+                raise AppError(
+                    "chat_option_empty",
+                    fallback_message="Option cannot be empty.",
+                    http_status=400,
+                )
+            raise AppError(
+                "chat_message_empty",
+                fallback_message="Message content cannot be empty.",
+                http_status=400,
             )
         if self.turn_options(state)["batchEnabled"]:
             snapshot_patch: dict[str, Any] = {"inputDraft": ""}
@@ -308,7 +363,12 @@ class InputCommands:
                 snapshot_patch["userDisplayName"] = self.user_name(state)
             return ctx.forward(ctx.current_status(), snapshot_patch=snapshot_patch)
         if command == "submit-option":
-            return ctx.forward("generating", f"已选择：{submitted_text}")
+            return ctx.forward(
+                "generating",
+                f"Selected: {submitted_text}",
+                message_key="chat.command.optionSelected",
+                message_params={"text": submitted_text},
+            )
         user_display_name = self.user_name(state)
         return ctx.forward(
             "generating",
@@ -401,145 +461,26 @@ class SelectionCommands:
         return ctx.forward(ctx.current_status())
 
 
-def forward_current(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward(ctx.current_status())
-
-
-def voice_archive_command(ctx: CommandContext) -> dict[str, Any]:
-    payload = ctx.body.get("payload")
-    if ctx.command == "set-voice-archive":
-        if not isinstance(payload, bool):
-            raise ValueError("语音存档设置无效")
-    elif not isinstance(payload, str):
-        raise ValueError("语音记录无效")
-    return ctx.forward(ctx.current_status())
-
-
-def audio_playback(ctx: CommandContext) -> dict[str, Any]:
-    body = ctx.body
-    payload = body.get("payload")
-    if not isinstance(payload, dict):
-        raise ValueError("Audio playback signal must be an object.")
-    playback_id = reject_control_chars(
-        str(payload.get("playbackId") or "").strip(), field="playbackId"
-    )
-    renderer_id = reject_control_chars(
-        str(payload.get("rendererId") or "").strip(), field="rendererId"
-    )
-    playback_state = str(payload.get("state") or "").strip()
-    if (
-        not playback_id
-        or not renderer_id
-        or playback_state not in {"started", "finished", "interrupted", "failed"}
-    ):
-        raise ValueError("Audio playback signal is invalid.")
-    body["payload"] = {
-        "playbackId": playback_id,
-        "rendererId": renderer_id[:128],
-        "state": playback_state,
-        "error": str(payload.get("error") or "")[:500],
-    }
-    return ctx.forward(ctx.current_status())
-
-
-def skip_speech(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("idle", "已跳过当前语音。")
-
-
-def advance(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("idle")
-
-
-def voice_language(ctx: CommandContext) -> dict[str, Any]:
-    body = ctx.body
-    voice_language = str(body.get("payload") or "").strip().lower()
-    if not voice_language:
-        raise ValueError("语音语言不能为空。")
-    return ctx.forward(
-        "idle",
-        session_patch={"voiceLanguage": voice_language},
-        snapshot_patch={"voiceLanguage": voice_language},
-    )
-
-
-def pause_asr(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("paused", "语音识别已暂停。")
-
-
-def resume_asr(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("listening", "语音识别已恢复。")
-
-
-def reroll(ctx: CommandContext) -> dict[str, Any]:
-    return ctx.forward("generating", "正在请求重新生成。")
-
-
-class BranchCommands:
+class HistoryRevertCommand:
     def __init__(
         self,
         *,
-        features: Callable[[Any], dict],
-        sync: Callable[[Any, str, dict], None],
-        publish: Callable[[Any], None],
+        restore_story: Callable[[Any, int], None],
+        publish_story: Callable[[Any], None],
     ) -> None:
-        self.features, self.sync, self.publish = features, sync, publish
+        self.restore_story = restore_story
+        self.publish_story = publish_story
 
     def revert(self, ctx: CommandContext) -> dict[str, Any]:
-        state = ctx.state
-        body = ctx.body
-        command = ctx.command
         try:
-            int(body.get("payload"))
+            index = int(ctx.body.get("payload"))
         except (TypeError, ValueError) as exc:
-            raise ValueError("回溯索引无效。") from exc
-        self.sync(state, command, body)
+            raise AppError(
+                "chat_revert_index_invalid",
+                fallback_message="Revert index is invalid.",
+                http_status=400,
+            ) from exc
+        self.restore_story(ctx.state, index)
         result = ctx.forward("idle")
-        self.publish(state)
+        self.publish_story(ctx.state)
         return result
-
-    def fork(self, ctx: CommandContext) -> dict[str, Any]:
-        state = ctx.state
-        body = ctx.body
-        command = ctx.command
-        if not self.features(state)["forkHistory"]:
-            raise PermissionError("React Chat UI Fork 实验功能未启用。")
-        payload = body.get("payload")
-        raw_index = payload.get("userIndex") if isinstance(payload, dict) else payload
-        try:
-            int(raw_index)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("分支索引无效。") from exc
-        self.sync(state, command, body)
-        result = ctx.forward("generating", "正在创建对话分支。")
-        self.publish(state)
-        return result
-
-    def switch(self, ctx: CommandContext) -> dict[str, Any]:
-        state = ctx.state
-        body = ctx.body
-        command = ctx.command
-        if not self.features(state)["conversationTree"]:
-            raise PermissionError("React Chat UI 分支流程图实验功能未启用。")
-        branch_id = str(body.get("payload") or "").strip()
-        if not branch_id:
-            raise ValueError("分支 id 不能为空。")
-        self.sync(state, command, body)
-        result = ctx.forward("idle", "已切换对话分支。")
-        self.publish(state)
-        return result
-
-    def rename(self, ctx: CommandContext) -> dict[str, Any]:
-        state = ctx.state
-        body = ctx.body
-        if not self.features(state)["conversationTree"]:
-            raise PermissionError("React Chat UI 分支流程图实验功能未启用。")
-        payload = body.get("payload")
-        if not isinstance(payload, dict):
-            raise ValueError("分支重命名参数无效。")
-        branch_id = str(payload.get("branchId") or "").strip()
-        label = str(payload.get("label") or "").strip()
-        if not branch_id:
-            raise ValueError("分支 id 不能为空。")
-        if not label:
-            raise ValueError("分支名称不能为空。")
-        return ctx.forward("idle", "已重命名对话分支。")

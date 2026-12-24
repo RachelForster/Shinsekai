@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import neonNightCityFrameDialogUrl from "../../../../../assets/chat_ui_themes/neon-night-city/frame-dialog.svg?url";
 import neonNightCityPreviewUrl from "../../../../../assets/chat_ui_themes/neon-night-city/preview.png?url";
 import ragingLoopSimplePreviewUrl from "../../../../../assets/chat_ui_themes/raging-loop-simple/preview.svg?url";
-import sakuraDreamPreviewUrl from "../../../../../assets/chat_ui_themes/sakura-dream/preview.png?url";
+import hydrogenStarglassPreviewUrl from "../../../../../assets/chat_ui_themes/gemini-hydrogen-starglass/preview.png?url";
+import kachouFuugetsuPreviewUrl from "../../../../../assets/chat_ui_themes/kachou-fuugetsu/preview.png?url";
 import spiritronCommandPreviewUrl from "../../../../../assets/chat_ui_themes/spiritron-command/preview.png?url";
+import werewolfMysteryPreviewUrl from "../../../../../assets/chat_ui_themes/werewolf-mystery/preview.png?url";
 import windborneAdventurePreviewUrl from "../../../../../assets/chat_ui_themes/windborne-adventure/preview.png?url";
 import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
 import { sampleConfig } from "../../../shared/platform/sampleData";
@@ -63,6 +65,32 @@ function templateSession(overrides: Partial<TemplateLaunchSession> = {}): Templa
 }
 
 describe("browser preview platform chat themes", () => {
+  it("previews replay through the normal snapshot, pauses in range and restores live presentation", async () => {
+    vi.useFakeTimers();
+    const platform = createBrowserPreviewPlatform();
+    const live = await resolvePreview(platform.chat.getSnapshot());
+    const plan = await resolvePreview(platform.chat.prepareReplay());
+    const first = plan.entries[0];
+    const last = plan.entries[plan.entries.length - 1];
+    await platform.chat.startReplay(plan.id, first.key, last.key, false);
+    await platform.chat.controlReplay(plan.id, { action: "pause" });
+    const paused = await resolvePreview(platform.chat.getSnapshot());
+    expect(paused.status).toBe("replaying");
+    expect(paused.dialogText).toBe(first.body);
+    expect(paused.replay?.index).toBe(0);
+    await platform.chat.controlReplay(plan.id, { action: "seek", index: plan.entries.length - 1 });
+    expect((await platform.chat.getReplay(plan.id)).snapshot.entries).toHaveLength(plan.entries.length);
+    await platform.chat.controlReplay(plan.id, { action: "play" });
+    await vi.advanceTimersByTimeAsync(60_000);
+    const ended = await resolvePreview(platform.chat.getSnapshot());
+    expect(ended.replay?.ended).toBe(true);
+    await platform.chat.cancelReplay(plan.id);
+    const restored = await resolvePreview(platform.chat.getSnapshot());
+    expect(restored.replay).toBeNull();
+    expect(restored.historyEntries).toEqual(live.historyEntries);
+    expect(restored.dialogText).toBe(live.dialogText);
+  });
+
   it("deletes one story version and all its chats while retaining other versions", async () => {
     vi.useFakeTimers();
     const platform = createBrowserPreviewPlatform();
@@ -215,15 +243,19 @@ describe("browser preview platform chat themes", () => {
       "windborne-adventure",
       "neon-night-city",
       "raging-loop-simple",
-      "sakura-dream",
+      "gemini-hydrogen-starglass",
       "spiritron-command",
+      "kachou-fuugetsu",
+      "werewolf-mystery",
     ]);
     expect(themes.map((theme) => theme.previewUrl)).toEqual([
       windborneAdventurePreviewUrl,
       neonNightCityPreviewUrl,
       ragingLoopSimplePreviewUrl,
-      sakuraDreamPreviewUrl,
+      hydrogenStarglassPreviewUrl,
       spiritronCommandPreviewUrl,
+      kachouFuugetsuPreviewUrl,
+      werewolfMysteryPreviewUrl,
     ]);
 
     const windborneManifest = await platform.chat.getThemeManifest("windborne-adventure");
@@ -231,7 +263,7 @@ describe("browser preview platform chat themes", () => {
     expect(windborneManifest.tokens.global?.themeColor).toBe("#f3cf57");
     expect(windborneManifest.tokens.dialog?.chrome).toBe("none");
     expect(windborneManifest.tokens.input?.borderRadius).toBe("calc(var(--stage-input-height) / 2)");
-    expect(windborneManifest.tokens.logs?.code?.background).toBe("rgba(10,19,25,0.88)");
+    expect((windborneManifest.tokens as Record<string, unknown>).logs).toBeUndefined();
 
     const windborneTheme = await platform.chat.getTheme();
     expect(windborneTheme.themeColor).toBe("#f3cf57");
@@ -259,17 +291,28 @@ describe("browser preview platform chat themes", () => {
     await expect(platform.chat.getActiveThemeId()).resolves.toBe("neon-night-city");
     await expect(platform.chat.getTheme()).resolves.toMatchObject({ themeColor: "#00f5ff" });
 
-    const sakuraManifest = await platform.chat.getThemeManifest("sakura-dream");
-    expect(sakuraManifest.name.zh_CN).toBe("樱色梦境");
-    expect(sakuraManifest.tokens.global?.themeColor).toBe("#d4788e");
-    expect(sakuraManifest.version).toBe("1.0.3");
-    expect(sakuraManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
-    expect(sakuraManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
-    expect(sakuraManifest.tokens.options?.backgroundImage).toBe("frame-option.svg");
-    expect(sakuraManifest.tokens.dialog?.frameImage).toBeUndefined();
-    expect(sakuraManifest.tokens.options?.frameImage).toBeUndefined();
-    await platform.chat.setActiveThemeId("sakura-dream");
-    await expect(platform.chat.getTheme()).resolves.toMatchObject({ themeColor: "#d4788e" });
+    const starglassManifest = await platform.chat.getThemeManifest("gemini-hydrogen-starglass");
+    expect(starglassManifest.name.zh_CN).toBe("星海琉璃");
+    expect(starglassManifest.author).toBe("Bumin");
+    expect(starglassManifest.version).toBe("1.5.4");
+    expect(starglassManifest.tokens.dialog?.backgroundImage).toBe("frame-dialog.svg");
+    expect(starglassManifest.tokens.name?.backgroundImage).toBe("frame-name.svg");
+    await platform.chat.setActiveThemeId("gemini-hydrogen-starglass");
+    await expect(platform.chat.getActiveThemeId()).resolves.toBe("gemini-hydrogen-starglass");
+
+    const ragingLoopManifest = await platform.chat.getThemeManifest("raging-loop-simple");
+    expect(ragingLoopManifest.name.zh_CN).toBe("人狼村简易");
+    expect(ragingLoopManifest.author).toBe("Shinsekai");
+    expect(ragingLoopManifest.version).toBe("1.0.0");
+    expect(ragingLoopManifest.preview).toBe("preview.svg");
+
+    const werewolfManifest = await platform.chat.getThemeManifest("werewolf-mystery");
+    expect(werewolfManifest.name.zh_CN).toBe("人狼之谜");
+    expect(werewolfManifest.author).toBe("Bumin");
+    expect(werewolfManifest.version).toBe("2.2.2");
+    expect(werewolfManifest.preview).toBe("preview.png");
+    await platform.chat.setActiveThemeId("werewolf-mystery");
+    await expect(platform.chat.getActiveThemeId()).resolves.toBe("werewolf-mystery");
 
     const spiritronManifest = await platform.chat.getThemeManifest("spiritron-command");
     expect(spiritronManifest.version).toBe("1.0.1");
@@ -338,6 +381,19 @@ describe("browser preview platform chat themes", () => {
     });
 
     await expect(platform.chat.saveTheme({ baseId: "windborne-adventure", manifest: base })).rejects.toThrow();
+
+    const uploadedAsset = await platform.chat.uploadThemeAsset(
+      "windborne-custom",
+      new File(["png"], "panel.png", { type: "image/png" }),
+      "assets/panel.png",
+    );
+    expect(uploadedAsset).toMatchObject({ kind: "image", path: "assets/panel.png" });
+    const listedAssets = await platform.chat.listThemeAssets("windborne-custom");
+    expect(listedAssets.map((item) => item.path)).toContain("assets/panel.png");
+    const exportedTheme = await platform.chat.exportTheme("windborne-custom");
+    expect(exportedTheme.path).toContain("windborne-custom");
+    await platform.chat.deleteThemeAsset("windborne-custom", "assets/panel.png");
+    await expect(platform.chat.deleteThemeAsset("windborne-custom", "assets/missing.png")).rejects.toThrow();
   });
 
   it("advances option and message commands through preview runtime states", async () => {
@@ -623,8 +679,10 @@ describe("browser preview platform chat themes", () => {
     expect(saved.sprite_prefix).toBe("temp");
     expect((await resolvePreview(platform.templates.getSession()))?.selectedCharacters).toEqual(["Mika", "Other"]);
 
-    await resolvePreview(platform.characters.save({ ...saved, name: "Nana" }));
-    await expect(platform.characters.save({ ...saved, name: "Mika" }, "Nana")).rejects.toThrow("名称");
+    const copy = await resolvePreview(platform.characters.save({ ...saved, id: undefined, name: "Nana" }));
+    expect(copy.id).toBeTruthy();
+    expect(copy.id).not.toBe(saved.id);
+    await expect(platform.characters.save({ ...copy, name: "Mika" }, "Nana")).rejects.toThrow("名称");
 
     const withSprites = await resolvePreview(
       platform.characters.uploadSprites({
@@ -936,7 +994,7 @@ describe("browser preview platform chat themes", () => {
     expect(task.status).toBe("succeeded");
   });
 
-  it("handles preview chat branch, history, launch, and event commands", async () => {
+  it("handles preview chat history, launch, and event commands", async () => {
     vi.useFakeTimers();
     const platform = createBrowserPreviewPlatform();
     const events: string[] = [];
@@ -954,16 +1012,6 @@ describe("browser preview platform chat themes", () => {
     expect((await resolvePreview(platform.chat.command({ type: "skip-speech" }))).status).toBe("idle");
     expect((await resolvePreview(platform.chat.command({ type: "open-history" }))).openedPath).toContain("preview");
     expect((await resolvePreview(platform.chat.command({ type: "copy-history" }))).clipboardText).toContain("Nanami");
-
-    const forked = await resolvePreview(platform.chat.command({ payload: { userIndex: 0 }, type: "fork-history" }));
-    expect(forked.conversationTree?.activeBranchId).toMatch(/^branch-/);
-    const branchId = forked.conversationTree?.activeBranchId ?? "";
-    await resolvePreview(platform.chat.command({ payload: { branchId, label: "Alt route" }, type: "rename-branch" }));
-    const renamed = await resolvePreview(platform.chat.getSnapshot());
-    expect(renamed.conversationTree?.branches.find((branch) => branch.id === branchId)?.label).toBe("Alt route");
-
-    const switchedMain = await resolvePreview(platform.chat.command({ payload: "main", type: "switch-branch" }));
-    expect(switchedMain.conversationTree?.activeBranchId).toBe("main");
 
     const reverted = await resolvePreview(platform.chat.command({ payload: 0, type: "revert-history" }));
     expect(reverted.historyEntries?.at(-1)?.role).toBe("system");
@@ -1054,4 +1102,89 @@ it("deletes image rows in preview without shifting tags across blank lines", asy
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("preserves updated relations when saving an outdated character draft", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const original = (await platform.characters.list())[0];
+  const stale = structuredClone(original);
+  const graph = await platform.characterRelation.applyRelationChanges(original.name, [
+    { op: "add_node", node: { key: "Local" } },
+    { op: "upsert_edge", edge: { source: original.name, target: "Local", temperature: 6, content: "Friend" } },
+    { op: "upsert_edge", edge: { source: "Local", target: original.name, temperature: 2, content: "Friend" } },
+  ]);
+  const character = (await platform.characters.list()).find((item) => item.name === original.name)!;
+  expect(character.relation_graph).toEqual({ nodes: graph.nodes, edges: graph.edges });
+  expect(character.relation_graph).not.toHaveProperty("owner");
+  const saved = await platform.characters.save({ ...stale, name: `${original.name} renamed` }, original.name);
+  const renamed = await platform.characterRelation.getRelationGraph(saved.name);
+  expect(renamed.owner).toBe(saved.name);
+  expect(renamed.nodes).toEqual([{ key: saved.name }, { key: "Local" }]);
+  expect(renamed.edges).toEqual([
+    { source: saved.name, target: "Local", temperature: 6, content: "Friend" },
+    { source: "Local", target: saved.name, temperature: 2, content: "Friend" },
+  ]);
+  expect(saved.relation_graph).toEqual({ nodes: renamed.nodes, edges: renamed.edges });
+});
+
+it("renames references in other characters' graphs", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const [original] = await platform.characters.list();
+  const other = await platform.characters.save({ ...original, name: "Other person", sprite_prefix: "other_person" });
+  await platform.characterRelation.applyRelationChanges(other.name, [
+    { op: "add_node", node: { key: original.name } },
+    { op: "upsert_edge", edge: { source: other.name, target: original.name, temperature: 1, content: "Friend" } },
+  ]);
+  const newName = `${original.name} renamed`;
+  await platform.characters.save({ ...original, name: newName }, original.name);
+  const graph = await platform.characterRelation.getRelationGraph(other.name);
+  expect(graph.edges).toEqual([expect.objectContaining({ source: other.name, target: newName })]);
+});
+
+it("rejects a rename that collides with a relation node without changing the character", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const original = (await platform.characters.list())[0];
+  const graph = await platform.characterRelation.applyRelationChanges(original.name, [
+    { op: "add_node", node: { key: "Local" } },
+  ]);
+  await expect(platform.characters.save({ ...original, name: "local" }, original.name)).rejects.toThrow(
+    "Node keys must be unique",
+  );
+  expect(await platform.characterRelation.getRelationGraph(original.name)).toEqual(graph);
+  expect((await platform.characters.list()).some((item) => item.name === "local")).toBe(false);
+});
+
+it("synthesizes AI chat theme schemes in browser preview mode", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const generated = await platform.chat.generateTheme({
+    mode: "fresh",
+    prompt: "星奈 星海观测台 粉紫星空",
+  });
+  expect(generated.manifest.tokens.global?.themeColor).toBe("#f472b6");
+  expect("logs" in generated.manifest.tokens).toBe(false);
+});
+
+it("manages multi-tone voice references in browser preview mode", async () => {
+  const platform = createBrowserPreviewPlatform();
+  const [firstChar] = await platform.characters.list();
+  const uploaded = await platform.characters.uploadVoiceReferences({
+    name: firstChar.name,
+    paths: ["D:/clips/cheerful.wav"],
+  });
+  const refId = uploaded.voice_references![0].id;
+  const annotated = await platform.characters.annotateVoiceReferences({ name: firstChar.name });
+  expect(annotated.annotatedCount).toBe(1);
+  const updated = await platform.characters.updateVoiceReferences({
+    name: firstChar.name,
+    items: [{ id: refId, emotion: "cheerful", trigger_tag: "happy", lang: "en", text: "Hello!" }],
+  });
+  expect(updated.voice_references![0].trigger_tag).toBe("happy");
+  const picked = await platform.characters.smartPickVoiceReferences({
+    name: firstChar.name,
+    folderPath: "D:/bank",
+    maxCount: 2,
+  });
+  expect(picked.pickedCount).toBe(2);
+  const deleted = await platform.characters.deleteVoiceReferences({ name: firstChar.name, ids: [refId] });
+  expect(deleted.voice_references!.some((item) => item.id === refId)).toBe(false);
 });

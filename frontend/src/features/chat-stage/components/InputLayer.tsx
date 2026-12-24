@@ -1,33 +1,64 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { FileText, ImagePlus, LoaderCircle, Mic, MicOff, Plus, Send, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
+import { LoaderCircle, Mic, MicOff, Send, X } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
-import type { ChatAttachmentInput, ChatCommand } from "../../../shared/platform/types";
+import type {
+  ChatAttachmentInput,
+  ChatCommand,
+  ChatReplayProgress,
+  PluginActionRunContext,
+} from "../../../shared/platform/types";
+import type { PluginInsertMode, PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import { Button, IconButton, TextArea, TextInput, ThemeFrame } from "../../../shared/ui";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
 import { useAutoHideRegion } from "../hooks/useAutoHideRegion";
+import { useReplayDraft } from "../replay/useReplayDraft";
+import { InputLayerAttachmentStack, InputLayerPillActions } from "./InputLayerActions";
+import { InputLayerDesktopPluginActions } from "./InputLayerPluginActions";
+import { SolidUiResizeGrips } from "./SolidUiResizeGrips";
+
+const INPUT_RESIZE_CORNERS = ["sw", "se"] as const;
+
+function mergePluginDraftText(current: string, insertText: string, mode: PluginInsertMode): string {
+  if (mode === "replace") {
+    return insertText;
+  }
+  const join = (left: string, right: string) => {
+    if (!left) return right;
+    if (!right) return left;
+    return /\s$/.test(left) || /^\s/.test(right) ? `${left}${right}` : `${left} ${right}`;
+  };
+  return mode === "prepend" ? join(insertText, current) : join(current, insertText);
+}
 
 export function InputLayer({
-  attachments,
+  attachments: liveAttachments,
   autoHide = false,
   asrEnabled,
   asrLoading,
   asrRunning,
   batchEnabled,
   disabled,
+  locked = false,
   hidden,
   inputLayout = "default",
+  phoneRow = false,
   onChange,
   onCommand,
   onDropFiles,
   onFlushBatch,
   onInputActivity,
+  onOpenPluginPage,
   onPickAttachments,
   onRemoveAttachment,
   onSubmit,
+  onTakePhoto,
+  onTakeScreenshot,
+  pluginContext,
   previousMessages,
+  replayProgress,
   submitDisabled = false,
-  value,
+  value: liveValue,
 }: {
   asrEnabled: boolean;
   asrLoading: boolean;
@@ -36,30 +67,46 @@ export function InputLayer({
   autoHide?: boolean;
   batchEnabled: boolean;
   disabled: boolean;
+  locked?: boolean;
   hidden: boolean;
   inputLayout?: "default" | "pill";
+  /** Phone layout: input and send on one row, and under it a row the stage toolbar fills with icons. */
+  phoneRow?: boolean;
   onChange: (value: string) => void;
   onCommand: (command: ChatCommand) => void | Promise<void>;
   onDropFiles?: (files: File[]) => void | Promise<void>;
   onFlushBatch: () => void | Promise<void>;
   onInputActivity: (state: { composing: boolean; hasText: boolean }) => void;
+  onOpenPluginPage?: (target: PluginPageTarget) => void;
   onSubmit: (textOverride?: string) => void | Promise<void>;
   onPickAttachments: (kind: ChatAttachmentInput["kind"]) => void;
   onRemoveAttachment: (attachment: ChatAttachmentInput) => void;
+  onTakePhoto?: () => void;
+  onTakeScreenshot?: () => void;
+  pluginContext?: PluginActionRunContext;
   submitDisabled?: boolean;
   previousMessages: string[];
+  replayProgress?: ChatReplayProgress | null;
   value: string;
 }) {
   const { t } = useI18n();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [desktopPluginMenuOpen, setDesktopPluginMenuOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const historyIndexRef = useRef(-1);
   const inputActivityRef = useRef("");
   const pillLayout = inputLayout === "pill";
+  const rowLayout = pillLayout || phoneRow;
+  // The phone row keeps a text area: it starts as one line and grows with what is typed.
+  const singleLine = pillLayout && !phoneRow;
+  const replayDraft = useReplayDraft(replayProgress);
+  const replayPhase = replayProgress?.input?.phase;
+  const attachments = locked ? [] : liveAttachments;
+  const value = locked ? replayDraft : liveValue;
   const canSubmit = Boolean(value.trim() || attachments.length) && !disabled && !submitDisabled;
   const closePanel = useCallback(() => setPanelOpen(false), []);
-  const forceVisible = Boolean(value.trim() || attachments.length) || asrEnabled || panelOpen;
+  const forceVisible = Boolean(value.trim() || attachments.length) || asrEnabled || panelOpen || desktopPluginMenuOpen;
   const autoHideRegion = useAutoHideRegion({ active: !hidden, enabled: autoHide, forceVisible });
 
   useEffect(() => {
@@ -160,10 +207,92 @@ export function InputLayer({
   useDismissableLayer({ active: panelOpen, onDismiss: closePanel, rootRef });
 
   useEffect(() => {
-    if (hidden || !pillLayout) {
+    if (hidden || locked || !rowLayout) {
       setPanelOpen(false);
     }
-  }, [hidden, pillLayout]);
+    if (hidden || locked || rowLayout) {
+      setDesktopPluginMenuOpen(false);
+    }
+  }, [hidden, locked, rowLayout]);
+
+  const sessionKey = `${pluginContext?.entityId ?? ""}::${String(pluginContext?.extra?.behaviorId ?? "")}`;
+  const mountedRef = useRef(true);
+  const latestValueRef = useRef(value);
+  const latestSessionKeyRef = useRef(sessionKey);
+  const latestHandleInputChangeRef = useRef(handleInputChange);
+  const latestLockedRef = useRef(locked);
+  const draftGenerationRef = useRef(0);
+  const prevDraftSnapshotRef = useRef({ sessionKey, value });
+
+  if (prevDraftSnapshotRef.current.sessionKey !== sessionKey || prevDraftSnapshotRef.current.value !== value) {
+    draftGenerationRef.current += 1;
+    prevDraftSnapshotRef.current = { sessionKey, value };
+  }
+  latestValueRef.current = value;
+  latestSessionKeyRef.current = sessionKey;
+  latestHandleInputChangeRef.current = handleInputChange;
+  latestLockedRef.current = locked;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const inputPluginContext: PluginActionRunContext = {
+    ...pluginContext,
+    extra: {
+      ...pluginContext?.extra,
+      inputDraft: value,
+    },
+    page: pluginContext?.page ?? "chat-stage",
+  };
+
+  const capturedGeneration = draftGenerationRef.current;
+  const capturedSessionKey = sessionKey;
+  const handleInsertPluginText = (insertText: string, mode: PluginInsertMode) => {
+    if (!mountedRef.current || latestLockedRef.current || latestSessionKeyRef.current !== capturedSessionKey) {
+      return;
+    }
+    if (mode === "replace" && draftGenerationRef.current !== capturedGeneration) {
+      return;
+    }
+    latestHandleInputChangeRef.current(mergePluginDraftText(latestValueRef.current, insertText, mode));
+    window.requestAnimationFrame(() => {
+      if (!mountedRef.current) {
+        return;
+      }
+      rootRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".input-layer__input")?.focus();
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (replayPhase !== "typing") return;
+    const input = rootRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(".input-layer__input");
+    if (!input) return;
+    if (singleLine) input.scrollLeft = input.scrollWidth;
+    else input.scrollTop = input.scrollHeight;
+  }, [replayPhase, singleLine, value]);
+
+  useLayoutEffect(() => {
+    const input = singleLine
+      ? null
+      : rootRef.current?.querySelector<HTMLTextAreaElement>("textarea.input-layer__input");
+    if (!input) {
+      return;
+    }
+    // The phone row and the desktop dock start as one line and grow with what is typed; the
+    // stylesheet caps the field at three lines, after which it scrolls. Other layouts keep their size.
+    const grows = phoneRow || input.closest<HTMLElement>(".chat-stage")?.dataset.desktopDock === "true";
+    if (!grows) {
+      input.style.height = "";
+      return;
+    }
+    // Shrink first so the height follows deleted lines too.
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight + (input.offsetHeight - input.clientHeight)}px`;
+  }, [hidden, phoneRow, singleLine, value]);
 
   if (hidden) {
     return null;
@@ -177,6 +306,9 @@ export function InputLayer({
       data-chat-stage-hitbox="true"
       data-force-visible={forceVisible ? "true" : "false"}
       data-layout={inputLayout}
+      data-phone-row={phoneRow ? "true" : undefined}
+      data-replay-input={replayPhase}
+      data-replay-ready={replayPhase === "typing" && value ? "true" : undefined}
       data-asr-enabled={asrEnabled ? "true" : "false"}
       data-asr-loading={asrLoading ? "true" : "false"}
       data-listening={asrRunning ? "true" : "false"}
@@ -194,20 +326,26 @@ export function InputLayer({
       style={autoHideRegion.visible ? undefined : { pointerEvents: "none" }}
     >
       <ThemeFrame prefix="chat-input" />
-      {pillLayout ? (
+      <SolidUiResizeGrips corners={INPUT_RESIZE_CORNERS} />
+      {replayPhase === "submitting" ? (
+        <span className="input-layer__replay-status" role="status">
+          {t("chat.replay.messageSent")}
+        </span>
+      ) : null}
+      {pillLayout && !phoneRow ? (
         <IconButton
           aria-busy={asrLoading}
           aria-pressed={asrEnabled}
           className={`input-layer__press ${asrButtonClassName}`}
           data-active={asrEnabled ? "true" : "false"}
-          disabled={disabled && !asrEnabled}
+          disabled={locked || (disabled && !asrEnabled)}
           label={asrLabel}
           onClick={toggleAsr}
         >
           {asrIcon}
         </IconButton>
       ) : null}
-      <div className="input-layer__field">
+      <div className="input-layer__field" data-script-label={t("chat.input.scriptLabel")}>
         {attachments.length ? (
           <div aria-label={t("chat.input.attachments")} className="input-layer__attachments">
             {attachments.map((attachment) => (
@@ -227,7 +365,7 @@ export function InputLayer({
             ))}
           </div>
         ) : null}
-        {pillLayout ? (
+        {singleLine ? (
           <TextInput
             autoComplete="off"
             className="input-layer__input input-layer__input--single"
@@ -252,6 +390,7 @@ export function InputLayer({
           <TextArea
             className="input-layer__input"
             disabled={disabled}
+            rows={1}
             onChange={(event) => handleInputChange(event.target.value)}
             onCompositionEnd={(event) => reportInputActivity(event.currentTarget.value, false)}
             onCompositionStart={(event) => reportInputActivity(event.currentTarget.value, true)}
@@ -269,7 +408,7 @@ export function InputLayer({
             value={value}
           />
         )}
-        {!pillLayout ? (
+        {!rowLayout ? (
           <Button
             aria-label={t("chat.input.send")}
             className="input-layer__send"
@@ -282,93 +421,53 @@ export function InputLayer({
           </Button>
         ) : null}
       </div>
-      {!pillLayout ? (
-        <div aria-label={t("chat.input.attachments")} className="input-layer__attachment-stack" role="group">
-          <IconButton
-            className="input-layer__attachment-button"
-            disabled={disabled}
-            label={t("chat.input.attachImage")}
-            onClick={() => onPickAttachments("image")}
-          >
-            <ImagePlus aria-hidden className="icon-button__icon" />
-          </IconButton>
-          <IconButton
-            className="input-layer__attachment-button"
-            disabled={disabled}
-            label={t("chat.input.attachFile")}
-            onClick={() => onPickAttachments("file")}
-          >
-            <FileText aria-hidden className="icon-button__icon" />
-          </IconButton>
-        </div>
+      {!rowLayout ? (
+        <InputLayerAttachmentStack
+          disabled={disabled}
+          onPickAttachments={onPickAttachments}
+          onTakePhoto={onTakePhoto}
+          onTakeScreenshot={onTakeScreenshot}
+        />
       ) : null}
-      {pillLayout ? (
-        <>
-          <div className="input-layer__pill-actions" role="group">
-            <IconButton
-              className="input-layer__quick-submit"
-              disabled={!canSubmit}
-              label={t("chat.input.send")}
-              onClick={() => void onSubmit()}
-            >
-              <Send aria-hidden className="icon-button__icon" />
-            </IconButton>
-            <IconButton
-              aria-expanded={panelOpen}
-              className="input-layer__extra-toggle"
-              label={t("chat.input.moreActions")}
-              onClick={() => setPanelOpen((current) => !current)}
-            >
-              <Plus aria-hidden className="icon-button__icon" />
-            </IconButton>
-          </div>
-          <div
-            aria-hidden={!panelOpen}
-            className="input-layer__panel"
-            data-open={panelOpen ? "true" : "false"}
-            role="group"
-          >
-            <button
-              className="input-layer__panel-button"
-              disabled={disabled}
-              onClick={() => {
-                setPanelOpen(false);
-                onPickAttachments("image");
-              }}
-              tabIndex={panelOpen ? undefined : -1}
-              type="button"
-            >
-              <ImagePlus aria-hidden className="input-layer__panel-icon" />
-              <span>{t("chat.input.attachImage")}</span>
-            </button>
-            <button
-              className="input-layer__panel-button"
-              disabled={disabled}
-              onClick={() => {
-                setPanelOpen(false);
-                onPickAttachments("file");
-              }}
-              tabIndex={panelOpen ? undefined : -1}
-              type="button"
-            >
-              <FileText aria-hidden className="input-layer__panel-icon" />
-              <span>{t("chat.input.attachFile")}</span>
-            </button>
-          </div>
-        </>
+      {rowLayout ? (
+        <InputLayerPillActions
+          canSubmit={canSubmit}
+          disabled={disabled}
+          locked={locked}
+          onInsertPluginText={handleInsertPluginText}
+          onOpenPluginPage={onOpenPluginPage}
+          onPanelOpenChange={setPanelOpen}
+          onPickAttachments={onPickAttachments}
+          onSubmit={onSubmit}
+          onTakePhoto={onTakePhoto}
+          onTakeScreenshot={onTakeScreenshot}
+          panelOpen={panelOpen}
+          pluginContext={inputPluginContext}
+          pluginsOnly={phoneRow}
+        />
       ) : null}
-      {!pillLayout ? (
+      {phoneRow ? <div className="input-layer__phone-bar" /> : null}
+      {!rowLayout ? (
         <div className="input-layer__voice-stack" role="group">
           <IconButton
             aria-busy={asrLoading}
             aria-pressed={asrEnabled}
             className={`input-layer__voice-button ${asrButtonClassName}`}
-            disabled={disabled && !asrEnabled}
+            disabled={locked || (disabled && !asrEnabled)}
             label={asrLabel}
             onClick={toggleAsr}
           >
             {asrIcon}
           </IconButton>
+          <InputLayerDesktopPluginActions
+            context={inputPluginContext}
+            disabled={disabled}
+            locked={locked}
+            menuOpen={desktopPluginMenuOpen}
+            onInsertText={handleInsertPluginText}
+            onMenuOpenChange={setDesktopPluginMenuOpen}
+            onOpenPluginPage={onOpenPluginPage}
+          />
         </div>
       ) : null}
     </div>

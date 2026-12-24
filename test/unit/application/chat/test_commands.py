@@ -105,15 +105,8 @@ def command_runtime() -> SimpleNamespace:
         user_resume=Mock(),
     )
     turn_service = _TurnService()
-    branch_manager = SimpleNamespace(
-        reset=Mock(),
-        persist=Mock(),
-        publish_tree=Mock(),
-        fork=Mock(),
-        switch=Mock(),
-        rename=Mock(),
-        replay_media=Mock(),
-    )
+    persist_history = Mock()
+    replay_media = Mock()
     tts_manager = SimpleNamespace(set_language=Mock())
     shutdown = Mock()
     dispatcher = ChatCommandDispatcher(
@@ -135,12 +128,13 @@ def command_runtime() -> SimpleNamespace:
                 skip_speech=lambda: ui_calls.append(("skip", None)),
             ),
             translate=translate,
+            persist_history=persist_history,
+            replay_media=replay_media,
         ),
         config=config,
         llm_manager=llm_manager,
         runtime_asr=runtime_asr,
         chat_turn_service=turn_service,
-        branch_manager=branch_manager,
         chat_history=[],
         last_user_message={},
         presentation_queue=SimpleNamespace(put=Mock()),
@@ -157,7 +151,8 @@ def command_runtime() -> SimpleNamespace:
         llm_manager=llm_manager,
         runtime_asr=runtime_asr,
         turn_service=turn_service,
-        branch_manager=branch_manager,
+        persist_history=persist_history,
+        replay_media=replay_media,
         tts_manager=tts_manager,
         shutdown=shutdown,
     )
@@ -325,7 +320,7 @@ def test_reroll_removes_last_turn_and_resubmits_canonical_payload(
     assert runtime.notifications == ["main.notify_reroll:"]
 
 
-def test_clear_history_owns_storage_and_branch_reset(
+def test_clear_history_owns_storage(
     monkeypatch, command_runtime
 ) -> None:
     runtime = command_runtime
@@ -352,9 +347,6 @@ def test_clear_history_owns_storage_and_branch_reset(
         ("remove", "session.json"),
         ("clear", str(Path("resolved") / "session.json")),
     ]
-    runtime.branch_manager.reset.assert_called_once_with()
-    runtime.branch_manager.persist.assert_called_once_with()
-    runtime.branch_manager.publish_tree.assert_called_once_with()
     assert runtime.ui_calls[-2:] == [
         ("clear-options", None),
         ("sync-history", None),
@@ -375,6 +367,20 @@ def test_changes_voice_language_and_persists_config(command_runtime) -> None:
     ]
 
 
+def test_changes_voice_language_to_auto_and_persists(command_runtime) -> None:
+    runtime = command_runtime
+
+    result = _execute(runtime, "change-voice-language", "auto")
+
+    assert result.ok
+    runtime.tts_manager.set_language.assert_called_once_with("auto")
+    assert runtime.config.config.system_config.voice_language == "auto"
+    runtime.config.save_system_config.assert_called_once_with()
+    assert runtime.notifications == [
+        "desktop.menu.notify_voice_language:template.voice_lang_auto:"
+    ]
+
+
 def test_reverts_history_inside_application(monkeypatch, command_runtime) -> None:
     runtime = command_runtime
     revert = Mock()
@@ -390,35 +396,17 @@ def test_reverts_history_inside_application(monkeypatch, command_runtime) -> Non
         window=runtime.dispatcher.history_presenter,
     )
     assert runtime.turn_service.calls[-1] == ("cancel", None)
-    runtime.branch_manager.replay_media.assert_called_once_with(
-        runtime.llm_manager.get_messages()
-    )
-    runtime.branch_manager.persist.assert_called_once_with()
+    runtime.replay_media.assert_called_once_with(runtime.llm_manager.get_messages())
+    runtime.persist_history.assert_not_called()
     assert runtime.ui_calls[-2:] == [
         ("clear-options", None),
         ("sync-history", None),
     ]
 
 
-def test_dispatches_branch_commands(command_runtime) -> None:
-    runtime = command_runtime
-
-    assert _execute(
-        runtime,
-        "fork-history",
-        {"userIndex": 3, "branchId": " branch-3 "},
-    ).ok
-    assert _execute(runtime, "switch-branch", "branch-2").ok
-    assert _execute(
-        runtime,
-        "rename-branch",
-        {"branchId": "branch-2", "label": "Alternate"},
-    ).ok
-
-    runtime.branch_manager.fork.assert_called_once_with(3, branch_id="branch-3")
-    runtime.branch_manager.switch.assert_called_once_with("branch-2")
-    runtime.branch_manager.rename.assert_called_once_with("branch-2", "Alternate")
-    assert runtime.notifications == ["已切换对话分支。", "已重命名对话分支。"]
+@pytest.mark.parametrize("command", ["fork-history", "switch-branch", "rename-branch"])
+def test_rejects_removed_chat_branch_commands(command_runtime, command) -> None:
+    assert not _execute(command_runtime, command).ok
 
 
 @pytest.mark.parametrize(
@@ -446,3 +434,52 @@ def test_returns_failed_result_and_notifies_for_invalid_commands(
     assert result.ok is False
     assert error in result.error
     assert command_runtime.notifications == [result.error]
+
+
+def test_submit_option_runs_user_input_interceptors_and_skips_submit_text(
+    command_runtime,
+) -> None:
+    runtime = command_runtime
+    intercepted: list[tuple[str, list[dict[str, object]]]] = []
+
+    def _interceptor(text: str, attachments: list[dict[str, object]]) -> tuple[bool, str | None]:
+        intercepted.append((text, attachments))
+        return True, None
+
+    runtime.dispatcher.add_user_input_interceptor(_interceptor)
+
+    result = _execute(runtime, "submit-option", "开始")
+
+    assert result.ok is True
+    assert intercepted == [("开始", [])]
+    runtime.runtime_asr.pause_for_turn.assert_called_once_with()
+    assert runtime.submitted == []
+
+
+def test_dispatches_client_audio_source_and_disconnect_pause_commands(command_runtime) -> None:
+    runtime = command_runtime
+    runtime.runtime_asr.begin_hold = Mock()
+
+    assert _execute(
+        runtime,
+        "resume-asr",
+        {"audioSource": "client", "rendererId": "renderer-mobile"},
+    ).ok
+    assert _execute(
+        runtime,
+        "begin-asr-hold",
+        {"audioSource": "client", "rendererId": "renderer-mobile"},
+    ).ok
+    assert _execute(
+        runtime,
+        "pause-asr",
+        {"reason": "client_disconnected", "rendererId": "renderer-mobile"},
+    ).ok
+
+    runtime.runtime_asr.user_resume.assert_called_once_with(
+        audio_source="external", owner_renderer_id="renderer-mobile"
+    )
+    runtime.runtime_asr.begin_hold.assert_called_once_with(
+        audio_source="external", owner_renderer_id="renderer-mobile"
+    )
+    runtime.runtime_asr.user_pause.assert_called_once_with(expected_owner="renderer-mobile")

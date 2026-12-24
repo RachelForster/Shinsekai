@@ -35,8 +35,10 @@ import {
   repairDesktopRuntime,
   reloadDesktopFrontend,
   selectDesktopProjectRoot,
+  setDesktopChatWindowMiniMode,
   setDesktopWindowAlwaysOnTop,
   startDesktopWindowDrag,
+  syncDesktopChatWindowMiniLayout,
   toggleMaximizeDesktopWindow,
   closeDesktopWindow,
 } from "../../../shared/desktop/desktopApi";
@@ -151,6 +153,19 @@ describe("desktop API environment detection", () => {
     expect(mockInvoke).toHaveBeenCalledWith("desktop_frontend_reload", undefined);
   });
 
+  it("invokes desktop mini avatar window mode and layout sync commands", async () => {
+    mockInvoke.mockResolvedValue({ dockSide: "left" });
+
+    await expect(setDesktopChatWindowMiniMode(true, false)).resolves.toEqual({ dockSide: "left" });
+    await expect(syncDesktopChatWindowMiniLayout()).resolves.toEqual({ dockSide: "left" });
+
+    expect(mockInvoke).toHaveBeenCalledWith("desktop_chat_window_set_mini_mode", {
+      mini: true,
+      restoreAlwaysOnTop: false,
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("desktop_chat_window_sync_mini_layout", undefined);
+  });
+
   it("passes desktop file browser defaults and Windows paths through unchanged", async () => {
     mockInvoke.mockResolvedValue({ cwd: "", entries: [], parent: "", roots: [] });
 
@@ -214,7 +229,6 @@ describe("desktop API environment detection", () => {
     const config = { configThemeColor: "#336699" };
     const listener = vi.fn();
     const unlisten = vi.fn();
-    const tauriInvoke = vi.fn().mockResolvedValue(undefined);
     mockEmit.mockResolvedValue(undefined);
     mockListen.mockImplementation(async (eventName, callback) => {
       if (eventName === "shinsekai:chat-stage-runtime-config-change") {
@@ -222,20 +236,13 @@ describe("desktop API environment detection", () => {
       }
       return unlisten;
     });
-    window.__TAURI_INTERNALS__ = { invoke: tauriInvoke };
+    window.__TAURI_INTERNALS__ = {};
 
     await emitDesktopChatStageRuntimeConfigChange(config);
     const dispose = await onDesktopChatStageRuntimeConfigChange(listener);
     dispose();
 
-    expect(tauriInvoke).toHaveBeenCalledWith(
-      "plugin:event|emit",
-      {
-        event: "shinsekai:chat-stage-runtime-config-change",
-        payload: config,
-      },
-      undefined,
-    );
+    expect(mockEmit).toHaveBeenCalledWith("shinsekai:chat-stage-runtime-config-change", config);
     expect(mockListen).toHaveBeenCalledWith("shinsekai:chat-stage-runtime-config-change", expect.any(Function));
     expect(listener).toHaveBeenCalledWith(config);
     expect(unlisten).toHaveBeenCalledTimes(1);

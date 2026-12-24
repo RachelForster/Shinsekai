@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import mimetypes
+import os
+import re
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -14,14 +16,19 @@ from frontend_bridge_core.media_paths import (
     resolve_external_media_file,
     validate_readable_media_file,
 )
-from frontend_bridge_core.plugin_ui import _resolve_plugin_frontend_file
+from frontend_bridge_core.plugin_sdk_assets import (
+    inject_plugin_sdk_into_html,
+    resolve_sdk_asset,
+)
+from frontend_bridge_core.plugin_ui import _plugin_asset_cache_control, _resolve_plugin_frontend_file
+from frontend_bridge_core.plugin_ui_extensions import _should_inject_host_theme
 from frontend_bridge_core.security import (
     safe_content_disposition,
     safe_header_value,
 )
 from frontend_bridge_core.static import _frontend_dist_root
 from sdk.logging import get_logger
-from sdk.path_utils import safe_child_path, safe_project_path
+from sdk.host.path_utils import safe_child_path, safe_project_path
 
 logger = get_logger(__name__)
 
@@ -153,6 +160,7 @@ class FileTransport:
         *,
         attachment: bool = False,
         send_body: bool = True,
+        cache_control: str = "",
     ) -> None:
         if not path.is_file():
             raise FileNotFoundError(path.as_posix())
@@ -185,6 +193,8 @@ class FileTransport:
         self.handler.send_header("Content-Type", content_type)
         self.handler.send_header("Accept-Ranges", "bytes")
         self.handler.send_header("Content-Length", str(content_length))
+        if cache_control:
+            self.handler.send_header("Cache-Control", cache_control)
         if byte_range is not None:
             self.handler.send_header(
                 "Content-Range",
@@ -208,6 +218,27 @@ class FileTransport:
                         break
                     self.handler.wfile.write(chunk)
                     remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+
+    def send_bytes(
+        self,
+        payload: bytes,
+        *,
+        content_type: str,
+        cache_control: str = "",
+        send_body: bool = True,
+    ) -> None:
+        self.handler.send_response(HTTPStatus.OK)
+        self.handler._send_cors()
+        self.handler.send_header("Content-Type", safe_header_value(content_type))
+        if cache_control:
+            self.handler.send_header("Cache-Control", safe_header_value(cache_control))
+        self.handler.send_header("Content-Length", str(len(payload)))
+        try:
+            self.handler.end_headers()
+            if send_body and payload:
+                self.handler.wfile.write(payload)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
 
@@ -341,17 +372,38 @@ def dispatch_file_request(
     *,
     send_body: bool,
 ) -> bool:
+    raw_root = getattr(getattr(handler, "state", None), "project_root", None)
+    project_root = Path(raw_root) if isinstance(raw_root, (str, os.PathLike)) else None
+    sdk_asset = resolve_sdk_asset(path, project_root=project_root)
+    if sdk_asset is not None:
+        content_type, payload = sdk_asset
+        FileTransport(handler).send_bytes(
+            payload,
+            content_type=content_type,
+            cache_control="no-cache",
+            send_body=send_body,
+        )
+        return True
     if path.startswith("/api/plugins/") and "/frontend/" in path:
         rest = path[len("/api/plugins/") :]
         plugin_part, _, frontend_tail = rest.partition("/frontend/")
         page_part, _, asset_part = frontend_tail.partition("/")
-        handler._send_local_file(
-            _resolve_plugin_frontend_file(
-                unquote(plugin_part),
-                unquote(page_part),
-                unquote(asset_part),
-            ),
+        plugin_lookup = unquote(plugin_part)
+        page_lookup = unquote(page_part)
+        asset_lookup = unquote(asset_part)
+        target = _resolve_plugin_frontend_file(plugin_lookup, page_lookup, asset_lookup)
+        if target.suffix.lower() in {".html", ".htm"} and _should_inject_host_theme(plugin_lookup, page_lookup):
+            FileTransport(handler).send_bytes(
+                inject_plugin_sdk_into_html(target.read_bytes()),
+                content_type="text/html; charset=utf-8",
+                cache_control="no-cache",
+                send_body=send_body,
+            )
+            return True
+        FileTransport(handler).send_local_file(
+            target,
             send_body=send_body,
+            cache_control=_plugin_asset_cache_control(asset_lookup),
         )
         return True
     if path == "/api/chat/history-file":
@@ -369,6 +421,13 @@ def dispatch_file_request(
                 send_body=False,
             )
         return True
+    replay_audio = re.fullmatch(r"/api/chat/replay/([0-9a-f]{32})/audio/([0-9a-f]{64})/(\d+)", path)
+    if replay_audio:
+        from application.chat.history.replay import replay_service
+        handler._require_authorized_media_read()
+        handler._send_local_file(replay_service(handler.state).audio_source(
+            replay_audio[1], replay_audio[2], int(replay_audio[3])), send_body=send_body)
+        return True
     if path == "/api/chat/history-voice-file":
         handler._require_authorized_media_read()
         query = parse_qs(query_string)
@@ -376,7 +435,9 @@ def dispatch_file_request(
         try:
             index = int((query.get("segment") or [""])[0])
         except ValueError as exc:
-            raise ValueError("语音片段不存在") from exc
+            from frontend_bridge_core.i18n_helpers import bridge_error
+
+            raise bridge_error(ValueError, handler.state, "voice_segment_not_found") from exc
         handler._send_local_file(
             _chat_voice_source(handler.state, voice_id, index),
             send_body=send_body,

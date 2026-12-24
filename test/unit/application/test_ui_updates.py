@@ -124,6 +124,63 @@ def test_streaming_presenter_emits_frontend_effect_audio_events(tmp_path) -> Non
     assert sink.events[1]["key"] == "rain"
 
 
+def test_stopping_one_loop_alias_stops_the_shared_asset(tmp_path) -> None:
+    sink = _Sink()
+    presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
+    loop = tmp_path / "rain.wav"
+    loop.write_bytes(b"wav")
+
+    presenter.start_loop_effect("rain", str(loop))
+    presenter.start_loop_effect("雨声", str(loop))
+    presenter.stop_loop_effect("rain")
+
+    assert [event["type"] for event in sink.events] == [
+        "effect.loop.start",
+        "effect.loop.start",
+        "effect.loop.stop",
+        "effect.loop.stop",
+    ]
+    assert [event["key"] for event in sink.events[-2:]] == ["rain", "雨声"]
+    assert presenter._looping_effects == {}
+    presenter.stop_all_loop_effects()
+    assert [event["type"] for event in sink.events][-1] == "effect.loop.stop"
+
+
+def test_streaming_presenter_emits_ambient_lifecycle_and_layer_changes(tmp_path) -> None:
+    sink = _Sink()
+    presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
+    visual = tmp_path / "rain.webm"
+    audio = tmp_path / "rain.wav"
+    visual.write_bytes(b"webm")
+    audio.write_bytes(b"wav")
+    asset = SimpleNamespace(
+        path=str(visual), audio_path=str(audio), layer="back"
+    )
+
+    assert presenter.start_ambient_effect("rain", asset) is True
+    assert presenter.start_ambient_effect("rain", asset) is False
+    assert presenter.start_ambient_effect("rain", asset, layer="front") is True
+    assert presenter.start_ambient_effect("雨声", asset, layer="front") is False
+    assert presenter.stop_ambient_effect("雨声") is True
+
+    assert [event["type"] for event in sink.events] == [
+        "ambient.start",
+        "ambient.layer",
+        "ambient.stop",
+    ]
+    assert sink.events[0]["layer"] == "back"
+    assert sink.events[0]["audioUrl"] == f"media://{audio}"
+    assert sink.events[1] == {
+        "type": "ambient.layer",
+        "key": "rain",
+        "layer": "front",
+        "audioUrl": f"media://{audio}",
+    }
+    assert sink.events[2]["key"] == "rain"
+    assert presenter._ambient_effects == {}
+    assert presenter._ambient_aliases == {}
+
+
 def test_streaming_presenter_keeps_relative_effect_audio_paths_for_the_bridge() -> None:
     sink = _Sink()
     presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
@@ -229,7 +286,31 @@ def test_streaming_presenter_resolves_image_and_audio_for_the_same_keyword(tmp_p
     assert sink.events[-1]["label"] == "获得钥匙"
 
 
-def test_exact_audio_label_is_not_replaced_by_a_substring_image():
+def test_resolve_effect_fuzzy_matches_configured_labels(tmp_path) -> None:
+    sink = _Sink()
+    presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
+    runtime = SimpleNamespace(
+        effect_image_keyword_map={
+            "被查验者为“狼”": ImageEffectAsset("wolf.png", ""),
+            "被查验者为“人”": ImageEffectAsset("human.png", ""),
+            "腹上的花纹为“蛇”": ImageEffectAsset("snake.png", ""),
+        },
+    )
+    with patch("application.runtime.context.get_app_runtime", return_value=runtime):
+        assert presenter.resolve_effect("查验结果为狼", {}, after_dialog=False)
+        assert presenter.resolve_effect("腹上的花纹是蛇", {}, after_dialog=False)
+
+    assert [event["type"] for event in sink.events] == [
+        "effect.image.show",
+        "effect.image.show",
+    ]
+    assert [event["label"] for event in sink.events] == [
+        "被查验者为“狼”",
+        "腹上的花纹为“蛇”",
+    ]
+
+
+def test_exact_audio_label_is_not_replaced_by_a_fuzzy_image():
     sink = _Sink()
     presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
     runtime = SimpleNamespace(
@@ -238,7 +319,7 @@ def test_exact_audio_label_is_not_replaced_by_a_substring_image():
     )
     with patch("application.runtime.context.get_app_runtime", return_value=runtime):
         assert presenter.resolve_effect("  KEYBOARD  ", {}, after_dialog=False)
-        assert not presenter.resolve_effect("获得了key", {}, after_dialog=False)
+        assert not presenter.resolve_effect("获得了钥匙", {}, after_dialog=False)
     assert sink.events == [{"type": "effect.play", "url": "media://typing.wav"}]
 
 
@@ -305,7 +386,7 @@ def test_unowned_initial_images_have_path_identities_before_transport(tmp_path, 
 
 
 def test_model_presentation_uses_its_own_bank_and_preserves_metadata_in_snapshot():
-    from config.schema import Character
+    from config.models import Character
 
     character = Character(
         name="Mio", color="#fff", sprite_prefix="mio", avatar_type=" VRM ",
@@ -385,3 +466,113 @@ def test_headless_presenter_records_framework_neutral_history() -> None:
     assert len(history) == 2
     assert "hello" in history[0]
     assert "Mio" in history[1]
+
+
+def test_user_message_with_emoji_survives_gbk_console(monkeypatch) -> None:
+    import io
+    import sys
+
+    output = io.TextIOWrapper(io.BytesIO(), encoding="gbk")
+    monkeypatch.setattr(sys, "stdout", output)
+    history: list[str] = []
+    presenter = HeadlessUIUpdateManager(chat_history=history)
+
+    presenter.record_user_message("😡")
+    presenter.record_user_message("下一条")
+
+    assert "😡" in history[0]
+    assert "下一条" in history[1]
+
+
+def test_static_sprite_updates_and_initial_path_propagate_portrait_crop_into_snapshot(tmp_path) -> None:
+    sprite_one = tmp_path / "mio-1.png"
+    sprite_two = tmp_path / "mio-2.png"
+    sprite_one.write_bytes(b"png")
+    sprite_two.write_bytes(b"png")
+
+    character = SimpleNamespace(
+        name="Mio",
+        avatar_type="static",
+        sprite_scale=1.0,
+        portrait_crop={"x": 0.4, "y": 0.18, "zoom": 1.8},
+        sprites=[
+            {"path": str(sprite_one)},
+            {"path": str(sprite_two), "portrait_crop": {"x": 0.65, "y": 0.22, "zoom": 2.6}},
+        ],
+    )
+    sink = _Sink()
+    presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
+
+    with patch("application.chat.presentation.updates.get_character_by_name", return_value=character):
+        presenter.update_sprite("Mio", 0)
+        assert sink.events[-1]["portraitCrop"] == {"x": 0.4, "y": 0.18, "zoom": 1.8}
+
+        presenter.update_sprite("Mio", 1)
+        assert sink.events[-1]["portraitCrop"] == {"x": 0.65, "y": 0.22, "zoom": 2.6}
+
+        snapshot = fold_event_into_snapshot(make_empty_chat_snapshot(), sink.events[-1])
+        assert snapshot["sprites"][0]["portraitCrop"] == {"x": 0.65, "y": 0.22, "zoom": 2.6}
+
+        presenter.update_sprite_from_path(str(sprite_one), character_name="Mio")
+        assert sink.events[-1]["portraitCrop"] == {"x": 0.4, "y": 0.18, "zoom": 1.8}
+
+
+def test_restore_session_replays_net_active_ambient_effects_and_layers(tmp_path) -> None:
+    import json
+    from types import SimpleNamespace
+    from application.chat.presentation.restore import restore_session_presentation
+    from core.effects import AmbientEffectAsset
+
+    rain = tmp_path / "rain.webm"
+    fog = tmp_path / "fog.png"
+    rain.write_bytes(b"rain")
+    fog.write_bytes(b"fog")
+
+    sink = _Sink()
+    presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
+    runtime = SimpleNamespace(
+        ambient_effect_keyword_map={
+            "rain": AmbientEffectAsset(path=str(rain), audio_path="", layer="back"),
+            "fog": AmbientEffectAsset(path=str(fog), audio_path="", layer="back"),
+        }
+    )
+    messages = [
+        {"role": "assistant", "content": json.dumps({"dialog": [
+            {"character_name": "NARR", "speech": "rain starts", "sprite": "-1", "effect": "ambient:rain"},
+            {"character_name": "NARR", "speech": "fog starts", "sprite": "-1", "effect": "ambient:fog"},
+        ]})},
+        {"role": "assistant", "content": json.dumps({"dialog": [
+            {"character_name": "NARR", "speech": "rain clears", "sprite": "-1", "effect": "ambient-stop:rain"},
+            {"character_name": "Mio", "speech": "into the mist", "sprite": "0", "effect": "expose:fog"},
+        ]})},
+    ]
+    cfg = SimpleNamespace(config=SimpleNamespace(system_config=SimpleNamespace(bgm_path="", background_path="")))
+
+    with patch("application.runtime.context.get_app_runtime", return_value=runtime):
+        restore_session_presentation(
+            messages,
+            presentation_queue=SimpleNamespace(put=lambda _msg: None),
+            presenter=presenter,
+            config=cfg,
+            tr_i18n=lambda key, **_kwargs: key,
+        )
+
+    ambient_events = [e for e in sink.events if str(e.get("type", "")).startswith("ambient.")]
+    assert len(ambient_events) == 1
+    assert ambient_events[0]["type"] == "ambient.start"
+    assert ambient_events[0]["key"] == "fog"
+    assert ambient_events[0]["layer"] == "front"
+
+
+def test_streaming_presenter_post_background_includes_transition_duration() -> None:
+    sink = _Sink()
+    presenter = StreamingUIUpdateManager(sink, resource_urls=_Urls())
+
+    presenter.post_background("night.png", transition="fade_black")
+    presenter.post_background("dawn.png", transition="cut")
+
+    assert sink.events[0]["transition"] == "fade_black"
+    assert sink.events[0]["transitionDurationMs"] == 680
+    assert sink.events[1]["transition"] == "cut"
+    assert sink.events[1]["transitionDurationMs"] == 0
+

@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from ai.llm.template import PROMPT_CATALOG
 import ai.llm.template_generator as legacy
-from i18n import tr_in_bundle
 
 
 LANGUAGES = ("zh_CN", "en", "ja")
@@ -24,11 +24,11 @@ FLAGS = (
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def render_case(monkeypatch, language, mask):
+def render_case(monkeypatch, language, mask, *, sprite_count=1):
     characters = {
         "Alice": SimpleNamespace(
             name="Alice",
-            sprites=[object()],
+            sprites=[object() for _ in range(sprite_count)],
             emotion_tags="happy: 01",
             character_setting="Careful observer.\nPrefers short sentences.",
         ),
@@ -59,7 +59,7 @@ def render_case(monkeypatch, language, mask):
     monkeypatch.setattr(
         legacy,
         "_T",
-        lambda key, **kwargs: tr_in_bundle(f"template_gen.{key}", language, **kwargs),
+        lambda key, **kwargs: PROMPT_CATALOG.translate(f"dialog.{key}", locale=language, **kwargs),
     )
     monkeypatch.setattr(legacy, "_format_llm_tools_block", lambda: "TOOLS\n")
     options = {name: bool(mask & (1 << index)) for index, name in enumerate(FLAGS)}
@@ -79,8 +79,139 @@ def test_output_matches_deduplicated_renderer(monkeypatch, language, mask):
     text, warning = render_case(monkeypatch, language, mask)
 
     assert warning == ""
-    tool_protocol = tr_in_bundle("template_gen.closing_tool_protocol", language)
+    tool_protocol = PROMPT_CATALOG.translate("dialog.closing_tool_protocol", locale=language)
     assert text.endswith(tool_protocol + "\n")
     # Preserve the original digests: only the new final protocol rule may differ.
     text = text[: -len(tool_protocol + "\n")]
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == expected[str(mask)]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_large_sprite_catalog_uses_full_ids_in_the_schema_and_rules(monkeypatch, language):
+    text, warning = render_case(monkeypatch, language, 0, sprite_count=111)
+
+    assert warning == ""
+    assert PROMPT_CATALOG.translate("dialog.json_full_sprite_head_top", locale=language) in text
+    assert PROMPT_CATALOG.translate("dialog.r_full_sprite", locale=language) in text
+    assert PROMPT_CATALOG.translate("dialog.r_sprite", locale=language) not in text
+
+
+def test_auto_voice_language_follows_character_prompt_languages(monkeypatch):
+    def run(
+        cast_defs,
+        *,
+        ui_language="zh_CN",
+        player_character="",
+        allow_player_dialogue=True,
+        read_player_speech=False,
+    ):
+        char_map = {
+            name: SimpleNamespace(
+                name=name,
+                sprites=[object()],
+                emotion_tags="",
+                character_setting="Profile",
+                prompt_lang=plang,
+                prompt_text=ptext,
+            )
+            for name, plang, ptext in cast_defs
+        }
+        manager = SimpleNamespace(
+            get_character_by_name=lambda n: char_map.get(n),
+            get_background_by_name=lambda _n: None,
+            config=SimpleNamespace(system_config=SimpleNamespace(ui_language=ui_language, voice_language="auto")),
+        )
+        monkeypatch.setattr(legacy, "config_manager", manager)
+        monkeypatch.setattr(
+            legacy,
+            "_T",
+            lambda key, **kwargs: PROMPT_CATALOG.translate(f"dialog.{key}", locale=ui_language, **kwargs),
+        )
+        monkeypatch.setattr(legacy, "_format_llm_tools_block", lambda: "")
+        text, _ = legacy.TemplateGenerator(output_contract_patches=[]).generate_chat_template(
+            selected_characters=[name for name, _, _ in cast_defs],
+            bg_name="",
+            use_effect=False,
+            use_cg=False,
+            use_llm_translation=True,
+            player_character=player_character,
+            allow_player_dialogue=allow_player_dialogue,
+            read_player_speech=read_player_speech,
+        )
+        return text
+
+    zh_only = run([("寸策", "zh", "")])
+    assert '"translate"' not in zh_only
+
+    ja_only = run([("七海", "ja", "")])
+    assert "该句台词的日语译文" in ja_only
+
+    ko_zh_ui = run([("수진", "ko", "")], ui_language="zh_CN")
+    assert "该句台词的韩语译文" in ko_zh_ui
+
+    ko_en_ui = run([("Sujin", "ko", "")], ui_language="en")
+    assert "Korean translation of the line" in ko_en_ui
+
+    controlled_player_mixed = run(
+        [("寸策", "zh", ""), ("七海", "ja", "")],
+        player_character="七海",
+        allow_player_dialogue=False,
+        read_player_speech=True,
+    )
+    assert "该角色参考语音对应的语言（寸策:中文，七海:日语）" in controlled_player_mixed
+
+    controlled_player_only = run(
+        [("七海", "ja", "")],
+        player_character="七海",
+        allow_player_dialogue=False,
+        read_player_speech=True,
+    )
+    assert "日语译文" in controlled_player_only
+
+    mixed = run([("七海", "ja", ""), ("寸策", "", "今天天气不错")])
+    assert "该角色参考语音对应的语言（七海:日语，寸策:中文）" in mixed
+    assert "绝对不可省略" not in mixed
+
+
+def test_explicit_non_auto_voice_language_adds_mandatory_json_translation_rules(monkeypatch) -> None:
+    char_map = {
+        "七海": SimpleNamespace(
+            name="七海",
+            sprites=[object()],
+            emotion_tags="",
+            character_setting="Profile",
+            prompt_lang="ja",
+            prompt_text="",
+        )
+    }
+    manager = SimpleNamespace(
+        get_character_by_name=lambda n: char_map.get(n),
+        get_background_by_name=lambda _n: None,
+        config=SimpleNamespace(system_config=SimpleNamespace(ui_language="zh_CN", voice_language="ja")),
+    )
+    monkeypatch.setattr(legacy, "config_manager", manager)
+    monkeypatch.setattr(
+        legacy,
+        "_T",
+        lambda key, **kwargs: PROMPT_CATALOG.translate(f"dialog.{key}", locale="zh_CN", **kwargs),
+    )
+    monkeypatch.setattr(legacy, "_format_llm_tools_block", lambda: "")
+    text, _ = legacy.TemplateGenerator(output_contract_patches=[]).generate_chat_template(
+        selected_characters=["七海"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+    )
+    assert PROMPT_CATALOG.translate("dialog.r_translate_mandatory", locale="zh_CN", target_voice_name="日语") in text
+    assert PROMPT_CATALOG.translate("dialog.json_closing_translate_mandatory", locale="zh_CN", target_voice_name="日语") in text
+
+    manager.config.system_config.voice_language = "zh"
+    same_lang_text, _ = legacy.TemplateGenerator(output_contract_patches=[]).generate_chat_template(
+        selected_characters=["七海"],
+        bg_name="",
+        use_effect=False,
+        use_cg=False,
+        use_llm_translation=True,
+    )
+    assert '"translate"' not in same_lang_text

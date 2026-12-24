@@ -1,57 +1,122 @@
-import { Palette, Trash2 } from "lucide-react";
+import { Palette } from "lucide-react";
 
 import type { Character } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
-import { Button, TextArea, TextInput } from "../../shared/ui";
-import type { CharacterFieldChange } from "./characterEditorUtils";
+import { Button, handleIdentityKeyDown, InlineIdentityConfirm, TextArea, TextInput } from "../../shared/ui";
+import { CharacterDeletionActions } from "./CharacterDeletionActions";
+import { isSelfPersonaCharacter, type CharacterFieldChange } from "./characterEditorUtils";
 
 interface CharacterBasicSectionProps {
   colorPickerValue: string;
   draft: Character;
+  savedId?: string | null;
   id?: string;
+  identityConfirmDisabled?: boolean;
+  identitySavingField?: "name" | "sprite_prefix" | null;
+  nameDirty?: boolean;
   nameError: string;
+  onCancelName?: () => void;
+  onCancelSpritePrefix?: () => void;
   onChange: CharacterFieldChange;
   onColorInputRef: (element: HTMLInputElement | null) => void;
+  onConfirmName?: () => void;
+  onConfirmSpritePrefix?: () => void;
   onDelete: () => void;
   onPickColor: () => void;
   onPronunciationTextChange: (value: string) => void;
+  onResetPersona: () => void;
+  resetPersonaDisabled?: boolean;
   pronunciationText: string;
+  spritePrefixDirty?: boolean;
+  spritePrefixError?: string;
 }
 
 export function CharacterBasicSection({
   colorPickerValue,
   draft,
+  savedId,
   id,
+  identityConfirmDisabled = false,
+  identitySavingField = null,
+  nameDirty = false,
   nameError,
+  onCancelName,
+  onCancelSpritePrefix,
   onChange,
   onColorInputRef,
+  onConfirmName,
+  onConfirmSpritePrefix,
   onDelete,
   onPickColor,
   onPronunciationTextChange,
+  onResetPersona,
+  resetPersonaDisabled = false,
   pronunciationText,
+  spritePrefixDirty = false,
+  spritePrefixError = "",
 }: CharacterBasicSectionProps) {
   const { t } = useI18n();
+  const isPersona = isSelfPersonaCharacter(draft);
+  const nameFieldLabel = t("character.field.name");
+  const spritePrefixLabel = t("character.field.spritePrefix");
 
   return (
     <section className="section page-section-anchor" id={id}>
-      <div className="section__header">
-        <h2 className="section__title">{t("character.section.basic")}</h2>
-        <Button icon={<Trash2 aria-hidden className="button__icon" />} onClick={onDelete} variant="danger">
-          {t("common.delete")}
-        </Button>
+      <div className="section__header character-basic-section__header">
+        <div className="character-basic-section__heading">
+          <h2 className="section__title">{t("character.section.basic")}</h2>
+          {isPersona ? <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span> : null}
+        </div>
+        <CharacterDeletionActions
+          key={savedId ?? "new"}
+          characterId={savedId}
+          persona={isPersona}
+          busy={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
+          onDelete={onDelete}
+          onReset={onResetPersona}
+        />
       </div>
+      {isPersona ? (
+        <div className="character-self-persona-banner" role="note">
+          <strong>{t("character.selfPersona.bannerTitle")}</strong>
+          <p>{t("character.selfPersona.bannerBody")}</p>
+        </div>
+      ) : null}
       <div className="form-grid form-grid--two">
-        <label className="field-row">
-          <span className="field-row__label">{t("character.field.name")}</span>
+        <div className="field-row">
+          <label className="field-row__label" htmlFor="character-basic-name-input">
+            {nameFieldLabel}
+          </label>
           <span className="field-row__control">
-            <TextInput
-              className={nameError ? "input--error" : ""}
-              onChange={(event) => onChange("name", event.target.value)}
-              value={draft.name}
-            />
+            <div className="identity-field-group">
+              <TextInput
+                className={nameError ? "input--error" : ""}
+                id="character-basic-name-input"
+                onChange={(event) => onChange("name", event.target.value)}
+                onKeyDown={(event) =>
+                  handleIdentityKeyDown(event, {
+                    canConfirm: !nameError && identitySavingField === null && !identityConfirmDisabled,
+                    disabled: identitySavingField !== null,
+                    isDirty: nameDirty,
+                    onCancel: () => onCancelName?.(),
+                    onConfirm: () => onConfirmName?.(),
+                  })
+                }
+                value={draft.name}
+              />
+              <InlineIdentityConfirm
+                confirmDisabled={Boolean(nameError) || identityConfirmDisabled}
+                disabled={identitySavingField !== null && identitySavingField !== "name"}
+                fieldLabel={nameFieldLabel}
+                loading={identitySavingField === "name"}
+                onCancel={() => onCancelName?.()}
+                onConfirm={() => onConfirmName?.()}
+                visible={nameDirty}
+              />
+            </div>
             {nameError ? <span className="field-error">{nameError}</span> : null}
           </span>
-        </label>
+        </div>
         <label className="field-row">
           <span className="field-row__label">{t("character.field.color")}</span>
           <span className="field-row__control">
@@ -71,21 +136,46 @@ export function CharacterBasicSection({
             </div>
           </span>
         </label>
-        <label className="field-row">
-          <span className="field-row__label">{t("character.field.spritePrefix")}</span>
+        <div className="field-row">
+          <label className="field-row__label" htmlFor="character-basic-prefix-input">
+            {spritePrefixLabel}
+          </label>
           <span className="field-row__control">
-            <TextInput
-              onChange={(event) => onChange("sprite_prefix", event.target.value)}
-              value={draft.sprite_prefix}
-            />
+            <div className="identity-field-group">
+              <TextInput
+                className={spritePrefixError ? "input--error" : ""}
+                id="character-basic-prefix-input"
+                onChange={(event) => onChange("sprite_prefix", event.target.value)}
+                onKeyDown={(event) =>
+                  handleIdentityKeyDown(event, {
+                    canConfirm: !spritePrefixError && identitySavingField === null && !identityConfirmDisabled,
+                    disabled: identitySavingField !== null,
+                    isDirty: spritePrefixDirty,
+                    onCancel: () => onCancelSpritePrefix?.(),
+                    onConfirm: () => onConfirmSpritePrefix?.(),
+                  })
+                }
+                value={draft.sprite_prefix}
+              />
+              <InlineIdentityConfirm
+                confirmDisabled={Boolean(spritePrefixError) || identityConfirmDisabled}
+                disabled={identitySavingField !== null && identitySavingField !== "sprite_prefix"}
+                fieldLabel={spritePrefixLabel}
+                loading={identitySavingField === "sprite_prefix"}
+                onCancel={() => onCancelSpritePrefix?.()}
+                onConfirm={() => onConfirmSpritePrefix?.()}
+                visible={spritePrefixDirty}
+              />
+            </div>
+            {spritePrefixError ? <span className="field-error">{spritePrefixError}</span> : null}
           </span>
-        </label>
+        </div>
         <label className="field-row">
           <span className="field-row__label">{t("character.field.pronunciationMap")}</span>
           <span className="field-row__control">
             <TextArea
               onChange={(event) => onPronunciationTextChange(event.target.value)}
-              placeholder="名前=なまえ"
+              placeholder={t("ops.character.pronunciationPlaceholder")}
               rows={4}
               value={pronunciationText}
             />

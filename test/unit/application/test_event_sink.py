@@ -93,7 +93,10 @@ class EventSinkSnapshotTests(unittest.TestCase):
             {"key": "rain", "seq": 8, "type": "effect.loop.stop"},
         )
         self.assertIsNone(stopped["activePlayback"])
+        self.assertEqual(stopped["status"], "streaming")
         self.assertEqual(stopped["loopingEffects"], [])
+        finished = fold_event_into_snapshot(stopped, {"seq": 9, "type": "reply.finished"})
+        self.assertEqual(finished["status"], "idle")
 
     def test_stats_are_folded_for_reconnect_without_replacing_token_usage(self):
         snapshot = make_empty_chat_snapshot()
@@ -304,6 +307,85 @@ class EventSinkSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(cancelled_snapshot["initTask"]["status"], "cancelled")
 
+    def test_chat_init_progress_preserves_and_clears_structured_localization_fields(self):
+        snapshot = fold_event_into_snapshot(
+            make_empty_chat_snapshot(),
+            {
+                "seq": 1,
+                "ts": 1,
+                "type": "chat.init.progress",
+                "task": {
+                    "message": "Missing key",
+                    "messageKey": "error.t2i_cloud_api_key_required",
+                    "messageParams": {"provider": "OpenAI"},
+                    "phase": "t2i.init",
+                    "progress": 0.3,
+                    "titleKey": "chat.init.title",
+                    "titleParams": {"count": 1},
+                },
+                "v": 1,
+            },
+        )
+        self.assertEqual(snapshot["initTask"]["messageKey"], "error.t2i_cloud_api_key_required")
+        self.assertEqual(snapshot["initTask"]["messageParams"], {"provider": "OpenAI"})
+        self.assertEqual(snapshot["initTask"]["titleKey"], "chat.init.title")
+        self.assertEqual(snapshot["initTask"]["titleParams"], {"count": 1})
+
+        next_snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 2,
+                "ts": 2,
+                "type": "chat.init.progress",
+                "task": {"message": "Starting TTS", "phase": "tts", "progress": 0.5},
+                "v": 1,
+            },
+        )
+        self.assertNotIn("messageKey", next_snapshot["initTask"])
+        self.assertNotIn("messageParams", next_snapshot["initTask"])
+        self.assertEqual(next_snapshot["initTask"]["titleKey"], "chat.init.title")
+
+    def test_dialog_end_folds_and_clears_structured_localization_fields(self):
+        snapshot = fold_event_into_snapshot(
+            make_empty_chat_snapshot(),
+            {
+                "seq": 1,
+                "ts": 1,
+                "type": "dialog.end",
+                "speaker": "SYSTEM",
+                "color": "#84C2D5",
+                "isSystem": True,
+                "fullHtml": "<p><b>SYSTEM</b>：Failed to generate CG.</p>",
+                "messageKey": "chat.cg.generateFailedDetail",
+                "messageParams": {"extra": "value"},
+                "errorCode": "t2i_auth_failed",
+                "errorParams": {"provider": "OpenAI", "status": 401},
+                "v": 1,
+            },
+        )
+        self.assertEqual(snapshot["dialogMessageKey"], "chat.cg.generateFailedDetail")
+        self.assertEqual(snapshot["dialogMessageParams"], {"extra": "value"})
+        self.assertEqual(snapshot["dialogErrorCode"], "t2i_auth_failed")
+        self.assertEqual(snapshot["dialogErrorParams"], {"provider": "OpenAI", "status": 401})
+
+        cleared_snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 2,
+                "ts": 2,
+                "type": "dialog.end",
+                "speaker": "Alice",
+                "color": "#ffffff",
+                "isSystem": False,
+                "fullHtml": "<p><b>Alice</b>：Hello</p>",
+                "v": 1,
+            },
+        )
+        self.assertNotIn("dialogMessageKey", cleared_snapshot)
+        self.assertNotIn("dialogMessageParams", cleared_snapshot)
+        self.assertNotIn("dialogErrorCode", cleared_snapshot)
+        self.assertNotIn("dialogErrorParams", cleared_snapshot)
+
     def test_named_system_dialog_end_preserves_speaker_name(self):
         snapshot = make_empty_chat_snapshot()
         snapshot["characterName"] = "Nanami"
@@ -346,7 +428,8 @@ class EventSinkSnapshotTests(unittest.TestCase):
             {"seq": 2, "ts": 2, "type": "status.change", "status": "idle", "v": 1},
         )
 
-        self.assertEqual(snapshot.get("characterName"), "")
+        self.assertEqual(snapshot.get("characterName"), "Nanami")
+        self.assertIs(snapshot.get("isSystemDialog"), True)
         self.assertEqual(next_snapshot.get("systemMessageText"), "Waiting for chat")
 
     def test_session_closed_clears_busy_overlay_fields_in_snapshot(self):
@@ -652,6 +735,159 @@ class EventSinkSnapshotTests(unittest.TestCase):
         )
 
         self.assertEqual(dismissed["pluginPagePresentations"], [])
+
+    def test_plugin_behavior_events_fold_into_bounded_outbox_and_clear_on_close(self):
+        snapshot = make_empty_chat_snapshot()
+        for seq in range(1, 36):
+            snapshot = fold_event_into_snapshot(
+                snapshot,
+                {
+                    "eventType": "phase.changed",
+                    "payload": {"step": seq},
+                    "pluginId": "demo.plugin",
+                    "seq": seq,
+                    "ts": seq,
+                    "type": "plugin.behavior.event",
+                    "v": 1,
+                },
+            )
+        # Re-folding the same seq updates/deduplicates rather than duplicating.
+        snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "eventType": "phase.changed",
+                "payload": {"step": 35, "revised": True},
+                "pluginId": "demo.plugin",
+                "seq": 35,
+                "ts": 36,
+                "type": "plugin.behavior.event",
+                "v": 1,
+            },
+        )
+
+        self.assertEqual(len(snapshot["pluginBehaviorEvents"]), 32)
+        self.assertEqual(snapshot["pluginBehaviorEvents"][0]["seq"], 4)
+        self.assertEqual(
+            snapshot["pluginBehaviorEvents"][-1],
+            {
+                "eventType": "phase.changed",
+                "payload": {"step": 35, "revised": True},
+                "pluginId": "demo.plugin",
+                "seq": 35,
+            },
+        )
+
+        closed = fold_event_into_snapshot(
+            snapshot,
+            {
+                "reason": "done",
+                "seq": 37,
+                "ts": 37,
+                "type": "session.closed",
+                "v": 1,
+            },
+        )
+        self.assertEqual(closed["pluginBehaviorEvents"], [])
+
+    def test_background_transition_and_sprite_motions_fold_with_expiry_and_reset(self):
+        snapshot = fold_event_into_snapshot(
+            make_empty_chat_snapshot(),
+            {
+                "seq": 1,
+                "ts": 1000,
+                "type": "background.change",
+                "url": "asset://room.png",
+                "transition": "fade_black",
+                "transitionDurationMs": 680,
+                "v": 1,
+            },
+        )
+        self.assertEqual(
+            snapshot["backgroundTransition"],
+            {
+                "durationMs": 680,
+                "effect": "fade_black",
+                "expiresAt": 1680,
+                "seq": 1,
+            },
+        )
+
+        snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 2,
+                "ts": 1100,
+                "type": "sprite.show",
+                "characterName": "Alice",
+                "url": "asset://alice.png",
+                "v": 1,
+            },
+        )
+        snapshot = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 3,
+                "ts": 1200,
+                "type": "sprite.motion",
+                "characterName": "Alice",
+                "motion": "shake",
+                "durationMs": 460,
+                "v": 1,
+            },
+        )
+        self.assertEqual(
+            snapshot["spriteMotions"],
+            {
+                "Alice": {
+                    "durationMs": 460,
+                    "expiresAt": 1660,
+                    "motion": "shake",
+                    "seq": 3,
+                }
+            },
+        )
+
+        # Removing Alice removes her motion entry too.
+        after_remove = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 4,
+                "ts": 1250,
+                "type": "sprite.remove",
+                "characterName": "Alice",
+                "v": 1,
+            },
+        )
+        self.assertEqual(after_remove["spriteMotions"], {})
+
+        # Scene cut / new background clears sprite motions and leaves no expiring transition on cut.
+        after_bg_cut = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 5,
+                "ts": 1300,
+                "type": "background.change",
+                "url": "asset://street.png",
+                "transition": "cut",
+                "v": 1,
+            },
+        )
+        self.assertIsNone(after_bg_cut["backgroundTransition"])
+        self.assertEqual(after_bg_cut["spriteMotions"], {})
+
+        # Session close clears both transient fields.
+        closed = fold_event_into_snapshot(
+            snapshot,
+            {
+                "seq": 6,
+                "ts": 1400,
+                "type": "session.closed",
+                "reason": "done",
+                "v": 1,
+            },
+        )
+        self.assertIsNone(closed["backgroundTransition"])
+        self.assertEqual(closed["spriteMotions"], {})
 
 
 class StoryEventSinkTests(unittest.TestCase):

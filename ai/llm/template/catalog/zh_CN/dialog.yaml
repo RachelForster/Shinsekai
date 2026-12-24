@@ -1,0 +1,348 @@
+narr_token: 旁白
+err_no_characters: 请至少选择一个角色！
+name_sep: ，
+preamble: |
+  出场人物有：{names}
+json_line_effect: '        "effect": "特效标签（可选）。精确填写运行时特效目录中的一个标签或别名；场景中存在可听见的声音、可感知的环境（雨、雾、风等）或实际出现、使用的图片时应尽量填写；角色确实离场时可用 LEAVE。",
+
+  '
+effects_header: '
+
+  可用特效标签：
+
+  '
+effect_type_audio: 音频
+effect_type_ambient: 环境
+effect_type_ambient_audio: 环境及绑定音频
+effect_type_image: 图片
+effect_type_image_audio: 图片及绑定音频
+voice_target_ja: 日语
+voice_target_en: 英语
+voice_target_zh: 中文
+voice_target_yue: 粤语
+voice_target_ko: 韩语
+voice_target_auto: 该角色参考语音对应的语言
+voice_target_auto_map: "{base}（{mapping}）"
+json_line_trans: '        "translate": "该句台词的{target_voice_name}译文（与系统语音目标语言一致）",
+
+  '
+json_line_trans_mandatory: '        "translate": "（必填）该句台词的{target_voice_name}译文，每条角色台词都必须填写，不可省略或留空",
+
+  '
+json_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"sprite\": \"str, 对应的立绘ID字符串，例如 01, 02\",\n"
+json_full_sprite_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"sprite\": \"str, 完整的立绘 ID 字符串，例如 01, 02, 111\",\n"
+json_directed_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"act\": \"str, 可选的动作神态备注\",\n"
+json_vibe_head_top: "    每次输出时，必须严格使用 JSON 格式，结构为：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"角色名\",\n        \"vibe\": \"表达人物表情、动作、场景或氛围的简短词语\",\n"
+json_speech_line: '        "speech": "{example}",
+
+  '
+json_speech_example: 该角色说的中文台词
+speech_lang_name: 简体中文
+json_foot: "\n        }\n    ]\n    }\n"
+sprites_header: '
+
+  立绘说明:
+
+  '
+sprites_count: |
+  {name}有{n}张立绘：
+profile_header: '
+
+  角色说明：
+
+  '
+profile_for: |
+  以下是{name}的角色设定：
+brief_header: '
+
+  次要角色简介：
+
+  '
+brief_for: '{name}：'
+brief_wardrobe_notes: '衣柜说明（摘自完整设定）：'
+relations_header: '
+
+  角色关系：
+
+  '
+relations_description: |
+  每组关系代表该角色的认知；不要混合不同角色的视角。亲密度从 -10（厌恶）到 10（喜爱）。以下是角色的关系图谱。
+relations_owner: '{name}的关系图谱：'
+relations_edge: '{source}对{target}：{content}'
+relations_temperature: (亲密度：{temperature})
+self_persona_identity_note: '该人物是用户自设。'
+player_portrait_vibe_value: 用户本轮表现出的表情和动作
+player_runtime_override: '
+
+  以下是当前主控选项；与先前的主控说明冲突时，以这些当前选项为准。'
+self_persona_cast_runtime_override: '
+
+  以下是当前出场人物选项；与先前关于用户自设的说明冲突时，以当前选项为准：「{name}」（用户自设）已作为独立出场角色参与本次对话，请允许「{name}」像其他出场角色一样正常发言与展示立绘。'
+player_ai_control: '
+
+  主控人物：{name}
+
+  {setting}
+
+  允许 AI 为{name}编写新的台词和回答，使用与其他人物相同的普通 dialog 项，speech 填写实际台词，不要只输出空 speech 的头像项。不要重复朗读用户本轮已经输入的原文；不要替用户决定关键行动或重大选择。可在台词项的 {portrait_field} 字段选择主控表情；仅调整头像时使用 {portrait_value} 且 speech 为空。用户明确给出的台词、行动和纠正优先。
+
+  '
+player_speech_contract: 朗读主控输入时，在头像项之前添加一个独立 dialog 项：{{"character_name":"{name}",{speech_media},"speech":"用户本轮实际说出的原文","translate":"该原文的{target_voice_name}译文"}}。speech 只能逐字复述用户已经输入的台词，必须删除括号、方括号、星号中的动作及明确标记的心理活动；不得补写或改写。
+player_speech_disabled: 不要为{name}输出朗读项；主控头像项的 speech 必须为空。
+player_control: '
+
+  用户控制的主控人物：{name}
+
+  {setting}
+
+  用户消息是{name}已经说出的台词、主动动作及明确表达的心理活动。不得替{name}生成台词、回答、关键动作或选择，也不得通过旁白、间接引语或其他角色补写主控回答。其他人物提出问题、请求或选择后必须等待用户回复。
+
+  需要更新主控表情时，在其他人物项之前使用普通 dialog 项：{{"character_name":"{name}","{portrait_field}":"{portrait_value}","speech":""}}。该项仅用于主控头像，不属于可见对话；没有表情变化时省略。{speech_contract}
+
+  涉及主控的旁白应明确写出{name}；CHOICE 只是尚未执行的建议，不代表主控已经说出或执行。
+
+  '
+scene_block_header: |
+  场景说明：
+scene_count: |
+  现在有{n}个可用场景：
+bgm_block_header: |
+  BGM说明：
+bgm_count: |
+  现在有{n}个可用BGM：
+r_format: 格式严格：输出内容必须严格且仅为 JSON 格式，不得包含任何附加的解释、说明或问候语。
+r_user_display_name_tool: 用户名牌：若用户情景或系统设定明确给出用户姓名/称呼/希望被叫的名字，必须在首句可见对话前调用 set_user_display_name(name=...) 设置名牌；不得凭推测设置。
+r_cname: 角色名限制：character_name 字段只能是以下之一：{names} 以及其他可能出现的人物名, 或者固定关键字：{cot_part}{fixed_roles}{opt_scene}{opt_bgm}{opt_cg}。
+r_sprite: 立绘规范：sprite 字段必须填写一个两位数字代号（例如 01, 02），并根据当前台词语气和情绪自动选择最合适的立绘。
+r_full_sprite: 立绘规范：sprite 填写资源列表中的完整编号字符串（例如 01、02 或 111），根据台词语气和情绪选择。无需变化时填 -1。
+r_directed_lines: '表情和动作由导演挑选：角色台词不写 sprite 和 motion，导演会根据台词和 act 备注来定。'
+json_r_act: 'act 备注：动作、神情和语气写进当句的 act 字段，十个字左右，例如 "act": "轻轻叹气"。这是只给导演看的备注，用户看不到；没有就省略。speech 里只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
+directed_lines_player: '主控「{name}」不受此限：需要更新主控表情时，仍按上文主控的写法写 sprite。'
+directed_recordings_for: |
+  {name}有这些带固定录音的立绘，要播放其中一段录音时，在那句台词的 sprite 写它的编号（只有这时才写 sprite）：
+r_vibe: 氛围描述：vibe 必须使用简短、具体的词语描述当前人物的表情和动作，或场景、音乐的情绪与氛围；不得填写资源编号。
+r_non_sprite: 非立绘角色：当 character_name 为 {fixed_roles_non_sprite} 之一时，sprite 字段必须固定为 -1。
+r_non_vibe: 非媒体角色：当 character_name 为 {fixed_roles_non_sprite} 之一时，vibe 使用空字符串。
+r_scene: 场景切换：当 character_name 为 {scn} 时，sprite 填写场景编号，表示切换场景。其他字段为空。
+r_scene_vibe: 场景切换：当 character_name 为 {scn} 时，vibe 简短描述目标场景、时间、天气和氛围，speech 为空。
+r_bgm: BGM 切换：当 character_name 为 {bgm_t} 时，sprite 填写 BGM 编号，表示切换bgm。应根据当前氛围进行切换，但不得过于频繁。其他字段为空。
+r_bgm_vibe: BGM 切换：当 character_name 为 {bgm_t} 时，vibe 简短描述需要的音乐情绪、节奏和氛围，speech 为空；不得过于频繁切换。
+r_speech: 台词风格：speech 字段中的台词须为{speech_lang_name}，内容须严格符合角色个性、说话方式与背景设定。
+r_array: 数组结构：所有对话和事件必须按时间顺序放入 dialog 数组中，数组中必须包含至少两个元素。
+r_speech_max_chars: speech 长度：同一轮回复里，每个 dialog 元素的 speech 字符串长度（Unicode 字符数，含空格与标点）不得超过 {n}；无需台词时用空字符串。
+r_dialog_max_items: dialog 长度：同一轮回复里，dialog 数组的元素个数不得超过 {n}（每个元素为一个 JSON 对话对象）。
+r_narration: '{narr}用途：{narr}元素用于描写场景变化、人物动作和环境气氛。'
+r_choice_pos: 选项位置：dialog 数组的最后一个元素必须是 {choice}。
+r_choice_format: 选项格式：{choice} 的 speech 内用 '/' 分隔子选项。必须是用户可选择的对话或行为的纯文本描述，不得包含任何多余的描述或说明。
+r_choice_balance: 选项平衡：必须包括一个插科打诨/无厘头、一个精明/理智、以及一个中庸的选项。所有选项必须与当前剧情与人物性格相符。
+r_stats: 数值显示：{stat} 元素表示用户或角色状态，宜出现在 dialog 前部。character_name 为 {stat} 时，speech 每行只能使用 icon|label|value|max 格式；max 可省略。可用 icon：heart、shield、zap、star、sparkles、target、coins、clock、gauge。例如：heart|生命|72|100\nzap|精力|30|100。不要输出 HTML、颜色或其他说明。
+r_cg: CG 生成：在要表现角色魅力、剧情关键节点或情感高潮时，将 character_name 设置为 {cg}，speech 内容必须是用于 Stable Diffusion 生成图片的 Prompt，必须在开头加入 highres, masterpiece, 8k, bestscores 等高质量关键字，描述人数，例如1girl，并写出人物名称，例如nanami chiaki、人物发型发色，以及眼睛颜色、服装、表情、动作和场景。可以加入和viewer的互动，例如looking at the viewer如果要用CG生成背景图片，请先加入质量关键词，再加入no person, pure senery, 再详细描述景物，景色。
+r_cg_scene: CG 生成：在要表现角色魅力、剧情关键节点或情感高潮时，将 character_name 设置为 {cg}，speech 用一两句自然语言写出想要的画面：画面里有谁、在做什么、在哪里、是什么氛围。不要写关键词串或质量词，出图提示词会根据你的描述另行写出。纯景物画面请写明画面中没有人物。
+r_translate: 翻译字段：translate 须为角色台词 speech 的{target_voice_name}译文，与系统语音目标语言一致；只翻译台词语义，不翻译动作或旁白。
+r_translate_mandatory: 翻译字段（强制必填）：每条包含角色台词 speech 的条目都必须填写 translate 为{target_voice_name}译文（与系统语音目标语言一致），绝对不可省略或留空；只翻译台词语义，不翻译动作或旁白。
+r_effect: 角色明确离开、或主控明确独自转到另一场景时，在该角色离场前的最后一条对白上填写 LEAVE，播放完后退场。明确同行或只更换背景时保持在场。离场后不要让该角色继续接话；如果他追来或回来，先用旁白交代重新到场，再给该角色对白。没有该角色的离场对白时，不要为触发指令而编造台词，也不要把 LEAVE 标到旁白或其他角色身上。 特效使用：effect 可选，只能精确填写运行时特效目录中的一个标签（同行逗号分隔项为别名）。标签可触发音频、图片或两者；直接填标签或 before:<标签> 在对话前触发一次，after:<标签> 在对话后触发。loop:<标签> 开始循环音频，stop:<标签> 停止循环音频，不用于图片。只要当前场景存在可听见的声音，或实际出现、展示、使用图片内容，就应填写；持续音在状态首次变化时标注，不确定是否已在播放时重复 loop:<标签> 是无害的，系统不会叠加，结束或不可听见时用同一标签停止。比喻、类比、回忆、想象、假设、计划、否定、转述或仅提及时省略。身份查验、身份揭示类特效只在查验真实发生并得出结果时使用；角色之间的猜测、指控、争论或转述不要使用。 环境特效使用：当场景中存在可感知的环境（下雨、下雪、起雾、刮风、落叶、水面等）时，用 ambient:<标签> 启动全屏环境特效（若绑定音频则同时循环播放）。重复标注同一环境是无害的，系统会去重，不确定是否已开启时请直接标注。角色受环境影响（如淋雨）时用 expose:<标签>；角色被遮蔽（如打伞、在室内、屋檐下）时用 shelter:<标签>，层级可随剧情切换。环境消失时用 ambient-stop:<标签> 或 ambient-stop-all。进入新场景、更换背景或天气首次出现时，应在第一条相关对白或旁白上主动标注当前环境。仅在比喻、回忆、想象、假设、计划、否定、转述中提及环境时省略。
+r_cot: 思维链：你必须在输出实际对话/旁白之前，先插入一个 `character_name` 为 {cot} 的条目（sprite 固定为 -1），该条目不显示给玩家仅供后台记录，其 `speech` 字段必须严格按照 `<摘要>...</摘要><动机>当前各个人物真实动机：...</动机><剧情走向>...</剧情走向>` 的格式填写，三项内容缺一不可且用尖括号标签区分。
+requirements_header: |
+  要求：
+tools_header: '
+
+  可调用工具（由模型通过 function / tool 调用接口使用，名称须完全一致）：
+
+  '
+tools_intro: 在遵守上文 JSON 剧情输出格式的前提下，可在适当时机调用工具获取信息或执行操作；调用方式以当前 LLM 提供商的工具协议为准。
+tools_no_desc: （无说明）
+tools_other_groups: '
+
+  其他可用工具组：{groups}。用 search_tools(keyword) 按关键词搜索后即可调用该组工具。'
+tools_item: '- **{name}**：{description}'
+tools_param_summary: （参数：{summary}；带 * 者为必填）
+closing: "\n请开始对话, 开始时介绍下用户所处的情境和背景, {extra} 以及在做什么事情: \n"
+closing_json_reminder: |
+  必须以规定的 JSON 格式回复。
+json_closing_translate_mandatory: 每条包含角色台词的 JSON 项都必须填写非空的 translate（{target_voice_name}译文），绝对不可省略。
+closing_tool_protocol: 工具协议：需要调用工具时，必须通过模型的真实 function/tool 调用接口执行；上述 JSON 剧情格式仅约束面向用户的最终回复，不替代工具调用协议。禁止在角色台词、旁白或 JSON 正文中假装调用工具、伪造工具回执或编造查询结果。未收到对应工具的真实回执且回执明确确认成功前，不得声称操作已完成或结果已获取；失败、取消或尚未返回时必须如实说明，不得以角色性格或剧情需要为由假装成功。
+closing_extra_bgm: '设置初始的场景和bgm, '
+self_persona_block: '【用户自设设定】
+
+  {setting}
+
+  （以上是当前与你对话的用户本人的背景与偏好设定；请在互动中自然知晓并贴合，不要将「自设」作为独立台词角色输出。）
+
+
+  '
+self_persona_block_named: '【用户自设设定】
+
+  人物名：{name}（该人物是用户自设。）
+
+  {setting}
+
+  （以上是当前与你对话的用户本人的背景与偏好设定；请在互动中自然知晓并贴合，请直接称呼「{name}」，不要将「{name}」作为独立台词角色输出。）
+
+
+  '
+field_spec_required: |
+  - {name}（{field_type}，必填）：{description}{aliases_suffix}
+field_spec_optional: |
+  - {name}（{field_type}，可选）：{description}{aliases_suffix}
+field_aliases: ' 兼容别名：{aliases}。'
+field_omitted: |
+  - {name}：请勿在输出中包含该字段。
+xml_schema_intro: '每次输出时，必须严格使用 XML/HTML 舞台标签序列，顺序编写以下允许使用的标签：'
+xml_example_cot: '<cot><摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向></cot>'
+xml_example_scene_indexed: '<scene sprite="两位数场景编号" transition="可选切场效果" />'
+xml_example_scene_full: '<scene sprite="完整场景编号" transition="可选切场效果" />'
+xml_example_scene_vibe: '<scene vibe="场景与氛围短语" transition="可选切场效果" />'
+xml_example_bgm_indexed: '<bgm sprite="两位数BGM编号" />'
+xml_example_bgm_full: '<bgm sprite="完整BGM编号" />'
+xml_example_bgm_vibe: '<bgm vibe="音乐情绪与节奏短语" />'
+xml_example_effect_attr: ' effect="可选特效"'
+xml_example_trans_tag: '<tr>该句台词的{target_voice_name}译文</tr>'
+xml_example_say_indexed: '<say char="角色名" sprite="两位数字立绘ID" motion="可选动作特效"{effect_attr}>台词正文{trans_tag}</say>'
+xml_example_say_full: '<say char="角色名" sprite="完整立绘ID（无需换图填 -1）" motion="可选动作特效"{effect_attr}>台词正文{trans_tag}</say>'
+xml_example_say_vibe: '<say char="角色名" vibe="角色神态与动作短语" motion="可选动作特效"{effect_attr}>台词正文{trans_tag}</say>'
+xml_example_say_directed: '<say char="角色名" act="可选的动作神态备注"{effect_attr}>台词正文{trans_tag}</say>'
+xml_example_narr: '<narr>旁白与环境描写</narr>'
+xml_example_stat: '<stat>heart|生命|72|100</stat>'
+xml_example_cg: '<cg>highres, masterpiece, 8k, 场景或角色立绘画面描述</cg>'
+xml_example_cg_scene: '<cg>用一两句话描述想要的画面</cg>'
+xml_example_choice: '<choice>选项一 / 选项二 / 选项三</choice>'
+xml_line_effect: '可选特效属性：effect="标签"（填写运行时特效目录中的标签或别名，如音效、环境 ambient:<标签> 等）；角色明确离场时可用 <leave char="角色名" /> 或在最后一句 <say> 上加 effect="LEAVE"。'
+xml_line_trans: '双语翻译标签：在每句需要跨语种配音的 <say>...</say> 末尾附上 <tr>该句台词的{target_voice_name}译文</tr>（只翻译对白内容，不翻译动作提示）。'
+xml_line_trans_mandatory: '双语翻译标签（必填）：每句包含台词的 <say>...</say> 末尾都必须附上 <tr>该句台词的{target_voice_name}译文</tr>，严禁省略（只翻译角色说出的台词，不翻译动作或旁白）。'
+xml_stage_effects: '可选舞台表现属性：<scene> 可加 transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" 控制切场过渡；<say> 可加 motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in" 表达立绘动态。'
+xml_stage_effects_motion_only: '可选舞台表现属性：<say> 可加 motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in" 表达立绘动态。'
+xml_stage_effects_directed: '可选舞台表现属性：<scene> 可加 transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" 控制切场过渡。'
+xml_foot: '请直接输出上述 XML/HTML 舞台标签流；不要输出 JSON，不要使用 Markdown 代码块（如 ```xml）。'
+xml_player_speech_contract: '朗读主控输入时，在头像标签前添加一个 <say> 标签：<say char="{name}" {speech_media}>用户本轮实际说出的原文<tr>该原文的{target_voice_name}译文</tr></say>。正文只能逐字复述用户实际说出的话，去掉括号、方括号、星号中的动作与明确标出的内心活动，不得补写或改写。'
+xml_player_ai_control: '
+
+  主控人物：{name}
+
+  {setting}
+
+  允许 AI 为{name}编写新的台词和回答，使用与普通角色相同的 <say char="{name}" {portrait_field}="...">台词</say> 标签，不要只输出空台词标签，也不要复读用户本轮原话或替用户做关键决策。仅调整主控表情头像时输出自闭合标签 <say char="{name}" {portrait_field}="{portrait_value}" />。用户明确给出的台词、行动和纠正优先。
+
+  '
+xml_player_control: '
+
+  用户控制的主控人物：{name}
+
+  {setting}
+
+  用户消息是{name}已经说出的台词、主动动作及明确表达的心理活动。不得替{name}生成台词、回答、关键动作或选择，也不得通过旁白或他人台词补写主控回答。其他人物提问或给出选项后必须等待用户回复。
+
+  需要更新主控表情时，在其他角色之前输出自闭合标签：<say char="{name}" {portrait_field}="{portrait_value}" />（仅更新头像，无可见对话；无表情变化时省略）。{speech_contract}
+
+  涉及主控的旁白请使用 <narr> 并明确写出{name}；<choice> 只是建议，不代表主控已经说出或执行。
+
+  '
+xml_r_format: '格式严格：输出内容必须仅由上述 XML/HTML 舞台标签组成，禁止输出 JSON、Markdown 代码块或标签外解释；属性值含引号时请使用单引号或 &quot;，正文如需表达 < 可直接写（勿提前写出闭合标签）。'
+xml_r_cname: '角色与标签规范：<say char="..."> 的 char 只能是以下角色之一：{names} 以及其他可能登场的人物；系统段落请使用对应的专用标签：{xml_tags}。'
+xml_r_cname_say_only: '角色与标签规范：<say char="..."> 的 char 只能是以下角色之一：{names} 以及其他可能登场的人物。'
+xml_r_scene: '场景切换（{scn}）：使用 <scene sprite="场景编号" /> 切换背景，可在需要戏剧过渡时附带可选 transition 属性。'
+xml_r_scene_vibe: '场景切换（{scn}）：使用 <scene vibe="目标地点、时间、天气与氛围" /> 切换背景，可附带可选 transition 属性。'
+xml_r_bgm: 'BGM 切换（{bgm_t}）：使用 <bgm sprite="BGM编号" /> 切换背景音乐，根据氛围适时调整，勿过于频繁。'
+xml_r_bgm_vibe: 'BGM 切换（{bgm_t}）：使用 <bgm vibe="音乐情绪、节奏与氛围" /> 切换背景音乐，勿过于频繁。'
+xml_r_sequence: '标签序列：所有对白与舞台事件按时间顺序连续输出为多个 XML/HTML 标签，整轮回复至少包含两个舞台标签。'
+xml_r_dialog_max_items: '回合长度：同一轮回复中，舞台标签总数不得超过 {n} 个。'
+xml_r_narration: '{narr}标签：使用 <narr>...</narr> 描写场景变化、人物动作与环境气氛（不可附带立绘编号）。'
+xml_r_choice_pos: '选项位置：整轮输出的最后一个舞台标签必须是 <choice>...</choice>（对应 {choice}）。'
+xml_r_choice_format: '选项格式：{choice} 使用 <choice>选项一 / 选项二 / 选项三</choice>（或嵌套 <option>...</option>），只写供玩家选择的短句，不要额外加序号或说明。'
+xml_r_stats: '数值显示：{stat} 标签宜放在剧情前段：<stat>icon|label|value|max</stat>（max 可省略）。可用 icon：heart、shield、zap、star、sparkles、target、coins、clock、gauge，多条以换行分隔。'
+xml_r_cg: 'CG 生成：关键剧情节点可用 <cg>Stable Diffusion Prompt...</cg>（对应 {cg}），开头含 highres, masterpiece, 8k, bestscores 等质量词，纯景物需含 no person, pure scenery。'
+xml_r_cg_scene: 'CG 生成：关键剧情节点可用 <cg>一两句描述画面的自然语言</cg>（对应 {cg}），写清画面里有谁、在做什么、在哪里和氛围；不要写关键词串或质量词，出图提示词会根据描述另行写出。纯景物画面请写明画面中没有人物。'
+xml_r_translate: '翻译标签：按 {target_voice_name} 在 <say>...</say> 末尾放入 <tr>{target_voice_name}译文</tr>，只翻译角色说出的台词，不翻译动作或旁白。'
+xml_r_translate_mandatory: '翻译标签（强制必填）：每句包含台词的 <say>...</say> 末尾都必须放入 <tr>{target_voice_name}译文</tr>，绝对不可省略；只翻译角色说出的台词，不翻译动作或旁白。'
+xml_r_effect: '离场与特效：角色明确退场时，用 <leave char="角色名" /> 或在其最后一句 <say> 上加 effect="LEAVE"（切勿把 LEAVE 标在旁白或同行角色身上）。effect="标签" 仅填运行时特效目录中的精确标签或别名（支持 before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all），有真实声响、环境或图片出现时标注，比喻或回忆不标。'
+xml_r_cot: '思维链：正式舞台输出前先输出 1 个 <cot> 标签（对应 {cot}，仅后台记录不展示给玩家），内部必须包含 <摘要>...</摘要><动机>当前各个人物真实动机：...</动机><剧情走向>...</剧情走向> 三部分。'
+xml_r_scene_transition: '切场效果（可选）：切换 <scene> 时可加 transition="..."，仅限以下值之一：fade（柔和淡入淡出）、fade_black（黑场渐变转场）、fade_white（白屏闪白转场）、slide_left（向左滑动切场）、slide_right（向右滑动切场）、zoom（推镜放大转场）、cut（瞬间硬切）。普通微调无需每轮滥用。'
+character_motion_values: 'shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）'
+xml_r_character_motion: '人物动效（可选）：角色受惊、颤抖、跳跃、点头、受击等强烈情绪或肢体瞬间，可在 <say> 上加 motion="..."，仅限以下值之一：shake（剧烈震动/冲击）、tremble（持续轻颤/发抖）、jump（惊跳起）、bounce（轻快弹跳）、nod（点头）、tilt（歪头倾身）、flash（受惊闪烁）、sink（情绪低落沉下）、lean_in（压近前倾）。普通平稳对话省略该属性。'
+xml_r_act: 'act 备注：动作、神情和语气写进当句 <say> 的 act 属性，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。标签中间只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
+closing_xml_reminder: |
+  必须严格使用上文规定的 XML/HTML 舞台标签回复：标签 <say> 才是角色说话（不要用 <speak> 等其他标签），禁止输出 JSON 或 Markdown 代码块。
+xml_closing_translate_mandatory: '每句包含台词的 <say> 末尾都必须附带 <tr>{target_voice_name}译文</tr>，绝对不可省略。'
+closing_xml_tool_protocol: 工具协议：需要调用工具时，必须通过模型的真实 function/tool 调用接口执行；上述 XML/HTML 舞台标签仅约束面向用户的最终回复，不替代工具调用协议。禁止在台词、旁白或标签正文中假装调用工具、伪造工具回执或编造查询结果。未收到工具真实成功回执前，不得声称操作已完成或结果已获取。
+xml_tools_intro: 在遵守上文 XML/HTML 舞台标签输出格式的前提下，可在适当时机调用工具获取信息或执行操作；调用方式以当前 LLM 提供商的工具协议为准。
+custom_r_format: '格式严格：必须严格遵循上文说明的输出格式要求，禁止使用 Markdown 代码块包裹回复，也不要在格式外添加解释说明。'
+custom_r_speech_max_chars: '台词长度：同一轮回复中，每段台词长度（Unicode 字符数，含空格与标点）不得超过 {n}；无需台词时留空。'
+custom_r_dialog_max_items: '回合长度：同一轮回复中，舞台条目总数不得超过 {n}。'
+custom_tools_intro: 在遵守上文规定输出格式的前提下，可在适当时机调用工具获取信息或执行操作；调用方式以当前 LLM 提供商的工具协议为准。
+closing_custom_reminder: |
+  必须严格按照上文规定的输出格式回复，禁止使用 Markdown 代码块包裹。
+closing_custom_tool_protocol: 工具协议：需要调用工具时，必须通过模型的真实 function/tool 调用接口执行；上述输出格式仅约束面向用户的最终回复，不替代工具调用协议。禁止在台词或格式正文中假装调用工具、伪造工具回执或编造查询结果。未收到工具真实成功回执前，不得声称操作已完成或结果已获取。
+renpy_narr_token: 旁白
+renpy_speech_lang_name: 简体中文
+renpy_directive_sep: '、'
+renpy_schema_intro: '每次输出时，必须严格使用以下启用的 Ren''Py 风格剧本 DSL 逐行编写演出指令：'
+renpy_example_cot: 'cot: <摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>'
+renpy_example_scene_indexed: 'scene 两位数场景编号 with 可选切场效果（不需要转场时省略 with 部分）'
+renpy_example_scene_full: 'scene 完整场景编号 with 可选切场效果（不需要转场时省略 with 部分）'
+renpy_example_scene_vibe: 'scene vibe="场景与氛围短语" with 可选切场效果（不需要转场时省略 with 部分）'
+renpy_example_bgm_indexed: 'play music 两位数BGM编号'
+renpy_example_bgm_full: 'play music 完整BGM编号'
+renpy_example_bgm_vibe: 'play music vibe="音乐情绪与节奏短语"'
+renpy_example_effect_attr: ', effect="可选特效"'
+renpy_example_trans_part: ' | tr "该句台词的{target_voice_name}译文"'
+renpy_example_say_indexed: '角色名 [sprite="两位数字立绘ID", motion="可选动作特效"{effect_attr}] "台词正文"{trans_part}'
+renpy_example_say_full: '角色名 [sprite="完整立绘ID（无需换图填 -1）", motion="可选动作特效"{effect_attr}] "台词正文"{trans_part}'
+renpy_example_say_vibe: '角色名 [vibe="角色神态与动作短语", motion="可选动作特效"{effect_attr}] "台词正文"{trans_part}'
+renpy_example_say_directed: '角色名 [act="可选的动作神态备注"{effect_attr}] "台词正文"{trans_part}'
+renpy_example_narr: 'narr "旁白与环境描写"'
+renpy_example_stat: 'stat "heart|生命|72|100"'
+renpy_example_cg: 'cg "highres, masterpiece, 8k, 场景或角色立绘画面描述"'
+renpy_example_cg_scene: 'cg "用一两句话描述想要的画面"'
+renpy_example_choice: 'menu: "选项一" | "选项二" | "选项三"'
+renpy_line_effect: '可选特效与离场：角色行内方括号可加 effect="标签"（音效、ambient:<标签> 等；`scene`/`cg` 行同理）；角色明确离场时可用 `hide 角色名` 或在最后一句方括号加 effect="LEAVE"。'
+renpy_line_trans: '双语翻译：角色台词引号后附 `| tr "该句台词的{target_voice_name}译文"`，按角色配音目标语言输出，仅翻译台词语义。'
+renpy_line_trans_mandatory: '双语翻译（必填）：每句包含台词的角色行引号后都必须附加 `| tr "该句台词的{target_voice_name}译文"`，严禁省略；仅包含{target_voice_name}台词语义，不翻译动作与旁白。'
+renpy_stage_effects: '可选转场/动效：`scene` 末尾可加 `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut`；角色台词方括号可加 `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"`，无明显动效时省略。'
+renpy_stage_effects_motion_only: '可选动效：角色台词方括号可加 `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"`，无明显动效时省略。'
+renpy_stage_effects_directed: '可选转场：`scene` 末尾可加 `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut`。'
+renpy_schema_foot: '严格每条指令占一行（可用 `# 注释`），台词中的双引号请转义为 `\"`；请勿包裹 JSON 或 Markdown 代码块。'
+renpy_r_cot: '思维链：正式剧本行前先输出 1 行 `cot:`（{cot}，仅后台记录不展示给玩家），内容必须按 `<摘要>...</摘要><动机>当前各个人物真实动机：...</动机><剧情走向>...</剧情走向>` 格式填写。'
+renpy_r_format: '格式严格：输出内容必须仅由上述 Ren''Py 风格 DSL 指令行组成，禁止输出 JSON、XML 标签、Markdown 代码块或指令外闲聊说明。'
+renpy_r_cname_prefix: '角色与指令名规范：对话行发言人只能是以下角色之一：'
+renpy_r_cname_suffix: ' 以及其他可能登场的人物。'
+renpy_r_cname_directives: ' 以及其他可能登场的人物；系统段落请使用对应的专用指令：{directives}。'
+renpy_r_sprite: '立绘规范：sprite 填写两位数字代号（例如 sprite="01"、"02"），根据当前台词语气与情绪选择最合适的立绘。'
+renpy_r_full_sprite: '立绘规范：sprite 填写资源列表中的完整编号字符串（例如 sprite="01" 或 sprite="111"）；无需换图时填 sprite="-1"。'
+renpy_r_vibe: '氛围描述：vibe 必须用简短具体的词语描述当前角色表情动作或场景/音乐氛围；不得填写资源编号。'
+renpy_r_speech: '台词风格：引号内的台词正文须为{speech_lang_name}，符合角色性格与背景设定。'
+renpy_r_sequence: '演出序列：所有舞台事件与对话按时间顺序逐行输出，整轮回复至少包含两条有效指令。'
+renpy_r_speech_max_chars: '台词长度：同一轮回复中，每句引号内台词（含空格与标点）不得超过 {n} 个字符；无需台词时用 `""`。'
+renpy_r_dialog_max_items: '回合长度：同一轮回复中，舞台指令总条数不得超过 {n} 条。'
+renpy_r_scene: '场景切换（{scn}）：使用 `scene 场景编号` 切换背景，可在需要戏剧过渡时附带 `with 转场效果`。'
+renpy_r_scene_vibe: '场景切换（{scn}）：使用 `scene vibe="目标地点、时间、天气与氛围"` 切换背景，可附带 `with 转场效果`。'
+renpy_r_bgm: 'BGM 切换（{bgm_t}）：使用 `play music BGM编号` 切换背景音乐，根据氛围适时调整，勿过于频繁。'
+renpy_r_bgm_vibe: 'BGM 切换（{bgm_t}）：使用 `play music vibe="音乐情绪、节奏与氛围"` 切换背景音乐，勿过于频繁。'
+renpy_r_narration: '{narr}旁白：使用 `narr "旁白正文"` 描写场景变化、人物动作与环境气氛（不可附带立绘编号）。'
+renpy_r_choice_pos: '选项位置：整轮输出的最后一条指令必须是 `menu:` 选项行（对应 {choice}）。'
+renpy_r_choice_format: '选项格式：{choice} 推荐单行 `menu: "选项一" | "选项二" | "选项三"`（或标准缩进 `menu:` 块），只写短句选项，勿加额外序号或说明。'
+renpy_r_choice_balance: '选项平衡：必须包含一个无厘头/幽默选项、一个精明/理智选项以及一个温和中庸选项，均须贴合角色与剧情。'
+renpy_r_stats: '数值显示：{stat} 宜放在剧情前段：使用 `stat "icon|label|value|max"`（max 可省略），icon 仅限 heart、shield、zap、star、sparkles、target、coins、clock、gauge。'
+renpy_r_cg: 'CG 生成：关键剧情节点可用 `cg "Stable Diffusion Prompt..."`（对应 {cg}），开头含 highres, masterpiece, 8k, bestscores 等质量词，纯景物含 no person, pure scenery。'
+renpy_r_cg_scene: 'CG 生成：关键剧情节点可用 `cg "一两句描述画面的自然语言"`（对应 {cg}），写清画面里有谁、在做什么、在哪里和氛围；不要写关键词串或质量词，出图提示词会根据描述另行写出。纯景物画面请写明画面中没有人物。'
+renpy_r_translate: '双语翻译：按 {target_voice_name} 在角色台词引号后附 `| tr "{target_voice_name}译文"`，仅翻译人物说出的台词语义，不翻译动作与旁白。'
+renpy_r_translate_mandatory: '双语翻译（强制必填）：每句包含台词的角色行引号后都必须附带 `| tr "{target_voice_name}译文"`，绝对不可省略；仅翻译人物说出的台词语义，不翻译动作与旁白。'
+renpy_r_effect: '离场与特效：角色明确退场时，使用 `hide 角色名` 或在其最后一句方括号加 `effect="LEAVE"`（切勿标注到旁白或其他角色身上）。`effect="标签"` 仅填写特效目录中的精确标签/别名（支持 before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all），仅在真实出现声响、环境或图片时标注。'
+renpy_r_scene_transition: '切场效果（可选）：切换 `scene` 时末尾可加 `with <效果>`，仅限：fade、fade_black、fade_white、slide_left、slide_right、zoom、cut。普通微调无需每轮使用。'
+renpy_r_character_motion: '人物动效（可选）：角色强烈情绪或动作瞬间可在方括号加 `motion="..."`，仅限：shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in。平稳对话省略。'
+renpy_r_act: 'act 备注：动作、神情和语气写进台词方括号里的 act，十个字左右，例如 act="轻轻叹气"。这是只给导演看的备注，用户看不到；没有就不写。引号里只写说出口的话，不要用括号写动作、神情或场景；话里本来就需要的括号（例如文件大小）照常写。'
+renpy_closing_reminder: |
+  必须严格使用上文规定的 Ren'Py 风格 DSL 指令行（`角色名 [sprite/vibe] "台词"` 等）回复，禁止输出 JSON、XML 标签或 Markdown 代码块。
+renpy_closing_translate_mandatory: '每句包含台词的角色行引号后都必须附带 `| tr "{target_voice_name}译文"`，绝对不可省略。'
+renpy_player_ai_heading: '主控人物：'
+renpy_player_ai_rules: '允许 AI 为该主控人物编写新的台词和回答（使用与普通角色相同的 `发言人 [{portrait_field}="..."] "台词"` 行），不要只输出空台词行，也不要复读用户本轮原话或替用户做关键决策。仅调整主控表情头像时输出 `发言人 [{portrait_field}="{portrait_value}"] ""`。用户明确给出的台词、行动和纠正优先。'
+renpy_player_ai_example_prefix: '该主控格式示例：'
+renpy_player_control_heading: '用户控制的主控人物：'
+renpy_player_control_intro: '用户消息是该主控人物已经说出的台词、主动动作及明确表达的心理活动。不得替主控代写台词、回答、关键动作或选择。其他角色提问或给出 `menu:` 选项后必须等待用户回复。'
+renpy_player_control_portrait_prefix: '需要更新主控表情时，在其他角色之前输出空台词行：'
+renpy_player_control_portrait_suffix: '（仅更新头像，无可见对话；无变化时省略）。'
+renpy_player_speech_contract_prefix: '朗读主控输入时，在表情行前为该主控输出：'
+renpy_player_speech_contract_suffix: ' `[{speech_media}] "用户本轮实际说出的原文" | tr "该原文的{target_voice_name}译文"`。正文只复述实际台词，去掉括号/星号中的动作与心理描写。'
+renpy_player_speech_disabled: '不要为主控输出朗读行；主控表情行的引号内容必须为空 `""`。'
+renpy_player_control_footer: '涉及主控的旁白请明确写出主控角色名；`menu:` 只是建议，不代表主控已经说出或执行。'
+format_label_xml_v1: 'XML / HTML 标签（支持转场与人物动作）'
+format_label_renpy_v1: 'Ren''Py 剧本 DSL（支持转场与人物动作）'
+format_label_json_v1: 'JSON（经典兼容格式）'

@@ -12,7 +12,7 @@ from application.chat.host.projection import TRANSPARENT_BACKGROUND_NAME
 from application.story.persistence import JsonStorySessionRepository
 from application.story.project_loader import load_story_project
 from application.story.selection import normal_template_options
-from config.feature_flags import FeatureFlag
+from config.env.feature_flags import FeatureFlag
 from core.chat_history.storage import (
     STORY_SESSION_FILENAME,
     chat_history_active_path,
@@ -24,7 +24,7 @@ from core.story import (
     StoryNode,
     StoryValidationError,
 )
-from sdk.path_utils import safe_existing_path
+from sdk.host.path_utils import safe_existing_path
 
 
 def _read_project(state: Any, story_path: str | Path):

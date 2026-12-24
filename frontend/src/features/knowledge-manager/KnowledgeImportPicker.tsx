@@ -40,7 +40,7 @@ export function KnowledgeImportPicker({
           setSelectedFiles([]);
           setPickerOpen(true);
         }}
-        variant="ghost"
+        variant="default"
       >
         {t("knowledge.import")}
       </AsyncButton>
@@ -83,7 +83,7 @@ export function KnowledgeImportPicker({
         <Button className="memory-import-file-picker" disabled={importPending} variant="primary">
           {t("knowledge.selectFiles")}
           <input
-            accept=".txt,text/plain"
+            accept=".txt,.json,text/plain,application/json"
             aria-label={t("knowledge.selectFiles")}
             multiple
             disabled={importPending}

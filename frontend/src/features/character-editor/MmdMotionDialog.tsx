@@ -3,15 +3,10 @@ import type { Character } from "../../entities/config/types";
 import { previewMmdMotion, saveMmdMotion } from "../../entities/character/repository";
 import { modelFileUrl } from "../../entities/files/repository";
 import { avatarAssetUrl, avatarFormat, type AvatarSession } from "../../modules/character-visual";
+import { formatPlatformError } from "../../shared/platform/errors";
+import type { MmdMotionPlan as MotionPlan } from "../../shared/platform/types";
 import { useI18n } from "../../shared/i18n";
 import { AsyncButton, Button, Dialog, TextArea, TextInput } from "../../shared/ui";
-
-type MotionPlan = {
-  action: "nod" | "shake_head" | "bow" | "wave" | "smile" | "anger" | "denial" | "confusion" | "helpless" | "sadness";
-  intensity: number;
-  duration_frames: number;
-  expression?: "smile" | "anger" | "denial" | "confusion" | "helpless" | "sadness";
-};
 
 const FACE_PREVIEW_CAMERA = { yaw: 0, pitch: 0, zoom: 2, panX: 0, panY: 0.07 };
 
@@ -23,18 +18,36 @@ function previewState(base: Record<string, unknown>, faceView: boolean, motion?:
   };
 }
 
-/** Preview bytes remain in a revocable browser blob; no preset is published until Save. */
-export function MmdMotionDialog({
-  character,
-  modelPath,
-  onClose,
-  onSaved,
-}: {
+type MotionProps = {
   character: Character;
   modelPath: string;
-  onClose: () => void;
   onSaved: (value: Character) => void;
-}) {
+};
+
+export function MmdMotionButton({ disabled, onSaved, ...props }: MotionProps & { disabled: boolean }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button disabled={disabled} onClick={() => setOpen(true)}>
+        {t("character.avatar.mmd.generateTitle")}
+      </Button>
+      {open && (
+        <MmdMotionDialog
+          {...props}
+          onClose={() => setOpen(false)}
+          onSaved={(result) => {
+            setOpen(false);
+            onSaved(result);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Preview bytes remain in a revocable browser blob; no preset is published until Save. */
+export function MmdMotionDialog({ character, modelPath, onClose, onSaved }: MotionProps & { onClose: () => void }) {
   const { t } = useI18n();
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<AvatarSession<unknown, unknown> | null>(null);
@@ -89,7 +102,7 @@ export function MmdMotionDialog({
       observer.observe(target);
       setReady(true);
     })().catch((failure) => {
-      if (!abort.signal.aborted) setError(String(failure));
+      if (!abort.signal.aborted) setError(formatPlatformError(failure, t));
     });
     return () => {
       abort.abort();
@@ -117,7 +130,7 @@ export function MmdMotionDialog({
       );
       if (!active.signal.aborted) setFaceView(nextFaceView);
     } catch (failure) {
-      if (!active.signal.aborted) setError(String(failure));
+      if (!active.signal.aborted) setError(formatPlatformError(failure, t));
     } finally {
       if (!active.signal.aborted) setPending(false);
     }
@@ -134,7 +147,7 @@ export function MmdMotionDialog({
     try {
       const result = await previewMmdMotion({ name: character.name, model_path: modelPath, prompt: prompt.trim() });
       if (active.signal.aborted || sequence.current !== request) return;
-      if (result.vmd_base64.length > 100_000) throw new Error("Generated motion is too large");
+      if (result.vmd_base64.length > 100_000) throw new Error(t("character.avatar.mmd.tooLarge"));
       const binary = atob(result.vmd_base64);
       const bytes = Uint8Array.from(binary, (letter) => letter.charCodeAt(0));
       const path = `preview-${request}.vmd`;
@@ -159,7 +172,7 @@ export function MmdMotionDialog({
         }
       }
     } catch (failure) {
-      if (!active.signal.aborted && sequence.current === request) setError(String(failure));
+      if (!active.signal.aborted && sequence.current === request) setError(formatPlatformError(failure, t));
     } finally {
       if (!active.signal.aborted && sequence.current === request) setPending(false);
     }
@@ -174,7 +187,7 @@ export function MmdMotionDialog({
     try {
       await session.current.apply(previewState(baseState.current, faceView, path), "play", active.signal);
     } catch (failure) {
-      if (!active.signal.aborted) setError(String(failure));
+      if (!active.signal.aborted) setError(formatPlatformError(failure, t));
     } finally {
       if (!active.signal.aborted) setPending(false);
     }
@@ -197,7 +210,7 @@ export function MmdMotionDialog({
       });
       if (!signal.aborted) onSaved(result);
     } catch (failure) {
-      if (!signal.aborted) setError(String(failure));
+      if (!signal.aborted) setError(formatPlatformError(failure, t));
     } finally {
       if (!signal.aborted) {
         setPending(false);

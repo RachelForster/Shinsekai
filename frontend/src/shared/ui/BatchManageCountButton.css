@@ -1,0 +1,66 @@
+.batch-manage-count-btn {
+  display: inline-flex;
+  min-width: 36px;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-sidebar);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.batch-manage-count-btn__icon {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  opacity: 0.75;
+  transition:
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.batch-manage-count-btn:hover:not(:disabled) {
+  border-color: var(--m3-primary, var(--color-accent-border-strong));
+  color: var(--m3-primary, var(--color-accent-primary));
+  background: var(--color-accent-bg);
+}
+
+.batch-manage-count-btn:hover:not(:disabled) .batch-manage-count-btn__icon {
+  color: currentColor;
+  opacity: 1;
+}
+
+.batch-manage-count-btn:focus-visible {
+  outline: 2px solid var(--m3-primary, var(--color-accent-primary));
+  outline-offset: 2px;
+}
+
+.batch-manage-count-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .batch-manage-count-btn {
+    min-width: 28px;
+    min-height: 22px;
+    padding: 1px 7px;
+    font-size: 12px;
+  }
+
+  .batch-manage-count-btn__icon {
+    display: none;
+  }
+}

@@ -8,7 +8,7 @@ import { downloadModelAsset } from "../../entities/model-assets/repository";
 import { isTauriDesktop, restartDesktopBridge } from "../../shared/desktop/desktopApi";
 import { useI18n } from "../../shared/i18n";
 import type { Mem0Status, TaskSnapshot } from "../../shared/platform/types";
-import { AsyncButton, NumberInput, Switch, TaskProgress, useToast } from "../../shared/ui";
+import { AsyncButton, FieldHelpTooltip, NumberInput, Switch, TaskProgress, useToast } from "../../shared/ui";
 import { clampInt } from "./apiSettingsUtils";
 
 interface KnowledgeSettingsSectionProps {
@@ -302,20 +302,26 @@ export function KnowledgeSettingsSection({ disabled = false, draft, id, onChange
           />
         </span>
       </label>
-      <label className="field-row">
-        <span className="field-row__label">{t("api.knowledge.searchLimit")}</span>
+      <div className="field-row">
+        <span className="field-row__label">
+          <label className="field-row__label-text" htmlFor="knowledge-search-limit">
+            {t("api.knowledge.searchLimit")}
+          </label>
+          <FieldHelpTooltip id="knowledge-search-limit-help" text={t("api.knowledge.searchLimitHelp")} />
+        </span>
         <span className="field-row__control">
           <NumberInput
+            aria-describedby="knowledge-search-limit-help"
             disabled={disabled || !draft.knowledge_enabled}
+            id="knowledge-search-limit"
             max={20}
             min={1}
             onChange={(event) => patch({ knowledge_search_limit: clampInt(event.currentTarget.value, 5, 1, 20) })}
             step={1}
             value={draft.knowledge_search_limit}
           />
-          <span className="field-row__help">{t("api.knowledge.searchLimitHelp")}</span>
         </span>
-      </label>
+      </div>
       <div className="field-row" aria-live="polite">
         <span className="field-row__label">{t("api.knowledge.modelStatus")}</span>
         <span className="field-row__control">

@@ -1,0 +1,256 @@
+/*
+ * The replay bar: one slim row below the input panel, as wide as the dock and in the input panel's own
+ * colours. While it is there the dock stands on it: the input bar, the dialog and whatever hangs on
+ * them are placed from --stage-dock-floor (styles/base.css), which is raised by the bar's height.
+ */
+.chat-stage:has(.chat-replay-layer) {
+  --chat-replay-bar-height: 34px;
+  --chat-replay-bar-gap: 6px;
+  --chat-replay-bar-scale: var(--chat-ui-window-scale, 1);
+  /* Clear of the window's edge, which resizes the window, also where a theme puts the input bar on it. */
+  --chat-replay-bar-bottom: max(var(--stage-safe-bottom), 6px);
+  --stage-dock-floor: calc(
+    var(--chat-replay-bar-bottom) + var(--chat-replay-bar-height) * var(--chat-replay-bar-scale) +
+      var(--chat-replay-bar-gap)
+  );
+  /* The toolbar is away, so the dialog keeps no room for it above the input bar. */
+  --chat-dialog-toolbar-reserved-height: 0px;
+}
+.chat-replay-layer {
+  position: absolute;
+  bottom: var(--chat-replay-bar-bottom);
+  left: 50%;
+  width: var(--chat-input-resolved-width);
+  /* The layer reaches up to the input panel: in the transparent window the mouse moves from one to the
+   * other without crossing a strip that lets it through to the desktop. */
+  padding-top: calc(var(--chat-replay-bar-gap) / var(--chat-replay-bar-scale));
+  pointer-events: auto;
+  transform: translateX(-50%) scale(var(--chat-replay-bar-scale));
+  transform-origin: bottom center;
+}
+.chat-stage[data-desktop-dock="true"] .chat-replay-layer {
+  width: calc(var(--chat-dock-width) / var(--chat-replay-bar-scale));
+}
+
+/* While recording, the bar is not part of the picture: the dock comes down to its usual place. The mouse
+ * over the bar's place, or the focus in it, brings both back. */
+.chat-stage[data-replay-recording="true"] :is(.top-stage-tools, .chat-stage__notification) {
+  visibility: hidden;
+}
+.chat-stage[data-replay-recording="true"]:has(.chat-replay-player:not(:hover, :focus-within)) {
+  --stage-dock-floor: var(--stage-safe-bottom);
+}
+.chat-stage[data-replay-recording="true"] .chat-replay-player:not(:hover, :focus-within) {
+  opacity: 0;
+}
+
+.chat-replay-player {
+  --replay-accent: color-mix(in oklch, var(--chat-panel-accent, var(--stage-accent)) 82%, white);
+  --replay-track: color-mix(in srgb, currentColor 32%, transparent);
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: var(--chat-replay-bar-height);
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--chat-input-border-color);
+  border-radius: var(--chat-input-border-radius, 6px);
+  color: var(--chat-input-color, #f7f1f0);
+  background: var(--chat-input-background);
+  box-shadow: 0 4px 14px var(--stage-shadow);
+  backdrop-filter: var(--chat-dialog-backdrop-filter, blur(14px) saturate(1.05));
+}
+.chat-replay-controls {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+}
+.chat-replay-controls[hidden] {
+  display: none;
+}
+.chat-replay-primary,
+.chat-replay-secondary,
+.chat-replay-notice {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.chat-replay-position {
+  padding-inline: 4px;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+  font-size: 12px;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+/* Bare icons: a plate appears only under the mouse. The bar's handle is last in the row, and first in the
+ * tab order, because the focus on it opens the controls. */
+.chat-replay-player :is(.chat-replay-handle, .chat-replay-icon) {
+  width: 28px;
+  height: 28px;
+  border-color: transparent;
+  border-radius: 8px;
+  color: color-mix(in srgb, currentColor 82%, transparent);
+  background: transparent;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.chat-replay-player .chat-replay-handle {
+  order: 1;
+}
+.chat-replay-player :is(.chat-replay-handle, .chat-replay-icon):hover:not(:disabled) {
+  border-color: transparent;
+  color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.chat-replay-player .chat-replay-icon:disabled {
+  opacity: 0.38;
+}
+.chat-replay-player :is(.chat-replay-handle, .chat-replay-icon) svg {
+  width: 15px;
+  height: 15px;
+}
+.chat-replay-player .chat-replay-icon--play {
+  color: currentColor;
+}
+.chat-replay-player .chat-replay-icon--play svg {
+  width: 17px;
+  height: 17px;
+}
+.chat-replay-handle svg {
+  transition: transform 160ms ease;
+}
+.chat-replay-handle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Collapsed, the bar keeps its place and shows how far the replay is; open, the same line is the slider. */
+.chat-replay-line {
+  height: 3px;
+  flex: 1 1 auto;
+  margin-inline: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--replay-accent) 0 var(--replay-progress),
+    var(--replay-track) var(--replay-progress) 100%
+  );
+}
+.chat-replay-timeline {
+  min-width: 24px;
+  height: 28px;
+  flex: 1 1 24px;
+  margin: 0;
+  margin-inline: 6px;
+  appearance: none;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.chat-replay-timeline::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--replay-accent) 0 var(--replay-progress),
+    var(--replay-track) var(--replay-progress) 100%
+  );
+}
+.chat-replay-timeline::-webkit-slider-thumb {
+  width: 10px;
+  height: 10px;
+  margin-top: -3.5px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--replay-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms ease;
+}
+.chat-replay-timeline:is(:hover, :focus-visible):not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.4);
+}
+.chat-replay-timeline::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--replay-track);
+}
+.chat-replay-timeline::-moz-range-progress {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--replay-accent);
+}
+.chat-replay-timeline::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--replay-accent);
+  transition: transform 140ms ease;
+}
+.chat-replay-timeline:is(:hover, :focus-visible):not(:disabled)::-moz-range-thumb {
+  transform: scale(1.4);
+}
+.chat-replay-timeline:disabled {
+  cursor: default;
+}
+.chat-replay-player :is(.chat-replay-handle, .chat-replay-icon, .chat-replay-timeline):focus-visible {
+  outline: 2px solid var(--replay-accent);
+  outline-offset: -1px;
+}
+.chat-replay-alert {
+  display: inline-flex;
+  padding-inline: 4px;
+  color: var(--replay-accent);
+}
+.chat-replay-alert svg {
+  width: 15px;
+  height: 15px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-replay-player :is(.chat-replay-handle, .chat-replay-icon, .chat-replay-handle svg),
+  .chat-replay-timeline::-webkit-slider-thumb,
+  .chat-replay-timeline::-moz-range-thumb {
+    transition: none;
+  }
+}
+
+/* tokens.dialog.bleed: the band the dock paints across the stage goes on down to the stage's edge, and the
+ * bar lies on it without a ground of its own, like the input. */
+@container style(--chat-dock-bleed: on) {
+  .chat-stage[data-desktop-dock="true"]:has(.chat-replay-layer) .input-layer::after {
+    bottom: calc(-1px - var(--stage-dock-floor) / var(--chat-ui-window-scale, 1));
+  }
+  .chat-stage.chat-stage:is([data-desktop-dock="true"], [data-phone-layout="true"]):has(.chat-replay-layer)
+    .input-layer {
+    box-shadow: none;
+  }
+  .chat-stage .chat-replay-player {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .chat-stage .chat-replay-player :is(svg, .chat-replay-position, .chat-replay-line, .chat-replay-timeline) {
+    filter: drop-shadow(0 0 2px var(--chat-toolbar-caption-glow, rgba(0, 0, 0, 0.6)));
+  }
+}
+
+.options-layer__item[data-replay-selected="true"] .options-layer__button:disabled {
+  opacity: 1;
+  color: var(--chat-dialog-color);
+  border: 2px solid var(--stage-accent);
+  background: color-mix(in srgb, var(--stage-accent) 28%, var(--stage-glass-strong));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--stage-accent) 22%, transparent);
+}
+.options-layer__item[data-replay-selected="true"] .options-layer__detail {
+  color: inherit;
+}
+.chat-history__entry[data-replay-current="true"] {
+  border-color: var(--history-accent, var(--color-accent-primary));
+}

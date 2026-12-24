@@ -12,14 +12,23 @@ from application.chat.history.state import (
     pop_last_assistant_turn_payload,
     revert_chat_history,
 )
-from application.chat.history.branches import (
-    ConversationBranchManager,
-    SubmitRuntimeText,
-)
+from application.chat.runtime.history_edit_guard import HistoryEditGuards, guarded_history_edit
+from application.runtime.context import try_get_app_runtime
 from core.chat_history.storage import (
     chat_history_active_path,
     remove_chat_history_storage,
 )
+
+
+class SubmitRuntimeText(Protocol):
+    def __call__(
+        self,
+        text: str,
+        *,
+        attachments: list[dict[str, object]] | None = None,
+        ignore_unavailable_attachments: bool = False,
+        notify_key: str | None = "main.notify_submitted",
+    ) -> bool: ...
 
 
 class TranslateText(Protocol):
@@ -41,6 +50,8 @@ class ChatCommandResult:
 
     ok: bool
     error: str = ""
+    error_code: str = ""
+    http_status: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +76,8 @@ class ChatCommandBindings:
     resolve_tool_confirmation: Callable[[str, str], bool]
     ui: ChatCommandUiBindings
     translate: TranslateText
+    persist_history: Callable[[list[Any]], object] = lambda _messages: None
+    replay_media: Callable[[list[Any]], None] = lambda _messages: None
 
 
 class ChatCommandDispatcher:
@@ -78,7 +91,6 @@ class ChatCommandDispatcher:
         llm_manager: Any,
         runtime_asr: Any,
         chat_turn_service: Any,
-        branch_manager: ConversationBranchManager,
         chat_history: MutableSequence[Any],
         last_user_message: Mapping[str, object],
         presentation_queue: Any,
@@ -86,13 +98,19 @@ class ChatCommandDispatcher:
         history_presenter: Any = None,
         tts_manager: Any = None,
         voice_archive: Any = None,
+        replay: Any = None,
+        capability_commands: Mapping[str, Callable[[object], None]] | None = None,
+        on_history_mutated: Callable[[str], None] | None = None,
+        asr_pause: Any = None,
     ) -> None:
         self.bindings = bindings
         self.config = config
         self.llm_manager = llm_manager
         self.runtime_asr = runtime_asr
+        # Submitted input keeps recognition paused until the turn it starts ends (AsrTurnPause).
+        self._hold_asr_for_input = getattr(asr_pause, "hold_input", None) or (lambda: runtime_asr.pause_for_turn())
+        self._drop_asr_input = getattr(asr_pause, "drop_input", None) or (lambda: None)
         self.chat_turn_service = chat_turn_service
-        self.branch_manager = branch_manager
         self.chat_history = chat_history
         self.last_user_message = last_user_message
         self.presentation_queue = presentation_queue
@@ -100,8 +118,20 @@ class ChatCommandDispatcher:
         self.history_presenter = history_presenter
         self.tts_manager = tts_manager
         self.voice_archive = voice_archive
+        self.replay = replay
+        self._history_mutated_listeners: list[Callable[[str], None]] = (
+            [on_history_mutated] if callable(on_history_mutated) else []
+        )
+        self._free_text_guards: list[Callable[[], None]] = []
+        self.history_edit_guards = HistoryEditGuards()  # entered around revert and clear
+        self._user_input_interceptors: list[
+            Callable[[str, list[dict[str, Any]]], tuple[bool, str | None]]
+        ] = []
 
         self._handlers: dict[str, Callable[[object], None]] = {
+            "replay-start": lambda payload: self.replay.start(payload),
+            "replay-control": lambda payload: self.replay.control(payload),
+            "replay-voice": lambda payload: self.replay.voice(payload),
             "close-session": self._close_session,
             "send-message": self._send_message,
             "submit-option": self._submit_option,
@@ -123,15 +153,45 @@ class ChatCommandDispatcher:
             "clear-history": self._clear_history,
             "change-voice-language": self._change_voice_language,
             "revert-history": self._revert_history,
-            "fork-history": self._fork_history,
-            "switch-branch": self._switch_branch,
-            "rename-branch": self._rename_branch,
         }
+        if capability_commands:
+            self._handlers.update(capability_commands)
+
+    def add_history_mutated_listener(self, callback: Callable[[str], None]) -> None:
+        if callable(callback) and callback not in self._history_mutated_listeners:
+            self._history_mutated_listeners.append(callback)
+
+    def add_free_text_guard(self, guard: Callable[[], None]) -> None:
+        if callable(guard) and guard not in self._free_text_guards:
+            self._free_text_guards.append(guard)
+
+    def add_user_input_interceptor(
+        self,
+        interceptor: Callable[[str, list[dict[str, Any]]], tuple[bool, str | None]],
+    ) -> None:
+        if callable(interceptor) and interceptor not in self._user_input_interceptors:
+            self._user_input_interceptors.append(interceptor)
+
+    def _ensure_free_text_allowed(self) -> None:
+        for guard in tuple(self._free_text_guards):
+            guard()
+
+    def _notify_history_mutated(self, reason: str) -> None:
+        for listener in tuple(self._history_mutated_listeners):
+            try:
+                listener(reason)
+            except Exception:
+                pass
 
     def execute(self, request: ChatCommandRequest) -> ChatCommandResult:
         """Execute one request and convert failures into an ack-ready result."""
 
         try:
+            if self.replay is not None and self.replay.active and request.type in {
+                "send-message", "submit-option", "reroll", "clear-history", "revert-history",
+                "begin-asr-hold", "resume-asr", "flush-input-batch", "behavior-command",
+            }:
+                raise ValueError("回放期间无法推进或修改对话，请先退出回放")
             handler = self._handlers.get(request.type)
             if handler is None:
                 raise ValueError(f"未知实时聊天命令：{request.type}")
@@ -139,8 +199,16 @@ class ChatCommandDispatcher:
             return ChatCommandResult(ok=True)
         except Exception as exc:
             error = str(exc)
+            error_code = str(getattr(exc, "error_code", "") or "")
+            raw_status = getattr(exc, "http_status", 0) or 0
+            http_status = int(raw_status) if isinstance(raw_status, int) else 0
             self.bindings.ui.notify(error)
-            return ChatCommandResult(ok=False, error=error)
+            return ChatCommandResult(
+                ok=False,
+                error=error,
+                error_code=error_code,
+                http_status=http_status,
+            )
 
     def _close_session(self, _payload: object) -> None:
         self.bindings.shutdown_session()
@@ -158,19 +226,40 @@ class ChatCommandDispatcher:
         self.bindings.ui.sync_history()
         self.bindings.ui.notify("语音已保存")
 
+    def _run_user_input_interceptors(
+        self, text: str, attachments: list[dict[str, Any]]
+    ) -> tuple[bool, str]:
+        for interceptor in tuple(self._user_input_interceptors):
+            handled, next_text = interceptor(text, list(attachments))
+            if handled:
+                self._hold_asr_for_input()
+                return True, text
+            if next_text is not None:
+                text = str(next_text)
+        return False, text
+
     def _send_message(self, payload: object) -> None:
-        self.runtime_asr.pause_for_turn()
         if isinstance(payload, Mapping):
             raw_attachments = payload.get("attachments")
-            self.bindings.submit_text(
-                str(payload.get("text") or ""),
-                attachments=(
-                    list(raw_attachments) if isinstance(raw_attachments, list) else []
-                ),
-                notify_key=None,
+            text = str(payload.get("text") or "")
+            attachments = (
+                list(raw_attachments) if isinstance(raw_attachments, list) else []
             )
+            has_attachment_list = True
+        else:
+            text = str(payload or "")
+            attachments = []
+            has_attachment_list = False
+
+        handled, text = self._run_user_input_interceptors(text, attachments)
+        if handled:
             return
-        self.bindings.submit_text(str(payload or ""), notify_key=None)
+
+        self._ensure_free_text_allowed()
+        self._hold_asr_for_input()
+        extra = {"attachments": attachments} if has_attachment_list or attachments else {}
+        if self.bindings.submit_text(text, **extra, notify_key=None) is False:
+            self._drop_asr_input()
 
     def _submit_option(self, payload: object) -> None:
         if isinstance(payload, Mapping) and payload.get("kind") == "tool-confirmation":
@@ -190,8 +279,14 @@ class ChatCommandDispatcher:
             return
         if isinstance(payload, Mapping):
             raise ValueError("Option selection must be a string.")
-        self.runtime_asr.pause_for_turn()
-        self.bindings.submit_text(str(payload or ""))
+        text = str(payload or "")
+        handled, text = self._run_user_input_interceptors(text, [])
+        if handled:
+            return
+        self._ensure_free_text_allowed()
+        self._hold_asr_for_input()
+        if self.bindings.submit_text(text) is False:
+            self._drop_asr_input()
 
     def _update_turn_options(self, payload: object) -> None:
         if not isinstance(payload, Mapping):
@@ -234,10 +329,12 @@ class ChatCommandDispatcher:
         )
 
     def _flush_input_batch(self, _payload: object) -> None:
+        self._ensure_free_text_allowed()
         self.chat_turn_service.flush()
 
     def _cancel_input_batch(self, _payload: object) -> None:
         self.chat_turn_service.cancel_pending_batch()
+        self._drop_asr_input()
 
     def _handle_playback_signal(self, payload: object) -> None:
         if not isinstance(payload, Mapping):
@@ -246,41 +343,43 @@ class ChatCommandDispatcher:
         renderer_id = str(payload.get("rendererId") or "").strip()
         playback_state = str(payload.get("state") or "").strip()
         error = str(payload.get("error") or "")
-        if (
-            not playback_id
-            or not renderer_id
-            or playback_state
-            not in {
-                "started",
-                "finished",
-                "interrupted",
-                "failed",
-            }
-        ):
+        if not playback_id or not renderer_id or playback_state not in {
+            "started", "finished", "interrupted", "failed",
+        }:
             raise ValueError("Audio playback signal is invalid.")
         if self.bindings.ui.handle_playback_signal is None:
             raise RuntimeError("Audio playback controller is unavailable.")
-        self.bindings.ui.handle_playback_signal(
-            playback_id,
-            playback_state,
-            error,
-            renderer_id,
-        )
+        self.bindings.ui.handle_playback_signal(playback_id, playback_state, error, renderer_id)
 
     def _skip_speech(self, _payload: object) -> None:
         if self.bindings.ui.skip_speech is not None:
             self.bindings.ui.skip_speech()
 
-    def _pause_asr(self, _payload: object) -> None:
+    @staticmethod
+    def _asr_start_kwargs(payload: object) -> dict[str, str]:
+        if isinstance(payload, Mapping) and str(
+            payload.get("audioSource") or ""
+        ).strip().lower() in {"client", "external"}:
+            return {
+                "audio_source": "external",
+                "owner_renderer_id": str(payload.get("rendererId") or "").strip(),
+            }
+        return {}
+
+    def _pause_asr(self, payload: object) -> None:
+        if isinstance(payload, Mapping) and payload.get("reason") == "client_disconnected":
+            self.runtime_asr.user_pause(expected_owner=str(payload.get("rendererId") or "").strip())
+            return
         self.runtime_asr.user_pause()
 
-    def _resume_asr(self, _payload: object) -> None:
-        self.runtime_asr.user_resume()
+    def _resume_asr(self, payload: object) -> None:
+        self.runtime_asr.user_resume(**self._asr_start_kwargs(payload))
 
-    def _begin_asr_hold(self, _payload: object) -> None:
+    def _begin_asr_hold(self, payload: object) -> None:
+        self._ensure_free_text_allowed()
         if not self.bindings.can_submit_text():
             raise ValueError("当前无法开始语音输入。")
-        self.runtime_asr.begin_hold()
+        self.runtime_asr.begin_hold(**self._asr_start_kwargs(payload))
 
     def _finish_asr_hold(self, _payload: object) -> None:
         self.runtime_asr.finish_hold()
@@ -293,7 +392,21 @@ class ChatCommandDispatcher:
         strip_orphaned = getattr(self.llm_manager, "_strip_orphaned_tool_calls", None)
         if callable(strip_orphaned):
             strip_orphaned()
-        reroll_payload = pop_last_assistant_turn_payload(self.chat_history, messages)
+        has_journal = (
+            getattr(getattr(self.llm_manager, "_history", None), "journal", None)
+            is not None
+        )
+        if self.history_argument or has_journal:
+            reroll_payload = pop_last_assistant_turn_payload(
+                self.chat_history,
+                messages,
+                llm_manager=self.llm_manager,
+                history_path=self.history_argument,
+            )
+            if self.history_argument:
+                self.bindings.persist_history(self.llm_manager.get_messages())
+        else:
+            reroll_payload = pop_last_assistant_turn_payload(self.chat_history, messages)
         reroll_text = str(reroll_payload.get("text") or "")
         reroll_attachments = list(reroll_payload.get("attachments") or [])
         if not reroll_text and not reroll_attachments:
@@ -301,6 +414,8 @@ class ChatCommandDispatcher:
             reroll_attachments = list(self.last_user_message.get("attachments") or [])
         self.bindings.ui.clear_options()
         self.bindings.ui.sync_history()
+        self._resync_session_outfits()
+        self._notify_history_mutated("reroll")
         if (reroll_text or reroll_attachments) and self.bindings.can_submit_text():
             self.bindings.submit_text(
                 reroll_text,
@@ -310,6 +425,7 @@ class ChatCommandDispatcher:
             )
             self.bindings.ui.notify(self.bindings.translate("main.notify_reroll"))
 
+    @guarded_history_edit("clear")
     def _clear_history(self, _payload: object) -> None:
         if self.presentation_queue is None:
             raise RuntimeError("聊天历史清理队列未就绪。")
@@ -320,11 +436,10 @@ class ChatCommandDispatcher:
         else:
             history_target = str(Path("data/chat_history") / "_temp.json")
         clear_chat_history(history_target, self.presentation_queue, self.llm_manager)
-        self.branch_manager.reset()
-        self.branch_manager.persist()
         self.bindings.ui.clear_options()
         self.bindings.ui.sync_history()
-        self.branch_manager.publish_tree()
+        self._resync_session_outfits()
+        self._notify_history_mutated("clear")
 
     def _change_voice_language(self, payload: object) -> None:
         voice_language = str(payload or "").strip().lower()
@@ -333,6 +448,7 @@ class ChatCommandDispatcher:
         if self.tts_manager is not None:
             self.tts_manager.set_language(voice_language)
         voice_labels = {
+            "auto": "template.voice_lang_auto",
             "en": "template.voice_lang_en",
             "zh": "template.voice_lang_zh",
             "ja": "template.voice_lang_ja",
@@ -352,6 +468,7 @@ class ChatCommandDispatcher:
             )
         )
 
+    @guarded_history_edit("revert")
     def _revert_history(self, payload: object) -> None:
         index = int(payload)
         self.chat_turn_service.cancel_pending_batch()
@@ -360,31 +477,21 @@ class ChatCommandDispatcher:
             llm_manager=self.llm_manager,
             hist=self.chat_history,
             window=self.history_presenter,
+            **({"history_path": self.history_argument} if self.history_argument else {}),
         )
-        replay_media = getattr(self.branch_manager, "replay_media", None)
-        if callable(replay_media):
-            replay_media(self.llm_manager.get_messages())
-        self.branch_manager.persist()
+        messages = self.llm_manager.get_messages()
+        self.bindings.replay_media(messages)
+        if self.history_argument:
+            self.bindings.persist_history(messages)
         self.bindings.ui.clear_options()
         self.bindings.ui.sync_history()
+        self._resync_session_outfits()
+        self._notify_history_mutated("revert")
 
-    def _fork_history(self, payload: object) -> None:
-        raw_payload = (
-            payload if isinstance(payload, Mapping) else {"userIndex": payload}
-        )
-        self.branch_manager.fork(
-            int(raw_payload.get("userIndex")),
-            branch_id=str(raw_payload.get("branchId") or "").strip(),
-        )
-
-    def _switch_branch(self, payload: object) -> None:
-        self.branch_manager.switch(str(payload or ""))
-        self.bindings.ui.notify("已切换对话分支。")
-
-    def _rename_branch(self, payload: object) -> None:
-        raw_payload = payload if isinstance(payload, Mapping) else {}
-        self.branch_manager.rename(
-            str(raw_payload.get("branchId") or ""),
-            str(raw_payload.get("label") or ""),
-        )
-        self.bindings.ui.notify("已重命名对话分支。")
+    @staticmethod
+    def _resync_session_outfits() -> None:
+        rt = try_get_app_runtime()
+        controller = getattr(rt, "outfit_controller", None) if rt is not None else None
+        resync = getattr(controller, "resync_from_session_store", None)
+        if callable(resync):
+            resync()

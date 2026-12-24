@@ -1,5 +1,10 @@
-.chat-theme-management-page__header {
+.app-shell .chat-theme-management-page__header {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.app-shell .chat-theme-management-page__actions {
+  flex: 0 0 auto;
+  justify-self: end;
 }
 
 .chat-theme-management-page__heading {

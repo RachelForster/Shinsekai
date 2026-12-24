@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from urllib.parse import quote
+import json
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
@@ -12,13 +12,14 @@ from application.plugins.catalog import (
     _uninstall_plugin,
 )
 from application.plugins.install_plugin import install_plugin
+from application.plugins.session_behaviors import list_session_behavior_contributions
 from application.plugins.update_application import (
     get_application_update_info,
     list_application_update_tags,
     list_plugin_repository_tags,
     update_application,
 )
-from application.runtime.state import plugin_load_snapshot
+from application.runtime.state import plugin_load_snapshot, wait_for_plugin_load
 from application.runtime.tasks import _is_running_task
 from frontend_bridge_core.plugin_publisher import (
     _build_plugin_submission_issue_url,
@@ -26,13 +27,25 @@ from frontend_bridge_core.plugin_publisher import (
     _scan_local_plugin,
     _validate_plugin_submission,
 )
+from frontend_bridge_core.i18n_helpers import bridge_tr
 from frontend_bridge_core.plugin_install import BridgePluginInstallProgress
 from frontend_bridge_core.plugin_ui import (
     _frontend_chat_ui_contribution_payloads,
     _plugin_ui_detail,
-    _run_frontend_chat_ui_contribution,
     _run_plugin_ui_action,
     _save_plugin_ui_config,
+)
+from frontend_bridge_core.plugin_ui_extensions import (
+    _enrich_session_behavior_setup_urls,
+    _frontend_section_payloads,
+    _run_frontend_action_with_context,
+    _run_frontend_section_action,
+    _save_frontend_section_values,
+    _sidebar_page_payloads,
+)
+from frontend_bridge_core.plugin_auth import (
+    inject_scoped_plugin_token_urls,
+    inject_scoped_plugin_tokens,
 )
 from frontend_bridge_core.routes.router import (
     ApiRequest,
@@ -68,17 +81,49 @@ def _invoke_plugin_tool(request: ApiRequest) -> JsonResponse:
 
 
 def inject_bridge_token(state, detail: dict) -> dict:
-    token = str(getattr(state, "auth_token", "") or "").strip()
-    if not token:
-        return detail
-    for page in detail.get("pages") or []:
-        url = str(page.get("frontendUrl") or "")
-        if url.startswith("/api/") and _BRIDGE_AUTH_QUERY not in url:
-            separator = "&" if "?" in url else "?"
-            page["frontendUrl"] = (
-                f"{url}{separator}{_BRIDGE_AUTH_QUERY}={quote(token, safe='')}"
-            )
-    return detail
+    return inject_scoped_plugin_tokens(state, detail)
+
+
+def _list_session_behaviors(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
+    behaviors = _enrich_session_behavior_setup_urls(
+        request.state,
+        list_session_behavior_contributions(),
+    )
+    return JsonResponse({"behaviors": behaviors})
+
+
+def _list_sidebar_pages(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
+    pages = inject_scoped_plugin_token_urls(request.state, _sidebar_page_payloads())
+    return JsonResponse({"pages": pages})
+
+
+def _list_page_sections(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
+    page = str((request.query.get("page") or [""])[0] or "").strip() or None
+    entity_type = str((request.query.get("entityType") or [""])[0] or "").strip()
+    entity_id = str((request.query.get("entityId") or [""])[0] or "").strip()
+    locale = str((request.query.get("locale") or ["zh_CN"])[0] or "zh_CN").strip()
+    extra_raw = str((request.query.get("extra") or [""])[0] or "").strip()
+    extra: dict | None = None
+    if extra_raw:
+        try:
+            parsed_extra = json.loads(extra_raw)
+            if isinstance(parsed_extra, dict):
+                extra = parsed_extra
+        except ValueError:
+            extra = None
+    sections = _frontend_section_payloads(
+        page,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        locale=locale,
+        extra=extra,
+    )
+    return JsonResponse(
+        {"sections": inject_scoped_plugin_token_urls(request.state, sections)}
+    )
 
 
 def _list_plugins(request: ApiRequest) -> JsonResponse:
@@ -95,7 +140,8 @@ def _list_plugins(request: ApiRequest) -> JsonResponse:
     return JsonResponse(rows)
 
 
-def _list_chat_ui_contributions(_request: ApiRequest) -> JsonResponse:
+def _list_chat_ui_contributions(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     return JsonResponse(_frontend_chat_ui_contribution_payloads())
 
 
@@ -104,6 +150,7 @@ def _plugin_status(request: ApiRequest) -> JsonResponse:
 
 
 def _plugin_ui(request: ApiRequest) -> JsonResponse:
+    wait_for_plugin_load(request.state)
     detail = _plugin_ui_detail(request.params["plugin_id"])
     return JsonResponse(inject_bridge_token(request.state, detail))
 
@@ -141,8 +188,8 @@ def _install_plugin(request: ApiRequest) -> JsonResponse | TaskResponse:
         return JsonResponse(running[0], HTTPStatus.ACCEPTED)
     return TaskResponse(
         kind="plugin-install",
-        title=f"安装插件 {plugin_id}",
-        message="插件安装任务已排队。",
+        title=bridge_tr(request.state, "task.plugin_install_title", id=plugin_id),
+        message=bridge_tr(request.state, "task.plugin_install_queued"),
         task_updates={"source": plugin_id},
         worker=lambda task_id: install_plugin(
             BridgePluginInstallProgress(request.state, task_id),
@@ -183,8 +230,8 @@ def _run_app_update_route(request: ApiRequest) -> TaskResponse:
     tag_name = str(request.body.get("tagName") or "").strip()
     return TaskResponse(
         kind="app-update",
-        title="更新主程序",
-        message="主程序更新任务已排队。",
+        title=bridge_tr(request.state, "task.app_update_title"),
+        message=bridge_tr(request.state, "task.app_update_queued"),
         task_updates={"refKind": ref_kind, "tagName": tag_name},
         worker=lambda task_id: update_application(
             request.state,
@@ -205,9 +252,38 @@ def _set_enabled(request: ApiRequest) -> JsonResponse:
 
 def _run_chat_ui_contribution(request: ApiRequest) -> JsonResponse:
     return JsonResponse(
-        _run_frontend_chat_ui_contribution(
+        _run_frontend_action_with_context(
             request.params["plugin_id"],
             request.params["contribution_id"],
+            request.body,
+            state=request.state,
+        )
+    )
+
+
+def _save_section_values(request: ApiRequest) -> JsonResponse:
+    page = request.params.get("page")
+    return JsonResponse(
+        _save_frontend_section_values(
+            request.params["plugin_id"],
+            request.params["section_id"],
+            request.body,
+            state=request.state,
+            **({"page": page} if page is not None else {}),
+        )
+    )
+
+
+def _run_section_action(request: ApiRequest) -> JsonResponse:
+    page = request.params.get("page")
+    return JsonResponse(
+        _run_frontend_section_action(
+            request.params["plugin_id"],
+            request.params["section_id"],
+            request.params["action_id"],
+            request.body,
+            state=request.state,
+            **({"page": page} if page is not None else {}),
         )
     )
 
@@ -264,6 +340,27 @@ PLUGIN_ROUTES = (
         handler=_list_chat_ui_contributions,
         body_kind=BodyKind.NONE,
         name="plugins.chat_ui_contributions",
+    ),
+    Route(
+        methods=frozenset({"GET"}),
+        pattern="/api/plugins/session-behaviors",
+        handler=_list_session_behaviors,
+        body_kind=BodyKind.NONE,
+        name="plugins.session_behaviors",
+    ),
+    Route(
+        methods=frozenset({"GET"}),
+        pattern="/api/plugins/sidebar-pages",
+        handler=_list_sidebar_pages,
+        body_kind=BodyKind.NONE,
+        name="plugins.sidebar_pages",
+    ),
+    Route(
+        methods=frozenset({"GET"}),
+        pattern="/api/plugins/sections",
+        handler=_list_page_sections,
+        body_kind=BodyKind.NONE,
+        name="plugins.sections",
     ),
     Route(
         methods=frozenset({"GET"}),
@@ -352,6 +449,30 @@ PLUGIN_ROUTES = (
         pattern="/api/plugins/{plugin_id}/chat-ui/{contribution_id}/run",
         handler=_run_chat_ui_contribution,
         name="plugins.chat_ui.run",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/plugins/{plugin_id}/sections/{page}/{section_id}/values",
+        handler=_save_section_values,
+        name="plugins.sections.page_values.save",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/plugins/{plugin_id}/sections/{page}/{section_id}/actions/{action_id}",
+        handler=_run_section_action,
+        name="plugins.sections.page_actions.run",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/plugins/{plugin_id}/sections/{section_id}/values",
+        handler=_save_section_values,
+        name="plugins.sections.values.save",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/plugins/{plugin_id}/sections/{section_id}/actions/{action_id}",
+        handler=_run_section_action,
+        name="plugins.sections.actions.run",
     ),
     Route(
         methods=frozenset({"POST"}),

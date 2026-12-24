@@ -42,6 +42,30 @@ def test_existing_compatible_provider_configuration(provider):
     assert "test-private-key" not in repr(binding)
 
 
+@pytest.mark.parametrize("suffix", ["", "/openai", "/openai/"])
+def test_googles_own_endpoint_uses_its_native_api(suffix):
+    host = "https://generativelanguage.googleapis.com/v1beta"
+    binding = resolve_pi_model(ModelConfig("Gemini", url=host + suffix))
+
+    assert binding.model["api"] == "google-generative-ai"
+    assert binding.model["baseUrl"] == host
+    assert "compat" not in binding.model
+
+
+@pytest.mark.parametrize("provider", ["ChatGPT", "Deepseek", "Gemini", "豆包", "通义千问", "Ollama"])
+def test_only_openai_itself_is_sent_the_store_field(provider):
+    assert resolve_pi_model(ModelConfig(provider)).model["compat"]["supportsStore"] is False
+    assert "compat" not in resolve_pi_model(ModelConfig(url="https://api.openai.com/v1")).model
+
+
+def test_gemini_may_write_a_whole_file_in_one_call():
+    config = ModelConfig("Gemini")
+    config.config.api_config.max_context_tokens = 1_000_000
+    assert resolve_pi_model(config).model["maxTokens"] == 32768
+    config.config.api_config.max_context_tokens = 128_000
+    assert resolve_pi_model(config).model["maxTokens"] == 32_000
+
+
 def test_claude_uses_existing_url_normalizer():
     binding = resolve_pi_model(
         ModelConfig("Claude", url="https://example.com/v1/messages")
@@ -52,6 +76,38 @@ def test_claude_uses_existing_url_normalizer():
 
 def test_ollama_reuses_keyless_local_configuration():
     assert resolve_pi_model(ModelConfig("Ollama", key="")).api_key == "ollama"
+
+
+@pytest.mark.parametrize("enabled,effort,level", [(False, "high", "off"), (True, "high", "high"), (True, "max", "xhigh")])
+def test_deepseek_preserves_thinking_setting_and_allows_longer_output(enabled, effort, level):
+    config = ModelConfig("Deepseek")
+    config.config.api_config.max_context_tokens = 128000
+    config.config.api_config.llm_extra_configs = {
+        "Deepseek": {"thinking_enabled": enabled, "reasoning_effort": effort}
+    }
+    binding = resolve_pi_model(config)
+    assert binding.model["reasoning"] is True
+    assert binding.model["thinkingLevel"] == level
+    assert binding.model["compat"]["thinkingFormat"] == "deepseek"
+    assert binding.model["maxTokens"] == 16384
+    config.config.api_config.llm_extra_configs["Deepseek"]["thinking_enabled"] = not enabled
+    assert resolve_pi_model(config).reference != binding.reference
+
+
+@pytest.mark.parametrize("field", ["max_tokens", "max_completion_tokens"])
+def test_pi_respects_explicit_output_limit(field):
+    config = ModelConfig()
+    config.config.api_config.llm_extra_configs = {"ChatGPT": {field: 6000}}
+    assert resolve_pi_model(config).model["maxTokens"] == 6000
+
+
+@pytest.mark.parametrize("limit", [True, 0, -1, "4096", 8193])
+def test_pi_rejects_invalid_output_limit(limit):
+    config = ModelConfig()
+    config.config.api_config.llm_extra_configs = {"ChatGPT": {"max_tokens": limit}}
+    with pytest.raises(AgentRequestError) as error:
+        resolve_pi_model(config)
+    assert error.value.error.code == "INVALID_REQUEST"
 
 
 @pytest.mark.parametrize(
@@ -112,3 +168,23 @@ def test_explicit_empty_skill_mapping_disables_bundled_defaults(tmp_path):
         skill_paths={},
     )
     assert setup.backend.options["skills"] == {}
+
+
+def test_installed_agents_are_offered_to_delegated_tasks(monkeypatch, tmp_path):
+    import application.agent.pi_configuration as module
+
+    programs = {"claude": tmp_path / "claude.exe", "codex": tmp_path / "codex.exe"}
+    monkeypatch.setattr(module, "find_external_agent", programs.get)
+    config = ModelConfig()
+    setup = prepare_pi_agent(config, root=tmp_path, runtime=PiRuntime(tmp_path / "pi.exe"))
+
+    refs = setup.model_refs
+    models = setup.backend.options["models"]
+    assert refs["deep"] == refs["executor:builtin"]
+    assert "executor" not in models[refs["deep"]]
+    assert models[refs["executor:claude"]] == {"executor": "claude", "executable": str(programs["claude"])}
+    assert models[refs["executor:codex"]] == {"executor": "codex", "executable": str(programs["codex"])}
+    assert "executor:antigravity" not in refs  # Not installed here.
+    assert "agent:external" in setup.backend.options["policies"]
+    assert "test-private-key" not in setup.backend.model_dump_json()
+    assert setup.worker_environment()  # The installed agents need no key.

@@ -1,0 +1,109 @@
+/*
+ * tokens.input.fieldStyle = "line", "soft" or "script": the input field is a bare line to write on, a
+ * soft borderless capsule, or the dialogue's own last line; its buttons are bare icons with the toolbar's
+ * caption glow, so the input sits in the dialogue band as one more row of it.
+ * The dock's own input rules are more specific, hence !important.
+ */
+@container style(--chat-input-field-style: line) {
+  .chat-stage .input-layer .input-layer__input {
+    border: 0 !important;
+    border-bottom: 1px solid var(--chat-input-line-color, rgba(255, 255, 255, 0.5)) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+@container style(--chat-input-field-style: soft) {
+  .chat-stage .input-layer .input-layer__input {
+    border: 0 !important;
+    border-radius: 999px !important;
+    padding-inline: 16px !important;
+    background: var(--chat-input-field-background) !important;
+    box-shadow: inset 0 1px 2px rgba(60, 16, 34, 0.18) !important;
+  }
+}
+
+@container style(--chat-input-field-style: line) or style(--chat-input-field-style: soft) or style(--chat-input-field-style: script) {
+  .chat-stage
+    .input-layer
+    :is(.input-layer__attachment-button, .input-layer__voice-button, .input-layer__quick-submit, .button) {
+    border-color: transparent !important;
+    color: var(--chat-input-color, #fff) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 0 2px var(--chat-toolbar-caption-glow, rgba(0, 0, 0, 0.6))) !important;
+  }
+
+  .chat-stage
+    .input-layer
+    :is(.input-layer__attachment-button, .input-layer__voice-button, .input-layer__quick-submit, .button):hover:not(
+      :disabled
+    ) {
+    border-color: transparent !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+  }
+
+  .chat-stage .input-layer .input-layer__input::placeholder {
+    color: color-mix(in srgb, var(--chat-input-color, #fff) 62%, transparent) !important;
+  }
+}
+
+/* "script": the player's line, written like the dialogue above it, with 【name】 in front. */
+@container style(--chat-input-field-style: script) {
+  /* No shadow or edge of its own, focused or not: the bar is just the band's last line. */
+  .chat-stage .input-layer,
+  .chat-stage .input-layer:is(:hover, :focus-within) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .chat-stage .input-layer .input-layer__field {
+    display: flex !important;
+    grid-row: 1 / -1;
+    grid-column: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .chat-stage .input-layer .input-layer__field::before {
+    flex: none;
+    margin-right: 0.2em;
+    color: var(--chat-name-color, var(--chat-input-color, #fff));
+    font-family: var(--chat-name-runtime-font-family, var(--font-chat));
+    font-size: var(--chat-name-runtime-font-size, 15px);
+    font-weight: 600;
+    text-shadow: var(--chat-name-text-shadow, none);
+    content: "【" attr(data-script-label) "】";
+    opacity: 0.88;
+  }
+
+  .chat-stage .input-layer .input-layer__attachments {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .chat-stage .input-layer .input-layer__input {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding-inline: 0.2em !important;
+    color: var(--chat-input-color, #fff) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-family: var(--chat-dialog-text-runtime-font-family, var(--font-chat));
+    font-size: calc(var(--chat-dialog-text-runtime-font-size, 17px) * 0.92) !important;
+    text-shadow: var(--chat-dialog-text-shadow, none);
+    caret-color: var(--chat-input-color, #fff);
+  }
+
+  .chat-stage .input-layer:not(:hover, :focus-within) :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
+    opacity: 0;
+  }
+
+  .chat-stage .input-layer :is(.input-layer__attachment-stack, .input-layer__voice-stack) {
+    transition: opacity 160ms ease;
+  }
+}

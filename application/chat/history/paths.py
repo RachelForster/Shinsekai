@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from sdk.path_utils import reject_control_chars, safe_project_path
+from sdk.host.path_utils import reject_control_chars, safe_project_path
 
 
 def _state_project_root(state: Any) -> Path:
@@ -105,6 +105,14 @@ def _validate_history_storage_target(path: Path) -> Path:
         "active.json",
         "active.json.tmp",
         "branches.json",
+        "document-binding.json",
+        "history.db",
+        "history.db-wal",
+        "history.db-shm",
+        "story-v2.json",
+        "story-prompt-binding.json",
+        "story-prompt-turn.json",
+        "behavior-turn-journal.json",
     }
     try:
         entries = list(path.iterdir())

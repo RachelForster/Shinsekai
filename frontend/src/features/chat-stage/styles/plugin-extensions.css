@@ -1,0 +1,77 @@
+.input-layer__panel {
+  max-height: min(320px, 48svh);
+  overflow-y: auto;
+}
+
+.input-layer__panel-divider {
+  height: 1px;
+  margin: 2px 4px;
+  background: color-mix(in oklch, var(--stage-accent) 24%, rgba(255, 255, 255, 0.14));
+}
+
+.input-layer__plugin-anchor {
+  position: relative;
+  display: grid;
+}
+
+.input-layer__plugin-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 12;
+  display: grid;
+  width: min(238px, calc(100vw - 32px));
+  max-height: min(300px, 44svh);
+  gap: 6px;
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in oklch, var(--stage-accent) 52%, rgba(255, 255, 255, 0.2));
+  border-radius: 16px;
+  color: var(--chat-input-color, #fff);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--stage-accent) 24%, rgba(44, 48, 58, 0.96)),
+    color-mix(in oklch, var(--stage-accent) 12%, rgba(22, 25, 34, 0.97))
+  );
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.34),
+    0 8px 28px color-mix(in oklch, var(--stage-accent) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(1.08);
+}
+
+.input-layer__plugin-menu .input-layer__panel-button {
+  pointer-events: auto;
+}
+
+.dialog-stage-controls__chat-settings {
+  max-height: min(72svh, 520px);
+  overflow-y: auto;
+}
+
+.dialog-stage-controls__chat-settings .plugin-inline-sections--compact .section__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.dialog-stage-controls__chat-settings .plugin-inline-sections--compact .schema-section {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.dialog-stage-controls__chat-settings .plugin-inline-sections--compact .schema-section .section__title {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.chat-config-dialog__plugin-sections {
+  display: grid;
+  gap: 12px;
+}
+
+.chat-config-dialog__plugin-sections > .section {
+  margin: 0;
+}

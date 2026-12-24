@@ -64,7 +64,7 @@ from test.mocks import MockLLMAdapter, MockTTSAdapter, MockT2IAdapter, MockASRAd
 # Test Data Factories — create valid Pydantic model instances with defaults
 # =========================================================================
 
-from config.schema import (
+from config.models import (
     Sprite,
     Character,
     Background,
@@ -229,6 +229,16 @@ def sample_user_input():
     return make_user_input()
 
 
+@pytest.fixture(autouse=True)
+def _ensure_sdk_logging_listener_stopped():
+    """Stop any leaked sdk.logging QueueListener before pytest captures subsequent tests."""
+    yield
+    from sdk.logging import configure as _logging_configure
+
+    if _logging_configure._listener is not None:
+        _logging_configure.shutdown_logging()
+
+
 # =========================================================================
 # AppRuntime fixture — for tests that need the global singleton
 # =========================================================================
@@ -297,6 +307,9 @@ def pytest_configure(config):
         "markers",
         "ui: mark test as requiring a real Qt UI (deselect with '-m \"not ui\"')",
     )
+    from ai.llm.formats import configure_builtin_dialog_formats
+
+    configure_builtin_dialog_formats()
 
 
 def pytest_collection_modifyitems(config, items):

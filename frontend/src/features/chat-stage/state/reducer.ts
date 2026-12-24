@@ -1,4 +1,5 @@
 import { mergeChatAttachmentInputs } from "../attachments";
+import type { ChatOption } from "../../../shared/platform/types";
 import { emptyChatState } from "./initialState";
 import { applyStageEvent } from "./events";
 import { clearTransientNotificationState, withResolvedLayers } from "./layers";
@@ -6,14 +7,45 @@ import { hydrateFromSnapshot, snapshotEventSeq } from "./snapshot";
 import { normalizedUserDisplayName } from "./text";
 import type { ChatStageAction, ChatStageState } from "./types";
 
+function sameChatOption(left: ChatOption, right: ChatOption): boolean {
+  if (Object.is(left, right)) {
+    return true;
+  }
+  if (typeof left === "string" || typeof right === "string") {
+    return left === right;
+  }
+  const leftRecord = left as unknown as Record<string, unknown>;
+  const rightRecord = right as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(leftRecord), ...Object.keys(rightRecord)]);
+  for (const key of keys) {
+    if (!Object.is(leftRecord[key], rightRecord[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameOptionList(left: readonly ChatOption[], right: readonly ChatOption[]): boolean {
+  return left.length === right.length && left.every((item, index) => sameChatOption(item, right[index]));
+}
+
+function isSpeakerlessSystemDialogEvent(event: Extract<ChatStageAction, { type: "event" }>["event"]): boolean {
+  return event.type === "dialog.end" && Boolean(event.isSystem) && !event.speaker.trim();
+}
+
 function preserveOptimisticPresentation(state: ChatStageState, next: ChatStageState): ChatStageState {
   return withResolvedLayers({
     ...next,
     characterName: state.characterName,
+    dialogErrorCode: state.dialogErrorCode,
+    dialogErrorParams: state.dialogErrorParams,
     dialogHtml: state.dialogHtml,
+    dialogMessageKey: state.dialogMessageKey,
+    dialogMessageParams: state.dialogMessageParams,
     dialogText: state.dialogText,
     inputAttachments: state.inputAttachments,
     inputDraft: state.inputDraft,
+    isSystemDialog: state.isSystemDialog,
     optimisticSubmission: state.optimisticSubmission,
     options: [...state.options],
     sessionClosedReason: state.sessionClosedReason,
@@ -32,7 +64,14 @@ function snapshotReplacesOptimisticPresentation(
   if (!optimistic) {
     return true;
   }
-  if (snapshot.sessionClosedReason || snapshot.options.length > 0) {
+  if (snapshot.sessionClosedReason) {
+    return true;
+  }
+  if (snapshot.isSystemDialog) {
+    // Speakerless system notices keep prior turn dialogue/options intact; only replace on brand-new options.
+    return snapshot.options.length > 0 && !sameOptionList(snapshot.options, optimistic.previous.options);
+  }
+  if (snapshot.options.length > 0) {
     return true;
   }
   if (authoritativeEventSeq <= optimistic.eventSeq) {
@@ -49,6 +88,49 @@ function snapshotReplacesOptimisticPresentation(
     return false;
   }
   return Boolean(speaker && speaker !== userName);
+}
+
+function shouldPreservePendingBehaviorCommand(
+  state: ChatStageState,
+  next: ChatStageState,
+  authoritativeEventSeq: number,
+): boolean {
+  const pending = state.pendingBehaviorCommand;
+  if (!pending) {
+    return false;
+  }
+  if (state.sessionId && next.sessionId && next.sessionId !== state.sessionId) {
+    return false;
+  }
+  if (next.sessionClosedReason) {
+    return false;
+  }
+  return authoritativeEventSeq <= pending.eventSeq && next.behavior?.stateVersion === pending.expectedStateVersion;
+}
+
+function reconcilePendingBehaviorCommandOnEvent(
+  state: ChatStageState,
+  folded: ChatStageState,
+  event: Extract<ChatStageAction, { type: "event" }>["event"],
+): ChatStageState {
+  if (folded === state || !state.pendingBehaviorCommand) {
+    return folded;
+  }
+  if (state.sessionId && folded.sessionId && folded.sessionId !== state.sessionId) {
+    return folded.pendingBehaviorCommand
+      ? withResolvedLayers({ ...folded, pendingBehaviorCommand: undefined })
+      : folded;
+  }
+  if (event.type === "snapshot") {
+    const authoritativeEventSeq = Math.max(snapshotEventSeq(event.snapshot), event.seq);
+    return shouldPreservePendingBehaviorCommand(state, folded, authoritativeEventSeq)
+      ? withResolvedLayers({ ...folded, pendingBehaviorCommand: state.pendingBehaviorCommand })
+      : folded;
+  }
+  if (event.type === "behavior.state.replace" || event.type === "reply.finished" || event.type === "session.closed") {
+    return withResolvedLayers({ ...folded, pendingBehaviorCommand: undefined });
+  }
+  return folded;
 }
 
 function submitUserMessageState(
@@ -69,11 +151,17 @@ function submitUserMessageState(
     eventSeq: state.eventSeq,
     previous: {
       characterName: state.characterName,
+      dialogErrorCode: state.dialogErrorCode,
+      dialogErrorParams: state.dialogErrorParams,
       dialogHtml: state.dialogHtml,
+      dialogMessageKey: state.dialogMessageKey,
+      dialogMessageParams: state.dialogMessageParams,
       dialogText: state.dialogText,
       error: state.error,
       inputDraft: state.inputDraft,
       inputAttachments: state.inputAttachments.map((attachment) => ({ ...attachment })),
+      notificationMessageKey: state.notificationMessageKey,
+      notificationMessageParams: state.notificationMessageParams,
       notificationText: state.notificationText,
       options: [...state.options],
       sessionClosedReason: state.sessionClosedReason,
@@ -92,10 +180,15 @@ function submitUserMessageState(
     return withResolvedLayers({
       ...clearTransientNotificationState(state),
       characterName: normalizedUserDisplayName(state.userDisplayName),
+      dialogErrorCode: undefined,
+      dialogErrorParams: undefined,
       dialogHtml: undefined,
+      dialogMessageKey: undefined,
+      dialogMessageParams: undefined,
       dialogText: text,
       inputAttachments: [],
       inputDraft: "",
+      isSystemDialog: undefined,
       optimisticSubmission,
       options: [],
     });
@@ -103,11 +196,16 @@ function submitUserMessageState(
   return withResolvedLayers({
     ...clearTransientNotificationState(state),
     characterName: normalizedUserDisplayName(state.userDisplayName),
+    dialogErrorCode: undefined,
+    dialogErrorParams: undefined,
     dialogHtml: undefined,
+    dialogMessageKey: undefined,
+    dialogMessageParams: undefined,
     dialogText: text,
     error: undefined,
     inputDraft: "",
     inputAttachments: [],
+    isSystemDialog: undefined,
     optimisticSubmission,
     options: [],
     sessionClosedReason: undefined,
@@ -120,7 +218,27 @@ function submitUserMessageState(
 export function chatStageReducer(state: ChatStageState, action: ChatStageAction): ChatStageState {
   switch (action.type) {
     case "event": {
-      const next = applyStageEvent(state, action.event, action.receivedAt);
+      if (action.event.type === "cmd.ack") {
+        if (action.event.seq > 0 && action.event.seq <= state.eventSeq) {
+          return state;
+        }
+        const pending = state.pendingBehaviorCommand;
+        if (
+          pending &&
+          action.event.commandType === "behavior-command" &&
+          pending.cmdId === action.event.cmdId &&
+          !action.event.ok
+        ) {
+          return withResolvedLayers({
+            ...state,
+            eventSeq: Math.max(state.eventSeq, action.event.seq),
+            pendingBehaviorCommand: undefined,
+          });
+        }
+        return state;
+      }
+      const folded = applyStageEvent(state, action.event, action.receivedAt);
+      const next = reconcilePendingBehaviorCommandOnEvent(state, folded, action.event);
       if (
         next !== state &&
         action.event.type === "asr.final" &&
@@ -148,6 +266,9 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
           ? { ...next, optimisticSubmission: undefined }
           : preserveOptimisticPresentation(state, next);
       }
+      if (isSpeakerlessSystemDialogEvent(action.event)) {
+        return preserveOptimisticPresentation(state, next);
+      }
       if (["dialog.end", "options.show", "session.closed"].includes(action.event.type)) {
         return { ...next, optimisticSubmission: undefined };
       }
@@ -156,7 +277,11 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
     case "replaceSession":
       return hydrateFromSnapshot(emptyChatState, action.snapshot, action.receivedAt);
     case "hydrate": {
-      const next = hydrateFromSnapshot(state, action.snapshot, action.receivedAt);
+      const folded = hydrateFromSnapshot(state, action.snapshot, action.receivedAt);
+      const next =
+        folded !== state && shouldPreservePendingBehaviorCommand(state, folded, snapshotEventSeq(action.snapshot))
+          ? withResolvedLayers({ ...folded, pendingBehaviorCommand: state.pendingBehaviorCommand })
+          : folded;
       if (
         (state.sessionId && next.sessionId && next.sessionId !== state.sessionId) ||
         !state.optimisticSubmission ||
@@ -172,6 +297,23 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
     }
     case "submitUserMessage":
       return submitUserMessageState(state, action);
+    case "submitBehaviorCommand":
+      return withResolvedLayers({
+        ...state,
+        pendingBehaviorCommand: {
+          cmdId: action.cmdId,
+          eventSeq: state.eventSeq,
+          expectedStateVersion: action.expectedStateVersion,
+        },
+      });
+    case "clearPendingBehaviorCommand":
+      if (!state.pendingBehaviorCommand || state.pendingBehaviorCommand.cmdId !== action.cmdId) {
+        return state;
+      }
+      return withResolvedLayers({
+        ...state,
+        pendingBehaviorCommand: undefined,
+      });
     case "rollbackUserSubmission": {
       const optimistic = state.optimisticSubmission;
       if (!optimistic || optimistic.source !== action.source) {
@@ -230,10 +372,19 @@ export function chatStageReducer(state: ChatStageState, action: ChatStageAction)
         sessionClosedReason: undefined,
         status: action.status,
       });
+    case "dismissCg":
+      if (!state.cgPath) {
+        return state;
+      }
+      return withResolvedLayers({
+        ...state,
+        cgPath: undefined,
+      });
     case "error":
       return withResolvedLayers({
         ...state,
         error: action.message,
+        pendingBehaviorCommand: undefined,
         status: "error",
       });
     default:

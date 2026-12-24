@@ -2,6 +2,7 @@ import { useCallback, useState, type Dispatch } from "react";
 
 import { getChatHistory, sendChatCommand } from "../../../entities/chat/repository";
 import type { MessageKey } from "../../../shared/i18n";
+import { formatPlatformError } from "../../../shared/platform/errors";
 import type { ChatCommand } from "../../../shared/platform/types";
 import type { ToastPayload } from "../../../shared/ui";
 import type { ChatStageAction } from "../chatState";
@@ -31,7 +32,7 @@ export function useChatStageCommands({
     } catch (error) {
       showToast({
         kind: "error",
-        message: error instanceof Error ? error.message : t("chat.error.commandFallback"),
+        message: error instanceof Error ? formatPlatformError(error, t) : t("chat.error.commandFallback"),
         title: operationFailedTitle,
       });
     } finally {
@@ -49,29 +50,31 @@ export function useChatStageCommands({
         const snapshot = await sendChatCommand(command);
         const commandAppliedByEventStream = [
           "audio-playback-signal",
+          "behavior-command",
           "begin-asr-hold",
           "finish-asr-hold",
           "cancel-asr-hold",
           "cancel-input-batch",
+          "dismiss-cg",
           "dismiss-plugin-page",
           "flush-input-batch",
           "send-message",
           "submit-option",
         ].includes(command.type);
-        if (command.type !== "copy-history" && !commandAppliedByEventStream) {
+        if (!snapshot.queued && command.type !== "copy-history" && !commandAppliedByEventStream) {
           dispatch({ snapshot, type: "hydrate", receivedAt: performance.now() });
         }
-        if (command.type === "copy-history") {
+        if (!snapshot.queued && command.type === "copy-history") {
           showToast({ kind: "success", title: t("chat.toast.historyCopied") });
         }
-        if (command.type === "open-history") {
+        if (!snapshot.queued && command.type === "open-history") {
           showToast({
             kind: "success",
             message: snapshot.openedPath || snapshot.historyPath,
             title: t("chat.toast.historyOpened"),
           });
         }
-        if (command.type === "clear-history") {
+        if (!snapshot.queued && command.type === "clear-history") {
           setConfirmClearHistory(false);
           showToast({ kind: "success", title: t("chat.toast.historyCleared") });
         }
@@ -81,12 +84,16 @@ export function useChatStageCommands({
         }
         if (command.type === "send-message" || command.type === "submit-option") {
           dispatch({ source: command.type, type: "rollbackUserSubmission" });
+        } else if (command.type === "behavior-command") {
+          if (command.cmdId) {
+            dispatch({ cmdId: command.cmdId, type: "clearPendingBehaviorCommand" });
+          }
         } else {
           dispatch({ status: "idle", type: "setStatus" });
         }
         showToast({
           kind: "error",
-          message: error instanceof Error ? error.message : t("chat.error.commandFallback"),
+          message: error instanceof Error ? formatPlatformError(error, t) : t("chat.error.commandFallback"),
           title: operationFailedTitle,
         });
       }

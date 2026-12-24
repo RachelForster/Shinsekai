@@ -1,18 +1,25 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import { useState } from "react";
+import {
+  forwardRef,
+  useState,
+  type InputHTMLAttributes,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
 import { FolderOpen } from "lucide-react";
 
 import type { PathPickerMode } from "../platform/types";
 import { CustomSelect } from "./CustomSelect";
 import "./FormControls.css";
-import type { FileBrowseHandler } from "./FileManager";
 import { IconButton } from "./IconButton";
 import { PathDisplay } from "./PathDisplay";
 import { PathPickerDialog } from "./PathPickerDialog";
 
-export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={["input", className].filter(Boolean).join(" ")} {...props} />;
-}
+export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function TextInput(
+  { className = "", ...props },
+  ref,
+) {
+  return <input className={["input", className].filter(Boolean).join(" ")} ref={ref} {...props} />;
+});
 
 export function TextArea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea className={["textarea", className].filter(Boolean).join(" ")} {...props} />;
@@ -40,7 +47,6 @@ interface FilePickerProps extends InputHTMLAttributes<HTMLInputElement> {
   onPathChange?: (path: string) => void;
   onPathsChange?: (paths: string[]) => void;
   pickLabel?: string;
-  pickerBrowse?: FileBrowseHandler;
   pickerInitialPath?: string;
   pickerMode?: PathPickerMode;
   pickerTitle?: string;
@@ -55,7 +61,6 @@ export function FilePicker({
   onPathsChange,
   onPick,
   pickLabel = "Choose file",
-  pickerBrowse,
   pickerInitialPath = "",
   pickerMode = "file",
   pickerTitle,
@@ -87,7 +92,6 @@ export function FilePicker({
         acceptedExtensions={acceptedExtensions}
         multiple={Boolean(multiple)}
         mode={pickerMode}
-        onBrowse={pickerBrowse}
         onClose={() => setPickerOpen(false)}
         onSelect={(path) => onPathChange?.(path)}
         onSelectMany={(paths) => {

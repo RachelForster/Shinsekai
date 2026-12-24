@@ -16,6 +16,7 @@ from sdk.handlers import MessageHandler, UIOutputMessageHandler
 from sdk.adapters import (
     ASRAdapter,
     AvatarFormatContribution,
+    DialogFormatContribution,
     LLMAdapter,
     T2IAdapter,
     TTSAdapter,
@@ -23,9 +24,11 @@ from sdk.adapters import (
 )
 
 from sdk.hooks import PluginHookDispatcher
+from sdk.model_assets import ModelAssetContribution
 from sdk.plugin import PluginBase
 from sdk.plugin_host_context import PluginHostContext
 from sdk.register import PluginCapabilityRegistry, PluginDiscoveryRegistry
+from sdk.session_behavior import SessionBehaviorContribution
 from sdk.types import (
     ChatUIContribution,
     FrontendChatUIContribution,
@@ -37,6 +40,7 @@ from sdk.types import (
     ToolsTabContribution,
     WorkflowContribution,
 )
+from sdk.ui_extensions import FrontendSectionContribution
 
 from sdk.tool_protocol import ToolManager
 
@@ -230,6 +234,18 @@ class PluginManager:
             return []
         return self._capabilities.avatar_formats
 
+    def collect_dialog_formats(self) -> list[DialogFormatContribution]:
+        self._ensure_plugins_initialized()
+        if self._capabilities is None:
+            return []
+        return self._capabilities.dialog_formats
+
+    def collect_model_assets(self) -> list[ModelAssetContribution]:
+        self._ensure_plugins_initialized()
+        if self._capabilities is None:
+            return []
+        return self._capabilities.model_assets_contributions
+
     def apply_llm_tools(self, tool_manager: ToolManager) -> None:
         self._ensure_plugins_initialized()
         if self._capabilities is None:
@@ -295,6 +311,12 @@ class PluginManager:
             return []
         return self._capabilities.frontend_chat_ui_contributions
 
+    def collect_frontend_section_contributions(self) -> list[FrontendSectionContribution]:
+        self._ensure_plugins_initialized()
+        if self._capabilities is None:
+            return []
+        return self._capabilities.frontend_section_contributions
+
     def collect_chat_ui_contributions(self) -> list[ChatUIContribution]:
         """Return no deprecated Qt chat contributions."""
         self._ensure_plugins_initialized()
@@ -317,6 +339,24 @@ class PluginManager:
         if self._capabilities is None:
             return []
         return self._capabilities.output_contract_patches
+
+    def collect_session_behaviors(self) -> list[SessionBehaviorContribution]:
+        self._ensure_plugins_initialized()
+        if self._capabilities is None:
+            return []
+        return self._capabilities.session_behaviors
+
+    def find_session_behavior(
+        self,
+        behavior_id: str,
+    ) -> SessionBehaviorContribution | None:
+        target = str(behavior_id or "").strip()
+        if not target:
+            return None
+        for contribution in self.collect_session_behaviors():
+            if contribution.behavior_id == target:
+                return contribution
+        return None
 
     def iter_plugin_ids(self) -> Iterator[str]:
         self._ensure_plugins_instantiated()

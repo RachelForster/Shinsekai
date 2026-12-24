@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from zipfile import ZipFile
 
-from sdk.file_io import durable_mkdir, durable_rename, sync_directory
+from sdk.host.file_io import durable_mkdir, durable_rename, sync_directory
 
 
 def restore_deletion(backup: Path) -> None:

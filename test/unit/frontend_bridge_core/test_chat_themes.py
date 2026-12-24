@@ -16,6 +16,12 @@ from frontend_bridge_core.chat_themes import (
     save_chat_theme,
     set_active_chat_theme,
 )
+from frontend_bridge_core.chat_theme_assets import (
+    delete_chat_theme_asset,
+    export_chat_theme_zip,
+    list_chat_theme_assets,
+    upload_chat_theme_asset,
+)
 
 
 class ChatThemeBridgeTests(unittest.TestCase):
@@ -43,24 +49,30 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 self.assertEqual(
                     list(theme_index),
                     [
+                        "gemini-hydrogen-starglass",
+                        "kachou-fuugetsu",
+                        "werewolf-mystery",
                         "neon-night-city",
                         "raging-loop-simple",
-                        "sakura-dream",
                         "spiritron-command",
                         "windborne-adventure",
                     ],
                 )
                 self.assertEqual(theme_index["neon-night-city"]["source"], "builtin")
                 self.assertEqual(theme_index["raging-loop-simple"]["source"], "builtin")
-                self.assertEqual(theme_index["sakura-dream"]["source"], "builtin")
+                self.assertEqual(theme_index["werewolf-mystery"]["source"], "builtin")
+                self.assertEqual(theme_index["gemini-hydrogen-starglass"]["source"], "builtin")
+                self.assertEqual(theme_index["kachou-fuugetsu"]["source"], "builtin")
                 self.assertEqual(theme_index["spiritron-command"]["source"], "builtin")
                 self.assertEqual(theme_index["windborne-adventure"]["source"], "builtin")
                 self.assertEqual(
                     {theme_id: theme["version"] for theme_id, theme in theme_index.items()},
                     {
+                        "gemini-hydrogen-starglass": "1.5.4",
+                        "kachou-fuugetsu": "1.1.1",
+                        "werewolf-mystery": "2.2.2",
                         "neon-night-city": "1.3.4",
                         "raging-loop-simple": "1.0.0",
-                        "sakura-dream": "1.0.3",
                         "spiritron-command": "1.0.1",
                         "windborne-adventure": "1.0.2",
                     },
@@ -84,7 +96,19 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "theme.json").is_file()
                 )
                 self.assertTrue(
-                    (Path(tempdir) / "data" / "chat_ui_themes" / "sakura-dream" / "preview.png").is_file()
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "preview.svg").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "raging-loop-simple" / "select_bar_on.png").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "werewolf-mystery" / "theme.json").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "werewolf-mystery" / "preview.png").is_file()
+                )
+                self.assertTrue(
+                    (Path(tempdir) / "data" / "chat_ui_themes" / "gemini-hydrogen-starglass" / "preview.png").is_file()
                 )
                 self.assertTrue(
                     (
@@ -100,7 +124,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                         Path(tempdir)
                         / "data"
                         / "chat_ui_themes"
-                        / "sakura-dream"
+                        / "gemini-hydrogen-starglass"
                         / BUILTIN_THEME_OWNER_MARKER
                     ).is_file()
                 )
@@ -177,13 +201,13 @@ class ChatThemeBridgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tempdir:
             os.chdir(tempdir)
             try:
-                spoofed_dir = Path(tempdir) / "outside" / "sakura-dream"
+                spoofed_dir = Path(tempdir) / "outside" / "spiritron-command"
                 spoofed_dir.mkdir(parents=True)
                 (spoofed_dir / BUILTIN_THEME_OWNER_MARKER).write_text(
-                    "sakura-dream\n", encoding="utf-8"
+                    "spiritron-command\n", encoding="utf-8"
                 )
 
-                self.assertFalse(_is_builtin_theme_dir("sakura-dream"))
+                self.assertFalse(_is_builtin_theme_dir("spiritron-command"))
             finally:
                 os.chdir(previous_cwd)
 
@@ -303,7 +327,7 @@ class ChatThemeBridgeTests(unittest.TestCase):
                     save_chat_theme(
                         state,
                         {
-                            "baseId": "sakura-dream",
+                            "baseId": "spiritron-command",
                             "manifest": {
                                 "schema": 1,
                                 "id": "shared-custom",
@@ -436,7 +460,11 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     delete_chat_theme(state, "neon-night-city")
                 with self.assertRaises(PermissionError):
-                    delete_chat_theme(state, "sakura-dream")
+                    delete_chat_theme(state, "gemini-hydrogen-starglass")
+                with self.assertRaises(PermissionError):
+                    delete_chat_theme(state, "werewolf-mystery")
+                with self.assertRaises(PermissionError):
+                    delete_chat_theme(state, "raging-loop-simple")
             finally:
                 os.chdir(previous_cwd)
 
@@ -571,14 +599,61 @@ class ChatThemeBridgeTests(unittest.TestCase):
                 self.assertEqual(manifest["tokens"]["input"]["sendPlacement"], "inside")
                 self.assertEqual(manifest["tokens"]["toolbar"]["placement"], "dialog-top")
                 self.assertEqual(manifest["tokens"]["toolbar"]["reveal"], "hover")
-                self.assertEqual(manifest["tokens"]["logs"]["code"]["background"], "rgba(8,9,14,0.9)")
-                self.assertEqual(manifest["tokens"]["logs"]["code"]["fontFamily"], "JetBrains Mono, monospace")
-                self.assertEqual(
-                    manifest["tokens"]["logs"]["line"]["hover"]["background"],
-                    "rgba(80,80,100,0.2)",
-                )
-                self.assertEqual(manifest["tokens"]["logs"]["levels"]["error"]["color"], "#ff8890")
+                self.assertNotIn("logs", manifest["tokens"])
                 self.assertEqual(manifest["tokens"]["typewriter"]["cps"], 200)
+            finally:
+                os.chdir(previous_cwd)
+
+    def test_theme_asset_management_and_zip_export(self):
+        state = self._make_state()
+        previous_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as tempdir:
+            os.chdir(tempdir)
+            try:
+                list_chat_themes(state)
+                user_dir = Path(tempdir) / "data" / "chat_ui_themes" / "custom-studio"
+                user_dir.mkdir(parents=True, exist_ok=True)
+                (user_dir / "theme.json").write_text(
+                    '{"schema":1,"id":"custom-studio","name":{"en":"Studio"},"tokens":{"global":{"themeColor":"#3399ff"}}}',
+                    encoding="utf-8",
+                )
+
+                src_root = Path(tempdir) / "uploads"
+                src_root.mkdir()
+                png_src = src_root / "panel.png"
+                png_src.write_bytes(b"\x89PNG\r\n\x1a\n")
+                bad_src = src_root / "notes.txt"
+                bad_src.write_text("bad", encoding="utf-8")
+
+                uploaded = upload_chat_theme_asset(
+                    state,
+                    "custom-studio",
+                    png_src,
+                    target_path="assets/panel-bg.png",
+                    source_root=src_root,
+                )
+                self.assertEqual(uploaded["path"], "assets/panel-bg.png")
+                self.assertEqual(uploaded["kind"], "image")
+
+                assets = list_chat_theme_assets(state, "custom-studio")
+                self.assertEqual([item["path"] for item in assets], ["assets/panel-bg.png"])
+
+                with self.assertRaises(PermissionError):
+                    upload_chat_theme_asset(state, "windborne-adventure", png_src, source_root=src_root)
+
+                with self.assertRaises(ValueError):
+                    upload_chat_theme_asset(state, "custom-studio", bad_src, source_root=src_root)
+
+                with self.assertRaises(PermissionError):
+                    delete_chat_theme_asset(state, "custom-studio", "theme.json")
+
+                exported = export_chat_theme_zip(state, "custom-studio")
+                self.assertTrue(exported["path"].endswith("custom-studio.zip"))
+                self.assertTrue((Path(tempdir) / exported["path"]).is_file())
+
+                deleted = delete_chat_theme_asset(state, "custom-studio", "assets/panel-bg.png")
+                self.assertEqual(deleted, {"path": "assets/panel-bg.png", "deleted": True})
+                self.assertEqual(list_chat_theme_assets(state, "custom-studio"), [])
             finally:
                 os.chdir(previous_cwd)
 

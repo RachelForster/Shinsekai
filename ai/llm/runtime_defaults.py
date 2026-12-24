@@ -2,7 +2,7 @@
 
 from ai.tools.tool_executor import ToolExecutor
 from ai.tools.tool_manager import ToolManager
-from sdk.llm_runtime import get_llm_host_runtime
+from sdk.host.llm_runtime import get_llm_host_runtime
 from sdk.tool_registry import set_tool_ready_callback
 
 tool_manager = ToolManager()

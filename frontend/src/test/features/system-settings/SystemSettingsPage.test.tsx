@@ -10,14 +10,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SystemSettingsPage } from "../../../features/system-settings/SystemSettingsPage";
 import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import { AppStateProvider } from "../../../shared/app-state/AppState";
-import { FileBrowserProvider, ToastProvider } from "../../../shared/ui";
+import { ToastProvider } from "../../../shared/ui";
 
 const mockGetAppConfig = vi.fn();
 const mockDetectNetworkProxy = vi.fn();
 const mockListChatThemes = vi.fn();
 const mockSetActiveChatTheme = vi.fn();
 const mockSaveSystemConfig = vi.fn();
-const browseFiles = vi.fn();
+const mockOpenExternal = vi.fn();
+const mockGetRuntimeTarget = vi.fn();
 const desktopApi = vi.hoisted(() => ({
   browseDesktopFiles: vi.fn(),
   getDesktopRuntimeState: vi.fn(),
@@ -41,6 +42,18 @@ vi.mock("../../../entities/chat/repository", () => ({
   setActiveChatTheme: (id: string) => mockSetActiveChatTheme(id),
 }));
 
+vi.mock("../../../entities/files/repository", () => ({
+  openExternal: (url: string) => mockOpenExternal(url),
+}));
+
+vi.mock("../../../shared/platform/runtimeTarget", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../shared/platform/runtimeTarget")>();
+  return {
+    ...actual,
+    getRuntimeTarget: () => mockGetRuntimeTarget(),
+  };
+});
+
 vi.mock("../../../shared/desktop/desktopApi", () => desktopApi);
 
 vi.mock("../../../shared/desktop/backgroundApi", () => ({
@@ -63,18 +76,16 @@ function renderPage() {
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <FileBrowserProvider browse={browseFiles}>
-          <AppStateProvider>
-            <I18nProvider language="zh_CN">
-              <MemoryRouter initialEntries={["/settings/system"]}>
-                <Routes>
-                  <Route element={<SystemSettingsPage />} path="/settings/system" />
-                  <Route element={<h1>Theme management destination</h1>} path="/settings/system/chat-themes" />
-                </Routes>
-              </MemoryRouter>
-            </I18nProvider>
-          </AppStateProvider>
-        </FileBrowserProvider>
+        <AppStateProvider>
+          <I18nProvider language="zh_CN">
+            <MemoryRouter initialEntries={["/settings/system"]}>
+              <Routes>
+                <Route element={<SystemSettingsPage />} path="/settings/system" />
+                <Route element={<h1>Theme management destination</h1>} path="/settings/system/chat-themes" />
+              </Routes>
+            </MemoryRouter>
+          </I18nProvider>
+        </AppStateProvider>
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -91,8 +102,6 @@ function mockSystemConfig(systemOverrides: Record<string, unknown> = {}) {
       chat_ui_runtime_mode: "react",
       chat_ui_theme_id: "windborne-adventure",
       chat_ui_theme_path: "",
-      react_chat_fork_experimental_enabled: false,
-      react_chat_flowchart_experimental_enabled: false,
       font_pixel_size: 0,
       height: 0,
       live_room_id: "",
@@ -121,6 +130,8 @@ function mockSystemConfig(systemOverrides: Record<string, unknown> = {}) {
 describe("SystemSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetRuntimeTarget.mockReturnValue("web");
+    mockOpenExternal.mockResolvedValue(undefined);
     desktopApi.getDesktopRuntimeState.mockResolvedValue({ bridgeUrl: "", candidates: [], status: "needsAction" });
     desktopApi.installDesktopRuntimeProfile.mockResolvedValue({ bridgeUrl: "", candidates: [], status: "needsAction" });
     desktopApi.isDesktopBridgeConnectionError.mockReturnValue(false);
@@ -128,20 +139,6 @@ describe("SystemSettingsPage", () => {
     desktopApi.onDesktopRuntimeProgress.mockResolvedValue(vi.fn());
     desktopApi.repairDesktopRuntime.mockResolvedValue({ bridgeUrl: "", candidates: [], status: "needsAction" });
     desktopApi.browseDesktopFiles.mockResolvedValue({
-      cwd: "/tmp",
-      entries: [
-        {
-          kind: "file",
-          modifiedAt: 1,
-          name: "shinsekai-runtime-linux-x64.tar.gz",
-          path: "/tmp/shinsekai-runtime-linux-x64.tar.gz",
-          size: 1024,
-        },
-      ],
-      parent: "/",
-      roots: [{ label: "Temp", path: "/tmp" }],
-    });
-    browseFiles.mockResolvedValue({
       cwd: "/tmp",
       entries: [
         {
@@ -295,7 +292,7 @@ describe("SystemSettingsPage", () => {
           kind: "managed",
           label: "Shinsekai managed runtime",
           managed: true,
-          missingImports: ["pygame"],
+          missingImports: ["tiktoken"],
           missingPackages: ["pyyaml"],
           path: "/home/user/.local/share/Shinsekai/runtime/bin/python3",
           repairActions: ["installRuntimeDeps"],
@@ -320,7 +317,7 @@ describe("SystemSettingsPage", () => {
     expect(screen.queryByText("Shinsekai managed runtime")).not.toBeInTheDocument();
     expect(screen.getByText("C:\\Shinsekai\\runtime\\python.exe")).toBeInTheDocument();
     expect(screen.queryByText(/\\\\\?/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/pyyaml, pygame/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pyyaml, tiktoken/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "安装媒体运行环境" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "安装本地 AI 运行环境" }));
@@ -386,5 +383,24 @@ describe("SystemSettingsPage", () => {
     await waitFor(() => {
       expect(desktopApi.repairDesktopRuntime).toHaveBeenCalledWith("install-dir-runtime", "installRuntimeDeps");
     });
+  });
+
+  it("opens the official Android download link from the header on non-mobile targets", async () => {
+    mockGetAppConfig.mockResolvedValue(mockSystemConfig());
+    renderPage();
+
+    const androidButton = await screen.findByRole("button", { name: "下载安卓版" });
+    fireEvent.click(androidButton);
+
+    expect(mockOpenExternal).toHaveBeenCalledWith("https://rachelforster.github.io/Shinsekai/");
+  });
+
+  it("hides the Android download button from the header on mobile runtime", async () => {
+    mockGetRuntimeTarget.mockReturnValue("mobile");
+    mockGetAppConfig.mockResolvedValue(mockSystemConfig());
+    renderPage();
+
+    await screen.findByText("程序设置");
+    expect(screen.queryByRole("button", { name: "下载安卓版" })).not.toBeInTheDocument();
   });
 });

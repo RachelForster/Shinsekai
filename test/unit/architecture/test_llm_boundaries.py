@@ -17,7 +17,7 @@ def test_conversation_policy_does_not_select_concrete_providers_or_global_config
 
 
 def test_response_contracts_do_not_import_host_or_vendor_sdk_implementations():
-    path = ROOT / "sdk" / "llm_response.py"
+    path = ROOT / "sdk" / "adapters" / "llm_response.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     imports = set()
     for node in ast.walk(tree):

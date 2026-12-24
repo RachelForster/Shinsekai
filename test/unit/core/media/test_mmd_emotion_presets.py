@@ -19,7 +19,7 @@ def model():
         ("左腕", (-1.0, 2.0, 0.0), -1), ("左ひじ", (-3.0, 2.0, 0.0), 0),
         ("右腕", (1.0, 2.0, 0.0), -1), ("右ひじ", (3.0, 2.0, 0.0), 2),
     )
-    return PmxInspection((), bones, morphs, positions)
+    return PmxInspection((), bones, morphs, bone_positions=positions)
 
 
 @pytest.mark.parametrize("setting,mode", [
@@ -57,7 +57,7 @@ def test_suite_has_six_model_bound_face_arm_and_hand_clips(model, tmp_path):
 
 
 def test_missing_face_skips_only_unsupported_emotions(model):
-    limited = PmxInspection(model.textures, model.bones, frozenset({"笑い"}), model.bone_positions)
+    limited = PmxInspection(model.textures, model.bones, frozenset({"笑い"}), bone_positions=model.bone_positions)
     clips, warnings = compile_suite(EmotionStyle("balanced"), limited)
     assert tuple(clips) == ("smile",)
     assert set(warnings) == set(EMOTIONS) - {"smile"}
@@ -93,6 +93,6 @@ def test_composed_wave_and_smile_contains_arm_and_face_tracks(model, tmp_path):
 
 
 def test_composed_gesture_rejects_unavailable_requested_face(model):
-    limited = PmxInspection(model.textures, model.bones, frozenset(), model.bone_positions)
+    limited = PmxInspection(model.textures, model.bones, frozenset(), bone_positions=model.bone_positions)
     with pytest.raises(ValueError, match="no suitable facial morph"):
         compile_gesture_with_expression(MotionPlan("wave", .8, 60, "smile"), EmotionStyle("balanced"), limited)

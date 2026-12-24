@@ -1,10 +1,31 @@
 import { it, expect, vi } from "vitest";
 import {
   bindAvatarVoice,
+  bindMouthLevel,
+  routeAvatarMouthVisemes,
   routeAvatarVoice,
   routeAvatarSpeechEvent,
 } from "../../../modules/character-visual/voiceRoute";
+import { NEUTRAL_MOUTH_VISEMES } from "../../../modules/character-visual/mouthVisemes";
 import type { AvatarSession } from "../../../modules/character-visual/contracts";
+
+it("drives sprite mouths only for the speaking character and closes on finish and detach", () => {
+  const a = vi.fn();
+  const b = vi.fn();
+  const offA = bindMouthLevel("sprite-A", a);
+  const offB = bindMouthLevel("sprite-B", b);
+  routeAvatarVoice("sprite-A", 0.7);
+  expect(a).toHaveBeenLastCalledWith(0.7);
+  expect(b).not.toHaveBeenCalled();
+  routeAvatarSpeechEvent("sprite-A", "finished");
+  expect(a).toHaveBeenLastCalledWith(0);
+  offA();
+  a.mockClear();
+  routeAvatarVoice("sprite-A", 1);
+  expect(a).not.toHaveBeenCalled();
+  offB();
+  expect(b).toHaveBeenLastCalledWith(0);
+});
 
 it("routes speech boundaries only to the voice's character, with optional adapter support", () => {
   const a = { capabilities: { mouth: false }, notifySpeechEvent: vi.fn() } as unknown as AvatarSession<
@@ -74,4 +95,67 @@ it("routes speech overlays without mouth bindings and stops every bound instance
   unbind.forEach((cleanup) => cleanup());
   routeAvatarVoice("head-only", 1);
   for (const session of sessions) expect(session.setSpeechLevel).toHaveBeenLastCalledWith(0);
+});
+
+it("routes multi-vowel visemes only to mouth-capable sessions and resets on zero, finish, and unbind", () => {
+  const capable = {
+    capabilities: { mouth: true },
+    setMouthOpen: vi.fn(),
+    setMouthVisemes: vi.fn(),
+  } as unknown as AvatarSession<unknown, unknown>;
+  const mute = {
+    capabilities: { mouth: false },
+    setMouthOpen: vi.fn(),
+    setMouthVisemes: vi.fn(),
+  } as unknown as AvatarSession<unknown, unknown>;
+  const offCapable = bindAvatarVoice("V", capable);
+  const offMute = bindAvatarVoice("V", mute);
+  const sample = { aa: 0.2, ih: 0.6, ou: 0, ee: 0, oh: 0 };
+  routeAvatarMouthVisemes("V", sample);
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(sample);
+  expect(mute.setMouthVisemes).not.toHaveBeenCalled();
+  routeAvatarVoice("V", 0);
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+  routeAvatarMouthVisemes("V", sample);
+  routeAvatarSpeechEvent("V", "finished");
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+  routeAvatarMouthVisemes("V", sample);
+  offCapable();
+  expect(capable.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+  offMute();
+});
+
+it("still delivers neutral viseme resets when mouth capability is temporarily disabled", () => {
+  const capability = { mouth: true };
+  const session = {
+    capabilities: capability,
+    setMouthOpen: vi.fn(),
+    setMouthVisemes: vi.fn(),
+  } as unknown as AvatarSession<unknown, unknown>;
+  const unbind = bindAvatarVoice("toggle-mouth", session);
+  const sample = { aa: 0.5, ih: 0.3, ou: 0, ee: 0, oh: 0 };
+
+  routeAvatarMouthVisemes("toggle-mouth", sample);
+  expect(session.setMouthVisemes).toHaveBeenLastCalledWith(sample);
+
+  // Saved state drops mouth binding while session stays bound; active visemes are blocked, resets still land.
+  capability.mouth = false;
+  (session.setMouthVisemes as ReturnType<typeof vi.fn>).mockClear();
+  routeAvatarMouthVisemes("toggle-mouth", sample);
+  expect(session.setMouthVisemes).not.toHaveBeenCalled();
+
+  routeAvatarMouthVisemes("toggle-mouth", NEUTRAL_MOUTH_VISEMES);
+  expect(session.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+
+  (session.setMouthVisemes as ReturnType<typeof vi.fn>).mockClear();
+  routeAvatarVoice("toggle-mouth", 0);
+  expect(session.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+
+  (session.setMouthVisemes as ReturnType<typeof vi.fn>).mockClear();
+  routeAvatarSpeechEvent("toggle-mouth", "finished");
+  expect(session.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
+
+  (session.setMouthVisemes as ReturnType<typeof vi.fn>).mockClear();
+  unbind();
+  expect(session.setMouthVisemes).toHaveBeenLastCalledWith(NEUTRAL_MOUTH_VISEMES);
 });

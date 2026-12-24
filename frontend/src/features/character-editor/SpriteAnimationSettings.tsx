@@ -7,7 +7,7 @@ import {
   AsyncButton,
   FilePicker,
   VisualMedia,
-  SegmentedTabs,
+  SegmentedRadio,
   Select,
   Switch,
   TextArea,
@@ -16,6 +16,7 @@ import {
 } from "../../shared/ui";
 import type { SpriteAnimationSource } from "./spriteAnimationSources";
 import { SpriteMattingSettings } from "./SpriteMattingSettings";
+import { SpriteH3ResolutionSelect } from "./SpriteH3ResolutionSelect";
 
 interface Props {
   value: CharacterSpriteAnimationInput;
@@ -59,16 +60,17 @@ export function SpriteAnimationSettings({
     <>
       <h3 className="sprite-generation__section-title">{t("spriteAnimation.settings")}</h3>
       <div className="sprite-generation__settings-fields">
-        <SegmentedTabs
+        <SegmentedRadio
           ariaLabel={t("spriteAnimation.sourceMode")}
-          value={sourceMode}
+          disabled={busy}
           onChange={(mode) => {
             if (!busy) onSourceModeChange(mode);
           }}
-          items={[
-            { id: "library", label: t("spriteAnimation.library") },
-            { id: "file", label: t("spriteAnimation.uploadSingle") },
+          options={[
+            { label: t("spriteAnimation.library"), value: "library" },
+            { label: t("spriteAnimation.uploadSingle"), value: "file" },
           ]}
+          value={sourceMode}
         />
         {sourceMode === "library" ? (
           <p className="sprite-generation__hint">{t("spriteAnimation.libraryHint")}</p>
@@ -116,6 +118,11 @@ export function SpriteAnimationSettings({
           ))}
         </div>
         <p className="sprite-generation__hint">{t("spriteAnimation.cameraHint")}</p>
+        <SpriteH3ResolutionSelect
+          value={value.h3Resolution ?? "workflow"}
+          onChange={(h3Resolution) => patch({ h3Resolution })}
+          disabled={busy}
+        />
         <SpriteMattingSettings value={value} onChange={patch} disabled={busy} />
         <label className="field-row field-row--stack">
           <span className="field-row__label">{t("spriteAnimation.speed")}</span>

@@ -17,6 +17,7 @@ STAT = "STAT"
 SCENE = "SCENE"
 BGM = "bgm"
 CG = "CG"
+BGM_TAG_LABEL_PREFIX = "音乐"
 
 # --- 兼容旧版/中文 ---
 COT_ALIASES: frozenset[str] = frozenset({COT, "思维链"})
@@ -46,6 +47,14 @@ SYSTEM_UI_SKIP: frozenset[str] = (
     | CG_ALIASES
     | COT_ALIASES
 )
+
+
+def is_reply_line(name: str | None, *, is_system_message: bool) -> bool:
+    """A character's line or the narration: what counts as a turn's first visible output.
+
+    Stage directions (scene, music, CG, options, stats, reasoning) and host notices do not.
+    """
+    return not is_system_message or (name or "").strip() in NARR_ALIASES
 
 
 def _as_convert(cc) -> Callable[[str], str]:

@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Music, Tags, Trash2, Upload } from "lucide-react";
 
 import { fileUrl } from "../../entities/files/repository";
 import { baseName } from "../../shared/assets/assetText";
+import { useIsPhoneViewport } from "../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../shared/i18n";
 import {
   AsyncButton,
@@ -16,9 +17,10 @@ import {
 } from "../../shared/ui";
 import type { BackgroundBgmItem, BgmSortDirection, BgmSortKey } from "./backgroundUtils";
 
-const BGM_ROW_HEIGHT = 60;
+const BGM_ROWS = { height: 60, visible: 8 };
+/** On a phone a track takes two lines: its name, then its tag and player (see mobile-lists-adapt.css). */
+const PHONE_BGM_ROWS = { height: 104, visible: 5 };
 const VIRTUAL_OVERSCAN_ROWS = 4;
-const VIRTUAL_BGM_ROWS = 8;
 
 /* ── Virtual scroll hook ── */
 
@@ -173,7 +175,8 @@ const BackgroundBgmRows = memo(function BackgroundBgmRows({
   sortKey,
   tagLabel,
 }: BackgroundBgmRowsProps) {
-  const virtual = useVirtualRange(items.length, BGM_ROW_HEIGHT, VIRTUAL_BGM_ROWS);
+  const rowLayout = useIsPhoneViewport() ? PHONE_BGM_ROWS : BGM_ROWS;
+  const virtual = useVirtualRange(items.length, rowLayout.height, rowLayout.visible);
   const visibleItems = items.slice(virtual.startIndex, virtual.endIndex);
   const indexAriaSort = sortKey === "index" ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
   const filenameAriaSort = sortKey === "filename" ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
@@ -227,7 +230,7 @@ const BackgroundBgmRows = memo(function BackgroundBgmRows({
             <div
               className="background-bgm-list__slot"
               key={`${item.path}-${item.originalIndex}`}
-              style={{ height: BGM_ROW_HEIGHT }}
+              style={{ height: rowLayout.height }}
             >
               <BackgroundBgmRow
                 deleting={deleting}
@@ -311,14 +314,22 @@ export function BackgroundMusicSection({
         <h2 className="section__title">{t("background.section.bgm")}</h2>
         <div className="page__actions">
           <AsyncButton
-            disabled={!currentBackgroundName}
-            icon={<Upload aria-hidden className="button__icon" />}
-            loading={uploadPending}
-            onClick={() => setPickerOpen(true)}
-            variant="ghost"
+            disabled={!canDeleteSelectedBgm}
+            icon={<Trash2 aria-hidden className="button__icon" />}
+            loading={batchDeletePending}
+            onClick={onBatchDelete}
+            variant="danger"
           >
-            {t("background.asset.uploadBgm")}
+            {t("background.asset.deleteSelectedBgm")}
           </AsyncButton>
+          <Button
+            disabled={!canClearBgm}
+            icon={<Trash2 aria-hidden className="button__icon" />}
+            onClick={onClearAll}
+            variant="danger"
+          >
+            {t("background.asset.clearBgm")}
+          </Button>
           <Button
             disabled={!bgmList.length}
             icon={<Tags aria-hidden className="button__icon" />}
@@ -328,22 +339,14 @@ export function BackgroundMusicSection({
             {t("background.asset.batchBgmTags")}
           </Button>
           <AsyncButton
-            disabled={!canDeleteSelectedBgm}
-            icon={<Trash2 aria-hidden className="button__icon" />}
-            loading={batchDeletePending}
-            onClick={onBatchDelete}
-            variant="ghost"
+            disabled={!currentBackgroundName}
+            icon={<Upload aria-hidden className="button__icon" />}
+            loading={uploadPending}
+            onClick={() => setPickerOpen(true)}
+            variant="primary"
           >
-            {t("background.asset.deleteSelectedBgm")}
+            {t("background.asset.uploadBgm")}
           </AsyncButton>
-          <Button
-            disabled={!canClearBgm}
-            icon={<Trash2 aria-hidden className="button__icon" />}
-            onClick={onClearAll}
-            variant="ghost"
-          >
-            {t("background.asset.clearBgm")}
-          </Button>
         </div>
       </div>
       <div className="asset-editor">

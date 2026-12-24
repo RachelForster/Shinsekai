@@ -3,7 +3,9 @@ import {
   compactTargetRatioMax,
   llmDefaultBaseUrls,
   llmProviderOptions,
+  ttsProviderOptions,
 } from "../../entities/config/schema";
+import { withCurrentOption } from "../../entities/config/providerOptions";
 import type {
   AdapterCatalog,
   AdapterExtraFieldSchema,
@@ -11,8 +13,57 @@ import type {
   ApiConfig,
   SystemConfig,
 } from "../../entities/config/types";
-import type { FormGroupSchema } from "../../shared/form-schema";
+import {
+  ASR_COMPUTE_TYPES,
+  ASR_PROVIDER_SPECS,
+  ASR_WHISPER_MODEL_PRESETS,
+  VOSK_DEFAULT_MODEL_PATH,
+  VISION_PROVIDER_SPECS,
+  normalizeAsrProviderSlug,
+  visionProviderRequiresApiKeyFromSpec,
+} from "../../shared/config/providerSpecs";
+import { resolveFormOptionLabel, type FormGroupSchema, type FormOption } from "../../shared/form-schema";
+import { PERCEPTION_BOUNDS, PERCEPTION_DEFAULTS } from "../../shared/config/perceptionDefaults";
+import {
+  formatLlmProviderLabel,
+  formatTtsProviderLabel,
+  translateRuntimeMessage,
+  type TranslateFn,
+} from "../../shared/i18n";
+import { perceptionModelSettings } from "../../shared/platform/perceptionModel";
 import type { LlmModelOption, TaskSnapshot } from "../../shared/platform/types";
+import {
+  DEFAULT_CLOUD_T2I_PROVIDER,
+  DEFAULT_T2I_API_URL,
+  DEFAULT_T2I_OUTPUT_NODE_ID,
+  DEFAULT_T2I_PROMPT_NODE_ID,
+  DEFAULT_T2I_PROVIDER,
+  applyT2iSetupMode,
+  effectiveCloudT2iApiKey,
+  inferT2iSetupMode,
+  isCloudT2iProvider,
+  isT2iReadyForSprites,
+  resolveT2iExtraConfig,
+  splitCloudT2iSchema,
+  t2iInheritedLlmProvider,
+  t2iProviderSelectOptions,
+  type T2iSetupMode,
+} from "./t2iSetupUtils";
+import {
+  DEFAULT_TTS_SERVER_URL,
+  HTTPS_DEFAULT_TTS_SERVER_URL,
+  LEGACY_DEFAULT_TTS_SERVER_URL,
+  QWEN3_TTS_GGUF_DEFAULT_URL,
+  applyDownloadedTtsBundle,
+  applyTtsProviderDefaults,
+  defaultTtsServerUrl,
+  normalizeTtsProvider,
+  requiresTtsServerConfig,
+  requiresTtsWorkPath,
+  supportsTtsWorkPath,
+  ttsServerUrlOrDefault,
+  ttsSharedServerFieldCopy,
+} from "./ttsProviderUtils";
 
 export type UiLanguage = "zh_CN" | "en" | "ja";
 
@@ -33,101 +84,34 @@ export const resourceLinks = [
   ],
 ] as const;
 
-export const VOSK_MODEL_PATH = "./assets/system/models/vosk-model-small-cn-0.22";
+export const VOSK_MODEL_PATH = VOSK_DEFAULT_MODEL_PATH;
 export const VOSK_MODELS_URL = "https://alphacephei.com/vosk/models";
-export const DEFAULT_T2I_PROVIDER = "comfyui";
-export const DEFAULT_T2I_API_URL = "http://127.0.0.1:8188";
-export const DEFAULT_T2I_PROMPT_NODE_ID = "6";
-export const DEFAULT_T2I_OUTPUT_NODE_ID = "9";
-export const LEGACY_DEFAULT_TTS_SERVER_URL = "http://127.0.0.1:9880";
-export const HTTPS_DEFAULT_TTS_SERVER_URL = "https://127.0.0.1:9880";
-export const DEFAULT_TTS_SERVER_URL = LEGACY_DEFAULT_TTS_SERVER_URL;
-const LOCAL_SERVER_TTS_PROVIDERS = new Set(["gpt-sovits", "genie-tts", "index-tts"]);
-const REMOTE_SERVER_TTS_PROVIDERS = new Set(["kaggle-gpt-sovits"]);
-const SERVER_CONFIG_TTS_PROVIDERS = new Set([...LOCAL_SERVER_TTS_PROVIDERS, ...REMOTE_SERVER_TTS_PROVIDERS]);
-const TTS_PROVIDER_DEFAULT_URLS: Record<string, string> = {
-  "genie-tts": DEFAULT_TTS_SERVER_URL,
-  "gpt-sovits": DEFAULT_TTS_SERVER_URL,
-  "index-tts": LEGACY_DEFAULT_TTS_SERVER_URL,
-};
-const BUILTIN_TTS_SERVER_URLS = new Set([
-  LEGACY_DEFAULT_TTS_SERVER_URL,
-  HTTPS_DEFAULT_TTS_SERVER_URL,
-  DEFAULT_TTS_SERVER_URL,
-]);
-const TTS_PROVIDER_ALIASES: Record<string, string> = {
-  "genie tts": "genie-tts",
-  "gpt sovits": "gpt-sovits",
-  "gpt-sovits": "gpt-sovits",
-  kaggle: "kaggle-gpt-sovits",
-  "kaggle gpt sovits": "kaggle-gpt-sovits",
-  "kaggle gpt-sovits": "kaggle-gpt-sovits",
-  "kaggle-gpt-sovits": "kaggle-gpt-sovits",
-};
+export const DEFAULT_PERCEPTION_BASE_URL = PERCEPTION_DEFAULTS.baseUrl;
+export const DEFAULT_PERCEPTION_API_KEY = PERCEPTION_DEFAULTS.apiKey;
 
-export type T2iSetupMode = "custom" | "local" | "skip";
+export const asrProviderOptions: readonly { label: string; value: string }[] = ASR_PROVIDER_SPECS.map((spec) => ({
+  label: spec.label,
+  value: spec.id,
+}));
 
-export const asrProviderOptions = [
-  { label: "Vosk", value: "vosk" },
-  { label: "faster-whisper", value: "faster_whisper" },
-  { label: "RealtimeSTT", value: "realtime_stt" },
-] as const;
+export const asrWhisperModelPresets: readonly string[] = ASR_WHISPER_MODEL_PRESETS;
 
-export const asrWhisperModelPresets = [
-  "tiny",
-  "base",
-  "small",
-  "medium",
-  "large-v1",
-  "large-v2",
-  "large-v3",
-  "distil-large-v2",
-  "distil-large-v3",
-] as const;
-
-export const asrComputeOptions = [
+export const asrComputeOptions: readonly (
+  | { labelKey: "system.asr.computeAuto"; value: "" }
+  | { label: string; value: string }
+)[] = [
   { labelKey: "system.asr.computeAuto", value: "" },
-  { label: "int8", value: "int8" },
-  { label: "float16", value: "float16" },
-  { label: "int8_float16", value: "int8_float16" },
-  { label: "int16", value: "int16" },
-  { label: "float32", value: "float32" },
-] as const;
+  ...ASR_COMPUTE_TYPES.map((value) => ({ label: value, value })),
+];
 
-export function withCurrentOption(options: Array<{ label: string; value: string }>, currentValue: string) {
-  const cleanValue = String(currentValue || "").trim();
-  if (!cleanValue || options.some((option) => option.value === cleanValue)) {
-    return options;
-  }
-  return [...options, { label: cleanValue, value: cleanValue }];
-}
+export { withCurrentOption };
 
 export function normalizeUiLanguage(language: string): UiLanguage {
   return language === "en" || language === "ja" ? language : "zh_CN";
 }
 
 export function normalizeAsrProvider(provider: string) {
-  const normalized = (provider || "vosk").trim().toLowerCase().replace(/-/g, "_");
-  if (normalized === "fasterwhisper" || normalized === "whisper") {
-    return "faster_whisper";
-  }
-  if (normalized === "realtimestt") {
-    return "realtime_stt";
-  }
-  return normalized || "vosk";
-}
-
-export function normalizeTtsProvider(provider: string) {
-  const normalized = String(provider || "")
-    .trim()
-    .toLowerCase();
-  if (!normalized) {
-    return "gpt-sovits";
-  }
-  if (["none", "off", "disable", "disabled", "不使用"].includes(normalized)) {
-    return "none";
-  }
-  return TTS_PROVIDER_ALIASES[normalized] ?? normalized;
+  return normalizeAsrProviderSlug(provider);
 }
 
 export function resolveAsrWhisperPresetValue(model: string) {
@@ -171,108 +155,51 @@ export function normalizeApiAsrForSave(apiConfig: ApiConfig, systemConfig: Syste
   return updateAsrExtraConfig(apiConfig, "vosk", "model_path", modelPath);
 }
 
+const defaultCatalogTranslator: TranslateFn = (key, values) => translateRuntimeMessage(key, values);
+
 export function catalogOptions(
   options: AdapterOption[] | undefined,
-  fallback: ReadonlyArray<{ label: string; value: string }>,
+  fallback: ReadonlyArray<FormOption>,
+  t: TranslateFn = defaultCatalogTranslator,
 ) {
   if (!options?.length) {
-    return fallback.map((option) => ({ label: option.label, value: option.value }));
+    return fallback.map((option) => ({ label: resolveFormOptionLabel(option, t), value: option.value }));
   }
-  return options.map((option) => ({ label: option.label || option.value, value: option.value }));
-}
-
-export function t2iProviderSelectOptions(catalog: AdapterCatalog | undefined, currentValue: string) {
-  return withCurrentOption(
-    catalogOptions(catalog?.t2i, [
-      { label: "ComfyUI", value: DEFAULT_T2I_PROVIDER },
-      { label: "Stable Diffusion", value: "stable diffusion" },
-    ]),
-    currentValue,
-  );
+  return options.map((option) => ({
+    label: formatLlmProviderLabel(option.value, t, option.label || option.value),
+    value: option.value,
+  }));
 }
 
 export function adapterSchema(options: AdapterOption[] | undefined, value: string) {
-  return options?.find((option) => option.value === value)?.schema ?? {};
-}
-
-function ttsSharedServerFieldCopy(provider: string) {
-  switch (normalizeTtsProvider(provider)) {
-    case "genie-tts":
-      return {
-        pathDescription: "当 Genie TTS 服务 URL 指向本机时必填，用于自动启动本地 Genie TTS Server。",
-        pathDisabledReason: undefined,
-        pathLabel: "Genie TTS 服务启动路径",
-        pathPlaceholder: "选择 Genie TTS Server 整合包根目录",
-        urlDescription: "Genie TTS Server 的 HTTP 地址。",
-        urlLabel: "Genie TTS 服务 URL",
-        urlPlaceholder: "如 http://127.0.0.1:9880/",
-      };
-    case "index-tts":
-      return {
-        pathDescription: "当 IndexTTS 服务 URL 指向本机时必填，用于自动启动本地 IndexTTS 服务。",
-        pathDisabledReason: undefined,
-        pathLabel: "IndexTTS 服务启动路径",
-        pathPlaceholder: "选择 IndexTTS 服务工程根目录",
-        urlDescription: "IndexTTS 服务的 HTTP 地址。",
-        urlLabel: "IndexTTS 服务 URL",
-        urlPlaceholder: "如 http://127.0.0.1:9880/",
-      };
-    case "kaggle-gpt-sovits":
-      return {
-        pathDescription: "Kaggle GPT-SoVITS 通过远端 Notebook URL 调用，本地整合包目录不会参与启动。",
-        pathDisabledReason: "Kaggle 模式通过远端 Notebook URL 调用，不使用本地 GPT-SoVITS 路径。",
-        pathLabel: "Kaggle GPT-SoVITS 本地路径",
-        pathPlaceholder: "Kaggle 模式不使用本地服务启动路径",
-        urlDescription: "Kaggle Notebook 暴露出来的 GPT-SoVITS HTTP 地址。",
-        urlLabel: "Kaggle Notebook 服务 URL",
-        urlPlaceholder: "填写 Kaggle Notebook 暴露的 http(s) URL",
-      };
-    case "gpt-sovits":
-      return {
-        pathDescription: "当 GPT-SoVITS 服务 URL 指向本机时必填，用于自动启动本地 GPT-SoVITS 服务。",
-        pathDisabledReason: undefined,
-        pathLabel: "GPT-SoVITS 服务启动路径",
-        pathPlaceholder: "选择 GPT-SoVITS 整合包或工程根目录",
-        urlDescription: "GPT-SoVITS API 服务的 HTTP 地址。",
-        urlLabel: "GPT-SoVITS 服务 URL",
-        urlPlaceholder: "如 http://127.0.0.1:9880/",
-      };
-    default:
-      return {
-        pathDescription: "当 TTS 服务 URL 指向本机时必填，用于自动启动本地 TTS 服务。",
-        pathDisabledReason: undefined,
-        pathLabel: "TTS 服务启动路径",
-        pathPlaceholder: "选择 TTS 服务工程或整合包根目录",
-        urlDescription: "TTS 服务的 HTTP 地址。",
-        urlLabel: "TTS 服务 URL",
-        urlPlaceholder: "如 http://127.0.0.1:9880/",
-      };
+  const clean = String(value || "").trim();
+  const exact = options?.find((option) => option.value === clean);
+  if (exact) {
+    return exact.schema ?? {};
   }
+  const lowered = clean.toLowerCase();
+  return options?.find((option) => option.value.trim().toLowerCase() === lowered)?.schema ?? {};
 }
 
 export function apiSchemaWithAdapterOptions(
   catalog: AdapterCatalog | undefined,
   draft: ApiConfig | null,
+  t: TranslateFn = defaultCatalogTranslator,
 ): Array<FormGroupSchema<ApiConfig>> {
-  const ttsFieldCopy = ttsSharedServerFieldCopy(draft?.tts_provider ?? "");
+  const ttsFieldCopy = ttsSharedServerFieldCopy(draft?.tts_provider ?? "", t);
   const ttsOptions = withCurrentOption(
-    catalogOptions(catalog?.tts, [
-      { label: "不使用", value: "none" },
-      { label: "Genie TTS", value: "genie-tts" },
-      { label: "Kaggle GPT-SoVITS", value: "kaggle-gpt-sovits" },
-      { label: "GPT SoVITS", value: "gpt-sovits" },
-      { label: "IndexTTS", value: "index-tts" },
-      { label: "CosyVoice", value: "cosyvoice" },
-    ]),
+    catalog?.tts?.length
+      ? catalog.tts.map((option) => ({
+          label: formatTtsProviderLabel(option.value, t, option.label || option.value),
+          value: option.value,
+        }))
+      : [{ labelKey: "ops.api.tts.noneOption" as const, value: "none" }, ...ttsProviderOptions].map((option) => ({
+          label: resolveFormOptionLabel(option, t),
+          value: option.value,
+        })),
     draft?.tts_provider ?? "",
   );
-  const t2iOptions = withCurrentOption(
-    catalogOptions(catalog?.t2i, [
-      { label: "ComfyUI", value: "comfyui" },
-      { label: "Stable Diffusion", value: "stable diffusion" },
-    ]),
-    draft?.t2i_provider ?? "",
-  );
+  const t2iOptions = t2iProviderSelectOptions(catalog, draft?.t2i_provider ?? "", t);
 
   return apiConfigFormSchema
     .map((group) => ({
@@ -287,18 +214,25 @@ export function apiSchemaWithAdapterOptions(
             return {
               ...field,
               description: ttsFieldCopy.pathDescription,
+              descriptionKey: undefined,
               disabledReason: ttsFieldCopy.pathDisabledReason,
-              disabledWhen: (value: ApiConfig) => normalizeTtsProvider(value.tts_provider) === "kaggle-gpt-sovits",
+              disabledReasonKey: undefined,
+              disabledWhen: (value: ApiConfig) => !supportsTtsWorkPath(value.tts_provider),
               label: ttsFieldCopy.pathLabel,
+              labelKey: undefined,
               placeholder: ttsFieldCopy.pathPlaceholder,
+              placeholderKey: undefined,
             };
           }
           if (field.name === "gpt_sovits_url") {
             return {
               ...field,
               description: ttsFieldCopy.urlDescription,
+              descriptionKey: undefined,
               label: ttsFieldCopy.urlLabel,
+              labelKey: undefined,
               placeholder: ttsFieldCopy.urlPlaceholder,
+              placeholderKey: undefined,
             };
           }
           if (field.name === "t2i_provider") {
@@ -324,6 +258,11 @@ export function clampInt(value: unknown, fallback: number, min: number, max: num
   return Math.min(max, Math.max(min, parsed));
 }
 
+export function clampFloat(value: unknown, fallback: number, min: number, max: number) {
+  const parsed = finiteNumber(value, fallback);
+  return Math.min(max, Math.max(min, parsed));
+}
+
 export function syncCompactRatioDraft(config: ApiConfig): ApiConfig {
   const compactThreshold = finiteNumber(config.compact_threshold, 0.4);
   const compactTargetMax = compactTargetRatioMax({ compact_threshold: compactThreshold });
@@ -332,47 +271,6 @@ export function syncCompactRatioDraft(config: ApiConfig): ApiConfig {
     compact_threshold: compactThreshold,
     compact_target_ratio: Math.min(finiteNumber(config.compact_target_ratio, 0.3), compactTargetMax),
   };
-}
-
-export function defaultTtsServerUrl(provider: string) {
-  return TTS_PROVIDER_DEFAULT_URLS[normalizeTtsProvider(provider)] ?? "";
-}
-
-export function ttsServerUrlOrDefault(provider: string, currentUrl: string) {
-  const cleanUrl = String(currentUrl || "").trim();
-  const defaultUrl = defaultTtsServerUrl(provider);
-  if (defaultUrl && (!cleanUrl || BUILTIN_TTS_SERVER_URLS.has(cleanUrl))) {
-    return defaultUrl;
-  }
-  return cleanUrl;
-}
-
-export function applyTtsProviderDefaults(config: ApiConfig, installedTtsBundlePath = ""): ApiConfig {
-  const ttsProvider = normalizeTtsProvider(config.tts_provider);
-  const cleanPath = String(config.gpt_sovits_api_path || "").trim();
-  const defaultPath = String(installedTtsBundlePath || "").trim();
-  return {
-    ...config,
-    gpt_sovits_api_path:
-      ttsProvider === "kaggle-gpt-sovits"
-        ? ""
-        : requiresTtsWorkPath(ttsProvider) && !cleanPath && defaultPath
-          ? defaultPath
-          : cleanPath,
-    gpt_sovits_url: ttsServerUrlOrDefault(ttsProvider, config.gpt_sovits_url),
-    tts_provider: ttsProvider,
-  };
-}
-
-export function applyDownloadedTtsBundle(config: ApiConfig, result: { path: string; provider: string }): ApiConfig {
-  return applyTtsProviderDefaults(
-    {
-      ...config,
-      gpt_sovits_api_path: result.path,
-      tts_provider: result.provider,
-    },
-    result.path,
-  );
 }
 
 export function normalizeProviderBaseUrls(config: ApiConfig): ApiConfig {
@@ -391,6 +289,13 @@ export function normalizeProviderBaseUrls(config: ApiConfig): ApiConfig {
   };
 }
 
+type PerceptionFloatBoundKey = Exclude<keyof typeof PERCEPTION_BOUNDS, "frameMaxSide">;
+
+function clampPerceptionFloat(value: unknown, key: PerceptionFloatBoundKey): number {
+  const { min, max } = PERCEPTION_BOUNDS[key];
+  return clampFloat(value, PERCEPTION_DEFAULTS[key], min, max);
+}
+
 export function normalizeApiConfigForUi(config: ApiConfig, installedTtsBundlePath = ""): ApiConfig {
   const normalizedProviders = normalizeProviderBaseUrls(config);
   return applyTtsProviderDefaults(
@@ -407,6 +312,42 @@ export function normalizeApiConfigForUi(config: ApiConfig, installedTtsBundlePat
       memory_extract_interval_turns: clampInt(normalizedProviders.memory_extract_interval_turns, 5, 1, 50),
       memory_recent_buffer_messages: clampInt(normalizedProviders.memory_recent_buffer_messages, 16, 2, 64),
       memory_search_limit: clampInt(normalizedProviders.memory_search_limit, 5, 1, 20),
+      perception_enabled: normalizedProviders.perception_enabled ?? false,
+      perception_base_url: String(normalizedProviders.perception_base_url || "").trim() || PERCEPTION_DEFAULTS.baseUrl,
+      perception_api_key: String(normalizedProviders.perception_api_key || "").trim(),
+      ...perceptionModelSettings(normalizedProviders),
+      perception_python_path: String(normalizedProviders.perception_python_path ?? "").trim(),
+      perception_interval_sec: clampPerceptionFloat(normalizedProviders.perception_interval_sec, "intervalSec"),
+      perception_capture_interval_sec: clampPerceptionFloat(
+        normalizedProviders.perception_capture_interval_sec,
+        "captureIntervalSec",
+      ),
+      perception_ocr_interval_sec: clampPerceptionFloat(
+        normalizedProviders.perception_ocr_interval_sec,
+        "ocrIntervalSec",
+      ),
+      perception_frame_max_side: clampInt(
+        normalizedProviders.perception_frame_max_side,
+        PERCEPTION_DEFAULTS.frameMaxSide,
+        PERCEPTION_BOUNDS.frameMaxSide.min,
+        PERCEPTION_BOUNDS.frameMaxSide.max,
+      ),
+      perception_diff_threshold: clampPerceptionFloat(normalizedProviders.perception_diff_threshold, "diffThreshold"),
+      perception_ocr_enabled: normalizedProviders.perception_ocr_enabled ?? true,
+      perception_reflex_enabled: normalizedProviders.perception_reflex_enabled ?? PERCEPTION_DEFAULTS.reflexEnabled,
+      perception_reflex_cooldown_sec: clampPerceptionFloat(
+        normalizedProviders.perception_reflex_cooldown_sec,
+        "reflexCooldownSec",
+      ),
+      perception_proactive_enabled: normalizedProviders.perception_proactive_enabled ?? true,
+      perception_salience_threshold: clampPerceptionFloat(
+        normalizedProviders.perception_salience_threshold,
+        "salienceThreshold",
+      ),
+      perception_proactive_cooldown_sec: clampPerceptionFloat(
+        normalizedProviders.perception_proactive_cooldown_sec,
+        "proactiveCooldownSec",
+      ),
       t2i_api_url: String(normalizedProviders.t2i_api_url || "").trim() || DEFAULT_T2I_API_URL,
       t2i_output_node_id: String(normalizedProviders.t2i_output_node_id || "").trim() || DEFAULT_T2I_OUTPUT_NODE_ID,
       t2i_prompt_node_id: String(normalizedProviders.t2i_prompt_node_id || "").trim() || DEFAULT_T2I_PROMPT_NODE_ID,
@@ -414,78 +355,6 @@ export function normalizeApiConfigForUi(config: ApiConfig, installedTtsBundlePat
     }),
     installedTtsBundlePath,
   );
-}
-
-export function inferT2iSetupMode(
-  config: Pick<ApiConfig, "t2i_api_url" | "t2i_default_workflow_path" | "t2i_provider" | "t2i_work_path">,
-): T2iSetupMode {
-  const workflow = String(config.t2i_default_workflow_path || "").trim();
-  const workPath = String(config.t2i_work_path || "").trim();
-  const url = String(config.t2i_api_url || "")
-    .trim()
-    .toLowerCase();
-  const provider = String(config.t2i_provider || DEFAULT_T2I_PROVIDER)
-    .trim()
-    .toLowerCase();
-  const defaultUrl = !url || url === DEFAULT_T2I_API_URL;
-  const defaultProvider = !provider || provider === DEFAULT_T2I_PROVIDER;
-  if (!workflow && !workPath && defaultUrl && defaultProvider) {
-    return "skip";
-  }
-  if (/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/.*)?$/.test(url)) {
-    return "local";
-  }
-  return "custom";
-}
-
-export function applyT2iSetupMode(config: ApiConfig, mode: T2iSetupMode): ApiConfig {
-  const baseDefaults = {
-    t2i_output_node_id: config.t2i_output_node_id || DEFAULT_T2I_OUTPUT_NODE_ID,
-    t2i_prompt_node_id: config.t2i_prompt_node_id || DEFAULT_T2I_PROMPT_NODE_ID,
-    t2i_provider: config.t2i_provider || DEFAULT_T2I_PROVIDER,
-  };
-  if (mode === "skip") {
-    return {
-      ...config,
-      ...baseDefaults,
-      t2i_api_url: DEFAULT_T2I_API_URL,
-      t2i_default_workflow_path: "",
-      t2i_output_node_id: DEFAULT_T2I_OUTPUT_NODE_ID,
-      t2i_prompt_node_id: DEFAULT_T2I_PROMPT_NODE_ID,
-      t2i_provider: DEFAULT_T2I_PROVIDER,
-      t2i_work_path: "",
-    };
-  }
-  if (mode === "local") {
-    return {
-      ...config,
-      ...baseDefaults,
-      t2i_api_url: inferT2iSetupMode(config) === "local" ? config.t2i_api_url : DEFAULT_T2I_API_URL,
-      t2i_provider: DEFAULT_T2I_PROVIDER,
-    };
-  }
-  return {
-    ...config,
-    ...baseDefaults,
-    t2i_api_url: config.t2i_api_url || DEFAULT_T2I_API_URL,
-  };
-}
-
-export function isT2iReadyForSprites(
-  config: Pick<ApiConfig, "t2i_api_url" | "t2i_default_workflow_path" | "t2i_provider">,
-) {
-  const provider = String(config.t2i_provider || "")
-    .trim()
-    .toLowerCase();
-  const apiUrl = String(config.t2i_api_url || "").trim();
-  const workflow = String(config.t2i_default_workflow_path || "").trim();
-  if (!provider || !apiUrl) {
-    return false;
-  }
-  if (provider === DEFAULT_T2I_PROVIDER) {
-    return Boolean(workflow);
-  }
-  return true;
 }
 
 export function mergeModelOptions(...groups: Array<LlmModelOption[] | undefined>) {
@@ -512,25 +381,13 @@ export function llmModelFetchKey(config: ApiConfig) {
   ]);
 }
 
-export const visionProviderLlmProviders: Record<string, string> = {
-  chatgpt: "ChatGPT",
-  claude: "Claude",
-  deepseek: "Deepseek",
-  doubao: "豆包",
-  gemini: "Gemini",
-  ollama: "Ollama",
-  qwen: "通义千问",
-};
+export const visionProviderLlmProviders: Record<string, string> = Object.fromEntries(
+  VISION_PROVIDER_SPECS.map((spec) => [spec.id, spec.llmProvider]),
+);
 
-export const visionDefaultModels: Record<string, string> = {
-  chatgpt: "gpt-4o-mini",
-  claude: "claude-3-5-sonnet-latest",
-  deepseek: "deepseek-flash",
-  doubao: "",
-  gemini: "gemini-2.5-flash",
-  ollama: "llava",
-  qwen: "qwen-vl-max",
-};
+export const visionDefaultModels: Record<string, string> = Object.fromEntries(
+  VISION_PROVIDER_SPECS.map((spec) => [spec.id, spec.defaultModel]),
+);
 
 export function providerBaseUrl(config: ApiConfig, provider: string) {
   return (
@@ -573,7 +430,7 @@ export function effectiveVisionBaseUrl(config: ApiConfig, provider = resolveVisi
 }
 
 export function visionProviderRequiresApiKey(provider: string) {
-  return provider.trim().toLowerCase() !== "ollama";
+  return visionProviderRequiresApiKeyFromSpec(provider);
 }
 
 export function visionModelFetchKey(config: ApiConfig) {
@@ -597,14 +454,6 @@ export function isTaskCancelledError(error: unknown) {
   return error instanceof Error && error.name === "TaskCancelledError";
 }
 
-export function requiresTtsServerConfig(provider: string) {
-  return SERVER_CONFIG_TTS_PROVIDERS.has(normalizeTtsProvider(provider));
-}
-
-export function requiresTtsWorkPath(provider: string) {
-  return LOCAL_SERVER_TTS_PROVIDERS.has(normalizeTtsProvider(provider));
-}
-
 export function containsPathQuotes(value: string) {
   return value.includes('"') || value.includes("'");
 }
@@ -613,4 +462,33 @@ export function hasAdapterSchema(schema: Record<string, AdapterExtraFieldSchema>
   return Object.keys(schema).length > 0;
 }
 
-export { llmDefaultBaseUrls, llmProviderOptions };
+export {
+  DEFAULT_CLOUD_T2I_PROVIDER,
+  DEFAULT_T2I_API_URL,
+  DEFAULT_T2I_OUTPUT_NODE_ID,
+  DEFAULT_T2I_PROMPT_NODE_ID,
+  DEFAULT_T2I_PROVIDER,
+  DEFAULT_TTS_SERVER_URL,
+  HTTPS_DEFAULT_TTS_SERVER_URL,
+  LEGACY_DEFAULT_TTS_SERVER_URL,
+  QWEN3_TTS_GGUF_DEFAULT_URL,
+  applyDownloadedTtsBundle,
+  applyT2iSetupMode,
+  applyTtsProviderDefaults,
+  defaultTtsServerUrl,
+  effectiveCloudT2iApiKey,
+  inferT2iSetupMode,
+  isCloudT2iProvider,
+  isT2iReadyForSprites,
+  llmDefaultBaseUrls,
+  llmProviderOptions,
+  normalizeTtsProvider,
+  requiresTtsServerConfig,
+  requiresTtsWorkPath,
+  resolveT2iExtraConfig,
+  splitCloudT2iSchema,
+  t2iInheritedLlmProvider,
+  t2iProviderSelectOptions,
+  ttsServerUrlOrDefault,
+  type T2iSetupMode,
+};

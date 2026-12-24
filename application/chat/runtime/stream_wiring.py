@@ -1,4 +1,4 @@
-"""Wire realtime input, branches, ASR, and commands into a chat session."""
+"""Wire realtime input, ASR, and commands into a chat session."""
 
 from __future__ import annotations
 
@@ -11,16 +11,15 @@ from application.chat.runtime.commands import (
     ChatCommandDispatcher,
     ChatCommandUiBindings,
 )
-from application.chat.history.state import chat_history, replay_history_entry
-from application.chat.history.branches import (
-    ConversationBranchBindings,
-    ConversationBranchManager,
-)
+from application.chat.history.state import chat_history
+from core.chat_history.storage import legacy_active_history_branch, read_active_chat_history
 from application.chat.presentation.assets import StreamingHistoryPresenter
-from application.chat.runtime.startup import chat_history_is_present
 from application.runtime.context import resolve_pending_tool_confirmation
+from application.chat.runtime.turn_input_pause import AsrTurnPause
+from application.runtime.latency.probe import INPUT_KIND_TEXT, INPUT_KIND_VOICE, latency_probe
 from application.chat.dialog_media.replay import enqueue_latest_media_replay
 from core.media.chat_attachments import resolve_chat_attachments
+from sdk.messages import USER_INPUT_SOURCE
 
 
 logger = logging.getLogger(__name__)
@@ -30,10 +29,11 @@ logger = logging.getLogger(__name__)
 class StreamingSessionBindings:
     """Runtime collaborators created for one streaming chat session."""
 
-    branch_manager: Any
     runtime_asr: Any
     submit_text: Any
     last_user_message: dict[str, object]
+    command_dispatcher: Any = None
+    asr_pause: AsrTurnPause | None = None
 
 
 def wire_streaming_session(
@@ -49,6 +49,7 @@ def wire_streaming_session(
     translate: Any,
     create_asr_adapter: Any,
     save_history: Any,
+    capability_commands: Any = None,
 ) -> StreamingSessionBindings:
     """Connect realtime adapters to transport-neutral chat use cases."""
 
@@ -64,6 +65,7 @@ def wire_streaming_session(
         translate=translate,
         create_asr_adapter=create_asr_adapter,
         save_history=save_history,
+        capability_commands=capability_commands,
     )
     return wiring.wire()
 
@@ -83,6 +85,7 @@ class _StreamingSessionWiring:
         translate: Any,
         create_asr_adapter: Any,
         save_history: Any,
+        capability_commands: Any = None,
     ) -> None:
         self.args = args
         self.config = config
@@ -95,39 +98,59 @@ class _StreamingSessionWiring:
         self.translate = translate
         self.create_asr_adapter = create_asr_adapter
         self.save_history = save_history
+        self.capability_commands = capability_commands
         self.last_user_message: dict[str, object] = {
             "attachments": [],
             "text": "",
         }
         self.emit_user_text: Any | None = None
-        self.branch_manager: Any | None = None
         self.runtime_asr: Any | None = None
+        self.asr_pause: AsrTurnPause | None = None
+
+    def _accept_plugin_input(self, text: str, **options: Any) -> object:
+        """User text as always; a host-initiated turn reports whether it may run (False: dropped)."""
+        source = options.get("source") or USER_INPUT_SOURCE
+        if source == USER_INPUT_SOURCE:
+            return self.chat_turn_service.submit(text, **options)
+        return self.chat_turn_service.schedule_turn(text, **options)
 
     def wire(self) -> StreamingSessionBindings:
-        from plugin_system.host import wire_user_input_plugins
+        from sdk.desktop_only import is_mobile
 
-        self.emit_user_text = (
-            wire_user_input_plugins(
-                self.runtime.input_queue,
-                sink=self.chat_turn_service.submit,
-            )
-            if self.runtime.input_queue is not None
-            else None
-        )
+        if self.runtime.input_queue is None:
+            self.emit_user_text = None
+        elif is_mobile():
+            self.emit_user_text = self.chat_turn_service.submit
+        else:
+            try:
+                from plugin_system.host import wire_user_input_plugins
+
+                self.emit_user_text = wire_user_input_plugins(
+                    self.runtime.input_queue,
+                    sink=self._accept_plugin_input,
+                )
+            except ModuleNotFoundError:
+                self.emit_user_text = self.chat_turn_service.submit
         story_hooks = getattr(self.startup.llm_manager, "story_prompt_hooks", None)
         if story_hooks is not None:
             story_hooks.publish = lambda story: self.transport.emit({"type": "story.state.replace", "story": story})
-        self.branch_manager = self._create_branch_manager()
-        if story_hooks is not None:
-            story_hooks.branch_id = lambda: self.branch_manager.active_branch_id
+            story_hooks.branch_id = lambda: legacy_active_history_branch(self.args.history)
         self.runtime_asr = self._create_streaming_asr()
+        self.asr_pause = AsrTurnPause(self.runtime_asr)
+        self.asr_pause.attach(self.chat_turn_service)
         self._bind_asr_presentation_hooks()
-        self.transport.bind_command_dispatcher(self._create_command_dispatcher())
+        command_dispatcher = self._create_command_dispatcher()
+        command_dispatcher.add_history_mutated_listener(self._on_history_mutated)
+        self.transport.bind_command_dispatcher(command_dispatcher)
+        bind_audio = getattr(self.transport, "bind_audio_chunk_handler", None)
+        if callable(bind_audio):
+            bind_audio(self.runtime_asr.feed_audio)
         return StreamingSessionBindings(
-            branch_manager=self.branch_manager,
             runtime_asr=self.runtime_asr,
             submit_text=self.submit_runtime_text,
             last_user_message=self.last_user_message,
+            command_dispatcher=command_dispatcher,
+            asr_pause=self.asr_pause,
         )
 
     def submit_runtime_text(
@@ -137,6 +160,7 @@ class _StreamingSessionWiring:
         attachments: list[dict[str, object]] | None = None,
         ignore_unavailable_attachments: bool = False,
         notify_key: str | None = "main.notify_submitted",
+        input_kind: str = INPUT_KIND_TEXT,
     ) -> bool:
         value = str(text or "").strip()
         try:
@@ -159,50 +183,14 @@ class _StreamingSessionWiring:
             if notify_key:
                 self.ui_updates.post_notification(self.translate("main.notify_chat"))
             return False
+        # Marked before delivery: the LLM worker may start the turn before emit returns.
+        latency_probe.mark_user_input(input_kind)
         accepted = self.emit_user_text(value, attachments=payloads)
         if accepted is False:
             return False
         if notify_key:
             self.ui_updates.post_notification(self.translate(notify_key))
         return True
-
-    def _create_branch_manager(self) -> ConversationBranchManager:
-        manager = ConversationBranchManager(
-            history_path=self.args.history,
-            chat_history=chat_history,
-            bindings=ConversationBranchBindings(
-                get_messages=self.startup.llm_manager.get_messages,
-                set_messages=self.startup.llm_manager.set_messages,
-                cancel_pending_batch=self.chat_turn_service.cancel_pending_batch,
-                persist_messages=lambda messages: self.save_history(
-                    self.args.history,
-                    messages,
-                ),
-                publish_tree=lambda tree: self.transport.emit(
-                    {"type": "conversation.tree", "tree": tree}
-                ),
-                clear_options=lambda: self.transport.emit({"type": "options.clear"}),
-                sync_history=self._sync_stream_history,
-                replay_history=lambda entry: replay_history_entry(
-                    StreamingHistoryPresenter(self.ui_updates),
-                    str(entry),
-                ),
-                submit_text=self.submit_runtime_text,
-                replay_media=lambda messages: enqueue_latest_media_replay(
-                    messages,
-                    dialog_queue=self.runtime.dialog_queue,
-                    opencc=self.runtime.opencc,
-                    player_name=str(
-                        getattr(self.args, "player_character", "") or ""
-                    ),
-                ),
-            ),
-        )
-        manager.load(
-            self.startup.messages,
-            active_history_present=chat_history_is_present(self.args.history),
-        )
-        return manager
 
     def _create_streaming_asr(self) -> Any:
         from ai.asr.streaming_controller import StreamingASRController
@@ -217,8 +205,12 @@ class _StreamingSessionWiring:
         )
 
     def _submit_asr_text(self, text: str) -> bool:
-        accepted = self.submit_runtime_text(text, notify_key=None)
+        # Held before delivery: the LLM worker may begin the turn before submit returns.
+        hold = self.asr_pause.hold_input() if self.asr_pause is not None else None
+        accepted = self.submit_runtime_text(text, notify_key=None, input_kind=INPUT_KIND_VOICE)
         if not accepted:
+            if hold is not None:
+                self.asr_pause.release(hold)
             return False
         if self.chat_turn_service.options.batch_enabled:
             self.chat_turn_service.flush()
@@ -230,6 +222,7 @@ class _StreamingSessionWiring:
             self.ui_updates.post_busy_bar(
                 self.translate("desktop.mic_loading_model"),
                 0.0,
+                kind="system",
             )
         else:
             self.ui_updates.hide_busy_bar()
@@ -244,17 +237,29 @@ class _StreamingSessionWiring:
         self.ui_updates.post_notification(str(exc))
 
     def _bind_asr_presentation_hooks(self) -> None:
+        """A voice that starts pauses recognition for the open turn; it resumes when that turn
+        ends (``AsrTurnPause``), or when a reply finishes outside the turn service."""
         original_finished = self.ui_updates.post_llm_reply_finished
-        self.ui_updates.post_pause_asr = self.runtime_asr.pause_for_turn
+        pause = self.asr_pause
+        self.ui_updates.post_pause_asr = pause.hold_for_playback
 
         def finish_and_resume() -> None:
             original_finished()
-            self.runtime_asr.reply_finished()
+            pause.reply_finished()
 
         self.ui_updates.post_llm_reply_finished = finish_and_resume
 
+    def _on_history_mutated(self, reason: str) -> None:
+        # Clear, revert and reroll drop input that was submitted but not yet taken as a turn,
+        # and output still being made for the old history (a CG picture).
+        self.asr_pause.drop_input()
+        if reason in {"clear", "revert", "reroll"}:
+            self.chat_turn_service.invalidate_output()
+
     def _create_command_dispatcher(self) -> ChatCommandDispatcher:
         ui_worker = self.runtime.ui_worker
+        if getattr(ui_worker, "replay", None) is not None:
+            ui_worker.replay.ui = self.ui_updates
 
         def handle_playback_signal(
             playback_id: str,
@@ -295,12 +300,19 @@ class _StreamingSessionWiring:
                     ),
                 ),
                 translate=self.translate,
+                persist_history=lambda messages: self.save_history(self.args.history, messages),
+                replay_media=lambda messages: enqueue_latest_media_replay(
+                    read_active_chat_history(self.args.history) if self.args.history else messages,
+                    dialog_queue=self.runtime.dialog_queue,
+                    opencc=self.runtime.opencc,
+                    player_name=str(getattr(self.args, "player_character", "") or ""),
+                ),
             ),
             config=self.config,
             llm_manager=self.startup.llm_manager,
             runtime_asr=self.runtime_asr,
+            asr_pause=self.asr_pause,
             chat_turn_service=self.chat_turn_service,
-            branch_manager=self.branch_manager,
             chat_history=chat_history,
             last_user_message=self.last_user_message,
             presentation_queue=self.runtime.presentation_queue,
@@ -308,6 +320,8 @@ class _StreamingSessionWiring:
             history_presenter=StreamingHistoryPresenter(self.ui_updates),
             tts_manager=self.startup.tts_manager,
             voice_archive=getattr(self.ui_updates, "voice_archive", None),
+            replay=getattr(ui_worker, "replay", None),
+            capability_commands=self.capability_commands,
         )
 
     def _sync_stream_history(self) -> None:

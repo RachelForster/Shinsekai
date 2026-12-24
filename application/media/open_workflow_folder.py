@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from core.media.file_operations import open_local_path
-from sdk.path_utils import safe_project_path
+from sdk.host.path_utils import safe_project_path
 
 
 def open_t2i_workflow_folder(project_root: Path) -> dict[str, str]:

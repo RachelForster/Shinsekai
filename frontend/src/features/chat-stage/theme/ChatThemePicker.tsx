@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, Palette, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Check, Paintbrush, Palette, RefreshCw, Trash2, Upload } from "lucide-react";
 
 import { useI18n } from "../../../shared/i18n";
 import { Button, Dialog, IconButton, useToast } from "../../../shared/ui";
@@ -20,6 +20,7 @@ function ThemeCard({
   active,
   busy,
   displayName,
+  onCustomize,
   onDelete,
   onSwitch,
   theme,
@@ -27,6 +28,7 @@ function ThemeCard({
   active: boolean;
   busy: boolean;
   displayName: string;
+  onCustomize?: (theme: ChatThemeSummary) => void;
   onDelete: (theme: ChatThemeSummary) => void;
   onSwitch: (theme: ChatThemeSummary) => void;
   theme: ChatThemeSummary;
@@ -64,6 +66,11 @@ function ThemeCard({
         >
           {active ? t("chat.theme.active") : t("chat.theme.apply")}
         </Button>
+        {onCustomize ? (
+          <IconButton disabled={busy} label={t("chat.theme.editStyle")} onClick={() => onCustomize(theme)}>
+            <Paintbrush aria-hidden className="icon-button__icon" />
+          </IconButton>
+        ) : null}
         {removable ? (
           <IconButton disabled={busy} label={t("chat.theme.delete")} onClick={() => onDelete(theme)}>
             <Trash2 aria-hidden className="icon-button__icon" />
@@ -76,10 +83,15 @@ function ThemeCard({
 
 interface ChatThemeManagerProps {
   onActiveThemeChange?: (id: string | null) => void;
+  onCustomizeTheme?: (id: string) => void;
   onThemesChange?: () => void;
 }
 
-export function ChatThemeManager({ onActiveThemeChange, onThemesChange }: ChatThemeManagerProps = {}) {
+export function ChatThemeManager({
+  onActiveThemeChange,
+  onCustomizeTheme,
+  onThemesChange,
+}: ChatThemeManagerProps = {}) {
   const { language, t } = useI18n();
   const { showToast } = useToast();
   const theme = useOptionalChatTheme();
@@ -94,6 +106,10 @@ export function ChatThemeManager({ onActiveThemeChange, onThemesChange }: ChatTh
   const sortedThemes = useMemo(
     () =>
       [...themes].sort((left, right) => {
+        const featured = featuredRank(left.id) - featuredRank(right.id);
+        if (featured !== 0) {
+          return featured;
+        }
         if (left.id === activeId) {
           return -1;
         }
@@ -193,14 +209,6 @@ export function ChatThemeManager({ onActiveThemeChange, onThemesChange }: ChatTh
             type="file"
           />
           <Button
-            disabled={uploading}
-            icon={<Upload aria-hidden className="button__icon" />}
-            onClick={() => fileInputRef.current?.click()}
-            variant="primary"
-          >
-            {uploading ? t("chat.theme.uploading") : t("chat.theme.upload")}
-          </Button>
-          <Button
             disabled={loading}
             icon={<RefreshCw aria-hidden className="button__icon" />}
             onClick={() => {
@@ -208,6 +216,14 @@ export function ChatThemeManager({ onActiveThemeChange, onThemesChange }: ChatTh
             }}
           >
             {t("common.refresh")}
+          </Button>
+          <Button
+            disabled={uploading}
+            icon={<Upload aria-hidden className="button__icon" />}
+            onClick={() => fileInputRef.current?.click()}
+            variant="primary"
+          >
+            {uploading ? t("chat.theme.uploading") : t("chat.theme.upload")}
           </Button>
         </div>
         <div className="chat-theme-picker__grid">
@@ -217,6 +233,7 @@ export function ChatThemeManager({ onActiveThemeChange, onThemesChange }: ChatTh
               busy={uploading || busyId === theme.id}
               displayName={displayName(theme)}
               key={theme.id}
+              onCustomize={onCustomizeTheme ? (item) => onCustomizeTheme(item.id) : undefined}
               onDelete={setDeleteCandidate}
               onSwitch={handleSwitch}
               theme={theme}
@@ -243,6 +260,14 @@ export function ChatThemeManager({ onActiveThemeChange, onThemesChange }: ChatTh
       </Dialog>
     </>
   );
+}
+
+/** These themes lead the list, in this order; the rest follow as before. */
+const FEATURED_THEME_ORDER = ["gemini-hydrogen-starglass", "kachou-fuugetsu", "werewolf-mystery"];
+
+function featuredRank(id: string): number {
+  const index = FEATURED_THEME_ORDER.indexOf(id);
+  return index < 0 ? FEATURED_THEME_ORDER.length : index;
 }
 
 export function ChatThemePicker({

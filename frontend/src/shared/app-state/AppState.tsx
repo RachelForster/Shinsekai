@@ -44,8 +44,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useOptionalAppState() {
+  return useContext(AppStateContext);
+}
+
 export function useAppState() {
-  const value = useContext(AppStateContext);
+  const value = useOptionalAppState();
   if (!value) {
     throw new Error("useAppState must be used inside AppStateProvider");
   }

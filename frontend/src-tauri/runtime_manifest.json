@@ -1,5 +1,5 @@
 {
-  "version": "2.6.0",
+  "version": "2.8.0",
   "schema": 2,
   "required_modules": [
     "yaml",
@@ -11,8 +11,7 @@
     "google.genai",
     "anthropic",
     "tiktoken",
-    "PIL",
-    "pygame"
+    "PIL"
   ],
   "profiles": {
     "desktop-core": {
@@ -27,8 +26,7 @@
         "google.genai",
         "anthropic",
         "tiktoken",
-        "PIL",
-        "pygame"
+        "PIL"
       ],
       "requirements": "requirements-runtime-core.txt",
       "bridge_check": true
@@ -36,6 +34,12 @@
     "local-ai": {
       "extends": "desktop-core",
       "requirements": "requirements-runtime-local-ai.txt"
+    },
+    "mobile-ai": {
+      "extends": "desktop-core",
+      "imports": ["yaml", "pydantic", "requests", "openai", "opencc", "google.genai", "anthropic"],
+      "requirements": "requirements-runtime-mobile-ai.txt",
+      "bridge_check": true
     },
     "full": {
       "extends": "desktop-core",

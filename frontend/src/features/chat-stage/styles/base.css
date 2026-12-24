@@ -24,14 +24,27 @@
   --stage-token-layer-top: calc(var(--stage-safe-top) + 48px);
   --stage-token-offset-top: calc(var(--stage-safe-top) + 168px);
   --stage-notification-top: calc(var(--stage-safe-top) + 58px);
-  --stage-control-stack-height: calc(var(--stage-safe-bottom) + var(--stage-input-height));
+  --stage-status-rail-top: calc(var(--stage-safe-top) + 52px);
+  /* The line the input bar stands on; the replay bar (replay/replay.css) raises it and lies below it. */
+  --stage-dock-floor: var(--stage-safe-bottom);
+  --stage-control-stack-height: calc(var(--stage-dock-floor) + var(--stage-input-height));
   /* Accent-tinted warm dark, harmonized with the main app's --theme-accent seed. */
   --stage-accent: var(--chat-theme-color, var(--color-accent-primary, #d4788e));
-  --stage-base: color-mix(in oklch, var(--stage-accent) 6%, #14100e);
+  /* A theme's `global.surfaceColor` replaces the warm near-black under every stage surface. */
+  --stage-surface: var(--chat-stage-surface, rgb(20, 17, 14));
+  --stage-base: color-mix(in oklch, var(--stage-accent) 6%, var(--chat-stage-surface, #14100e));
   --stage-line: color-mix(in oklch, var(--stage-accent) 14%, rgba(255, 255, 255, 0.14));
   --stage-line-strong: color-mix(in oklch, var(--stage-accent) 24%, rgba(255, 255, 255, 0.26));
-  --stage-glass: color-mix(in oklch, var(--stage-accent) 6%, rgba(20, 17, 14, 0.72));
-  --stage-glass-strong: color-mix(in oklch, var(--stage-accent) 6%, rgba(16, 13, 11, 0.86));
+  --stage-glass: color-mix(
+    in oklch,
+    var(--stage-accent) 6%,
+    color-mix(in srgb, var(--chat-stage-surface, rgb(20, 17, 14)) 72%, transparent)
+  );
+  --stage-glass-strong: color-mix(
+    in oklch,
+    var(--stage-accent) 6%,
+    color-mix(in srgb, var(--chat-stage-surface, rgb(16, 13, 11)) 86%, transparent)
+  );
   --stage-glass-soft: color-mix(in oklch, var(--stage-accent) 10%, rgba(255, 255, 255, 0.06));
   --stage-muted: color-mix(in oklch, var(--chat-stage-color, #f6eef0) 62%, transparent);
   --stage-shadow: rgba(0, 0, 0, 0.26);
@@ -76,6 +89,7 @@
   --chat-dialog-toolbar-layer-max-width: calc(100vw - 40px);
   --chat-dialog-toolbar-layer-padding: 0;
   --chat-dialog-toolbar-layer-width: min(var(--chat-dialog-width), var(--chat-dialog-runtime-width));
+  --chat-dialog-toolbar-available-width: calc((100vw - 2 * var(--stage-safe-x)) / var(--chat-toolbar-runtime-scale, 1));
   --chat-dialog-toolbar-hidden-y: 14px;
   --chat-dialog-toolbar-reserved-height: clamp(54px, 6.4svh, 68px);
   --chat-dialog-name-input-gap: 22svh;
@@ -112,7 +126,7 @@
   --chat-input-field-display: contents;
   --chat-input-field-position: static;
   --chat-input-gap: 6px;
-  --chat-input-grid-template-columns: minmax(0, 1fr) 38px 38px minmax(78px, auto);
+  --chat-input-grid-template-columns: minmax(0, 1fr) auto 38px minmax(78px, auto);
   --chat-input-layout: default;
   --chat-input-max-width: var(--chat-ui-runtime-width);
   --chat-input-resolved-width: min(var(--chat-input-max-width), var(--chat-ui-runtime-width), calc(100vw - 32px));
@@ -256,8 +270,8 @@ body[data-chat-stage-transparent="true"] #root {
   display: none;
 }
 
-.chat-stage::before,
-.chat-stage::after {
+.chat-stage:not([data-stage-layered="true"])::before,
+.chat-stage:not([data-stage-layered="true"])::after {
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -266,7 +280,8 @@ body[data-chat-stage-transparent="true"] #root {
 }
 
 /* Bottom readability scrim — guarantees dialog/options/input contrast over any CG. */
-.chat-stage::before {
+.chat-stage:not([data-stage-layered="true"])::before {
+  opacity: var(--chat-stage-scrim-opacity, 1);
   background: linear-gradient(
     to top,
     color-mix(in oklch, var(--stage-accent) 6%, rgba(8, 6, 4, 0.64)) 0%,
@@ -276,8 +291,55 @@ body[data-chat-stage-transparent="true"] #root {
 }
 
 /* Subtle top fade — keeps the status / window tools legible without muddying the art. */
-.chat-stage::after {
+.chat-stage:not([data-stage-layered="true"])::after {
+  opacity: var(--chat-stage-scrim-opacity, 1);
   background:
     radial-gradient(125% 105% at 50% 48%, transparent 58%, rgba(0, 0, 0, 0.24) 100%),
     linear-gradient(180deg, rgba(8, 6, 4, 0.36), transparent 15%);
+}
+
+.chat-stage-window {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100svh;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] {
+  --desktop-titlebar-height: 38px;
+
+  display: grid;
+  grid-template-rows: var(--desktop-titlebar-height) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] > .chat-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat-stage-window__topbar {
+  height: var(--desktop-titlebar-height, 38px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-stage-window > .desktop-resize-handles {
+  z-index: 120;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] .desktop-resize-handle--n {
+  right: 6px;
+  left: 6px;
+  height: 5px;
+}
+
+.chat-stage-window[data-window-topbar-visible="true"] .desktop-resize-handle--ne,
+.chat-stage-window[data-window-topbar-visible="true"] .desktop-resize-handle--nw {
+  width: 6px;
+  height: 6px;
 }

@@ -23,6 +23,40 @@ function mockJsonResponse(body: unknown, ok = true) {
 }
 
 describe("http platform", () => {
+  it("prepares mouth profiles through an authenticated background task and reports progress", async () => {
+    const result = { ready: true, taskId: "mouth-task", manifestPath: "mouth-sync/manifest.json" };
+    const fetchMock = vi.fn(() => mockJsonResponse({ id: "mouth-task", status: "succeeded", result }));
+    vi.stubGlobal("fetch", fetchMock);
+    const progress = vi.fn();
+    const platform = createHttpPlatform("http://127.0.0.1:8787", "token");
+    const input = {
+      name: "Mika",
+      spritePath: "portrait.webm",
+      retryTaskId: "original-clip",
+      selectedFrames: { closed: 1, half: 10, open: 22 },
+    };
+    await expect(platform.characters.generateSpriteMouth(input, { onTaskUpdate: progress })).resolves.toEqual(result);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/characters/sprites/mouth/generate",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify(input),
+        headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "token" }),
+      }),
+    );
+    expect(progress).toHaveBeenCalledOnce();
+  });
+
+  it("checks the lightweight character catalog version through authenticated HTTP", async () => {
+    const fetchMock = vi.fn(() => mockJsonResponse("saved-version"));
+    vi.stubGlobal("fetch", fetchMock);
+    const platform = createHttpPlatform("http://127.0.0.1:8787", "token");
+    await expect(platform.characters.revision()).resolves.toBe("saved-version");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/characters?view=revision",
+      expect.objectContaining({ headers: expect.objectContaining({ "X-Shinsekai-Bridge-Token": "token" }) }),
+    );
+  });
   it("analyzes directed sprite transitions through the authenticated task transport", async () => {
     const result = { name: "Mika", items: [], dialogCount: 8, transitionCount: 0, basis: "instructions" };
     const fetchMock = vi.fn(() => mockJsonResponse({ id: "analysis", status: "succeeded", result }));
@@ -217,26 +251,6 @@ describe("http platform", () => {
         body: JSON.stringify(input),
       }),
     );
-  });
-  it("previews MMD motion as a task but saves only through the explicit endpoint", async () => {
-    const character = sampleConfig.characters[0];
-    const plan = { action: "nod" as const, intensity: 0.5, duration_frames: 60 };
-    const preview = { plan, vmd_base64: "AA==" };
-    const fetchMock = vi
-      .fn()
-      .mockImplementationOnce(() => mockJsonResponse({ id: "motion", status: "succeeded", result: preview }))
-      .mockImplementationOnce(() => mockJsonResponse(character));
-    vi.stubGlobal("fetch", fetchMock);
-    const platform = createHttpPlatform("http://127.0.0.1:8787");
-    const input = { name: "Alice", model_path: "model.pmx", prompt: "nod gently" };
-    expect(await platform.characters.previewMmdMotion(input)).toEqual(preview);
-    const save = { name: "Alice", model_path: "model.pmx", plan, state: {}, tag: "nod" };
-    expect(await platform.characters.saveMmdMotion(save)).toEqual(character);
-    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      "http://127.0.0.1:8787/api/characters/model/mmd-motion/preview",
-      "http://127.0.0.1:8787/api/characters/model/mmd-motion/save",
-    ]);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(save);
   });
   it("uses separate read, save and background suggestion endpoints for story editing", async () => {
     const doc = {
@@ -858,6 +872,41 @@ describe("http platform", () => {
     });
   });
 
+  it("preserves deleted and failed fields when normalizing batch memory delete results", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      await mockJsonResponse({
+        agentId: "Nanami",
+        count: 1,
+        deleted: ["mem-1"],
+        failed: [{ error: "memory not found", memoryId: "mem-2" }],
+        memories: [{ id: "mem-2", memory: "likes coffee" }],
+        offset: 0,
+        total: 1,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    const result = await platform.characters.deleteMemories("Nanami", ["mem-1", "mem-2"], { sessionId: "s1" });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/characters/memories/delete-batch",
+      expect.objectContaining({
+        body: JSON.stringify({ memoryIds: ["mem-1", "mem-2"], name: "Nanami", sessionId: "s1" }),
+        method: "POST",
+      }),
+    );
+    expect(result).toEqual({
+      agentId: "Nanami",
+      count: 1,
+      deleted: ["mem-1"],
+      failed: [{ error: "memory not found", memoryId: "mem-2" }],
+      memories: [{ id: "mem-2", memory: "likes coffee" }],
+      offset: 0,
+      total: 1,
+    });
+  });
+
   it("previews and imports uploaded character memory files with task polling", async () => {
     vi.useFakeTimers();
     const preview = {
@@ -1177,6 +1226,30 @@ describe("http platform", () => {
         method: "POST",
       }),
     );
+
+    fetchMock.mockClear();
+    fetchMock
+      .mockImplementationOnce(() =>
+        mockJsonResponse([{ path: "assets/bg.png", url: "/api/media?path=a", kind: "image", size: 12 }]),
+      )
+      .mockImplementationOnce(() =>
+        mockJsonResponse({ path: "assets/bg.png", url: "/api/media?path=a", kind: "image", size: 12 }),
+      )
+      .mockImplementationOnce(() => mockJsonResponse({ path: "assets/bg.png", deleted: true }))
+      .mockImplementationOnce(() =>
+        mockJsonResponse({ path: "data/export/chat_themes/windborne-custom.zip", downloadUrl: "/api/download?path=x" }),
+      );
+
+    const listed = await platform.chat.listThemeAssets("windborne-custom");
+    expect(listed[0].url).toBe("http://127.0.0.1:8787/api/media?path=a");
+    await platform.chat.uploadThemeAsset(
+      "windborne-custom",
+      new File(["png"], "bg.png", { type: "image/png" }),
+      "assets/bg.png",
+    );
+    await platform.chat.deleteThemeAsset("windborne-custom", "assets/bg.png");
+    const exported = await platform.chat.exportTheme("windborne-custom");
+    expect(exported.downloadUrl).toBe("http://127.0.0.1:8787/api/download?path=x");
   });
 
   it("reads lightweight chat runtime status through the bridge", async () => {
@@ -2198,6 +2271,108 @@ describe("http platform", () => {
     );
   });
 
+  it("queries and updates workspace sidebar pages, sections, and contextual slot runs", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(await mockJsonResponse({ pages: [{ pageId: "board", pluginId: "demo", title: "Board" }] }))
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ sections: [{ id: "extra", page: "templates", pluginId: "demo" }] }),
+      )
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ kind: "success", message: "saved", section: { id: "extra", pluginId: "demo" } }),
+      )
+      .mockResolvedValueOnce(
+        await mockJsonResponse({
+          kind: "success",
+          message: "ran",
+          result: { ok: true },
+          section: { id: "extra", pluginId: "demo" },
+        }),
+      )
+      .mockResolvedValueOnce(await mockJsonResponse({ id: "act", kind: "success", message: "ok", pluginId: "demo" }))
+      .mockResolvedValueOnce(
+        await mockJsonResponse({ kind: "success", message: "saved", section: { id: "legacy", pluginId: "demo" } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    await expect(platform.plugins.listSidebarPages()).resolves.toHaveLength(1);
+    await expect(
+      platform.plugins.listPageSections({ entityId: "tpl-1", entityType: "template", locale: "en", page: "templates" }),
+    ).resolves.toHaveLength(1);
+    await expect(
+      platform.plugins.savePageSectionValues("demo", "extra", { enabled: true }, { page: "templates" }),
+    ).resolves.toMatchObject({ kind: "success" });
+    await expect(
+      platform.plugins.runPageSectionAction("demo", "extra", "sync", { enabled: true }, { page: "templates" }),
+    ).resolves.toMatchObject({ result: { ok: true } });
+    await expect(
+      platform.plugins.runSlotContribution("demo", "act", {
+        entityId: "Alice",
+        entityType: "character",
+        page: "characters",
+      }),
+    ).resolves.toMatchObject({ kind: "success" });
+    await expect(platform.plugins.savePageSectionValues("demo", "legacy", { enabled: false })).resolves.toMatchObject({
+      kind: "success",
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "http://127.0.0.1:8787/api/plugins/sidebar-pages", expect.any(Object));
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/plugins/sections?");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("page=templates");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("entityId=tpl-1");
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/templates/extra/values",
+      expect.objectContaining({
+        body: JSON.stringify({ context: { page: "templates" }, values: { enabled: true } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/templates/extra/actions/sync",
+      expect.objectContaining({
+        body: JSON.stringify({ context: { page: "templates" }, values: { enabled: true } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      "http://127.0.0.1:8787/api/plugins/demo/chat-ui/act/run",
+      expect.objectContaining({
+        body: JSON.stringify({ context: { entityId: "Alice", entityType: "character", page: "characters" } }),
+        method: "POST",
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      "http://127.0.0.1:8787/api/plugins/demo/sections/legacy/values",
+      expect.objectContaining({
+        body: JSON.stringify({ values: { enabled: false } }),
+        method: "POST",
+      }),
+    );
+  });
+
+  it("lists plugin session behavior contributions", async () => {
+    const behaviors = [
+      {
+        behaviorId: "werewolf",
+        defaultConfig: { playerCount: 6 },
+        description: "Social deduction",
+        name: "Werewolf",
+        pluginId: "demo.werewolf",
+      },
+    ];
+    const fetchMock = vi.fn().mockResolvedValueOnce(await mockJsonResponse({ behaviors }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const platform = createHttpPlatform("http://127.0.0.1:8787");
+    await expect(platform.plugins.listSessionBehaviors()).resolves.toEqual(behaviors);
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8787/api/plugins/session-behaviors", expect.any(Object));
+  });
+
   it("reads and saves plugin UI config through the bridge", async () => {
     const detail = {
       pages: [
@@ -2758,11 +2933,14 @@ describe("http platform", () => {
     expect(openMock).toHaveBeenCalledWith("https://example.test/community", "_blank", "noopener,noreferrer");
   });
 
-  it("maps template list, generate, and save endpoints", async () => {
+  it("maps template list, generate, presets, and save endpoints", async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/api/templates") && !init?.method) {
         return mockJsonResponse(sampleTemplates);
+      }
+      if (url.endsWith("/api/templates/presets")) {
+        return mockJsonResponse({ groups: ["Tone"], presets: [] });
       }
       return mockJsonResponse(sampleTemplates[0]);
     });
@@ -2777,11 +2955,15 @@ describe("http platform", () => {
       scenario: "scene",
     });
     await platform.templates.save({ ...sampleTemplates[0], name: "Custom" });
+    await platform.templates.getPresets();
+    await platform.templates.savePresets({ groups: ["Tone"], presets: [] });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "http://127.0.0.1:8787/api/templates",
       "http://127.0.0.1:8787/api/templates/generate",
       "http://127.0.0.1:8787/api/templates",
+      "http://127.0.0.1:8787/api/templates/presets",
+      "http://127.0.0.1:8787/api/templates/presets",
     ]);
     expect(fetchMock.mock.calls[1][1]).toEqual(
       expect.objectContaining({
@@ -2907,6 +3089,87 @@ describe("http platform", () => {
       "http://127.0.0.1:8787/api/tools/sprite-prompts",
       "http://127.0.0.1:8787/api/tools/sprites/generate",
       "http://127.0.0.1:8787/api/tools/sprites/remove-background",
+    ]);
+  });
+
+  it("uses the graph owner in endpoint URLs and sends operations", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    const api = createHttpPlatform("http://127.0.0.1:8787").characterRelation;
+    const operations = [{ op: "delete_node" as const, key: "C" }];
+    vi.stubGlobal("fetch", fetchMock);
+    await api.getRelationGraph("Nanami");
+    await api.applyRelationChanges("Nanami", operations);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://127.0.0.1:8787/api/character-relations/graphs/Nanami",
+      "http://127.0.0.1:8787/api/character-relations/graphs/Nanami/changes",
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ operations });
+  });
+
+  it("propagates relationship operation errors without retrying the request", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      statusText: "Bad Request",
+      json: async () => ({ error: "Node does not exist" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      createHttpPlatform("http://127.0.0.1:8787").characterRelation.applyRelationChanges("A", [
+        { op: "delete_node", key: "B" },
+      ]),
+    ).rejects.toThrow("Node does not exist");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("posts AI chat theme generation requests to the backend endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        manifest: { schema: 1, id: "ai-star", name: { en: "AI Star" }, tokens: { global: { themeColor: "#f472b6" } } },
+        summary: "Hoshina theme",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await createHttpPlatform("http://127.0.0.1:8787").chat.generateTheme({
+      mode: "fresh",
+      prompt: "Hoshina",
+    });
+    expect(res.summary).toBe("Hoshina theme");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:8787/api/chat/themes/generate",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("calls multi-tone voice reference HTTP routes and polls background tasks", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/annotate") || url.endsWith("/smart-pick")) {
+        return mockJsonResponse({ id: "vr-task", status: "succeeded", result: { annotatedCount: 1, pickedCount: 2 } });
+      }
+      if (url.endsWith("/cancel")) {
+        return mockJsonResponse({ cancelRequested: true, id: "vr-task" });
+      }
+      return mockJsonResponse({ name: "Mika", voice_references: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const platform = createHttpPlatform("http://127.0.0.1:8787", "token");
+
+    await platform.characters.uploadVoiceReferences({ name: "Mika", paths: ["a.wav"] });
+    await platform.characters.updateVoiceReferences({ name: "Mika", items: [{ id: "v1", trigger_tag: "happy" }] });
+    await platform.characters.deleteVoiceReferences({ name: "Mika", ids: ["v1"] });
+    await platform.characters.annotateVoiceReferences({ name: "Mika", overwrite: true });
+    await platform.characters.smartPickVoiceReferences({ name: "Mika", folderPath: "D:/voices", maxCount: 5 });
+    await platform.characters.cancelVoiceReferenceTask?.("vr-task");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://127.0.0.1:8787/api/characters/voice-references/upload",
+      "http://127.0.0.1:8787/api/characters/voice-references/update",
+      "http://127.0.0.1:8787/api/characters/voice-references/delete",
+      "http://127.0.0.1:8787/api/characters/voice-references/annotate",
+      "http://127.0.0.1:8787/api/characters/voice-references/smart-pick",
+      "http://127.0.0.1:8787/api/tasks/vr-task/cancel",
     ]);
   });
 });

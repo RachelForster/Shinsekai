@@ -18,6 +18,7 @@ import {
   Button,
   EmptyState,
   NumberInput,
+  SegmentedRadio,
   Select,
   Switch,
   TaskProgress,
@@ -29,6 +30,7 @@ import { SpriteGenerationSetupGuide } from "./SpriteGenerationSetupGuide";
 import { SpriteTransitionRecommendations } from "./SpriteTransitionRecommendations";
 import { SpriteMattingStatus } from "./SpriteMattingStatus";
 import { SpriteMattingSettings } from "./SpriteMattingSettings";
+import { SpriteH3ResolutionSelect } from "./SpriteH3ResolutionSelect";
 import { transitionPairs, type SpriteTransitionController } from "./useSpriteTransitions";
 
 export function SpriteTransitionWorkspace({
@@ -53,6 +55,7 @@ export function SpriteTransitionWorkspace({
   const sources = character.sprites.map((sprite, index) => ({
     id: sprite.path,
     referenceImage: sprite.path,
+    mouthSync: Boolean(sprite.mouth_sync),
     tagging: tags[index],
     index,
     origin: "existing" as const,
@@ -73,6 +76,7 @@ export function SpriteTransitionWorkspace({
           item.id === pair.id &&
           item.result?.alphaVerified &&
           item.result.frameCount === SPRITE_TRANSITION_FRAME_COUNT &&
+          controller.matchesResolution(item.result) &&
           !item.error,
       ),
   );
@@ -115,32 +119,29 @@ export function SpriteTransitionWorkspace({
             </Switch>
           </div>
           {controller.analysis ? (
-            <div className="sprite-generation__toolbar" role="group" aria-label={t("spriteTransition.pairMode")}>
-              <Button
-                disabled={busy}
-                aria-pressed={recommended}
-                variant={recommended ? "primary" : "default"}
-                onClick={() => controller.setPlanningMode("recommended")}
-              >
-                {t("spriteTransition.recommendations")}
-              </Button>
-              <Button
-                disabled={busy}
-                aria-pressed={!recommended}
-                variant={!recommended ? "primary" : "default"}
-                onClick={() => {
-                  controller.setPlanningMode("manual");
-                  setSourcesOpen(true);
-                }}
-              >
-                {t("spriteTransition.manual")}
-              </Button>
-            </div>
+            <SegmentedRadio
+              ariaLabel={t("spriteTransition.pairMode")}
+              disabled={busy}
+              onChange={(mode) => {
+                controller.setPlanningMode(mode);
+                if (mode === "manual") setSourcesOpen(true);
+              }}
+              options={[
+                { label: t("spriteTransition.recommendations"), value: "recommended" },
+                { label: t("spriteTransition.manual"), value: "manual" },
+              ]}
+              value={recommended ? "recommended" : "manual"}
+            />
           ) : null}
           <p className="sprite-generation__hint">
             {t(recommended ? "spriteTransition.recommendationHint" : "spriteTransition.directionHint")}
           </p>
           <p className="sprite-generation__hint">{t("spriteTransition.reuseHint")}</p>
+          <SpriteH3ResolutionSelect
+            value={controller.h3Resolution}
+            onChange={controller.setH3Resolution}
+            disabled={busy}
+          />
           <SpriteMattingSettings value={mattingOptions} onChange={onMattingChange} disabled={busy} />
           <label className="field-row field-row--stack">
             <span className="field-row__label">{t("spriteTransition.speed")}</span>

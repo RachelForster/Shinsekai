@@ -5,7 +5,7 @@ from unittest.mock import Mock, call
 import ctypes
 import pytest
 
-from sdk import file_io
+from sdk.host import file_io
 
 
 @pytest.mark.parametrize("replace, flags", [(False, 0x8), (True, 0x9)])

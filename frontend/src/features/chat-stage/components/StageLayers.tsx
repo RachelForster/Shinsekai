@@ -1,71 +1,122 @@
-import {
-  createElement,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type MouseEvent,
-  type MouseEventHandler,
-  type ReactNode,
-} from "react";
-import { Clock, Coins, Gauge, Heart, Shield, Sparkles, Star, Target, Zap, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type CSSProperties, type MouseEventHandler } from "react";
+import { Download, X } from "lucide-react";
 
-import { startDesktopWindowResize, type DesktopResizeDirection } from "../../../shared/desktop/desktopApi";
-import { useI18n } from "../../../shared/i18n";
-import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
-import type { ChatOption, ChatStat, ChatToolConfirmation } from "../../../shared/platform/types";
 import { CharacterVisual, type VisualFraming } from "../../../modules/character-visual";
+import { useI18n } from "../../../shared/i18n";
 import { Button, ThemeFrame, VisualMedia } from "../../../shared/ui";
 import type { ChatStageSprite } from "../chatState";
-import type { ChatStageEffectImage } from "../state/types";
-import { classNames, hideBrokenStageAsset, layerClassName, stageAssetUrl } from "../chatStageUtils";
-import type { DialogHtmlNode, DialogHtmlStyleProperty } from "../dialogTypewriter";
-import { chatStageSpriteAxisCenter, chatStageSpriteCharacterName } from "../state/sprites";
-import { Portrait } from "../../../shared/components/Portrait";
-import type { PlayerPortrait } from "../../../shared/platform/types";
+import { hideBrokenStageAsset, layerClassName, stageAssetUrl } from "../chatStageUtils";
+import {
+  CHAT_STAGE_SPRITE_SLOT_COUNT,
+  chatStageSpriteAxisCenter,
+  chatStageSpriteCharacterName,
+} from "../state/sprites";
+import type { ChatStageBackgroundTransition, ChatStageEffectImage, ChatStageSpriteMotion } from "../state/types";
+import { BackgroundTransitionLayer } from "./BackgroundTransitionLayer";
+import { SpriteMotionBox } from "./SpriteMotionBox";
 
-function closestDialogInteractiveElement(target: EventTarget | null) {
-  if (!(target instanceof Element)) {
-    return null;
-  }
-  return target.closest("a, button, input, textarea, select, summary, [role='button'], [role='link']");
-}
+export { AmbientLayer } from "./AmbientLayer";
+export { DialogLayer } from "./StageDialogLayer";
+export {
+  BusyLayer,
+  NotificationLayer,
+  OptionsLayer,
+  StandaloneDesktopResizeHandles,
+  StatLayer,
+  TokenUsageLayer,
+  ToolConfirmationLayer,
+} from "./StageHudLayers";
 
 export function BackgroundLayer({
   hidden,
   onDragStart,
   path,
+  transition,
   transparent,
 }: {
   hidden: boolean;
   onDragStart?: MouseEventHandler<HTMLElement>;
   path?: string;
+  transition?: ChatStageBackgroundTransition | null;
   transparent: boolean;
 }) {
-  const src = stageAssetUrl(path);
   return (
-    <div
-      aria-hidden={hidden}
-      className={layerClassName("chat-stage__background", hidden)}
-      data-chat-stage-hitbox={onDragStart ? "true" : undefined}
-      data-draggable={onDragStart ? "true" : "false"}
-      data-transparent={transparent ? "true" : "false"}
+    <BackgroundTransitionLayer
       hidden={hidden}
-      onMouseDown={onDragStart}
-    >
-      {transparent ? null : <div aria-hidden className="chat-stage__fallback" />}
-      {src ? <VisualMedia active={!hidden} alt="" onError={hideBrokenStageAsset} src={src} /> : null}
-    </div>
+      onDragStart={onDragStart}
+      path={path}
+      transition={transition}
+      transparent={transparent}
+    />
   );
 }
 
-export function CgLayer({ hidden, path }: { hidden: boolean; path?: string }) {
+export function CgLayer({
+  hidden,
+  onExit,
+  onSave,
+  path,
+  renderMode = "both",
+  saving = false,
+  standaloneDesktopWindow = false,
+}: {
+  hidden: boolean;
+  onExit?: () => void;
+  onSave?: () => void;
+  path?: string;
+  renderMode?: "both" | "controls" | "media";
+  saving?: boolean;
+  standaloneDesktopWindow?: boolean;
+}) {
+  const { t } = useI18n();
   const src = stageAssetUrl(path);
   return (
-    <div aria-hidden={hidden} className={layerClassName("chat-stage__cg", hidden)} hidden={hidden}>
-      {src ? <VisualMedia active={!hidden} alt="" onError={hideBrokenStageAsset} src={src} /> : null}
-    </div>
+    <>
+      {renderMode !== "controls" ? (
+        <div aria-hidden={hidden} className={layerClassName("chat-stage__cg", hidden)} hidden={hidden}>
+          {src ? <VisualMedia active={!hidden} alt="" onError={hideBrokenStageAsset} src={src} /> : null}
+        </div>
+      ) : null}
+      {renderMode !== "media" && !hidden && (onSave || onExit) ? (
+        <div
+          aria-label={t("chat.cg.controlsLabel")}
+          className="chat-stage__cg-controls"
+          data-chat-stage-hitbox="true"
+          data-standalone-desktop={standaloneDesktopWindow ? "true" : "false"}
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          role="toolbar"
+        >
+          <ThemeFrame prefix="chat-toolbar" />
+          {onSave ? (
+            <Button
+              aria-label={t("chat.cg.saveLabel")}
+              className="chat-stage__cg-button"
+              disabled={!src}
+              icon={<Download aria-hidden className="button__icon" />}
+              loading={saving}
+              onClick={onSave}
+              tooltip={t("chat.cg.saveLabel")}
+              variant="ghost"
+            >
+              {t(saving ? "chat.cg.saving" : "chat.cg.save")}
+            </Button>
+          ) : null}
+          {onExit ? (
+            <Button
+              aria-label={t("chat.cg.exitLabel")}
+              className="chat-stage__cg-button"
+              icon={<X aria-hidden className="button__icon" />}
+              onClick={onExit}
+              tooltip={t("chat.cg.exitLabel")}
+              variant="ghost"
+            >
+              {t("chat.cg.exit")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -100,8 +151,10 @@ export function SpriteLayer({
   onDragStart,
   runtimeScaleForSprite,
   runtimeFramingForSprite,
+  slotCount = CHAT_STAGE_SPRITE_SLOT_COUNT,
   speaker,
   responding = false,
+  spriteMotions,
   thinkingCharacterName,
   sprites,
 }: {
@@ -109,8 +162,10 @@ export function SpriteLayer({
   onDragStart?: MouseEventHandler<HTMLElement>;
   runtimeScaleForSprite: (sprite: ChatStageSprite, index: number) => number;
   runtimeFramingForSprite?: (sprite: ChatStageSprite, index: number) => VisualFraming;
+  slotCount?: number;
   speaker?: string;
   responding?: boolean;
+  spriteMotions?: Record<string, ChatStageSpriteMotion>;
   thinkingCharacterName?: string;
   sprites: ChatStageSprite[];
 }) {
@@ -125,8 +180,10 @@ export function SpriteLayer({
       hidden={hidden}
     >
       {sprites.map((sprite, index) => {
-        const speaking = hasSpeakingSprite && chatStageSpriteCharacterName(sprite) === activeSpeaker;
-        const axisCenter = chatStageSpriteAxisCenter(sprites, sprite, index);
+        const spriteName = chatStageSpriteCharacterName(sprite);
+        const speaking = hasSpeakingSprite && spriteName === activeSpeaker;
+        const axisCenter = chatStageSpriteAxisCenter(sprites, sprite, index, slotCount);
+        const spriteMotion = spriteMotions?.[spriteName] ?? spriteMotions?.[sprite.label] ?? spriteMotions?.[sprite.id];
         return (
           <figure
             className="sprite-layer__figure"
@@ -135,7 +192,7 @@ export function SpriteLayer({
             data-draggable={onDragStart ? "true" : "false"}
             data-slot={sprite.slot ?? index}
             data-speaking={speaking ? "true" : "false"}
-            key={chatStageSpriteCharacterName(sprite) || sprite.id}
+            key={spriteName || sprite.id}
             style={
               {
                 "--sprite-axis-center": `${axisCenter}%`,
@@ -146,459 +203,45 @@ export function SpriteLayer({
               } as CSSProperties
             }
           >
-            <CharacterVisual
-              active={!hidden}
-              asset={{
-                id: sprite.id,
-                label: sprite.label,
-                url: stageAssetUrl(sprite.path),
-                avatarType: sprite.avatarType ?? "static",
-                modelUrl: sprite.modelUrl ? stageAssetUrl(sprite.modelUrl) : "",
-                transitions: sprite.transitions?.map((edge) => ({
-                  ...edge,
-                  fromUrl: stageAssetUrl(edge.fromUrl),
-                  url: stageAssetUrl(edge.url),
-                })),
-              }}
-              hitbox={Boolean(onDragStart)}
-              framing={runtimeFramingForSprite?.(sprite, index)}
-              className="sprite-layer__image"
-              onImageError={hideBrokenStageAsset}
-              onMouseDown={onDragStart ?? (() => {})}
-              mode={sprite.applyMode ?? "play"}
-              voiceCharacterName={chatStageSpriteCharacterName(sprite)}
-              attention={
-                hidden
-                  ? "idle"
-                  : speaking && responding
-                    ? "responding"
-                    : chatStageSpriteCharacterName(sprite) === thinkingCharacterName
-                      ? "thinking"
-                      : "idle"
-              }
-              stateSequence={sprite.stateSequence}
-            />
+            <SpriteMotionBox motion={spriteMotion}>
+              <CharacterVisual
+                active={!hidden}
+                asset={{
+                  id: sprite.id,
+                  label: sprite.label,
+                  url: stageAssetUrl(sprite.path),
+                  avatarType: sprite.avatarType ?? "static",
+                  modelUrl: sprite.modelUrl ? stageAssetUrl(sprite.modelUrl) : "",
+                  mouthSync: sprite.mouthSync ? stageAssetUrl(sprite.mouthSync) : undefined,
+                  transitions: sprite.transitions?.map((edge) => ({
+                    ...edge,
+                    fromUrl: stageAssetUrl(edge.fromUrl),
+                    url: stageAssetUrl(edge.url),
+                  })),
+                }}
+                hitbox={Boolean(onDragStart)}
+                framing={runtimeFramingForSprite?.(sprite, index)}
+                trimHorizontal
+                className="sprite-layer__image"
+                onImageError={hideBrokenStageAsset}
+                onMouseDown={onDragStart ?? (() => {})}
+                mode={sprite.applyMode ?? "play"}
+                voiceCharacterName={spriteName}
+                attention={
+                  hidden
+                    ? "idle"
+                    : speaking && responding
+                      ? "responding"
+                      : spriteName === thinkingCharacterName
+                        ? "thinking"
+                        : "idle"
+                }
+                stateSequence={sprite.stateSequence}
+              />
+            </SpriteMotionBox>
           </figure>
         );
       })}
-    </div>
-  );
-}
-
-export function DialogLayer({
-  playerPortrait,
-  canAdvance,
-  characterName,
-  hidden,
-  htmlNodes,
-  onAdvance,
-  onOpenPluginPage,
-  onSkip,
-  text,
-  textDirection = "ltr",
-  toolbar,
-  typing,
-}: {
-  playerPortrait?: PlayerPortrait | null;
-  canAdvance: boolean;
-  characterName?: string;
-  hidden: boolean;
-  htmlNodes?: DialogHtmlNode[];
-  onAdvance?: () => void;
-  onOpenPluginPage?: (target: PluginPageTarget) => void;
-  onSkip?: () => void;
-  text: string;
-  textDirection?: "ltr" | "rtl";
-  toolbar?: ReactNode;
-  typing: boolean;
-}) {
-  const handleDialogClick = (event: MouseEvent<HTMLElement>) => {
-    if (closestDialogInteractiveElement(event.target)) {
-      return;
-    }
-    if (typing) {
-      onSkip?.();
-      return;
-    }
-    if (canAdvance) {
-      onAdvance?.();
-    }
-  };
-  const renderedDirection = textDirection === "rtl" ? "ltr" : textDirection;
-
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    // Keep the newest content in view: follow the typewriter reveal and the
-    // growing batched-input preview by pinning the dialogue box to the bottom.
-    const body = bodyRef.current;
-    if (body) {
-      body.scrollTop = body.scrollHeight;
-    }
-  }, [htmlNodes, text]);
-
-  return (
-    <div className="dialog-layer-shell" data-player-portrait={playerPortrait?.url ? "true" : undefined} hidden={hidden}>
-      <section
-        aria-hidden={hidden}
-        aria-live="polite"
-        className={layerClassName("dialog-layer", hidden)}
-        data-chat-stage-hitbox="true"
-        data-has-toolbar={toolbar ? "true" : "false"}
-        data-typing={typing ? "true" : "false"}
-        onClick={handleDialogClick}
-      >
-        <ThemeFrame prefix="chat-dialog" />
-        {playerPortrait?.url ? (
-          <div className="dialog-layer__player-portrait">
-            <Portrait
-              path={playerPortrait.url}
-              crop={playerPortrait.crop}
-              name={playerPortrait.characterName}
-              active={!hidden}
-            />
-          </div>
-        ) : null}
-        {characterName ? (
-          <p className="dialog-layer__name">
-            <ThemeFrame prefix="chat-name" />
-            <span className="dialog-layer__name-content">{characterName}</span>
-          </p>
-        ) : null}
-        {htmlNodes !== undefined ? (
-          <div className="dialog-layer__body" ref={bodyRef}>
-            <div className="dialog-layer__text" data-text-direction={textDirection} dir={renderedDirection}>
-              <div className="dialog-layer__html">{renderDialogHtmlNodes(htmlNodes)}</div>
-              {canAdvance && !typing ? <span aria-hidden className="dialog-layer__ctc" /> : null}
-            </div>
-          </div>
-        ) : (
-          <div className="dialog-layer__body" ref={bodyRef}>
-            <div className="dialog-layer__text" data-text-direction={textDirection} dir={renderedDirection}>
-              {text}
-              {canAdvance && !typing ? <span aria-hidden className="dialog-layer__ctc" /> : null}
-            </div>
-          </div>
-        )}
-        <PluginSlot onOpenPluginPage={onOpenPluginPage} slot="chat-output" />
-        {toolbar ? <div className="dialog-layer__toolbar">{toolbar}</div> : null}
-      </section>
-    </div>
-  );
-}
-
-const dialogStylePropMap: Record<DialogHtmlStyleProperty, keyof CSSProperties> = {
-  color: "color",
-  "font-style": "fontStyle",
-  "font-weight": "fontWeight",
-  "letter-spacing": "letterSpacing",
-  "line-height": "lineHeight",
-  "text-decoration": "textDecoration",
-};
-
-function dialogNodeStyle(style?: Partial<Record<DialogHtmlStyleProperty, string>>) {
-  if (!style) {
-    return undefined;
-  }
-  const out: CSSProperties = {};
-  Object.entries(style).forEach(([key, value]) => {
-    const prop = dialogStylePropMap[key as DialogHtmlStyleProperty];
-    if (prop && value) {
-      (out as Record<string, string>)[prop] = value;
-    }
-  });
-  return Object.keys(out).length ? out : undefined;
-}
-
-function renderDialogHtmlNode(node: DialogHtmlNode, key: string): ReactNode {
-  if (node.kind === "text") {
-    return node.text;
-  }
-
-  const props: {
-    className?: string;
-    href?: string;
-    key: string;
-    rel?: string;
-    style?: CSSProperties;
-    target?: string;
-  } = { key };
-  if (node.attrs?.className) {
-    props.className = node.attrs.className;
-  }
-  if (node.attrs?.style) {
-    props.style = dialogNodeStyle(node.attrs.style);
-  }
-  if (node.tag === "a" && node.attrs?.href) {
-    props.href = node.attrs.href;
-    props.rel = node.attrs.rel;
-    props.target = node.attrs.target;
-  }
-  if (node.tag === "br") {
-    return createElement("br", props);
-  }
-  return createElement(
-    node.tag,
-    props,
-    node.children.map((child, index) => renderDialogHtmlNode(child, `${key}-${index}`)),
-  );
-}
-
-function renderDialogHtmlNodes(nodes: DialogHtmlNode[]) {
-  return nodes.map((node, index) => renderDialogHtmlNode(node, `dialog-html-${index}`));
-}
-
-export function OptionsLayer({
-  hidden,
-  onSelect,
-  options,
-}: {
-  hidden: boolean;
-  onSelect: (option: ChatOption) => void;
-  options: ChatOption[];
-}) {
-  const { t } = useI18n();
-  if (hidden || !options.length) {
-    return null;
-  }
-  return (
-    <div
-      aria-hidden={hidden}
-      className={layerClassName("options-layer", hidden)}
-      data-chat-stage-hitbox="true"
-      hidden={hidden}
-    >
-      <div aria-label={t("chat.options.label")} className="options-layer__scroll" role="list">
-        {options.map((option, index) => {
-          const label = typeof option === "string" ? option : option.label;
-          const disabled = typeof option !== "string" && !option.enabled;
-          const key = typeof option === "string" ? option : `${option.expectedRevision}:${option.id}`;
-          return (
-            <div className="options-layer__item" key={key} role="listitem">
-              <ThemeFrame prefix="chat-option" />
-              <Button
-                autoFocus={index === 0}
-                className="options-layer__button"
-                disabled={disabled}
-                onClick={() => onSelect(option)}
-                onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
-                  if (event.key !== "Enter" || event.nativeEvent.isComposing) {
-                    return;
-                  }
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onSelect(option);
-                }}
-              >
-                {label}
-              </Button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-export function ToolConfirmationLayer({
-  confirmation,
-  onResolve,
-}: {
-  confirmation: ChatToolConfirmation;
-  onResolve: (action: "confirm" | "cancel") => void;
-}) {
-  const { t } = useI18n();
-  const choices = [
-    {
-      action: "cancel" as const,
-      label: t("common.cancel"),
-    },
-    {
-      action: "confirm" as const,
-      label: t("chat.toolConfirmation.confirm", {
-        tool: confirmation.toolName,
-      }),
-    },
-  ];
-  return (
-    <div className="options-layer" data-chat-stage-hitbox="true">
-      <div aria-label={t("chat.toolConfirmation.label")} className="options-layer__scroll" role="list">
-        {choices.map((choice, index) => (
-          <div className="options-layer__item" key={choice.action} role="listitem">
-            <ThemeFrame prefix="chat-option" />
-            <Button autoFocus={index === 0} className="options-layer__button" onClick={() => onResolve(choice.action)}>
-              <span>{choice.label}</span>
-              {choice.action === "confirm" && confirmation.detail ? (
-                <small className="options-layer__detail">{confirmation.detail}</small>
-              ) : null}
-            </Button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function BusyLayer({ hidden, text }: { hidden: boolean; text?: string }) {
-  if (hidden || !text) {
-    return null;
-  }
-  return (
-    <div
-      aria-hidden={hidden}
-      className={layerClassName("chat-stage__busy", hidden)}
-      data-chat-stage-hitbox="true"
-      hidden={hidden}
-      role="status"
-    >
-      {text}
-    </div>
-  );
-}
-
-export function NotificationLayer({
-  hidden,
-  spritesVisible,
-  text,
-}: {
-  hidden: boolean;
-  spritesVisible: boolean;
-  text?: string;
-}) {
-  if (hidden || !text) {
-    return null;
-  }
-  return (
-    <div
-      aria-hidden={hidden}
-      className={layerClassName("chat-stage__notification", hidden)}
-      data-chat-stage-hitbox="true"
-      data-sprites-visible={spritesVisible ? "true" : "false"}
-      hidden={hidden}
-      role="status"
-    >
-      {text}
-    </div>
-  );
-}
-
-const statIcons: Record<ChatStat["icon"], LucideIcon> = {
-  clock: Clock,
-  coins: Coins,
-  gauge: Gauge,
-  heart: Heart,
-  shield: Shield,
-  sparkles: Sparkles,
-  star: Star,
-  target: Target,
-  zap: Zap,
-};
-
-function formatStatNumber(value: number) {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-  return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-}
-
-export function StatLayer({ stats }: { stats: ChatStat[] }) {
-  const { t } = useI18n();
-  if (!stats.length) {
-    return null;
-  }
-  return (
-    <aside aria-label={t("chat.stats.label")} className="stat-layer" role="status">
-      {stats.map((stat, index) => {
-        const Icon = statIcons[stat.icon] ?? Gauge;
-        const hasRange = typeof stat.max === "number" && Number.isFinite(stat.max) && stat.max > 0;
-        const progressValue = hasRange ? Math.min(Math.max(stat.value, 0), stat.max as number) : undefined;
-        return (
-          <article className="stat-layer__item" data-icon={stat.icon} key={`${stat.label}-${index}`}>
-            <span aria-hidden className="stat-layer__icon">
-              <Icon />
-            </span>
-            <span className="stat-layer__label">{stat.label}</span>
-            <output className="stat-layer__value">
-              {formatStatNumber(stat.value)}
-              {hasRange ? <span className="stat-layer__maximum"> / {formatStatNumber(stat.max as number)}</span> : null}
-            </output>
-            {hasRange ? (
-              <progress aria-label={stat.label} className="stat-layer__progress" max={stat.max} value={progressValue} />
-            ) : null}
-          </article>
-        );
-      })}
-    </aside>
-  );
-}
-
-function tokenUsageSegments(text: string) {
-  return text
-    .split(/\n|\|/g)
-    .map((segment) => segment.trim())
-    .filter(Boolean);
-}
-
-export function TokenUsageLayer({ hidden, text }: { hidden: boolean; text?: string }) {
-  const { t } = useI18n();
-  if (hidden || !text) {
-    return null;
-  }
-  const segments = tokenUsageSegments(text);
-  return (
-    <section className="token-usage-layer" data-chat-stage-hitbox="true" role="status">
-      <span className="token-usage-layer__title">{t("chat.toolbar.tokens")}</span>
-      <div className="token-usage-layer__content">
-        {segments.length > 1 ? (
-          segments.map((segment, index) => (
-            <span className="token-usage-layer__chip" key={`${segment}-${index}`}>
-              {segment}
-            </span>
-          ))
-        ) : (
-          <span className="token-usage-layer__raw">{text}</span>
-        )}
-      </div>
-    </section>
-  );
-}
-
-const desktopResizeHandles: Array<{ className: string; direction: DesktopResizeDirection }> = [
-  { className: "desktop-resize-handle--n", direction: "North" },
-  { className: "desktop-resize-handle--e", direction: "East" },
-  { className: "desktop-resize-handle--s", direction: "South" },
-  { className: "desktop-resize-handle--w", direction: "West" },
-  { className: "desktop-resize-handle--ne", direction: "NorthEast" },
-  { className: "desktop-resize-handle--nw", direction: "NorthWest" },
-  { className: "desktop-resize-handle--se", direction: "SouthEast" },
-  { className: "desktop-resize-handle--sw", direction: "SouthWest" },
-];
-
-export function StandaloneDesktopResizeHandles({ hidden }: { hidden: boolean }) {
-  if (hidden) {
-    return null;
-  }
-
-  const handleResizeStart = (direction: DesktopResizeDirection) => (event: MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    void startDesktopWindowResize(direction).catch((error) => {
-      console.error("Desktop chat window resize failed", error);
-    });
-  };
-
-  return (
-    <div aria-hidden className="desktop-resize-handles">
-      {desktopResizeHandles.map((handle) => (
-        <div
-          className={classNames("desktop-resize-handle", handle.className)}
-          data-chat-stage-hitbox="true"
-          key={handle.direction}
-          onMouseDown={handleResizeStart(handle.direction)}
-        />
-      ))}
     </div>
   );
 }

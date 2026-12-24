@@ -2,11 +2,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from application.chat.presentation.user_display import sanitize_user_display_name
+from application.chat.player_control import resolve_player, resolve_player_display_name
 from application.chat.build_effect_context import build_effect_context
 from application.chat.conversation_library import (
     remember_conversation,
     saved_conversation_launch,
+)
+from application.novel_theater import (
+    materialize_novel_session_binding,
+    rollback_novel_session_binding,
 )
 from application.chat.presentation.initial_sprite import (
     initial_sprite_path_for_characters,
@@ -16,7 +20,9 @@ from application.chat.host.session_lifecycle import ChatSessionLifecycle
 from application.chat.host.launch_history import (
     persist_confirmed_history_path,
     plan_chat_history_launch,
+    read_history_behavior_id,
     resolve_chat_history_path,
+    resume_template_outfit_preferences,
 )
 from application.chat.host.mobile_access import configure_mobile_access
 from application.chat.host.projection import (
@@ -26,6 +32,7 @@ from application.chat.host.projection import (
     _chat_stream_initial_snapshot,
 )
 from application.chat.composition import (
+    LAUNCH_FAILURE_PREFIX,
     _chat_process_running,
     _chat_snapshot,
     _launch_chat as _launch_runtime_chat,
@@ -33,23 +40,29 @@ from application.chat.composition import (
 )
 from application.chat.start_chat import start_chat
 from application.chat.stop_chat import stop_chat
+from application.plugins.session_behaviors import find_session_behavior_plugin_id
 from application.chat.templates import (
     _compose_for_llm,
     _latest_history_json,
     _list_templates,
     _load_template_session_payload,
     _repair_template_parts_from_session_if_needed,
+    _resolve_launch_primary_characters,
     _resolve_template_character_names,
     _resume_template_parts,
     _scenario_from_template_like,
 )
+from application.chat.dialog_formats import normalize_output_format
 from application.runtime.dependencies import runtime_dependency_error_from_text
 from application.runtime.state import BridgeState
 from application.story.coordinator import (
     clear_story_session,
     release_unbound_story_session,
 )
+from application.usage.cast import session_cast_fields
 from frontend_bridge_core.effects import EffectConfigAdapter
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
+from sdk.exception import AppError
 from sdk.logging import get_logger
 
 
@@ -80,6 +93,7 @@ def _generate_system_template_for_mode(
     background: str,
     source: dict[str, Any],
     media_selection_mode: str,
+    output_format: str = "json_v1",
 ) -> str:
     prompt_mode = str(source.get("characterPromptMode") or "").strip().lower()
     primary = source.get("primaryCharacters") if prompt_mode == "compact" else None
@@ -100,6 +114,7 @@ def _generate_system_template_for_mode(
         player_character=str(source.get("playerCharacter") or ""),
         read_player_speech=bool(source.get("readPlayerSpeech", False)),
         allow_player_dialogue=bool(source.get("allowPlayerDialogue", True)),
+        output_format=normalize_output_format(output_format),
     )
     return content
 
@@ -119,11 +134,11 @@ def wait_for_chat_runtime_ready(
         return
     if wait_for_producer(session_id, timeout=timeout):
         return
-    error = RuntimeError("启动失败: 实时聊天会话未就绪，请稍后重试。")
+    error = bridge_error(RuntimeError, state, "chat_not_ready")
     lifecycle = _session_lifecycle(state)
     launch_id = lifecycle.adopt_current().launch_id
     try:
-        stop_chat(state, reason="聊天会话启动超时。")
+        stop_chat(state, reason=bridge_tr(state, "chat.start_timeout"))
     finally:
         try:
             lifecycle.release_stream(session_id)
@@ -152,16 +167,22 @@ def _complete_chat_launch(
             message,
             extra={"runtimeDependencyError": dependency_error},
         )
-    if message.startswith("启动失败"):
+    if message.startswith(LAUNCH_FAILURE_PREFIX):
         lifecycle.failed(message)
         raise RuntimeError(message)
     state.chat_session = {
         **state.chat_session,
         **session_base,
-        "sessionId": (
-            str(stream_info.get("sessionId") or "") if use_react_runtime else ""
-        ),
+        "sessionId": "",
     }
+    initial_background_path = str(
+        _chat_snapshot(state, "idle", "").get("backgroundPath") or ""
+    )
+    if use_react_runtime:
+        state.chat_session = {
+            **state.chat_session,
+            "sessionId": str(stream_info.get("sessionId") or ""),
+        }
     if (
         use_react_runtime
         and stream_info.get("sessionId")
@@ -170,7 +191,9 @@ def _complete_chat_launch(
         state.chat_stream.update_session_snapshot(
             str(stream_info["sessionId"]),
             {
-                "backgroundPath": _chat_snapshot(state).get("backgroundPath", ""),
+                "backgroundPath": initial_background_path,
+                "bgmPath": "",
+                "cgPath": "",
                 "characterName": session_base["characterName"],
                 "dialogText": "",
                 "historyPath": session_base["historyPath"],
@@ -251,7 +274,7 @@ def _launch_chat_locked(
     init_stream_info: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if _chat_runtime_closing(state):
-        raise RuntimeError("聊天会话正在关闭，请稍后再启动。")
+        raise bridge_error(RuntimeError, state, "chat_closing")
     mobile_access_enabled = bool(body.get("enableMobileAccess", False))
     if not mobile_access_enabled:
         configure_mobile_access(state, enabled=False)
@@ -275,13 +298,25 @@ def _launch_chat_locked(
     if requested_media_mode is None:
         requested_media_mode = row.get("mediaSelectionMode")
     media_selection_mode = _usable_media_selection_mode(requested_media_mode)
+    requested_output_format = body.get("outputFormat")
+    if requested_output_format is None:
+        requested_output_format = row.get("outputFormat")
+    output_format = normalize_output_format(requested_output_format)
     characters = _resolve_template_character_names(
         state,
         body.get("characters") or [],
     )
-    from application.chat.player_control import resolve_player
     player_character = resolve_player(state.config_manager, characters, body.get("playerCharacter"))
-    first_character = next((name for name in characters if name != player_character), "")
+    primary_characters = _resolve_launch_primary_characters(
+        state,
+        body,
+        characters,
+        player_character,
+    )
+    first_character = next(
+        (name for name in characters if name != player_character),
+        "",
+    )
     init_sprite_path = initial_sprite_path_for_characters(
         state.config_manager,
         str(body.get("initSpritePath") or ""),
@@ -301,7 +336,7 @@ def _launch_chat_locked(
             state,
             None,
             "",
-            extra={"statusMessage": "进程已经在运行中。"},
+            extra={"statusMessage": bridge_tr(state, "chat.already_running")},
         )
     start_fresh_history = bool(body.get("resetHistory"))
     history_target = plan_chat_history_launch(
@@ -320,89 +355,194 @@ def _launch_chat_locked(
     )
     if start_fresh_history:
         clear_story_session(state)
-    user_display_name = player_character or sanitize_user_display_name(body.get("userDisplayName"))
+    user_display_name = resolve_player_display_name(
+        state.config_manager, player_character, body.get("userDisplayName"),
+    )
+    raw_memory_mode = str(body.get("memoryMode") or "").strip()
+    is_novel_launch = (
+        body.get("behaviorId") == "novel_theater" or bool(body.get("novelDocId"))
+    )
+    if not raw_memory_mode and (body.get("storyPath") or is_novel_launch):
+        raw_memory_mode = "isolated"
+    raw_initial_outfits = body.get("initialOutfits")
+    behavior_id = str(body.get("behaviorId") or "").strip()
+    raw_behavior_config = body.get("behaviorConfig")
+    behavior_config = (
+        dict(raw_behavior_config)
+        if isinstance(raw_behavior_config, dict)
+        else {}
+    )
+    behavior_plugin_id = (
+        find_session_behavior_plugin_id(behavior_id) if behavior_id else ""
+    )
+    effective_behavior_id = behavior_id or ("novel_theater" if is_novel_launch else "")
+    if effective_behavior_id and not start_fresh_history:
+        existing_behavior_id = read_history_behavior_id(history_path)
+        if existing_behavior_id and existing_behavior_id != effective_behavior_id:
+            if str(body.get("historyPath") or "").strip():
+                raise AppError(
+                    "behavior.identity_mismatch",
+                    params={
+                        "expectedBehaviorId": effective_behavior_id,
+                        "actualBehaviorId": existing_behavior_id,
+                    },
+                    fallback_message=(
+                        f"History is bound to behavior '{existing_behavior_id}', "
+                        f"not '{effective_behavior_id}'."
+                    ),
+                    http_status=409,
+                )
+            history_target = plan_chat_history_launch(
+                state,
+                {**body, "characters": characters},
+                row,
+                start_fresh=True,
+            )
+            history_path = history_target.history_path
+            clear_story_session(state)
+    editor_session = (
+        body.get("editorSession") if isinstance(body.get("editorSession"), dict) else {}
+    )
+    raw_preset_ids = (
+        body.get("selectedPresetIds")
+        if isinstance(body.get("selectedPresetIds"), list)
+        else editor_session.get("selectedPresetIds")
+    )
+    selected_preset_ids = [
+        str(pid).strip()
+        for pid in (raw_preset_ids if isinstance(raw_preset_ids, list) else ())
+        if str(pid).strip()
+    ]
+    base_scenario = str(
+        body["baseScenario"]
+        if isinstance(body.get("baseScenario"), str)
+        else (
+            editor_session["baseScenario"]
+            if isinstance(editor_session.get("baseScenario"), str)
+            else user_scenario
+        )
+    )
     session_base = {
         "playerCharacter": player_character,
         "readPlayerSpeech": bool(body.get("readPlayerSpeech", False)),
         "allowPlayerDialogue": bool(body.get("allowPlayerDialogue", True)),
         "backgroundName": str(body.get("backgroundName") or ""),
         "characterName": first_character,
+        **session_cast_fields(state.config_manager, characters, player_character),
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
+        "templateName": str(row.get("name") or body.get("templateName") or ""),
+        "baseScenario": base_scenario,
+        "selectedPresetIds": selected_preset_ids,
+        "useCg": bool(body.get("useCg", False)),
         "userDisplayName": user_display_name,
         "voiceLanguage": str(
             state.config_manager.config.system_config.voice_language or "ja"
         ),
         "workflowPath": str(body.get("workflowPath") or ""),
+        "memoryMode": raw_memory_mode,
+        "behaviorId": behavior_id,
+        "behaviorConfig": behavior_config,
+        "behaviorPluginId": behavior_plugin_id,
+        "autoOutfitSwitch": (
+            bool(body["autoOutfitSwitch"])
+            if isinstance(body.get("autoOutfitSwitch"), bool)
+            else None
+        ),
+        "initialOutfits": (
+            dict(raw_initial_outfits)
+            if isinstance(raw_initial_outfits, dict)
+            else {}
+        ),
     }
     release_unbound_story_session(state, session_base["historyPath"])
-    state.chat_session = {**state.chat_session, **session_base}
-    initial_snapshot = _chat_stream_initial_snapshot(_chat_snapshot(state, "idle", ""))
-    use_react_runtime = _chat_runtime_mode(state) == "react"
-    stream_info = init_stream_info or (
-        state.chat_stream.create_session(initial_snapshot)
-        if use_react_runtime and state.chat_stream is not None
-        else {}
+    novel_binding_handle = (
+        materialize_novel_session_binding(state, body, history_path)
+        if is_novel_launch
+        else None
     )
-    effect_context = build_effect_context(
-        EffectConfigAdapter(state.config_manager),
-        body.get("effectNames") if isinstance(body.get("effectNames"), list) else [],
-    )
-    effect_names_str = ",".join(effect_context.selected_names)
-    lifecycle = _session_lifecycle(
-        state,
-        configure_mobile=configure_mobile_access,
-        remember_history=persist_confirmed_history_path,
-    )
-    launch_id = lifecycle.begin(
-        str(stream_info.get("sessionId") or ""),
-        history_path=history_path if init_stream_info is None else "",
-        mobile_enabled=mobile_access_enabled,
-        mobile_on_connected=init_stream_info is None or not use_react_runtime,
-        remember_on_connected=init_stream_info is None,
-    )
-    message = lifecycle.launch(
-        lambda: _launch_runtime_chat(
-            state,
-            session_id=str(stream_info.get("sessionId") or ""),
-            launch_id=launch_id,
-            character_names=characters,
-            effect_names=effect_names_str,
-            effect_context=effect_context,
-            history_file=history_path.as_posix(),
-            init_sprite_path=init_sprite_path,
-            show_initial_sprite=body.get("showInitialSprite", True) is not False,
-            room_id=room_id,
-            selected_bg=str(body.get("backgroundName") or ""),
-            system_template=system_template,
-            use_cg=bool(body.get("useCg")),
-            user_scenario=user_scenario,
-            stream_endpoint=(
-                str(stream_info.get("producerEndpoint") or "") if use_react_runtime else ""
-            ),
-            init_stream_endpoint=(
-                str(stream_info.get("producerEndpoint") or "") if not use_react_runtime else ""
-            ),
-            workflow_path=str(body.get("workflowPath") or ""),
-            media_selection_mode=media_selection_mode,
-            **(
-                {"use_current_template_for_history": True}
-                if body.get("useCurrentTemplateForHistory")
-                else {}
-            ),
+    try:
+        state.chat_session = {**state.chat_session, **session_base}
+        initial_snapshot = _chat_stream_initial_snapshot(_chat_snapshot(state, "idle", ""))
+        use_react_runtime = _chat_runtime_mode(state) == "react"
+        stream_info = init_stream_info or (
+            state.chat_stream.create_session(initial_snapshot)
+            if use_react_runtime and state.chat_stream is not None
+            else {}
         )
-    )
-    failure = _complete_chat_launch(
-        state,
-        lifecycle=lifecycle,
-        message=message,
-        session_base=session_base,
-        stream_info=stream_info,
-        use_react_runtime=use_react_runtime,
-    )
-    if failure is not None:
-        return failure
+        effect_context = build_effect_context(
+            EffectConfigAdapter(state.config_manager),
+            body.get("effectNames") if isinstance(body.get("effectNames"), list) else [],
+        )
+        effect_names_str = ",".join(effect_context.selected_names)
+        lifecycle = _session_lifecycle(
+            state,
+            configure_mobile=configure_mobile_access,
+            remember_history=persist_confirmed_history_path,
+        )
+        launch_id = lifecycle.begin(
+            str(stream_info.get("sessionId") or ""),
+            history_path=history_path if init_stream_info is None else "",
+            mobile_enabled=mobile_access_enabled,
+            mobile_on_connected=init_stream_info is None or not use_react_runtime,
+            remember_on_connected=init_stream_info is None,
+        )
+        message = lifecycle.launch(
+            lambda: _launch_runtime_chat(
+                state,
+                session_id=str(stream_info.get("sessionId") or ""),
+                launch_id=launch_id,
+                character_names=characters,
+                effect_names=effect_names_str,
+                effect_context=effect_context,
+                history_file=history_path.as_posix(),
+                init_sprite_path=init_sprite_path,
+                show_initial_sprite=(
+                    False
+                    if (is_novel_launch and "showInitialSprite" not in body)
+                    else body.get("showInitialSprite", True) is not False
+                ),
+                room_id=room_id,
+                selected_bg=str(body.get("backgroundName") or ""),
+                system_template=system_template,
+                use_cg=bool(body.get("useCg")),
+                user_scenario=user_scenario,
+                stream_endpoint=(
+                    str(stream_info.get("producerEndpoint") or "") if use_react_runtime else ""
+                ),
+                init_stream_endpoint=(
+                    str(stream_info.get("producerEndpoint") or "") if not use_react_runtime else ""
+                ),
+                workflow_path=str(body.get("workflowPath") or ""),
+                media_selection_mode=media_selection_mode,
+                output_format=output_format,
+                **(
+                    {"primary_character_names": primary_characters}
+                    if primary_characters is not None
+                    else {}
+                ),
+                **(
+                    {"use_current_template_for_history": True}
+                    if body.get("useCurrentTemplateForHistory")
+                    else {}
+                ),
+            )
+        )
+        failure = _complete_chat_launch(
+            state,
+            lifecycle=lifecycle,
+            message=message,
+            session_base=session_base,
+            stream_info=stream_info,
+            use_react_runtime=use_react_runtime,
+        )
+        if failure is not None:
+            rollback_novel_session_binding(novel_binding_handle)
+            return failure
+    except BaseException:
+        rollback_novel_session_binding(novel_binding_handle)
+        raise
     try:
         remember_conversation(state, history_path, {
             **body,
@@ -411,7 +551,13 @@ def _launch_chat_locked(
             "system": system_template,
             "templateName": row.get("name", ""),
             "mediaSelectionMode": media_selection_mode,
+            "outputFormat": output_format,
             "initSpritePath": init_sprite_path,
+            **(
+                {"behaviorId": behavior_id, "behaviorConfig": behavior_config}
+                if behavior_id
+                else {}
+            ),
         })
     except OSError:
         logger.exception("Chat launched but its conversation settings could not be saved")
@@ -452,7 +598,7 @@ def _resume_last_chat_locked(
     enable_mobile_access: bool | None = None,
 ) -> dict[str, Any]:
     if _chat_runtime_closing(state):
-        raise RuntimeError("聊天会话正在关闭，请稍后再启动。")
+        raise bridge_error(RuntimeError, state, "chat_closing")
     session = _load_template_session_payload(state) or {}
     mobile_access_enabled = (
         bool(session.get("enableMobileAccess", False))
@@ -472,7 +618,7 @@ def _resume_last_chat_locked(
         else _latest_history_json(state.history_dir)
     )
     if history_path is None:
-        raise FileNotFoundError("未找到聊天记录（*.json）。请先在主窗口进行过对话。")
+        raise bridge_error(FileNotFoundError, state, "chat_history_missing")
     saved_launch = saved_conversation_launch(state, history_path)
     if saved_launch is not None:
         if enable_mobile_access is not None:
@@ -488,9 +634,7 @@ def _resume_last_chat_locked(
             str(session.get("templateFileDropdown") or "_temp.txt"),
         )
     if template_parts is None:
-        raise FileNotFoundError(
-            "未找到可用模板（.txt）。请先在聊天模板页生成、保存或启动过一次。"
-        )
+        raise bridge_error(FileNotFoundError, state, "chat_template_missing")
     scenario, system_template, template_id = template_parts
     selected_characters = _resolve_template_character_names(
         state,
@@ -498,8 +642,14 @@ def _resume_last_chat_locked(
     )
     requested_media_mode = session.get("mediaSelectionMode")
     media_selection_mode = _usable_media_selection_mode(requested_media_mode)
-    from application.chat.player_control import resolve_player
+    output_format = normalize_output_format(session.get("outputFormat"))
     player_character = resolve_player(state.config_manager, selected_characters, session.get("playerCharacter"))
+    primary_characters = _resolve_launch_primary_characters(
+        state,
+        session,
+        selected_characters,
+        player_character,
+    )
     first_character = next((name for name in selected_characters if name != player_character), "")
     init_sprite_path = initial_sprite_path_for_characters(
         state.config_manager,
@@ -512,13 +662,16 @@ def _resume_last_chat_locked(
         or ""
     )
     selected_bg = str(session.get("background") or TRANSPARENT_BACKGROUND_NAME)
-    user_display_name = player_character or sanitize_user_display_name(session.get("userDisplayName"))
+    user_display_name = resolve_player_display_name(
+        state.config_manager, player_character, session.get("userDisplayName"),
+    )
     session_base = {
         "backgroundName": selected_bg,
         "playerCharacter": player_character,
         "readPlayerSpeech": bool(session.get("readPlayerSpeech", False)),
         "allowPlayerDialogue": bool(session.get("allowPlayerDialogue", True)),
         "characterName": first_character,
+        **session_cast_fields(state.config_manager, selected_characters, player_character),
         "historyPath": history_path.as_posix(),
         "sessionId": "",
         "templateId": template_id,
@@ -529,6 +682,8 @@ def _resume_last_chat_locked(
             or "ja"
         ),
         "workflowPath": str(session.get("workflowPath") or ""),
+        "memoryMode": str(session.get("memoryMode") or "").strip(),
+        **resume_template_outfit_preferences(session, history_path),
     }
     release_unbound_story_session(state, session_base["historyPath"])
     if _chat_process_running():
@@ -541,7 +696,7 @@ def _resume_last_chat_locked(
             state,
             None,
             "",
-            extra={"statusMessage": "进程已经在运行中。"},
+            extra={"statusMessage": bridge_tr(state, "chat.already_running")},
         )
     state.chat_session = {**state.chat_session, **session_base}
     initial_snapshot = _chat_stream_initial_snapshot(_chat_snapshot(state, "idle", ""))
@@ -582,6 +737,12 @@ def _resume_last_chat_locked(
             ),
             workflow_path=str(session.get("workflowPath") or ""),
             media_selection_mode=media_selection_mode,
+            output_format=output_format,
+            **(
+                {"primary_character_names": primary_characters}
+                if primary_characters is not None
+                else {}
+            ),
         )
     )
     failure = _complete_chat_launch(

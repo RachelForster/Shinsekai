@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from ai.tools import reminder_tools
 from application.reminders import management
 from application.runtime.context import _ApplicationLLMHostRuntime
-from sdk.llm_runtime import NullLLMHostRuntime
+from sdk.host.llm_runtime import NullLLMHostRuntime
 from sdk.tool_registry import iter_registered_tools
 from frontend_bridge_core.routes.api import FrontendBridgeHandler
 from frontend_bridge_core.routes.router import ApiRequest

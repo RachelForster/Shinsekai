@@ -7,7 +7,7 @@ recovery, provider responses and tool policy each have a separate owner.
 from __future__ import annotations
 
 import copy
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Sequence
 from datetime import datetime
 from typing import Any, Dict, Optional, Union
 
@@ -19,11 +19,16 @@ from ai.llm.message_journal import HistoryFileJournal
 from ai.llm.ports import ChatHost, HistoryCompactor, MessageJournal, ToolCatalog, ToolRunner
 from ai.llm.request_runner import RequestRunner
 from ai.llm.runtime_defaults import tool_executor, tool_manager
+from ai.llm.template.integrations.localization import LocaleInput
 from ai.llm.tool_session import FIRST_USER_TURN_TOOL_CALL_LIMIT, ToolSession
 from core.chat_history.identity import CHAT_TURN_ID
+from core.chat_history.models import CHUNK_FEED_SOURCE
+from core.messaging.dialog_output import characters_need_no_media
+from sdk.adapters.dialog_format import DEFAULT_DIALOG_FORMAT_ID
 from sdk.adapters.llm import LLMAdapter
+from ai.llm.formats import resolve_dialog_format
 from sdk.hooks import PluginHookDispatcher
-from sdk.llm_runtime import get_llm_host_runtime
+from sdk.host.llm_runtime import get_llm_host_runtime
 from sdk.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,6 +47,15 @@ def _prefix_user_text_with_local_time(text: Any) -> Any:
             return content
     content.insert(0, {"type": "text", "text": prefix})
     return content
+
+
+def _loop_dialog_options(kwargs: dict[str, Any]) -> dict[str, bool]:
+    """Take the private dialog options out of ``kwargs`` so they never reach the adapter."""
+    return {
+        "dialog_output_required": bool(kwargs.pop("_dialog_output_required", False)),
+        "silence_allowed": bool(kwargs.pop("_dialog_silence_allowed", False)),
+        "assistant_metadata": dict(kwargs.pop("assistant_metadata", None) or {}),
+    }
 
 
 def _view(owner: str, attribute: str) -> property:
@@ -71,6 +85,20 @@ class LLMManager:
     last_token_estimate = _view("_requests", "last_token_estimate")
     generation_config = _view("_loop", "generation_config")
     media_selection_mode = _view("_loop", "media_selection_mode")
+    speaker_requires_media = _view("_loop", "speaker_requires_media")
+    bound_speakers = _view("_loop", "bound_speakers")
+    dialog_format = _view("_loop", "dialog_format")
+
+    @property
+    def output_format(self) -> str:
+        return self._loop.output_format
+
+    @output_format.setter
+    def output_format(self, value: str) -> None:
+        resolved = resolve_dialog_format(value)
+        self._loop.dialog_format = resolved
+        self._loop.output_format = resolved.format_id
+        self._requests.dialog_output_format = resolved
 
     def __init__(
         self, adapter: LLMAdapter, user_template='', max_tokens: int = 128000,
@@ -80,11 +108,13 @@ class LLMManager:
         first_turn_tool_call_limit: int = FIRST_USER_TURN_TOOL_CALL_LIMIT,
         generation_config: Optional[Dict[str, Any]] = None, history_file: str = "",
         hook_dispatcher: PluginHookDispatcher | None = None,
-        media_selection_mode: str = "indexed", tools_enabled: bool = True,
+        media_selection_mode: str = "indexed", output_format: str = DEFAULT_DIALOG_FORMAT_ID,
+        tools_enabled: bool = True,
         use_current_template_for_history: bool = False, *,
         tools: ToolCatalog | None = None, executor: ToolRunner | None = None,
         host: ChatHost | None = None, journal: MessageJournal | None = None,
-        compactor: HistoryCompactor | None = None,
+        compactor: HistoryCompactor | None = None, locale: LocaleInput = None,
+        characters_need_media: bool = True,
     ) -> None:
         if tools is not None and executor is None:
             raise ValueError("An injected tool catalog requires a matching executor")
@@ -94,11 +124,14 @@ class LLMManager:
         self._chat_depth = 0
         self._cancel_requested = False
         self._history_file = history_file
+        # Replies that leave expressions to the stage director write no sprite for a character.
+        self._default_media_policy = None if characters_need_media else characters_need_no_media
         compactor = compactor if compactor is not None else CompactManager(
             adapter, int(max_tokens), compact_threshold,
             compact_target_ratio=compact_target_ratio,
             recent_message_limit=max(1, int(history_recent_messages)),
             hook_dispatcher=hook_dispatcher,
+            locale=locale,
         )
         journal = journal if journal is not None else HistoryFileJournal(history_file, self._persist_story_message)
         self._history = ConversationHistory(
@@ -113,8 +146,16 @@ class LLMManager:
             enabled=tools_enabled, max_active_groups=max(1, int(max_active_tool_groups)),
             first_turn_tool_call_limit=max(0, int(first_turn_tool_call_limit)),
             confirm=self._confirm_risky_tool, notify=self._notify_tool_call, logger=self.logger,
+            permission=self._check_tool_permission,
         )
-        self._requests = RequestRunner(adapter, self._history, self._tools, host=self._get_host, logger=self.logger)
+        self._requests = RequestRunner(
+            adapter,
+            self._history,
+            self._tools,
+            host=self._get_host,
+            logger=self.logger,
+            output_format=output_format,
+        )
         self._loop = ChatLoop(
             adapter, self._tools, self._requests,
             cancelled=lambda: self._cancel_requested,
@@ -122,6 +163,9 @@ class LLMManager:
             generation_config=generation_config or {},
             media_selection_mode="semantic" if str(media_selection_mode or "").strip().lower() == "semantic" else "indexed",
             logger=self.logger,
+            locale=locale,
+            output_format=output_format,
+            speaker_requires_media=self._default_media_policy,
         )
         self.set_user_template(user_template)
         self.tools_definitions = self.tools_manager.get_definitions(groups="default") if tools_enabled else []
@@ -167,6 +211,17 @@ class LLMManager:
         except Exception:
             return risk != "high"
 
+    def _check_tool_permission(self, tool_name: str, args_text: str) -> str:
+        """Shared permission policy, injected by the host (no import of it here)."""
+        check = getattr(self._get_host(), "check_tool_permission", None)
+        if check is None:
+            return "allow"
+        try:
+            verdict = check(tool_name, args_text)
+        except Exception:
+            return "deny"
+        return verdict if verdict in ("allow", "approved", "confirm", "deny") else "deny"
+
     def cancel_current_chat(self) -> None:
         self._cancel_requested = True
         if self.llm_adapter is not None:
@@ -186,11 +241,33 @@ class LLMManager:
         self._history.set_user_template(template)
         self.llm_adapter.set_user_template(template)
 
+    def set_speaker_media_policy(
+        self,
+        speaker_requires_media: Callable[[str], bool] | None,
+        bound_speakers: Sequence[str] = (),
+    ) -> None:
+        """Configure selective per-speaker media validation and repair context.
+
+        ``None`` restores the session's own rule (``characters_need_media``).
+        """
+        self._loop.speaker_requires_media = (
+            speaker_requires_media if speaker_requires_media is not None else self._default_media_policy
+        )
+        self._loop.bound_speakers = tuple(bound_speakers)
+
     def add_message(self, role: str, content: Optional[str], **kwargs) -> None:
         self._history.add_message(role, content, **kwargs)
 
     def clear_messages(self) -> None:
         self._history.clear_messages()
+
+    def settle_pending_reply(self, history_turn_id: str, said_content, *, final: bool = True):
+        """Record what playback confirmed of the reply ``history_turn_id`` (see ``ConversationHistory``)."""
+        return self._history.settle_pending_reply(history_turn_id, said_content, final=final)
+
+    def history_scope(self) -> tuple[str, str]:
+        """``(session_id, branch_id)`` of the history replies are written to now."""
+        return self._history._journal_session_id(), self._history._journal_branch_id()
 
     def get_messages(self):
         return self.messages
@@ -233,10 +310,16 @@ class LLMManager:
         stream_owns_scope = False
         try:
             self._history._strip_orphaned_tool_calls()
-            include_local_time = bool(kwargs.pop("include_local_time", True))
+            user_source = str(kwargs.pop("user_source", "user") or "user").strip()
+            default_local_time = user_source.casefold() != CHUNK_FEED_SOURCE
+            include_local_time = bool(
+                kwargs.pop("include_local_time", default_local_time)
+            )
             display_text = str(kwargs.pop("user_display_text", "") or "").strip()
             input_text = kwargs.pop("user_input_text", None)
             history_turn_id = kwargs.pop("history_turn_id", "")
+            # Optional host-initiated chatter may answer with nothing: no repair, no error.
+            silence_allowed = bool(kwargs.pop("dialog_silence_allowed", False))
             attachments = kwargs.pop("user_attachments", None)
             groups = kwargs.pop("tool_groups", ())
             if isinstance(groups, str):
@@ -249,6 +332,8 @@ class LLMManager:
                 metadata = {}
                 if history_turn_id:
                     metadata[CHAT_TURN_ID] = str(history_turn_id)
+                if user_source and user_source != "user":
+                    metadata["source"] = user_source
                 if display_text:
                     metadata["display_content"] = display_text
                 if input_text is not None:
@@ -258,20 +343,26 @@ class LLMManager:
                 self.add_message("user", user_input, **metadata)
             if stream:
                 result = self._stream_with_chat_scope(self._chat_with_tools_stream(
-                    _dialog_output_required=dialog_output_required, **kwargs,
+                    _dialog_output_required=dialog_output_required,
+                    _dialog_silence_allowed=silence_allowed, **kwargs,
                 ))
                 stream_owns_scope = True
                 return result
-            return self._chat_with_tools_sync(_dialog_output_required=dialog_output_required, **kwargs)
+            return self._chat_with_tools_sync(
+                _dialog_output_required=dialog_output_required,
+                _dialog_silence_allowed=silence_allowed, **kwargs,
+            )
         finally:
             if not stream_owns_scope:
                 self._finish_chat_scope()
 
     def _chat_with_tools_stream(self, **kwargs):
-        return self._loop.stream(dialog_output_required=bool(kwargs.pop("_dialog_output_required", False)), **kwargs)
+        options = _loop_dialog_options(kwargs)
+        return self._loop.stream(**options, **kwargs)
 
     def _chat_with_tools_sync(self, **kwargs):
-        return self._loop.sync(dialog_output_required=bool(kwargs.pop("_dialog_output_required", False)), **kwargs)
+        options = _loop_dialog_options(kwargs)
+        return self._loop.sync(**options, **kwargs)
 
     def _prepare_tool_result_for_history(self, result):
         return self._history._prepare_tool_result_for_history(result)

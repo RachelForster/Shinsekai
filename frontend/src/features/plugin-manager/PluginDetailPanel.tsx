@@ -12,6 +12,7 @@ import {
 import type { PluginConfigAction, PluginManifest, PluginUIPage } from "../../entities/plugin/types";
 import { useI18n } from "../../shared/i18n";
 import { resolvePlatformHttpUrl } from "../../shared/platform/platform";
+import { PluginIframeHost } from "../../shared/plugin/PluginIframeHost";
 import {
   AlertDialog,
   AsyncButton,
@@ -20,6 +21,7 @@ import {
   QueryErrorState,
   SchemaDrivenForm,
   SegmentedTabs,
+  SkeletonLoader,
   useToast,
 } from "../../shared/ui";
 import {
@@ -120,14 +122,6 @@ function PluginConfigPanel({ lookupId, page }: { lookupId: string; page: PluginU
       <SchemaDrivenForm groups={formGroups} onChange={setDraft} value={draft} />
       {page.restartHint ? <p className="inline-status">{page.restartHint}</p> : null}
       <div className="plugin-detail-page__footer">
-        <AsyncButton
-          icon={<Save aria-hidden className="button__icon" />}
-          loading={saveMutation.isPending}
-          onClick={() => saveMutation.mutate()}
-          variant="primary"
-        >
-          {t("plugin.detail.save")}
-        </AsyncButton>
         {actions.map((action) => (
           <AsyncButton
             key={action.id}
@@ -139,6 +133,14 @@ function PluginConfigPanel({ lookupId, page }: { lookupId: string; page: PluginU
             {action.label}
           </AsyncButton>
         ))}
+        <AsyncButton
+          icon={<Save aria-hidden className="button__icon" />}
+          loading={saveMutation.isPending}
+          onClick={() => saveMutation.mutate()}
+          variant="primary"
+        >
+          {t("plugin.detail.save")}
+        </AsyncButton>
       </div>
       {pendingAction ? (
         <AlertDialog
@@ -160,13 +162,14 @@ function PluginConfigPanel({ lookupId, page }: { lookupId: string; page: PluginU
 
 function PluginPagePanel({ lookupId, page }: { lookupId: string; page: PluginUIPage }) {
   if (page.frontendUrl) {
-    const frontendFrameSrc = resolvePluginFrontendFrameSrc(page.frontendUrl);
     return (
       <section className="section plugin-frontend-frame-section">
-        <iframe
+        <PluginIframeHost
           className="plugin-frontend-frame"
-          sandbox="allow-forms allow-same-origin allow-scripts"
-          src={frontendFrameSrc}
+          context={{ page: `plugins/${page.pluginId}/${page.id}` }}
+          frontendUrl={page.frontendUrl}
+          pluginId={page.pluginId}
+          surface="page"
           title={page.title}
         />
       </section>
@@ -189,9 +192,15 @@ interface PluginDetailPanelProps {
   detailPlugin: PluginManifest;
   initialPageId?: string;
   onBack: () => void;
+  returnToPathname?: string;
 }
 
-export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: PluginDetailPanelProps) {
+export function PluginDetailPanel({
+  detailPlugin,
+  initialPageId = "",
+  onBack,
+  returnToPathname,
+}: PluginDetailPanelProps) {
   const { language, t } = useI18n();
   const detailLookupId = pluginActionId(detailPlugin);
   const [activeDetailPageId, setActiveDetailPageId] = useState("");
@@ -249,7 +258,9 @@ export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: 
             onClick={onBack}
             variant="ghost"
           >
-            {t("plugin.detail.back")}
+            {returnToPathname === "/settings/onboarding"
+              ? t("plugin.detail.backToOnboarding")
+              : t("plugin.detail.back")}
           </Button>
           <h1 className="page__title">{t("plugin.detail.title", { title: detailPluginRow.title })}</h1>
         </div>
@@ -265,7 +276,9 @@ export function PluginDetailPanel({ detailPlugin, initialPageId = "", onBack }: 
       ) : null}
 
       {pluginDetailQuery.isLoading && !pluginDetailQuery.data ? (
-        <EmptyState title={t("plugin.detail.loading")} />
+        <section className="section plugin-frontend-frame-section">
+          <SkeletonLoader label={t("plugin.detail.loading")} minHeight={320} variant="page" />
+        </section>
       ) : null}
       {pluginDetailQuery.isError ? (
         <QueryErrorState

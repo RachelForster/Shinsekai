@@ -1,5 +1,9 @@
 import type { ComponentType } from "react";
 import type { SpriteTransitionMedia } from "../../shared/assets/spriteTransition";
+import type { MessageKey } from "../../shared/i18n/messages";
+import type { MouthVisemes } from "./mouthVisemes";
+
+export type { MouthVisemes };
 
 /** 状态应用模式：play 播放动作、restore 恢复快照、edit 编辑预览。 */
 export type ApplyMode = "play" | "restore" | "edit";
@@ -26,14 +30,28 @@ export interface AvatarMount {
   reportError(error: Error): void;
 }
 
+/** Optional starter preset suggested by a loaded model instance for one-click bootstrap. */
+export interface SuggestedAvatarState<S> {
+  tagKey: string;
+  state: S;
+}
+
 /** 一个已加载的模型实例。泛型 S 是状态文件内容，C 是该格式的临时编辑描述。 */
 export interface AvatarSession<S, C> {
   /** Actual bindings available on this loaded model, within the format's capabilities. */
   readonly capabilities: AvatarCapabilities;
   readonly controls: C;
-  apply(state: S, mode: ApplyMode, signal: AbortSignal): Promise<void>;
+  /** Preserve live state requests in arrival order for queued animation players. */
+  readonly motionPlayback?: "queued";
+  apply(state: S, mode: ApplyMode, signal: AbortSignal, options?: { restartMotion?: boolean }): Promise<void>;
   readState(): S;
+  /** Synthesize starter presets from loaded model controls when static package metadata has none. */
+  suggestDefaultStates?(): SuggestedAvatarState<S>[];
+  /** Freeze playback and discard pending actions before asynchronous restoration. */
+  stopMotion?(): void;
   setMouthOpen(value: number): void;
+  /** Optional multi-vowel lip-sync weights; formats without viseme bindings rely on setMouthOpen. */
+  setMouthVisemes?(visemes: MouthVisemes): void;
   /** Optional speech overlays, independent of whether this model has a mouth binding. */
   setSpeechLevel?(value: number): void;
   setAttention?(value: AvatarAttention): void;
@@ -62,6 +80,8 @@ export interface AvatarFormat<S, C> {
   modelExtensions?: string[];
   /** Optional external preset filters; shared UI can offer batch import. */
   stateExtensions?: string[];
+  /** Format-specific help for the shared preset picker. */
+  presetImportHintKey?: MessageKey;
   /** Optional user-installed runtime; compilation stays format-local and is lazy. */
   runtime?: {
     name: string;
@@ -78,6 +98,7 @@ export interface AvatarFormat<S, C> {
 
 /** 舞台 / 预览交给 CharacterVisual 的资源引用，与具体格式无关。 */
 export interface CharacterVisualAsset {
+  mouthSync?: string;
   transitions?: SpriteTransitionMedia[];
   id: string;
   label: string;

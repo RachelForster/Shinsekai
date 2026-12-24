@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from config.schema import ApiConfig, AppConfig, SystemConfig
+from config.models import ApiConfig, AppConfig, SystemConfig
 from frontend_bridge_core.config import (
     _app_config_response,
     _save_api_config,
@@ -11,6 +11,8 @@ from frontend_bridge_core.config import (
     _validate_api_config_for_save,
 )
 from application.runtime.state import BridgeState
+from core.perception.models import DEFAULT_PERCEPTION_MODEL, GGUF_MODEL_ID, PerceptionConfig
+from sdk.exception.types import AppError
 
 
 def _valid_config(**overrides):
@@ -226,6 +228,39 @@ def test_save_api_config_defaults_tts_path_under_project_root(tmp_path):
     assert manager.saved is True
 
 
+def test_save_gguf_toggle_switches_managed_server_and_preserves_custom_model(tmp_path, monkeypatch):
+    _create_gpt_sovits_bundle(tmp_path)
+    state, manager = _bridge_state_for_config(tmp_path, tmp_path)
+    api = manager.config.api_config
+    api.perception_model = "custom-vision-model"
+    api.perception_use_gguf = False
+    active = {"managed": True, "baseUrl": api.perception_base_url, "model": api.perception_model}
+    switched = []
+
+    def start(**options):
+        switched.append(options["model"])
+        active["model"] = options["model"]
+
+    monkeypatch.setattr(
+        "application.perception.server_launcher.get_perception_server_manager",
+        lambda: SimpleNamespace(status=lambda **_: active, start=start),
+    )
+    payload = api.model_dump(mode="json")
+    enabled = _save_api_config(state, {**payload, "perception_use_gguf": True})
+    assert enabled.perception_model == "custom-vision-model"
+    assert PerceptionConfig.from_api_config(enabled).model == GGUF_MODEL_ID
+    disabled = _save_api_config(state, {**payload, "perception_use_gguf": False})
+    assert PerceptionConfig.from_api_config(disabled).model == "custom-vision-model"
+    assert switched == [GGUF_MODEL_ID, "custom-vision-model"]
+
+
+def test_previous_gguf_alias_loads_with_the_switch_enabled():
+    api = ApiConfig.model_validate({"perception_model": GGUF_MODEL_ID})
+    assert api.perception_use_gguf
+    assert api.perception_model == DEFAULT_PERCEPTION_MODEL
+    assert PerceptionConfig.from_api_config(api).model == GGUF_MODEL_ID
+
+
 def test_project_root_lookup_supports_legacy_state_and_cwd_fallback(tmp_path, monkeypatch):
     env_root = tmp_path / "legacy env" / "数据 Root"
     easyai_root = tmp_path / "legacy EASYAI env"
@@ -247,3 +282,198 @@ def test_project_root_lookup_supports_legacy_state_and_cwd_fallback(tmp_path, mo
 
     monkeypatch.delenv("EASYAI_PROJECT_ROOT")
     assert _state_project_root(legacy_state) == cwd_root.resolve()
+
+
+def _create_bundled_runtime_python(root: Path) -> Path:
+    import os
+
+    rel = Path("runtime/python.exe") if os.name == "nt" else Path("runtime/bin/python3")
+    exe = root / rel
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(b"fake-python")
+    return exe.resolve()
+
+
+def test_app_config_and_save_default_perception_python_to_shinsekai_runtime(tmp_path, monkeypatch):
+    app_root = tmp_path / "ShinsekaiApp"
+    project_root = tmp_path / "ShinsekaiData"
+    _create_gpt_sovits_bundle(project_root)
+    bundled_py = _create_bundled_runtime_python(app_root)
+    state, manager = _bridge_state_for_config(project_root, app_root)
+    monkeypatch.setattr("frontend_bridge_core.config._adapter_catalog", lambda: {})
+
+    payload = _app_config_response(state)
+    assert Path(payload["api_config"]["perception_python_path"]).resolve() == bundled_py
+
+    saved_default = _save_api_config(state, _api_config_with_local_tts().model_dump(mode="json"))
+    assert Path(saved_default.perception_python_path).resolve() == bundled_py
+
+    custom_py = str(tmp_path / "custom-venv" / "python.exe")
+    saved_custom = _save_api_config(
+        state,
+        {
+            **_api_config_with_local_tts().model_dump(mode="json"),
+            "perception_python_path": custom_py,
+        },
+    )
+    assert saved_custom.perception_python_path == custom_py
+    assert manager.config.api_config.perception_python_path == custom_py
+
+
+def test_qwen3_tts_gguf_allows_empty_path_validates_non_empty_and_defaults_url(tmp_path):
+    _validate_api_config_for_save(
+        _valid_config(
+            tts_provider="qwen3-tts-gguf",
+            gpt_sovits_url="http://127.0.0.1:9882",
+            gpt_sovits_api_path="",
+        )
+    )
+    valid_dir = tmp_path / "qwen3-tts"
+    valid_dir.mkdir()
+    _validate_api_config_for_save(
+        _valid_config(
+            tts_provider="qwen3-tts-gguf",
+            gpt_sovits_url="http://127.0.0.1:9882",
+            gpt_sovits_api_path=str(valid_dir),
+        )
+    )
+    with pytest.raises(ValueError, match="TTS 服务启动路径必须是已存在的目录"):
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="qwen3-tts-gguf",
+                gpt_sovits_url="http://127.0.0.1:9882",
+                gpt_sovits_api_path=str(tmp_path / "missing"),
+            )
+        )
+
+    from config.providers.tts_server import QWEN3_TTS_GGUF_DEFAULT_URL, tts_server_url_or_default
+
+    assert tts_server_url_or_default("qwen3-tts-gguf", "") == QWEN3_TTS_GGUF_DEFAULT_URL
+    assert tts_server_url_or_default("qwen3-tts-gguf", "http://127.0.0.1:9880") == QWEN3_TTS_GGUF_DEFAULT_URL
+
+
+def test_api_config_defaults_perception_gguf_and_ocr_enabled():
+    import yaml
+
+    api = ApiConfig()
+    assert api.perception_use_gguf is True
+    assert api.perception_ocr_enabled is True
+
+    runtime_cfg = PerceptionConfig.from_api_config(api)
+    assert runtime_cfg.model == GGUF_MODEL_ID
+    assert runtime_cfg.ocr_enabled is True
+    assert runtime_cfg.use_local_ocr is True
+
+    explicit_off = ApiConfig.model_validate({"perception_use_gguf": False, "perception_ocr_enabled": False})
+    assert explicit_off.perception_use_gguf is False
+    assert explicit_off.perception_ocr_enabled is False
+
+    portable_api = Path(__file__).resolve().parents[3] / "scripts" / "portable_templates" / "data" / "config" / "api.yaml"
+    portable_raw = yaml.safe_load(portable_api.read_text(encoding="utf-8"))
+    assert portable_raw["perception_use_gguf"] is True
+    assert portable_raw["perception_ocr_enabled"] is True
+
+
+def test_installed_tts_bundle_paths_verifies_qwen3_tts_gguf_assets(tmp_path, monkeypatch):
+    import os
+    from config.providers.tts_server import default_tts_work_path, installed_tts_bundle_paths
+
+    monkeypatch.setattr("config.providers.tts_server.shutil.which", lambda _name: None)
+    assert "qwen3-tts-gguf" not in installed_tts_bundle_paths(tmp_path)
+
+    qwen_dir = tmp_path / "data" / "models" / "qwen3-tts-gguf"
+    qwen_dir.mkdir(parents=True)
+    (qwen_dir / "Qwen3-TTS-12Hz-0.6B-Base.Q8_0.gguf").write_bytes(b"weights")
+    # Missing mmproj and llama-server -> not ready
+    assert "qwen3-tts-gguf" not in installed_tts_bundle_paths(tmp_path)
+
+    (qwen_dir / "Qwen3-TTS-12Hz-0.6B-Base.mmproj-f16.gguf").write_bytes(b"mmproj")
+    # Still missing llama-server -> not ready
+    assert "qwen3-tts-gguf" not in installed_tts_bundle_paths(tmp_path)
+
+    exe_name = "llama-server.exe" if os.name == "nt" else "llama-server"
+    llama_dir = tmp_path / "data" / "models" / "perception-gguf" / "llama.cpp"
+    llama_dir.mkdir(parents=True)
+    (llama_dir / exe_name).write_bytes(b"llama-bin")
+
+    paths = installed_tts_bundle_paths(tmp_path)
+    assert paths["qwen3-tts-gguf"] == qwen_dir.resolve().as_posix()
+    assert default_tts_work_path("qwen3-tts-gguf", "", tmp_path) == ""
+
+
+def test_ollama_allows_empty_api_key_for_save_while_remote_providers_require_key():
+    _validate_api_config_for_save(
+        _valid_config(
+            llm_provider="Ollama",
+            llm_base_url="http://127.0.0.1:11434/v1",
+            llm_base_urls={"Ollama": "http://127.0.0.1:11434/v1"},
+            llm_api_key={"Ollama": ""},
+            llm_model={"Ollama": "qwen2.5:7b"},
+            tts_provider="cosyvoice",
+        )
+    )
+
+    with pytest.raises(ValueError):
+        _validate_api_config_for_save(
+            _valid_config(
+                llm_provider="Deepseek",
+                llm_api_key={"Deepseek": ""},
+                tts_provider="cosyvoice",
+            )
+        )
+
+
+def test_cloud_t2i_requires_credentials_and_valid_base_url_for_save():
+    with pytest.raises(AppError) as missing_exc:
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="cosyvoice",
+                t2i_provider="openai",
+                t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": True}},
+            )
+        )
+    assert missing_exc.value.error_code == "t2i_cloud_api_key_required"
+    assert missing_exc.value.http_status == 400
+
+    # Reusing a configured LLM API key satisfies cloud T2I save validation.
+    _validate_api_config_for_save(
+        _valid_config(
+            tts_provider="cosyvoice",
+            llm_api_key={"Deepseek": "sk-test", "ChatGPT": "sk-openai-shared"},
+            t2i_provider="openai",
+            t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": True}},
+        )
+    )
+
+    # Disabling reuse requires an explicit T2I API key.
+    with pytest.raises(AppError) as reuse_disabled_exc:
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="cosyvoice",
+                llm_api_key={"Deepseek": "sk-test", "ChatGPT": "sk-openai-shared"},
+                t2i_provider="openai",
+                t2i_extra_configs={"openai": {"api_key": "", "reuse_llm_key": False}},
+            )
+        )
+    assert reuse_disabled_exc.value.error_code == "t2i_cloud_api_key_required"
+    assert reuse_disabled_exc.value.http_status == 400
+
+    # Quoted or non-http(s) base_url is rejected cleanly.
+    with pytest.raises(AppError) as bad_url_exc:
+        _validate_api_config_for_save(
+            _valid_config(
+                tts_provider="cosyvoice",
+                t2i_provider="minimax",
+                t2i_extra_configs={
+                    "minimax": {
+                        "api_key": "sk-minimax",
+                        "base_url": '"https://api.minimaxi.com/v1"',
+                    }
+                },
+            )
+        )
+    assert bad_url_exc.value.error_code == "t2i_cloud_base_url_invalid"
+    assert bad_url_exc.value.http_status == 400
+
+
+

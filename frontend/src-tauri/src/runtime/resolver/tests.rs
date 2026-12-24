@@ -1,9 +1,16 @@
 use super::*;
 use crate::runtime::python_probe::PythonKind;
-use std::{fs, path::PathBuf, time::SystemTime};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
+};
 
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+
+static NEXT_TEMP_DIR_ID: AtomicU64 = AtomicU64::new(0);
 
 fn python_install(kind: PythonKind) -> PythonInstall {
     PythonInstall {
@@ -48,6 +55,17 @@ fn python_version_parser_accepts_patch_suffixes() {
 fn python_version_satisfies_default_minimum() {
     assert!(python_version_satisfies((3, 10, 0), ">=3.10"));
     assert!(!python_version_satisfies((3, 9, 19), ">=3.10"));
+}
+
+#[test]
+fn python_version_error_rejects_python_314_when_requirement_is_omitted() {
+    let mut py314 = python_install(PythonKind::Managed);
+    py314.version = Some("3.14.0".to_string());
+    py314.major = Some(3);
+    py314.minor = Some(14);
+
+    let err = python_version_error(&py314, None).expect("Python 3.14 must be rejected");
+    assert!(err.contains(">=3.10,<3.14"));
 }
 
 #[test]
@@ -200,11 +218,15 @@ fn bridge_check_uses_requested_profile() {
 }
 
 fn unique_temp_dir(name: &str) -> PathBuf {
+    let seq = NEXT_TEMP_DIR_ID.fetch_add(1, Ordering::Relaxed);
     let nonce = SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("shinsekai-{name}-{nonce}"))
+    std::env::temp_dir().join(format!(
+        "shinsekai-{name}-{}-{seq}-{nonce}",
+        std::process::id()
+    ))
 }
 
 fn runtime_candidate_with_actions(

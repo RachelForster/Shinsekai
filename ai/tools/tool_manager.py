@@ -5,8 +5,16 @@ import inspect
 import json
 from typing import Any, Callable, Dict, List
 
+from core.agent.permissions.tool_effects import (
+    DeclaredEffects,
+    ToolEffects,
+    may_need_confirmation,
+    mcp_tool_effects,
+    plugin_tool_effects,
+    resolve_effects,
+)
 from sdk.logging import get_logger
-from sdk.tool_registry import ToolNotReady
+from sdk.tool_registry import ToolNotReady, declared_tool_paths, get_declared_tool_effects
 
 
 DEFAULT_TOOL_GROUP_OVERRIDES: dict[str, str] = {
@@ -16,7 +24,14 @@ DEFAULT_TOOL_GROUP_OVERRIDES: dict[str, str] = {
 
 # Scene tools are registered for the story runtime only. Regular chat must
 # not discover or activate them through search_tools / list_tool_groups.
-HIDDEN_TOOL_GROUPS: frozenset[str] = frozenset({"story"})
+# ``file_manage`` (write/delete/move/copy/mkdir/extract/open) is kept out of
+# role chat entirely; file changes are delegated to the Agent executor.
+HIDDEN_TOOL_GROUPS: frozenset[str] = frozenset({"story", "file_manage"})
+
+# Built-in tools declare their effects on ``@tool``; one that does not is
+# unknown and asks. Any other registered function is a plugin's: its declared
+# effects count, with its SDK ``risk`` as a floor.
+BUILTIN_TOOL_MODULE_PREFIX = "ai.tools."
 
 
 class ToolManager:
@@ -35,6 +50,9 @@ class ToolManager:
         self._functions: Dict[str, Callable[..., Any]] = {}
         self._tool_groups: Dict[str, str] = {}  # tool_name -> group
         self._tool_risks: Dict[str, str] = {}   # tool_name -> risk (low/medium/high)
+        self._tool_timeouts: Dict[str, float] = {}  # tool_name -> its own time limit (seconds)
+        self._tool_effects: Dict[str, DeclaredEffects] = {}  # tool_name -> declared effects
+        self._tool_paths: Dict[str, frozenset[str]] = {}  # tool_name -> local path parameters
         self.logger = get_logger(__name__)
         self._initialized = True
 
@@ -47,6 +65,25 @@ class ToolManager:
         self._functions.pop(tool_name, None)
         self._tool_groups.pop(tool_name, None)
         self._tool_risks.pop(tool_name, None)
+        self._tool_timeouts.pop(tool_name, None)
+        self._tool_effects.pop(tool_name, None)
+        self._tool_paths.pop(tool_name, None)
+
+    def unregister_function(self, tool_name: str) -> None:
+        """Withdraw a tool registered with ``register_function``; unknown names are ignored."""
+        self._drop_tool(tool_name)
+
+    @staticmethod
+    def _declared_effects(
+        func: Callable[..., Any],
+        tool_name: str,
+        risk: str,
+        declared: DeclaredEffects | None,
+    ) -> DeclaredEffects:
+        module = str(getattr(func, "__module__", "") or "")
+        if module.startswith(BUILTIN_TOOL_MODULE_PREFIX):
+            return declared or ToolEffects.unknown(f"builtin:{tool_name}")
+        return plugin_tool_effects(risk, subject=f"plugin:{module}", declared=declared)
 
     def _schema_type_for_param(self, annotation: Any) -> str:
         if annotation is inspect.Parameter.empty:
@@ -85,12 +122,17 @@ class ToolManager:
         description: str | None = None,
         group: str | None = None,
         risk: str = "low",
+        effects: DeclaredEffects | None = None,
     ) -> None:
         """
         将可调用对象注册为 LLM 工具（OpenAI 风格 function schema）。
         同名工具会先被移除再注册，便于热重载或覆盖。
         ``group`` 为工具分组（"character" / "memory" / "mcp" 等），默认 "default"。
         ``risk`` 为风险等级："low"（无风险）/ "medium"（中等）/ "high"（高危，需确认）。
+        ``effects`` declares what a call does; without it the effects declared on
+        ``@tool`` are used. A built-in tool with neither is unknown; a plugin tool
+        is derived from ``risk``, which also stays a floor for what it declares. A
+        ``low`` risk is raised to ``high`` when the effects need the user's yes.
         """
         tool_name = (name or func.__name__).strip()
         if not tool_name:
@@ -131,7 +173,19 @@ class ToolManager:
         self._tools_definitions.append(definition)
         self._functions[tool_name] = func
         self._tool_groups[tool_name] = group or DEFAULT_TOOL_GROUP_OVERRIDES.get(tool_name, "default")
-        self._tool_risks[tool_name] = risk or "low"
+        declared = self._declared_effects(
+            func,
+            tool_name,
+            risk,
+            effects if effects is not None else get_declared_tool_effects(func),
+        )
+        self._tool_effects[tool_name] = declared
+        # ``@tool(paths=...)``; names that are not parameters of the function are ignored.
+        self._tool_paths[tool_name] = frozenset(
+            name for name in declared_tool_paths(func) if name in properties
+        )
+        risk = risk or "low"
+        self._tool_risks[tool_name] = "high" if risk == "low" and may_need_confirmation(declared) else risk
 
     def register_mcp_tools(
         self,
@@ -140,6 +194,7 @@ class ToolManager:
         invoke: Callable[[str, Dict[str, Any]], Any],
         name_prefix: str = "",
         group: str = "mcp",
+        timeout: float | None = None,
     ) -> None:
         """
         注册来自 MCP ``tools/list`` 的工具条目（``name`` / ``description`` / ``inputSchema``）。
@@ -149,6 +204,11 @@ class ToolManager:
 
         ``name_prefix`` 用于隔离多套 MCP 工具，避免与内置工具名冲突。
         ``group`` 为 MCP 工具分组，默认 "mcp"。
+        ``timeout`` 为该服务器配置的调用超时（秒）；不给时用执行器的默认值。
+
+        Effects come from each entry's MCP ``annotations``. Without behaviour
+        hints they are unknown: a call asks the user first (risk ``high``, so an
+        unanswered card never runs it).
         """
         prefix = name_prefix.strip()
         grp = (group or "mcp").strip()
@@ -193,6 +253,11 @@ class ToolManager:
             self._tools_definitions.append(definition)
             self._functions[tool_name] = _make_runner(tool_name, invoke)
             self._tool_groups[tool_name] = grp
+            if timeout is not None and timeout > 0:
+                self._tool_timeouts[tool_name] = float(timeout)
+            effects = mcp_tool_effects(raw.get("annotations"), subject=f"mcp:{prefix or grp}")
+            self._tool_effects[tool_name] = effects
+            self._tool_risks[tool_name] = "high" if may_need_confirmation(effects) else "low"
 
     def tool(self, func: Callable[..., Any] = None, *, group: str | None = None, risk: str = "low") -> Callable[..., Any]:
         """
@@ -227,6 +292,10 @@ class ToolManager:
             if self._tool_groups.get(d["function"]["name"], "default") in groups
         ]
 
+    def is_hidden_group(self, group: str) -> bool:
+        """Whether ``group`` may only be used once a trusted caller activates it."""
+        return group in HIDDEN_TOOL_GROUPS
+
     def search_tools(self, keyword: str) -> List[Dict[str, Any]]:
         """Search tools by keyword in name, description, or group."""
         kw = keyword.strip().lower()
@@ -260,6 +329,20 @@ class ToolManager:
     def get_tool_risk(self, tool_name: str) -> str:
         """Return the risk level for a tool (low/medium/high)."""
         return self._tool_risks.get(tool_name, "low")
+
+    def get_tool_timeout(self, tool_name: str) -> float | None:
+        """The time limit this tool was registered with; ``None`` uses the executor's default."""
+        return self._tool_timeouts.get(tool_name)
+
+    def get_tool_effects(self, tool_name: str, arguments: object = None) -> ToolEffects | None:
+        """What this call of the tool does; ``None`` if no such tool is registered."""
+        if tool_name not in self._functions:
+            return None
+        return resolve_effects(self._tool_effects.get(tool_name), arguments)
+
+    def get_tool_paths(self, tool_name: str) -> frozenset[str]:
+        """Parameters the tool declared as local file or folder paths (``@tool(paths=...)``)."""
+        return self._tool_paths.get(tool_name, frozenset())
 
     def get_groups(self) -> List[str]:
         """Return list of all registered groups."""

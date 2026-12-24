@@ -65,6 +65,23 @@ class RuntimeShutdownTests(unittest.TestCase):
             ],
         )
 
+    def test_playback_settles_after_the_workers_stop_and_before_anything_closes_or_saves(self):
+        calls = []
+
+        shutdown_chat_runtime(
+            workflow=_WorkflowStub(calls),
+            services=SimpleNamespace(
+                close_runtimes=lambda: calls.append("close_runtimes"), close=lambda: calls.append("close")
+            ),
+            pre_shutdown=lambda: calls.append("pre_shutdown"),
+            settle_playback=lambda: calls.append("settle_playback"),
+            save_history=lambda: calls.append("save_history"),
+        )
+
+        self.assertEqual(
+            calls[:5], ["pre_shutdown", "workflow_stop", "settle_playback", "close_runtimes", "save_history"]
+        )
+
     def test_shutdown_continues_after_failure_and_reports_errors(self):
         calls = []
         errors = []
@@ -155,6 +172,42 @@ class RuntimeShutdownTests(unittest.TestCase):
         shutdown_chat_runtime()
 
         self.assertEqual(calls, ["kept"])
+
+    def test_shutdown_closes_runtimes_early_and_stores_after_saves(self):
+        calls = []
+        workflow = _WorkflowStub(calls)
+        register_shutdown_hook(
+            lambda: calls.append("memory_shutdown"), label="memory_shutdown"
+        )
+        services = SimpleNamespace(
+            close_runtimes=lambda: calls.append("close_runtimes"),
+            close=lambda: calls.append("close_stores"),
+        )
+
+        shutdown_chat_runtime(
+            workflow=workflow,
+            services=services,
+            plugin_shutdown=lambda: calls.append("plugin_shutdown"),
+            tts_shutdown=lambda: calls.append("tts_shutdown"),
+            save_history=lambda: calls.append("save_history"),
+            save_background=lambda: calls.append("save_background"),
+            close_stream_sink=lambda: calls.append("close_stream_sink"),
+        )
+
+        self.assertEqual(
+            calls,
+            [
+                "workflow_stop",
+                "close_runtimes",
+                "save_history",
+                "memory_shutdown",
+                "plugin_shutdown",
+                "tts_shutdown",
+                "save_background",
+                "close_stores",
+                "close_stream_sink",
+            ],
+        )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { isVideoMedia } from "../../shared/assets/visualMedia";
 import { VisualMedia, type VisualMediaProps } from "../../shared/ui/VisualMedia";
 import {
   SPRITE_TRANSITION_FRAME_COUNT,
@@ -9,6 +10,10 @@ import {
 } from "../../shared/assets/spriteTransition";
 import { transitionAdjustment } from "./transitionPresentation";
 import { useSpriteTransitionPlaybackRate } from "../../shared/assets/useSpriteTransitionPlaybackRate";
+import { SpriteMouthMedia } from "./SpriteMouthMedia";
+import { FULL_HORIZONTAL_BOUNDS, isHorizontalTrimmed } from "./spriteHorizontalBounds";
+import { HorizontalTrimFrame } from "./HorizontalTrimFrame";
+import { useHorizontalTrim } from "./useHorizontalTrim";
 
 interface Playback {
   id: number;
@@ -31,11 +36,20 @@ const FADE_DURATION_MS = 160;
 export function TransitionMedia({
   transitions,
   enabled,
+  mouthSync,
+  voiceCharacterName,
+  trimHorizontal = false,
   ...props
 }: VisualMediaProps & {
   transitions?: SpriteTransitionMedia[];
   enabled: boolean;
+  mouthSync?: string;
+  voiceCharacterName?: string;
+  trimHorizontal?: boolean;
 }) {
+  const mouths = useRef(new Map<string, string>());
+  if (mouthSync) mouths.current.set(props.src, mouthSync);
+  else mouths.current.delete(props.src);
   const playbackRate = useSpriteTransitionPlaybackRate();
   const [displayed, setDisplayed] = useState(props.src);
   const settled = useRef(props.src);
@@ -59,6 +73,20 @@ export function TransitionMedia({
   );
   const incoming = useRef(transitions);
   incoming.current = transitions;
+  const onDimensionsRef = useRef(props.onDimensions);
+  onDimensionsRef.current = props.onDimensions;
+
+  const { measureSource, pruneRetained, resolveBounds, seedPresentation, syncDimensions } = useHorizontalTrim({
+    dimensions,
+    enabled: trimHorizontal,
+    getActiveSources: () =>
+      playback.current ? [settled.current, target.current, playback.current.url] : [settled.current],
+    onDimensionsChange: (width, height) => {
+      setAspectRatio(width / height);
+      onDimensionsRef.current?.(width, height);
+    },
+  });
+
   const commit = (src: string) => {
     bridge.current = null;
     settled.current = src;
@@ -67,11 +95,7 @@ export function TransitionMedia({
     setDisplayed(src);
     setClip(null);
     setFade(null);
-    const size = dimensions.current.get(src);
-    if (size) {
-      setAspectRatio(size[0] / size[1]);
-      props.onDimensions?.(...size);
-    }
+    syncDimensions();
   };
   const advanceFade = (current: Fade) => {
     if (fading.current?.id !== current.id || fading.current.phase !== current.phase || target.current !== current.to)
@@ -79,9 +103,9 @@ export function TransitionMedia({
     if (current.phase === "out") {
       // Swap only while fully transparent, retaining the already decoded target.
       commit(current.to);
-      const incoming: Fade = { ...current, phase: "in" };
-      fading.current = incoming;
-      setFade(incoming);
+      const incomingFade: Fade = { ...current, phase: "in" };
+      fading.current = incomingFade;
+      setFade(incomingFade);
     } else if (current.phase === "in") commit(current.to);
   };
   const isCurrent = (edge: Playback) => playback.current?.id === edge.id && target.current === edge.to;
@@ -98,19 +122,7 @@ export function TransitionMedia({
     dimensions.current.set(src, [width, height]);
     // H3 rounds its canvas dimensions. Use enough width for every surface so
     // contain does not shrink the bridge's height between two full-height sprites.
-    const sources = playback.current ? [settled.current, target.current, playback.current.url] : [settled.current];
-    const sizes = sources.flatMap((source) => {
-      const size = dimensions.current.get(source);
-      return size ? [size] : [];
-    });
-    const size = sizes.reduce<[number, number] | undefined>(
-      (widest, next) => (!widest || next[0] / next[1] > widest[0] / widest[1] ? next : widest),
-      undefined,
-    );
-    if (size) {
-      setAspectRatio(size[0] / size[1]);
-      props.onDimensions?.(...size);
-    }
+    syncDimensions();
   };
 
   useEffect(() => {
@@ -134,10 +146,18 @@ export function TransitionMedia({
       return;
     }
     if (!changed) return;
-    const edge = incoming.current?.find((edge) => edge.fromUrl === settled.current);
+    const edge = incoming.current?.find((item) => item.fromUrl === settled.current);
     if (edge && settled.current !== props.src) {
       fading.current = null;
       setFade(null);
+      const nextClip: Playback = {
+        id: ++sequence.current,
+        to: props.src,
+        url: edge.url,
+        phase: "loading",
+        duration: SPRITE_TRANSITION_FRAME_COUNT / SPRITE_TRANSITION_FPS,
+        presentation: edge.presentation,
+      };
       // Reserve all three canvases before revealing the bridge, even when the
       // target's metadata arrives later than its first transition frame.
       if (edge.presentation) {
@@ -145,18 +165,11 @@ export function TransitionMedia({
         dimensions.current.set(settled.current, [from.width, from.height]);
         dimensions.current.set(edge.url, [first.width, first.height]);
         dimensions.current.set(props.src, [to.width, to.height]);
-        const widest = [from, first, to].reduce((a, b) => (a.width / a.height >= b.width / b.height ? a : b));
-        setAspectRatio(widest.width / widest.height);
-        props.onDimensions?.(widest.width, widest.height);
+        seedPresentation(settled.current, edge.url, props.src, edge.presentation);
+        playback.current = nextClip;
+        syncDimensions();
       }
-      setClip({
-        id: ++sequence.current,
-        to: props.src,
-        url: edge.url,
-        phase: "loading",
-        duration: SPRITE_TRANSITION_FRAME_COUNT / SPRITE_TRANSITION_FPS,
-        presentation: edge.presentation,
-      });
+      setClip(nextClip);
     } else if (settled.current !== props.src || playback.current) {
       // A playing bridge can itself be the outgoing surface on interruption.
       // Keep it mounted and paused until the fade reaches zero opacity.
@@ -216,6 +229,13 @@ export function TransitionMedia({
         clip.presentation,
         mediaTime / lastFrameTime,
         viewportAspect || aspectRatio,
+        trimHorizontal
+          ? {
+              from: resolveBounds(settled.current),
+              clip: resolveBounds(clip.url),
+              to: resolveBounds(clip.to),
+            }
+          : undefined,
       );
       element.style.transform = `translate(${adjustment.x * 100}%, ${adjustment.y * 100}%) scale(${adjustment.scale})`;
       element.style.filter = `brightness(${adjustment.brightness})`;
@@ -235,13 +255,14 @@ export function TransitionMedia({
       if (callback !== undefined) element.cancelVideoFrameCallback(callback);
       if (animation !== undefined) window.cancelAnimationFrame(animation);
     };
-  }, [clip, viewportAspect, aspectRatio]);
+  }, [clip, viewportAspect, aspectRatio, trimHorizontal, resolveBounds]);
 
   useEffect(() => {
-    const retained = new Set([displayed, props.src, clip?.url]);
+    const retained = new Set([displayed, props.src, clip?.url].filter((value): value is string => Boolean(value)));
     for (const src of ready.current) if (!retained.has(src)) ready.current.delete(src);
     for (const src of dimensions.current.keys()) if (!retained.has(src)) dimensions.current.delete(src);
-  }, [displayed, props.src, clip?.url]);
+    pruneRetained(retained);
+  }, [displayed, props.src, clip?.url, pruneRetained]);
 
   useEffect(() => {
     if (!clip) return;
@@ -263,11 +284,48 @@ export function TransitionMedia({
   }, [clip, playbackRate]);
 
   const showClip = clip?.phase === "playing" || clip?.phase === "waiting";
+  const displayedTrimmed = trimHorizontal && isHorizontalTrimmed(resolveBounds(displayed));
+  const clipBounds = clip && trimHorizontal ? resolveBounds(clip.url) : FULL_HORIZONTAL_BOUNDS;
+  const clipNode = clip ? (
+    <VisualMedia
+      key={trimHorizontal ? undefined : clip.id}
+      src={clip.url}
+      alt=""
+      loop={false}
+      preload="auto"
+      playbackRate={playbackRate}
+      active={props.active !== false && clip.phase !== "fallback" && !fade}
+      className={trimHorizontal ? "character-visual__static-image" : "character-visual__transition-layer"}
+      style={trimHorizontal ? undefined : { opacity: showClip ? 1 : 0 }}
+      onDimensions={(width, height) => rememberDimensions(clip.url, width, height)}
+      onFrameReady={(element) => {
+        if (trimHorizontal) measureSource(clip.url, element);
+        if (!isCurrent(clip) || playback.current?.phase !== "loading") return;
+        bridge.current = element instanceof HTMLVideoElement ? element : null;
+        const duration = element instanceof HTMLVideoElement ? element.duration : 0;
+        setClip((current) =>
+          current?.id === clip.id
+            ? {
+                ...current,
+                phase: "playing",
+                duration: Number.isFinite(duration) && duration > 0 ? duration : current.duration,
+              }
+            : current,
+        );
+      }}
+      onEnded={() => finish(clip)}
+      onPlayBlocked={() => finish(clip, true)}
+      onError={() => finish(clip, true)}
+    />
+  ) : null;
+
   return (
     <div
       ref={host}
       className={`${props.className ?? ""} character-visual__transition`}
       style={{ aspectRatio, ...props.style }}
+      data-orientation={aspectRatio > 1 ? "landscape" : "portrait"}
+      data-trimmed-horizontal={displayedTrimmed ? "true" : undefined}
       data-chat-stage-hitbox={props.hitbox ? "true" : undefined}
       onMouseDown={props.onMouseDown}
     >
@@ -284,6 +342,52 @@ export function TransitionMedia({
       >
         {[...new Set([displayed, props.src])].map((src) => {
           const visible = src === displayed && !showClip;
+          const mediaNode = (
+            <SpriteMouthMedia
+              {...props}
+              mouthSync={mouths.current.get(src)}
+              voiceCharacterName={voiceCharacterName}
+              src={src}
+              alt={visible ? props.alt : ""}
+              className="character-visual__static-image"
+              style={undefined}
+              active={props.active !== false && src === displayed && !clip}
+              autoPlay={src === displayed && !clip ? props.autoPlay : false}
+              preload="auto"
+              hitbox={false}
+              onMouseDown={undefined}
+              onDimensions={(width, height) => {
+                rememberDimensions(src, width, height);
+              }}
+              onLoad={(event) => {
+                if (trimHorizontal && event.currentTarget instanceof HTMLImageElement) {
+                  measureSource(src, event.currentTarget);
+                }
+                props.onLoad?.(event);
+              }}
+              onFrameReady={(element) => {
+                if (trimHorizontal) measureSource(src, element);
+                ready.current.add(src);
+                if (failedSource.current === src) failedSource.current = "";
+                props.onFrameReady?.(element);
+                const current = playback.current;
+                if (current?.to === src && (current.phase === "waiting" || current.phase === "fallback"))
+                  finish(current);
+                const pending = fading.current;
+                if (pending?.to === src && pending.phase === "loading" && target.current === src) {
+                  const outgoing: Fade = { ...pending, phase: "out" };
+                  fading.current = outgoing;
+                  setFade(outgoing);
+                }
+              }}
+              onError={(event) => {
+                if (src !== target.current) return;
+                failedSource.current = src;
+                commit(src);
+                props.onError?.(event);
+              }}
+            />
+          );
           return (
             <div
               key={src}
@@ -291,75 +395,35 @@ export function TransitionMedia({
               style={{ opacity: visible ? 1 : 0 }}
               aria-hidden={!visible}
             >
-              <VisualMedia
-                {...props}
-                src={src}
-                alt={visible ? props.alt : ""}
-                className="character-visual__static-image"
-                style={undefined}
-                active={props.active !== false && src === displayed && !clip}
-                autoPlay={src === displayed && !clip ? props.autoPlay : false}
-                preload="auto"
-                hitbox={false}
-                onMouseDown={undefined}
-                onDimensions={(width, height) => {
-                  rememberDimensions(src, width, height);
-                }}
-                onFrameReady={(element) => {
-                  ready.current.add(src);
-                  if (failedSource.current === src) failedSource.current = "";
-                  props.onFrameReady?.(element);
-                  const current = playback.current;
-                  if (current?.to === src && (current.phase === "waiting" || current.phase === "fallback"))
-                    finish(current);
-                  const pending = fading.current;
-                  if (pending?.to === src && pending.phase === "loading" && target.current === src) {
-                    const outgoing: Fade = { ...pending, phase: "out" };
-                    fading.current = outgoing;
-                    setFade(outgoing);
-                  }
-                }}
-                onError={(event) => {
-                  if (src !== target.current) return;
-                  failedSource.current = src;
-                  commit(src);
-                  props.onError?.(event);
-                }}
-              />
+              {trimHorizontal ? (
+                <HorizontalTrimFrame
+                  bounds={resolveBounds(src)}
+                  dimensions={dimensions.current.get(src)}
+                  fallbackAspect={aspectRatio}
+                  unclipped={isVideoMedia(src)}
+                >
+                  {mediaNode}
+                </HorizontalTrimFrame>
+              ) : (
+                mediaNode
+              )}
             </div>
           );
         })}
-        {clip ? (
-          <VisualMedia
-            key={clip.id}
-            src={clip.url}
-            alt=""
-            loop={false}
-            preload="auto"
-            playbackRate={playbackRate}
-            active={props.active !== false && clip.phase !== "fallback" && !fade}
-            className="character-visual__transition-layer"
-            style={{ opacity: showClip ? 1 : 0 }}
-            onDimensions={(width, height) => rememberDimensions(clip.url, width, height)}
-            onFrameReady={(element) => {
-              if (!isCurrent(clip) || playback.current?.phase !== "loading") return;
-              bridge.current = element instanceof HTMLVideoElement ? element : null;
-              const duration = element instanceof HTMLVideoElement ? element.duration : 0;
-              setClip((current) =>
-                current?.id === clip.id
-                  ? {
-                      ...current,
-                      phase: "playing",
-                      duration: Number.isFinite(duration) && duration > 0 ? duration : current.duration,
-                    }
-                  : current,
-              );
-            }}
-            onEnded={() => finish(clip)}
-            onPlayBlocked={() => finish(clip, true)}
-            onError={() => finish(clip, true)}
-          />
-        ) : null}
+        {clip && trimHorizontal ? (
+          <div key={clip.id} className="character-visual__transition-layer" style={{ opacity: showClip ? 1 : 0 }}>
+            <HorizontalTrimFrame
+              bounds={clipBounds}
+              dimensions={dimensions.current.get(clip.url)}
+              fallbackAspect={aspectRatio}
+              unclipped
+            >
+              {clipNode}
+            </HorizontalTrimFrame>
+          </div>
+        ) : (
+          clipNode
+        )}
       </div>
     </div>
   );

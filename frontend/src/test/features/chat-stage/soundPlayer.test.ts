@@ -39,6 +39,36 @@ function createHarness() {
 }
 
 describe("SoundPlayer", () => {
+  it("pauses the shared voice at its current position and resumes without a new playback identity", async () => {
+    const { audio, player } = createHarness();
+    const signal = vi.fn();
+    player.subscribeVoiceSignal(signal);
+    player.playVoice("replay-voice", "archived.wav");
+    await Promise.resolve();
+    audio[0].currentTime = 3.5;
+    player.setVoicePaused(true);
+    expect(audio[0].paused).toBe(true);
+    expect(audio[0].currentTime).toBe(3.5);
+    player.setVoicePaused(false);
+    await Promise.resolve();
+    expect(audio).toHaveLength(1);
+    expect(audio[0].currentTime).toBe(3.5);
+    expect(signal.mock.calls).toEqual([[{ playbackId: "replay-voice", state: "started" }]]);
+    audio[0].finish();
+    expect(signal).toHaveBeenLastCalledWith({ playbackId: "replay-voice", state: "finished" });
+    player.dispose();
+  });
+
+  it("holds a late voice request while paused until the user resumes", async () => {
+    const { audio, player } = createHarness();
+    player.setVoicePaused(true);
+    player.playVoice("late", "generated.wav");
+    expect(audio[0].play).not.toHaveBeenCalled();
+    player.setVoicePaused(false);
+    await Promise.resolve();
+    expect(audio[0].play).toHaveBeenCalledTimes(1);
+    player.dispose();
+  });
   it.each(["", "http://127.0.0.1:8787"])(
     "loads newly generated speech after the 100-file cache wraps (%s)",
     async (base) => {
@@ -141,11 +171,11 @@ describe("SoundPlayer", () => {
     player.playVoice("one", "one.wav", 1, "A");
     player.playVoice("two", "two.wav", 1, "B");
     await Promise.resolve();
-    expect(start).toHaveBeenLastCalledWith(audio[0], "A");
+    expect(start).toHaveBeenLastCalledWith(audio[0], "A", undefined);
     audio[0].finish();
     await Promise.resolve();
     expect(stop).toHaveBeenCalled();
-    expect(start).toHaveBeenLastCalledWith(audio[1], "B");
+    expect(start).toHaveBeenLastCalledWith(audio[1], "B", undefined);
     player.stopVoice();
     expect(stop).toHaveBeenCalledTimes(2);
     player.dispose();
@@ -194,6 +224,60 @@ describe("SoundPlayer", () => {
     expect(audio.map((item) => item.volume)).toEqual([0.35, 0.35, 0.35]);
   });
 
+  it("plays a one-shot effect asset only once while its instance is alive", async () => {
+    const { audio, player } = createHarness();
+
+    player.playEffect("footsteps.wav");
+    player.playEffect("footsteps.wav");
+    await Promise.resolve();
+
+    expect(audio).toHaveLength(1);
+    audio[0].finish();
+    player.playEffect("footsteps.wav");
+    expect(audio).toHaveLength(2);
+  });
+
+  it("keeps one loop instance per asset even when different aliases start it", async () => {
+    const { audio, player } = createHarness();
+
+    player.startLoopEffect("rain", "rain.wav");
+    player.startLoopEffect("雨声", "rain.wav");
+    await Promise.resolve();
+
+    expect(audio).toHaveLength(1);
+    expect(audio[0].play).toHaveBeenCalledTimes(1);
+
+    player.stopLoopEffect("rain");
+    expect(audio[0].pause).toHaveBeenCalledOnce();
+
+    player.stopLoopEffect("雨声");
+    expect(audio[0].pause).toHaveBeenCalledOnce();
+  });
+
+  it("keeps ambient audio in sync without restarting unchanged assets", async () => {
+    const { audio, player } = createHarness();
+
+    player.setAmbientAudio([{ key: "ambient:rain", url: "rain.wav" }]);
+    player.setAmbientAudio([{ key: "ambient:rain", url: "rain.wav" }]);
+    await Promise.resolve();
+
+    expect(audio).toHaveLength(1);
+    player.setAmbientAudio([]);
+    expect(audio[0].pause).toHaveBeenCalledOnce();
+  });
+
+  it("replaces the previous asset when the same loop key moves to a new one", async () => {
+    const { audio, player } = createHarness();
+
+    player.startLoopEffect("weather", "rain.wav");
+    player.startLoopEffect("weather", "storm.wav");
+    await Promise.resolve();
+
+    expect(audio).toHaveLength(2);
+    expect(audio[0].pause).toHaveBeenCalledOnce();
+    expect(audio[1]).toMatchObject({ loop: true, src: "storm.wav" });
+  });
+
   it("reports autoplay blocking and retries active channels after unlock", async () => {
     const { audio, player } = createHarness();
     const lockStates: boolean[] = [];
@@ -230,5 +314,79 @@ describe("SoundPlayer", () => {
 
     audio.finish();
     expect(signals.at(-1)).toEqual({ playbackId: "voice-locked", state: "finished" });
+  });
+
+  it("ends a stopped voice exactly once with interrupted and drops its mouth at once", async () => {
+    vi.useFakeTimers();
+    try {
+      const audio: FakeAudio[] = [];
+      const mouth = vi.fn();
+      const boundary = vi.fn();
+      const player = new SoundPlayer(
+        (url) => {
+          const item = new FakeAudio(url);
+          audio.push(item);
+          return item as unknown as HTMLAudioElement;
+        },
+        mouth,
+        boundary,
+      );
+      const signals: Array<{ playbackId: string; state: string }> = [];
+      player.subscribeVoiceSignal((signal) => signals.push(signal));
+      player.playVoice("one", "one.wav", 1, "A");
+      player.playVoice("two", "two.wav", 1, "B");
+      await vi.advanceTimersByTimeAsync(0);
+
+      player.stopVoice();
+      // Late element events and a repeated stop add nothing.
+      audio[0].finish();
+      audio[0].onerror?.call(audio[0] as unknown as GlobalEventHandlers, new Event("error"));
+      player.stopVoice("one");
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(signals).toEqual([
+        { playbackId: "one", state: "started" },
+        { playbackId: "one", state: "interrupted" },
+        { playbackId: "two", state: "interrupted" },
+      ]);
+      expect(mouth).toHaveBeenLastCalledWith("A", 0);
+      // An interruption is not a sentence ending.
+      expect(boundary.mock.calls).toEqual([["A", "started"]]);
+      player.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a queued voice stopped by its id with interrupted and keeps the playing one", async () => {
+    const { audio, player } = createHarness();
+    const signals: Array<{ playbackId: string; state: string }> = [];
+    player.subscribeVoiceSignal((signal) => signals.push(signal));
+    player.playVoice("one", "one.wav");
+    player.playVoice("two", "two.wav");
+    await Promise.resolve();
+
+    player.stopVoice("two");
+    audio[0].finish();
+
+    expect(signals).toEqual([
+      { playbackId: "one", state: "started" },
+      { playbackId: "two", state: "interrupted" },
+      { playbackId: "one", state: "finished" },
+    ]);
+    expect(audio).toHaveLength(1);
+    player.dispose();
+  });
+
+  it("reports nothing more once the stage goes away", async () => {
+    const { player } = createHarness();
+    const signals: Array<{ playbackId: string; state: string }> = [];
+    player.subscribeVoiceSignal((signal) => signals.push(signal));
+    player.playVoice("one", "one.wav");
+    await Promise.resolve();
+
+    player.dispose();
+
+    expect(signals).toEqual([{ playbackId: "one", state: "started" }]);
   });
 });

@@ -1,0 +1,43 @@
+"""Compatibility re-export of public SessionBehavior contracts in :mod:`sdk.session_behavior`."""
+
+from sdk.session_behavior import (
+    BaseSessionBehavior,
+    BehaviorCommand,
+    BehaviorOption,
+    BehaviorStateEnvelope,
+    BehaviorStateSnapshotLike,
+    BehaviorTransition,
+    CharacterSummaryView,
+    CommandIdempotencyCache,
+    CommandResolution,
+    InteractionPolicy,
+    PlaybackEndAction,
+    SessionBehavior,
+    SessionBehaviorContribution,
+    SessionBehaviorFactory,
+    SessionBehaviorInitContext,
+    SessionRuntimePort,
+    UserInputInterceptResult,
+    parse_behavior_command,
+)
+
+__all__ = [
+    "BaseSessionBehavior",
+    "BehaviorCommand",
+    "BehaviorOption",
+    "BehaviorStateEnvelope",
+    "BehaviorStateSnapshotLike",
+    "BehaviorTransition",
+    "CharacterSummaryView",
+    "CommandIdempotencyCache",
+    "CommandResolution",
+    "InteractionPolicy",
+    "PlaybackEndAction",
+    "SessionBehavior",
+    "SessionBehaviorContribution",
+    "SessionBehaviorFactory",
+    "SessionBehaviorInitContext",
+    "SessionRuntimePort",
+    "UserInputInterceptResult",
+    "parse_behavior_command",
+]

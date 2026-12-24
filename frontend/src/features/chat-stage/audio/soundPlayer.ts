@@ -1,36 +1,35 @@
-import { VoiceAnalyser, type MouthListener } from "./voiceAnalyser";
+import { VoiceAnalyser, type MouthListener, type VisemeListener } from "./voiceAnalyser";
+import { StageAudioMixer } from "./stageAudioMixer";
+import { VoiceChannel, type VoiceBoundaryListener, type VoicePlaybackSignalListener } from "./voiceChannel";
+import { VoicePrefetchPool } from "./voicePrefetchPool";
 
+export type { VoicePlaybackSignal, VoicePlaybackState } from "../../../shared/platform/voicePlayback";
+export type { VoicePlaybackSignalListener } from "./voiceChannel";
 export type SoundPlayerLockListener = (locked: boolean) => void;
-export type VoicePlaybackState = "started" | "finished" | "interrupted" | "failed";
-export interface VoicePlaybackSignal {
-  error?: string;
-  playbackId: string;
-  state: VoicePlaybackState;
-}
-export type VoicePlaybackSignalListener = (signal: VoicePlaybackSignal) => void;
 
-type AudioFactory = (url: string) => HTMLAudioElement;
-type QueuedVoice = { playbackId: string; url: string; volume: number; characterName: string };
-type ActiveVoice = QueuedVoice & { audio: HTMLAudioElement; started: boolean };
+type AudioFactory = (url: string, cors: boolean) => HTMLAudioElement;
 
 function clampVolume(value: number) {
   return Math.min(1, Math.max(0, Number.isFinite(value) ? value : 1));
 }
 
-function voiceRequestUrl(url: string, playbackId: string) {
-  if (playbackId) {
-    try {
-      const request = new URL(url, window.location.href);
-      if (["http:", "https:"].includes(request.protocol) && request.pathname === "/api/media") {
-        // TTS reuses disk slots; each playback must bypass earlier cached bytes.
-        request.searchParams.set("playbackId", playbackId);
-        return request.toString();
-      }
-    } catch {
-      // Leave invalid URLs to the audio element's normal failure handling.
-    }
+function canMixStageAsset(url: string) {
+  try {
+    const asset = new URL(url, window.location.href);
+    const localBridge = asset.pathname === "/api/media" && /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(asset.hostname);
+    return (
+      asset.origin === window.location.origin || asset.protocol === "data:" || asset.protocol === "blob:" || localBridge
+    );
+  } catch {
+    return false;
   }
-  return url;
+}
+
+function createStageAudio(url: string, cors: boolean) {
+  const audio = new Audio();
+  if (cors) audio.crossOrigin = "anonymous";
+  audio.src = url;
+  return audio;
 }
 
 function isAutoplayBlock(error: unknown) {
@@ -56,25 +55,40 @@ function stopAudio(audio: HTMLAudioElement | null | undefined) {
 
 export class SoundPlayer {
   private readonly createAudio: AudioFactory;
-  private readonly analyser: VoiceAnalyser | null;
+  private readonly mixer = new StageAudioMixer();
+  private readonly mixable = new WeakSet<HTMLAudioElement>();
+  private readonly voice: VoiceChannel;
   private bgm: HTMLAudioElement | null = null;
   private bgmUrl = "";
-  private currentVoice: ActiveVoice | null = null;
   private effectVolume = 1;
   private readonly effectPlayers = new Set<HTMLAudioElement>();
+  private readonly effectPlayersByUrl = new Map<string, HTMLAudioElement>();
   private readonly listeners = new Set<SoundPlayerLockListener>();
   private locked = false;
   private readonly loopPlayers = new Map<string, HTMLAudioElement>();
-  private readonly voiceQueue: QueuedVoice[] = [];
-  private readonly voiceSignalListeners = new Set<VoicePlaybackSignalListener>();
+  private readonly loopKeys = new Map<string, string>();
+  private readonly ambientAudioKeys = new Map<string, string>();
 
   constructor(
-    createAudio: AudioFactory = (url) => new Audio(url),
+    createAudio: AudioFactory = createStageAudio,
     onMouth?: MouthListener,
-    private readonly onVoiceBoundary?: (characterName: string, state: "started" | "finished") => void,
+    onVoiceBoundary?: VoiceBoundaryListener,
+    private readonly voicePool = new VoicePrefetchPool(),
+    onVisemes?: VisemeListener,
   ) {
     this.createAudio = createAudio;
-    this.analyser = onMouth ? new VoiceAnalyser(onMouth) : null;
+    this.voice = new VoiceChannel(
+      {
+        createVoiceAudio: (url) => this.createChannelAudio(url, true),
+        mixSource: (audio) => this.mixer.source(audio),
+        releaseAudio: (audio, stop) => (stop ? this.releaseAudio(audio) : this.mixer.release(audio)),
+        requestPlay: (audio, onStarted, onFailed) => this.requestPlay(audio, onStarted, onFailed),
+      },
+      voicePool,
+      onMouth ? new VoiceAnalyser(onMouth, onVisemes) : null,
+      onMouth,
+      onVoiceBoundary,
+    );
   }
 
   subscribeLock(listener: SoundPlayerLockListener) {
@@ -86,16 +100,13 @@ export class SoundPlayer {
   }
 
   subscribeVoiceSignal(listener: VoicePlaybackSignalListener) {
-    this.voiceSignalListeners.add(listener);
-    return () => {
-      this.voiceSignalListeners.delete(listener);
-    };
+    return this.voice.subscribe(listener);
   }
 
   setBgm(url: string, volume = 1) {
     const nextUrl = url.trim();
     if (!nextUrl) {
-      stopAudio(this.bgm);
+      this.releaseAudio(this.bgm);
       this.bgm = null;
       this.bgmUrl = "";
       return;
@@ -107,8 +118,8 @@ export class SoundPlayer {
       }
       return;
     }
-    stopAudio(this.bgm);
-    const audio = this.createAudio(nextUrl);
+    this.releaseAudio(this.bgm);
+    const audio = this.createChannelAudio(nextUrl);
     audio.loop = true;
     audio.preload = "auto";
     audio.volume = clampVolume(volume);
@@ -135,36 +146,26 @@ export class SoundPlayer {
     if (!nextUrl) {
       return;
     }
-    if (this.currentVoice) {
-      this.voiceQueue.push({
-        playbackId: playbackId.trim(),
-        url: nextUrl,
-        volume: clampVolume(volume),
-        characterName,
-      });
-      return;
-    }
-    this.startVoice({
-      playbackId: playbackId.trim(),
-      url: nextUrl,
-      volume: clampVolume(volume),
-      characterName,
-    });
+    this.voice.play(playbackId, nextUrl, clampVolume(volume), characterName);
   }
 
+  /** Downloads a clip that will be played soon; see [VoicePrefetchPool]. */
+  /** How far the playing voice has got, for a playback meter; null while no voice plays. */
+  voiceProgress(): { currentTime: number; duration: number } | null {
+    return this.voice.progress();
+  }
+
+  prefetchVoice(url: string) {
+    this.voicePool.prefetch(url);
+  }
+
+  /** Stops the voice (one clip by its id, or all); each clip stopped reports `interrupted`. */
   stopVoice(playbackId = "") {
-    const targetId = playbackId.trim();
-    if (targetId && this.currentVoice?.playbackId !== targetId) {
-      const queuedIndex = this.voiceQueue.findIndex((voice) => voice.playbackId === targetId);
-      if (queuedIndex >= 0) {
-        this.voiceQueue.splice(queuedIndex, 1);
-      }
-      return;
-    }
-    this.voiceQueue.length = 0;
-    this.analyser?.stop();
-    stopAudio(this.currentVoice?.audio);
-    this.currentVoice = null;
+    this.voice.stop(playbackId);
+  }
+
+  setVoicePaused(paused: boolean) {
+    this.voice.setPaused(paused);
   }
 
   playEffect(url: string) {
@@ -172,11 +173,25 @@ export class SoundPlayer {
     if (!nextUrl) {
       return;
     }
-    const audio = this.createAudio(nextUrl);
+    // One asset can only have one live one-shot instance: repeated labels or
+    // aliases must not stack a second playback on top of the first.
+    if (this.effectPlayersByUrl.has(nextUrl)) {
+      return;
+    }
+    const audio = this.createChannelAudio(nextUrl);
     audio.preload = "auto";
     audio.volume = this.effectVolume;
     this.effectPlayers.add(audio);
-    audio.onended = () => this.effectPlayers.delete(audio);
+    this.effectPlayersByUrl.set(nextUrl, audio);
+    const release = () => {
+      this.effectPlayers.delete(audio);
+      if (this.effectPlayersByUrl.get(nextUrl) === audio) {
+        this.effectPlayersByUrl.delete(nextUrl);
+      }
+      this.mixer.release(audio);
+    };
+    audio.onended = release;
+    audio.onerror = release;
     this.requestPlay(audio);
   }
 
@@ -186,79 +201,123 @@ export class SoundPlayer {
     if (!nextKey || !nextUrl) {
       return;
     }
-    this.stopLoopEffect(nextKey);
-    const audio = this.createAudio(nextUrl);
+    const previousUrl = this.loopKeys.get(nextKey);
+    this.loopKeys.set(nextKey, nextUrl);
+    // The same asset is already looping under another key or alias. Keep the
+    // running instance instead of restarting it or stacking a second copy.
+    if (this.loopPlayers.has(nextUrl)) {
+      return;
+    }
+    if (previousUrl && previousUrl !== nextUrl) {
+      this.releaseLoopUrl(previousUrl);
+    }
+    const audio = this.createChannelAudio(nextUrl);
     audio.loop = true;
     audio.preload = "auto";
     audio.volume = this.effectVolume;
-    this.loopPlayers.set(nextKey, audio);
+    this.loopPlayers.set(nextUrl, audio);
     this.requestPlay(audio);
   }
 
   stopLoopEffect(key: string) {
-    const audio = this.loopPlayers.get(key);
-    if (!audio) {
+    const nextKey = key.trim();
+    const url = this.loopKeys.get(nextKey);
+    if (!url) {
       return;
     }
-    stopAudio(audio);
-    this.loopPlayers.delete(key);
+    this.releaseLoopUrl(url);
   }
 
   stopAllLoopEffects() {
     for (const audio of this.loopPlayers.values()) {
-      stopAudio(audio);
+      this.releaseAudio(audio);
     }
     this.loopPlayers.clear();
+    this.loopKeys.clear();
+    this.ambientAudioKeys.clear();
+  }
+
+  /**
+   * Keep looping audio in sync with persistent ambient effects.
+   *
+   * Ambient audio is a projected state rather than a one-shot command, so the
+   * same asset is never restarted while the effect stays on screen.
+   */
+  setAmbientAudio(entries: Array<{ key: string; url: string }>) {
+    const next = new Map(entries.filter((entry) => entry.key && entry.url).map((entry) => [entry.key, entry.url]));
+    for (const [key, url] of [...this.ambientAudioKeys]) {
+      if (next.get(key) === url) {
+        continue;
+      }
+      this.ambientAudioKeys.delete(key);
+      const stillUsed = [...next.values()].includes(url) || [...this.ambientAudioKeys.values()].includes(url);
+      if (!stillUsed) {
+        this.stopLoopEffect(key);
+      }
+    }
+    for (const [key, url] of next) {
+      if (this.ambientAudioKeys.get(key) === url) {
+        continue;
+      }
+      this.startLoopEffect(key, url);
+      this.ambientAudioKeys.set(key, url);
+    }
+  }
+
+  private releaseLoopUrl(url: string) {
+    const audio = this.loopPlayers.get(url);
+    if (audio) {
+      this.releaseAudio(audio);
+      this.loopPlayers.delete(url);
+    }
+    for (const [key, loopUrl] of this.loopKeys) {
+      if (loopUrl === url) {
+        this.loopKeys.delete(key);
+      }
+    }
   }
 
   stopAll() {
-    stopAudio(this.bgm);
+    this.releaseAudio(this.bgm);
     this.bgm = null;
     this.bgmUrl = "";
     this.stopVoice();
     for (const audio of this.effectPlayers) {
-      stopAudio(audio);
+      this.releaseAudio(audio);
     }
     this.effectPlayers.clear();
+    this.effectPlayersByUrl.clear();
     this.stopAllLoopEffects();
   }
 
+  recordAudio() {
+    const recording = this.mixer.startRecording();
+    for (const audio of [this.bgm, this.voice.audio, ...this.effectPlayers, ...this.loopPlayers.values()]) {
+      this.routeRecordingAudio(audio);
+    }
+    return recording;
+  }
+
   async unlock() {
-    const active = [this.bgm, this.currentVoice?.audio, ...this.effectPlayers, ...this.loopPlayers.values()].filter(
+    const active = [this.bgm, this.voice.playableAudio, ...this.effectPlayers, ...this.loopPlayers.values()].filter(
       (audio): audio is HTMLAudioElement => Boolean(audio?.paused),
     );
     const results = await Promise.allSettled(
       active.map(async (audio) => {
         await this.play(audio);
-        if (this.currentVoice?.audio === audio) {
-          this.markVoiceStarted(this.currentVoice);
-        }
+        this.voice.unlocked(audio);
       }),
     );
     this.setLocked(results.some((result) => result.status === "rejected" && isAutoplayBlock(result.reason)));
   }
 
   dispose() {
+    // Going away is not a stop the backend asked for: another renderer may take the voice over.
+    this.voice.unsubscribeAll();
     this.stopAll();
-    this.analyser?.dispose();
+    this.voicePool.clear();
+    this.mixer.dispose();
     this.listeners.clear();
-    this.voiceSignalListeners.clear();
-  }
-
-  private startVoice(voice: QueuedVoice) {
-    const audio = this.createAudio(voiceRequestUrl(voice.url, voice.playbackId));
-    audio.crossOrigin = "anonymous";
-    audio.preload = "auto";
-    audio.volume = voice.volume;
-    const activeVoice: ActiveVoice = { ...voice, audio, started: false };
-    this.currentVoice = activeVoice;
-    audio.onended = () => this.finishVoice(activeVoice, "finished");
-    audio.onerror = () => this.finishVoice(activeVoice, "failed", "audio playback failed");
-    this.requestPlay(
-      audio,
-      () => this.markVoiceStarted(activeVoice),
-      (error) => this.finishVoice(activeVoice, "failed", String(error)),
-    );
   }
 
   private requestPlay(audio: HTMLAudioElement, onStarted?: () => void, onFailed?: (error: unknown) => void) {
@@ -278,10 +337,27 @@ export class SoundPlayer {
 
   private play(audio: HTMLAudioElement) {
     try {
+      if (this.mixer.recording) this.routeRecordingAudio(audio);
       return Promise.resolve(audio.play());
     } catch (error) {
       return Promise.reject(error);
     }
+  }
+
+  private createChannelAudio(url: string, voice = false) {
+    const cors = voice || canMixStageAsset(url);
+    const audio = this.createAudio(url, cors);
+    if (cors) this.mixable.add(audio);
+    return audio;
+  }
+
+  private routeRecordingAudio(audio: HTMLAudioElement | undefined | null) {
+    if (audio && this.mixable.has(audio)) this.mixer.source(audio);
+  }
+
+  private releaseAudio(audio: HTMLAudioElement | undefined | null) {
+    stopAudio(audio);
+    this.mixer.release(audio);
   }
 
   private setLocked(locked: boolean) {
@@ -291,44 +367,6 @@ export class SoundPlayer {
     this.locked = locked;
     for (const listener of this.listeners) {
       listener(locked);
-    }
-  }
-
-  private markVoiceStarted(voice: ActiveVoice) {
-    if (this.currentVoice !== voice || voice.started) {
-      return;
-    }
-    voice.started = true;
-    this.analyser?.start(voice.audio, voice.characterName);
-    this.onVoiceBoundary?.(voice.characterName, "started");
-    this.emitVoiceSignal(voice.playbackId, "started");
-  }
-
-  private finishVoice(voice: ActiveVoice, state: "finished" | "failed", error = "") {
-    if (this.currentVoice !== voice) {
-      return;
-    }
-    this.currentVoice = null;
-    this.analyser?.stop();
-    if (state === "finished") this.onVoiceBoundary?.(voice.characterName, "finished");
-    this.emitVoiceSignal(voice.playbackId, state, error);
-    const next = this.voiceQueue.shift();
-    if (next) {
-      this.startVoice(next);
-    }
-  }
-
-  private emitVoiceSignal(playbackId: string, state: VoicePlaybackState, error = "") {
-    if (!playbackId) {
-      return;
-    }
-    const signal: VoicePlaybackSignal = {
-      playbackId,
-      state,
-      ...(error ? { error } : {}),
-    };
-    for (const listener of this.voiceSignalListeners) {
-      listener(signal);
     }
   }
 }

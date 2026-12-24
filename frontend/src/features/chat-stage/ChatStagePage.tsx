@@ -1,1046 +1,142 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useMemo, type ReactNode } from "react";
 
-import { isTauriDesktop, setDesktopWindowAlwaysOnTop } from "../../shared/desktop/desktopApi";
-import { closeChatSurface } from "../../shared/desktop/chatWindow";
-import { getChatHistoryVoice, sendChatCommand, uploadChatAttachments } from "../../entities/chat/repository";
 import { useI18n } from "../../shared/i18n";
-import type { PluginPageTarget } from "../../shared/plugin/PluginSlot";
-import type { ChatAttachmentInput, ChatOption, ChatSendPayload, ChatTurnOptions } from "../../shared/platform/types";
-import { normalizeThemeColor } from "../../shared/theme/appTheme";
-import { DEFAULT_TYPEWRITER_CPS } from "../../shared/theme/chatTheme";
-import { AlertDialog, useToast } from "../../shared/ui";
-import { closeChatRuntime } from "../chat-startup/runtimeState";
-import { ChatSoundPlayer } from "./audio/ChatSoundPlayer";
-import type { VoicePlaybackSignal } from "./audio/soundPlayer";
-import { ChatConfigDialog } from "./components/ChatConfigDialog";
-import { ConversationTreeDialog } from "./components/ConversationTreeDialog";
-import { DialogStageControls } from "./components/DialogStageControls";
-import { HistoryDialog } from "./components/HistoryDialog";
-import { InputLayer } from "./components/InputLayer";
-import { PluginPageOverlay } from "./components/PluginPageOverlay";
-import {
-  BackgroundLayer,
-  BusyLayer,
-  CgLayer,
-  DialogLayer,
-  EffectImageLayer,
-  NotificationLayer,
-  OptionsLayer,
-  SpriteLayer,
-  StatLayer,
-  StandaloneDesktopResizeHandles,
-  TokenUsageLayer,
-  ToolConfirmationLayer,
-} from "./components/StageLayers";
-import { TopStageTools } from "./components/TopStageTools";
-import { StoryDebugPanel } from "./components/StoryDebugPanel";
+import type { ChatWindowTopBarPolicy } from "../../shared/platform/types";
 import "./chat-stage.css";
-import { buildChatStageViewModel, chatStageReducer, emptyChatState } from "./chatState";
-import { isRemoteMobileAccessPage, layerClassName } from "./chatStageUtils";
-import { useChatStageCommands } from "./hooks/useChatStageCommands";
-import { useChatStageEvents } from "./hooks/useChatStageEvents";
-import { useChatStageKeyboardShortcuts } from "./hooks/useChatStageKeyboardShortcuts";
-import { useHoldToTalk } from "./hooks/useHoldToTalk";
-import { useDesktopClickThrough } from "./hooks/useDesktopClickThrough";
-import { useDesktopWindowDrag } from "./hooks/useDesktopWindowDrag";
-import { useDialogTypewriter } from "./hooks/useDialogTypewriter";
-import { useMainThemeColor } from "./hooks/useMainThemeColor";
-import { useRecentUserInputs } from "./hooks/useRecentUserInputs";
-import {
-  chatStageRuntimeStyle,
-  defaultChatStageRuntimeConfig,
-  effectiveChatStageTextStyle,
-  readChatStageRuntimeConfig,
-  resetChatStageRuntimeThemeAppearance,
-  runtimeSpriteScale,
-  runtimeSpriteFraming,
-  subscribeChatStageRuntimeConfig,
-  writeChatStageRuntimeConfig,
-} from "./runtimeConfig";
-import { useOptionalChatTheme } from "./theme/ChatThemeProvider";
-import { limitChatStageSpritesToSlots } from "./state/sprites";
-import { normalizeVisualFraming, type VisualFraming } from "../../modules/character-visual";
-import { playerPortraitForDialog } from "./state/text";
-import {
-  CHAT_ATTACHMENT_LIMIT,
-  CHAT_IMAGE_EXTENSIONS,
-  chatAttachmentDisplayText,
-  mergeChatAttachmentInputs,
-} from "./attachments";
+import { ChatSoundPlayer } from "./audio/ChatSoundPlayer";
+import { ChatStageRootOverlays } from "./components/ChatStageRootOverlays";
+import { ChatWindowTopBarSlot, type ChatWindowTopBarSlotRenderContext } from "./components/ChatWindowTopBarSlot";
+import { StandaloneDesktopResizeHandles } from "./components/StageLayers";
+import { useChatStagePageController } from "./controllers/useChatStagePageController";
+import { usePhoneKeyboardInset } from "./hooks/usePhoneKeyboardInset";
+import { useSpeakerPortraitCharacters } from "./hooks/useSpeakerPortraitCharacters";
+import { buildBuiltinStageLayers } from "./layers/builtinRegistry";
+import { resolveStageLayers } from "./layers/resolver";
+import { StageLayerProvider, useRegisteredStageLayers } from "./layers/StageLayerContext";
+import { StageLayerHost } from "./layers/StageLayerHost";
+import { StageLayerManagerPopover } from "./layers/StageLayerManagerPopover";
+import type { StageLayerDefinition } from "./layers/types";
 
-interface ChatRouteInputState {
-  inputAttachments: ChatAttachmentInput[];
-  inputDraft: string;
+export interface ChatStagePageProps {
+  extraLayers?: StageLayerDefinition[];
+  renderWindowTopBarSlot?: (context: ChatWindowTopBarSlotRenderContext) => ReactNode;
+  windowTopBar?: ChatWindowTopBarPolicy;
 }
 
-const CurrentConversationEditorDialog = lazy(() =>
-  import("../chat-workspace/CurrentConversationEditorDialog").then((module) => ({
-    default: module.CurrentConversationEditorDialog,
-  })),
-);
-
-function chatRouteInputState(value: unknown): ChatRouteInputState {
-  if (!value || typeof value !== "object") {
-    return { inputAttachments: [], inputDraft: "" };
-  }
-  const chatInput = (value as { chatInput?: unknown }).chatInput;
-  if (!chatInput || typeof chatInput !== "object") {
-    return { inputAttachments: [], inputDraft: "" };
-  }
-  const candidate = chatInput as { inputAttachments?: unknown; inputDraft?: unknown };
-  const inputAttachments = Array.isArray(candidate.inputAttachments)
-    ? candidate.inputAttachments
-        .filter((attachment): attachment is ChatAttachmentInput =>
-          Boolean(
-            attachment &&
-            typeof attachment === "object" &&
-            ((attachment as ChatAttachmentInput).kind === "file" ||
-              (attachment as ChatAttachmentInput).kind === "image") &&
-            typeof (attachment as ChatAttachmentInput).name === "string" &&
-            typeof (attachment as ChatAttachmentInput).path === "string",
-          ),
-        )
-        .slice(0, CHAT_ATTACHMENT_LIMIT)
-        .map((attachment) => ({ ...attachment }))
-    : [];
-  return {
-    inputAttachments,
-    inputDraft: typeof candidate.inputDraft === "string" ? candidate.inputDraft : "",
-  };
-}
-
-function initialChatStageState(routeState: unknown) {
-  return { ...emptyChatState, ...chatRouteInputState(routeState) };
-}
-
-function withChatRouteInputState(routeState: unknown, chatInput: ChatRouteInputState) {
-  const previousState =
-    routeState && typeof routeState === "object" && !Array.isArray(routeState)
-      ? (routeState as Record<string, unknown>)
-      : {};
-  return {
-    ...previousState,
-    chatInput: {
-      inputAttachments: chatInput.inputAttachments.map((attachment) => ({ ...attachment })),
-      inputDraft: chatInput.inputDraft,
-    },
-  };
-}
-
-export function ChatStagePage() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [state, dispatch] = useReducer(chatStageReducer, location.state, initialChatStageState);
-  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
-  const [confirmRevertUserIndex, setConfirmRevertUserIndex] = useState<number | null>(null);
-  const [branchDialogOpen, setBranchDialogOpen] = useState(false);
-  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
-  const historyReplayRef = useRef<{ stop: () => void } | null>(null);
-  const historyReplayGenerationRef = useRef(0);
-  const [conversationEditorOpen, setConversationEditorOpen] = useState(false);
-  const [dialogControlsLocked, setDialogControlsLocked] = useState(false);
-  const [runtimeConfig, setRuntimeConfig] = useState(readChatStageRuntimeConfig);
-  const [attachmentUploadPending, setAttachmentUploadPending] = useState(false);
-  const mainThemeColor = useMainThemeColor();
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
-  const [tokenUsageOpen, setTokenUsageOpen] = useState(false);
-  const [toolbarConfigOpen, setToolbarConfigOpen] = useState(false);
-  const imageAttachmentInputRef = useRef<HTMLInputElement | null>(null);
-  const fileAttachmentInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingAttachmentSlotsRef = useRef(0);
-  const [overlayTarget, setOverlayTarget] = useState<PluginPageTarget | null>(null);
-  const locallyDismissedPresentationRef = useRef<string | null>(null);
-  const { showToast } = useToast();
+function ChatStagePageInner({ renderWindowTopBarSlot, windowTopBar }: Omit<ChatStagePageProps, "extraLayers">) {
   const { t } = useI18n();
-  const stopHistoryReplay = useCallback(() => {
-    historyReplayGenerationRef.current += 1;
-    historyReplayRef.current?.stop();
-    historyReplayRef.current = null;
-  }, []);
+  const registeredExtraLayers = useRegisteredStageLayers();
+  const controller = useChatStagePageController({ registeredExtraLayers, windowTopBar });
+  const { composer, desktop, dialogPlayback, historyReplay, layers, pluginOverlay, runtime, stage, state, viewModel } =
+    controller;
+  usePhoneKeyboardInset(composer.stageRef, stage.phoneLayoutActive);
+  const speakerPortraitCharacters = useSpeakerPortraitCharacters(runtime.speakerPortraitEnabled);
 
-  useEffect(() => () => stopHistoryReplay(), [stopHistoryReplay]);
+  const layerManager =
+    layers.managedPluginLayers.length > 0 ? (
+      <StageLayerManagerPopover
+        layers={layers.managedPluginLayers}
+        onCloseLayer={pluginOverlay.closePluginLayer}
+        onOpenChange={layers.setLayerManagerOpen}
+        onResetLayers={pluginOverlay.resetLayerOverrides}
+        onSetFloating={pluginOverlay.setLayerFloating}
+        onToggleHidden={pluginOverlay.toggleLayerHidden}
+        open={layers.layerManagerOpen}
+      />
+    ) : null;
 
-  const replayHistoryVoice = useCallback(
-    async (voiceId: string) => {
-      stopHistoryReplay();
-      const generation = historyReplayGenerationRef.current;
-      try {
-        const urls = await getChatHistoryVoice(voiceId);
-        if (!urls.length) throw new Error("voice has no segments");
-        for (const url of urls) {
-          if (generation !== historyReplayGenerationRef.current) return;
-          await new Promise<void>((resolve, reject) => {
-            const audio = new Audio(url);
-            let finished = false;
-            const finish = (error?: unknown) => {
-              if (finished) return;
-              finished = true;
-              audio.onended = null;
-              audio.onerror = null;
-              historyReplayRef.current = null;
-              if (error) reject(error);
-              else resolve();
-            };
-            audio.onended = () => finish();
-            audio.onerror = () => finish(new Error("voice playback failed"));
-            historyReplayRef.current = {
-              stop: () => {
-                audio.pause();
-                finish();
-              },
-            };
-            void audio.play().catch(finish);
-          });
-        }
-      } catch {
-        if (generation === historyReplayGenerationRef.current) {
-          showToast({ kind: "error", title: t("chat.history.voiceExpired") });
-        }
-      }
-    },
-    [showToast, stopHistoryReplay, t],
-  );
-  const theme = useOptionalChatTheme();
-  const themeStyle = theme?.style ?? {};
-  const stageStyle = useMemo(
-    () => chatStageRuntimeStyle(runtimeConfig, themeStyle, mainThemeColor),
-    [mainThemeColor, runtimeConfig, themeStyle],
-  );
-  const effectiveDialogText = useMemo(
+  const resolvedStage = useMemo(
     () =>
-      effectiveChatStageTextStyle(
-        runtimeConfig.dialogText,
-        defaultChatStageRuntimeConfig.dialogText,
-        themeStyle,
-        "dialogText",
+      resolveStageLayers(
+        [
+          ...buildBuiltinStageLayers({
+            controller,
+            layerManager,
+            layerManagerOpen: layers.layerManagerOpen,
+            speakerPortraitCharacters,
+            t,
+          }),
+          ...layers.nonBuiltinLayers,
+        ],
+        layers.resolveCtx,
       ),
-    [runtimeConfig.dialogText, themeStyle],
-  );
-  const effectiveNameText = useMemo(
-    () =>
-      effectiveChatStageTextStyle(
-        runtimeConfig.nameText,
-        defaultChatStageRuntimeConfig.nameText,
-        themeStyle,
-        "nameText",
-      ),
-    [runtimeConfig.nameText, themeStyle],
-  );
-  const viewModel = useMemo(() => buildChatStageViewModel(state), [state]);
-  const { recentInputs, rememberInput } = useRecentUserInputs();
-  const stageSprites = useMemo(
-    () => (isRemoteMobileAccessPage() ? limitChatStageSpritesToSlots(viewModel.sprites, 1) : viewModel.sprites),
-    [viewModel.sprites],
-  );
-  const standaloneDesktopWindow = isTauriDesktop() && location.pathname === "/chat-stage";
-  const handleWindowDrag = useDesktopWindowDrag(standaloneDesktopWindow);
-  const transparentBackground = !viewModel.backgroundPath;
-  const statsVisible = viewModel.stats.length > 0;
-  const tokenUsageVisible = tokenUsageOpen && Boolean(viewModel.tokenUsageText);
-  const modalOpen =
-    conversationEditorOpen ||
-    overlayTarget != null ||
-    themePickerOpen ||
-    toolbarConfigOpen ||
-    branchDialogOpen ||
-    historyDialogOpen ||
-    confirmClearHistory ||
-    confirmRevertUserIndex != null;
-  const clickThroughEnabled = standaloneDesktopWindow && transparentBackground && !modalOpen;
-  const dialogToolbarPlacement =
-    typeof themeStyle["--chat-dialog-toolbar-placement"] === "string"
-      ? themeStyle["--chat-dialog-toolbar-placement"]
-      : "";
-  const dialogToolbarDetached = dialogToolbarPlacement === "input" || dialogToolbarPlacement === "dialog-top";
-  const dialogToolbarReveal = themeStyle["--chat-dialog-toolbar-reveal"] === "hover" ? "hover" : "always";
-  const inputLayout = themeStyle["--chat-input-layout"] === "pill" ? "pill" : "default";
-  const forkHistoryEnabled = state.experimentalFeatures?.forkHistory === true;
-  const conversationTreeEnabled = state.experimentalFeatures?.conversationTree === true;
-  const dialogTextDirection = effectiveDialogText.direction ?? "ltr";
-  const typewriterCps = runtimeConfig.typewriterCps ?? theme?.resolved?.typewriter.cps ?? DEFAULT_TYPEWRITER_CPS;
-  const { historyLoading, refreshHistory, sendCommand } = useChatStageCommands({
-    confirmClearHistory,
-    dispatch,
-    operationFailedTitle: t("common.operationFailed"),
-    setConfirmClearHistory,
-    showToast,
-    t,
-  });
-  const handlePlaybackSignal = useCallback(
-    (signal: VoicePlaybackSignal) => {
-      void sendCommand({ payload: signal, type: "audio-playback-signal" });
-    },
-    [sendCommand],
-  );
-  const autoAdvanceDialog = useCallback(() => {
-    void sendCommand({ type: "dialog-advance" });
-  }, [sendCommand]);
-  const {
-    dialogTotalCharacters,
-    displayedDialog,
-    queueAnimatedDialog,
-    showDialogImmediately,
-    showFullDialog,
-    typingDialog,
-  } = useDialogTypewriter({
-    auto: runtimeConfig.auto,
-    characterName: viewModel.dialogCharacterName,
-    dialogVisible: viewModel.layers.dialog,
-    html: viewModel.dialogHtml,
-    onAutoAdvance: autoAdvanceDialog,
-    optionsVisible: viewModel.layers.options,
-    status: viewModel.status,
-    text: viewModel.dialogText,
-    textDirection: dialogTextDirection,
-    typewriterCps,
-  });
-  const {
-    handleStageContextMenu,
-    handleStageFocus,
-    handleStagePointerDown,
-    handleStagePointerLeave,
-    handleStagePointerMove,
-  } = useDesktopClickThrough({
-    clickThroughEnabled,
-    standaloneDesktopWindow,
-    transparentBackground,
-  });
-  const { replaceSession } = useChatStageEvents({
-    dispatch,
-    eventSeq: state.eventSeq,
-    sessionId: state.sessionId,
-    loadFallbackMessage: t("chat.error.loadFallback"),
-    queueAnimatedDialog,
-  });
-
-  useEffect(() => {
-    const presentation = state.pluginPagePresentations?.at(-1);
-    if (!presentation) {
-      locallyDismissedPresentationRef.current = null;
-      setOverlayTarget((current) => (current?.presentationId ? null : current));
-      return;
-    }
-    const presentationKey = `${presentation.pluginId}\0${presentation.presentationId}`;
-    if (locallyDismissedPresentationRef.current === presentationKey) {
-      setOverlayTarget((current) => (current?.presentationId ? null : current));
-      return;
-    }
-    setOverlayTarget((current) => {
-      if (
-        current?.pluginId === presentation.pluginId &&
-        current.presentationId === presentation.presentationId &&
-        current.payload === presentation.payload
-      ) {
-        return current;
-      }
-      return {
-        mode: presentation.mode,
-        pageId: presentation.pageId,
-        payload: presentation.payload,
-        pluginId: presentation.pluginId,
-        presentationId: presentation.presentationId,
-      };
-    });
-  }, [state.pluginPagePresentations]);
-
-  const closePluginPageOverlay = useCallback(() => {
-    const current = overlayTarget;
-    setOverlayTarget(null);
-    if (!current?.presentationId) {
-      return;
-    }
-    locallyDismissedPresentationRef.current = `${current.pluginId}\0${current.presentationId}`;
-    void sendCommand({
-      payload: {
-        pluginId: current.pluginId,
-        presentationId: current.presentationId,
-      },
-      type: "dismiss-plugin-page",
-    });
-  }, [overlayTarget, sendCommand]);
-
-  useEffect(() => {
-    if (!viewModel.layers.dialog) {
-      setToolbarConfigOpen(false);
-    }
-  }, [viewModel.layers.dialog]);
-
-  useEffect(() => {
-    if (!viewModel.tokenUsageText) {
-      setTokenUsageOpen(false);
-    }
-  }, [viewModel.tokenUsageText]);
-
-  useEffect(() => {
-    if (!conversationTreeEnabled) {
-      setBranchDialogOpen(false);
-    }
-  }, [conversationTreeEnabled]);
-
-  useEffect(() => {
-    writeChatStageRuntimeConfig(runtimeConfig);
-  }, [runtimeConfig]);
-
-  useEffect(() => subscribeChatStageRuntimeConfig(setRuntimeConfig), []);
-
-  useEffect(() => {
-    if (!standaloneDesktopWindow) {
-      return;
-    }
-    void setDesktopWindowAlwaysOnTop(runtimeConfig.alwaysOnTop).catch((error) => {
-      console.error("Desktop chat window always-on-top toggle failed", error);
-    });
-  }, [runtimeConfig.alwaysOnTop, standaloneDesktopWindow]);
-
-  const submit = async (textOverride?: string) => {
-    if (pendingAttachmentSlotsRef.current) {
-      return;
-    }
-    const text = (textOverride ?? viewModel.inputDraft).trim();
-    const attachments = viewModel.inputAttachments.map((attachment) => ({ ...attachment }));
-    if (!text && !attachments.length) {
-      return;
-    }
-    rememberInput(text);
-    const displayText = chatAttachmentDisplayText(text, attachments);
-    const payload: string | ChatSendPayload = attachments.length ? { attachments, text } : text;
-    showDialogImmediately();
-    dispatch({
-      queued: state.turnOptions.batchEnabled,
-      source: "send-message",
-      text: displayText,
-      type: "submitUserMessage",
-    });
-    await sendCommand({ payload, type: "send-message" });
-  };
-
-  const addAttachments = (attachments: ChatAttachmentInput[]) => {
-    const next = mergeChatAttachmentInputs(state.inputAttachments, attachments);
-    const existing = new Set(state.inputAttachments.map((attachment) => `${attachment.kind}\0${attachment.path}`));
-    const requested = new Set(
-      attachments
-        .map((attachment) => `${attachment.kind}\0${attachment.path.trim()}`)
-        .filter((key) => !key.endsWith("\0"))
-        .filter((key) => !existing.has(key)),
-    );
-    if (next.length - state.inputAttachments.length < requested.size) {
-      showToast({
-        kind: "error",
-        message: t("chat.input.attachmentLimit", { count: CHAT_ATTACHMENT_LIMIT }),
-        title: t("common.operationFailed"),
-      });
-    }
-    dispatch({ attachments, type: "addAttachments" });
-  };
-
-  const handleDropFiles = async (files: File[]) => {
-    if (!files.length) {
-      return;
-    }
-    const availableSlots = Math.max(
-      0,
-      CHAT_ATTACHMENT_LIMIT - state.inputAttachments.length - pendingAttachmentSlotsRef.current,
-    );
-    const acceptedFiles = files.slice(0, availableSlots);
-    if (acceptedFiles.length < files.length) {
-      showToast({
-        kind: "error",
-        message: t("chat.input.attachmentLimit", { count: CHAT_ATTACHMENT_LIMIT }),
-        title: t("common.operationFailed"),
-      });
-    }
-    if (!acceptedFiles.length) {
-      return;
-    }
-    pendingAttachmentSlotsRef.current += acceptedFiles.length;
-    setAttachmentUploadPending(true);
-    try {
-      const { attachments } = await uploadChatAttachments(acceptedFiles);
-      addAttachments(attachments);
-    } catch (error) {
-      showToast({
-        kind: "error",
-        message: error instanceof Error ? error.message : String(error),
-        title: t("common.operationFailed"),
-      });
-    } finally {
-      pendingAttachmentSlotsRef.current = Math.max(0, pendingAttachmentSlotsRef.current - acceptedFiles.length);
-      setAttachmentUploadPending(pendingAttachmentSlotsRef.current > 0);
-    }
-  };
-
-  const pickAttachments = (kind: ChatAttachmentInput["kind"]) => {
-    (kind === "image" ? imageAttachmentInputRef.current : fileAttachmentInputRef.current)?.click();
-  };
-
-  const handlePickedFiles = (input: HTMLInputElement) => {
-    const files = Array.from(input.files ?? []);
-    input.value = "";
-    void handleDropFiles(files);
-  };
-
-  const submitOption = (option: ChatOption) => {
-    const label = typeof option === "string" ? option : option.label;
-    if (typeof option !== "string" && !option.enabled) {
-      return;
-    }
-    showDialogImmediately();
-    dispatch({
-      queued: state.turnOptions.batchEnabled,
-      source: "submit-option",
-      text: label,
-      type: "submitUserMessage",
-    });
-    void sendCommand({
-      payload:
-        typeof option === "string"
-          ? option
-          : {
-              choiceId: option.id,
-              expectedNodeId: option.expectedNodeId,
-              expectedRevision: option.expectedRevision,
-              kind: "story-choice",
-            },
-      type: "submit-option",
-    });
-  };
-
-  const resolveToolConfirmation = (action: "confirm" | "cancel") => {
-    const confirmation = state.toolConfirmation;
-    if (!confirmation) {
-      return;
-    }
-    void sendCommand({
-      payload: {
-        action,
-        confirmationId: confirmation.confirmationId,
-        kind: "tool-confirmation",
-      },
-      type: "submit-option",
-    });
-  };
-
-  const updateRuntimeTextSpeed = (typewriterCps: number) => {
-    setRuntimeConfig((current) => ({ ...current, typewriterCps }));
-  };
-
-  const updateTurnOptions = useCallback(
-    (options: ChatTurnOptions) => {
-      const previous = state.turnOptions;
-      dispatch({ options, type: "setTurnOptions" });
-      void sendChatCommand({ payload: options, type: "update-turn-options" }).catch((error) => {
-        dispatch({ options: previous, type: "setTurnOptions" });
-        showToast({
-          kind: "error",
-          message: error instanceof Error ? error.message : t("chat.error.commandFallback"),
-          title: t("common.operationFailed"),
-        });
-      });
-    },
-    [showToast, state.turnOptions, t],
-  );
-
-  const updateInputActivity = useCallback((inputState: { composing: boolean; hasText: boolean }) => {
-    void sendChatCommand({ payload: inputState, type: "chat-input-state" }).catch(() => undefined);
-  }, []);
-
-  const updateRuntimeAlwaysOnTop = (alwaysOnTop: boolean) => {
-    setRuntimeConfig((current) => ({ ...current, alwaysOnTop }));
-  };
-  const updateRuntimeBgmVolume = (bgmVolume: number) => {
-    setRuntimeConfig((current) => ({ ...current, bgmVolume: Math.min(1, Math.max(0, bgmVolume)) }));
-  };
-  const updateRuntimeEffectVolume = (effectVolume: number) => {
-    setRuntimeConfig((current) => ({ ...current, effectVolume: Math.min(1, Math.max(0, effectVolume)) }));
-  };
-  const updateRuntimeLongPressTalk = (longPressTalk: boolean) => {
-    setRuntimeConfig((current) => ({ ...current, longPressTalk }));
-    if (longPressTalk) void sendCommand({ type: "pause-asr" });
-  };
-  const updateRuntimeImmersiveMode = (immersiveMode: boolean) => {
-    setRuntimeConfig((current) => ({ ...current, immersiveMode }));
-  };
-
-  const updateRuntimeAutoHideTopTools = (autoHideTopTools: boolean) => {
-    setRuntimeConfig((current) => ({ ...current, autoHideTopTools }));
-  };
-
-  const updateRuntimeAutoHideInput = (autoHideInput: boolean) => {
-    setRuntimeConfig((current) => ({ ...current, autoHideInput }));
-  };
-
-  const updateRuntimeDialogOpacity = (dialogOpacity: number) => {
-    setRuntimeConfig((current) => ({ ...current, dialogOpacity }));
-  };
-
-  const updateRuntimeDialogFill: Parameters<typeof ChatConfigDialog>[0]["onDialogFillChange"] = (patch) => {
-    setRuntimeConfig((current) => ({ ...current, dialogFill: { ...current.dialogFill, ...patch } }));
-  };
-
-  const updateRuntimeDialogScale = (dialogScale: number) => {
-    setRuntimeConfig((current) => ({ ...current, dialogScale }));
-  };
-
-  const updateRuntimeDialogWidthPct = (dialogWidthPct: number | null) => {
-    setRuntimeConfig((current) => ({ ...current, dialogWidthPct }));
-  };
-
-  const updateRuntimeSpriteOffsetX = (spriteOffsetX: number) => {
-    setRuntimeConfig((current) => ({ ...current, spriteOffsetX }));
-  };
-
-  const updateRuntimeSpriteOffsetY = (spriteOffsetY: number) => {
-    setRuntimeConfig((current) => ({ ...current, spriteOffsetY }));
-  };
-
-  const updateRuntimeSpriteScale = (spriteKey: string, spriteScale: number) => {
-    setRuntimeConfig((current) => ({
-      ...current,
-      spriteScales: {
-        ...current.spriteScales,
-        [spriteKey]: spriteScale,
-      },
-    }));
-  };
-
-  const updateRuntimeWindowScale = (windowScale: number) => {
-    setRuntimeConfig((current) => ({ ...current, windowScale }));
-  };
-
-  const updateRuntimeSpriteFraming = (spriteKey: string, framing: VisualFraming) => {
-    setRuntimeConfig((current) => ({
-      ...current,
-      spriteFramings: { ...current.spriteFramings, [spriteKey]: normalizeVisualFraming(framing) },
-    }));
-  };
-
-  const updateRuntimeConfigThemeColor = (configThemeColor: string) => {
-    setRuntimeConfig((current) => ({ ...current, configThemeColor: normalizeThemeColor(configThemeColor) }));
-  };
-
-  const updateRuntimeConfigUseMainThemeColor = (configUseMainThemeColor: boolean) => {
-    setRuntimeConfig((current) => ({ ...current, configUseMainThemeColor }));
-  };
-
-  const resetRuntimeThemeAppearance = () => {
-    const themeColor = (themeStyle as Record<string, unknown>)["--chat-theme-color"];
-    setRuntimeConfig((current) =>
-      resetChatStageRuntimeThemeAppearance(current, typeof themeColor === "string" ? themeColor : mainThemeColor),
-    );
-  };
-
-  const updateRuntimeTextStyle: Parameters<typeof ChatConfigDialog>[0]["onTextStyleChange"] = (target, patch) => {
-    setRuntimeConfig((current) => ({
-      ...current,
-      [target]: {
-        ...current[target],
-        ...patch,
-      },
-    }));
-  };
-
-  const advanceDialog = useCallback(() => {
-    if (typingDialog) {
-      showFullDialog();
-      return;
-    }
-    if (!viewModel.layers.dialog || !dialogTotalCharacters) {
-      return;
-    }
-    void sendCommand({ type: "dialog-advance" });
-  }, [dialogTotalCharacters, sendCommand, showFullDialog, typingDialog, viewModel.layers.dialog]);
-
-  const toggleAuto = useCallback(() => {
-    setRuntimeConfig((current) => ({ ...current, auto: !current.auto }));
-  }, []);
-
-  useChatStageKeyboardShortcuts({
-    disabled: modalOpen,
-    onAdvance: advanceDialog,
-    onToggleAuto: toggleAuto,
-  });
-
-  useHoldToTalk({
-    enabled: runtimeConfig.longPressTalk,
-    disabled: modalOpen || viewModel.inputDisabled || Boolean(state.sessionClosedReason),
-    onCommand: sendCommand,
-  });
-
-  const openHistoryDialog = () => {
-    setHistoryDialogOpen(true);
-    void refreshHistory();
-  };
-
-  const closeSurface = () => {
-    return closeChatSurface({
-      closeRuntime: closeChatRuntime,
-      webPath: state.story ? "/settings/templates?mode=story&view=library" : undefined,
-      navigate,
-      snapshot: state,
-    });
-  };
-
-  const openPluginPage = useCallback(
-    ({ mode, pageId, pluginId }: PluginPageTarget) => {
-      if (mode === "overlay") {
-        setOverlayTarget({ mode, pageId, pluginId });
-        return;
-      }
-      navigate(
-        { pathname: "/settings/plugins", search: location.search },
-        {
-          state: {
-            pageId,
-            pluginId,
-            returnTo: {
-              hash: location.hash,
-              pathname: location.pathname,
-              search: location.search,
-              state: withChatRouteInputState(location.state, {
-                inputAttachments: state.inputAttachments,
-                inputDraft: state.inputDraft,
-              }),
-            },
-          },
-        },
-      );
-    },
     [
-      location.hash,
-      location.pathname,
-      location.search,
-      location.state,
-      navigate,
-      state.inputAttachments,
-      state.inputDraft,
+      controller,
+      layerManager,
+      layers.layerManagerOpen,
+      layers.nonBuiltinLayers,
+      layers.resolveCtx,
+      speakerPortraitCharacters,
+      t,
     ],
-  );
-
-  const dialogSurfaceVisible = viewModel.layers.dialog || viewModel.layers.options;
-  const dialogToolbar = (
-    <DialogStageControls
-      onEditConversation={() => setConversationEditorOpen(true)}
-      asrEnabled={viewModel.asrEnabled}
-      auto={runtimeConfig.auto}
-      bgmVolume={runtimeConfig.bgmVolume}
-      effectVolume={runtimeConfig.effectVolume}
-      closeLabel={t(standaloneDesktopWindow ? "desktop.titlebar.close" : "chat.toolbar.close")}
-      configOpen={toolbarConfigOpen}
-      hidden={!dialogSurfaceVisible}
-      hideCloseButton={standaloneDesktopWindow}
-      longPressTalk={runtimeConfig.longPressTalk}
-      locked={dialogControlsLocked}
-      onAutoChange={(auto) => setRuntimeConfig((current) => ({ ...current, auto }))}
-      onBgmVolumeChange={updateRuntimeBgmVolume}
-      onEffectVolumeChange={updateRuntimeEffectVolume}
-      onCancelBatch={() => void sendCommand({ type: "cancel-input-batch" })}
-      onCloseSurface={closeSurface}
-      onCommand={sendCommand}
-      onConfigOpenChange={setToolbarConfigOpen}
-      onFlushBatch={() => void sendCommand({ type: "flush-input-batch" })}
-      onLongPressTalkChange={updateRuntimeLongPressTalk}
-      onLockedChange={setDialogControlsLocked}
-      onOpenBranches={() => setBranchDialogOpen(true)}
-      onOpenHistory={openHistoryDialog}
-      onOpenPluginPage={openPluginPage}
-      onTurnOptionsChange={updateTurnOptions}
-      showBranches={conversationTreeEnabled}
-      showAsrControl={!viewModel.layers.input}
-      turnOptions={state.turnOptions}
-      turnState={state.turnState}
-    />
   );
 
   return (
     <>
-      {overlayTarget ? <PluginPageOverlay onClose={closePluginPageOverlay} target={overlayTarget} /> : null}
-      <main
-        className="chat-stage"
-        data-background={transparentBackground ? "transparent" : "media"}
-        data-click-through={clickThroughEnabled ? "true" : "false"}
-        data-stat-visible={statsVisible ? "true" : "false"}
-        data-token-visible={tokenUsageVisible ? "true" : "false"}
-        onContextMenuCapture={handleStageContextMenu}
-        onFocusCapture={handleStageFocus}
-        onPointerDownCapture={handleStagePointerDown}
-        onPointerLeave={handleStagePointerLeave}
-        onPointerMoveCapture={handleStagePointerMove}
-        style={stageStyle}
+      <div
+        className="chat-stage-window"
+        data-standalone-desktop={desktop.standaloneDesktopWindow ? "true" : "false"}
+        data-window-topbar-source={stage.windowTopBarSource}
+        data-window-topbar-visible={stage.windowTopBarVisible ? "true" : "false"}
+        onContextMenuCapture={desktop.handleStageContextMenu}
+        onFocusCapture={desktop.handleStageFocus}
+        onPointerDownCapture={desktop.handleStagePointerDown}
+        onPointerLeave={desktop.handleStagePointerLeave}
+        onPointerMoveCapture={desktop.handleStagePointerMove}
       >
-        <StandaloneDesktopResizeHandles hidden={!standaloneDesktopWindow} />
-        <TopStageTools
-          autoHide={runtimeConfig.immersiveMode && runtimeConfig.autoHideTopTools}
-          hidden={!viewModel.layers.toolbar}
-          onCloseDesktopWindow={closeSurface}
-          onOpenPluginPage={openPluginPage}
-          onThemePickerOpenChange={setThemePickerOpen}
-          onTokenUsageOpenChange={setTokenUsageOpen}
-          standaloneDesktopWindow={standaloneDesktopWindow}
-          status={viewModel.statusText}
-          themePickerOpen={themePickerOpen}
-          tokenUsageAvailable={Boolean(viewModel.tokenUsageText)}
-          tokenUsageOpen={tokenUsageOpen}
-          transportMode={viewModel.transportMode}
-          transportState={viewModel.transportState}
+        <StandaloneDesktopResizeHandles hidden={!desktop.standaloneDesktopWindow || stage.miniAvatarActive} />
+        <ChatWindowTopBarSlot
+          onClose={desktop.closeSurface}
+          renderSlot={renderWindowTopBarSlot}
+          source={stage.windowTopBarSource}
+          visible={stage.windowTopBarVisible}
         />
-        <BackgroundLayer
-          hidden={!viewModel.layers.background}
-          onDragStart={standaloneDesktopWindow && !transparentBackground ? handleWindowDrag : undefined}
-          path={viewModel.backgroundPath}
-          transparent={transparentBackground}
-        />
-        <ChatSoundPlayer
-          key={state.sessionId}
-          bgmPath={viewModel.bgmPath}
-          bgmVolume={runtimeConfig.bgmVolume}
-          effectVolume={runtimeConfig.effectVolume}
-          commands={state.audioCommands}
-          onPlaybackSignal={handlePlaybackSignal}
-        />
-        <CgLayer hidden={!viewModel.layers.cg} path={viewModel.cgPath} />
-        <EffectImageLayer effect={state.effectImage} />
-        <SpriteLayer
-          hidden={!viewModel.layers.sprites}
-          onDragStart={standaloneDesktopWindow ? handleWindowDrag : undefined}
-          runtimeScaleForSprite={(sprite, index) => runtimeSpriteScale(runtimeConfig, sprite, index)}
-          runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtimeConfig, sprite, index)}
-          speaker={viewModel.dialogCharacterName}
-          responding={viewModel.status === "speaking" || viewModel.status === "streaming" || typingDialog}
-          thinkingCharacterName={viewModel.thinkingCharacterName}
-          sprites={stageSprites}
-        />
-        <StatLayer stats={viewModel.stats} />
-        <StoryDebugPanel story={viewModel.story} />
-        <TokenUsageLayer hidden={!tokenUsageVisible} text={viewModel.tokenUsageText} />
-        <BusyLayer hidden={!viewModel.layers.busy} text={viewModel.busyText} />
-        <NotificationLayer
-          hidden={!viewModel.layers.notification}
-          spritesVisible={viewModel.layers.sprites && stageSprites.length > 0}
-          text={viewModel.notificationText}
-        />
-        <div
-          aria-hidden={!dialogSurfaceVisible}
-          className={layerClassName("dialog-stack", !dialogSurfaceVisible)}
-          hidden={!dialogSurfaceVisible}
+        <main
+          ref={composer.stageRef}
+          className="chat-stage"
+          data-background={stage.transparentBackground ? "transparent" : "media"}
+          data-blocking-overlay={stage.modalOpen ? "true" : undefined}
+          data-click-through={desktop.clickThroughEnabled ? "true" : "false"}
+          data-desktop-dock={stage.desktopDockActive ? "true" : "false"}
+          data-desktop-window={desktop.standaloneDesktopWindow ? "true" : "false"}
+          data-mini-avatar={stage.miniAvatarActive ? "true" : "false"}
+          data-mobile-stage={stage.mobileStageActive ? "true" : "false"}
+          data-phone-layout={stage.phoneLayoutActive ? "true" : "false"}
+          data-plugin-stage={stage.pluginStageEmbedded ? "true" : "false"}
+          data-replay-recording={historyReplay.capturingReplay ? "true" : undefined}
+          data-replaying={historyReplay.replaying ? "true" : undefined}
+          data-sprite-slots={stage.spriteSlotCount}
+          data-stage-layered="true"
+          data-stage-tier={stage.stageTier}
+          data-standalone={stage.standalone ? "true" : "false"}
+          data-stat-visible={stage.statsVisible && !stage.miniAvatarActive ? "true" : "false"}
+          data-token-visible={stage.tokenUsageVisible && !stage.miniAvatarActive ? "true" : "false"}
+          data-viewport-vn={stage.vnDialogActive ? "true" : "false"}
+          style={stage.stageStyle}
         >
-          {viewModel.layers.options ? (
-            <>
-              {viewModel.toolConfirmation ? (
-                <ToolConfirmationLayer confirmation={viewModel.toolConfirmation} onResolve={resolveToolConfirmation} />
-              ) : (
-                <OptionsLayer hidden={false} onSelect={submitOption} options={viewModel.options} />
-              )}
-              {!dialogToolbarDetached ? <div className="dialog-layer__toolbar">{dialogToolbar}</div> : null}
-            </>
-          ) : (
-            <DialogLayer
-              canAdvance={viewModel.layers.dialog && !typingDialog && dialogTotalCharacters > 0}
-              characterName={viewModel.dialogCharacterName}
-              playerPortrait={playerPortraitForDialog(
-                state.playerPortrait,
-                viewModel.dialogCharacterName,
-                viewModel.dialogText,
-              )}
-              hidden={!viewModel.layers.dialog}
-              htmlNodes={displayedDialog.nodes}
-              onAdvance={advanceDialog}
-              onOpenPluginPage={openPluginPage}
-              onSkip={typingDialog ? advanceDialog : undefined}
-              text={typingDialog ? displayedDialog.text : viewModel.dialogText}
-              textDirection={dialogTextDirection}
-              toolbar={dialogToolbarDetached ? undefined : dialogToolbar}
-              typing={typingDialog}
-            />
-          )}
-        </div>
-        {dialogToolbarDetached ? (
-          <div
-            aria-hidden={!dialogSurfaceVisible}
-            className={layerClassName("dialog-toolbar-layer", !dialogSurfaceVisible)}
-            data-chat-stage-hitbox="true"
-            data-locked={dialogControlsLocked ? "true" : "false"}
-            data-placement={dialogToolbarPlacement}
-            data-reveal={dialogToolbarReveal}
-            hidden={!dialogSurfaceVisible}
-          >
-            {dialogToolbar}
-          </div>
-        ) : null}
-        <InputLayer
-          asrEnabled={viewModel.asrEnabled}
-          asrLoading={viewModel.asrLoading}
-          asrRunning={viewModel.asrRunning}
-          attachments={viewModel.inputAttachments}
-          autoHide={runtimeConfig.immersiveMode && runtimeConfig.autoHideInput}
-          batchEnabled={state.turnOptions.batchEnabled}
-          disabled={viewModel.inputDisabled}
-          hidden={!viewModel.layers.input}
-          inputLayout={inputLayout}
-          onChange={(text) => dispatch({ text, type: "setDraft" })}
-          onCommand={sendCommand}
-          onDropFiles={handleDropFiles}
-          onFlushBatch={() => sendCommand({ type: "flush-input-batch" })}
-          onInputActivity={updateInputActivity}
-          onPickAttachments={pickAttachments}
-          onRemoveAttachment={(attachment) =>
-            dispatch({
-              attachments: state.inputAttachments.filter(
-                (candidate) => candidate.kind !== attachment.kind || candidate.path !== attachment.path,
-              ),
-              type: "setAttachments",
-            })
-          }
-          onSubmit={submit}
-          previousMessages={recentInputs}
-          submitDisabled={attachmentUploadPending}
-          value={viewModel.inputDraft}
-        />
-        <HistoryDialog
-          entries={state.historyEntries ?? []}
-          forkEnabled={forkHistoryEnabled}
-          loading={historyLoading}
-          onClear={() => void sendCommand({ type: "clear-history" })}
-          onClose={() => {
-            stopHistoryReplay();
-            setHistoryDialogOpen(false);
-          }}
-          onCopy={() => void sendCommand({ type: "copy-history" })}
-          onFork={(userIndex) => {
-            setHistoryDialogOpen(false);
-            void sendCommand({ payload: { userIndex }, type: "fork-history" });
-          }}
-          onRefresh={() => {
-            void refreshHistory();
-          }}
-          onReplayVoice={(voiceId) => void replayHistoryVoice(voiceId)}
-          onRevert={(userIndex) => setConfirmRevertUserIndex(userIndex)}
-          onSaveVoice={(voiceId) => void sendCommand({ payload: voiceId, type: "save-history-voice" })}
-          onToggleVoiceArchive={(enabled) => void sendCommand({ payload: enabled, type: "set-voice-archive" })}
-          open={historyDialogOpen}
-          userDisplayName={viewModel.userDisplayName}
-          voiceArchiveEnabled={state.voiceArchiveEnabled === true}
-        />
-        {conversationTreeEnabled ? (
-          <ConversationTreeDialog
-            onClose={() => setBranchDialogOpen(false)}
-            onRenameBranch={(branchId, label) => {
-              void sendCommand({ payload: { branchId, label }, type: "rename-branch" });
-            }}
-            onSwitchBranch={(branchId) => {
-              void sendCommand({ payload: branchId, type: "switch-branch" });
-            }}
-            open={branchDialogOpen}
-            tree={state.conversationTree}
+          <ChatSoundPlayer
+            ambientEffects={state.ambientEffects}
+            bgmPath={viewModel.bgmPath}
+            bgmVolume={runtime.runtimeConfig.bgmVolume}
+            commands={state.audioCommands}
+            effectVolume={runtime.runtimeConfig.effectVolume}
+            key={state.sessionId}
+            onPlaybackSignal={dialogPlayback.handlePlaybackSignal}
+            ref={historyReplay.soundPlayerRef}
+            voicePaused={Boolean(state.replay?.paused)}
           />
-        ) : null}
-        <ChatConfigDialog
-          alwaysOnTop={runtimeConfig.alwaysOnTop}
-          autoHideInput={runtimeConfig.autoHideInput}
-          autoHideTopTools={runtimeConfig.autoHideTopTools}
-          configThemeColor={runtimeConfig.configThemeColor}
-          configUseMainThemeColor={runtimeConfig.configUseMainThemeColor}
-          dialogFill={runtimeConfig.dialogFill}
-          dialogText={runtimeConfig.dialogText}
-          dialogOpacity={runtimeConfig.dialogOpacity}
-          dialogScale={runtimeConfig.dialogScale}
-          dialogWidthPct={runtimeConfig.dialogWidthPct}
-          effectiveDialogText={effectiveDialogText}
-          effectiveNameText={effectiveNameText}
-          immersiveMode={runtimeConfig.immersiveMode}
-          mainThemeColor={mainThemeColor}
-          nameText={runtimeConfig.nameText}
-          onClose={() => setToolbarConfigOpen(false)}
-          onCommand={sendCommand}
-          onAlwaysOnTopChange={updateRuntimeAlwaysOnTop}
-          onAutoHideInputChange={updateRuntimeAutoHideInput}
-          onAutoHideTopToolsChange={updateRuntimeAutoHideTopTools}
-          onConfigThemeColorChange={updateRuntimeConfigThemeColor}
-          onConfigUseMainThemeColorChange={updateRuntimeConfigUseMainThemeColor}
-          onDialogFillChange={updateRuntimeDialogFill}
-          onDialogOpacityChange={updateRuntimeDialogOpacity}
-          onDialogScaleChange={updateRuntimeDialogScale}
-          onDialogWidthPctChange={updateRuntimeDialogWidthPct}
-          onImmersiveModeChange={updateRuntimeImmersiveMode}
-          onResetThemeAppearance={resetRuntimeThemeAppearance}
-          onOpenPluginPage={openPluginPage}
-          onSpriteOffsetXChange={updateRuntimeSpriteOffsetX}
-          onSpriteOffsetYChange={updateRuntimeSpriteOffsetY}
-          onSpriteScaleChange={updateRuntimeSpriteScale}
-          onSpriteFramingChange={updateRuntimeSpriteFraming}
-          onTextSpeedChange={updateRuntimeTextSpeed}
-          onTextStyleChange={updateRuntimeTextStyle}
-          onTurnOptionsChange={updateTurnOptions}
-          onWindowScaleChange={updateRuntimeWindowScale}
-          open={toolbarConfigOpen}
-          spriteOffsetX={runtimeConfig.spriteOffsetX}
-          spriteOffsetY={runtimeConfig.spriteOffsetY}
-          spriteScales={runtimeConfig.spriteScales}
-          spriteFramings={runtimeConfig.spriteFramings}
-          sprites={stageSprites}
-          textSpeed={typewriterCps}
-          turnOptions={state.turnOptions}
-          voiceLanguage={viewModel.voiceLanguage || "ja"}
-          windowControlsAvailable={standaloneDesktopWindow}
-          windowScale={runtimeConfig.windowScale}
-        />
-      </main>
-      <input
-        accept={CHAT_IMAGE_EXTENSIONS.join(",")}
-        aria-label={t("chat.input.imagePickerTitle")}
-        hidden
-        multiple
-        onChange={(event) => handlePickedFiles(event.currentTarget)}
-        ref={imageAttachmentInputRef}
-        type="file"
-      />
-      <input
-        aria-label={t("chat.input.filePickerTitle")}
-        hidden
-        multiple
-        onChange={(event) => handlePickedFiles(event.currentTarget)}
-        ref={fileAttachmentInputRef}
-        type="file"
-      />
-      {conversationEditorOpen && (
-        <Suspense fallback={null}>
-          <CurrentConversationEditorDialog
-            onClose={() => setConversationEditorOpen(false)}
-            onApplied={(snapshot) => {
-              replaceSession(snapshot);
-              showDialogImmediately();
-              setConversationEditorOpen(false);
-            }}
-          />
-        </Suspense>
-      )}
-      <AlertDialog
-        body={t("chat.clear.confirmBody")}
-        cancelLabel={t("common.cancel")}
-        closeLabel={t("common.close")}
-        confirmLabel={t("chat.clear.confirmAction")}
-        onCancel={() => setConfirmClearHistory(false)}
-        onConfirm={() => void sendCommand({ type: "clear-history" })}
-        open={confirmClearHistory}
-        title={t("chat.clear.confirmTitle")}
-      />
-      <AlertDialog
-        body={t("chat.history.revertConfirmBody")}
-        cancelLabel={t("common.cancel")}
-        closeLabel={t("common.close")}
-        confirmLabel={t("chat.history.revertConfirmAction")}
-        onCancel={() => setConfirmRevertUserIndex(null)}
-        onConfirm={() => {
-          if (confirmRevertUserIndex == null) {
-            return;
-          }
-          setConfirmRevertUserIndex(null);
-          setHistoryDialogOpen(false);
-          void sendCommand({ payload: confirmRevertUserIndex, type: "revert-history" });
-        }}
-        open={confirmRevertUserIndex != null}
-        title={t("chat.history.revertConfirmTitle")}
-      />
+          <StageLayerHost onLayerError={layers.handleLayerError} resolvedLayers={resolvedStage.layers} />
+        </main>
+      </div>
+      <ChatStageRootOverlays controller={controller} />
     </>
+  );
+}
+
+export function ChatStagePage({ extraLayers, renderWindowTopBarSlot, windowTopBar }: ChatStagePageProps = {}) {
+  return (
+    <StageLayerProvider extraLayers={extraLayers}>
+      <ChatStagePageInner renderWindowTopBarSlot={renderWindowTopBarSlot} windowTopBar={windowTopBar} />
+    </StageLayerProvider>
   );
 }

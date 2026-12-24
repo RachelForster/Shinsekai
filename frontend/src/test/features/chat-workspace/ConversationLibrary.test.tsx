@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationLibrary } from "../../../features/chat-workspace/ConversationLibrary";
@@ -7,8 +7,14 @@ import { I18nProvider } from "../../../shared/i18n";
 import { ToastProvider } from "../../../shared/ui";
 import { setMobileAccessPreference } from "../../../features/mobile-access/useMobileAccessPreference";
 import { PlatformRequestError } from "../../../shared/platform/errors";
+import {
+  clearActiveRemoteEndpoint,
+  saveRemoteBridgeConfig,
+  setActiveRemoteEndpoint,
+} from "../../../shared/platform/runtimeTarget";
 
 const mocks = vi.hoisted(() => ({
+  characters: vi.fn(),
   list: vi.fn(),
   prepare: vi.fn(),
   rename: vi.fn(),
@@ -38,7 +44,7 @@ vi.mock("../../../entities/chat/repository", async (importOriginal) => ({
 }));
 vi.mock("../../../entities/character/repository", () => ({
   charactersQueryKey: ["characters"],
-  listCharacters: async () => [],
+  listCharacters: mocks.characters,
 }));
 vi.mock("../../../features/story-generator/components/StoryLaunchButton", () => ({
   StoryLaunchButton: ({
@@ -105,6 +111,7 @@ describe("conversation library", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    mocks.characters.mockResolvedValue([]);
     mocks.list.mockResolvedValue([entry]);
     mocks.status.mockResolvedValue({ state: "idle" });
     mocks.prepare.mockResolvedValue({
@@ -167,6 +174,38 @@ describe("conversation library", () => {
       await client.invalidateQueries({ queryKey: ["chat", "runtime-status"] });
     });
     await waitFor(() => names.forEach((name) => expect(screen.getByRole("button", { name })).toBeEnabled()));
+  });
+  it("lists the chats again when one starts elsewhere", async () => {
+    const { client } = page();
+    await screen.findByText("Evening");
+    mocks.list.mockResolvedValue([{ ...entry, id: "two", title: "Started on the computer" }, entry]);
+    mocks.status.mockResolvedValue({ state: "running" });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["chat", "runtime-status"] });
+    });
+    expect((await screen.findAllByText("Started on the computer")).length).toBeGreaterThan(0);
+  });
+  it.each([
+    ["lists the chats again on returning to a phone connected to a computer", true],
+    ["leaves the list alone on returning to the foreground without a computer", false],
+  ])("%s", async (_name, connected) => {
+    if (connected) {
+      saveRemoteBridgeConfig({ mode: "remote-pc", pcEndpointId: "pc", transportType: "iroh" });
+      setActiveRemoteEndpoint({ apiBase: "http://127.0.0.1:9", token: "test", pathType: "direct" });
+    }
+    try {
+      page();
+      await screen.findByText("Evening");
+      const calls = mocks.list.mock.calls.length;
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      expect(mocks.list).toHaveBeenCalledTimes(connected ? calls + 1 : calls);
+    } finally {
+      clearActiveRemoteEndpoint();
+      focusManager.setFocused(undefined);
+    }
   });
   it("keeps the confirmation open and displays deletion errors", async () => {
     mocks.remove.mockRejectedValue(new Error("Close this chat before deleting it."));
@@ -450,5 +489,34 @@ describe("conversation library", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(onCreate).toHaveBeenCalledOnce();
+  });
+
+  it("renders conversation card avatars through the unified Portrait component with saved crop", async () => {
+    mocks.characters.mockResolvedValue([
+      {
+        avatar_type: "static",
+        avatars: {},
+        character_setting: "",
+        color: "#ffffff",
+        emotion_tags: "",
+        name: "Alice",
+        portrait_crop: { x: 0.35, y: 0.15, zoom: 2 },
+        pronunciation_map: {},
+        speech_speed: 1,
+        speech_volume: 1,
+        sprite_prefix: "alice",
+        sprite_scale: 1,
+        sprites: [{ path: "alice-idle.png" }],
+      },
+    ]);
+    page();
+    await screen.findByText("Good night");
+    await waitFor(() => expect(document.querySelector(".conversation-card__avatar img")).toBeInTheDocument());
+    const avatarImg = document.querySelector<HTMLImageElement>(".conversation-card__avatar img")!;
+    expect(avatarImg).toHaveStyle({ visibility: "hidden" });
+    Object.defineProperties(avatarImg, { naturalWidth: { value: 600 }, naturalHeight: { value: 1200 } });
+    fireEvent.load(avatarImg);
+    expect(avatarImg.closest(".portrait")).toHaveAttribute("data-measured", "true");
+    expect(avatarImg).toHaveStyle({ width: "200%", height: "400%", visibility: "visible" });
   });
 });

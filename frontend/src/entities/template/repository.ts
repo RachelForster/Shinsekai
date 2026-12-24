@@ -1,7 +1,22 @@
 import { getPlatform } from "../../shared/platform/platform";
-import type { TemplateGenerateInput, TemplateLaunchSession, TemplateSummary } from "../../shared/platform/types";
+import type {
+  AppliedUserPromptPreset,
+  DialogFormatOption,
+  DialogOutputFormatId,
+  TemplateGenerateInput,
+  TemplateLaunchSession,
+  TemplateSummary,
+  UserPromptPreset,
+  UserPromptPresetLibrary,
+} from "../../shared/platform/types";
 
+export const dialogFormatsQueryKey = ["templates", "dialog-formats"] as const;
 export const templatesQueryKey = ["templates"] as const;
+export const userPromptPresetsQueryKey = ["templates", "presets"] as const;
+
+export function listDialogFormats() {
+  return getPlatform().templates.listDialogFormats();
+}
 
 export function listTemplates() {
   return getPlatform().templates.list();
@@ -23,4 +38,19 @@ export function saveTemplateSession(session: TemplateLaunchSession) {
   return getPlatform().templates.saveSession(session);
 }
 
-export type { TemplateSummary };
+export function getUserPromptPresets() {
+  return getPlatform().templates.getPresets();
+}
+
+export function saveUserPromptPresets(library: UserPromptPresetLibrary) {
+  return getPlatform().templates.savePresets(library);
+}
+
+export type {
+  AppliedUserPromptPreset,
+  DialogFormatOption,
+  DialogOutputFormatId,
+  TemplateSummary,
+  UserPromptPreset,
+  UserPromptPresetLibrary,
+};

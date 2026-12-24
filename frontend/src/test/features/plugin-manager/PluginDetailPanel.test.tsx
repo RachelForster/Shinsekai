@@ -304,11 +304,26 @@ describe("PluginDetailPanel", () => {
     renderPanel();
 
     const iframe = (await screen.findByTitle("Browser Page")) as HTMLIFrameElement;
+    const skeleton = screen.getByRole("status", { name: "Loading plugin page…" });
+    expect(skeleton).toHaveAttribute("data-skeleton-loader", "page");
+    expect(iframe).toHaveClass("plugin-iframe-host__frame--loading");
+
+    fireEvent.load(iframe);
+    expect(screen.queryByRole("status", { name: "Loading plugin page…" })).not.toBeInTheDocument();
+
     const frameUrl = new URL(iframe.getAttribute("src") ?? "");
     expect(frameUrl.origin).toBe("http://127.0.0.1:57891");
     expect(frameUrl.pathname).toBe("/api/plugins/demo%2Fplugin/frontend/browser%20page/");
     expect(frameUrl.searchParams.get("pluginId")).toBe("demo/plugin");
     expect(frameUrl.searchParams.get("pageId")).toBe("browser page");
+  });
+
+  it("shows a page skeleton while loading plugin UI detail", () => {
+    mockGetPluginUiDetail.mockImplementationOnce(() => new Promise(() => undefined));
+    renderPanel();
+
+    const skeleton = screen.getByRole("status", { name: "Loading plugin settings" });
+    expect(skeleton).toHaveAttribute("data-skeleton-loader", "page");
   });
 
   it("leaves plugin frontend iframe URLs unchanged without a bridge", () => {

@@ -1,0 +1,343 @@
+{
+  "scenarios": [
+    {
+      "id": "dialog_and_tts_clear_sprite_reaction",
+      "events": [
+        {
+          "v": 1,
+          "seq": 1,
+          "ts": 100,
+          "type": "sprite.show",
+          "characterName": "Alice",
+          "url": "media://alice.png",
+          "scale": 1.0,
+          "slot": 0,
+          "avatarType": "static",
+          "modelUrl": ""
+        },
+        {
+          "v": 1,
+          "seq": 2,
+          "ts": 110,
+          "type": "sprite.reaction",
+          "characterName": "Alice",
+          "text": "Hmm?",
+          "durationMs": 3600
+        },
+        {
+          "v": 1,
+          "seq": 3,
+          "ts": 120,
+          "type": "tts.play",
+          "characterName": "Alice",
+          "playbackId": "pb-1",
+          "rendererId": "stage",
+          "url": "media://line1.wav",
+          "volume": 0.9
+        }
+      ],
+      "checkpoints": {
+        "after_tts": {
+          "eventIndex": 2,
+          "expected": {
+            "eventSeq": 3,
+            "status": "speaking",
+            "characterName": "Alice",
+            "spriteReaction": null
+          }
+        }
+      },
+      "tailEvents": [
+        {
+          "v": 1,
+          "seq": 4,
+          "ts": 130,
+          "type": "sprite.reaction",
+          "characterName": "Alice",
+          "text": "Listen!",
+          "durationMs": 3600
+        },
+        {
+          "v": 1,
+          "seq": 5,
+          "ts": 140,
+          "type": "options.show",
+          "options": ["Option A"],
+          "selectedIndex": null
+        },
+        {
+          "v": 1,
+          "seq": 6,
+          "ts": 150,
+          "type": "dialog.end",
+          "speaker": "Alice",
+          "color": "#ffffff",
+          "isSystem": false,
+          "fullHtml": "<p><b>Alice</b>: Welcome back.</p>"
+        },
+        {
+          "v": 1,
+          "seq": 7,
+          "ts": 160,
+          "type": "dialog.end",
+          "speaker": "",
+          "color": "#84C2D5",
+          "isSystem": true,
+          "fullHtml": "<p>Waiting for voice</p>",
+          "messageKey": "chat.init.waitingForProgress"
+        }
+      ],
+      "expected": {
+        "eventSeq": 7,
+        "status": "speaking",
+        "characterName": "Alice",
+        "dialogText": "Alice: Welcome back.",
+        "isSystemDialog": true,
+        "systemMessageText": "Waiting for voice",
+        "dialogMessageKey": "chat.init.waitingForProgress",
+        "options": [],
+        "spriteReaction": null,
+        "sprites": [{ "characterName": "Alice", "slot": 0 }]
+      }
+    },
+    {
+      "id": "replay_lifecycle_and_presentation_restore",
+      "events": [
+        {
+          "v": 1,
+          "seq": 10,
+          "ts": 200,
+          "type": "dialog.end",
+          "speaker": "SYSTEM",
+          "color": "#84C2D5",
+          "isSystem": true,
+          "fullHtml": "<p>Previous error</p>",
+          "errorCode": "t2i_auth_failed",
+          "messageKey": "chat.cg.generateFailedDetail"
+        },
+        {
+          "v": 1,
+          "seq": 11,
+          "ts": 210,
+          "type": "replay.state",
+          "replay": {
+            "id": "clip-1",
+            "index": 0,
+            "total": 2,
+            "paused": false,
+            "ended": false,
+            "waiting": false,
+            "error": ""
+          }
+        },
+        {
+          "v": 1,
+          "seq": 12,
+          "ts": 220,
+          "type": "presentation.restore",
+          "presentation": {
+            "characterName": "Bob",
+            "dialogHtml": "<p>Restored line</p>",
+            "dialogText": "Restored line",
+            "options": [],
+            "sprites": []
+          }
+        },
+        {
+          "v": 1,
+          "seq": 13,
+          "ts": 230,
+          "type": "replay.state",
+          "replay": null
+        }
+      ],
+      "expected": {
+        "eventSeq": 13,
+        "status": "idle",
+        "replay": null,
+        "characterName": "Bob",
+        "dialogText": "Restored line",
+        "dialogErrorCode": null,
+        "dialogMessageKey": null,
+        "options": [],
+        "sprites": []
+      }
+    },
+    {
+      "id": "visuals_cap_effects_and_session_closed",
+      "events": [
+        {
+          "v": 1,
+          "seq": 20,
+          "ts": 300,
+          "type": "background.change",
+          "url": "media://bg.png",
+          "transition": "fade_black",
+          "transitionDurationMs": 680
+        },
+        {
+          "v": 1,
+          "seq": 21,
+          "ts": 310,
+          "type": "sprite.show",
+          "characterName": "Alice",
+          "url": "media://alice.png",
+          "scale": 1.0,
+          "slot": 0,
+          "avatarType": "static",
+          "modelUrl": ""
+        },
+        {
+          "v": 1,
+          "seq": 22,
+          "ts": 320,
+          "type": "sprite.show",
+          "characterName": "Bob",
+          "url": "media://bob.png",
+          "scale": 1.0,
+          "slot": 1,
+          "avatarType": "static",
+          "modelUrl": ""
+        },
+        {
+          "v": 1,
+          "seq": 23,
+          "ts": 330,
+          "type": "sprite.show",
+          "characterName": "Carol",
+          "url": "media://carol.png",
+          "scale": 1.0,
+          "slot": 2,
+          "avatarType": "static",
+          "modelUrl": ""
+        },
+        {
+          "v": 1,
+          "seq": 24,
+          "ts": 340,
+          "type": "sprite.show",
+          "characterName": "Dave",
+          "url": "media://dave.png",
+          "scale": 1.0,
+          "avatarType": "static",
+          "modelUrl": ""
+        },
+        {
+          "v": 1,
+          "seq": 25,
+          "ts": 350,
+          "type": "ambient.start",
+          "key": "rain",
+          "url": "media://rain.webm",
+          "audioUrl": "media://rain.wav",
+          "layer": "back"
+        },
+        {
+          "v": 1,
+          "seq": 26,
+          "ts": 360,
+          "type": "ambient.layer",
+          "key": "rain",
+          "layer": "front"
+        },
+        {
+          "v": 1,
+          "seq": 27,
+          "ts": 370,
+          "type": "effect.loop.start",
+          "key": "wind",
+          "url": "media://wind.wav"
+        }
+      ],
+      "checkpoints": {
+        "before_close": {
+          "eventIndex": 7,
+          "expected": {
+            "sprites": [
+              { "characterName": "Bob", "slot": 1 },
+              { "characterName": "Carol", "slot": 2 },
+              { "characterName": "Dave", "slot": 0 }
+            ],
+            "ambientEffects": [
+              { "key": "rain", "layer": "front", "audioUrl": "media://rain.wav" }
+            ],
+            "loopingEffects": [
+              { "key": "wind", "url": "media://wind.wav" }
+            ]
+          }
+        }
+      },
+      "tailEvents": [
+        {
+          "v": 1,
+          "seq": 28,
+          "ts": 380,
+          "type": "tool.confirmation.show",
+          "confirmationId": "c1",
+          "detail": "run",
+          "risk": "high",
+          "toolName": "write"
+        },
+        {
+          "v": 1,
+          "seq": 29,
+          "ts": 390,
+          "type": "session.closed",
+          "reason": "Session ended"
+        }
+      ],
+      "expected": {
+        "eventSeq": 29,
+        "status": "idle",
+        "backgroundTransition": null,
+        "ambientEffects": [],
+        "loopingEffects": [],
+        "options": [],
+        "toolConfirmation": null,
+        "spriteMotions": {},
+        "spriteReaction": null,
+        "sessionClosedReason": "Session ended",
+        "notificationText": "Session ended",
+        "spritesCount": 3
+      }
+    },
+    {
+      "id": "legacy_slotless_sprite_replacement",
+      "events": [
+        {
+          "v": 1,
+          "seq": 30,
+          "ts": 400,
+          "type": "presentation.restore",
+          "presentation": {
+            "sprites": [
+              { "id": "Alice", "label": "Alice", "characterName": "Alice", "path": "media://alice.png" },
+              { "id": "Bob", "label": "Bob", "characterName": "Bob", "path": "media://bob.png" },
+              { "id": "Carol", "label": "Carol", "characterName": "Carol", "path": "media://carol.png" }
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "seq": 31,
+          "ts": 410,
+          "type": "sprite.show",
+          "characterName": "Dave",
+          "url": "media://dave.png",
+          "scale": 1.0,
+          "slot": 2,
+          "avatarType": "static",
+          "modelUrl": ""
+        }
+      ],
+      "expected": {
+        "eventSeq": 31,
+        "sprites": [
+          { "characterName": "Alice", "slot": 0 },
+          { "characterName": "Bob", "slot": 1 },
+          { "characterName": "Dave", "slot": 2 }
+        ]
+      }
+    }
+  ]
+}

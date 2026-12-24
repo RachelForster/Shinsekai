@@ -9,13 +9,23 @@ import type {
   ChatResumeOverrides,
   ChatRuntimeProcessState,
   ChatSnapshot,
+  ChatVnExportInput,
+  MemoryMode,
   RuntimeDependencyInstallInput,
   RuntimeDependencyInstallResult,
   TaskProgressOptions,
   TemplateLaunchSession,
 } from "../../shared/platform/types";
 import type { ChatThemePayload } from "../../shared/theme/chatChromeTheme";
-import type { ChatThemeManifest, ChatThemeSummary, SaveChatThemeInput } from "../../shared/theme/chatTheme";
+import type {
+  ChatThemeAssetEntry,
+  ChatThemeExportResult,
+  ChatThemeManifest,
+  ChatThemeSummary,
+  GenerateChatThemeInput,
+  GenerateChatThemeResult,
+  SaveChatThemeInput,
+} from "../../shared/theme/chatTheme";
 import type { ChatStageEvent } from "../../shared/platform/types";
 
 export const chatQueryKey = ["chat"] as const;
@@ -31,11 +41,16 @@ export const reconfigureConversation = (
   options?: TaskProgressOptions<ChatSnapshot>,
 ) => getPlatform().chat.reconfigureConversation(id, payload, options);
 export const renameConversation = (id: string, title: string) => getPlatform().chat.renameConversation(id, title);
+export const updateConversationSettings = (
+  id: string,
+  input: { memoryMode?: MemoryMode; autoOutfitSwitch?: boolean },
+) => getPlatform().chat.updateConversationSettings(id, input);
 export const deleteConversation = (id: string) => getPlatform().chat.deleteConversation(id);
 
 export async function getConversationSession(id: string): Promise<TemplateLaunchSession> {
   const payload = await prepareConversation(id);
   const options = { ...payload, ...payload.editorSession };
+  const outputFormat = payload.outputFormat || payload.editorSession?.outputFormat;
   return {
     maxDialogItems: options.maxDialogItems ?? 0,
     maxSpeechChars: options.maxSpeechChars ?? 0,
@@ -57,12 +72,22 @@ export async function getConversationSession(id: string): Promise<TemplateLaunch
     initSpritePath: payload.initSpritePath ?? "",
     showInitialSprite: payload.showInitialSprite ?? true,
     mediaSelectionMode: payload.mediaSelectionMode ?? "indexed",
+    ...(outputFormat ? { outputFormat } : {}),
+    memoryMode: payload.memoryMode ?? options.memoryMode,
+    autoOutfitSwitch: payload.autoOutfitSwitch ?? options.autoOutfitSwitch,
+    initialOutfits: payload.initialOutfits ?? options.initialOutfits,
     roomId: payload.roomId ?? "",
     scenario: payload.scenario ?? "",
+    ...(options.baseScenario !== undefined ? { baseScenario: options.baseScenario } : {}),
+    ...(options.selectedPresetIds !== undefined ? { selectedPresetIds: options.selectedPresetIds } : {}),
+    ...(options.appliedPresets !== undefined ? { appliedPresets: options.appliedPresets } : {}),
     system: payload.system ?? "",
+    ...(options.systemManuallyEdited !== undefined ? { systemManuallyEdited: options.systemManuallyEdited } : {}),
     selectedCharacters: payload.characters,
     templateFileDropdown: payload.templateId,
     useCg: payload.useCg ?? false,
+    ...(options.behaviorId ? { behaviorId: options.behaviorId } : {}),
+    ...(options.behaviorConfig ? { behaviorConfig: options.behaviorConfig } : {}),
   };
 }
 export const chatRuntimeStatusQueryKey = ["chat", "runtime-status"] as const;
@@ -123,6 +148,17 @@ export function getChatHistoryVoice(voiceId: string): Promise<string[]> {
   return getPlatform().chat.getHistoryVoice(voiceId);
 }
 
+export const prepareChatReplay = () => getPlatform().chat.prepareReplay();
+export const getChatReplay = (id: string) => getPlatform().chat.getReplay(id);
+export const startChatReplay = (id: string, start: string, end: string, generate: boolean) =>
+  getPlatform().chat.startReplay(id, start, end, generate);
+export const generateChatReplayVoice = (id: string, key: string, signal?: AbortSignal) =>
+  getPlatform().chat.generateReplayVoice(id, key, signal);
+export const cancelChatReplay = (id: string) => getPlatform().chat.cancelReplay(id);
+export const controlChatReplay = (id: string, control: import("../../shared/platform/types").ChatReplayControl) =>
+  getPlatform().chat.controlReplay(id, control);
+export const exportPlayableVn = (input: ChatVnExportInput) => getPlatform().chat.exportPlayableVn(input);
+
 export function subscribeChat(listener: (snapshot: ChatSnapshot) => void): () => void {
   return getPlatform().chat.subscribe(listener);
 }
@@ -161,8 +197,32 @@ export function deleteChatTheme(id: string): Promise<void> {
   return getPlatform().chat.deleteTheme(id);
 }
 
+export function listChatThemeAssets(id: string): Promise<ChatThemeAssetEntry[]> {
+  return getPlatform().chat.listThemeAssets(id);
+}
+
+export function uploadChatThemeAsset(id: string, file: File, targetPath?: string): Promise<ChatThemeAssetEntry> {
+  return getPlatform().chat.uploadThemeAsset(id, file, targetPath);
+}
+
+export function deleteChatThemeAsset(id: string, path: string): Promise<void> {
+  return getPlatform().chat.deleteThemeAsset(id, path);
+}
+
+export function exportChatTheme(id: string): Promise<ChatThemeExportResult> {
+  return getPlatform().chat.exportTheme(id);
+}
+
+export function generateChatTheme(input: GenerateChatThemeInput): Promise<GenerateChatThemeResult> {
+  return getPlatform().chat.generateTheme(input);
+}
+
 // --- 实时事件流（WebSocket）---
 
 export function subscribeChatEvents(listener: (event: ChatStageEvent) => void): () => void {
   return getPlatform().chat.subscribeEvents(listener);
+}
+
+export function sendChatAudioChunk(pcmInt16: ArrayBuffer): boolean {
+  return getPlatform().chat.sendAudioChunk?.(pcmInt16) ?? false;
 }

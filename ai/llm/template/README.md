@@ -58,19 +58,21 @@ DialogTemplateSection             sections/dialog_template.py
   JsonSchemaSection               sections/json_schema.py
   CharacterSection                sections/character.py
   BackgroundSection               sections/background.py
+  RelationSection                 sections/relation.py
   RequirementsSection             sections/requirements.py
 ```
 
-The root renders the preamble, then its four children in priority order.
+The root renders the preamble, then its five children in priority order.
 `JsonSchemaSection` owns the JSON example;
-`CharacterSection` owns sprites and character profiles; `BackgroundSection`
+`CharacterSection` owns sprites and character profiles;`RelationSection` owns
+optional owner-scoped relationship data; `BackgroundSection`
 owns scene and music catalogs; `RequirementsSection` owns tool guidance,
 patched field guidance and rules, closing text and the final JSON reminder. Small text nodes
 within each section use `enabled` for optional content. Context-dependent child
 nodes are returned internally by `_resolve_children`, then handled by the same
 Composite renderer as static children.
 
-All five classes are exported from `ai.llm.template.dialog` and can be
+All six classes are exported from `ai.llm.template.dialog` and can be
 constructed without arguments. Customize `root.children` with
 `dataclasses.replace` to disable, reorder or replace a major section.
 `build_dialog_section()` remains a compatibility factory returning the named root.
@@ -157,22 +159,57 @@ Files are grouped by responsibility:
 
 ```text
 template/
-  core/                 # Reusable Composite primitives
+  sync_standalone.py    # Export standalone browser locale JSON (--check supported)
+  catalog/              # Single source of truth YAML prompt catalogs (zh_CN, en, ja)
+    zh_CN/              # dialog, extraction, generation, perception, session, story (.yaml)
+    en/
+    ja/
+  core/                 # Reusable Composite & i18n primitives
+    catalog.py
     context.py
+    prompt_spec.py
     section.py
   dialog/               # Dialog prompt domain
     context.py
-    sections/            # Composite nodes; one major section per file
+    sections/           # Composite nodes; one major section per file
       dialog_template.py
       json_schema.py
       character.py
+      player.py
+      relation.py
       background.py
+      effects.py
       requirements.py
       field_requirements.py # Plugin field changes and removal projection
-    patches.py            # Shared SDK OutputContractPatch reducers
+    patches.py          # Shared SDK OutputContractPatch reducers
   prompts/              # System and user text assembly
     system.py
     user.py
+  session/              # Compaction, dialog repair, reminder, and context sentinel blocks
+    compact.py
+    context_blocks.py
+    dialog_repair.py
+    reminder.py
+  story/                # Story authoring, assessment, runtime guidance, and scene renderer
+    author.py
+    assessment.py
+    context.py
+    guidance.py
+    scene.py
+  extraction/           # Long-term memory and setting knowledge extraction prompts
+    knowledge.py
+    memory.py
+  perception/           # Multimodal local VLM decision, voice style, cloud summary, RP context
+    cloud_summary.py
+    decision.py
+    rp_context.py
+    voice_style.py
+  generation/           # Vision describe, character briefs/settings, field translation, media & sprites
+    character_brief.py
+    field_translation.py
+    media_annotation.py
+    sprite_plan.py
+    vision.py
   integrations/         # Application configuration and external registries
     characters.py
     localization.py

@@ -2,20 +2,26 @@ import type { ChatStageSprite } from "./types";
 
 /** Matches the legacy Qt SpritePanel default. */
 export const CHAT_STAGE_SPRITE_SLOT_COUNT = 3;
+export const CHAT_STAGE_MOBILE_SPRITE_SLOT_COUNT = 1;
 
 export function chatStageSpriteCharacterName(sprite: ChatStageSprite) {
   return (sprite.characterName ?? sprite.label ?? sprite.id).trim();
 }
 
-function validSpriteSlot(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < CHAT_STAGE_SPRITE_SLOT_COUNT;
+function validSpriteSlot(value: unknown, slotCount = CHAT_STAGE_SPRITE_SLOT_COUNT): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < slotCount;
 }
 
-export function resolvedChatStageSpriteSlot(sprite: ChatStageSprite, fallbackIndex = 0) {
-  if (validSpriteSlot(sprite.slot)) {
+export function resolvedChatStageSpriteSlot(
+  sprite: ChatStageSprite,
+  fallbackIndex = 0,
+  slotCount = CHAT_STAGE_SPRITE_SLOT_COUNT,
+) {
+  const normalizedSlotCount = Math.max(1, Math.floor(slotCount));
+  if (validSpriteSlot(sprite.slot, normalizedSlotCount)) {
     return sprite.slot;
   }
-  return Math.min(Math.max(0, fallbackIndex), CHAT_STAGE_SPRITE_SLOT_COUNT - 1);
+  return Math.min(Math.max(0, fallbackIndex), normalizedSlotCount - 1);
 }
 
 function firstFreeSpriteSlot(sprites: readonly ChatStageSprite[]) {
@@ -85,24 +91,41 @@ export function normalizeChatStageSprites(sprites: readonly ChatStageSprite[]) {
 }
 
 /** Keep the most recently shown sprites and remap them into a smaller client-side slot set. */
-export function limitChatStageSpritesToSlots(sprites: readonly ChatStageSprite[], slotCount: number) {
+export function limitChatStageSpritesToSlots(
+  sprites: readonly ChatStageSprite[],
+  slotCount: number,
+  preferredSpeaker?: string,
+) {
   const normalizedSlotCount = Math.max(1, Math.floor(slotCount));
-  return sprites.slice(-normalizedSlotCount).map((sprite, slot) => ({ ...sprite, slot }));
+  let selected = sprites.slice(-normalizedSlotCount);
+  const speaker = preferredSpeaker?.trim();
+  if (speaker && !selected.some((sprite) => chatStageSpriteCharacterName(sprite) === speaker)) {
+    const speakerSprite = sprites.find((sprite) => chatStageSpriteCharacterName(sprite) === speaker);
+    if (speakerSprite) {
+      selected =
+        normalizedSlotCount === 1
+          ? [speakerSprite]
+          : [...sprites.filter((sprite) => sprite !== speakerSprite).slice(-(normalizedSlotCount - 1)), speakerSprite];
+    }
+  }
+  return selected.map((sprite, slot) => ({ ...sprite, slot }));
 }
 
-/** Reproduces the legacy Qt axis centers and whole-group centering compensation. */
+/** Reproduces the legacy Qt axis centers and whole-group centering compensation across `slotCount` axes. */
 export function chatStageSpriteAxisCenter(
   sprites: readonly ChatStageSprite[],
   sprite: ChatStageSprite,
   fallbackIndex: number,
+  slotCount = CHAT_STAGE_SPRITE_SLOT_COUNT,
 ) {
   if (!sprites.length) {
     return 50;
   }
-  const slots = sprites.map((item, index) => resolvedChatStageSpriteSlot(item, index));
+  const normalizedSlotCount = Math.max(1, Math.floor(slotCount));
+  const slots = sprites.map((item, index) => resolvedChatStageSpriteSlot(item, index, normalizedSlotCount));
   const minSlot = Math.min(...slots);
   const maxSlot = Math.max(...slots);
-  const slot = resolvedChatStageSpriteSlot(sprite, fallbackIndex);
-  const compensation = 0.5 - (minSlot + maxSlot + 2) / (2 * CHAT_STAGE_SPRITE_SLOT_COUNT);
-  return ((slot + 1) / CHAT_STAGE_SPRITE_SLOT_COUNT + compensation) * 100;
+  const slot = resolvedChatStageSpriteSlot(sprite, fallbackIndex, normalizedSlotCount);
+  const compensation = 0.5 - (minSlot + maxSlot + 2) / (2 * normalizedSlotCount);
+  return ((slot + 1) / normalizedSlotCount + compensation) * 100;
 }

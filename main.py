@@ -76,8 +76,11 @@ def main() -> None:
 
     transport = create_initialization_transport(peek_launch_endpoints())
     options = parse_launch_options(transport)
-    transport = create_transport(options, transport)
-    session = create_chat_session(options, transport)
+    try:
+        transport = create_transport(options, transport)
+        session = create_chat_session(options, transport)
+    finally:
+        options.close()
     session.run()
 
 

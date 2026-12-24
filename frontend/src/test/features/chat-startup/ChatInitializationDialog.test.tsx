@@ -89,4 +89,60 @@ describe("ChatInitializationDialog", () => {
     expect(dialog).toHaveTextContent("进行中");
     expect(dialog).not.toHaveTextContent("Initializing long-term memory.");
   });
+
+  it("localizes structured messageKey and failed errorCode across languages", () => {
+    const { rerender } = render(
+      <I18nProvider language="zh_CN">
+        <ChatInitializationDialog
+          onClose={vi.fn()}
+          open
+          pending
+          task={{
+            createdAt: 1,
+            id: "chat-init-t2i",
+            kind: "chat-initialization",
+            logs: [],
+            message: "Cloud T2I skipped.",
+            messageKey: "error.t2i_cloud_api_key_required",
+            phase: "t2i.init",
+            progress: 0.4,
+            result: null,
+            status: "running",
+            title: "Initialize chat",
+            updatedAt: 2,
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("云端图像生成需要填写有效的 API Key，或先配置对应的 LLM API Key。")).toBeInTheDocument();
+
+    rerender(
+      <I18nProvider language="ja">
+        <ChatInitializationDialog
+          onClose={vi.fn()}
+          open
+          pending={false}
+          task={{
+            createdAt: 1,
+            error: "OpenAI failed",
+            errorCode: "t2i_auth_failed",
+            errorParams: { provider: "OpenAI", status: 401 },
+            id: "chat-init-t2i-failed",
+            kind: "chat-initialization",
+            logs: [],
+            message: "OpenAI failed",
+            phase: "failed",
+            progress: 0.4,
+            result: null,
+            status: "failed",
+            title: "Initialize chat",
+            updatedAt: 2,
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "OpenAI 画像生成の認証に失敗しました（HTTP 401）。API キーを確認してください。",
+    );
+  });
 });

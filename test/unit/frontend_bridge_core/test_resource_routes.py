@@ -25,6 +25,23 @@ RESOURCE_ROUTES = (
 )
 
 
+def test_character_revision_does_not_read_or_serialize_character_details():
+    from frontend_bridge_core.routes.character_routes import _list_characters
+
+    class Manager:
+        characters_revision = "saved-version"
+
+        @property
+        def config(self):
+            raise AssertionError("Version polling must not read the full character catalog")
+
+    response = _list_characters(ApiRequest(
+        state=SimpleNamespace(config_manager=Manager()),
+        method="GET", path="/api/characters", query={"view": ["revision"]}, params={}, body={},
+    ))
+    assert response == JsonResponse("saved-version")
+
+
 def _contracts(routes) -> set[tuple[str, str]]:
     return {(method, route.pattern) for route in routes for method in route.methods}
 
@@ -60,29 +77,64 @@ def test_character_route_contracts_remain_stable() -> None:
         ("POST", "/api/characters/model/mmd-motion/preview"),
         ("POST", "/api/characters/model/mmd-motion/save"),
         ("POST", "/api/characters/model/state"),
+        ("POST", "/api/characters/model/states/bootstrap"),
+        ("POST", "/api/characters/model/states/delete"),
         ("POST", "/api/characters/model/states/import"),
+        ("POST", "/api/characters/{name}/model/annotate"),
         ("POST", "/api/characters/sprite-scale"),
         ("POST", "/api/characters/sprite-voice/delete"),
         ("POST", "/api/characters/sprite-voice/text"),
         ("POST", "/api/characters/sprite-voice/upload"),
         ("POST", "/api/characters/sprite-voice/voice-type"),
         ("POST", "/api/characters/sprites/animate"),
+        ("GET", "/api/characters/sprites/mouth/profile"),
+        ("POST", "/api/characters/sprites/mouth/status"),
+        ("POST", "/api/characters/sprites/mouth/configure"),
+        ("POST", "/api/characters/sprites/mouth/models/import"),
+        ("POST", "/api/characters/sprites/mouth/models/download"),
+        ("POST", "/api/characters/sprites/mouth/runtime/install"),
+        ("POST", "/api/characters/sprites/mouth/generate"),
+        ("POST", "/api/characters/sprites/mouth/read"),
+        ("POST", "/api/characters/sprites/mouth/save"),
+        ("POST", "/api/characters/sprites/mouth/remove"),
         ("POST", "/api/characters/sprites/transitions/analyze"),
         ("POST", "/api/characters/sprites/transitions/generate"),
         ("POST", "/api/characters/sprites/transitions/save"),
+        ("POST", "/api/characters/sprites/auto-group"),
         ("POST", "/api/characters/sprites/auto-label"),
         ("POST", "/api/characters/sprites/delete"),
         ("POST", "/api/characters/sprites/delete-all"),
         ("POST", "/api/characters/sprites/frame"),
+        ("POST", "/api/characters/sprites/groups"),
         ("POST", "/api/characters/sprites/remove-background"),
         ("POST", "/api/characters/sprites/import-generated"),
         ("POST", "/api/characters/sprites/plan"),
         ("POST", "/api/characters/sprites/render"),
         ("POST", "/api/characters/sprites/upload"),
         ("POST", "/api/characters/translate"),
+        ("POST", "/api/characters/voice/prepare"),
         ("PUT", "/api/characters"),
         ("DELETE", "/api/characters/{name}"),
     }
+
+
+def test_bootstrap_presets_route_executes_bootstrap_operation(monkeypatch):
+    from application.characters import CharacterOperation
+    from frontend_bridge_core.routes import character_routes
+
+    state = SimpleNamespace()
+    captured = []
+    monkeypatch.setattr(
+        character_routes,
+        "_execute_character_request",
+        lambda st, op, body: captured.append((st, op, body)) or {"ok": True},
+    )
+    body = {"name": "Alice", "avatar_type": "vrm", "model_path": "/models/alice.vrm"}
+    router = Router(list(CHARACTER_ROUTES))
+    request = _request(router, state, "POST", "/api/characters/model/states/bootstrap", body)
+    response = router.match(request.method, request.path).route.handler(request)
+    assert response.data == {"ok": True}
+    assert captured == [(state, CharacterOperation.BOOTSTRAP_MODEL_STATES, body)]
 
 
 def test_batch_presets_route_uses_character_task_and_copies_payload(monkeypatch):
@@ -110,6 +162,8 @@ def test_mmd_motion_preview_is_a_task_and_save_is_explicit(monkeypatch):
     preview = router.match("POST", "/api/characters/model/mmd-motion/preview").route.handler(
         _request(router, state, "POST", "/api/characters/model/mmd-motion/preview", body))
     assert preview.kind == "mmd-motion-preview"
+    assert preview.title_key == "character.avatar.mmd.generateTitle"
+    assert preview.message_key == "task.phase.queued"
     assert calls == []
     assert preview.worker("task") == "result"
     assert calls == [(CharacterOperation.PREVIEW_MMD_MOTION, body)]
@@ -147,6 +201,11 @@ def test_effect_route_contracts_remain_stable() -> None:
         ("POST", "/api/effects/audio/delete"),
         ("POST", "/api/effects/audio/delete-all"),
         ("POST", "/api/effects/audio/upload"),
+        ("POST", "/api/effects/ambient-tags"),
+        ("POST", "/api/effects/ambient-layers"),
+        ("POST", "/api/effects/ambient/audio/upload"),
+        ("POST", "/api/effects/ambient/delete"),
+        ("POST", "/api/effects/ambient/upload"),
         ("POST", "/api/effects/image-tags"),
         ("POST", "/api/effects/images/audio/upload"),
         ("POST", "/api/effects/images/delete"),
@@ -260,15 +319,41 @@ def test_dynamic_delete_routes_decode_names_and_do_not_require_bodies(
         "application.chat.conversation_library.update_conversation_character",
         lambda _state, name: invalidated.append(name),
     )
+    class _CharactersCatalog:
+        def __init__(self) -> None:
+            self.items = {
+                "alice": SimpleNamespace(id="alice", name="Alice A", sprite_prefix=""),
+            }
+
+        def get(self, char_id: str):
+            return self.items.get(char_id)
+
+        def get_by_name(self, name: str):
+            return next((c for c in self.items.values() if c.name == name), None)
+
+        def list_all(self):
+            return list(self.items.values())
+
+        def ensure_self_persona(self):
+            return None
+
+        def put(self, char_id: str, char):
+            self.items[char_id] = char
+
+        def delete(self, char_id: str) -> bool:
+            removed = self.items.pop(char_id, None)
+            if removed is None:
+                return False
+            deleted.append(("character", removed.name))
+            return True
+
+    catalog = _CharactersCatalog()
     state = SimpleNamespace(
         config_manager=SimpleNamespace(
-            get_character_by_name=lambda name: None if ("character", name) in deleted else SimpleNamespace(name=name)
+            get_character_by_name=catalog.get_by_name,
+            reload=lambda: None,
         ),
-        character_manager=SimpleNamespace(
-            delete_character=lambda name: (
-                deleted.append(("character", name)) or ("deleted", ["Remaining"])
-            )
-        ),
+        stores=SimpleNamespace(characters=catalog),
         background_manager=SimpleNamespace(
             delete_background=lambda name: (
                 deleted.append(("background", name)) or ("deleted", ["Remaining"])

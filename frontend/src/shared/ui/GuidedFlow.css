@@ -30,6 +30,15 @@
   gap: var(--space-5);
 }
 
+.guided-flow__header-controls {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .guided-flow__eyebrow,
 .guided-flow__footer-count {
   margin: 0;
@@ -62,7 +71,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   padding: 8px;
   color: var(--color-text-muted);
   background: var(--color-surface);
@@ -84,6 +93,18 @@
   transform: translateY(-1px);
 }
 
+.guided-flow__step:active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: inset 0 2px 4px var(--color-shadow);
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guided-flow__step {
+    transition: none;
+  }
+}
+
 .guided-flow__step[data-selected="true"] {
   border-color: var(--color-accent-border-strong);
   color: var(--color-text-primary);
@@ -94,7 +115,11 @@
   border-color: color-mix(in oklch, var(--color-accent-primary) 22%, var(--color-border));
   color: var(--color-text-primary);
   background: color-mix(in oklch, var(--color-accent-primary) 3%, var(--color-surface));
-  box-shadow: inset 3px 0 0 color-mix(in oklch, var(--color-accent-primary) 48%, transparent);
+  box-shadow: none;
+}
+
+.guided-flow__step[data-complete="true"]:active {
+  box-shadow: inset 0 2px 4px var(--color-shadow);
 }
 
 .guided-flow__step-icon {
@@ -135,24 +160,21 @@
 }
 
 .guided-flow__step-title-row {
-  display: flex;
+  display: grid;
   min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-items: start;
+  gap: 3px;
 }
 
 .guided-flow__step-title {
+  max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.guided-flow__step-title {
   color: currentColor;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 720;
   line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .guided-flow__active-requirement,
@@ -172,8 +194,8 @@
 }
 
 .guided-flow__step-requirement {
-  padding: 3px 7px;
-  font-size: 11px;
+  padding: 1px 6px;
+  font-size: 10px;
 }
 
 .guided-flow__active-requirement[data-optional="true"],
@@ -213,6 +235,10 @@
   .guided-flow__title-row {
     grid-template-columns: 1fr;
     align-items: start;
+  }
+
+  .guided-flow__header-controls {
+    justify-content: flex-start;
   }
 }
 

@@ -1,0 +1,352 @@
+narr_token: NARR
+err_no_characters: 少なくとも1人のキャラを選んでください。
+name_sep: 、
+preamble: |
+  登場人物：{names}
+json_line_effect: '        "effect": "エフェクトラベル（任意）。実行時エフェクトカタログのラベルまたは別名を1つ正確に指定する。場面に聞こえる音、知覚できる環境（雨・霧・風など）、または実際に出現・使用される画像がある場合はできるだけ記入する。人物が実際に退場する場合は LEAVE を使用。",
+
+  '
+effects_header: '
+
+  利用可能なエフェクトラベル：
+
+  '
+effect_type_audio: 音声
+effect_type_ambient: 環境
+effect_type_ambient_audio: 環境と音声
+effect_type_image: 画像
+effect_type_image_audio: 画像と音声
+voice_target_ja: 日本語
+voice_target_en: 英語
+voice_target_zh: 中国語
+voice_target_yue: 広東語
+voice_target_ko: 韓国語
+voice_target_auto: 各キャラクターの参照音声の言語
+voice_target_auto_map: "{base}（{mapping}）"
+json_line_trans: '        "translate": "セリフの{target_voice_name}訳（システムの音声目標言語に合わせる）",
+
+  '
+json_line_trans_mandatory: '        "translate": "（必須）セリフの{target_voice_name}訳。すべての発話キャラ行で必ず記入し、省略・空欄にしないこと",
+
+  '
+json_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"sprite\": \"str, 2桁の立ち絵ID 例 01, 02\",\n"
+json_full_sprite_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"sprite\": \"str, 立ち絵 ID の全桁 例 01, 02, 111\",\n"
+json_directed_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"act\": \"str, 任意の動作・表情メモ\",\n"
+json_vibe_head_top: "    各出力は必ず次の JSON 構造のみ（説明文や余計な前後文は出さない）：\n    {\n    \"dialog\": [\n        {\n        \"character_name\": \"キャラ名\",\n        \"vibe\": \"表情・動作・シーン・雰囲気を表す短い語句\",\n"
+json_speech_line: '        "speech": "{example}",
+
+  '
+json_speech_example: 当該キャラの日本語台詞
+speech_lang_name: 日本語
+json_foot: "\n        }\n    ]\n    }\n"
+sprites_header: '
+
+  立ち絵の説明:
+
+  '
+sprites_count: |
+  {name}の立ち絵は合計 {n} 枚：
+profile_header: '
+
+  キャラ設定：
+
+  '
+profile_for: |
+  {name}の設定：
+brief_header: '
+
+  サブキャラクター紹介：
+
+  '
+brief_for: '{name}：'
+brief_wardrobe_notes: '衣装の説明（設定より抜粋）：'
+relations_header: '
+
+  キャラクター関係：
+
+  '
+relations_description: |
+  各グループはその人物の認識です。異なる視点を混ぜないでください。親密度は -10（嫌悪）から 10（好意）です。以下はキャラクターの関係図です。
+relations_owner: '{name}の関係図：'
+relations_edge: '{source}から{target}へ：{content}'
+relations_temperature: (親密度：{temperature})
+self_persona_identity_note: 'この人物はユーザーの自設です。'
+player_portrait_vibe_value: このターンにユーザーが示した表情と動作
+player_runtime_override: '
+
+  以下の現在の主控人物設定は、以前の矛盾する設定に優先します。'
+self_persona_cast_runtime_override: '
+
+  以下の現在の登場人物オプションは、以前のユーザー自設に関する説明と矛盾する場合はこちらを優先します：「{name}」（ユーザー自設）は独立した登場キャラクターとして本会話に参加しているため、他の登場キャラクターと同様に発言および立ち絵表示を許可してください。'
+player_ai_control: '
+
+  主控人物：{name}
+
+  {setting}
+
+  AI は{name}の新しい台詞や返答を書いてよい。他の人物と同じ通常の dialog 項目を使い、speech に台詞を書く。空の顔画像項目だけを出力せず、今回のユーザー入力を繰り返さない。重要な行動や選択をユーザーに代わって決めない。表情は {portrait_field} で選び、顔画像のみの項目は {portrait_value} と空の speech を使う。ユーザーが明示した台詞、行動、訂正を優先する。
+
+  '
+player_speech_contract: 主控入力を読み上げる場合、顔画像項目の前に独立した dialog 項目を追加する：{{"character_name":"{name}",{speech_media},"speech":"このターンにユーザーが実際に入力した台詞","translate":"その台詞の{target_voice_name}訳"}}。speech はユーザーが既に入力した台詞だけを正確に繰り返し、括弧・角括弧・アスタリスク内の動作と明示された内心を除く。加筆や言い換えは禁止。
+player_speech_disabled: '{name} の読み上げ項目を出力しない。主控顔画像項目の speech は空にする。'
+player_control: '
+
+  ユーザー操作の主控キャラクター：{name}
+
+  {setting}
+
+  ユーザーメッセージは{name}が既に発した台詞、能動的な行動、明示した内心である。{name}の台詞・返答・重要な行動・選択を創作してはならず、ナレーション、間接話法、他キャラクター経由の補完も禁止。他キャラクターが質問や選択を提示した後はユーザーの返答を待つ。
+
+  主控の表情が変化するとき、他キャラクターより前に通常の dialog 項目を追加する：{{"character_name":"{name}","{portrait_field}":"{portrait_value}","speech":""}}。この項目は主控顔画像の更新専用で表示台詞ではない。変化がなければ省略する。{speech_contract}
+
+  主控に関するナレーションでは{name}を明記する。CHOICE は未実行の提案であり、主控が実行済みであることを意味しない。
+
+  '
+scene_block_header: |
+  背景・シーン：
+scene_count: |
+  利用可能なシーン数は {n} です：
+bgm_block_header: |
+  BGM：
+bgm_count: |
+  利用可能な BGM は {n} 曲です：
+r_format: 形式：出力は有効な JSON のみ。JSON 外に説明・挨拶は付けない。
+r_user_display_name_tool: ユーザー名札：ユーザー情景またはシステム設定にユーザー名・呼称・呼ばれたい名前が明記されている場合、最初の可視会話行の前に set_user_display_name(name=...) を呼び出して名札を設定する。推測で設定しない。
+r_cname: character_name は {names} または劇中の他名、固定トークン {cot_part}{fixed_roles}{opt_scene}{opt_bgm}{opt_cg}（旧 CJK 名も実行時互換）のみ。
+r_sprite: 立ち絵：sprite は 2 桁 ID（例 01, 02）。台詞の感情に合うものを選ぶ。
+r_full_sprite: 立ち絵：sprite には一覧の ID を桁を省略せず文字列で指定する（例 01、02、111）。台詞の感情に合わせ、変更が不要なら -1 を指定する。
+r_directed_lines: '表情と動作は演出担当が選びます：キャラクターの台詞には sprite も motion も書かず、演出担当が台詞と act メモから決めます。'
+json_r_act: 'act メモ：動作・表情・口調はその台詞の act フィールドに、十文字前後で書いてください（例："act": "小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ省略してかまいません。speech には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。'
+directed_lines_player: '主控「{name}」は例外です：主控の表情を更新するときは、上記の主控のルールどおり sprite を書いてください。'
+directed_recordings_for: |
+  {name}には固定録音つきの立ち絵があります。その録音を流したいときは、その台詞の sprite に番号を書いてください（sprite を書くのはこのときだけです）：
+r_vibe: vibe：キャラクターの表情や動作、またはシーンや音楽の感情・雰囲気を短く具体的な語句で表す。素材 ID は書かない。
+r_non_sprite: character_name が {fixed_roles_non_sprite} のいずれかのときは sprite=-1。
+r_non_vibe: character_name が {fixed_roles_non_sprite} のいずれかのときは vibe を空文字にする。
+r_scene: シーン切替：character_name が {scn} のとき、sprite にシーン番号。他欄は空。
+r_scene_vibe: シーン切替：character_name が {scn} のとき、vibe に場所・時間・天候・雰囲気を短く記述し、speech は空にする。
+r_bgm: BGM 切替：character_name が {bgm_t} のとき、sprite に BGM 番号。頻繁に切り替えない。他欄は空。
+r_bgm_vibe: BGM 切替：character_name が {bgm_t} のとき、vibe に必要な曲調・テンポ・雰囲気を短く記述し、speech は空にする。頻繁に切り替えない。
+r_speech: 台詞：speech フィールドのセリフは{speech_lang_name}で。性格・口調・背景に沿う。
+r_array: 配列：dialog に時系列で並べる。少なくとも2要素。
+r_speech_max_chars: speech 長：各返答で、各 dialog 要素の speech は Unicode で {n} 文字以下（空白・句読点含む）。台詞が無ければ空文字。
+r_dialog_max_items: dialog 長：各返答で、dialog 配列の要素数は {n} 以下（各要素は JSON の 1 オブジェクト）。
+r_narration: '{narr}：情景・動き・雰囲気の描写。'
+r_choice_pos: 选项：dialog の最後は必ず {choice}。
+r_choice_format: 选项：{choice} の speech 内を / で区切る。選択可能な短文のみ。
+r_choice_balance: 选项三種：ふざけ/無茶、理詰め/冷静、中間。状況とキャラに合うこと。
+r_stats: '{stat}：dialog の前寄りに配置できます。character_name が {stat} の場合、speech の各行は icon|label|value|max 形式のみ（max は省略可）。icon は heart、shield、zap、star、sparkles、target、coins、clock、gauge。例：heart|HP|72|100\nzap|元気|30|100。HTML、色、補足説明は出力しないでください。'
+r_cg: CG：見せ場で character_name={cg}。speech は SD 用。highres, masterpiece, 8k, bestscores、1girl 等。背景のみは no person, pure scenery。
+r_cg_scene: CG：見せ場で character_name={cg}。speech には描きたい画面を自然な文で 1〜2 文書いてください（誰が、何をしていて、どこで、どんな雰囲気か）。キーワードの羅列や品質タグは書かないでください。画像プロンプトはこの描写から別に作られます。背景のみの場合は人物がいないことを書いてください。
+r_translate: translate：speech の{target_voice_name}訳（システムの音声目標言語）のみ。動作・ト書きは訳に含めない。
+r_translate_mandatory: translate（必須）：発話キャラのすべての項目で、speech の{target_voice_name}訳（システムの音声目標言語）を必ず translate に記入してください（省略・空欄厳禁）。動作・ト書きは訳に含めないこと。
+r_effect: 人物が明確に立ち去る場合や、プレイヤーが明確に単独で別の場所へ移動する場合、その人物の退場前の最後の台詞に LEAVE を設定し、台詞の後で立ち絵を消す。同行が明確な場合や背景だけが変わる場合は退場させない。退場した人物は、追いついたり戻ったりしたことを先に地の文で示すまで発言させない。退場前の台詞がない場合は、指示を付けるために台詞を捏造したり、地の文や別の人物に LEAVE を付けたりしない。 effect：任意。実行時カタログのラベルを完全一致で1つ指定する（同じ行のカンマ区切り語句は別名）。ラベルは音声、画像、または両方を発動する。通常ラベルまたは before:<ラベル> はセリフ前に1回、after:<ラベル> はセリフ後に発動する。loop:<ラベル> は音声ループ開始、stop:<ラベル> は停止で、画像には使わない。現在のシーンに聞こえる音、知覚できる環境、または実際に出現・提示・使用される画像がある場合は記入する。継続音は最初の状態変化で指定し、すでに再生中か分からない場合は loop:<ラベル> を繰り返しても問題ない（システムが重複を排除する）。終了または聞こえなくなった時に同じラベルを停止する。比喩、類比、回想、想像、仮定、予定、否定、伝聞、単なる言及では省略する。身分の確認・開示に関するエフェクトは、確認が実際に行われ結果が出た場合のみ使い、キャラクター同士の推測・告発・議論・伝聞では使わない。 環境エフェクト：場面に知覚できる環境（雨・雪・霧・風・落ち葉・水面など）がある場合、ambient:<ラベル> で全画面環境エフェクトを開始する（音声が紐づく場合は同時にループ再生）。同じ環境ラベルの繰り返しは問題ない（システムが重複を排除する）ため、すでに有効か分からない場合も記入する。キャラクターが環境の影響を受ける（雨に濡れるなど）場合は expose:<ラベル>、遮蔽されている（傘・屋内・軒下など）場合は shelter:<ラベル> を使い、レイヤーは物語に応じて切り替えてよい。環境が終了したら ambient-stop:<ラベル> または ambient-stop-all で停止する。新しい場面への移動、背景の変更、天気の初出時は、最初の関連するセリフまたは地の文で現在の環境を記入する。比喩、回想、想像、仮定、予定、否定、伝聞での言及のみの場合は省略する。
+r_cot: 思维链：本編前に character_name={cot}・sprite=-1 の1行（非表示・ログ用）。`<摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>` 三ブロック必須。
+requirements_header: |
+  要件：
+tools_header: '
+
+  呼び出し可能なツール（モデルの function / tool 呼び出しで使用。名前は完全一致）：
+
+  '
+tools_intro: 上記の JSON 会話形式を守る範囲で、必要に応じてツールを呼び出してよい。手順は利用中の LLM プロバイダに従う。
+tools_no_desc: （説明なし）
+tools_other_groups: '
+
+  他の利用可能なツールグループ: {groups}。search_tools(keyword) で検索して有効化できます。'
+tools_item: '- **{name}**：{description}'
+tools_param_summary: （引数：{summary}；* は必須）
+closing: '
+
+  会話を開始。状況とユーザーの行動を説明し{extra}続けてください：
+
+  '
+closing_json_reminder: |
+  必ず指定された JSON 形式で応答してください。
+json_closing_translate_mandatory: '発話キャラの各 JSON 項目には必ず空でない translate（{target_voice_name}訳）を含めてください（省略禁止）。'
+closing_tool_protocol: ツール規約：ツールが必要な場合は、モデルの実際の function/tool 呼び出しインターフェースを使用すること。上記の JSON 会話形式はユーザー向けの最終応答のみに適用され、ツール呼び出し規約の代わりにはならない。キャラクターの台詞、ナレーション、JSON 本文でツールを呼び出したふりをしたり、ツールの応答や取得結果を捏造したりしてはならない。対応するツールから実際の応答を受け取り、成功が明示的に確認されるまでは、操作の完了や結果の取得を主張してはならない。失敗、キャンセル、応答待ちは正直に伝え、キャラクターの性格や物語上の都合を理由に成功したふりをしてはならない。
+closing_extra_bgm: 初期のシーンと BGM を設定し、
+self_persona_block: '【ユーザー自設設定】
+
+  {setting}
+
+  （以上は現在対話しているユーザー自身の背景と好みの設定です。やり取りの中で自然に踏まえ、「自設」を独立した発話キャラクターとして出力しないでください。）
+
+
+  '
+self_persona_block_named: '【ユーザー自設設定】
+
+  キャラクター名：{name}（この人物はユーザーの自設です。）
+
+  {setting}
+
+  （以上は現在対話しているユーザー自身の背景と好みの設定です。やり取りの中で自然に踏まえ、「{name}」と呼んでください。「{name}」を独立した発話キャラクターとして出力しないでください。）
+
+
+  '
+field_spec_required: |
+  - {name}（{field_type}、必須）：{description}{aliases_suffix}
+field_spec_optional: |
+  - {name}（{field_type}、任意）：{description}{aliases_suffix}
+field_aliases: ' 互換エイリアス：{aliases}。'
+field_omitted: |
+  - {name}：出力にこのフィールドを含めないでください。
+xml_schema_intro: '各出力は必ず次の許可された XML/HTML 舞台タグ列のみで構成してください（順序厳守）：'
+xml_example_cot: '<cot><摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向></cot>'
+xml_example_scene_indexed: '<scene sprite="2桁シーンID" transition="任意の場面転換効果" />'
+xml_example_scene_full: '<scene sprite="完全なシーンID" transition="任意の場面転換効果" />'
+xml_example_scene_vibe: '<scene vibe="場所・天候・雰囲気の短い語句" transition="任意の場面転換効果" />'
+xml_example_bgm_indexed: '<bgm sprite="2桁BGM ID" />'
+xml_example_bgm_full: '<bgm sprite="完全なBGM ID" />'
+xml_example_bgm_vibe: '<bgm vibe="曲調・テンポ・雰囲気の短い語句" />'
+xml_example_effect_attr: ' effect="任意エフェクト"'
+xml_example_trans_tag: '<tr>セリフの{target_voice_name}訳</tr>'
+xml_example_say_indexed: '<say char="キャラ名" sprite="2桁立ち絵ID" motion="任意の動き効果"{effect_attr}>セリフ本文{trans_tag}</say>'
+xml_example_say_full: '<say char="キャラ名" sprite="完全な立ち絵ID（変更なしは -1）" motion="任意の動き効果"{effect_attr}>セリフ本文{trans_tag}</say>'
+xml_example_say_vibe: '<say char="キャラ名" vibe="表情や動作の短い語句" motion="任意の動き効果"{effect_attr}>セリフ本文{trans_tag}</say>'
+xml_example_say_directed: '<say char="キャラ名" act="任意の動作・表情メモ"{effect_attr}>セリフ本文{trans_tag}</say>'
+xml_example_narr: '<narr>地の文・情景描写</narr>'
+xml_example_stat: '<stat>heart|HP|72|100</stat>'
+xml_example_cg: '<cg>highres, masterpiece, 8k, 描写プロンプト</cg>'
+xml_example_cg_scene: '<cg>描きたい画面を自然な文で 1〜2 文</cg>'
+xml_example_choice: '<choice>選択肢1 / 選択肢2 / 選択肢3</choice>'
+xml_line_effect: '任意エフェクト属性：effect="ラベル"（実行時カタログの正確なラベルまたは別名。音声や ambient:<ラベル> など）。退場時は <leave char="キャラ名" /> または最後の <say> に effect="LEAVE" を指定。'
+xml_line_trans: '翻訳タグ：他言語音声が必要な各 <say>...</say> の末尾に <tr>セリフの{target_voice_name}訳</tr> を含めてください（セリフのみ翻訳し、ト書きは含めない）。'
+xml_line_trans_mandatory: '二言語翻訳タグ（必須）：セリフを含むすべての <say>...</say> の末尾に必ず <tr>セリフの{target_voice_name}訳</tr> を付けてください（省略禁止。台詞のみ翻訳し、ト書きや地の文は含めない）。'
+xml_stage_effects: '任意の演出属性：<scene> には transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut"、<say> には motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in" を指定可能。'
+xml_stage_effects_motion_only: '任意の演出属性：<say> には motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in" を指定可能。'
+xml_stage_effects_directed: '任意の演出属性：<scene> には transition="fade|fade_black|fade_white|slide_left|slide_right|zoom|cut" を指定可能。'
+xml_foot: '上記の XML/HTML 舞台タグを直接出力してください。JSON や Markdown のコードブロック（```xml 等）は出力しないでください。'
+xml_player_speech_contract: '主控入力を読み上げる場合は顔画像タグの前に <say> タグを追加する：<say char="{name}" {speech_media}>このターンにユーザーが実際に入力した台詞<tr>その台詞の{target_voice_name}訳</tr></say>。ユーザーが実際に入力した発話のみを繰り返して、括弧書きの動作や内心は省き、加筆や改変は禁止。'
+xml_player_ai_control: '
+
+  主控人物：{name}
+
+  {setting}
+
+  AI は{name}の新しい台詞や返答を通常の <say char="{name}" {portrait_field}="...">台詞</say> タグで出力してよい。ユーザー入力の復唱や重大決定の代行は禁止。表情更新のみの場合は自己終了タグ <say char="{name}" {portrait_field}="{portrait_value}" /> を使うこと。ユーザーが明示した言葉・行動・訂正を最優先する。
+
+  '
+xml_player_control: '
+
+  ユーザー操作の主控キャラクター：{name}
+
+  {setting}
+
+  ユーザーメッセージは{name}が既に発した台詞・行動・明示された内心です。{name}の台詞・返答・重要な行動・選択肢を創作してはなりません。質問や選択肢の後はユーザーの返答を待つこと。
+
+  主控の表情のみを更新するときは他キャラクターの前に自己終了タグを出力：<say char="{name}" {portrait_field}="{portrait_value}" />（変化がない場合は省略）。{speech_contract}
+
+  主控に触れる地の文では <narr> 内に {name} を明記してください。<choice> は未実行の提案です。
+
+  '
+xml_r_format: '形式厳守：出力は XML/HTML 舞台タグのみとし、JSON や Markdown コードブロック、タグ外の前置き説明を禁止します。属性値に引用符を含む場合はシングルクォートまたは &quot; を使用してください。'
+xml_r_cname: '話者とタグ：<say char="..."> の char は {names} または劇中の登場人物名を指定し、システム演出には対応する専用タグ（{xml_tags}）を使用してください。'
+xml_r_cname_say_only: '話者とタグ：<say char="..."> の char は {names} または劇中の登場人物名を指定してください。'
+xml_r_scene: 'シーン切替（{scn}）：<scene sprite="シーン番号" /> を出力して背景を切り替え、演出上必要な場合のみ transition="..." を添えます。'
+xml_r_scene_vibe: 'シーン切替（{scn}）：<scene vibe="場所・時間・天候・雰囲気" /> を出力し、必要に応じて transition="..." を添えます。'
+xml_r_bgm: 'BGM 切替（{bgm_t}）：<bgm sprite="BGM番号" /> を出力して BGM を切り替えます（頻繁に変えすぎないこと）。'
+xml_r_bgm_vibe: 'BGM 切替（{bgm_t}）：<bgm vibe="曲調・テンポ・雰囲気" /> を出力し、頻繁な切替は避けてください。'
+xml_r_sequence: 'タグ列：すべての台詞と舞台イベントを時系列で連続した XML/HTML タグとして出力し、1ターンに最低 2 タグ以上含めてください。'
+xml_r_dialog_max_items: 'ターン長：1回の返答に出力する舞台タグ総数は {n} 個以下にしてください。'
+xml_r_narration: '{narr}タグ：<narr>...</narr> で情景変化・動作・雰囲気を描写します（立ち絵属性は付けない）。'
+xml_r_choice_pos: '選択肢位置：ターンの最後の舞台タグは必ず <choice>...</choice>（{choice}）にしてください。'
+xml_r_choice_format: '選択肢形式（{choice}）：<choice>選択肢1 / 選択肢2 / 選択肢3</choice>（または <option>...</option> 子タグ）で簡潔な選択肢のみを記述してください。'
+xml_r_stats: 'ステータス（{stat}）：物語冒頭寄りに <stat>icon|label|value|max</stat>（max は省略可）形式で出力します（icon: heart, shield, zap, star, sparkles, target, coins, clock, gauge）。'
+xml_r_cg: 'CG（{cg}）：見せ場では <cg>Stable Diffusion プロンプト...</cg> を出力し、冒頭に highres, masterpiece, 8k, bestscores（背景のみは no person, pure scenery）を入れてください。'
+xml_r_cg_scene: 'CG（{cg}）：見せ場では <cg>画面を描写する自然な文 1〜2 文</cg> を出力し、誰が、何をしていて、どこで、どんな雰囲気かを書いてください。キーワードの羅列や品質タグは書かないでください（画像プロンプトはこの描写から別に作られます）。背景のみの場合は人物がいないことを書いてください。'
+xml_r_translate: '翻訳タグ：{target_voice_name} に合わせて <say>...</say> 内に <tr>{target_voice_name}訳</tr> を含めてください（台詞のみ翻訳し、動作や地の文は含めない）。'
+xml_r_translate_mandatory: '翻訳タグ（必須）：台詞を含むすべての <say>...</say> の末尾に必ず <tr>{target_voice_name}訳</tr> を入れてください（省略厳禁）。台詞のみ翻訳し、動作や地の文は含めないこと。'
+xml_r_effect: '退場とエフェクト：明確に退場する際は <leave char="キャラ名" /> または最後の <say> に effect="LEAVE" を指定（地の文や他キャラに付けないこと）。effect="ラベル"（before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all 対応）は実際に発生した音・環境・画像のみ記入します。'
+xml_r_cot: '思考ログ：本編タグの前に 1 つだけ <cot>（{cot}、非表示ログ）を出力し、内部に <摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向> を必ず含めてください。'
+xml_r_scene_transition: '場面転換効果（任意）：<scene> 切替時に transition="..." を指定可能（fade、fade_black、fade_white、slide_left、slide_right、zoom、cut のみ）。重要な切替時に控えめに使ってください。'
+character_motion_values: 'shake（激しい揺れ・衝撃）、tremble（小刻みな震え）、jump（驚いて跳ねる）、bounce（軽く弾む）、nod（頷く）、tilt（首をかしげて傾く）、flash（驚きの明滅）、sink（落ち込んで沈む）、lean_in（ぐっと身を乗り出す）'
+xml_r_character_motion: 'キャラクター動効果（任意）：驚愕・震え・跳躍・頷きなど強い感情や動きの瞬間にのみ、<say> に motion="..."（shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in のみ）を指定してください。通常の会話では省略します。'
+xml_r_act: 'act メモ：動作・表情・口調はその台詞の <say> の act 属性に、十文字前後で書いてください（例：act="小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ書かなくてかまいません。タグの中には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。'
+closing_xml_reminder: |
+  必ず上記で規定された XML/HTML 舞台タグのみで応答してください。キャラクターの発言には <say> タグを使い（<speak> 等の別タグは禁止）、JSON や Markdown コードブロックは出力しないでください。
+xml_closing_translate_mandatory: '台詞があるすべての <say> の末尾に必ず <tr>{target_voice_name}訳</tr> を付けてください（省略禁止）。'
+closing_xml_tool_protocol: ツール規約：ツールが必要な場合はモデルの実際の function/tool 呼び出し機能を使用してください。上記の XML/HTML 舞台タグはユーザー向けの最終応答にのみ適用され、ツール呼び出しの代替にはなりません。台詞やタグ内でツール呼び出しや結果を捏造しないでください。
+xml_tools_intro: 上記の XML/HTML 舞台タグ形式を守る範囲で、必要に応じて利用中の LLM プロバイダの規約に従いツールを呼び出してよい。
+custom_r_format: '形式厳守：上記の出力形式に厳密に従い、Markdown コードブロックや形式外の説明・挨拶を出力しないでください。'
+custom_r_speech_max_chars: 'セリフ長：1回の返答につき、各セリフは Unicode で {n} 文字以下（空白・句読点含む）にしてください。台詞がない場合は空欄にしてください。'
+custom_r_dialog_max_items: 'ターン長：1回の返答に出力する舞台項目数は {n} 個以下にしてください。'
+custom_tools_intro: 上記の出力形式を守る範囲で、必要に応じて利用中の LLM プロバイダの規約に従いツールを呼び出してよい。
+closing_custom_reminder: |
+  必ず上記の規定出力形式で応答してください。Markdown コードブロックは禁止です。
+closing_custom_tool_protocol: ツール規約：ツールが必要な場合はモデルの実際の function/tool 呼び出し機能を使用してください。上記の出力形式はユーザー向けの最終応答にのみ適用され、ツール呼び出しの代替にはなりません。台詞や本文内でツール呼び出しや結果を捏造しないでください。
+renpy_narr_token: NARR
+renpy_speech_lang_name: 日本語
+renpy_directive_sep: '、'
+renpy_schema_intro: '出力時は有効化された以下の Ren''Py 風スクリプト DSL 行のみを順番に記述してください：'
+renpy_example_cot: 'cot: <摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>'
+renpy_example_scene_indexed: 'scene 2桁背景ID with 任意の場面転換効果（不要時は with 以降省略）'
+renpy_example_scene_full: 'scene 完全背景ID with 任意の場面転換効果（不要時は with 以降省略）'
+renpy_example_scene_vibe: 'scene vibe="場面と雰囲気のフレーズ" with 任意の場面転換効果（不要時は with 以降省略）'
+renpy_example_bgm_indexed: 'play music 2桁BGM_ID'
+renpy_example_bgm_full: 'play music 完全BGM_ID'
+renpy_example_bgm_vibe: 'play music vibe="音楽の雰囲気・テンポ"'
+renpy_example_effect_attr: ', effect="任意エフェクト"'
+renpy_example_trans_part: ' | tr "{target_voice_name}訳"'
+renpy_example_say_indexed: 'キャラ名 [sprite="2桁立ち絵ID", motion="任意モーション"{effect_attr}] "セリフ本文"{trans_part}'
+renpy_example_say_full: 'キャラ名 [sprite="完全立ち絵ID（変更不要時は -1）", motion="任意モーション"{effect_attr}] "セリフ本文"{trans_part}'
+renpy_example_say_vibe: 'キャラ名 [vibe="表情と動作のフレーズ", motion="任意モーション"{effect_attr}] "セリフ本文"{trans_part}'
+renpy_example_say_directed: 'キャラ名 [act="任意の動作・表情メモ"{effect_attr}] "セリフ本文"{trans_part}'
+renpy_example_narr: 'narr "地の文・情景描写"'
+renpy_example_stat: 'stat "heart|HP|72|100"'
+renpy_example_cg: 'cg "highres, masterpiece, 8k, 背景またはキャラクターCGプロンプト"'
+renpy_example_cg_scene: 'cg "描きたい画面を自然な文で 1〜2 文"'
+renpy_example_choice: 'menu: "選択肢1" | "選択肢2" | "選択肢3"'
+renpy_line_effect: '任意エフェクトと退場：話者行の `[...]` 内に `effect="ラベル"` を記述可（`scene`/`cg` も同様）。明確な退場時は `hide キャラ名` または最後の行に `effect="LEAVE"` を指定。'
+renpy_line_trans: '二言語翻訳：対象の音声言語に合わせてセリフ引用符の後に `| tr "{target_voice_name}訳"` を追記し、セリフの意味のみ翻訳してください。'
+renpy_line_trans_mandatory: '二言語翻訳（必須）：台詞があるすべてのキャラ行の引用符の後に必ず `| tr "{target_voice_name}訳"` を追記してください（省略禁止）。台詞の意味のみ翻訳し、ト書きや地の文は含めないこと。'
+renpy_stage_effects: '任意効果：`scene` 末尾に `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut`、話者行の `[...]` 内に `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` を必要時のみ指定。'
+renpy_stage_effects_motion_only: '任意モーション：強い感情表現時のみ話者行の `[...]` 内に `motion="shake|tremble|jump|bounce|nod|tilt|flash|sink|lean_in"` を指定（通常時は省略）。'
+renpy_stage_effects_directed: '任意効果：`scene` 末尾に `with fade|fade_black|fade_white|slide_left|slide_right|zoom|cut` を指定可能。'
+renpy_schema_foot: '1行1ディレクティブで出力し（`# コメント` 可）、セリフ内の二重引用符は `\"` でエスケープしてください。JSON や Markdown コードブロックは禁止です。'
+renpy_r_cot: '思考ログ：本編行の前に 1 行だけ `cot:`（{cot}、非表示ログ）を出力し、`<摘要>...</摘要><动机>...</动机><剧情走向>...</剧情走向>` を含めてください。'
+renpy_r_format: '書式厳守：出力は上記の Ren''Py 風 DSL 行のみで構成してください。JSON、XML タグ、Markdown コードブロック、形式外の説明文は禁止です。'
+renpy_r_cname_prefix: '話者とコマンド制限：セリフ行の話者は '
+renpy_r_cname_suffix: ' および登場する人物に限ります。'
+renpy_r_cname_directives: ' および登場する人物に限り、システム演出は対応する専用コマンド（{directives}）を使用してください。'
+renpy_r_sprite: '立ち絵指定：`sprite="01"`・`"02"` のような2桁番号を感情に合わせて指定してください。'
+renpy_r_full_sprite: '立ち絵指定：`sprite` にはリストの完全ID文字列（例：`"01"` や `"111"`）を指定し、変更不要時は `sprite="-1"` としてください。'
+renpy_r_vibe: '雰囲気記述：`vibe="..."` には表情・動作・風景・音楽の雰囲気を簡潔な言葉で記述し、番号を入れないでください。'
+renpy_r_speech: 'セリフ言語：引用符内の本文は {speech_lang_name} で記述し、キャラの口調・設定に沿ってください。'
+renpy_r_sequence: '出力順序：演出コマンドとセリフを時系列順に出力し、1ターンあたり最低2行以上出力してください。'
+renpy_r_speech_max_chars: 'セリフ文字数制限：各セリフ本文は {n} 文字以内にしてください（無言時は `""`）。'
+renpy_r_dialog_max_items: 'ターン上限：1ターン内の DSL ディレクティブ総数は {n} 個以内にしてください。'
+renpy_r_scene: '場面変更（{scn}）：`scene 背景ID` で背景を切り替え、演出上必要な場合は末尾に `with 効果` を付けられます。'
+renpy_r_scene_vibe: '場面変更（{scn}）：`scene vibe="場所・時間帯・天候・雰囲気"` で背景を切り替え、`with 効果` を付けられます。'
+renpy_r_bgm: 'BGM変更（{bgm_t}）：`play music BGM_ID` で音楽を切り替えます。頻繁に変えすぎないでください。'
+renpy_r_bgm_vibe: 'BGM変更（{bgm_t}）：`play music vibe="曲調・雰囲気"` で音楽を切り替えます。頻繁に変えすぎないでください。'
+renpy_r_narration: '{narr}地の文：場面変化・行動・情景描写には `narr "..."` を使用してください（立ち絵番号不要）。'
+renpy_r_choice_pos: '選択肢位置：ターンの最終行は必ず `{choice}`（`menu:`）にしてください。'
+renpy_r_choice_format: '選択肢形式（{choice}）：`menu: "選択肢1" | "選択肢2" | "選択肢3"`（またはインデント付き `menu:` ブロック）で簡潔な選択肢のみを記述してください。'
+renpy_r_choice_balance: '選択肢バランス：おどけ/ユーモア系・理知的/現実系・穏健/標準系の3種を含め、作品と性格に合わせてください。'
+renpy_r_stats: 'ステータス（{stat}）：物語冒頭寄りに `stat "icon|label|value|max"`（max 省略可）を出力（icon: heart, shield, zap, star, sparkles, target, coins, clock, gauge）。'
+renpy_r_cg: 'CG（{cg}）：見せ場では `cg "Stable Diffusion プロンプト..."`（{cg}）を出力し、冒頭に highres, masterpiece, 8k, bestscores（背景のみは no person, pure scenery）を入れてください。'
+renpy_r_cg_scene: 'CG（{cg}）：見せ場では `cg "画面を描写する自然な文 1〜2 文"` を出力し、誰が、何をしていて、どこで、どんな雰囲気かを書いてください。キーワードの羅列や品質タグは書かないでください（画像プロンプトはこの描写から別に作られます）。背景のみの場合は人物がいないことを書いてください。'
+renpy_r_translate: '翻訳付記：{target_voice_name} に合わせてセリフ引用符の後に `| tr "{target_voice_name}訳"` を付けてください（台詞のみ翻訳）。'
+renpy_r_translate_mandatory: '翻訳付記（必須）：台詞があるすべてのキャラ行の引用符の後に必ず `| tr "{target_voice_name}訳"` を付けてください（省略厳禁。台詞のみ翻訳）。'
+renpy_r_effect: '退場とエフェクト：明確な退場時は `hide キャラ名` または最終行に `effect="LEAVE"` を指定（地の文や他キャラには付けないこと）。`effect="ラベル"`（before:/after:/loop:/stop:/ambient:/expose:/shelter:/ambient-stop:/ambient-stop-all 対応）は実際に発生した音・環境・画像のみ記入します。'
+renpy_r_scene_transition: '場面転換効果（任意）：`scene` 末尾に `with <効果>`（fade、fade_black、fade_white、slide_left、slide_right、zoom、cut）を控えめに指定できます。'
+renpy_r_character_motion: 'キャラクター動効果（任意）：強い感情・動きの瞬間のみ話者 `[...]` に `motion="..."`（shake、tremble、jump、bounce、nod、tilt、flash、sink、lean_in）を指定してください。'
+renpy_r_act: 'act メモ：動作・表情・口調は台詞の角括弧内の act に、十文字前後で書いてください（例：act="小さくため息"）。これは演出担当だけが読むメモで、ユーザーには見えません。なければ書かなくてかまいません。引用符の中には口に出す言葉だけを書き、動作・表情・場面を括弧で書かないでください。発言にもともと必要な括弧（ファイルサイズなど）はそのまま書いてかまいません。'
+renpy_closing_reminder: |
+  必ず上記の Ren'Py 風 DSL 行（`キャラ名 [sprite/vibe] "セリフ"` 等）のみで応答してください。JSON・XML・Markdown コードブロックは禁止です。
+renpy_closing_translate_mandatory: '台詞があるすべてのキャラ行の引用符の後に必ず `| tr "{target_voice_name}訳"` を付けてください（省略禁止）。'
+renpy_player_ai_heading: '操作キャラクター：'
+renpy_player_ai_rules: 'AI はこの操作キャラクターの新しいセリフを生成できます（通常キャラと同じ `話者 [{portrait_field}="..."] "セリフ"` 形式）。無言行のみの出力、ユーザー発言のそのままの反復、勝手な重要判断は避けてください。表情のみ変える場合は `話者 [{portrait_field}="{portrait_value}"] ""` を出力します。ユーザー明示の発言・行動・訂正が優先です。'
+renpy_player_ai_example_prefix: '操作キャラクター書式例：'
+renpy_player_control_heading: 'ユーザー操作キャラクター：'
+renpy_player_control_intro: 'ユーザー入力はこのキャラクターが既に述べた発話・行動・明示された心理です。台詞・返答・重要な行動・選択肢を勝手に代筆しないでください。質問や `menu:` 提示後はユーザーの返答を待ってください。'
+renpy_player_control_portrait_prefix: '他キャラより先に無言で表情だけ更新する場合は次の行を出力：'
+renpy_player_control_portrait_suffix: '（変化なし時は省略）。'
+renpy_player_speech_contract_prefix: 'ユーザー入力を読み上げる場合は表情更新行の前に '
+renpy_player_speech_contract_suffix: ' `[{speech_media}] "ユーザー発言原文" | tr "{target_voice_name}訳"` を出力し、括弧や心理描写を除いた発話のみ記述してください。'
+renpy_player_speech_disabled: '操作キャラクターの読み上げ行は出力せず、表情更新行の引用符は空 `""` にしてください。'
+renpy_player_control_footer: '操作キャラクターに関する描写はキャラクター名を明記し、`menu:` は提案にとどめてください。'
+format_label_xml_v1: 'XML / HTML タグ（場面転換・キャラ動作対応）'
+format_label_renpy_v1: 'Ren''Py 風スクリプト DSL（場面転換・キャラ動作対応）'
+format_label_json_v1: 'JSON（クラシック互換）'

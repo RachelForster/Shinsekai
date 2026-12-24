@@ -1,6 +1,9 @@
 import type {
   ChatAttachmentInput,
+  ChatBehaviorState,
+  ChatBusyKind,
   ChatHistoryEntry,
+  ChatNotificationKind,
   ChatOption,
   ChatRuntimeStatus,
   ChatSnapshot,
@@ -13,6 +16,7 @@ import type {
   ChatTurnState,
   ChatTransportMode,
   ChatTransportState,
+  PerceptionRuntimeState,
 } from "../../../shared/platform/types";
 
 export interface ChatStageLayers {
@@ -44,6 +48,7 @@ export type ChatAudioCommand =
       volume: number;
     }
   | { kind: "voice-stop"; playbackId: string; seq: number }
+  | { kind: "voice-prefetch"; seq: number; url: string }
   | { kind: "effect-play"; seq: number; url: string }
   | { key: string; kind: "effect-loop-start"; seq: number; url: string }
   | { key: string; kind: "effect-loop-stop"; seq: number }
@@ -58,11 +63,54 @@ export interface ChatStageEffectImage {
   url: string;
 }
 
-export interface ChatStageState extends Omit<ChatSnapshot, "sprites" | "effectImage"> {
+export interface ChatStageAmbientEffect {
+  audioUrl?: string;
+  key: string;
+  layer: "back" | "front";
+  seq: number;
+  url: string;
+}
+
+export interface ChatStageSpriteReaction {
+  characterName: string;
+  deadline: number;
+  durationMs: number;
+  seq: number;
+  text: string;
+}
+
+export interface ChatStageBackgroundTransition {
+  effect: string;
+  seq: number;
+}
+
+export interface ChatStageSpriteMotion {
+  durationMs: number;
+  motion: string;
+  seq: number;
+}
+
+export interface PendingBehaviorCommand {
+  cmdId: string;
+  eventSeq: number;
+  expectedStateVersion: number;
+}
+
+export interface ChatStageState extends Omit<
+  ChatSnapshot,
+  "sprites" | "effectImage" | "spriteReaction" | "ambientEffects" | "backgroundTransition" | "spriteMotions"
+> {
+  ambientEffects?: ChatStageAmbientEffect[];
+  backgroundTransition?: ChatStageBackgroundTransition | null;
   effectImage?: ChatStageEffectImage | null;
+  perceptionCaptureRequestSeq?: number;
+  pendingBehaviorCommand?: PendingBehaviorCommand;
+  spriteMotions: Record<string, ChatStageSpriteMotion>;
+  spriteReaction?: ChatStageSpriteReaction | null;
   audioCommands: ChatAudioCommand[];
   asrTranscript?: string;
   busyDurationSeconds?: number;
+  busyKind?: ChatBusyKind | "";
   busyText?: string;
   cgPath?: string;
   dialogHtml?: string;
@@ -70,6 +118,8 @@ export interface ChatStageState extends Omit<ChatSnapshot, "sprites" | "effectIm
   eventSeq: number;
   layers: ChatStageLayers;
   inputAttachments: ChatAttachmentInput[];
+  notificationMessageKey?: string;
+  notificationMessageParams?: Record<string, string | number>;
   notificationText?: string;
   optimisticSubmission?: {
     attachmentsEditedAfterSubmission: boolean;
@@ -77,11 +127,17 @@ export interface ChatStageState extends Omit<ChatSnapshot, "sprites" | "effectIm
     eventSeq: number;
     previous: {
       characterName?: string;
+      dialogErrorCode?: string;
+      dialogErrorParams?: Record<string, string | number>;
       dialogHtml?: string;
+      dialogMessageKey?: string;
+      dialogMessageParams?: Record<string, string | number>;
       dialogText: string;
       error?: string;
       inputDraft: string;
       inputAttachments: ChatAttachmentInput[];
+      notificationMessageKey?: string;
+      notificationMessageParams?: Record<string, string | number>;
       notificationText?: string;
       options: ChatOption[];
       sessionClosedReason?: string;
@@ -102,11 +158,16 @@ export interface ChatStageState extends Omit<ChatSnapshot, "sprites" | "effectIm
 }
 
 export interface ChatStageViewModel {
+  asrAudioSource?: "client" | "local";
   asrEnabled: boolean;
   asrLoading: boolean;
+  asrOwnerRendererId?: string;
   asrRunning: boolean;
   backgroundPath?: string;
+  backgroundTransition?: ChatStageBackgroundTransition | null;
+  behavior?: ChatBehaviorState | null;
   bgmPath?: string;
+  busyKind: ChatBusyKind;
   busyText?: string;
   cgPath?: string;
   dialogCharacterName?: string;
@@ -117,8 +178,12 @@ export interface ChatStageViewModel {
   inputAttachments: ChatAttachmentInput[];
   inputDraft: string;
   layers: ChatStageLayers;
+  notificationKind: ChatNotificationKind;
   notificationText?: string;
   options: ChatOption[];
+  perception?: PerceptionRuntimeState | null;
+  spriteMotions: Record<string, ChatStageSpriteMotion>;
+  spriteReaction?: ChatStageSpriteReaction | null;
   sprites: ChatStageSprite[];
   story?: ChatStoryState;
   stats: ChatStat[];
@@ -139,9 +204,12 @@ export type ChatStageAction =
   | { type: "addAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "submitUserMessage"; text: string; queued?: boolean; source?: "send-message" | "submit-option" }
   | { type: "rollbackUserSubmission"; source: "send-message" | "submit-option" }
+  | { type: "submitBehaviorCommand"; cmdId: string; expectedStateVersion: number }
+  | { type: "clearPendingBehaviorCommand"; cmdId: string }
   | { type: "setHistoryEntries"; historyEntries: ChatHistoryEntry[] }
   | { type: "setAttachments"; attachments: ChatAttachmentInput[] }
   | { type: "setDraft"; text: string }
   | { type: "setTurnOptions"; options: ChatTurnOptions }
   | { type: "setStatus"; status: ChatRuntimeStatus }
+  | { type: "dismissCg" }
   | { type: "error"; message: string };

@@ -1,8 +1,8 @@
-"""Compatibility exports for the canonical :mod:`sdk.path_utils` helpers."""
+"""Compatibility exports for the canonical :mod:`sdk.host.path_utils` helpers."""
 
 from __future__ import annotations
 
-from sdk.path_utils import (
+from sdk.host.path_utils import (
     reject_control_chars,
     resolve_regular_path,
     safe_child_path,

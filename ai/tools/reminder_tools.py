@@ -1,7 +1,16 @@
 """Character-accessible scheduling, independent of chat window timers."""
 
-from sdk.llm_runtime import get_llm_host_runtime
+from sdk.host.llm_runtime import get_llm_host_runtime
+from sdk.tool_effects import OperationEffects, ToolEffects
 from sdk.tool_registry import tool
+
+_REMINDERS = "companion.reminders"
+# Every action only touches the companion's reminders.
+_REMINDER_EFFECTS = OperationEffects(
+    "action",
+    {"list": ToolEffects.of("read", subject=_REMINDERS)},
+    otherwise=ToolEffects.of("state", subject=_REMINDERS),
+)
 
 
 @tool(group="default", description=(
@@ -12,7 +21,7 @@ from sdk.tool_registry import tool
     "recurrence=once/daily/weekly，默认 once；每日/每周以首次时间按电脑本地时间重复。"
     "list 返回当前本地时间和日程；不确定今天日期时先 list。update/cancel 必须用 list 返回的 id 填 reminder_id；"
     "update 只填写要修改的字段。提醒需要 Shinsekai 桌面程序保持运行（可以收起到托盘），不是系统关机闹钟。"
-))
+), effects=_REMINDER_EFFECTS)
 def manage_reminders(action: str, reminder_id: str = "", character_name: str = "", title: str = "",
                      message: str = "", remind_at: str = "", delay_minutes: str = "", recurrence: str = ""):
     return get_llm_host_runtime().manage_reminders({

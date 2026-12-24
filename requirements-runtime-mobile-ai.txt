@@ -1,0 +1,10 @@
+pyyaml
+pydantic
+requests
+openai
+socksio
+opencc-python-reimplemented
+google-genai
+anthropic
+packaging>=24
+filelock>=3.13,<4

@@ -1,0 +1,329 @@
+/* Centralized Android / Mobile Material 3 adaptation & Standalone GPU pruning (desktop UI remains unchanged). */
+@import "./mobile-shell-adapt.css";
+@import "./mobile-surfaces-adapt.css";
+
+@media (max-width: 760px) {
+  /* ── M3 Stadium Buttons & Circular Tonal IconButtons ── */
+
+  .app-shell .button,
+  .dialog .button {
+    min-height: 40px;
+    padding: 0 18px;
+    gap: 8px;
+    border-radius: var(--m3-shape-full);
+    font-size: var(--text-md);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 150ms var(--m3-easing),
+      border-color 150ms var(--m3-easing),
+      transform 120ms var(--m3-easing);
+  }
+
+  .app-shell .button:active:not(:disabled),
+  .dialog .button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .app-shell .button--primary,
+  .app-shell .button--primary:hover:not(:disabled),
+  .dialog .button--primary,
+  .dialog .button--primary:hover:not(:disabled) {
+    border-color: var(--m3-primary-container-border);
+    color: var(--m3-on-primary-container);
+    background: var(--m3-primary-container);
+    box-shadow: var(--m3-primary-shadow);
+  }
+
+  .app-shell .button--primary:active:not(:disabled),
+  .dialog .button--primary:active:not(:disabled) {
+    background: var(--m3-primary-container-hover);
+  }
+
+  .app-shell .button--primary:disabled,
+  .dialog .button--primary:disabled {
+    border-color: var(--m3-card-border);
+    color: light-dark(color-mix(in oklab, var(--theme-accent) 48%, #a8a2a5), rgb(255 255 255 / 0.36));
+    background: light-dark(color-mix(in oklab, var(--theme-accent) 6%, #ffffff), rgb(255 255 255 / 0.07));
+    box-shadow: none;
+    opacity: 1;
+  }
+
+  .app-shell .button:not(.button--primary):not(.button--danger):not(.button--ghost),
+  .app-shell .button:not(.button--primary):not(.button--danger):not(.button--ghost):hover:not(:disabled),
+  .dialog .button:not(.button--primary):not(.button--danger):not(.button--ghost),
+  .dialog .button:not(.button--primary):not(.button--danger):not(.button--ghost):hover:not(:disabled) {
+    border-color: var(--m3-card-border);
+    color: var(--color-text-primary);
+    background: var(--m3-surface-container-high);
+    box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.025), rgb(0 0 0 / 0.18));
+  }
+
+  .app-shell
+    :is(
+      .asset-inspector,
+      .sprite-group-panel,
+      .template-options-panel,
+      .background-bgm-panel,
+      .effect-audio-list,
+      .effect-image-list
+    )
+    .button:not(.button--primary):not(.button--danger):not(.button--ghost),
+  .app-shell
+    :is(
+      .asset-inspector,
+      .sprite-group-panel,
+      .template-options-panel,
+      .background-bgm-panel,
+      .effect-audio-list,
+      .effect-image-list
+    )
+    .button:not(.button--primary):not(.button--danger):not(.button--ghost):hover:not(:disabled) {
+    background: var(--m3-inner-button-bg);
+  }
+
+  .app-shell .button--ghost,
+  .dialog .button--ghost {
+    border-color: transparent;
+    border-radius: var(--m3-shape-full);
+    color: var(--color-text-muted);
+    background: transparent;
+    box-shadow: none;
+    font-weight: 550;
+  }
+
+  .app-shell .button--ghost:hover:not(:disabled),
+  .dialog .button--ghost:hover:not(:disabled) {
+    border-color: var(--m3-card-border);
+    color: var(--color-text-primary);
+    background: var(--m3-surface-container-high);
+    box-shadow: none;
+  }
+
+  .app-shell .button--ghost:active:not(:disabled),
+  .dialog .button--ghost:active:not(:disabled) {
+    background: var(--m3-surface-container-highest);
+    box-shadow: none;
+  }
+
+  .app-shell .button--ghost:disabled,
+  .dialog .button--ghost:disabled {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    opacity: 0.45;
+  }
+
+  .app-shell .button--danger,
+  .dialog .button--danger {
+    border-color: var(--color-danger-border);
+    border-radius: var(--m3-shape-full);
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    box-shadow: none;
+  }
+
+  .app-shell .button--danger:hover:not(:disabled),
+  .dialog .button--danger:hover:not(:disabled) {
+    border-color: var(--color-danger-border-strong);
+    color: var(--color-danger);
+    background: var(--color-danger-bg-hover);
+    box-shadow: none;
+  }
+
+  .app-shell .button--danger:active:not(:disabled),
+  .dialog .button--danger:active:not(:disabled) {
+    background: var(--color-danger-bg-intense);
+  }
+
+  .app-shell .button--danger:disabled,
+  .dialog .button--danger:disabled {
+    box-shadow: none;
+    opacity: 0.45;
+  }
+
+  .app-shell .icon-button,
+  .dialog .icon-button {
+    width: 40px;
+    height: 40px;
+    border-color: var(--m3-card-border);
+    border-radius: var(--m3-shape-full);
+    color: var(--color-text-muted);
+    background: var(--m3-surface-container-high);
+    box-shadow: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-shell .icon-button:hover:not(:disabled),
+  .dialog .icon-button:hover:not(:disabled) {
+    color: var(--color-text-primary);
+  }
+
+  .app-shell
+    :is(
+      .asset-inspector,
+      .sprite-group-panel,
+      .template-options-panel,
+      .background-bgm-panel,
+      .effect-audio-list,
+      .effect-image-list
+    )
+    .icon-button {
+    background: var(--m3-inner-button-bg);
+  }
+
+  .app-shell .icon-button__icon,
+  .dialog .icon-button__icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* ── M3 Modal Bottom Sheet Dialogs & Snackbar Toasts ── */
+
+  .dialog-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-bottom: 0;
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+    border-color: var(--m3-card-border);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-elevation-3);
+  }
+
+  .dialog::before {
+    content: "";
+    display: block;
+    width: 32px;
+    height: 4px;
+    margin: 12px auto 0;
+    border-radius: var(--m3-shape-full);
+    background: color-mix(in oklch, var(--color-text-muted) 42%, transparent);
+  }
+
+  .dialog__header {
+    padding: 12px 20px 14px;
+    border-bottom: 1px solid var(--m3-card-border);
+  }
+
+  .dialog__title {
+    color: var(--color-text-primary);
+    font-size: var(--text-xl);
+    font-weight: 650;
+  }
+
+  .dialog__body {
+    padding: 16px 20px;
+  }
+
+  .dialog__footer {
+    padding: 12px 20px 16px;
+    flex-wrap: wrap;
+    gap: var(--mobile-space-2);
+    border-top: 1px solid var(--m3-card-border);
+  }
+
+  .dialog__footer .button {
+    flex: 1 1 auto;
+    min-height: 42px;
+  }
+
+  .toast-region {
+    top: auto;
+    left: var(--mobile-page-gutter);
+    right: var(--mobile-page-gutter);
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    transform: none;
+  }
+
+  .toast {
+    padding: var(--mobile-space-3) var(--mobile-space-4);
+    border-radius: var(--m3-shape-md);
+    border-color: var(--m3-card-border);
+    background: var(--m3-surface-container-highest);
+    box-shadow: var(--m3-elevation-3);
+  }
+
+  /* ── Chat Workspace ("聊天管理") ── */
+
+  .app-shell .conversation-library__mobile-access,
+  .app-shell .template-mobile-access {
+    display: none;
+  }
+
+  .app-shell .conversation-card {
+    padding: var(--mobile-card-padding);
+    gap: var(--mobile-space-3);
+    border: 1px solid var(--m3-card-border);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-card-bg);
+    box-shadow: var(--m3-card-shadow);
+    grid-template-columns: 56px minmax(0, 1fr);
+    transition:
+      background-color 140ms var(--m3-easing),
+      border-color 140ms var(--m3-easing);
+  }
+
+  .app-shell .conversation-card__avatar {
+    border-radius: var(--m3-shape-md);
+  }
+
+  .app-shell .conversation-card[data-mobile-clickable="true"] {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-shell .conversation-card[data-mobile-clickable="true"]:active {
+    background: var(--m3-surface-container-high);
+    border-color: var(--m3-field-border);
+  }
+
+  .app-shell .conversation-card__actions {
+    grid-column: 1 / -1;
+    width: 100%;
+    gap: var(--mobile-space-2);
+    padding-top: var(--mobile-space-3);
+    border-top: 1px solid var(--m3-inner-border);
+  }
+
+  .app-shell .conversation-card__actions > .button:first-child {
+    flex: 1 1 auto;
+  }
+
+  .app-shell .conversation-type-badge:not(.conversation-type-badge--story) {
+    border-color: var(--m3-primary-container-border);
+    color: var(--m3-on-primary-container);
+    background: var(--m3-primary-container);
+  }
+
+  .app-shell .conversation-type-badge--story {
+    border-color: var(--m3-primary-container-border);
+    color: var(--m3-on-secondary-container);
+    background: var(--m3-secondary-container);
+  }
+
+  .app-shell .conversation-library__active {
+    padding: var(--mobile-card-padding);
+    gap: var(--mobile-space-3);
+    border-radius: var(--m3-shape-lg);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .app-shell .conversation-library__active-actions {
+    width: 100%;
+    gap: var(--mobile-space-2);
+  }
+
+  .app-shell .conversation-library__active-actions .button {
+    flex: 1 1 auto;
+  }
+}

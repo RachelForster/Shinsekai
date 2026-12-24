@@ -1,44 +1,168 @@
+import { RotateCcw } from "lucide-react";
+import { useState } from "react";
+
 import { useI18n } from "../../../shared/i18n";
-import type { ChatThemeManifest, ChatThemeTokens } from "../../../shared/theme/chatTheme";
-import { TextInput } from "../../../shared/ui";
-import { ColorField, RangeField, SelectField } from "./ChatThemeCustomizerFields";
-import type { EditableThemeBlock } from "./useChatThemeCustomizer";
+import type {
+  ChatThemeAssetEntry,
+  ChatThemeElementBlock,
+  ChatThemeFontFace,
+  ChatThemeManifest,
+  ChatThemeTokens,
+} from "../../../shared/theme/chatTheme";
+import { Button, TextInput } from "../../../shared/ui";
+import type { StudioSectionId } from "./ChatThemePreview";
+import type { PendingThemeAsset } from "./customizer/AssetFields";
+import { DialogSection } from "./customizer/EditorSectionDialog";
+import { InputSection, SendSection, ToolbarSection, TypewriterSection } from "./customizer/EditorSectionsControls";
+import {
+  GlobalSection,
+  MetadataSection,
+  type EditableThemeBlock,
+  type EditorSectionContextProps,
+} from "./customizer/EditorSectionsGeneral";
+import { NameSection, OptionsSection, type OptionPreviewState } from "./customizer/EditorSectionsInteractive";
+import { PlacementFields } from "./customizer/PlacementFields";
+import {
+  clearTierBlockFields,
+  draftAtTier,
+  patchTierBlock,
+  tierOverrideCount,
+  type EditTier,
+} from "./customizer/tierEditing";
+import { PanelSection, StatusSection, TopToolsSection } from "./customizer/EditorSectionsStatus";
+
+interface SectionNavItem {
+  id: StudioSectionId;
+  labelKey: Parameters<ReturnType<typeof useI18n>["t"]>[0];
+}
+
+const SECTION_ITEMS: readonly SectionNavItem[] = [
+  { id: "global", labelKey: "chat.theme.customizer.sectionGlobal" },
+  { id: "dialog", labelKey: "chat.theme.customizer.sectionDialog" },
+  { id: "name", labelKey: "chat.theme.customizer.sectionName" },
+  { id: "options", labelKey: "chat.theme.customizer.sectionOptions" },
+  { id: "input", labelKey: "chat.theme.customizer.sectionInput" },
+  { id: "send", labelKey: "chat.theme.customizer.sectionSend" },
+  { id: "toolbar", labelKey: "chat.theme.customizer.sectionToolbar" },
+  { id: "topTools", labelKey: "chat.theme.customizer.sectionTopTools" },
+  { id: "status", labelKey: "chat.theme.customizer.sectionStatus" },
+  { id: "panel", labelKey: "chat.theme.customizer.sectionPanel" },
+  { id: "typewriter", labelKey: "chat.theme.customizer.sectionTypewriter" },
+  { id: "metadata", labelKey: "chat.theme.customizer.sectionMetadata" },
+];
+
+const EDIT_TIERS: readonly EditTier[] = ["base", "roomy", "standard", "compact", "tiny", "phone"];
+const PLACEMENT_SECTIONS: readonly ChatThemeElementBlock[] = [
+  "dialog",
+  "name",
+  "options",
+  "input",
+  "toolbar",
+  "topTools",
+  "status",
+];
 
 interface ChatThemeEditorProps {
+  activeSection: StudioSectionId;
   draft: ChatThemeManifest;
   duplicateId: boolean;
+  existingAssets: ChatThemeAssetEntry[];
   idError: string;
   isNewTheme: boolean;
+  modifiedSections: ReadonlySet<StudioSectionId>;
   nameError: string;
+  onActiveSectionChange: (section: StudioSectionId) => void;
+  onClearBlockFields: (block: EditableThemeBlock, fields: string[]) => void;
+  onClearGlobalFields: (fields: string[]) => void;
+  onClearTypewriterFields: (fields: string[]) => void;
+  /** Told which tier is being edited, so the preview can show it. */
+  onEditTierChange?: (tier: EditTier) => void;
+  onOptionStateChange: (state: OptionPreviewState) => void;
   onPatchBlock: (block: EditableThemeBlock, patch: Record<string, unknown>) => void;
+  onPatchFonts: (fonts: ChatThemeFontFace[]) => void;
   onPatchGlobal: (patch: NonNullable<ChatThemeTokens["global"]>) => void;
   onPatchManifest: (patch: Partial<ChatThemeManifest>) => void;
   onPatchTypewriter: (patch: NonNullable<ChatThemeTokens["typewriter"]>) => void;
+  onReplayTyping: () => void;
+  onResetSection: (section: StudioSectionId) => void;
+  onStageUploadAsset: (file: File, targetPath?: string) => Promise<string | null> | string | null;
+  optionState: OptionPreviewState;
+  pendingAssets: ReadonlyMap<string, PendingThemeAsset>;
+  resolveAssetUrl: (relPath: string) => string;
 }
 
 export function ChatThemeEditor({
+  activeSection,
   draft,
   duplicateId,
+  existingAssets,
   idError,
   isNewTheme,
+  modifiedSections,
   nameError,
+  onActiveSectionChange,
+  onClearBlockFields,
+  onClearGlobalFields,
+  onClearTypewriterFields,
+  onEditTierChange,
+  onOptionStateChange,
   onPatchBlock,
+  onPatchFonts,
   onPatchGlobal,
   onPatchManifest,
   onPatchTypewriter,
+  onReplayTyping,
+  onResetSection,
+  onStageUploadAsset,
+  optionState,
+  pendingAssets,
+  resolveAssetUrl,
 }: ChatThemeEditorProps) {
   const { language, t } = useI18n();
-  const dialog = draft.tokens.dialog ?? {};
-  const name = draft.tokens.name ?? {};
-  const input = draft.tokens.input ?? {};
-  const options = draft.tokens.options ?? {};
-  const global = draft.tokens.global ?? {};
+  const activeMeta = SECTION_ITEMS.find((item) => item.id === activeSection) ?? SECTION_ITEMS[0];
+  const sectionModified = modifiedSections.has(activeSection);
+
+  // Editing a tier writes that tier's overrides; the sections show the values in effect there.
+  const [editTier, setEditTier] = useState<EditTier>("base");
+  const patchBlock: typeof onPatchBlock =
+    editTier === "base"
+      ? onPatchBlock
+      : (block, patch) => onPatchManifest({ tokens: patchTierBlock(draft.tokens, editTier, block, patch) });
+  const clearBlockFields: typeof onClearBlockFields =
+    editTier === "base"
+      ? onClearBlockFields
+      : (block, fields) => onPatchManifest({ tokens: clearTierBlockFields(draft.tokens, editTier, block, fields) });
+  const placementBlock = PLACEMENT_SECTIONS.find((id) => id === activeSection);
+
+  const sharedContext: EditorSectionContextProps = {
+    assets: existingAssets,
+    draft: draftAtTier(draft, editTier),
+    onClearBlockFields: clearBlockFields,
+    onClearGlobalFields,
+    onClearTypewriterFields,
+    onPatchBlock: patchBlock,
+    onPatchFonts,
+    onPatchGlobal,
+    onPatchManifest,
+    onPatchTypewriter,
+    onStageUploadAsset,
+    pendingAssets,
+    resolveAssetUrl,
+  };
 
   return (
     <div className="chat-theme-customizer__editor">
-      <details open>
-        <summary>{t("chat.theme.customizer.sectionMetadata")}</summary>
+      <section aria-label={t("chat.theme.customizer.identitySummary")} className="chat-theme-customizer__identity-card">
         <div className="chat-theme-customizer__field-grid">
+          <label className="chat-theme-customizer__field">
+            <span>{t("common.name")}</span>
+            <TextInput
+              aria-invalid={Boolean(nameError)}
+              onChange={(event) => onPatchManifest({ name: { ...draft.name, [language]: event.target.value } })}
+              value={draft.name[language] ?? draft.name.zh_CN ?? draft.name.en ?? ""}
+            />
+            {nameError ? <small className="field-error">{nameError}</small> : null}
+          </label>
           <label className="chat-theme-customizer__field">
             <span>{t("chat.theme.customizer.themeId")}</span>
             <TextInput
@@ -51,336 +175,98 @@ export function ChatThemeEditor({
               <small className="field-error">{duplicateId ? t("chat.theme.customizer.idDuplicate") : idError}</small>
             ) : null}
           </label>
-          <label className="chat-theme-customizer__field">
-            <span>{t("common.name")}</span>
-            <TextInput
-              aria-invalid={Boolean(nameError)}
-              onChange={(event) => onPatchManifest({ name: { ...draft.name, [language]: event.target.value } })}
-              value={draft.name[language] ?? draft.name.zh_CN ?? draft.name.en ?? ""}
-            />
-            {nameError ? <small className="field-error">{nameError}</small> : null}
-          </label>
-          <label className="chat-theme-customizer__field">
-            <span>{t("common.author")}</span>
-            <TextInput
-              onChange={(event) => onPatchManifest({ author: event.target.value })}
-              value={draft.author ?? ""}
-            />
-          </label>
-          <label className="chat-theme-customizer__field">
-            <span>{t("chat.theme.customizer.version")}</span>
-            <TextInput
-              onChange={(event) => onPatchManifest({ version: event.target.value })}
-              value={draft.version ?? ""}
-            />
-          </label>
         </div>
-      </details>
+      </section>
 
-      <details open>
-        <summary>{t("chat.theme.customizer.sectionGlobal")}</summary>
-        <div className="chat-theme-customizer__field-grid">
-          <ColorField
-            fallback="#d4788e"
-            label={t("chat.theme.customizer.themeColor")}
-            onChange={(themeColor) => onPatchGlobal({ themeColor })}
-            value={global.themeColor}
-          />
-          <label className="chat-theme-customizer__field">
-            <span>{t("chat.theme.customizer.fontFamily")}</span>
-            <TextInput
-              onChange={(event) => onPatchGlobal({ fontFamily: event.target.value })}
-              value={global.fontFamily ?? ""}
-            />
-          </label>
-        </div>
-      </details>
+      <div
+        aria-label={t("chat.theme.customizer.tierEdit")}
+        className="chat-theme-customizer__section-tabs chat-theme-customizer__tier-tabs"
+        role="group"
+      >
+        <span className="chat-theme-customizer__tier-label">{t("chat.theme.customizer.tierEdit")}</span>
+        {EDIT_TIERS.map((tier) => {
+          const count = tier === "base" ? 0 : tierOverrideCount(draft.tokens, tier);
+          return (
+            <button
+              aria-pressed={tier === editTier}
+              className={`chat-theme-customizer__section-tab${tier === editTier ? " is-active" : ""}`}
+              data-edit-tier={tier}
+              key={tier}
+              onClick={() => {
+                setEditTier(tier);
+                onEditTierChange?.(tier);
+              }}
+              type="button"
+            >
+              <span>{t(`chat.theme.customizer.tier.${tier}`)}</span>
+              {count > 0 ? <span className="chat-theme-customizer__tier-count">{count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {editTier !== "base" ? (
+        <p className="chat-theme-customizer__tier-hint">{t("chat.theme.customizer.tierHint")}</p>
+      ) : null}
 
-      <details open>
-        <summary>{t("chat.theme.customizer.sectionDialog")}</summary>
-        <div className="chat-theme-customizer__field-grid">
-          <ColorField
-            label={t("chat.theme.customizer.background")}
-            onChange={(background) => onPatchBlock("dialog", { background })}
-            value={dialog.background}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.textColor")}
-            onChange={(color) => onPatchBlock("dialog", { color })}
-            value={dialog.color}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.borderColor")}
-            onChange={(borderColor) => onPatchBlock("dialog", { borderColor })}
-            value={dialog.borderColor}
-          />
-          <label className="chat-theme-customizer__field">
-            <span>{t("chat.theme.customizer.borderRadius")}</span>
-            <TextInput
-              onChange={(event) => onPatchBlock("dialog", { borderRadius: event.target.value })}
-              value={dialog.borderRadius ?? ""}
-            />
-          </label>
-          <SelectField
-            label={t("chat.theme.customizer.chrome")}
-            onChange={(chrome) => onPatchBlock("dialog", { chrome })}
-            value={dialog.chrome ?? "panel"}
-          >
-            <option value="panel">Panel</option>
-            <option value="none">None</option>
-          </SelectField>
-          <SelectField
-            label={t("chat.theme.customizer.align")}
-            onChange={(textAlign) => onPatchBlock("dialog", { textAlign })}
-            value={dialog.textAlign ?? "left"}
-          >
-            <option value="left">Left</option>
-            <option value="center">Center</option>
-          </SelectField>
-          <RangeField
-            label={t("chat.theme.customizer.width")}
-            max={100}
-            min={30}
-            onChange={(widthPct) => onPatchBlock("dialog", { widthPct })}
-            suffix="%"
-            value={dialog.widthPct ?? 86}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.height")}
-            max={260}
-            min={96}
-            onChange={(heightPx) => onPatchBlock("dialog", { heightPx })}
-            suffix="px"
-            value={dialog.heightPx ?? 156}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.padding")}
-            max={72}
-            min={8}
-            onChange={(padding) => onPatchBlock("dialog", { padding })}
-            suffix="px"
-            value={dialog.padding ?? 20}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.fontSize")}
-            max={64}
-            min={12}
-            onChange={(textSizePx) => onPatchBlock("dialog", { textSizePx })}
-            suffix="px"
-            value={dialog.textSizePx ?? 17}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.fontWeight")}
-            max={900}
-            min={300}
-            onChange={(textWeight) => onPatchBlock("dialog", { textWeight })}
-            step={100}
-            value={dialog.textWeight ?? 400}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.offsetY")}
-            max={240}
-            min={-240}
-            onChange={(offsetY) => onPatchBlock("dialog", { offsetY })}
-            suffix="px"
-            value={dialog.offsetY ?? 0}
-          />
-        </div>
-      </details>
+      <div aria-label={t("chat.theme.customizer.title")} className="chat-theme-customizer__section-tabs" role="tablist">
+        {SECTION_ITEMS.map((item) => {
+          const active = item.id === activeSection;
+          const modified = modifiedSections.has(item.id);
+          return (
+            <button
+              aria-selected={active}
+              className={`chat-theme-customizer__section-tab${active ? " is-active" : ""}`}
+              key={item.id}
+              onClick={() => onActiveSectionChange(item.id)}
+              role="tab"
+              type="button"
+            >
+              <span>{t(item.labelKey)}</span>
+              {modified ? (
+                <span
+                  aria-label={t("chat.theme.customizer.modifiedBadge")}
+                  className="chat-theme-customizer__tab-dot"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
 
-      <details>
-        <summary>{t("chat.theme.customizer.sectionName")}</summary>
-        <div className="chat-theme-customizer__field-grid">
-          <ColorField
-            label={t("chat.theme.customizer.background")}
-            onChange={(background) => onPatchBlock("name", { background })}
-            value={name.background}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.textColor")}
-            onChange={(color) => onPatchBlock("name", { color })}
-            value={name.color}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.borderColor")}
-            onChange={(borderColor) => onPatchBlock("name", { borderColor })}
-            value={name.borderColor}
-          />
-          <label className="chat-theme-customizer__field">
-            <span>{t("chat.theme.customizer.borderRadius")}</span>
-            <TextInput
-              onChange={(event) => onPatchBlock("name", { borderRadius: event.target.value })}
-              value={name.borderRadius ?? ""}
-            />
-          </label>
-          <SelectField
-            label={t("chat.theme.customizer.align")}
-            onChange={(align) => onPatchBlock("name", { align })}
-            value={name.align ?? "left"}
+      <section className="chat-theme-customizer__section-panel" role="tabpanel">
+        <div className="chat-theme-customizer__section-panel-head">
+          <h2>{t(activeMeta.labelKey)}</h2>
+          <Button
+            className="chat-theme-customizer__compact-btn"
+            disabled={!sectionModified}
+            icon={<RotateCcw aria-hidden className="button__icon" />}
+            onClick={() => onResetSection(activeSection)}
+            variant="ghost"
           >
-            <option value="left">Left</option>
-            <option value="center">Center</option>
-          </SelectField>
-          <SelectField
-            label={t("chat.theme.customizer.decoration")}
-            onChange={(decoration) => onPatchBlock("name", { decoration })}
-            value={name.decoration ?? "accent"}
-          >
-            <option value="accent">Accent</option>
-            <option value="line-dots">Line dots</option>
-          </SelectField>
-          <RangeField
-            label={t("chat.theme.customizer.overlap")}
-            max={48}
-            min={0}
-            onChange={(overlapPx) => onPatchBlock("name", { overlapPx })}
-            suffix="px"
-            value={name.overlapPx ?? 1}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.fontSize")}
-            max={64}
-            min={12}
-            onChange={(textSizePx) => onPatchBlock("name", { textSizePx })}
-            suffix="px"
-            value={name.textSizePx ?? 15}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.fontWeight")}
-            max={900}
-            min={300}
-            onChange={(textWeight) => onPatchBlock("name", { textWeight })}
-            step={100}
-            value={name.textWeight ?? 800}
-          />
+            {t("chat.theme.customizer.sectionReset")}
+          </Button>
         </div>
-      </details>
 
-      <details>
-        <summary>{t("chat.theme.customizer.sectionInput")}</summary>
-        <div className="chat-theme-customizer__field-grid">
-          <SelectField
-            label={t("chat.theme.customizer.layout")}
-            onChange={(layout) => onPatchBlock("input", { layout })}
-            value={input.layout ?? "default"}
-          >
-            <option value="default">Default</option>
-            <option value="pill">Pill</option>
-          </SelectField>
-          <ColorField
-            label={t("chat.theme.customizer.background")}
-            onChange={(background) => onPatchBlock("input", { background })}
-            value={input.background}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.textColor")}
-            onChange={(color) => onPatchBlock("input", { color })}
-            value={input.color}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.borderColor")}
-            onChange={(borderColor) => onPatchBlock("input", { borderColor })}
-            value={input.borderColor}
-          />
-          <label className="chat-theme-customizer__field">
-            <span>{t("chat.theme.customizer.borderRadius")}</span>
-            <TextInput
-              onChange={(event) => onPatchBlock("input", { borderRadius: event.target.value })}
-              value={input.borderRadius ?? ""}
-            />
-          </label>
-          <RangeField
-            label={t("chat.theme.customizer.maxWidth")}
-            max={900}
-            min={320}
-            onChange={(maxWidthPx) => onPatchBlock("input", { maxWidthPx })}
-            suffix="px"
-            value={input.maxWidthPx ?? 720}
-          />
+        <div className="chat-theme-customizer__section-panel-body">
+          {activeSection === "metadata" ? <MetadataSection {...sharedContext} /> : null}
+          {activeSection === "global" ? <GlobalSection {...sharedContext} /> : null}
+          {activeSection === "dialog" ? <DialogSection {...sharedContext} /> : null}
+          {activeSection === "name" ? <NameSection {...sharedContext} /> : null}
+          {activeSection === "options" ? (
+            <OptionsSection {...sharedContext} onOptionStateChange={onOptionStateChange} optionState={optionState} />
+          ) : null}
+          {activeSection === "input" ? <InputSection {...sharedContext} /> : null}
+          {activeSection === "send" ? <SendSection {...sharedContext} /> : null}
+          {activeSection === "toolbar" ? <ToolbarSection {...sharedContext} /> : null}
+          {activeSection === "topTools" ? <TopToolsSection {...sharedContext} /> : null}
+          {activeSection === "status" ? <StatusSection {...sharedContext} /> : null}
+          {activeSection === "panel" ? <PanelSection {...sharedContext} /> : null}
+          {activeSection === "typewriter" ? (
+            <TypewriterSection {...sharedContext} onReplayTyping={onReplayTyping} />
+          ) : null}
+          {placementBlock ? <PlacementFields {...sharedContext} block={placementBlock} /> : null}
         </div>
-      </details>
-
-      <details>
-        <summary>{t("chat.theme.customizer.sectionOptions")}</summary>
-        <div className="chat-theme-customizer__field-grid">
-          <SelectField
-            label={t("chat.theme.customizer.placement")}
-            onChange={(placement) => onPatchBlock("options", { placement })}
-            value={options.placement ?? "center"}
-          >
-            <option value="center">Center</option>
-            <option value="right">Right</option>
-          </SelectField>
-          <SelectField
-            label={t("chat.theme.customizer.widthMode")}
-            onChange={(widthMode) => onPatchBlock("options", { widthMode })}
-            value={options.widthMode ?? "fixed"}
-          >
-            <option value="fixed">Fixed</option>
-            <option value="content">Content</option>
-          </SelectField>
-          <ColorField
-            label={t("chat.theme.customizer.background")}
-            onChange={(background) => onPatchBlock("options", { background })}
-            value={options.background}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.textColor")}
-            onChange={(color) => onPatchBlock("options", { color })}
-            value={options.color}
-          />
-          <ColorField
-            label={t("chat.theme.customizer.borderColor")}
-            onChange={(borderColor) => onPatchBlock("options", { borderColor })}
-            value={options.borderColor}
-          />
-          <label className="chat-theme-customizer__field">
-            <span>{t("chat.theme.customizer.borderRadius")}</span>
-            <TextInput
-              onChange={(event) => onPatchBlock("options", { borderRadius: event.target.value })}
-              value={options.borderRadius ?? ""}
-            />
-          </label>
-          <RangeField
-            label={t("chat.theme.customizer.gap")}
-            max={36}
-            min={0}
-            onChange={(gap) => onPatchBlock("options", { gap })}
-            suffix="px"
-            value={options.gap ?? 10}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.fontSize")}
-            max={64}
-            min={12}
-            onChange={(textSizePx) => onPatchBlock("options", { textSizePx })}
-            suffix="px"
-            value={options.textSizePx ?? 18}
-          />
-          <RangeField
-            label={t("chat.theme.customizer.fontWeight")}
-            max={900}
-            min={300}
-            onChange={(textWeight) => onPatchBlock("options", { textWeight })}
-            step={100}
-            value={options.textWeight ?? 600}
-          />
-        </div>
-      </details>
-
-      <details>
-        <summary>{t("chat.theme.customizer.sectionTypewriter")}</summary>
-        <div className="chat-theme-customizer__field-grid">
-          <RangeField
-            label={t("chat.theme.customizer.typewriterSpeed")}
-            max={200}
-            min={1}
-            onChange={(cps) => onPatchTypewriter({ cps })}
-            suffix=" cps"
-            value={draft.tokens.typewriter?.cps ?? 40}
-          />
-        </div>
-      </details>
+      </section>
     </div>
   );
 }
