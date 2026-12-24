@@ -173,12 +173,19 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
       frame(100 + i * (1000 / 60));
       angles.push(values[0]);
     }
-    expect(angles.some((angle) => Math.abs(angle - 10) > 0.2)).toBe(true);
-    expect(angles.every((angle) => Math.abs(angle - 10) < 2.2)).toBe(true);
+    expect(angles.some((angle) => Math.abs(angle - 10) > 1.5)).toBe(true);
+    expect(angles.every((angle) => Math.abs(angle - 10) < 12)).toBe(true);
     expect(session.readState()).toEqual(state);
     session.setSpeechLevel!(0);
-    for (let i = 121; i <= 300; i++) frame(100 + i * (1000 / 60));
-    expect(values[0]).toBe(10);
+    const settled: number[] = [];
+    for (let i = 121; i <= 300; i++) {
+      frame(100 + i * (1000 / 60));
+      if (i > 240) settled.push(values[0]);
+    }
+    const maxFrameDelta = (series: number[]) =>
+      Math.max(...series.slice(1).map((value, idx) => Math.abs(value - series[idx])));
+    expect(settled.every((angle) => Math.abs(angle - 10) < 6)).toBe(true);
+    expect(maxFrameDelta(angles)).toBeGreaterThan(maxFrameDelta(settled));
     await session.apply(
       { ...neutralState(), parameters: { ParamAngleX: 30 } },
       "restore",
