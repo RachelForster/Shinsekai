@@ -64,6 +64,7 @@ _CatalogCharacterTarget = CatalogCharacterTarget
 class CharacterOperation(str, Enum):
     IMPORT_MODEL = "import-model"
     IMPORT_MODEL_STATES = "import-model-states"
+    BOOTSTRAP_MODEL_STATES = "bootstrap-model-states"
     DELETE_MODEL_STATES = "delete-model-states"
     SAVE_MODEL_STATE = "save-model-state"
     SAVE = "save"
@@ -133,6 +134,7 @@ class CharacterUseCase:
 
     def execute(self, request: CharacterRequest) -> Any:
         from application.characters.model_assets import (
+            bootstrap_model_states,
             delete_model_states,
             import_model,
             import_model_states,
@@ -142,6 +144,7 @@ class CharacterUseCase:
         handlers = {
             CharacterOperation.IMPORT_MODEL: lambda body: import_model(self, body),
             CharacterOperation.IMPORT_MODEL_STATES: lambda body: import_model_states(self, body),
+            CharacterOperation.BOOTSTRAP_MODEL_STATES: lambda body: bootstrap_model_states(self, body),
             CharacterOperation.DELETE_MODEL_STATES: lambda body: delete_model_states(self, body),
             CharacterOperation.SAVE_MODEL_STATE: lambda body: save_model_state(self, body),
             CharacterOperation.SAVE: self._save,

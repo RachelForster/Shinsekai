@@ -9,6 +9,7 @@ import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
 import { createL2DAmbientPose } from "./ambientPose";
 import { resolveClippingConfiguration } from "./clipping";
+import { suggestL2dDefaultStates } from "./defaultStates";
 import { neutralState, packagePath, parseState, validateControls, type L2DControls, type L2DState } from "./state";
 export { Editor } from "./Editor";
 
@@ -347,6 +348,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         if (motion) model.play(motion);
       },
       readState: () => structuredClone(current),
+      suggestDefaultStates: () => suggestL2dDefaultStates(controls),
       setMouthOpen(value) {
         if (!disposed) mouth = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
       },
