@@ -72,10 +72,10 @@ flowchart LR
 
 ### 3.2 后端适配器与 HTTP 契约（`sdk/adapters/avatar.py` & Bridge 路由）
 
-- **`ModelAssetAdapter(ABC)`**：定义 `inspect(model_path)`、`parse_state(state_path)`、`state_files(model, state)`、可选批量预设导入 `import_state(model, source, relative_path, base_state)`，以及可选类属性 `runtime_installer: ClassVar[ModelRuntimeInstaller | None]`（供需要用户自装 SDK 的格式如 `l2d` 声明安装与完整性校验逻辑）。
-- **受控资源索引（`core/media/avatar/state_dependencies.py`）**：保存模型状态或导入 `.char` 包时，宿主调用对应适配器验证全部依赖并生成 `.dependencies.json` 边车索引；`/api/avatar/file` 仅校验该索引与受管目录白名单，拒绝包外引用、网络 URL 与路径穿越。
+- **`ModelAssetAdapter(ABC)`**：定义 `inspect(model_path)`、`parse_state(state_path)`、`state_files(model, state)`、可选批量预设导入 `import_state(model, source, relative_path, base_state)`、可选开箱预设自动探测 `default_states(model_path) -> tuple[ModelBootstrapState, ...]`，以及可选类属性 `runtime_installer: ClassVar[ModelRuntimeInstaller | None]`（供需要用户自装 SDK 的格式如 `l2d` 声明安装与完整性校验逻辑）。
+- **受控资源索引（`core/media/avatar/state_dependencies.py`）**：保存模型状态、导入自动生成初始预设或导入 `.char` 包时，宿主调用对应适配器验证全部依赖并生成 `.dependencies.json` 边车索引；`/api/avatar/file` 仅校验该索引与受管目录白名单，拒绝包外引用、网络 URL 与路径穿越。
 - **现行 Bridge API**：
-  - 模型与状态管理（`frontend_bridge_core/routes/character_routes.py`）：`POST /api/characters/model/import`、`POST /api/characters/model/state`、`POST /api/characters/model/states/import`（批量导入 `.vpd`/`.vmd`/`.vrma`）、`POST /api/characters/model/states/delete`；
+  - 模型与状态管理（`frontend_bridge_core/routes/character_routes.py`）：`POST /api/characters/model/import`（导入模型并按格式 `default_states()` 自动生成基础情绪预设）、`POST /api/characters/model/state`、`POST /api/characters/model/states/import`（批量导入 `.vpd`/`.vmd`/`.vrma`）、`POST /api/characters/model/states/bootstrap`（一键补齐缺失基础预设，支持去重与前端纯参数回退校验）、`POST /api/characters/model/states/delete`；
   - 可选运行时安装（`avatar_runtime_routes.py`）：`POST /api/avatar/runtime/{format}/{status,prepare,install}`；
   - 受控静态资源读取（`routes/file_transport.py`）：`GET /api/avatar/file`、`GET /api/avatar/runtime/file`。
 
