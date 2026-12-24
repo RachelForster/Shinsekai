@@ -1,33 +1,7 @@
 from __future__ import annotations
 
 from application.characters import CharacterOperation
-from application.characters.sprite import mouth_resources
 from application.characters.voice.pipeline import run_character_voice_prepare
-from application.characters.sprite.animate_sprites import run_sprite_animation
-from application.characters.sprite.generate_sprites import (
-    import_generated_sprites,
-    run_sprite_cutout,
-    run_sprite_frame,
-    run_sprite_plan,
-    run_sprite_render,
-)
-from application.characters.sprite.mouth_resources import (
-    configure_mouth_setup,
-    import_mouth_models,
-    run_mouth_setup,
-)
-from application.characters.sprite.mouth_sync import (
-    describe_bundle,
-    read_profile,
-    remove_sprite_mouth,
-    run_sprite_mouth,
-    save_sprite_mouths,
-)
-from application.characters.sprite.transition_recommendations import run_transition_analysis
-from application.characters.sprite.transition_sprites import (
-    run_sprite_transition,
-    save_sprite_transitions,
-)
 from frontend_bridge_core.characters import (
     _ensure_character_briefs,
     _execute_character_request,
@@ -39,6 +13,7 @@ from frontend_bridge_core.characters import (
 )
 from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
 from frontend_bridge_core.image_annotations import run_character_sprite_auto_label, run_model_preview_annotation
+from frontend_bridge_core.routes.character_sprite_workshop import CHARACTER_SPRITE_WORKSHOP_ROUTES
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
@@ -83,26 +58,44 @@ def _save_character_route(request: ApiRequest) -> JsonResponse:
 
 def _import_character_model(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
-    return TaskResponse(kind="character-model-import", title="Import character model",
-                        message="Model import queued",
-                        worker=lambda task_id: _execute_character_request(
-                            request.state, CharacterOperation.IMPORT_MODEL, body))
+    return TaskResponse(
+        kind="character-model-import",
+        title="Import character model",
+        message="Model import queued",
+        worker=lambda task_id: _execute_character_request(
+            request.state, CharacterOperation.IMPORT_MODEL, body
+        ),
+    )
 
 
 def _save_model_state(request: ApiRequest) -> JsonResponse:
-    return JsonResponse(_execute_character_request(request.state, CharacterOperation.SAVE_MODEL_STATE, request.body))
+    return JsonResponse(
+        _execute_character_request(request.state, CharacterOperation.SAVE_MODEL_STATE, request.body)
+    )
 
 
 def _delete_model_states(request: ApiRequest) -> JsonResponse:
-    return JsonResponse(_execute_character_request(request.state, CharacterOperation.DELETE_MODEL_STATES, request.body))
+    return JsonResponse(
+        _execute_character_request(request.state, CharacterOperation.DELETE_MODEL_STATES, request.body)
+    )
+
+
+def _bootstrap_model_states(request: ApiRequest) -> JsonResponse:
+    return JsonResponse(
+        _execute_character_request(request.state, CharacterOperation.BOOTSTRAP_MODEL_STATES, request.body)
+    )
 
 
 def _import_model_states(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
-    return TaskResponse(kind="character-preset-import", title="Import character presets",
-                        message="Preset import queued",
-                        worker=lambda task_id: _execute_character_request(
-                            request.state, CharacterOperation.IMPORT_MODEL_STATES, body))
+    return TaskResponse(
+        kind="character-preset-import",
+        title="Import character presets",
+        message="Preset import queued",
+        worker=lambda task_id: _execute_character_request(
+            request.state, CharacterOperation.IMPORT_MODEL_STATES, body
+        ),
+    )
 
 
 def _generate_character_setting_route(request: ApiRequest) -> JsonResponse:
@@ -224,7 +217,10 @@ def _delete_character_route(request: ApiRequest) -> JsonResponse:
         _execute_character_request(
             request.state,
             CharacterOperation.DELETE,
-            {"name": request.params["name"], **({"id": request.query["id"][0]} if request.query.get("id") else {})},
+            {
+                "name": request.params["name"],
+                **({"id": request.query["id"][0]} if request.query.get("id") else {}),
+            },
         )
     )
 
@@ -239,7 +235,9 @@ def _annotate_model_preview(request: ApiRequest) -> TaskResponse:
         raise ValueError("Model format and path are required")
     preview = request.uploads.paths[0]
     return TaskResponse(
-        kind="character-model-annotation", title="Annotate model preview", message="Preview annotation queued",
+        kind="character-model-annotation",
+        title="Annotate model preview",
+        message="Preview annotation queued",
         worker=lambda task_id: run_model_preview_annotation(request.state, task_id, name, kind, model, preview),
     )
 
@@ -257,104 +255,6 @@ def _auto_label_character_sprites(request: ApiRequest) -> TaskResponse:
             task_id,
             name,
         ),
-    )
-
-
-def _plan_sprites(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-plan",
-        title=bridge_tr(request.state, "task.plan_sprites_title"),
-        message=bridge_tr(request.state, "task.plan_sprites_preparing"),
-        worker=lambda task_id: run_sprite_plan(request.state, task_id, body),
-    )
-
-
-def _render_sprite(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-render",
-        title=bridge_tr(request.state, "task.render_sprite_title"),
-        message=bridge_tr(request.state, "task.render_sprite_preparing"),
-        worker=lambda task_id: run_sprite_render(request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)),
-    )
-
-
-def _import_generated_sprites(request: ApiRequest) -> JsonResponse:
-    return JsonResponse(import_generated_sprites(request.state, request.body))
-
-
-def _capture_sprite_frame(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-frame",
-        title=bridge_tr(request.state, "task.capture_frame_title"),
-        message=bridge_tr(request.state, "task.capture_frame_preparing"),
-        worker=lambda task_id: run_sprite_frame(request.state, task_id, body),
-    )
-
-
-def _remove_sprite_background(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-cutout",
-        title=bridge_tr(request.state, "task.cutout_sprite_title"),
-        message=bridge_tr(request.state, "task.cutout_sprite_preparing"),
-        worker=lambda task_id: run_sprite_cutout(request.state, task_id, body),
-    )
-
-
-def _animate_sprite(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-animate",
-        title=bridge_tr(request.state, "task.animate_sprite_title"),
-        message=bridge_tr(request.state, "task.animate_sprite_preparing"),
-        worker=lambda task_id: run_sprite_animation(request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)),
-    )
-
-
-def _generate_sprite_transition(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-transition",
-        title=bridge_tr(request.state, "task.transition_sprite_title"),
-        message=bridge_tr(request.state, "task.transition_sprite_preparing"),
-        worker=lambda task_id: run_sprite_transition(request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)),
-    )
-
-
-def _analyze_sprite_transitions(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-transition-analysis",
-        title=bridge_tr(request.state, "task.analyze_transitions_title"),
-        message=bridge_tr(request.state, "task.analyze_transitions_preparing"),
-        worker=lambda task_id: run_transition_analysis(request.state, task_id, body),
-    )
-
-
-def _generate_sprite_mouth(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-mouth",
-        title=bridge_tr(request.state, "task.mouth_sync_title"),
-        message=bridge_tr(request.state, "task.mouth_sync_preparing"),
-        worker=lambda task_id: run_sprite_mouth(
-            request.state,
-            task_id,
-            body,
-            file_access_roots=_local_file_access_roots(request.state),
-        ),
-    )
-
-
-def _mouth_setup_task(request: ApiRequest, action: str) -> TaskResponse:
-    return TaskResponse(
-        kind="sprite-mouth-setup",
-        title=bridge_tr(request.state, "task.mouth_setup_title"),
-        message=bridge_tr(request.state, "task.mouth_setup_preparing"),
-        worker=lambda task_id: run_mouth_setup(request.state, task_id, request.body, action),
     )
 
 
@@ -383,63 +283,37 @@ CHARACTER_ROUTES = (
         handler=_prepare_character_voice,
         name="characters.voice.prepare",
     ),
-    Route(methods=frozenset({"GET"}), pattern="/api/characters/sprites/mouth/profile",
-          handler=lambda request: JsonResponse(read_profile(request.state, (request.query.get("path") or [""])[0])),
-          body_kind=BodyKind.NONE, name="characters.sprites.mouth.profile"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/status",
-          handler=lambda request: JsonResponse(mouth_resources.status(request.state.project_root_dir, request.state.config_manager)),
-          name="characters.sprites.mouth.status"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/configure",
-          handler=lambda request: JsonResponse(configure_mouth_setup(request.state, request.body)),
-          name="characters.sprites.mouth.configure"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/models/import",
-          handler=lambda request: JsonResponse(import_mouth_models(request.state, request.body, file_access_roots=_local_file_access_roots(request.state))),
-          name="characters.sprites.mouth.models.import"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/models/download",
-          handler=lambda request: _mouth_setup_task(request, "download"),
-          name="characters.sprites.mouth.models.download"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/runtime/install",
-          handler=lambda request: _mouth_setup_task(request, "install"),
-          name="characters.sprites.mouth.runtime.install"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/generate",
-          handler=_generate_sprite_mouth, name="characters.sprites.mouth.generate"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/read",
-          handler=lambda request: JsonResponse(describe_bundle(request.state, request.body.get("path"))),
-          name="characters.sprites.mouth.read"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/save",
-          handler=lambda request: JsonResponse(save_sprite_mouths(request.state, request.body, file_access_roots=_local_file_access_roots(request.state))),
-          name="characters.sprites.mouth.save"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/mouth/remove",
-          handler=lambda request: JsonResponse(remove_sprite_mouth(request.state, request.body, file_access_roots=_local_file_access_roots(request.state))),
-          name="characters.sprites.mouth.remove"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/transitions/analyze",
-          handler=_analyze_sprite_transitions, name="characters.sprites.transitions.analyze"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/transitions/generate",
-          handler=_generate_sprite_transition,
-          name="characters.sprites.transitions.generate"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/transitions/save",
-          handler=lambda request: JsonResponse(save_sprite_transitions(request.state, request.body, file_access_roots=_local_file_access_roots(request.state))),
-          name="characters.sprites.transitions.save"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/animate",
-          handler=_animate_sprite, name="characters.sprites.animate"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/remove-background",
-          handler=_remove_sprite_background, name="characters.sprites.remove_background"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/frame",
-          handler=_capture_sprite_frame, name="characters.sprites.frame"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/plan",
-          handler=_plan_sprites, name="characters.sprites.plan"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/render",
-          handler=_render_sprite, name="characters.sprites.render"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/sprites/import-generated",
-          handler=_import_generated_sprites, name="characters.sprites.import_generated"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/model/import",
-          handler=_import_character_model, name="characters.model.import"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/model/state",
-          handler=_save_model_state, name="characters.model.state"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/model/states/import",
-          handler=_import_model_states, name="characters.model.states.import"),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/model/states/delete",
-          handler=_delete_model_states, name="characters.model.states.delete"),
+    *CHARACTER_SPRITE_WORKSHOP_ROUTES,
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/model/import",
+        handler=_import_character_model,
+        name="characters.model.import",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/model/state",
+        handler=_save_model_state,
+        name="characters.model.state",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/model/states/import",
+        handler=_import_model_states,
+        name="characters.model.states.import",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/model/states/bootstrap",
+        handler=_bootstrap_model_states,
+        name="characters.model.states.bootstrap",
+    ),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/model/states/delete",
+        handler=_delete_model_states,
+        name="characters.model.states.delete",
+    ),
     Route(
         methods=frozenset({"GET"}),
         pattern="/api/characters",
@@ -507,8 +381,13 @@ CHARACTER_ROUTES = (
         handler=_auto_label_character_sprites,
         name="characters.sprites.auto_label",
     ),
-    Route(methods=frozenset({"POST"}), pattern="/api/characters/{name}/model/annotate",
-          handler=_annotate_model_preview, body_kind=BodyKind.MULTIPART, name="characters.model.annotate"),
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/{name}/model/annotate",
+        handler=_annotate_model_preview,
+        body_kind=BodyKind.MULTIPART,
+        name="characters.model.annotate",
+    ),
     Route(
         methods=frozenset({"POST"}),
         pattern="/api/characters/emotion-tags",
