@@ -7,7 +7,7 @@ from frontend_bridge_core.backgrounds import (
     _save_background_image_tags,
     _translate_background_fields,
 )
-from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_fields
 from frontend_bridge_core.image_annotations import run_background_image_auto_label
 from frontend_bridge_core.routes.router import (
     ApiRequest,
@@ -120,8 +120,11 @@ def _auto_label_background_images(request: ApiRequest) -> TaskResponse:
         raise bridge_error(ValueError, request.state, "background_name_required")
     return TaskResponse(
         kind="vision-background-smart-label",
-        title=bridge_tr(request.state, "task.bg_auto_label_title", name=name),
-        message=bridge_tr(request.state, "task.image_auto_label_queued"),
+        **bridge_task_fields(
+            "task.bridge.bg_auto_label_title",
+            "task.bridge.image_auto_label_queued",
+            title_params={"name": name},
+        ),
         worker=lambda task_id: run_background_image_auto_label(
             request.state,
             task_id,

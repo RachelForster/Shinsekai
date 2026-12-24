@@ -74,7 +74,9 @@ def test_handler_dispatches_task_response_to_existing_task_transport(
 
     assert len(enqueued) == 1
     assert enqueued[0]["kind"] == "tools-prompts"
-    assert enqueued[0]["title"] == "生成立绘提示词"
+    assert enqueued[0]["title"] == "Generate sprite prompts"
+    assert enqueued[0]["title_key"] == "task.bridge.tools_prompts_title"
+    assert enqueued[0]["message_key"] == "task.bridge.tools_prompts_queued"
     enqueued[0]["worker"]("task-1")
     assert worker_calls == [(state, "task-1", body)]
 

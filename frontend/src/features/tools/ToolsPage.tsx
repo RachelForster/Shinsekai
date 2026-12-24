@@ -12,6 +12,7 @@ import {
 import { fileUrl } from "../../entities/files/repository";
 import { baseName } from "../../shared/assets/assetText";
 import { useI18n } from "../../shared/i18n";
+import { formatPlatformError } from "../../shared/platform/errors";
 import type { TaskSnapshot } from "../../shared/platform/types";
 import {
   AsyncButton,
@@ -19,6 +20,7 @@ import {
   FilePicker,
   NumberInput,
   QueryErrorState,
+  resolveTaskMessage,
   Select,
   TaskProgress,
   TextArea,
@@ -82,7 +84,7 @@ export function ToolsPanelContent({ embedded = false }: { embedded?: boolean }) 
   const showOperationError = (error: unknown, title: string, fallback: string) => {
     showToast({
       kind: "error",
-      message: error instanceof Error ? error.message : fallback,
+      message: formatPlatformError(error, t) || fallback,
       title,
     });
   };
@@ -127,7 +129,10 @@ export function ToolsPanelContent({ embedded = false }: { embedded?: boolean }) 
     },
     onSuccess(result) {
       setGeneratedFiles(result.files);
-      setToolOutput(result.message || t("tools.msgGenOk", { dir: result.outputDir, n: result.files.length }));
+      const resolvedMessage = resolveTaskMessage(result.messageKey, result.messageParams, undefined, t);
+      setToolOutput(
+        resolvedMessage || result.message || t("tools.msgGenOk", { dir: result.outputDir, n: result.files.length }),
+      );
     },
   });
 

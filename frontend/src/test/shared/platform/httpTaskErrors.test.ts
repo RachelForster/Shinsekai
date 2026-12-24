@@ -89,4 +89,35 @@ describe("httpTransport task errorCode propagation", () => {
       }),
     ).rejects.toThrow("plain failure");
   });
+
+  it("localizes bridge errorCode responses directly onto PlatformRequestError.message", async () => {
+    setActiveFrontendLanguage("ja");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        mockJsonResponse(
+          {
+            error: "Theme not found: neon",
+            errorCode: "theme_not_found",
+            errorParams: { id: "neon" },
+          },
+          false,
+        ),
+      ),
+    );
+    const transport = createHttpTransport("http://127.0.0.1:8787", "token");
+    let caught: unknown;
+    try {
+      await transport.requestJson("/api/chat-themes/neon");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(PlatformRequestError);
+    const reqErr = caught as PlatformRequestError;
+    expect(reqErr.errorCode).toBe("theme_not_found");
+    expect(reqErr.message).toBe(translateMessage("ja", "error.theme_not_found", { id: "neon" }));
+    expect(formatPlatformError(reqErr, (k, v) => translateMessage("zh_CN", k, v))).toBe(
+      translateMessage("zh_CN", "error.theme_not_found", { id: "neon" }),
+    );
+  });
 });

@@ -25,7 +25,7 @@ from frontend_bridge_core.chat_session import (
     _generate_system_template_for_mode,
     _usable_media_selection_mode,
 )
-from frontend_bridge_core.i18n_helpers import bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_task_fields, bridge_tr
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
@@ -207,8 +207,7 @@ STORY_ROUTES = (
         pattern="/api/story/editor/suggest",
         handler=lambda request: TaskResponse(
             kind="story-edit",
-            title=bridge_tr(request.state, "task.story_edit_title"),
-            message=bridge_tr(request.state, "task.story_edit_running"),
+            **bridge_task_fields("task.bridge.story_edit_title", "task.bridge.story_edit_running"),
             worker=lambda task_id: suggest_story_graph(request.state, request.body),
         ),
         name="story.editor.suggest",

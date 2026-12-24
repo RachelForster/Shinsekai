@@ -168,6 +168,8 @@ export interface SpritePromptResult {
 export interface SpriteGenerationResult {
   files: string[];
   message: string;
+  messageKey?: string;
+  messageParams?: Record<string, string | number>;
   outputDir: string;
 }
 

@@ -10,6 +10,7 @@
 > - `test/unit/ai/llm/template/test_catalog_integrity.py`
 > - `test/unit/ai/llm/template/test_story_prompts.py`
 > - `test/unit/i18n/test_i18n.py`
+> - `test/unit/architecture/test_bridge_i18n_contract.py`
 > - `test/unit/architecture/test_i18n_boundaries.py`
 > - `test/unit/architecture/test_remote_error_i18n_contract.py`
 > - `frontend/src/test/architecture/i18nHardcodeBoundary.test.ts`
@@ -104,9 +105,9 @@ flowchart TD
 
 ### 4.2 结构化错误、任务快照与 Python `i18n/` 边界
 
-- **统一结构化错误**：业务与 Bridge 统一抛出 `AppError(error_code, params=..., fallback_message=..., http_status=...)` 或带 `reasonCode` 的 `DownloadError`（`sdk/exception/types.py`）；后台任务通过 `ProgressSnapshot` 的 `titleKey`/`titleParams`、`messageKey`/`messageParams`、`errorCode`/`errorParams` 传递结构化信息；前端经 `formatPlatformError(error, t)`（`shared/platform/errors.ts`）与 `resolveStructuredMessage()`（`shared/i18n/structuredMessage.ts`）统一翻译。
+- **统一结构化错误与后台任务**：业务与 Bridge 统一抛出 `AppError(error_code, params=..., fallback_message=..., http_status=...)` / `bridge_error(exc_cls, state, code, ...)` 或带 `reasonCode` 的 `DownloadError`（`sdk/exception/types.py`）；后台任务通过 `ProgressSnapshot` / `TaskResponse` 的 `titleKey`/`titleParams`、`messageKey`/`messageParams`、`errorCode`/`errorParams` 传递结构化信息（Bridge 任务统一使用 `task.bridge.*` 键，由 `test/unit/architecture/test_bridge_i18n_contract.py` 强制校验三语对齐）；前端经 `httpTransport.ts`、`formatPlatformError(error, t)`（`shared/platform/errors.ts`）、`TaskProgress.tsx` 与 `resolveStructuredMessage()`（`shared/i18n/structuredMessage.ts`）按客户端当前语言统一翻译。
 - **Bridge 零 CJK 守卫**：`test/unit/architecture/test_i18n_boundaries.py` 中 `LOCKED_BRIDGE_CJK_FILES = frozenset()`（仅 `frontend_bridge_core/transport/agent_http_tools.py` 中的内联 LLM 工具描述豁免），并明文禁止 `.startswith("找不到")` / `.startswith("请")` 等中文前缀分支。
-- **Python `i18n/locales/*.json` 边界**：已裁剪 `template_gen` 与废弃 Qt 命名空间（`lang`、`nav`、`plugins`、`api`、`char`、`bg`、`toolbar`、`template`、`tools`，由 `test_catalog_integrity.py` 锁定禁回流），当前仅保留 11 个后端直出命名空间（`main`、`dialog`、`desktop`、`common`、`tool_confirmation`、`download`、`bridge`、`presenter`、`handler`、`validator`、`crud`），并由 `test/unit/i18n/test_i18n.py` 强制校验三语键集合/占位符完全一致及零孤儿/零悬空键。后端本地化优先传显式 `locale` 调用 `tr_in_bundle(key, locale, **kwargs)` 或 `bind_language(locale)`，避免依赖进程全局 `_current`。
+- **Python `i18n/locales/*.json` 边界**：已裁剪 `template_gen` 与废弃 Qt 命名空间（`lang`、`nav`、`plugins`、`api`、`char`、`bg`、`toolbar`、`template`、`tools`，由 `test_catalog_integrity.py` 锁定禁回流），并已将 `bridge.err` 与 `bridge.task` 全部迁入前端 `frontend/src/shared/i18n/messages/{zh_CN,en,ja}/{platform,shell}.ts`（由 `test_bridge_i18n_contract.py` 锁定禁回流），当前保留 11 个后端直出命名空间（`main`、`dialog`、`desktop`、`common`、`tool_confirmation`、`download`、`bridge`、`presenter`、`handler`、`validator`、`crud`），并由 `test/unit/i18n/test_i18n.py` 强制校验三语键集合/占位符完全一致及零孤儿/零悬空键。后端本地化优先传显式 `locale` 调用 `tr_in_bundle(key, locale, **kwargs)` 或 `bind_language(locale)`，避免依赖进程全局 `_current`。
 
 ---
 

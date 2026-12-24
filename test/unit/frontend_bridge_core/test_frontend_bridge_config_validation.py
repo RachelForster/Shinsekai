@@ -31,17 +31,19 @@ def _valid_config(**overrides):
 
 
 def test_gpt_sovits_requires_server_path_even_for_remote_url():
-    with pytest.raises(ValueError, match="本地 TTS 引擎需要填写服务启动路径"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(_valid_config())
+    assert getattr(exc_info.value, "error_code", None) == "tts_work_path_required"
 
 
 def test_local_gpt_sovits_url_requires_server_path():
-    with pytest.raises(ValueError, match="本地 TTS 引擎需要填写服务启动路径"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(_valid_config(gpt_sovits_url="http://127.0.0.1:9880", gpt_sovits_api_path=""))
+    assert getattr(exc_info.value, "error_code", None) == "tts_work_path_required"
 
 
 def test_local_genie_tts_url_requires_server_path():
-    with pytest.raises(ValueError, match="本地 TTS 引擎需要填写服务启动路径"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="genie-tts",
@@ -49,10 +51,11 @@ def test_local_genie_tts_url_requires_server_path():
                 gpt_sovits_api_path="",
             )
         )
+    assert getattr(exc_info.value, "error_code", None) == "tts_work_path_required"
 
 
 def test_local_index_tts_url_requires_server_path():
-    with pytest.raises(ValueError, match="本地 TTS 引擎需要填写服务启动路径"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="index-tts",
@@ -60,6 +63,7 @@ def test_local_index_tts_url_requires_server_path():
                 gpt_sovits_api_path="",
             )
         )
+    assert getattr(exc_info.value, "error_code", None) == "tts_work_path_required"
 
 
 def test_cosyvoice_does_not_use_shared_server_path():
@@ -78,8 +82,9 @@ def test_tts_server_path_is_validated_when_provided(tmp_path):
 
     _validate_api_config_for_save(_valid_config(gpt_sovits_api_path=str(valid_dir)))
 
-    with pytest.raises(ValueError, match="TTS 服务启动路径必须是已存在的目录"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(_valid_config(gpt_sovits_api_path=str(tmp_path / "missing")))
+    assert getattr(exc_info.value, "error_code", None) == "tts_work_path_not_dir"
 
 
 def test_kaggle_tts_provider_does_not_require_local_server_path(tmp_path):
@@ -92,7 +97,7 @@ def test_kaggle_tts_provider_does_not_require_local_server_path(tmp_path):
 
 
 def test_deepseek_vision_requires_remote_credentials():
-    with pytest.raises(ValueError, match="远程服务还需 API Key"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="cosyvoice",
@@ -108,6 +113,7 @@ def test_deepseek_vision_requires_remote_credentials():
                 vision_model={"deepseek": "deepseek-flash"},
             )
         )
+    assert getattr(exc_info.value, "error_code", None) == "vision_fields_required"
 
 
 def test_deepseek_vision_accepts_complete_configuration():
@@ -337,7 +343,7 @@ def test_qwen3_tts_gguf_allows_empty_path_validates_non_empty_and_defaults_url(t
             gpt_sovits_api_path=str(valid_dir),
         )
     )
-    with pytest.raises(ValueError, match="TTS 服务启动路径必须是已存在的目录"):
+    with pytest.raises(ValueError) as exc_info:
         _validate_api_config_for_save(
             _valid_config(
                 tts_provider="qwen3-tts-gguf",
@@ -345,6 +351,7 @@ def test_qwen3_tts_gguf_allows_empty_path_validates_non_empty_and_defaults_url(t
                 gpt_sovits_api_path=str(tmp_path / "missing"),
             )
         )
+    assert getattr(exc_info.value, "error_code", None) == "tts_work_path_not_dir"
 
     from config.providers.tts_server import QWEN3_TTS_GGUF_DEFAULT_URL, tts_server_url_or_default
 

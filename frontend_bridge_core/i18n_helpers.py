@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Iterator, TypeVar
 
+from frontend_bridge_core.bridge_i18n_fallbacks import (
+    BRIDGE_ERROR_FALLBACKS,
+    BRIDGE_TASK_FALLBACKS,
+    BRIDGE_TASK_KEY_PREFIX,
+    format_bridge_fallback,
+)
 from i18n import bind_language, current_language, normalize_lang, tr_in_bundle
 
 E = TypeVar("E", bound=Exception)
@@ -62,11 +69,54 @@ def bridge_error(
     key: str | None = None,
     **params: Any,
 ) -> E:
-    """Instantiate ``exc_cls`` with a localized message and structured errorCode/errorParams."""
-    msg_key = key or f"err.{code}"
-    message = bridge_tr(state, msg_key, **params)
+    """Instantiate ``exc_cls`` with structured ``errorCode``/``errorParams`` and an English fallback."""
+    if key:
+        message = bridge_tr(state, key, **params)
+    else:
+        message = format_bridge_fallback(BRIDGE_ERROR_FALLBACKS, code, params)
     exc = exc_cls(message)
     setattr(exc, "error_code", code)
     if params:
         setattr(exc, "error_params", dict(params))
     return exc
+
+
+def _normalize_bridge_task_key(key: str) -> tuple[str, str]:
+    short = key[len(BRIDGE_TASK_KEY_PREFIX) :] if key.startswith(BRIDGE_TASK_KEY_PREFIX) else key
+    full = key if key.startswith(BRIDGE_TASK_KEY_PREFIX) else f"{BRIDGE_TASK_KEY_PREFIX}{short}"
+    return short, full
+
+
+def bridge_task_fields(
+    title_key: str,
+    message_key: str,
+    *,
+    title_params: Mapping[str, Any] | None = None,
+    message_params: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build ``TaskResponse`` title/message fields carrying frontend ``task.bridge.*`` keys."""
+    short_title, full_title = _normalize_bridge_task_key(title_key)
+    short_msg, full_msg = _normalize_bridge_task_key(message_key)
+    fields: dict[str, Any] = {
+        "title": format_bridge_fallback(BRIDGE_TASK_FALLBACKS, short_title, title_params),
+        "message": format_bridge_fallback(BRIDGE_TASK_FALLBACKS, short_msg, message_params),
+        "title_key": full_title,
+        "message_key": full_msg,
+    }
+    if title_params:
+        fields["title_params"] = dict(title_params)
+    if message_params:
+        fields["message_params"] = dict(message_params)
+    return fields
+
+
+def bridge_task_message(message_key: str, **params: Any) -> dict[str, Any]:
+    """Build ``_update_task`` / result payload fields carrying a frontend ``task.bridge.*`` key."""
+    short_msg, full_msg = _normalize_bridge_task_key(message_key)
+    payload: dict[str, Any] = {
+        "message": format_bridge_fallback(BRIDGE_TASK_FALLBACKS, short_msg, params),
+        "messageKey": full_msg,
+    }
+    if params:
+        payload["messageParams"] = dict(params)
+    return payload

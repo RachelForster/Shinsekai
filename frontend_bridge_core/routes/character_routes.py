@@ -3,31 +3,18 @@ from __future__ import annotations
 from application.characters import CharacterOperation
 from application.characters.sprite import mouth_resources
 from application.characters.voice.pipeline import run_character_voice_prepare
-from application.characters.sprite.animate_sprites import run_sprite_animation
-from application.characters.sprite.generate_sprites import (
-    import_generated_sprites,
-    run_sprite_cutout,
-    run_sprite_frame,
-    run_sprite_plan,
-    run_sprite_render,
-)
+from application.characters.sprite.generate_sprites import import_generated_sprites
 from application.characters.sprite.mouth_resources import (
     configure_mouth_setup,
     import_mouth_models,
-    run_mouth_setup,
 )
 from application.characters.sprite.mouth_sync import (
     describe_bundle,
     read_profile,
     remove_sprite_mouth,
-    run_sprite_mouth,
     save_sprite_mouths,
 )
-from application.characters.sprite.transition_recommendations import run_transition_analysis
-from application.characters.sprite.transition_sprites import (
-    run_sprite_transition,
-    save_sprite_transitions,
-)
+from application.characters.sprite.transition_sprites import save_sprite_transitions
 from frontend_bridge_core.characters import (
     _ensure_character_briefs,
     _execute_character_request,
@@ -37,8 +24,20 @@ from frontend_bridge_core.characters import (
     _save_sprite_scale,
     _translate_character_fields,
 )
-from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
-from frontend_bridge_core.image_annotations import run_character_sprite_auto_label, run_model_preview_annotation
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_fields
+from frontend_bridge_core.image_annotations import run_model_preview_annotation
+from frontend_bridge_core.routes.character_tasks import (
+    _analyze_sprite_transitions,
+    _animate_sprite,
+    _auto_label_character_sprites,
+    _capture_sprite_frame,
+    _generate_sprite_mouth,
+    _generate_sprite_transition,
+    _mouth_setup_task,
+    _plan_sprites,
+    _remove_sprite_background,
+    _render_sprite,
+)
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
@@ -244,118 +243,8 @@ def _annotate_model_preview(request: ApiRequest) -> TaskResponse:
     )
 
 
-def _auto_label_character_sprites(request: ApiRequest) -> TaskResponse:
-    name = str(request.body.get("name") or "").strip()
-    if not name:
-        raise bridge_error(ValueError, request.state, "character_name_required")
-    return TaskResponse(
-        kind="vision-character-smart-label",
-        title=bridge_tr(request.state, "task.char_auto_label_title", name=name),
-        message=bridge_tr(request.state, "task.image_auto_label_queued"),
-        worker=lambda task_id: run_character_sprite_auto_label(
-            request.state,
-            task_id,
-            name,
-        ),
-    )
-
-
-def _plan_sprites(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-plan",
-        title=bridge_tr(request.state, "task.plan_sprites_title"),
-        message=bridge_tr(request.state, "task.plan_sprites_preparing"),
-        worker=lambda task_id: run_sprite_plan(request.state, task_id, body),
-    )
-
-
-def _render_sprite(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-render",
-        title=bridge_tr(request.state, "task.render_sprite_title"),
-        message=bridge_tr(request.state, "task.render_sprite_preparing"),
-        worker=lambda task_id: run_sprite_render(request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)),
-    )
-
-
 def _import_generated_sprites(request: ApiRequest) -> JsonResponse:
     return JsonResponse(import_generated_sprites(request.state, request.body))
-
-
-def _capture_sprite_frame(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-frame",
-        title=bridge_tr(request.state, "task.capture_frame_title"),
-        message=bridge_tr(request.state, "task.capture_frame_preparing"),
-        worker=lambda task_id: run_sprite_frame(request.state, task_id, body),
-    )
-
-
-def _remove_sprite_background(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-cutout",
-        title=bridge_tr(request.state, "task.cutout_sprite_title"),
-        message=bridge_tr(request.state, "task.cutout_sprite_preparing"),
-        worker=lambda task_id: run_sprite_cutout(request.state, task_id, body),
-    )
-
-
-def _animate_sprite(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-animate",
-        title=bridge_tr(request.state, "task.animate_sprite_title"),
-        message=bridge_tr(request.state, "task.animate_sprite_preparing"),
-        worker=lambda task_id: run_sprite_animation(request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)),
-    )
-
-
-def _generate_sprite_transition(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-transition",
-        title=bridge_tr(request.state, "task.transition_sprite_title"),
-        message=bridge_tr(request.state, "task.transition_sprite_preparing"),
-        worker=lambda task_id: run_sprite_transition(request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)),
-    )
-
-
-def _analyze_sprite_transitions(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-transition-analysis",
-        title=bridge_tr(request.state, "task.analyze_transitions_title"),
-        message=bridge_tr(request.state, "task.analyze_transitions_preparing"),
-        worker=lambda task_id: run_transition_analysis(request.state, task_id, body),
-    )
-
-
-def _generate_sprite_mouth(request: ApiRequest) -> TaskResponse:
-    body = dict(request.body)
-    return TaskResponse(
-        kind="character-sprite-mouth",
-        title=bridge_tr(request.state, "task.mouth_sync_title"),
-        message=bridge_tr(request.state, "task.mouth_sync_preparing"),
-        worker=lambda task_id: run_sprite_mouth(
-            request.state,
-            task_id,
-            body,
-            file_access_roots=_local_file_access_roots(request.state),
-        ),
-    )
-
-
-def _mouth_setup_task(request: ApiRequest, action: str) -> TaskResponse:
-    return TaskResponse(
-        kind="sprite-mouth-setup",
-        title=bridge_tr(request.state, "task.mouth_setup_title"),
-        message=bridge_tr(request.state, "task.mouth_setup_preparing"),
-        worker=lambda task_id: run_mouth_setup(request.state, task_id, request.body, action),
-    )
 
 
 def _prepare_character_voice(request: ApiRequest) -> TaskResponse:
@@ -365,8 +254,11 @@ def _prepare_character_voice(request: ApiRequest) -> TaskResponse:
         raise bridge_error(ValueError, request.state, "character_name_required")
     return TaskResponse(
         kind="character-voice-prepare",
-        title=bridge_tr(request.state, "task.char_voice_prepare_title", name=name),
-        message=bridge_tr(request.state, "task.char_voice_prepare_queued"),
+        **bridge_task_fields(
+            "task.bridge.char_voice_prepare_title",
+            "task.bridge.char_voice_prepare_queued",
+            title_params={"name": name},
+        ),
         worker=lambda task_id: run_character_voice_prepare(
             request.state,
             task_id,

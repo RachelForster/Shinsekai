@@ -53,19 +53,14 @@ def test_app_error_serializes_error_code_and_params_on_http_handler() -> None:
     )
 
 
-def test_bridge_error_preserves_python_exception_type_and_localizes_by_state() -> None:
-    en_state = SimpleNamespace(
-        config_manager=SimpleNamespace(
-            config=SimpleNamespace(system_config=SimpleNamespace(ui_language="en"))
-        )
-    )
+def test_bridge_error_preserves_python_exception_type_and_emits_structured_code() -> None:
     ja_state = SimpleNamespace(
         config_manager=SimpleNamespace(
             config=SimpleNamespace(system_config=SimpleNamespace(ui_language="ja"))
         )
     )
 
-    exc = bridge_error(FileNotFoundError, en_state, "theme_not_found", id="custom-dark")
+    exc = bridge_error(FileNotFoundError, ja_state, "theme_not_found", id="custom-dark")
     assert isinstance(exc, FileNotFoundError)
     assert str(exc) == "Theme not found: custom-dark"
 
