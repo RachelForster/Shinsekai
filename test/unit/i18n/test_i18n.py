@@ -304,10 +304,29 @@ def _is_direct_translate_call(
     return False
 
 
+def _avatar_preset_locale_keys() -> set[str]:
+    from core.media.avatar.mmd import _MMD_EMOTION_CANDIDATES
+    from core.media.avatar.vrm import _VRM_EMOTION_CANDIDATES
+
+    tag_keys = {"neutral"}
+    tag_keys.update(tag_key for tag_key, _ in _MMD_EMOTION_CANDIDATES)
+    tag_keys.update(tag_key for tag_key, _ in _VRM_EMOTION_CANDIDATES)
+    l2d_defaults = REPO_ROOT / "frontend/src/modules/character-visual/adapters/l2d/defaultStates.ts"
+    if l2d_defaults.is_file():
+        tag_keys.update(re.findall(r'tagKey:\s*"([A-Za-z0-9_.-]+)"', l2d_defaults.read_text(encoding="utf-8")))
+    return {f"bridge.avatar_preset.{tag_key}" for tag_key in tag_keys}
+
+
 def _collect_backend_locale_references(known_keys: set[str]) -> tuple[set[str], list[tuple[str, str]]]:
     """Return ``(referenced_keys, static_dangling_calls)`` across backend Python code."""
-    referenced: set[str] = {f"download.error.{reason}" for reason in DOWNLOAD_ERROR_REASONS}
-    dangling: list[tuple[str, str]] = []
+    dynamic_keys: set[str] = {
+        *(f"download.error.{reason}" for reason in DOWNLOAD_ERROR_REASONS),
+        *_avatar_preset_locale_keys(),
+    }
+    referenced: set[str] = set(dynamic_keys)
+    dangling: list[tuple[str, str]] = [
+        ("dynamic", key) for key in sorted(dynamic_keys) if key not in known_keys
+    ]
 
     for py_file in _iter_backend_python_files():
         rel_path = py_file.relative_to(REPO_ROOT).as_posix()
@@ -416,10 +435,15 @@ class TestAllLocaleKeysExist:
 
     def test_dangling_guard_catches_bound_translate_calls(self):
         zh_keys = set(_flatten_bundle(self._load("zh_CN")))
-        removed = {"desktop.notify_voice_language", "desktop.voice_lang.ja", "main.notify_chat"}
+        removed = {
+            "desktop.notify_voice_language",
+            "desktop.voice_lang.ja",
+            "main.notify_chat",
+            "bridge.avatar_preset.happy",
+        }
         _, dangling = _collect_backend_locale_references(zh_keys - removed)
         dangling_by_key = {key for _, key in dangling}
-        assert removed <= dangling_by_key, f"Expected bound translate keys in dangling, got {dangling}"
+        assert removed <= dangling_by_key, f"Expected bound/dynamic translate keys in dangling, got {dangling}"
 
 
 @pytest.fixture(autouse=True)
