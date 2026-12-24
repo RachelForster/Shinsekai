@@ -10,6 +10,13 @@ import { avatarRenderSize } from "../../renderSize";
 import { createL2DAmbientPose } from "./ambientPose";
 import { resolveClippingConfiguration } from "./clipping";
 import { suggestL2dDefaultStates } from "./defaultStates";
+import {
+  EMPTY_PHYSICS_ROUTING,
+  applyRoutedAuthoredParameters,
+  parseL2DPhysicsRouting,
+  planAuthoredPhysics,
+  type L2DPhysicsRouting,
+} from "./physics";
 import { neutralState, packagePath, parseState, validateControls, type L2DControls, type L2DState } from "./state";
 export { Editor } from "./Editor";
 
@@ -46,6 +53,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     mouthFormAuthored = false,
     lastTime = 0,
     hasFrame = false;
+  let authoredParameters = new Set<string>();
+  let releasingParameters = new Set<string>();
   let motionParameters = new Set<string>();
   const requests = new AbortController();
   const cancel = () => requests.abort();
@@ -112,7 +121,6 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         .map((item) => packagePath(item.File)),
     };
     const indexes = new Map(controls.parameters.map((parameter, index) => [parameter.id, index]));
-    const ambientPose = createL2DAmbientPose(controls, indexes);
     const group = (name: string) =>
       (definition.Groups ?? [])
         .filter((item) => item.Target === "Parameter" && item.Name === name)
@@ -130,10 +138,40 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         blink.request(cue, now);
     };
     const parts = Array.from({ length: sdkModel.getPartCount() }, (_, i) => sdkModel.getPartOpacityByIndex(i));
+    let physicsRouting: L2DPhysicsRouting = EMPTY_PHYSICS_ROUTING;
     if (refs.Physics) {
       const data = await assetBytes(refs.Physics);
       model.loadPhysics(data, data.byteLength);
+      physicsRouting = parseL2DPhysicsRouting(data, controls, indexes, [...lips, ...eyes]);
     }
+    const ambientPose = createL2DAmbientPose(controls, indexes, physicsRouting);
+    const lipIdSet = new Set(lips);
+    const lipTargets = lips.map((id) => {
+      const driver = physicsRouting.resolveDriver(id);
+      if (driver && driver.sign === 1 && driver.min === 0 && driver.max > 0 && !lipIdSet.has(driver.id)) {
+        return { logicalId: id, id: driver.id, index: driver.index, max: driver.max };
+      }
+      const index = indexes.get(id)!;
+      return { logicalId: id, id, index, max: controls.parameters[index].max };
+    });
+    const mouthFormDriver = mouthFormIndex !== undefined ? physicsRouting.resolveDriver("ParamMouthForm") : undefined;
+    const mouthFormTarget = mouthFormDriver
+      ? {
+          id: mouthFormDriver.id,
+          index: mouthFormDriver.index,
+          min: mouthFormDriver.min,
+          max: mouthFormDriver.max,
+          sign: mouthFormDriver.sign,
+        }
+      : mouthFormIndex !== undefined
+        ? {
+            id: "ParamMouthForm",
+            index: mouthFormIndex,
+            min: controls.parameters[mouthFormIndex].min,
+            max: controls.parameters[mouthFormIndex].max,
+            sign: 1 as const,
+          }
+        : undefined;
     if (refs.Pose) {
       const data = await assetBytes(refs.Pose);
       model.loadPose(data, data.byteLength);
@@ -210,7 +248,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             );
           }
         const target = controls.parameters.map((_, index) => sdkModel.getParameterValueByIndex(index));
-        transition.sample(target, time).forEach((value, index) => sdkModel.setParameterValueByIndex(index, value));
+        const sampled = transition.sample(target, time);
+        sampled.forEach((value, index) => sdkModel.setParameterValueByIndex(index, value));
+        if (!transition.active && releasingParameters.size > 0) releasingParameters.clear();
         const ambientMotion = mode !== "edit" && !reducedMotion?.matches;
         const speech = talkingHead.sample(dt, ambientMotion);
         const breath = breathing.sample(dt, ambientMotion);
@@ -223,6 +263,15 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         const freeEyes = eyes.filter((id) => !motionParameters.has(id));
         const closure = blink.sample(time, mode !== "edit" && freeEyes.length > 0, !reducedMotion?.matches);
         if (mode !== "edit") {
+          const authoredPlan = planAuthoredPhysics(
+            physicsRouting,
+            controls,
+            indexes,
+            authoredParameters,
+            releasingParameters,
+            motionParameters,
+          );
+          applyRoutedAuthoredParameters(sdkModel, sampled, authoredPlan);
           ambientPose.apply(sdkModel, motionParameters, {
             head: {
               yaw: speech.yaw + breath.head.yaw + gazeSample.head.yaw,
@@ -244,30 +293,38 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             ? Math.min(1, visemes.aa + visemes.oh * 0.8 + visemes.ee * 0.7 + visemes.ih * 0.5 + visemes.ou * 0.5)
             : 0;
           const mouthOpen = Math.max(mouth, visemeOpen);
-          for (const id of lips) {
-            const index = indexes.get(id)!;
-            const max = controls.parameters[index].max;
+          for (const lip of lipTargets) {
+            if (lip.id !== lip.logicalId && (motionParameters.has(lip.logicalId) || motionParameters.has(lip.id))) {
+              continue;
+            }
             sdkModel.setParameterValueByIndex(
-              index,
-              Math.max(sdkModel.getParameterValueByIndex(index), mouthOpen * max),
+              lip.index,
+              Math.max(sdkModel.getParameterValueByIndex(lip.index), mouthOpen * lip.max),
             );
           }
           if (
             visemesActive &&
-            mouthFormIndex !== undefined &&
+            mouthFormTarget !== undefined &&
             !mouthFormAuthored &&
-            !motionParameters.has("ParamMouthForm")
+            !motionParameters.has("ParamMouthForm") &&
+            !motionParameters.has(mouthFormTarget.id)
           ) {
-            const parameter = controls.parameters[mouthFormIndex];
             const shape =
-              (visemes.ih + visemes.ee - (visemes.ou + visemes.oh)) * 0.35 * ((parameter.max - parameter.min) / 2);
-            const nextForm = sdkModel.getParameterValueByIndex(mouthFormIndex) + shape;
+              (visemes.ih + visemes.ee - (visemes.ou + visemes.oh)) *
+              0.35 *
+              ((mouthFormTarget.max - mouthFormTarget.min) / 2) *
+              mouthFormTarget.sign;
+            const nextForm = sdkModel.getParameterValueByIndex(mouthFormTarget.index) + shape;
             sdkModel.setParameterValueByIndex(
-              mouthFormIndex,
-              Math.max(parameter.min, Math.min(parameter.max, nextForm)),
+              mouthFormTarget.index,
+              Math.max(mouthFormTarget.min, Math.min(mouthFormTarget.max, nextForm)),
             );
           }
+          const preserved = authoredPlan.preserveAfterPhysics.map(
+            (index) => [index, sdkModel.getParameterValueByIndex(index)] as const,
+          );
           model.physics(dt);
+          for (const [index, value] of preserved) sdkModel.setParameterValueByIndex(index, value);
         }
         model.pose(mode === "edit" ? 0 : dt);
         sdkModel.update();
@@ -327,16 +384,23 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         if (request !== generation || disposed) return;
         const now = performance.now();
         const animate = nextMode === "play" && hasAppliedState;
-        transition.start(animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, now);
+        const animateTransition = animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        transition.start(animateTransition, now);
         model.resetMotion();
         // Do not reset part opacity while changing expression: pose owns its fade.
         if (!animate) reset();
         current = structuredClone(next);
+        const nextAuthored = new Set<string>(Object.keys(current.parameters));
+        for (const path of current.expressions) {
+          for (const parameter of expressions.get(path)?.Parameters ?? []) nextAuthored.add(parameter.Id);
+        }
+        releasingParameters = animateTransition
+          ? new Set([...authoredParameters, ...releasingParameters].filter((id) => !nextAuthored.has(id)))
+          : new Set();
+        authoredParameters = nextAuthored;
         mouthFormAuthored =
-          "ParamMouthForm" in current.parameters ||
-          current.expressions.some((path) =>
-            (expressions.get(path)?.Parameters ?? []).some((parameter) => parameter.Id === "ParamMouthForm"),
-          );
+          authoredParameters.has("ParamMouthForm") ||
+          (mouthFormTarget !== undefined && authoredParameters.has(mouthFormTarget.id));
         mode = nextMode;
         motionParameters = drivenParameters;
         if (mode === "edit") {
