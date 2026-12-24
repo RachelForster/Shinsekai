@@ -47,7 +47,7 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 
 ## 模型与状态
 
-角色先保存。导入必须明确选择 `model3.json` 入口，依赖逐个校验并复制到 `data/sprite/<sprite_prefix>/avatars/l2d/<包目录>/`。模型包外引用、网络 URL、路径穿越、缺失纹理等均拒绝。`/api/avatar/file` 沿用 bridge 媒体鉴权，仅开放已配置模型的声明依赖和保存的状态，不放宽 `/api/media` 的扩展名政策。
+角色先保存。导入必须明确选择 `model3.json` 入口，依赖逐个校验并复制到 `data/sprite/<sprite_prefix>/avatars/l2d/<包目录>/`。若 `model3.json` 声明了内置 `Expressions`（`.exp3.json`）或 `Motions`（`.motion3.json`），导入时自动生成默认状态及对应的开箱预设（上限 32 条）；对于不含表情/动作文件的纯参数模型，可在编辑器中点击「自动生成基础预设」，由已加载实例按实际 Cubism 参数范围合成标准情绪预设并经后端校验保存。模型包外引用、网络 URL、路径穿越、缺失纹理等均拒绝。`/api/avatar/file` 沿用 bridge 媒体鉴权，仅开放已配置模型的声明依赖和保存的状态，不放宽 `/api/media` 的扩展名政策。
 
 静态“删除全部立绘”保留 `avatars/` 模型子目录及各类型配置。显式替换模型会清空该类型的活动状态和标签，旧模型及状态文件保留在旧包目录供手动恢复，不再进入提示词、聊天资源候选或编辑器活动列表；在新模型上重新保存的状态才可用，不自动迁移旧编号。`.char` 导入后的模型、状态和语音使用绝对项目路径，导出仅在配置副本中转换为包内相对路径。配置通过同目录临时文件及原子替换提交，写入失败向上传播，模型导入或状态保存回滚新增文件与内存银行。
 
@@ -84,17 +84,21 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 
 ## 生命周期与嘴眼
 
-- 说话头部微动复用共享 `TalkingHeadMotion` 的语音包络和节奏，L2D adapter 仅映射模型实际存在的 `ParamAngleX/Y/Z`，按真实范围缩放并限制取值。微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；已有动作控制的角度参数让出控制。编辑模式和系统减少动态效果设置下停用，语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
+- 日常微动复用共享 `TalkingHeadMotion`、`BreathingMotion`、`GazeMotion` 与 `BlinkMotion`：
+  - L2D adapter 仅映射模型实际存在且未被当前 `.motion3.json` 动作占用的标准参数：`ParamAngleX/Y/Z`（说话头部微动 + 呼吸微随 + 视线大跳延迟跟随）、`ParamBreath`（连续自然呼吸）、`ParamEyeBallX/Y`（空闲偶发视线偏移与 `setAttention` 思考/回复聚焦），全部按真实参数范围缩放并钳制；缺少可选参数时安全跳过，不虚构绑定；
+  - `setAttention`、`notifySpeechEvent` 与视线大跳共用 `BlinkMotion` 上下文眨眼调度，普通表情切换不重置眨眼计时与部件透明度；
+  - 微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；编辑模式与系统减少动态效果设置下停用瞬态微动（减少动态效果下保留最简自动单次眨眼），语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
 
 - 同一模型实例反复 apply，换模型或离场才 dispose。
 - 舞台使用角色身份而非快照的资源 ID 作为组件 key，避免初始快照（例如 `Alice-0`）与实时事件（`Alice`）切换时销毁同一模型。
 - 首次应用、`restore` 与 `edit` 立即恢复目标状态；后续 `play` 用 300ms `smoothstep` 混合上一次实际显示的基础姿态与本帧目标参数。连续切换从当前中间姿态接续，不从旧目标或默认值重新开始；遵循系统减少动态效果设置。过渡在 L2D adapter 内完成，不新增共享状态字段或渲染依赖。
 - 过渡覆盖参数及 Add / Multiply / Overwrite 表情的计算结果，结束时精确落到新状态；被新状态移除的参数回到默认值，不累积残留。自动眨眼、语音和物理在混合之后计算，不进入过渡起点或 `readState`；普通表情切换也不重置眨眼计时与部件透明度。
 - `play` 播放所选动作一次；`restore` 不重播动作；`edit` 停用自动嘴眼和物理瞬态。
-- 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。已有动作控制眼部时不叠加自动眨眼；基础闭眼保持闭眼；语音驱动不会改写微笑参数。
+- 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。口型与眨眼优先采用 `model3.json` 声明的 `LipSync` / `EyeBlink` 分组，若模型漏配分组则自动回退到标准参数 `ParamMouthOpenY` 与 `ParamEyeLOpen` / `ParamEyeROpen`；已有动作控制眼部时不叠加自动眨眼，基础闭眼保持闭眼。多嘴型 Viseme 信号在基础口型之外仅对未显式保存且未被动作占用的 `ParamMouthForm` 做轻度圆唇/展唇微调，不会改写已保存的微笑参数。
 - `readState` 返回保存草稿副本，不捕获当前口型、眨眼或物理瞬态。
 - WebAudio 只分析实际播放的 voice；队列保留 characterName，背景音乐/音效不驱动嘴型。暂停、等待缓冲、失败、跳过和结束撤去驱动。
 - 帧循环、请求、纹理、GPU 上下文、观察器和事件监听随实例释放。R4 的 shader manager 没有单上下文移除 API，本地编译的 `scripts/l2d-sdk-bridge.mjs` 含固定版本清理兼容代码，必须随 SDK 升级复核。
+- 裁剪遮罩缓冲按模型实际独立遮罩组合数动态分配（`adapters/l2d/clipping.ts`）：≤ 36 组保持默认 1 张遮罩缓冲；超过 36 组按 `Math.ceil(maskCount / 32)` 分配多张缓冲（上限 8 张 / 256 组），超限极端模型自动回退到 `useHighPrecisionMask(true)`，避免触发 Cubism 5-r.4 单缓冲 36 遮罩溢出导致全模型遮罩串位；全部调用复用既有 5-r.4 运行时 API，无需改动桥接或重装 SDK。
 
 ## 验证
 

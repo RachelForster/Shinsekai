@@ -1,4 +1,4 @@
-import { VoiceAnalyser, type MouthListener } from "./voiceAnalyser";
+import { VoiceAnalyser, type MouthListener, type VisemeListener } from "./voiceAnalyser";
 import { StageAudioMixer } from "./stageAudioMixer";
 import { VoiceChannel, type VoiceBoundaryListener, type VoicePlaybackSignalListener } from "./voiceChannel";
 import { VoicePrefetchPool } from "./voicePrefetchPool";
@@ -74,6 +74,7 @@ export class SoundPlayer {
     onMouth?: MouthListener,
     onVoiceBoundary?: VoiceBoundaryListener,
     private readonly voicePool = new VoicePrefetchPool(),
+    onVisemes?: VisemeListener,
   ) {
     this.createAudio = createAudio;
     this.voice = new VoiceChannel(
@@ -84,7 +85,7 @@ export class SoundPlayer {
         requestPlay: (audio, onStarted, onFailed) => this.requestPlay(audio, onStarted, onFailed),
       },
       voicePool,
-      onMouth ? new VoiceAnalyser(onMouth) : null,
+      onMouth ? new VoiceAnalyser(onMouth, onVisemes) : null,
       onMouth,
       onVoiceBoundary,
     );
