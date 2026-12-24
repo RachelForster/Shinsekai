@@ -3,7 +3,12 @@ import type { L2DControls } from "./state";
 
 export type L2DParameterControl = L2DControls["parameters"][number];
 
-const OVERWRITE_WEIGHT_THRESHOLD = 50;
+/**
+ * Cubism `updateOutputParameterValue` replaces the current parameter value only when
+ * `output.weight / MaximumWeight >= 1.0` (`Weight >= 100`). Lower weights (`1`–`99`)
+ * blend `pre * (1 - w) + physics * w` and must keep their intended partial physics blend.
+ */
+const FULL_OVERWRITE_WEIGHT = 100;
 
 /**
  * Standard Cubism semantic parameters that must not be hijacked as upstream proxy
@@ -126,7 +131,7 @@ export function mapParameterValue(
 
 /**
  * Inspect a Cubism `physics3.json` document to discover:
- * 1. Parameters strongly overwritten by `model.physics(dt)`, and
+ * 1. Parameters fully overwritten by `model.physics(dt)` (`Output.Weight >= 100`), and
  * 2. Dedicated single-input steady-state pass-through drivers (e.g. `AngleX -> ParamAngleX`
  *    used by VTube Studio physics-smoothed rigs).
  */
@@ -187,7 +192,7 @@ export function buildL2DPhysicsRouting(
       if (
         typeof output.Weight !== "number" ||
         !Number.isFinite(output.Weight) ||
-        output.Weight < OVERWRITE_WEIGHT_THRESHOLD
+        output.Weight < FULL_OVERWRITE_WEIGHT
       ) {
         continue;
       }

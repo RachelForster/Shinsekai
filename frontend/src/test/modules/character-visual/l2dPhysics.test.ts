@@ -35,6 +35,7 @@ const specs = [
   { id: "ParamBrowRAngleSmoothing", min: -1, max: 1, default: 0 },
   { id: "ParamBrowLAngle", min: -1, max: 1, default: 0 },
   { id: "ParamBrowRAngle", min: -1, max: 1, default: 0 },
+  { id: "ParamBrowLForm", min: -1, max: 1, default: 0 },
 ];
 
 const controls: L2DControls = { parameters: specs, expressions: [], motions: [] };
@@ -90,6 +91,8 @@ const vtsPhysicsDocument = {
       Vertices: [{}, {}],
     },
     anglePassthrough("ParamBrowLAngleSmoothing", "ParamBrowLAngle", { scale: 1 }),
+    // Partial-weight (50%) brow blend: must NOT be treated as a full overwrite.
+    { Input: [inNode("ParamBrowLY", 100)], Output: [outNode("ParamBrowLForm", 1, 50)], Vertices: [{}, {}] },
   ],
 };
 
@@ -120,7 +123,8 @@ describe("Live2D physics3.json routing parser", () => {
       { id: "CycleB", min: -1, max: 1, default: 0 },
       { id: "JiggleIn", min: -1, max: 1, default: 0 },
       { id: "JiggleOut", min: -1, max: 1, default: 0 },
-      { id: "LowWeightOut", min: -1, max: 1, default: 0 },
+      { id: "PartialWeightOut", min: -1, max: 1, default: 0 },
+      { id: "NearFullWeightOut", min: -1, max: 1, default: 0 },
     ];
     const customControls: L2DControls = { parameters: customSpecs, expressions: [], motions: [] };
     const customIndexes = new Map(customSpecs.map((item, i) => [item.id, i]));
@@ -138,8 +142,9 @@ describe("Live2D physics3.json routing parser", () => {
           anglePassthrough("CycleA", "CycleB", { scale: 1 }),
           // Velocity jiggle input (Type: "X") is NOT a steady pass-through
           { Input: [inNode("JiggleIn", 100, "X")], Output: [outNode("JiggleOut")], Vertices: [{}, {}] },
-          // Low output weight (< 50) does not strongly overwrite
-          { Input: [inNode("JiggleIn")], Output: [outNode("LowWeightOut", 1, 20)], Vertices: [{}, {}] },
+          // Partial blend weights (< 100, e.g. 50% or 99%) must not be classified as full overwrites
+          { Input: [inNode("JiggleIn")], Output: [outNode("PartialWeightOut", 1, 50)], Vertices: [{}, {}] },
+          { Input: [inNode("JiggleIn")], Output: [outNode("NearFullWeightOut", 1, 99)], Vertices: [{}, {}] },
         ],
       },
       customControls,
@@ -152,7 +157,10 @@ describe("Live2D physics3.json routing parser", () => {
     expect(routing.resolveDriver("CycleB")).toBeUndefined();
     expect(routing.resolveDriver("JiggleOut")).toBeUndefined();
     expect(routing.overwrittenOutputs.has("JiggleOut")).toBe(true);
-    expect(routing.overwrittenOutputs.has("LowWeightOut")).toBe(false);
+    expect(routing.overwrittenOutputs.has("PartialWeightOut")).toBe(false);
+    expect(routing.overwrittenOutputs.has("NearFullWeightOut")).toBe(false);
+    expect(routing.resolveDriver("PartialWeightOut")).toBeUndefined();
+    expect(routing.resolveDriver("NearFullWeightOut")).toBeUndefined();
 
     const invalid = parseL2DPhysicsRouting(
       new TextEncoder().encode("{not-json").buffer as ArrayBuffer,
@@ -346,6 +354,8 @@ describe("Live2D physics-smoothed rig integration", () => {
       values[indexOf("ParamMouthOpenY")] = values[indexOf("MouthOpenIn")];
       values[indexOf("ParamBrowLAngle")] = 0.06;
       values[indexOf("ParamBrowRAngle")] = 0.06;
+      // 50% blend with physics output 0.2: pre * 0.5 + 0.2 * 0.5
+      values[indexOf("ParamBrowLForm")] = values[indexOf("ParamBrowLForm")] * 0.5 + 0.1;
     });
     gl.createTexture.mockReturnValue({});
     gl.getExtension.mockReturnValue({ loseContext });
@@ -412,7 +422,7 @@ describe("Live2D physics-smoothed rig integration", () => {
     const session = await start();
     const authored = {
       ...neutralState(),
-      parameters: { ParamAngleX: 15, ParamBrowLAngle: -0.8, ParamBrowRAngle: -0.6 },
+      parameters: { ParamAngleX: 15, ParamBrowLAngle: -0.8, ParamBrowRAngle: -0.6, ParamBrowLForm: -0.8 },
     };
     await session.apply(authored, "restore", new AbortController().signal);
     frame(0);
@@ -420,6 +430,8 @@ describe("Live2D physics-smoothed rig integration", () => {
     expect(values[indexOf("ParamAngleX")]).toBeCloseTo(15, 5);
     expect(values[indexOf("ParamBrowLAngle")]).toBeCloseTo(-0.8, 5);
     expect(values[indexOf("ParamBrowRAngle")]).toBeCloseTo(-0.6, 5);
+    // Partial 50% physics blend on ParamBrowLForm is preserved (-0.8 * 0.5 + 0.1 = -0.3), not restored to -0.8.
+    expect(values[indexOf("ParamBrowLForm")]).toBeCloseTo(-0.3, 5);
     expect(session.readState()).toEqual(authored);
 
     // Smoothly transition back to neutral: midpoint keeps smooth interpolation, completion hands back to physics.

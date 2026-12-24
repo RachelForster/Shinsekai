@@ -86,7 +86,7 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 
 - 日常微动复用共享 `TalkingHeadMotion`、`BreathingMotion`、`GazeMotion` 与 `BlinkMotion`：
   - L2D adapter 仅映射模型实际存在且未被当前 `.motion3.json` 动作占用的标准参数：`ParamAngleX/Y/Z`（说话头部微动 + 呼吸微随 + 视线大跳延迟跟随）、`ParamBreath`（连续自然呼吸）、`ParamEyeBallX/Y`（空闲偶发视线偏移与 `setAttention` 思考/回复聚焦），全部按真实参数范围缩放并钳制；缺少可选参数时安全跳过，不虚构绑定；
-  - 针对 VTube Studio 等带物理缓动代理的模型（`physics3.json` 中存在单输入稳态透传链，例如 `AngleX/Y/Z -> ParamAngleX/Y/Z`），`adapters/l2d/physics.ts` 解析上游代理参数并将头部/日常微动、受代理口型及对应显式保存参数路由至上游输入，使物理演算自然驱动头部及头发/配饰次级摆动，并在 `.motion3.json` 占用目标参数或代理参数任一侧时让权；对被物理高权重覆盖但无独立代理的显式保存参数（如多输入混合的 `ParamBrowLAngle/RAngle`），在 `model.physics(dt)` 之后按过渡值保真恢复，确保聊天舞台表现与编辑态一致，且不侵入未显式保存的物理参数与 `readState`；
+  - 针对 VTube Studio 等带物理缓动代理的模型（`physics3.json` 中存在满权重 `Weight >= 100` 的单输入稳态透传链，例如 `AngleX/Y/Z -> ParamAngleX/Y/Z`），`adapters/l2d/physics.ts` 解析上游代理参数并将头部/日常微动、受代理口型及对应显式保存参数路由至上游输入，使物理演算自然驱动头部及头发/配饰次级摆动，并在 `.motion3.json` 占用目标参数或代理参数任一侧时让权；对被物理满权重（`Weight >= 100`）覆写但无独立代理的显式保存参数（如多输入混合的 `ParamBrowLAngle/RAngle`），在 `model.physics(dt)` 之后按过渡值保真恢复，确保聊天舞台表现与编辑态一致，同时保留部分权重（`Weight < 100`）原本的物理混合效果，不侵入未显式保存的物理参数与 `readState`；
   - `setAttention`、`notifySpeechEvent` 与视线大跳共用 `BlinkMotion` 上下文眨眼调度，普通表情切换不重置眨眼计时与部件透明度；
   - 微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；编辑模式与系统减少动态效果设置下停用瞬态微动（减少动态效果下保留最简自动单次眨眼），语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
 
