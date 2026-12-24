@@ -8,7 +8,6 @@ import { VISUAL_MEDIA_EXTENSIONS } from "../../shared/assets/visualMedia";
 import { Portrait, applyPortraitCrop, resolveSpritePortraitCrop } from "../../shared/components/Portrait";
 import { PortraitCropDialog } from "../../shared/components/PortraitCropDialog";
 import { useI18n } from "../../shared/i18n";
-import { formatCharacterDisplayName } from "../../shared/i18n/domainLabels";
 import {
   getCharacterDisplayName,
   isSelfPersonaCharacter,
@@ -36,12 +35,10 @@ export function PlayerCharacterFields({
   onReadSpeech,
   allowDialogue,
   onAllowDialogue,
-  defaultPersona,
   disabled = false,
 }: {
   characters: Character[];
   /** Who AI takes the user for when nobody is chosen. Omit where that text is not used. */
-  defaultPersona?: Character;
   selected: string;
   onSelect: (name: string) => void;
   readSpeech: boolean;
@@ -60,7 +57,6 @@ export function PlayerCharacterFields({
   const [avatarSavedNotice, setAvatarSavedNotice] = useState(false);
   const queryClient = useQueryClient();
   const character = characters.find((item) => item.name === selected);
-  const defaultName = defaultPersona ? formatCharacterDisplayName(defaultPersona, t) : "";
   const sprites = character?.sprites ?? [];
   const activeSpriteIndex = clampPortraitSpriteIndex(character?.portrait_sprite_index, sprites.length);
   const activeSprite = sprites[activeSpriteIndex];
@@ -147,7 +143,7 @@ export function PlayerCharacterFields({
             }}
             value={character ? selected : ""}
           >
-            <option value="">{defaultName ? t("player.default", { name: defaultName }) : t("player.none")}</option>
+            <option value="">{t("player.none")}</option>
             {characters.map((item) => (
               <option key={item.name} value={item.name}>
                 {getCharacterDisplayName(item)}
@@ -156,13 +152,7 @@ export function PlayerCharacterFields({
           </Select>
         </label>
 
-        {!character && defaultName ? (
-          <p className="player-character-fields__hint">
-            {t(defaultPersona?.character_setting?.trim() ? "player.defaultHint" : "player.defaultEmptyHint", {
-              name: defaultName,
-            })}
-          </p>
-        ) : null}
+        {!character && <p className="player-character-fields__hint">{t("player.noneHint")}</p>}
 
         {character ? (
           <>

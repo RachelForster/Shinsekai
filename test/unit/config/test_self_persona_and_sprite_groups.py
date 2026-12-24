@@ -234,7 +234,7 @@ def test_self_persona_display_name_survives_save_and_reload(tmp_path):
     assert updated["undeletable"] is True
     assert resolve_player(config, [], SELF_PERSONA_NAME) == SELF_PERSONA_NAME
     assert resolve_player_display_name(config, SELF_PERSONA_NAME) == "Robin"
-    assert resolve_player_display_name(config, "") == "Robin"
+    assert resolve_player_display_name(config, "") == ""
     assert resolve_player_display_name(config, "", "Guest") == "Guest"
 
     use_case.execute(CharacterRequest(CharacterOperation.SAVE, {
@@ -363,8 +363,8 @@ def test_self_persona_prompt_injection_and_player_control(monkeypatch):
         False,
         player_character="",
     )
-    assert "表面冷静、内心细腻的古书店店长。" in prompt_with_self
-    assert "自设" in prompt_with_self
+    assert "表面冷静、内心细腻的古书店店长。" not in prompt_with_self
+    assert "【用户自设设定】" not in prompt_with_self
 
     prompt_self_in_cast, _ = TemplateGenerator(output_contract_patches=[]).generate_chat_template(
         ["Mika", SELF_PERSONA_NAME],
