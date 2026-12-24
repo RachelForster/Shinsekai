@@ -1,14 +1,14 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
 
 export const characterJaMessages: Record<CharacterMessageKey, string> = {
+  "character.lock.lock": "ロックして誤削除を防ぐ",
+  "character.lock.unlock": "ロック中。クリックで解除",
+  "character.lock.locked": "キャラクターはロックされています。先に解除してください。",
+  "character.lock.failed": "ロックの更新に失敗しました。再試行してください",
   "player.select": "主控人物（あなたが演じるキャラクター）",
   "player.configure": "主控人物",
   "player.none": "主控人物なし",
-  "player.default": "標準：{name}",
-  "player.defaultHint":
-    "AI は「{name}」の設定であなたを認識しますが、代わりに話すことはありません。台詞も AI に任せたい場合は人物を選んでください。",
-  "player.defaultEmptyHint":
-    "「{name}」にはまだ設定がないため、AI はあなたのことを知りません。キャラクター画面で設定を書けます。",
+  "player.noneHint": "自分設定は自動で追加されません。次回の新規会話にもこの選択を引き継ぎます。",
   "player.hint": "主控人物の台詞や行動を入力できます。AI は交流の描写と表情の変更を行います。",
   "player.allowDialogue": "AI に主控人物の台詞生成を許可",
   "player.allowDialogueHint":
@@ -260,7 +260,7 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.selfPersona.badge": "標準自設",
   "character.selfPersona.bannerTitle": "プレイヤー共通設定・自己記憶",
   "character.selfPersona.bannerBody":
-    "「自設」は標準の基本人物で、あなた自身の設定・好み・立ち絵を保持します。名前、設定、立ち絵ディレクトリはすべて変更できます。他の主控人物を選ばない場合、その設定が自動的に AI に伝わります。主控人物として直接選ぶこともできます。",
+    "名前、設定、立ち絵フォルダーを編集できます。主控人物または登場人物に選んだ場合のみ設定が使われます。削除後に自動復元されることはありません。",
   "character.selfPersona.displayName": "表示名",
   "character.selfPersona.reset": "初期状態に戻す",
   "character.selfPersona.resetTitle": "自設を初期状態に戻す",
@@ -385,14 +385,22 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.cardImport.dismiss": "閉じる",
   "character.batch.title": "キャラクター一括管理",
   "character.batch.description":
-    "エクスポートまたは削除するキャラクターを選択します。組み込みの自己設定はエクスポートでき、削除時は自動でスキップされます。",
+    "エクスポートまたは削除するキャラクターを選択できます。行ごとにロックして誤削除を防げます。ロック中のキャラクターもエクスポートでき、削除時は自動でスキップされます。",
   "character.batch.searchPlaceholder": "キャラ名やフォルダ接頭辞で検索…",
   "character.batch.colName": "キャラクター",
   "character.batch.colPrefix": "フォルダ",
   "character.batch.colSprites": "立ち絵",
   "character.batch.colVoiceRefs": "参照音声",
+  "character.batch.colLock": "ロック",
+  "character.batch.lockAction": "「{name}」をロックして誤削除を防ぐ",
+  "character.batch.unlockAction": "「{name}」はロック中です。クリックで解除",
+  "character.batch.lockFailedAction": "「{name}」のロック更新に失敗しました。クリックで再試行",
+  "character.batch.lockLoadingAction": "「{name}」のロック状態を読み込み中",
   "character.batch.protectedNote":
-    "選択中の組み込みキャラクター {count} 件は保護されています（エクスポート対象・削除時はスキップ）。",
+    "選択中のロック済みキャラクター {count} 件は保護されています（エクスポート対象・削除時はスキップ）。",
+  "character.batch.lockLoadingNote": "ロック状態を読み込み中です。完了するまで一括削除は無効になります。",
+  "character.batch.lockLoadFailedNote":
+    "ロック状態を読み込めなかったため、誤削除防止のため一括削除を一時停止しています。ロックボタンをクリックして再試行してください。",
   "character.batch.deleteConfirmTitle": "{count} 件のキャラクターを削除",
   "character.batch.deleteConfirmBody": "以下の {count} 件を削除しますか？元に戻せません：{names}",
 };

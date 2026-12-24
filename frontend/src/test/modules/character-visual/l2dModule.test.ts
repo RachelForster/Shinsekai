@@ -155,6 +155,9 @@ afterEach(() => {
 describe("Live2D model lifecycle without licensed SDK assets", () => {
   it("adds speech head motion to the base pose without baking it into states or transitions", async () => {
     definition.Groups = [];
+    vi.spyOn(modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: index === 1 ? "CustomMouth" : ids[index] }),
+    }));
     const session = await start();
     const state = { ...neutralState(), parameters: { ParamAngleX: 10 } };
     await session.apply(state, "restore", new AbortController().signal);
@@ -373,26 +376,28 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
   });
 
   it("preserves blink and part fading, and never bakes voice or physics into the transition", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const session = await start();
     await session.apply(neutralState(), "restore", new AbortController().signal);
+    frame(0);
     model.physics.mockImplementation(() => modelData.setParameterValueByIndex(0, 25));
     session.setMouthOpen(1);
-    frame(3000);
+    frame(3500);
     expect(values[0]).toBe(25);
     expect(values[1]).toBe(1);
     model.physics.mockImplementation(() => {});
     modelData.setPartOpacityByIndex = vi.fn();
-    vi.mocked(performance.now).mockReturnValue(3000);
+    vi.mocked(performance.now).mockReturnValue(3500);
     await session.apply({ ...neutralState(), parameters: { ParamAngleX: 20 } }, "play", new AbortController().signal);
     expect(modelData.setPartOpacityByIndex).not.toHaveBeenCalled();
     session.setMouthOpen(0);
-    frame(3000);
+    frame(3500);
     expect(values[0]).toBe(0);
     expect(values[1]).toBe(0);
-    frame(3100);
+    frame(3600);
     expect(values[2]).toBe(0);
     session.setMouthOpen(0.8);
-    frame(3150);
+    frame(3650);
     expect(values[0]).toBe(10);
     expect(values[1]).toBe(0.8);
   });
@@ -411,38 +416,45 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
   });
 
   it("mixes blink with base eye openness and mouth with smile independently", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const session = await start();
     await session.apply(
       { ...neutralState(), parameters: { ParamEyeLOpen: 0.5 } },
       "restore",
       new AbortController().signal,
     );
+    frame(0);
     session.setMouthOpen(2);
-    frame(3000);
-    frame(3100);
+    frame(3500);
+    frame(3600);
     expect(values).toEqual([0, 1, 0, 0.5]);
-    frame(3150);
+    frame(3650);
     expect(values[2]).toBe(0);
-    frame(3300);
+    frame(3800);
     expect(values[2]).toBe(0.5);
     session.setMouthOpen(NaN);
-    frame(3400);
+    frame(3900);
     expect(values[1]).toBe(0);
     session.setMouthOpen(-1);
-    frame(3500);
+    frame(4000);
     expect(values[1]).toBe(0);
     expect(session.readState().parameters).toEqual({ ParamEyeLOpen: 0.5 });
   });
 
   it("does not overlay blink on eyes controlled by an active motion", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     model.motionFinished.mockReturnValue(false);
     const session = await start();
     await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
-    frame(3000);
-    frame(3100);
+    frame(0);
+    frame(3500);
+    frame(3600);
     expect(values[2]).toBe(1);
     model.motionFinished.mockReturnValue(true);
-    frame(3150);
+    frame(3650);
+    expect(values[2]).toBe(1);
+    frame(7150);
+    frame(7250);
     expect(values[2]).toBe(0);
   });
 
@@ -571,6 +583,9 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
 
   it("supports models without eye/mouth bindings or optional resources", async () => {
     definition = { FileReferences: { Moc: "model.moc3", Textures: [] } };
+    vi.spyOn(modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: `CustomParam${index}` }),
+    }));
     const session = await start();
     expect(session.capabilities).toEqual({ mouth: false, blink: false, motion: false, sampling: "none" });
     frame(0);
