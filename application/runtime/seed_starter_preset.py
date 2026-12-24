@@ -192,7 +192,8 @@ def seed_starter_presets_once(
             )
 
         with stores.main_db.atomic():
-            stores.characters.ensure_self_persona()
+            if not getattr(getattr(stores.characters, "deletion", None), "persona_removed", False):
+                stores.characters.ensure_self_persona()
             if starter_char is not None:
                 stores.characters.put(starter_char.id, starter_char)
             if starter_bg is not None:
