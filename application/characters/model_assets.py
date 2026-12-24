@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import tempfile
 import uuid
@@ -15,12 +16,13 @@ from config.models import Character, ModelSprites, Sprite
 from config.sprites.files import sprite_field
 from core.media.asset_import import PendingAssetBatch
 from core.media.avatar.registry import adapter_for
-from core.media.avatar.state_dependencies import index_path, indexed_state_files, write_state_index
+from core.media.avatar.state_dependencies import index_path, indexed_state_files, publish_state_bundle
 from i18n import current_language, normalize_lang, tr_in_bundle
 from sdk.adapters import ModelBootstrapState
 from sdk.host.path_utils import safe_child_path, safe_existing_file_path
 
 _MAX_FALLBACK_BOOTSTRAP_STATES = 32
+_TAG_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+\Z")
 
 
 def _resolve_ui_locale(use_case) -> str:
@@ -49,28 +51,35 @@ def _resolve_bootstrap_tag(item: ModelBootstrapState, locale: str) -> str:
         if translated and translated != key:
             return translated
     cleaned = " ".join(str(item.tag or "").splitlines()).strip()
-    return cleaned or item.tag_key
+    fallback_key = " ".join(str(item.tag_key or "").splitlines()).strip()
+    return cleaned or fallback_key
 
 
 def _canonical_state_json(value: dict) -> str:
     return json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True)
 
 
-def _existing_state_signatures(model: Path, sprites: Sequence[object]) -> set[str]:
+def _existing_valid_state_keys(
+    model: Path, sprites: Sequence[object], tags: Sequence[str], kind: str
+) -> tuple[set[str], set[str]]:
     signatures: set[str] = set()
+    valid_tags: set[str] = set()
     root = model.resolve(strict=True).parent
-    for sprite in sprites:
+    for index, sprite in enumerate(sprites):
         raw_path = str(sprite_field(sprite, "path") or "")
         if not raw_path:
             continue
         try:
             saved = safe_existing_file_path(raw_path, roots=[root])
+            indexed_state_files(model, saved, kind)
             data = json.loads(saved.read_text(encoding="utf-8"))
-        except (OSError, ValueError, json.JSONDecodeError):
+        except (OSError, ValueError, KeyError, json.JSONDecodeError):
             continue
         if isinstance(data, dict):
             signatures.add(_canonical_state_json(data))
-    return signatures
+            if index < len(tags) and tags[index].strip():
+                valid_tags.add(tags[index].strip().lower())
+    return signatures, valid_tags
 
 
 def _parse_fallback_bootstrap_states(raw: object) -> tuple[ModelBootstrapState, ...]:
@@ -84,7 +93,12 @@ def _parse_fallback_bootstrap_states(raw: object) -> tuple[ModelBootstrapState, 
             raise ValueError("Invalid fallback preset entry")
         tag = entry.get("tag", "")
         tag_key = entry.get("tag_key", "")
-        if not isinstance(tag, str) or not isinstance(tag_key, str):
+        if (
+            not isinstance(tag, str)
+            or not isinstance(tag_key, str)
+            or tag_key != " ".join(tag_key.splitlines())
+            or (tag_key and not _TAG_KEY_PATTERN.fullmatch(tag_key))
+        ):
             raise ValueError("Invalid fallback preset tag")
         if len(tag) > 200 or len(tag_key) > 64:
             raise ValueError("Fallback preset tag is too long")
@@ -98,6 +112,7 @@ def _write_bootstrap_states(
     entries: Sequence[ModelBootstrapState],
     locale: str,
     *,
+    target_dir: Path | None = None,
     existing_signatures: set[str] | None = None,
     existing_tags: set[str] | None = None,
 ) -> tuple[list[Sprite], list[str], list[Path]]:
@@ -114,12 +129,13 @@ def _write_bootstrap_states(
             tag_lower = tag.lower()
             if signature in seen_signatures or (tag_lower and tag_lower in seen_tags):
                 continue
-            target = safe_child_path(model.parent, f"states/{uuid.uuid4().hex}.json")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(json.dumps(parsed, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-            written.append(target)
-            write_state_index(adapter, model, target, parsed)
-            sprites.append(Sprite(path=target))
+            if target_dir is not None:
+                target = safe_child_path(target_dir, f"{len(written)}/state.json")
+            else:
+                target = safe_child_path(model.parent, f"states/{uuid.uuid4().hex}.json")
+            published = publish_state_bundle(adapter, model, target, parsed)
+            written.append(published)
+            sprites.append(Sprite(path=published))
             tags.append(tag)
             seen_signatures.add(signature)
             if tag_lower:
@@ -192,11 +208,8 @@ def import_model_states(use_case, body: dict) -> dict:
                 value = adapter.import_state(model, target, f"{batch}/{relative}", body["state"])
             except ValueError as error:
                 raise ValueError(f"{source.name}: {error}") from error
-            target.with_name("state.json").write_text(
-                json.dumps(value, ensure_ascii=False, allow_nan=False), encoding="utf-8"
-            )
             parsed = adapter.parse_state(model, value)
-            write_state_index(adapter, model, target.with_name("state.json"), parsed)
+            publish_state_bundle(adapter, model, target.with_name("state.json"), parsed)
             tags_to_add.append(" ".join(source.stem.splitlines()))
         with use_case._mutation_lock:
             if use_case._character(name).model_dump(mode="json") != expected:
@@ -297,28 +310,30 @@ def bootstrap_model_states(use_case, body: dict) -> dict:
         if not candidates:
             return use_case._after_reload(name)
         existing_tags_list = tag_contents(bank.emotion_tags, len(bank.sprites))
-        existing_signatures = _existing_state_signatures(model, bank.sprites)
-        existing_tag_set = {tag.strip().lower() for tag in existing_tags_list if tag.strip()}
-        sprites, tags, written = _write_bootstrap_states(
-            adapter,
-            model,
-            candidates,
-            locale,
-            existing_signatures=existing_signatures,
-            existing_tags=existing_tag_set,
+        existing_signatures, existing_tag_set = _existing_valid_state_keys(
+            model, bank.sprites, existing_tags_list, kind
         )
-        if not sprites:
-            return use_case._after_reload(name)
-        bank.sprites.extend(sprites)
-        bank.emotion_tags = numbered_tags("立绘", [*existing_tags_list, *tags])
-        try:
-            _save_avatar_bank(use_case, name, kind, bank)
-        except Exception as exc:
-            if not getattr(exc, "published", False):
-                for path in written:
-                    path.unlink(missing_ok=True)
-                    index_path(path).unlink(missing_ok=True)
-            raise
+        with PendingAssetBatch(safe_child_path(model.parent, "states")) as transaction:
+            sprites, tags, _ = _write_bootstrap_states(
+                adapter,
+                model,
+                candidates,
+                locale,
+                target_dir=transaction.path,
+                existing_signatures=existing_signatures,
+                existing_tags=existing_tag_set,
+            )
+            if not sprites:
+                return use_case._after_reload(name)
+            bank.sprites.extend(sprites)
+            bank.emotion_tags = numbered_tags("立绘", [*existing_tags_list, *tags])
+            try:
+                _save_avatar_bank(use_case, name, kind, bank)
+            except Exception as exc:
+                if getattr(exc, "published", False):
+                    transaction.preserve()
+                raise
+            transaction.commit()
     return use_case._after_reload(name)
 
 
@@ -339,13 +354,12 @@ def save_model_state(use_case, body: dict) -> dict:
         elif index >= len(bank.sprites) or str(bank.sprites[index].path) != body["path"]:
             raise ValueError("State changed; refresh and retry")
         model = use_case._file(bank.model_path, field="model")
-        state = adapter_for(kind).parse_state(model, body["state"])
-        # New immutable file first; config persistence is the commit point.
+        adapter = adapter_for(kind)
+        state = adapter.parse_state(model, body["state"])
+        # New immutable durable state + index pair first; config persistence is the commit point.
         target = safe_child_path(model.parent, f"states/{uuid.uuid4().hex}.json")
-        target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            target.write_text(json.dumps(state, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-            write_state_index(adapter_for(kind), model, target, state)
+            publish_state_bundle(adapter, model, target, state)
             from core.media.asset_tags import numbered_tags, tag_contents
             tags = tag_contents(bank.emotion_tags, len(bank.sprites))
             sprite = Sprite(path=target) if index == -1 else bank.sprites[index].model_copy(update={"path": str(target)})

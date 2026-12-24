@@ -267,3 +267,76 @@ def test_bootstrap_model_states_deduplicates_accepts_fallback_and_rolls_back_on_
                 {"tag": "bad", "state": {"parameters": {"ParamX": float("nan")}, "expressions": [], "motion": ""}}
             ],
         )
+
+
+def test_bootstrap_rejects_tag_key_line_breaks_and_publishes_durably(tmp_path, monkeypatch):
+    from core.media.avatar.state_dependencies import index_path
+
+    state, use_case = _make_harness(tmp_path, ui_language="en")
+    l2d_dir = tmp_path / "param_only_durable"
+    l2d_dir.mkdir()
+    (l2d_dir / "rig.moc3").write_text("moc", encoding="utf-8")
+    (l2d_dir / "tex.png").write_text("png", encoding="utf-8")
+    l2d_entry = l2d_dir / "rig.model3.json"
+    l2d_entry.write_text(
+        json.dumps({"Version": 3, "FileReferences": {"Moc": "rig.moc3", "Textures": ["tex.png"]}}),
+        encoding="utf-8",
+    )
+    imported = _execute(
+        use_case, CharacterOperation.IMPORT_MODEL, name="Haru", avatar_type="l2d", source_path=str(l2d_entry)
+    )
+    l2d_model = Path(imported["avatars"]["l2d"]["model_path"])
+
+    # Any line separator or non-catalog key in tag_key must be rejected so tag records stay intact.
+    for bad_key in ("neutral\nSprite 2: injected", "happy\r\nangry", "sad\u2028bad", "bad key"):
+        with pytest.raises(ValueError, match="Invalid fallback preset tag"):
+            _execute(
+                use_case,
+                CharacterOperation.BOOTSTRAP_MODEL_STATES,
+                name="Haru",
+                avatar_type="l2d",
+                model_path=str(l2d_model),
+                fallback_states=[
+                    {"tag_key": bad_key, "state": {"parameters": {}, "expressions": [], "motion": ""}}
+                ],
+            )
+
+    # Durable rename is used for both state JSON and dependency index, and batch rolls back on index error.
+    renames: list[Path] = []
+    from core.media.avatar import state_dependencies as state_deps
+
+    real_rename = state_deps.durable_rename
+
+    def record_rename(src: Path, dst: Path, *, replace: bool = False) -> None:
+        renames.append(dst)
+        real_rename(src, dst, replace=replace)
+
+    monkeypatch.setattr(state_deps, "durable_rename", record_rename)
+
+    fallback = [{"tag_key": "neutral", "state": {"parameters": {}, "expressions": [], "motion": ""}}]
+    booted = _execute(
+        use_case,
+        CharacterOperation.BOOTSTRAP_MODEL_STATES,
+        name="Haru",
+        avatar_type="l2d",
+        model_path=str(l2d_model),
+        fallback_states=fallback,
+    )
+    saved = Path(booted["avatars"]["l2d"]["sprites"][0]["path"])
+    assert saved in renames
+    assert index_path(saved) in renames
+    assert not list((l2d_model.parent / "states").glob(".batch-*/*.tmp"))
+
+    # If an existing state's dependency index becomes corrupt/missing, deduplication ignores it so regeneration self-heals.
+    index_path(saved).unlink()
+    healed = _execute(
+        use_case,
+        CharacterOperation.BOOTSTRAP_MODEL_STATES,
+        name="Haru",
+        avatar_type="l2d",
+        model_path=str(l2d_model),
+        fallback_states=fallback,
+    )
+    assert len(healed["avatars"]["l2d"]["sprites"]) == 2
+    repaired = Path(healed["avatars"]["l2d"]["sprites"][1]["path"])
+    assert model_file(state, str(l2d_model), repaired.relative_to(l2d_model.parent).as_posix()) == repaired

@@ -9,6 +9,8 @@ import vrmFormat from "../../../modules/character-visual/adapters/vrm/format";
 import { clearRegisteredAvatarFormats, registerAvatarFormat } from "../../../modules/character-visual/registry";
 import { ModelStateEditor } from "../../../features/character-editor/ModelStateEditor";
 import { I18nProvider } from "../../../shared/i18n";
+import { createBrowserPreviewPlatform } from "../../../shared/platform/browserPreviewPlatform";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import type { ShinsekaiPlatform } from "../../../shared/platform/types";
 
@@ -23,7 +25,7 @@ describe("ModelStateEditor starter preset bootstrap", () => {
   const modelUrl = vi.fn((_model: string, path: string) => `http://localhost/api/avatar/file?path=${path}`);
   const neutral = { parameters: {}, expressions: [], motion: "" };
 
-  function renderEditor(initial: Character) {
+  function renderEditor(initial: Character, language: "en" | "zh_CN" | "ja" = "en") {
     const onSaved = vi.fn();
     function Harness() {
       const [current, setCurrent] = useState(initial);
@@ -40,7 +42,7 @@ describe("ModelStateEditor starter preset bootstrap", () => {
       );
     }
     render(
-      <I18nProvider language="en">
+      <I18nProvider language={language}>
         <Harness />
       </I18nProvider>,
     );
@@ -79,7 +81,7 @@ describe("ModelStateEditor starter preset bootstrap", () => {
     vi.unstubAllGlobals();
   });
 
-  it("forwards live session fallback presets for parameter-only Live2D rigs", async () => {
+  it("keeps Live2D preset bootstrap disabled until preview session is ready and forwards fallback presets", async () => {
     const suggested = [
       { tagKey: "neutral", state: neutral },
       { tagKey: "happy", state: { parameters: { ParamMouthForm: 1 }, expressions: [], motion: "" } },
@@ -94,9 +96,16 @@ describe("ModelStateEditor starter preset bootstrap", () => {
       setMouthOpen: vi.fn(),
       dispose: vi.fn(),
     };
+    let resolveSession!: (value: AvatarSession<unknown, unknown>) => void;
     registerAvatarFormat({
       ...l2dFormat,
-      load: async () => ({ create: async () => session, Editor: () => null }),
+      load: async () => ({
+        create: () =>
+          new Promise<AvatarSession<unknown, unknown>>((resolve) => {
+            resolveSession = resolve;
+          }),
+        Editor: () => null,
+      }),
     });
     const draft: Character = {
       ...structuredClone(sampleConfig.characters[0]),
@@ -109,8 +118,16 @@ describe("ModelStateEditor starter preset bootstrap", () => {
     bootstrapModelStates.mockResolvedValue(bootstrapped);
 
     const { onSaved } = renderEditor(draft);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Generate starter presets" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Generate starter presets" }));
+    const button = screen.getByRole("button", { name: "Generate starter presets" });
+    // Before Live2D preview finishes loading, bootstrap stays disabled so empty fallback cannot be submitted.
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(bootstrapModelStates).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(resolveSession).toBeTypeOf("function"));
+    resolveSession(session);
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(bootstrapped));
     expect(bootstrapModelStates).toHaveBeenCalledWith({
@@ -124,7 +141,7 @@ describe("ModelStateEditor starter preset bootstrap", () => {
     });
   });
 
-  it("calls backend bootstrap without fallback_states when session does not suggest fallbacks", async () => {
+  it("calls backend bootstrap without fallback_states and reports an error when no presets are generated", async () => {
     const session: AvatarSession<unknown, unknown> = {
       capabilities: vrmFormat.capabilities,
       controls: {},
@@ -145,7 +162,7 @@ describe("ModelStateEditor starter preset bootstrap", () => {
     };
     bootstrapModelStates.mockResolvedValue(draft);
 
-    renderEditor(draft);
+    const { onSaved } = renderEditor(draft);
     const button = screen.getByRole("button", { name: "Generate starter presets" });
     expect(button).toBeEnabled();
     fireEvent.click(button);
@@ -157,5 +174,51 @@ describe("ModelStateEditor starter preset bootstrap", () => {
         model_path: "C:/models/haru.vrm",
       }),
     );
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("No starter presets could be detected for this model"),
+    );
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("surfaces localized preview-unsupported errors from the browser preview platform", async () => {
+    const previewPlatform = createBrowserPreviewPlatform();
+    let caught: unknown;
+    try {
+      await previewPlatform.characters.bootstrapModelStates({
+        name: "Haru",
+        avatar_type: "vrm",
+        model_path: "C:/models/haru.vrm",
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(PlatformRequestError);
+    expect((caught as PlatformRequestError).errorCode).toBe("preview_unsupported");
+
+    const session: AvatarSession<unknown, unknown> = {
+      capabilities: vrmFormat.capabilities,
+      controls: {},
+      apply: vi.fn(async () => {}),
+      readState: () => ({ expressions: {}, bones: {}, motion: "" }),
+      resize: vi.fn(),
+      setMouthOpen: vi.fn(),
+      dispose: vi.fn(),
+    };
+    registerAvatarFormat({
+      ...vrmFormat,
+      load: async () => ({ create: async () => session, Editor: () => null }),
+    });
+    const draft: Character = {
+      ...structuredClone(sampleConfig.characters[0]),
+      avatar_type: "vrm",
+      avatars: { vrm: { model_path: "C:/models/haru.vrm", sprites: [], emotion_tags: "" } },
+    };
+    bootstrapModelStates.mockRejectedValue(caught);
+
+    renderEditor(draft, "zh_CN");
+    fireEvent.click(screen.getByRole("button", { name: "自动生成基础预设" }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("characters.bootstrapModelStates"));
+    expect(screen.getByRole("alert").textContent).not.toContain("Preset generation requires the local bridge");
   });
 });
