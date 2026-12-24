@@ -8,6 +8,7 @@ import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
 import { createL2DAmbientPose } from "./ambientPose";
+import { resolveClippingConfiguration } from "./clipping";
 import { neutralState, packagePath, parseState, validateControls, type L2DControls, type L2DState } from "./state";
 export { Editor } from "./Editor";
 
@@ -148,8 +149,10 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       }
       expressions.set(path, data);
     }
-    model.createRenderer();
+    const clipping = resolveClippingConfiguration(sdkModel);
+    model.createRenderer(clipping.maskBufferCount);
     const renderer = model.getRenderer();
+    if (clipping.highPrecision) renderer.useHighPrecisionMask(true);
     renderer.startUp(gl);
     renderer.setIsPremultipliedAlpha(true);
     for (let index = 0; index < refs.Textures.length; index++) {
