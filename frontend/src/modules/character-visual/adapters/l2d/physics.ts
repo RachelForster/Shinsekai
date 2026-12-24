@@ -86,6 +86,13 @@ export interface PhysicsDriver {
 export interface L2DPhysicsRouting {
   readonly overwrittenOutputs: ReadonlySet<string>;
   resolveDriver(parameterId: string): PhysicsDriver | undefined;
+  /**
+   * Resolve a steady-state upstream proxy driver suitable for ambient pose motion.
+   * Prefers the strict 1-to-1 `resolveDriver`; otherwise falls back to the dominant
+   * non-semantic `Angle` input when an overwritten parameter mixes secondary inertia
+   * or minor breath coupling (e.g. `PositionZ(Angle) + PositionX(X) -> ParamBodyAngleZ`).
+   */
+  resolveAmbientDriver?(parameterId: string): PhysicsDriver | undefined;
 }
 
 export interface AuthoredPhysicsPlan {
@@ -100,6 +107,7 @@ export interface AuthoredPhysicsPlan {
 export const EMPTY_PHYSICS_ROUTING: L2DPhysicsRouting = {
   overwrittenOutputs: new Set<string>(),
   resolveDriver: () => undefined,
+  resolveAmbientDriver: () => undefined,
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -152,6 +160,7 @@ export function buildL2DPhysicsRouting(
 
   const overwrittenOutputs = new Set<string>();
   const directLinks = new Map<string, DirectLink>();
+  const ambientLinks = new Map<string, DirectLink>();
 
   for (const rawSetting of settings) {
     if (!isObject(rawSetting)) continue;
@@ -161,7 +170,7 @@ export function buildL2DPhysicsRouting(
 
     const vertexCount = Array.isArray(setting.Vertices) ? setting.Vertices.length : undefined;
     const rawInputs = Array.isArray(setting.Input) ? setting.Input : [];
-    const activeInputs: Array<{ id: string; type: string; reflect: boolean }> = [];
+    const activeInputs: Array<{ id: string; type: string; reflect: boolean; weight: number }> = [];
     for (const rawInput of rawInputs) {
       if (!isObject(rawInput)) continue;
       const input = rawInput as RawPhysicsInput;
@@ -172,6 +181,7 @@ export function buildL2DPhysicsRouting(
         id: source.Id,
         type: typeof input.Type === "string" ? input.Type : "",
         reflect: Boolean(input.Reflect),
+        weight: input.Weight,
       });
     }
 
@@ -181,6 +191,19 @@ export function buildL2DPhysicsRouting(
       activeInputs.every((item) => item.type === "Angle" && item.reflect === activeInputs[0].reflect)
         ? activeInputs[0]
         : undefined;
+
+    const angleInputs = activeInputs.filter((item) => item.type === "Angle");
+    const totalAngleWeight = angleInputs.reduce((sum, item) => sum + item.weight, 0);
+    const angleGroups = new Map<string, { weight: number; reflect: boolean; consistent: boolean }>();
+    for (const item of angleInputs) {
+      const existing = angleGroups.get(item.id);
+      if (!existing) {
+        angleGroups.set(item.id, { weight: item.weight, reflect: item.reflect, consistent: true });
+      } else {
+        existing.weight += item.weight;
+        if (existing.reflect !== item.reflect) existing.consistent = false;
+      }
+    }
 
     for (const rawOutput of rawOutputs) {
       if (!isObject(rawOutput)) continue;
@@ -205,13 +228,14 @@ export function buildL2DPhysicsRouting(
 
       const outputType = typeof output.Type === "string" ? output.Type : "";
       const outputScale = typeof output.Scale === "number" && Number.isFinite(output.Scale) ? output.Scale : 0;
+      const isSteadyOutput =
+        outputScale !== 0 && ((outputType === "Angle" && output.VertexIndex === 1) || outputType === "X");
       // Only Angle->Angle (at vertex 1) and Angle->X hold steady-state output under Cubism physics.
       const isSteadyPassthrough =
+        isSteadyOutput &&
         singleAngleSource !== undefined &&
         singleAngleSource.id !== destId &&
-        indexes.has(singleAngleSource.id) &&
-        outputScale !== 0 &&
-        ((outputType === "Angle" && output.VertexIndex === 1) || outputType === "X");
+        indexes.has(singleAngleSource.id);
 
       if (isSteadyPassthrough) {
         const baseSign = outputType === "X" ? -1 : 1;
@@ -221,47 +245,84 @@ export function buildL2DPhysicsRouting(
           sourceId: singleAngleSource.id,
           sign: (baseSign * reflectSign * scaleSign) as 1 | -1,
         });
+        ambientLinks.delete(destId);
       } else {
         directLinks.delete(destId);
+        let dominant: { id: string; weight: number; reflect: boolean } | undefined;
+        if (isSteadyOutput && totalAngleWeight > 0) {
+          for (const [sourceId, info] of angleGroups) {
+            if (!info.consistent || sourceId === destId || !indexes.has(sourceId) || protectedSemantic.has(sourceId)) {
+              continue;
+            }
+            if (info.weight / totalAngleWeight < 0.25) continue;
+            if (!dominant || info.weight > dominant.weight) {
+              dominant = { id: sourceId, weight: info.weight, reflect: info.reflect };
+            }
+          }
+        }
+        if (dominant) {
+          const baseSign = outputType === "X" ? -1 : 1;
+          const reflectSign = dominant.reflect !== Boolean(output.Reflect) ? -1 : 1;
+          const scaleSign = outputScale < 0 ? -1 : 1;
+          ambientLinks.set(destId, {
+            sourceId: dominant.id,
+            sign: (baseSign * reflectSign * scaleSign) as 1 | -1,
+          });
+        } else {
+          ambientLinks.delete(destId);
+        }
       }
     }
   }
 
-  const resolvedDrivers = new Map<string, PhysicsDriver>();
-  for (const destId of directLinks.keys()) {
-    let currentId = destId;
-    let sign: 1 | -1 = 1;
+  const resolveChain = (destId: string, firstLink: DirectLink): PhysicsDriver | undefined => {
+    let currentId = firstLink.sourceId;
+    let sign: 1 | -1 = firstLink.sign;
     const visited = new Set<string>([destId]);
-    let valid = true;
+    if (visited.has(currentId) || protectedSemantic.has(currentId)) return undefined;
+    visited.add(currentId);
 
     while (directLinks.has(currentId)) {
       const link = directLinks.get(currentId)!;
       if (visited.has(link.sourceId) || protectedSemantic.has(link.sourceId)) {
-        valid = false;
-        break;
+        return undefined;
       }
       visited.add(link.sourceId);
       sign = (sign * link.sign) as 1 | -1;
       currentId = link.sourceId;
     }
 
-    if (!valid || currentId === destId || overwrittenOutputs.has(currentId)) continue;
+    if (currentId === destId || overwrittenOutputs.has(currentId)) return undefined;
     const index = indexes.get(currentId);
-    if (index === undefined) continue;
+    if (index === undefined) return undefined;
     const control = controls.parameters[index];
-    resolvedDrivers.set(destId, {
+    return {
       id: currentId,
       index,
       min: control.min,
       max: control.max,
       default: control.default,
       sign,
-    });
+    };
+  };
+
+  const resolvedDrivers = new Map<string, PhysicsDriver>();
+  for (const [destId, link] of directLinks) {
+    const driver = resolveChain(destId, link);
+    if (driver) resolvedDrivers.set(destId, driver);
+  }
+
+  const ambientDrivers = new Map<string, PhysicsDriver>();
+  for (const [destId, link] of ambientLinks) {
+    if (resolvedDrivers.has(destId)) continue;
+    const driver = resolveChain(destId, link);
+    if (driver) ambientDrivers.set(destId, driver);
   }
 
   return {
     overwrittenOutputs,
     resolveDriver: (parameterId) => resolvedDrivers.get(parameterId),
+    resolveAmbientDriver: (parameterId) => resolvedDrivers.get(parameterId) ?? ambientDrivers.get(parameterId),
   };
 }
 

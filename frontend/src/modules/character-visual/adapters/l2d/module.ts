@@ -3,13 +3,15 @@ import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
 import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
 import { NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
-import { loadSdk, type SdkMotion } from "./sdk";
+import { loadSdk, type SdkModel, type SdkMotion } from "./sdk";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
 import { createL2DAmbientPose } from "./ambientPose";
 import { resolveClippingConfiguration } from "./clipping";
+import { registerLive2DCoreModel, syncLive2DCoreModelsAfterFailure, unregisterLive2DCoreModel } from "./coreHeapSync";
 import { suggestL2dDefaultStates } from "./defaultStates";
+import { L2DIdleMotion } from "./idleMotion";
 import {
   EMPTY_PHYSICS_ROUTING,
   applyRoutedAuthoredParameters,
@@ -42,9 +44,11 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   const transition = new ParameterTransition();
   const talkingHead = new TalkingHeadMotion();
   const breathing = new BreathingMotion();
+  const idleMotion = new L2DIdleMotion();
   const gaze = new GazeMotion();
   const blink = new BlinkMotion();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let registeredSdkModel: SdkModel | null = null;
   let hasAppliedState = false;
   let mode: ApplyMode = "restore";
   let attention: AvatarAttention = "idle";
@@ -67,6 +71,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     signal.removeEventListener("abort", cancel);
     cancelAnimationFrame(frame);
     canvas.removeEventListener("webglcontextlost", contextLost);
+    unregisterLive2DCoreModel(registeredSdkModel);
+    registeredSdkModel = null;
     model.release();
     for (const motion of motions.values()) motion.release();
     motions.clear();
@@ -105,9 +111,20 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       Groups?: Array<{ Name: string; Target: string; Ids: string[] }>;
     };
     const refs = definition.FileReferences;
-    model.loadModel(await assetBytes(refs.Moc), true);
+    const mocBytes = await assetBytes(refs.Moc);
+    try {
+      model.loadModel(mocBytes, true);
+    } catch (error) {
+      syncLive2DCoreModelsAfterFailure();
+      throw error;
+    }
     const sdkModel = model.getModel();
-    if (!sdkModel) throw new Error("Invalid or incompatible Live2D moc3 model");
+    if (!sdkModel) {
+      syncLive2DCoreModelsAfterFailure();
+      throw new Error("Invalid or incompatible Live2D moc3 model");
+    }
+    registeredSdkModel = sdkModel;
+    registerLive2DCoreModel(model, sdkModel);
     const controls: L2DControls = {
       parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => ({
         id: sdkModel.getParameterId(index).getString().s,
@@ -259,6 +276,12 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           ambientMotion && ambientPose.canGaze(motionParameters),
           ambientPose.canFollowHead(motionParameters),
         );
+        const idle = idleMotion.sample(dt, ambientMotion, {
+          breathLift: breath.chestLift,
+          attention,
+          speechHead: speech,
+          gazeHead: gazeSample.head,
+        });
         if (gazeSample.blink) cueBlink("gaze-shift", time);
         const freeEyes = eyes.filter((id) => !motionParameters.has(id));
         const closure = blink.sample(time, mode !== "edit" && freeEyes.length > 0, !reducedMotion?.matches);
@@ -274,10 +297,11 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           applyRoutedAuthoredParameters(sdkModel, sampled, authoredPlan);
           ambientPose.apply(sdkModel, motionParameters, {
             head: {
-              yaw: speech.yaw + breath.head.yaw + gazeSample.head.yaw,
-              pitch: speech.pitch + breath.head.pitch + gazeSample.head.pitch,
-              roll: speech.roll + breath.head.roll + gazeSample.head.roll,
+              yaw: idle.head.yaw + breath.head.yaw,
+              pitch: idle.head.pitch + breath.head.pitch,
+              roll: idle.head.roll + breath.head.roll,
             },
+            body: idle.body,
             breathLift: breath.chestLift,
             gaze: gazeSample,
           });

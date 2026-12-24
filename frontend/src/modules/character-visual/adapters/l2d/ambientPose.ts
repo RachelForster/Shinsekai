@@ -1,5 +1,6 @@
 import type { GazeOffset } from "../../gazeMotion";
 import type { HeadRotation } from "../../talkingHeadMotion";
+import type { L2DBodySway } from "./idleMotion";
 import type { L2DPhysicsRouting } from "./physics";
 import type { SdkModel } from "./sdk";
 import type { L2DControls } from "./state";
@@ -17,6 +18,7 @@ interface BoundParameter {
 
 export interface L2DAmbientInput {
   head: HeadRotation;
+  body?: L2DBodySway;
   breathLift: number;
   gaze: GazeOffset;
 }
@@ -34,11 +36,14 @@ function bind(
   indexes: ReadonlyMap<string, number>,
   id: string,
   physicsRouting?: L2DPhysicsRouting,
+  claimedDrivers?: Set<string>,
 ): BoundParameter | undefined {
   const index = indexes.get(id);
   if (index === undefined) return undefined;
-  const driver = physicsRouting?.resolveDriver(id);
+  const driver = physicsRouting?.resolveAmbientDriver?.(id) ?? physicsRouting?.resolveDriver(id);
   if (driver) {
+    if (claimedDrivers?.has(driver.id)) return undefined;
+    claimedDrivers?.add(driver.id);
     return {
       id: driver.id,
       logicalId: id,
@@ -48,6 +53,7 @@ function bind(
       sign: driver.sign,
     };
   }
+  if (physicsRouting?.overwrittenOutputs.has(id)) return undefined;
   const parameter = controls.parameters[index];
   return { id, logicalId: id, index, min: parameter.min, max: parameter.max, sign: 1 };
 }
@@ -58,14 +64,19 @@ export function createL2DAmbientPose(
   indexes: ReadonlyMap<string, number>,
   physicsRouting?: L2DPhysicsRouting,
 ) {
+  const claimedDrivers = new Set<string>();
   const headParameters = (["ParamAngleX", "ParamAngleY", "ParamAngleZ"] as const).flatMap((id, axis) => {
-    const bound = bind(controls, indexes, id, physicsRouting);
+    const bound = bind(controls, indexes, id, physicsRouting, claimedDrivers);
+    return bound ? [{ ...bound, axis }] : [];
+  });
+  const bodyParameters = (["ParamBodyAngleX", "ParamBodyAngleY", "ParamBodyAngleZ"] as const).flatMap((id, axis) => {
+    const bound = bind(controls, indexes, id, physicsRouting, claimedDrivers);
     return bound ? [{ ...bound, axis }] : [];
   });
   const gazeHeadParameters = headParameters.filter(({ axis }) => axis !== 2);
-  const breathParameter = bind(controls, indexes, "ParamBreath", physicsRouting);
-  const eyeX = bind(controls, indexes, "ParamEyeBallX", physicsRouting);
-  const eyeY = bind(controls, indexes, "ParamEyeBallY", physicsRouting);
+  const breathParameter = bind(controls, indexes, "ParamBreath", physicsRouting, claimedDrivers);
+  const eyeX = bind(controls, indexes, "ParamEyeBallX", physicsRouting, claimedDrivers);
+  const eyeY = bind(controls, indexes, "ParamEyeBallY", physicsRouting, claimedDrivers);
   const eyeParameters = [eyeX, eyeY].filter((item): item is BoundParameter => Boolean(item));
 
   return {
@@ -88,6 +99,19 @@ export function createL2DAmbientPose(
         const value =
           sdkModel.getParameterValueByIndex(parameter.index) + ((angle * 180 * scale) / Math.PI) * parameter.sign;
         sdkModel.setParameterValueByIndex(parameter.index, clamp(value, parameter.min, parameter.max));
+      }
+      if (input.body) {
+        const bodyAxes = [input.body.x, input.body.y, input.body.z];
+        for (const parameter of bodyParameters) {
+          if (isMotionControlled(parameter, motionParameters)) continue;
+          const ratio = bodyAxes[parameter.axis];
+          if (!Number.isFinite(ratio) || ratio === 0) continue;
+          const halfRange = (parameter.max - parameter.min) / 2;
+          if (halfRange <= 0) continue;
+          const value =
+            sdkModel.getParameterValueByIndex(parameter.index) + clamp(ratio, -1, 1) * halfRange * parameter.sign;
+          sdkModel.setParameterValueByIndex(parameter.index, clamp(value, parameter.min, parameter.max));
+        }
       }
       if (breathParameter && !isMotionControlled(breathParameter, motionParameters)) {
         const lift = Number.isFinite(input.breathLift) ? clamp(input.breathLift, 0, 1) : 0;

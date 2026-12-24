@@ -21,6 +21,13 @@ const specs = [
   { id: "ParamAngleX", min: -30, max: 30, default: 0 },
   { id: "ParamAngleY", min: -30, max: 30, default: 0 },
   { id: "ParamAngleZ", min: -30, max: 30, default: 0 },
+  { id: "PositionX", min: -30, max: 30, default: 0 },
+  { id: "PositionY", min: -30, max: 30, default: 0 },
+  { id: "PositionZ", min: -30, max: 30, default: 0 },
+  { id: "LeanInput", min: -30, max: 30, default: 0 },
+  { id: "ParamBodyAngleX", min: -30, max: 30, default: 0 },
+  { id: "ParamBodyAngleY", min: -30, max: 30, default: 0 },
+  { id: "ParamBodyAngleZ", min: -30, max: 30, default: 0 },
   { id: "ParamBreath", min: 0, max: 1, default: 0 },
   { id: "ParamEyeBallX", min: -1, max: 1, default: 0 },
   { id: "ParamEyeBallY", min: -1, max: 1, default: 0 },
@@ -76,6 +83,22 @@ const vtsPhysicsDocument = {
     anglePassthrough("AngleX", "ParamAngleX"),
     anglePassthrough("AngleY", "ParamAngleY"),
     anglePassthrough("AngleZ", "ParamAngleZ"),
+    anglePassthrough("PositionX", "ParamBodyAngleX", { scale: 30 }),
+    // Multi-input body Y (dominant LeanInput + PositionY + tiny ParamBreath) and body Z (PositionZ Angle + PositionX inertia X).
+    {
+      Input: [
+        inNode("PositionY", 30, "Angle"),
+        inNode("ParamBreath", 2, "Angle", true),
+        inNode("LeanInput", 68, "Angle"),
+      ],
+      Output: [outNode("ParamBodyAngleY", 35)],
+      Vertices: [{}, {}],
+    },
+    {
+      Input: [inNode("PositionZ", 70, "Angle", true), inNode("PositionX", 10, "X")],
+      Output: [outNode("ParamBodyAngleZ", 30)],
+      Vertices: [{}, {}],
+    },
     anglePassthrough("MouthOpenIn", "ParamMouthOpenY", { scale: 1 }),
     // Mirrors real VTS rig pattern: ParamBrowRY -> ParamBrowRAngleSmoothing -> ParamBrowRAngle
     {
@@ -102,11 +125,18 @@ describe("Live2D physics3.json routing parser", () => {
     expect(routing.resolveDriver("ParamAngleX")).toMatchObject({ id: "AngleX", index: indexOf("AngleX"), sign: 1 });
     expect(routing.resolveDriver("ParamAngleY")).toMatchObject({ id: "AngleY", index: indexOf("AngleY"), sign: 1 });
     expect(routing.resolveDriver("ParamAngleZ")).toMatchObject({ id: "AngleZ", index: indexOf("AngleZ"), sign: 1 });
+    expect(routing.resolveDriver("ParamBodyAngleX")).toMatchObject({ id: "PositionX", sign: 1 });
+    expect(routing.resolveDriver("ParamBodyAngleY")).toBeUndefined();
+    expect(routing.resolveDriver("ParamBodyAngleZ")).toBeUndefined();
+    expect(routing.resolveAmbientDriver!("ParamBodyAngleY")).toMatchObject({ id: "LeanInput", sign: 1 });
+    expect(routing.resolveAmbientDriver!("ParamBodyAngleZ")).toMatchObject({ id: "PositionZ", sign: -1 });
     expect(routing.resolveDriver("ParamMouthOpenY")).toMatchObject({ id: "MouthOpenIn", sign: 1 });
 
     // Must NOT hijack ParamBrowRY for ParamBrowRAngle, and must NOT route multi-input ParamBrowLAngle.
     expect(routing.resolveDriver("ParamBrowRAngle")).toBeUndefined();
     expect(routing.resolveDriver("ParamBrowLAngle")).toBeUndefined();
+    expect(routing.resolveAmbientDriver!("ParamBrowRAngle")).toBeUndefined();
+    expect(routing.resolveAmbientDriver!("ParamBrowLAngle")).toBeUndefined();
     expect(routing.overwrittenOutputs.has("ParamBrowRAngle")).toBe(true);
     expect(routing.overwrittenOutputs.has("ParamBrowLAngle")).toBe(true);
     expect(routing.overwrittenOutputs.has("ParamBreath")).toBe(false);
@@ -351,6 +381,9 @@ describe("Live2D physics-smoothed rig integration", () => {
       values[indexOf("ParamAngleX")] = values[indexOf("AngleX")];
       values[indexOf("ParamAngleY")] = values[indexOf("AngleY")];
       values[indexOf("ParamAngleZ")] = values[indexOf("AngleZ")];
+      values[indexOf("ParamBodyAngleX")] = values[indexOf("PositionX")];
+      values[indexOf("ParamBodyAngleY")] = values[indexOf("LeanInput")];
+      values[indexOf("ParamBodyAngleZ")] = -values[indexOf("PositionZ")];
       values[indexOf("ParamMouthOpenY")] = values[indexOf("MouthOpenIn")];
       values[indexOf("ParamBrowLAngle")] = 0.06;
       values[indexOf("ParamBrowRAngle")] = 0.06;
@@ -391,13 +424,19 @@ describe("Live2D physics-smoothed rig integration", () => {
     session.setSpeechLevel!(0.85);
     session.setMouthOpen(0.7);
     let maxYaw = 0;
+    let maxBodyX = 0;
+    let maxBodyZ = 0;
     let now = 0;
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 180; i++) {
       now += 1000 / 60;
       frame(now);
       maxYaw = Math.max(maxYaw, Math.abs(values[indexOf("ParamAngleX")]));
+      maxBodyX = Math.max(maxBodyX, Math.abs(values[indexOf("ParamBodyAngleX")]));
+      maxBodyZ = Math.max(maxBodyZ, Math.abs(values[indexOf("ParamBodyAngleZ")]));
     }
-    expect(maxYaw).toBeGreaterThan(0.5);
+    expect(maxYaw).toBeGreaterThan(2);
+    expect(maxBodyX).toBeGreaterThan(1.5);
+    expect(maxBodyZ).toBeGreaterThan(1.5);
     expect(values[indexOf("ParamMouthOpenY")]).toBeCloseTo(0.7, 5);
     expect(session.readState()).toEqual(neutralState());
 
