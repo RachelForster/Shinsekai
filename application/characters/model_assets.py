@@ -6,7 +6,7 @@ import json
 import shutil
 import tempfile
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from application.characters.model_files import owned_model_file
@@ -16,7 +16,120 @@ from config.sprites.files import sprite_field
 from core.media.asset_import import PendingAssetBatch
 from core.media.avatar.registry import adapter_for
 from core.media.avatar.state_dependencies import index_path, indexed_state_files, write_state_index
+from i18n import current_language, normalize_lang, tr_in_bundle
+from sdk.adapters import ModelBootstrapState
 from sdk.host.path_utils import safe_child_path, safe_existing_file_path
+
+_MAX_FALLBACK_BOOTSTRAP_STATES = 32
+
+
+def _resolve_ui_locale(use_case) -> str:
+    state = getattr(use_case, "_state", None)
+    stores = getattr(state, "stores", None)
+    if stores is not None:
+        try:
+            raw = str(getattr(stores.system_settings.get(), "ui_language", "") or "").strip()
+            if raw:
+                return normalize_lang(raw)
+        except Exception:
+            pass
+    cfg_mgr = getattr(state, "config_manager", None)
+    cfg = getattr(cfg_mgr, "config", None)
+    sys_cfg = getattr(cfg, "system_config", None)
+    raw = str(getattr(sys_cfg, "ui_language", "") or "").strip()
+    if raw:
+        return normalize_lang(raw)
+    return current_language()
+
+
+def _resolve_bootstrap_tag(item: ModelBootstrapState, locale: str) -> str:
+    if item.tag_key:
+        key = f"bridge.avatar_preset.{item.tag_key}"
+        translated = tr_in_bundle(key, locale)
+        if translated and translated != key:
+            return translated
+    cleaned = " ".join(str(item.tag or "").splitlines()).strip()
+    return cleaned or item.tag_key
+
+
+def _canonical_state_json(value: dict) -> str:
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True)
+
+
+def _existing_state_signatures(model: Path, sprites: Sequence[object]) -> set[str]:
+    signatures: set[str] = set()
+    root = model.resolve(strict=True).parent
+    for sprite in sprites:
+        raw_path = str(sprite_field(sprite, "path") or "")
+        if not raw_path:
+            continue
+        try:
+            saved = safe_existing_file_path(raw_path, roots=[root])
+            data = json.loads(saved.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict):
+            signatures.add(_canonical_state_json(data))
+    return signatures
+
+
+def _parse_fallback_bootstrap_states(raw: object) -> tuple[ModelBootstrapState, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or len(raw) > _MAX_FALLBACK_BOOTSTRAP_STATES:
+        raise ValueError(f"Fallback presets must be a list of at most {_MAX_FALLBACK_BOOTSTRAP_STATES} items")
+    items: list[ModelBootstrapState] = []
+    for entry in raw:
+        if not isinstance(entry, dict) or not isinstance(entry.get("state"), dict):
+            raise ValueError("Invalid fallback preset entry")
+        tag = entry.get("tag", "")
+        tag_key = entry.get("tag_key", "")
+        if not isinstance(tag, str) or not isinstance(tag_key, str):
+            raise ValueError("Invalid fallback preset tag")
+        if len(tag) > 200 or len(tag_key) > 64:
+            raise ValueError("Fallback preset tag is too long")
+        items.append(ModelBootstrapState(state=entry["state"], tag=tag, tag_key=tag_key))
+    return tuple(items)
+
+
+def _write_bootstrap_states(
+    adapter,
+    model: Path,
+    entries: Sequence[ModelBootstrapState],
+    locale: str,
+    *,
+    existing_signatures: set[str] | None = None,
+    existing_tags: set[str] | None = None,
+) -> tuple[list[Sprite], list[str], list[Path]]:
+    sprites: list[Sprite] = []
+    tags: list[str] = []
+    written: list[Path] = []
+    seen_signatures = set(existing_signatures or ())
+    seen_tags = set(existing_tags or ())
+    try:
+        for entry in entries:
+            parsed = adapter.parse_state(model, entry.state)
+            signature = _canonical_state_json(parsed)
+            tag = _resolve_bootstrap_tag(entry, locale)
+            tag_lower = tag.lower()
+            if signature in seen_signatures or (tag_lower and tag_lower in seen_tags):
+                continue
+            target = safe_child_path(model.parent, f"states/{uuid.uuid4().hex}.json")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(parsed, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+            written.append(target)
+            write_state_index(adapter, model, target, parsed)
+            sprites.append(Sprite(path=target))
+            tags.append(tag)
+            seen_signatures.add(signature)
+            if tag_lower:
+                seen_tags.add(tag_lower)
+    except Exception:
+        for path in written:
+            path.unlink(missing_ok=True)
+            index_path(path).unlink(missing_ok=True)
+        raise
+    return sprites, tags, written
 
 
 def _retired_state_paths(
@@ -128,6 +241,11 @@ def import_model(use_case, body: dict) -> dict:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, target)
         adapter.inspect(staged / files.entry.name)
+        auto_presets = body.get("auto_presets", True)
+        if not isinstance(auto_presets, bool):
+            raise ValueError("Invalid auto_presets flag")
+        bootstrap_entries = adapter.default_states(staged / files.entry.name) if auto_presets else ()
+        locale = _resolve_ui_locale(use_case)
         final = parent / uuid.uuid4().hex
         with use_case._mutation_lock:
             current = use_case._character(name)
@@ -135,14 +253,72 @@ def import_model(use_case, body: dict) -> dict:
                 raise ValueError("Character changed during model import; refresh and retry")
             # Old files remain recoverable, but are not validated for this model.
             # Publish no old states/tags until the user saves states for the new model.
-            bank = ModelSprites(model_path=str(final / files.entry.name))
+            final_entry = final / files.entry.name
             try:
                 shutil.copytree(staged, final)
+                sprites: list[Sprite] = []
+                tags: list[str] = []
+                if bootstrap_entries:
+                    sprites, tags, _ = _write_bootstrap_states(adapter, final_entry, bootstrap_entries, locale)
+                from core.media.asset_tags import numbered_tags
+
+                bank = ModelSprites(
+                    model_path=str(final_entry),
+                    sprites=sprites,
+                    emotion_tags=numbered_tags("立绘", tags) if sprites else "",
+                )
                 _save_avatar_bank(use_case, name, kind, bank, activate=True)
             except Exception as exc:
                 if not getattr(exc, "published", False) and final.exists():
                     shutil.rmtree(final)
                 raise
+    return use_case._after_reload(name)
+
+
+def bootstrap_model_states(use_case, body: dict) -> dict:
+    """Append auto-detected starter presets to an already-imported model without duplicating existing states."""
+    from core.media.asset_tags import numbered_tags, tag_contents
+
+    name, kind = str(body["name"]), str(body["avatar_type"]).strip().lower()
+    fallback_entries = _parse_fallback_bootstrap_states(body.get("fallback_states"))
+    adapter = adapter_for(kind)
+    locale = _resolve_ui_locale(use_case)
+    with use_case._mutation_lock:
+        character = use_case._character(name)
+        current = character.avatars.get(kind)
+        if current is None or not current.model_path or current.model_path != body["model_path"]:
+            raise ValueError("Model changed; refresh and retry")
+        bank = current.model_copy(deep=True)
+        bank.sprites = [Sprite.model_validate(sprite) for sprite in bank.sprites]
+        model = use_case._file(bank.model_path, field="model")
+        candidates = adapter.default_states(model)
+        if not candidates and fallback_entries:
+            candidates = fallback_entries
+        if not candidates:
+            return use_case._after_reload(name)
+        existing_tags_list = tag_contents(bank.emotion_tags, len(bank.sprites))
+        existing_signatures = _existing_state_signatures(model, bank.sprites)
+        existing_tag_set = {tag.strip().lower() for tag in existing_tags_list if tag.strip()}
+        sprites, tags, written = _write_bootstrap_states(
+            adapter,
+            model,
+            candidates,
+            locale,
+            existing_signatures=existing_signatures,
+            existing_tags=existing_tag_set,
+        )
+        if not sprites:
+            return use_case._after_reload(name)
+        bank.sprites.extend(sprites)
+        bank.emotion_tags = numbered_tags("立绘", [*existing_tags_list, *tags])
+        try:
+            _save_avatar_bank(use_case, name, kind, bank)
+        except Exception as exc:
+            if not getattr(exc, "published", False):
+                for path in written:
+                    path.unlink(missing_ok=True)
+                    index_path(path).unlink(missing_ok=True)
+            raise
     return use_case._after_reload(name)
 
 

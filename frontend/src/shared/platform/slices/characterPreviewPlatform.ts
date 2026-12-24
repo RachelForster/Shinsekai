@@ -164,6 +164,9 @@ export function createCharactersPreviewPlatform(
     importModelStates: async () => {
       throw new Error("Preset import requires the local bridge");
     },
+    bootstrapModelStates: async () => {
+      throw new Error("Preset generation requires the local bridge");
+    },
     importModel: async () => {
       throw new Error("Model import requires the local bridge");
     },

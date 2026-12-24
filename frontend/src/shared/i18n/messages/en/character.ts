@@ -153,6 +153,7 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.avatar.clearMotion": "Remove motion reference",
   "character.avatar.state": "Model state",
   "character.avatar.newState": "New state",
+  "character.avatar.generateDefaultPresets": "Generate starter presets",
   "character.sdk.setup": "Install SDK",
   "character.sdk.title": "Install {format} SDK",
   "character.sdk.hint":

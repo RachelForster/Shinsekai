@@ -154,6 +154,7 @@ export const characterJaMessages: Record<CharacterMessageKey, string> = {
   "character.avatar.clearMotion": "モーション参照を削除",
   "character.avatar.state": "モデル状態",
   "character.avatar.newState": "新しい状態",
+  "character.avatar.generateDefaultPresets": "基本プリセットを自動生成",
   "character.sdk.setup": "SDK をインストール",
   "character.sdk.title": "{format} SDK をインストール",
   "character.sdk.hint":

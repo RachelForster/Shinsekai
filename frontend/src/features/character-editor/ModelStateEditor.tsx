@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Character } from "../../entities/config/types";
 import { characterAvatarType, createEmptyCharacterAssets, getCharacterAssets } from "../../entities/character/assets";
 import {
+  bootstrapCharacterModelStates,
   deleteCharacterModelStates,
   importCharacterModel,
   importCharacterModelStates,
@@ -138,6 +139,34 @@ export function ModelStateEditor({
       if (request.current === sequence) setPending(false);
     }
   };
+  const bootstrapStates = async () => {
+    if (!modelPath || !name) return;
+    const suggested = preview.current?.suggestDefaultStates?.() ?? [];
+    const fallback_states = suggested.length
+      ? suggested.map((item) => ({ state: item.state, tag_key: item.tagKey }))
+      : undefined;
+    const sequence = ++request.current;
+    setPending(true);
+    setError("");
+    const lease = beginBusy();
+    try {
+      const result = await bootstrapCharacterModelStates({
+        name,
+        avatar_type: kind,
+        model_path: modelPath,
+        ...(fallback_states ? { fallback_states } : {}),
+      });
+      if (request.current === sequence) {
+        if (!(bank?.sprites.length ?? 0) && getCharacterAssets(result, kind).sprites.length > 0) setIndex(0);
+        onSaved(result);
+      }
+    } catch (failure) {
+      if (request.current === sequence) setError(String(failure));
+    } finally {
+      lease.release();
+      if (request.current === sequence) setPending(false);
+    }
+  };
   const deleteStates = async () => {
     if (!deleteTargets.length || deleting) return;
     const sequence = ++request.current;
@@ -171,9 +200,19 @@ export function ModelStateEditor({
       <div className="section__header">
         <h2 className="section__title">{t("character.avatar.title")}</h2>
         {kind !== "static" && format && (
-          <Button disabled={pending || !modelPath} onClick={() => setEditingIndex(-1)}>
-            {t("character.avatar.newState")}
-          </Button>
+          <div className="model-state-editor__header-actions">
+            <AsyncButton
+              variant="ghost"
+              loading={pending}
+              disabled={pending || deleting || !modelPath || !name}
+              onClick={() => void bootstrapStates()}
+            >
+              {t("character.avatar.generateDefaultPresets")}
+            </AsyncButton>
+            <Button disabled={pending || !modelPath} onClick={() => setEditingIndex(-1)}>
+              {t("character.avatar.newState")}
+            </Button>
+          </div>
         )}
       </div>
       <div className="asset-editor">

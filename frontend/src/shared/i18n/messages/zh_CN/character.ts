@@ -146,6 +146,7 @@ export const characterZhCNMessages = {
   "character.avatar.clearMotion": "移除动作引用",
   "character.avatar.state": "模型状态",
   "character.avatar.newState": "新建状态",
+  "character.avatar.generateDefaultPresets": "自动生成基础预设",
   "character.sdk.setup": "安装 SDK",
   "character.sdk.title": "安装 {format} SDK",
   "character.sdk.hint": "请从官方下载页获取 {name} {version}（旧版本请查看历史版本），然后导入原始 ZIP，无需解压。",

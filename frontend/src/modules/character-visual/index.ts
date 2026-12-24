@@ -39,4 +39,5 @@ export type {
   AvatarSession,
   CharacterVisualAsset,
   MouthVisemes,
+  SuggestedAvatarState,
 } from "./contracts";

@@ -97,6 +97,12 @@ def _delete_model_states(request: ApiRequest) -> JsonResponse:
     return JsonResponse(_execute_character_request(request.state, CharacterOperation.DELETE_MODEL_STATES, request.body))
 
 
+def _bootstrap_model_states(request: ApiRequest) -> JsonResponse:
+    return JsonResponse(
+        _execute_character_request(request.state, CharacterOperation.BOOTSTRAP_MODEL_STATES, request.body)
+    )
+
+
 def _import_model_states(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(kind="character-preset-import", title="Import character presets",
@@ -438,6 +444,8 @@ CHARACTER_ROUTES = (
           handler=_save_model_state, name="characters.model.state"),
     Route(methods=frozenset({"POST"}), pattern="/api/characters/model/states/import",
           handler=_import_model_states, name="characters.model.states.import"),
+    Route(methods=frozenset({"POST"}), pattern="/api/characters/model/states/bootstrap",
+          handler=_bootstrap_model_states, name="characters.model.states.bootstrap"),
     Route(methods=frozenset({"POST"}), pattern="/api/characters/model/states/delete",
           handler=_delete_model_states, name="characters.model.states.delete"),
     Route(
