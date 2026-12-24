@@ -5,10 +5,11 @@
 > **单一事实源（SSOT）**：
 > - 内置提示词文案：`ai/llm/template/catalog/{zh_CN,en,ja}/*.yaml`（6 大受守卫域）→ `python -m ai.llm.template.sync_standalone` → `frontend/src/shared/platform/standalone/ai/generatedTemplateLocales.json`
 > - 前端 UI 与结构化错误译文：`frontend/src/shared/i18n/messages/{zh_CN,en,ja}/*.ts`（18 个顶层域切片，每语种 24 个文件）
-> - 后端直出通知词条：`i18n/locales/{zh_CN,en,ja}.json`（已裁剪废弃 Qt 与 `template_gen`，保留 12 个后端命名空间）
+> - 后端直出通知词条：`i18n/locales/{zh_CN,en,ja}.json`（已裁剪废弃 Qt、`lang` 与 `template_gen`，保留 11 个后端命名空间）
 > **关联架构守卫测试**：
 > - `test/unit/ai/llm/template/test_catalog_integrity.py`
 > - `test/unit/ai/llm/template/test_story_prompts.py`
+> - `test/unit/i18n/test_i18n.py`
 > - `test/unit/architecture/test_i18n_boundaries.py`
 > - `test/unit/architecture/test_remote_error_i18n_contract.py`
 > - `frontend/src/test/architecture/i18nHardcodeBoundary.test.ts`
@@ -105,7 +106,7 @@ flowchart TD
 
 - **统一结构化错误**：业务与 Bridge 统一抛出 `AppError(error_code, params=..., fallback_message=..., http_status=...)` 或带 `reasonCode` 的 `DownloadError`（`sdk/exception/types.py`）；后台任务通过 `ProgressSnapshot` 的 `titleKey`/`titleParams`、`messageKey`/`messageParams`、`errorCode`/`errorParams` 传递结构化信息；前端经 `formatPlatformError(error, t)`（`shared/platform/errors.ts`）与 `resolveStructuredMessage()`（`shared/i18n/structuredMessage.ts`）统一翻译。
 - **Bridge 零 CJK 守卫**：`test/unit/architecture/test_i18n_boundaries.py` 中 `LOCKED_BRIDGE_CJK_FILES = frozenset()`（仅 `frontend_bridge_core/transport/agent_http_tools.py` 中的内联 LLM 工具描述豁免），并明文禁止 `.startswith("找不到")` / `.startswith("请")` 等中文前缀分支。
-- **Python `i18n/locales/*.json` 边界**：已裁剪 `template_gen` 与废弃 Qt 命名空间（`nav`、`plugins`、`api`、`char`、`bg`、`toolbar`、`template`、`tools`，由 `test_catalog_integrity.py` 锁定禁回流），当前仅保留 12 个后端直出命名空间（`main`、`lang`、`dialog`、`desktop`、`common`、`tool_confirmation`、`download`、`bridge`、`presenter`、`handler`、`validator`、`crud`）。后端本地化优先传显式 `locale` 调用 `tr_in_bundle(key, locale, **kwargs)` 或 `bind_language(locale)`，避免依赖进程全局 `_current`。
+- **Python `i18n/locales/*.json` 边界**：已裁剪 `template_gen` 与废弃 Qt 命名空间（`lang`、`nav`、`plugins`、`api`、`char`、`bg`、`toolbar`、`template`、`tools`，由 `test_catalog_integrity.py` 锁定禁回流），当前仅保留 11 个后端直出命名空间（`main`、`dialog`、`desktop`、`common`、`tool_confirmation`、`download`、`bridge`、`presenter`、`handler`、`validator`、`crud`），并由 `test/unit/i18n/test_i18n.py` 强制校验三语键集合/占位符完全一致及零孤儿/零悬空键。后端本地化优先传显式 `locale` 调用 `tr_in_bundle(key, locale, **kwargs)` 或 `bind_language(locale)`，避免依赖进程全局 `_current`。
 
 ---
 

@@ -19,6 +19,8 @@ from core.messaging.dialog_tokens import (
     STAT_ALIASES,
     SYSTEM_DIALOG_MEDIA_ALIASES,
     SYSTEM_UI_SKIP,
+    is_option_history_name,
+    is_option_history_plain,
     match_bgm_name,
     match_cg_name,
     match_choice_name,
@@ -177,3 +179,23 @@ class TestAliasSets:
     def test_system_ui_skip_includes_all_others(self):
         for name in ("COT", "思维链", "CHOICE", "选项", "STAT", "数值", "SCENE", "场景", "bgm", "cg", "CG"):
             assert name in SYSTEM_UI_SKIP, f"{name} should be in SYSTEM_UI_SKIP"
+
+
+class TestOptionHistoryHelpers:
+    @pytest.mark.parametrize("badge", ("CHOICE", "choice", "选项", "Options", "選択肢"))
+    def test_is_option_history_name_recognizes_all_locales(self, badge: str):
+        assert is_option_history_name(badge) is True
+
+    def test_is_option_history_name_matches_all_option_badge_bundles(self):
+        from i18n import SUPPORTED_LANGS, tr_in_bundle
+
+        for locale in SUPPORTED_LANGS:
+            badge = tr_in_bundle("dialog.option_badge", locale)
+            assert is_option_history_name(badge) is True
+            assert is_option_history_plain(f"{badge}：A / B") is True
+            assert is_option_history_plain(f"{badge}: A / B") is True
+
+    def test_is_option_history_rejects_unrelated_values(self):
+        assert is_option_history_name("Alice") is False
+        assert is_option_history_plain("") is False
+        assert is_option_history_plain("Alice: hello") is False
