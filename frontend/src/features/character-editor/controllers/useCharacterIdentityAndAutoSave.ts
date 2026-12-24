@@ -56,6 +56,7 @@ interface UseCharacterIdentityAndAutoSaveOptions {
   pendingDelete: string | null;
   pronunciationText: string;
   queryClient: QueryClient;
+  restoreAutoSaveRef: MutableRefObject<(targetKey?: string) => void>;
   savePending: boolean;
   selected: Character | undefined;
   selectedCharacterKey: string;
@@ -94,6 +95,7 @@ export function useCharacterIdentityAndAutoSave({
   pendingDelete,
   pronunciationText,
   queryClient,
+  restoreAutoSaveRef,
   savePending,
   selected,
   selectedCharacterKey,
@@ -258,6 +260,7 @@ export function useCharacterIdentityAndAutoSave({
   });
   cancelAutoSaveRef.current = autoSave.cancel;
   discardAutoSaveRef.current = autoSave.discardPending;
+  restoreAutoSaveRef.current = autoSave.restore;
 
   const validateIdentityCommit = useCallback(
     (field: "name" | "sprite_prefix"): boolean => {

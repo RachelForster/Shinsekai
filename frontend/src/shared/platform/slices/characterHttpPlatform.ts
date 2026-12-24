@@ -203,8 +203,21 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
       });
       return waitForTask(task, options);
     },
-    delete: async (name) => {
-      await requestJson(`/api/characters/${encodePath(name)}`, { method: "DELETE" });
+    delete: async (name, id) => {
+      const query = id ? "?id=" + encodeURIComponent(id) : "";
+      await requestJson(`/api/characters/${encodePath(name)}${query}`, { method: "DELETE" });
+    },
+    deletionGuard: (id, action) =>
+      requestJson<{ locked: boolean; ok: boolean }>("/api/characters/deletion-guard", {
+        method: "POST",
+        body: JSON.stringify({ id, action }),
+      }),
+    listDeletionLocks: async () => {
+      const result = await requestJson<{ ids?: string[]; ok?: boolean }>("/api/characters/deletion-guard", {
+        method: "POST",
+        body: JSON.stringify({ action: "list" }),
+      });
+      return Array.isArray(result.ids) ? result.ids : [];
     },
     resetSelfPersona: () =>
       requestJson<{ character: Character; filesRemain: boolean }>("/api/characters/self/reset", { method: "POST" }),

@@ -38,6 +38,7 @@
 | 通用 Agent、权限闸门、quick/deep 档位与角色委托 | [`agent/AGENT_SYSTEM_DESIGN_zh-CN.md`](agent/AGENT_SYSTEM_DESIGN_zh-CN.md) |
 | 简化剧情模式与创作工作区 | [`story/SIMPLE_STORY_NODES_zh-CN.md`](story/SIMPLE_STORY_NODES_zh-CN.md) · [`story/STORY_MODE_WORKSPACE_zh-CN.md`](story/STORY_MODE_WORKSPACE_zh-CN.md) |
 | 宿主插件平台内部架构 & 第三方开发/对外网关 | [`plugins/PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md`](plugins/PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md) · [`plugins/PLUGIN_DEVELOPER_GUIDE.md`](plugins/PLUGIN_DEVELOPER_GUIDE.md) |
+| AI 虚拟手机（Event Bus、Intent/Share、插件 App 沙箱，RFC） | [`phone/VIRTUAL_PHONE_ARCHITECTURE_zh-CN.md`](phone/VIRTUAL_PHONE_ARCHITECTURE_zh-CN.md) |
 | Android 内嵌 Python（Chaquopy 3.13）与依赖边界 | [`android/ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md`](android/ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md) |
 
 ---
@@ -53,6 +54,7 @@
 | [`agent/`](agent/) | 通用 Agent（桌面助手与委托） | Agent 系统设计、任务核心、Pi Adapter、应用接入与任务卡、HTTP 业务工具与 Skills |
 | [`story/`](story/) | AI 剧本与剧情模式 | 简化剧情节点协议、剧本创作工作区及早期重型设计草案归档 |
 | [`plugins/`](plugins/) | 插件平台与宿主 API | 宿主插件平台内部架构、第三方插件开发者指南与宿主 AI 网关 / 前端 SDK 接口规范 |
+| [`phone/`](phone/) | AI 虚拟手机（Virtual Phone OS） | 多设备数据模型、因果事件总线与防循环护栏、双模式 Intent / Share Sheet、插件 App 沙箱与内置 App 架构设计（RFC） |
 | [`android/`](android/) | Android 与内嵌 Python | 安卓内嵌 Python 聊天运行时集成架构与历史依赖边界审计归档 |
 | [`guides/`](guides/) | 用户与创作者指南 | 新手图形界面教程、聊天工作区、回放导出、皮肤制作、桌面托盘/提醒与 ComfyUI 连接 |
 | [`releases/`](releases/) | 发布流程、测试与版本说明 | 发布与 Cherry-pick 流程、通用测试计划及各版本 Release Notes |
@@ -115,6 +117,10 @@
 - [宿主插件平台内部架构设计（维护者基准）](plugins/PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md)
 - [Plugin Developer Guide（面向第三方插件开发者）](plugins/PLUGIN_DEVELOPER_GUIDE.md)
 - [宿主 AI 能力与插件前端接口规范（HTTP / CSS / JS）](plugins/HOST_AI_AND_PLUGIN_API_zh-CN.md)
+
+## `phone/` — AI 虚拟手机（Virtual Phone OS）
+
+- [Shinsekai AI 虚拟手机（Virtual Phone OS）架构设计（RFC）](phone/VIRTUAL_PHONE_ARCHITECTURE_zh-CN.md)
 
 ## `android/` — Android 与内嵌 Python
 

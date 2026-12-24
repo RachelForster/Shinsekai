@@ -10,10 +10,11 @@ import { I18nProvider } from "../../../shared/i18n/I18nProvider";
 import { ToastProvider } from "../../../shared/ui";
 
 const mockSaveCharacter = vi.fn();
+const mockDeleteCharacter = vi.fn();
 
 vi.mock("../../../entities/character/repository", () => ({
   charactersQueryKey: ["characters"],
-  deleteCharacter: vi.fn(),
+  deleteCharacter: (...args: unknown[]) => mockDeleteCharacter(...args),
   exportCharacter: vi.fn(),
   importCharacters: vi.fn(),
   saveCharacter: (character: Character, originalName?: string) => mockSaveCharacter(character, originalName),
@@ -75,7 +76,7 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         const [, setIdentitySavingField] = useState<"name" | "sprite_prefix" | null>(null);
         const [, setIsCreating] = useState(false);
         const [, setNameError] = useState("");
-        const [, setPendingDelete] = useState<string | null>(null);
+        const [, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
         const [, setPronunciationText] = useState("");
         const [, setSpritePrefixError] = useState("");
         const [, setSpritePrefixTouched] = useState(false);
@@ -88,17 +89,18 @@ describe("useCharacterCatalogMutations identityMutation", () => {
         const identityMutationEpochRef = useRef(0);
         const identityPendingRef = useRef(false);
         const isCreatingRef = useRef(false);
+        const restoreAutoSaveRef = useRef((_targetResetKey?: string) => {});
 
         const mutations = useCharacterCatalogMutations({
           activeCharacterKeyRef,
           cancelAutoSaveRef,
-          data: [structuredClone(initialCharacter)],
           deletedCharacterKeysRef,
           discardAutoSaveRef,
           identityMutationEpochRef,
           identityPendingRef,
           isCreatingRef,
           queryClient,
+          restoreAutoSaveRef,
           setDraft,
           setIdentitySavingField,
           setIsCreating,
@@ -151,5 +153,86 @@ describe("useCharacterCatalogMutations identityMutation", () => {
     expect(result.current.draft.sovits_model_path).toBe("D:/external/sovits.pth");
     expect(result.current.draft.refer_audio_path).toBe("data/speech/Ciel/ref.wav");
     expect(result.current.draft.voice_references?.[0].path).toBe("data/speech/Ciel/voice_refs/v1.wav");
+  });
+
+  it("passes character id during batchDeleteCharacters so unlocked self-persona can be deleted too", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+    });
+    const selfPersona: Character = {
+      ...structuredClone(initialCharacter),
+      id: "__self__",
+      is_builtin: true,
+      name: "自设",
+      sprite_prefix: "__self__",
+    };
+    queryClient.setQueryData(["characters"], [selfPersona, initialCharacter]);
+    queryClient.setQueryData(["templates", "session"], {
+      playerCharacter: "自设",
+      primaryCharacters: ["希耶尔"],
+      selectedCharacters: ["自设", "希耶尔"],
+    });
+    mockDeleteCharacter.mockResolvedValue(undefined);
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <I18nProvider language="en">{children}</I18nProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+
+    const { result } = renderHook(
+      () => {
+        const [, setDraft] = useState<Character>(() => structuredClone(initialCharacter));
+        const [, setSelectedName] = useState("希耶尔");
+        const [, setIdentitySavingField] = useState<"name" | "sprite_prefix" | null>(null);
+        const [, setIsCreating] = useState(false);
+        const [, setNameError] = useState("");
+        const [, setPendingDelete] = useState<Pick<Character, "name" | "id"> | null>(null);
+        const [, setPronunciationText] = useState("");
+        const [, setSpritePrefixError] = useState("");
+        const [, setSpritePrefixTouched] = useState(false);
+        const [, setSyncedCharacterKey] = useState("char-1");
+
+        return useCharacterCatalogMutations({
+          activeCharacterKeyRef: useRef("char-1"),
+          cancelAutoSaveRef: useRef(async () => {}),
+          deletedCharacterKeysRef: useRef(new Set<string>()),
+          discardAutoSaveRef: useRef(async () => {}),
+          identityMutationEpochRef: useRef(0),
+          identityPendingRef: useRef(false),
+          isCreatingRef: useRef(false),
+          queryClient,
+          restoreAutoSaveRef: useRef((_targetResetKey?: string) => {}),
+          setDraft,
+          setIdentitySavingField,
+          setIsCreating,
+          setNameError,
+          setPendingDelete,
+          setPronunciationText,
+          setSelectedName,
+          setSpritePrefixError,
+          setSpritePrefixTouched,
+          setSyncedCharacterKey,
+        });
+      },
+      { wrapper },
+    );
+
+    let removed: string[] = [];
+    await act(async () => {
+      removed = await result.current.batchDeleteCharacters([selfPersona, initialCharacter]);
+    });
+
+    expect(mockDeleteCharacter).toHaveBeenNthCalledWith(1, "自设", "__self__");
+    expect(mockDeleteCharacter).toHaveBeenNthCalledWith(2, "希耶尔", "char-1");
+    expect(removed).toEqual(["__self__", "char-1"]);
+    expect(queryClient.getQueryData(["templates", "session"])).toEqual({
+      characterPromptMode: undefined,
+      playerCharacter: "",
+      primaryCharacters: [],
+      selectedCharacters: [],
+    });
   });
 });

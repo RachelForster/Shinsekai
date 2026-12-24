@@ -67,6 +67,170 @@ def persona(tmp_path: Path):
         stores.close()
 
 
+@pytest.mark.parametrize("renamed", [False, True])
+def test_explicit_persona_delete_survives_reload(persona, tmp_path, renamed):
+    from config.config_manager import ConfigManager
+    from application.runtime.stores import AppStoresConfigBackend
+
+    catalog = persona.stores.characters
+    name = SELF_PERSONA_NAME
+    if renamed:
+        name = "My persona"
+        persona.save(name=name, sprite_prefix="me")
+        persona.add_picture(name)
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, {"name": name})
+    result = persona.run(CharacterOperation.DELETE, {"name": name, "id": SELF_PERSONA_ID})
+    assert name not in result["names"]
+    assert catalog.get(SELF_PERSONA_ID) is None
+    assert catalog.get_by_name(SELF_PERSONA_NAME) is None
+    assert not (persona.sprites / "me").exists()
+    reopened = build_app_stores(tmp_path, bind_globals=False)
+    try:
+        assert reopened.characters.deletion.persona_removed
+        assert not reopened.characters.list_catalog()
+        manager = SimpleNamespace(
+            active_backend=AppStoresConfigBackend(reopened),
+            config=SimpleNamespace(characters=reopened.characters.list_all()),
+        )
+        assert ConfigManager.list_characters_catalog(manager) == []
+        assert ConfigManager.get_character_by_name(manager, SELF_PERSONA_NAME) is None
+    finally:
+        reopened.close()
+
+
+def test_a_late_save_does_not_bring_a_deleted_persona_back(persona):
+    from config.models import build_default_self_persona
+
+    catalog = persona.stores.characters
+    persona.save(character_setting="made-up notes")
+    persona.run(CharacterOperation.DELETE, {"name": SELF_PERSONA_NAME, "id": SELF_PERSONA_ID})
+    by_old_name = {"originalName": SELF_PERSONA_NAME, "character": {"name": SELF_PERSONA_NAME}}
+
+    # A page that was still open, a request on its way, or a write straight to the store.
+    for late in (
+        lambda: persona.save(character_setting="written after the delete"),
+        lambda: persona.run(CharacterOperation.SAVE, by_old_name),
+        persona.add_picture,
+        lambda: persona.run(CharacterOperation.RESET_SELF_PERSONA, {}),
+        lambda: catalog.put(SELF_PERSONA_ID, build_default_self_persona()),
+        lambda: catalog.replace_all([build_default_self_persona()]),
+        catalog.ensure_self_persona,
+    ):
+        with pytest.raises((ValueError, KeyError)):
+            late()
+        assert catalog.get(SELF_PERSONA_ID) is None
+        assert catalog.deletion.persona_removed
+        assert not catalog.list_catalog()
+
+    # Making it anew is the one way back, and it starts from the preset.
+    again = persona.run(CharacterOperation.SAVE, {"character": {"name": SELF_PERSONA_NAME}})
+    assert again["id"] == SELF_PERSONA_ID
+    assert "made-up notes" not in str(again)
+    assert not catalog.deletion.persona_removed
+    assert persona.save(character_setting="mine again")["character_setting"] == "mine again"
+
+
+@pytest.mark.parametrize("is_persona", [False, True])
+def test_lock_survives_rename_and_blocks_delete_until_it_is_taken_off(persona, is_persona):
+    catalog = persona.stores.characters
+    assert _API_ROUTER.match("POST", "/api/characters/deletion-guard").route.name == "characters.deletion-guard"
+    saved = persona.save() if is_persona else _add_mika(persona, "mika")
+    key = saved["id"]
+
+    def guard(action):
+        return persona.run(CharacterOperation.DELETION_GUARD, {"id": key, "action": action})
+
+    assert guard("status") == {"ok": True, "locked": False}
+    assert guard("lock") == {"ok": True, "locked": True}
+    assert guard("lock") == {"ok": True, "locked": True}
+    updated = persona.run(CharacterOperation.SAVE, {
+        "originalName": saved["name"], "character": {**saved, "name": "NewName"},
+    })
+    assert updated["id"] == key
+    assert "lock" not in str(updated)
+    assert guard("status")["locked"]
+    request = {"id": key, "name": "NewName"}
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, request)
+    if is_persona:
+        with pytest.raises(ValueError):
+            persona.run(CharacterOperation.RESET_SELF_PERSONA, {})
+    with pytest.raises(ValueError):
+        catalog.replace_all([])
+    with pytest.raises(ValueError):
+        catalog.delete(key)
+    assert guard("unlock") == {"ok": True, "locked": False}
+    assert guard("unlock") == {"ok": True, "locked": False}
+    assert catalog.get(key).name == "NewName"
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, {**request, "id": "stale"})
+    persona.run(CharacterOperation.DELETE, request)
+    assert catalog.get(key) is None
+
+
+def test_only_a_character_that_exists_can_be_locked(persona):
+    def guard(payload):
+        return persona.run(CharacterOperation.DELETION_GUARD, payload)
+
+    assert guard({"id": "nobody", "action": "lock"}) == {"ok": False, "locked": False}
+    assert guard({"id": "nobody", "action": "unlock"}) == {"ok": True, "locked": False}
+    for bad in ({"action": "lock"}, {"id": "", "action": "lock"}, {"id": "nobody", "action": "open"}):
+        with pytest.raises(ValueError):
+            guard(bad)
+
+
+def test_list_deletion_locks_returns_only_active_locks(persona):
+    def guard(payload):
+        return persona.run(CharacterOperation.DELETION_GUARD, payload)
+
+    persona.save()
+    mika = _add_mika(persona, "mika")
+    assert guard({"action": "list"}) == {"ok": True, "ids": []}
+
+    assert guard({"id": mika["id"], "action": "lock"}) == {"ok": True, "locked": True}
+    assert guard({"id": SELF_PERSONA_ID, "action": "lock"}) == {"ok": True, "locked": True}
+    listed = guard({"action": "list"})
+    assert listed["ok"] is True
+    assert set(listed["ids"]) == {mika["id"], SELF_PERSONA_ID}
+
+    assert guard({"id": SELF_PERSONA_ID, "action": "unlock"}) == {"ok": True, "locked": False}
+    persona.run(CharacterOperation.DELETE, {"name": SELF_PERSONA_NAME, "id": SELF_PERSONA_ID})
+    # Deleted self-persona tombstone (removed=1) must not appear as locked.
+    assert guard({"action": "list"}) == {"ok": True, "ids": [mika["id"]]}
+
+
+def test_a_lock_kept_by_an_earlier_build_is_a_plain_lock(persona):
+    """Earlier builds kept a password check in extra columns of the same table."""
+    catalog = persona.stores.characters
+    saved = _add_mika(persona, "mika")
+    key = saved["id"]
+    with catalog.deletion.engine.write_connection() as db:
+        db.execute("DROP TABLE character_deletion")
+        db.execute(
+            "CREATE TABLE character_deletion (character_id TEXT PRIMARY KEY, salt BLOB, verifier BLOB,"
+            " iterations INTEGER, removed INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execute(
+            "INSERT INTO character_deletion(character_id,salt,verifier,iterations) VALUES(?,?,?,?)",
+            (key, b"made-up", b"made-up", 1),
+        )
+        catalog.deletion.migrate(db)
+
+    def guard(action):
+        return persona.run(CharacterOperation.DELETION_GUARD, {"id": key, "action": action})
+
+    request = {"id": key, "name": saved["name"]}
+    assert guard("status") == {"ok": True, "locked": True}
+    with pytest.raises(ValueError):
+        persona.run(CharacterOperation.DELETE, request)
+    assert guard("unlock") == {"ok": True, "locked": False}
+    assert guard("lock") == {"ok": True, "locked": True}
+    assert guard("unlock") == {"ok": True, "locked": False}
+    persona.run(CharacterOperation.DELETE, request)
+    assert catalog.get(key) is None
+
+
 def test_folder_can_be_renamed_and_pictures_move_along(persona) -> None:
     persona.save(sprite_prefix=SELF_PERSONA_SPRITE_PREFIX)
     uploaded = persona.add_picture()

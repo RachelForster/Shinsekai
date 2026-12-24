@@ -1,8 +1,14 @@
-import type { ApplyMode, AvatarMount, AvatarSession } from "../../contracts";
+import type { ApplyMode, AvatarAttention, AvatarMount, AvatarSession, MouthVisemes } from "../../contracts";
+import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
+import { BreathingMotion } from "../../breathingMotion";
+import { GazeMotion } from "../../gazeMotion";
+import { NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
 import { loadSdk, type SdkMotion } from "./sdk";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
+import { createL2DAmbientPose } from "./ambientPose";
+import { resolveClippingConfiguration } from "./clipping";
 import { neutralState, packagePath, parseState, validateControls, type L2DControls, type L2DState } from "./state";
 export { Editor } from "./Editor";
 
@@ -27,13 +33,18 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   let current = neutralState();
   const transition = new ParameterTransition();
   const talkingHead = new TalkingHeadMotion();
+  const breathing = new BreathingMotion();
+  const gaze = new GazeMotion();
+  const blink = new BlinkMotion();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let hasAppliedState = false;
   let mode: ApplyMode = "restore";
+  let attention: AvatarAttention = "idle";
   let mouth = 0,
+    visemes: MouthVisemes = { ...NEUTRAL_MOUTH_VISEMES },
+    mouthFormAuthored = false,
     lastTime = 0,
-    blinkStart = -1,
-    nextBlink = 0;
+    hasFrame = false;
   let motionParameters = new Set<string>();
   const requests = new AbortController();
   const cancel = () => requests.abort();
@@ -100,17 +111,23 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         .map((item) => packagePath(item.File)),
     };
     const indexes = new Map(controls.parameters.map((parameter, index) => [parameter.id, index]));
-    const headParameters = (["ParamAngleX", "ParamAngleY", "ParamAngleZ"] as const).flatMap((id, axis) => {
-      const index = indexes.get(id);
-      return index === undefined ? [] : [{ id, axis, index, parameter: controls.parameters[index] }];
-    });
+    const ambientPose = createL2DAmbientPose(controls, indexes);
     const group = (name: string) =>
       (definition.Groups ?? [])
         .filter((item) => item.Target === "Parameter" && item.Name === name)
         .flatMap((item) => item.Ids)
         .filter((id) => indexes.has(id));
-    const lips = group("LipSync"),
-      eyes = group("EyeBlink");
+    const standard = (ids: readonly string[]) => ids.filter((id) => indexes.has(id));
+    const declaredLips = group("LipSync");
+    const lips = declaredLips.length ? declaredLips : standard(["ParamMouthOpenY"]);
+    const declaredEyes = group("EyeBlink");
+    const eyes = declaredEyes.length ? declaredEyes : standard(["ParamEyeLOpen", "ParamEyeROpen"]);
+    const mouthFormIndex = indexes.get("ParamMouthForm");
+    const clock = () => (hasFrame ? Math.max(lastTime, performance.now()) : performance.now());
+    const cueBlink = (cue: BlinkCue, now = clock()) => {
+      if (!disposed && mode !== "edit" && !reducedMotion?.matches && eyes.some((id) => !motionParameters.has(id)))
+        blink.request(cue, now);
+    };
     const parts = Array.from({ length: sdkModel.getPartCount() }, (_, i) => sdkModel.getPartOpacityByIndex(i));
     if (refs.Physics) {
       const data = await assetBytes(refs.Physics);
@@ -132,8 +149,10 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       }
       expressions.set(path, data);
     }
-    model.createRenderer();
+    const clipping = resolveClippingConfiguration(sdkModel);
+    model.createRenderer(clipping.maskBufferCount);
     const renderer = model.getRenderer();
+    if (clipping.highPrecision) renderer.useHighPrecisionMask(true);
     renderer.startUp(gl);
     renderer.setIsPremultipliedAlpha(true);
     for (let index = 0; index < refs.Textures.length; index++) {
@@ -166,8 +185,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     const update = (time: number) => {
       if (disposed) return;
       try {
-        const dt = Math.min(0.05, Math.max(0, (time - (lastTime || time)) / 1000));
+        const dt = Math.min(0.05, Math.max(0, (time - (hasFrame ? lastTime : time)) / 1000));
         lastTime = time;
+        hasFrame = true;
         reset(false);
         if (mode !== "edit") {
           model.animate(dt);
@@ -190,33 +210,61 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           }
         const target = controls.parameters.map((_, index) => sdkModel.getParameterValueByIndex(index));
         transition.sample(target, time).forEach((value, index) => sdkModel.setParameterValueByIndex(index, value));
-        const rotation = talkingHead.sample(dt, mode !== "edit" && !reducedMotion?.matches);
+        const ambientMotion = mode !== "edit" && !reducedMotion?.matches;
+        const speech = talkingHead.sample(dt, ambientMotion);
+        const breath = breathing.sample(dt, ambientMotion);
+        const gazeSample = gaze.sample(
+          dt,
+          ambientMotion && ambientPose.canGaze(motionParameters),
+          ambientPose.canFollowHead(motionParameters),
+        );
+        if (gazeSample.blink) cueBlink("gaze-shift", time);
+        const freeEyes = eyes.filter((id) => !motionParameters.has(id));
+        const closure = blink.sample(time, mode !== "edit" && freeEyes.length > 0, !reducedMotion?.matches);
         if (mode !== "edit") {
-          const angles = [rotation.yaw, rotation.pitch, rotation.roll];
-          for (const { id, axis, index, parameter } of headParameters)
-            if (!motionParameters.has(id)) {
-              const scale = Math.min(1, (parameter.max - parameter.min) / 60);
-              const value = sdkModel.getParameterValueByIndex(index) + (angles[axis] * 180 * scale) / Math.PI;
-              sdkModel.setParameterValueByIndex(index, Math.max(parameter.min, Math.min(parameter.max, value)));
-            }
-          if (time >= nextBlink && blinkStart < 0) blinkStart = time;
-          if (blinkStart >= 0) {
-            const elapsed = time - blinkStart;
-            const openness = elapsed < 100 ? 1 - elapsed / 100 : elapsed < 150 ? 0 : Math.min(1, (elapsed - 150) / 150);
-            for (const id of eyes)
-              if (!motionParameters.has(id)) {
-                const index = indexes.get(id)!;
-                sdkModel.setParameterValueByIndex(index, sdkModel.getParameterValueByIndex(index) * openness);
-              }
-            if (elapsed >= 300) {
-              blinkStart = -1;
-              nextBlink = time + 2500 + Math.random() * 2000;
+          ambientPose.apply(sdkModel, motionParameters, {
+            head: {
+              yaw: speech.yaw + breath.head.yaw + gazeSample.head.yaw,
+              pitch: speech.pitch + breath.head.pitch + gazeSample.head.pitch,
+              roll: speech.roll + breath.head.roll + gazeSample.head.roll,
+            },
+            breathLift: breath.chestLift,
+            gaze: gazeSample,
+          });
+          if (closure > 0) {
+            const openness = 1 - closure;
+            for (const id of freeEyes) {
+              const index = indexes.get(id)!;
+              sdkModel.setParameterValueByIndex(index, sdkModel.getParameterValueByIndex(index) * openness);
             }
           }
+          const visemesActive = hasActiveVisemes(visemes);
+          const visemeOpen = visemesActive
+            ? Math.min(1, visemes.aa + visemes.oh * 0.8 + visemes.ee * 0.7 + visemes.ih * 0.5 + visemes.ou * 0.5)
+            : 0;
+          const mouthOpen = Math.max(mouth, visemeOpen);
           for (const id of lips) {
             const index = indexes.get(id)!;
             const max = controls.parameters[index].max;
-            sdkModel.setParameterValueByIndex(index, Math.max(sdkModel.getParameterValueByIndex(index), mouth * max));
+            sdkModel.setParameterValueByIndex(
+              index,
+              Math.max(sdkModel.getParameterValueByIndex(index), mouthOpen * max),
+            );
+          }
+          if (
+            visemesActive &&
+            mouthFormIndex !== undefined &&
+            !mouthFormAuthored &&
+            !motionParameters.has("ParamMouthForm")
+          ) {
+            const parameter = controls.parameters[mouthFormIndex];
+            const shape =
+              (visemes.ih + visemes.ee - (visemes.ou + visemes.oh)) * 0.35 * ((parameter.max - parameter.min) / 2);
+            const nextForm = sdkModel.getParameterValueByIndex(mouthFormIndex) + shape;
+            sdkModel.setParameterValueByIndex(
+              mouthFormIndex,
+              Math.max(parameter.min, Math.min(parameter.max, nextForm)),
+            );
           }
           model.physics(dt);
         }
@@ -283,15 +331,17 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         // Do not reset part opacity while changing expression: pose owns its fade.
         if (!animate) reset();
         current = structuredClone(next);
+        mouthFormAuthored =
+          "ParamMouthForm" in current.parameters ||
+          current.expressions.some((path) =>
+            (expressions.get(path)?.Parameters ?? []).some((parameter) => parameter.Id === "ParamMouthForm"),
+          );
         mode = nextMode;
         motionParameters = drivenParameters;
         if (mode === "edit") {
           mouth = 0;
+          visemes = { ...NEUTRAL_MOUTH_VISEMES };
           talkingHead.reset();
-        }
-        if (!animate) {
-          blinkStart = -1;
-          nextBlink = now + 3000;
         }
         hasAppliedState = true;
         if (motion) model.play(motion);
@@ -300,8 +350,25 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       setMouthOpen(value) {
         if (!disposed) mouth = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
       },
+      setMouthVisemes(value) {
+        if (!disposed) visemes = clampMouthVisemes(value);
+      },
       setSpeechLevel(value) {
-        if (!disposed) talkingHead.setLevel(value);
+        if (!disposed) {
+          talkingHead.setLevel(value);
+          gaze.setSpeechLevel(value);
+        }
+      },
+      setAttention(value) {
+        if (!disposed && attention !== value) {
+          if (value === "responding") cueBlink("reply-start");
+          else if (attention === "responding" && value === "idle") cueBlink("sentence-end");
+          attention = value;
+          gaze.setAttention(value);
+        }
+      },
+      notifySpeechEvent(event) {
+        cueBlink(event === "started" ? "reply-start" : "sentence-end");
       },
       resize(width, height) {
         if (disposed) return;

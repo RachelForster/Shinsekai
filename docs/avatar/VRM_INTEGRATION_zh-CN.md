@@ -15,6 +15,12 @@
 
 编辑器的“播放预设”按钮可立即从头重播。编辑、重连恢复、历史回放和模型卸载会清空待播动作，恢复模式仍显示末帧。正常连接中重复的同一状态快照保留播放进度。旧预设中的 `motionTiming` 继续兼容读取，排队播放使用完整动作。
 
+日常微动复用共享 `TalkingHeadMotion`、`BreathingMotion`、`GazeMotion` 与 `BlinkMotion`：
+- 呼吸映射至规范化人形 `upperChest`（回退 `chest` / `spine`）俯仰与可选双肩微抬；说话头部微动与视线大跳延迟跟随按 `neck`（25%）/ `head`（75%）分配旋转；
+- 视线注视优先驱动规范化 `leftEye` / `rightEye` 骨骼，若模型仅提供表情型注视则回退至 `vrm.lookAt`；已显式保存眼部骨骼或方向注视表达式（`lookLeft` / `lookRight` / `lookUp` / `lookDown`）或正在播放 `.vrma` 动作时自动让权，每帧渲染完成后同步恢复瞬态注视表达式权重；
+- `setAttention`、`notifySpeechEvent` 与视线大跳联动 `BlinkMotion` 上下文眨眼，每帧渲染完成后立即恢复规范化骨骼基准姿态，不产生累计漂移且不进入 `readState`；编辑模式与系统减少动态效果下停用瞬态微动（减少动态效果下保留最简自动单次眨眼）。
+- 口型支持 `setMouthVisemes` 5 元音表情（`aa / ih / ou / ee / oh`），缺失元音自动折叠至 `aa`；若用户在状态中显式指定了自定义 `mouthExpression` 或模型不含多嘴型表情，则自动退回单口型振幅驱动。
+
 ## 文件与兼容边界
 
 - 模型、保存的状态与动作复制到项目受管目录；资源服务只开放当前角色配置引用及其经校验的依赖，不能借模型接口任意读取包内或本机文件。
