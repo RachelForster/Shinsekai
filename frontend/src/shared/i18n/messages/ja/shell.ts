@@ -269,6 +269,7 @@ export const shellJaMessages: Record<ShellMessageKey, string> = {
   "task.detail.dependency": "依存関係",
   "task.detail.ariaLabel": "インストール詳細",
   "task.detail.retryLaterSuffix": " しばらくしてから再試行してください。",
+  "task.status.completed": "タスクが完了しました。",
   "task.bridge.bg_auto_label_title": "{name} の背景画像を自動ラベル付け",
   "task.bridge.image_auto_label_queued": "画像の自動ラベル付けタスクをキューに登録しました。",
   "task.bridge.char_auto_label_title": "{name} の立ち絵を自動ラベル付け",

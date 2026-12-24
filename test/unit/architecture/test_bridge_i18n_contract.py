@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 
+from application.runtime.tasks import TASK_COMPLETED_MESSAGE_KEY
 from frontend_bridge_core.bridge_i18n_fallbacks import (
     BRIDGE_ERROR_FALLBACKS,
     BRIDGE_TASK_FALLBACKS,
@@ -19,7 +20,7 @@ BRIDGE_ROOT = REPO_ROOT / "frontend_bridge_core"
 BACKEND_LOCALES_DIR = REPO_ROOT / "i18n" / "locales"
 FRONTEND_MESSAGES_DIR = REPO_ROOT / "frontend" / "src" / "shared" / "i18n" / "messages"
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
-TS_ENTRY_RE = re.compile(r'"((?:error|task\.bridge)\.[A-Za-z0-9_.]+)"\s*:\s*\n?\s*"((?:\\.|[^"\\])*)"')
+TS_ENTRY_RE = re.compile(r'"((?:error|task\.(?:bridge|status))\.[A-Za-z0-9_.]+)"\s*:\s*\n?\s*"((?:\\.|[^"\\])*)"')
 
 
 def _extract_placeholders(template: str) -> set[str]:
@@ -115,3 +116,11 @@ def test_every_bridge_task_key_maps_to_three_frontend_locales_and_fallback() -> 
                 f"Placeholder mismatch for task.bridge.{key} in {locale}: "
                 f"fallback={expected_ph}, frontend={actual_ph}"
             )
+
+
+def test_runtime_task_status_keys_exist_in_three_frontend_locales() -> None:
+    for locale in SUPPORTED_LANGS:
+        entries = _extract_frontend_entries(locale, "shell.ts")
+        assert TASK_COMPLETED_MESSAGE_KEY in entries, (
+            f"Frontend locale {locale} missing runtime task key: {TASK_COMPLETED_MESSAGE_KEY}"
+        )

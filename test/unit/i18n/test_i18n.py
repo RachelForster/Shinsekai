@@ -379,7 +379,7 @@ class TestAllLocaleKeysExist:
     def test_all_locales_have_identical_nonempty_keys(self):
         bundles = {code: _flatten_bundle(self._load(code)) for code in SUPPORTED_LANGS}
         zh_keys = set(bundles["zh_CN"])
-        assert len(zh_keys) >= 200, "Expected populated zh_CN locale bundle"
+        assert len(zh_keys) >= 270, "Expected populated zh_CN locale bundle"
 
         for code in SUPPORTED_LANGS:
             keys = set(bundles[code])

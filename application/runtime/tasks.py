@@ -14,6 +14,9 @@ from application.runtime.state import BridgeState
 
 logger = get_logger(__name__)
 
+TASK_COMPLETED_MESSAGE_KEY = "task.status.completed"
+TASK_COMPLETED_FALLBACK_MESSAGE = "Task completed."
+
 
 class TaskCancelled(Exception):
     pass
@@ -289,6 +292,37 @@ def _safe_error_params(raw: Any) -> dict[str, str | int | float | bool]:
     return safe
 
 
+def _complete_background_task(state: BridgeState, task_id: str, result: Any) -> dict[str, Any]:
+    """Mark a background task succeeded while preserving explicit worker completion messages."""
+    with state.task_lock:
+        task = state.tasks.get(task_id)
+        if task is None:
+            raise KeyError(f"task not found: {task_id}")
+        has_worker_completion_message = task.get("phase") == "completed" and (
+            bool(str(task.get("messageKey") or "").strip())
+            or bool(str(task.get("message") or "").strip())
+        )
+        changes: dict[str, Any] = {
+            "phase": "completed",
+            "progress": 1,
+            "result": result,
+            "status": "succeeded",
+        }
+        if not has_worker_completion_message:
+            changes["message"] = TASK_COMPLETED_FALLBACK_MESSAGE
+            changes["messageKey"] = TASK_COMPLETED_MESSAGE_KEY
+        task.update(changes)
+        _sync_localized_task_field_update(
+            task,
+            changes,
+            value_field="message",
+            key_field="messageKey",
+            params_field="messageParams",
+        )
+        task["updatedAt"] = _now_ms()
+        return dict(task)
+
+
 def _run_background_task(state: BridgeState, task_id: str, worker: Any) -> None:
     with log_context(task_id=task_id):
         _run_background_task_with_context(state, task_id, worker)
@@ -306,15 +340,7 @@ def _run_background_task_with_context(state: BridgeState, task_id: str, worker: 
         )
         _update_task(state, task_id, phase="running", status="running")
         result = worker()
-        _update_task(
-            state,
-            task_id,
-            message="任务完成。",
-            phase="completed",
-            progress=1,
-            result=result,
-            status="succeeded",
-        )
+        _complete_background_task(state, task_id, result)
         logger.info(
             "Background task completed",
             extra={

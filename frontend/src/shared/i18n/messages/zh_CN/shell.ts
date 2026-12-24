@@ -260,6 +260,7 @@ export const shellZhCNMessages = {
   "task.detail.dependency": "依赖",
   "task.detail.ariaLabel": "安装详情",
   "task.detail.retryLaterSuffix": " 可稍后重试。",
+  "task.status.completed": "任务完成。",
   "task.bridge.bg_auto_label_title": "智能标注 {name} 的背景图片",
   "task.bridge.image_auto_label_queued": "图片智能标注任务已排队。",
   "task.bridge.char_auto_label_title": "智能标注 {name} 的角色立绘",

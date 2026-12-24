@@ -269,6 +269,7 @@ export const shellEnMessages: Record<ShellMessageKey, string> = {
   "task.detail.dependency": "Dependencies",
   "task.detail.ariaLabel": "Installation details",
   "task.detail.retryLaterSuffix": " Try again later.",
+  "task.status.completed": "Task completed.",
   "task.bridge.bg_auto_label_title": "Auto-label background images for {name}",
   "task.bridge.image_auto_label_queued": "Image auto-labeling task queued.",
   "task.bridge.char_auto_label_title": "Auto-label sprites for {name}",
