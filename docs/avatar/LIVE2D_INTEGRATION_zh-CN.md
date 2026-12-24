@@ -98,6 +98,7 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 - `readState` 返回保存草稿副本，不捕获当前口型、眨眼或物理瞬态。
 - WebAudio 只分析实际播放的 voice；队列保留 characterName，背景音乐/音效不驱动嘴型。暂停、等待缓冲、失败、跳过和结束撤去驱动。
 - 帧循环、请求、纹理、GPU 上下文、观察器和事件监听随实例释放。R4 的 shader manager 没有单上下文移除 API，本地编译的 `scripts/l2d-sdk-bridge.mjs` 含固定版本清理兼容代码，必须随 SDK 升级复核。
+- 裁剪遮罩缓冲按模型实际独立遮罩组合数动态分配（`adapters/l2d/clipping.ts`）：≤ 36 组保持默认 1 张遮罩缓冲；超过 36 组按 `Math.ceil(maskCount / 32)` 分配多张缓冲（上限 8 张 / 256 组），超限极端模型自动回退到 `useHighPrecisionMask(true)`，避免触发 Cubism 5-r.4 单缓冲 36 遮罩溢出导致全模型遮罩串位；全部调用复用既有 5-r.4 运行时 API，无需改动桥接或重装 SDK。
 
 ## 验证
 

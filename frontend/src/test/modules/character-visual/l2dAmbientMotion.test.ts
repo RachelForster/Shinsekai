@@ -49,6 +49,7 @@ const matrix = { scale: vi.fn(), multiplyByMatrix: vi.fn() };
 const renderer = {
   startUp: vi.fn(),
   setIsPremultipliedAlpha: vi.fn(),
+  useHighPrecisionMask: vi.fn(),
   bindTexture: vi.fn(),
   setMvpMatrix: vi.fn(),
   setRenderState: vi.fn(),
@@ -67,6 +68,9 @@ const modelData: SdkModel = {
   getPartCount: () => 1,
   getPartOpacityByIndex: () => 1,
   setPartOpacityByIndex: vi.fn(),
+  getDrawableCount: () => 0,
+  getDrawableMaskCounts: () => [],
+  getDrawableMasks: () => [],
   getCanvasWidth: () => 2,
   getCanvasHeight: () => 3,
   update: vi.fn(),
