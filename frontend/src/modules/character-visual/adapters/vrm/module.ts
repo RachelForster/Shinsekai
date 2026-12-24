@@ -2,8 +2,21 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, VRMHumanBoneName, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
-import type { AvatarMount, AvatarSession, ApplyMode } from "../../contracts";
-import { blinkExpressions, emptyState, pairedBlink, parseState, type VrmState, type VrmControls } from "./state";
+import type { AvatarAttention, AvatarMount, AvatarSession, ApplyMode } from "../../contracts";
+import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
+import { BreathingMotion } from "../../breathingMotion";
+import { GazeMotion } from "../../gazeMotion";
+import { TalkingHeadMotion } from "../../talkingHeadMotion";
+import { createVrmAmbientPose } from "./ambientPose";
+import {
+  blinkExpressions,
+  emptyState,
+  lookAtExpressions,
+  pairedBlink,
+  parseState,
+  type VrmState,
+  type VrmControls,
+} from "./state";
 import { createMotionPlayer } from "./motion";
 export { Editor } from "./VrmEditor";
 
@@ -20,16 +33,22 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   let vrm: VRM | undefined;
   let disposed = false,
     frame = 0,
-    mouth = 0,
-    time = 0;
+    mouth = 0;
   let state = emptyState(),
-    mode: ApplyMode = "restore";
+    mode: ApplyMode = "restore",
+    attention: AvatarAttention = "idle";
+  const talkingHead = new TalkingHeadMotion();
+  const breathing = new BreathingMotion();
+  const gaze = new GazeMotion();
+  const blink = new BlinkMotion();
+  let ambientPose: ReturnType<typeof createVrmAmbientPose> | undefined;
   let motions: ReturnType<typeof createMotionPlayer> | undefined;
   const clips = new Map<string, THREE.AnimationClip>();
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
+    ambientPose?.restore();
     motions?.dispose();
     if (vrm) {
       VRMUtils.deepDispose(vrm.scene);
@@ -146,25 +165,62 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       frameCamera();
     };
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    ambientPose = createVrmAmbientPose(vrm);
+    const cueBlink = (cue: BlinkCue, now = performance.now()) => {
+      if (
+        !disposed &&
+        mode !== "edit" &&
+        !reduceMotion?.matches &&
+        !motions?.playing &&
+        blinkBindings.length > 0 &&
+        blinkBindings.every((name) => !state.expressions[name])
+      )
+        blink.request(cue, now);
+    };
     mount.element.append(renderer.domElement);
     const clock = new THREE.Clock();
     const tick = () => {
       if (disposed || !vrm) return;
+      const now = performance.now();
       const dt = Math.min(clock.getDelta(), 0.05);
-      time += dt;
       motions!.update(dt);
       const em = vrm.expressionManager;
-      if (mode !== "edit") {
-        if (mouthBinding && (!motions!.playing || mouth > 0))
-          em?.setValue(mouthBinding, Math.max(state.expressions[mouthBinding] ?? 0, mouth));
-        if (!motions!.playing && !reduceMotion?.matches && blinkBindings.every((name) => !state.expressions[name])) {
-          const phase = time % 4.3;
-          const weight = phase < 0.16 ? Math.sin((phase / 0.16) * Math.PI) : 0;
-          blinkBindings.forEach((name) => em?.setValue(name, weight));
+      const ambientMotion = mode !== "edit" && !reduceMotion?.matches && !motions!.playing;
+      const breath = breathing.sample(dt, ambientMotion);
+      const speech = talkingHead.sample(dt, ambientMotion);
+      const gazeActive = ambientMotion && ambientPose!.canGaze(state.bones, state.expressions);
+      const gazeSample = gaze.sample(dt, gazeActive, ambientPose!.canFollowHead());
+      if (gazeSample.blink) cueBlink("gaze-shift", now);
+      const blinkEnabled =
+        mode !== "edit" &&
+        !motions!.playing &&
+        blinkBindings.length > 0 &&
+        blinkBindings.every((name) => !state.expressions[name]);
+      const closure = blink.sample(now, blinkEnabled, !reduceMotion?.matches);
+      try {
+        if (mode !== "edit") {
+          if (mouthBinding && (!motions!.playing || mouth > 0))
+            em?.setValue(mouthBinding, Math.max(state.expressions[mouthBinding] ?? 0, mouth));
+          if (blinkEnabled && closure > 0)
+            blinkBindings.forEach((name) => em?.setValue(name, Math.max(state.expressions[name] ?? 0, closure)));
         }
+        ambientPose!.apply({
+          chestPitch: breath.chestPitch,
+          chestLift: breath.chestLift,
+          head: {
+            pitch: speech.pitch + breath.head.pitch - gazeSample.head.pitch,
+            yaw: speech.yaw + breath.head.yaw + gazeSample.head.yaw,
+            roll: speech.roll + breath.head.roll + gazeSample.head.roll,
+          },
+          gaze: gazeSample,
+          gazeActive,
+          resetLookAt: !motions!.playing && lookAtExpressions.every((name) => !(state.expressions[name] > 0)),
+        });
+        vrm.update(mode === "edit" ? 0 : dt);
+        renderer.render(scene, camera);
+      } finally {
+        ambientPose!.restore();
       }
-      vrm.update(mode === "edit" ? 0 : dt);
-      renderer.render(scene, camera);
       frame = requestAnimationFrame(tick);
     };
     tick();
@@ -220,7 +276,10 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             blinkBindings = nextBlink === pairedBlink ? blinkExpressions.slice(1) : nextBlink ? [nextBlink] : [];
             capabilities.mouth = Boolean(nextMouth);
             capabilities.blink = blinkBindings.length > 0;
-            if (nextMode === "edit") mouth = 0;
+            if (nextMode === "edit") {
+              mouth = 0;
+              talkingHead.reset();
+            }
             frameCamera();
           },
           options?.restartMotion,
@@ -231,6 +290,23 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
       stopMotion: () => motions!.stop(),
       setMouthOpen: (value) => {
         mouth = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;
+      },
+      setSpeechLevel: (value) => {
+        if (!disposed) {
+          talkingHead.setLevel(value);
+          gaze.setSpeechLevel(value);
+        }
+      },
+      setAttention: (value) => {
+        if (!disposed && attention !== value) {
+          if (value === "responding") cueBlink("reply-start");
+          else if (attention === "responding" && value === "idle") cueBlink("sentence-end");
+          attention = value;
+          gaze.setAttention(value);
+        }
+      },
+      notifySpeechEvent: (event) => {
+        cueBlink(event === "started" ? "reply-start" : "sentence-end");
       },
       resize: fit,
       dispose,
