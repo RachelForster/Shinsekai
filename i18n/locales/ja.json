@@ -87,6 +87,16 @@
     "char": {
       "output_success": "出力に成功しました。"
     },
+    "avatar_preset": {
+      "neutral": "デフォルト",
+      "happy": "喜び",
+      "angry": "怒り",
+      "sad": "悲しみ",
+      "relaxed": "リラックス",
+      "surprised": "驚き",
+      "shy": "照れ",
+      "wink": "ウィンク"
+    },
     "chat": {
       "start_timeout": "チャットセッションの起動がタイムアウトしました。",
       "already_running": "チャットプロセスは既に実行中です。",

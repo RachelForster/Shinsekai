@@ -231,6 +231,12 @@ export interface CharactersPlatform extends CharacterVoiceReferencesPlatform {
     source_paths: string[];
     state: unknown;
   }) => Promise<Character>;
+  bootstrapModelStates: (input: {
+    name: string;
+    avatar_type: string;
+    model_path: string;
+    fallback_states?: Array<{ state: unknown; tag?: string; tag_key?: string }>;
+  }) => Promise<Character>;
   deleteModelStates: (input: {
     name: string;
     avatar_type: string;

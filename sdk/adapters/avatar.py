@@ -32,6 +32,15 @@ class ModelFiles:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelBootstrapState:
+    """模型导入或一键初始化时，根据内置资源自动生成的开箱预设。"""
+
+    state: dict
+    tag: str = ""
+    tag_key: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class ModelCapabilities:
     """一个模型形象格式对共享层声明的能力。
 
@@ -76,6 +85,13 @@ class ModelAssetAdapter(ABC):
         可选能力，已有插件无需实现。relative_path 相对于模型入口目录。
         """
         raise ValueError(f"{self.format_id} does not support preset import")
+
+    def default_states(self, model: Path) -> tuple[ModelBootstrapState, ...]:
+        """从模型内置表情、动作或标准骨骼生成开箱基础预设；无可用内置预设时返回空元组。
+
+        可选能力，已有插件无需实现；不复制或修改配置。
+        """
+        return ()
 
 
 @dataclass(frozen=True, slots=True)

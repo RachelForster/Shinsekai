@@ -87,6 +87,16 @@
     "char": {
       "output_success": "输出成功"
     },
+    "avatar_preset": {
+      "neutral": "默认",
+      "happy": "开心",
+      "angry": "生气",
+      "sad": "悲伤",
+      "relaxed": "放松",
+      "surprised": "惊讶",
+      "shy": "害羞",
+      "wink": "眨眼"
+    },
     "chat": {
       "start_timeout": "聊天会话启动超时。",
       "already_running": "进程已经在运行中。",
