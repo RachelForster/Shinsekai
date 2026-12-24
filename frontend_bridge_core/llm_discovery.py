@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -202,63 +201,61 @@ def _request_json(endpoint: str, headers: dict[str, str], payload: dict[str, Any
 
 
 _PROBE_COMPLETION_TOKENS_INITIAL = 16
-_PROBE_COMPLETION_TOKENS_STEP = 64
-_PROBE_COMPLETION_TOKENS_MAX = 256
-_MIN_TOKEN_STRICT_RE = re.compile(r"(?:greater\s+than|more\s+than|>)\s*(\d+)")
-_MIN_TOKEN_INCLUSIVE_RE = re.compile(
-    r"(?:at\s+least|greater\s+than\s+or\s+equal\s+to|minimum(?:\s+is|\s+of)?|>=)\s*(\d+)"
+_PROBE_COMPLETION_TOKENS_RETRY = 64
+_UNSUPPORTED_PARAM_MARKERS = (
+    "unsupported",
+    "unrecognized",
+    "unknown",
+    "not supported",
+    "not allowed",
+    "extra_forbidden",
+    "invalid parameter",
+    "不支持",
+    "未知参数",
+)
+_UPPER_BOUND_MARKERS = (
+    "cannot be greater than",
+    "must not be greater than",
+    "cannot exceed",
+    "at most",
+    "maximum",
+    "less than",
+    "<= ",
+)
+_LOWER_BOUND_MARKERS = (
+    "must be greater than",
+    "must be at least",
+    "greater than or equal",
+    "at least",
+    "minimum",
+    "too small",
+    "过小",
+    "不能小于",
 )
 
 
-def _uses_max_completion_tokens(model: str) -> bool:
-    normalized = model.strip().rsplit("/", 1)[-1].lower()
-    if not normalized:
-        return False
-    if normalized.startswith("gpt-5"):
-        return True
-    return any(
-        normalized == prefix or normalized.startswith(f"{prefix}-")
-        for prefix in ("o1", "o3", "o4")
-    )
-
-
-def _next_bounded_completion_tokens(err_low: str, current_cap: int) -> int | None:
-    if current_cap >= _PROBE_COMPLETION_TOKENS_MAX:
-        return None
-    target: int | None = None
-    match_inc = _MIN_TOKEN_INCLUSIVE_RE.search(err_low)
-    if match_inc:
-        target = int(match_inc.group(1))
-    else:
-        match_strict = _MIN_TOKEN_STRICT_RE.search(err_low)
-        if match_strict:
-            target = int(match_strict.group(1)) + 1
-    if target is not None:
-        if target <= current_cap or target > _PROBE_COMPLETION_TOKENS_MAX:
-            return None
-        return target
-    if any(
-        marker in err_low
-        for marker in ("too small", "minimum", "at least", "greater than", "must be >")
-    ):
-        next_cap = min(_PROBE_COMPLETION_TOKENS_MAX, max(current_cap * 4, _PROBE_COMPLETION_TOKENS_STEP))
-        return next_cap if next_cap > current_cap else None
-    return None
-
-
 def _is_unsupported_param_error(err_low: str) -> bool:
-    return any(
-        marker in err_low
-        for marker in (
-            "unsupported",
-            "unrecognized",
-            "unknown",
-            "not supported",
-            "not allowed",
-            "extra_forbidden",
-            "invalid parameter",
-        )
-    )
+    return any(marker in err_low for marker in _UNSUPPORTED_PARAM_MARKERS)
+
+
+def _should_retry_with_max_completion_tokens(exc: LlmModelDiscoveryHttpError) -> bool:
+    if exc.status_code not in (400, 422):
+        return False
+    err_low = str(exc).lower()
+    if "max_completion_tokens" in err_low:
+        return True
+    return "max_tokens" in err_low and _is_unsupported_param_error(err_low)
+
+
+def _is_min_completion_tokens_error(exc: LlmModelDiscoveryHttpError) -> bool:
+    if exc.status_code not in (400, 422):
+        return False
+    err_low = str(exc).lower()
+    if "max_completion_tokens" not in err_low:
+        return False
+    if any(marker in err_low for marker in _UPPER_BOUND_MARKERS):
+        return False
+    return any(marker in err_low for marker in _LOWER_BOUND_MARKERS)
 
 
 def _test_llm_connection(
@@ -296,42 +293,31 @@ def _test_llm_connection(
         "model": model,
         "stream": False,
     }
-    if _uses_max_completion_tokens(model):
-        token_param = "max_completion_tokens"
-        token_cap = _PROBE_COMPLETION_TOKENS_INITIAL
-    else:
-        token_param = "max_tokens"
-        token_cap = 1
-    tried_params: set[str] = {token_param}
-
-    while True:
-        body: dict[str, Any] = {**base_body, token_param: token_cap}
+    try:
+        _request_json(endpoint, headers, {**base_body, "max_tokens": 1})
+        return {"message": bridge_tr(state, "config.llm_connection_ok")}
+    except LlmModelDiscoveryHttpError as first_exc:
+        if not _should_retry_with_max_completion_tokens(first_exc):
+            raise
         try:
-            _request_json(endpoint, headers, body)
+            _request_json(
+                endpoint,
+                headers,
+                {**base_body, "max_completion_tokens": _PROBE_COMPLETION_TOKENS_INITIAL},
+            )
             return {"message": bridge_tr(state, "config.llm_connection_ok")}
-        except LlmModelDiscoveryHttpError as exc:
-            if exc.status_code != 400:
-                raise
-            err_low = str(exc).lower()
-            if (
-                token_param == "max_tokens"
-                and "max_completion_tokens" not in tried_params
-                and ("max_completion_tokens" in err_low or "max_tokens" in err_low)
+        except LlmModelDiscoveryHttpError as second_exc:
+            if _is_min_completion_tokens_error(second_exc):
+                _request_json(
+                    endpoint,
+                    headers,
+                    {**base_body, "max_completion_tokens": _PROBE_COMPLETION_TOKENS_RETRY},
+                )
+                return {"message": bridge_tr(state, "config.llm_connection_ok")}
+            if second_exc.status_code in (400, 422) and _is_unsupported_param_error(
+                str(second_exc).lower()
             ):
-                token_param = "max_completion_tokens"
-                token_cap = _PROBE_COMPLETION_TOKENS_INITIAL
-                tried_params.add(token_param)
-                continue
-            if token_param == "max_completion_tokens" and "max_completion_tokens" in err_low:
-                next_cap = _next_bounded_completion_tokens(err_low, token_cap)
-                if next_cap is not None:
-                    token_cap = next_cap
-                    continue
-                if "max_tokens" not in tried_params and _is_unsupported_param_error(err_low):
-                    token_param = "max_tokens"
-                    token_cap = 1
-                    tried_params.add(token_param)
-                    continue
+                raise first_exc from None
             raise
 
 
