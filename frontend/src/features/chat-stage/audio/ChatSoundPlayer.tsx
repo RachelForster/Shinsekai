@@ -9,7 +9,7 @@ import type { ChatAudioCommand } from "../state/types";
 import { SoundPlayer, type VoicePlaybackSignal } from "./soundPlayer";
 import type { RecordingAudio } from "./stageAudioMixer";
 import { VoiceMeter } from "./VoiceMeter";
-import { routeAvatarVoice, routeAvatarSpeechEvent } from "../../../modules/character-visual";
+import { routeAvatarMouthVisemes, routeAvatarSpeechEvent, routeAvatarVoice } from "../../../modules/character-visual";
 
 export interface ChatSoundPlayerHandle {
   recordAudio: () => RecordingAudio;
@@ -37,7 +37,13 @@ export const ChatSoundPlayer = forwardRef<ChatSoundPlayerHandle, ChatSoundPlayer
 
   useEffect(() => {
     if (typeof Audio === "undefined") return;
-    const player = new SoundPlayer(undefined, routeAvatarVoice, routeAvatarSpeechEvent);
+    const player = new SoundPlayer(
+      undefined,
+      routeAvatarVoice,
+      routeAvatarSpeechEvent,
+      undefined,
+      routeAvatarMouthVisemes,
+    );
     playerRef.current = player;
     setPlayer(player);
     return () => {

@@ -309,6 +309,22 @@ export const shellZhCNMessages = {
   "screenshot.errorPermissionDenied": "未选择屏幕或未授予屏幕截取权限，请重试并在弹窗中选择要截取的窗口或屏幕。",
   "screenshot.errorCaptureFailed": "无法获取屏幕画面，请重试。",
   "screenshot.errorCropFailed": "裁剪截屏失败，请重试。",
+  "common.batchManage": "批量管理",
+  "common.selectAll": "全选",
+  "common.clearSelection": "清空选择",
+  "common.clearSearch": "清除搜索",
+  "common.batchSelectedCount": "已选 {count} / {total}",
+  "common.batchSelectItem": "选择「{name}」",
+  "common.batchNoResults": "没有匹配的条目",
+  "common.batchDeleteCount": "删除 ({count})",
+  "common.batchExportCount": "导出 ({count})",
+  "common.batchDeleteComplete": "已删除 {count} 项",
+  "common.batchDeletePartial": "成功删除 {succeeded} 项，失败 {failed} 项。",
+  "common.batchExportComplete": "已导出 {count} 项",
+  "common.batchExportPartial": "成功导出 {succeeded} 项，失败 {failed} 项。",
+  "common.batchOpenFolder": "打开「{name}」的{folder}目录",
+  "common.batchFolderOpened": "已打开目录",
+  "common.batchFolderOpenFailed": "打开目录失败",
 } satisfies Record<string, string>;
 
 export type ShellMessageKey = keyof typeof shellZhCNMessages;

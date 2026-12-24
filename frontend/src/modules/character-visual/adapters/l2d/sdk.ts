@@ -29,6 +29,9 @@ export interface SdkModel {
   getPartCount(): number;
   getPartOpacityByIndex(index: number): number;
   setPartOpacityByIndex(index: number, value: number): void;
+  getDrawableCount(): number;
+  getDrawableMaskCounts(): ArrayLike<number>;
+  getDrawableMasks(): ArrayLike<ArrayLike<number>>;
   getCanvasWidth(): number;
   getCanvasHeight(): number;
   update(): void;
@@ -37,6 +40,7 @@ export interface SdkModel {
 export interface SdkRenderer {
   startUp(gl: WebGLRenderingContext): void;
   setIsPremultipliedAlpha(value: boolean): void;
+  useHighPrecisionMask(high: boolean): void;
   bindTexture(index: number, texture: WebGLTexture): void;
   setMvpMatrix(matrix: SdkMatrix): void;
   setRenderState(framebuffer: WebGLFramebuffer | null, viewport: number[]): void;
@@ -50,7 +54,7 @@ export interface SdkUserModel {
   loadPose(data: ArrayBuffer, size: number): void;
   getModel(): SdkModel;
   getModelMatrix(): SdkMatrix;
-  createRenderer(): void;
+  createRenderer(maskBufferCount?: number): void;
   getRenderer(): SdkRenderer;
   resetMotion(): void;
   play(motion: SdkMotion): void;

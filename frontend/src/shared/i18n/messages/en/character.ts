@@ -1,14 +1,14 @@
 import type { CharacterMessageKey } from "../zh_CN/character";
 
 export const characterEnMessages: Record<CharacterMessageKey, string> = {
+  "character.lock.lock": "Lock against deletion",
+  "character.lock.unlock": "Locked. Click to unlock",
+  "character.lock.locked": "This character is locked. Unlock it first.",
+  "character.lock.failed": "Could not update the lock. Retry",
   "player.select": "Player character",
   "player.configure": "Player character",
   "player.none": "No player character",
-  "player.default": "Default: {name}",
-  "player.defaultHint":
-    'AI knows you by the "{name}" profile but does not speak for you. Choose a specific character to let AI write your lines.',
-  "player.defaultEmptyHint":
-    '"{name}" has no setting yet, so AI does not know who you are. You can write one on the Characters page.',
+  "player.noneHint": "No persona is added automatically. New conversations remember this choice.",
   "player.hint":
     "You can enter this character's words and actions. AI may narrate interactions and change the portrait expression.",
   "player.allowDialogue": "Allow AI to write player dialogue",
@@ -258,7 +258,7 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
   "character.selfPersona.badge": "Built-in Persona",
   "character.selfPersona.bannerTitle": "Global Player Persona & Public Self-Memory",
   "character.selfPersona.bannerBody":
-    "This built-in persona holds your own profile, preferences, and sprites. Its name, setting, and sprite directory can all be changed. When no other player character is chosen, AI is told its setting automatically; you can also choose it directly as the player character.",
+    "Edit the name, profile and sprite folder. Select this persona as your player or a cast member to use its profile. It stays deleted if removed.",
   "character.selfPersona.displayName": "Display name",
   "character.selfPersona.reset": "Restore defaults",
   "character.selfPersona.resetTitle": "Restore the default persona",
@@ -381,4 +381,24 @@ export const characterEnMessages: Record<CharacterMessageKey, string> = {
     "Character was imported, but writing the embedded lorebook failed. You can import it manually in Material Management.",
   "character.cardImport.openSpriteWorkshop": "Expand expressions in AI Sprite Workshop",
   "character.cardImport.dismiss": "Dismiss",
+  "character.batch.title": "Batch manage characters",
+  "character.batch.description":
+    "Select characters to export or delete, or toggle each row's lock against deletion. Locked characters can still be exported and are skipped when deleting.",
+  "character.batch.searchPlaceholder": "Search by name or folder prefix…",
+  "character.batch.colName": "Character",
+  "character.batch.colPrefix": "Folder prefix",
+  "character.batch.colSprites": "Sprites",
+  "character.batch.colVoiceRefs": "Voice refs",
+  "character.batch.colLock": "Lock",
+  "character.batch.lockAction": 'Lock "{name}" against deletion',
+  "character.batch.unlockAction": '"{name}" is locked. Click to unlock',
+  "character.batch.lockFailedAction": 'Could not update lock for "{name}". Click to retry',
+  "character.batch.lockLoadingAction": 'Loading lock status for "{name}"',
+  "character.batch.protectedNote":
+    "{count} selected locked character(s) are protected: included in export, skipped on delete.",
+  "character.batch.lockLoadingNote": "Loading lock status; batch deletion will stay disabled until it finishes.",
+  "character.batch.lockLoadFailedNote":
+    "Could not load lock status, so batch deletion is paused to avoid accidental removal. Click a lock icon to retry.",
+  "character.batch.deleteConfirmTitle": "Delete {count} character(s)",
+  "character.batch.deleteConfirmBody": "Delete these {count} character(s)? This cannot be undone: {names}",
 };

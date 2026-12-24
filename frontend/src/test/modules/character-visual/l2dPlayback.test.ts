@@ -5,6 +5,7 @@ import { runtime } from "../../fixtures/l2dRuntime";
 
 describe("Live2D missing optional motion bindings", () => {
   it("yields automatic blinking to model-level EyeBlink curves until the motion finishes", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const original = runtime.fetchResource.getMockImplementation()!;
     runtime.fetchResource.mockImplementation((url) =>
       url.endsWith("motion3.json")
@@ -14,11 +15,15 @@ describe("Live2D missing optional motion bindings", () => {
     runtime.model.motionFinished.mockReturnValue(false);
     const session = await runtime.start();
     await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
-    runtime.frame(3000);
-    runtime.frame(3100);
+    runtime.frame(0);
+    runtime.frame(3500);
+    runtime.frame(3600);
     expect(runtime.values[2]).toBe(1);
     runtime.model.motionFinished.mockReturnValue(true);
-    runtime.frame(3150);
+    runtime.frame(3650);
+    expect(runtime.values[2]).toBe(1);
+    runtime.frame(7150);
+    runtime.frame(7250);
     expect(runtime.values[2]).toBe(0);
   });
   it.each([
@@ -35,6 +40,9 @@ describe("Live2D missing optional motion bindings", () => {
     },
   ])("plays motions without optional bindings and keeps drawing ($groups)", async ({ groups }) => {
     runtime.definition.Groups = groups;
+    vi.spyOn(runtime.modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: index === 0 ? runtime.ids[index] : "CustomParam" + index }),
+    }));
     const session = await runtime.start();
     await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
     const [eyes, lips] = runtime.motion.setEffectIds.mock.calls[0];
@@ -94,11 +102,13 @@ describe("Live2D motion effect binding lifecycle", () => {
   });
 
   it("applies blink once even with duplicate, invalid and missing IDs", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     runtime.definition.Groups = [eye, { ...eye, Ids: [null, 42, "unknown", ...eye.Ids] }, { ...lip, Ids: null }];
     const session = await runtime.start();
     await session.apply(neutralState(), "restore", new AbortController().signal);
-    runtime.frame(3000);
-    runtime.frame(3050);
+    runtime.frame(0);
+    runtime.frame(3500);
+    runtime.frame(3550);
     expect(runtime.values[2]).toBeCloseTo(0.5);
     await play(session);
     const [eyes, lips] = runtime.motion.setEffectIds.mock.calls[0];
@@ -152,6 +162,7 @@ describe("Live2D motion effect binding lifecycle", () => {
     first.dispose();
     runtime.frame(100);
     expect(runtime.renderer.drawModel).toHaveBeenCalledOnce();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     runtime.definition.Groups = [eye, lip];
     const reopened = await runtime.start();
     await play(reopened);

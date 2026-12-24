@@ -46,12 +46,14 @@ const OPTIONAL_PLATFORM_CAPABILITIES: OptionalCapabilitiesRegistry = {
     annotateModelPreview: true,
     cancelModelPreviewAnnotation: true,
     cancelVoiceReferenceTask: true,
+    listDeletionLocks: true,
   },
   chat: {
     sendAudioChunk: true,
   },
   files: {
     captureScreen: true,
+    openAssetFolder: true,
     stageUploads: true,
     thumbnailBatch: true,
   },

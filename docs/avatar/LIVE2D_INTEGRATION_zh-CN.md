@@ -85,7 +85,10 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 
 ## 生命周期与嘴眼
 
-- 说话头部微动复用共享 `TalkingHeadMotion` 的语音包络和节奏，L2D adapter 仅映射模型实际存在的 `ParamAngleX/Y/Z`，按真实范围缩放并限制取值。微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；已有动作控制的角度参数让出控制。编辑模式和系统减少动态效果设置下停用，语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
+- 日常微动复用共享 `TalkingHeadMotion`、`BreathingMotion`、`GazeMotion` 与 `BlinkMotion`：
+  - L2D adapter 仅映射模型实际存在且未被当前 `.motion3.json` 动作占用的标准参数：`ParamAngleX/Y/Z`（说话头部微动 + 呼吸微随 + 视线大跳延迟跟随）、`ParamBreath`（连续自然呼吸）、`ParamEyeBallX/Y`（空闲偶发视线偏移与 `setAttention` 思考/回复聚焦），全部按真实参数范围缩放并钳制；缺少可选参数时安全跳过，不虚构绑定；
+  - `setAttention`、`notifySpeechEvent` 与视线大跳共用 `BlinkMotion` 上下文眨眼调度，普通表情切换不重置眨眼计时与部件透明度；
+  - 微动在基础姿态过渡之后、物理之前叠加，不进入 `readState`；编辑模式与系统减少动态效果设置下停用瞬态微动（减少动态效果下保留最简自动单次眨眼），语音结束后平滑回到基础姿态，不新增 SDK 或状态字段。
 
 - 同一模型实例反复 apply，换模型或离场才 dispose。
 - 舞台使用角色身份而非快照的资源 ID 作为组件 key，避免初始快照（例如 `Alice-0`）与实时事件（`Alice`）切换时销毁同一模型。
@@ -94,10 +97,11 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 - `play` 播放所选动作一次；`restore` 不重播动作；`edit` 停用自动嘴眼和物理瞬态。
 - 每个模型实例按实际参数筛选 `Groups`，分别对 `EyeBlink` 和 `LipSync` 去重。首次加载每个动作时，在播放前调用 `setEffectIds`，依次传入该实例的眨眼和口型句柄列表。缺失或无效的绑定使用空列表，避免 Cubism 首帧读取未初始化的列表。重播缓存动作时沿用已有绑定。
 - 动作的模型级 `EyeBlink` 曲线控制全部已绑定的眼部参数，单独的参数曲线只控制对应参数。播放期间宿主暂停这些参数的自动眨眼，动作结束后恢复。
-- 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。已有动作控制眼部时不叠加自动眨眼；基础闭眼保持闭眼；语音驱动不会改写微笑参数。
+- 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。口型与眨眼优先采用 `model3.json` 声明的 `LipSync` / `EyeBlink` 分组，若模型漏配分组则自动回退到标准参数 `ParamMouthOpenY` 与 `ParamEyeLOpen` / `ParamEyeROpen`；已有动作控制眼部时不叠加自动眨眼，基础闭眼保持闭眼。多嘴型 Viseme 信号在基础口型之外仅对未显式保存且未被动作占用的 `ParamMouthForm` 做轻度圆唇/展唇微调，不会改写已保存的微笑参数。
 - `readState` 返回保存草稿副本，不捕获当前口型、眨眼或物理瞬态。
 - WebAudio 只分析实际播放的 voice；队列保留 characterName，背景音乐/音效不驱动嘴型。暂停、等待缓冲、失败、跳过和结束撤去驱动。
 - 帧循环、请求、纹理、GPU 上下文、观察器和事件监听随实例释放。R4 的 shader manager 没有单上下文移除 API，本地编译的 `scripts/l2d-sdk-bridge.mjs` 含固定版本清理兼容代码，必须随 SDK 升级复核。
+- 裁剪遮罩缓冲按模型实际独立遮罩组合数动态分配（`adapters/l2d/clipping.ts`）：≤ 36 组保持默认 1 张遮罩缓冲；超过 36 组按 `Math.ceil(maskCount / 32)` 分配多张缓冲（上限 8 张 / 256 组），超限极端模型自动回退到 `useHighPrecisionMask(true)`，避免触发 Cubism 5-r.4 单缓冲 36 遮罩溢出导致全模型遮罩串位；全部调用复用既有 5-r.4 运行时 API，无需改动桥接或重装 SDK。
 
 ## 验证
 

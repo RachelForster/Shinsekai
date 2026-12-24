@@ -30,6 +30,7 @@ def test_utility_route_contracts_remain_stable() -> None:
     assert _contracts() == {
         ("GET", "/api/logs"),
         ("GET", "/api/logs/default"),
+        ("POST", "/api/files/asset-folder/open"),
         ("POST", "/api/files/browse"),
         ("POST", "/api/files/t2i-workflows/open"),
         ("POST", "/api/logs/diagnostic-bundle"),

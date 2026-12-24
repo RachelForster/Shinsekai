@@ -6,6 +6,9 @@ import { runtime } from "../../fixtures/l2dRuntime";
 describe("Live2D model lifecycle without licensed SDK assets", () => {
   it("adds speech head motion to the base pose without baking it into states or transitions", async () => {
     runtime.definition.Groups = [];
+    vi.spyOn(runtime.modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: index === 1 ? "CustomMouth" : runtime.ids[index] }),
+    }));
     const session = await runtime.start();
     const state = { ...neutralState(), parameters: { ParamAngleX: 10 } };
     await session.apply(state, "restore", new AbortController().signal);
@@ -226,26 +229,28 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
   });
 
   it("preserves blink and part fading, and never bakes voice or physics into the transition", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const session = await runtime.start();
     await session.apply(neutralState(), "restore", new AbortController().signal);
+    runtime.frame(0);
     runtime.model.physics.mockImplementation(() => runtime.modelData.setParameterValueByIndex(0, 25));
     session.setMouthOpen(1);
-    runtime.frame(3000);
+    runtime.frame(3500);
     expect(runtime.values[0]).toBe(25);
     expect(runtime.values[1]).toBe(1);
     runtime.model.physics.mockImplementation(() => {});
     runtime.modelData.setPartOpacityByIndex = vi.fn();
-    vi.mocked(performance.now).mockReturnValue(3000);
+    vi.mocked(performance.now).mockReturnValue(3500);
     await session.apply({ ...neutralState(), parameters: { ParamAngleX: 20 } }, "play", new AbortController().signal);
     expect(runtime.modelData.setPartOpacityByIndex).not.toHaveBeenCalled();
     session.setMouthOpen(0);
-    runtime.frame(3000);
+    runtime.frame(3500);
     expect(runtime.values[0]).toBe(0);
     expect(runtime.values[1]).toBe(0);
-    runtime.frame(3100);
+    runtime.frame(3600);
     expect(runtime.values[2]).toBe(0);
     session.setMouthOpen(0.8);
-    runtime.frame(3150);
+    runtime.frame(3650);
     expect(runtime.values[0]).toBe(10);
     expect(runtime.values[1]).toBe(0.8);
   });
@@ -264,38 +269,45 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
   });
 
   it("mixes blink with base eye openness and mouth with smile independently", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const session = await runtime.start();
     await session.apply(
       { ...neutralState(), parameters: { ParamEyeLOpen: 0.5 } },
       "restore",
       new AbortController().signal,
     );
+    runtime.frame(0);
     session.setMouthOpen(2);
-    runtime.frame(3000);
-    runtime.frame(3100);
+    runtime.frame(3500);
+    runtime.frame(3600);
     expect(runtime.values).toEqual([0, 1, 0, 0.5]);
-    runtime.frame(3150);
+    runtime.frame(3650);
     expect(runtime.values[2]).toBe(0);
-    runtime.frame(3300);
+    runtime.frame(3800);
     expect(runtime.values[2]).toBe(0.5);
     session.setMouthOpen(NaN);
-    runtime.frame(3400);
+    runtime.frame(3900);
     expect(runtime.values[1]).toBe(0);
     session.setMouthOpen(-1);
-    runtime.frame(3500);
+    runtime.frame(4000);
     expect(runtime.values[1]).toBe(0);
     expect(session.readState().parameters).toEqual({ ParamEyeLOpen: 0.5 });
   });
 
   it("does not overlay blink on eyes controlled by an active motion", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     runtime.model.motionFinished.mockReturnValue(false);
     const session = await runtime.start();
     await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
-    runtime.frame(3000);
-    runtime.frame(3100);
+    runtime.frame(0);
+    runtime.frame(3500);
+    runtime.frame(3600);
     expect(runtime.values[2]).toBe(1);
     runtime.model.motionFinished.mockReturnValue(true);
-    runtime.frame(3150);
+    runtime.frame(3650);
+    expect(runtime.values[2]).toBe(1);
+    runtime.frame(7150);
+    runtime.frame(7250);
     expect(runtime.values[2]).toBe(0);
   });
 
@@ -423,7 +435,10 @@ describe("Live2D model lifecycle without licensed SDK assets", () => {
   });
 
   it("supports models without eye/mouth bindings or optional resources", async () => {
-    runtime.definition = { FileReferences: { Moc: "model.moc3", Textures: [] } };
+    runtime.definition = { FileReferences: { Moc: "runtime.model.moc3", Textures: [] } };
+    vi.spyOn(runtime.modelData, "getParameterId").mockImplementation((index) => ({
+      getString: () => ({ s: `CustomParam${index}` }),
+    }));
     const session = await runtime.start();
     expect(session.capabilities).toEqual({ mouth: false, blink: false, motion: false, sampling: "none" });
     runtime.frame(0);
