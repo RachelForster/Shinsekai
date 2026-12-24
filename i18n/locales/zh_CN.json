@@ -461,6 +461,7 @@
       "self_rename_validation": "内置「自设」人物不可重命名",
       "rename_to_self_validation": "不能将其他角色重命名为「自设」",
       "self_display_name_invalid": "自设显示名无效，请使用 24 个字符以内的名称",
+      "deletion_locked": "角色已加锁，请先解锁。",
       "self_delete_validation": "内置「自设」人物不可删除",
       "builtin_delete_validation": "内置人物「{name}」不可删除",
       "prefix_dir_exists": "立绘/资源目标目录「{path}」已存在且非空，无法将目录名改为「{prefix}」",

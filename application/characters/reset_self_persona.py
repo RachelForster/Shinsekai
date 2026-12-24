@@ -11,6 +11,10 @@ from config.character_ops import reset_self_persona as reset_persona_record
 
 def reset_self_persona(use_case: Any, _payload: dict[str, Any]) -> dict[str, Any]:
     """Reset text, pictures and voices; public memories keep hanging on the same identity."""
+    from application.characters.deletion_guard import ensure_unlocked
+    from config.models import SELF_PERSONA_ID
+
+    ensure_unlocked(use_case, SELF_PERSONA_ID)
     target = use_case._persistence_target()
     preset, renamed_from, files_remain = reset_persona_record(
         target,

@@ -216,7 +216,8 @@ def test_rename_template_session_regenerates_non_manual_and_protects_manual(
     _rename_template_session_character(state, SELF_PERSONA_NAME, "浅羽")
     bg_updated = load_template_session(str(tpl_dir))
     assert bg_updated is not None
-    assert "人物名：浅羽（该人物是用户自设。）" in bg_updated["system_template_text"]
+    assert "人物名：浅羽（该人物是用户自设。）" not in bg_updated["system_template_text"]
+    assert "喜欢观星和黑咖啡" not in bg_updated["system_template_text"]
 
     # 3) Manually edited session system prompt is preserved verbatim
     save_template_session(

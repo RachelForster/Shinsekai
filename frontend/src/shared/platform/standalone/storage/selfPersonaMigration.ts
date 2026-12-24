@@ -63,6 +63,56 @@ function templateSessionReferencesName(session: TemplateLaunchSession, targetCf:
   return Boolean(session.primaryCharacters?.some((name) => name.trim().toLowerCase() === targetCf));
 }
 
+/** Writes the template session's prompt again from its present cast; says whether the text changed. */
+export function refreshTemplateSessionSystem(
+  session: TemplateLaunchSession,
+  config: { characters: Character[]; backgrounds: Background[]; systemConfig: SystemConfig },
+): boolean {
+  if (session.systemManuallyEdited || !session.selectedCharacters.length || !(session.system ?? "").trim()) {
+    return false;
+  }
+  try {
+    const generated = generateStandaloneTemplateSummary(
+      {
+        name: session.filenameStub || "session",
+        characters: session.selectedCharacters,
+        primaryCharacters: session.primaryCharacters,
+        characterPromptMode: session.characterPromptMode,
+        backgroundName: session.background,
+        effectNames: session.effectNames,
+        mediaSelectionMode: session.mediaSelectionMode,
+        playerCharacter: session.playerCharacter,
+        readPlayerSpeech: session.readPlayerSpeech,
+        allowPlayerDialogue: session.allowPlayerDialogue,
+        maxDialogItems: session.maxDialogItems,
+        maxSpeechChars: session.maxSpeechChars,
+        useCg: session.useCg,
+        useChoice: session.useChoice,
+        useCot: session.useCot,
+        useEffect: session.useEffect,
+        useNarration: session.useNarration,
+        useStat: session.useStat,
+        useTranslation: session.useTranslation,
+        voiceLanguage: session.voiceLanguage,
+        scenario: session.scenario,
+      },
+      {
+        characters: config.characters,
+        background_list: config.backgrounds,
+        system_config: config.systemConfig,
+      },
+    );
+    const nextSystem = generated.system ?? "";
+    if (nextSystem && nextSystem !== session.system) {
+      session.system = nextSystem;
+      return true;
+    }
+  } catch {
+    // Keep existing system text if cast resolution is temporarily incomplete.
+  }
+  return false;
+}
+
 export interface StandaloneRenameCascadeInput {
   oldName: string;
   newName: string;
@@ -110,51 +160,8 @@ export function cascadeStandaloneCharacterRename(input: StandaloneRenameCascadeI
 
     const referencesTarget =
       refsChanged || templateSessionReferencesName(session, oldCf) || templateSessionReferencesName(session, newCf);
-    if (
-      (referencesTarget || input.isSelf) &&
-      !session.systemManuallyEdited &&
-      session.selectedCharacters.length > 0 &&
-      (session.system ?? "").trim()
-    ) {
-      try {
-        const generated = generateStandaloneTemplateSummary(
-          {
-            name: session.filenameStub || "session",
-            characters: session.selectedCharacters,
-            primaryCharacters: session.primaryCharacters,
-            characterPromptMode: session.characterPromptMode,
-            backgroundName: session.background,
-            effectNames: session.effectNames,
-            mediaSelectionMode: session.mediaSelectionMode,
-            playerCharacter: session.playerCharacter,
-            readPlayerSpeech: session.readPlayerSpeech,
-            allowPlayerDialogue: session.allowPlayerDialogue,
-            maxDialogItems: session.maxDialogItems,
-            maxSpeechChars: session.maxSpeechChars,
-            useCg: session.useCg,
-            useChoice: session.useChoice,
-            useCot: session.useCot,
-            useEffect: session.useEffect,
-            useNarration: session.useNarration,
-            useStat: session.useStat,
-            useTranslation: session.useTranslation,
-            voiceLanguage: session.voiceLanguage,
-            scenario: session.scenario,
-          },
-          {
-            characters: input.characters,
-            background_list: input.backgrounds,
-            system_config: input.systemConfig,
-          },
-        );
-        const nextSystem = generated.system ?? "";
-        if (nextSystem && nextSystem !== session.system) {
-          session.system = nextSystem;
-          templateSessionChanged = true;
-        }
-      } catch {
-        // Keep existing system text if cast resolution is temporarily incomplete.
-      }
+    if ((referencesTarget || input.isSelf) && refreshTemplateSessionSystem(session, input)) {
+      templateSessionChanged = true;
     }
   }
 

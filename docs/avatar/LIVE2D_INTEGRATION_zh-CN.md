@@ -94,7 +94,7 @@ node scripts/verify-l2d-import.mjs --sdk-zip <官方5-r.4.zip> --python <shinsek
 - 首次应用、`restore` 与 `edit` 立即恢复目标状态；后续 `play` 用 300ms `smoothstep` 混合上一次实际显示的基础姿态与本帧目标参数。连续切换从当前中间姿态接续，不从旧目标或默认值重新开始；遵循系统减少动态效果设置。过渡在 L2D adapter 内完成，不新增共享状态字段或渲染依赖。
 - 过渡覆盖参数及 Add / Multiply / Overwrite 表情的计算结果，结束时精确落到新状态；被新状态移除的参数回到默认值，不累积残留。自动眨眼、语音和物理在混合之后计算，不进入过渡起点或 `readState`；普通表情切换也不重置眨眼计时与部件透明度。
 - `play` 播放所选动作一次；`restore` 不重播动作；`edit` 停用自动嘴眼和物理瞬态。
-- 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。已有动作控制眼部时不叠加自动眨眼；基础闭眼保持闭眼；语音驱动不会改写微笑参数。
+- 每帧从默认参数开始，按动作、基础参数/表情、自动眨眼、语音嘴型、物理的顺序处理。口型与眨眼优先采用 `model3.json` 声明的 `LipSync` / `EyeBlink` 分组，若模型漏配分组则自动回退到标准参数 `ParamMouthOpenY` 与 `ParamEyeLOpen` / `ParamEyeROpen`；已有动作控制眼部时不叠加自动眨眼，基础闭眼保持闭眼。多嘴型 Viseme 信号在基础口型之外仅对未显式保存且未被动作占用的 `ParamMouthForm` 做轻度圆唇/展唇微调，不会改写已保存的微笑参数。
 - `readState` 返回保存草稿副本，不捕获当前口型、眨眼或物理瞬态。
 - WebAudio 只分析实际播放的 voice；队列保留 characterName，背景音乐/音效不驱动嘴型。暂停、等待缓冲、失败、跳过和结束撤去驱动。
 - 帧循环、请求、纹理、GPU 上下文、观察器和事件监听随实例释放。R4 的 shader manager 没有单上下文移除 API，本地编译的 `scripts/l2d-sdk-bridge.mjs` 含固定版本清理兼容代码，必须随 SDK 升级复核。

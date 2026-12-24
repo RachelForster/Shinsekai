@@ -19,6 +19,7 @@ const specs = [
   { id: "ParamEyeLOpen", min: 0, max: 1, default: 1 },
   { id: "ParamEyeROpen", min: 0, max: 1, default: 1 },
   { id: "ParamMouthOpenY", min: 0, max: 1, default: 0 },
+  { id: "ParamMouthForm", min: -1, max: 1, default: 0 },
 ];
 
 const indexOf = (id: string) => specs.findIndex((item) => item.id === id);
@@ -323,5 +324,56 @@ describe("Live2D shared ambient micro-motions", () => {
     expect(values[indexOf("ParamBreath")]).toBe(1);
     expect(values[indexOf("ParamEyeBallX")]).toBe(1);
     expect(values[indexOf("ParamEyeBallY")]).toBe(-1);
+  });
+
+  it("falls back to standard mouth and blink parameters when model3.json omits Groups", async () => {
+    definition.Groups = [];
+    const session = await start();
+    expect(session.capabilities.mouth).toBe(true);
+    expect(session.capabilities.blink).toBe(true);
+    await session.apply(neutralState(), "restore", new AbortController().signal);
+    frame(0);
+    session.setMouthOpen(0.75);
+    frame(20);
+    expect(values[indexOf("ParamMouthOpenY")]).toBeCloseTo(0.75);
+    session.notifySpeechEvent!("started");
+    let minLeft = 1;
+    let minRight = 1;
+    for (let t = 40; t <= 400; t += 20) {
+      frame(t);
+      minLeft = Math.min(minLeft, values[indexOf("ParamEyeLOpen")]);
+      minRight = Math.min(minRight, values[indexOf("ParamEyeROpen")]);
+    }
+    expect(minLeft).toBe(0);
+    expect(minRight).toBe(0);
+  });
+
+  it("applies multi-vowel viseme modulation to mouth opening and un-authored ParamMouthForm", async () => {
+    const session = await start();
+    await session.apply(neutralState(), "restore", new AbortController().signal);
+    frame(0);
+    session.setMouthVisemes!({ aa: 0, ih: 0.8, ou: 0, ee: 0.2, oh: 0 });
+    frame(20);
+    expect(values[indexOf("ParamMouthOpenY")]).toBeGreaterThan(0.5);
+    expect(values[indexOf("ParamMouthForm")]).toBeGreaterThan(0.2);
+
+    session.setMouthVisemes!({ aa: 0, ih: 0, ou: 0.9, ee: 0, oh: 0.1 });
+    frame(40);
+    expect(values[indexOf("ParamMouthForm")]).toBeLessThan(-0.2);
+
+    // Explicitly authored ParamMouthForm (e.g. a saved smile) is preserved untouched.
+    await session.apply(
+      { ...neutralState(), parameters: { ParamMouthForm: 0.6 } },
+      "restore",
+      new AbortController().signal,
+    );
+    frame(60);
+    expect(values[indexOf("ParamMouthForm")]).toBe(0.6);
+
+    // Edit mode clears active visemes.
+    await session.apply(neutralState(), "edit", new AbortController().signal);
+    frame(80);
+    expect(values[indexOf("ParamMouthOpenY")]).toBe(0);
+    expect(values[indexOf("ParamMouthForm")]).toBe(0);
   });
 });
