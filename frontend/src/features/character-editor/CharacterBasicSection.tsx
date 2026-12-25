@@ -1,13 +1,15 @@
-import { Palette, Trash2 } from "lucide-react";
+import { Palette } from "lucide-react";
 
 import type { Character } from "../../entities/config/types";
 import { useI18n } from "../../shared/i18n";
 import { Button, handleIdentityKeyDown, InlineIdentityConfirm, TextArea, TextInput } from "../../shared/ui";
+import { CharacterDeletionActions } from "./CharacterDeletionActions";
 import { isSelfPersonaCharacter, type CharacterFieldChange } from "./characterEditorUtils";
 
 interface CharacterBasicSectionProps {
   colorPickerValue: string;
   draft: Character;
+  savedId?: string | null;
   id?: string;
   identityConfirmDisabled?: boolean;
   identitySavingField?: "name" | "sprite_prefix" | null;
@@ -22,6 +24,8 @@ interface CharacterBasicSectionProps {
   onDelete: () => void;
   onPickColor: () => void;
   onPronunciationTextChange: (value: string) => void;
+  onResetPersona: () => void;
+  resetPersonaDisabled?: boolean;
   pronunciationText: string;
   spritePrefixDirty?: boolean;
   spritePrefixError?: string;
@@ -30,6 +34,7 @@ interface CharacterBasicSectionProps {
 export function CharacterBasicSection({
   colorPickerValue,
   draft,
+  savedId,
   id,
   identityConfirmDisabled = false,
   identitySavingField = null,
@@ -44,28 +49,34 @@ export function CharacterBasicSection({
   onDelete,
   onPickColor,
   onPronunciationTextChange,
+  onResetPersona,
+  resetPersonaDisabled = false,
   pronunciationText,
   spritePrefixDirty = false,
   spritePrefixError = "",
 }: CharacterBasicSectionProps) {
   const { t } = useI18n();
-  const lockedPersona = isSelfPersonaCharacter(draft);
+  const isPersona = isSelfPersonaCharacter(draft);
   const nameFieldLabel = t("character.field.name");
   const spritePrefixLabel = t("character.field.spritePrefix");
 
   return (
     <section className="section page-section-anchor" id={id}>
-      <div className="section__header">
-        <h2 className="section__title">{t("character.section.basic")}</h2>
-        {lockedPersona ? (
-          <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span>
-        ) : (
-          <Button icon={<Trash2 aria-hidden className="button__icon" />} onClick={onDelete} variant="danger">
-            {t("common.delete")}
-          </Button>
-        )}
+      <div className="section__header character-basic-section__header">
+        <div className="character-basic-section__heading">
+          <h2 className="section__title">{t("character.section.basic")}</h2>
+          {isPersona ? <span className="character-builtin-badge">{t("character.selfPersona.badge")}</span> : null}
+        </div>
+        <CharacterDeletionActions
+          key={savedId ?? "new"}
+          characterId={savedId}
+          persona={isPersona}
+          busy={identityConfirmDisabled || identitySavingField !== null || resetPersonaDisabled}
+          onDelete={onDelete}
+          onReset={onResetPersona}
+        />
       </div>
-      {lockedPersona ? (
+      {isPersona ? (
         <div className="character-self-persona-banner" role="note">
           <strong>{t("character.selfPersona.bannerTitle")}</strong>
           <p>{t("character.selfPersona.bannerBody")}</p>
@@ -133,40 +144,30 @@ export function CharacterBasicSection({
             <div className="identity-field-group">
               <TextInput
                 className={spritePrefixError ? "input--error" : ""}
-                disabled={lockedPersona}
                 id="character-basic-prefix-input"
                 onChange={(event) => onChange("sprite_prefix", event.target.value)}
-                onKeyDown={
-                  !lockedPersona
-                    ? (event) =>
-                        handleIdentityKeyDown(event, {
-                          canConfirm: !spritePrefixError && identitySavingField === null && !identityConfirmDisabled,
-                          disabled: identitySavingField !== null,
-                          isDirty: spritePrefixDirty,
-                          onCancel: () => onCancelSpritePrefix?.(),
-                          onConfirm: () => onConfirmSpritePrefix?.(),
-                        })
-                    : undefined
+                onKeyDown={(event) =>
+                  handleIdentityKeyDown(event, {
+                    canConfirm: !spritePrefixError && identitySavingField === null && !identityConfirmDisabled,
+                    disabled: identitySavingField !== null,
+                    isDirty: spritePrefixDirty,
+                    onCancel: () => onCancelSpritePrefix?.(),
+                    onConfirm: () => onConfirmSpritePrefix?.(),
+                  })
                 }
-                readOnly={lockedPersona}
                 value={draft.sprite_prefix}
               />
-              {!lockedPersona ? (
-                <InlineIdentityConfirm
-                  confirmDisabled={Boolean(spritePrefixError) || identityConfirmDisabled}
-                  disabled={identitySavingField !== null && identitySavingField !== "sprite_prefix"}
-                  fieldLabel={spritePrefixLabel}
-                  loading={identitySavingField === "sprite_prefix"}
-                  onCancel={() => onCancelSpritePrefix?.()}
-                  onConfirm={() => onConfirmSpritePrefix?.()}
-                  visible={spritePrefixDirty}
-                />
-              ) : null}
+              <InlineIdentityConfirm
+                confirmDisabled={Boolean(spritePrefixError) || identityConfirmDisabled}
+                disabled={identitySavingField !== null && identitySavingField !== "sprite_prefix"}
+                fieldLabel={spritePrefixLabel}
+                loading={identitySavingField === "sprite_prefix"}
+                onCancel={() => onCancelSpritePrefix?.()}
+                onConfirm={() => onConfirmSpritePrefix?.()}
+                visible={spritePrefixDirty}
+              />
             </div>
             {spritePrefixError ? <span className="field-error">{spritePrefixError}</span> : null}
-            {lockedPersona ? (
-              <span className="field-row__hint">{t("character.selfPersona.lockedFieldHint")}</span>
-            ) : null}
           </span>
         </div>
         <label className="field-row">

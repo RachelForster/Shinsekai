@@ -4,6 +4,10 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "error.llm_flex_capacity_exhausted":
     "Flex 処理枠が混雑しています。Flex で {attempts} 回試行しましたが失敗したため、通常料金では送信していません。時間をおいて再試行するか、AI サービス → LLM で「容量不足時は通常料金を許可」をオンにしてください。",
   "error.agent_report_replay_unavailable": "このタスクには、キャラクターがもう一度話せる結果がありません。",
+  "error.asset_folder_entity_not_found": "対象の項目が見つかりません：{name}。",
+  "error.asset_folder_invalid_request": "無効な素材フォルダのリクエストです。",
+  "error.asset_folder_open_failed": "素材フォルダを開けませんでした：{error}",
+  "error.asset_folder_prefix_missing": "「{name}」には有効な保存先プレフィックスが設定されていません。",
   "error.character_card_charx_invalid": "CHARX キャラクターカードアーカイブが無効です：{filename}。",
   "error.character_card_charx_missing_card": "CHARX アーカイブ内に card.json がありません：{filename}。",
   "error.character_card_invalid_payload": "キャラクターカードのメタデータ形式が無効です：{filename}。",
@@ -334,6 +338,7 @@ export const platformJaMessages: Record<PlatformMessageKey, string> = {
   "plat.standalone.tts.speedRate": "話速倍率",
   "plat.standalone.tts.textLang": "合成テキストの言語",
   "plat.standalone.turnFailed": "会話リクエスト失敗：{error}",
+  "plat.standalone.folderMoveFailed": "空き容量が足りず、素材を移動できませんでした。ディレクトリ名は元のままです。",
   "plat.standalone.vfsMissingUpload": "アップロードされたアセットが見つかりません: {path}",
   "plat.standalone.voiceSmartPickUnsupported":
     "スタンドアロンモードではローカルフォルダからの音声スマート選定に対応していません。音声ファイルを手動アップロードするかデスクトップ/バックエンド版をご利用ください。",

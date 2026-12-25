@@ -308,6 +308,7 @@ describe("entity repositories", () => {
       backgrounds: {
         autoLabelImages: vi.fn().mockResolvedValue({}),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllBgm: vi.fn().mockResolvedValue(background),
         deleteAllImages: vi.fn().mockResolvedValue(background),
         deleteBgm: vi.fn().mockResolvedValue(background),
@@ -323,8 +324,10 @@ describe("entity repositories", () => {
         uploadImages: vi.fn().mockResolvedValue(background),
       },
       characters: {
+        deletionGuard: vi.fn(),
         importModel: vi.fn().mockResolvedValue(character),
         importModelStates: vi.fn().mockResolvedValue(character),
+        bootstrapModelStates: vi.fn().mockResolvedValue(character),
         deleteModelStates: vi.fn().mockResolvedValue(character),
         saveModelState: vi.fn().mockResolvedValue(character),
         autoLabelSprites: vi.fn().mockResolvedValue({}),
@@ -344,6 +347,7 @@ describe("entity repositories", () => {
         removeSpriteBackground: vi.fn().mockResolvedValue({}),
         importGeneratedSprites: vi.fn().mockResolvedValue(character),
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllSprites: vi.fn().mockResolvedValue(character),
         deleteMemory: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
         deleteMemories: vi.fn().mockResolvedValue({ agentId: "Nanami", count: 0, memories: [] }),
@@ -443,6 +447,13 @@ describe("entity repositories", () => {
     await characters.saveCharacter(character, "Old Nanami");
     const modelImport = { name: "Nanami", avatar_type: "l2d", source_path: "/tmp/alice.model3.json" };
     await expect(characters.importCharacterModel(modelImport)).resolves.toBe(character);
+    await expect(
+      characters.bootstrapCharacterModelStates({
+        name: "Nanami",
+        avatar_type: "l2d",
+        model_path: "/tmp/alice.model3.json",
+      }),
+    ).resolves.toBe(character);
     const modelState = {
       name: "Nanami",
       avatar_type: "l2d",
@@ -584,6 +595,7 @@ describe("entity repositories", () => {
       },
       effects: {
         delete: vi.fn().mockResolvedValue(undefined),
+        resetSelfPersona: vi.fn(),
         deleteAllAudio: vi.fn().mockResolvedValue(effect),
         deleteAudio: vi.fn().mockResolvedValue(effect),
         deleteImage: vi.fn().mockResolvedValue(effect),

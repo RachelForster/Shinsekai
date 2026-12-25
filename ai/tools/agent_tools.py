@@ -16,6 +16,7 @@ from typing import Any
 
 from ai.llm.template.core import TemplateContext
 from ai.llm.template.session import AGENT_REFUSED_OTHER_SPEC, AGENT_REFUSED_SPECS
+from core.agent.external_agents import EXTERNAL_AGENTS, find_external_agent
 from core.chat_history.identity import CHAT_TURN_ID
 from core.chat_history.models import is_real_user_turn_message
 from core.chat_history.text import DEFAULT_USER_DISPLAY_NAME, chat_history_to_turns
@@ -59,6 +60,33 @@ _REQUEST_AGENT = (
     "claim it is done. The user may be asked to approve the hand-off first. The taskId is "
     "only for these tools: never say it to the user; call the job by what it does."
 )
+_EXECUTOR_NAMES = {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "cursor": "Cursor",
+    "dsh": "DSH, DeepSeek's agent",
+}
+_EXECUTORS = ("builtin", *_EXECUTOR_NAMES)
+
+
+def _request_agent_description() -> str:
+    """The tool contract, naming only the coding agents installed on this computer."""
+    installed = [kind for kind in EXTERNAL_AGENTS if kind in _EXECUTOR_NAMES and find_external_agent(kind)]
+    if not installed:
+        return _REQUEST_AGENT
+    named = ", ".join(f"'{kind}' ({_EXECUTOR_NAMES[kind]})" for kind in installed)
+    return (
+        _REQUEST_AGENT
+        + " executor: who does the job: 'builtin' (the assistant itself) or "
+        + named
+        + ", coding agents installed on this computer that work with the user's own accounts. "
+        "Always choose one. If the user names one, use it; otherwise pick what suits the job: "
+        "'builtin' for look-ups and work on the user's files, a coding agent for programming "
+        "in a code project (writing, fixing or reviewing code)."
+    )
+
+
 _CANCEL_AGENT_TASK = (
     "Stop a job you handed to the assistant (the taskId request_agent returned) when the "
     "user no longer wants it. This cancels the background work itself; it is not for "
@@ -188,14 +216,18 @@ class AgentDelegationTools:
         context = TemplateContext(locale=self._locale()) if self._locale else TemplateContext()
         return {**_failure(error), "note": spec.render_system(context)}
 
-    def request_agent(self, task: str, effort: str = "heavy") -> dict[str, Any]:
+    def request_agent(self, task: str, effort: str = "heavy", executor: str = "") -> dict[str, Any]:
         if effort not in ("light", "heavy"):
             return {"ok": False, "error": "effort must be 'light' or 'heavy'"}
+        executor = str(executor or "").strip().casefold()
+        if executor and executor not in _EXECUTORS:
+            return {"ok": False, "error": "executor must be empty or one of: " + ", ".join(_EXECUTORS)}
         context, turn_id = self._context()
         try:
             request = AgentDelegationRequest(
                 task=str(task or "").strip(),
                 effort=effort,
+                executor=executor or None,
                 request_id=f"rq_{uuid.uuid4().hex}",
                 source_turn_id=turn_id,
                 context=context,
@@ -247,7 +279,7 @@ def register_agent_tools(
         requester, history=history, user_display_name=user_display_name, locale=locale
     )
     for function, description in (
-        (tools.request_agent, _REQUEST_AGENT),
+        (tools.request_agent, _request_agent_description()),
         (tools.cancel_agent_task, _CANCEL_AGENT_TASK),
         (tools.answer_agent_question, _ANSWER_AGENT_QUESTION),
     ):

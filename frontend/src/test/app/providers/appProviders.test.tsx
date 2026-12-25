@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppRuntimeProviders } from "../../../app/providers/AppProviders";
 import type { AppConfig } from "../../../entities/config/types";
 import { AppStateProvider, useAppState } from "../../../shared/app-state/AppState";
+import { resetPlatformForModeSwitch } from "../../../shared/platform/platform";
 
 const mockApplyThemeColor = vi.fn<(color: string | null | undefined) => void>();
 const mockGetAppConfig = vi.fn<() => Promise<unknown>>();
@@ -97,6 +98,37 @@ describe("AppRuntimeProviders", () => {
     );
 
     await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("en"));
+  });
+
+  it("loads the open page's sessions again when the app connects to another backend", async () => {
+    mockGetAppConfig.mockResolvedValue({ api_config: {}, background_list: [], characters: [] });
+    const listSessions = vi.fn().mockResolvedValueOnce(["on this phone"]);
+    let finishSecondLoad: (sessions: string[]) => void = () => undefined;
+    listSessions.mockReturnValueOnce(
+      new Promise<string[]>((resolve) => {
+        finishSecondLoad = resolve;
+      }),
+    );
+    function Sessions() {
+      const sessions = useQuery({ queryFn: listSessions, queryKey: ["chat", "conversations"] });
+      return <div data-testid="sessions">{sessions.data?.join() ?? "loading"}</div>;
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AppRuntimeProviders>
+          <Sessions />
+        </AppRuntimeProviders>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("sessions")).toHaveTextContent("on this phone"));
+
+    act(() => resetPlatformForModeSwitch());
+
+    await waitFor(() => expect(screen.getByTestId("sessions")).toHaveTextContent("loading"));
+    await act(async () => finishSecondLoad(["on the computer"]));
+    await waitFor(() => expect(screen.getByTestId("sessions")).toHaveTextContent("on the computer"));
+    expect(listSessions).toHaveBeenCalledTimes(2);
   });
 
   it("merges plugin-derived adapter catalog and vision availability without replacing cached config references", async () => {

@@ -260,8 +260,29 @@ def test_closing_attempts_snapshot_before_reporting_cleanup_failure(session):
 def test_initialization_stream_release_is_idempotent_and_cannot_clear_another_session(
     session,
 ):
-    session.state.chat_session = {"sessionId": "session-B"}
+    session.state.chat_session = {
+        "sessionId": "session-B",
+        "usageCast": ["Mika"],
+        "usageCastKey": '["id:one"]',
+        "usageCastLabel": "Mika",
+    }
     session.owner.release_stream("session-A")
     session.owner.release_stream("session-A")
     assert session.calls == [("deleted", "session-A")]
     assert session.state.chat_session["sessionId"] == "session-B"
+    assert session.state.chat_session["usageCastKey"] == '["id:one"]'
+
+
+def test_release_stream_clears_usage_cast_metadata_for_ended_session(session):
+    session.state.chat_session = {
+        "sessionId": "session-A",
+        "characterName": "Mika",
+        "usageCast": ["Mika"],
+        "usageCastKey": '["id:one"]',
+        "usageCastLabel": "Mika",
+    }
+    session.owner.release_stream("session-A")
+    assert session.state.chat_session["sessionId"] == ""
+    assert session.state.chat_session["usageCast"] == []
+    assert session.state.chat_session["usageCastKey"] == ""
+    assert session.state.chat_session["usageCastLabel"] == ""

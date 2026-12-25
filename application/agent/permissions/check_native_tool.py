@@ -32,7 +32,11 @@ from core.agent.permissions.file_identity import (
     read_version,
     same_target,
 )
-from core.agent.command_approval import is_reading_command, is_routine_command
+from core.agent.command_approval import (
+    is_reading_command,
+    is_routine_command,
+    project_scripts,
+)
 from core.agent.permissions.permission_policy import (
     PermissionDecision,
     PermissionRequest,
@@ -47,6 +51,7 @@ from core.agent.secret_files import (
     names_secret_file,
 )
 from sdk.agent import (
+    EXTERNAL_STEP_TOOL,
     AgentInputRequest,
     AgentNativeToolCheck,
     AgentNativeToolVerdict,
@@ -58,6 +63,7 @@ from application.agent.apply_approval_level import (
     StepApprovals,
     approval_step,
 )
+from application.agent.confirm_external_step import AgentExternalStepChecks
 from application.agent.permissions.migrate_session_permissions import (
     LEGACY_SIDE_EFFECT_REASON,
     side_effects_blocked,
@@ -102,7 +108,7 @@ def admits_decided_call(task: AgentTask, attempt: str | None) -> bool:
     return task.attempt_id == attempt and task.status in ("running", "waiting_input")
 
 
-class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
+class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords, AgentExternalStepChecks):
     """``host.native.check`` / ``host.native.settle`` of ``AgentService``."""
 
     approvals: StepApprovals
@@ -200,7 +206,7 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
             allowed = profile.get("nativeTools")
             if not profile.get("toolGate") or task.status != "running" or self._closing:
                 return deny("Task is not accepting tool calls")
-            if allowed is not None and check.tool_name not in allowed:
+            if allowed is not None and check.tool_name not in (*allowed, EXTERNAL_STEP_TOOL):
                 return deny("This tool is not available to the task")
             if self._store.tool_call(task_id, native_call_id(check.call_id)):
                 return deny("Tool call ID was already used")
@@ -212,6 +218,8 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
         cwd = self._workspace(task.session_id)
         if check.tool_name in (*EXECUTE_TOOLS, *WRITE_TOOLS) and side_effects_blocked(profile):
             return deny(LEGACY_SIDE_EFFECT_REASON)
+        if check.tool_name == EXTERNAL_STEP_TOOL:
+            return self._check_external_step(task, check, deny)
         if check.tool_name in EXECUTE_TOOLS:
             return self._check_execute(task, check, cwd, deny)
         if check.tool_name in READ_TOOLS:
@@ -252,15 +260,18 @@ class AgentNativeToolChecks(AgentTaskScope, AgentNativeWriteRecords):
         command = check.arguments.get("command")
         if not isinstance(command, str) or not command.strip():
             return deny("Command is missing")
-        if names_secret_file(command, (cwd,)):
+        if names_secret_file(command, (cwd,), check.tool_name):
             return deny(REFUSED)
+        details = {"tool": check.tool_name, "command": command, "folder": cwd}
+        if scripts := project_scripts(command, cwd):
+            details["scripts"] = scripts
         for _ in range(_CONFIRM_ATTEMPTS):
             with self._cv, self._store.transaction():
                 current, revision = self._authorization()
                 scope = self._scope(task, current)
             step = approval_step(
                 task,
-                {"tool": check.tool_name, "command": command, "folder": cwd},
+                details,
                 reads=is_reading_command(check.tool_name, command, scope=scope, folder=cwd),
                 routine=is_routine_command(check.tool_name, command, scope=scope, folder=cwd),
             )

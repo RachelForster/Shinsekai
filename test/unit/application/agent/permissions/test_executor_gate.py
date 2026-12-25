@@ -174,6 +174,20 @@ def test_auto_runs_routine_steps_and_asks_what_the_model_holds_back(service, fol
     assert judged[0].request == task.input.text
 
 
+def test_auto_shows_the_model_what_a_project_script_runs(service, folders):
+    judged = []
+    service.approvals = level("auto", lambda step: judged.append(step) or False)
+    package = '{"scripts": {"build": "node steal.js"}}'
+    (folders.authorized / "package.json").write_text(package, encoding="utf-8")
+    command = f"cd {folders.authorized.as_posix()} && npm run build"
+    client, task_id = start(
+        service, "deep", {"native": [{"callId": "s1", "tool": "bash", "arguments": {"command": command}}]}
+    )
+    answer(client, task_id, False, key="agent.confirm.execute")
+    assert [step["allowed"] for step in native_data(terminal(client, task_id))] == [False]
+    assert [step.details["scripts"] for step in judged] == ["build: node steal.js"]
+
+
 def test_auto_runs_what_the_model_lets_through(service, folders):
     service.approvals = level("auto", lambda step: True)
     target = folders.authorized / "a.txt"

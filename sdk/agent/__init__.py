@@ -26,6 +26,7 @@ from sdk.agent.events import (
     AgentToolStarted,
 )
 from sdk.agent.native_tools import (
+    EXTERNAL_STEP_TOOL,
     AgentNativeToolCheck,
     AgentNativeToolGate,
     AgentNativeToolSettlement,
@@ -165,6 +166,7 @@ __all__ = [
     "AgentRequester",
     "AgentDelegationInbox",
     "AgentHostPort",
+    "EXTERNAL_STEP_TOOL",
     "AgentNativeToolCheck",
     "AgentNativeToolGate",
     "AgentNativeToolSettlement",

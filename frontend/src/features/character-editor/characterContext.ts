@@ -80,6 +80,8 @@ export interface CharacterPageContext {
   autoSaveError: string;
   autoSavePhase: AutoSavePhase;
   autoSaveRetry: () => void;
+  batchDeleteCharacters?: (targets: Character[]) => Promise<string[]>;
+  batchExportCharacters?: (targets: Character[]) => Promise<void>;
   buildCharacterCreateInput: () => CharacterCreatePayload | null;
   cancelCreatingCharacter: () => void;
   cancelDeleteCharacter: () => void;
@@ -121,6 +123,7 @@ export interface CharacterPageContext {
   requestCharacterDelete: () => void;
   saveDraft: () => void;
   savePending: boolean;
+  selfPersonaReset: { cancel: () => void; confirm: () => void; open: boolean; pending: boolean; request: () => void };
   selected: Character | undefined;
   selectedCharacterKey: string;
   selectedName: string;

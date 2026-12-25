@@ -106,7 +106,9 @@ def test_self_persona_catalog_pinned_first_without_mutating_raw_app_config():
     assert catalog2[0].is_builtin is True
 
 
-def test_self_persona_cannot_be_deleted_renamed_or_collided():
+def test_self_persona_can_change_but_not_be_deleted_or_collided(monkeypatch, tmp_path):
+    for name in ("UPLOAD_DIR", "VOICE_DIR", "MODEL_DIR"):
+        monkeypatch.setattr(f"config.character_ops.manager.{name}", str(tmp_path / name))
     self_char = build_default_self_persona()
     mika = Character(name="Mika", color="#fff", sprite_prefix="mika")
     mgr = _build_manager([self_char, mika])
@@ -115,7 +117,7 @@ def test_self_persona_cannot_be_deleted_renamed_or_collided():
     assert "不可删除" in msg_del
     assert SELF_PERSONA_NAME in names_del
 
-    msg_prefix_lock, _ = mgr.add_character(
+    msg_prefix_change, _ = mgr.add_character(
         SELF_PERSONA_NAME,
         "#fff",
         "other",
@@ -127,7 +129,8 @@ def test_self_persona_cannot_be_deleted_renamed_or_collided():
         "设定",
         edit_as_name=SELF_PERSONA_NAME,
     )
-    assert SELF_PERSONA_SPRITE_PREFIX in msg_prefix_lock
+    assert "已更新" in msg_prefix_change
+    assert find_self_persona(mgr._config_manager.config.characters).sprite_prefix == "other"
 
     msg_into_self, _ = mgr.add_character(
         SELF_PERSONA_NAME,
@@ -231,7 +234,7 @@ def test_self_persona_display_name_survives_save_and_reload(tmp_path):
     assert updated["undeletable"] is True
     assert resolve_player(config, [], SELF_PERSONA_NAME) == SELF_PERSONA_NAME
     assert resolve_player_display_name(config, SELF_PERSONA_NAME) == "Robin"
-    assert resolve_player_display_name(config, "") == "Robin"
+    assert resolve_player_display_name(config, "") == ""
     assert resolve_player_display_name(config, "", "Guest") == "Guest"
 
     use_case.execute(CharacterRequest(CharacterOperation.SAVE, {
@@ -360,8 +363,8 @@ def test_self_persona_prompt_injection_and_player_control(monkeypatch):
         False,
         player_character="",
     )
-    assert "表面冷静、内心细腻的古书店店长。" in prompt_with_self
-    assert "自设" in prompt_with_self
+    assert "表面冷静、内心细腻的古书店店长。" not in prompt_with_self
+    assert "【用户自设设定】" not in prompt_with_self
 
     prompt_self_in_cast, _ = TemplateGenerator(output_contract_patches=[]).generate_chat_template(
         ["Mika", SELF_PERSONA_NAME],

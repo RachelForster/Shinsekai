@@ -1,7 +1,7 @@
 import { numberedTags, tagContents } from "../../assets/assetText";
 import { DEFAULT_SPRITE_GROUP, LLM_PROVIDER_QWEN, LLM_PROVIDER_SILICONFLOW, TAG_PREFIX_SPRITE } from "../../constants";
 import { setActiveFrontendLanguage, translateRuntimeMessage } from "../../i18n/runtimeLanguage";
-import { isSelfPersonaCharacter } from "../../playerCharacterOptions";
+import { findSelfPersona, isSelfPersonaCharacter } from "../../playerCharacterOptions";
 import { createAgentPreviewPlatform } from "../agentPreviewPlatform";
 import { createChatPreviewPlatform } from "../slices/chatPreviewPlatform";
 import { createNovelPreviewPlatform } from "../slices/novelPreviewPlatform";
@@ -12,6 +12,8 @@ import { createMcpPreviewPlatform, createPluginsPreviewPlatform } from "../slice
 import { clone, createBrowserPreviewContext, delay } from "../slices/previewContext";
 import { readVoicePlaybackSignal } from "../voicePlayback";
 import { wrapPlatformWithPreviewFallback } from "../slices/previewFallback";
+import { createDeletionGuard } from "../slices/characterDeletionGuard";
+import { resetSelfPersonaRecord } from "../slices/selfPersonaReset";
 import {
   createAvatarRuntimesPreviewPlatform,
   createCharacterRelationPreviewPlatform,
@@ -85,26 +87,26 @@ import {
   retargetLegacyBackgroundSelection,
   STARTER_BACKGROUND_NAME,
 } from "./packages/starterScenes";
-import { getKvConfig, setKvConfig } from "./storage/indexedDbStore";
+import { getKvConfig, idbBatchWrite, setKvConfig, type IdbBatchOp } from "./storage/indexedDbStore";
 import {
   cascadeStandaloneCharacterRename,
   migrateStandaloneSelfPersonaDisplayName,
 } from "./storage/selfPersonaMigration";
+import { cascadeStandaloneCharacterDelete } from "./storage/characterDeleteCascade";
 import {
   generateSecureRandomToken,
   StandaloneSessionStore,
   type StandaloneSessionRecord,
 } from "./storage/sessionStore";
+import { planSelfPersonaMove, removeSelfPersonaFiles } from "./storage/selfPersonaFiles";
+import { relocatePathsList, sanitizeVfsFileName } from "./storage/vfsAssetPaths";
 import {
   getVfsBlobAsync,
   hydrateVfsBlobs,
   isVfsPath,
-  normalizeVfsPath,
   putVfsBlob,
-  relocateVfsBlob,
   resolveVfsUrl,
   stageUploadedFiles,
-  VFS_SCHEME,
 } from "./storage/vfsBlobRegistry";
 import { ToyCloudCheckpointBridge } from "./toy/toySdkBridge";
 
@@ -294,56 +296,6 @@ function extractCommandText(payload: unknown): string {
   return [text, labels.join(" ")].filter(Boolean).join("\n");
 }
 
-function sanitizeVfsFileName(raw: string): string {
-  const clean = raw.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").trim();
-  return clean || "asset.bin";
-}
-
-function extractAssetFileName(rawPath: string): string {
-  const clean = rawPath.replace(/\\/g, "/").split(/[?#]/)[0];
-  const base = sanitizeVfsFileName(clean.split("/").filter(Boolean).pop() || "asset.bin");
-  return base.replace(/^\d{13}-\d+-/, "") || base;
-}
-
-function allocateUniqueVfsPath(targetDirVfsPrefix: string, fileName: string, usedPaths: Set<string>): string {
-  const cleanPrefix = targetDirVfsPrefix.replace(/\/+$/, "");
-  const dotIdx = fileName.lastIndexOf(".");
-  const stem = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
-  const ext = dotIdx > 0 ? fileName.slice(dotIdx) : "";
-  let candidate = `${cleanPrefix}/${fileName}`;
-  let counter = 1;
-  while (usedPaths.has(candidate)) {
-    candidate = `${cleanPrefix}/${stem}-${counter}${ext}`;
-    counter += 1;
-  }
-  usedPaths.add(candidate);
-  return candidate;
-}
-
-async function relocatePathsList(
-  rawPaths: string[],
-  targetDirVfsPrefix: string,
-  existingPaths: string[] = [],
-): Promise<string[]> {
-  const usedPaths = new Set(existingPaths);
-  const relocated: string[] = [];
-  for (const rawPath of rawPaths) {
-    if (!rawPath || !isVfsPath(rawPath)) {
-      relocated.push(rawPath);
-      continue;
-    }
-    const normalized = normalizeVfsPath(rawPath);
-    if (!normalized.startsWith(`${VFS_SCHEME}uploads/`)) {
-      usedPaths.add(normalized);
-      relocated.push(normalized);
-      continue;
-    }
-    const targetPath = allocateUniqueVfsPath(targetDirVfsPrefix, extractAssetFileName(normalized), usedPaths);
-    relocated.push(await relocateVfsBlob(normalized, targetPath));
-  }
-  return relocated;
-}
-
 export function createStandalonePlatform(options?: { target?: RuntimeTarget }): ShinsekaiPlatform {
   const target: RuntimeTarget = options?.target ?? "web";
   const ctx = createBrowserPreviewContext();
@@ -359,7 +311,11 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
   const tr = (key: Parameters<typeof translateRuntimeMessage>[0], values?: Record<string, string | number>) =>
     translateRuntimeMessage(key, values, ctx.config.system_config.ui_language);
 
-  const baseCharacters = createCharactersPreviewPlatform(ctx);
+  const deletionGuard = createDeletionGuard({
+    get: (key) => getKvConfig<unknown>(key),
+    set: (key, locked) => setKvConfig(key, locked),
+  });
+  const baseCharacters = createCharactersPreviewPlatform(ctx, deletionGuard);
   const baseRelation = createCharacterRelationPreviewPlatform(ctx);
   const baseBackgrounds = createBackgroundsPreviewPlatform(ctx);
   const baseEffects = createEffectsPreviewPlatform(ctx);
@@ -424,9 +380,18 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
     }
   };
 
-  const persistAppConfig = async () => {
+  const appConfigRecord = (): IdbBatchOp => {
+    for (const item of ctx.config.characters) item.id ||= crypto.randomUUID();
     ctx.config.adapter_catalog = buildStandaloneAdapterCatalog(target);
-    await setKvConfig(KV_APP_CONFIG, clone(ctx.config));
+    return {
+      record: { key: KV_APP_CONFIG, updatedAtMs: Date.now(), value: clone(ctx.config) },
+      storeName: "kv_config",
+      type: "put",
+    };
+  };
+
+  const persistAppConfig = async () => {
+    await idbBatchWrite([appConfigRecord()]);
   };
 
   const persistTemplates = async () => {
@@ -545,7 +510,7 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         ctx.config.background_list = Array.isArray(savedConfig.background_list) ? savedConfig.background_list : [];
         ctx.config.effect_list = Array.isArray(savedConfig.effect_list) ? savedConfig.effect_list : [];
 
-        if (!ctx.config.characters.length) {
+        if (!ctx.config.characters.length && !Array.isArray(savedConfig.characters)) {
           const presets = await loadBundledPresets([]);
           ctx.config.characters = presets.characters;
           if (!ctx.config.background_list.length) {
@@ -585,7 +550,8 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
               });
             }
           }
-          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged) {
+          const missingIds = ctx.config.characters.some((item) => !item.id);
+          if (replacedBackground || upgradedStarter || selfPersonaMigration.configChanged || missingIds) {
             await persistAppConfig();
           }
           if (migratedTemplateSessionChanged && savedTemplateSession) {
@@ -1513,22 +1479,30 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
       async save(character, originalName) {
         await ensureInitialized();
         let nextCharacter = character;
+        const previousChar =
+          (character.id ? ctx.config.characters.find((c) => c.id === character.id) : undefined) ??
+          (originalName ? ctx.config.characters.find((c) => c.name === originalName) : undefined) ??
+          ctx.config.characters.find((c) => c.name === character.name);
+        const movingPersona = isSelfPersonaCharacter(previousChar) ? previousChar : undefined;
         if (character.refer_audio_path && isVfsPath(character.refer_audio_path)) {
-          const prefix = sanitizeVfsFileName(character.sprite_prefix || character.name || "character");
+          const folderOwner = movingPersona ?? character;
+          const prefix = sanitizeVfsFileName(folderOwner.sprite_prefix || folderOwner.name || "character");
           const [relocatedRefer] = await relocatePathsList(
             [character.refer_audio_path],
             `vfs://characters/${prefix}/models`,
           );
           nextCharacter = { ...character, refer_audio_path: relocatedRefer };
         }
-        const previousChar =
-          (character.id ? ctx.config.characters.find((c) => c.id === character.id) : undefined) ??
-          (originalName ? ctx.config.characters.find((c) => c.name === originalName) : undefined) ??
-          ctx.config.characters.find((c) => c.name === character.name);
+        const move =
+          movingPersona && planSelfPersonaMove(ctx.config.characters, movingPersona, character.sprite_prefix);
         const previousName = previousChar?.name ?? originalName ?? "";
         const sessionBeforeSave = ctx.getTemplateSession();
-        const saved = await baseCharacters.save(nextCharacter, originalName);
-        await persistAppConfig();
+        let saved = await baseCharacters.save(nextCharacter, originalName);
+        if (move) {
+          saved = await move.apply(ctx.config.characters, appConfigRecord);
+        } else {
+          await persistAppConfig();
+        }
         if (previousName && previousName !== saved.name) {
           const activeSession = ctx.getTemplateSession();
           const cascaded = cascadeStandaloneCharacterRename({
@@ -1555,10 +1529,44 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         }
         return saved;
       },
-      async delete(name) {
+      async delete(name, id) {
         await ensureInitialized();
-        await baseCharacters.delete(name);
+        const former = ctx.config.characters.find((c) => c.name === name);
+        // As it was before the delete, so the cascade can tell that its prompt described the character.
+        const templateSession = clone(ctx.getTemplateSession());
+        await baseCharacters.delete(name, id);
         await persistAppConfig();
+        // Saved conversations keep their own cast: take the character out of each of them too.
+        const cascaded = cascadeStandaloneCharacterDelete({
+          name,
+          characters: ctx.config.characters,
+          backgrounds: ctx.config.background_list,
+          systemConfig: ctx.config.system_config,
+          templateSession,
+          sessions: sessionStore.listSessions(),
+        });
+        if (templateSession && cascaded.templateSessionChanged) ctx.setTemplateSession(templateSession);
+        await persistTemplateSession();
+        for (const updatedSession of cascaded.updatedSessions) {
+          await sessionStore.updateSessionMeta(updatedSession.sessionId, {
+            characters: updatedSession.characters,
+            primaryCharacters: updatedSession.primaryCharacters,
+            payload: updatedSession.payload,
+          });
+        }
+        if (former && isSelfPersonaCharacter(former)) await removeSelfPersonaFiles(ctx.config.characters, former);
+      },
+      async resetSelfPersona() {
+        await ensureInitialized();
+        const former = clone(findSelfPersona(ctx.config.characters));
+        if (former?.id && (await deletionGuard(former.id, "status")).locked)
+          throw new Error(tr("character.lock.locked"));
+        const character = await resetSelfPersonaRecord(ctx.config.characters, (next, originalName) =>
+          this.save!(next, originalName),
+        );
+        await persistAppConfig();
+        const filesRemain = former ? await removeSelfPersonaFiles(ctx.config.characters, former) : false;
+        return { character: clone(character), filesRemain };
       },
       async uploadSprites(input) {
         await ensureInitialized();

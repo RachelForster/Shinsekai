@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useI18n } from "../../shared/i18n";
 import { usePluginPageSectionDescriptors } from "../../shared/plugin/PluginPageSections";
 import { AlertDialog, EmptyState, PageSectionHost, QueryErrorState, useVisibleSectionNavItems } from "../../shared/ui";
+import { BackgroundBatchManageDialog } from "./BackgroundBatchManageDialog";
 import { BackgroundPageHeader } from "./BackgroundPageHeader";
 import type { BackgroundPageContext } from "./backgroundContext";
 import { BACKGROUND_MANAGER_SECTIONS } from "./backgroundSections";
@@ -13,6 +14,7 @@ import "./BackgroundManagerPage.css";
 export function BackgroundManagerPage() {
   const { t } = useI18n();
   const ctx = useBackgroundPageController();
+  const [batchManageOpen, setBatchManageOpen] = useState(false);
   const entityId = ctx.isCreating ? undefined : ctx.selectedName || undefined;
   const pluginSections = usePluginPageSectionDescriptors<BackgroundPageContext>(
     { entityId, entityType: "background", page: "background" },
@@ -26,7 +28,13 @@ export function BackgroundManagerPage() {
 
   return (
     <div className="page background-page">
-      <BackgroundPageHeader ctx={ctx} navItems={navItems} />
+      <BackgroundPageHeader
+        ctx={ctx}
+        navItems={navItems}
+        onOpenBatchManage={
+          ctx.batchDeleteBackgrounds && ctx.batchExportBackgrounds ? () => setBatchManageOpen(true) : undefined
+        }
+      />
 
       {ctx.isLoading || ctx.isError || (!ctx.isLoading && !ctx.isError && !ctx.data.length) ? (
         <div className="background-page__status">
@@ -59,6 +67,17 @@ export function BackgroundManagerPage() {
         open={Boolean(ctx.pendingBackgroundDelete)}
         title={deleteCopy?.title ?? t("common.delete")}
       />
+
+      {ctx.batchDeleteBackgrounds && ctx.batchExportBackgrounds ? (
+        <BackgroundBatchManageDialog
+          backgrounds={ctx.data}
+          deletePending={ctx.identitySavingField !== null || Boolean(ctx.identityPending) || ctx.savePending}
+          onBatchDelete={ctx.batchDeleteBackgrounds}
+          onBatchExport={ctx.batchExportBackgrounds}
+          onClose={() => setBatchManageOpen(false)}
+          open={batchManageOpen}
+        />
+      ) : null}
     </div>
   );
 }

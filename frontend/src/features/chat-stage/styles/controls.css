@@ -382,36 +382,47 @@
   font-size: 10.5px;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) {
+.dialog-stage-controls[data-measuring="true"] .dialog-stage-controls__surface,
+.dialog-stage-controls[data-measuring="true"] .dialog-stage-controls__rail {
+  width: max-content;
+  max-width: none;
+}
+
+.dialog-stage-controls[data-measuring="true"] .dialog-stage-controls__button.button {
+  flex-shrink: 0;
+}
+
+.dialog-stage-controls[data-density="compact"] {
   justify-content: center;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__surface {
+.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__surface {
   padding: 4px 5px;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__rail {
+.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__rail {
   gap: 2px;
   justify-content: center;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__button.button {
-  flex: 0 1 28px;
-  min-width: 18px;
+.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__button.button {
+  flex: 0 0 28px;
+  width: 28px;
+  min-width: 28px;
   height: 28px;
   min-height: 28px;
-  padding: 0 5px;
+  padding: 0;
   gap: 0;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__button .button__icon {
-  flex: 0 1 13px;
-  width: min(13px, 100%);
-  min-width: 10px;
+.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__button .button__icon {
+  flex: 0 0 13px;
+  width: 13px;
+  min-width: 13px;
   height: 13px;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"])
+.dialog-stage-controls[data-density="compact"]
   .dialog-stage-controls__rail
   .button:has(.button__icon, svg)
   .button__label {
@@ -428,7 +439,7 @@
   pointer-events: none;
 }
 
-.dialog-stage-controls:is([data-density="compact"], [data-folded="rest"]) .dialog-stage-controls__chat-settings {
+.dialog-stage-controls[data-density="compact"] .dialog-stage-controls__chat-settings {
   right: auto;
   left: 50%;
   transform: translateX(-50%);

@@ -145,4 +145,5 @@ flowchart TD
 | **通用 Agent（桌面助手与角色委托）** | [`../agent/AGENT_SYSTEM_DESIGN_zh-CN.md`](../agent/AGENT_SYSTEM_DESIGN_zh-CN.md) |
 | **简化剧情模式** | [`../story/SIMPLE_STORY_NODES_zh-CN.md`](../story/SIMPLE_STORY_NODES_zh-CN.md) · [`../story/STORY_MODE_WORKSPACE_zh-CN.md`](../story/STORY_MODE_WORKSPACE_zh-CN.md) |
 | **宿主插件平台与对外接口** | [`../plugins/PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md`](../plugins/PLUGIN_SYSTEM_ARCHITECTURE_zh-CN.md) · [`../plugins/PLUGIN_DEVELOPER_GUIDE.md`](../plugins/PLUGIN_DEVELOPER_GUIDE.md) · [`../plugins/HOST_AI_AND_PLUGIN_API_zh-CN.md`](../plugins/HOST_AI_AND_PLUGIN_API_zh-CN.md) |
+| **AI 虚拟手机（Event Bus / Intent / 插件 App，RFC）** | [`../phone/VIRTUAL_PHONE_ARCHITECTURE_zh-CN.md`](../phone/VIRTUAL_PHONE_ARCHITECTURE_zh-CN.md) |
 | **Android 内嵌 Python** | [`../android/ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md`](../android/ANDROID_EMBEDDED_CHAT_RUNTIME_PLAN_zh-CN.md) |

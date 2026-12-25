@@ -172,6 +172,16 @@
       "output_success": "出力に成功しました。",
       "default_label": "キャラクター"
     },
+    "avatar_preset": {
+      "neutral": "デフォルト",
+      "happy": "喜び",
+      "angry": "怒り",
+      "sad": "悲しみ",
+      "relaxed": "リラックス",
+      "surprised": "驚き",
+      "shy": "照れ",
+      "wink": "ウィンク"
+    },
     "chat": {
       "start_timeout": "チャットセッションの起動がタイムアウトしました。",
       "already_running": "チャットプロセスは既に実行中です。",
@@ -413,9 +423,10 @@
     "char": {
       "prefix_taken_self": "立ち絵ディレクトリ名「{prefix}」はシステムキャラクター「{self_name}」で使用されています！",
       "prefix_taken_other": "立ち絵ディレクトリ名「{prefix}」はすでにキャラクター「{owner}」で使用されています！",
+      "prefix_overlaps_other": "立ち絵ディレクトリ名「{prefix}」とキャラクター「{owner}」のディレクトリ「{other}」が入れ子になっています。別の名前にしてください！",
+      "prefix_holds_other": "ディレクトリ「{prefix}」の中にキャラクター「{owner}」のディレクトリ「{other}」があります。先にそのキャラクターのディレクトリ名を変更してください！",
       "self_rename_forbidden": "組み込みの「Self（ユーザー設定）」キャラクターは名前を変更できません！",
       "rename_to_self_forbidden": "他のキャラクターを「自设」にリネームすることはできません！",
-      "self_prefix_locked": "組み込み自設キャラクターの立ち絵ディレクトリは「__self__」に固定されており、変更できません！",
       "builtin_rename_forbidden": "組み込みキャラクター「{name}」は名前を変更できません！",
       "duplicate_name": "キャラクター名「{name}」はすでに他のキャラクターと重複しています！",
       "select_to_delete": "削除するキャラクターを選択してください！",
@@ -460,6 +471,7 @@
       "self_rename_validation": "組み込みの「Self（ユーザー設定）」キャラクターは名前を変更できません",
       "rename_to_self_validation": "他のキャラクターを「自设」にリネームすることはできません",
       "self_display_name_invalid": "Self の表示名が無効です。24 文字以内で入力してください",
+      "deletion_locked": "キャラクターはロックされています。先に解除してください。",
       "self_delete_validation": "組み込みの「Self（ユーザー設定）」キャラクターは削除できません",
       "builtin_delete_validation": "組み込みキャラクター「{name}」は削除できません",
       "prefix_dir_exists": "リソースの移動先ディレクトリ「{path}」がすでに存在し空ではないため、「{prefix}」に変更できません",

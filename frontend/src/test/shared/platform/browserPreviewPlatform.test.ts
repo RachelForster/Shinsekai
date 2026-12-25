@@ -679,8 +679,10 @@ describe("browser preview platform chat themes", () => {
     expect(saved.sprite_prefix).toBe("temp");
     expect((await resolvePreview(platform.templates.getSession()))?.selectedCharacters).toEqual(["Mika", "Other"]);
 
-    await resolvePreview(platform.characters.save({ ...saved, name: "Nana" }));
-    await expect(platform.characters.save({ ...saved, name: "Mika" }, "Nana")).rejects.toThrow("名称");
+    const copy = await resolvePreview(platform.characters.save({ ...saved, id: undefined, name: "Nana" }));
+    expect(copy.id).toBeTruthy();
+    expect(copy.id).not.toBe(saved.id);
+    await expect(platform.characters.save({ ...copy, name: "Mika" }, "Nana")).rejects.toThrow("名称");
 
     const withSprites = await resolvePreview(
       platform.characters.uploadSprites({

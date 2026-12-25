@@ -86,6 +86,7 @@ export const stageLayer = defineBuiltinStageLayer(
         runtimeFramingForSprite={(sprite, index) => runtimeSpriteFraming(runtime.runtimeConfig, sprite, index)}
         screenShareStarting={screenShare.screenShareStarting || screenShare.screenSharePreflightOpen}
         screenSharing={screenShare.screenSharing}
+        sessionId={state.sessionId}
         shortcutDisabled={stage.modalOpen}
         spriteReaction={viewModel.spriteReaction}
         sprites={stage.stageSprites}
