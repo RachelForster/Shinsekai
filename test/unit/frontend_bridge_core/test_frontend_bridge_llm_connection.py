@@ -389,3 +389,43 @@ def test_llm_connection_does_not_step_up_on_upper_bound_error():
     assert urlopen.call_count == 2
     assert "cannot be greater than 128" in str(exc_info.value)
 
+
+def test_llm_connection_retries_and_steps_up_on_localized_chinese_errors():
+    first_error = urllib.error.HTTPError(
+        "https://relay.example.test/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO('{"error":{"message":"不支持参数 max_tokens"}}'.encode("utf-8")),
+    )
+    second_error = urllib.error.HTTPError(
+        "https://relay.example.test/v1/chat/completions",
+        400,
+        "Bad Request",
+        {},
+        BytesIO('{"error":{"message":"max_completion_tokens 过小"}}'.encode("utf-8")),
+    )
+    response = mock.Mock()
+    response.__enter__ = mock.Mock(return_value=response)
+    response.__exit__ = mock.Mock(return_value=False)
+    response.read.return_value = b'{"id":"chatcmpl-zh"}'
+
+    with mock.patch(
+        "urllib.request.urlopen", side_effect=[first_error, second_error, response]
+    ) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-relay",
+                "baseUrl": "https://relay.example.test/v1",
+                "model": "gpt-5-mini",
+                "provider": "Custom",
+            }
+        )
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert urlopen.call_count == 3
+    second_payload = json.loads(urlopen.call_args_list[1].args[0].data.decode("utf-8"))
+    third_payload = json.loads(urlopen.call_args_list[2].args[0].data.decode("utf-8"))
+    assert second_payload["max_completion_tokens"] == 16
+    assert third_payload["max_completion_tokens"] == 64
+

@@ -16,6 +16,36 @@ LLM_MODELS = {
 }
 
 DASHSCOPE_PROVIDER_KEYWORDS = ("通义", "qwen", "dashscope")
+LLM_UNSUPPORTED_PARAM_MARKERS = (
+    "unsupported",
+    "unrecognized",
+    "unknown",
+    "not supported",
+    "not allowed",
+    "extra_forbidden",
+    "invalid parameter",
+    "不支持",
+    "未知参数",
+)
+LLM_MAX_TOKENS_UPPER_BOUND_MARKERS = (
+    "cannot be greater than",
+    "must not be greater than",
+    "cannot exceed",
+    "at most",
+    "maximum",
+    "less than",
+    "<= ",
+)
+LLM_MAX_TOKENS_LOWER_BOUND_MARKERS = (
+    "must be greater than",
+    "must be at least",
+    "greater than or equal",
+    "at least",
+    "minimum",
+    "too small",
+    "过小",
+    "不能小于",
+)
 LLM_PROVIDERS_WITHOUT_API_KEY = frozenset(
     spec.id.lower() for spec in LLM_PROVIDER_SPECS if not spec.requires_api_key
 )

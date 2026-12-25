@@ -11,7 +11,13 @@ from application.model_providers.catalog import (
     claude_models_endpoint_url,
 )
 from application.runtime.state import BridgeState
-from config.providers.llm import DASHSCOPE_PROVIDER_KEYWORDS, llm_provider_requires_api_key
+from config.providers.llm import (
+    DASHSCOPE_PROVIDER_KEYWORDS,
+    LLM_MAX_TOKENS_LOWER_BOUND_MARKERS,
+    LLM_MAX_TOKENS_UPPER_BOUND_MARKERS,
+    LLM_UNSUPPORTED_PARAM_MARKERS,
+    llm_provider_requires_api_key,
+)
 from .i18n_helpers import bridge_error, bridge_tr
 from .security import host_matches, validated_http_url
 
@@ -202,40 +208,10 @@ def _request_json(endpoint: str, headers: dict[str, str], payload: dict[str, Any
 
 _PROBE_COMPLETION_TOKENS_INITIAL = 16
 _PROBE_COMPLETION_TOKENS_RETRY = 64
-_UNSUPPORTED_PARAM_MARKERS = (
-    "unsupported",
-    "unrecognized",
-    "unknown",
-    "not supported",
-    "not allowed",
-    "extra_forbidden",
-    "invalid parameter",
-    "不支持",
-    "未知参数",
-)
-_UPPER_BOUND_MARKERS = (
-    "cannot be greater than",
-    "must not be greater than",
-    "cannot exceed",
-    "at most",
-    "maximum",
-    "less than",
-    "<= ",
-)
-_LOWER_BOUND_MARKERS = (
-    "must be greater than",
-    "must be at least",
-    "greater than or equal",
-    "at least",
-    "minimum",
-    "too small",
-    "过小",
-    "不能小于",
-)
 
 
 def _is_unsupported_param_error(err_low: str) -> bool:
-    return any(marker in err_low for marker in _UNSUPPORTED_PARAM_MARKERS)
+    return any(marker in err_low for marker in LLM_UNSUPPORTED_PARAM_MARKERS)
 
 
 def _should_retry_with_max_completion_tokens(exc: LlmModelDiscoveryHttpError) -> bool:
@@ -253,9 +229,9 @@ def _is_min_completion_tokens_error(exc: LlmModelDiscoveryHttpError) -> bool:
     err_low = str(exc).lower()
     if "max_completion_tokens" not in err_low:
         return False
-    if any(marker in err_low for marker in _UPPER_BOUND_MARKERS):
+    if any(marker in err_low for marker in LLM_MAX_TOKENS_UPPER_BOUND_MARKERS):
         return False
-    return any(marker in err_low for marker in _LOWER_BOUND_MARKERS)
+    return any(marker in err_low for marker in LLM_MAX_TOKENS_LOWER_BOUND_MARKERS)
 
 
 def _test_llm_connection(
