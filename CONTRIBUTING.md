@@ -37,6 +37,10 @@ Some files in the repository are generated from a single source of truth and ver
 
 Do not hand-edit these files or manually resolve merge conflicts in them. After rebasing onto `main`, resolve conflicts in the source files (`ai/llm/template/catalog/`, `config/specs/`, `config/models/`) and re-run the corresponding sync command above.
 
+## Code review
+
+Maintainers and collaborators reviewing pull requests follow [docs/guides/PR_REVIEW_GUIDE_zh-CN.md](docs/guides/PR_REVIEW_GUIDE_zh-CN.md), covering SSOT and reuse checks, layering boundaries, i18n and prompt rules, backward compatibility, PR granularity, state safety, UI/UX consistency, and verification gates.
+
 ## Release process
 
 Shinsekai keeps `main` open for development during releases. Maintainers cut a `release/x.y` branch, test release candidates there, and cherry-pick approved fixes from `main` into the release branch. See [docs/releases/RELEASE_PROCESS_zh-CN.md](docs/releases/RELEASE_PROCESS_zh-CN.md) for the full process.
