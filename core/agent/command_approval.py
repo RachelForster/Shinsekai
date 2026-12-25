@@ -96,7 +96,10 @@ _GIT_LISTS = {
     "stash": r"list",
     "worktree": r"list",
 }
-_GIT_ADD = re.compile(r"-N|--intent-to-add|--")
+_GIT_ADD = re.compile(r"-N|--intent-to-add")
+# Git reads a path to stage as a pattern: these match other names, or change what the rest
+# means. On Windows it takes a backslash for a separator, elsewhere for an escape.
+_GIT_PATTERN = re.compile(r"^:|[*?\[]" if os.name == "nt" else r"^:|[*?\[\\]")
 # Git accepts any unambiguous beginning of an option's name.
 _GIT_ACTS = ("--output", "--ext-diff", "--textconv")
 # These print what is staged, whichever files that is.
@@ -234,6 +237,7 @@ class _Line:
         path = canonical_path(local_spelling(word), folder)
         return bool(
             path
+            and not _GIT_PATTERN.search(word)
             and self.scope.contains(path)
             and os.path.isfile(path)
             and not is_secret_path(word)
@@ -255,11 +259,13 @@ class _Line:
                 re.fullmatch(_GIT_LISTS[action], word) for word in words
             )
         if action == "add":
-            files = [word for word in words if not word.startswith("-")]
+            end = words.index("--") if "--" in words else len(words)
+            options = [word for word in words[:end] if word.startswith("-")]
+            files = [word for word in words[:end] if not word.startswith("-")] + words[end + 1 :]
             return (
                 not self.reads_only
                 and bool(files)
-                and all(_GIT_ADD.fullmatch(word) for word in words if word.startswith("-"))
+                and all(_GIT_ADD.fullmatch(word) for word in options)
                 and all(self._staged_alone(word, folder) for word in files)
             )
         return action in _GIT_LOOK and all(

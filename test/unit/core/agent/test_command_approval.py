@@ -20,6 +20,8 @@ from core.agent.secret_files import (
 )
 from core.media.file_operations import read_text_file, search_file_content
 
+NOT_ON_WINDOWS = pytest.mark.skipif(os.name == "nt", reason="Windows has no such file names")
+
 
 @pytest.fixture
 def work(tmp_path):
@@ -141,6 +143,38 @@ def test_staging_takes_files_named_one_by_one(work):
         "cd WORK && git add . && git diff --cached",
     ):
         assert not routine(work, command), command
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "credentials.[j]son",
+        "[c]redentials.json",
+        pytest.param("credentials.?son", marks=NOT_ON_WINDOWS),
+        pytest.param("cred*.json", marks=NOT_ON_WINDOWS),
+        pytest.param("credential\\s.json", marks=NOT_ON_WINDOWS),
+        pytest.param(":(glob)credentials.?son", marks=NOT_ON_WINDOWS),
+        pytest.param(":(icase)CREDENTIALS.JSON", marks=NOT_ON_WINDOWS),
+        pytest.param(":credentials.json", marks=NOT_ON_WINDOWS),
+    ],
+)
+def test_staging_asks_about_names_git_reads_as_patterns(work, name):
+    # A file really called that, next to the one the pattern takes along.
+    for file in (name, "credentials.json"):
+        (work / file).write_text("x", encoding="utf-8")
+    for shell in ("bash", "powershell"):
+        for command in (f"git add '{name}'", f"git add -- '{name}'", f"git add src/a.py '{name}'"):
+            assert not routine(work, command, shell), command
+
+
+def test_staging_reads_every_word_after_the_dashes_as_a_file(work):
+    (work / "-N").mkdir()
+    (work / "-N" / ".env").write_text("MADE_UP=1", encoding="utf-8")
+    (work / "-x.py").write_text("x = 1", encoding="utf-8")
+    assert not routine(work, "git add -- -N src/a.py")
+    assert not routine(work, "git add --")
+    assert not routine(work, "git add -x.py")
+    assert routine(work, "git add -N -- -x.py src/a.py")
 
 
 def test_powershell_spellings(work):
