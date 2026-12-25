@@ -1,4 +1,4 @@
-"""A scripted stand-in for ``agy acp``: JSON-RPC 2.0 over stdio, for the adapter tests.
+"""A scripted stand-in for an ACP program such as ``agy acp``: JSON-RPC 2.0 over stdio.
 
 Run as ``python fake_acp_agent.py <scenario.json> acp``. The scenario says which
 sessions can be resumed, what ``session/new`` answers and what one prompt turn
@@ -8,7 +8,10 @@ requests, is appended to the scenario's ``log`` file as one JSON line.
 Turn steps: ``{"update": {...}}`` sends a ``session/update``; ``{"request": method,
 "params": {...}}`` asks the client and waits for its answer; ``{"exit": code}``
 ends the process at once; ``{"wait_cancel": true}`` waits for ``session/cancel``.
-``"set_mode_error": true`` makes ``session/set_mode`` fail.
+``{"hook": {...}}`` runs ``hook_script`` with that call, as Cursor does before a step.
+``"set_mode_error": true`` makes ``session/set_mode`` fail. ``turns`` lists one turn
+per prompt, ``session`` adds to every session reply, ``replay`` is told again by
+``session/load`` and ``auth_error`` refuses ``authenticate``.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import subprocess
 import sys
 
 MODES = [{"id": mode, "name": mode} for mode in ("default", "accept-edits", "auto", "plan")]
@@ -63,14 +67,23 @@ class FakeAgent:
 
     def session_reply(self, session_id: str) -> dict:
         mode = self.scenario.get("mode", "default")
-        return {"sessionId": session_id, "modes": {"currentModeId": mode, "availableModes": MODES}}
+        modes = {"currentModeId": mode, "availableModes": MODES}
+        return {"sessionId": session_id, "modes": modes, **self.scenario.get("session", {})}
+
+    def run_hook(self, call: dict) -> None:
+        command = [sys.executable, "-I", "-S", self.scenario["hook_script"]]
+        done = subprocess.run(command, input=json.dumps(call).encode("utf-8"), stdout=subprocess.PIPE, check=True)
+        self.log({"hook": call, "verdict": json.loads(done.stdout)})
 
     def turn(self, session_id: str, prompt_id: object) -> None:
-        for step in self.scenario.get("turn", []):
+        turns = self.scenario.get("turns")
+        for step in turns.pop(0) if turns else self.scenario.get("turn", []):
             if "update" in step:
                 self.send({"method": "session/update", "params": {"sessionId": session_id, "update": step["update"]}})
             elif "request" in step:
                 self.ask(step["request"], {"sessionId": session_id, **step.get("params", {})})
+            elif "hook" in step:
+                self.run_hook(step["hook"])
             elif "exit" in step:
                 os._exit(step["exit"])
             elif step.get("wait_cancel"):
@@ -100,14 +113,23 @@ class FakeAgent:
                 continue  # Notifications such as session/cancel outside a turn.
             if method == "initialize":
                 capabilities = {"loadSession": True, "sessionCapabilities": {"resume": {}, "close": {}}}
-                self.send({"id": request_id, "result": {"protocolVersion": 1, "agentCapabilities": capabilities}})
+                reply = {"protocolVersion": 1, "agentCapabilities": capabilities, **self.scenario.get("initialize", {})}
+                self.send({"id": request_id, "result": reply})
+            elif method == "authenticate":
+                failed = self.scenario.get("auth_error")
+                self.send({"id": request_id, **({"error": failed} if failed else {"result": {}})})
+            elif method == "session/set_config_option":
+                self.send({"id": request_id, "result": {}})
             elif method == "session/new":
                 if self.scenario.get("new_error"):
                     self.send({"id": request_id, "error": self.scenario["new_error"]})
                 else:
                     reply = self.session_reply(self.scenario.get("new_session", "sess-new"))
                     self.send({"id": request_id, "result": reply})
-            elif method == "session/resume":
+            elif method in ("session/resume", "session/load"):
+                for item in self.scenario.get("replay", []):
+                    update = {"sessionId": params.get("sessionId"), "update": item}
+                    self.send({"method": "session/update", "params": update})
                 if params.get("sessionId") in self.scenario.get("resumable", []):
                     self.send({"id": request_id, "result": self.session_reply(params["sessionId"])})
                 else:

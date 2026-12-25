@@ -1,6 +1,7 @@
 import { defaultCamera, parseCamera, type ModelCamera } from "../../modelCamera";
 
 export const blinkExpressions = ["blink", "blinkLeft", "blinkRight"];
+export const lookAtExpressions = ["lookLeft", "lookRight", "lookUp", "lookDown"] as const;
 export const pairedBlink = "blinkLeft+blinkRight";
 
 export interface VrmMotionTiming {

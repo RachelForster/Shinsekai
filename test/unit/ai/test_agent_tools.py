@@ -183,6 +183,6 @@ def test_the_role_may_name_an_installed_executor(monkeypatch):
     requester = FakeRequester()
     tools = module.AgentDelegationTools(requester)
     assert tools.request_agent("Fix the build.", executor="Codex")["ok"] is True
-    assert tools.request_agent("Fix it.", executor="cursor")["ok"] is False
+    assert tools.request_agent("Fix it.", executor="gemini")["ok"] is False
     assert tools.request_agent("Look.")["ok"] is True
     assert [request.executor for request in requester.requests] == ["codex", None]

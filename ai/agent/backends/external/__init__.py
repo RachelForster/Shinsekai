@@ -1,1 +1,1 @@
-"""Installed coding agents (Claude Code, Codex, Antigravity) as task executors."""
+"""Installed coding agents (Claude Code, Codex, Antigravity, Cursor, DSH) as task executors."""

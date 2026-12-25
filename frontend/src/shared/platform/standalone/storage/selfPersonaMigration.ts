@@ -63,6 +63,30 @@ function templateSessionReferencesName(session: TemplateLaunchSession, targetCf:
   return Boolean(session.primaryCharacters?.some((name) => name.trim().toLowerCase() === targetCf));
 }
 
+/** Writes the template session's prompt again from its present cast; says whether the text changed. */
+export function refreshTemplateSessionSystem(
+  session: TemplateLaunchSession,
+  config: { characters: Character[]; backgrounds: Background[]; systemConfig: SystemConfig },
+): boolean {
+  if (session.systemManuallyEdited || !session.selectedCharacters.length || !(session.system ?? "").trim()) {
+    return false;
+  }
+  try {
+    const nextSystem = generateSessionSystem(session, {
+      characters: config.characters,
+      background_list: config.backgrounds,
+      system_config: config.systemConfig,
+    });
+    if (nextSystem && nextSystem !== session.system) {
+      session.system = nextSystem;
+      return true;
+    }
+  } catch {
+    // Keep existing system text if cast resolution is temporarily incomplete.
+  }
+  return false;
+}
+
 export interface StandaloneRenameCascadeInput {
   oldName: string;
   newName: string;
@@ -110,25 +134,8 @@ export function cascadeStandaloneCharacterRename(input: StandaloneRenameCascadeI
 
     const referencesTarget =
       refsChanged || templateSessionReferencesName(session, oldCf) || templateSessionReferencesName(session, newCf);
-    if (
-      (referencesTarget || input.isSelf) &&
-      !session.systemManuallyEdited &&
-      session.selectedCharacters.length > 0 &&
-      (session.system ?? "").trim()
-    ) {
-      try {
-        const nextSystem = generateSessionSystem(session, {
-          characters: input.characters,
-          background_list: input.backgrounds,
-          system_config: input.systemConfig,
-        });
-        if (nextSystem && nextSystem !== session.system) {
-          session.system = nextSystem;
-          templateSessionChanged = true;
-        }
-      } catch {
-        // Keep existing system text if cast resolution is temporarily incomplete.
-      }
+    if ((referencesTarget || input.isSelf) && refreshTemplateSessionSystem(session, input)) {
+      templateSessionChanged = true;
     }
   }
 

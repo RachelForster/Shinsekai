@@ -121,11 +121,22 @@ flowchart TD
 | **Remote PC (LAN / Iroh P2P)** | `p2pConnectionManager.ts`、`p2pConnectionTypes.ts`、`slices/remoteHttpPlatform.ts`、`shared/desktop/p2pApi.ts` | 手机端维护状态机（`idle -> discovering -> connecting -> authenticating -> connected -> reconnecting / peer_offline / auth_revoked`），经 Tauri `p2p_mobile_*` 建链到本地环回代理后复用 `createHttpPlatform`。 | 优先 800ms 局域网直连探活；指数退避重连（`[1,2,4,8,16,30]s` × 5 + 60s 离线探活）；中继路径自动启用 `relayDataSaver`；后台 30s 暂停定时器（Android 开启前台保活服务 `P2pKeepaliveService` 时豁免）。 |
 | **Android 原生增强桥** | `shared/desktop/androidNativeBridge.ts`、`p2pAndroidKeepalive.ts` | 封装 `window.ShinsekaiAndroid`（Kotlin `MainActivity.ShinsekaiAndroidBridge`）。 | 提供外部浏览器拉起、P2P 前台保活通知、系统悬浮小桌宠同步（`updateFloatingState` / `showFloatingNow` / `setFloatingAutoOnLeave`）与软键盘高度事件（`shinsekai:keyboard-inset`）。 |
 
+### 用量统计的范围与余额
+
+- 桌面侧栏和手机「聊天管理」「API」「程序设置」顶部打开总用量。主机侧 `GET /api/usage/summary` 省略筛选时包含所有记录，`scope=chat` 由宿主解析当前出场组合，`cast` 只返回指定组合。排除主控，按稳定 ID 去重排序。每次请求写一行，历史未标注请求仅归总账。账号余额仅在总账展示。
+- 手填余额是更新时点的可用金额。`spent` 是更新后的扣减额，`totalSpent` 是保留记录中的累计金额。价格缺失分别计数。改填余额不会清空历史或重复扣减。
+
 ### 3.3 统一错误处理（`shared/platform/errors.ts`）
 
 后端返回或任务失败的 `errorCode` + `errorParams` 统一包装为 `PlatformRequestError`。前端所有提示框、Toast 与任务进度条通过 `formatPlatformError(error, t)` 将 `errorCode` 映射至 `error.<errorCode>` 三语词条并安全插值（`structuredMessage.ts`），仅在词条缺失时退回 `fallbackMessage`。
 
 ---
+
+### 3.4 人物编辑与主控选择
+
+- 人物编辑页与开局主控各自记住本机上次选择，优先按人物 ID 匹配。开局可明确选择「无」，此时不附加自设资料或其显示名。续聊保留会话主控，明确加入出场名单的自设仍是出场角色。启动时移除旧模板中系统生成的背景自设块，不改写模板文件。
+- 桌面与手机桥接端通过 `POST /api/characters/deletion-guard` 按 ID 查询、加锁和解锁。锁只用来防误删，不设密码，点一下就能加上或解开；锁的状态独立于人物资料和导出包。确认删除时请求同时带上名字和 ID。删除或恢复默认前检查锁，解锁不触发删除。独立网页模式使用本机 IndexedDB 保存锁的状态。
+- 自设删除后，仍带着它的 ID 或旧名字的保存、上传和「恢复默认」一律按「找不到角色」拒绝，不会把它带回来。只有新建一个同名人物才会恢复为默认自设。独立网页模式删除人物时，同时把它从正在编辑的模板和每个已存对话（含对话内保存的开局设置）里移除。
 
 ## 4. Schema-Driven 表单与生成规格消费
 

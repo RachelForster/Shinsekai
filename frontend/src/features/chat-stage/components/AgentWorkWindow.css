@@ -203,6 +203,16 @@
   margin-bottom: 6px;
 }
 
+.agent-work__controls .subscription-summary {
+  --subscription-ink: currentcolor;
+  --subscription-surface: transparent;
+  --subscription-accent: var(--chat-status-accent, var(--stage-accent));
+  /* A chat theme may be dark on a light page, so these follow the window's own text. */
+  --subscription-high: color-mix(in oklch, #e8962e 72%, currentcolor);
+  --subscription-full: color-mix(in oklch, #e5484d 72%, currentcolor);
+  margin-top: 6px;
+}
+
 /* Phone portrait: the full safe width, and the character stays visible above the dialog. */
 .chat-stage[data-phone-layout="true"] .agent-work {
   left: var(--stage-safe-x);

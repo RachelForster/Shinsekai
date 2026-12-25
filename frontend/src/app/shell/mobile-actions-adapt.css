@@ -169,12 +169,20 @@
     :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions)
     > :is(.button, .plugin-slot) {
     order: -1;
-    grid-column: span 2;
+    grid-column: span 3;
   }
 
   .app-shell
     :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions)
-    > :is(.button--ghost, .plugin-slot) {
+    > .plugin-slot {
+    grid-column: 1 / -1;
+  }
+
+  .app-shell
+    :is(.character-page__toolbar-group--primary, .background-page__package-actions, .effect-page__package-actions):not(
+      :has(> .button--ghost)
+    )
+    > .button--primary {
     grid-column: 1 / -1;
   }
 

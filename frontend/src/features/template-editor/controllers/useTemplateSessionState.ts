@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useInitialPlayer } from "./playerPreference";
 
 import type { DialogFormatOption, DialogOutputFormatId, TemplateSummary } from "../../../entities/template/repository";
 import { TRANSPARENT_BACKGROUND_NAME } from "../../../shared/constants";
@@ -269,6 +270,20 @@ export function useTemplateSessionState({
     useStat,
     useTranslation,
     voiceLanguage,
+  });
+
+  useInitialPlayer({
+    ready: sessionRestored && !templatesPending,
+    enabled:
+      !conversationId &&
+      sessionBehavior.setup.characterConstraints.allowPlayerCharacter &&
+      (createOnly || (!launchSession && !selected?.playerCharacter)),
+    characters,
+    player: playerCharacter,
+    selected: selectedCharacters,
+    setPlayer: setPlayerCharacter,
+    setSelected: setSelectedCharacters,
+    setSpeech: setReadPlayerSpeech,
   });
 
   const updateDraft = (patch: Partial<TemplateSummary>) => {

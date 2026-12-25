@@ -13,7 +13,17 @@ def _reset_self_persona_route(request: ApiRequest) -> JsonResponse:
     )
 
 
+def _deletion_guard(request: ApiRequest) -> JsonResponse:
+    return JsonResponse(_execute_character_request(request.state, CharacterOperation.DELETION_GUARD, request.body))
+
+
 SELF_PERSONA_ROUTES = (
+    Route(
+        methods=frozenset({"POST"}),
+        pattern="/api/characters/deletion-guard",
+        handler=_deletion_guard,
+        name="characters.deletion-guard",
+    ),
     Route(
         methods=frozenset({"POST"}),
         pattern="/api/characters/self/reset",

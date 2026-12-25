@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from antigravity_doubles import AnsweringHost, replies, scripted
+from acp_doubles import AnsweringHost, replies, scripted
 from external_agent_doubles import collect, make_session, make_task
 
 

@@ -1,6 +1,6 @@
 """A step an installed coding agent's own settings want confirmed, decided like any other.
 
-Claude Code, Codex and Antigravity keep their own permission settings for tools
+The installed agents (Claude Code, Codex...) keep their own permission settings for tools
 the host does not check itself (MCP tools, web access, skills...). When such a
 setting wants the user to confirm a step, the adapter brings it here: the user's
 permission level decides as for a command, so ``full`` runs it, ``auto`` lets the
