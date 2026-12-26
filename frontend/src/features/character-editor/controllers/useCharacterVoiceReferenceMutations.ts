@@ -84,6 +84,15 @@ export function useCharacterVoiceReferenceMutations(
   const queryClient = useQueryClient();
   const changeRow = (name: string, request: () => Promise<Character>) =>
     requestCharacterRow(queryClient, characterNameKey({ name }), request);
+  /** The same for a task, whose result holds more than the character. */
+  const changeRowByTask = async <T extends { character: Character }>(name: string, run: () => Promise<T>) => {
+    let result!: T;
+    const character = await changeRow(name, async () => {
+      result = await run();
+      return result.character;
+    });
+    return { ...result, character };
+  };
 
   const notifyError = useCallback(
     (error: unknown) => {
@@ -112,18 +121,12 @@ export function useCharacterVoiceReferenceMutations(
 
   const applySavedCharacterResult = useCallback(
     (saved: Character, variables: ScopedVoiceMutationTarget & { character: Character; saveFirst: boolean }) => {
-      const active = ctx.isSelectionActive(variables.sourceKey, variables.wasCreating);
       if (variables.saveFirst) {
-        if (active) {
-          ctx.applyUploadedCharacter(saved, {
-            saveFirst: true,
-            sent: variables.character,
-            sourceKey: variables.sourceKey,
-          });
-        } else {
-          ctx.replaceCharacterInCache(saved);
-          ctx.invalidateCharacters();
-        }
+        ctx.applyUploadedCharacter(saved, {
+          saveFirst: true,
+          sent: variables.character,
+          sourceKey: variables.sourceKey,
+        });
         return;
       }
       syncVoiceReferences(saved, variables.sourceKey, variables.wasCreating);
@@ -196,16 +199,18 @@ export function useCharacterVoiceReferenceMutations(
   const annotateMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-voice-references", {
       mutationFn: ({ characterName, ids, overwrite, sourceKey, wasCreating }: AnnotateVoiceRefsVars) =>
-        annotateCharacterVoiceReferences(
-          { name: characterName, ids, overwrite },
-          {
-            onTaskUpdate: (task) => {
-              if (ctx.isSelectionActive(sourceKey, wasCreating)) {
-                setActiveTaskKind("annotate");
-                setActiveTask(task as TaskSnapshot<unknown>);
-              }
+        changeRowByTask(characterName, () =>
+          annotateCharacterVoiceReferences(
+            { name: characterName, ids, overwrite },
+            {
+              onTaskUpdate: (task) => {
+                if (ctx.isSelectionActive(sourceKey, wasCreating)) {
+                  setActiveTaskKind("annotate");
+                  setActiveTask(task as TaskSnapshot<unknown>);
+                }
+              },
             },
-          },
+          ),
         ),
       onError: notifyError,
       onSuccess(result: VoiceReferenceAnnotateResult, variables) {
@@ -240,16 +245,18 @@ export function useCharacterVoiceReferenceMutations(
         wasCreating,
       }: SmartPickVoiceRefsVars) => {
         const targetChar = saveFirst ? await saveCharacter(character, originalName) : character;
-        return smartPickCharacterVoiceReferences(
-          { name: targetChar.name, folderPath, maxCount },
-          {
-            onTaskUpdate: (task) => {
-              if (ctx.isSelectionActive(sourceKey, wasCreating)) {
-                setActiveTaskKind("smart-pick");
-                setActiveTask(task as TaskSnapshot<unknown>);
-              }
+        return changeRowByTask(targetChar.name, () =>
+          smartPickCharacterVoiceReferences(
+            { name: targetChar.name, folderPath, maxCount },
+            {
+              onTaskUpdate: (task) => {
+                if (ctx.isSelectionActive(sourceKey, wasCreating)) {
+                  setActiveTaskKind("smart-pick");
+                  setActiveTask(task as TaskSnapshot<unknown>);
+                }
+              },
             },
-          },
+          ),
         );
       },
       onError: notifyError,

@@ -205,13 +205,16 @@ export function useCharacterDraftSync({
   /** Runs a save of what was typed in a character, so that its reply is not taken for a change made elsewhere. */
   const trackSave = useCallback(
     async <T>(key: string, character: Partial<Character>, save: () => Promise<T>): Promise<T> => {
-      unsavedEdits.startSave(key, character);
+      // The name and the sprite prefix are only sent when the user confirms them: a field that shows the former one has
+      // not been put back, and takes the new one like every other field.
+      const { name: _omittedName, sprite_prefix: _omittedPrefix, ...sent } = character;
+      unsavedEdits.startSave(key, sent);
       try {
         const saved = await save();
-        unsavedEdits.settleSave(character, character);
+        unsavedEdits.settleSave(sent, sent);
         return saved;
       } catch (error) {
-        unsavedEdits.settleSave(character, {});
+        unsavedEdits.settleSave(sent, {});
         throw error;
       }
     },

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Character } from "../../../entities/config/types";
 import { useCharacterPageController } from "../../../features/character-editor/controllers/useCharacterPageController";
 import { useCharacterSpritesController } from "../../../features/character-editor/controllers/useCharacterSpritesController";
+import { useCharacterVoiceReferencesController } from "../../../features/character-editor/controllers/useCharacterVoiceReferencesController";
 import { I18nProvider } from "../../../shared/i18n";
 import { sampleConfig } from "../../../shared/platform/sampleData";
 import { ToastProvider } from "../../../shared/ui";
@@ -17,6 +18,7 @@ const repository = vi.hoisted(() => ({
   saveCharacter: vi.fn(),
   saveCharacterSpriteGroups: vi.fn(),
   uploadCharacterSprites: vi.fn(),
+  uploadCharacterVoiceReferences: vi.fn(),
 }));
 
 vi.mock("../../../entities/character/repository", async (importOriginal) => ({
@@ -33,10 +35,29 @@ let server: CharacterServer;
 
 function usePage() {
   const ctx = useCharacterPageController();
-  return { ctx, sprites: useCharacterSpritesController(ctx) };
+  return {
+    ctx,
+    sprites: useCharacterSpritesController(ctx),
+    voiceReferences: useCharacterVoiceReferencesController(ctx),
+  };
+}
+
+/** The page of someone who has no character yet. */
+async function renderFirstForm() {
+  const page = renderPage();
+  await waitFor(() => expect(page.ctx.isLoading).toBe(false));
+  return page;
 }
 
 async function renderCharacterPage(name = "Mika") {
+  const page = renderPage();
+  await waitFor(() => expect(page.ctx.data.length).toBeGreaterThan(0));
+  act(() => page.ctx.selectExistingCharacter(name));
+  await waitFor(() => expect(page.ctx.draft.name).toBe(name));
+  return page;
+}
+
+function renderPage() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -46,9 +67,6 @@ async function renderCharacterPage(name = "Mika") {
     </QueryClientProvider>
   );
   const { result } = renderHook(usePage, { wrapper });
-  await waitFor(() => expect(result.current.ctx.data.length).toBeGreaterThan(0));
-  act(() => result.current.ctx.selectExistingCharacter(name));
-  await waitFor(() => expect(result.current.ctx.draft.name).toBe(name));
   return {
     get ctx() {
       return result.current.ctx;
@@ -67,6 +85,9 @@ async function renderCharacterPage(name = "Mika") {
       act(() => result.current.ctx.updateField("name", formName));
     },
     type: (setting: string) => act(() => result.current.ctx.updateField("character_setting", setting)),
+    get voiceReferences() {
+      return result.current.voiceReferences;
+    },
   };
 }
 
@@ -176,6 +197,26 @@ describe("a newer character list", () => {
 
     expect(page.ctx.draft.default_sprite_group).toBe("winter");
     expect(page.ctx.selected?.default_sprite_group).toBe("winter");
+  });
+});
+
+describe("the very first character", () => {
+  it("keeps the text that is typed while its voice files are uploaded", async () => {
+    server = createCharacterServer();
+    const page = await renderFirstForm();
+    act(() => page.ctx.updateField("name", "Sora"));
+    const reply = pendingReply<Character>();
+    repository.uploadCharacterVoiceReferences.mockImplementationOnce(() => reply.promise);
+    act(() => page.voiceReferences.handleUploadPaths(["D:/new/hello.wav"]));
+    await waitFor(() => expect(repository.uploadCharacterVoiceReferences).toHaveBeenCalledOnce());
+    page.type("Typed during the upload.");
+    const voice_references = [{ emotion: "", id: "v1", lang: "", path: "hello.wav", text: "", trigger_tag: "" }];
+    await act(async () => reply.resolve(server.change("Sora", { voice_references })));
+
+    await waitFor(() => expect(page.ctx.currentCharacterName).toBe("Sora"));
+    expect(page.ctx.draft).toMatchObject({ character_setting: "Typed during the upload.", voice_references });
+    await waitForAutosave();
+    expect(server.row("Sora").character_setting).toBe("Typed during the upload.");
   });
 });
 

@@ -156,6 +156,10 @@ export function useEffectAutoSaveController({
         queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) =>
           upsertCatalogEffect(current, next, originalName),
         );
+        // A list that is still on its way may be from before this save.
+        if (queryClient.isFetching({ queryKey: effectsQueryKey })) {
+          void queryClient.invalidateQueries({ queryKey: effectsQueryKey });
+        }
         if (saved.id && !isCreatingRef.current && activeEffectKeyRef.current === resetKey) {
           activeEffectKeyRef.current = saved.id;
           setSyncedEffectKey(saved.id);

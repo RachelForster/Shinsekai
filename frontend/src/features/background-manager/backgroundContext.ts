@@ -6,7 +6,8 @@ export const BACKGROUND_RESOURCES_URL = "https://shinsekai.end0rph1n.icu/resourc
 
 export interface BackgroundSyncOptions {
   invalidate?: boolean;
-  mode?: "none" | "replace" | "upsert";
+  /** Leaves the list as it is until it has been asked for again. */
+  mode?: "none";
 }
 
 /** What was open when slow work was started, for telling later whether it still is. */
@@ -14,6 +15,13 @@ export interface OpenBackground {
   /** The saved group as it was then; none for a New form. */
   group: Background | undefined;
   openCount: number;
+}
+
+/** Taken when the button is tapped: a running automatic save may delay the work until another group is open. */
+export interface BackgroundJob {
+  draft: Background;
+  key: string;
+  name: string;
 }
 
 export interface BackgroundPageContext {
@@ -25,6 +33,7 @@ export interface BackgroundPageContext {
   cancelCreatingBackground: () => void;
   cancelDeleteBackground: () => void;
   cancelIdentityField: (field: "name" | "sprite_prefix") => void;
+  captureJob: () => BackgroundJob;
   captureOpenBackground: () => OpenBackground;
   confirmDeleteBackground: () => void;
   confirmIdentityField: (field: "name" | "sprite_prefix") => void;
@@ -52,6 +61,8 @@ export interface BackgroundPageContext {
   isSavedBackground: boolean;
   /** The group with the text that was typed in it before it was closed, also when that is not saved yet. */
   latestBackground: (group: Background) => Background;
+  /** The group as the list has it now, unlike `data`, which is from when the page was last drawn. */
+  listedBackground: (key: string) => Background | undefined;
   liveNameError: string;
   liveSpritePrefixError: string;
   nameDirty: boolean;
@@ -68,7 +79,10 @@ export interface BackgroundPageContext {
   selectedBackgroundKey: string;
   selectedName: string;
   selectBackground: (name: string) => void;
-  beginSectionBusy: (sectionId: string) => SectionBusyLease;
+  /** Holds back the automatic save of the open group, or of another `group`, until the lease is released. */
+  beginSectionBusy: (sectionId: string, group?: Background) => SectionBusyLease;
+  /** Like `beginSectionBusy`, for work that adds or removes files: one after the other for each group and section. */
+  beginSectionTurn: (sectionId: string) => SectionBusyLease;
   setNameError: (message: string) => void;
   setSectionBusy: (sectionId: string, busy: boolean) => void;
   spritePrefixDirty: boolean;
@@ -79,5 +93,9 @@ export interface BackgroundPageContext {
     options?: BackgroundSyncOptions,
   ) => void;
   updateField: <K extends keyof Background>(name: K, value: Background[K]) => void;
+  /** What the list has when a job is sent and, together with the draft, what tells later which text was edited. */
+  versionsBefore: (job: Pick<BackgroundJob, "draft" | "key">) => { former: Background[]; listed: Background };
+  /** The name that the group of a job has now: it may have been renamed while the job waited for its turn. */
+  nameNow: (job: Pick<BackgroundJob, "key" | "name">) => string;
   visionAvailable: boolean;
 }

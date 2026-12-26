@@ -7,6 +7,7 @@ import type { Character } from "../../../entities/config/types";
 import { useCharacterPageController } from "../../../features/character-editor/controllers/useCharacterPageController";
 import { useCharacterPersonalityController } from "../../../features/character-editor/controllers/useCharacterPersonalityController";
 import { useCharacterSpritesController } from "../../../features/character-editor/controllers/useCharacterSpritesController";
+import { useCharacterVoiceReferencesController } from "../../../features/character-editor/controllers/useCharacterVoiceReferencesController";
 import { I18nProvider } from "../../../shared/i18n";
 import { ToastProvider } from "../../../shared/ui";
 
@@ -14,7 +15,12 @@ export const CROP = { x: 0.2, y: 0.3, zoom: 2 };
 
 function usePage() {
   const ctx = useCharacterPageController();
-  return { ctx, personality: useCharacterPersonalityController(ctx), sprites: useCharacterSpritesController(ctx) };
+  return {
+    ctx,
+    personality: useCharacterPersonalityController(ctx),
+    sprites: useCharacterSpritesController(ctx),
+    voiceReferences: useCharacterVoiceReferencesController(ctx),
+  };
 }
 
 function createClient() {
@@ -38,6 +44,12 @@ export async function renderCharacterPage(name = "Mika", client = createClient()
   await waitFor(() => expect(result.current.ctx.data.length).toBeGreaterThan(0));
   await open(name);
   return {
+    /** Deletes characters from the batch dialog, and answers with the keys of the deleted ones. */
+    batchDelete: async (targets: Character[]) =>
+      result.current.ctx.batchDeleteCharacters?.(targets, {
+        onProgress: () => undefined,
+        signal: new AbortController().signal,
+      }),
     get ctx() {
       return result.current.ctx;
     },
@@ -64,6 +76,9 @@ export async function renderCharacterPage(name = "Mika", client = createClient()
     },
     type: (setting: string) => act(() => result.current.ctx.updateField("character_setting", setting)),
     unmount,
+    get voiceReferences() {
+      return result.current.voiceReferences;
+    },
   };
 }
 

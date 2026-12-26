@@ -24,6 +24,7 @@ export * from "./Mascot";
 export * from "./MediaPreviewDialog";
 export * from "./VisualMedia";
 export * from "./PageSectionHost";
+export * from "./useSectionTurns";
 export * from "./pageSectionDiscovery";
 export * from "./PageSectionNav";
 export * from "./PathDisplay";

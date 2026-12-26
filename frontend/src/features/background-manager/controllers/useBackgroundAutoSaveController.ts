@@ -7,7 +7,12 @@ import type { ClosedDrafts } from "../../../shared/hooks/useClosedDrafts";
 import { useDebouncedAutoSave } from "../../../shared/hooks/useDebouncedAutoSave";
 import { useI18n } from "../../../shared/i18n";
 import { useToast } from "../../../shared/ui";
-import { backgroundKey, serializeBackgroundNonIdentity, upsertCatalogBackground } from "../backgroundUtils";
+import {
+  backgroundKey,
+  restartRunningList,
+  serializeBackgroundNonIdentity,
+  upsertCatalogBackground,
+} from "../backgroundUtils";
 
 interface UseBackgroundAutoSaveControllerOptions {
   activeBackgroundKeyRef: MutableRefObject<string>;
@@ -184,6 +189,7 @@ export function useBackgroundAutoSaveController({
         queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
           upsertCatalogBackground(current, next, originalName),
         );
+        restartRunningList(queryClient);
         if (saved.id && !isCreatingRef.current && activeBackgroundKeyRef.current === resetKey) {
           activeBackgroundKeyRef.current = saved.id;
           setSyncedBackgroundKey(saved.id);

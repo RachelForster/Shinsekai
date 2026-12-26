@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Character } from "../../../entities/config/types";
 import { sampleConfig } from "../../../shared/platform/sampleData";
-import { renderCharacterPage, waitForAutosave } from "./characterPageHarness";
+import { renderCharacterPage, waitForAutosave, type RenderedCharacterPage } from "./characterPageHarness";
 import { characterRow, createCharacterServer, pendingReply, type CharacterServer } from "./characterPageServer";
 
 const repository = vi.hoisted(() => ({
+  annotateCharacterVoiceReferences: vi.fn(),
   autoLabelCharacterSprites: vi.fn(),
   deleteCharacter: vi.fn(),
   generateCharacterSetting: vi.fn(),
@@ -14,6 +15,7 @@ const repository = vi.hoisted(() => ({
   resetSelfPersona: vi.fn(),
   saveCharacter: vi.fn(),
   saveCharacterSpriteGroups: vi.fn(),
+  smartPickCharacterVoiceReferences: vi.fn(),
 }));
 
 vi.mock("../../../entities/character/repository", async (importOriginal) => ({
@@ -200,6 +202,80 @@ describe("text typed in a character while a job runs for it", () => {
     expect(page.ctx.draft).toMatchObject({ character_setting: "Typed second.", id: "id-mika", name: "Sora" });
   });
 
+  it("stays with its sprites when a new sprite prefix moves their files", async () => {
+    const page = await renderCharacterPage();
+    act(() => page.ctx.updateField("sprite_prefix", "moved"));
+    const gate = pendingReply<void>();
+    repository.saveCharacter.mockImplementationOnce(async (character: Character, originalName?: string) => {
+      await gate.promise;
+      const sprites = character.sprites.map((sprite) => ({
+        ...sprite,
+        path: sprite.path.replace("/mika/", "/moved/"),
+      }));
+      return server.save({ ...character, sprites }, originalName);
+    });
+    act(() => page.ctx.confirmIdentityField("sprite_prefix"));
+    await waitFor(() => expect(repository.saveCharacter).toHaveBeenCalledOnce());
+    act(() => page.sprites.updateSpriteTag(1, "typed tag"));
+    act(() => page.sprites.updateSelectedSpriteVoiceText("Typed line"));
+    await act(async () => gate.resolve());
+
+    await waitFor(() => expect(page.ctx.draft.sprites[0].path).toBe("data/sprite/moved/1.png"));
+    expect(page.ctx.draft.sprites[0].voice_text).toBe("Typed line");
+    expect(page.ctx.draft.emotion_tags).toMatch(/mika happy\n.*typed tag\n$/);
+    await waitForAutosave();
+    expect(server.row("Mika")).toMatchObject({ emotion_tags: page.ctx.draft.emotion_tags, sprite_prefix: "moved" });
+    expect(server.row("Mika").sprites[1].path).toBe("data/sprite/moved/2.png");
+  });
+
+  it.each([
+    [
+      "annotate",
+      "annotateCharacterVoiceReferences",
+      (page: RenderedCharacterPage) => act(() => page.voiceReferences.handleSmartAnnotate()),
+    ],
+    [
+      "smart-pick",
+      "smartPickCharacterVoiceReferences",
+      (page: RenderedCharacterPage) => {
+        act(() => page.voiceReferences.setSmartPickFolderPath("D:/voices"));
+        act(() => page.voiceReferences.handleConfirmSmartPick());
+      },
+    ],
+  ] as const)("is not replaced by the older one in a %s result from before a rename", async (_case, request, start) => {
+    const voice_references = [{ emotion: "", id: "v1", lang: "en", path: "v1.wav", text: "Hi", trigger_tag: "" }];
+    server.change("Mika", { voice_references });
+    const page = await renderCharacterPage();
+    const reply = pendingReply<object>();
+    repository[request].mockImplementationOnce(() => reply.promise);
+    start(page);
+    await waitFor(() => expect(repository[request]).toHaveBeenCalledOnce());
+    const changed = [{ ...voice_references[0], emotion: "calm" }];
+    const character = server.change("Mika", { voice_references: changed });
+    repository.saveCharacter.mockImplementationOnce(async (saved: Character, originalName?: string) =>
+      server.save({ ...saved, voice_references: changed }, originalName),
+    );
+    page.type("Typed during the task.");
+    act(() => page.ctx.updateField("name", "Sora"));
+    act(() => page.ctx.confirmIdentityField("name"));
+    await waitFor(() => expect(page.ctx.currentCharacterName).toBe("Sora"));
+    repository.listCharacters.mockImplementation(() => new Promise(() => {}));
+
+    await act(async () =>
+      reply.resolve({
+        annotatedCount: 1,
+        character,
+        emotionBuckets: [],
+        failedCount: 0,
+        pickedCount: 1,
+        skippedCount: 0,
+      }),
+    );
+    await waitFor(() => expect(page.ctx.draft.voice_references).toEqual(changed));
+    expect(page.ctx.draft).toMatchObject({ character_setting: "Typed during the task.", name: "Sora" });
+    expect(page.listed("Sora")).toMatchObject({ character_setting: "Typed during the task." });
+  });
+
   it.each([
     ["is saved when the character could not be deleted", true],
     ["is dropped with the character", false],
@@ -221,6 +297,24 @@ describe("text typed in a character while a job runs for it", () => {
     await waitForAutosave();
     expect(sentSettings()).toEqual(locked ? ["Typed right before."] : []);
     expect(page.ctx.data.map((item) => item.name)).toEqual(locked ? ["Mika", "Rin"] : ["Rin"]);
+  });
+
+  it("does not come back with a character of the same id that is added after a batch delete", async () => {
+    const page = await renderCharacterPage();
+    repository.deleteCharacter.mockResolvedValue(undefined);
+    page.type("Typed right before.");
+    const mika = page.ctx.selected as Character;
+    server = createCharacterServer(characterRow("Rin"));
+    await act(async () => void (await page.batchDelete([mika])));
+    await waitFor(() => expect(page.ctx.draft.name).toBe("Rin"));
+    server.save(characterRow("Mika"));
+    act(() => page.ctx.invalidateCharacters());
+    await waitFor(() => expect(page.listed("Mika")).toBeDefined());
+
+    await page.open("Mika");
+    expect(page.ctx.draft).toEqual(characterRow("Mika"));
+    await waitForAutosave();
+    expect(repository.saveCharacter).not.toHaveBeenCalled();
   });
 
   it("does not come back into a persona that was put back to its preset", async () => {

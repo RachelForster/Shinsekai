@@ -113,6 +113,7 @@ describe("useCharacterCatalogMutations identityMutation", () => {
           setSpritePrefixTouched,
           setSyncedCharacterKey,
           trackSave: (_key, _character, save) => save(),
+          unsavedEdits: { forget: () => {} },
           whenSavesEnd: async () => {},
         });
         return { draft, selectedName, ...mutations };
@@ -220,6 +221,7 @@ describe("useCharacterCatalogMutations identityMutation", () => {
           setSpritePrefixTouched,
           setSyncedCharacterKey,
           trackSave: (_key, _character, save) => save(),
+          unsavedEdits: { forget: () => {} },
           whenSavesEnd: async () => {},
         });
       },

@@ -8,23 +8,18 @@ import {
   uploadBackgroundBgm,
 } from "../../../entities/background/repository";
 import type { Background } from "../../../entities/config/types";
-import { baseName, numberedTags, removeTagRows, tagContents } from "../../../shared/assets/assetText";
+import { baseName, numberedTags, tagContents } from "../../../shared/assets/assetText";
 import { TAG_PREFIX_MUSIC } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import { useToast, withSectionBusy } from "../../../shared/ui";
-import type { BackgroundPageContext } from "../backgroundContext";
+import type { BackgroundJob, BackgroundPageContext } from "../backgroundContext";
 import {
   backgroundDeleteDialogCopy,
+  mergeBgm,
   type BackgroundDeleteTarget,
   type BgmSortDirection,
   type BgmSortKey,
 } from "../backgroundUtils";
-
-/** Taken when the button is tapped: a running automatic save may delay the work until another group is open. */
-interface BgmTagsRequest {
-  bgmTags: string;
-  name: string;
-}
 
 type BgmDeleteTarget = Extract<BackgroundDeleteTarget, { kind: "bgm" | "selected-bgm" | "all-bgm" }>;
 
@@ -47,8 +42,12 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
   useEffect(() => () => ctx.setSectionBusy("background-bgm:bulk-tags", false), [ctx.setSectionBusy]);
 
   const bgmUploadMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: (request: BgmTagsRequest & { paths: string[] }) => uploadBackgroundBgm(request),
+    withSectionBusy(ctx.beginSectionTurn, "background-bgm", {
+      mutationFn: async ({ draft, key, name, paths }: BackgroundJob & { paths: string[] }) => {
+        const { former, listed } = ctx.versionsBefore({ draft, key });
+        const { bgm_tags: bgmTags } = mergeBgm(draft, listed, [listed]);
+        return { former, saved: await uploadBackgroundBgm({ bgmTags, name: ctx.nameNow({ key, name }), paths }) };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -56,12 +55,8 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
           title: t("background.asset.uploadBgm"),
         });
       },
-      onSuccess(background) {
-        ctx.syncSavedBackground(background, (current, saved) => ({
-          ...current,
-          bgm_list: saved.bgm_list,
-          bgm_tags: saved.bgm_tags,
-        }));
+      onSuccess({ former, saved }) {
+        ctx.syncSavedBackground(saved, (current) => mergeBgm(current, saved, former));
         showToast({ kind: "success", title: t("background.asset.uploadBgm") });
       },
     }),
@@ -69,7 +64,7 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
 
   const bgmTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: (request: BgmTagsRequest) => saveBackgroundBgmTags(request),
+      mutationFn: (request: { bgmTags: string; name: string }) => saveBackgroundBgmTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -88,9 +83,11 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
   );
 
   const bgmDeleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: ({ index, name }: { index: number; itemCount: number; name: string; tagBlock: string }) =>
-        deleteBackgroundBgm(name, index),
+    withSectionBusy(ctx.beginSectionTurn, "background-bgm", {
+      mutationFn: async ({ draft, index, key, name }: BackgroundJob & { index: number }) => {
+        const { former } = ctx.versionsBefore({ draft, key });
+        return { former, saved: await deleteBackgroundBgm(ctx.nameNow({ key, name }), index) };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -98,17 +95,8 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
           title: t("common.remove"),
         });
       },
-      onSuccess(background, variables) {
-        const bgmTags = removeTagRows(variables.tagBlock, variables.itemCount, [variables.index], TAG_PREFIX_MUSIC);
-        ctx.syncSavedBackground(
-          { ...background, bgm_tags: bgmTags },
-          (current, saved) => ({
-            ...current,
-            bgm_list: saved.bgm_list,
-            bgm_tags: removeTagRows(current.bgm_tags, current.bgm_list.length, [variables.index], TAG_PREFIX_MUSIC),
-          }),
-          { invalidate: false, mode: "replace" },
-        );
+      onSuccess({ former, saved }) {
+        ctx.syncSavedBackground(saved, (current) => mergeBgm(current, saved, former), { invalidate: false });
         setSelectedBgmIndexes([]);
         showToast({ kind: "success", title: t("common.remove") });
       },
@@ -116,24 +104,26 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
   );
 
   const bgmBatchDeleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: async ({
-        indexes,
-        name,
-      }: {
-        indexes: number[];
-        itemCount: number;
-        name: string;
-        tagBlock: string;
-      }) => {
-        let background: Background | null = null;
-        for (const index of [...indexes].sort((a, b) => b - a)) {
-          background = await deleteBackgroundBgm(name, index);
+    withSectionBusy(ctx.beginSectionTurn, "background-bgm", {
+      mutationFn: async ({ draft, indexes, key, name }: BackgroundJob & { indexes: number[] }) => {
+        const { former } = ctx.versionsBefore({ draft, key });
+        let saved: Background | null = null;
+        try {
+          for (const index of [...indexes].sort((a, b) => b - a)) {
+            saved = await deleteBackgroundBgm(ctx.nameNow({ key, name }), index);
+          }
+        } catch (error) {
+          // The tracks before the one that failed are gone.
+          if (saved) {
+            const remaining = saved;
+            ctx.syncSavedBackground(remaining, (current) => mergeBgm(current, remaining, former));
+          }
+          throw error;
         }
-        if (!background) {
+        if (!saved) {
           throw new Error(t("background.asset.noSelectedBgm"));
         }
-        return background;
+        return { former, saved };
       },
       onError(error) {
         showToast({
@@ -142,17 +132,8 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
           title: t("background.asset.deleteSelectedBgm"),
         });
       },
-      onSuccess(background, variables) {
-        const bgmTags = removeTagRows(variables.tagBlock, variables.itemCount, variables.indexes, TAG_PREFIX_MUSIC);
-        ctx.syncSavedBackground(
-          { ...background, bgm_tags: bgmTags },
-          (current, saved) => ({
-            ...current,
-            bgm_list: saved.bgm_list,
-            bgm_tags: removeTagRows(current.bgm_tags, current.bgm_list.length, variables.indexes, TAG_PREFIX_MUSIC),
-          }),
-          { invalidate: false, mode: "replace" },
-        );
+      onSuccess({ former, saved }) {
+        ctx.syncSavedBackground(saved, (current) => mergeBgm(current, saved, former), { invalidate: false });
         setSelectedBgmIndexes([]);
         showToast({ kind: "success", title: t("background.asset.deleteSelectedBgm") });
       },
@@ -160,8 +141,8 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
   );
 
   const bgmDeleteAllMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "background-bgm", {
-      mutationFn: (name: string) => deleteAllBackgroundBgm(name),
+    withSectionBusy(ctx.beginSectionTurn, "background-bgm", {
+      mutationFn: (job: BackgroundJob) => deleteAllBackgroundBgm(ctx.nameNow(job)),
       onError(error) {
         showToast({
           kind: "error",
@@ -280,31 +261,15 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
     }
     const target = pendingDelete;
     setPendingDelete(null);
+    const job = { ...ctx.captureJob(), name: target.name };
     if (target.kind === "bgm") {
-      bgmDeleteMutation.mutate({
-        index: target.index,
-        itemCount: ctx.currentDraft.bgm_list.length,
-        name: target.name,
-        tagBlock: ctx.currentDraft.bgm_tags,
-      });
+      bgmDeleteMutation.mutate({ ...job, index: target.index });
     } else if (target.kind === "selected-bgm") {
-      bgmBatchDeleteMutation.mutate({
-        indexes: target.indexes,
-        itemCount: ctx.currentDraft.bgm_list.length,
-        name: target.name,
-        tagBlock: ctx.currentDraft.bgm_tags,
-      });
+      bgmBatchDeleteMutation.mutate({ ...job, indexes: target.indexes });
     } else {
-      bgmDeleteAllMutation.mutate(target.name);
+      bgmDeleteAllMutation.mutate(job);
     }
-  }, [
-    bgmBatchDeleteMutation,
-    bgmDeleteAllMutation,
-    bgmDeleteMutation,
-    ctx.currentDraft.bgm_list.length,
-    ctx.currentDraft.bgm_tags,
-    pendingDelete,
-  ]);
+  }, [bgmBatchDeleteMutation, bgmDeleteAllMutation, bgmDeleteMutation, ctx.captureJob, pendingDelete]);
 
   const bgmRowTags = useMemo(
     () => tagContents(ctx.currentDraft.bgm_tags, ctx.currentDraft.bgm_list.length),
@@ -356,8 +321,7 @@ export function useBackgroundBgmController(ctx: BackgroundPageContext) {
     toggleBgmSelection,
     toggleBgmSort,
     updateBgmRowTag,
-    uploadBgm: (paths: string[]) =>
-      bgmUploadMutation.mutate({ bgmTags: ctx.currentDraft.bgm_tags, name: ctx.currentBackgroundName, paths }),
+    uploadBgm: (paths: string[]) => bgmUploadMutation.mutate({ ...ctx.captureJob(), paths }),
     uploadPending: bgmUploadMutation.isPending,
   };
 }

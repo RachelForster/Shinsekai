@@ -1,4 +1,4 @@
-import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useMutation, useMutationState, type QueryClient } from "@tanstack/react-query";
 
 import {
@@ -12,7 +12,13 @@ import type { Background } from "../../../entities/config/types";
 import type { ClosedDrafts } from "../../../shared/hooks/useClosedDrafts";
 import { useI18n } from "../../../shared/i18n";
 import { runBatchSequence, useBatchReport, useToast, type BatchRunControl } from "../../../shared/ui";
-import { mergeSavedBackground, upsertCatalogBackground } from "../backgroundUtils";
+import {
+  adoptFiles,
+  backgroundKey,
+  mergeSavedBackground,
+  restartRunningList,
+  upsertCatalogBackground,
+} from "../backgroundUtils";
 
 const deleteBackgroundMutationKey = [...backgroundsQueryKey, "delete"];
 const saveBackgroundMutationKey = [...backgroundsQueryKey, "save"];
@@ -22,6 +28,8 @@ interface BackgroundSaveRequest {
   /** The name a saved group has on disk; none when a new group is created. */
   originalName?: string;
 }
+
+type BackgroundDeletion = Pick<Background, "id" | "name">;
 
 interface BackgroundImportRequest {
   keepSelection?: () => boolean;
@@ -36,6 +44,8 @@ interface UseBackgroundCatalogMutationsOptions {
   deletedBackgroundKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
+  /** Whether something was typed in the form for a new group, which also shows while there are no groups. */
+  newFormRef: MutableRefObject<{ hasText: boolean }>;
   /** Goes up each time another group or a new form is opened. */
   openCountRef: MutableRefObject<number>;
   queryClient: QueryClient;
@@ -48,6 +58,8 @@ interface UseBackgroundCatalogMutationsOptions {
   setSpritePrefixError: Dispatch<SetStateAction<string>>;
   setSpritePrefixTouched: Dispatch<SetStateAction<boolean>>;
   setSyncedBackgroundKey: Dispatch<SetStateAction<string>>;
+  /** Whether the folder in the draft was typed by hand; otherwise it is only a suggestion. */
+  spritePrefixTouched: boolean;
 }
 
 export function useBackgroundCatalogMutations({
@@ -58,6 +70,7 @@ export function useBackgroundCatalogMutations({
   deletedBackgroundKeysRef,
   discardAutoSaveRef,
   isCreatingRef,
+  newFormRef,
   openCountRef,
   queryClient,
   restoreAutoSaveRef,
@@ -69,6 +82,7 @@ export function useBackgroundCatalogMutations({
   setSpritePrefixError,
   setSpritePrefixTouched,
   setSyncedBackgroundKey,
+  spritePrefixTouched,
 }: UseBackgroundCatalogMutationsOptions) {
   const { showToast } = useToast();
   const { t } = useI18n();
@@ -77,10 +91,21 @@ export function useBackgroundCatalogMutations({
   );
   const reportBatch = useBatchReport();
   const batchDeleteInFlightRef = useRef<Promise<unknown> | null>(null);
+  /** The save of a group's batch tags; a rename or a delete has to come after it. */
+  const tagsSaveInFlightRef = useRef<Promise<unknown> | null>(null);
 
   const saveMutation = useMutation({
     mutationKey: saveBackgroundMutationKey,
-    mutationFn: ({ background, originalName }: BackgroundSaveRequest) => saveBackground(background, originalName),
+    mutationFn: ({ background, originalName }: BackgroundSaveRequest) => {
+      if (!originalName) {
+        return saveBackground(background, originalName);
+      }
+      const request = discardAutoSaveRef
+        .current(backgroundKey({ id: background.id, name: originalName }))
+        .then(() => saveBackground(background, originalName));
+      tagsSaveInFlightRef.current = request.catch(() => undefined);
+      return request;
+    },
     onMutate: () => ({ key: activeBackgroundKeyRef.current, openCount: openCountRef.current }),
     onError(error) {
       showToast({
@@ -90,12 +115,15 @@ export function useBackgroundCatalogMutations({
       });
     },
     onSuccess(background, variables, startedAt) {
-      const nextKey = background.id || `name:${background.name}`;
-      deletedBackgroundKeysRef.current.delete(nextKey);
-      deletedBackgroundKeysRef.current.delete(`name:${background.name}`);
+      const nextKey = backgroundKey(background);
+      if (!variables.originalName) {
+        deletedBackgroundKeysRef.current.delete(nextKey);
+        deletedBackgroundKeysRef.current.delete(`name:${background.name}`);
+      }
       queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
         upsertCatalogBackground(current, background, variables.originalName),
       );
+      restartRunningList(queryClient);
       showToast({ kind: "success", title: t("background.toast.saved") });
       // A save may end after something else was opened: that stays open, with what was typed there.
       const isStillOpen = variables.originalName
@@ -115,11 +143,10 @@ export function useBackgroundCatalogMutations({
         setSpritePrefixError("");
       }
       setSelectedName(background.name);
-      setDraft((current) =>
-        variables.originalName
-          ? mergeSavedBackground(current, variables.background, background)
-          : structuredClone(background),
-      );
+      setDraft((current) => ({
+        ...mergeSavedBackground(current, variables.background, background),
+        ...(variables.originalName || spritePrefixTouched ? {} : { sprite_prefix: background.sprite_prefix }),
+      }));
       setDraftSourceName(background.name);
     },
   });
@@ -143,13 +170,15 @@ export function useBackgroundCatalogMutations({
       if (batchDeleteInFlightRef.current) {
         await batchDeleteInFlightRef.current.catch(() => undefined);
       }
+      await tagsSaveInFlightRef.current;
+      await discardAutoSaveRef.current(sourceKey);
+      // Only now, because the group may have been deleted while this was waiting.
       if (
         deletedBackgroundKeysRef.current.has(sourceKey) ||
         deletedBackgroundKeysRef.current.has(`name:${originalName}`)
       ) {
         return background;
       }
-      await discardAutoSaveRef.current(sourceKey);
       const request = saveBackground(background, originalName);
       const tracked = request.then(
         (saved) => ({ id: saved.id, name: saved.name, originalName }),
@@ -178,22 +207,29 @@ export function useBackgroundCatalogMutations({
       ) {
         return;
       }
-      const nextKey = background.id || `name:${background.name}`;
+      const nextKey = backgroundKey(background);
+      // The new name may be the one of a group that was deleted before.
+      deletedBackgroundKeysRef.current.delete(`name:${background.name}`);
       queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
         upsertCatalogBackground(current, background, variables.originalName),
       );
+      restartRunningList(queryClient);
       if (!isCreatingRef.current && activeBackgroundKeyRef.current === variables.sourceKey) {
         activeBackgroundKeyRef.current = nextKey;
         setSyncedBackgroundKey(nextKey);
         setSelectedName(background.name);
         setDraftSourceName(background.name);
         setDraft((current) => ({
-          ...current,
+          ...adoptFiles(current, background),
           ...(background.id ? { id: background.id } : {}),
-          bgm_list: background.bgm_list,
-          name: variables.field === "name" ? background.name : current.name,
-          sprite_prefix: variables.field === "sprite_prefix" ? background.sprite_prefix : current.sprite_prefix,
-          sprites: background.sprites,
+          name:
+            variables.field === "name" && current.name.trim() === variables.background.name
+              ? background.name
+              : current.name,
+          sprite_prefix:
+            variables.field === "sprite_prefix" && current.sprite_prefix.trim() === variables.background.sprite_prefix
+              ? background.sprite_prefix
+              : current.sprite_prefix,
         }));
         if (variables.field === "name") {
           setNameError("");
@@ -207,30 +243,33 @@ export function useBackgroundCatalogMutations({
 
   const deleteMutation = useMutation({
     mutationKey: deleteBackgroundMutationKey,
-    mutationFn: async (targetName: string) => {
-      const target = data.find((item) => item.name === targetName);
-      const targetKey = target ? target.id || `name:${target.name}` : `name:${targetName}`;
+    mutationFn: async (target: BackgroundDeletion) => {
+      const targetName = target.name;
+      const targetKey = backgroundKey(target);
       deletedBackgroundKeysRef.current.add(targetKey);
       deletedBackgroundKeysRef.current.add(`name:${targetName}`);
       await cancelAutoSaveRef.current(targetKey);
-      return deleteBackground(targetName);
+      await tagsSaveInFlightRef.current;
+      const renamed = await identityInFlightRef.current;
+      const names = [targetName, renamed?.originalName === targetName ? renamed.name : targetName];
+      await deleteBackground(names[1]);
+      return names;
     },
-    onSuccess(_result, deletedName) {
-      setSelectedName((current) => (current === deletedName ? "" : current));
+    onSuccess(deletedNames) {
+      setSelectedName((current) => (deletedNames.includes(current) ? "" : current));
       queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current) =>
-        current?.filter((item) => item.name !== deletedName),
+        current?.filter((item) => !deletedNames.includes(item.name)),
       );
       queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       showToast({ kind: "success", title: t("background.toast.deleted") });
     },
-    onError(error, deletedName) {
-      const target = data.find((item) => item.name === deletedName);
-      if (target?.id) {
-        deletedBackgroundKeysRef.current.delete(target.id);
-        restoreAutoSaveRef.current(target.id);
+    onError(error, target) {
+      for (const key of [backgroundKey(target), `name:${target.name}`]) {
+        deletedBackgroundKeysRef.current.delete(key);
+        restoreAutoSaveRef.current(key);
       }
-      deletedBackgroundKeysRef.current.delete(`name:${deletedName}`);
-      restoreAutoSaveRef.current(`name:${deletedName}`);
+      // The list may still have the name from before a rename that the delete was waiting for.
+      void queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       showToast({
         kind: "error",
         message: error instanceof Error ? error.message : t("background.error.deleteFallback"),
@@ -239,10 +278,15 @@ export function useBackgroundCatalogMutations({
     },
   });
 
-  const deletingNames = useMutationState({
+  const deletingKeys = useMutationState({
     filters: { mutationKey: deleteBackgroundMutationKey, status: "pending" },
-    select: (mutation) => mutation.state.variables as string,
+    select: (mutation) => backgroundKey(mutation.state.variables as BackgroundDeletion),
   });
+  // The names in the list, because a rename may still be answered while the group is being deleted.
+  const deletingNames = useMemo(
+    () => data.filter((item) => deletingKeys.includes(backgroundKey(item))).map((item) => item.name),
+    [data, deletingKeys],
+  );
 
   const importMutation = useMutation({
     mutationFn: ({ paths }: BackgroundImportRequest) => importBackgrounds(paths),
@@ -256,8 +300,12 @@ export function useBackgroundCatalogMutations({
       }
       queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       const lastImported = imported[imported.length - 1];
-      if (lastImported && !keepSelection?.()) {
+      if (newFormRef.current.hasText) {
+        isCreatingRef.current = true;
+        setIsCreating(true);
+      } else if (lastImported && !keepSelection?.()) {
         openCountRef.current += 1;
+        activeBackgroundKeyRef.current = "";
         isCreatingRef.current = false;
         setIsCreating(false);
         setSelectedName(lastImported.name);

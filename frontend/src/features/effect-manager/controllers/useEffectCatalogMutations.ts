@@ -1,4 +1,4 @@
-import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useMutation, useMutationState, type QueryClient } from "@tanstack/react-query";
 
 import type { Effect } from "../../../entities/config/types";
@@ -12,9 +12,11 @@ import {
 import type { ClosedDrafts } from "../../../shared/hooks/useClosedDrafts";
 import { useI18n } from "../../../shared/i18n";
 import { runBatchSequence, useBatchReport, useToast, type BatchRunControl } from "../../../shared/ui";
-import { normalizeEffect, upsertCatalogEffect } from "../effectDraft";
+import { adoptEffectFiles, effectKey, mergeCreatedEffect, normalizeEffect, upsertCatalogEffect } from "../effectDraft";
 
 const deleteEffectMutationKey = [...effectsQueryKey, "delete"];
+
+type EffectDeletion = Pick<Effect, "id" | "name">;
 
 interface EffectImportRequest {
   keepSelection?: () => boolean;
@@ -29,6 +31,8 @@ interface UseEffectCatalogMutationsOptions {
   deletedEffectKeysRef: MutableRefObject<Set<string>>;
   discardAutoSaveRef: MutableRefObject<(targetKey?: string) => Promise<void>>;
   isCreatingRef: MutableRefObject<boolean>;
+  /** Whether something was typed in the form for a new scheme, which also shows while there are no schemes. */
+  newFormRef: MutableRefObject<{ hasText: boolean }>;
   /** Goes up each time another scheme or a new form is opened. */
   openCountRef: MutableRefObject<number>;
   queryClient: QueryClient;
@@ -48,6 +52,7 @@ export function useEffectCatalogMutations({
   deletedEffectKeysRef,
   discardAutoSaveRef,
   isCreatingRef,
+  newFormRef,
   openCountRef,
   queryClient,
   restoreAutoSaveRef,
@@ -77,7 +82,7 @@ export function useEffectCatalogMutations({
       });
     },
     onSuccess(effect, variables, startedAt) {
-      const nextKey = effect.id || `name:${effect.name}`;
+      const nextKey = effectKey(effect);
       deletedEffectKeysRef.current.delete(nextKey);
       deletedEffectKeysRef.current.delete(`name:${effect.name}`);
       queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) =>
@@ -95,7 +100,7 @@ export function useEffectCatalogMutations({
       setIsCreating(false);
       setNameError("");
       setSelectedName(effect.name);
-      setDraft(structuredClone(effect));
+      setDraft((current) => mergeCreatedEffect(current, variables.effect, effect));
     },
   });
 
@@ -112,10 +117,11 @@ export function useEffectCatalogMutations({
       if (batchDeleteInFlightRef.current) {
         await batchDeleteInFlightRef.current.catch(() => undefined);
       }
+      await discardAutoSaveRef.current(sourceKey);
+      // Only now, because the scheme may have been deleted while this was waiting.
       if (deletedEffectKeysRef.current.has(sourceKey) || deletedEffectKeysRef.current.has(`name:${originalName}`)) {
         return effect;
       }
-      await discardAutoSaveRef.current(sourceKey);
       const request = saveEffect(effect, originalName);
       const tracked = request.then(
         (saved) => ({ id: saved.id, name: saved.name, originalName }),
@@ -144,7 +150,9 @@ export function useEffectCatalogMutations({
       ) {
         return;
       }
-      const nextKey = effect.id || `name:${effect.name}`;
+      const nextKey = effectKey(effect);
+      // The new name may be the one of a scheme that was deleted before.
+      deletedEffectKeysRef.current.delete(`name:${effect.name}`);
       queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) =>
         upsertCatalogEffect(current, effect, variables.originalName),
       );
@@ -155,12 +163,9 @@ export function useEffectCatalogMutations({
         setNameError("");
         setSelectedName(effect.name);
         setDraft((current) => ({
-          ...current,
+          ...adoptEffectFiles(current, effect),
           ...(effect.id ? { id: effect.id } : {}),
-          audio_list: effect.audio_list,
-          image_audio_list: effect.image_audio_list,
-          image_list: effect.image_list,
-          name: effect.name,
+          name: current.name.trim() === variables.effect.name ? effect.name : current.name,
         }));
       }
       showToast({ kind: "success", title: t("effect.toast.saved") });
@@ -169,30 +174,32 @@ export function useEffectCatalogMutations({
 
   const deleteMutation = useMutation({
     mutationKey: deleteEffectMutationKey,
-    mutationFn: async (targetName: string) => {
-      const target = data.find((item) => item.name === targetName);
-      const targetKey = target ? target.id || `name:${target.name}` : `name:${targetName}`;
+    mutationFn: async (target: EffectDeletion) => {
+      const targetName = target.name;
+      const targetKey = effectKey(target);
       deletedEffectKeysRef.current.add(targetKey);
       deletedEffectKeysRef.current.add(`name:${targetName}`);
       await cancelAutoSaveRef.current(targetKey);
-      return deleteEffect(targetName);
+      const renamed = await identityInFlightRef.current;
+      const names = [targetName, renamed?.originalName === targetName ? renamed.name : targetName];
+      await deleteEffect(names[1]);
+      return names;
     },
-    onSuccess(_result, deletedName) {
-      setSelectedName((current) => (current === deletedName ? "" : current));
+    onSuccess(deletedNames) {
+      setSelectedName((current) => (deletedNames.includes(current) ? "" : current));
       queryClient.setQueryData<Effect[]>(effectsQueryKey, (current) =>
-        current?.filter((item) => item.name !== deletedName),
+        current?.filter((item) => !deletedNames.includes(item.name)),
       );
       queryClient.invalidateQueries({ queryKey: effectsQueryKey });
       showToast({ kind: "success", title: t("effect.toast.deleted") });
     },
-    onError(error, deletedName) {
-      const target = data.find((item) => item.name === deletedName);
-      if (target?.id) {
-        deletedEffectKeysRef.current.delete(target.id);
-        restoreAutoSaveRef.current(target.id);
+    onError(error, target) {
+      for (const key of [effectKey(target), `name:${target.name}`]) {
+        deletedEffectKeysRef.current.delete(key);
+        restoreAutoSaveRef.current(key);
       }
-      deletedEffectKeysRef.current.delete(`name:${deletedName}`);
-      restoreAutoSaveRef.current(`name:${deletedName}`);
+      // The list may still have the name from before a rename that the delete was waiting for.
+      void queryClient.invalidateQueries({ queryKey: effectsQueryKey });
       showToast({
         kind: "error",
         message: error instanceof Error ? error.message : t("effect.error.deleteFallback"),
@@ -201,10 +208,15 @@ export function useEffectCatalogMutations({
     },
   });
 
-  const deletingNames = useMutationState({
+  const deletingKeys = useMutationState({
     filters: { mutationKey: deleteEffectMutationKey, status: "pending" },
-    select: (mutation) => mutation.state.variables as string,
+    select: (mutation) => effectKey(mutation.state.variables as EffectDeletion),
   });
+  // The names in the list, because a rename may still be answered while the scheme is being deleted.
+  const deletingNames = useMemo(
+    () => data.filter((item) => deletingKeys.includes(effectKey(item))).map((item) => item.name),
+    [data, deletingKeys],
+  );
 
   const importMutation = useMutation({
     mutationFn: ({ paths }: EffectImportRequest) => importEffects(paths),
@@ -219,7 +231,10 @@ export function useEffectCatalogMutations({
       queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) => [...current, ...imported]);
       queryClient.invalidateQueries({ queryKey: effectsQueryKey });
       const lastImported = imported[imported.length - 1];
-      if (lastImported && !keepSelection?.()) {
+      if (newFormRef.current.hasText) {
+        isCreatingRef.current = true;
+        setIsCreating(true);
+      } else if (lastImported && !keepSelection?.()) {
         const nextKey = lastImported.id || `name:${lastImported.name}`;
         openCountRef.current += 1;
         isCreatingRef.current = false;

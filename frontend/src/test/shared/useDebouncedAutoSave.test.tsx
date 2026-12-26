@@ -354,6 +354,25 @@ describe("useDebouncedAutoSave", () => {
     expect(result.current.phase).toBe("saved");
   });
 
+  it.each(["discardPending", "cancel"] as const)("still saves the open item after %s of another one", async (stop) => {
+    const onSave = vi.fn().mockResolvedValue({ ok: true });
+    const { result } = renderHook(() =>
+      useDebouncedAutoSave({
+        baselineKey: "v1",
+        buildPayload: () => ({ value: "typed" }),
+        currentKey: "typed",
+        enabled: true,
+        onSave,
+        resetKey: "open",
+      }),
+    );
+    await act(async () => {
+      await result.current[stop]("closed");
+      vi.advanceTimersByTime(600);
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   describe("while a save is slow", () => {
     interface Item {
       baselineKey: string;

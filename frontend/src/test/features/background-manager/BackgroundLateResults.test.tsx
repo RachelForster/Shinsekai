@@ -191,7 +191,7 @@ describe("BackgroundManagerPage when work ends after another group was opened", 
       expect(trackTagInput()).toHaveValue("typed");
     });
 
-    it("keeps a tag whose save is still running when it ends", async () => {
+    it("keeps a tag whose save is still running when it ends, and comes after it", async () => {
       const save = deferred<Background>();
       const translation = deferred<BackgroundTranslateResult>();
       repository.saveBackground.mockReturnValueOnce(save.promise);
@@ -204,10 +204,10 @@ describe("BackgroundManagerPage when work ends after another group was opened", 
       await openGroup("Beta");
       await waitFor(() => expect(repository.saveBackground).toHaveBeenCalledTimes(1));
       await act(async () => translation.resolve(alphaTranslation));
-      await waitFor(() => expect(repository.saveBackgroundImageTags).toHaveBeenCalledTimes(1));
       await act(async () => save.resolve(store(savesOf("Alpha")[0])));
-
+      await waitFor(() => expect(repository.saveBackgroundImageTags).toHaveBeenCalledTimes(1));
       expect(repository.saveBackgroundBgmTags).not.toHaveBeenCalled();
+      expect(stored.get("Alpha")!.bg_tags).toContain("harbour");
       expect(stored.get("Alpha")!.bgm_tags).toContain("typed");
     });
 

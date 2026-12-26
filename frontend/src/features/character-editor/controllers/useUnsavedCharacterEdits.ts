@@ -63,6 +63,10 @@ export function useUnsavedCharacterEdits({
     const work = characterWorkOf(queryClient);
     const { edits } = work;
 
+    const isWorkedOn = (key: string, { base }: UnsavedCharacterEdits) =>
+      work.getJobs().some((job) => job.key === key || job.key === characterNameKey(base));
+
+    /** Decides only then whether the text is saved: a save that still waits may send another one. */
     const saveWhenJobsEnd = async (key: string, kept: UnsavedCharacterEdits) => {
       await whenJobsEnd([key, characterNameKey(kept.base)]);
       if (edits.get(key) !== kept) {
@@ -90,11 +94,13 @@ export function useUnsavedCharacterEdits({
         edits.delete(characterNameKey(character));
       },
       keep(key, kept, paused) {
-        if (isSaved(kept)) {
+        const saved = isSaved(kept);
+        // A character that is not listed any more has been deleted, and its text with it.
+        if ((saved && !isWorkedOn(key, kept)) || !findCatalogCharacter(queryClient, key)) {
           return;
         }
         edits.set(key, kept);
-        if (paused) {
+        if (paused || saved) {
           void saveWhenJobsEnd(key, kept);
         }
       },
@@ -107,7 +113,7 @@ export function useUnsavedCharacterEdits({
         kept.base = { ...kept.base, ...taken };
         kept.sent = undefined;
         if (isSaved(kept)) {
-          edits.delete(key);
+          void saveWhenJobsEnd(key, kept);
         }
       },
       startSave(key, character) {

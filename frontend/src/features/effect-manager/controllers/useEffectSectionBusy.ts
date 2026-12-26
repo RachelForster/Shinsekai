@@ -1,6 +1,6 @@
 import { useCallback, useState, type MutableRefObject } from "react";
 
-import { useSectionBusyRegistry } from "../../../shared/ui";
+import { useSectionBusyRegistry, useSectionTurns } from "../../../shared/ui";
 
 interface UseEffectSectionBusyOptions {
   activeEffectKeyRef: MutableRefObject<string>;
@@ -39,12 +39,15 @@ export function useEffectSectionBusy({
     [activeEffectKeyRef, beginLease, openEffectNameRef],
   );
 
+  const beginSectionTurn = useSectionTurns(beginSectionBusy, activeEffectKeyRef);
+
   // The name counts too, because the first save of an old scheme can give it an id.
   const hasRunningWork = (schemeKey: string, schemeName: string) =>
     leases.some(({ key, name }) => key === schemeKey || name === schemeName);
 
   return {
     beginSectionBusy,
+    beginSectionTurn,
     hasRunningWork,
     isSectionBusy: hasRunningWork(selectedEffectKey, currentEffectName),
     resumeRevision,

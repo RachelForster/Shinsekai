@@ -56,6 +56,14 @@ export function CharacterSpritesMobile(props: CharacterSpritesSectionProps) {
     setEditorOpen(false);
   }, [draft.name, spriteCount]);
 
+  const closeEditor = () => {
+    // A voice line is saved when its field loses the focus, which the back button does not take from it.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setEditorOpen(false);
+  };
+
   return (
     <section className="character-sprites-mobile page-section-anchor" id={id}>
       <div aria-label={t("spriteGroup.assignLabel")} className="character-sprites-mobile__groups" role="group">
@@ -306,7 +314,7 @@ export function CharacterSpritesMobile(props: CharacterSpritesSectionProps) {
         className="character-sprites-mobile__editor"
         closeLabel={t("common.close")}
         closeOnBackdrop
-        onClose={() => setEditorOpen(false)}
+        onClose={closeEditor}
         open={editorOpen && Boolean(selectedSprite)}
         title={t("character.mobile.sprites.spriteTitle", { index: selectedSpriteIndex + 1 })}
       >

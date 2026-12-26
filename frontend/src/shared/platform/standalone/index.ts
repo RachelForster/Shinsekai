@@ -1781,9 +1781,17 @@ export function createStandalonePlatform(options?: { target?: RuntimeTarget }): 
         if (!generatedSetting) {
           throw new Error(tr("plat.standalone.llmEmpty"));
         }
+        const characterBrief = tr("plat.standalone.charBriefFallback", { name: charName });
+        // Stored right away, as on the computer: the page takes the reply as saved.
+        const character = ctx.config.characters.find((item) => item.name === input.name);
+        if (character) {
+          character.character_setting = generatedSetting;
+          character.character_brief = characterBrief;
+          await persistAppConfig();
+        }
         return {
           characterSetting: generatedSetting,
-          characterBrief: tr("plat.standalone.charBriefFallback", { name: charName }),
+          characterBrief,
           message: tr("plat.standalone.generateSuccess"),
         };
       },

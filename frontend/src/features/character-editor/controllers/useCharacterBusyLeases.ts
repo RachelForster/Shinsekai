@@ -4,6 +4,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { SectionBusyLease, SectionBusyRegistry } from "../../../shared/ui";
 import { characterWorkOf, type CharacterJob } from "../characterWork";
 
+/** The section whose jobs change the model of a character. */
+export const MODEL_SECTION_ID = "character-model-state";
+
 /**
  * Jobs that change a character hold back the autosave of that character only: one that still runs for another
  * character must not keep what is typed here from being saved.
@@ -28,7 +31,7 @@ export function useCharacterBusyLeases(
   );
 
   const whenEnded = useCallback(
-    async (matches: (job: CharacterJob) => boolean) => {
+    async (matches: (job: CharacterJob, index: number, jobs: readonly CharacterJob[]) => boolean) => {
       for (let running = work.getJobs().find(matches); running; running = work.getJobs().find(matches)) {
         await running.ended;
       }
@@ -40,13 +43,19 @@ export function useCharacterBusyLeases(
   const whenJobsEnd = useCallback((keys: string[]) => whenEnded((job) => keys.includes(job.key)), [whenEnded]);
 
   /**
-   * Waits for the saves of a character before the whole of it is sent once more, since the later one would undo what
-   * the other has changed; with `fromFormerPages`, only for those from before the page was opened again.
+   * Waits for the saves, renames and model jobs of a character before the whole of it is sent once more, since the
+   * later one would undo what the other has changed. A rename gives the function that ends its own job: a rename that began after it,
+   * on a page opened since, waits for this one, so the two must not wait for each other.
    */
   const whenSavesEnd = useCallback(
-    (key: string, { fromFormerPages = false } = {}) =>
-      whenEnded((job) => job.key === key && job.kind === "save" && !(fromFormerPages && job.page === page)),
-    [page, whenEnded],
+    (key: string, endRename?: () => void) =>
+      whenEnded((job, index, jobs) => {
+        if (job.key !== key || job.kind === "job") {
+          return false;
+        }
+        return !endRename || job.kind !== "rename" || index < jobs.findIndex((item) => item.end === endRename);
+      }),
+    [whenEnded],
   );
 
   // What an earlier opening of the page has left running holds back the autosave as well.
@@ -59,7 +68,7 @@ export function useCharacterBusyLeases(
     (sectionId: string): SectionBusyLease => {
       const key = openKeyRef.current;
       const lease = beginRegistryBusy(sectionId);
-      const endJob = beginCharacterJob(key);
+      const endJob = beginCharacterJob(key, sectionId === MODEL_SECTION_ID ? "model" : "job");
       let released = false;
       setLeaseKeys((current) => [...current, key]);
       return {
@@ -75,10 +84,11 @@ export function useCharacterBusyLeases(
           lease.release();
           endJob();
         },
-        settled: lease.settled,
+        // A save from before the page was opened again holds what the character was like before this job, too.
+        settled: lease.settled.then(() => whenEnded((job) => job.key === key && job.kind === "save")),
       };
     },
-    [beginCharacterJob, beginRegistryBusy],
+    [beginCharacterJob, beginRegistryBusy, whenEnded],
   );
 
   const busyElsewhere = leaseKeys.filter((key) => key !== openKey && key !== openNameKey).length;

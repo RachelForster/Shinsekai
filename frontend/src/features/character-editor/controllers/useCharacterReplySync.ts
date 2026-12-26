@@ -2,7 +2,7 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 import type { QueryClient } from "@tanstack/react-query";
 
 import type { Character } from "../../../entities/config/types";
-import { replaceCatalogCharacter, writeCharacterCatalog } from "../characterCatalogCache";
+import { findCatalogCharacter, replaceCatalogCharacter, writeCharacterCatalog } from "../characterCatalogCache";
 import { mergeGeneratedSpritesIntoDraft, type UploadedCharacterOptions } from "../characterContext";
 import { upsertCatalogCharacter } from "../characterEditorUtils";
 import { characterKey, characterNameKey } from "../characterSelection";
@@ -112,18 +112,24 @@ export function useCharacterReplySync({
 
   const syncModelStateCharacter = useCallback(
     (character: Character) => {
-      upsertCharacterInCache(character);
-      if (!isOpen(character)) {
-        return;
-      }
-      setDraft((current) => ({
-        ...current,
+      const changes = {
         ...(character.id ? { id: character.id } : {}),
         avatar_type: character.avatar_type,
         avatars: character.avatars,
-      }));
+      };
+      const open = isOpen(character);
+      // By its id first: it may have another name since the reply was written.
+      const row =
+        findCatalogCharacter(queryClient, characterKey(character)) ??
+        findCatalogCharacter(queryClient, characterNameKey(character));
+      if (row) {
+        updateCharacterInCache(characterKey(row), changes);
+      }
+      if (open) {
+        setDraft((current) => ({ ...current, ...changes }));
+      }
     },
-    [isOpen, setDraft, upsertCharacterInCache],
+    [isOpen, queryClient, setDraft, updateCharacterInCache],
   );
 
   const applyGeneratedSprites = useCallback(

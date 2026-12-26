@@ -41,6 +41,20 @@ function spriteKeys(sprites: Sprite[]): string[] {
   });
 }
 
+/**
+ * Pairs each saved sprite with what `draft` and `base` have for it. When every file has a new path, as after a change
+ * of the sprite prefix, the order tells which is which; the draft may have taken the new paths already.
+ */
+function matchSprites<T>(saved: Sprite[], draft: Map<string, T>, base: Map<string, T>): { before?: T; own?: T }[] {
+  const keys = spriteKeys(saved);
+  const formerKeys = [...base.keys()];
+  const moved = keys.length === formerKeys.length && !keys.some((key) => base.has(key));
+  return keys.map((key, index) => {
+    const formerKey = moved ? formerKeys[index] : key;
+    return { before: base.get(formerKey), own: draft.get(key) ?? draft.get(formerKey) };
+  });
+}
+
 function mergeSpriteEdits(draft: Sprite[], base: Sprite[], saved: Sprite[]): Sprite[] {
   if (identical(saved, base)) {
     return draft;
@@ -52,12 +66,9 @@ function mergeSpriteEdits(draft: Sprite[], base: Sprite[], saved: Sprite[]): Spr
     const keys = spriteKeys(sprites);
     return new Map(sprites.map((sprite, index) => [keys[index], sprite]));
   };
-  const edited = bySpriteKey(draft);
-  const former = bySpriteKey(base);
-  const keys = spriteKeys(saved);
+  const matches = matchSprites(saved, bySpriteKey(draft), bySpriteKey(base));
   return saved.map((sprite, index) => {
-    const own = edited.get(keys[index]);
-    const before = former.get(keys[index]);
+    const { before, own } = matches[index];
     if (!own) {
       return sprite;
     }
@@ -86,14 +97,14 @@ function mergeEmotionTags(draft: Character, base: Character, saved: Character, s
   };
   const own = rows(ownTags, draft.sprites);
   const before = rows(baseTags, base.sprites);
-  const sending = rows(sentTags, base.sprites);
-  const next = rows(savedTags, saved.sprites);
+  const typedRows = matchSprites(saved.sprites, own, before);
+  const sentRows = matchSprites(saved.sprites, rows(sentTags, base.sprites), before);
   return numberedTags(
     TAG_PREFIX_SPRITE,
-    [...next].map(([key, tag]) => {
-      const typed = own.get(key);
-      const untouched = typed === undefined || (typed === before.get(key) && sending.get(key) === before.get(key));
-      return untouched ? tag : typed;
+    tagContents(savedTags, saved.sprites.length).map((tag, index) => {
+      const typed = typedRows[index];
+      const isTyped = typed.own !== typed.before || sentRows[index].own !== typed.before;
+      return typed.own !== undefined && isTyped ? typed.own : tag;
     }),
   );
 }

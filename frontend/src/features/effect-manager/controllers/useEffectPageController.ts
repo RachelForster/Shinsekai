@@ -7,7 +7,7 @@ import { isValidEffectStorageName } from "../../../shared/assets/spritePrefix";
 import { useClosedDrafts, useClosedDraftSaving } from "../../../shared/hooks/useClosedDrafts";
 import { useI18n } from "../../../shared/i18n";
 import { useToast } from "../../../shared/ui";
-import type { EffectPageContext, EnsureSavedOptions } from "../effectContext";
+import type { EffectJob, EffectPageContext, EnsureSavedOptions } from "../effectContext";
 import {
   buildCreateEffectPayload,
   createEffect,
@@ -15,7 +15,6 @@ import {
   effectText,
   normalizeEffect,
   serializeEffectNonIdentity,
-  upsertCatalogEffect,
 } from "../effectDraft";
 import { useEffectAutoSaveController } from "./useEffectAutoSaveController";
 import { useEffectCatalogMutations } from "./useEffectCatalogMutations";
@@ -54,13 +53,20 @@ export function useEffectPageController(): EffectPageContext {
       return undefined;
     }
     if (selectedName) {
-      return data.find((ef) => ef.name === selectedName);
+      // A refresh can bring a new name before the rename itself is answered.
+      return (
+        data.find((ef) => ef.name === selectedName) ?? data.find((ef) => effectKey(ef) === activeEffectKeyRef.current)
+      );
     }
     return data[0];
   }, [data, isCreating, selectedName]);
   const currentEffectName = isCreating ? "" : selected?.name || selectedName;
   const openEffectNameRef = useRef(currentEffectName);
   openEffectNameRef.current = currentEffectName;
+
+  // What an import must not take away.
+  const newFormRef = useRef({ hasText: false });
+  newFormRef.current.hasText = inCreateMode && Boolean(draft.name.trim() || draft.prompt_text?.trim());
 
   useEffect(() => {
     if (!selected) {
@@ -75,19 +81,56 @@ export function useEffectPageController(): EffectPageContext {
       setSelectedName(selected.name);
       setDraft(normalizeEffect(structuredClone(closedDrafts.take(selected))));
       setNameError("");
-    } else if (selected.id) {
-      setDraft((current) => (current.id ? current : { ...current, id: selected.id }));
+    } else {
+      setSelectedName(selected.name);
+      if (selected.id) {
+        setDraft((current) => (current.id ? current : { ...current, id: selected.id }));
+      }
     }
   }, [closedDrafts, selected]);
 
+  // Whatever still runs when the page is left finds no scheme open.
+  useEffect(
+    () => () => {
+      openCountRef.current += 1;
+      activeEffectKeyRef.current = "";
+      openEffectNameRef.current = "";
+    },
+    [],
+  );
+
   const selectedEffectKey = selected ? effectKey(selected) : "";
-  const { beginSectionBusy, hasRunningWork, isSectionBusy, resumeRevision } = useEffectSectionBusy({
+  const { beginSectionBusy, beginSectionTurn, hasRunningWork, isSectionBusy, resumeRevision } = useEffectSectionBusy({
     activeEffectKeyRef,
     currentEffectName,
     discardAutoSaveRef,
     openEffectNameRef,
     selectedEffectKey,
   });
+
+  const captureJob = useCallback(
+    (): EffectJob => ({ draft, key: selectedEffectKey, name: currentEffectName }),
+    [currentEffectName, draft, selectedEffectKey],
+  );
+
+  /** The scheme as the list has it now, unlike `data`, which is from when the page was last drawn. */
+  const listedEffect = useCallback(
+    (key: string) => queryClient.getQueryData<Effect[]>(effectsQueryKey)?.find((item) => effectKey(item) === key),
+    [queryClient],
+  );
+
+  const nameNow = useCallback(
+    ({ key, name }: Pick<EffectJob, "key" | "name">) => listedEffect(key)?.name ?? name,
+    [listedEffect],
+  );
+
+  const versionsBefore = useCallback(
+    ({ draft: started, key }: Pick<EffectJob, "draft" | "key">) => {
+      const listed = listedEffect(key) ?? started;
+      return { former: [started, listed], listed };
+    },
+    [listedEffect],
+  );
 
   const invalidateEffects = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: effectsQueryKey });
@@ -99,11 +142,16 @@ export function useEffectPageController(): EffectPageContext {
 
   const syncSavedEffect = useCallback(
     (
-      effect: Effect,
+      saved: Effect,
       patchDraftFromEffect: (current: Effect, saved: Effect) => Effect,
       options?: { invalidate?: boolean },
     ) => {
-      queryClient.setQueryData<Effect[]>(effectsQueryKey, (current = []) => upsertCatalogEffect(current, effect));
+      // The scheme may have been renamed or deleted since the job was sent.
+      const listed = listedEffect(effectKey(saved)) ?? listedEffect(`name:${saved.name}`);
+      const effect = { ...saved, name: (listed ?? saved).name };
+      queryClient.setQueryData<Effect[]>(effectsQueryKey, (current) =>
+        current?.map((item) => (item === listed ? effect : item)),
+      );
       if (options?.invalidate !== false) {
         void queryClient.invalidateQueries({ queryKey: effectsQueryKey });
       }
@@ -117,7 +165,7 @@ export function useEffectPageController(): EffectPageContext {
         closedDrafts.amend(effect, (current) => patchDraftFromEffect(current, effect));
       }
     },
-    [closedDrafts, queryClient],
+    [closedDrafts, listedEffect, queryClient],
   );
 
   const {
@@ -137,6 +185,7 @@ export function useEffectPageController(): EffectPageContext {
     deletedEffectKeysRef,
     discardAutoSaveRef,
     isCreatingRef,
+    newFormRef,
     openCountRef,
     queryClient,
     restoreAutoSaveRef,
@@ -190,7 +239,9 @@ export function useEffectPageController(): EffectPageContext {
   });
 
   useClosedDraftSaving(closedDrafts, {
-    isBusy: ({ name }, key) => hasRunningWork(key, name) || isSchemeChanging(key, name),
+    getItems: () => queryClient.getQueryData<Effect[]>(effectsQueryKey) ?? [],
+    isBusy: ({ name }, key) =>
+      hasRunningWork(key, name) || isSchemeChanging(key, name) || deletedEffectKeysRef.current.has(key),
     items: data,
     open: isDraftSynced ? { draft, isBusy: isOpenSchemeBusy, key: selectedEffectKey } : null,
     save: (effect, key) =>
@@ -341,10 +392,10 @@ export function useEffectPageController(): EffectPageContext {
     if (!pendingEffectDelete) {
       return;
     }
-    const targetName = pendingEffectDelete;
+    const target = data.find((item) => item.name === pendingEffectDelete);
     setPendingEffectDelete(null);
-    deleteMutation.mutate(targetName);
-  }, [deleteMutation, pendingEffectDelete]);
+    deleteMutation.mutate({ id: target?.id, name: pendingEffectDelete });
+  }, [data, deleteMutation, pendingEffectDelete]);
 
   return {
     autoSaveError: autoSave.errorMessage,
@@ -355,6 +406,7 @@ export function useEffectPageController(): EffectPageContext {
     cancelCreatingEffect,
     cancelDeleteEffect,
     cancelIdentityName,
+    captureJob,
     confirmDeleteEffect,
     confirmIdentityName,
     currentEffectName,
@@ -375,6 +427,7 @@ export function useEffectPageController(): EffectPageContext {
     isLoading,
     liveNameError,
     nameDirty,
+    nameNow,
     patchDraft,
     pendingEffectDelete,
     queryError: effectsQuery.error,
@@ -386,8 +439,10 @@ export function useEffectPageController(): EffectPageContext {
     selectedName,
     selectEffect,
     beginSectionBusy,
+    beginSectionTurn,
     startCreatingEffect,
     syncSavedEffect,
     updateField,
+    versionsBefore,
   };
 }

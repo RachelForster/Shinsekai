@@ -77,6 +77,16 @@ export function useCharacterPageController(): CharacterPageContext {
   const inCreateModeRef = useRef(inCreateMode);
   inCreateModeRef.current = inCreateMode;
   const existingPrefixes = useMemo(() => data.map((character) => character.sprite_prefix), [data]);
+
+  // The open character may get another name from somewhere else, such as a rename from before the page was left.
+  const openRowRef = useRef<Character | undefined>(undefined);
+  const openRow = openRowRef.current;
+  if (openRow?.id && openRow.name === selectedName && !data.some((character) => character.name === selectedName)) {
+    const renamedRow = data.find((character) => character.id === openRow.id);
+    if (renamedRow) {
+      setSelectedName(renamedRow.name);
+    }
+  }
   const selected = useMemo(() => {
     if (isCreating) {
       return undefined;
@@ -86,6 +96,7 @@ export function useCharacterPageController(): CharacterPageContext {
     }
     return previousCharacter(data);
   }, [data, isCreating, selectedName]);
+  openRowRef.current = selected;
   const currentCharacterName = isCreating ? "" : selected?.name || selectedName;
   const isSavedCharacter = Boolean(
     !isCreating &&
@@ -206,6 +217,7 @@ export function useCharacterPageController(): CharacterPageContext {
     setSpritePrefixTouched,
     setSyncedCharacterKey,
     trackSave,
+    unsavedEdits,
     whenSavesEnd,
   });
 

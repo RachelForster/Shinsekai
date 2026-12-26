@@ -19,6 +19,7 @@ const repository = vi.hoisted(() => ({
   listCharacterMemories: vi.fn(),
   listCharacters: vi.fn(),
   saveCharacter: vi.fn(),
+  saveSpriteVoiceText: vi.fn(),
 }));
 const relations = vi.hoisted(() => ({ applyCharacterRelationChanges: vi.fn(), getCharacterRelationGraph: vi.fn() }));
 const native = vi.hoisted(() => ({ onBackButtonPress: vi.fn() }));
@@ -227,6 +228,31 @@ describe("the character list on the phone", () => {
     fireEvent.click(retry);
     expect(await screen.findByRole("heading", { name: "Rin" })).toBeInTheDocument();
     await waitFor(() => expect(nameField()).toHaveValue("Rin"));
+  });
+});
+
+describe("a sprite that is edited on the phone", () => {
+  it("saves its voice line when the Android back button closes it", async () => {
+    vi.stubGlobal("ShinsekaiAndroid", { isAvailable: () => true, setPageClosesOnBack: vi.fn() });
+    const [first, second] = characterRow("Mika").sprites;
+    server.change("Mika", { sprites: [{ ...first, voice_path: "1.wav", voice_type: "reference" }, second] });
+    repository.saveSpriteVoiceText.mockImplementation(async (name: string, _index: number, voice_text: string) =>
+      server.change(name, { sprites: [{ ...server.row(name).sprites[0], voice_text }, second] }),
+    );
+    renderPage(`${LIST}?character=id-mika&tab=sprites`);
+    fireEvent.click(await screen.findByRole("button", { name: /mika happy/ }));
+    const sprite = within(screen.getByRole("dialog"));
+    // The dialog takes the focus for itself a moment after it has opened.
+    await waitFor(() => expect(sprite.getByRole("button", { name: "Close" })).toHaveFocus());
+    const line = sprite.getByRole("textbox", { name: /Voice text/ });
+    act(() => line.focus());
+    fireEvent.change(line, { target: { value: "Good morning." } });
+    await waitFor(() => expect(native.onBackButtonPress).toHaveBeenCalled());
+    expect(repository.saveSpriteVoiceText).not.toHaveBeenCalled();
+
+    act(() => native.onBackButtonPress.mock.calls.at(-1)?.[0]({ canGoBack: true }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(server.row("Mika").sprites[0].voice_text).toBe("Good morning."));
   });
 });
 

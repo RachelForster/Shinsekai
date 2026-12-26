@@ -46,6 +46,20 @@ describe("mergeSavedCharacter", () => {
     ]);
   });
 
+  it("knows the sprites again when all their files have moved", () => {
+    const draft = {
+      ...base,
+      emotion_tags: "Sprite 1: mika happy\nSprite 2: typed\n",
+      sprites: [{ ...first, voice_text: "Typed line" }, second],
+    };
+    const [movedFirst, movedSecond] = base.sprites.map(({ path }) => ({ path: path.replace("mika", "moved") }));
+    const saved = { ...base, sprites: [movedFirst, movedSecond] };
+    const merged = mergeSavedCharacter(draft, base, saved);
+    expect(merged.sprites).toEqual([{ ...movedFirst, voice_text: "Typed line" }, movedSecond]);
+    expect(merged.emotion_tags).toMatch(/mika happy\n.*typed\n$/);
+    expect(mergeSavedCharacter(merged, base, saved)).toBe(merged);
+  });
+
   it("tells two sprites of the same file apart by their order", () => {
     const twice = { ...base, sprites: [first, first] };
     const draft = { ...twice, sprites: [first, { ...first, voice_text: "Second one" }] };

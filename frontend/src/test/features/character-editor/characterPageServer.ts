@@ -49,6 +49,14 @@ export function createCharacterServer(...rows: Character[]) {
       return structuredClone(find(name));
     },
     list: (): Character[] => structuredClone(stored),
+    /** Deletes a character. A save that arrives after that makes a new one of it, as it does on the server. */
+    remove(name: string, id?: string) {
+      const row = find(name);
+      if (id && row.id !== id) {
+        throw new Error(`No character named ${name}`);
+      }
+      stored = stored.filter((item) => item !== row);
+    },
     row: (name: string): Character => structuredClone(find(name)),
     save(character: Character, originalName?: string): Character {
       const saved = { ...structuredClone(character), id: character.id ?? `id-${character.name.toLowerCase()}` };

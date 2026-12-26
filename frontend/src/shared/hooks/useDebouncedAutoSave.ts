@@ -212,9 +212,9 @@ export function useDebouncedAutoSave<TPayload>({
 
   const discardPending = useCallback(
     (targetResetKey?: string): Promise<void> => {
-      clearTimer();
       const key = targetResetKey ?? activeResetKeyRef.current;
       if (pendingRef.current?.resetKey === key) {
+        clearTimer();
         pendingRef.current = null;
       }
       if (queuedByKeyRef.current.delete(key) && activeResetKeyRef.current === key) {
@@ -238,10 +238,10 @@ export function useDebouncedAutoSave<TPayload>({
 
   const cancel = useCallback(
     (targetResetKey?: string): Promise<void> => {
-      clearTimer();
       const key = targetResetKey ?? activeResetKeyRef.current;
       cancelledKeysRef.current.add(key);
       if (pendingRef.current?.resetKey === key) {
+        clearTimer();
         pendingRef.current = null;
       }
       queuedByKeyRef.current.delete(key);

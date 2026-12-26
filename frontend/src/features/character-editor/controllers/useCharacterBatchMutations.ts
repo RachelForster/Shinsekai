@@ -6,6 +6,7 @@ import type { Character } from "../../../entities/config/types";
 import { useI18n } from "../../../shared/i18n";
 import { getCharacterDisplayName } from "../../../shared/playerCharacterOptions";
 import { runBatchSequence, useBatchReport, type BatchRunControl } from "../../../shared/ui";
+import { findCatalogCharacter } from "../characterCatalogCache";
 import type { useCharacterCatalogMutations } from "./useCharacterCatalogMutations";
 
 type CatalogOptions = Parameters<typeof useCharacterCatalogMutations>[0];
@@ -15,7 +16,7 @@ interface UseCharacterBatchMutationsOptions extends Pick<
   "beginCharacterJob" | "cancelAutoSaveRef" | "deletedCharacterKeysRef" | "restoreAutoSaveRef" | "whenSavesEnd"
 > {
   batchDeleteInFlightRef: MutableRefObject<Promise<unknown> | null>;
-  forgetCharacters: (isDeleted: (row: Character) => boolean, names: ReadonlySet<string>) => void;
+  forgetCharacters: (isDeleted: (row: Character) => boolean, names: Iterable<string>) => void;
   /** A rename that is still being saved, with the name it ends with. */
   identityInFlightRef: MutableRefObject<Promise<
     { id?: string; name: string; originalName: string } | undefined
@@ -49,6 +50,7 @@ export function useCharacterBatchMutations({
       const runBatch = async () => {
         const latestCatalog = queryClient.getQueryData<Character[]>(charactersQueryKey) ?? [];
         const deletedNames = new Set<string>();
+        const endDeleteJobs: (() => void)[] = [];
         const result = await runBatchSequence(
           targets,
           async (target) => {
@@ -65,9 +67,12 @@ export function useCharacterBatchMutations({
             try {
               await cancelAutoSaveRef.current(targetKey);
               await whenSavesEnd(targetKey);
-              await (target.id ? deleteCharacter(deleteName, target.id) : deleteCharacter(deleteName));
+              // A rename that was still running has given it another name.
+              const currentName = findCatalogCharacter(queryClient, targetKey)?.name ?? deleteName;
+              await (target.id ? deleteCharacter(currentName, target.id) : deleteCharacter(currentName));
               deletedNames.add(target.name);
-              deletedNames.add(deleteName);
+              deletedNames.add(currentName);
+              endDeleteJobs.push(endJob);
             } catch (error) {
               if (target.id) {
                 deletedCharacterKeysRef.current.delete(target.id);
@@ -75,9 +80,8 @@ export function useCharacterBatchMutations({
               deletedCharacterKeysRef.current.delete(`name:${target.name}`);
               deletedCharacterKeysRef.current.delete(`name:${deleteName}`);
               restoreAutoSaveRef.current(targetKey);
-              throw error;
-            } finally {
               endJob();
+              throw error;
             }
           },
           control,
@@ -94,6 +98,8 @@ export function useCharacterBatchMutations({
           // The computer may have removed the entry before it met the error.
           void queryClient.invalidateQueries({ queryKey: charactersQueryKey });
         }
+        // Not before the characters are off the list: text that waits for these jobs would be saved to a listed one.
+        endDeleteJobs.forEach((endJob) => endJob());
         reportBatch(result, {
           action: "delete",
           fallback: t("character.error.deleteFallback"),

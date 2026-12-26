@@ -12,13 +12,8 @@ import { numberedTags, tagContents } from "../../../shared/assets/assetText";
 import { TAG_PREFIX_EFFECT } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import { useToast, withSectionBusy } from "../../../shared/ui";
-import type { EffectPageContext } from "../effectContext";
-
-/** Taken when the button is tapped: a running automatic save may delay the work until another scheme is open. */
-interface AudioTagsRequest {
-  audioTags: string;
-  name: string;
-}
+import type { EffectJob, EffectPageContext } from "../effectContext";
+import { mergeEffectTags } from "../effectDraft";
 
 type AudioDeleteTarget =
   | { count: number; indexes: number[]; kind: "selected-audio"; name: string }
@@ -36,8 +31,12 @@ export function useEffectAudioController(ctx: EffectPageContext) {
   }, [ctx.selectedEffectKey]);
 
   const audioUploadMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-audio", {
-      mutationFn: (request: AudioTagsRequest & { paths: string[] }) => uploadEffectAudio(request),
+    withSectionBusy(ctx.beginSectionTurn, "effect-audio", {
+      mutationFn: async ({ draft, key, name, paths }: EffectJob & { paths: string[] }) => {
+        const { former, listed } = ctx.versionsBefore({ draft, key });
+        const audioTags = mergeEffectTags("audio", draft, listed, [listed]);
+        return { effect: await uploadEffectAudio({ audioTags, name: ctx.nameNow({ key, name }), paths }), former };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -45,11 +44,11 @@ export function useEffectAudioController(ctx: EffectPageContext) {
           title: t("effect.asset.uploadAudio"),
         });
       },
-      onSuccess(effect) {
+      onSuccess({ effect, former }) {
         ctx.syncSavedEffect(effect, (current, saved) => ({
           ...current,
           audio_list: saved.audio_list,
-          audio_tags: saved.audio_tags,
+          audio_tags: mergeEffectTags("audio", current, saved, former),
         }));
         showToast({ kind: "success", title: t("effect.asset.uploadAudio") });
       },
@@ -58,7 +57,7 @@ export function useEffectAudioController(ctx: EffectPageContext) {
 
   const audioTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-audio", {
-      mutationFn: (request: AudioTagsRequest) => saveEffectAudioTags(request),
+      mutationFn: (request: { audioTags: string; name: string }) => saveEffectAudioTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -77,16 +76,29 @@ export function useEffectAudioController(ctx: EffectPageContext) {
   );
 
   const audioBatchDeleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-audio", {
-      mutationFn: async ({ indexes, name }: { indexes: number[]; name: string }) => {
+    withSectionBusy(ctx.beginSectionTurn, "effect-audio", {
+      mutationFn: async ({ draft, indexes, key, name }: EffectJob & { indexes: number[] }) => {
+        const { former } = ctx.versionsBefore({ draft, key });
         let effect: Effect | null = null;
-        for (const index of [...indexes].sort((a, b) => b - a)) {
-          effect = await deleteEffectAudio(name, index);
+        try {
+          for (const index of [...indexes].sort((a, b) => b - a)) {
+            effect = await deleteEffectAudio(ctx.nameNow({ key, name }), index);
+          }
+        } catch (error) {
+          // The sounds before the one that failed are gone.
+          if (effect) {
+            ctx.syncSavedEffect(effect, (current, saved) => ({
+              ...current,
+              audio_list: saved.audio_list,
+              audio_tags: mergeEffectTags("audio", current, saved, former),
+            }));
+          }
+          throw error;
         }
         if (!effect) {
           throw new Error(t("effect.asset.noSelectedAudio"));
         }
-        return effect;
+        return { effect, former };
       },
       onError(error) {
         showToast({
@@ -95,11 +107,11 @@ export function useEffectAudioController(ctx: EffectPageContext) {
           title: t("effect.asset.deleteSelectedAudio"),
         });
       },
-      onSuccess(effect) {
+      onSuccess({ effect, former }) {
         ctx.syncSavedEffect(effect, (current, saved) => ({
           ...current,
           audio_list: saved.audio_list,
-          audio_tags: saved.audio_tags,
+          audio_tags: mergeEffectTags("audio", current, saved, former),
         }));
         setSelectedAudioIndexes([]);
         showToast({ kind: "success", title: t("effect.asset.deleteSelectedAudio") });
@@ -108,8 +120,8 @@ export function useEffectAudioController(ctx: EffectPageContext) {
   );
 
   const audioDeleteAllMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-audio", {
-      mutationFn: (name: string) => deleteAllEffectAudio(name),
+    withSectionBusy(ctx.beginSectionTurn, "effect-audio", {
+      mutationFn: (job: EffectJob) => deleteAllEffectAudio(ctx.nameNow(job)),
       onError(error) {
         showToast({
           kind: "error",
@@ -204,12 +216,13 @@ export function useEffectAudioController(ctx: EffectPageContext) {
     }
     const target = pendingAudioDelete;
     setPendingAudioDelete(null);
+    const job = { ...ctx.captureJob(), name: target.name };
     if (target.kind === "selected-audio") {
-      audioBatchDeleteMutation.mutate({ indexes: target.indexes, name: target.name });
+      audioBatchDeleteMutation.mutate({ ...job, indexes: target.indexes });
     } else {
-      audioDeleteAllMutation.mutate(target.name);
+      audioDeleteAllMutation.mutate(job);
     }
-  }, [audioBatchDeleteMutation, audioDeleteAllMutation, pendingAudioDelete]);
+  }, [audioBatchDeleteMutation, audioDeleteAllMutation, ctx.captureJob, pendingAudioDelete]);
 
   const audioRowTags = useMemo(
     () => tagContents(ctx.draft.audio_tags, ctx.draft.audio_list.length, true),
@@ -254,8 +267,7 @@ export function useEffectAudioController(ctx: EffectPageContext) {
     toggleAllAudioSelection,
     toggleAudioSelection,
     updateAudioRowTag,
-    uploadAudio: (paths: string[]) =>
-      audioUploadMutation.mutate({ audioTags: ctx.draft.audio_tags, name: ctx.currentEffectName, paths }),
+    uploadAudio: (paths: string[]) => audioUploadMutation.mutate({ ...ctx.captureJob(), paths }),
     uploadAudioPending: audioUploadMutation.isPending,
   };
 }

@@ -147,6 +147,19 @@ describe("a portrait crop saved while typed text is on its way", () => {
     expect(page.listed("Mika")).toMatchObject({ avatar_type: "live2d", avatars, character_setting: "Typed first." });
     expect(page.ctx.draft).toMatchObject({ avatar_type: "live2d", avatars, character_setting: "Typed first." });
   });
+
+  it("is not replaced by the text from before it in a later reply about the character's model", async () => {
+    const page = await renderCharacterPage();
+    const before = server.row("Mika");
+    page.type("Typed first.");
+    await waitForAutosave();
+    expect(server.row("Mika").character_setting).toBe("Typed first.");
+    const avatars = { live2d: { emotion_tags: "", model_path: "data/live2d/mika.model3.json", sprites: [] } };
+    act(() => page.ctx.syncModelStateCharacter({ ...before, avatar_type: "live2d", avatars }));
+
+    expect(page.listed("Mika")).toMatchObject({ avatar_type: "live2d", avatars, character_setting: "Typed first." });
+    expect(page.ctx.draft).toMatchObject({ avatar_type: "live2d", avatars, character_setting: "Typed first." });
+  });
 });
 
 describe("a character that is left and opened again during a slow save", () => {
@@ -275,6 +288,32 @@ describe("a character that is left and opened again during a slow save", () => {
 
     await page.open("Mika");
     expect(page.ctx.draft).toEqual(server.row("Mika"));
+  });
+});
+
+describe("a rename that was confirmed during a batch delete", () => {
+  it("waits for the batch, and does not bring the character back", async () => {
+    const page = await renderCharacterPage();
+    const firstDelete = pendingReply<void>();
+    repository.deleteCharacter.mockImplementationOnce(() => firstDelete.promise).mockResolvedValue(undefined);
+    const [mika, rin] = page.ctx.data;
+    let removed: readonly string[] | void;
+    act(() => {
+      void page.batchDelete([rin, mika]).then((ids) => {
+        removed = ids;
+      });
+    });
+    await waitFor(() => expect(repository.deleteCharacter).toHaveBeenCalledOnce());
+    act(() => page.ctx.updateField("name", "Mikasa"));
+    act(() => page.ctx.confirmIdentityField("name"));
+    act(() => page.ctx.confirmRenameKeepText());
+    await waitFor(() => expect(page.ctx.identityPending).toBe(true));
+    server = createCharacterServer(characterRow("Sora"));
+    await act(async () => firstDelete.resolve());
+
+    await waitFor(() => expect(removed).toEqual(["id-rin", "id-mika"]));
+    await waitFor(() => expect(page.ctx.data.map((item) => item.name)).toEqual(["Sora"]));
+    expect(repository.saveCharacter).not.toHaveBeenCalled();
   });
 });
 

@@ -13,11 +13,12 @@ import {
   backgroundKey,
   backgroundText,
   createBackground,
+  restartRunningList,
   serializeBackgroundNonIdentity,
-  upsertCatalogBackground,
 } from "../backgroundUtils";
 import { useBackgroundAutoSaveController } from "./useBackgroundAutoSaveController";
 import { useBackgroundCatalogMutations } from "./useBackgroundCatalogMutations";
+import { useBackgroundJobs } from "./useBackgroundJobs";
 import { useBackgroundSectionBusy } from "./useBackgroundSectionBusy";
 
 export type { BackgroundPageContext } from "../backgroundContext";
@@ -59,14 +60,19 @@ export function useBackgroundPageController(): BackgroundPageContext {
       return undefined;
     }
     if (selectedName) {
-      return data.find((bg) => bg.name === selectedName);
+      // A refresh can bring a new name before the rename itself is answered.
+      return (
+        data.find((bg) => bg.name === selectedName) ??
+        data.find((bg) => backgroundKey(bg) === activeBackgroundKeyRef.current)
+      );
     }
     return data[0];
   }, [data, isCreating, selectedName]);
   const currentBackgroundName = isCreating ? "" : selected?.name || selectedName;
   const openBackgroundNameRef = useRef(currentBackgroundName);
   openBackgroundNameRef.current = currentBackgroundName;
-  const draftMatchesSelection = isCreating || !selected || draftSourceName === selected.name;
+  const draftMatchesSelection =
+    isCreating || !selected || draftSourceName === selected.name || syncedBackgroundKey === backgroundKey(selected);
   const currentDraft = useMemo(() => {
     if (!draftMatchesSelection) {
       return selected!;
@@ -76,6 +82,9 @@ export function useBackgroundPageController(): BackgroundPageContext {
       ? { ...draft, sprite_prefix: suggestUniqueSpritePrefix(draft.name, existingPrefixes, "bg") }
       : draft;
   }, [draft, draftMatchesSelection, existingPrefixes, inCreateMode, selected, spritePrefixTouched]);
+  const newFormRef = useRef({ hasText: false });
+  newFormRef.current.hasText =
+    inCreateMode && Boolean(draft.name.trim() || draft.bg_tags || draft.bgm_tags || spritePrefixTouched);
   const isSavedBackground = Boolean(
     !isCreating && (selected || (currentBackgroundName && data.some((bg) => bg.name === currentBackgroundName))),
   );
@@ -97,17 +106,38 @@ export function useBackgroundPageController(): BackgroundPageContext {
       setNameError("");
       setSpritePrefixError("");
       setSpritePrefixTouched(false);
-    } else if (selected.id) {
-      setDraft((current) => (current.id ? current : { ...current, id: selected.id }));
+    } else {
+      setSelectedName(selected.name);
+      if (selected.id) {
+        setDraft((current) => (current.id ? current : { ...current, id: selected.id }));
+      }
     }
   }, [closedDrafts, selected]);
 
+  // Whatever still runs when the page is left finds no group open.
+  useEffect(
+    () => () => {
+      openCountRef.current += 1;
+      activeBackgroundKeyRef.current = "";
+      openBackgroundNameRef.current = "";
+    },
+    [],
+  );
+
   const selectedBackgroundKey = selected ? backgroundKey(selected) : "";
-  const { beginSectionBusy, hasRunningWork, isSectionBusy, resumeRevision, setSectionBusy } = useBackgroundSectionBusy({
-    activeBackgroundKeyRef,
+  const { beginSectionBusy, beginSectionTurn, hasRunningWork, isSectionBusy, resumeRevision, setSectionBusy } =
+    useBackgroundSectionBusy({
+      activeBackgroundKeyRef,
+      currentBackgroundName,
+      discardAutoSaveRef,
+      openBackgroundNameRef,
+      selectedBackgroundKey,
+    });
+
+  const { captureJob, listedBackground, nameNow, versionsBefore } = useBackgroundJobs({
     currentBackgroundName,
-    discardAutoSaveRef,
-    openBackgroundNameRef,
+    currentDraft,
+    queryClient,
     selectedBackgroundKey,
   });
 
@@ -131,21 +161,21 @@ export function useBackgroundPageController(): BackgroundPageContext {
 
   const syncSavedBackground = useCallback(
     (
-      background: Background,
+      saved: Background,
       patchDraftFromBackground: (current: Background, saved: Background) => Background,
       options?: BackgroundSyncOptions,
     ) => {
-      const mode = options?.mode ?? "upsert";
-      if (mode === "upsert") {
+      // The group may have been renamed or deleted since the job was sent.
+      const listed = listedBackground(backgroundKey(saved)) ?? listedBackground(`name:${saved.name}`);
+      const background = listed ? { ...saved, name: listed.name, sprite_prefix: listed.sprite_prefix } : saved;
+      if (listed && options?.mode !== "none") {
         queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
-          upsertCatalogBackground(current, background),
-        );
-      } else if (mode === "replace") {
-        queryClient.setQueryData<Background[]>(backgroundsQueryKey, (current = []) =>
-          current.map((item) => (item.name === background.name ? background : item)),
+          current.map((item) => (item === listed ? background : item)),
         );
       }
-      if (options?.invalidate !== false) {
+      if (options?.invalidate === false) {
+        restartRunningList(queryClient);
+      } else {
         void queryClient.invalidateQueries({ queryKey: backgroundsQueryKey });
       }
       // An upload may end after another group was opened or a new one was started: leave that draft alone.
@@ -158,7 +188,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
         closedDrafts.amend(background, (current) => patchDraftFromBackground(current, background));
       }
     },
-    [closedDrafts, queryClient],
+    [closedDrafts, listedBackground, queryClient],
   );
 
   const {
@@ -179,6 +209,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     deletedBackgroundKeysRef,
     discardAutoSaveRef,
     isCreatingRef,
+    newFormRef,
     openCountRef,
     queryClient,
     restoreAutoSaveRef,
@@ -190,6 +221,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     setSpritePrefixError,
     setSpritePrefixTouched,
     setSyncedBackgroundKey,
+    spritePrefixTouched,
   });
 
   const updateField = useCallback(
@@ -232,6 +264,12 @@ export function useBackgroundPageController(): BackgroundPageContext {
     savingNames.includes(name) ||
     (identityMutation.isPending && identityMutation.variables?.sourceKey === key);
   const isOpenGroupBusy = isSectionBusy || isGroupChanging(selectedBackgroundKey, currentBackgroundName);
+  // Tags do not fit the files of a group whose files are changing.
+  const canSaveBulkTags =
+    !hasRunningWork(selectedBackgroundKey, currentBackgroundName) &&
+    !deletingNames.includes(currentBackgroundName) &&
+    !identityMutation.isPending &&
+    !saveMutation.isPending;
 
   const {
     autoSave,
@@ -272,7 +310,9 @@ export function useBackgroundPageController(): BackgroundPageContext {
   });
 
   useClosedDraftSaving(closedDrafts, {
-    isBusy: ({ name }, key) => hasRunningWork(key, name) || isGroupChanging(key, name),
+    getItems: () => queryClient.getQueryData<Background[]>(backgroundsQueryKey) ?? [],
+    isBusy: ({ name }, key) =>
+      hasRunningWork(key, name) || isGroupChanging(key, name) || deletedBackgroundKeysRef.current.has(key),
     items: data,
     open: isDraftSynced ? { draft: currentDraft, isBusy: isOpenGroupBusy, key: selectedBackgroundKey } : null,
     save: (background, key) =>
@@ -294,7 +334,8 @@ export function useBackgroundPageController(): BackgroundPageContext {
   const saveBulkTags = useCallback(
     (field: "bg_tags" | "bgm_tags", nextTags: string) => {
       updateField(field, nextTags);
-      if (selected && nextTags.trim() && !saveMutation.isPending) {
+      // Otherwise the automatic save sends them once the other work is done.
+      if (selected && nextTags.trim() && canSaveBulkTags) {
         saveMutation.mutate({
           background: {
             ...currentDraft,
@@ -307,7 +348,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
         });
       }
     },
-    [currentDraft, saveMutation, selected, updateField],
+    [canSaveBulkTags, currentDraft, saveMutation, selected, updateField],
   );
 
   const selectBackground = useCallback(
@@ -389,10 +430,10 @@ export function useBackgroundPageController(): BackgroundPageContext {
     if (!pendingBackgroundDelete) {
       return;
     }
-    const targetName = pendingBackgroundDelete;
+    const target = data.find((item) => item.name === pendingBackgroundDelete);
     setPendingBackgroundDelete(null);
-    deleteMutation.mutate(targetName);
-  }, [deleteMutation, pendingBackgroundDelete]);
+    deleteMutation.mutate({ id: target?.id, name: pendingBackgroundDelete });
+  }, [data, deleteMutation, pendingBackgroundDelete]);
 
   return {
     autoSaveError: autoSave.errorMessage,
@@ -403,6 +444,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     cancelCreatingBackground,
     cancelDeleteBackground,
     cancelIdentityField,
+    captureJob,
     captureOpenBackground,
     confirmDeleteBackground,
     confirmIdentityField,
@@ -426,9 +468,11 @@ export function useBackgroundPageController(): BackgroundPageContext {
     isLoading,
     isSavedBackground,
     latestBackground: closedDrafts.latest,
+    listedBackground,
     liveNameError,
     liveSpritePrefixError,
     nameDirty,
+    nameNow,
     patchActiveDraft,
     patchDraft,
     pendingBackgroundDelete,
@@ -442,6 +486,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     selectedBackgroundKey,
     selectedName,
     beginSectionBusy,
+    beginSectionTurn,
     selectBackground,
     setNameError,
     setSectionBusy,
@@ -449,6 +494,7 @@ export function useBackgroundPageController(): BackgroundPageContext {
     startCreatingBackground,
     syncSavedBackground,
     updateField,
+    versionsBefore,
     visionAvailable,
   };
 }

@@ -94,6 +94,8 @@ export function useCharacterSpriteVoiceMutations({
 
   const voiceTextMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "character-sprites", {
+      // One after the other, because the next line can be typed before the one before it is saved.
+      scope: { id: "character-sprite-voice-text" },
       mutationFn: ({ index, name, text }: { index: number; name: string; text: string }) =>
         changeRow(name, () => saveSpriteVoiceText(name, index, text)),
       onError(error) {
@@ -159,8 +161,11 @@ export function useCharacterSpriteVoiceMutations({
   const saveSelectedSpriteVoiceText = useCallback(
     (text: string) => {
       const savedText = ctx.selected?.sprites[selectedSpriteIndex]?.voice_text ?? "";
-      if (ctx.currentCharacterName && text !== savedText && !voiceTextMutation.isPending) {
-        voiceTextMutation.mutate({ index: selectedSpriteIndex, name: ctx.currentCharacterName, text });
+      const line = { index: selectedSpriteIndex, name: ctx.currentCharacterName, text };
+      const isSending =
+        voiceTextMutation.isPending && JSON.stringify(voiceTextMutation.variables) === JSON.stringify(line);
+      if (line.name && text !== savedText && !isSending) {
+        voiceTextMutation.mutate(line);
       }
     },
     [ctx.currentCharacterName, ctx.selected, selectedSpriteIndex, voiceTextMutation],

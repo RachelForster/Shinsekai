@@ -13,11 +13,15 @@ export interface UnsavedCharacterEdits {
   sent?: Partial<Character>;
 }
 
-/** Something that changes a character on the server; a "save" sends the whole character. */
+/**
+ * Something that changes a character on the server. A "save" and a "rename" send the whole character, with the model
+ * that a "model" job changes.
+ */
 export interface CharacterJob {
+  end: () => void;
   ended: Promise<void>;
   key: string;
-  kind: "job" | "save";
+  kind: "job" | "model" | "rename" | "save";
   /** The opening of the character page that it was started from. */
   page: object;
 }
@@ -34,7 +38,7 @@ export interface CharacterSaveListener {
  * runs finds the typed text again, and the page opened next waits for what the former one has started.
  */
 export interface CharacterWork {
-  beginJob: (job: Omit<CharacterJob, "ended">) => () => void;
+  beginJob: (job: Omit<CharacterJob, "end" | "ended">) => () => void;
   edits: Map<string, UnsavedCharacterEdits>;
   getJobs: () => readonly CharacterJob[];
   settleSave: CharacterSaveListener["onSettled"];
@@ -62,18 +66,19 @@ function createCharacterWork(): CharacterWork {
   return {
     beginJob(started) {
       let resolveEnded = () => {};
-      const job = {
+      const job: CharacterJob = {
         ...started,
+        end: () => {
+          setJobs(jobs.filter((item) => item !== job));
+          // Whoever waits looks again a moment later, when a save that was queued behind this one has begun.
+          setTimeout(resolveEnded);
+        },
         ended: new Promise<void>((resolve) => {
           resolveEnded = resolve;
         }),
       };
       setJobs([...jobs, job]);
-      return () => {
-        setJobs(jobs.filter((item) => item !== job));
-        // Whoever waits looks again a moment later, when a save that was queued behind this one has begun.
-        setTimeout(resolveEnded);
-      };
+      return job.end;
     },
     edits,
     getJobs: () => jobs,

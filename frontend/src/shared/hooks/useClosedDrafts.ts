@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+
+import { onPlatformModeChange } from "../platform/platform";
 
 interface ClosedDraft<T> {
   draft: T;
-  /** The page was not allowed to save it when it was closed, because something still worked on the item. */
+  /** The page is not allowed to save it yet, because something still works on the item. */
   isWaiting: boolean;
 }
 
@@ -34,9 +37,13 @@ interface ClosedDraftStore<T> extends ClosedDrafts<T> {
   hasSameText: (left: T, right: T) => boolean;
   keyOf: (item: T) => string;
   savingKeys: string[];
+  /** Waits for the saves that are running. */
+  whenSaved: () => Promise<void>;
 }
 
 interface ClosedDraftSavingOptions<T> {
+  /** The items as the list has them now, also after the page was left. */
+  getItems: () => readonly T[];
   isBusy: (item: T, key: string) => boolean;
   items: readonly T[];
   /** The item on the page; none while the page moves on to another one. */
@@ -44,74 +51,117 @@ interface ClosedDraftSavingOptions<T> {
   save: (item: T, key: string) => void;
 }
 
+function createClosedDraftStore<T extends object>(
+  keyOf: (item: T) => string,
+  textOf: (item: T) => Partial<T>,
+): ClosedDraftStore<T> {
+  const drafts = new Map<string, ClosedDraft<T>>();
+  const savingKeys: string[] = [];
+  const saves = new Set<Promise<unknown>>();
+  const latest = (item: T) => {
+    const closed = drafts.get(keyOf(item));
+    return closed ? { ...item, ...textOf(closed.draft) } : item;
+  };
+  // The other computer has items of its own, partly under the same names.
+  onPlatformModeChange(() => drafts.clear());
+  return {
+    amend(item, change) {
+      const closed = drafts.get(keyOf(item));
+      if (closed) {
+        closed.draft = change(closed.draft);
+      }
+    },
+    close: ({ draft, isBusy, key }) => void drafts.set(key, { draft, isWaiting: isBusy }),
+    drafts,
+    hasSameText: (left, right) => JSON.stringify(textOf(left)) === JSON.stringify(textOf(right)),
+    keyOf,
+    latest,
+    rowAfterSave(saved, before, listed) {
+      if (!before || !listed || listed === before) {
+        return saved;
+      }
+      const former = textOf(before);
+      const present = textOf(listed);
+      const text = textOf(saved);
+      for (const field of Object.keys(text) as (keyof T)[]) {
+        if (present[field] !== former[field]) {
+          text[field] = present[field];
+        }
+      }
+      return { ...saved, ...listed, ...text };
+    },
+    savingKeys,
+    take(item) {
+      const taken = latest(item);
+      drafts.delete(keyOf(item));
+      return taken;
+    },
+    async trackSave(key, save) {
+      savingKeys.push(key);
+      const running = save();
+      saves.add(running);
+      try {
+        return await running;
+      } finally {
+        saves.delete(running);
+        savingKeys.splice(savingKeys.indexOf(key), 1);
+      }
+    },
+    async whenSaved() {
+      while (saves.size) {
+        await Promise.allSettled(saves);
+      }
+    },
+  };
+}
+
+const storesByClient = new WeakMap<QueryClient, Map<unknown, unknown>>();
+
 /**
  * Text that was typed in items that are not open any more and that the list does not have yet. Without it an item
- * that is opened again before its save ends shows the old text, and the next save writes that back.
+ * that is opened again before its save ends shows the old text, and the next save writes that back. It outlives the
+ * page, because an upload or a save may end after the page was left.
  * `keyOf` and `textOf` have to stay the same functions.
  */
 export function useClosedDrafts<T extends object>(
   keyOf: (item: T) => string,
   textOf: (item: T) => Partial<T>,
 ): ClosedDraftStore<T> {
-  const draftsRef = useRef<Map<string, ClosedDraft<T>>>(new Map());
-
+  const queryClient = useQueryClient();
   return useMemo(() => {
-    const drafts = draftsRef.current;
-    const savingKeys: string[] = [];
-    const latest = (item: T) => {
-      const closed = drafts.get(keyOf(item));
-      return closed ? { ...item, ...textOf(closed.draft) } : item;
-    };
-    return {
-      amend(item, change) {
-        const closed = drafts.get(keyOf(item));
-        if (closed) {
-          closed.draft = change(closed.draft);
-        }
-      },
-      close: ({ draft, isBusy, key }) => void drafts.set(key, { draft, isWaiting: isBusy }),
-      drafts,
-      hasSameText: (left, right) => JSON.stringify(textOf(left)) === JSON.stringify(textOf(right)),
-      keyOf,
-      latest,
-      rowAfterSave(saved, before, listed) {
-        if (!before || !listed || listed === before) {
-          return saved;
-        }
-        const former = textOf(before);
-        const present = textOf(listed);
-        const text = textOf(saved);
-        for (const field of Object.keys(text) as (keyof T)[]) {
-          if (present[field] !== former[field]) {
-            text[field] = present[field];
-          }
-        }
-        return { ...saved, ...listed, ...text };
-      },
-      savingKeys,
-      take(item) {
-        const taken = latest(item);
-        drafts.delete(keyOf(item));
-        return taken;
-      },
-      async trackSave(key, save) {
-        savingKeys.push(key);
-        try {
-          return await save();
-        } finally {
-          savingKeys.splice(savingKeys.indexOf(key), 1);
-        }
-      },
-    };
-  }, [keyOf, textOf]);
+    const stores = storesByClient.get(queryClient) ?? new Map<unknown, unknown>();
+    storesByClient.set(queryClient, stores);
+    const store = (stores.get(keyOf) as ClosedDraftStore<T> | undefined) ?? createClosedDraftStore(keyOf, textOf);
+    stores.set(keyOf, store);
+    return store;
+  }, [keyOf, queryClient, textOf]);
+}
+
+/** Waits until nothing that was started with `useMutation` runs any more, such as an upload. */
+function whenMutationsEnd(queryClient: QueryClient): Promise<void> {
+  const cache = queryClient.getMutationCache();
+  const isRunning = () => cache.findAll({ status: "pending" }).length > 0;
+  return new Promise((resolve) => {
+    if (!isRunning()) {
+      resolve();
+      return;
+    }
+    const unsubscribe = cache.subscribe(() => {
+      if (!isRunning()) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
 }
 
 /** Takes over the open draft when the page leaves it, and saves what the page itself was not allowed to save. */
 export function useClosedDraftSaving<T extends object>(
   closedDrafts: ClosedDraftStore<T>,
-  { isBusy, items, open, save }: ClosedDraftSavingOptions<T>,
+  { getItems, isBusy, items, open, save }: ClosedDraftSavingOptions<T>,
 ) {
-  const { close, drafts, hasSameText, keyOf, latest, savingKeys } = closedDrafts;
+  const queryClient = useQueryClient();
+  const { close, drafts, hasSameText, keyOf, latest, savingKeys, whenSaved } = closedDrafts;
   const openRef = useRef<OpenDraft<T> | null>(null);
   const openKey = open?.key;
 
@@ -125,6 +175,32 @@ export function useClosedDraftSaving<T extends object>(
     [close, openKey],
   );
 
+  // The page itself is gone after this: text that still waits is saved once the work it waits for has ended.
+  const leaveRef = useRef(async () => {});
+  leaveRef.current = async () => {
+    const listed = (key: string) => getItems().find((item) => keyOf(item) === key);
+    const left = [...drafts];
+    await whenMutationsEnd(queryClient);
+    await whenSaved();
+    for (const [key, closed] of left) {
+      // Otherwise the page is open again and looks after it.
+      if (drafts.get(key) === closed) {
+        const item = listed(key);
+        if (closed.isWaiting && item && !hasSameText(closed.draft, item)) {
+          closed.isWaiting = false;
+          save(latest(item), key);
+        }
+      }
+    }
+    await whenSaved();
+    for (const [key, closed] of left) {
+      if (drafts.get(key) === closed) {
+        drafts.delete(key);
+      }
+    }
+  };
+  useEffect(() => () => void leaveRef.current(), []);
+
   useEffect(() => {
     openRef.current = open;
     if (!drafts.size) {
@@ -133,10 +209,14 @@ export function useClosedDraftSaving<T extends object>(
     const byKey = new Map(items.map((item) => [keyOf(item), item]));
     for (const [key, closed] of [...drafts]) {
       const item = byKey.get(key);
-      const isSaved = item && hasSameText(closed.draft, item) && !savingKeys.includes(key);
-      if (!item || key === openKey || isSaved) {
+      if (!item || key === openKey) {
         drafts.delete(key);
-      } else if (closed.isWaiting && !isBusy(item, key)) {
+      } else if (isBusy(item, key)) {
+        // Also when the list has the same text: the running work may be about to write another one into it.
+        closed.isWaiting = true;
+      } else if (hasSameText(closed.draft, item) && !savingKeys.includes(key)) {
+        drafts.delete(key);
+      } else if (closed.isWaiting) {
         closed.isWaiting = false;
         save(latest(item), key);
       }

@@ -7,6 +7,13 @@ export interface EnsureSavedOptions {
   toastTitle?: string;
 }
 
+/** Taken when the button is tapped: a running automatic save may delay the work until another scheme is open. */
+export interface EffectJob {
+  draft: Effect;
+  key: string;
+  name: string;
+}
+
 export interface EffectPageContext {
   autoSaveError: string;
   autoSavePhase: AutoSavePhase;
@@ -16,6 +23,7 @@ export interface EffectPageContext {
   cancelCreatingEffect: () => void;
   cancelDeleteEffect: () => void;
   cancelIdentityName: () => void;
+  captureJob: () => EffectJob;
   confirmDeleteEffect: () => void;
   confirmIdentityName: () => void;
   currentEffectName: string;
@@ -38,6 +46,8 @@ export interface EffectPageContext {
   isLoading: boolean;
   liveNameError: string;
   nameDirty: boolean;
+  /** The name that the scheme of a job has now: it may have been renamed while the job waited for its turn. */
+  nameNow: (job: Pick<EffectJob, "key" | "name">) => string;
   patchDraft: (updater: (current: Effect) => Effect) => void;
   pendingEffectDelete: string | null;
   queryError: unknown;
@@ -49,6 +59,8 @@ export interface EffectPageContext {
   selectedName: string;
   selectEffect: (name: string) => void;
   beginSectionBusy: (sectionId: string) => SectionBusyLease;
+  /** Like `beginSectionBusy`, for work that adds or removes files: one after the other for each scheme and section. */
+  beginSectionTurn: (sectionId: string) => SectionBusyLease;
   startCreatingEffect: () => void;
   syncSavedEffect: (
     effect: Effect,
@@ -56,4 +68,6 @@ export interface EffectPageContext {
     options?: { invalidate?: boolean },
   ) => void;
   updateField: <K extends keyof Effect>(name: K, value: Effect[K]) => void;
+  /** What the list has when a job is sent and, together with the draft, what tells later which text was edited. */
+  versionsBefore: (job: Pick<EffectJob, "draft" | "key">) => { former: Effect[]; listed: Effect };
 }

@@ -12,13 +12,8 @@ import { numberedTags, tagContents } from "../../../shared/assets/assetText";
 import { TAG_PREFIX_AMBIENT } from "../../../shared/constants";
 import { useI18n } from "../../../shared/i18n";
 import { useToast, withSectionBusy } from "../../../shared/ui";
-import type { EffectPageContext } from "../effectContext";
-
-/** Taken when the button is tapped: a running automatic save may delay the work until another scheme is open. */
-interface AmbientTagsRequest {
-  ambientTags: string;
-  name: string;
-}
+import type { EffectJob, EffectPageContext } from "../effectContext";
+import { mergeEffectTags } from "../effectDraft";
 
 export function useEffectAmbientController(ctx: EffectPageContext) {
   const { showToast } = useToast();
@@ -27,8 +22,12 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
   const [ambientAudioTargetIndex, setAmbientAudioTargetIndex] = useState<number | null>(null);
 
   const ambientUploadMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: (request: AmbientTagsRequest & { paths: string[] }) => uploadEffectAmbient(request),
+    withSectionBusy(ctx.beginSectionTurn, "effect-ambient", {
+      mutationFn: async ({ draft, key, name, paths }: EffectJob & { paths: string[] }) => {
+        const { former, listed } = ctx.versionsBefore({ draft, key });
+        const ambientTags = mergeEffectTags("ambient", draft, listed, [listed]);
+        return { effect: await uploadEffectAmbient({ ambientTags, name: ctx.nameNow({ key, name }), paths }), former };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -36,13 +35,13 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
           title: t("effect.asset.uploadAmbient"),
         });
       },
-      onSuccess(effect) {
+      onSuccess({ effect, former }) {
         ctx.syncSavedEffect(effect, (current, saved) => ({
           ...current,
           ambient_audio_list: saved.ambient_audio_list,
           ambient_layers: saved.ambient_layers,
           ambient_list: saved.ambient_list,
-          ambient_tags: saved.ambient_tags,
+          ambient_tags: mergeEffectTags("ambient", current, saved, former),
         }));
         showToast({ kind: "success", title: t("effect.asset.uploadAmbient") });
       },
@@ -51,7 +50,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
 
   const ambientTagsSaveMutation = useMutation(
     withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: (request: AmbientTagsRequest) => saveEffectAmbientTags(request),
+      mutationFn: (request: { ambientTags: string; name: string }) => saveEffectAmbientTags(request),
       onError(error) {
         showToast({
           kind: "error",
@@ -103,8 +102,11 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
   );
 
   const ambientDeleteMutation = useMutation(
-    withSectionBusy(ctx.beginSectionBusy, "effect-ambient", {
-      mutationFn: ({ index, name }: { index: number; name: string }) => deleteEffectAmbient(name, index),
+    withSectionBusy(ctx.beginSectionTurn, "effect-ambient", {
+      mutationFn: async ({ draft, index, key, name }: EffectJob & { index: number }) => {
+        const { former } = ctx.versionsBefore({ draft, key });
+        return { effect: await deleteEffectAmbient(ctx.nameNow({ key, name }), index), former };
+      },
       onError(error) {
         showToast({
           kind: "error",
@@ -112,13 +114,13 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
           title: t("common.deleteFailed"),
         });
       },
-      onSuccess(effect) {
+      onSuccess({ effect, former }) {
         ctx.syncSavedEffect(effect, (current, saved) => ({
           ...current,
           ambient_audio_list: saved.ambient_audio_list,
           ambient_layers: saved.ambient_layers,
           ambient_list: saved.ambient_list,
-          ambient_tags: saved.ambient_tags,
+          ambient_tags: mergeEffectTags("ambient", current, saved, former),
         }));
       },
     }),
@@ -184,7 +186,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
     ambientAudioTargetIndex,
     ambientRowTags,
     ambientUploadPickerOpen,
-    deleteAmbient: (index: number) => ambientDeleteMutation.mutate({ index, name: ctx.currentEffectName }),
+    deleteAmbient: (index: number) => ambientDeleteMutation.mutate({ ...ctx.captureJob(), index }),
     deletingAmbient: ambientDeleteMutation.isPending,
     handleUploadAmbient,
     saveAmbientTags,
@@ -194,8 +196,7 @@ export function useEffectAmbientController(ctx: EffectPageContext) {
     setAmbientUploadPickerOpen,
     updateAmbientLayer,
     updateAmbientRowTag,
-    uploadAmbient: (paths: string[]) =>
-      ambientUploadMutation.mutate({ ambientTags: ctx.draft.ambient_tags, name: ctx.currentEffectName, paths }),
+    uploadAmbient: (paths: string[]) => ambientUploadMutation.mutate({ ...ctx.captureJob(), paths }),
     uploadAmbientAudio: (path: string) => {
       if (ambientAudioTargetIndex !== null) {
         ambientAudioUploadMutation.mutate({ index: ambientAudioTargetIndex, name: ctx.currentEffectName, path });
