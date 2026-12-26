@@ -429,3 +429,73 @@ def test_llm_connection_retries_and_steps_up_on_localized_chinese_errors():
     assert second_payload["max_completion_tokens"] == 16
     assert third_payload["max_completion_tokens"] == 64
 
+
+_UNSUPPORTED_MAX_TOKENS = (
+    "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."
+)
+_BUDGET_TOO_SMALL = "Invalid 'max_completion_tokens': integer below minimum value. Expected a value of at least 32"
+_OUTPUT_LIMIT_REACHED = (
+    "Could not finish the message because max_tokens or model output limit was reached. "
+    "Please try again with higher max_tokens."
+)
+
+
+def _http_error(status: int, message: str) -> urllib.error.HTTPError:
+    body = json.dumps({"error": {"message": message}}).encode("utf-8")
+    return urllib.error.HTTPError("https://relay.example.test/v1/chat/completions", status, "", {}, BytesIO(body))
+
+
+def _probe(replies: list[urllib.error.HTTPError]) -> tuple[dict[str, str], int]:
+    with mock.patch("urllib.request.urlopen", side_effect=replies) as urlopen:
+        result = _test_llm_connection(
+            {
+                "apiKey": "sk-relay",
+                "baseUrl": "https://relay.example.test/v1",
+                "model": "gpt-5-mini",
+                "provider": "Custom",
+            }
+        )
+    return result, urlopen.call_count
+
+
+@pytest.mark.parametrize(
+    "earlier_replies",
+    [[], [_UNSUPPORTED_MAX_TOKENS], [_UNSUPPORTED_MAX_TOKENS, _BUDGET_TOO_SMALL]],
+    ids=["first request", "second request", "third request"],
+)
+def test_llm_connection_passes_when_reasoning_uses_up_the_probe_budget(earlier_replies):
+    replies = [_http_error(400, message) for message in [*earlier_replies, _OUTPUT_LIMIT_REACHED]]
+
+    result, calls = _probe(replies)
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert calls == len(replies)
+
+
+def test_llm_connection_passes_when_a_relay_wraps_the_output_limit_reply():
+    wrapped = f"litellm.BadRequestError: OpenAIException - {_OUTPUT_LIMIT_REACHED}"
+
+    assert _probe([_http_error(400, wrapped)]) == ({"message": "LLM 连通检测通过。"}, 1)
+
+
+@pytest.mark.parametrize("status", [401, 429, 500])
+def test_llm_connection_still_fails_on_other_statuses_that_mention_the_output_limit(status):
+    with pytest.raises(LlmModelDiscoveryHttpError) as exc_info:
+        _probe([_http_error(status, _OUTPUT_LIMIT_REACHED)])
+
+    assert exc_info.value.status_code == status
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    ["This model does not support max_tokens", "max_tokens: Extra inputs are not permitted"],
+)
+def test_llm_connection_switches_parameter_on_other_ways_to_refuse_max_tokens(refusal):
+    response = mock.MagicMock()
+    response.__enter__.return_value = response
+    response.read.return_value = b'{"id":"chatcmpl-ok"}'
+
+    result, calls = _probe([_http_error(422, refusal), response])
+
+    assert result == {"message": "LLM 连通检测通过。"}
+    assert calls == 2

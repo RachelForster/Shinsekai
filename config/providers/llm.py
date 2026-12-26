@@ -20,13 +20,16 @@ LLM_UNSUPPORTED_PARAM_MARKERS = (
     "unsupported",
     "unrecognized",
     "unknown",
-    "not supported",
+    "not support",
     "not allowed",
+    "not permitted",
     "extra_forbidden",
     "invalid parameter",
     "不支持",
     "未知参数",
 )
+# "Could not finish the message because max_tokens or model output limit was reached."
+LLM_OUTPUT_LIMIT_REACHED_MARKERS = ("output limit was reached",)
 LLM_MAX_TOKENS_UPPER_BOUND_MARKERS = (
     "cannot be greater than",
     "must not be greater than",

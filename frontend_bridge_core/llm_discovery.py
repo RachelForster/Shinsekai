@@ -15,6 +15,7 @@ from config.providers.llm import (
     DASHSCOPE_PROVIDER_KEYWORDS,
     LLM_MAX_TOKENS_LOWER_BOUND_MARKERS,
     LLM_MAX_TOKENS_UPPER_BOUND_MARKERS,
+    LLM_OUTPUT_LIMIT_REACHED_MARKERS,
     LLM_UNSUPPORTED_PARAM_MARKERS,
     llm_provider_requires_api_key,
 )
@@ -234,6 +235,22 @@ def _is_min_completion_tokens_error(exc: LlmModelDiscoveryHttpError) -> bool:
     return any(marker in err_low for marker in LLM_MAX_TOKENS_LOWER_BOUND_MARKERS)
 
 
+def _send_chat_probe(endpoint: str, headers: dict[str, str], body: dict[str, Any]) -> None:
+    """Send one probe. A reply that ran out of output tokens counts as a success.
+
+    A reasoning model can spend the whole small budget on thinking, and OpenAI reports that as HTTP 400. The server
+    has accepted the key, the model and the parameters by then.
+    """
+    try:
+        _request_json(endpoint, headers, body)
+    except LlmModelDiscoveryHttpError as exc:
+        err_low = str(exc).lower()
+        if exc.status_code not in (400, 422) or not any(
+            marker in err_low for marker in LLM_OUTPUT_LIMIT_REACHED_MARKERS
+        ):
+            raise
+
+
 def _test_llm_connection(
     payload: dict[str, Any],
     state: BridgeState | None = None,
@@ -270,13 +287,13 @@ def _test_llm_connection(
         "stream": False,
     }
     try:
-        _request_json(endpoint, headers, {**base_body, "max_tokens": 1})
+        _send_chat_probe(endpoint, headers, {**base_body, "max_tokens": 1})
         return {"message": bridge_tr(state, "config.llm_connection_ok")}
     except LlmModelDiscoveryHttpError as first_exc:
         if not _should_retry_with_max_completion_tokens(first_exc):
             raise
         try:
-            _request_json(
+            _send_chat_probe(
                 endpoint,
                 headers,
                 {**base_body, "max_completion_tokens": _PROBE_COMPLETION_TOKENS_INITIAL},
@@ -284,7 +301,7 @@ def _test_llm_connection(
             return {"message": bridge_tr(state, "config.llm_connection_ok")}
         except LlmModelDiscoveryHttpError as second_exc:
             if _is_min_completion_tokens_error(second_exc):
-                _request_json(
+                _send_chat_probe(
                     endpoint,
                     headers,
                     {**base_body, "max_completion_tokens": _PROBE_COMPLETION_TOKENS_RETRY},
