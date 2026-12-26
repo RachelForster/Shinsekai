@@ -101,6 +101,7 @@ flowchart LR
 
 - **默认便携栈（`config/providers/perception.py`）**：默认启用 `perception_use_gguf=True`，使用 `Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M` + `mmproj-Qwen3VL-2B-Instruct-F16.gguf` + `llama-server`（优先查 `data/models/perception-gguf`，兼容旧目录 `data/cache/perception-gguf`），默认分辨率上限 `DEFAULT_FRAME_MAX_SIDE = 1280`（自旧版 512 经 `vision_config_version=2` 迁移），确保小字与网页正文清晰可读。
 - **预检探针（`inspect_perception_setup` / `run_perception_setup_probe`）**：移动端直接返回 `remote_only`；桌面端自动发现内置/Conda Python 环境、核验 GGUF 资产或 HuggingFace 缓存与依赖完整性，并在启动屏幕共享前供前端 `screen-share-preflight` 弹窗展示就绪状态。
+- **预检弹窗（`useScreenSharePreflight`，屏幕共享与视频通话共用）**：检测中只能取消，已装好但未运行的本机服务由检测流程自动启动；检测 6s 未返回即进入 `check_timeout`。启动中、待安装、仅远程与出错（含超时）时可以不等服务直接继续；从超时状态继续时会再查一次，并补启动未运行的本机服务。
 - **本地服务生命周期（`PerceptionLocalServerManager`）**：仅允许 `localhost` 端点，支持复用已有外部服务（`external_running`）、拉起 `tools/perception_local_server.py --stop-on-stdin-eof` 纳入 `ProcessRegistry`、120s 启动探活（含 512×288 GPU Shader 与 RapidOCR 预热）及 `perception_use_gguf` 切换热重启。
 
 ### 4.2 RapidOCR 字幕 vs 整页消歧（`tools/perception_{screen_ocr,subtitles}.py`）

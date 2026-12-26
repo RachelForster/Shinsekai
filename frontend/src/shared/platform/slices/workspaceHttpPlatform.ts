@@ -376,6 +376,11 @@ export function createTemplatesHttpPlatform(transport: HttpTransport): Templates
         body: JSON.stringify(session),
         method: "POST",
       }),
+    saveSetupDraft: (session) =>
+      requestJson<TemplateLaunchSession>("/api/templates/session/draft", {
+        body: JSON.stringify(session),
+        method: "POST",
+      }),
   };
 }
 

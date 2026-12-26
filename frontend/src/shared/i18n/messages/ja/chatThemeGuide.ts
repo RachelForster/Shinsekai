@@ -20,7 +20,8 @@ export const chatThemeGuideJaMessages = {
   "chat.theme.guide.s03.item3": "toolbar / send / typewriter：ツールバーの位置と出し方、送信ボタン、タイプ速度と音。",
   "chat.theme.guide.s03.item4":
     "topTools：右上の接続ラベル。status：状態ピル。種類ごとの色、流れる光（flow）、状態文の口調（wording）。",
-  "chat.theme.guide.s03.item5": "panel：ステージから開くパネル（履歴、設定など）の背景・枠・文字。",
+  "chat.theme.guide.s03.item5":
+    "panel：ステージから開くすべてのウィンドウ（メニュー、履歴、設定、トークン、タスク、ステータス）の背景・枠・角丸・タイトルバー・ボタン。",
   "chat.theme.guide.s03.item6": "tiers：サイズ別の上書き。次の節を参照。",
   "chat.theme.guide.s04.title": "サイズ段階",
   "chat.theme.guide.s04.intro": "ステージには五つの段階があり、tokens.tiers で段階ごとに差分だけ上書きできます：",

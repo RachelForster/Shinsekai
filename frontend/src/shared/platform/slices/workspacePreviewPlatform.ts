@@ -648,6 +648,11 @@ export function createTemplatesPreviewPlatform(ctx: BrowserPreviewContext): Temp
       setTemplateSession(next);
       return delay(next);
     },
+    async saveSetupDraft(session) {
+      const next = { ...clone(session), historyPath: getTemplateSession()?.historyPath ?? "" };
+      setTemplateSession(next);
+      return delay(next);
+    },
   });
 }
 

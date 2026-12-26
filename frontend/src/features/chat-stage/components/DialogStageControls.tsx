@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { Menu } from "lucide-react";
 
+import { PermissionLevel } from "../../../entities/agent/ui/PermissionLevel";
 import { useI18n } from "../../../shared/i18n";
 import { PluginSlot, type PluginPageTarget } from "../../../shared/plugin/PluginSlot";
 import type {
@@ -27,6 +27,7 @@ import { ThemeFrame, ToolbarButton } from "../../../shared/ui";
 import { useMobileInlineSlots } from "../hooks/useMobileInlineSlots";
 import { useDialogControlsDensity } from "../hooks/useDialogControlsDensity";
 import { useDismissableLayer } from "../hooks/useDismissableLayer";
+import { usePhoneBarSlot } from "../hooks/usePhoneBarSlot";
 import { useStagePopoverPlacement } from "../hooks/useStagePopoverPlacement";
 import { MobileStagePage } from "./MobileStagePage";
 import { ChatOutfitPopover } from "./ChatOutfitPopover";
@@ -99,30 +100,6 @@ export interface DialogStageControlsProps {
   videoCallStarting?: boolean;
 }
 
-/** The input bar's slot for the phone bar, in the same stage as the marker. */
-function usePhoneBarSlot(markerRef: { current: HTMLElement | null }, enabled: boolean): HTMLElement | null {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const stage = enabled ? markerRef.current?.closest<HTMLElement>(".chat-stage") : null;
-    if (!stage) {
-      setSlot(null);
-      return;
-    }
-    const sync = () => {
-      const next = stage.querySelector<HTMLElement>(".input-layer__phone-bar");
-      setSlot((current) => (current === next ? current : next));
-    };
-    sync();
-    if (typeof MutationObserver === "undefined") {
-      return;
-    }
-    const observer = new MutationObserver(sync);
-    observer.observe(stage, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [enabled, markerRef]);
-  return enabled ? slot : null;
-}
-
 export function DialogStageControls(props: DialogStageControlsProps) {
   const {
     autoOutfitSwitch = true,
@@ -139,6 +116,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
   const [chatSettingsOpen, setChatSettingsOpen] = useState(false);
   const [outfitOpen, setOutfitOpen] = useState(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
+  const [levelOpen, setLevelOpen] = useState(false);
   const [pluginItems, setPluginItems] = useState<readonly PluginSlotContribution[]>(EMPTY_MOBILE_PLUGIN_ITEMS);
   const mobile = mobileProp || Boolean(phoneBar);
   const markerRef = useRef<HTMLSpanElement | null>(null);
@@ -152,6 +130,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
   const closeOutfitPopover = useCallback(() => setOutfitOpen(false), []);
   const closeOverflowMenu = useCallback(() => setOverflowMenuOpen(false), []);
   const closePopovers = useCallback(() => {
+    setLevelOpen(false);
     setChatSettingsOpen(false);
     setOutfitOpen(false);
     setOverflowMenuOpen(false);
@@ -164,7 +143,7 @@ export function DialogStageControls(props: DialogStageControlsProps) {
     chatSettingsOpen ? "chat-settings" : outfitOpen ? "outfit" : overflowMenuOpen ? "overflow" : null,
   );
   useDismissableLayer({
-    active: chatSettingsOpen || outfitOpen || overflowMenuOpen,
+    active: chatSettingsOpen || levelOpen || outfitOpen || overflowMenuOpen,
     onDismiss: closePopovers,
     rootRef,
   });
@@ -250,7 +229,17 @@ export function DialogStageControls(props: DialogStageControlsProps) {
     mobile ? pluginItems.length : 0,
     collapse ? 1 : mobileSlots,
   );
-  const barCatalog = bar && phoneBar ? buildPhoneBarControlCatalog(builderInput, phoneBar) : {};
+  const barCatalog =
+    bar && phoneBar
+      ? buildPhoneBarControlCatalog(builderInput, phoneBar, {
+          levelOpen,
+          onToggleLevel: () => {
+            closePopovers();
+            props.onConfigOpenChange(false);
+            setLevelOpen(!levelOpen);
+          },
+        })
+      : {};
   const mobilePartition = bar
     ? {
         inlineBuiltins: selectDialogControls(barCatalog, PHONE_BAR_INLINE),
@@ -307,11 +296,9 @@ export function DialogStageControls(props: DialogStageControlsProps) {
 
   useEffect(() => {
     if (hidden) {
-      setChatSettingsOpen(false);
-      setOutfitOpen(false);
-      setOverflowMenuOpen(false);
+      closePopovers();
     }
-  }, [hidden]);
+  }, [closePopovers, hidden]);
 
   useEffect(() => {
     if (!menuVisible) {
@@ -407,15 +394,16 @@ export function DialogStageControls(props: DialogStageControlsProps) {
         <MobileStagePage
           anchorRef={rootRef}
           onClose={closePopovers}
-          open={mobile && (chatSettingsOpen || outfitOpen || overflowMenuOpen)}
+          open={mobile && (chatSettingsOpen || levelOpen || outfitOpen || overflowMenuOpen)}
           title={
             chatSettingsOpen
               ? t("chat.input.settings")
               : outfitOpen
                 ? t("chat.outfit.title")
-                : t("chat.toolbar.moreControls")
+                : t(levelOpen ? "agent.level.title" : "chat.toolbar.moreControls")
           }
         >
+          {bar && levelOpen ? <PermissionLevel /> : null}
           {menuVisible ? (
             <DialogStageMobileOverflowMenu
               onClose={closeOverflowMenu}

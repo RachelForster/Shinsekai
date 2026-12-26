@@ -99,3 +99,39 @@ it("estimates and clears spectral visemes when getByteFrequencyData is supported
   driver.stop();
   expect(visemeListener).toHaveBeenLastCalledWith("Haru", NEUTRAL_MOUTH_VISEMES);
 });
+
+it("lifts quiet TTS voice energy into a visible range while keeping silence and muted playback at zero", async () => {
+  const listener = vi.fn();
+  let amplitude = 0.005;
+  const levelAnalyser = {
+    fftSize: 512,
+    getFloatTimeDomainData: (data: Float32Array) => data.fill(amplitude),
+  };
+  const levelSource = {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    context: { state: "running", createAnalyser: () => levelAnalyser },
+  } as unknown as MediaElementAudioSourceNode;
+  const driver = new VoiceAnalyser(listener);
+  const audio = new Audio();
+  Object.defineProperty(audio, "paused", { value: false });
+  driver.start(audio, "Haru", levelSource);
+  await Promise.resolve();
+
+  // Silence below noise floor stays strictly zero.
+  tick(0);
+  expect(listener).toHaveBeenLastCalledWith("Haru", 0);
+
+  // Quiet speech (rms ~ 0.025) produces clearly visible mouth opening (> 0.2).
+  amplitude = 0.025;
+  for (let i = 1; i <= 8; i++) tick(i * 16);
+  const quietOpening = listener.mock.lastCall![1] as number;
+  expect(quietOpening).toBeGreaterThan(0.2);
+  expect(quietOpening).toBeLessThan(0.5);
+
+  // Muted playback suppresses mouth opening back to zero.
+  audio.muted = true;
+  for (let i = 9; i <= 40; i++) tick(i * 16);
+  expect(listener.mock.lastCall![1]).toBeLessThan(0.01);
+  driver.stop();
+});
