@@ -10,7 +10,7 @@ import type { Character, RelationGraph } from "../../slices/characterTypes";
 import type { ChatLaunchPayload } from "../../slices/chatTypes";
 import type { SystemConfig } from "../../slices/configTypes";
 import type { Background, TemplateLaunchSession } from "../../slices/workspaceTypes";
-import { generateStandaloneTemplateSummary } from "../ai/templateGenerator";
+import { generateSessionSystem } from "../ai/sessionSystem";
 import type { StandaloneSessionRecord } from "./sessionStore";
 
 function renameGraphReferences(
@@ -72,37 +72,11 @@ export function refreshTemplateSessionSystem(
     return false;
   }
   try {
-    const generated = generateStandaloneTemplateSummary(
-      {
-        name: session.filenameStub || "session",
-        characters: session.selectedCharacters,
-        primaryCharacters: session.primaryCharacters,
-        characterPromptMode: session.characterPromptMode,
-        backgroundName: session.background,
-        effectNames: session.effectNames,
-        mediaSelectionMode: session.mediaSelectionMode,
-        playerCharacter: session.playerCharacter,
-        readPlayerSpeech: session.readPlayerSpeech,
-        allowPlayerDialogue: session.allowPlayerDialogue,
-        maxDialogItems: session.maxDialogItems,
-        maxSpeechChars: session.maxSpeechChars,
-        useCg: session.useCg,
-        useChoice: session.useChoice,
-        useCot: session.useCot,
-        useEffect: session.useEffect,
-        useNarration: session.useNarration,
-        useStat: session.useStat,
-        useTranslation: session.useTranslation,
-        voiceLanguage: session.voiceLanguage,
-        scenario: session.scenario,
-      },
-      {
-        characters: config.characters,
-        background_list: config.backgrounds,
-        system_config: config.systemConfig,
-      },
-    );
-    const nextSystem = generated.system ?? "";
+    const nextSystem = generateSessionSystem(session, {
+      characters: config.characters,
+      background_list: config.backgrounds,
+      system_config: config.systemConfig,
+    });
     if (nextSystem && nextSystem !== session.system) {
       session.system = nextSystem;
       return true;

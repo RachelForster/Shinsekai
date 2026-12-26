@@ -38,6 +38,10 @@ export function saveTemplateSession(session: TemplateLaunchSession) {
   return getPlatform().templates.saveSession(session);
 }
 
+export function saveTemplateSetupDraft(session: TemplateLaunchSession) {
+  return getPlatform().templates.saveSetupDraft(session);
+}
+
 export function getUserPromptPresets() {
   return getPlatform().templates.getPresets();
 }
