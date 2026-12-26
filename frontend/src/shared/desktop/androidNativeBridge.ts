@@ -12,8 +12,12 @@ export interface ShinsekaiAndroidNativeBridge {
   isFloatingAutoOnLeave?(): boolean;
   /** Newer APKs only: the overlay only follows a chat that is on screen. */
   setChatStageActive?(active: boolean): void;
+  /** Newer APKs only: the page has a sheet or dialog open that the back button closes, so nothing else reacts to it. */
+  setPageClosesOnBack?(active: boolean): void;
   /** Newer APKs only: on-screen keyboard height in CSS px; changes arrive as {@link ANDROID_KEYBOARD_INSET_EVENT}. */
   getKeyboardInset?(): number;
+  /** Newer APKs only: the page is dark, so the status and navigation bar icons over it must be light. */
+  setSystemBarsDark?(dark: boolean): void;
 }
 
 /** Fired on `window` by the APK when the on-screen keyboard height changes; `detail` is the height in CSS px. */
@@ -100,6 +104,14 @@ export function setAndroidFloatingAutoOnLeave(enabled: boolean): boolean {
 
 export function setAndroidChatStageActive(active: boolean): void {
   callBridge(undefined, (bridge) => bridge.setChatStageActive?.(active));
+}
+
+export function setAndroidPageClosesOnBack(active: boolean): void {
+  callBridge(undefined, (bridge) => bridge.setPageClosesOnBack?.(active));
+}
+
+export function setAndroidSystemBarsDark(dark: boolean): void {
+  callBridge(undefined, (bridge) => bridge.setSystemBarsDark?.(dark));
 }
 
 /** Whether this APK reports the keyboard height itself (the WebView does not when the keyboard overlays the page). */

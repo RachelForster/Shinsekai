@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { P2pConnectionBanner } from "../../../features/runtime-mode/P2pConnectionBanner";
@@ -12,6 +12,7 @@ import { ToastProvider } from "../../../shared/ui";
 
 const {
   mockPairWithUri,
+  mockScanAndPair,
   mockConnectNow,
   mockDisconnectManual,
   mockUnbind,
@@ -23,6 +24,7 @@ const {
   state,
 } = vi.hoisted(() => ({
   mockPairWithUri: vi.fn(),
+  mockScanAndPair: vi.fn(),
   mockConnectNow: vi.fn(),
   mockDisconnectManual: vi.fn(),
   mockUnbind: vi.fn(),
@@ -33,6 +35,7 @@ const {
   mockResetPlatformForModeSwitch: vi.fn(),
   state: {
     runtimeTarget: "mobile" as "mobile" | "web" | "desktop" | "toy",
+    scanAvailable: false,
     snapshot: {
       state: "idle",
       pathType: "unknown",
@@ -63,7 +66,7 @@ const {
 }));
 
 vi.mock("../../../shared/desktop/p2pApi", () => ({
-  isTauriP2pAvailable: () => false,
+  isTauriP2pAvailable: () => state.scanAvailable,
 }));
 
 vi.mock("../../../shared/platform/p2pConnectionManager", () => ({
@@ -75,7 +78,7 @@ vi.mock("../../../shared/platform/p2pConnectionManager", () => ({
         state.listener = null;
       };
     },
-    scanAndPair: vi.fn(),
+    scanAndPair: () => mockScanAndPair(),
     pairWithUri: (uri: string) => mockPairWithUri(uri),
     connectNow: () => mockConnectNow(),
     disconnectManual: () => mockDisconnectManual(),
@@ -189,46 +192,115 @@ describe("RemotePcConnectionTab", () => {
     });
     mockTestRemotePcBridge.mockResolvedValue({ ok: true, characterCount: 2, message: "OK (2 characters)" });
     state.runtimeTarget = "mobile";
+    state.scanAvailable = false;
   });
 
-  it("displays connected status, relay data saver notice, validates URI, and switches to LAN tab", async () => {
+  function emit(patch: Partial<P2pConnectionSnapshot>) {
+    state.snapshot = { ...state.snapshot, ...patch };
+    act(() => state.listener?.(state.snapshot));
+  }
+
+  it("says who it is connected to and how, and disconnects with the one main button", async () => {
     renderTab();
 
-    expect(screen.getByText("Connected")).toBeInTheDocument();
-    expect(screen.getByText(/Relay · 42 ms/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desk PC" })).toBeInTheDocument();
+    expect(screen.getByText("Connected · Relay · 42 ms")).toBeInTheDocument();
     expect(screen.getByText(/save bandwidth/i)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => expect(mockDisconnectManual).toHaveBeenCalledTimes(1));
+  });
+
+  it("validates a pasted link before pairing with it", async () => {
+    renderTab();
+    const row = screen.getByRole("button", { name: "Paste a pairing link" });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(row);
+
     const input = screen.getByPlaceholderText("shinsekai://pair?v=1&eid=...");
+    expect(screen.getByRole("button", { name: "Pair" })).toBeDisabled();
     fireEvent.change(input, { target: { value: "https://invalid.example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & Pair" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/Invalid pairing URI/i);
+    fireEvent.click(screen.getByRole("button", { name: "Pair" }));
+    // Under the field too: the top of the sheet is out of sight from here.
+    const form = screen.getByRole("region", { name: "Paste a pairing link" });
+    expect(await within(form).findByRole("alert")).toHaveTextContent(/Invalid pairing URI/i);
     expect(mockPairWithUri).not.toHaveBeenCalled();
 
     const validUri =
       "shinsekai://pair?v=1&eid=pc-1234567890&relay=https%3A%2F%2Fwww.dreemurr.com.cn%2Fshinsekai%2Fservice%2F&code=123456&exp=1999999999";
     fireEvent.change(input, { target: { value: validUri } });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & Pair" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pair" }));
     await waitFor(() => expect(mockPairWithUri).toHaveBeenCalledWith(validUri));
-
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-    await waitFor(() => expect(mockDisconnectManual).toHaveBeenCalledTimes(1));
-
-    fireEvent.click(screen.getByRole("button", { name: "Unbind" }));
-    await waitFor(() => expect(mockUnbind).toHaveBeenCalledTimes(1));
-
-    fireEvent.click(screen.getByRole("tab", { name: "LAN Direct" }));
-    expect(screen.getByPlaceholderText("http://192.168.1.100:8787")).toBeInTheDocument();
   });
 
-  it("renders RuntimeModeDialog with only P2P Remote and LAN Direct tabs and no duplicate settings", () => {
+  it("asks before it forgets the paired computer", async () => {
+    renderTab();
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpair" }));
+    const question = screen.getByRole("dialog", { name: "Unpair this PC?" });
+    expect(question).toHaveTextContent("Desk PC");
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockUnbind).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpair" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Unpair" }));
+    await waitFor(() => expect(mockUnbind).toHaveBeenCalledTimes(1));
+  });
+
+  it("offers the one thing that helps in each state of the link", async () => {
+    renderTab();
+
+    emit({ pathType: "unknown", relayDataSaver: false, state: "connecting" });
+    expect(screen.getByText("Connecting…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(mockDisconnectManual).toHaveBeenCalledTimes(1));
+
+    emit({ nextRetryAt: Date.now() + 30_000, retryAttempt: 3, state: "peer_offline" });
+    expect(screen.getByText("The PC is offline")).toBeInTheDocument();
+    expect(screen.getByText(/Next try in \d+s \(attempt 3\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop trying" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reconnect now" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect now" }));
+    await waitFor(() => expect(mockConnectNow).toHaveBeenCalledTimes(1));
+
+    emit({ errorMessage: "Access was withdrawn", nextRetryAt: null, retryAttempt: 0, state: "auth_revoked" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Access was withdrawn");
+    expect(screen.queryByRole("button", { name: "Reconnect now" })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("shinsekai://pair?v=1&eid=...")).not.toBeInTheDocument();
+    const [pairAgain] = screen.getAllByRole("button", { name: "Paste a pairing link" });
+    await waitFor(() => expect(pairAgain).toBeEnabled());
+    fireEvent.click(pairAgain);
+    expect(screen.getByPlaceholderText("shinsekai://pair?v=1&eid=...")).toBeInTheDocument();
+  });
+
+  it("renders RuntimeModeDialog with only the connection and its other ways, and no duplicate settings", () => {
     renderDialog();
 
-    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent?.trim());
-    expect(tabs).toEqual(["P2P Remote", "LAN Direct"]);
-    expect(screen.queryByRole("tab", { name: /API Keys/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /Characters/i })).not.toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Connect to PC" });
+    const ways = within(dialog)
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-expanded"))
+      .map((button) => button.querySelector(".pc-connect__row-label")?.textContent);
+    expect(ways).toEqual(["Paste a pairing link", "Local network address", "Relay server"]);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /API Keys/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Characters/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Full settings/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  it("shows the steps on the computer when nothing is paired yet", () => {
+    state.config = { ...state.config, mode: "standalone", pcEndpointId: "", pcName: "" };
+    state.snapshot = { ...state.snapshot, pcEndpointId: "", pcName: "", relayDataSaver: false, state: "idle" };
+    renderTab();
+
+    expect(screen.getByRole("heading", { name: "Connect your PC" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Unpair" })).not.toBeInTheDocument();
+    // Without a camera to scan with, the link field is there at once.
+    expect(screen.getByPlaceholderText("shinsekai://pair?v=1&eid=...")).toBeInTheDocument();
   });
 
   it("supports testing LAN connection, connecting to desktop backend, and switching back to standalone", async () => {
@@ -242,6 +314,7 @@ describe("RemotePcConnectionTab", () => {
       relayUrl: "",
       autoConnect: true,
     };
+    state.snapshot = { ...state.snapshot, pcEndpointId: "", pcName: "", relayDataSaver: false, state: "idle" };
 
     renderDialog("lan");
 
@@ -257,9 +330,9 @@ describe("RemotePcConnectionTab", () => {
         token: "secret-token",
       }),
     );
-    expect(screen.getByRole("status")).toHaveTextContent("OK (2 characters)");
+    expect(await screen.findByText("OK (2 characters)")).toHaveAttribute("role", "status");
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect to desktop backend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() =>
       expect(mockSwitchToLanOrStandalone).toHaveBeenCalledWith({
         mode: "remote-pc",
@@ -268,8 +341,10 @@ describe("RemotePcConnectionTab", () => {
       }),
     );
     expect(mockResetPlatformForModeSwitch).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("heading", { name: "PC on your network" })).toBeInTheDocument();
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Switch back to standalone mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await waitFor(() =>
       expect(mockSwitchToLanOrStandalone).toHaveBeenCalledWith({
         mode: "standalone",
@@ -278,6 +353,48 @@ describe("RemotePcConnectionTab", () => {
       }),
     );
     expect(mockResetPlatformForModeSwitch).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks a computer on the network again when it does not answer", async () => {
+    state.config = { ...state.config, pcEndpointId: "", transportType: "lan", url: "http://192.168.1.42:8787" };
+    state.snapshot = { ...state.snapshot, pcEndpointId: "", pcName: "", relayDataSaver: false, state: "idle" };
+    mockTestRemotePcBridge.mockRejectedValueOnce(new Error("HTTP 403: wrong token"));
+    renderTab();
+
+    expect(await screen.findByText("This PC does not answer")).toBeInTheDocument();
+    expect(screen.getByText("HTTP 403: wrong token")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    expect(mockTestRemotePcBridge).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("HTTP 403: wrong token")).not.toBeInTheDocument();
+  });
+
+  it("says why pairing failed while a computer on the network is in use, and can still scan", async () => {
+    state.scanAvailable = true;
+    state.config = { ...state.config, pcEndpointId: "", transportType: "lan", url: "http://192.168.1.42:8787" };
+    state.snapshot = { ...state.snapshot, pcEndpointId: "", pcName: "", relayDataSaver: false, state: "idle" };
+    mockScanAndPair.mockRejectedValueOnce(new Error("CAMERA_PERMISSION_DENIED"));
+    renderTab();
+
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Scan QR code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/camera/i);
+    expect(screen.getByRole("heading", { name: "PC on your network" })).toBeInTheDocument();
+  });
+
+  it("goes back to the phone's own models without forgetting the paired computer", async () => {
+    renderTab();
+    expect(screen.queryByRole("button", { name: "Use this phone's own models" })).not.toBeInTheDocument();
+
+    emit({ relayDataSaver: false, state: "idle" });
+    fireEvent.click(screen.getByRole("button", { name: "Use this phone's own models" }));
+    await waitFor(() =>
+      expect(mockSwitchToLanOrStandalone).toHaveBeenCalledWith({ mode: "standalone", token: "", url: "" }),
+    );
+    expect(await screen.findByRole("button", { name: "Connect" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desk PC" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use this phone's own models" })).not.toBeInTheDocument();
   });
 
   it("delegates auto-reconnect toggle to p2pConnectionManager.setAutoConnect", () => {
@@ -322,5 +439,54 @@ describe("RemotePcConnectionTab", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Re-pair" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("leaves opening the connection screen to the chat stage when asked to", () => {
+    const onManage = vi.fn();
+    state.snapshot = { ...state.snapshot, state: "auth_revoked" };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider language="en">
+          <ToastProvider>
+            <P2pConnectionBanner onManage={onManage} variant="stage" />
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Re-pair" }));
+    fireEvent.click(screen.getByTitle("Connection"));
+    expect(onManage).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not repeat on a phone that all is well", () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          addEventListener: vi.fn(),
+          matches: query === "(max-width: 760px)",
+          removeEventListener: vi.fn(),
+        }) as never,
+    );
+    const banner = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider language="en">
+            <ToastProvider>
+              <P2pConnectionBanner />
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+    const phone = banner();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    emit({ state: "peer_offline" });
+    expect(screen.getByRole("status")).toHaveTextContent("PC is offline");
+    phone.unmount();
+
+    media.mockRestore();
+    state.snapshot = { ...state.snapshot, state: "connected" };
+    banner();
+    expect(screen.getByRole("status")).toHaveTextContent("Connected to Desk PC (Relay)");
   });
 });
