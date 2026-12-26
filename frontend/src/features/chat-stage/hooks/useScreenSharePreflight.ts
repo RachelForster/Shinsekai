@@ -41,7 +41,8 @@ export interface UseScreenSharePreflightOptions {
 }
 
 const AUTO_LAUNCH_GESTURE_WINDOW_MS = 4000;
-const CHECK_TIMEOUT_MS = 10_000;
+// On Windows the backend needs about 4.5 s to report a stopped service at "localhost".
+const CHECK_TIMEOUT_MS = 6_000;
 const POLL_INTERVAL_MS = 900;
 const MAX_CONSECUTIVE_POLL_ERRORS = 3;
 
@@ -416,12 +417,12 @@ export function useScreenSharePreflight({
 
   const proceedToShare = useCallback(() => {
     const selectedMode = modeRef.current;
-    // Leaving now cancels the check, and with it the start of the service.
-    const startSkipped = phase === "checking" || (phase === "error" && errorKind === "check_timeout");
+    // The check gave up before it could start the service.
+    const startSkipped = errorKind === "check_timeout";
     close();
     void onStartSharingRef.current(selectedMode);
     if (startSkipped) void startSkippedLocalServer();
-  }, [close, errorKind, phase]);
+  }, [close, errorKind]);
 
   useEffect(() => {
     if (!open) {
