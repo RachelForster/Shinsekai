@@ -329,6 +329,18 @@ export function useBackgroundCatalogMutations({
       if (targets.length === 0) {
         return;
       }
+      if (targets.some((target) => (target.id || `name:${target.name}`) === activeBackgroundKeyRef.current)) {
+        try {
+          await flushAutoSaveRef.current();
+        } catch (error) {
+          showToast({
+            kind: "error",
+            message: formatPlatformError(error, t) || t("background.error.saveFallback"),
+            title: t("common.exportFailed"),
+          });
+          return;
+        }
+      }
       const { failed, succeeded } = await runBatchSequence(targets, (target) => exportBackground(target.name));
       if (failed.length === 0) {
         showToast({ kind: "success", title: t("common.batchExportComplete", { count: succeeded.length }) });
@@ -336,7 +348,7 @@ export function useBackgroundCatalogMutations({
         const firstError = failed[0]?.error;
         showToast({
           kind: "error",
-          message: firstError instanceof Error ? firstError.message : t("background.error.exportFallback"),
+          message: formatPlatformError(firstError, t) || t("background.error.exportFallback"),
           title: t("common.exportFailed"),
         });
       } else {
@@ -347,7 +359,7 @@ export function useBackgroundCatalogMutations({
         });
       }
     },
-    [showToast, t],
+    [activeBackgroundKeyRef, flushAutoSaveRef, showToast, t],
   );
 
   return {

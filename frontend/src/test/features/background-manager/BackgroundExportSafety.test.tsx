@@ -260,4 +260,54 @@ describe("BackgroundManagerPage export safety & prefix path updates", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await waitFor(() => expect(mockExportBackground).toHaveBeenCalledWith("School"));
   });
+
+  describe("batch export", () => {
+    const otherBackground: Background = { ...defaultBackground, name: "Harbor", sprite_prefix: "harbor" };
+
+    async function editTagThenBatchExport(...names: string[]) {
+      mockListBackgrounds.mockResolvedValue([structuredClone(defaultBackground), structuredClone(otherBackground)]);
+      renderPage();
+      await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("School"));
+      fireEvent.change(screen.getAllByLabelText("Tag")[0], { target: { value: "just typed" } });
+      fireEvent.click(screen.getByRole("button", { name: "Batch manage" }));
+      const dialog = screen.getByRole("dialog", { name: "Batch manage background groups" });
+      for (const name of names) {
+        fireEvent.click(within(dialog).getByRole("checkbox", { name: `Select "${name}"` }));
+      }
+      fireEvent.click(within(dialog).getByRole("button", { name: `Export (${names.length})` }));
+    }
+
+    it("saves the open background before it is exported", async () => {
+      const callOrder: string[] = [];
+      mockSaveBackground.mockImplementation(async (input: Background) => {
+        callOrder.push(`save ${input.name}`);
+        return input;
+      });
+      mockExportBackground.mockImplementation(async (name: string) => {
+        callOrder.push(`export ${name}`);
+        return `output/${name}.bg`;
+      });
+
+      await editTagThenBatchExport("School", "Harbor");
+
+      await waitFor(() => expect(callOrder).toEqual(["save School", "export School", "export Harbor"]));
+    });
+
+    it("exports nothing when the open background cannot be saved", async () => {
+      mockSaveBackground.mockRejectedValue(new Error("disk write failed"));
+
+      await editTagThenBatchExport("School");
+
+      expect(await screen.findByText("Export failed")).toBeInTheDocument();
+      expect(mockExportBackground).not.toHaveBeenCalled();
+    });
+
+    it("still exports the others while the open background cannot be saved", async () => {
+      mockSaveBackground.mockRejectedValue(new Error("disk write failed"));
+
+      await editTagThenBatchExport("Harbor");
+
+      await waitFor(() => expect(mockExportBackground).toHaveBeenCalledWith("Harbor"));
+    });
+  });
 });
