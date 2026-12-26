@@ -29,6 +29,7 @@ from sdk.agent import (
     AgentError,
     AgentHostToolCall,
     AgentHostToolResult,
+    AgentTask,
 )
 from sdk.logging.redaction import REDACTED, redact_text
 from application.agent.apply_approval_level import approval_step
@@ -180,7 +181,7 @@ class AgentHostToolGate(AgentHostToolPaths):
         )
 
     def _admit(
-        self, task_id: str, call: AgentHostToolCall, tool, fingerprint: str, denied, attempt
+        self, task: AgentTask, call: AgentHostToolCall, tool, fingerprint: str, denied
     ):
         """Ask what the call needs, then record it as started, or as refused.
 
@@ -190,25 +191,22 @@ class AgentHostToolGate(AgentHostToolPaths):
         once. The task must still run ``attempt``, the one the call came from.
         Holds the call's in-flight mark, released here when refused.
         """
+        task_id, attempt = task.task_id, task.attempt_id
         key = (task_id, call.call_id)
         consent, effects_asked, attempts = None, False, 0
         while True:
             attempts += 1
-            try:
-                if denied is None:
-                    refused, consent = self._path_refusal(task_id, call)
-                    if refused:
-                        denied = self._tool_error(
-                            call, "TOOL_DENIED", refused, state="not_applied"
-                        )
-                if denied is None and not effects_asked:
-                    effects_asked = True
-                    denied = self._user_refusal(task_id, call, tool.definition.effect_kind)
-            except BaseException:
-                with self._cv, self._store.transaction():
-                    self._release(task_id, key)
-                raise
-            with self._cv, self._store.transaction():
+            if denied is None:
+                refused, consent = self._path_refusal(task_id, call)
+                if refused:
+                    denied = self._tool_error(
+                        call, "TOOL_DENIED", refused, state="not_applied"
+                    )
+            if denied is None and not effects_asked:
+                effects_asked = True
+                denied = self._user_refusal(task_id, call, tool.definition.effect_kind)
+            operation = None if denied or call.name == WORK_PLAN_TOOL else "host:" + call.call_id
+            with self._tool_transaction(task, operation) as blocked:
                 task = self._task(task_id)
                 if denied is None and self._stopped(task, attempt):
                     denied = self._tool_error(
@@ -217,6 +215,9 @@ class AgentHostToolGate(AgentHostToolPaths):
                         "Task is stopping or its origin is no longer valid",
                         state="not_applied",
                     )
+                if denied is None and blocked:
+                    self._release(task_id, key)
+                    return self._tool_error(call, "LIMIT_EXCEEDED", blocked), task, call
                 if denied is None and not self._consent_current(consent):
                     if attempts < _CONFIRM_ATTEMPTS:
                         continue  # Decided under folders that were removed since.
@@ -229,6 +230,7 @@ class AgentHostToolGate(AgentHostToolPaths):
                     fingerprint,
                     call.name,
                     tool.definition.effect_kind if tool else "execute",
+                    operation_id=None if denied else operation,
                 )
                 self._append(task, "tool.started", {"call": call.to_wire()})
                 if denied:
@@ -275,13 +277,11 @@ class AgentHostToolGate(AgentHostToolPaths):
                     "TOOL_DENIED",
                     "Task is stopping or its origin is no longer valid",
                 )
-            # Keeping the user's step list current is free: it does no work.
-            spent = None if call.name == WORK_PLAN_TOOL else self._spend_tool_call(task_id)
-            if spent is not None:
-                # Per profile: stop the task, hand it over, or wait for the user.
-                return self._tool_error(call, "LIMIT_EXCEEDED", spent)
             denied = None
-            if tool is None or call.name not in record["profile"]["toolNames"]:
+            slot = self._slot_for(task_id)
+            if tool is None or call.name not in record["profile"]["toolNames"] or (
+                slot and slot.route and call.name != WORK_PLAN_TOOL
+            ):
                 denied = self._tool_error(
                     call,
                     "TOOL_DENIED",
@@ -299,9 +299,13 @@ class AgentHostToolGate(AgentHostToolPaths):
                         state="not_applied",
                     )
             self._inflight.add(key)
-        denied, task, run = self._admit(
-            task_id, call, tool, fingerprint, denied, task.attempt_id
-        )
+        try:
+            denied, task, run = self._admit(task, call, tool, fingerprint, denied)
+        except BaseException:
+            # A failed approval, renewal or rolled-back admission must not block replays.
+            with self._cv, self._store.transaction():
+                self._release(task_id, key)
+            raise
         if denied:
             return denied
         known_effects = ()

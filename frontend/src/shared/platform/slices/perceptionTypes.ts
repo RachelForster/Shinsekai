@@ -70,6 +70,8 @@ export interface PerceptionRuntimeState {
   proactiveEnabled: boolean;
   salienceThreshold: number;
   lastError: string;
+  /** Frames are shared, but the vision service cannot be reached: nobody is watching. */
+  serviceUnreachable?: boolean;
   framePrivacy?: PerceptionFramePrivacy;
   rawBuffer?: PerceptionRawBufferStats;
   rpCache?: PerceptionRpCacheStatus;

@@ -60,7 +60,10 @@ class ExternalEvents:
             text = text.replace(secret, "<redacted>")
         return redact_text(text)
 
-    def activity(self, activity_id: str, kind: str, name: str, status: str, target: str = "") -> AgentBackendEvent:
+    def activity(
+        self, activity_id: str, kind: str, name: str, status: str, target: str = "",
+        *, operation_id: str | None = None,
+    ) -> AgentBackendEvent:
         target = self.redacted(target)
         if len(target) > TARGET_LIMIT:
             target = target[: TARGET_LIMIT - 1] + "…"
@@ -72,6 +75,7 @@ class ExternalEvents:
                 name=name[:128] or "tool",
                 status=status,
                 target=target,
+                operation_id=operation_id,
             ),
         )
 
@@ -136,11 +140,16 @@ class ExternalEvents:
         self.tools[call_id] = (name, target)
         yield self.activity(f"tool:{call_id}", "tool", name, "running", target)
 
-    def tool_finished(self, call_id: str, *, failed: bool = False) -> Iterator[AgentBackendEvent]:
+    def tool_finished(
+        self, call_id: str, *, failed: bool = False, report_operation: bool = False,
+    ) -> Iterator[AgentBackendEvent]:
         started = self.tools.pop(call_id, None)
         if started is not None:
             name, target = started
-            yield self.activity(f"tool:{call_id}", "tool", name, "failed" if failed else "succeeded", target)
+            yield self.activity(
+                f"tool:{call_id}", "tool", name, "failed" if failed else "succeeded", target,
+                operation_id=call_id if report_operation and not failed and call_id.strip() else None,
+            )
 
     def runtime(self, activity_id: str, name: str, status: str) -> AgentBackendEvent:
         return self.activity(activity_id, "runtime", name, status)

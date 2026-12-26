@@ -25,6 +25,8 @@ export const perceptionJaMessages: Record<PerceptionMessageKey, string> = {
   "chat.perception.scene.idle": "静止・待機",
   "chat.perception.shareStarted": "画面共有を開始しました",
   "chat.perception.shareStopped": "画面共有を終了しました",
+  "chat.perception.notWatching":
+    "キャラクターには今、画面が見えていません：視覚サービスに接続できません。十数秒たっても変わらないときは、共有を止めてもう一度共有してください。",
   "chat.perception.shareFailed": "画面共有を開始できませんでした",
   "chat.perception.frameUploadFailed": "画面の送信に失敗しました。再試行します。",
   "chat.perception.blackFrame": "共有画面が真っ黒です。選択したウィンドウを確認してください。",

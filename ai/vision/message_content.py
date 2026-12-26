@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from core.chat_history.identity import CHAT_OUTPUT_FORMAT, CHAT_TURN_ID
+from core.messaging.stage_notes import STAGE_NOTES_HIDDEN
 from core.media.chat_attachments import ResolvedChatAttachment, resolve_chat_attachments
 
 
@@ -96,6 +97,7 @@ def normalize_openai_messages(
         message.pop("_storyTurnId", None)
         message.pop(CHAT_TURN_ID, None)
         message.pop(CHAT_OUTPUT_FORMAT, None)
+        message.pop(STAGE_NOTES_HIDDEN, None)
         content = message.get("content")
         if not isinstance(content, list):
             continue

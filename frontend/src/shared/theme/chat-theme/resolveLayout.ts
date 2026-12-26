@@ -26,6 +26,12 @@ const PANEL_FIELDS = [
   ["borderRadius", "--chat-panel-border-radius"],
   ["boxShadow", "--chat-panel-box-shadow"],
   ["color", "--chat-panel-color"],
+  ["accentColor", "--chat-panel-accent"],
+  ["headerBackground", "--chat-panel-header-background"],
+  ["headerColor", "--chat-panel-header-color"],
+  ["titleFontFamily", "--chat-panel-title-font-family"],
+  ["controlBackground", "--chat-panel-control-background"],
+  ["controlRadius", "--chat-panel-control-radius"],
 ] as const;
 
 export const CHAT_THEME_TIER_KEYS: readonly ChatThemeTierKey[] = ["roomy", "standard", "compact", "tiny", "phone"];

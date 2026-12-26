@@ -55,7 +55,7 @@ describe("chat theme dock, motion and tiers", () => {
       manifest({
         dialog: { ctcImage: "ctc.svg", overlayImage: "petals.svg", overlayOpacity: 4 },
         input: { topLine: "linear-gradient(90deg, transparent, #fff)" },
-        panel: { background: "rgba(1, 2, 3, 0.9)", color: "#fff" },
+        panel: { background: "rgba(1, 2, 3, 0.9)", color: "#fff", controlRadius: "3px", headerBackground: "#e2687a" },
       }),
       assetUrl,
     ) as { style: Record<string, string> };
@@ -67,6 +67,8 @@ describe("chat theme dock, motion and tiers", () => {
     expect(style["--chat-input-top-line"]).toBe("linear-gradient(90deg, transparent, #fff)");
     expect(style["--chat-panel-background"]).toBe("rgba(1, 2, 3, 0.9)");
     expect(style["--chat-panel-color"]).toBe("#fff");
+    expect(style["--chat-panel-control-radius"]).toBe("3px");
+    expect(style["--chat-panel-header-background"]).toBe("#e2687a");
     expect(style["--chat-panel-box-shadow"]).toBeUndefined();
   });
 });

@@ -1,21 +1,21 @@
-import { ApprovalLevels } from "../../../entities/agent/ui/ApprovalLevels";
-import { useAgentRuntime } from "../../../entities/agent/useAgentRuntime";
-import { useApprovalLevel } from "../../../entities/agent/useApprovalLevel";
 import { useI18n } from "../../../shared/i18n";
 import { formatPlatformError } from "../../../shared/platform/errors";
 import { Button } from "../../../shared/ui";
+import { useAgentRuntime } from "../useAgentRuntime";
+import { useApprovalLevel } from "../useApprovalLevel";
+import { ApprovalLevels } from "./ApprovalLevels";
+import "./PermissionLevel.css";
 
 const REFRESH_MS = 5000;
 
-/** The assistant's permission level. It applies at once, like on the chat stage, not with the page's draft. */
-export function AgentPermissionLevel() {
+/** The assistant's permission level with what it means; a new one applies at once. The host gives the heading. */
+export function PermissionLevel() {
   const { t } = useI18n();
   const runtime = useAgentRuntime({ enabled: true, interval: REFRESH_MS });
   const approval = useApprovalLevel(runtime);
   const error = approval.error ?? (approval.level ? null : runtime.loadError);
   return (
     <div className="agent-permission-level">
-      <h3 className="section__title">{t("agent.level.title")}</h3>
       <p className="section__description">{t("agent.level.hint")}</p>
       {approval.level ? (
         <ApprovalLevels disabled={approval.pending} level={approval.level} onChoose={approval.choose} />

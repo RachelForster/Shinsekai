@@ -1,6 +1,7 @@
 import type { AgentMessageKey } from "../zh_CN/agent";
 
 export const agentEnMessages: Record<AgentMessageKey, string> = {
+  "agent.routing.planUnknown": "Plan unverified",
   "agent.subtitle": "Think independently and explain the evidence and uncertainty.",
   "agent.newSession": "New session",
   "agent.sessions": "Assistant sessions",
@@ -127,8 +128,10 @@ export const agentEnMessages: Record<AgentMessageKey, string> = {
   "agent.work.empty":
     "The assistant has no task right now. When the character hands it one, its steps and thinking show up here.",
   "agent.work.waiting": "Just started; nothing to show yet.",
+  "agent.builtinNeedsModel":
+    "Configure the built-in assistant's model and credentials in API settings. External executors use their own accounts.",
   "agent.work.needsApply":
-    "The assistant's model settings changed and are not in use yet. It takes no new task until you press the button.",
+    "Apply the new model settings before giving the built-in assistant more work. External executors run independently.",
   "agent.work.needsResume":
     "Tasks were left over when the app last closed, so the assistant is waiting. Press the button to go on with them.",
   "agent.work.step.pending": "Not started",
@@ -154,9 +157,38 @@ export const agentEnMessages: Record<AgentMessageKey, string> = {
     "The previous attempt may or may not have changed these files. Check them, then decide whether to continue:\n{paths}",
   "agent.escalated": "This task was handed over to a deep task to continue.",
   "agent.handoffBlocked": "The previous process did not confirm that it exited. The task was paused, not handed over.",
+  "agent.executorUnknown": "This version has no executor named “{executor}”. The task did not start.",
   "agent.folders.title": "Assistant authorized folders",
   "agent.folders.description":
     "At the Auto level, the assistant can create and edit files in these folders directly. The Permission check model evaluates changes elsewhere. Reading files requires no authorization.",
+  "agent.routing.unverified": "Account access unverified",
+  "agent.routing.title": "Task routing",
+  "agent.routing.primary": "Preferred assistant",
+  "agent.routing.auto": "Automatic",
+  "agent.routing.model": "Model",
+  "agent.routing.effort": "Reasoning effort",
+  "agent.routing.default": "Use tool default",
+  "agent.routing.missing": "Unavailable",
+  "agent.routing.pick": "Not set",
+  "agent.routing.save": "Save routing settings",
+  "agent.routing.saved": "Routing settings saved",
+  "agent.routing.refresh": "Refresh options",
+  "agent.routing.conflict": "Settings changed in another window. Reload first.",
+  "agent.routing.loading": "Reading tool options…",
+  "agent.routing.failure": "Could not load or save options. Refresh and retry.",
+  "agent.routing.empty": "No models found",
+  "agent.routing.defaults": "Defaults for each",
+  "agent.routing.modelDefault": "Default",
+  "agent.routing.fixedEffort": "The tool lists no levels",
+  "agent.routing.staleModel": "The chosen model is no longer available. Choose another.",
+  "agent.routing.staleEffort": "The chosen effort is no longer available. Choose another.",
+  "agent.routing.pickEffort": "Choose a reasoning effort.",
+  "agent.routing.absent": "Not installed",
+  "agent.routing.signedOut": "Signed out",
+  "agent.routing.apiKey": "API key",
+  "agent.routing.afterInstall": "Available once installed",
+  "agent.routing.afterSignIn": "Available after sign-in",
+  "agent.routing.unsaved": "Changes are not saved yet.",
   "agent.level.title": "Permission level",
   "agent.level.hint":
     "Sets what the assistant may do without your approval. Changes take effect immediately. Files that contain keys are never read at any level.",

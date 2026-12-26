@@ -83,6 +83,7 @@ describe("entity repositories", () => {
         save: vi.fn().mockResolvedValue(template),
         savePresets: vi.fn().mockResolvedValue({ groups: [], presets: [] }),
         saveSession: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
+        saveSetupDraft: vi.fn().mockResolvedValue({ characterNames: ["Nanami"], templateId: "default" }),
       },
     };
     const { config, files, template: templates } = await loadRepositories(platform);
@@ -327,6 +328,7 @@ describe("entity repositories", () => {
         deletionGuard: vi.fn(),
         importModel: vi.fn().mockResolvedValue(character),
         importModelStates: vi.fn().mockResolvedValue(character),
+        bootstrapModelStates: vi.fn().mockResolvedValue(character),
         deleteModelStates: vi.fn().mockResolvedValue(character),
         saveModelState: vi.fn().mockResolvedValue(character),
         autoLabelSprites: vi.fn().mockResolvedValue({}),
@@ -446,6 +448,13 @@ describe("entity repositories", () => {
     await characters.saveCharacter(character, "Old Nanami");
     const modelImport = { name: "Nanami", avatar_type: "l2d", source_path: "/tmp/alice.model3.json" };
     await expect(characters.importCharacterModel(modelImport)).resolves.toBe(character);
+    await expect(
+      characters.bootstrapCharacterModelStates({
+        name: "Nanami",
+        avatar_type: "l2d",
+        model_path: "/tmp/alice.model3.json",
+      }),
+    ).resolves.toBe(character);
     const modelState = {
       name: "Nanami",
       avatar_type: "l2d",

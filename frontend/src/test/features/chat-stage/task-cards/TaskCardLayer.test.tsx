@@ -285,25 +285,26 @@ describe("stage task cards", () => {
     expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
   });
 
-  it("asks one question at a time, the options as choices", async () => {
-    const options = [
-      { label: "By day", value: "day" },
-      { label: "By month", value: "month" },
-    ];
-    events("t1", ["input.requested", confirmation]);
-    events("t2", ["input.requested", { inputRequestId: "ask-2", kind: "question", question: "How?", options }]);
-    api.listChatTasks.mockResolvedValue({
-      scope,
-      tasks: [task("t1", { status: "waiting_input" }), task("t2", { status: "waiting_input" })],
-    });
-    renderLayer();
-    expect(await screen.findByText("1 more after this")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Put aside for now" }));
-    fireEvent.click(within(screen.getByRole("region", { name: "How?" })).getByRole("button", { name: "By month" }));
-    await waitFor(() =>
-      expect(api.respondInput).toHaveBeenCalledWith("t2", { inputRequestId: "ask-2", value: "month" }),
-    );
-  });
+  it.each(["ask-2", confirmation.inputRequestId])(
+    "keeps questions separate across tasks with ID %s",
+    async (inputRequestId) => {
+      const options = [
+        { label: "By day", value: "day" },
+        { label: "By month", value: "month" },
+      ];
+      events("t1", ["input.requested", confirmation]);
+      events("t2", ["input.requested", { inputRequestId, kind: "question", question: "How?", options }]);
+      api.listChatTasks.mockResolvedValue({
+        scope,
+        tasks: [task("t1", { status: "waiting_input" }), task("t2", { status: "waiting_input" })],
+      });
+      renderLayer();
+      expect(await screen.findByText("1 more after this")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Put aside for now" }));
+      fireEvent.click(within(screen.getByRole("region", { name: "How?" })).getByRole("button", { name: "By month" }));
+      await waitFor(() => expect(api.respondInput).toHaveBeenCalledWith("t2", { inputRequestId, value: "month" }));
+    },
+  );
 
   it("opens the work window for a new task and gives the cards back when it is closed", async () => {
     const steps = [
@@ -333,6 +334,32 @@ describe("stage task cards", () => {
     expect(screen.getByRole("article")).toBeInTheDocument();
     expect(screen.queryByText("The log comes first.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+
+  it("keeps the work window closed across stage reloads while still showing approvals", async () => {
+    const view = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider language="en">
+            <StageWithWindow />
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+    const close = { name: "Close the assistant's work window" };
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1")] });
+    const first = view();
+    fireEvent.keyDown(await screen.findByRole("button", close), { key: "Escape" });
+    expect(screen.queryByRole("button", close)).not.toBeInTheDocument();
+    first.unmount();
+
+    events("t1", ["input.requested", confirmation]);
+    api.listChatTasks.mockResolvedValue({ scope, tasks: [task("t1", { status: "waiting_input" })] });
+    view();
+    expect(await screen.findByRole("button", { name: "Confirm" })).toBeEnabled();
+    expect(screen.queryByRole("button", close)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Watch it work" }));
+    expect(await screen.findByRole("button", close)).toBeEnabled();
+    expect(api.respondInput).not.toHaveBeenCalled();
   });
 
   it("shows only the question on the small phone stage", async () => {

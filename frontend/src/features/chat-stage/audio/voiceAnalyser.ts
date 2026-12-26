@@ -4,6 +4,21 @@ import { MouthVisemeSmoother, estimateMouthVisemes } from "./mouthVisemeEstimato
 export type MouthListener = (characterName: string, value: number) => void;
 export type VisemeListener = (characterName: string, visemes: MouthVisemes) => void;
 
+const VOICE_NOISE_FLOOR = 0.008;
+const VOICE_FULL_SCALE_RMS = 0.12;
+const VOICE_COMPRESSION_EXPONENT = 0.68;
+
+/**
+ * Map short-window RMS voice energy into a normalized 0..1 mouth target.
+ * A soft compressive curve lifts quiet TTS lines into a readable range without
+ * triggering on silence or clipping normal speech.
+ */
+function voiceTargetOpenness(rms: number, volume: number, muted: boolean): number {
+  if (muted || !Number.isFinite(rms) || !Number.isFinite(volume) || volume <= 0) return 0;
+  const normalized = Math.min(1, Math.max(0, (rms - VOICE_NOISE_FLOOR) / (VOICE_FULL_SCALE_RMS - VOICE_NOISE_FLOOR)));
+  return Math.pow(normalized, VOICE_COMPRESSION_EXPONENT) * Math.min(1, volume);
+}
+
 /** Only voice passes through this analyser. Silence/transport stalls remove the drive. */
 export class VoiceAnalyser {
   private frame = 0;
@@ -57,7 +72,7 @@ export class VoiceAnalyser {
         if (!stalled && !audio.paused && !audio.ended && context.state === "running") {
           analyser.getFloatTimeDomainData(samples);
           const rms = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
-          const target = Math.min(1, Math.max(0, (rms - 0.01) * 8)) * audio.volume;
+          const target = voiceTargetOpenness(rms, audio.volume, Boolean(audio.muted));
           smooth += (target - smooth) * (target > smooth ? 0.65 : 0.25);
           this.listener(characterName, smooth);
           if (spectrum && visemeSmoother && this.visemeListener) {

@@ -13,6 +13,9 @@ const specs = [
   { id: "ParamAngleX", min: -30, max: 30, default: 0 },
   { id: "ParamAngleY", min: -30, max: 30, default: 0 },
   { id: "ParamAngleZ", min: -30, max: 30, default: 0 },
+  { id: "ParamBodyAngleX", min: -10, max: 10, default: 0 },
+  { id: "ParamBodyAngleY", min: -10, max: 10, default: 0 },
+  { id: "ParamBodyAngleZ", min: -10, max: 10, default: 0 },
   { id: "ParamBreath", min: 0, max: 1, default: 0 },
   { id: "ParamEyeBallX", min: -1, max: 1, default: 0 },
   { id: "ParamEyeBallY", min: -1, max: 1, default: 0 },
@@ -76,7 +79,7 @@ const modelData: SdkModel = {
   getCanvasHeight: () => 3,
   update: vi.fn(),
 };
-const motion = { release: vi.fn() };
+const motion = { release: vi.fn(), setEffectIds: vi.fn() };
 const model = {
   loadModel: vi.fn(),
   loadMotion: vi.fn(() => motion),
@@ -206,24 +209,84 @@ describe("Live2D shared ambient micro-motions", () => {
     frame(0);
     session.setAttention!("thinking");
     let now = advance(0, 33);
+    const gazeSign = Math.sign(values[indexOf("ParamEyeBallX")]);
     expect(Math.abs(values[indexOf("ParamEyeBallX")])).toBeGreaterThan(0.1);
     expect(values[indexOf("ParamEyeBallY")]).toBeGreaterThan(0.04);
-    expect(values[indexOf("ParamAngleX")]).toBe(0);
+    const yawBeforeHeadFollow = values[indexOf("ParamAngleX")];
 
     now = advance(now, 35);
-    expect(Math.abs(values[indexOf("ParamAngleX")])).toBeGreaterThan(0.5);
-    expect(values[indexOf("ParamAngleY")]).toBeGreaterThan(0.1);
+    expect((values[indexOf("ParamAngleX")] - yawBeforeHeadFollow) * gazeSign).toBeGreaterThan(1.0);
+    expect(values[indexOf("ParamAngleY")]).toBeGreaterThan(0.3);
 
     session.setAttention!("responding");
     now = advance(now, 90);
     expect(Math.abs(values[indexOf("ParamEyeBallX")])).toBeLessThan(0.01);
-    expect(Math.abs(values[indexOf("ParamAngleX")])).toBeLessThan(0.02);
 
     session.setAttention!("thinking");
     now = advance(now, 60);
     session.setSpeechLevel!(0.6);
     now = advance(now, 40);
     expect(Math.abs(values[indexOf("ParamEyeBallX")])).toBeLessThan(0.05);
+  });
+
+  it("animates idle head and body sway continuously, yields body axes to active motions, and pauses in edit/reduced motion", async () => {
+    const preference = { matches: false };
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => preference),
+    );
+    const session = await start();
+    await session.apply(neutralState(), "restore", new AbortController().signal);
+    frame(0);
+    const headX: number[] = [];
+    const headZ: number[] = [];
+    const bodyX: number[] = [];
+    const bodyY: number[] = [];
+    const bodyZ: number[] = [];
+    let now = 0;
+    for (let i = 0; i < 420; i++) {
+      now += 1000 / 60;
+      frame(now);
+      headX.push(values[indexOf("ParamAngleX")]);
+      headZ.push(values[indexOf("ParamAngleZ")]);
+      bodyX.push(values[indexOf("ParamBodyAngleX")]);
+      bodyY.push(values[indexOf("ParamBodyAngleY")]);
+      bodyZ.push(values[indexOf("ParamBodyAngleZ")]);
+    }
+    const span = (series: number[]) => Math.max(...series) - Math.min(...series);
+    expect(span(headX)).toBeGreaterThan(3);
+    expect(span(headZ)).toBeGreaterThan(3);
+    expect(span(bodyX)).toBeGreaterThan(2);
+    expect(span(bodyY)).toBeGreaterThan(1.5);
+    expect(span(bodyZ)).toBeGreaterThan(2);
+    expect(bodyX.every((value) => value >= -10 && value <= 10)).toBe(true);
+    expect(bodyY.every((value) => value >= -10 && value <= 10)).toBe(true);
+    expect(bodyZ.every((value) => value >= -10 && value <= 10)).toBe(true);
+    expect(session.readState()).toEqual(neutralState());
+
+    // Motion controlling ParamBodyAngleX yields only that body axis.
+    motionCurves = [{ Target: "Parameter", Id: "ParamBodyAngleX" }];
+    model.motionFinished.mockReturnValue(false);
+    await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
+    now = advance(now, 30);
+    expect(values[indexOf("ParamBodyAngleX")]).toBe(0);
+
+    // Edit mode and reduced-motion pause idle head & body sway completely.
+    model.motionFinished.mockReturnValue(true);
+    await session.apply(neutralState(), "edit", new AbortController().signal);
+    now = advance(now, 10);
+    expect(values[indexOf("ParamAngleX")]).toBe(0);
+    expect(values[indexOf("ParamBodyAngleX")]).toBe(0);
+    expect(values[indexOf("ParamBodyAngleY")]).toBe(0);
+    expect(values[indexOf("ParamBodyAngleZ")]).toBe(0);
+
+    preference.matches = true;
+    await session.apply(neutralState(), "restore", new AbortController().signal);
+    advance(now, 120);
+    expect(values[indexOf("ParamAngleX")]).toBe(0);
+    expect(values[indexOf("ParamBodyAngleX")]).toBe(0);
+    expect(values[indexOf("ParamBodyAngleY")]).toBe(0);
+    expect(values[indexOf("ParamBodyAngleZ")]).toBe(0);
   });
 
   it("yields eye gaze to eye motions and retains full gaze in eyes when head motions play", async () => {
@@ -298,7 +361,11 @@ describe("Live2D shared ambient micro-motions", () => {
     expect(pose.canFollowHead(new Set(["ParamAngleX"]))).toBe(false);
     expect(pose.canFollowHead(new Set(["ParamAngleY"]))).toBe(false);
     expect(pose.canFollowHead(new Set(["ParamAngleZ"]))).toBe(true);
-    const singleAxisControls: L2DControls = { parameters: [specs[0], specs[4]], expressions: [], motions: [] };
+    const singleAxisControls: L2DControls = {
+      parameters: [specs[indexOf("ParamAngleX")], specs[indexOf("ParamEyeBallX")]],
+      expressions: [],
+      motions: [],
+    };
     const singleAxisPose = createL2DAmbientPose(
       singleAxisControls,
       new Map([

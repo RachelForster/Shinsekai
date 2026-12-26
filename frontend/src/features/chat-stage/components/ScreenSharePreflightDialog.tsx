@@ -242,14 +242,9 @@ export function ScreenSharePreflightDialog({
 
         <div className="screen-share-preflight__actions">
           {phase === "checking" ? (
-            <>
-              <Button icon={actionIcon} onClick={onProceedToShare}>
-                {skipLabel}
-              </Button>
-              <Button onClick={onCancel} variant="ghost">
-                {t("common.cancel")}
-              </Button>
-            </>
+            <Button onClick={onCancel} variant="ghost">
+              {t("common.cancel")}
+            </Button>
           ) : null}
 
           {phase === "setup_needed" ? (

@@ -97,6 +97,22 @@ def test_codex_limits_plan_and_credits() -> None:
     assert [(row.group, row.minutes, row.used) for row in found.limits] == [("", 300, 89)]
 
 
+def test_executor_catalog_uses_antigravity_plan_even_if_usage_omits_it(monkeypatch):
+    from core.agent.subscriptions import read
+
+    monkeypatch.setattr(read, "run", lambda *_: (0, "1.6.1", ""))
+    monkeypatch.setattr(read, "discover", lambda *_: [])
+    replies = iter([(0, "Signed in", ""), (0, '{"command":{"data":{"groups":[]}}}', "")])
+    monkeypatch.setattr(antigravity, "run", lambda *_: next(replies))
+    monkeypatch.setattr(antigravity, "_read_plan", lambda _: "AI Pro")
+    status, _ = read.inspect_program("antigravity", "agy")
+    assert (status["login"], status["plan"]) == ("yes", "AI Pro")
+    found = Subscription("antigravity")
+    for tier in ({"id": "g1-pro-tier"}, "g1-pro-tier"):
+        antigravity.read_limits({"command": {"data": {"tier": tier}}}, found)
+        assert found.plan == "AI Pro"
+
+
 def test_antigravity_limits_count_what_is_used() -> None:
     buckets = [
         {"window": "weekly", "remaining_fraction": 0.82},

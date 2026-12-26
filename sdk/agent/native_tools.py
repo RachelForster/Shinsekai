@@ -29,6 +29,10 @@ class AgentNativeToolCheck(AgentContract):
     arguments: AgentJsonObject = Field(default_factory=dict)
     process_id: _NonNegativeInt | None = None
     """Process that will execute the tool, so a handoff can confirm it exited."""
+    operation_id: _Identifier | None = None
+    """Original executor call shared by separately checked parts of a single operation."""
+    more_checks: StrictBool = False
+    """An all-or-nothing batch cannot run until its final check passes."""
 
 
 class AgentNativeToolVerdict(AgentContract):

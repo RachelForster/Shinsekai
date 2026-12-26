@@ -30,6 +30,12 @@ export interface AvatarMount {
   reportError(error: Error): void;
 }
 
+/** Optional starter preset suggested by a loaded model instance for one-click bootstrap. */
+export interface SuggestedAvatarState<S> {
+  tagKey: string;
+  state: S;
+}
+
 /** 一个已加载的模型实例。泛型 S 是状态文件内容，C 是该格式的临时编辑描述。 */
 export interface AvatarSession<S, C> {
   /** Actual bindings available on this loaded model, within the format's capabilities. */
@@ -39,6 +45,8 @@ export interface AvatarSession<S, C> {
   readonly motionPlayback?: "queued";
   apply(state: S, mode: ApplyMode, signal: AbortSignal, options?: { restartMotion?: boolean }): Promise<void>;
   readState(): S;
+  /** Synthesize starter presets from loaded model controls when static package metadata has none. */
+  suggestDefaultStates?(): SuggestedAvatarState<S>[];
   /** Freeze playback and discard pending actions before asynchronous restoration. */
   stopMotion?(): void;
   setMouthOpen(value: number): void;

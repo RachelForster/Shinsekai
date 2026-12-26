@@ -175,6 +175,11 @@ export function createCharactersHttpPlatform(transport: HttpTransport): Characte
       });
       return waitForTask(task);
     },
+    bootstrapModelStates: (input) =>
+      requestJson<Character>("/api/characters/model/states/bootstrap", {
+        body: JSON.stringify(input),
+        method: "POST",
+      }),
     importModel: async (input) => {
       const task = await requestJson<TaskSnapshot<Character>>("/api/characters/model/import", {
         body: JSON.stringify(input),

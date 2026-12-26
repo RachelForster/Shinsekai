@@ -66,6 +66,11 @@ def _list(request, delegations, grant):
 
 
 @_delegated
+def _executors(request, delegations, grant):
+    return JsonResponse({"executors": delegations.executor_ids(grant)})
+
+
+@_delegated
 def _task(request, delegations, grant):
     return JsonResponse(delegations.get(grant, request.params["taskId"]).to_wire())
 
@@ -122,6 +127,7 @@ AGENT_DELEGATION_ROUTES = tuple(
     for methods, path, handler, name in (
         (("POST",), "", _submit, "submit"),
         (("GET",), "", _list, "list"),
+        (("GET",), "/executors", _executors, "executors"),
         (("GET",), "/deliveries", _deliveries, "deliveries"),
         (("POST",), "/deliveries/{deliveryId}/ack", _ack, "ack"),
         (("POST",), "/invalidate", _invalidate, "invalidate"),

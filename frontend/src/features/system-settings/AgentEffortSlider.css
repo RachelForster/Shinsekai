@@ -1,0 +1,161 @@
+.agent-effort {
+  --agent-effort-edge: 24px;
+  --agent-effort-gaps: calc(var(--agent-effort-count) - 1);
+  --agent-effort-step: calc((100% - 2 * var(--agent-effort-edge)) / var(--agent-effort-gaps));
+  --agent-effort-knob: light-dark(#ffffff, #2a272e);
+  --agent-effort-tone: var(--color-text-muted);
+  position: relative;
+  height: 44px;
+}
+
+/* Cool to warm with the strength; the default level keeps the quiet colour above. */
+.agent-effort[data-tone="1"] {
+  --agent-effort-tone: light-dark(#3f7f92, #8fc3d3);
+}
+
+.agent-effort[data-tone="2"] {
+  --agent-effort-tone: light-dark(#1f8455, #6fd0a0);
+}
+
+.agent-effort[data-tone="3"] {
+  --agent-effort-tone: light-dark(#2f6df0, #82aaff);
+}
+
+.agent-effort[data-tone="4"] {
+  --agent-effort-tone: light-dark(#7443ee, #b39bff);
+}
+
+.agent-effort[data-tone="5"] {
+  --agent-effort-tone: light-dark(#bf2f9c, #f08ad6);
+}
+
+.agent-effort[data-tone="6"] {
+  --agent-effort-tone: light-dark(#cf3f20, #ff9275);
+}
+
+/* The real control lies invisibly over the drawing, names included, so a finger has the whole strip to hit. */
+.agent-effort input {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.agent-effort input:disabled {
+  cursor: default;
+}
+
+.agent-effort input::-webkit-slider-runnable-track {
+  height: 44px;
+}
+
+.agent-effort input::-webkit-slider-thumb {
+  width: calc(2 * var(--agent-effort-edge));
+  height: 44px;
+  appearance: none;
+}
+
+.agent-effort__rail {
+  position: absolute;
+  top: 9px;
+  right: calc(var(--agent-effort-edge) - 3px);
+  left: calc(var(--agent-effort-edge) - 3px);
+  height: 6px;
+  border-radius: 3px;
+  background: light-dark(rgb(40 30 50 / 0.13), rgb(255 255 255 / 0.18));
+}
+
+.agent-effort__rail::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% * var(--agent-effort-at) / var(--agent-effort-gaps));
+  border-radius: 3px;
+  background: var(--agent-effort-tone);
+  content: "";
+  transition:
+    width 120ms,
+    background-color 200ms;
+}
+
+.agent-effort__knob {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  left: calc(var(--agent-effort-edge) + var(--agent-effort-step) * var(--agent-effort-at));
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  margin-left: -9px;
+  border: 5px solid var(--agent-effort-tone);
+  border-radius: 50%;
+  background: var(--agent-effort-knob);
+  box-shadow: 0 1px 4px light-dark(rgb(40 30 50 / 0.25), rgb(0 0 0 / 0.5));
+  transition:
+    left 120ms,
+    border-color 200ms;
+}
+
+.agent-effort[data-tone="0"] .agent-effort__knob {
+  border-width: 2px;
+}
+
+.agent-effort[data-tone="0"] .agent-effort__rail::before {
+  background: none;
+}
+
+.agent-effort:hover input:not(:disabled) ~ .agent-effort__knob {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--agent-effort-tone) 18%, transparent);
+}
+
+.agent-effort input:focus-visible ~ .agent-effort__knob {
+  outline: 2px solid var(--agent-effort-tone);
+  outline-offset: 2px;
+}
+
+.agent-effort:has(input:disabled) {
+  opacity: 0.55;
+}
+
+.agent-effort__stops {
+  position: absolute;
+  inset: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.agent-effort__stops span {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--agent-effort-edge) + var(--agent-effort-step) * var(--agent-effort-i));
+  transform: translateX(-50%);
+}
+
+.agent-effort__stops span::before {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--agent-effort-knob);
+  content: "";
+}
+
+.agent-effort__stops [data-on] {
+  color: var(--agent-effort-tone);
+  font-weight: 600;
+}
+
+.agent-effort[data-tone="0"] .agent-effort__stops [data-on] {
+  color: var(--color-text-primary);
+}

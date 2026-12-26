@@ -3,6 +3,7 @@
 @import "./mobile-chat-stage-modals.css";
 @import "./mobile-chat-stage-page.css";
 @import "./mobile-chat-stage-input.css";
+@import "./mobile-chat-stage-theme.css";
 
 /*
  * The page turns this layout on with data-phone-layout (a stage at most 760px wide, never the desktop

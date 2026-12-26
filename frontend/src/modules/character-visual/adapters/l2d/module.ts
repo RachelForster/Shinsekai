@@ -3,12 +3,23 @@ import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
 import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
 import { NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
-import { loadSdk, type SdkMotion } from "./sdk";
+import { loadSdk, type SdkModel, type SdkMotion, type SdkParameterId } from "./sdk";
+import { createMotionEffects } from "./motionEffects";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
 import { createL2DAmbientPose } from "./ambientPose";
 import { resolveClippingConfiguration } from "./clipping";
+import { registerLive2DCoreModel, syncLive2DCoreModelsAfterFailure, unregisterLive2DCoreModel } from "./coreHeapSync";
+import { suggestL2dDefaultStates } from "./defaultStates";
+import { L2DIdleMotion } from "./idleMotion";
+import {
+  EMPTY_PHYSICS_ROUTING,
+  applyRoutedAuthoredParameters,
+  parseL2DPhysicsRouting,
+  planAuthoredPhysics,
+  type L2DPhysicsRouting,
+} from "./physics";
 import { neutralState, packagePath, parseState, validateControls, type L2DControls, type L2DState } from "./state";
 export { Editor } from "./Editor";
 
@@ -34,9 +45,11 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
   const transition = new ParameterTransition();
   const talkingHead = new TalkingHeadMotion();
   const breathing = new BreathingMotion();
+  const idleMotion = new L2DIdleMotion();
   const gaze = new GazeMotion();
   const blink = new BlinkMotion();
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let registeredSdkModel: SdkModel | null = null;
   let hasAppliedState = false;
   let mode: ApplyMode = "restore";
   let attention: AvatarAttention = "idle";
@@ -45,6 +58,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     mouthFormAuthored = false,
     lastTime = 0,
     hasFrame = false;
+  let authoredParameters = new Set<string>();
+  let releasingParameters = new Set<string>();
   let motionParameters = new Set<string>();
   const requests = new AbortController();
   const cancel = () => requests.abort();
@@ -57,6 +72,8 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     signal.removeEventListener("abort", cancel);
     cancelAnimationFrame(frame);
     canvas.removeEventListener("webglcontextlost", contextLost);
+    unregisterLive2DCoreModel(registeredSdkModel);
+    registeredSdkModel = null;
     model.release();
     for (const motion of motions.values()) motion.release();
     motions.clear();
@@ -92,35 +109,47 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         Expressions?: Array<{ File: string }>;
         Motions?: Record<string, Array<{ File: string }>>;
       };
-      Groups?: Array<{ Name: string; Target: string; Ids: string[] }>;
+      Groups?: unknown;
     };
     const refs = definition.FileReferences;
-    model.loadModel(await assetBytes(refs.Moc), true);
+    const mocBytes = await assetBytes(refs.Moc);
+    try {
+      model.loadModel(mocBytes, true);
+    } catch (error) {
+      syncLive2DCoreModelsAfterFailure();
+      throw error;
+    }
     const sdkModel = model.getModel();
-    if (!sdkModel) throw new Error("Invalid or incompatible Live2D moc3 model");
+    if (!sdkModel) {
+      syncLive2DCoreModelsAfterFailure();
+      throw new Error("Invalid or incompatible Live2D moc3 model");
+    }
+    registeredSdkModel = sdkModel;
+    registerLive2DCoreModel(model, sdkModel);
+    const handles = new Map<string, SdkParameterId>();
     const controls: L2DControls = {
-      parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => ({
-        id: sdkModel.getParameterId(index).getString().s,
-        min: sdkModel.getParameterMinimumValue(index),
-        max: sdkModel.getParameterMaximumValue(index),
-        default: sdkModel.getParameterDefaultValue(index),
-      })),
+      parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => {
+        const handle = sdkModel.getParameterId(index);
+        const id = handle.getString().s;
+        handles.set(id, handle);
+        return {
+          id,
+          min: sdkModel.getParameterMinimumValue(index),
+          max: sdkModel.getParameterMaximumValue(index),
+          default: sdkModel.getParameterDefaultValue(index),
+        };
+      }),
       expressions: (refs.Expressions ?? []).map((item) => packagePath(item.File)),
       motions: Object.values(refs.Motions ?? {})
         .flat()
         .map((item) => packagePath(item.File)),
     };
     const indexes = new Map(controls.parameters.map((parameter, index) => [parameter.id, index]));
-    const ambientPose = createL2DAmbientPose(controls, indexes);
-    const group = (name: string) =>
-      (definition.Groups ?? [])
-        .filter((item) => item.Target === "Parameter" && item.Name === name)
-        .flatMap((item) => item.Ids)
-        .filter((id) => indexes.has(id));
+    const effects = createMotionEffects(definition.Groups, handles);
     const standard = (ids: readonly string[]) => ids.filter((id) => indexes.has(id));
-    const declaredLips = group("LipSync");
+    const declaredLips = effects.lips;
     const lips = declaredLips.length ? declaredLips : standard(["ParamMouthOpenY"]);
-    const declaredEyes = group("EyeBlink");
+    const declaredEyes = effects.eyes;
     const eyes = declaredEyes.length ? declaredEyes : standard(["ParamEyeLOpen", "ParamEyeROpen"]);
     const mouthFormIndex = indexes.get("ParamMouthForm");
     const clock = () => (hasFrame ? Math.max(lastTime, performance.now()) : performance.now());
@@ -129,10 +158,40 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         blink.request(cue, now);
     };
     const parts = Array.from({ length: sdkModel.getPartCount() }, (_, i) => sdkModel.getPartOpacityByIndex(i));
+    let physicsRouting: L2DPhysicsRouting = EMPTY_PHYSICS_ROUTING;
     if (refs.Physics) {
       const data = await assetBytes(refs.Physics);
       model.loadPhysics(data, data.byteLength);
+      physicsRouting = parseL2DPhysicsRouting(data, controls, indexes, [...lips, ...eyes]);
     }
+    const ambientPose = createL2DAmbientPose(controls, indexes, physicsRouting);
+    const lipIdSet = new Set(lips);
+    const lipTargets = lips.map((id) => {
+      const driver = physicsRouting.resolveDriver(id);
+      if (driver && driver.sign === 1 && driver.min === 0 && driver.max > 0 && !lipIdSet.has(driver.id)) {
+        return { logicalId: id, id: driver.id, index: driver.index, max: driver.max };
+      }
+      const index = indexes.get(id)!;
+      return { logicalId: id, id, index, max: controls.parameters[index].max };
+    });
+    const mouthFormDriver = mouthFormIndex !== undefined ? physicsRouting.resolveDriver("ParamMouthForm") : undefined;
+    const mouthFormTarget = mouthFormDriver
+      ? {
+          id: mouthFormDriver.id,
+          index: mouthFormDriver.index,
+          min: mouthFormDriver.min,
+          max: mouthFormDriver.max,
+          sign: mouthFormDriver.sign,
+        }
+      : mouthFormIndex !== undefined
+        ? {
+            id: "ParamMouthForm",
+            index: mouthFormIndex,
+            min: controls.parameters[mouthFormIndex].min,
+            max: controls.parameters[mouthFormIndex].max,
+            sign: 1 as const,
+          }
+        : undefined;
     if (refs.Pose) {
       const data = await assetBytes(refs.Pose);
       model.loadPose(data, data.byteLength);
@@ -209,7 +268,9 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             );
           }
         const target = controls.parameters.map((_, index) => sdkModel.getParameterValueByIndex(index));
-        transition.sample(target, time).forEach((value, index) => sdkModel.setParameterValueByIndex(index, value));
+        const sampled = transition.sample(target, time);
+        sampled.forEach((value, index) => sdkModel.setParameterValueByIndex(index, value));
+        if (!transition.active && releasingParameters.size > 0) releasingParameters.clear();
         const ambientMotion = mode !== "edit" && !reducedMotion?.matches;
         const speech = talkingHead.sample(dt, ambientMotion);
         const breath = breathing.sample(dt, ambientMotion);
@@ -218,16 +279,32 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           ambientMotion && ambientPose.canGaze(motionParameters),
           ambientPose.canFollowHead(motionParameters),
         );
+        const idle = idleMotion.sample(dt, ambientMotion, {
+          breathLift: breath.chestLift,
+          attention,
+          speechHead: speech,
+          gazeHead: gazeSample.head,
+        });
         if (gazeSample.blink) cueBlink("gaze-shift", time);
         const freeEyes = eyes.filter((id) => !motionParameters.has(id));
         const closure = blink.sample(time, mode !== "edit" && freeEyes.length > 0, !reducedMotion?.matches);
         if (mode !== "edit") {
+          const authoredPlan = planAuthoredPhysics(
+            physicsRouting,
+            controls,
+            indexes,
+            authoredParameters,
+            releasingParameters,
+            motionParameters,
+          );
+          applyRoutedAuthoredParameters(sdkModel, sampled, authoredPlan);
           ambientPose.apply(sdkModel, motionParameters, {
             head: {
-              yaw: speech.yaw + breath.head.yaw + gazeSample.head.yaw,
-              pitch: speech.pitch + breath.head.pitch + gazeSample.head.pitch,
-              roll: speech.roll + breath.head.roll + gazeSample.head.roll,
+              yaw: idle.head.yaw + breath.head.yaw,
+              pitch: idle.head.pitch + breath.head.pitch,
+              roll: idle.head.roll + breath.head.roll,
             },
+            body: idle.body,
             breathLift: breath.chestLift,
             gaze: gazeSample,
           });
@@ -243,30 +320,38 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
             ? Math.min(1, visemes.aa + visemes.oh * 0.8 + visemes.ee * 0.7 + visemes.ih * 0.5 + visemes.ou * 0.5)
             : 0;
           const mouthOpen = Math.max(mouth, visemeOpen);
-          for (const id of lips) {
-            const index = indexes.get(id)!;
-            const max = controls.parameters[index].max;
+          for (const lip of lipTargets) {
+            if (lip.id !== lip.logicalId && (motionParameters.has(lip.logicalId) || motionParameters.has(lip.id))) {
+              continue;
+            }
             sdkModel.setParameterValueByIndex(
-              index,
-              Math.max(sdkModel.getParameterValueByIndex(index), mouthOpen * max),
+              lip.index,
+              Math.max(sdkModel.getParameterValueByIndex(lip.index), mouthOpen * lip.max),
             );
           }
           if (
             visemesActive &&
-            mouthFormIndex !== undefined &&
+            mouthFormTarget !== undefined &&
             !mouthFormAuthored &&
-            !motionParameters.has("ParamMouthForm")
+            !motionParameters.has("ParamMouthForm") &&
+            !motionParameters.has(mouthFormTarget.id)
           ) {
-            const parameter = controls.parameters[mouthFormIndex];
             const shape =
-              (visemes.ih + visemes.ee - (visemes.ou + visemes.oh)) * 0.35 * ((parameter.max - parameter.min) / 2);
-            const nextForm = sdkModel.getParameterValueByIndex(mouthFormIndex) + shape;
+              (visemes.ih + visemes.ee - (visemes.ou + visemes.oh)) *
+              0.35 *
+              ((mouthFormTarget.max - mouthFormTarget.min) / 2) *
+              mouthFormTarget.sign;
+            const nextForm = sdkModel.getParameterValueByIndex(mouthFormTarget.index) + shape;
             sdkModel.setParameterValueByIndex(
-              mouthFormIndex,
-              Math.max(parameter.min, Math.min(parameter.max, nextForm)),
+              mouthFormTarget.index,
+              Math.max(mouthFormTarget.min, Math.min(mouthFormTarget.max, nextForm)),
             );
           }
+          const preserved = authoredPlan.preserveAfterPhysics.map(
+            (index) => [index, sdkModel.getParameterValueByIndex(index)] as const,
+          );
           model.physics(dt);
+          for (const [index, value] of preserved) sdkModel.setParameterValueByIndex(index, value);
         }
         model.pose(mode === "edit" ? 0 : dt);
         sdkModel.update();
@@ -312,12 +397,15 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           drivenParameters = new Set(
             (metadata.Curves ?? []).filter((curve) => curve.Target === "Parameter").map((curve) => curve.Id),
           );
+          if ((metadata.Curves ?? []).some((curve) => curve.Target === "Model" && curve.Id === "EyeBlink"))
+            effects.eyes.forEach((id) => drivenParameters.add(id));
           abort.throwIfAborted();
           if (request !== generation || disposed) return;
           motion = motions.get(next.motion);
           if (!motion) {
             const loadedMotion = model.loadMotion(data, data.byteLength, next.motion);
             if (!loadedMotion) throw new Error("Invalid Live2D motion");
+            effects.bind(loadedMotion);
             motion = loadedMotion;
             motions.set(next.motion, motion);
           }
@@ -326,16 +414,23 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         if (request !== generation || disposed) return;
         const now = performance.now();
         const animate = nextMode === "play" && hasAppliedState;
-        transition.start(animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, now);
+        const animateTransition = animate && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        transition.start(animateTransition, now);
         model.resetMotion();
         // Do not reset part opacity while changing expression: pose owns its fade.
         if (!animate) reset();
         current = structuredClone(next);
+        const nextAuthored = new Set<string>(Object.keys(current.parameters));
+        for (const path of current.expressions) {
+          for (const parameter of expressions.get(path)?.Parameters ?? []) nextAuthored.add(parameter.Id);
+        }
+        releasingParameters = animateTransition
+          ? new Set([...authoredParameters, ...releasingParameters].filter((id) => !nextAuthored.has(id)))
+          : new Set();
+        authoredParameters = nextAuthored;
         mouthFormAuthored =
-          "ParamMouthForm" in current.parameters ||
-          current.expressions.some((path) =>
-            (expressions.get(path)?.Parameters ?? []).some((parameter) => parameter.Id === "ParamMouthForm"),
-          );
+          authoredParameters.has("ParamMouthForm") ||
+          (mouthFormTarget !== undefined && authoredParameters.has(mouthFormTarget.id));
         mode = nextMode;
         motionParameters = drivenParameters;
         if (mode === "edit") {
@@ -347,6 +442,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         if (motion) model.play(motion);
       },
       readState: () => structuredClone(current),
+      suggestDefaultStates: () => suggestL2dDefaultStates(controls),
       setMouthOpen(value) {
         if (!disposed) mouth = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
       },

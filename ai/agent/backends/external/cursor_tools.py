@@ -101,11 +101,11 @@ class CursorTools(AcpTools):
             return None
         if not planned:
             return CANNOT_TELL
-        for tool, arguments in planned:
-            gate_id = self._gate_id(call_id)
-            verdict = await self.gate.check(gate_id, tool, arguments)
-            if not verdict.allow:
-                return f"{NOT_ALLOWED} {verdict.reason}".strip()
+        checks = [(self._gate_id(call_id), tool, args) for tool, args in planned]
+        allowed, refused = await self.gate.check_batch(call_id, checks)
+        if refused:
+            return f"{NOT_ALLOWED} {refused}".strip()
+        for gate_id, *_ in allowed:
             if name == "Shell":
                 self.commands.append((str(command_of(raw)), gate_id))
             else:

@@ -59,6 +59,8 @@ class AgentActivityUpdated(AgentContract):
     name: Annotated[str, StringConstraints(strict=True, min_length=1, max_length=128)]
     status: Literal["running", "succeeded", "failed"]
     target: Annotated[str, StringConstraints(strict=True, max_length=512)] = ""
+    operation_id: _Identifier | None = None
+    """A confirmed native operation with the same ID as its optional permission checks."""
 
 
 class AgentInputResolved(AgentContract):

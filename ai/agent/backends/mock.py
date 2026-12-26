@@ -68,7 +68,9 @@ async def _native_step(host, step: dict) -> dict:
     if step.get("crashAfterApply"):
         os._exit(23)  # Lost after the write landed, before it was reported.
     await host.settle_native_tool(
-        AgentNativeToolSettlement(call_id=step["callId"], tool_name=step["tool"])
+        AgentNativeToolSettlement(
+            call_id=step["callId"], tool_name=step["tool"], is_error=step.get("reportError", False)
+        )
     )
     return outcome
 

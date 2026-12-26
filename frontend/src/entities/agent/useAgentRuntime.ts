@@ -5,6 +5,11 @@ import { agentApi, agentQueryKey } from "./repository";
 
 const runtimeQueryKey = [...agentQueryKey, "runtime"];
 
+export function canResumeAgentQueue(snapshot?: AgentRuntimeSnapshot) {
+  if (snapshot?.status !== "ready") return false;
+  return snapshot.queueNeedsBuiltin === false || (!snapshot.configurationChanged && !!snapshot.modelRef);
+}
+
 /** The assistant's state and the few controls the user has over it outside its own panel. */
 export function useAgentRuntime({ enabled, interval }: { enabled: boolean; interval: number }) {
   const queryClient = useQueryClient();

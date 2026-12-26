@@ -33,6 +33,10 @@ _ASSIGNMENT = re.compile(
 )
 _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
 _WILDCARD = re.compile(r"[*?\[]")
+# Reads the text it is given as a command of its own, so quotes around a wildcard no longer hold.
+_ANOTHER_SHELL = re.compile(
+    r"(?<![\w.-])(?:(?:ba|da|k|z)?sh|eval|pwsh|powershell|cmd)(?:\.exe)?(?=\s)", re.IGNORECASE
+)
 
 _MAX_WORDS = 400
 _MAX_CHOICES = 64
@@ -130,7 +134,9 @@ def command_words(
 
     # Split at every quote and sign too: a command may hold another command as text.
     plain = {variables.fill(word) for word in re.split(_SEPARATORS, text)[:_MAX_WORDS] if word}
-    wildcards: set[str] = set()
+    wildcards = (
+        {word for word in plain if _WILDCARD.search(word)} if _ANOTHER_SHELL.search(text) else set()
+    )
     for source in {text, outputs_open}:
         for index, token in enumerate(_tokens(source, shell)):
             if index >= _MAX_WORDS:

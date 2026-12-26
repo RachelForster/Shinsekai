@@ -32,6 +32,7 @@ import { PreviewBackdrop, PreviewInput, PreviewToolbar, PreviewTopTools } from "
 import { previewSpeakerPortrait } from "./customizer/previewSpeaker";
 import { PreviewBackdropPicker } from "./customizer/PreviewBackdropPicker";
 import { PREVIEW_DEFAULT_BACKDROP, type PreviewBackdropId } from "./customizer/previewBackdrops";
+import { PreviewStageBox } from "./customizer/PreviewStageBox";
 import { PreviewToolButton } from "./customizer/PreviewToolButton";
 import { PreviewViewportSlider } from "./customizer/PreviewViewportSlider";
 import {
@@ -295,13 +296,6 @@ export function ChatThemePreview({
     />
   );
 
-  const scaledStageBoxStyle: CSSProperties = {
-    height: `${viewportSpec.height}px`,
-    transform: `scale(${scale})`,
-    transformOrigin: "top left",
-    width: `${viewportSpec.width}px`,
-  };
-
   return (
     <aside
       className="chat-theme-customizer__preview-panel"
@@ -386,7 +380,7 @@ export function ChatThemePreview({
           className="chat-theme-preview__viewport-slot"
           style={{ height: `${scaledHeight}px`, width: `${scaledWidth}px` }}
         >
-          <div className="chat-theme-preview__viewport-scaler" style={scaledStageBoxStyle}>
+          <PreviewStageBox height={viewportSpec.height} scale={scale} width={viewportSpec.width}>
             <div
               className="chat-theme-customizer__preview-stage chat-stage"
               data-background="scene"
@@ -489,7 +483,7 @@ export function ChatThemePreview({
                 onInspectSend={() => pickSection("send")}
               />
             </div>
-          </div>
+          </PreviewStageBox>
         </div>
       </div>
 

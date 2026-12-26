@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 
 import { agentApi, agentQueryKey, listAgentSessions } from "../../entities/agent/repository";
 import { isTerminal } from "../../entities/agent/events";
+import { canResumeAgentQueue } from "../../entities/agent/useAgentRuntime";
 import { MessageText } from "../../entities/agent/ui/MessageText";
 import { TaskTurn } from "../../entities/agent/ui/TaskTurn";
 import type { AgentArtifact, AgentSession } from "../../shared/platform/agentTypes";
@@ -86,7 +87,9 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
   useEffect(() => {
     if (stickToBottom.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [selected, scrollVersion]);
-  const ready = runtime.data?.status === "ready" && !runtime.data.configurationChanged;
+  const builtin = runtime.data?.executors?.find((entry) => entry.id === "builtin");
+  const ready = runtime.data?.status === "ready" && !runtime.data.configurationChanged && !!runtime.data.modelRef;
+  const canResume = canResumeAgentQueue(runtime.data);
   const compatible = !!session && session.modelRef === runtime.data?.modelRef;
   const error = create.error ?? close.error ?? prepare.error ?? resume.error ?? cancel.error ?? readArtifact.error;
   const phaseKey = `agent.phase.${runtime.data?.phase}` as MessageKey;
@@ -120,7 +123,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
         />
       ) : null}
       {runtime.data?.preview ? <p className="agent-notice">{t("agent.preview")}</p> : null}
-      {runtime.data?.status === "preparing" ? (
+      {runtime.data && (runtime.data.status === "preparing" || builtin?.installation === "preparing") ? (
         <div className="agent-notice" role="status">
           <span>
             {["configure", "verify", "download", "extract"].includes(runtime.data.phase)
@@ -138,6 +141,11 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
           </Button>
         </div>
       ) : null}
+      {builtin?.configured === false && !runtime.data?.configurationChanged ? (
+        <p className="agent-notice" role="status">
+          {t("agent.builtinNeedsModel")}
+        </p>
+      ) : null}
       {runtime.data?.configurationChanged ? (
         <div className="agent-notice">
           <p>{t("agent.configurationChanged")}</p>
@@ -149,7 +157,7 @@ export function AgentPanel({ enabled = true, onNavigate }: { enabled?: boolean; 
       {runtime.data?.queuePaused ? (
         <div className="agent-notice">
           <p>{t("agent.queuePaused")}</p>
-          <Button disabled={!ready} loading={resume.isPending} onClick={() => resume.mutate()}>
+          <Button disabled={!canResume} loading={resume.isPending} onClick={() => resume.mutate()}>
             {t("agent.resumeQueue")}
           </Button>
         </div>

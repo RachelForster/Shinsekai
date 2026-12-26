@@ -523,7 +523,7 @@ assets/agent/
 ### 12.1 已实现的公共接口
 
 - `sdk.agent.AgentClient`：完整的调用方任务 API，由实现绑定真实调用方身份。
-- `AgentRequester`：角色的提交、查询、列举、回答与取消端口（`request_agent`、`get_agent_task`、`cancel_agent_task`、`list_agent_tasks`、`answer_agent_question`）；`AgentDelegationRequest` 支持 `task`、`effort`（`light`/`heavy`）、`context_refs`、`request_id`、`source_turn_id` 与受限上下文片段 `context`（仅允许 `chat:user_utterance` / `chat:recent_dialogue`）。
+- `AgentRequester`：角色的提交、查询、列举、回答与取消端口（`request_agent`、`get_agent_task`、`cancel_agent_task`、`list_agent_tasks`、`answer_agent_question`）；`AgentDelegationRequest` 支持 `task`、`effort`（`light`/`heavy`）、`executor`（开放标识，由宿主核对，见 §12.5）、`context_refs`、`request_id`、`source_turn_id` 与受限上下文片段 `context`（仅允许 `chat:user_utterance` / `chat:recent_dialogue`）。
 - `AgentDelegationInbox`：聊天生命周期使用的投递读取、确认与上下文失效端口，不注册为角色工具。
 - `AgentBackend` / `AgentHostPort` / `AgentNativeToolGate`：worker 内的异步后端、宿主工具、原生工具闸门与补充输入契约；后端 session handle 不进入公共 JSON。
 - `AgentTask` / `AgentEvent` 等 DTO：Python 字段为 snake_case，使用 `to_wire()` 生成 camelCase JSON，使用 `model_validate()` 或 `model_validate_json()` 校验输入。时间统一转换为 UTC，未知用量保留 `null`。
@@ -567,9 +567,9 @@ except AgentRequestError as exc:
 
 - **profile**：`quick`（模型槽 `agent_quick`）只开 read/grep/find/ls/edit，12 次工具调用或 120 秒，只能改一个绑定文件，用完或需要第二个文件即升级；`deep`（模型槽 `agent_main`）开全部原生工具，80 次或 30 分钟后询问用户是否再给一轮；`basic`（助手抽屉）使用主聊天模型、不设预算，同样经过闸门。两个槽未配置时回退到主聊天模型。`application/agent/execution/dispatch_task.py` 按 `effort` light/heavy 选 quick/deep，供角色委托调用。
 - **共享策略**：`core/agent/permissions/permission_policy.py` 为纯函数；范围 = 任务 workspace + `system_config.agent_authorized_dirs`（默认空）。所有路径先 realpath 再比较；搜索目录扫描指向范围外的链接；无法解析即拒绝，不存在"查不了就放行"。范围外读取、覆盖已有文件、删除/移动/执行都需要确认，由谁确认看权限等级；写确认绑定文件版本，用户决定期间文件变化会重新询问。
-- **权限等级**：`system_config.agent_approval_level`，每一步现读，改了从下一步起生效（`application/agent/apply_approval_level.py`）。三档都不为读取询问；保存密钥的文件在哪一档都不读，解析不了的路径在哪一档都拒绝。命令行先按 shell 的读法展开变量、通配符、花括号和引号再比对（`core/agent/command_words.py`）；展不开、但文件名就是密钥文件的（如 `$X/.env`）也拒绝。
+- **权限等级**：`system_config.agent_approval_level`，每一步现读，改了从下一步起生效（`application/agent/apply_approval_level.py`）。三档都不为读取询问；保存密钥的文件在哪一档都不读，解析不了的路径在哪一档都拒绝。命令行先按 shell 的读法展开变量、通配符、花括号和引号再比对（`core/agent/command_words.py`）；展不开、但文件名就是密钥文件的（如 `$X/.env`）也拒绝。命令里再开一层 shell（`bash -c`、`eval` 等）时，引号里的通配符同样展开再比对。
   - `manual`（手动，默认）：只能读。新建或修改文件、运行会改动东西的命令、有副作用的宿主工具都问用户；同一个任务里同一个文件问一次。
-  - `auto`（自动）：宿主规则认得的安全步骤直接做（在授权文件夹里新建文件和局部修改、查看类命令、`git add`、转交任务）；其余每一步交给「权限判断」的模型（路由功能 `permission_check`，默认「快」档，`application/agent/judge_permission.py`）。它只能回答放行或询问；没有模型、请求失败、超时（15 秒）或答非所问，都改为问用户。发给它的只有任务原文、用户原话和这一步的内容，密钥会先遮住。会运行项目自己代码的命令（脚本、测试、构建，以及会触发钩子的 `git commit`）名字说明不了内容，也交给它；`package.json` 里的脚本连同正文一起给它看。
+  - `auto`（自动）：宿主规则认得的安全步骤直接做（在授权文件夹里新建文件和局部修改、查看类命令、逐个点名文件的 `git add`、转交任务；`git add .`、`-A`、整个文件夹、名字会被 Git 当成匹配模式的文件（以 `:` 开头，或含 `*`、`?`、`[`），以及查看暂存区内容的 `git diff --cached`、`git status -v`，直接比较两个文件夹的 `git diff`（含 `--no-index`）不算）；其余每一步交给「权限判断」的模型（路由功能 `permission_check`，默认「快」档，`application/agent/judge_permission.py`）。它只能回答放行或询问；没有模型、请求失败、超时（15 秒）或答非所问，都改为问用户。发给它的只有任务原文、用户原话和这一步的内容，三者里的密钥都会先遮住。会运行项目自己代码的命令（脚本、测试、构建，以及会触发钩子的 `git commit`）名字说明不了内容，也交给它；`package.json` 里的脚本连同正文一起给它看。
   - `full`（完全访问权限）：什么都不问。打开前必须接受警告，接口要求 `confirmed: true`。
   - 会改动等级本身的步骤（`system_config.yaml` 等）不交给模型，「自动」下一律问用户；保存整页设置也不会改动等级。
 - **写前记录与核对**：每次原生写入在执行前把目标、原内容版本与预期结果写入 `records`；结束、崩溃或接力时按文件实际内容判定 applied / not_applied / unknown。
@@ -579,12 +579,16 @@ except AgentRequestError as exc:
 
 ### 12.5 本机编程智能体作为执行器
 
-- **选择**：角色每次下发任务都用 `request_agent` 的 `executor` 参数自己选（`builtin` / `claude` / `codex` / `antigravity` / `cursor` / `dsh`；工具说明只列这台电脑装了的程序）：用户点名时照用户说的，否则按任务挑；没填时用内置执行器。点名外部程序的任务一律走 `deep` profile；`builtin` 仍按 effort 分 quick / deep。程序位置由 `core/agent/external_agents.py` 查找，`application/agent/pi_configuration.py` 为每个装了的程序准备模型引用 `external:<kind>:<hash>`（`model_refs` 里的键是 `executor:<kind>`）。
-- **接入**：worker 的 `pi` 后端换成 `ai/agent/backends/external/router.py` 的 `ExecutorRouter`：模型引用带 `executor` 时由对应适配器运行，其余照旧交给 Pi。会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id，后续任务接着同一段对话。
+- **选择**：`request_agent` 点名的执行器优先。新任务没点名时采用用户设置的首选执行器，首选为 `auto` 时由宿主 `ExecutorRegistry.choose` 结合任务内容、工程上下文、所需能力、套餐和余量选择。依赖应用工具或逐步原生工具检查的自动任务只交给 Pi。续接复用原会话的执行器及模型绑定。
+- **名单**：执行器名在 `sdk.agent` 中是开放标识。已接入的程序只登记在 `core/agent/external_agents.py`：`PROGRAMS` 是全部程序，`EXTERNAL_AGENTS` 是其中有权限闸门、可以接任务的。派单时点名其他名字会以 `CAPABILITY_UNSUPPORTED`、`reason=executor_unknown` 拒绝，不会改派。已排队的任务若绑定到不再接入的执行器，恢复队列后以同一原因失败，不挡住其他任务。首选设置文件里不认识的执行器读取时忽略（首选退回 `auto`），其余选择保留，保存设置时仍拒绝未知名字。
+- **候选**：`ExecutorDiscovery` 在后台查询本机工具，常规刷新间隔为 5 分钟。自动派单只采用 15 分钟内的外部清单，跳过已禁用、不可用、登录失效或不支持所选模型与思考强度的候选。DSH 按工具提供的模型判断。宿主在提交和启动时检查安装，外部 worker 只接收当次执行器绑定和相应策略。
+- **额度**：`core/agent/route_executor.py` 取未重置的共享窗口与当前模型适用窗口的最小余量。没有适用窗口时再看余额，未知余量不加分。工具自行选模型且无法确定默认模型时，保守采用仍有效的窗口。
+- **执行反馈**：只有适配器明确标为 `LIMIT_EXCEEDED` 且 `reason=provider_quota` 的任务错误，才让自动派单在接下来的 5 分钟跳过该安装和模型（Pi 按凭据槽和模型区分）。标记仅存在当前运行实例中，同一绑定执行成功会提前解除。仍有效的额度窗口独立生效。登录问题、单任务预算和普通回复不触发此标记。已失败的任务不会自动重放。
+- **接入**：`ai/agent/backends/external/router.py` 根据绑定选择适配器（`_ADAPTERS` 登记各执行器的适配器，用到时才导入），会话仍放在 `<state_ref>/<session_id>`，`binding.json` 记住执行器和它自己的对话 id。
   - Claude Code：`claude -p` 的 stream-json 控制协议，PreToolUse 钩子把每次工具调用交给宿主。
-  - Antigravity、Cursor、DSH 共用 `acp.py`（Agent Client Protocol）与 `acp_tools.py`，各自的模块只写不同之处：
+  - Antigravity、Cursor、DSH 使用 Agent Client Protocol。Cursor 和 DSH 复用 `acp.py` 与 `acp_tools.py`，Antigravity 单独处理会话和工具请求：
     - Antigravity：`agy acp`，`session/request_permission` 与 `fs/*` 读写经宿主核准。
-    - Cursor：`cursor-agent acp`，用它已有的登录。它改文件前不经 ACP 询问，所以每次任务用一个临时的 Cursor 数据目录（用完删除），其中的 `preToolUse` 钩子（`cursor_hook.py`）在每一步之前经本机端口问 `cursor_gate.py`；钩子跑不起来时 Cursor 什么都不做，发现有没问过的改动就结束任务。账号套餐不含所选模型时改用 Auto 再试一次。后续任务用 `session/load` 接着同一段对话。
+    - Cursor：`cursor-agent acp`，用它已有的登录。它改文件前不经 ACP 询问，所以每次任务用一个临时的 Cursor 数据目录（用完删除），其中的 `preToolUse` 钩子（`cursor_hook.py`）在每一步之前经本机端口问 `cursor_gate.py`；钩子跑不起来时 Cursor 什么都不做，发现有没问过的改动就结束任务。后续任务用 `session/load` 接着同一段对话。
     - DSH：`dsh --profile acp --patch assets/agent/dsh/overlay.yml`，这层配置只对本次任务生效，让每次工具调用都来询问；没有 API key 时用已登录账号的模型。
   - Codex：`codex app-server`，命令与文件修改的核准请求经宿主核准。
 - **同一道闸门**：启动时照常加载各家自己配好的设置、MCP、插件和技能。读写文件与运行命令先换成 Pi 的工具名与参数（read/grep/find/ls/edit/write/bash/powershell，删除和移动当作命令），再走 `check_native_tool` 的权限等级、选项框确认、密钥文件拒读与写前记录；其余工具（MCP、网页、技能等）按各家自己的设置；各家设置要求确认的步骤转成 `external_step` 检查（`application/agent/confirm_external_step.py`），同样由权限等级决定：完全访问直接放行，自动交给「权限判断」，手动在选项框里问用户。各家要用户选择或回答的问题（Claude Code 的 AskUserQuestion、Codex 的 requestUserInput 与 MCP 表单、Antigravity 的 elicitation 表单和带命名选项的权限请求、Cursor 的 ask_question）直接用选项框问用户，不经权限等级：单选给按钮，需要输入给文本框，多选把编号选项写进问题里由用户回编号。各自的待办清单映射到工作计划（`shinsekai.plan`）。策略文本 `assets/agent/policy-external.md` 追加到各家的系统提示；Cursor 和 DSH 没有这个入口，放在每次任务正文之前。
