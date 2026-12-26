@@ -7,7 +7,7 @@ import {
   planAuthoredPhysics,
 } from "../../../modules/character-visual/adapters/l2d/physics";
 import type { AvatarSession } from "../../../modules/character-visual/contracts";
-import type { CubismSdk, SdkModel } from "../../../modules/character-visual/adapters/l2d/sdk";
+import type { CubismSdk, SdkModel, SdkMotion } from "../../../modules/character-visual/adapters/l2d/sdk";
 import type { L2DControls, L2DState } from "../../../modules/character-visual/adapters/l2d/state";
 import { neutralState } from "../../../modules/character-visual/adapters/l2d/state";
 
@@ -311,7 +311,7 @@ describe("Live2D physics-smoothed rig integration", () => {
     getCanvasHeight: () => 3,
     update: vi.fn(),
   };
-  const motion = { release: vi.fn() };
+  const motion = { release: vi.fn(), setEffectIds: vi.fn<SdkMotion["setEffectIds"]>() };
   const model = {
     loadModel: vi.fn(),
     loadMotion: vi.fn(() => motion),
@@ -444,6 +444,10 @@ describe("Live2D physics-smoothed rig integration", () => {
     motionCurves = [{ Target: "Parameter", Id: "ParamAngleX" }];
     model.motionFinished.mockReturnValue(false);
     await session.apply({ ...neutralState(), motion: "wave.motion3.json" }, "play", new AbortController().signal);
+    const [eyes, lips] = motion.setEffectIds.mock.calls[0];
+    expect(eyes.getSize()).toBe(2);
+    expect(lips.getSize()).toBe(1);
+    expect(lips.at(0).getString().s).toBe("ParamMouthOpenY");
     now += 20;
     frame(now);
     expect(values[indexOf("AngleX")]).toBe(0);

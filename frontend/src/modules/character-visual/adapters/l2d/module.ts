@@ -3,7 +3,8 @@ import { BlinkMotion, type BlinkCue } from "../../blinkMotion";
 import { BreathingMotion } from "../../breathingMotion";
 import { GazeMotion } from "../../gazeMotion";
 import { NEUTRAL_MOUTH_VISEMES, clampMouthVisemes, hasActiveVisemes } from "../../mouthVisemes";
-import { loadSdk, type SdkModel, type SdkMotion } from "./sdk";
+import { loadSdk, type SdkModel, type SdkMotion, type SdkParameterId } from "./sdk";
+import { createMotionEffects } from "./motionEffects";
 import { ParameterTransition } from "../../parameterTransition";
 import { TalkingHeadMotion } from "../../talkingHeadMotion";
 import { avatarRenderSize } from "../../renderSize";
@@ -108,7 +109,7 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
         Expressions?: Array<{ File: string }>;
         Motions?: Record<string, Array<{ File: string }>>;
       };
-      Groups?: Array<{ Name: string; Target: string; Ids: string[] }>;
+      Groups?: unknown;
     };
     const refs = definition.FileReferences;
     const mocBytes = await assetBytes(refs.Moc);
@@ -125,28 +126,30 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
     }
     registeredSdkModel = sdkModel;
     registerLive2DCoreModel(model, sdkModel);
+    const handles = new Map<string, SdkParameterId>();
     const controls: L2DControls = {
-      parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => ({
-        id: sdkModel.getParameterId(index).getString().s,
-        min: sdkModel.getParameterMinimumValue(index),
-        max: sdkModel.getParameterMaximumValue(index),
-        default: sdkModel.getParameterDefaultValue(index),
-      })),
+      parameters: Array.from({ length: sdkModel.getParameterCount() }, (_, index) => {
+        const handle = sdkModel.getParameterId(index);
+        const id = handle.getString().s;
+        handles.set(id, handle);
+        return {
+          id,
+          min: sdkModel.getParameterMinimumValue(index),
+          max: sdkModel.getParameterMaximumValue(index),
+          default: sdkModel.getParameterDefaultValue(index),
+        };
+      }),
       expressions: (refs.Expressions ?? []).map((item) => packagePath(item.File)),
       motions: Object.values(refs.Motions ?? {})
         .flat()
         .map((item) => packagePath(item.File)),
     };
     const indexes = new Map(controls.parameters.map((parameter, index) => [parameter.id, index]));
-    const group = (name: string) =>
-      (definition.Groups ?? [])
-        .filter((item) => item.Target === "Parameter" && item.Name === name)
-        .flatMap((item) => item.Ids)
-        .filter((id) => indexes.has(id));
+    const effects = createMotionEffects(definition.Groups, handles);
     const standard = (ids: readonly string[]) => ids.filter((id) => indexes.has(id));
-    const declaredLips = group("LipSync");
+    const declaredLips = effects.lips;
     const lips = declaredLips.length ? declaredLips : standard(["ParamMouthOpenY"]);
-    const declaredEyes = group("EyeBlink");
+    const declaredEyes = effects.eyes;
     const eyes = declaredEyes.length ? declaredEyes : standard(["ParamEyeLOpen", "ParamEyeROpen"]);
     const mouthFormIndex = indexes.get("ParamMouthForm");
     const clock = () => (hasFrame ? Math.max(lastTime, performance.now()) : performance.now());
@@ -394,12 +397,15 @@ export async function create(mount: AvatarMount, signal: AbortSignal): Promise<A
           drivenParameters = new Set(
             (metadata.Curves ?? []).filter((curve) => curve.Target === "Parameter").map((curve) => curve.Id),
           );
+          if ((metadata.Curves ?? []).some((curve) => curve.Target === "Model" && curve.Id === "EyeBlink"))
+            effects.eyes.forEach((id) => drivenParameters.add(id));
           abort.throwIfAborted();
           if (request !== generation || disposed) return;
           motion = motions.get(next.motion);
           if (!motion) {
             const loadedMotion = model.loadMotion(data, data.byteLength, next.motion);
             if (!loadedMotion) throw new Error("Invalid Live2D motion");
+            effects.bind(loadedMotion);
             motion = loadedMotion;
             motions.set(next.motion, motion);
           }
