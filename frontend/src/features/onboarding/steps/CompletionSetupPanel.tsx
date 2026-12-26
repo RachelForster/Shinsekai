@@ -1,10 +1,6 @@
-import { ArrowUpRight } from "lucide-react";
-
 import { useI18n } from "../../../shared/i18n";
-import { Button } from "../../../shared/ui";
-import { OnboardingPanelLayout } from "../OnboardingPanelLayout";
 import type { OnboardingStepId } from "../onboardingUtils";
-import "./CompletionSetupPanel.css";
+import { MobileCompletionSummary } from "./MobileCompletionSummary";
 
 interface CompletionSetupPanelProps {
   aiCharacterNames: string[];
@@ -16,7 +12,7 @@ interface CompletionSetupPanelProps {
 
 type ChecklistStatus = "done" | "pending" | "optional";
 
-interface ChecklistItem {
+export interface ChecklistItem {
   detail: string;
   id: OnboardingStepId;
   status: ChecklistStatus;
@@ -24,6 +20,7 @@ interface ChecklistItem {
   title: string;
 }
 
+/** The last step on the phone. The wide screen ends with `FirstChatPanel`. */
 export function CompletionSetupPanel({
   aiCharacterNames,
   backgroundCount,
@@ -35,7 +32,6 @@ export function CompletionSetupPanel({
 
   const apiReady = Boolean(llmSummary);
   const charactersReady = aiCharacterNames.length > 0;
-  const allRequiredReady = apiReady && charactersReady;
 
   const items: ChecklistItem[] = [
     {
@@ -43,13 +39,13 @@ export function CompletionSetupPanel({
       id: "api",
       status: apiReady ? "done" : "pending",
       statusLabel: apiReady ? t("onboarding.common.done") : t("onboarding.common.pendingStatus"),
-      title: t("onboarding.api.title"),
+      title: t("onboarding.mobile.api.title"),
     },
     {
       detail:
         installedPluginCount > 0
           ? t("onboarding.complete.checklistPluginsCount", { count: installedPluginCount })
-          : t("onboarding.complete.checklistPluginsNone"),
+          : t("onboarding.mobile.complete.pluginsNone"),
       id: "plugins",
       status: installedPluginCount > 0 ? "done" : "optional",
       statusLabel: installedPluginCount > 0 ? t("onboarding.common.done") : t("onboarding.common.optionalStatus"),
@@ -65,63 +61,19 @@ export function CompletionSetupPanel({
       id: "characters",
       status: charactersReady ? "done" : "pending",
       statusLabel: charactersReady ? t("onboarding.common.done") : t("onboarding.common.pendingStatus"),
-      title: t("onboarding.characters.title"),
+      title: t("onboarding.mobile.characters.title"),
     },
     {
       detail:
         backgroundCount > 0
           ? t("onboarding.complete.checklistBackgroundsCount", { count: backgroundCount })
-          : t("onboarding.complete.checklistBackgroundsTransparent"),
+          : t("onboarding.mobile.complete.backgroundsNone"),
       id: "backgrounds",
       status: backgroundCount > 0 ? "done" : "optional",
       statusLabel: backgroundCount > 0 ? t("onboarding.common.done") : t("onboarding.common.optionalStatus"),
-      title: t("onboarding.backgrounds.title"),
+      title: t("onboarding.mobile.backgrounds.title"),
     },
   ];
 
-  return (
-    <OnboardingPanelLayout description={t("onboarding.complete.description")} title={t("onboarding.complete.title")}>
-      <section className="onboarding-complete-banner" data-incomplete={allRequiredReady ? undefined : "true"}>
-        <div className="onboarding-complete-banner__content">
-          <span className="onboarding-complete-banner__eyebrow">
-            {t(allRequiredReady ? "onboarding.common.done" : "onboarding.complete.incompleteEyebrow")}
-          </span>
-          <h2>
-            {t(allRequiredReady ? "onboarding.complete.bannerTitle" : "onboarding.complete.bannerIncompleteTitle")}
-          </h2>
-          <p>{t(allRequiredReady ? "onboarding.complete.bannerBody" : "onboarding.complete.bannerIncompleteBody")}</p>
-        </div>
-        <div className="onboarding-complete-banner__mascot" aria-hidden>
-          <img alt="" src="/onboarding-catgirl-complete.png" />
-        </div>
-      </section>
-
-      <section className="onboarding-checklist" aria-label={t("onboarding.complete.checklistTitle")}>
-        <h3 className="onboarding-checklist__heading">{t("onboarding.complete.checklistTitle")}</h3>
-        <div className="onboarding-checklist__rows">
-          {items.map((item) => (
-            <div className="onboarding-checklist__row" data-status={item.status} key={item.id}>
-              <div className="onboarding-checklist__info">
-                <div className="onboarding-checklist__title-line">
-                  <strong>{item.title}</strong>
-                  <span className="onboarding-checklist__badge" data-status={item.status}>
-                    {item.statusLabel}
-                  </span>
-                </div>
-                <p>{item.detail}</p>
-              </div>
-              <Button
-                className="onboarding-compact-button"
-                icon={<ArrowUpRight aria-hidden size={14} />}
-                onClick={() => onJumpToStep(item.id)}
-                variant="ghost"
-              >
-                {t(item.status === "done" ? "onboarding.actions.goEdit" : "onboarding.actions.goConfigure")}
-              </Button>
-            </div>
-          ))}
-        </div>
-      </section>
-    </OnboardingPanelLayout>
-  );
+  return <MobileCompletionSummary items={items} onOpen={onJumpToStep} />;
 }

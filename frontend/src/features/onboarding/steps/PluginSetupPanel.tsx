@@ -17,6 +17,7 @@ import {
   isTauriDesktop,
   writeDesktopRestartDebugLog,
 } from "../../../shared/desktop/desktopApi";
+import { useIsPhoneViewport } from "../../../shared/hooks/useIsPhoneViewport";
 import { useI18n } from "../../../shared/i18n";
 import type { RuntimeDependencyInstallResult, TaskSnapshot } from "../../../shared/platform/types";
 import { Button, EmptyState, QueryErrorState, TaskProgress, useToast } from "../../../shared/ui";
@@ -33,16 +34,20 @@ import {
   type PluginPreset,
   type PluginPresetId,
 } from "../onboardingUtils";
+import type { StepLocationState } from "../useOnboardingSteps";
 import "./PluginSetupPanel.css";
 
 interface PluginSetupPanelProps {
+  /** Comes back with the user from a plugin's settings. */
+  firstChat?: StepLocationState["firstChat"];
   onBusyChange?: (busy: boolean) => void;
 }
 
 type PluginReloadStatus = "idle" | "reloading" | "done" | "done-no-reload" | "failed";
 
-export function PluginSetupPanel({ onBusyChange }: PluginSetupPanelProps) {
+export function PluginSetupPanel({ firstChat, onBusyChange }: PluginSetupPanelProps) {
   const { t } = useI18n();
+  const isPhone = useIsPhoneViewport();
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -202,7 +207,7 @@ export function PluginSetupPanel({ onBusyChange }: PluginSetupPanelProps) {
       <div className="onboarding-plugin-stack">
         <div className="onboarding-resource-note onboarding-resource-note--soft">
           <Info aria-hidden size={18} />
-          <span>{t("onboarding.plugins.marketplaceHint")}</span>
+          <span>{t(isPhone ? "onboarding.mobile.plugins.more" : "onboarding.plugins.marketplaceHint")}</span>
         </div>
 
         <div className="onboarding-plugin-choice-grid">
@@ -282,7 +287,7 @@ export function PluginSetupPanel({ onBusyChange }: PluginSetupPanelProps) {
                             hash: location.hash,
                             pathname: location.pathname,
                             search: location.search,
-                            state: { activeStep: "plugins" },
+                            state: { activeStep: "plugins", firstChat } satisfies StepLocationState,
                           },
                         },
                       })
@@ -341,7 +346,7 @@ export function PluginSetupPanel({ onBusyChange }: PluginSetupPanelProps) {
 
   return (
     <OnboardingPanelLayout
-      description={t("onboarding.plugins.description")}
+      description={t(isPhone ? "onboarding.mobile.plugins.description" : "onboarding.plugins.description")}
       done={anyInstalled}
       title={t("onboarding.plugins.title")}
     >

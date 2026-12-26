@@ -20,7 +20,6 @@ import { formatConfiguredTtsProviderLabel } from "../onboardingUtils";
 
 interface VoiceBundleCardProps {
   baseApiConfig: ApiConfig;
-  defaultOpen: boolean;
   isBundledQwen3TtsReady: boolean;
   onBusyChange?: (busy: boolean) => void;
   onRetryRecommendation: () => void;
@@ -44,7 +43,6 @@ function formatGpuLabel(gpu: TtsGpuInfo, unknownGpuLabel: string, unknownMemoryL
 
 export function VoiceBundleCard({
   baseApiConfig,
-  defaultOpen,
   isBundledQwen3TtsReady,
   onBusyChange,
   onRetryRecommendation,
@@ -160,7 +158,6 @@ export function VoiceBundleCard({
 
   return (
     <OnboardingTaskPanel
-      defaultOpen={defaultOpen}
       description={t(
         isBundledQwen3TtsReady ? "onboarding.api.voiceBundledDescription" : "onboarding.api.voiceDescription",
       )}
