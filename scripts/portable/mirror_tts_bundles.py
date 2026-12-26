@@ -13,6 +13,7 @@ import sys
 import tempfile
 from typing import Any, Callable, Sequence
 import urllib.error
+import urllib.parse
 import urllib.request
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,9 @@ from scripts.portable.hub_providers import (
 )
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+_HF_AUTH_HOST = "huggingface.co"
+_MAX_AUTH_REDIRECTS = 5
+_MS_REPO_NOT_FOUND_CODE = 10010205001
 
 UPSTREAM_BUNDLE_SOURCES: dict[str, str] = {
     "gptso": (
@@ -70,23 +74,83 @@ DownloadFileFn = Callable[[str, Path, str], None]
 RemoteInventoryFn = Callable[[UploadTargetConfig], dict[str, tuple[int, str]]]
 
 
+def _validate_https_url(url: str) -> urllib.parse.SplitResult:
+    """Validate that a download URL uses HTTPS with a non-empty host."""
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        raise ValueError(f"Only HTTPS URLs with a valid host are allowed: {url!r}")
+    if parsed.username or parsed.password:
+        raise ValueError("Download URLs must not embed credentials.")
+    return parsed
+
+
+def _is_hf_auth_host(url: str) -> bool:
+    parsed = _validate_https_url(url)
+    return (parsed.hostname or "").lower() == _HF_AUTH_HOST
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+        return None
+
+
+def _resolve_hf_download_target(url: str, hf_token: str) -> tuple[str, bool]:
+    """Resolve HF redirects while sending HF_TOKEN only to huggingface.co."""
+    _validate_https_url(url)
+    if not hf_token or not _is_hf_auth_host(url):
+        return url, False
+
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    current = url
+    for _ in range(_MAX_AUTH_REDIRECTS):
+        if not _is_hf_auth_host(current):
+            return current, False
+        req = urllib.request.Request(
+            current,
+            method="HEAD",
+            headers={"Authorization": f"Bearer {hf_token}", "User-Agent": "shinsekai-tts-mirror"},
+        )
+        try:
+            with opener.open(req, timeout=30):
+                return current, True
+        except urllib.error.HTTPError as exc:
+            if exc.code in (301, 302, 303, 307, 308):
+                location = exc.headers.get("Location", "").strip()
+                if not location:
+                    raise RuntimeError(f"Redirect without Location header for {current}") from exc
+                current = urllib.parse.urljoin(current, location)
+                _validate_https_url(current)
+                continue
+            raise
+    raise RuntimeError(f"Too many redirects while resolving {url}")
+
+
 def _default_download_file(url: str, dest_path: Path, hf_token: str = "") -> None:
+    _validate_https_url(url)
+    final_url, send_hf_auth = _resolve_hf_download_target(url, hf_token)
     cmd = [
-        "curl",
-        "-fL",
-        "--retry",
-        "3",
-        "--retry-delay",
-        "5",
-        "--connect-timeout",
-        "30",
-        "-o",
-        str(dest_path),
+        "curl", "-f", "--proto", "=https", "--proto-redir", "=https",
+        "--retry", "3", "--retry-delay", "5", "--connect-timeout", "30",
+        "-o", str(dest_path),
     ]
-    if hf_token and "huggingface.co" in url:
+    if send_hf_auth:
         cmd.extend(["-H", f"Authorization: Bearer {hf_token}"])
-    cmd.append(url)
+    else:
+        cmd.append("-L")
+    cmd.append(final_url)
     subprocess.run(cmd, check=True)
+
+
+def _is_modelscope_repo_not_found(body: str) -> bool:
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        return False
+    if not isinstance(payload, dict):
+        return False
+    code = payload.get("Code")
+    message = str(payload.get("Message") or "").lower()
+    return code == _MS_REPO_NOT_FOUND_CODE or "record not found" in message
 
 
 def _fetch_modelscope_inventory(config: UploadTargetConfig) -> dict[str, tuple[int, str]]:
@@ -105,9 +169,36 @@ def _fetch_modelscope_inventory(config: UploadTargetConfig) -> dict[str, tuple[i
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError):
-        return {}
+            raw_body = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace") if exc.fp is not None else ""
+        if exc.code == 404 and _is_modelscope_repo_not_found(body):
+            return {}
+        raise RuntimeError(
+            f"Failed to query ModelScope inventory for {config.repo_id} "
+            f"(HTTP {exc.code}): {body[:300]}"
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            f"Network error querying ModelScope inventory for {config.repo_id}: {exc}"
+        ) from exc
+
+    try:
+        payload = json.loads(raw_body)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"Malformed JSON from ModelScope inventory API for {config.repo_id}: {exc}"
+        ) from exc
+
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Unexpected ModelScope inventory payload type for {config.repo_id}")
+    if payload.get("Success") is False:
+        if _is_modelscope_repo_not_found(raw_body):
+            return {}
+        raise RuntimeError(
+            f"ModelScope inventory API returned error for {config.repo_id}: "
+            f"Code={payload.get('Code')} Message={payload.get('Message')}"
+        )
 
     files = (payload.get("Data") or {}).get("Files") or []
     inventory: dict[str, tuple[int, str]] = {}
@@ -171,6 +262,7 @@ def resolve_custom_spec(
     clean_sha = expected_sha256.strip().lower()
     if not clean_url:
         raise ValueError("custom source_url must be non-empty.")
+    _validate_https_url(clean_url)
     if not clean_remote:
         raise ValueError("custom remote_path must be non-empty.")
     if clean_sha and not _SHA256_RE.fullmatch(clean_sha):
@@ -299,53 +391,26 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Mirror upstream TTS bundles to ModelScope.")
     parser.add_argument(
         "--modelscope-repo-id",
-        default=os.environ.get("MODELSCOPE_TTS_REPO_ID")
-        or os.environ.get("MODELSCOPE_PORTABLE_REPO_ID", ""),
+        default=os.environ.get("MODELSCOPE_TTS_REPO_ID") or os.environ.get("MODELSCOPE_PORTABLE_REPO_ID", ""),
         help="Target ModelScope repository ID (e.g. twillzxy/shinsekai-portable).",
     )
     parser.add_argument(
         "--modelscope-repo-type",
-        default=os.environ.get("MODELSCOPE_TTS_REPO_TYPE")
-        or os.environ.get("MODELSCOPE_PORTABLE_REPO_TYPE", "model"),
+        default=os.environ.get("MODELSCOPE_TTS_REPO_TYPE") or os.environ.get("MODELSCOPE_PORTABLE_REPO_TYPE", "model"),
         choices=sorted(VALID_REPO_TYPES),
         help="Target ModelScope repository type (model or dataset).",
     )
     parser.add_argument(
         "--remote-prefix",
         default=os.environ.get("MODELSCOPE_TTS_REMOTE_PREFIX", "tts-bundles"),
-        help="Subdirectory prefix inside the ModelScope repo for built-in bundles (default: tts-bundles).",
+        help="Subdirectory prefix inside the ModelScope repo for built-in bundles.",
     )
-    parser.add_argument(
-        "--kinds",
-        default="gptso,gptso50",
-        help="Comma-separated built-in bundle kinds to mirror (default: gptso,gptso50).",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Re-upload even when the remote file already matches the expected SHA-256.",
-    )
-    parser.add_argument(
-        "--source-url",
-        default="",
-        help="Optional custom source URL (overrides --kinds when provided).",
-    )
-    parser.add_argument(
-        "--remote-path",
-        default="",
-        help="Target path in the ModelScope repository when --source-url is provided.",
-    )
-    parser.add_argument(
-        "--expected-sha256",
-        default="",
-        help="Optional expected SHA-256 hex digest when --source-url is provided.",
-    )
-    parser.add_argument(
-        "--expected-size",
-        type=int,
-        default=None,
-        help="Optional expected byte size when --source-url is provided.",
-    )
+    parser.add_argument("--kinds", default="gptso,gptso50", help="Comma-separated built-in bundle kinds.")
+    parser.add_argument("--force", action="store_true", help="Re-upload even when remote SHA-256 already matches.")
+    parser.add_argument("--source-url", default="", help="Optional custom HTTPS source URL (overrides --kinds).")
+    parser.add_argument("--remote-path", default="", help="Target repo path when --source-url is provided.")
+    parser.add_argument("--expected-sha256", default="", help="Optional expected SHA-256 hex digest.")
+    parser.add_argument("--expected-size", type=int, default=None, help="Optional expected byte size.")
     return parser
 
 

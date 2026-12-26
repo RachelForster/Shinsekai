@@ -21,11 +21,12 @@ on:
         type: string
         default: ""
       modelscope_repo_type:
-        description: "Target ModelScope repo type"
+        description: "Target ModelScope repo type ('auto' falls back to repository variables, then 'model')"
         required: false
         type: choice
-        default: "model"
+        default: "auto"
         options:
+          - auto
           - model
           - dataset
       remote_prefix:
@@ -92,7 +93,7 @@ jobs:
           PYTHONIOENCODING: "utf-8"
           MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
           MODELSCOPE_TTS_REPO_ID: ${{ inputs.modelscope_repo_id || vars.MODELSCOPE_TTS_REPO_ID || vars.MODELSCOPE_PORTABLE_REPO_ID || 'twillzxy/shinsekai-portable' }}
-          MODELSCOPE_TTS_REPO_TYPE: ${{ inputs.modelscope_repo_type || vars.MODELSCOPE_TTS_REPO_TYPE || vars.MODELSCOPE_PORTABLE_REPO_TYPE || 'model' }}
+          MODELSCOPE_TTS_REPO_TYPE: ${{ inputs.modelscope_repo_type != 'auto' && inputs.modelscope_repo_type || vars.MODELSCOPE_TTS_REPO_TYPE || vars.MODELSCOPE_PORTABLE_REPO_TYPE || 'model' }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           INPUT_REMOTE_PREFIX: ${{ inputs.remote_prefix }}
           INPUT_BUNDLE_KINDS: ${{ inputs.bundle_kinds }}

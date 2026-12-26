@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 from pathlib import Path
+import urllib.error
+import urllib.request
 
 import pytest
 import yaml
@@ -13,6 +16,9 @@ from scripts.portable.hub_providers import UploadTargetConfig, build_remote_url
 from scripts.portable.mirror_tts_bundles import (
     MirrorBundleSpec,
     UPSTREAM_BUNDLE_SOURCES,
+    _default_download_file,
+    _fetch_modelscope_inventory,
+    _resolve_hf_download_target,
     mirror_bundles_to_modelscope,
     resolve_builtin_specs,
     resolve_custom_spec,
@@ -69,6 +75,95 @@ def test_resolve_custom_spec_validation() -> None:
             remote_path="pkg.7z",
             expected_sha256="not-a-sha",
         )
+
+    for bad_url in (
+        "file:///proc/self/environ",
+        "http://example.com/pkg.7z",
+        "ftp://example.com/pkg.7z",
+        "https://user:pass@example.com/pkg.7z",
+    ):
+        with pytest.raises(ValueError, match="HTTPS|credentials"):
+            resolve_custom_spec(source_url=bad_url, remote_path="pkg.7z")
+
+
+def test_hf_token_is_bound_to_host_and_stripped_on_cross_host_redirect(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    captured_cmds: list[list[str]] = []
+
+    def fake_run(cmd: list[str], check: bool = False) -> None:
+        assert check is True
+        captured_cmds.append(cmd)
+
+    monkeypatch.setattr("scripts.portable.mirror_tts_bundles.subprocess.run", fake_run)
+
+    # 1. Attacker URL containing "huggingface.co" as query/path must NEVER receive HF_TOKEN.
+    _default_download_file(
+        "https://attacker.example/archive?huggingface.co",
+        tmp_path / "a.7z",
+        hf_token="hf_secret_token",
+    )
+    assert len(captured_cmds) == 1
+    assert not any("hf_secret_token" in arg for arg in captured_cmds[0])
+    assert "--proto" in captured_cmds[0] and "=https" in captured_cmds[0]
+    assert "--proto-redir" in captured_cmds[0]
+
+    # 2. Cross-host redirect from huggingface.co -> CDN must drop Authorization header.
+    class FakeOpener:
+        def open(self, req: urllib.request.Request, timeout: int = 30) -> object:
+            assert req.get_header("Authorization") == "Bearer hf_secret_token"
+            raise urllib.error.HTTPError(
+                req.full_url,
+                302,
+                "Found",
+                {"Location": "https://cdn.hf.co/signed-blob?sig=123"},
+                None,
+            )
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *_args, **_kwargs: FakeOpener())
+    final_url, send_auth = _resolve_hf_download_target(
+        "https://huggingface.co/lj1995/GPT-SoVITS-windows-package/resolve/main/pkg.7z",
+        "hf_secret_token",
+    )
+    assert final_url == "https://cdn.hf.co/signed-blob?sig=123"
+    assert send_auth is False
+
+
+def test_inventory_returns_empty_only_on_confirmed_missing_repo_and_raises_on_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def raise_404_missing(_req: urllib.request.Request, timeout: int = 30) -> object:
+        raise urllib.error.HTTPError(
+            "https://www.modelscope.cn/api/v1/models/a/b/repo/files",
+            404,
+            "Not Found",
+            {},
+            io.BytesIO(b'{"Code":10010205001,"Message":"record not found","Success":false}'),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_404_missing)
+    assert _fetch_modelscope_inventory(_target()) == {}
+
+    def raise_401(_req: urllib.request.Request, timeout: int = 30) -> object:
+        raise urllib.error.HTTPError(
+            "https://www.modelscope.cn/api/v1/models/a/b/repo/files",
+            401,
+            "Unauthorized",
+            {},
+            io.BytesIO(b'{"Code":401,"Message":"unauthorized","Success":false}'),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_401)
+    with pytest.raises(RuntimeError, match="HTTP 401"):
+        _fetch_modelscope_inventory(_target())
+
+    def raise_network(_req: urllib.request.Request, timeout: int = 30) -> object:
+        raise urllib.error.URLError("connection reset")
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_network)
+    with pytest.raises(RuntimeError, match="Network error"):
+        _fetch_modelscope_inventory(_target())
 
 
 def test_mirror_skips_when_remote_sha256_matches_and_force_overrides(tmp_path: Path) -> None:
@@ -212,6 +307,8 @@ def test_mirror_workflow_yaml_contract() -> None:
     assert "workflow_dispatch" in on_block
     inputs = on_block["workflow_dispatch"]["inputs"]
     assert {"modelscope_repo_id", "remote_prefix", "bundle_kinds", "force_upload", "custom_source_url"} <= set(inputs)
+    assert inputs["modelscope_repo_type"]["default"] == "auto"
+    assert inputs["modelscope_repo_type"]["options"] == ["auto", "model", "dataset"]
     job = data["jobs"]["mirror"]
     assert job["runs-on"] == "ubuntu-latest"
     steps = job["steps"]
@@ -219,3 +316,4 @@ def test_mirror_workflow_yaml_contract() -> None:
     assert "scripts/portable/mirror_tts_bundles.py" in mirror_step["run"]
     assert mirror_step["env"]["MODELSCOPE_TOKEN"] == "${{ secrets.MODELSCOPE_TOKEN }}"
     assert "MODELSCOPE_PORTABLE_REPO_ID" in mirror_step["env"]["MODELSCOPE_TTS_REPO_ID"]
+    assert "inputs.modelscope_repo_type != 'auto'" in mirror_step["env"]["MODELSCOPE_TTS_REPO_TYPE"]
