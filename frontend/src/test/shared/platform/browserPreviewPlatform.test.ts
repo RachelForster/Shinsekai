@@ -1081,6 +1081,35 @@ describe("browser preview platform chat themes", () => {
     const resumed = await resolvePreview(platform.chat.resumeLast());
     expect(resumed.historyPath).toBe(launched.historyPath);
   });
+
+  it("resumes the started chat even when another one was set up but not started", async () => {
+    vi.useFakeTimers();
+    const platform = createBrowserPreviewPlatform();
+    const [first] = await resolvePreview(platform.characters.list());
+    const second = await resolvePreview(platform.characters.save({ ...structuredClone(first), id: "", name: "Mika" }));
+    await resolvePreview(
+      platform.templates.saveSession(templateSession({ background: "", selectedCharacters: [first.name] })),
+    );
+    const launched = await resolvePreview(
+      platform.chat.launch({
+        backgroundName: "",
+        characters: [first.name],
+        historyPath: "/tmp/first",
+        templateId: "default",
+        templateName: "Default",
+      }),
+    );
+    await resolvePreview(platform.templates.saveSetupDraft(templateSession({ selectedCharacters: [second.name] })));
+
+    const resumed = await resolvePreview(platform.chat.resumeLast());
+    expect(resumed).toMatchObject({ characterName: first.name, historyPath: launched.historyPath });
+
+    await resolvePreview(
+      platform.characters.save({ ...structuredClone(first), name: `${first.name} renamed` }, first.name),
+    );
+    const afterRename = await resolvePreview(platform.chat.resumeLast());
+    expect(afterRename.characterName).toBe(`${first.name} renamed`);
+  });
 });
 
 it("deletes image rows in preview without shifting tags across blank lines", async () => {
