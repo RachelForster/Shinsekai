@@ -14,7 +14,7 @@ from sdk.host.path_utils import (
 )
 from application.runtime.state import BridgeState
 from application.runtime.tasks import _update_task
-from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_message
 
 MAX_FILE_BROWSER_ENTRIES = 2000
 
@@ -83,7 +83,7 @@ def _generate_sprite_prompts(state: BridgeState, task_id: str, payload: dict[str
     _update_task(
         state,
         task_id,
-        message=bridge_tr(state, "task.tools_prompts_running"),
+        **bridge_task_message("task.bridge.tools_prompts_running"),
         phase="prompt",
         progress=0.18,
     )
@@ -92,7 +92,7 @@ def _generate_sprite_prompts(state: BridgeState, task_id: str, payload: dict[str
     _update_task(
         state,
         task_id,
-        message=bridge_tr(state, "task.tools_prompts_done"),
+        **bridge_task_message("task.bridge.tools_prompts_done"),
         phase="completed",
         progress=1,
         result=result,
@@ -126,23 +126,23 @@ def _generate_sprites(state: BridgeState, task_id: str, payload: dict[str, Any])
     _update_task(
         state,
         task_id,
-        message=bridge_tr(state, "task.tools_sprites_running"),
+        **bridge_task_message("task.bridge.tools_sprites_running"),
         phase="generate",
         progress=0.12,
     )
     files = ImageGenerator().batch_generate_sprites(reference, prompts, output_dir)
     paths = [Path(item).as_posix() for item in files if item and Path(item).is_file()]
+    done_msg = bridge_task_message(
+        "task.bridge.tools_sprites_done",
+        count=len(paths),
+        dir=output_dir.as_posix(),
+    )
     result = {
         "files": paths,
-        "message": bridge_tr(
-            state,
-            "task.tools_sprites_done",
-            count=len(paths),
-            dir=output_dir.as_posix(),
-        ),
+        **done_msg,
         "outputDir": output_dir.as_posix(),
     }
-    _update_task(state, task_id, message=result["message"], phase="completed", progress=1, result=result)
+    _update_task(state, task_id, **done_msg, phase="completed", progress=1, result=result)
     return result
 
 
@@ -163,7 +163,7 @@ def _crop_sprites(state: BridgeState, task_id: str, payload: dict[str, Any]) -> 
     _update_task(
         state,
         task_id,
-        message=bridge_tr(state, "task.tools_crop_running"),
+        **bridge_task_message("task.bridge.tools_crop_running"),
         phase="crop",
         progress=0.25,
     )
@@ -189,7 +189,7 @@ def _remove_sprite_background(state: BridgeState, task_id: str, payload: dict[st
     _update_task(
         state,
         task_id,
-        message=bridge_tr(state, "task.tools_rmbg_running"),
+        **bridge_task_message("task.bridge.tools_rmbg_running"),
         phase="remove-background",
         progress=0.25,
     )

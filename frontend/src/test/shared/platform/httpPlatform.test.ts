@@ -394,7 +394,7 @@ describe("http platform", () => {
       }),
     ).rejects.toMatchObject({
       errorCode: "no_valid_characters",
-      message: "Select at least one character.",
+      message: "请至少选择一个有效角色。",
       status: 422,
     });
   });

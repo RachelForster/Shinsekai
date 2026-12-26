@@ -239,4 +239,38 @@ describe("TaskProgress", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Fallback raw message")).not.toBeInTheDocument();
   });
+
+  it("localizes generic completed status and structured bridge completion keys across locales", () => {
+    const { rerender } = render(
+      <I18nProvider language="ja">
+        <TaskProgress
+          task={{
+            message: "Task completed.",
+            messageKey: "task.status.completed",
+            phase: "completed",
+            progress: 1,
+            status: "succeeded",
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("タスクが完了しました。")).toBeInTheDocument();
+
+    rerender(
+      <I18nProvider language="en">
+        <TaskProgress
+          task={{
+            message: "Fallback raw message",
+            messageKey: "task.bridge.tools_sprites_done",
+            messageParams: { count: 2, dir: "data/sprite/demo" },
+            phase: "completed",
+            progress: 1,
+            status: "succeeded",
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("Generated 2 sprites (output directory: data/sprite/demo)")).toBeInTheDocument();
+    expect(screen.queryByText("Fallback raw message")).not.toBeInTheDocument();
+  });
 });

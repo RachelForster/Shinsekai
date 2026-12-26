@@ -305,6 +305,7 @@ class TestDialogMediaWorker:
             input_queue=rt.dialog_queue,
             output_queue=rt.presentation_queue,
         )
+        worker._init_app = lambda: None  # it would put the real dispatcher back, which calls the configured model
         worker.dialog_media_dispatcher = MagicMock()
         worker.dialog_media_dispatcher.dispatch.side_effect = RuntimeError("boom")
         worker.start()
@@ -312,6 +313,7 @@ class TestDialogMediaWorker:
         rt.dialog_queue.put(LLMDialogMessage(name="TestChar", text="Failure path", asset_id="-1"))
 
         assert _wait_for_unfinished_tasks(rt.dialog_queue)
+        worker.dialog_media_dispatcher.dispatch.assert_called_once()
         worker.stop()
         worker.wait(3000)
 

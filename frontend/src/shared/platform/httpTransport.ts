@@ -5,7 +5,7 @@ import {
   writeDesktopRestartDebugLog,
 } from "../desktop/desktopApi";
 import { translateRuntimeMessage } from "../i18n/runtimeLanguage";
-import { PlatformRequestError } from "./errors";
+import { PlatformRequestError, resolvePlatformErrorMessage } from "./errors";
 import type { TaskProgressOptions, TaskSnapshot } from "./slices/taskTypes";
 
 export interface HttpTransport {
@@ -212,9 +212,10 @@ function parseErrorParams(raw: unknown): Record<string, string | number> | undef
 
 async function toPlatformResponseError(response: Response): Promise<PlatformRequestError> {
   const data = await response.json().catch(() => ({}));
-  const message = typeof data?.error === "string" ? data.error : `${response.status} ${response.statusText}`;
+  const fallback = typeof data?.error === "string" ? data.error : `${response.status} ${response.statusText}`;
   const errorCode = typeof data?.errorCode === "string" ? data.errorCode : undefined;
   const errorParams = parseErrorParams(data?.errorParams);
+  const message = resolvePlatformErrorMessage(errorCode, errorParams, fallback);
   return new PlatformRequestError(message, response.status, errorCode, errorParams);
 }
 
@@ -338,12 +339,9 @@ async function waitForTask<TResult>(
   if (task.status === "failed") {
     const fallbackMessage = task.error || task.message || translateRuntimeMessage("plat.http.taskFailed");
     if (task.errorCode) {
-      throw new PlatformRequestError(
-        fallbackMessage,
-        task.httpStatus ?? 500,
-        task.errorCode,
-        parseErrorParams(task.errorParams),
-      );
+      const errorParams = parseErrorParams(task.errorParams);
+      const message = resolvePlatformErrorMessage(task.errorCode, errorParams, fallbackMessage);
+      throw new PlatformRequestError(message, task.httpStatus ?? 500, task.errorCode, errorParams);
     }
     throw new Error(fallbackMessage);
   }

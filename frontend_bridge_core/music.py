@@ -5,7 +5,7 @@ from typing import Any
 
 from application.runtime.state import BridgeState, _jsonify
 from application.runtime.tasks import _append_task_log, _update_task
-from frontend_bridge_core.i18n_helpers import bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_task_message
 
 
 def _music_cover_source(payload: dict[str, Any]) -> str:
@@ -37,7 +37,7 @@ def _run_music_cover(state: BridgeState, task_id: str, payload: dict[str, Any]) 
     _update_task(
         state,
         task_id,
-        message=bridge_tr(state, "task.music_cover_running"),
+        **bridge_task_message("task.bridge.music_cover_running"),
         phase="pipeline",
         progress=0.2,
     )

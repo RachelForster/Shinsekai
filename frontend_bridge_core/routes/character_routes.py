@@ -11,7 +11,7 @@ from frontend_bridge_core.characters import (
     _save_sprite_scale,
     _translate_character_fields,
 )
-from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_fields
 from frontend_bridge_core.image_annotations import run_character_sprite_auto_label, run_model_preview_annotation
 from frontend_bridge_core.routes.character_sprite_workshop import CHARACTER_SPRITE_WORKSHOP_ROUTES
 from frontend_bridge_core.routes.router import (
@@ -248,8 +248,11 @@ def _auto_label_character_sprites(request: ApiRequest) -> TaskResponse:
         raise bridge_error(ValueError, request.state, "character_name_required")
     return TaskResponse(
         kind="vision-character-smart-label",
-        title=bridge_tr(request.state, "task.char_auto_label_title", name=name),
-        message=bridge_tr(request.state, "task.image_auto_label_queued"),
+        **bridge_task_fields(
+            "task.bridge.char_auto_label_title",
+            "task.bridge.image_auto_label_queued",
+            title_params={"name": name},
+        ),
         worker=lambda task_id: run_character_sprite_auto_label(
             request.state,
             task_id,
@@ -265,8 +268,11 @@ def _prepare_character_voice(request: ApiRequest) -> TaskResponse:
         raise bridge_error(ValueError, request.state, "character_name_required")
     return TaskResponse(
         kind="character-voice-prepare",
-        title=bridge_tr(request.state, "task.char_voice_prepare_title", name=name),
-        message=bridge_tr(request.state, "task.char_voice_prepare_queued"),
+        **bridge_task_fields(
+            "task.bridge.char_voice_prepare_title",
+            "task.bridge.char_voice_prepare_queued",
+            title_params={"name": name},
+        ),
         worker=lambda task_id: run_character_voice_prepare(
             request.state,
             task_id,

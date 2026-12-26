@@ -2,6 +2,8 @@ import threading
 import time
 from types import SimpleNamespace
 
+from application.chat.host.events import LifecycleEvents
+from application.chat.host.session_lifecycle import ChatSessionLifecycle, SessionEffects
 from sdk.exception.types import AppError
 from application.runtime.state import (
     BridgeState,
@@ -11,6 +13,8 @@ from application.runtime.state import (
     wait_for_plugin_load,
 )
 from application.runtime.tasks import (
+    TASK_COMPLETED_FALLBACK_MESSAGE,
+    TASK_COMPLETED_MESSAGE_KEY,
     TaskCancelled,
     _append_task_log,
     _create_task,
@@ -23,6 +27,8 @@ from application.runtime.tasks import (
     register_task_cancel_callback,
     shutdown_background_tasks,
 )
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_fields, bridge_task_message
+from frontend_bridge_core.transport.mobile_access import MobileAccessError
 
 
 def _state() -> BridgeState:
@@ -286,3 +292,100 @@ def test_background_task_records_structured_app_error_and_redacts_unstructured_e
     assert "top-secret-token" not in unstructured_snapshot["error"]
     assert "sk-abcd1234efgh5678" not in unstructured_snapshot["error"]
     assert "<redacted>" in unstructured_snapshot["error"]
+
+
+def test_chat_start_task_keeps_the_error_code_of_a_failed_phone_connection():
+    def configure_mobile(_state, **_options):
+        raise bridge_error(MobileAccessError, None, "mobile_port_open_failed", detail=": port taken")
+
+    owner = ChatSessionLifecycle(
+        SimpleNamespace(chat_session={"sessionId": "session-A"}, chat_stream=None),
+        LifecycleEvents(),
+        SessionEffects(
+            configure_mobile=configure_mobile,
+            stop_mobile=lambda _state: None,
+            remember_history=lambda _state, _path: True,
+            clear_story=lambda _state: None,
+        ),
+    )
+    owner.begin("session-A", mobile_enabled=True)
+    state = _state()
+    task = _create_task(state, kind="chat-start", title="Start")
+
+    _run_background_task(state, task["id"], owner.ready)
+
+    snapshot = _get_task(state, task["id"])
+    assert snapshot["status"] == "failed"
+    assert snapshot["errorCode"] == "mobile_port_open_failed"
+    assert snapshot["messageKey"] == "error.mobile_port_open_failed"
+    assert snapshot["messageParams"] == {"detail": ": port taken"}
+
+
+def test_background_task_completion_preserves_worker_structured_completion_message():
+    state = _state()
+    task = _create_task(
+        state,
+        kind="tools-sprites",
+        **bridge_task_fields("task.bridge.tools_sprites_title", "task.bridge.tools_sprites_queued"),
+    )
+
+    def worker():
+        done_msg = bridge_task_message("task.bridge.tools_sprites_done", count=3, dir="data/sprite/demo")
+        result = {"files": ["a.png", "b.png", "c.png"], **done_msg, "outputDir": "data/sprite/demo"}
+        _update_task(state, task["id"], **done_msg, phase="completed", progress=1, result=result)
+        return result
+
+    _run_background_task(state, task["id"], worker)
+
+    finished = _get_task(state, task["id"])
+    assert finished["status"] == "succeeded"
+    assert finished["phase"] == "completed"
+    assert finished["progress"] == 1
+    assert finished["messageKey"] == "task.bridge.tools_sprites_done"
+    assert finished["messageParams"] == {"count": 3, "dir": "data/sprite/demo"}
+    assert "3" in finished["message"]
+    assert finished["result"]["messageKey"] == "task.bridge.tools_sprites_done"
+
+
+def test_background_task_completion_sets_localized_default_and_preserves_plain_completion_message():
+    state = _state()
+    default_task = _create_task(
+        state,
+        kind="plugin-install",
+        **bridge_task_fields(
+            "task.bridge.plugin_install_title",
+            "task.bridge.plugin_install_queued",
+            title_params={"id": "demo"},
+        ),
+    )
+    _update_task(
+        state,
+        default_task["id"],
+        message="Running step",
+        messageKey="task.bridge.tools_sprites_done",
+        messageParams={"count": 1, "dir": "tmp"},
+        phase="install",
+    )
+
+    _run_background_task(state, default_task["id"], lambda: {"installed": True})
+
+    finished_default = _get_task(state, default_task["id"])
+    assert finished_default["status"] == "succeeded"
+    assert finished_default["phase"] == "completed"
+    assert finished_default["messageKey"] == TASK_COMPLETED_MESSAGE_KEY
+    assert finished_default["message"] == TASK_COMPLETED_FALLBACK_MESSAGE
+    assert "messageParams" not in finished_default
+
+    custom_task = _create_task(state, kind="tools-crop", title="Crop")
+
+    def custom_worker():
+        result = {"message": "Cropped 5 sprites."}
+        _update_task(state, custom_task["id"], message=result["message"], phase="completed", progress=1, result=result)
+        return result
+
+    _run_background_task(state, custom_task["id"], custom_worker)
+
+    finished_custom = _get_task(state, custom_task["id"])
+    assert finished_custom["status"] == "succeeded"
+    assert finished_custom["message"] == "Cropped 5 sprites."
+    assert "messageKey" not in finished_custom

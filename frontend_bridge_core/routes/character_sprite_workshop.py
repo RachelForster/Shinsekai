@@ -26,7 +26,7 @@ from application.characters.sprite.transition_sprites import (
     run_sprite_transition,
     save_sprite_transitions,
 )
-from frontend_bridge_core.i18n_helpers import bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_task_fields
 from frontend_bridge_core.routes.router import (
     ApiRequest,
     BodyKind,
@@ -41,8 +41,7 @@ def _plan_sprites(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-plan",
-        title=bridge_tr(request.state, "task.plan_sprites_title"),
-        message=bridge_tr(request.state, "task.plan_sprites_preparing"),
+        **bridge_task_fields("task.bridge.plan_sprites_title", "task.bridge.plan_sprites_preparing"),
         worker=lambda task_id: run_sprite_plan(request.state, task_id, body),
     )
 
@@ -51,8 +50,7 @@ def _render_sprite(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-render",
-        title=bridge_tr(request.state, "task.render_sprite_title"),
-        message=bridge_tr(request.state, "task.render_sprite_preparing"),
+        **bridge_task_fields("task.bridge.render_sprite_title", "task.bridge.render_sprite_preparing"),
         worker=lambda task_id: run_sprite_render(
             request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)
         ),
@@ -67,8 +65,7 @@ def _capture_sprite_frame(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-frame",
-        title=bridge_tr(request.state, "task.capture_frame_title"),
-        message=bridge_tr(request.state, "task.capture_frame_preparing"),
+        **bridge_task_fields("task.bridge.capture_frame_title", "task.bridge.capture_frame_preparing"),
         worker=lambda task_id: run_sprite_frame(request.state, task_id, body),
     )
 
@@ -77,8 +74,7 @@ def _remove_sprite_background(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-cutout",
-        title=bridge_tr(request.state, "task.cutout_sprite_title"),
-        message=bridge_tr(request.state, "task.cutout_sprite_preparing"),
+        **bridge_task_fields("task.bridge.cutout_sprite_title", "task.bridge.cutout_sprite_preparing"),
         worker=lambda task_id: run_sprite_cutout(request.state, task_id, body),
     )
 
@@ -87,8 +83,7 @@ def _animate_sprite(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-animate",
-        title=bridge_tr(request.state, "task.animate_sprite_title"),
-        message=bridge_tr(request.state, "task.animate_sprite_preparing"),
+        **bridge_task_fields("task.bridge.animate_sprite_title", "task.bridge.animate_sprite_preparing"),
         worker=lambda task_id: run_sprite_animation(
             request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)
         ),
@@ -99,8 +94,7 @@ def _generate_sprite_transition(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-transition",
-        title=bridge_tr(request.state, "task.transition_sprite_title"),
-        message=bridge_tr(request.state, "task.transition_sprite_preparing"),
+        **bridge_task_fields("task.bridge.transition_sprite_title", "task.bridge.transition_sprite_preparing"),
         worker=lambda task_id: run_sprite_transition(
             request.state, task_id, body, file_access_roots=_local_file_access_roots(request.state)
         ),
@@ -111,8 +105,10 @@ def _analyze_sprite_transitions(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-transition-analysis",
-        title=bridge_tr(request.state, "task.analyze_transitions_title"),
-        message=bridge_tr(request.state, "task.analyze_transitions_preparing"),
+        **bridge_task_fields(
+            "task.bridge.analyze_transitions_title",
+            "task.bridge.analyze_transitions_preparing",
+        ),
         worker=lambda task_id: run_transition_analysis(request.state, task_id, body),
     )
 
@@ -121,8 +117,7 @@ def _generate_sprite_mouth(request: ApiRequest) -> TaskResponse:
     body = dict(request.body)
     return TaskResponse(
         kind="character-sprite-mouth",
-        title=bridge_tr(request.state, "task.mouth_sync_title"),
-        message=bridge_tr(request.state, "task.mouth_sync_preparing"),
+        **bridge_task_fields("task.bridge.mouth_sync_title", "task.bridge.mouth_sync_preparing"),
         worker=lambda task_id: run_sprite_mouth(
             request.state,
             task_id,
@@ -135,8 +130,7 @@ def _generate_sprite_mouth(request: ApiRequest) -> TaskResponse:
 def _mouth_setup_task(request: ApiRequest, action: str) -> TaskResponse:
     return TaskResponse(
         kind="sprite-mouth-setup",
-        title=bridge_tr(request.state, "task.mouth_setup_title"),
-        message=bridge_tr(request.state, "task.mouth_setup_preparing"),
+        **bridge_task_fields("task.bridge.mouth_setup_title", "task.bridge.mouth_setup_preparing"),
         worker=lambda task_id: run_mouth_setup(request.state, task_id, request.body, action),
     )
 

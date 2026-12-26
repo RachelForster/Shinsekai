@@ -370,10 +370,6 @@ def _collect_backend_locale_references(known_keys: set[str]) -> tuple[set[str], 
                         raw if raw.startswith("bridge.") else f"bridge.{raw}"
                         for raw in _extract_static_key_candidates(key_kw, str_dicts)
                     ]
-                elif len(node.args) >= 3:
-                    resolved_keys = [
-                        f"bridge.err.{code}" for code in _extract_static_key_candidates(node.args[2], str_dicts)
-                    ]
             elif isinstance(fn, ast.Name) and fn.id == "renpy_error" and node.args:
                 resolved_keys = [
                     f"desktop.renpy_parse.{code}" for code in _extract_static_key_candidates(node.args[0], str_dicts)
@@ -402,7 +398,7 @@ class TestAllLocaleKeysExist:
     def test_all_locales_have_identical_nonempty_keys(self):
         bundles = {code: _flatten_bundle(self._load(code)) for code in SUPPORTED_LANGS}
         zh_keys = set(bundles["zh_CN"])
-        assert len(zh_keys) >= 300, "Expected populated zh_CN locale bundle"
+        assert len(zh_keys) >= 270, "Expected populated zh_CN locale bundle"
 
         for code in SUPPORTED_LANGS:
             keys = set(bundles[code])

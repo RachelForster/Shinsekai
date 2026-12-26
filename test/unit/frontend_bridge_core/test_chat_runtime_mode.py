@@ -1025,8 +1025,10 @@ class ChatRuntimeModeTests(unittest.TestCase):
                     return_value={"status": "idle"},
                 ) as close_chat,
             ):
-                with self.assertRaisesRegex(RuntimeError, "实时聊天会话未就绪"):
+                with self.assertRaises(RuntimeError) as exc_ctx:
                     handler._launch_chat(body)
+        self.assertEqual(getattr(exc_ctx.exception, "error_code", None), "chat_not_ready")
+        self.assertIn("live chat session is not ready", str(exc_ctx.exception))
 
         self.assertEqual(
             chat_stream.wait_calls, [("session-1", CHAT_RUNTIME_READY_TIMEOUT_SECONDS)]

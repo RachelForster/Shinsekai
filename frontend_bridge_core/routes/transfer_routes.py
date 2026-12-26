@@ -37,7 +37,7 @@ from frontend_bridge_core.routes.router import (
     TaskResponse,
 )
 from frontend_bridge_core.routes.uploads import UploadedFiles
-from frontend_bridge_core.i18n_helpers import bridge_error, bridge_tr
+from frontend_bridge_core.i18n_helpers import bridge_error, bridge_task_fields
 from frontend_bridge_core.knowledge import (
     _preview_knowledge_import,
     _run_knowledge_import,
@@ -226,11 +226,21 @@ def _preview_uploaded_character_memories(request: ApiRequest) -> JsonResponse:
 def _import_uploaded_character_memories(request: ApiRequest) -> TaskResponse:
     uploads = _uploads(request)
     name = str((request.query.get("name") or [""])[0]).strip()
-    target_label = name or bridge_tr(request.state, "char.default_label")
+    task_fields = (
+        bridge_task_fields(
+            "task.bridge.memory_import_title",
+            "task.bridge.memory_import_queued",
+            title_params={"name": name},
+        )
+        if name
+        else bridge_task_fields(
+            "task.bridge.memory_import_title_default",
+            "task.bridge.memory_import_queued",
+        )
+    )
     return TaskResponse(
         kind="memory-import",
-        title=bridge_tr(request.state, "task.memory_import_title", name=target_label),
-        message=bridge_tr(request.state, "task.memory_import_queued"),
+        **task_fields,
         worker=lambda task_id: _run_character_memory_import(
             request.state,
             task_id,
@@ -256,11 +266,21 @@ def _preview_uploaded_knowledge(request: ApiRequest) -> JsonResponse:
 def _import_uploaded_knowledge(request: ApiRequest) -> TaskResponse:
     uploads = _uploads(request)
     knowledge_id = str((request.query.get("knowledge_id") or [""])[0]).strip()
-    target_label = knowledge_id or bridge_tr(request.state, "task.knowledge_default_label")
+    task_fields = (
+        bridge_task_fields(
+            "task.bridge.knowledge_import_title",
+            "task.bridge.knowledge_import_queued",
+            title_params={"name": knowledge_id},
+        )
+        if knowledge_id
+        else bridge_task_fields(
+            "task.bridge.knowledge_import_title_default",
+            "task.bridge.knowledge_import_queued",
+        )
+    )
     return TaskResponse(
         kind="knowledge-import",
-        title=bridge_tr(request.state, "task.knowledge_import_title", name=target_label),
-        message=bridge_tr(request.state, "task.knowledge_import_queued"),
+        **task_fields,
         worker=lambda task_id: _run_knowledge_import(
             request.state,
             task_id,
